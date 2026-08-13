@@ -8,10 +8,13 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import tribixbite.cleverkeys.Config
+import tribixbite.cleverkeys.ContractionManager
 import tribixbite.cleverkeys.WordPredictor
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
@@ -31,12 +34,15 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * # Dictionary fidelity
  *
- * `en_enhanced.json` stores a byte-compressed rank (134..255, higher = more
- * common); the device's primary path loads `en_enhanced.bin` and converts
- * rank → frequency via `1_000_000 - rank * 3900` (BinaryDictionaryLoader V2).
- * We apply the same conversion (`byte b` ⇔ `rank 255 - b`) so the harness
- * runs on the DEVICE frequency scale — the FrequencyFloor fraction math and
- * frequency tiebreaks behave exactly as on-device. Contraction aliases are
+ * `en_enhanced.json` stores a half-resolution byte-compressed rank (134..255,
+ * higher = more common); the device's primary path loads `en_enhanced.bin`
+ * whose per-entry byte IS the full rank (BinaryDictionaryLoader V2 converts
+ * `rank → frequency` via `1_000_000 - rank * 3900`). The two encodings relate
+ * as `bin_rank ≈ 2 * (255 - json_byte)` (verified to ±1 against the real
+ * binary; e.g. "dont" json 199 → bin rank 113). We apply that exact
+ * conversion so the harness runs on the DEVICE frequency scale — the
+ * FrequencyFloor fraction math and frequency tiebreaks behave exactly as
+ * on-device. Contraction aliases are
  * injected with the same `dict[apo] ?: dict[bare] ?: 5000` freq rule as
  * `loadContractionKeysAsync`.
  *
@@ -70,22 +76,29 @@ class AutoCorrectEndToEndTest {
             ).reader().use { gson.fromJson(it, mapType) }
             val dict = HashMap<String, Int>(rawDict.size * 2)
             for ((word, byteFreq) in rawDict) {
-                val rank = 255 - byteFreq.toInt()
+                val rank = 2 * (255 - byteFreq.toInt())
                 dict[word] = 1_000_000 - rank * 3900
             }
 
             // Real contraction aliases, mirroring loadContractionKeysAsync:
-            // skip real-word bases, inject bare key at the apostrophe form's
-            // freq (or existing bare freq, or the 5000 floor).
+            // skip real-word bases, skip genuine in-dict bases (data-derived
+            // protection) and inject bare junk keys at the apostrophe form's
+            // freq (or existing bare freq, or the 5000 floor). Genuine bases
+            // land in `realWordContractionKeys`, mirroring the loader.
             val contractions: Map<String, String> = File(
                 "src/main/assets/dictionaries/contractions_en.json"
             ).reader().use { gson.fromJson(it, stringMapType) }
             val realWordBases = readCompanionSet("REAL_WORD_CONTRACTION_BASES")
             val aliases = mutableMapOf<String, String>()
+            val protectedRealWords = mutableSetOf<String>()
             for ((bareRaw, apoRaw) in contractions) {
                 val bare = bareRaw.lowercase()
                 val apo = apoRaw.lowercase()
                 if (bare in realWordBases) continue
+                if (bare !in ContractionManager.JUNK_CONTRACTION_ALIASES && bare in dict) {
+                    protectedRealWords += bare
+                    continue
+                }
                 aliases[bare] = apo
                 dict[bare] = dict[apo] ?: dict[bare] ?: 5000
             }
@@ -95,6 +108,7 @@ class AutoCorrectEndToEndTest {
             predictor = org.objenesis.ObjenesisStd().newInstance(WordPredictor::class.java)
             setField("dictionary", AtomicReference(dict))
             setField("contractionAliases", aliases)
+            setField("realWordContractionKeys", protectedRealWords)
             setField("customAndUserWords", emptySet<String>())
             setField("disabledWords", mutableSetOf<String>())
             setField("config", config)
@@ -111,6 +125,40 @@ class AutoCorrectEndToEndTest {
             val field = WordPredictor::class.java.getDeclaredField(name)
             field.isAccessible = true
             field.set(predictor, value)
+        }
+
+        private fun newPredictor(
+            dict: Map<String, Int>,
+            aliases: Map<String, String>,
+        ): WordPredictor {
+            // Mirror the loaders' data-derived protection: a key that exists in
+            // the dictionary AND is not curated junk is a genuine word — drop it
+            // from the aliases and mark it protected. Junk/absent keys stay
+            // rewritable aliases.
+            val effectiveAliases = HashMap<String, String>()
+            val protectedRealWords = mutableSetOf<String>()
+            for ((bare, apo) in aliases) {
+                if (bare in ContractionManager.JUNK_CONTRACTION_ALIASES || bare !in dict) {
+                    effectiveAliases[bare] = apo
+                } else {
+                    protectedRealWords += bare
+                }
+            }
+            val p = org.objenesis.ObjenesisStd().newInstance(WordPredictor::class.java)
+            setFieldOn(p, "dictionary", AtomicReference(HashMap(dict)))
+            setFieldOn(p, "contractionAliases", effectiveAliases)
+            setFieldOn(p, "realWordContractionKeys", protectedRealWords)
+            setFieldOn(p, "customAndUserWords", emptySet<String>())
+            setFieldOn(p, "disabledWords", mutableSetOf<String>())
+            setFieldOn(p, "config", config)
+            setFieldOn(p, "cachedMaxFreqForSize", -1)
+            return p
+        }
+
+        private fun setFieldOn(instance: WordPredictor, name: String, value: Any?) {
+            val field = WordPredictor::class.java.getDeclaredField(name)
+            field.isAccessible = true
+            field.set(instance, value)
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -229,7 +277,7 @@ class AutoCorrectEndToEndTest {
 
     @Test
     fun frequencyFloor_rareCorrection_succeedsAtDefault_suppressedAtStrict() {
-        // "bathmat" is a rare word (json byte 140 → device freq 551,500 —
+        // "bathmat" is a rare word (json byte 140 → device freq 103,000 —
         // below MAX_STRICTNESS(0.6) × maxFreq(1M) = 600,000). "bathmst" is a
         // single adjacent-key typo (a↔s) of it.
         config.autocorrect_confidence_min_frequency = FrequencyFloor.SLIDER_MIN
@@ -262,7 +310,7 @@ class AutoCorrectEndToEndTest {
     @Test
     fun disabledTypedWord_ans_correctsToAnd() {
         // "ans" IS in the bundled dictionary (byte 172 → device freq
-        // 676,300), so pre-fix the validity short-circuit returned it
+        // 352,600), so pre-fix the validity short-circuit returned it
         // unchanged even after the user disabled it in Dictionary Manager.
         // Disabling must make it correctable like any typo: s↔d adjacent,
         // 2/3 exact positions → "and". The injected `disabledWords` field is
@@ -337,5 +385,110 @@ class AutoCorrectEndToEndTest {
         } finally {
             setField("disabledWords", mutableSetOf<String>())
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Contraction real-word guard (P2 non-en tap fix): isCommonRealWord must
+    // treat active-language contraction aliases as REWRITABLE (not real words)
+    // while counting genuine dictionary words as real. Mirrors ContractionOverlay's
+    // ordinal guard so the tap path stops rewriting de "im" → "I'm" while keeping
+    // the en "dont" → "don't" replacement intact.
+    // ─────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun realWordGuard_enAliasesAreRewritable_notRealWords() {
+        // "im"/"dont"/"theyd" are en contraction aliases in the dict for
+        // prediction only — they must stay rewritable to their display forms.
+        assertFalse(predictor.isCommonRealWord("im"))
+        assertFalse(predictor.isCommonRealWord("dont"))
+        assertFalse(predictor.isCommonRealWord("theyd"))
+    }
+
+    @Test
+    fun realWordGuard_realEnglishWordsAreReal() {
+        assertTrue(predictor.isCommonRealWord("well"))
+        assertTrue(predictor.isCommonRealWord("hello"))
+        assertTrue(predictor.isCommonRealWord("the"))
+    }
+
+    @Test
+    fun realWordGuard_absentWordIsNotReal() {
+        assertFalse(predictor.isCommonRealWord("zzqjxvqz"))
+    }
+
+    @Test
+    fun realWordGuard_germanImKeptReal_frenchDontStillRewritable() {
+        // The P2 bug: an unguarded en alias map rewrites the 16th most common
+        // German word "im" to "I'm". With German's own aliases loaded ("im" is
+        // NOT a German contraction key — contractions_de.json only has d-est
+        // forms), the guard must report "im" as a real word → the tap path
+        // keeps it and appends "I'm" as a variant. "dont" is not a German word
+        // and not in German aliases → still rewritable to "don't".
+        val de = newPredictor(
+            linkedMapOf(
+                "im" to 900_000, "in" to 800_000, "ich" to 700_000,
+                "nicht" to 600_000, "dont" to 5_000,
+            ),
+            emptyMap(),
+        )
+        assertTrue("de 'im' is a real German word", de.isCommonRealWord("im"))
+        assertFalse("de 'dont' is not a German word", de.isCommonRealWord("dont"))
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // P3 data-derived real-word protection (it "luna"): a contraction key that
+    // exists as a genuine word in the ACTIVE dictionary is protected from
+    // force-rewriting ("luna" stays "luna", "dart" stays "dart") while curated
+    // junk full-forms ("cant", "dont") remain rewritable. The rule is
+    // data-derived per active language, not a hardcoded English list.
+    // ─────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun realWordGuard_italianLunaProtected_junkAliasRewritable() {
+        // P3 regression: it "luna" (1315th most common it word) is a genuine
+        // entry in the ACTIVE Italian dictionary. The data-derived rule must
+        // keep it — "luna" is never rewritten to "l'una" — while the junk alias
+        // "cant" stays rewritable to "can't".
+        val it = newPredictor(
+            linkedMapOf("luna" to 900_000, "cant" to 5_000),
+            linkedMapOf("luna" to "l'una", "cant" to "can't"),
+        )
+        assertTrue("it 'luna' is a real Italian word", it.isCommonRealWord("luna"))
+        assertFalse("it 'cant' is junk, rewritable", it.isCommonRealWord("cant"))
+        assertEquals("luna", it.autoCorrect("luna"))
+        assertEquals("can't", it.autoCorrect("cant"))
+    }
+
+    @Test
+    fun realWordGuard_englishDartProtected_dataDerived() {
+        // Data-derived protection now extends past the curated REAL_WORD list to
+        // every genuine in-dict contraction base (en "dart" stays "dart", never
+        // "dar't"). Junk full-forms like "cant" stay rewritable.
+        val en = newPredictor(
+            linkedMapOf("hello" to 900_000, "dart" to 500_000, "cant" to 5_000),
+            linkedMapOf("dart" to "dar't", "cant" to "can't"),
+        )
+        assertTrue("en 'dart' is a real word", en.isCommonRealWord("dart"))
+        assertFalse("en 'cant' is junk, rewritable", en.isCommonRealWord("cant"))
+        assertEquals("dart", en.autoCorrect("dart"))
+        assertEquals("can't", en.autoCorrect("cant"))
+    }
+
+    @Test
+    fun realWordGuard_asyncWindowStaleAlias_notRewritten() {
+        // During a language switch the alias map may still hold the previous
+        // language's aliases while the new protected set is already live. The
+        // step-0 / elongation / step-5 guards must not rewrite a genuine word
+        // even in that window.
+        val p = org.objenesis.ObjenesisStd().newInstance(WordPredictor::class.java)
+        setFieldOn(p, "dictionary", AtomicReference(linkedMapOf("luna" to 900_000)))
+        setFieldOn(p, "contractionAliases", linkedMapOf("luna" to "l'una"))
+        setFieldOn(p, "realWordContractionKeys", setOf("luna"))
+        setFieldOn(p, "customAndUserWords", emptySet<String>())
+        setFieldOn(p, "disabledWords", mutableSetOf<String>())
+        setFieldOn(p, "config", config)
+        setFieldOn(p, "cachedMaxFreqForSize", -1)
+        assertTrue(p.isCommonRealWord("luna"))
+        assertEquals("luna", p.autoCorrect("luna"))
     }
 }

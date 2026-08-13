@@ -45,6 +45,10 @@ object ContractionOverlay {
      * @param nonPairedMapping alias → display form for non-paired contractions.
      * @param wordOrdinal lowercase word → ordinal frequency rank in the ACTIVE dictionary
      *   (0 = most frequent), or null when absent.
+     * @param realWord nullable predicate: lowercase word → is it a genuine real word of the
+     *   ACTIVE language? When it returns non-null it overrides the ordinal guard (so the
+     *   swipe path can use the dictionary's word membership: it "luna" → true → keep + variant,
+     *   junk "theyd"/"cest" → false → replace). Default `null` keeps the ordinal behavior.
      * @return overlaid (words, scores) — same lists when nothing applies.
      */
     fun apply(
@@ -54,6 +58,7 @@ object ContractionOverlay {
         nonPairedMapping: (String) -> String?,
         wordOrdinal: (String) -> Int?,
         realWordOrdinalMax: Int = REAL_WORD_ORDINAL_MAX,
+        realWord: (String) -> Boolean? = { null },
     ): Pair<List<String>, List<Int>> {
         if (words.isEmpty()) return words to scores
 
@@ -90,10 +95,11 @@ object ContractionOverlay {
 
             val mapped = nonPairedMapping(lower)
             if (mapped != null) {
-                val ordinal = wordOrdinal(lower)
-                if (ordinal != null && ordinal < realWordOrdinalMax) {
+                val explicitRealWord = realWord(lower)
+                val isRealWord = explicitRealWord ?: (wordOrdinal(lower)?.let { it < realWordOrdinalMax } ?: false)
+                if (isRealWord) {
                     // Rule 2a: alias is a common real word of this language (de "im",
-                    // fr "dont") — keep it, append the contraction as a variant.
+                    // fr "dont", it "luna") — keep it, append the contraction as a variant.
                     emit(word, score)
                     deferVariant(mapped, score - 1)
                 } else {

@@ -1864,8 +1864,14 @@ class SuggestionHandler(
                 val contractionScores = mutableListOf<Int>()
 
                 // Check if the exact partial is a non-paired contraction key (e.g., dont → don't)
+                // Real-word guard: a non-paired alias that is a common real word of the ACTIVE
+                // language (de "im", fr "dont") is NOT promoted above the typed word — it keeps
+                // its slot and gains the contraction as an appended variant via the wholesale
+                // transform below (mirrors ContractionOverlay rule 2a).
                 val contractionMapping = contractionManager.getNonPairedMapping(partial)
-                if (contractionMapping != null) {
+                val wordPredictor = predictionCoordinator.getWordPredictor()
+                val partialIsRealWord = wordPredictor?.isCommonRealWord(partial) ?: false
+                if (contractionMapping != null && !partialIsRealWord) {
                     // Add contraction as first suggestion with high score
                     // Issue #72: Also capitalize I-contractions (im → I'm, ill → I'll)
                     contractionWords.add(capitalizeIWord(contractionMapping))
@@ -1888,9 +1894,24 @@ class SuggestionHandler(
                 // v1.2.6 FIX: Transform ALL predictions through contraction manager
                 // e.g., if predictor suggests "cant", transform to "can't"
                 // Issue #72: Also capitalize I-words (i → I, i'm → I'm)
-                val transformedPredictions = prediction.words.map { word ->
-                    val contracted = contractionManager.getNonPairedMapping(word) ?: word
-                    capitalizeIWord(contracted)
+                // Contraction real-word guard: a non-paired alias that is a common real word of
+                // the ACTIVE language (de "im", fr "dont") keeps its slot and gains the
+                // contraction as an APPENDED variant; junk aliases ("theyd", "cest") are
+                // replaced by their display form keeping the rank slot (ContractionOverlay 2b).
+                val transformedPredictions = mutableListOf<String>()
+                val appendedContractionWords = mutableListOf<String>()
+                val appendedContractionScores = mutableListOf<Int>()
+                for (i in prediction.words.indices) {
+                    val word = prediction.words[i]
+                    val wordScore = prediction.scores.getOrElse(i) { 0 }
+                    val mapped = contractionManager.getNonPairedMapping(word)
+                    if (mapped != null && wordPredictor?.isCommonRealWord(word) == true) {
+                        transformedPredictions.add(capitalizeIWord(word))
+                        appendedContractionWords.add(capitalizeIWord(mapped))
+                        appendedContractionScores.add(wordScore - 1)
+                    } else {
+                        transformedPredictions.add(capitalizeIWord(mapped ?: word))
+                    }
                 }
 
                 // Merge contraction with predictions (contraction first, then transformed predictions)
@@ -1912,6 +1933,21 @@ class SuggestionHandler(
                         prediction.metas?.getOrNull(i)
                             ?: SuggestionMeta(SuggestionOrigin.DICTIONARY_PREFIX)
                     )
+                }
+                // Appended contraction variants from real-word aliases (rule 2a) — placed AFTER
+                // all engine candidates so injections never displace distinct predictions from
+                // the top ranks (mirrors ContractionOverlay variant placement). Deduped against
+                // everything already merged.
+                if (appendedContractionWords.isNotEmpty()) {
+                    val mergedSeen = mergedWords.map { it.lowercase() }.toMutableSet()
+                    for (i in appendedContractionWords.indices) {
+                        val variant = appendedContractionWords[i]
+                        if (variant.lowercase() in mergedSeen) continue
+                        mergedSeen.add(variant.lowercase())
+                        mergedWords.add(variant)
+                        mergedScores.add(appendedContractionScores[i])
+                        mergedMetas.add(SuggestionMeta(SuggestionOrigin.CONTRACTION))
+                    }
                 }
 
                 // Apply capitalization transformation if user started with uppercase

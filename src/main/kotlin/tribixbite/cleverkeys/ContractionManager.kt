@@ -412,6 +412,30 @@ class ContractionManager(private val context: Context) {
     companion object {
         private const val TAG = "ContractionManager"
 
+        // Curated junk override for the data-derived real-word protection in
+        // [WordPredictor] and the swipe overlay path: full-form contraction
+        // bases that are NOT real words even though the ACTIVE dictionary
+        // contains them (en "dont"/"theyd"/"intl", fr elision forms "cest"/"quest").
+        // These must stay rewritable to their apostrophe display forms. Every
+        // other contraction key found in the active dictionary is a genuine
+        // word of that language (it "luna", fr "dans", en "dart") and is
+        // protected from rewriting; keys absent from the dictionary are never
+        // real regardless of this set.
+        val JUNK_CONTRACTION_ALIASES: Set<String> = setOf(
+            // English full-form junk present in the en dictionary
+            "aint", "arent", "cant", "couldnt", "couldve", "dont", "didnt",
+            "doesnt", "hadnt", "hasnt", "havent", "heres", "hows", "isnt",
+            "itd", "itll", "ive", "lets", "maam", "nt", "secy", "shes",
+            "shouldnt", "shouldve", "thats", "theyd", "theres", "theyll",
+            "theyre", "theyve", "wasnt", "werent", "weve", "whats", "wheres",
+            "whos", "wont", "wouldnt", "wouldve", "yall", "youll", "youre",
+            "youd", "youve", "im", "hes", "intl",
+            // French elision full-form junk present in the fr dictionary
+            "aujourdhui", "cest", "dac", "daccord", "davoir", "jai", "jaime",
+            "jen", "lhomme", "lhistoire", "loiseau", "lamour", "lautre",
+            "nai", "nest", "quil", "quils", "quon", "sest", "quest",
+        )
+
         // Function words/pronouns that have special contractions
         private val FUNCTION_WORDS = setOf(
             "i", "you", "he", "she", "it", "we", "they",

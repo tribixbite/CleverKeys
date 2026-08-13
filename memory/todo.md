@@ -434,15 +434,17 @@ pure-JVM `swipe.geometric` package; NOT wired into live pipeline — WP9 stays d
   sources → SH's transform REPLACED those real words in the bar (typing "wer" showed "we're",
   no "were"). ContractionManager.loadMappings now reclassifies paired bases out of nonPaired
   (contract-restoring); ContractionManagerTest pin flipped.
-  (b) OPEN [P2]: non-en tap typing — PreferenceUIUpdateHandler ALWAYS loads en contractions
-  for every language, and SH's updatePredictionsForCurrentWord injects/transforms via
-  getNonPairedMapping UNGUARDED → German typing "im" (16th most common de word) shows "I'm"
-  top + loses "im"; same for fr/it collisions NOT in the paired map. Geo path is already
-  immune (ContractionOverlay ordinal guard). Design: mirror OptimizedVocabulary's isolation —
-  SH's CM should load primary+secondary languages' contractions ONLY (en only when en is one
-  of them), OR thread a WordPredictor frequency guard (scale 100-10000; neural 0.65 ≈ 6500)
-  into the SH transform. Needs its own oracle round (hot typing path; multilang
-  primary/secondary matrix; BackspaceUndoTest scans reference the injection patterns).
+  (b) FIXED [P2]: non-en tap typing — PreferenceUIUpdateHandler ALWAYS loads en contractions
+  for every language, and SH's updatePredictionsForCurrentWord injected/transformed via
+  getNonPairedMapping UNGUARDED → German typing "im" (16th most common de word) showed "I'm"
+  top + lost "im"; same for fr/it collisions NOT in the paired map. Geo path was already
+  immune (ContractionOverlay ordinal guard). FIX (2026-08-13): threaded a real-word guard
+  into the tap path — WordPredictor.isCommonRealWord(word) (dict freq normalized by
+  dictMaxFrequency > 0.65, excluding the ACTIVE language's contractionAliases so en "im"/"dont"
+  stay rewritable) — SH now KEEPS real-word aliases and appends the contraction as a variant
+  (mirrors ContractionOverlay rule 2a/2b) instead of replacing. Oracle: 4 new
+  AutoCorrectEndToEndTest guards (en aliases rewritable, real en words real, absent word not
+  real, synthetic de "im" kept / "dont" rewritable). Verify on-device: scripts/run-test.sh.
 - **PROPOSED**: hybrid engine rank fusion (per-swipe RRF merge on QWERTY, wait-both timing,
   neural-timeout→geo fallback) — `docs/audit/remediation-plans/hybrid-engine-rank-fusion.md`;
   offline corpus-replay go/no-go gate BEFORE wiring; awaiting user sign-off.

@@ -168,6 +168,16 @@ class GeometricEngineAdapter(private val context: Context) {
             pairedVariants = { cm.getPairedContractions(it) },
             nonPairedMapping = { cm.getNonPairedMapping(it) },
             wordOrdinal = { ordinals[it] },
+            realWord = { w ->
+                val l = w.lowercase(Locale.ROOT)
+                // Data-derived real-word guard: a mapped contraction key that
+                // exists in the ACTIVE dictionary is a genuine word (it "luna",
+                // fr "dans") and keeps its slot unless it is curated junk
+                // (en "theyd", fr "cest"), which must be replaced. Matches the
+                // WordPredictor loader's protection decision.
+                if (l in ContractionManager.JUNK_CONTRACTION_ALIASES) false
+                else ordinals.containsKey(l)
+            },
         )
         return PredictionResult(words, scores)
     }

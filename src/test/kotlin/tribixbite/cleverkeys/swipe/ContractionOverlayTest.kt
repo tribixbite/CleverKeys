@@ -132,6 +132,40 @@ class ContractionOverlayTest {
         assertThat(words).containsExactly("c'est")
     }
 
+    // ── P3 data-derived realWord predicate (it "luna") ──────────────────────────────
+
+    @Test
+    fun `realWord predicate keeps a deep-ranked genuine dict word`() {
+        // it "luna" is the 1315th it word — deep past REAL_WORD_ORDINAL_MAX, so the
+        // ordinal guard alone would replace it. The swipe path now passes a
+        // dict-membership predicate that overrides the ordinal: luna stays, the
+        // contraction is appended as a variant.
+        val (words, scores) = ContractionOverlay.apply(
+            listOf("luna"), listOf(900),
+            pairedVariants = { null },
+            nonPairedMapping = { mapOf("luna" to "l'una")[it] },
+            wordOrdinal = { mapOf("luna" to 1315)[it] },
+            realWord = { l -> if (l == "cest") false else mapOf("luna" to true)[l] },
+        )
+        assertThat(words).containsExactly("luna", "l'una").inOrder()
+        assertThat(scores).containsExactly(900, 899).inOrder()
+    }
+
+    @Test
+    fun `realWord predicate replaces a curated junk dict word regardless of ordinal`() {
+        // en "theyd" is junk: the predicate forces replacement even though the
+        // ordinal (62818) already implies junk — this pins the predicate as the
+        // authoritative override for the swipe path.
+        val (words, _) = ContractionOverlay.apply(
+            listOf("theyd"), listOf(900),
+            pairedVariants = { null },
+            nonPairedMapping = { mapOf("theyd" to "they'd")[it] },
+            wordOrdinal = { mapOf("theyd" to 5)[it] },
+            realWord = { l -> if (l == "theyd") false else null },
+        )
+        assertThat(words).containsExactly("they'd")
+    }
+
     // ── Boundary + passthrough ──────────────────────────────────────────────────────
 
     @Test

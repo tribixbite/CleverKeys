@@ -229,6 +229,14 @@ class WordPredictor {
     @Volatile
     private var contractionAliases: Map<String, String> = emptyMap()
 
+    // Data-derived real-word protection: contraction keys that exist as genuine
+    // words in the ACTIVE dictionary (it "luna", fr "dans", en "dart") but are
+    // NOT curated junk. These keep their dictionary slot and are never
+    // force-rewritten to the apostrophe form — the contraction is offered as an
+    // injected variant by the tap/swipe overlay layers instead.
+    @Volatile
+    private var realWordContractionKeys: Set<String> = emptySet()
+
     // v1.1.93: Secondary language dictionary for bilingual touch typing
     @Volatile
     private var secondaryIndex: NormalizedPrefixIndex? = null
@@ -562,6 +570,34 @@ class WordPredictor {
         if (!canUseAdaptation()) return false
         val adaptationMultiplier = adaptationManager?.getAdaptationMultiplier(lowerWord) ?: 0f
         return adaptationMultiplier > 1.0f
+    }
+
+    /**
+     * True when [word] is a common real word of the ACTIVE language dictionary.
+     *
+     * Order of evaluation: (1) genuine in-dict contraction bases that the loaders
+     * protected ([realWordContractionKeys], it "luna" / fr "dans" / en "dart") are
+     * ALWAYS real; (2) contraction aliases ("dont", "im", curated junk) are EXCLUDED
+     * even though they live in the dictionary — they are added for prediction only
+     * and must stay rewritable to their display forms; (3) otherwise a frequency
+     * gate decides. Mirrors the neural vocabulary's `frequency > 0.65` gate and the
+     * swipe path's real-word predicate ([swipe.ContractionOverlay]) for the tap
+     * path: a real-word base keeps its slot and gains the contraction as an injected
+     * variant instead of being replaced.
+     */
+    fun isCommonRealWord(word: String): Boolean {
+        if (word.isEmpty()) return false
+        val lower = word.lowercase(java.util.Locale.ROOT)
+        // Data-derived protection: genuine dictionary words that are contraction
+        // bases (it "luna", fr "dans", en "dart") are real words of the active
+        // language — keep them. Checked before the alias exclusion so a genuine
+        // word can never be classified as rewritable.
+        if (lower in realWordContractionKeys) return true
+        if (lower in contractionAliases) return false
+        val freq = dictionary.get()[lower] ?: return false
+        val maxFreq = dictMaxFrequency(dictionary.get())
+        if (maxFreq <= 0) return false
+        return (freq.toDouble() / maxFreq) > 0.65
     }
 
     /**
@@ -1185,13 +1221,28 @@ class WordPredictor {
                 val keys = jsonObj.keys()
 
                 val aliases = mutableMapOf<String, String>()
+                val realWords = mutableSetOf<String>()
 
                 while (keys.hasNext()) {
                     val withoutApostrophe = keys.next().lowercase(java.util.Locale.ROOT)
                     val withApostrophe = jsonObj.getString(withoutApostrophe).lowercase(java.util.Locale.ROOT)
 
-                    // Skip real English words that are also contraction bases
+                    // Curated English real-word bases — always protected regardless of
+                    // the dictionary (kept for defense-in-depth; the data-derived
+                    // check below subsumes them when the base is in the dictionary).
                     if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) continue
+
+                    // Data-derived real-word protection: a contraction key that exists
+                    // in the ACTIVE dictionary is a genuine word of that language
+                    // (it "luna", fr "dans") unless it is curated junk (en "dont",
+                    // fr "cest"), which lives in the dictionary only as an alias and
+                    // must stay rewritable to its display form.
+                    if (withoutApostrophe !in ContractionManager.JUNK_CONTRACTION_ALIASES &&
+                        withoutApostrophe in targetDict
+                    ) {
+                        realWords.add(withoutApostrophe)
+                        continue
+                    }
 
                     // Base form is NOT a real word → create alias and add to dictionary.
                     // Preserve existing freq (same fix as `loadPrimaryContractionKeys`
@@ -1210,6 +1261,7 @@ class WordPredictor {
                     count++
                 }
 
+                realWordContractionKeys = realWords
                 contractionAliases = aliases
             }
         } catch (e: Exception) {
@@ -1266,6 +1318,7 @@ class WordPredictor {
                 val currentDict = dictionary.get()
                 val currentPrefixIndex = prefixIndex.get()
                 val aliases = mutableMapOf<String, String>()
+                val realWords = mutableSetOf<String>()
 
                 while (keys.hasNext()) {
                     val withoutApostrophe = keys.next().lowercase(java.util.Locale.ROOT)
@@ -1274,6 +1327,18 @@ class WordPredictor {
                     // Skip real English words that also happen to be contraction bases
                     // (e.g., "well" should stay "well", not autocorrect to "we'll")
                     if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) continue
+
+                    // Data-derived real-word protection: a contraction key that exists
+                    // in the ACTIVE dictionary is a genuine word of that language
+                    // (it "luna", fr "dans") unless it is curated junk (en "dont",
+                    // fr "cest"), which lives in the dictionary only as an alias and
+                    // must stay rewritable to its display form.
+                    if (withoutApostrophe !in ContractionManager.JUNK_CONTRACTION_ALIASES &&
+                        withoutApostrophe in currentDict
+                    ) {
+                        realWords.add(withoutApostrophe)
+                        continue
+                    }
 
                     // Base form is NOT a real word (e.g., "dont", "im", "thats", "hes")
                     // → create autocorrect alias and add to dictionary for predictions.
@@ -1305,6 +1370,7 @@ class WordPredictor {
                     count++
                 }
 
+                realWordContractionKeys = realWords
                 contractionAliases = aliases
             }
 
@@ -2095,9 +2161,12 @@ class WordPredictor {
         val lowerTypedWord = typedWord.lowercase()
 
         // 0. Check for contraction aliases FIRST (e.g., "im" → "I'm", "dont" → "don't")
-        // These are in the dictionary for prediction purposes but should still be autocorrected
+        // These are in the dictionary for prediction purposes but should still be autocorrected.
+        // Real-word guard: a genuine in-dict contraction base (it "luna", fr "dans",
+        // en "dart") that is still aliased in the async window is NOT rewritten — it
+        // keeps its dictionary slot and the contraction is offered as a variant.
         val contractionTarget = contractionAliases[lowerTypedWord]
-        if (contractionTarget != null) {
+        if (contractionTarget != null && !isCommonRealWord(lowerTypedWord)) {
             // Capitalize I-contractions (im → I'm, ill → I'll, id → I'd)
             val corrected = if (contractionTarget.startsWith("i'")) {
                 contractionTarget.replaceFirstChar { it.uppercase() }
@@ -2163,7 +2232,10 @@ class WordPredictor {
             if (collapseBest != null) {
                 // Re-route alias-keyed hits ("doont" → collapse "dont" →
                 // "don't"), mirroring the sweep-winner re-route in step 5.
+                // Real-word guard: a genuine in-dict base that is still aliased
+                // in the async window is NOT re-routed to the contraction.
                 val aliasTarget = contractionAliases[collapseBest]
+                    ?.takeIf { !isCommonRealWord(collapseBest) }
                 val outputWord = aliasTarget ?: collapseBest
                 val corrected = if (aliasTarget != null && aliasTarget.startsWith("i'")) {
                     aliasTarget.replaceFirstChar { it.uppercase() }
@@ -2463,7 +2535,11 @@ class WordPredictor {
             // user-visible result must be `don't`. The same I-capitalization
             // rule from step 0 applies.
             val winnerWord = bestCandidate.word
+            // Real-word guard: a genuine in-dict winner (it "luna") that is
+            // still aliased in the async window is NOT re-routed to the
+            // contraction — it keeps its dictionary slot.
             val aliasTarget = contractionAliases[winnerWord]
+                ?.takeIf { !isCommonRealWord(winnerWord) }
             val outputWord = aliasTarget ?: winnerWord
             val corrected = if (aliasTarget != null && aliasTarget.startsWith("i'")) {
                 aliasTarget.replaceFirstChar { it.uppercase() }
