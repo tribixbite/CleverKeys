@@ -1246,12 +1246,17 @@ class OptimizedVocabulary(private val context: Context) {
         val index = NormalizedPrefixIndex()
         var loaded = false
 
-        // First try loading from installed language packs
+        // First try loading from installed language packs.
+        // maxWords cap: oversized community packs (900k+ words) cost 200MB+ of heap
+        // and OOM-crash the keyboard; keep only their most common words. Every stock
+        // pack (≤98k words) loads fully unchanged.
         try {
             val packManager = tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
             val dictFile = packManager.getDictionaryPath(language)
             if (dictFile != null) {
-                loaded = BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(dictFile, index)
+                loaded = BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(
+                    dictFile, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+                )
                 if (loaded) {
                     Log.i(TAG, "Loaded primary dictionary from language pack: $language")
                 }
@@ -1263,7 +1268,9 @@ class OptimizedVocabulary(private val context: Context) {
         // Fall back to bundled dictionary in assets
         if (!loaded) {
             val filename = "dictionaries/${language}_enhanced.bin"
-            loaded = BinaryDictionaryLoader.loadIntoNormalizedIndex(context, filename, index)
+            loaded = BinaryDictionaryLoader.loadIntoNormalizedIndex(
+                context, filename, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+            )
             if (loaded) {
                 Log.i(TAG, "Loaded primary dictionary from assets: $language")
             }
@@ -1276,7 +1283,12 @@ class OptimizedVocabulary(private val context: Context) {
             // This trie is used by beam search instead of the English trie
             // NN outputs 26 English letters → beam search constrains to valid normalized words
             // → post-processing converts normalized to accented (e.g., "etre" → "être")
-            val normalizedWords = index.getAllNormalizedWords()
+            //
+            // Cap trie insertions by frequency rank: a 900k-word pack would build a
+            // multi-million-node trie (100MB+). 150k words ≈ 300k nodes — same order as
+            // the English trie (98k words); every stock pack (≤98k) is unaffected.
+            val MAX_PRIMARY_TRIE_WORDS = 150_000
+            val normalizedWords = index.getTopNormalizedWords(maxCount = MAX_PRIMARY_TRIE_WORDS)
             val languageTrie = VocabularyTrie()
             languageTrie.insertAll(normalizedWords)
 
@@ -1409,11 +1421,14 @@ class OptimizedVocabulary(private val context: Context) {
         var loaded = false
 
         // First try loading from installed language packs
+        // maxWords cap mirrors loadPrimaryDictionary — oversized packs OOM otherwise
         try {
             val packManager = tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
             val dictFile = packManager.getDictionaryPath(language)
             if (dictFile != null) {
-                loaded = BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(dictFile, index)
+                loaded = BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(
+                    dictFile, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+                )
                 if (loaded) {
                     Log.i(TAG, "Loaded secondary dictionary from language pack: $language")
                 }
@@ -1425,7 +1440,9 @@ class OptimizedVocabulary(private val context: Context) {
         // Fall back to bundled dictionary in assets
         if (!loaded) {
             val filename = "dictionaries/${language}_enhanced.bin"
-            loaded = BinaryDictionaryLoader.loadIntoNormalizedIndex(context, filename, index)
+            loaded = BinaryDictionaryLoader.loadIntoNormalizedIndex(
+                context, filename, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+            )
             if (loaded) {
                 Log.i(TAG, "Loaded secondary dictionary from assets: $language")
             }

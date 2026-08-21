@@ -41,6 +41,8 @@ class DictionaryManagerTest {
     // Capture what's written to prefs so we can verify JSON content
     private val savedStrings = mutableMapOf<String, String?>()
 
+    private val originalLocale: Locale = Locale.getDefault()
+
     @Before
     fun setup() {
         // Mock android.util.Log
@@ -54,9 +56,11 @@ class DictionaryManagerTest {
         // Mock DirectBootAwarePreferences @JvmStatic method
         mockkStatic(DirectBootAwarePreferences::get_shared_preferences)
 
-        // Mock Locale.getDefault()
-        mockkStatic(Locale::class)
-        every { Locale.getDefault() } returns Locale.ENGLISH
+        // Pin the default locale. Do NOT mockkStatic(Locale::class): intercepting
+        // java.util.Locale deadlocks the JVM — String.toLowerCase resolves through
+        // Locale.getDefault while the instrumentation agent transforms newly loaded
+        // classes, recursing into MockK's kotlin-reflect description builder.
+        Locale.setDefault(Locale.ENGLISH)
 
         // Create mock SharedPreferences + Editor (DirectBootAware prefs)
         mockPrefs = mockk(relaxed = true)
@@ -85,7 +89,7 @@ class DictionaryManagerTest {
         savedStrings.clear()
         unmockkStatic(DirectBootAwarePreferences::get_shared_preferences)
         unmockkStatic(Log::class)
-        unmockkStatic(Locale::class)
+        Locale.setDefault(originalLocale)
     }
 
     /**

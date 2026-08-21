@@ -576,12 +576,14 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfigBuildTest',
     'tribixbite.cleverkeys.customization.CustomShortSwipeExecutorTest',
     'tribixbite.cleverkeys.autocorrect.AutoCorrectEndToEndTest',
+    'tribixbite.cleverkeys.BinaryDictionaryLoaderCapTest',
     // Audit remediation (2026-07-17) — new MockK tests
     'tribixbite.cleverkeys.NeuralSwipeTypingEngineInitRetryTest',
     'tribixbite.cleverkeys.PredictionCoordinatorNeuralLifecycleTest',
     'tribixbite.cleverkeys.InputCoordinatorReplayGuardTest',
     'tribixbite.cleverkeys.CleanupHandlerTeardownTest',
     'tribixbite.cleverkeys.AutocapitalisationCallbackDedupeTest',
+    'tribixbite.cleverkeys.PredictionContextTrackerEmptyEditorTest',
     'tribixbite.cleverkeys.ClipboardMediaManagerZipSlipTest',
     'tribixbite.cleverkeys.BackupRestoreArchiveLimitsTest',
     // Backup encryption (2026-07-17) — Android-touching tests (need android.jar)

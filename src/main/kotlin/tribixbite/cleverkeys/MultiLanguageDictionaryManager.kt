@@ -249,7 +249,10 @@ class MultiLanguageDictionaryManager(
             val filename = "dictionaries/${language}_enhanced.bin"
             val index = NormalizedPrefixIndex()
 
-            val success = BinaryDictionaryLoader.loadIntoNormalizedIndex(context, filename, index)
+            // Cap mirrors prediction paths — oversized packs OOM otherwise
+            val success = BinaryDictionaryLoader.loadIntoNormalizedIndex(
+                context, filename, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+            )
 
             if (!success) {
                 Log.w(TAG, "Failed to load V2 dictionary for $language")

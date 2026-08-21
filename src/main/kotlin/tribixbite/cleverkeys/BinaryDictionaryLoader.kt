@@ -87,6 +87,204 @@ object BinaryDictionaryLoader {
     private const val EXPECTED_VERSION_V2 = 2
     private const val HEADER_SIZE = 32
     private const val HEADER_SIZE_V2 = 48  // Extended header for v2
+    private const val MAX_DICT_BYTES = 256 * 1024 * 1024
+
+    /**
+     * Default cap on words materialized from a V2 dictionary into in-memory
+     * indexes (word map + prefix index / normalized index).
+     *
+     * Large community language packs can exceed 900k words; loading them
+     * unbounded costs 220-300MB of Java heap (measured) and OOM-crashes the
+     * keyboard within the default app heap. 300k is 3x the largest bundled
+     * dictionary (en, 98k), so every stock pack loads uncapped and unchanged;
+     * only oversized packs are trimmed to their most common words.
+     * 0 disables capping.
+     */
+    const val DEFAULT_MAX_WORDS = 300_000
+
+    /**
+     * Read [size] bytes from [channel] into a little-endian heap buffer.
+     *
+     * A single FileChannel/InputStream read is NOT guaranteed to fill the
+     * buffer — for multi-megabyte dictionaries a short read silently truncated
+     * the parse input (BufferUnderflowException mid-parse → dictionary never
+     * applied). This loop reads until the buffer is full or EOF; EOF before
+     * [size] bytes throws IOException (truncated file).
+     */
+    private fun readFully(channel: java.nio.channels.ReadableByteChannel, size: Int): ByteBuffer {
+        val buffer = ByteBuffer.allocate(size).apply { order(ByteOrder.LITTLE_ENDIAN) }
+        while (buffer.hasRemaining()) {
+            val n = channel.read(buffer)
+            if (n < 0) {
+                if (buffer.position() == 0) throw IOException("Empty dictionary stream")
+                throw IOException(
+                    "Truncated dictionary: expected $size bytes, got ${buffer.position()}"
+                )
+            }
+        }
+        buffer.flip()
+        return buffer
+    }
+
+    /** Size of an asset/file to load, guarded to sane int range. */
+    private fun safeSize(raw: Long): Int {
+        require(raw <= Int.MAX_VALUE) { "Dictionary too large: $raw bytes" }
+        return raw.toInt()
+    }
+
+    /**
+     * Read ALL bytes from [channel] into a little-endian heap buffer, growing
+     * geometrically. Used for APK assets whose uncompressed size is not
+     * reliably known up front (AssetInputStream.available() is advisory only).
+     */
+    private fun readAllFromChannel(channel: java.nio.channels.ReadableByteChannel): ByteBuffer {
+        var capacity = 1 shl 20
+        var buffer = ByteBuffer.allocate(capacity).apply { order(ByteOrder.LITTLE_ENDIAN) }
+        while (true) {
+            val n = channel.read(buffer)
+            if (n < 0) break
+            if (buffer.remaining() == 0) {
+                require(buffer.position() < MAX_DICT_BYTES) {
+                    "Dictionary exceeds $MAX_DICT_BYTES bytes"
+                }
+                capacity = minOf(capacity * 2, MAX_DICT_BYTES)
+                val grown = ByteBuffer.allocate(capacity).apply { order(ByteOrder.LITTLE_ENDIAN) }
+                buffer.flip()
+                grown.put(buffer)
+                buffer = grown
+            }
+        }
+        buffer.flip()
+        return buffer
+    }
+
+    /**
+     * Validate the V2 header fields after magic+version checks.
+     * Returns false (and logs) when offsets point outside the buffer or the
+     * word count is implausible — corrupt files must fail gracefully instead
+     * of throwing BufferUnderflowException from deep inside the parse loop.
+     */
+    private fun validateV2Header(
+        buffer: ByteBuffer,
+        wordCount: Int,
+        canonicalOffset: Int,
+        normalizedOffset: Int,
+        accentMapOffset: Int
+    ): Boolean {
+        if (wordCount <= 0 || wordCount > 5_000_000) {
+            Log.e(TAG, "Implausible V2 word count: $wordCount")
+            return false
+        }
+        val limit = buffer.limit()
+        if (canonicalOffset < HEADER_SIZE_V2 || canonicalOffset >= limit ||
+            normalizedOffset < HEADER_SIZE_V2 || normalizedOffset > limit ||
+            accentMapOffset < HEADER_SIZE_V2 || accentMapOffset > limit
+        ) {
+            Log.e(TAG, "V2 header offsets out of range: canonical=$canonicalOffset " +
+                    "normalized=$normalizedOffset accentMap=$accentMapOffset limit=$limit")
+            return false
+        }
+        return true
+    }
+
+    /**
+     * Rank-cap plan for V2 dictionaries: computes which (rank, ordinal-within-rank)
+     * pairs should be materialized so at most [maxWords] words load, keeping the
+     * most common ranks first.
+     *
+     * CKDT stores only a uint8 rank per word, and real-world packs compress huge
+     * tail vocabularies into a handful of tied ranks (the 985k-word it-plus pack
+     * packs ~783k words into ranks 240-243). A pure rank cutoff would therefore
+     * fall far short of the budget or overshoot massively, and breaking ties by
+     * file order biases toward the alphabetically-first block (the canonical
+     * section is sorted). Within the cutoff rank we keep a deterministic,
+     * evenly-spread SYSTEMATIC SAMPLE: word with in-block ordinal j is kept iff
+     * floor(j*keep/total) > floor((j-1)*keep/total).
+     *
+     * Pass 1 scans only lengths (no string materialization), so it is cheap even
+     * for multi-megabyte sections.
+     */
+    private class RankCapPlan private constructor(
+        private val cutoffRank: Int,
+        private val keepInCutoffBlock: Int,
+        private val totalInCutoffBlock: Int
+    ) {
+        /** In-rank ordinal counter state; call [next] once per encountered word. */
+        private val seen = IntArray(RANKS)
+
+        fun keep(rank: Int): Boolean {
+            val ordinal = seen[rank]++
+            if (rank < cutoffRank) return true
+            if (rank > cutoffRank) return false
+            val prev = ordinal.toLong() * keepInCutoffBlock / totalInCutoffBlock
+            val cur = (ordinal + 1L) * keepInCutoffBlock / totalInCutoffBlock
+            return cur > prev
+        }
+
+        companion object {
+            private const val RANKS = 256
+
+            /**
+             * Build a plan from the canonical section at [canonicalOffset].
+             * Returns null (no capping needed) when total ≤ maxWords.
+             */
+            fun build(buffer: ByteBuffer, canonicalOffset: Int, wordCount: Int, maxWords: Int): RankCapPlan? {
+                if (maxWords <= 0 || wordCount <= maxWords) return null
+                val histogram = IntArray(RANKS)
+                buffer.position(canonicalOffset)
+                for (i in 0 until wordCount) {
+                    val len = buffer.short.toInt() and 0xFFFF
+                    buffer.position(buffer.position() + len) // skip word bytes
+                    histogram[buffer.get().toInt() and 0xFF]++ // rank byte
+                }
+                var cutoff = 0
+                var cumulative = 0
+                var keepInBlock = 0
+                var totalInBlock = 0
+                for (r in 0 until RANKS) {
+                    if (cumulative + histogram[r] > maxWords) {
+                        cutoff = r
+                        keepInBlock = maxWords - cumulative
+                        totalInBlock = histogram[r]
+                        break
+                    }
+                    cumulative += histogram[r]
+                    // Exactly maxWords reached without splitting a rank block.
+                    if (cumulative == maxWords && r < RANKS - 1) {
+                        cutoff = r + 1
+                        keepInBlock = 0
+                        totalInBlock = histogram[r + 1]
+                        break
+                    }
+                    if (r == RANKS - 1) {
+                        cutoff = RANKS // everything kept (cannot happen given guard above)
+                        keepInBlock = 0
+                        totalInBlock = 0
+                    }
+                }
+                if (keepInBlock <= 0 && cutoff < RANKS) {
+                    // Cutoff rank block contributes nothing; nothing beyond it is kept.
+                    return RankCapPlan(cutoff, 0, maxOf(totalInBlock, 1))
+                }
+                return RankCapPlan(cutoff, keepInBlock, maxOf(totalInBlock, 1))
+            }
+        }
+    }
+
+    /**
+     * Wrap a V2 body loader with heap-pressure protection: an OutOfMemoryError
+     * while materializing an oversized dictionary must degrade to a failed load
+     * (callers fall back / stay on the previous language) instead of killing the
+     * loader thread — Error is not caught by the Exception handlers upstream.
+     */
+    private inline fun <T> guardOom(tag: String, what: String, block: () -> T): T? {
+        return try {
+            block()
+        } catch (e: OutOfMemoryError) {
+            Log.e(tag, "Out of memory loading $what — dictionary too large for this device", e)
+            null
+        }
+    }
 
     /**
      * Load dictionary from binary format.
@@ -112,11 +310,7 @@ object BinaryDictionaryLoader {
                 val channel = Channels.newChannel(inputStream)
 
                 // Read entire file into byte buffer for fast access
-                val buffer = ByteBuffer.allocate(inputStream.available()).apply {
-                    order(ByteOrder.LITTLE_ENDIAN)
-                }
-                channel.read(buffer)
-                buffer.flip()
+                val buffer = readAllFromChannel(channel)
                 channel.close()
                 inputStream.close()
 
@@ -141,11 +335,9 @@ object BinaryDictionaryLoader {
                     return null
                 }
 
-                val dictionary = if (isV1) {
-                    loadDictionaryV1(buffer)
-                } else {
-                    loadDictionaryV2(buffer)
-                }
+                val dictionary = guardOom(TAG, filename) {
+                    if (isV1) loadDictionaryV1(buffer) else loadDictionaryV2(buffer)
+                } ?: return null
 
                 val loadTime = System.currentTimeMillis() - startTime
                 Log.i(TAG, String.format(
@@ -256,7 +448,8 @@ object BinaryDictionaryLoader {
         context: Context,
         filename: String,
         outDictionary: MutableMap<String, Int>,
-        outPrefixIndex: MutableMap<String, MutableSet<String>>
+        outPrefixIndex: MutableMap<String, MutableSet<String>>,
+        maxWords: Int = 0
     ): Boolean {
         // OPTIMIZATION v3 (perftodos3.md): Use android.os.Trace for system-level profiling
         android.os.Trace.beginSection("BinaryDictionaryLoader.loadDictionaryWithPrefixIndex")
@@ -268,11 +461,7 @@ object BinaryDictionaryLoader {
                 val channel = Channels.newChannel(inputStream)
 
                 // Read entire file into byte buffer for fast access
-                val buffer = ByteBuffer.allocate(inputStream.available()).apply {
-                    order(ByteOrder.LITTLE_ENDIAN)
-                }
-                channel.read(buffer)
-                buffer.flip()
+                val buffer = readAllFromChannel(channel)
                 channel.close()
                 inputStream.close()
 
@@ -300,12 +489,19 @@ object BinaryDictionaryLoader {
                 outDictionary.clear()
                 outPrefixIndex.clear()
 
-                if (isV1) {
-                    // V1: Load pre-built prefix index from file
-                    loadDictionaryWithPrefixIndexV1(buffer, outDictionary, outPrefixIndex)
-                } else {
-                    // V2: Load dictionary and build prefix index at runtime
-                    loadDictionaryWithPrefixIndexV2(buffer, outDictionary, outPrefixIndex)
+                val loaded = guardOom(TAG, filename) {
+                    if (isV1) {
+                        // V1: Load pre-built prefix index from file
+                        loadDictionaryWithPrefixIndexV1(buffer, outDictionary, outPrefixIndex)
+                    } else {
+                        // V2: Load dictionary and build prefix index at runtime
+                        loadDictionaryWithPrefixIndexV2(buffer, outDictionary, outPrefixIndex, maxWords)
+                    }
+                }
+                if (loaded == null) {
+                    outDictionary.clear()
+                    outPrefixIndex.clear()
+                    return false
                 }
 
                 val loadTime = System.currentTimeMillis() - startTime
@@ -331,12 +527,16 @@ object BinaryDictionaryLoader {
      * @param file Dictionary file from language pack
      * @param outDictionary Output map for word -> frequency
      * @param outPrefixIndex Output map for prefix -> words
+     * @param maxWords Rank-based cap on materialized words (0 = unlimited).
+     *   Oversized community packs (>900k words) OOM within the default app
+     *   heap; callers pass [DEFAULT_MAX_WORDS] to keep only the most common words.
      * @return true if loaded successfully
      */
     fun loadDictionaryWithPrefixIndexFromFile(
         file: java.io.File,
         outDictionary: MutableMap<String, Int>,
-        outPrefixIndex: MutableMap<String, MutableSet<String>>
+        outPrefixIndex: MutableMap<String, MutableSet<String>>,
+        maxWords: Int = 0
     ): Boolean {
         android.os.Trace.beginSection("BinaryDictionaryLoader.loadDictionaryWithPrefixIndexFromFile")
         try {
@@ -346,11 +546,7 @@ object BinaryDictionaryLoader {
                 val inputStream = java.io.FileInputStream(file)
                 val channel = Channels.newChannel(inputStream)
 
-                val buffer = ByteBuffer.allocate(file.length().toInt()).apply {
-                    order(ByteOrder.LITTLE_ENDIAN)
-                }
-                channel.read(buffer)
-                buffer.flip()
+                val buffer = readFully(channel, safeSize(file.length()))
                 channel.close()
                 inputStream.close()
 
@@ -377,10 +573,17 @@ object BinaryDictionaryLoader {
                 outDictionary.clear()
                 outPrefixIndex.clear()
 
-                if (isV1) {
-                    loadDictionaryWithPrefixIndexV1(buffer, outDictionary, outPrefixIndex)
-                } else {
-                    loadDictionaryWithPrefixIndexV2(buffer, outDictionary, outPrefixIndex)
+                val loaded = guardOom(TAG, file.name) {
+                    if (isV1) {
+                        loadDictionaryWithPrefixIndexV1(buffer, outDictionary, outPrefixIndex)
+                    } else {
+                        loadDictionaryWithPrefixIndexV2(buffer, outDictionary, outPrefixIndex, maxWords)
+                    }
+                }
+                if (loaded == null) {
+                    outDictionary.clear()
+                    outPrefixIndex.clear()
+                    return false
                 }
 
                 val loadTime = System.currentTimeMillis() - startTime
@@ -455,12 +658,15 @@ object BinaryDictionaryLoader {
      * Load V2 format dictionary and build prefix index at runtime.
      * V2 format doesn't include a pre-built prefix index, so we generate it.
      *
+     * @param maxWords Rank-based cap on materialized words (0 = unlimited);
+     *   see [RankCapPlan] for the keep-most-common semantics.
      * @since v1.1.91
      */
     private fun loadDictionaryWithPrefixIndexV2(
         buffer: ByteBuffer,
         outDictionary: MutableMap<String, Int>,
-        outPrefixIndex: MutableMap<String, MutableSet<String>>
+        outPrefixIndex: MutableMap<String, MutableSet<String>>,
+        maxWords: Int = 0
     ) {
         // Read V2 header (magic+version already consumed)
         val langBytes = ByteArray(4)
@@ -469,7 +675,15 @@ object BinaryDictionaryLoader {
 
         val wordCount = buffer.int
         val canonicalOffset = buffer.int
-        buffer.position(buffer.position() + 28) // Skip normalized/accent offsets + reserved
+        val normalizedOffset = buffer.int
+        val accentMapOffset = buffer.int
+        if (!validateV2Header(buffer, wordCount, canonicalOffset, normalizedOffset, accentMapOffset)) {
+            throw IOException("Corrupt V2 dictionary header for '$language'")
+        }
+        buffer.position(buffer.position() + 20) // Skip reserved
+
+        // Pre-compute which words to materialize (null = keep everything)
+        val capPlan = RankCapPlan.build(buffer, canonicalOffset, wordCount, maxWords)
 
         // Load canonical words with frequency ranks
         buffer.position(canonicalOffset)
@@ -478,8 +692,11 @@ object BinaryDictionaryLoader {
             val wordLen = buffer.short.toInt() and 0xFFFF
             val wordBytes = ByteArray(wordLen)
             buffer.get(wordBytes)
-            val word = String(wordBytes, Charsets.UTF_8)
             val rank = buffer.get().toInt() and 0xFF
+
+            if (capPlan != null && !capPlan.keep(rank)) continue
+
+            val word = String(wordBytes, Charsets.UTF_8)
 
             // Convert rank (0-255) to frequency
             // rank 0 -> freq 1000000 (most common)
@@ -495,7 +712,9 @@ object BinaryDictionaryLoader {
             }
         }
 
-        Log.d(TAG, "Loaded V2 dictionary for '$language': $wordCount words, built ${outPrefixIndex.size} prefix entries")
+        Log.d(TAG, "Loaded V2 dictionary for '$language': ${outDictionary.size} of $wordCount words" +
+                (if (capPlan != null) " (rank-capped to $maxWords)" else "") +
+                ", built ${outPrefixIndex.size} prefix entries")
     }
 
     /**
@@ -533,7 +752,8 @@ object BinaryDictionaryLoader {
     fun loadIntoNormalizedIndex(
         context: Context,
         filename: String,
-        outIndex: NormalizedPrefixIndex
+        outIndex: NormalizedPrefixIndex,
+        maxWords: Int = 0
     ): Boolean {
         android.os.Trace.beginSection("BinaryDictionaryLoader.loadIntoNormalizedIndex")
         try {
@@ -543,11 +763,7 @@ object BinaryDictionaryLoader {
                 val inputStream = context.assets.open(filename)
                 val channel = Channels.newChannel(inputStream)
 
-                val buffer = ByteBuffer.allocate(inputStream.available()).apply {
-                    order(ByteOrder.LITTLE_ENDIAN)
-                }
-                channel.read(buffer)
-                buffer.flip()
+                val buffer = readAllFromChannel(channel)
                 channel.close()
                 inputStream.close()
 
@@ -573,12 +789,18 @@ object BinaryDictionaryLoader {
 
                 outIndex.clear()
 
-                if (isV1) {
-                    // Load V1 format and convert to normalized index
-                    loadV1IntoNormalizedIndex(buffer, outIndex)
-                } else {
-                    // Load V2 format with native accent support
-                    loadV2IntoNormalizedIndex(buffer, outIndex)
+                val loaded = guardOom(TAG, filename) {
+                    if (isV1) {
+                        // Load V1 format and convert to normalized index
+                        loadV1IntoNormalizedIndex(buffer, outIndex)
+                    } else {
+                        // Load V2 format with native accent support
+                        loadV2IntoNormalizedIndex(buffer, outIndex, maxWords)
+                    }
+                }
+                if (loaded == null) {
+                    outIndex.clear()
+                    return false
                 }
 
                 val loadTime = System.currentTimeMillis() - startTime
@@ -601,12 +823,16 @@ object BinaryDictionaryLoader {
      *
      * @param file Binary dictionary file
      * @param outIndex NormalizedPrefixIndex to populate
+     * @param maxWords Rank-based cap on materialized words (0 = unlimited).
+     *   Oversized community packs (>900k words) OOM within the default app
+     *   heap; callers pass [DEFAULT_MAX_WORDS] to keep only the most common words.
      * @return true if loading succeeded, false otherwise
      */
     @JvmStatic
     fun loadIntoNormalizedIndexFromFile(
         file: java.io.File,
-        outIndex: NormalizedPrefixIndex
+        outIndex: NormalizedPrefixIndex,
+        maxWords: Int = 0
     ): Boolean {
         android.os.Trace.beginSection("BinaryDictionaryLoader.loadFromFile")
         try {
@@ -616,11 +842,7 @@ object BinaryDictionaryLoader {
                 val inputStream = java.io.FileInputStream(file)
                 val channel = Channels.newChannel(inputStream)
 
-                val buffer = ByteBuffer.allocate(file.length().toInt()).apply {
-                    order(ByteOrder.LITTLE_ENDIAN)
-                }
-                channel.read(buffer)
-                buffer.flip()
+                val buffer = readFully(channel, safeSize(file.length()))
                 channel.close()
                 inputStream.close()
 
@@ -638,7 +860,13 @@ object BinaryDictionaryLoader {
                 }
 
                 outIndex.clear()
-                loadV2IntoNormalizedIndex(buffer, outIndex)
+                val loaded = guardOom(TAG, file.name) {
+                    loadV2IntoNormalizedIndex(buffer, outIndex, maxWords)
+                }
+                if (loaded == null) {
+                    outIndex.clear()
+                    return false
+                }
 
                 val elapsed = System.currentTimeMillis() - startTime
                 Log.i(TAG, "Loaded ${outIndex.size()} entries from ${file.name} in ${elapsed}ms")
@@ -720,7 +948,11 @@ object BinaryDictionaryLoader {
      *     - Canonical count: uint8
      *     - Canonical indices: uint32[]
      */
-    private fun loadV2IntoNormalizedIndex(buffer: ByteBuffer, outIndex: NormalizedPrefixIndex) {
+    private fun loadV2IntoNormalizedIndex(
+        buffer: ByteBuffer,
+        outIndex: NormalizedPrefixIndex,
+        maxWords: Int = 0
+    ) {
         // Read V2 header (version already read by caller)
         val langBytes = ByteArray(4)
         buffer.get(langBytes)
@@ -730,6 +962,9 @@ object BinaryDictionaryLoader {
         val canonicalOffset = buffer.int
         val normalizedOffset = buffer.int
         val accentMapOffset = buffer.int
+        if (!validateV2Header(buffer, wordCount, canonicalOffset, normalizedOffset, accentMapOffset)) {
+            throw IOException("Corrupt V2 dictionary header for '$language'")
+        }
         buffer.position(buffer.position() + 20) // Skip reserved
 
         // Load canonical words with frequency ranks
@@ -748,6 +983,9 @@ object BinaryDictionaryLoader {
         // Load normalized words
         buffer.position(normalizedOffset)
         val normalizedCount = buffer.int
+        if (normalizedCount < 0 || normalizedCount > wordCount * 4 + 1024) {
+            throw IOException("Implausible normalized count $normalizedCount for '$language'")
+        }
         val normalizeds = Array(normalizedCount) { "" }
 
         for (i in 0 until normalizedCount) {
@@ -757,20 +995,32 @@ object BinaryDictionaryLoader {
             normalizeds[i] = String(wordBytes, Charsets.UTF_8)
         }
 
+        // Rank cap: canonical indices kept under the budget (null = keep everything)
+        val capPlan = RankCapPlan.build(buffer, canonicalOffset, wordCount, maxWords)
+        val keepCanonical = if (capPlan != null) {
+            BooleanArray(wordCount).also { keep ->
+                for (i in 0 until wordCount) {
+                    if (capPlan.keep(ranks[i])) keep[i] = true
+                }
+            }
+        } else null
+
         // Load accent map and populate index
         buffer.position(accentMapOffset)
         for (i in 0 until normalizedCount) {
             val canonicalCount = buffer.get().toInt() and 0xFF
             for (j in 0 until canonicalCount) {
                 val canonicalIdx = buffer.int
-                if (canonicalIdx < wordCount) {
+                if (canonicalIdx < wordCount && (keepCanonical == null || keepCanonical[canonicalIdx])) {
                     outIndex.addWord(canonicals[canonicalIdx], ranks[canonicalIdx])
                 }
             }
         }
 
         Log.d(TAG, "Loaded V2 dictionary: language=$language, " +
-                "$wordCount canonical words, $normalizedCount normalized forms")
+                "${outIndex.size()} of $wordCount canonical words" +
+                (if (capPlan != null) " (rank-capped to $maxWords)" else "") +
+                ", $normalizedCount normalized forms")
     }
 
     /**

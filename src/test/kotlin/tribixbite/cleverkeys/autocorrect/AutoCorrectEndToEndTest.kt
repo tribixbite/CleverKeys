@@ -406,8 +406,11 @@ class AutoCorrectEndToEndTest {
 
     @Test
     fun realWordGuard_realEnglishWordsAreReal() {
+        // Words must clear the 0.65-of-max-frequency "common" bar to count as
+        // real via the frequency path: the=1.0, about=0.805, well=0.75.
+        // ("hello" at 0.556 was a bad example — it is genuinely below the bar.)
         assertTrue(predictor.isCommonRealWord("well"))
-        assertTrue(predictor.isCommonRealWord("hello"))
+        assertTrue(predictor.isCommonRealWord("about"))
         assertTrue(predictor.isCommonRealWord("the"))
     }
 

@@ -16,7 +16,11 @@
   <!-- For Android 11+ (API 30+), use scoped storage via MediaStore or SAF (Storage Access Framework) -->
   <!-- No explicit permission needed for app-specific directories (getExternalFilesDir()) -->
 
-  <application android:label="@string/app_name" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/ic_launcher" android:hardwareAccelerated="true" android:supportsRtl="true">
+  <!-- largeHeap: oversized community language packs (900k+ words) need up to ~150MB
+       of Java heap for their in-memory indexes; the default per-app heap (often
+       192MB) is shared with the ONNX swipe engine. Loaders also rank-cap packs at
+       300k words, so this is headroom, not a license to load unbounded data. -->
+  <application android:label="@string/app_name" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/ic_launcher" android:hardwareAccelerated="true" android:supportsRtl="true" android:largeHeap="true">
     <!-- CleverKeys Neural Keyboard Service -->
     <!-- FIX: Removed applicationIdSuffix ".debug" from build.gradle to fix keyboard crash -->
     <service android:name="tribixbite.cleverkeys.CleverKeysService"

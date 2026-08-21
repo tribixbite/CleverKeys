@@ -22,6 +22,7 @@ class DebugLoggingManagerTest {
 
     private lateinit var mockContext: Context
     private lateinit var manager: DebugLoggingManager
+    private lateinit var testFilesDir: java.io.File
 
     private val testPackageName = "tribixbite.cleverkeys"
 
@@ -37,7 +38,9 @@ class DebugLoggingManagerTest {
         mockContext = mockk(relaxed = true)
         // DebugLoggingManager's constructor resolves context.filesDir (app-private log
         // path); a relaxed mock returns a File with null path -> NPE. Stub a real temp dir.
-        every { mockContext.filesDir } returns java.io.File(System.getProperty("java.io.tmpdir"), "dlm-test").apply { mkdirs() }
+        every { mockContext.filesDir } returns java.io.File(System.getProperty("java.io.tmpdir"), "dlm-test")
+            .apply { mkdirs() }
+            .also { testFilesDir = it }
         manager = DebugLoggingManager(mockContext, testPackageName)
     }
 
@@ -59,7 +62,9 @@ class DebugLoggingManagerTest {
     fun `getLogFilePath returns correct path`() {
         val path = manager.getLogFilePath()
         assertThat(path).contains("swipe_log.txt")
-        assertThat(path).startsWith("/data/")
+        // Must live under the stubbed filesDir. ("/data/" only holds on-device;
+        // this runner stubs filesDir to a host temp dir.)
+        assertThat(path).startsWith(testFilesDir.absolutePath)
     }
 
     // =========================================================================

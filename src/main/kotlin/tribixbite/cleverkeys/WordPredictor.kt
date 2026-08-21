@@ -856,12 +856,17 @@ class WordPredictor {
         // This fixes autocorrect for languages only available via language pack (e.g., Dutch)
         // Without this, WordPredictor's dictionary would be empty and autocorrect would
         // incorrectly "correct" valid neural predictions (issue #63)
+        //
+        // maxWords cap: oversized community packs (900k+ words) cost 220MB+ of heap and
+        // OOM-crash the keyboard; keep only the most common words from those packs.
+        // Every stock pack (≤98k words) loads fully unchanged.
         try {
             val packManager = LanguagePackManager.getInstance(context)
             val dictFile = packManager.getDictionaryPath(language)
             if (dictFile != null) {
                 loadedBinary = BinaryDictionaryLoader.loadDictionaryWithPrefixIndexFromFile(
-                    dictFile, dictionary.get(), prefixIndex.get()
+                    dictFile, dictionary.get(), prefixIndex.get(),
+                    BinaryDictionaryLoader.DEFAULT_MAX_WORDS
                 )
                 if (loadedBinary) {
                     Log.i(TAG, "Loaded dictionary from language pack: $language (${dictionary.get().size} words)")
@@ -877,7 +882,8 @@ class WordPredictor {
             // Binary format includes pre-built prefix index, eliminating runtime computation
             val binaryFilename = "dictionaries/${language}_enhanced.bin"
             loadedBinary = BinaryDictionaryLoader.loadDictionaryWithPrefixIndex(
-                context, binaryFilename, dictionary.get(), prefixIndex.get()
+                context, binaryFilename, dictionary.get(), prefixIndex.get(),
+                BinaryDictionaryLoader.DEFAULT_MAX_WORDS
             )
 
             if (loadedBinary) {
@@ -1102,11 +1108,16 @@ class WordPredictor {
             val packPath: java.io.File? = packManager.getDictionaryPath(language)
 
             val index = NormalizedPrefixIndex()
+            // Cap mirrors the primary path — oversized packs OOM otherwise
             val loaded = if (packPath != null) {
-                BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(packPath, index)
+                BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(
+                    packPath, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+                )
             } else {
                 val filename = "dictionaries/${language}_enhanced.bin"
-                BinaryDictionaryLoader.loadIntoNormalizedIndex(ctx, filename, index)
+                BinaryDictionaryLoader.loadIntoNormalizedIndex(
+                    ctx, filename, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+                )
             }
 
             if (loaded && index.size() > 0) {

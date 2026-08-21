@@ -287,7 +287,10 @@ class MainDictionarySource(
     ): Boolean {
         return try {
             val index = NormalizedPrefixIndex()
-            val loaded = BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(file, index)
+            // Cap mirrors prediction paths — oversized packs OOM and would flood the UI
+            val loaded = BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(
+                file, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+            )
             if (loaded) {
                 extractWordsFromIndex(index, words, disabled)
                 true
@@ -311,7 +314,10 @@ class MainDictionarySource(
     ): Boolean {
         return try {
             val index = NormalizedPrefixIndex()
-            val loaded = BinaryDictionaryLoader.loadIntoNormalizedIndex(context, filename, index)
+            // Cap mirrors prediction paths — oversized packs OOM and would flood the UI
+            val loaded = BinaryDictionaryLoader.loadIntoNormalizedIndex(
+                context, filename, index, BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+            )
             if (loaded) {
                 extractWordsFromIndex(index, words, disabled)
                 true

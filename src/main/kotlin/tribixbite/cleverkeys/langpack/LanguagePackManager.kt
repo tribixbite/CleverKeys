@@ -179,7 +179,8 @@ class LanguagePackManager(private val context: Context) {
     }
 
     /**
-     * Validate dictionary binary has correct magic number and version.
+     * Validate dictionary binary has correct magic number, version, and a
+     * plausible header (word count + section offsets within the file).
      */
     private fun validateDictionary(file: File): Boolean {
         if (!file.exists() || file.length() < 48) {
@@ -188,22 +189,35 @@ class LanguagePackManager(private val context: Context) {
 
         return try {
             file.inputStream().use { fis ->
-                val header = ByteArray(8)
-                if (fis.read(header) != 8) return false
+                val header = ByteArray(48)
+                if (fis.read(header) != 48) return false
+
+                fun leInt(offset: Int): Int =
+                    (header[offset].toInt() and 0xFF) or
+                    ((header[offset + 1].toInt() and 0xFF) shl 8) or
+                    ((header[offset + 2].toInt() and 0xFF) shl 16) or
+                    ((header[offset + 3].toInt() and 0xFF) shl 24)
 
                 // Check magic (little-endian)
-                val magic = (header[0].toInt() and 0xFF) or
-                           ((header[1].toInt() and 0xFF) shl 8) or
-                           ((header[2].toInt() and 0xFF) shl 16) or
-                           ((header[3].toInt() and 0xFF) shl 24)
+                val magic = leInt(0)
 
                 // Check version
-                val version = (header[4].toInt() and 0xFF) or
-                             ((header[5].toInt() and 0xFF) shl 8) or
-                             ((header[6].toInt() and 0xFF) shl 16) or
-                             ((header[7].toInt() and 0xFF) shl 24)
+                val version = leInt(4)
 
-                magic == DICT_MAGIC && version == 2
+                if (magic != DICT_MAGIC || version != 2) return false
+
+                // Sanity-check word count and section offsets so corrupt packs are
+                // rejected at import time instead of crashing the loader later.
+                val wordCount = leInt(12)
+                val canonicalOffset = leInt(16)
+                val normalizedOffset = leInt(20)
+                val accentMapOffset = leInt(24)
+                val fileSize = file.length()
+
+                wordCount in 1..5_000_000 &&
+                    canonicalOffset in 48 until fileSize &&
+                    normalizedOffset in 48..fileSize &&
+                    accentMapOffset in 48..fileSize
             }
         } catch (e: Exception) {
             Log.e(TAG, "Dictionary validation failed", e)

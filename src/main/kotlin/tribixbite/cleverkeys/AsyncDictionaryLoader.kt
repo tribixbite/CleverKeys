@@ -148,14 +148,40 @@ class AsyncDictionaryLoader {
             try {
                 val startTime = System.currentTimeMillis()
 
-                // Try binary format first (fast path)
-                val binaryFilename = "dictionaries/${language}_enhanced.bin"
                 val dictionary = mutableMapOf<String, Int>()
                 val prefixIndex = mutableMapOf<String, MutableSet<String>>()
 
-                val loadedBinary = BinaryDictionaryLoader.loadDictionaryWithPrefixIndex(
-                    context, binaryFilename, dictionary, prefixIndex
-                )
+                // Try installed language pack FIRST (mirrors WordPredictor.loadDictionary
+                // precedence), then bundled assets. Without this, an imported pack for a
+                // language that ALSO has a bundled asset (e.g. it-plus vs it_enhanced.bin)
+                // is silently ignored by the async path — the pack only ever loaded via
+                // the sync failure fallback.
+                var loadedBinary = false
+                try {
+                    val packManager =
+                        tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(context)
+                    val dictFile = packManager.getDictionaryPath(language)
+                    if (dictFile != null) {
+                        // Rank-capped: oversized community packs (900k+ words) OOM otherwise.
+                        loadedBinary = BinaryDictionaryLoader.loadDictionaryWithPrefixIndexFromFile(
+                            dictFile, dictionary, prefixIndex,
+                            BinaryDictionaryLoader.DEFAULT_MAX_WORDS
+                        )
+                        if (loadedBinary) {
+                            Log.i(TAG, "Loaded dictionary from language pack: $language (${dictionary.size} words)")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Language pack load failed for '$language', falling back to assets", e)
+                }
+
+                if (!loadedBinary) {
+                    // Try binary format from bundled assets (fast path)
+                    val binaryFilename = "dictionaries/${language}_enhanced.bin"
+                    loadedBinary = BinaryDictionaryLoader.loadDictionaryWithPrefixIndex(
+                        context, binaryFilename, dictionary, prefixIndex
+                    )
+                }
 
                 if (!loadedBinary) {
                     // Fall back to JSON format (slow path)
@@ -210,6 +236,14 @@ class AsyncDictionaryLoader {
 
                 // Notify success on main thread (maps already include custom words)
                 mainHandler.post { callback.onLoadComplete(dictionary, prefixIndex) }
+            } catch (e: OutOfMemoryError) {
+                // Error is NOT caught by catch(Exception) below — an oversized dictionary
+                // would otherwise kill this executor thread silently (dictionary never
+                // applied, no fallback). Degrade to onLoadFailed instead.
+                Log.e(TAG, "Out of memory loading dictionary: $language", e)
+                mainHandler.post {
+                    callback.onLoadFailed(language, RuntimeException("Dictionary too large for device memory", e))
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Dictionary loading failed: $language", e)
                 // Notify failure on main thread

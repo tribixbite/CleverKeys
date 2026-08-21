@@ -1477,6 +1477,24 @@ class SuggestionHandler(
     }
 
     /**
+     * The app emptied the editor while the IME stayed attached (message sent,
+     * draft cleared) — detected by the tracker during cursor sync, which resets
+     * its own buffers and flags this hook. Session-scoped state ABOVE the
+     * tracker must reset in step: the rolling committed-word window that feeds
+     * language detection and cross-word bigram learning, the next-word bar, and
+     * modal prompt state. Without this, the previous message's last word
+     * (often a tapped suggestion) leaks into the next message's predictions.
+     */
+    fun handleEditorClearedExternally() {
+        predictionCoordinator.getWordPredictor()?.clearContext()
+        nextWordSuggestionsActive = false
+        specialPromptActive = false
+        predictionTasks.cancelCurrent()
+        suggestionBar?.clearSuggestions()
+        vlog { "EDITOR CLEARED EXTERNALLY: session context reset" }
+    }
+
+    /**
      * Update context with a completed word.
      *
      * NOTE: This is a legacy helper method. New code should use

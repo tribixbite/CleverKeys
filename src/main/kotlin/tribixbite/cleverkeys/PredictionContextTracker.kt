@@ -381,6 +381,22 @@ class PredictionContextTracker {
     }
 
     /**
+     * Set by [synchronizeWithCursor] when a sync discovered the editor was
+     * externally emptied (message sent / draft cleared) while session state
+     * existed — i.e., a real buffer reset happened, not just an empty new field.
+     * Consumed once by InputCoordinator so the layers above this tracker
+     * (predictor rolling window, suggestion bar, modal flags) reset in step.
+     */
+    @Volatile
+    private var emptyEditorResetPending = false
+
+    fun consumeEmptyEditorReset(): Boolean {
+        val pending = emptyEditorResetPending
+        emptyEditorResetPending = false
+        return pending
+    }
+
+    /**
      * Deletes the last character from the current word.
      * Used when user taps backspace during typing.
      * Does nothing if current word is empty.
@@ -504,6 +520,26 @@ class PredictionContextTracker {
 
         val beforeText = ic.getTextBeforeCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
         val afterText = ic.getTextAfterCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
+
+        // External editor clear (e.g., a messaging app's SEND button emptied the
+        // compose box while the IME stayed attached). Every session buffer below
+        // refers to text that no longer exists — if we keep it, the previous
+        // message's last word leaks into the next message's predictions, swipe
+        // decoding and learned bigrams ("dirty message buffer"). Reset the whole
+        // session here; InputCoordinator consumes the flag to reset the layers
+        // above this tracker (predictor window, suggestion bar, modal flags).
+        // A cursor merely PARKED at position 0 has afterText non-empty → no reset.
+        if (beforeText.isEmpty() && afterText.isEmpty()) {
+            val hadSessionState = contextWords.isNotEmpty() ||
+                getCurrentWordLength() > 0 ||
+                lastCommitSource != PredictionSource.UNKNOWN ||
+                !lastAutoInsertedWord.isNullOrEmpty()
+            clearAll()
+            if (hadSessionState) {
+                emptyEditorResetPending = true
+            }
+            return
+        }
 
         // Check if we're in CJK text based on surrounding chars
         if (containsCJKCharacters(beforeText) || containsCJKCharacters(afterText)) {

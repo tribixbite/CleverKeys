@@ -241,6 +241,13 @@ class InputCoordinator(
         pendingSyncRunnable = Runnable {
             contextTracker.synchronizeWithCursor(ic, language, editorInfo)
 
+            // Editor was externally emptied (e.g., messaging SEND) — the tracker
+            // already reset itself; reset the session layers above it too so no
+            // stale word/bigram state leaks into the next message.
+            if (contextTracker.consumeEmptyEditorReset()) {
+                cursorSyncDelegate?.handleEditorClearedExternally()
+            }
+
             // Trigger predictions for the synced word
             // v1.2.7 FIX: Use PREFIX ONLY for prediction lookup, not fullWord
             // When cursor is at "per|fect", we want "per" matches (person, perhaps), not "perfect" matches
