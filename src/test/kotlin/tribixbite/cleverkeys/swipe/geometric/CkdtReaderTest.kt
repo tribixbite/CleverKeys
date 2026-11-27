@@ -33,7 +33,9 @@ class CkdtReaderTest {
 
     @Test
     fun oversizedCountIsRejectedBeforeWordArrayAllocation() {
-        for (count in intArrayOf(100_001, 1_000_000, Int.MAX_VALUE, -1)) {
+        for (count in intArrayOf(
+            CkdtDictionaryReader.MAX_WORD_COUNT + 1, 1_000_000, Int.MAX_VALUE, -1
+        )) {
             val bytes = ByteArray(48)
             java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
                 .putInt(0, 0x54444B43).putInt(4, 2).putInt(12, count).putInt(16, 48)

@@ -31,9 +31,10 @@
   <!-- For Android 11+ (API 30+), use scoped storage via MediaStore or SAF (Storage Access Framework) -->
   <!-- No explicit permission needed for app-specific directories (getExternalFilesDir()) -->
 
-  <!-- largeHeap: the fork's oversized Italian pack (it-plus, ~985k words) needs more
+  <!-- largeHeap: the fork's Italian Plus pack (300k words, 7.8 MiB dictionary) needs more
        Java heap for its in-memory indexes than the default per-app heap provides. The
-       loaders still rank-cap imported packs, so this is headroom, not unbounded loading. -->
+       pack is rebuilt to the 300k cap by scripts/slice_langpack.py and stays inside the
+       16 MiB member bound, so this is headroom, not unbounded loading. -->
   <application android:label="@string/app_name" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/ic_launcher" android:hardwareAccelerated="true" android:supportsRtl="true" android:largeHeap="true">
     <!-- CleverKeys Keyboard Service -->
     <!-- FIX: Removed applicationIdSuffix ".debug" from build.gradle to fix keyboard crash -->

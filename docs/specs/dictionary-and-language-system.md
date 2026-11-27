@@ -24,10 +24,13 @@ the shipped registry must also approve their hash before ONNX loading.
 
 ### Import and loader bounds (GH #184)
 
-- Maximum canonical dictionary count: **100,000**, read from the binary header,
-  never trusted from manifest metadata. Larger packs are refused with a localized
-  message; no vocabulary is silently truncated. The bundled English dictionary has
-  98,140 entries and published packs normally have 50,000.
+- Maximum canonical dictionary count: **300,000** (Italian fork; upstream is
+  100,000), read from the binary header, never trusted from manifest metadata.
+  Larger packs are refused with a localized message; no vocabulary is silently
+  truncated. The bundled English dictionary has 98,140 entries and published
+  packs normally have 40,000–50,000. The fork's Italian Plus pack is rebuilt to
+  exactly this cap by `scripts/slice_langpack.py`; the 16 MiB byte cap below is
+  unchanged, so GH #184's bounded-input guarantee still holds.
 - Maximum decompressed dictionary/other member: **16 MiB**. Model: **8 MiB**.
   Manifest and NOTICE: **64 KiB** each. Entire archive: **64 MiB**, at most **64 entries**.
 - Extraction streams bounded chunks, rejects traversal and duplicate flattened basenames,

@@ -417,6 +417,73 @@ class WordPredictor : Predictor {
     @Volatile private var cachedMaxFreq: Int = 0
     @Volatile private var cachedMaxFreqForSize: Int = -1
 
+    /**
+     * Length → first character → words index for the autocorrect sweep (fork optimization,
+     * 2026-08-30; ported onto upstream's rewrite). `gatedCandidates` only visits the length
+     * band allowed by `autocorrect_max_length_diff`, so a 300k-word Italian pack no longer
+     * pays a full-dictionary scan per correction: the same candidate set is scored, but the
+     * unrelated lengths are never visited.
+     *
+     * Invalidation is explicit at every dictionary mutation site AND guarded by the map's
+     * identity + size, because a replaced map of the same size must not serve the old index.
+     * The map is held weakly (same reason as [halfSpaceVariants]) so a retired service cannot
+     * pin an old dictionary through this cache.
+     */
+    @Volatile private var autocorrectBuckets: Map<Int, Map<Char, List<String>>>? = null
+    @Volatile private var autocorrectBucketsDict: java.lang.ref.WeakReference<Map<String, Int>>? = null
+    @Volatile private var autocorrectBucketsSize: Int = -1
+    @Volatile private var autocorrectBucketsGeneration: Long = 0L
+    private var autocorrectBucketsLock: Any? = Any()
+
+    private fun invalidateAutocorrectBuckets() {
+        autocorrectBucketsGeneration++
+        autocorrectBuckets = null
+        autocorrectBucketsDict = null
+        autocorrectBucketsSize = -1
+    }
+
+    /**
+     * The sweep index for [dict], rebuilt lazily after an invalidation or a map swap.
+     * Returns null for an Objenesis-built test instance whose field initializers never ran;
+     * callers then fall back to the legacy full-dictionary walk.
+     */
+    private fun autocorrectBucketsFor(dict: Map<String, Int>): Map<Int, Map<Char, List<String>>>? {
+        val generation = autocorrectBucketsGeneration
+        val cached = autocorrectBuckets
+        if (cached != null &&
+            autocorrectBucketsGeneration == generation &&
+            autocorrectBucketsDict?.get() === dict &&
+            autocorrectBucketsSize == dict.size
+        ) return cached
+
+        val lock = autocorrectBucketsLock ?: return null
+        synchronized(lock) {
+            val lockedGeneration = autocorrectBucketsGeneration
+            autocorrectBuckets?.let { current ->
+                if (autocorrectBucketsGeneration == lockedGeneration &&
+                    autocorrectBucketsDict?.get() === dict &&
+                    autocorrectBucketsSize == dict.size
+                ) {
+                    return current
+                }
+            }
+            val byLength = HashMap<Int, MutableMap<Char, MutableList<String>>>()
+            for (word in dict.keys) {
+                if (word.isEmpty()) continue
+                byLength.getOrPut(word.length) { LinkedHashMap() }
+                    .getOrPut(word[0]) { ArrayList() }
+                    .add(word)
+            }
+            // A dictionary mutation during the build retires this generation. Do not publish
+            // the stale index: the next sweep rebuilds from the new word set.
+            if (lockedGeneration != autocorrectBucketsGeneration) return null
+            autocorrectBuckets = byLength
+            autocorrectBucketsDict = java.lang.ref.WeakReference(dict)
+            autocorrectBucketsSize = dict.size
+            return byLength
+        }
+    }
+
     // Persian half-space spellings of the CURRENT dictionary (decision (d), 2026-10-23), rebuilt
     // when the dictionary map or its size changes — see [halfSpaceVariantsFor]. Nullable so an
     // Objenesis-built test instance starts empty. The map is only an identity key, held WEAKLY
@@ -757,6 +824,7 @@ class WordPredictor : Predictor {
         fuzzyAlphabetIndexSize = -1
         cachedMaxFreqForSize = -1
         cachedStrongExactForSize = -1
+        invalidateAutocorrectBuckets()
     }
 
     /**
@@ -827,6 +895,10 @@ class WordPredictor : Predictor {
         }
 
         if (hasChanges) {
+            // The sweep visited the old word set; a custom-word add/remove must be visible
+            // immediately even when the net size is unchanged (the identity/size guard alone
+            // cannot tell an in-place edit from the same map).
+            invalidateAutocorrectBuckets()
             Log.i(TAG, "Incremental dictionary update: +${addedOrModified.size} words, -${removed.size} words")
         }
     }
@@ -950,6 +1022,7 @@ class WordPredictor : Predictor {
             // NOTE: Full rebuild needed here because we don't track which words were removed
             // Future optimization: track previous custom words to compute diff (added/removed)
             buildPrefixIndex()
+            invalidateAutocorrectBuckets()
             lastReloadTime = System.currentTimeMillis()
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                 Log.d(TAG, "Reloaded ${customWords.size} custom/user words for '$language' + rebuilt prefix index")
@@ -2050,6 +2123,7 @@ class WordPredictor : Predictor {
         asyncLoader.cancel()
         dictionary.get().clear()
         prefixIndex.get().clear()
+        invalidateAutocorrectBuckets()
         // C-9 (2026-09-06 audit): the per-word user state describes the OUTGOING
         // dictionary. Without these clears, language A's proper-noun casing kept
         // rewriting language B's predictions (en "LaTeX" restyling fr "latex"), and
@@ -2258,6 +2332,7 @@ class WordPredictor : Predictor {
                 this@WordPredictor.dictionary.set(dictionary as MutableMap<String, Int>)
                 @Suppress("UNCHECKED_CAST")
                 this@WordPredictor.prefixIndex.set(prefixIndex as MutableMap<String, MutableSet<String>>)
+                invalidateAutocorrectBuckets()
 
                 customAndUserWords = loadedCustomWords
                 primarySwissSpelling = loadedSwissSpelling
@@ -4261,7 +4336,47 @@ class WordPredictor : Predictor {
         //    word length, no DP) and is the right model when the candidate
         //    aligns with the typed word index-by-index. Levenshtein handles
         //    the harder case where one is a one-off insertion or deletion.
-        for ((dictWord, candidateFrequency) in dict) {
+        //
+        //    PERFORMANCE (fork, 2026-08-30): the sweep only visits the length
+        //    band `autocorrect_max_length_diff` permits, using the lazy
+        //    length → first-char index [autocorrectBucketsFor]. When a prefix is
+        //    configured, only that first-char group is walked. The scored
+        //    candidate set is unchanged (same words, same lengthDiff, same
+        //    prefix check); only the unrelated lengths/groups are skipped. A
+        //    null index (Objenesis test instance) falls back to the full walk.
+        val buckets = autocorrectBucketsFor(dict)
+        val bandMin = (wordLength - maxLengthDiff).coerceAtLeast(1)
+        val bandMax = wordLength + maxLengthDiff
+        val candidateWords: Sequence<Pair<String, Int>> = if (buckets != null) {
+            sequence<Pair<String, Int>> {
+                var length = bandMin
+                while (length <= bandMax) {
+                    val byChar = buckets[length]
+                    if (byChar != null) {
+                        if (prefix != null) {
+                            val group = byChar[prefix[0]]
+                            if (group != null) {
+                                for (word in group) {
+                                    val frequency = dict[word]
+                                    if (frequency != null) yield(word to frequency)
+                                }
+                            }
+                        } else {
+                            for (group in byChar.values) {
+                                for (word in group) {
+                                    val frequency = dict[word]
+                                    if (frequency != null) yield(word to frequency)
+                                }
+                            }
+                        }
+                    }
+                    length++
+                }
+            }
+        } else {
+            dict.entries.asSequence().map { it.key to it.value }
+        }
+        for ((dictWord, candidateFrequency) in candidateWords) {
             val lengthDiff = kotlin.math.abs(dictWord.length - wordLength)
             if (lengthDiff > maxLengthDiff) continue
 
