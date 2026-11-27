@@ -252,3 +252,6 @@ src/androidTest/assets/voicepack/
 
 # Local Android SDK cache (was accidentally committed on the Italian fork)
 .android/
+
+# Local agent skills/configuration (not part of the app)
+.opencode/
