@@ -255,3 +255,6 @@ src/androidTest/assets/voicepack/
 
 # Local agent skills/configuration (not part of the app)
 .opencode/
+
+# Locally built installable APKs (binary build artifacts, never committed)
+/apk-output/
