@@ -6,7 +6,7 @@ The Italian fork ships an oversized community pack (`langpack-it-plus.zip`,
 words / 16 MiB (GH #184: a 1M-word pack OOMed the keyboard). Raising the
 loader bounds globally would reintroduce that crash; instead this script
 rebuilds the pack at the fork's own 300k-word cap, preserving the most
-common ranks and samplng within a tied rank block exactly like
+common ranks and sampling within a tied rank block exactly like
 `BinaryDictionaryLoader.RankCapPlan` used to do on device.
 
 The output is a normal CKDT V2 dictionary plus the pack's optional members.
@@ -22,7 +22,8 @@ Usage:
   python3 scripts/slice_langpack.py \
       scripts/dictionaries/langpack-it-plus.zip \
       scripts/dictionaries/langpack-it-plus.zip \
-      --limit 300000 --version 2
+      --limit 300000 --version 2 \
+      --attribution-from scripts/dictionaries/langpack-it.zip
 """
 
 import argparse
