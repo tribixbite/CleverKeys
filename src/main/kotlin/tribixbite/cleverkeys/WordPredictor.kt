@@ -448,6 +448,9 @@ class WordPredictor : Predictor {
      * callers then fall back to the legacy full-dictionary walk.
      */
     private fun autocorrectBucketsFor(dict: Map<String, Int>): Map<Int, Map<Char, List<String>>>? {
+        // Same terminal-state rule as the other lazy caches: a retired service answers but
+        // must not rebuild a 300k-word index it can never use again.
+        if (closed) return null
         val generation = autocorrectBucketsGeneration
         val cached = autocorrectBuckets
         if (cached != null &&
