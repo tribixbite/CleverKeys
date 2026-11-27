@@ -227,7 +227,9 @@ def main():
 
         drop = set(DEFAULT_DROP) | set(args.drop_member)
         drop -= set(args.keep_member)
-        if "NOTICE.txt" in source_names:
+        if notice is not None and "NOTICE.txt" in source_names:
+            # Replacing the reference notice with the sliced pack's own; without a
+            # replacement the source pack's existing NOTICE must travel unchanged.
             drop.add("NOTICE.txt")
 
         with zipfile.ZipFile(args.output, "w", zipfile.ZIP_DEFLATED) as out:
