@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.util.LruCache
 import android.view.KeyEvent
 import java.util.TreeMap
+import tribixbite.cleverkeys.prefs.ExtraKeysPreference
 
 object LayoutModifier {
     private lateinit var globalConfig: Config
@@ -11,7 +12,38 @@ object LayoutModifier {
     private lateinit var number_row_no_symbols: KeyboardData.Row
     private lateinit var number_row_symbols: KeyboardData.Row
     private lateinit var num_pad: KeyboardData
-    private val layoutCache = LruCache<String, KeyboardData>(10)
+    // Lazy so loading the object off-device (mock-tier JVM tests exercising the pure
+    // predicates below) does not hit the android.jar LruCache stub constructor.
+    private val layoutCache by lazy { LruCache<LayoutCacheKey, KeyboardData>(10) }
+
+    /**
+     * Everything [modify_layout] reads that can change while [Config.version] stays the same.
+     *
+     * [Config.version] covers preference refreshes, but three writers bypass it on purpose
+     * (they run per field or per subtype, and a version bump would also drop the view's
+     * render and theme caches): `CleverKeysService.refresh_action_label` sets [actionLabel]
+     * and [swapEnterActionKey] at every field start, and `SubtypeManager.refreshSubtype` sets
+     * [offerVoiceTyping] and the subtype's extra keys. A key without them served the first
+     * field's Enter key to every later field (Saga 2026-10-20: "Go" in a Send textarea, and the
+     * #139 newline switch never took effect).
+     */
+    private data class LayoutCacheKey(
+        // Audit H-5: the layout's IDENTITY, not just its nullable `name` — two enabled layouts
+        // can share a name (two unnamed custom layouts both keyed "", and the new-custom-layout
+        // dialog is seeded with latn_qwerty_us.xml, which ships name="QWERTY (US)" —
+        // duplicating the stock layout's name). Identity is stable per config epoch
+        // (Config.layouts holds the instances), so re-modifying the same board still hits.
+        val layoutIdentity: Int,
+        val layoutName: String?,
+        val configVersion: Int,
+        // So the switch keys update when layouts are added or removed.
+        val layoutCount: Int,
+        val actionLabel: String?,
+        val swapEnterActionKey: Boolean,
+        val offerVoiceTyping: Boolean,
+        // A fresh ExtraKeys per subtype refresh, so identity is enough.
+        val subtypeExtraKeysIdentity: Int,
+    )
 
     /**
      * Update the layout according to the configuration.
@@ -24,8 +56,16 @@ object LayoutModifier {
      */
     @JvmStatic
     fun modify_layout(kw: KeyboardData): KeyboardData {
-        // Include layout count in cache key so switch keys update when layouts added/removed
-        val cacheKey = "${kw.name ?: ""}_${globalConfig.version}_${globalConfig.layouts.size}"
+        val cacheKey = LayoutCacheKey(
+            layoutIdentity = System.identityHashCode(kw),
+            layoutName = kw.name,
+            configVersion = globalConfig.version,
+            layoutCount = globalConfig.layouts.size,
+            actionLabel = globalConfig.actionLabel,
+            swapEnterActionKey = globalConfig.swapEnterActionKey,
+            offerVoiceTyping = globalConfig.shouldOfferVoiceTyping,
+            subtypeExtraKeysIdentity = System.identityHashCode(globalConfig.extra_keys_subtype),
+        )
         layoutCache.get(cacheKey)?.let { return it }
 
         // Extra keys are removed from the set as they are encountered during the
@@ -37,6 +77,9 @@ object LayoutModifier {
         extra_keys[KeyValue.getKeyByName("config")] = KeyboardData.PreferredPos.ANYWHERE
         extra_keys.putAll(globalConfig.extra_keys_param)
         extra_keys.putAll(globalConfig.extra_keys_custom)
+        // #169: with one layout the switch keys are no-ops; keep them out of the extra-keys
+        // map so the default-ON checkboxes don't re-add what modify_key strips below.
+        ExtraKeysPreference.dropLayoutSwitchKeys(extra_keys, globalConfig.layouts.size)
 
         // Number row and numpads are added after the modification pass to allow
         // removing the number keys from the main layout.
@@ -103,19 +146,77 @@ object LayoutModifier {
     }
 
     /**
+     * KeyValues that HAVE an Extra Keys checkbox — the population [paneLocKeyStripped]
+     * may strip on the numpad-family panes. Built once from the same registry the
+     * checkboxes render from, so the two can never disagree about which keys are governed.
+     */
+    private val extraKeysCheckboxKeys: Set<KeyValue> by lazy {
+        ExtraKeysPreference.EXTRA_KEYS.mapNotNullTo(HashSet()) { name ->
+            try { KeyValue.getKeyByName(name) } catch (_: Exception) { null }
+        }
+    }
+
+    /**
+     * #77: whether a `loc` key on a numpad-family pane (numeric, greekmath, side numpad)
+     * is stripped. The numeric pane baked `switch_greekmath` in non-`loc` and
+     * [modify_numpad] never honoured `loc` at all, so the Greek/Math toggle was
+     * unconditionally present — unremovable from a custom layout (the pane is a shipped
+     * layout), untouched by `locale_extra_keys="false"`, and deaf to the Extra Keys
+     * checkbox the v1.2.8 release note claimed governed it.
+     *
+     * Rule: a `loc` pane key is stripped iff it is CHECKBOX-GOVERNED (has an Extra Keys
+     * entry) and not present in the enabled extra-keys maps — the same predicate
+     * `modify_layout` applies to text layouts and `KeyModifier.applyFnEvent` applies to
+     * the Fn rewrite. Ungoverned `loc` pane keys (a hypothetical `loc ctrl`, say — no
+     * checkbox exists for ctrl; every `loc` key the shipped panes carry today IS
+     * governed) keep the legacy always-shown behaviour, because stripping one would
+     * leave the user no way to re-enable it.
+     *
+     * Deliberately takes the maps as parameters (not [globalConfig]) so the predicate is
+     * testable in pure JVM without standing up a Config.
+     */
+    internal fun paneLocKeyStripped(
+        key: KeyValue,
+        localized: Boolean,
+        extraKeysParam: Map<KeyValue, *>,
+        extraKeysCustom: Map<KeyValue, *>,
+    ): Boolean =
+        localized && extraKeysCheckboxKeys.contains(key) &&
+            !extraKeysParam.containsKey(key) && !extraKeysCustom.containsKey(key)
+
+    /**
      * Handle the numpad layout. The [main_kw] is used to adapt the numpad to
      * the main layout's script.
      */
     @JvmStatic
-    fun modify_numpad(kw: KeyboardData, main_kw: KeyboardData): KeyboardData {
+    fun modify_numpad(kw: KeyboardData, main_kw: KeyboardData): KeyboardData = modifyPane(kw, main_kw, invertDigits = true)
+
+    /**
+     * Modify a layout's own symbol pane (`switch_symbols`, e.g. Samsung-style's pages) like the
+     * number pane — digits in the layout's script, `loc` keys, the action key — but never with
+     * the numpad's digit inversion: a symbol page's digits are a ROW, not a keypad.
+     */
+    @JvmStatic
+    fun modify_symbols(kw: KeyboardData, main_kw: KeyboardData): KeyboardData = modifyPane(kw, main_kw, invertDigits = false)
+
+    private fun modifyPane(kw: KeyboardData, main_kw: KeyboardData, invertDigits: Boolean): KeyboardData {
         val map_digit = KeyModifier.modify_numpad_script(main_kw.numpad_script)
         return kw.mapKeys(object : KeyboardData.MapKeyValues() {
             override fun apply(key: KeyValue, localized: Boolean): KeyValue? {
+                // #77: before the kind dispatch — the Char branch returns early and must
+                // not shadow the strip for localized char keys.
+                if (paneLocKeyStripped(
+                        key, localized,
+                        globalConfig.extra_keys_param, globalConfig.extra_keys_custom,
+                    )
+                ) {
+                    return null
+                }
                 when (key.getKind()) {
                     KeyValue.Kind.Char -> {
                         val prev_c = key.getChar()
                         var c = prev_c
-                        if (globalConfig.inverse_numpad) {
+                        if (invertDigits && globalConfig.inverse_numpad) {
                             c = inverse_numpad_char(c)
                         }
                         if (map_digit != -1) {
@@ -137,14 +238,13 @@ object LayoutModifier {
     }
 
     /**
-     * Modify the pin entry layout. [main_kw] is used to map the digits into the
-     * same script.
+     * Modify the pin entry layout (the phone pad) like the number pane: digits in [main_kw]'s
+     * script and the action key with the editor's label, swapped with Enter where the field asks
+     * for it. Never with the numpad's digit inversion: a phone pad runs 1-2-3 from the top. It
+     * used to map the digits only, so its action key read "Action" in every field (2026-11-24).
      */
     @JvmStatic
-    fun modify_pinentry(kw: KeyboardData, main_kw: KeyboardData): KeyboardData {
-        val m = numpad_script_map(main_kw.numpad_script)
-        return if (m == null) kw else kw.mapKeys(m)
-    }
+    fun modify_pinentry(kw: KeyboardData, main_kw: KeyboardData): KeyboardData = modifyPane(kw, main_kw, invertDigits = false)
 
     /** Modify the number row according to [main_kw]'s script. */
     private fun modify_number_row(row: KeyboardData.Row, main_kw: KeyboardData): KeyboardData.Row {

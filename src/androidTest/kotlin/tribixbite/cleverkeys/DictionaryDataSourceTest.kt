@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import org.junit.Assert.*
 import org.junit.After
 import org.junit.Before
@@ -28,26 +30,29 @@ class DictionaryDataSourceTest {
     private lateinit var context: Context
     private lateinit var prefs: SharedPreferences
 
-    // Track words we disable during tests for cleanup
-    private val testDisabledWords = mutableListOf<String>()
+    // Restore the exact prior state, including an absent key, across orchestrator processes.
+    private var originalDisabledWords: Set<String>? = null
 
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+        originalDisabledWords = prefs.getStringSet(LanguagePreferenceKeys.disabledWordsKey("en"), null)?.toSet()
         // Invalidate shared cache before each test so we get clean state
         MainDictionarySource.invalidateCache()
     }
 
     @After
     fun cleanup() {
-        // Remove any disabled words added during tests
-        if (testDisabledWords.isNotEmpty()) {
-            val key = LanguagePreferenceKeys.disabledWordsKey("en")
-            val disabled = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
-            disabled.removeAll(testDisabledWords.toSet())
-            prefs.edit().putStringSet(key, disabled).apply()
-        }
+        // Orchestrator kills this process after the test. apply() can lose the
+        // restoration and leave "because" disabled for later autocorrect tests.
+        val key = LanguagePreferenceKeys.disabledWordsKey("en")
+        val editor = prefs.edit()
+        val original = originalDisabledWords
+        if (original == null) editor.remove(key) else editor.putStringSet(key, original)
+        @Suppress("ApplySharedPref")
+        val restored = editor.commit()
+        assertTrue("Original disabled-word state must reach disk before process exit", restored)
         // Invalidate shared cache so other tests start clean
         MainDictionarySource.invalidateCache()
     }
@@ -157,7 +162,6 @@ class DictionaryDataSourceTest {
 
             // Toggle off
             source.toggleWord(wordText, false)
-            testDisabledWords.add(wordText.lowercase())
 
             // Verify in-place update
             val afterToggle = source.getAllWords()
@@ -244,6 +248,46 @@ class DictionaryDataSourceTest {
         )
     }
 
+    /**
+     * 2026-11-18 OOM: each language tab parsed its dictionary in parallel, and tabs for the same
+     * language each parsed their own copy. Loads now take turns; a tab that waited for the same
+     * language gets the cached list — one parse, one list.
+     */
+    @Test
+    fun concurrentLoadsOfOneLanguageParseItOnce() {
+        val disabledSource = DisabledDictionarySource(prefs, "en")
+        val lists = kotlinx.coroutines.runBlocking {
+            (1..4).map {
+                async(kotlinx.coroutines.Dispatchers.IO) { MainDictionarySource(context, disabledSource, "en").getAllWords() }
+            }.awaitAll()
+        }
+        assertTrue("a dictionary loaded", lists.first().isNotEmpty())
+        for (list in lists) assertSame("one parse shared by every concurrent tab", lists.first(), list)
+    }
+
+    /**
+     * The Dictionary Manager reads the dictionary through a canonical-only index and a direct
+     * lookup per word (2026-11-18); each listed word must still be the index's best accented
+     * form with its rank's frequency, exactly as the full prefix index reports it.
+     */
+    @Test
+    fun theListedWordsMatchTheFullIndex() {
+        // French: accented canonical forms are the case the lookup has to get right.
+        val language = "fr"
+        val full = NormalizedPrefixIndex()
+        assertTrue(BinaryDictionaryLoader.loadIntoNormalizedIndex(context, "dictionaries/fr_enhanced.bin", full))
+        MainDictionarySource.invalidateCache(language)
+        val listed = kotlinx.coroutines.runBlocking {
+            MainDictionarySource(context, DisabledDictionarySource(prefs, language), language).getAllWords()
+        }
+        assertEquals(full.normalizedCount(), listed.size)
+        val expected = full.getAllNormalizedWords().map { normalized ->
+            val best = full.getWordsWithPrefix(normalized).first { it.normalized == normalized }
+            best.bestCanonical to (10000 - best.bestFrequencyRank * 39).coerceIn(1, 10000)
+        }.toSet()
+        assertEquals(expected, listed.map { it.word to it.frequency }.toSet())
+    }
+
     @Test
     fun sharedCacheReflectsToggleFromOtherInstance() {
         val disabledSource = DisabledDictionarySource(prefs, "en")
@@ -255,7 +299,6 @@ class DictionaryDataSourceTest {
             val target = words.first { it.enabled && it.word.length >= 4 }
 
             source1.toggleWord(target.word, false)
-            testDisabledWords.add(target.word.lowercase())
 
             // Second instance should see the toggle (shared cache objects)
             val source2 = MainDictionarySource(context, disabledSource, "en")
@@ -405,7 +448,8 @@ class DictionaryDataSourceTest {
         val key = LanguagePreferenceKeys.disabledWordsKey("en")
         val disabled = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
         disabled.add(word.lowercase())
-        prefs.edit().putStringSet(key, disabled).apply()
-        testDisabledWords.add(word.lowercase())
+        @Suppress("ApplySharedPref")
+        val persisted = prefs.edit().putStringSet(key, disabled).commit()
+        assertTrue("Disabled test word must reach disk", persisted)
     }
 }

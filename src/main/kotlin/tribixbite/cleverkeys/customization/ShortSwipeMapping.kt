@@ -39,6 +39,9 @@ data class ShortSwipeMapping(
                 "TIMESTAMP actionValue must be a valid SimpleDateFormat pattern: '$actionValue'"
             }
         }
+        if (actionType == ActionType.TEMPLATE) {
+            require(DynamicTemplate.isValid(actionValue)) { "Invalid template" }
+        }
         // Note: We no longer validate command names here because we support two systems:
         // 1. CommandRegistry (camelCase names like "selectAll") - new system with 143+ commands
         // 2. AvailableCommand enum (SCREAMING_SNAKE like "SELECT_ALL") - legacy system
@@ -51,6 +54,22 @@ data class ShortSwipeMapping(
 
         /** Maximum characters for action value (text input or serialized intent) */
         const val MAX_ACTION_LENGTH = 4096
+
+        /**
+         * The `removed` placeholder command (CommandRegistry "REMOVED/PLACEHOLDER KEYS"). A
+         * mapping to it blanks its slot: it hides the layout's default subkey there (#171) and
+         * does nothing when swiped. The subkey popover treats such a slot as empty.
+         */
+        const val REMOVED_COMMAND = "removed"
+
+        /** A mapping that blanks [direction] on [keyCode] — see [REMOVED_COMMAND]. */
+        fun removal(keyCode: String, direction: SwipeDirection): ShortSwipeMapping = ShortSwipeMapping(
+            keyCode = keyCode.lowercase(),
+            direction = direction,
+            displayText = "",
+            actionType = ActionType.COMMAND,
+            actionValue = REMOVED_COMMAND
+        )
 
         /**
          * Validate that [pattern] is a parseable [SimpleDateFormat] pattern.
@@ -173,6 +192,10 @@ data class ShortSwipeMapping(
         )
     }
 
+    /** Whether this mapping blanks its slot rather than doing something (see [REMOVED_COMMAND]). */
+    val isRemoval: Boolean
+        get() = actionType == ActionType.COMMAND && actionValue == REMOVED_COMMAND
+
     /**
      * Get the command if this is a COMMAND type mapping.
      */
@@ -215,7 +238,13 @@ data class ShortSwipeMapping(
      * Create a unique key for HashMap storage.
      * Format: "keyCode:direction" e.g., "a:NE"
      */
-    fun toStorageKey(): String = "${keyCode.lowercase()}:${direction.name}"
+    fun toStorageKey(): String = "${ShortSwipeKeyCodes.canonical(keyCode)}:${direction.name}"
+
+    /** This mapping stored under the runtime key code ([ShortSwipeKeyCodes.canonical]). */
+    fun withCanonicalKeyCode(): ShortSwipeMapping {
+        val code = ShortSwipeKeyCodes.canonical(keyCode)
+        return if (code == keyCode) this else copy(keyCode = code)
+    }
 }
 
 /**
@@ -234,13 +263,22 @@ data class ShortSwipeCustomizations(
             directions.mapNotNull { (directionName, mapping) ->
                 val direction = SwipeDirection.entries.find { it.name == directionName }
                 direction?.let {
+                    val actionType = ActionType.fromString(mapping.actionType)
+                    // A command's old default label (e.g. Private Copy's "🔒⎘") becomes its
+                    // current default; user-typed labels are kept as saved.
+                    val upgraded = if (actionType == ActionType.COMMAND) {
+                        CommandRegistry.upgradeLegacyDefaultLabel(
+                            mapping.actionValue, mapping.displayText, mapping.useKeyFont
+                        )
+                    } else null
                     ShortSwipeMapping(
-                        keyCode = keyCode,
+                        // A saved "\n" / " " / "A" loads under the runtime code (ShortSwipeKeyCodes).
+                        keyCode = ShortSwipeKeyCodes.canonical(keyCode),
                         direction = it,
-                        displayText = mapping.displayText,
-                        actionType = ActionType.fromString(mapping.actionType),
+                        displayText = upgraded?.displayText ?: mapping.displayText,
+                        actionType = actionType,
                         actionValue = mapping.actionValue,
-                        useKeyFont = mapping.useKeyFont
+                        useKeyFont = upgraded?.useKeyFont ?: mapping.useKeyFont
                     )
                 }
             }
@@ -254,7 +292,7 @@ data class ShortSwipeCustomizations(
          * Convert from flat list to storage format.
          */
         fun fromMappingList(mappings: List<ShortSwipeMapping>): ShortSwipeCustomizations {
-            val grouped = mappings.groupBy { it.keyCode.lowercase() }
+            val grouped = mappings.groupBy { ShortSwipeKeyCodes.canonical(it.keyCode) }
                 .mapValues { (_, keyMappings) ->
                     keyMappings.associate { mapping ->
                         mapping.direction.name to DirectionMapping(

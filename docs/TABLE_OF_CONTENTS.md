@@ -1,15 +1,21 @@
 # CleverKeys Documentation - Table of Contents
 
-**Last Updated**: 2026-08-06
-**Review Status**: Files 251 of 251 (100% complete) ✅
+**Last Updated**: 2026-10-23
+Current feature guides and paired specs are maintained in `docs/wiki/`. Historical
+review counts are not a current full-tree audit.
 
 ## 📋 Quick Navigation
 
 ### Essential Documents
 - **Primary Instructions**: `CLAUDE.md` - Main development workflow and commands
 - **Project Status**: `README.md` - Production status and overview
+- **Release Record**: `docs/RELEASE_RECORD.md` - Append-only book of every published release-note
+  claim, anchored to live code + pinning test; guarded by `ReleaseRecordDriftTest` (hash-pinned
+  history, completeness forced from the fastlane changelog dir)
 - **Current Tasks**: `memory/todo.md` - Active todo list
-- **History**: `docs/history/session_log_dec_2025.md` - Recent completed work
+- **Feature Roadmap**: `docs/plans/2026-10-05-recommended-features-and-gaps.md`
+- **Public Guides and Specs**: `docs/wiki/TABLE_OF_CONTENTS.md`
+- **History**: `docs/history/session_log_dec_2025.md` - December 2025 work log (later work: `memory/todo.md` dated sections, `CHANGELOG.md`)
 
 ## 🗺️ Documentation Structure
 
@@ -21,13 +27,10 @@
 | `CLAUDE.md` | Main development guide | ✅ Active |
 | `README.md` | Project overview | ✅ Active |
 | `CONTRIBUTING.md` | Contribution guidelines | ✅ Active |
-| `DEVELOPMENT.md` | Development setup | ✅ Active |
 
 #### Build & Deployment
 | File | Purpose | Status |
 |------|---------|--------|
-| `BUILD_SCRIPTS.md` | Build automation | ✅ Active |
-| `DEPLOYMENT.md` | Deployment procedures | ✅ Active |
 | `build-on-termux.sh` | Termux build script | ✅ Active |
 
 #### Features & Issues
@@ -36,17 +39,20 @@
 | `memory/todo.md` | **Active Task List** | ✅ Active |
 | `docs/history/` | Historical logs and archives | 📚 Reference |
 
-#### Model & Neural Pipeline
+#### Model & Swipe Pipeline
 | File | Purpose | Status |
 |------|---------|--------|
-| `docs/specs/neural-prediction.md` | ONNX pipeline spec | ✅ Active |
-| `CLI_TEST_README.md` | CLI testing guide | ✅ Active |
+| `docs/specs/ctc-swipe-engine.md` | CTC swipe engine spec | ✅ Active |
+| `docs/specs/geometric-swipe-engine.md` | Geometric swipe engine spec | ✅ Active |
+| `docs/history/neural-engine/` | The removed ONNX transformer engine (ADR-011) | 📚 Archived |
+| `.claude/skills/ew-cli-testing.md` | Pinned cloud testing workflow | ✅ Active |
 
 #### Testing
 | File | Purpose | Status |
 |------|---------|--------|
-| `MANUAL_TESTING_GUIDE.md` | Manual testing procedures | ✅ Active |
-| `test-keyboard-automated.sh` | ADB testing script | ✅ Active |
+| `docs/plans/v2.0.0-manual-test-checklist.md` | v2.0.0 manual test checklist (maintainer-owned; carries uncommitted edits — do not stage) | ✅ Active |
+| `scripts/test-keyboard-automated.sh` | ADB testing script | ✅ Active |
+| `docs/specs/testing-strategy.md` | Suite inventory and executed evidence (pure 3,215 / mock 1,461 / instrumented 1,607 as of 2026-10-23) | ✅ Active |
 
 ### `/docs/specs/` Specifications
 *Spec-driven development - All major systems documented*
@@ -56,60 +62,136 @@
 | `README.md` | Master ToC for specs | ✅ Active |
 | `SPEC_TEMPLATE.md` | Template for new specs | ✅ Active |
 | `core-keyboard-system.md` | Core keyboard operations | ✅ Implemented |
+| `suggestion-bar-content-pane.md` | Suggestion bar, emoji/clipboard content pane | ✅ Implemented |
 | `gesture-system.md` | Gesture recognition | ✅ Implemented |
-| `neural-prediction.md` | ONNX prediction pipeline | ✅ Implemented |
-| `layout-system.md` | Layout & extra keys | ✅ Implemented |
+| `layout-system.md` | Layout & extra keys (incl. `numpad_height`, GH #90), per-layout language/theme bindings, modified-layout cache | ✅ Implemented |
+| `foldable-keyboard-height.md` | Inner/outer-screen keyboard height on foldables | ✅ Implemented 2026-10-20 |
+| `scene-backdrops-and-power.md` | Scene backdrops (aurora, painted scenes): architecture, settings, every power/frame measurement, the cost model and estimates by scene / frame rate / path / brightness | ✅ Implemented 2026-11-12 |
 | `settings-system.md` | Settings & preferences | ✅ Implemented |
-| `ui-material3-modernization.md` | Material 3 UI | ✅ Implemented |
-| `performance-optimization.md` | Performance & monitoring | ✅ Complete |
-| `testing-strategy.md` | Testing infrastructure (2050+ tests) | ✅ Active |
-| `short-swipe-customization.md` | **NEW** Short Swipe System | ✅ Implemented |
-| `profile_system_restoration.md` | **NEW** Profile Import/Export | ✅ Implemented |
+| `settings-layout-integration.md` | Settings GUI mapping to the layout system | ✅ Implemented |
+| `performance-optimization.md` | Performance targets and strategies; `CleanupHandler` (no monitoring system exists) | 📖 Reference |
+| `testing-strategy.md` | Measured suites, full cloud evidence, and remaining manual coverage | ✅ Active |
+| `ctc-swipe-engine.md` | CTC trie-beam swipe engine — the default `swipe_engine_mode`; bounded continuous gesture segments | ✅ Implemented |
+| `ctc-architecture-and-multiscript-guide.md` | CTC graph contract, routing rule, multi-script recipe | 📖 Reference |
+| `ctc-context-rescoring-and-tunables.md` | Bigram/trigram swipe rescoring (built, closed default-OFF 2026-08-26) and the decode-time tunables inventory | 📖 Reference |
 | `geometric-swipe-engine.md` | Layout-agnostic geometric swipe decoder (standalone) | ✅ Implemented |
-| `context-learning-and-next-word.md` | **NEW 2026-08-06** Persistent context LM, master learning privacy gate, opt-in next-word prediction, suggestion provenance, learned-data manager | ✅ Implemented |
-| `ctc-swipe-engine.md` | **NEW 2026-08-06** FUTO-style CTC trie-beam decode module (`swipe/ctc/`) — design-only, NOT wired, blocked on model export | 📐 Design |
+| `context-learning-and-next-word.md` | Persistent context LM, master learning privacy gate, next-word prediction (on by default), suggestion provenance, learned-data manager | ✅ Implemented |
 | `cursor-aware-predictions.md` | Cursor sync + cursor-park next-word integration | ✅ Implemented |
+| `dictionary-and-language-system.md` | Dictionary lookup, ranking, user dictionary, import size limits | ✅ Implemented |
+| `secondary-language-integration.md` | Multi-language typing, language detection | ✅ Implemented |
+| `language-specific-dictionary-manager.md` | Per-language dictionary management | ✅ Implemented |
+| `english-dictionary-pipeline.md` | Dictionary generation and quality pipeline | ✅ Complete |
+| `autocorrect-ranking.md` | Tap autocorrect ranking: noisy-channel rule and weights, gates, κ/δ, prefix length, Persian half-space rule | ✅ Implemented (2026-10-23) |
+| `typo-drop-rescue-pipeline.md` | Typo-drop rescue triage — superseded 2026-07-02 by `scripts/build_wordlist.py` | 🗄️ Superseded |
+| `short-swipe-customization.md` | Short swipes, explicit templates and verified apostrophe suffixes | ✅ Implemented |
+| `subkey-popover.md` | Hold-then-select subkey popover, assign/edit screens | ✅ Implemented |
+| `per-layout-subkey-customization.md` | Per-layout subkey mappings — proposal, NOT built (mappings are global) | 📝 Proposal |
+| `subkey-customization-current.md` | Current subkey implementation details | ✅ Implemented |
+| `profile_system_restoration.md` | Profile Import/Export | ✅ Implemented |
+| `keyboard-minimize.md` | Minimize to bar / floating button (GH #175) | ✅ Implemented |
+| `clipboard-system.md` | Clipboard history, pinned, todos, media, tags | ✅ Implemented |
+| `clipboard-privacy.md` | Password-manager exclusion and media privacy gating | ✅ Implemented |
+| `gif-panel-spec.md` | Offline GIF panel and pack system | ✅ Implemented |
+| `cursor-navigation-system.md` | Spacebar slider and arrow-key navigation | ✅ Implemented |
+| `trackpoint-navigation-mode.md` | Joystick-style cursor control | ✅ Implemented |
+| `selection-delete-mode.md` | Text selection via backspace gesture | ✅ Implemented |
+| `password-field-mode.md` | Password field input handling | ✅ Implemented |
+| `quick-settings-tile.md` | Shade tile: show / hide the keyboard; picker only when another keyboard is selected (2026-11-11) | ✅ Implemented |
+| `timestamp-keys.md` | Date/time insertion keys | ✅ Implemented |
+| `termux_integration.md` | Terminal keyboard behaviour and custom terminal packages | ✅ Implemented |
+| `voice-input.md` | On-device voice input: engine-neutral `stt/`, voice pack format (manifest v1), Moonshine v2 pack, microphone opt-in; ships in 2.0.0 | ✅ Implemented 2026-10-29 |
 | `architectural-decisions.md` | Architectural Decision Records | ✅ Active |
 
-### `/docs/eval/` Decoder Evaluations (2026-07/08)
-*Neural / geometric / FUTO-reference head-to-head evidence base*
+### `/docs/eval/` Decoder and typing evaluations (2026-07 → 11)
+*CTC / geometric / FUTO-reference head-to-head evidence base, then the pre-registered
+autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule stays off.*
 
 | File | Purpose | Status |
 |------|---------|--------|
-| `2026-07-24-test2400-head2head.md` | Same-split 2,400-row head-to-head (neural/geo/FUTO floor+ceiling) + fusion go/no-go; held-out VAL (9,918) corroboration with contraction-fixed lexicon | ✅ Complete |
+| `2026-07-24-test2400-head2head.md` | Same-split 2,400-row head-to-head (transformer/geo/FUTO floor+ceiling) + fusion go/no-go; held-out VAL (9,918) corroboration; **2026-08-08 addendum: shipped CTC engine (89.31 t1) now tops the table** | ✅ Complete |
 | `2026-07-23-futo100k-head2head.md` | FUTO 100k corpus head-to-head | ✅ Complete |
 | `2026-08-06-offline-decoder-speedup.md` | Offline ONNX decode speedup investigation — verdict: adopt neither (XNNPACK 0.80× slower; decoder already int8-dynamic-quantized) | ✅ Complete |
 | `2026-07-24-harness-conversion-audit.md` | Eval harness conversion fixes | ✅ Complete |
+| `2026-08-28-arc019-ctc-local-head2head.md` | CTC vs geometric same-inputs head-to-head (90.7 vs 63.0 top-1); UT-5/UT-7 closure record | ✅ Complete |
 | `2026-07-24-swipedata-onnx-validation.md` | Swipedata → ONNX input validation | ✅ Complete |
 | `futo-decoder-eval-notes.md` | FUTO reference decoder porting notes (floor + Viterbi-beam ceiling) | ✅ Complete |
+| `COMPARISON_WITH_WMKEYBOARD.md` | Comprehensive architectural, accuracy, training, and security comparison vs WM Keyboard | ✅ Complete |
+| `HANDOFF-futo-head2head.md` | Handoff notes for the FUTO head-to-head harness | ✅ Complete |
+| `2026-08-15-ctc-per-language-lambda.md` | Per-language CTC λ (lexicon weight) presets | ✅ Complete |
+| `2026-08-22-context-rescoring-first-replay.md` | Swipe context rescoring replay — failed the ship bar on both corpora; feature stays default-OFF | ⛔ Not shipped |
+| `2026-09-02-wave-k-device-verification.md` | Wave K device-verification protocol and results (Pixel 8 Pro, Saga) | ✅ Complete |
+| `2026-09-26-context-oracle-and-alternates-replay.md` | Context-oracle ceiling and alternates replay | ✅ Complete |
+| `2026-09-26-learned-unigram-swipe-replay.md` | Usage-based learned swipe prior — failed the replay bar | ⛔ Not shipped |
+| `2026-09-26-correction-driven-swipe-prior-replay.md` | Correction-driven swipe prior — failed the replay bar | ⛔ Not shipped |
+| `2026-09-26-static-lm-replay.md` | Static context-LM next-word replay | ✅ Complete |
+| `2026-09-29-static-lm-multilingual.md` | Per-language S1 gates for the static LM (en/de/fr/it shipped; es/pt/sv failed) | ✅ Complete |
+| `2026-10-07-final-letter-drops.md` | Why `ad`/`wet` lose their last letter; device recipes for hard words | ✅ Complete |
+| `2026-10-07-short-word-ctc.md` | Short-word CTC root cause (encoder word prior at the trace end), raw-path input contract | ✅ Complete |
+| `2026-10-07-apostrophe-context.md` | its/it's context chooser — needs its own round on fresh data | ⛔ Not shipped |
+| `2026-10-08-user-swipe-priority.md` | Per-word swipe priority (Normal/High/Highest): bonus per target, collateral per level, device results | ✅ Shipped |
+| `2026-10-11-dropped-double-autocorrect.md` | Dropped-doubled-letter autocorrect, first rule — failed its gate | ⛔ Not shipped |
+| `2026-10-11-dropped-double-margin.md` | DD-M frequency-margin rule (`helo` → `hello`), M=64 tuned and gated on the shipped `.bin` | ✅ Shipped |
+| `2026-10-12-neighbour-substitution-tiebreak.md` | Neighbour-vs-distant substitution tiebreak — fixes תושה, fails DEV | ⛔ Not shipped |
+| `2026-10-18-channel-autocorrect-ranking.md` | Noisy-channel tap autocorrect, rounds 1–5: rule C/C2, maintainer override making `channel` the default, δ (Hebrew-scoped), κ = 3.0 | ✅ Shipped |
+| `2026-10-21-autocorrect-prefix-length.md` | Prefix length 1 vs 0 on the shipped tuning (descriptive; shipped 0 stands) | ✅ Complete |
+| `2026-10-23-fa-wordlist.md` | Persian (`fa`) word list: Leipzig + wordfreq blend, Lilak oracle, half-space handling, coverage | ✅ Complete |
+| `2026-10-25-ctc-accent-keys.md` | CTC alias slots for accented top-level keys (bépo `é`, QWERTZ `ü ö ä`, `å`, `ñ`): real German traces 81.46 → 83.75 % | ✅ Shipped |
+| `2026-10-26-large-paste-chunk-size.md` | Large clipboard paste into Chrome: chunk size vs Chrome's own cost (newlines ≈ 350 s at any size; space-separated text 2× faster with 192 KiB wire-byte chunks) | ✅ Shipped |
+| `2026-11-09-elision-base-frequency.md` (+ `.patch`) | Ranking a French/Italian elision by its base word (`d'être`): every margin costs real words; patch kept out of the tree, maintainer decision (todo item 35) | ⛔ Not shipped |
+| `2026-11-12-scene-battery-day.md` | What an animated keyboard scene costs over a day on the Pixel 8 Pro (model from measured rounds 6–18) | ✅ Complete |
+| `2026-11-19-italian-accent-spellings.md` | Italian accent misspellings (`perche`, `piu`) out of the dictionary and the next-word model | ✅ Shipped |
+| `2026-11-20-accent-spellings.md` | The same for French, Spanish, Portuguese and German (1,145 spellings; fr/pt models rebuilt under gates) | ✅ Shipped |
+| `2026-11-22-swedish-accent-spellings.md` | Swedish pass: 33 dropped, 56 kept by measured English/ASCII shares; sv.cklm rebuilt under its gate | ✅ Shipped |
+
+### `/docs/research/` Research notes
+
+| File | Purpose | Status |
+|------|---------|--------|
+| `README.md` + `*.csv` | Dictionary optimisation research outputs (AOSP comparison, typo candidates) | 📁 Reference |
+| `2026-10-15-ime-editor-actions.md` | How Android editors (EditText, Chrome/WebView, Compose) handle IME context-menu ids, undo paths and process-text results; the source of the 2026-10-17 editor commands and the `textAssistMenu` removal | ✅ Complete |
+| `2026-10-21-persian-zwnj.md` | Persian half-space (ZWNJ): how other keyboards type it, word-character rule, fold rules | ✅ Complete |
+| `2026-10-27-familiar-keyboard-looks.md` | Default looks of iOS, Gboard, SwiftKey and Samsung Keyboard, input for the "-style" looks | ✅ Complete |
+| `2026-10-28-stt-engine-deep-dive.md` | On-device speech-to-text engine comparison; recommends Moonshine v2 tiny-streaming on the app's ORT (the engine voice input ships with) | ✅ Complete |
+| `2026-10-28-whistle-offline-stt.md` | Cactus Whistle as an optional offline STT plugin: weights fit the pack model, the prebuilt runtime does not | ✅ Complete |
 
 ### `/docs/guides/` Guides
 
 | File | Purpose | Status |
 |------|---------|--------|
-| `train-ctc-swipe-model.md` | End-to-end CTC swipe-model training → ONNX export guide (for a GPU box) | ✅ Active |
+| `adding-a-new-language.md` | The complete procedure: langpack pipeline (incl. corpus-blend `fa`), layout, CTC wiring for a new script, gates | ✅ Active |
+| `train-ctc-swipe-model.md` | From-scratch CTC training → ONNX recipe (2026-08-06); historical — the shipped encoders came from the CleverKeys-ML pipeline | 📚 Historical |
 
-### `/docs/audit/` Key Decision Records (2026-08-06)
+### `/docs/audit/` Live audit ledger
+
+Only in-force audit records live here; everything superseded is under `docs/history/audits/`.
 
 | File | Purpose | Status |
 |------|---------|--------|
-| `2026-08-06-futo-engine-integration-decision.md` | FUTO engine adoption decision — .pte→ONNX infeasible; ExecuTorch-in-app costly; **recommended: retrain own CTC model → ONNX** (license-clean) | ✅ Decided |
-| `2026-08-06-futo-decoder-integration-study.md` | Algorithm ground truth for the CTC decode port | ✅ Complete |
-| `2026-08-06-context-lm-review-findings.md` | Independent review of context-LM/privacy wave (H1-H3, M1-M7, L1-L10 — all resolved) | ✅ Resolved |
+| `2026-08-23-v1.5-delta-audit.md` | Complete post-v1.5 P0–P3 change audit | ✅ Complete |
+| `2026-08-23-v1.5-delta-evidence.md` | Commands, inventories, and evidence supporting the post-v1.5 audit | ✅ Complete |
+| `2026-08-23-v1.5-delta-remediation.md` | Finding-by-finding fixes, validation, and remaining release evidence | 🚧 Release evidence pending |
+| `2026-08-25-remediation-verification.md` | Verification of the remediation wave; residual findings CK-150-019..036 | 🚧 Residuals open: CK-150-031 and the CK-150-026 latency figures (`2026-11-25-pre-tag-review.md` §4); CK-150-027/029 closed in `5fb58037` (checked 2026-11-25) |
+| `2026-08-28-archive-verification.md` | Pre-archive verification of the July–August audit corpus; leaked-item ledger ARC-001..114 | 🚧 Open: maintainer-gated ARC-053/063, ML-side ARC-061 and ARC-060's ru probe; ARC-077 (CK-150-027/029) closed (checked 2026-11-25) |
+| `2026-09-06-comprehensive-audit.md` | Comprehensive 9-subsystem audit — master todo | ✅ Complete |
+| `2026-09-10-memory-oom-root-cause.md` | App switching, IME recreation, and heap exhaustion OOM root cause audit | ✅ Complete |
+| `2026-09-26-data-licensing-audit.md` | Data licensing audit — word lists and language packs | ✅ Complete |
+| `2026-09-26-learning-system-audit.md` | Learning-system audit | ✅ Complete |
+| `2026-10-22-translation-audit.md` | Translation audit (21 locales, tool survey + findings) | ✅ Complete |
+| `gh-issue-resolution.md` | GitHub issue resolution tracker (per-issue status: DONE / FIXED / …) | ✅ Live |
 
 ### `/docs/history/` History
 | File | Purpose | Status |
 |------|---------|--------|
 | `session_log_dec_2025.md` | December 2025 Work Log | ✅ Archived |
-| `ONNX_DECODE_PIPELINE.md` | ONNX pipeline docs | ✅ Active |
-| `PRODUCTION_READY_NOV_16_2025.md` | Production readiness report | 📚 Reference |
+| `neural-engine/` | The removed ONNX transformer engine: specs, decode pipeline, settings docs (ADR-011) | 📚 Archived |
+| `audits/` | July–August 2026 audit corpus (15 audits + `remediation/` 1–6 + `remediation-plans/`), archived 2026-08-28 after line-by-line verification (`docs/audit/2026-08-28-archive-verification.md`). Notable: `2026-08-06-futo-decoder-integration-study.md` remains the CTC decode-port algorithm ground truth; `2026-08-06-futo-engine-integration-decision.md` §2 is the FUTO licensing analysis | 📚 Archived |
 
 ## 🔄 Consolidation Status
 
 **Verification**:
 - Legacy `migrate/todo` directory has been cleared/consolidated ✅
 - `memory/todo.md` is the single source of truth for active tasks ✅
-- Specs are up-to-date with recent features (Short Swipes, Profiles) ✅
+- Engineering specs re-verified against HEAD on 2026-10-23 (doc-freshness audit; rows for quick-settings tile, settings, content pane, selection-delete, TrackPoint, short swipes, layout, termux, dictionary/multi-language, pipeline, ADRs, rescoring, GIF, performance, profiles, testing counts, guides) ✅
 
 ## 🎯 Spec-Driven Development Workflow
 

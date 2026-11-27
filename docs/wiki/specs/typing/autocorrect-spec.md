@@ -1,7 +1,7 @@
 ---
 title: Autocorrect - Technical Specification
 description: Adjacency-weighted dictionary scorer with structural guards (non-prose context, possessives, inflections), Damerau transpositions, and a rule-based tiebreak.
-user_guide: ../../typing/autocorrect.md
+user_guide: /wiki/typing/autocorrect/
 status: implemented
 version: v1.5.0
 ---
@@ -10,9 +10,9 @@ version: v1.5.0
 
 ## Overview
 
-CleverKeys autocorrect is an adjacency-weighted dictionary scorer with a rule-based selection function. The scoring model uses physical keyboard distance to rank candidate replacements, so fingertip-typical typos (adjacent-key substitutions and adjacent transpositions) outscore arbitrary string-distance matches. Contractions, accented Latin characters, and runtime layout swaps (AZERTY/QWERTZ/Dvorak/custom) are all first-class citizens in the model.
+CleverKeys autocorrect is an adjacency-weighted dictionary scorer with a rule-based selection function. The scoring model uses physical keyboard distance to rank candidate replacements, so fingertip-typical typos (adjacent-key substitutions and adjacent transpositions) outscore arbitrary string-distance matches. Contractions and accented Latin characters are first-class citizens in the model; Latin letters are scored on a built-in QWERTY table, and the letters of non-Latin boards on the active layout's own key grid.
 
-This spec covers the v1.5.0 pipeline: the Tier A (#101) + Tier B (layout-aware) adjacency model from v1.4.0, plus the guard layer added since — non-prose context suppression (URLs/emails/paths), possessive and inflection guards, doubled-letter elongation collapse, the Damerau transposition fast path, a dictionary-scaled frequency floor, and disabled-word exclusion.
+This spec covers the v1.5.0 pipeline: the Tier A (#101) + Tier B (layout-aware) adjacency model from v1.4.0, plus the guard layer added since — non-prose context suppression (URLs/emails/paths), possessive and inflection guards, doubled-letter elongation collapse, dropped-doubled-letter insertion with a frequency margin, the Damerau transposition fast path, a dictionary-scaled frequency floor, and disabled-word exclusion.
 
 ## Key Components
 
@@ -24,7 +24,8 @@ This spec covers the v1.5.0 pipeline: the Tier A (#101) + Tier B (layout-aware) 
 | `FrequencyFloor` | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/FrequencyFloor.kt` | Maps the 100–2000 slider onto the loaded dictionary's frequency scale |
 | `WordPredictor.autoCorrect` | `WordPredictor.kt:1855` | The pipeline entry point + selection logic |
 | `WordPredictor.isAdjacentTransposition` | `WordPredictor.kt:1831` | Damerau swap detector |
-| `Keyboard2View.onLayout` | `Keyboard2View.kt:1303` | Pushes the active layout's key positions into `KeyAdjacency` |
+| `LayoutLetterGrid` | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/LayoutLetterGrid.kt` | Letter-key centres of a layout in key-grid units |
+| `Keyboard2View.setKeyboard` | `Keyboard2View.kt` | Installs the live layout's non-Latin letter grid into `KeyAdjacency` |
 | `SuggestionHandler` | `SuggestionHandler.kt:999-1004` | Wires autocorrect into the IME's word-completion flow (context guard + undo) |
 | `PredictionContextTracker` | `PredictionContextTracker.kt` | Tracks `lastAutocorrectOriginalWord` for undo; `shouldSyncForInputType` (`:612`) detects URI/email/password fields |
 
@@ -60,6 +61,12 @@ WordPredictor.autoCorrect(typedWord)   (WordPredictor.kt:1855)
 │   doubled letter whose removal yields a      │
 │   dictionary word → correct directly          │
 │   "gamees" → "games", "embeer" → "ember"     │
+├──────────────────────────────────────────────┤
+│ Step 1.45: dropped doubled letter (DD-M)     │
+│   double one letter → dictionary word D;     │
+│   D wins over the sweep's word W only if     │
+│   D is <= 64 rank steps rarer (or no W)      │
+│   "helo" → "hello", "bery" stays → "very"    │
 ├──────────────────────────────────────────────┤
 │ Step 1.5: morphological guard (:1946)        │
 │   inflectionStems(word) hits a dict word of  │
@@ -115,7 +122,8 @@ object KeyAdjacency {
     fun substitutionScore(a: Char, b: Char): Float  // 1 - keyDistance (:220)
     fun weightedEditDistance(a: String, b: String): Float  // weighted Levenshtein (:231)
     fun weightedEditDistance(a: String, b: String, maxDistance: Float): Float  // early-abandon overload (:248)
-    fun setLayout(positions: Map<Char, Pair<Float, Float>>)  // Tier B injection (:115)
+    fun setLayout(positions: Map<Char, Pair<Float, Float>>)  // replace the Latin table (tests only today)
+    fun setLayoutLetters(gridPositions: Map<Char, Pair<Float, Float>>)  // non-Latin letters of the live layout
     fun resetLayout()                                // revert to default QWERTY (:131)
 }
 ```
@@ -163,24 +171,19 @@ private fun computeMaxDistance(p: Map<Char, Pair<Float, Float>>): Float {
 
 For the default QWERTY layout this is `q ↔ p = 9.0` (opposite ends of the top row). The previous hardcoded value of `q ↔ m = 7.28` was mathematically incorrect; the refactor at v1.4.0 fixed this and updated calibrated thresholds accordingly.
 
-### Layout Injection (Tier B)
+### Layout Injection
 
-`Keyboard2View.onLayout` extracts key positions in pixel coordinates and pushes them to `KeyAdjacency`:
+**Latin letters.** `Keyboard2View.onLayout` calls `KeyAdjacency.resetLayout()`: every Latin layout is scored on the default QWERTY (+ accents) table. Pushing live pixel geometry for Latin letters (AZERTY/QWERTZ/Dvorak/custom) is a TODO in `onLayout` — it must be measured on the autocorrect replay first (no accent rows, row stagger in the distances).
 
-```kotlin
-// Keyboard2View.kt:~1303
-override fun onLayout(changed: Boolean, ...) {
-    if (!changed) return
-    // ...gesture exclusion rects...
-    try {
-        val realPositions = getRealKeyPositions()
-        val adjacencyPositions = realPositions.mapValues { (_, pt) -> pt.x to pt.y }
-        KeyAdjacency.setLayout(adjacencyPositions)
-    } catch (e: Exception) {
-        Log.w("Keyboard2View", "Failed to push layout to KeyAdjacency: ${e.message}")
-    }
-}
-```
+**Non-Latin letters (2026-10-08).** `Keyboard2View.setKeyboard` (live keyboard only, never a preview) calls `KeyAdjacency.setLayoutLetters(LayoutLetterGrid.of(kw))`. `LayoutLetterGrid` takes every centre-letter key (`KeyLetter.centreLetterOf`) from the shared hit-test geometry (`KeyboardGeometry.computeKeyRects`) at unit key width / row height, i.e. in the same key-grid units as the QWERTY table. `KeyAdjacency` keeps only letters the QWERTY table does not position, in a separate table:
+
+- both letters in the QWERTY table → QWERTY distance (unchanged; `a`–`z` keep the precomputed fast path);
+- both letters in the layout table → grid distance divided by the QWERTY span (9.0), so one key pitch costs ≈ 0.11 on any board, the calibration all thresholds were tuned on;
+- anything else (a letter in neither table, or one in each) → 1.0.
+
+`areNeighbors` uses the layout table's own median key pitch × 1.5 for two layout letters. `setKeyboard` rather than `onLayout` because the grid depends only on the layout and `onLayout` returns early on same-size passes.
+
+Why it matters: before this, every substitution between two Hebrew letters cost 1.0, so a one-letter neighbour typo scored no better than any one-letter change and lost to transpositions and length changes. Measured on the shipped Hebrew pack at the shipped defaults (one random neighbour typo for each of the top-500 words, typos that are themselves words excluded): 3+ letter words corrected to the intended word 189/352 → 231/352, two-letter words 0/12 → 9/12. The same protocol on English (unchanged by the fix) corrects 296/403. The remaining misses are the frequency tiebreak between several equally close words, the same class as English's.
 
 Thread safety is `@Volatile` + local snapshot inside `keyDistance`:
 
@@ -190,11 +193,14 @@ Thread safety is `@Volatile` + local snapshot inside `keyDistance`:
 
 fun keyDistance(a: Char, b: Char): Float {
     if (a == b) return 0f
+    // a–z × a–z: precomputed table (fast path)
     val p = positions  // local snapshot — dodges mid-call layout swap
-    val pa = p[a.lowercaseChar()] ?: return 1f
-    val pb = p[b.lowercaseChar()] ?: return 1f
-    val d = hypot(pa.first - pb.first, pa.second - pb.second)
-    return (d / maxDistance).coerceIn(0f, 1f)
+    val pa = p[a.lowercaseChar()]; val pb = p[b.lowercaseChar()]
+    if (pa != null && pb != null) return (hypot(pa.first - pb.first, pa.second - pb.second) / maxDistance).coerceIn(0f, 1f)
+    val l = layoutLetters      // non-Latin letters of the live layout
+    val la = l[a.lowercaseChar()] ?: return 1f
+    val lb = l[b.lowercaseChar()] ?: return 1f
+    return (hypot(la.first - lb.first, la.second - lb.second) / GRID_SCALE).coerceIn(0f, 1f)
 }
 ```
 
@@ -268,9 +274,60 @@ Weighted Levenshtein DP: substitution cost = `keyDistance` (0.0 to 1.0), inserti
 - `wuestion → season` (lenDiff=2, ed≈2.95) → 2.95 > 2.5 ✗ rejected
 - `wuestion → wuthering` (lenDiff=1, ed≈2.79) → 2.79 > 1.5 ✗ rejected
 
-## Rule-Based Candidate Selection
+## Channel Ranking (default since 2026-10-19)
 
-Each candidate passing the score threshold competes through a rule-based comparator. Raw score dominates beyond a ±0.10 band; inside the band, structural rules apply before frequency:
+The candidates that pass the gates above are ranked by **rule C2**
+(`autocorrect/ChannelRanking.kt`, `WordPredictor.channelDecide`;
+eval `docs/eval/2026-10-18-channel-autocorrect-ranking.md`):
+
+```
+total(c) = E(t, c) + λ · rank(c) − (alias ? β : 0)          lowest total wins
+E        = optimal-string-alignment edit cost:
+           substitution a→b   1 + s₁ · keyDistance(a, b)     (layout-aware)
+           missing/extra      g,  or g₂ when the letter repeats its neighbour
+           swapped pair       τ
+rank(c)  = (F_max − f(c)) · 255 / F_max                      (rank steps, 0 = most common)
+```
+
+Ties go to an alias key, then the higher frequency, then the lexicographically smaller word.
+That is a total order, so the result never depends on dictionary iteration order.
+
+| Weight | Setting key | Shipped | Meaning |
+|---|---|---|---|
+| s₁ | `autocorrect_channel_distance_cost` | 2.0 | extra cost per unit of key distance |
+| g | `autocorrect_channel_indel_cost` | 1.5 | missing or extra letter |
+| g₂ | `autocorrect_channel_double_cost` | 1.0 | missing or extra doubled letter |
+| τ | `autocorrect_channel_transposition_cost` | 1.2 | swapped neighbours |
+| λ | `autocorrect_channel_frequency_weight` | 0.005 | cost per rank step (1 wrong key ≈ 200 ranks) |
+| β | `autocorrect_channel_alias_bonus` | 0.25 | contraction preference (`donr` → don't) |
+| δ | `autocorrect_channel_short_deletion_cost` | 0.5 | extra cost of deleting onto a word of ≤ 2 letters |
+| κ | `autocorrect_channel_max_correction_cost` | 3.0 | no correction with edit cost above κ (10 = off); protects valid unlisted words (eval §13–§15) |
+| δ scope | `autocorrect_channel_short_deletion_scope` | `hebrew` | `hebrew` (Hebrew-script words only) or `all`; English extra-letter slips around `in`/`to` are real typos (eval §10) |
+| γ | `autocorrect_channel_inflection_cost` | 1.0 | inflection guard; 10 = always keep |
+
+Steps that differ from the band ranking:
+
+- **Guard G.** When the typed word is a regular inflection of a known stem (`shated` = `shat` +
+  -ed), it is kept only if `γ + λ·rank(stem)` is no worse than the best correction's total.
+  A winner that only **re-doubles letters** (`spaming` → spamming) bypasses the guard, which
+  matches the band path's DD-M-before-guard order.
+- **DD-M (step 1.45) is skipped.** g₂ models the dropped doubled letter. The user's own word
+  still beats a re-doubling guess: with `help` added by hand, `helo` stays `help`.
+- The elongation collapse (1.4), contractions (0), the possessive guard (1.6), the floor and
+  finalization are shared with the band ranking.
+
+Measured (round-2 TEST, held out): GTC 54.1 % → 79.0 %, S-adj one-key slips 67.7 % → 95.2 %,
+Birkbeck net +1,616 words, valid unlisted words newly changed 0.23 %. Hebrew one-key slips
+improved 67.3 % → 90.3 % but broke 42 words, mostly prefix-letter deletions onto common short
+words (`לןא` → `לא`, want `ללא`). That failed the pre-registered T6 ceiling, and the maintainer
+overrode it (eval doc §6). The Hebrew-scoped δ (rounds 3–4, §7–§12) then removed that class: 0
+Hebrew breaks on four sets, English outputs identical.
+
+## Band Ranking (selectable: "Score band, then frequency")
+
+The pre-2026-10-19 default, kept as `autocorrect_ranking = band`, with every constant below a
+setting (`AutocorrectTuning.Keys`). Each candidate passing the score threshold competes through
+a rule-based comparator. Raw score dominates beyond a ±0.10 band; inside the band, structural rules apply before frequency:
 
 ```kotlin
 // WordPredictor.kt:2163-2185
@@ -351,6 +408,54 @@ This is distinct from (and unrelated to) the clipboard [URL sanitization](../cli
 
 Before the dictionary scan, a doubled letter whose removal yields a dictionary word is corrected directly (`WordPredictor.kt:1889-1934`): each `cc` pair is tried with one half removed; the highest-frequency surviving dictionary word wins (disabled words excluded), and contraction aliases reroute as usual. Structural certainty exempts this path from the frequency floor. Handles `gamees → games` and the base step of `embeer's → ember's`.
 
+### Dropped Doubled Letter (DD-M, step 1.45)
+
+This step is the mirror of the collapse. It runs after the collapse and before the morphology
+guard, which would otherwise freeze `begining` as begin + -ing. For a letters-only typed
+word, each letter is doubled in place. The most frequent result that is in the dictionary, is
+not disabled, and clears the frequency floor becomes the insertion target D. Custom words are
+exempt from the floor. The gates are the same as the collapse: typed length above
+`autocorrect_min_word_length`, and `autocorrect_max_length_diff >= 1`.
+
+D does **not** win outright. An earlier version that did failed its evaluation, because it
+replaced one-key slips of common words (`bery` → berry, `grom` → groom). Instead, the normal
+sweep (steps 3–4) runs once and gives the word W that step 5 would commit. Then:
+
+- If there is no committable W, D wins.
+- If W is the user's own (custom) word, W wins.
+- Otherwise D wins only when `freq(D) ≥ freq(W) − DROPPED_DOUBLE_MARGIN_STEPS · maxFreq / 255`,
+  i.e. when D is at most **64** steps rarer than W. On the bundled `en_enhanced.bin` one step
+  is about one rank, since `BinaryDictionaryLoader` reads rank r as `1 000 000 − r · 3 900`.
+
+When D wins, it is re-routed through the alias table like any other winner. When D loses, the
+input continues down the unchanged path, and step 4 reuses the same sweep.
+
+Examples on the device dictionary: `helo` → hello (39 ranks rarer than help), `tomorow` →
+tomorrow, `adress` → address, and `sucess` → success. `bery`, `grom`, `ghe`, `sed`, `kne` and
+`nany` still give very, from, the, see, one and many, because their doubled forms are 66–191
+ranks rarer. see/seed (66) is the narrowest.
+
+**Frequency scale.** The margin is only meaningful on the dictionary the device loads. The tap
+predictor loads `en_enhanced.bin`. `en_enhanced.json` is the CTC swipe lexicon's compressed
+134..255 scale, and it is not `255 − rank` of the `.bin`. The first tuning (M = 32, 2026-10-11)
+used a JSON-derived map. There help/hello were 20 steps apart, so phones kept `help`. JVM
+harnesses must load `ShippedTapDictionary` (`src/test/kotlin/tribixbite/cleverkeys/`), which
+parses the `.bin` with the production `BinaryDictionaryParser`; `ShippedTapDictionaryDriftTest`
+enforces this.
+
+**Prefix length.** With `autocorrect_prefix_length` > 0, the sweep only considers words that
+share the typed prefix. For example, `bery` cannot reach `very` with prefix length 1. Its W is
+then a b- word, and the insertion `berry` can win. That is what a Pixel with prefix length 1
+showed. The shipped default is 0. Measured 2026-10-21 under channel ranking, prefix length 1
+costs GTC accuracy 79.0 % → 77.8 % and adjacent-slip accuracy 95.4 % → 82.7 %, because a wrong
+first letter can no longer be corrected (`docs/eval/2026-10-21-autocorrect-prefix-length.md`).
+
+M was tuned once on DEV commits of the GitHub Typo Corpus plus half of a synthetic
+adjacent-slip control, then gated on the held-out half, both on the device dictionary.
+Held-out results: +280 distinct net fixes against 3 breaks, 0.67 % of adjacent-slip base
+words broken, and 0.036 % of valid out-of-dictionary words newly changed. Details:
+`docs/eval/2026-10-11-dropped-double-margin.md` §5.
+
 ### Morphological Guard (valid inflections)
 
 ```kotlin
@@ -391,6 +496,34 @@ fun effective(sliderValue: Int, maxFreq: Int): Int {
 ```
 
 Slider 100 → floor 0 (any dictionary word can win); slider 2000 → floor = 60% of the dictionary's max frequency. `MAX_STRICTNESS < 1` guarantees the most common words always clear the floor. Applied at `WordPredictor.kt:2023` via `FrequencyFloor.effective(configFloor, dictMaxFrequency(dict))`.
+
+## Bar Highlight = Space Commit (2026-10-11)
+
+The tap-typing bar's highlighted entry is exactly what space will commit for the composing
+word (maintainer decision after the Pixel `Helo` → bar `Hello` / commit `Help` report). The
+bar follows the autocorrect ranking and does not rank on its own; the dropped-double step
+(above) is what now makes that commit `Hello`.
+
+- **One decision.** `SpaceCommitResolver.resolve` (`autocorrect/SpaceCommitPreview.kt`) answers
+  "what does space commit for this word": I-word capitalization first (`CAPITALIZE_I`), then
+  `autoCorrect` gated on `autocorrect_enabled`, the terminal-editor exclusion, the non-prose
+  token guard and the unmerged joiner-stem guard (`AUTOCORRECT`), else `KEEP`. The space path in
+  `SuggestionHandler.handleRegularTyping` and the bar both call it. The non-prose editor read is
+  lazy: it happens only when a correction would otherwise fire.
+- **Bar arrangement.** `BarHighlightPlanner.plan` puts a replacement in slot 0 and highlights
+  it: an already-listed entry (any casing) is moved with its score and provenance and shown in
+  the committed casing; an absent one is inserted with `TYPO_CORRECTION` /
+  `TypoCorrectionOf(typed)`. With `KEEP`, only an entry equal to the typed text is highlighted,
+  or nothing. Protocol entries (add-to-dictionary, exact-add, swipe preference) are never
+  targets. `SuggestionBar.setSuggestionsWithScores(..., highlightIndex)` renders the highlight
+  (default `0` keeps every other caller, e.g. swipe results, unchanged).
+- **Cost and reuse.** `autoCorrect` sweeps the dictionary, so it runs on the prediction worker
+  with the bar's predictions, never on the UI thread per keystroke. `AutocorrectMemo` keeps the
+  result keyed on the exact word, the predictor instance and a fingerprint of the autocorrect
+  settings; the bar post (main thread) and the space path read it, so space reuses the bar's
+  sweep and recomputes only when the word or inputs differ. The memo is cleared at each new word
+  and on every cursor-sync re-read, so a dictionary edit between words is never served stale.
+  Measured in `SpaceCommitPreviewTest` (see the test table).
 
 ## Suggestion Taps in URI/Email Fields (#151)
 
@@ -460,27 +593,27 @@ This handles `donr → don't`, `hadnr → hadn't`, `couldnr → couldn't`.
 
 ## Configuration
 
-All `Config` fields below are read in `autoCorrect`. Defaults at v1.5.0 (`Config.kt:179-189` in `object Defaults`):
+All `Config` fields below are read in `autoCorrect`. Defaults from `Config.kt` `object Defaults` at HEAD (2026-10-23); the Settings UI groups them under **Auto-Correction**:
 
 | Setting | Key | Default | Range | Description |
 |---------|-----|---------|-------|-------------|
 | **Enabled** | `autocorrect_enabled` | `true` | bool | Master toggle |
 | **Min word length** | `autocorrect_min_word_length` | `2` | 1–5 | Skip very short words |
-| **Required prefix** | `autocorrect_prefix_length` | `0` | 0–5 | Candidates must share leading N chars (`0` = no prefix; allows first-char typos) |
+| **Starting Letter Accuracy** | `autocorrect_prefix_length` | `0` | 0–4 (`AutoCorrectionSection.kt:173`, step 1) | Letters at the start of the word that a correction must keep (`0` also fixes a wrong first letter; 1 or more never does) |
 | **Score threshold** | `autocorrect_char_match_threshold` | `0.65` | 0.5–0.95 | Min match score |
 | **Max length diff** | `autocorrect_max_length_diff` | `2` | 0–5 | Allow ±N length candidates |
 | **Min freq floor** | `autocorrect_confidence_min_frequency` | `100` | 100–2000 | Slider mapped onto the dictionary's frequency scale via `FrequencyFloor.effective()`; 100 = no floor. Custom/user words exempt |
 | **Diagnostic logging** | `swipe_debug_detailed_logging` | `false` | bool | Gates rejection-reason logs |
+| **Ranking & tuning** | `autocorrect_ranking` + 20 more | `channel` | — | Every ranking weight, gate and step switch: `autocorrect/AutocorrectTuning.kt` `Keys` (single definition of key, default and range, shared by prefs, backup validation and the Settings group) |
 
-## User Freq Control & Beam Search Interaction
+## User Frequency and the Swipe Decoders
 
-The freq-preservation fix at line 1024 is safe for beam search because beam search consumes frequency through `OptimizedVocabulary.WordInfo`, which:
-
-1. Normalizes raw frequency to `[0, 1]`.
-2. Multiplies by `Config.neural_frequency_weight` (user-tunable in Neural Settings, default `0.57`).
-3. Combines with NN confidence via `VocabularyUtils.calculateCombinedScore`.
-
-Higher input freq → slightly higher final beam score, no breakage. The user's `neural_frequency_weight` knob still drives the relative importance of dict frequency vs. neural confidence.
+The user-dictionary frequency that autocorrect preserves is not consumed by swipe decoding
+through a shared score: the CTC engine applies a per-language λ over `ln(freq)` calibrated
+offline, and the geometric engine its own frequency weight (`GEO_FREQUENCY_WEIGHT`). The
+transformer/"neural" beam search and its `neural_frequency_weight` knob were removed with
+that engine on 2026-08-18 (ADR-011); `swipe_beam_autocorrect_enabled` no longer exists, only
+`swipe_final_autocorrect_enabled` (final-output correction for swiped words) remains.
 
 ## Undo Mechanism
 
@@ -505,27 +638,37 @@ fun handleAutocorrectUndo(ic: InputConnection, originalWord: String) {
     ic.commitText("$originalWord ", 1)
     dictionaryManager.addCustomWord(originalWord, config.primary_language)
     contextTracker.clearAutocorrectTracking()
-    showTemporaryMessage("Added '$originalWord' to dictionary")
+    confirmDictionaryAdd(originalWord, inserted, R.string.suggestion_added_to_dictionary)
 }
 ```
 
-Adding to the user dictionary on undo ensures the same correction won't fire again.
+Adding to the user dictionary on undo ensures the same correction won't fire again. The
+confirmation (`confirmDictionaryAdd` → `SuggestionBar.showUndoableMessage`, commit 4ca6c499)
+is a tappable bar message: the first tap arms "Tap again to undo", the second removes the
+word from the personal dictionary again (only when this add actually inserted it) and shows
+"Removed “x” from dictionary". The text in the field is not touched. It times out after 3 s
+and any typing, swipe or other bar tap dismisses it. The same confirmation is used by every
+IME add path (add-to-dictionary prompt, "+word" chip, autocorrect undo, accepting the
+"Prefer … when swiping?" offer). State machine: `UndoableBarMessage`.
 
 ## Test Coverage
 
 | Suite | File | Coverage |
 |-------|------|----------|
 | Pure JVM — KeyAdjacency | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/KeyAdjacencyTest.kt` | Position math, accents, layout swap |
+| Mock JVM — Hebrew board | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/HebrewLayoutAutoCorrectTest.kt` | Real he pack + real `hebr_1_il` grid: neighbour typos correct, Latin distances unchanged, live wiring |
 | Pure JVM — Context guard | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/AutocorrectContextGuardTest.kt` | Non-prose token detection |
 | Pure JVM — Frequency floor | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/FrequencyFloorTest.kt` | Slider→floor mapping, unloaded-dict guard |
 | Pure JVM — Morphology | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/MorphologyTest.kt` | Inflection stem generation |
-| Pure JVM — End to end | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/AutoCorrectEndToEndTest.kt` | Full pipeline against the shipped dictionary |
+| Mock JVM — End to end | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/AutoCorrectEndToEndTest.kt` | Full pipeline against the shipped tap dictionary (`en_enhanced.bin` via `ShippedTapDictionary`), incl. the DD-M margin pin |
+| Mock JVM — Tap dictionary drift | `src/test/kotlin/tribixbite/cleverkeys/ShippedTapDictionaryDriftTest.kt` | Harness dictionary == the production `.bin` asset load; independent V2 decode; no tap harness built from `en_enhanced.json` |
+| Mock JVM — Bar highlight | `src/test/kotlin/tribixbite/cleverkeys/autocorrect/SpaceCommitPreviewTest.kt` | Real 98k dictionary: highlighted bar entry == space commit (`helo` → `hello`), no replacement highlighted when autocorrect is off / terminal / non-prose / valid word, memo reuse, per-keystroke cost |
 | Instrumented — AutocorrectTest | `src/androidTest/kotlin/tribixbite/cleverkeys/AutocorrectTest.kt` | Adjacency typos, length-diff, contractions, prefix gate, case preservation |
 | Instrumented — URL guard | `src/androidTest/kotlin/tribixbite/cleverkeys/AutocorrectUrlGuardTest.kt` | Guard behavior in real input connections |
 | Instrumented — TypingSimulationTest | `src/androidTest/kotlin/tribixbite/cleverkeys/TypingSimulationTest.kt` | Typing scenarios incl. step-0 alias direct (`im → I'm`) |
 
 ## Related Specifications
 
-- [Swipe Typing Specification](swipe-typing-spec.md) — neural beam search consumes the same dict + freq
-- [Dictionary System](../../../specs/dictionary-and-language-system.md) — word storage, binary format, language packs
+- [Swipe Typing Specification](swipe-typing-spec.md) — the swipe decoders consume the same dict + freq
+- [Dictionary System](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/dictionary-and-language-system.md) — word storage, binary format, language packs
 - [User Dictionary](../../specs/typing/user-dictionary-spec.md) — custom-word and disabled-word lists

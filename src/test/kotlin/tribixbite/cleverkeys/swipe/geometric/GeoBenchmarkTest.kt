@@ -13,6 +13,25 @@ import org.junit.Test
  * wall-clock; the STRUCTURAL / RELATIVE asserts (memory, pruning effectiveness,
  * cap-survival, memo-hit-rate print) always run.
  *
+ * ## This test was accused of flaking on 2026-08-20. It was not.
+ *
+ * A session measured warm p95 at 40.61 / 56.58 / 59.36 / 63.13 / 64.72 / 68.40 / 70.09 /
+ * 86.40 ms against the 60 ms budget and concluded the pure suite could not measure a tail
+ * statistic, adding a forced heap collection, a best-of-two retry, and finally demoting the
+ * p95 assert to measured-and-printed. All of that was reverted, because the premise was an
+ * artefact: that session had leaked 23 `while :; do :; done` CPU burners from its own earlier
+ * load tests, so a 4-core device was running at load average 36+ throughout. Its check for a
+ * quiet box grepped for `java` processes, which could not see them.
+ *
+ * Re-measured with the burners killed, this class ISOLATED gives warm p95 8.46 / 10.26 /
+ * 8.52 ms, and INSIDE the full 1,678-test suite gives 9.51 ms — no meaningful inflation, and
+ * roughly 6x headroom under the budget. The medians are 2.7-3.2 ms against a 30 ms budget.
+ *
+ * Two lessons worth keeping: verify a quiet machine by LOAD (`uptime`, which reads `sysinfo()`
+ * and works on Android even though `/proc/loadavg` is SELinux-denied), not by grepping for one
+ * process name; and a latency result that moves 2x with no code change is evidence about the
+ * measuring environment before it is evidence about the code.
+ *
  * Asserted (spec, verbatim where absolute):
  *  - **NFR-1** (CI-guarded, @ 98,140 words, N=32): warm decode **median ≤ 30 ms**,
  *    **p95 ≤ 60 ms**; **all-cold** (empty Tier-B memo, fresh index) decode **median ≤

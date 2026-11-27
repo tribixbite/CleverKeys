@@ -44,6 +44,8 @@ src/main/assets/dictionaries/contractions.bin
 test_onnx_cli.jar
 onnxruntime-1.20.0-android.jar
 res/raw/*.xml
+# …except the resource-shrinker keep rules for layout symbol panes (switch_symbols).
+!res/raw/keep_symbol_panes.xml
 
 # Build comparison artifacts (never commit)
 local_apk/
@@ -136,6 +138,10 @@ scripts/dictionaries/en/*
 !scripts/dictionaries/id/
 !scripts/dictionaries/ms/
 !scripts/dictionaries/tl/
+!scripts/dictionaries/uk/
+!scripts/dictionaries/bg/
+!scripts/dictionaries/mk/
+!scripts/dictionaries/he/
 scripts/dictionaries/es/*
 scripts/dictionaries/fr/*
 scripts/dictionaries/de/*
@@ -149,6 +155,10 @@ scripts/dictionaries/tr/*
 scripts/dictionaries/id/*
 scripts/dictionaries/ms/*
 scripts/dictionaries/tl/*
+scripts/dictionaries/uk/*
+scripts/dictionaries/bg/*
+scripts/dictionaries/mk/*
+scripts/dictionaries/he/*
 !scripts/dictionaries/*/*_words.txt
 !scripts/dictionaries/*/*_allowlist.txt
 !scripts/dictionaries/*/*_blocklist.txt
@@ -166,12 +176,40 @@ src/main/assets/prefix_boosts/*.json
 
 # MCP tool generated code
 pal_generated.code
+# A LITERAL `~` directory, not a home reference: bun under Termux does not expand
+# `~` when it resolves its install cache, so `bun install` inside site/ creates
+# site/~/.bun/install/cache instead of $HOME/.bun/…. Every site build recreates it.
+# The directory exclusion has to come before the `!site/**/*.json` re-includes below
+# and stay a DIRECTORY pattern — git never descends into an excluded directory, so a
+# negation cannot resurrect the cached package.json files inside it.
+site/~/
+
 # Temp emoji data files
 *.json
 !site/**/*.json
 !site/package.json
 !site/tsconfig.json
 !web_demo/**/*.json
+# i18n data read by tests and scripts (glossary.json, review-flags.json).
+!docs/i18n/*.json
+# Bundled dictionary assets are SHIPPED data, not scratch output. Every file here
+# is read from the APK at runtime (contractions_<lang>.json,
+# contraction_pairs_<lang>.json, contraction_pairings.json, en_enhanced.json);
+# without this exception a newly generated one is silently never committed and the
+# feature dies on CI while working locally.
+!src/main/assets/dictionaries/*.json
+# The static context LM's sidecar (counts, sha256, sources) ships beside en.cklm and is
+# what StaticLmAssetDriftTest checks the model against.
+!src/main/assets/lm/*.json
+# Test fixtures are SOURCE, not scratch output. Golden files (ctc_golden.json,
+# the futo_*.json layout captures, and the per-script goldens the multiscript
+# plan adds) live under these two roots and must be tracked without `git add -f`;
+# a force-add is invisible to the next contributor, so the next fixture is
+# silently never committed and only fails on CI. Verified with `git check-ignore`
+# that both negations take effect: neither tree has a directory-level exclusion
+# above it, which is the usual reason a gitignore negation quietly does nothing.
+!src/test/resources/**/*.json
+!src/androidTest/assets/**/*.json
 generated_*.kt
 .env
 
@@ -187,6 +225,13 @@ tools/gif_pipeline/*.log
 tools/gif_pipeline/pipeline_history.json
 assets/gifs.db
 
+# Local checkout of the Squoosh fork used by tools/gif_pipeline/pipeline.py for WebP
+# optimization. It was previously recorded as a bare gitlink (mode 160000) with no
+# .gitmodules entry, which made `git submodule status` fail and broke
+# `git clone --recursive`. It is a developer-side tool, not a build input — keep it
+# out of the index entirely.
+squoosh/
+
 # Dead scratch artifacts (deleted from the tree; keep them from creeping back)
 archive/
 /cli_test_10_output.txt
@@ -197,3 +242,13 @@ archive/
 /swipe.html
 model/export_log.txt
 assets/models/*_character_quant.onnx
+src/androidTest/assets/ctc_bench/*.onnx
+
+# Decoded at deploy/dev time from ctc_vocab.bin.b64 (F-Droid scanner cleanliness)
+web_demo/demo/models/ctc_vocab.bin
+
+# Voice input androidTest assets (2026-10-29): the Moonshine pack + a LibriSpeech sample, never committed
+src/androidTest/assets/voicepack/
+
+# Local Android SDK cache (was accidentally committed on the Italian fork)
+.android/

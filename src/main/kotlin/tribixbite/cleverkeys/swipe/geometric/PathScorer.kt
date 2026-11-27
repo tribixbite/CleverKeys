@@ -105,7 +105,7 @@ class PathScorer(private val config: GeometricEngineConfig) {
         val wShape = (templateLenKw / config.shortWordShapeFloorKw).coerceIn(0f, 1f)
 
         // ── Location channel (§4): α-end-weighted absolute kw distance, unnormalized.
-        val dLoc = locationDistance(g, t, layout)
+        val dLoc = locationDistance(g, t, layout, templateLenKw, gesture.nonCornerWobbleDeg)
 
         // ── Combined score (§5) — log-domain Bayes; all channel terms ≤ 0.
         var s = -wShape * dShape * dShape / twoSigmaShapeSq
@@ -193,22 +193,70 @@ class PathScorer(private val config: GeometricEngineConfig) {
      * MOST — one reason the tunnel regressed CLEAN. This is partially compensated by
      * [endpointPenalty], which anchors the RAW (untunneled) endpoints; but it is a core
      * reason the tunnel is OFF by default (see GeometricEngineConfig.locationTunnelHalfWidth).
+     *
+     * The OQ-10 / ARC-028 ORDERING SLACK (`orderingSlackTunnelW > 0`) is the graded
+     * re-cut of that tunnel addressing exactly this note: the ±W min applies ONLY to
+     * templates at/above `orderingSlackMinTemplateLenKw` path length ([templateLenKw]
+     * gates per variant) and ONLY at INTERIOR indices — both endpoints always match
+     * strictly, so end-weighted endpoint fidelity is never relaxed. Short templates
+     * take the strict path bit-identically. The two tunnel knobs are mutually
+     * exclusive (config init enforces it).
+     *
+     * The ARC-108 PER-DECODE ADAPTIVE GATE (`orderingSlackWobbleGateDeg > 0`)
+     * additionally requires the GESTURE to measure sloppy: [gestureWobbleDeg]
+     * (the preprocessor's [ProcessedGesture.nonCornerWobbleDeg]) must be at/above
+     * the threshold or the slack is skipped and the strict path taken — so clean
+     * traces keep exact interior ordering while messy ones get the tolerance the
+     * real corpus rewards. At the default `0` the gate is inert (static Wave-G
+     * behavior); [gestureWobbleDeg] defaults to +∞ so direct callers that predate
+     * the gate see gate-open (i.e. unchanged) semantics.
      */
-    internal fun locationDistance(g: FloatArray, t: FloatArray, layout: LayoutGeometry): Float {
-        val w = config.locationTunnelHalfWidth
+    internal fun locationDistance(
+        g: FloatArray,
+        t: FloatArray,
+        layout: LayoutGeometry,
+        templateLenKw: Float = Float.POSITIVE_INFINITY,
+        gestureWobbleDeg: Float = Float.POSITIVE_INFINITY,
+    ): Float {
+        val legacyW = config.locationTunnelHalfWidth
+        val slackW = if (
+            config.orderingSlackTunnelW > 0 &&
+            templateLenKw >= config.orderingSlackMinTemplateLenKw &&
+            (config.orderingSlackWobbleGateDeg <= 0f || gestureWobbleDeg >= config.orderingSlackWobbleGateDeg)
+        ) config.orderingSlackTunnelW else 0
         var acc = 0f
-        if (w <= 0) {
+        if (legacyW <= 0 && slackW <= 0) {
             // Strict index-aligned location term (default) — single j = i comparison.
             for (i in 0 until n) {
                 acc += alpha[i] * layout.dKw(g[2 * i], g[2 * i + 1], t[2 * i], t[2 * i + 1])
             }
             return acc
         }
-        // Tunnel: minimum over the ±W template-index window around i (clamped to [0, N)).
+        if (slackW > 0) {
+            // OQ-10 ordering slack: strict endpoints + ±W min over interior indices.
+            val last = n - 1
+            acc += alpha[0] * layout.dKw(g[0], g[1], t[0], t[1])
+            acc += alpha[last] * layout.dKw(g[2 * last], g[2 * last + 1], t[2 * last], t[2 * last + 1])
+            for (i in 1 until last) {
+                val gu = g[2 * i]; val gv = g[2 * i + 1]
+                val lo = if (i - slackW > 1) i - slackW else 1
+                val hi = if (i + slackW < last - 1) i + slackW else last - 1
+                var best = Float.POSITIVE_INFINITY
+                var j = lo
+                while (j <= hi) {
+                    val d = layout.dKw(gu, gv, t[2 * j], t[2 * j + 1])
+                    if (d < best) best = d
+                    j++
+                }
+                acc += alpha[i] * best
+            }
+            return acc
+        }
+        // Legacy tunnel: minimum over the ±W template-index window around i (clamped to [0, N)).
         for (i in 0 until n) {
             val gu = g[2 * i]; val gv = g[2 * i + 1]
-            val lo = if (i - w > 0) i - w else 0
-            val hi = if (i + w < n - 1) i + w else n - 1
+            val lo = if (i - legacyW > 0) i - legacyW else 0
+            val hi = if (i + legacyW < n - 1) i + legacyW else n - 1
             var best = Float.POSITIVE_INFINITY
             var j = lo
             while (j <= hi) {
@@ -289,15 +337,73 @@ class PathScorer(private val config: GeometricEngineConfig) {
      * end being beyond `startNeighborRadius` / `endNeighborRadius` (kw) of the first /
      * last TEMPLATE point. Ends are looser than starts (ASK precedent — users overshoot
      * ends). Within the radius the penalty is 0.
+     *
+     * With the OQ-9 direction-aware overshoot clamp enabled
+     * (`endOvershootCostScale < 1`), the END distance is replaced by
+     * [endAnchorDistanceKw], which discounts the along-travel overshoot component of
+     * the end error before the radius slack. At the default `1.0` the symmetric
+     * `d_kw` path is taken verbatim (bit-identical no-op).
      */
     internal fun endpointPenalty(gesture: ProcessedGesture, t: FloatArray, layout: LayoutGeometry): Float {
         val g = gesture.points
-        val last = n - 1
         val dStart = layout.dKw(g[0], g[1], t[0], t[1])
-        val dEnd = layout.dKw(g[2 * last], g[2 * last + 1], t[2 * last], t[2 * last + 1])
+        val dEnd = endAnchorDistanceKw(g, t, layout)
         val overStart = (dStart - config.startNeighborRadius).coerceAtLeast(0f)
         val overEnd = (dEnd - config.endNeighborRadius).coerceAtLeast(0f)
         return overStart * overStart + overEnd * overEnd
+    }
+
+    /**
+     * Effective END-anchor distance (kw) for [endpointPenalty] — the OQ-9 / ARC-027
+     * direction-aware overshoot clamp.
+     *
+     * The end error vector (template end → gesture end) is expressed in PHYSICAL kw
+     * coordinates (the same anisotropy correction as [LayoutGeometry.dKw]: Δv is
+     * divided by `aspect` before the kw scale) and decomposed against the gesture's
+     * final travel direction (the last non-degenerate resampled segment, same frame):
+     *
+     *  - `along > 0` (the gesture ended PAST the template end, continuing its travel —
+     *    classic momentum overshoot): that component is scaled by
+     *    `endOvershootCostScale` before recombining, so pure overshoot is cheaper
+     *    than an orthogonal miss of the same magnitude.
+     *  - `along ≤ 0` (undershoot / lateral miss): full symmetric distance, unchanged —
+     *    stopping short of the last key remains fully suspicious (ASK asymmetry).
+     *
+     * `endOvershootCostScale == 1` returns the plain `d_kw` end distance via an early
+     * exit (bit-identical to the pre-OQ-9 scorer). A degenerate gesture with no
+     * non-zero segment (all points coincident) has no travel direction and also falls
+     * back to the symmetric distance. Always finite.
+     */
+    internal fun endAnchorDistanceKw(g: FloatArray, t: FloatArray, layout: LayoutGeometry): Float {
+        val last = n - 1
+        val dEnd = layout.dKw(g[2 * last], g[2 * last + 1], t[2 * last], t[2 * last + 1])
+        val scale = config.endOvershootCostScale
+        if (scale >= 1f) return dEnd // symmetric default — bit-identical no-op
+        // End error vector in physical kw units (matches d_kw's metric exactly, so
+        // sqrt(eu² + ev²) == dEnd and the scale==1 recombination is the identity).
+        val kw = layout.meanKeyWidth
+        val eu = (g[2 * last] - t[2 * last]) / kw
+        val ev = ((g[2 * last + 1] - t[2 * last + 1]) / layout.aspect) / kw
+        // Final travel direction: last non-degenerate resampled segment (physical frame).
+        var i = last
+        var du = 0f
+        var dv = 0f
+        while (i >= 1) {
+            du = g[2 * i] - g[2 * (i - 1)]
+            dv = (g[2 * i + 1] - g[2 * (i - 1) + 1]) / layout.aspect
+            if (du != 0f || dv != 0f) break
+            i--
+        }
+        val dn = sqrt(du * du + dv * dv)
+        if (dn <= 0f) return dEnd // no travel direction (degenerate) → symmetric
+        val ux = du / dn
+        val uy = dv / dn
+        val along = eu * ux + ev * uy
+        if (along <= 0f) return dEnd // undershoot / behind travel → full cost
+        val errSq = eu * eu + ev * ev
+        val perpSq = (errSq - along * along).coerceAtLeast(0f) // float-slop guard
+        val discounted = along * scale
+        return sqrt(discounted * discounted + perpSq)
     }
 
     /**

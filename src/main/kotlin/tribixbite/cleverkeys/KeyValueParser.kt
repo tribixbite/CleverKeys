@@ -14,8 +14,11 @@ Parse a key definition. The syntax for a key definition is:
 - ['Arbitrary string']
 - [(key_action),(key_action),...]
 - [keyevent:(code)]
+- [template:'text with {cursor}'] / [timestamp:'pattern']
 - [intent:'json']
 - [(key_name)]
+
+Inside quotes a backslash escapes the next character (`\'`, `\\`).
 
 For the different kinds and attributes, see doc/Possible-key-values.md.
 
@@ -67,8 +70,12 @@ object KeyValueParser {
     private fun init() {
         if (::KEYDEF_TOKEN.isInitialized) return
 
-        KEYDEF_TOKEN = Pattern.compile("'|,|keyevent:|timestamp:|intent:|(?:[^\\\\',]+|\\\\.)+")
-        QUOTED_PAT = Pattern.compile("((?:[^'\\\\]+|\\\\')*)'")
+        KEYDEF_TOKEN = Pattern.compile("'|,|keyevent:|timestamp:|template:|intent:|(?:[^\\\\',]+|\\\\.)+")
+        // A quoted string may escape any character (`\'`, `\\`), as prefixed payloads can. Before
+        // 2026-10-30 only `\'` was accepted, so text with a backslash had no spelling at all;
+        // every input this changes was a syntax error before (which getKeyByName turns into a key
+        // typing the whole definition), so no definition that parsed reads differently.
+        QUOTED_PAT = Pattern.compile("((?:[^'\\\\]+|\\\\.)*)'")
         WORD_PAT = Pattern.compile("[a-zA-Z0-9_]+|.")
     }
 
@@ -88,6 +95,7 @@ object KeyValueParser {
                 KeyValue.makeStringKey("") // Unreachable
             }
             "keyevent:" -> parseKeyeventKeydef(m)
+            "template:" -> parseTemplateKeydef(m)
             "timestamp:" -> parseTimestampKeydef(m)
             "intent:" -> parseIntentKeydef(m)
             else -> keyByNameOrStr(removeEscaping(token))
@@ -98,7 +106,7 @@ object KeyValueParser {
         if (!match(m, QUOTED_PAT)) {
             parseError("Unterminated quoted string", m)
         }
-        return KeyValue.makeStringKey(removeEscaping(m.group(1)))
+        return KeyValue.makeStringKey(unescapePayload(m.group(1)))
     }
 
     private fun parseKeyeventKeydef(m: Matcher): KeyValue {
@@ -114,17 +122,42 @@ object KeyValueParser {
         return KeyValue.keyeventKey("", eventcode, 0)
     }
 
+    /** Parse an explicitly typed, quoted template, preserving escaped quotes/backslashes. */
+    private fun parseTemplateKeydef(m: Matcher): KeyValue {
+        return KeyValue.makeTemplateKey("{}", parseTemplatePayload(m))
+    }
+
     /**
-     * Parse a timestamp key definition.
-     * Syntax: timestamp:'format_pattern'
-     * Example: timestamp:'yyyy-MM-dd' or timestamp:'HH:mm:ss'
-     * Uses Java DateTimeFormatter patterns.
+     * An invalid template is a key-definition error like any other malformed payload.
+     * [KeyValue.makeTemplateKey] enforces the same rule with `require`, but user strings
+     * (Extra Keys, custom layouts, command routing) reach it through [KeyValue.getKeyByName],
+     * which degrades only on [ParseError] — an IllegalArgumentException crashed the caller.
      */
-    private fun parseTimestampKeydef(m: Matcher): KeyValue {
-        if (!match(m, QUOTED_PAT)) {
-            parseError("Expected quoted format pattern for timestamp, e.g. timestamp:'yyyy-MM-dd'", m)
+    private fun parseTemplatePayload(m: Matcher): String {
+        val payload = parseQuotedPayload(m)
+        if (!tribixbite.cleverkeys.customization.DynamicTemplate.isValid(payload)) parseError("Invalid template", m)
+        return payload
+    }
+
+    /** Prefixed actions include their opening quote; ordinary string parsing already consumed it. */
+    private fun parseQuotedPayload(m: Matcher): String {
+        val quoted = Pattern.compile("'((?:[^'\\\\]+|\\\\.)*)'")
+        if (!match(m, quoted)) parseError("Expected quoted action payload", m)
+        return unescapePayload(m.group(1))
+    }
+
+    private fun unescapePayload(value: String): String {
+        val output = StringBuilder()
+        var i = 0
+        while (i < value.length) {
+            if (value[i] == '\\' && i + 1 < value.length) i++
+            output.append(value[i++])
         }
-        val pattern = m.group(1).replace("\\'", "'")
+        return output.toString()
+    }
+
+    private fun parseTimestampKeydef(m: Matcher): KeyValue {
+        val pattern = parseQuotedPayload(m)
         return KeyValue.makeTimestampKey("📅", pattern, 0)
     }
 
@@ -140,10 +173,7 @@ object KeyValueParser {
      * @see tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX
      */
     private fun parseIntentKeydef(m: Matcher): KeyValue {
-        if (!match(m, QUOTED_PAT)) {
-            parseError("Expected quoted JSON for intent, e.g. intent:'{\"name\":\"...\",\"action\":\"...\"}'", m)
-        }
-        val json = m.group(1).replace("\\'", "'")
+        val json = parseQuotedPayload(m)
         return KeyValue.makeStringKey(
             tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX + json, 0
         )
@@ -254,6 +284,11 @@ object KeyValueParser {
                     return KeyValue.keyeventKey(finalSymbol, eventcode, flags)
                 }
 
+                "template" -> {
+                    payload = parseTemplatePayload(m)
+                    return KeyValue.makeTemplateKey(symbol ?: "{}", payload, flags)
+                }
+
                 "timestamp" -> {
                     // Syntax: :timestamp symbol='📅':'yyyy-MM-dd HH:mm'
                     // The pattern is a DateTimeFormatter pattern
@@ -299,6 +334,9 @@ object KeyValueParser {
             try {
                 m.region(m.end(), m.regionEnd())
             } catch (e: Exception) {
+                // Intentional: m.end() throws IllegalStateException before the first match
+                // attempt; leaving the region untouched (start of input) is the correct
+                // starting state, so the failure carries no information worth propagating.
             }
             m.usePattern(pat)
             return m.lookingAt()
@@ -319,6 +357,9 @@ object KeyValueParser {
         try {
             m.region(m.end(), m.regionEnd())
         } catch (e: Exception) {
+            // Intentional (same as the companion's match above): m.end() throws
+            // IllegalStateException before the first match attempt; the untouched region
+            // is exactly the desired "start of input" state.
         }
         m.usePattern(pat)
         return m.lookingAt()
@@ -329,6 +370,8 @@ object KeyValueParser {
         try {
             msg_.append(" at token '").append(m.group(0)).append("'")
         } catch (e: IllegalStateException) {
+            // Intentional: group(0) throws when no match preceded the error — the token
+            // fragment is merely decoration for the message, so it is simply omitted.
         }
         msg_.append(" at position ")
         msg_.append(i)

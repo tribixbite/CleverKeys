@@ -1,10 +1,17 @@
 # Training a From-Scratch CTC Swipe Model (GPU box → ONNX → Kotlin `swipe/ctc/`)
 
 **Date:** 2026-08-06
-**Status:** Runnable end-to-end recipe (documentation only — no app code changed by this guide).
-**Decision basis:** `docs/audit/2026-08-06-futo-engine-integration-decision.md` (option D:
+**Status (2026-10-23): HISTORICAL recipe.** Written 2026-08-06 as the from-scratch plan; it did not
+produce the shipped encoders. The English encoder in the APK is CleverKeys-ML's
+`phaseM_kd_fresh_w1_s1234_fp16w` (2.91 MB) and the six script encoders are the generation-4
+`<code>_synth_v3_ch80_fp16w.onnx` artifacts carried in their language packs — both from the
+CleverKeys-ML repo's own pipeline, documented in `docs/specs/ctc-swipe-engine.md` and
+`docs/guides/adding-a-new-language.md` §1.3/§3. Version pins below are as of August 2026 (the app
+now runs `onnxruntime-android:1.21.1`, `build.gradle:98`). Licensing rules in §0 still apply.
+Original status: runnable end-to-end recipe (documentation only — no app code changed by this guide).
+**Decision basis:** `docs/history/audits/2026-08-06-futo-engine-integration-decision.md` (option D:
 retrain-to-ONNX; gates G2/G3/G4), architecture ground truth
-`docs/audit/2026-08-06-futo-decoder-integration-study.md` ("study"), consuming decoder
+`docs/history/audits/2026-08-06-futo-decoder-integration-study.md` ("study"), consuming decoder
 `src/main/kotlin/tribixbite/cleverkeys/swipe/ctc/` + spec `docs/specs/ctc-swipe-engine.md`.
 
 This guide takes a fresh CUDA machine from zero to a trained, ONNX-exported CTC
@@ -123,7 +130,7 @@ pip install datasets huggingface_hub
 Version pins that matter: `torch>=2.4` (stable ONNX exporter for the ops we use:
 `atan2`, `cumsum`, `where`, `arange`, `log_softmax` — the same op family FUTO's exported
 graph uses, study §1a), `onnx>=1.16`, `onnxruntime>=1.18` (parity checks; the app runs
-`onnxruntime-android:1.20.0`, and opset 17 is comfortably supported there).
+`onnxruntime-android:1.21.1` as of 2026-10 — 1.20.0 when this was written — and opset 17 is comfortably supported there).
 
 ### Directory layout on the training box
 
@@ -861,8 +868,9 @@ setup — `onnx_xnnpack_threads` pref already exists), feeding:
 ## 9. Golden traces for the Kotlin parity test — `make_golden.py`
 
 The committed `CtcParityTest` validates the Kotlin beam/featurizer against fixtures
-frozen from the Python harness (`src/test/resources/ctc/ctc_golden.json`, generator
-`scratchpad/gen_ctc_golden.py`). Once a real model exists, extend the same pattern with
+frozen from the Python harness (`src/test/resources/ctc/ctc_golden.json`; the generator lived in
+a session-ephemeral `scratchpad/` and is GONE — the fixture itself is committed, and
+`CtcParityTest` is the authority on its JSON shape). Once a real model exists, extend the same pattern with
 **model-backed** golden cases so (a) the committed beam provably reproduces the
 harness decode of *real* emissions and (b) the future Kotlin `CtcEmissionModel` ONNX
 implementation can be asserted against frozen `features → emissions` pairs.
@@ -961,11 +969,25 @@ milestone for the reportable number.
 
 | Gate | Command | Bar | On miss |
 |---|---|---|---|
-| **G2 — training feasibility (the program go/no-go)** | `eval_beam.py --ckpt ckpt/best.pt --test data/val_hwsfuto.jsonl` (full, then confirm on test) | top-1 **within ~2 pt of the FUTO floor ≈ 77–79 %** (FUTO enc-only floor on test-2400: 79.25 t1 / 87.71 t3 / 89.58 t5; greedy anchor 43.96 %) | Iterate the recipe (ch/blocks, augmentation strength, lr, more data via §3b). A large miss means recipe, not idea — do not proceed to export. |
+| **G2 — training feasibility (the program go/no-go)** | `eval_beam.py --ckpt ckpt/best.pt --test data/val_hwsfuto.jsonl` (full, then confirm on test) | top-1 **within ~2 pt of the FUTO floor ≈ 77–79 %** (FUTO enc-only floor on test-2400: 79.25 t1 / 87.71 t3 / 89.58 t5, re-measured 79.29 post-apostrophe-fix — ⚠ note below; greedy anchor 43.96 %) | Iterate the recipe (ch/blocks, augmentation strength, lr, more data via §3b). A large miss means recipe, not idea — do not proceed to export. |
 | **Export parity** | `export_onnx.py` then `eval_beam.py --onnx ...` | <1e-4 max-abs vs torch, 100 % argmax agreement, val top-1 within ±0.1 pt of ckpt run | Fix export (op decomposition, fp32 everywhere) before anything downstream. |
 | **G3 — on-device latency** (app-side, post-guide) | commit-phase decode: 1 ONNX call + Kotlin beam 300 over the `en_enhanced`-derived trie | ≤ our neural engine's 100–300 ms/swipe (expected far under: one small NN call + pure-CPU beam) | Profile Kotlin beam; JNI beam only if it genuinely misses (spec open decision 4). |
-| **G4 — refinement head (phase 2, §11)** | ceiling-style eval with refined emissions + `CtcScoringParams.encoderDecoder` params | **≥ +4 pt** top-1 over our own enc-only on the same split (FUTO's measured lever: +5.88 pt) | Ship enc-only as long-word complement behind a router instead of as replacement (decision §3b). |
+| **G4 — refinement head (phase 2, §11)** | ceiling-style eval with refined emissions + `CtcScoringParams.encoderDecoder` params | **≥ +4 pt** top-1 over our own enc-only on the same split (FUTO's measured lever: +5.88 pt, pre-apostrophe-fix — see the ⚠ note below) | Ship enc-only as long-word complement behind a router instead of as replacement (decision §3b). |
 | **Golden-trace check** | `make_golden.py` output vs the committed Kotlin decode path | top-k words exact, scores within 1e-4 (CtcParityTest tolerances) | Any mismatch = contract violation (class order, blank index, softmax) — fix before shipping. |
+
+> **⚠ CORRECTED 2026-08-29 (second-pass verification): these bars are MEASURED-STABLE.**
+> The 2026-08-28 revision of this note claimed the post-apostrophe-fix re-run "was never
+> performed" — that was **false**. It was measured on 2026-08-06 (commit `3b94b2b2`,
+> recorded at `docs/eval/2026-07-24-test2400-head2head.md:144-157`): overall floor
+> **79.25 → 79.29**, ceiling **84.83 unchanged**. The apostrophe fix moved the contraction
+> subset dramatically (42.9 → 67.9 floor / 53.6 → 85.7 ceiling) but ~29k a-z possessive
+> forms entering the lexicon offset it — net +0.04 pt overall. **Clearing G2 means what it
+> says**; the FUTO floor is a sound gate for from-scratch runs (per-script models
+> included). The +5.88 pt G4 lever predates the fix but G4's own bar (≥ +4 pt over OUR
+> enc-only on OUR split) is self-referential and unaffected.
+>
+> The shipped CTC encoder scored **89.31 t1** (93.79 t3 / 94.50 t5) on the same test-2400
+> split — clear of both bars by a wide margin; it remains the better number to beat.
 
 Context for the bars: at floor-equivalent quality (~79 %) the engine already beats our
 shipped neural overall (74.62) and crushes it on 4+-char words (77.6 vs 67.0) but loses
@@ -975,6 +997,10 @@ it is replacement-grade (decision doc §3).
 ---
 
 ## 11. Phase 2 — the refinement head (the measured +5.88 pt lever)
+
+> The +5.88 pt figure is a pre-apostrophe-fix measurement (⚠ note in §10) — a real lever,
+> but its magnitude is approximate. G4's own bar (≥ +4 pt over OUR enc-only on OUR split)
+> is self-referential and unaffected.
 
 Once the base model clears G2, train a `magic_macaw`-analogue: a tiny per-frame head
 (FUTO's is literally layer-norm + linear + log_softmax, study §1b) that consumes
@@ -1006,7 +1032,7 @@ Recipe sketch:
 A third optional lever, independent of this guide: the `hungry_jellyfish`-style
 context-LM reranker (`alpha·lm` over top-200, keep CTC top-1) — modular, layers on
 `CtcCandidate`, and has its own recommendation doc
-(`docs/audit/2026-08-06-context-lm-nextword-rec.md`).
+(`docs/history/audits/2026-08-06-context-lm-nextword-rec.md`).
 
 ---
 
@@ -1062,12 +1088,21 @@ original file also carries `rx`/`ry` half-extents of 0.05/0.1667 per key, unused
 
 | Engine | overall t1 | ≤3-char t1 | 4+-char t1 | greedy |
 |---|---|---|---|---|
-| FUTO ceiling (enc + refine) | 84.83 | 89.57 | 82.40 | 69.12 % |
-| FUTO floor (enc only) — **G2 reference** | 79.25 | 82.45 | 77.60 | 43.96 % |
-| our shipped neural (beam 6) | 74.62 | 89.45 | 67.00 | — |
+| **CleverKeys CTC (SHIPPED) — the real bar** | **89.31** | 93.70 | 87.05 | — |
+| FUTO ceiling (enc + refine) ⚠ stale | 84.83 | 89.57 | 82.40 | 69.12 % |
+| FUTO floor (enc only) — **G2 reference** ⚠ stale | 79.25 | 82.45 | 77.60 | 43.96 % |
+| our removed neural engine (beam 6) | 74.62 | 89.45 | 67.00 | — |
 | our geometric SHARK2 | 67.50 | 69.33 | 66.56 | — |
 
-Source: `docs/eval/2026-07-24-test2400-head2head.md` via the decision doc §3.
+⚠ **pre-apostrophe-fix** (2026-08-06, `scripts/futo_decoder_eval.py:236-244`) — but the
+post-fix re-run WAS measured (`3b94b2b2`; overall floor 79.25 → 79.29, ceiling unchanged;
+head2head `:144-157`), so these rows are stable exact bars: the contraction-subset shift is
+offset by the possessive forms the fix admits (§10 ⚠ note, corrected 2026-08-29). The
+shipped-CTC row cleared them regardless and is the number a from-scratch replacement has to
+beat.
+
+Source: `docs/eval/2026-07-24-test2400-head2head.md` via the decision doc §3; shipped-CTC
+row from the same file's 2026-08-08 addendum (`:185`) / `docs/specs/ctc-swipe-engine.md:402`.
 
 ---
 *Documentation only. When the trained model lands, the app-side work is Phase G3/G4 of

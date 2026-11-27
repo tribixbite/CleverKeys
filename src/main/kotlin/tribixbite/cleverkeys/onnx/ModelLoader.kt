@@ -10,6 +10,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
+import tribixbite.cleverkeys.SettingsRanges
 
 /**
  * Minimum plausible size (bytes) for a valid ONNX model stream. Any real
@@ -46,20 +47,52 @@ internal fun readModelBytes(stream: InputStream, sourceDescription: String): Byt
 }
 
 /**
+ * Filename shape of the optimized-model cache files that builds prior to 2026-09-09 wrote
+ * into the app cache dir via `SessionOptions.setOptimizedModelFilePath`. Nothing ever read
+ * those files back ([ModelLoader.loadModel] always hands `createSession` the original model
+ * bytes), so the write was pure wasted I/O and disk on every keyboard start. The constants
+ * survive only so [deleteStaleOptimizedModelCache] can reclaim what old builds left behind.
+ */
+internal const val ORT_CACHE_FILE_PREFIX = "onnx_optimized_"
+internal const val ORT_CACHE_FILE_SUFFIX = ".ort"
+
+/**
+ * Delete stale optimized-model (`.ort`) files that pre-2026-09-09 builds wrote into
+ * [cacheDir] and never consumed. Matches only regular files named
+ * `onnx_optimized_*.ort`; anything else in the cache dir is left untouched.
+ *
+ * Pure `java.io` (no `android.*`) so the contract is testable under `runPureTests`.
+ *
+ * @return Names of the files actually deleted (empty when the dir is missing/empty).
+ */
+internal fun deleteStaleOptimizedModelCache(cacheDir: File): List<String> =
+    (cacheDir.listFiles() ?: emptyArray())
+        .filter {
+            it.isFile &&
+                it.name.startsWith(ORT_CACHE_FILE_PREFIX) &&
+                it.name.endsWith(ORT_CACHE_FILE_SUFFIX)
+        }
+        .mapNotNull { file -> if (file.delete()) file.name else null }
+
+/**
  * Model loading and ONNX session initialization.
  *
  * Responsibilities:
  * - Load model files from assets or external URIs
  * - Create optimized ONNX sessions with hardware acceleration
- * - Configure execution providers (NNAPI, QNN, XNNPACK, CPU)
- * - Session options optimization (graph optimization, memory patterns, caching)
+ * - Configure execution providers (XNNPACK, NNAPI, CPU)
+ * - Session options optimization (graph optimization, memory patterns)
  * - Validation of loaded sessions
  *
- * Hardware Acceleration Fallback Chain:
- * 1. NNAPI (Neural Networks API) - NPU/DSP/GPU on Android
- * 2. QNN (Qualcomm Neural Network) - Qualcomm hardware
- * 3. XNNPACK - Optimized CPU inference
- * 4. CPU - Basic fallback
+ * Hardware Acceleration Fallback Chain (see [tryEnableHardwareAcceleration] for the
+ * authoritative order — XNNPACK is tried FIRST, not NNAPI):
+ * 1. XNNPACK - optimized CPU inference; the most stable provider on the devices we ship to
+ * 2. NNAPI (Neural Networks API) - NPU/DSP/GPU; faster in principle but prone to 'Session ID'
+ *    crashes, so it is only reached when XNNPACK fails to attach
+ * 3. CPU - basic fallback
+ *
+ * QNN (Qualcomm Neural Network) is NOT implemented: it would require the QNN AAR plus the
+ * per-SoC backend libraries, none of which are bundled.
  *
  * Thread Safety: This class is stateless and thread-safe.
  */
@@ -70,8 +103,15 @@ class ModelLoader(
 
     companion object {
         private const val TAG = "ModelLoader"
-        private const val CACHE_FILE_PREFIX = "onnx_optimized_"
-        private const val CACHE_FILE_SUFFIX = ".ort"
+    }
+
+    init {
+        // Reclaim the onnx_optimized_*.ort files that builds prior to 2026-09-09 wrote on
+        // every load and never read back (see deleteStaleOptimizedModelCache).
+        val purged = deleteStaleOptimizedModelCache(context.cacheDir)
+        if (purged.isNotEmpty()) {
+            Log.i(TAG, "Deleted stale optimized-model cache files: $purged")
+        }
     }
 
     /**
@@ -107,30 +147,62 @@ class ModelLoader(
             // Load model bytes
             val modelData = loadModelBytes(modelPath)
             Log.d(TAG, "Loaded $sessionName model: ${modelData.size} bytes from $modelPath")
-
-            // Create optimized session options
-            val sessionOptions = createOptimizedSessionOptions(sessionName)
-
-            // Try hardware acceleration if enabled
-            val executionProvider = if (enableHardwareAcceleration) {
-                tryEnableHardwareAcceleration(sessionOptions, sessionName, xnnpackThreads)
-            } else {
-                "CPU"
-            }
-
-            // Create session from model bytes
-            val session = ortEnvironment.createSession(modelData, sessionOptions)
-
-            Log.i(TAG, "✅ $sessionName session created successfully (${executionProvider})")
-
-            return LoadResult(
-                session = session,
-                executionProvider = executionProvider,
-                modelSizeBytes = modelData.size.toLong()
-            )
-
+            return loadModel(modelData, sessionName, enableHardwareAcceleration, xnnpackThreads)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load $sessionName model from $modelPath", e)
+            throw RuntimeException("Model loading failed: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Create an optimized session directly from model bytes the caller already holds.
+     *
+     * The path-based [loadModel] is this function plus a read. It exists separately because a
+     * model delivered by a language pack must be **hash-verified before ORT sees it**
+     * (`CtcPackModel`), and re-opening the file after the check would reintroduce exactly the
+     * time-of-check/time-of-use window the verification is there to close. Handing the verified
+     * array straight to ORT means the bytes hashed are the bytes parsed.
+     *
+     * @param modelData Model bytes, already read and (where applicable) verified.
+     * @param sessionName Human-readable name for logging.
+     * @param enableHardwareAcceleration Whether to attempt hardware acceleration.
+     * @param xnnpackThreads Number of threads for XNNPACK (1-8).
+     * @return LoadResult with session and metadata.
+     * @throws RuntimeException if session creation fails.
+     */
+    fun loadModel(
+        modelData: ByteArray,
+        sessionName: String,
+        enableHardwareAcceleration: Boolean = true,
+        xnnpackThreads: Int = 2
+    ): LoadResult {
+        try {
+            // Create optimized session options. They wrap a native OrtSessionOptions (plus
+            // the provider options attached to it) that createSession copies, so they are
+            // closed as soon as the session exists — on failure too. Review 2026-11-14: they
+            // were never closed, leaking one native options object per model load.
+            createOptimizedSessionOptions().use { sessionOptions ->
+                // Try hardware acceleration if enabled
+                val executionProvider = if (enableHardwareAcceleration) {
+                    tryEnableHardwareAcceleration(sessionOptions, sessionName, xnnpackThreads)
+                } else {
+                    "CPU"
+                }
+
+                // Create session from model bytes
+                val session = ortEnvironment.createSession(modelData, sessionOptions)
+
+                Log.i(TAG, "✅ $sessionName session created successfully (${executionProvider})")
+
+                return LoadResult(
+                    session = session,
+                    executionProvider = executionProvider,
+                    modelSizeBytes = modelData.size.toLong()
+                )
+            }
+
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to create $sessionName session from ${modelData.size} bytes", e)
             throw RuntimeException("Model loading failed: ${e.message}", e)
         }
     }
@@ -189,13 +261,21 @@ class ModelLoader(
      * Optimizations:
      * - Graph optimization level: ALL_OPT (operator fusion, layout transforms)
      * - Memory pattern optimization for repeated inference
-     * - Optimized model caching to disk for faster subsequent loads
      * - Intra-op thread count: auto-detect optimal for device
      *
-     * @param sessionName Name for cache file generation
+     * NO optimized-model disk cache: until 2026-09-09 this also called
+     * `setOptimizedModelFilePath`, which made ORT serialize an optimized copy of the model
+     * into cacheDir on EVERY load while nothing ever read it back ([loadModel] always feeds
+     * `createSession` the original bytes) — wasted I/O and disk, not "faster subsequent
+     * loads" as the old comment claimed. A genuine read-back cache was rejected because the
+     * optimized graph bakes in whichever execution providers were attached when it was
+     * written (XNNPACK/NNAPI/CPU varies per device and per settings) and freshness cannot be
+     * keyed safely for asset (no mtime) or content-URI models. Guarded by
+     * `ModelLoaderOrtCacheTest`; the loader's `init` purges files old builds left behind.
+     *
      * @return Configured SessionOptions
      */
-    private fun createOptimizedSessionOptions(sessionName: String): OrtSession.SessionOptions {
+    private fun createOptimizedSessionOptions(): OrtSession.SessionOptions {
         val sessionOptions = OrtSession.SessionOptions()
 
         // OPTIMIZATION 1: Maximum graph optimization level
@@ -207,17 +287,6 @@ class ModelLoader(
         // OPTIMIZATION 3: Memory pattern optimization for repeated inference
         sessionOptions.setMemoryPatternOptimization(true)
 
-        // OPTIMIZATION 4: Cache optimized model graph to disk
-        try {
-            val cacheDir = context.cacheDir
-            val cacheFileName = "$CACHE_FILE_PREFIX${sessionName.lowercase()}$CACHE_FILE_SUFFIX"
-            val cacheFile = File(cacheDir, cacheFileName)
-            sessionOptions.setOptimizedModelFilePath(cacheFile.absolutePath)
-            Log.d(TAG, "📦 Optimized model cache: ${cacheFile.absolutePath}")
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not set optimized model cache: ${e.message}")
-        }
-
         return sessionOptions
     }
 
@@ -225,10 +294,14 @@ class ModelLoader(
      * Try to enable hardware acceleration with fallback chain.
      *
      * Attempts execution providers in order:
-     * 1. NNAPI (NPU/DSP/GPU)
-     * 2. QNN (Qualcomm hardware)
-     * 3. XNNPACK (optimized CPU)
-     * 4. CPU (fallback)
+     * 1. XNNPACK (optimized CPU) — first because it is the most stable of the three; it attaches
+     *    on every device and never produces the NNAPI session failures below.
+     * 2. NNAPI (NPU/DSP/GPU) — only reached if XNNPACK could not attach. It can be faster, but
+     *    is prone to 'Session ID' crashes on some vendor drivers, which is why it is not first.
+     * 3. CPU (fallback)
+     *
+     * QNN is deliberately absent: implementing it needs the QNN AAR and per-SoC backend
+     * libraries that are not bundled, so there is nothing to attempt.
      *
      * @param sessionOptions Session options to configure
      * @param sessionName Session name for logging
@@ -250,10 +323,7 @@ class ModelLoader(
             return "NNAPI"
         }
 
-        // Try QNN (Qualcomm Neural Network SDK)
-        if (tryQnn(sessionOptions, sessionName)) {
-            return "QNN"
-        }
+        // QNN: not implemented — would need the QNN AAR + per-SoC backend libs, neither bundled.
 
         // Fallback to CPU
         Log.w(TAG, "⚠️ Hardware acceleration unavailable for $sessionName, using CPU")
@@ -275,21 +345,6 @@ class ModelLoader(
     }
 
     /**
-     * Try to enable QNN execution provider.
-     */
-    private fun tryQnn(sessionOptions: OrtSession.SessionOptions, sessionName: String): Boolean {
-        return try {
-            // QNN setup would go here if available
-            // sessionOptions.addQnn()
-            Log.d(TAG, "QNN not implemented for $sessionName")
-            false
-        } catch (e: Exception) {
-            Log.d(TAG, "QNN not available for $sessionName: ${e.message}")
-            false
-        }
-    }
-
-    /**
      * Try to enable XNNPACK execution provider.
      *
      * @param sessionOptions Session options to configure
@@ -303,7 +358,7 @@ class ModelLoader(
     ): Boolean {
         return try {
             // Configure XNNPACK with user-specified thread count
-            val threads = threadCount.coerceIn(1, 8)
+            val threads = threadCount.coerceIn(SettingsRanges.ONNX_XNNPACK_THREADS)
             val options = mapOf("intra_op_num_threads" to threads.toString())
             sessionOptions.addXnnpack(options)
             sessionOptions.setIntraOpNumThreads(threads)

@@ -9,6 +9,10 @@ package tribixbite.cleverkeys.swipe.ctc
  * @property ctcScore the raw accumulated CTC path log-score before length norm.
  * @property length the word length (== trie depth).
  * @property logFreq the AOSP-scale log-frequency contributed to the score.
+ * @property learnedBonus the [CtcLearnedPrior] bonus already INCLUDED in [finalScore]
+ *   (0.0 under [CtcLearnedPrior.NONE]).
+ * @property priorityBonus the user swipe-priority bonus ([CtcPriorityBonus]) already INCLUDED
+ *   in [finalScore] (0.0 for a word the user did not raise).
  */
 data class CtcCandidate(
     val word: String,
@@ -16,6 +20,8 @@ data class CtcCandidate(
     val ctcScore: Double,
     val length: Int,
     val logFreq: Double,
+    val learnedBonus: Double = 0.0,
+    val priorityBonus: Double = 0.0,
 )
 
 /**
@@ -85,8 +91,22 @@ object CtcBeamDecoder {
      *
      * The [trie]'s alphabet MUST match the emission-column ordering (class column `c` ↔
      * `trie.alphabet[c]`), which also aligns each trie node's `charIdx` to the emissions.
+     *
+     * [prior] adds a learned-usage bonus to the FINAL score of each complete word (never to
+     * the per-frame prune key). [CtcLearnedPrior.NONE] — the default — skips the lookup
+     * entirely, so the result is byte-identical to a decode without a prior.
+     *
+     * [priority] adds the user's per-word swipe-priority bonus the same way — final score
+     * only, so it re-ranks words the beam already holds and can never pull in a word the
+     * trace did not reach. [CtcPriorityBonus.NONE] (or any empty instance) skips the lookup.
      */
-    fun decode(emissions: CtcEmissions, trie: CtcLexiconTrie, params: CtcScoringParams): List<CtcCandidate> {
+    fun decode(
+        emissions: CtcEmissions,
+        trie: CtcLexiconTrie,
+        params: CtcScoringParams,
+        prior: CtcLearnedPrior = CtcLearnedPrior.NONE,
+        priority: CtcPriorityBonus = CtcPriorityBonus.NONE,
+    ): List<CtcCandidate> {
         require(emissions.alphabetSize == trie.alphabet.size) {
             "emissions alphabet size ${emissions.alphabetSize} != trie alphabet size ${trie.alphabet.size}"
         }
@@ -118,7 +138,11 @@ object CtcBeamDecoder {
                 }
 
                 // B: emit character -> advance to each child, blankEnded = false.
-                for (child in node.children) {
+                // Indexed rather than for-in: this runs beamWidth x timesteps times per
+                // decode, and `children` materializes a view list (see CtcTrieNode).
+                // Insertion order is identical, so golden-trace parity is unaffected.
+                for (childIndex in 0 until node.childCount) {
+                    val child = node.childAt(childIndex)
                     val s = score + emissions.at(t, child.charIdx).toDouble()
                     val key = child.id.toLong() shl 1
                     val cur = nxt[key]
@@ -155,12 +179,20 @@ object CtcBeamDecoder {
             val len = node.depth
             val l = if (len > 1) len else 1 // max(len, 1)
             val ctc = h.score
-            val finalScore = ctc / Math.pow(l.toDouble(), params.gamma) +
+            val baseScore = ctc / Math.pow(l.toDouble(), params.gamma) +
                 params.beta * len + params.lambda * node.logFreq
             val word = node.word()
+            // Learned prior: final score only (the prune key has no frequency term, so this
+            // reaches exactly what a trie-frequency change would). NONE skips the lookup and
+            // the addition, keeping the decode byte-identical to the pre-prior decoder.
+            val bonus = if (prior === CtcLearnedPrior.NONE) 0.0
+                else prior.bonusFor(word, node.logFreq, params.lambda)
+            // User swipe priority: the same final-score-only seam (see [CtcPriorityBonus]).
+            val userBonus = if (priority.isEmpty) 0.0 else priority.bonusFor(word)
+            val finalScore = baseScore + bonus + userBonus
             val prev = best[word]
             if (prev == null || prev.finalScore < finalScore) {
-                best[word] = CtcCandidate(word, finalScore, ctc, len, node.logFreq)
+                best[word] = CtcCandidate(word, finalScore, ctc, len, node.logFreq, bonus, userBonus)
             }
         }
         return best.values.sortedByDescending { it.finalScore }.take(params.topK)

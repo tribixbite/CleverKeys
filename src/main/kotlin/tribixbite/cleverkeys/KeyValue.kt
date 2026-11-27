@@ -39,6 +39,25 @@ class KeyValue private constructor(
         SWITCH_VOICE_TYPING_CHOOSER,
         SWITCH_GIF,
         SWITCH_BACK_GIF,
+        // gh #175 (2026-10-01). Appended: KeyValue stores the ordinal.
+        MINIMIZE_BAR,
+        MINIMIZE_FAB,
+        // gh #175 (2026-10-07): explicit dismiss, like the "∨" button in other keyboards.
+        HIDE_KEYBOARD,
+        // 2026-10-28: open the layout's own symbol pane (`<keyboard symbols="…">`, Samsung-style's
+        // two pages); CleverKeys' number pane when the layout declares none. Appended (ordinal).
+        SWITCH_SYMBOLS,
+        // 2026-10-29: on-device voice input (docs/specs/voice-input.md); NOT the voice-IME switch
+        // (SWITCH_VOICE_TYPING). Appended (ordinal).
+        VOICE_INPUT,
+        // 2026-11-11: apply the next / previous theme in Theme Manager's order (ThemeOrder).
+        // Appended (ordinal).
+        THEME_NEXT,
+        THEME_PREVIOUS,
+        // 2026-11-11: turn Animated scenes (`look_backdrop_motion`) on or off. Appended (ordinal).
+        TOGGLE_SCENE_MOTION,
+        // 2026-11-12: turn True Black Scenes (`look_scene_true_black`) on or off. Appended (ordinal).
+        TOGGLE_TRUE_BLACK,
     }
 
     /**
@@ -76,6 +95,10 @@ class KeyValue private constructor(
         ARROW_RIGHT,
         BREVE,
         BAR,
+        // gh #187: ISO 15919 transliteration (ṯ ḻ ṉ ṟ, r̥). Inserted before FN/SELECTION_MODE
+        // like BREVE/BAR were: the ordinal only lives in the in-memory KeyValue code.
+        MACRON_BELOW,
+        RING_BELOW,
         FN,
         SELECTION_MODE,
     }
@@ -101,6 +124,25 @@ class KeyValue private constructor(
         CURSOR_DOC_END, // Move cursor to end of document (Ctrl+End)
         CLEAR, // #135: Erase entire field (selectAll + delete in one batched edit)
         COPY_PRIVATE, // #156: Copy selection into CleverKeys' private clipboard, never the OS clipboard
+        CLEAR_CLIPBOARD, // #168: clear only the current Android clipboard
+        APPEND_POSSESSIVE,
+        APPEND_APOSTROPHE,
+        // 2026-10-13: the editor's own context-menu text actions, without the app chooser that
+        // ASSIST/REPLACE open (TextActionLauncher). Appended so earlier ordinals stay stable.
+        // ASSIST_MENU is a REMOVED command (2026-10-17): kept only so saved `textAssistMenu`
+        // mappings resolve; KeyEventHandler refuses it with a bar message.
+        ASSIST_MENU,
+        REPLACE_MENU,
+        // 2026-10-17: word moves / word selection (Ctrl(+Shift)+arrow semantics, readback-driven)
+        // and select word / line at the cursor (docs/research/2026-10-15-ime-editor-actions.md §4.2).
+        WORD_LEFT,
+        WORD_RIGHT,
+        SELECT_WORD_LEFT,
+        SELECT_WORD_RIGHT,
+        SELECT_WORD,
+        SELECT_LINE,
+        // 2026-10-17: lower → Title → UPPER of the selection or the word at/before the cursor.
+        CASE_CYCLE,
     }
 
     enum class Placeholder {
@@ -128,6 +170,7 @@ class KeyValue private constructor(
         Slider, // [_payload] is a [KeyValue.Slider], value is slider repeatition.
         Macro, // [_payload] is a [KeyValue.Macro], value is unused.
         Timestamp, // [_payload] is a [KeyValue.TimestampFormat], formats current date/time.
+        Template, // [_payload] is a TemplateFormat, expanded only on explicit invocation.
     }
 
     enum class Slider(val symbol: String) {
@@ -156,6 +199,11 @@ class KeyValue private constructor(
             }
             return _symbol.compareTo(other._symbol)
         }
+
+        // equals/hashCode agree with compareTo: KeyValue.hashCode uses the payload's, so equal
+        // keys parsed separately must hash alike (review 2026-11-14).
+        override fun equals(other: Any?): Boolean = other is Macro && compareTo(other) == 0
+        override fun hashCode(): Int = keys.contentHashCode() * 31 + _symbol.hashCode()
     }
 
     /**
@@ -174,6 +222,16 @@ class KeyValue private constructor(
             if (d != 0) return d
             return _symbol.compareTo(other._symbol)
         }
+
+        override fun equals(other: Any?): Boolean = other is TimestampFormat && compareTo(other) == 0
+        override fun hashCode(): Int = pattern.hashCode() * 31 + _symbol.hashCode()
+    }
+
+    class TemplateFormat(val template: String, private val symbol: String) : Comparable<TemplateFormat> {
+        override fun toString(): String = symbol
+        override fun compareTo(other: TemplateFormat): Int = compareValuesBy(this, other, { it.template }, { it.symbol })
+        override fun equals(other: Any?): Boolean = other is TemplateFormat && compareTo(other) == 0
+        override fun hashCode(): Int = template.hashCode() * 31 + symbol.hashCode()
     }
 
     // Accessors - methods that work from both Kotlin and Java
@@ -190,6 +248,7 @@ class KeyValue private constructor(
     fun getSlider(): Slider = _payload as Slider
     fun getSliderRepeat(): Int = (_code and VALUE_BITS).toShort().toInt()
     fun getMacro(): Array<KeyValue> = (_payload as Macro).keys
+    fun getTemplateFormat(): TemplateFormat = _payload as TemplateFormat
     fun getTimestampFormat(): TimestampFormat = _payload as TimestampFormat
 
     fun hasFlagsAny(has: Int): Boolean = ((_code and has) != 0)
@@ -231,6 +290,7 @@ class KeyValue private constructor(
                 KeyValue(symbol, _code, _code, f)
             }
             Kind.Macro -> makeMacro(symbol, getMacro(), f)
+            Kind.Template -> makeTemplateKey(symbol, getTemplateFormat().template, f)
             Kind.Timestamp -> makeTimestampKey(symbol, getTimestampFormat().pattern, f)
             else -> makeMacro(symbol, arrayOf(this), f)
         }
@@ -349,6 +409,17 @@ class KeyValue private constructor(
             FLAG_LATCH or FLAG_SPECIAL or FLAG_KEY_FONT
         )
 
+        /**
+         * A dead key whose label is ordinary text rather than a special_font.ttf glyph. Same
+         * flags as [diacritic] minus FLAG_KEY_FONT, so it renders with the system font.
+         */
+        private fun textDiacritic(symbol: String, m: Modifier): KeyValue = KeyValue(
+            symbol,
+            Kind.Modifier,
+            m.ordinal,
+            FLAG_LATCH or FLAG_SPECIAL
+        )
+
         private fun eventKey(symbol: String, e: Event, flags: Int): KeyValue =
             KeyValue(symbol, Kind.Event, e.ordinal, flags or FLAG_SPECIAL or FLAG_SECONDARY)
 
@@ -464,6 +535,11 @@ class KeyValue private constructor(
          */
         @JvmStatic
         @JvmOverloads
+        fun makeTemplateKey(symbol: String, template: String, flags: Int = 0): KeyValue {
+            require(tribixbite.cleverkeys.customization.DynamicTemplate.isValid(template))
+            return KeyValue(TemplateFormat(template, symbol), Kind.Template, 0, flags or FLAG_SMALLER_FONT)
+        }
+
         fun makeTimestampKey(symbol: String, pattern: String, flags: Int = 0): KeyValue {
             var f = flags
             if (symbol.length > 1) f = f or FLAG_SMALLER_FONT
@@ -500,10 +576,12 @@ class KeyValue private constructor(
             "\\@" -> makeStringKey("@")
             "\\\\" -> makeStringKey("\\")
 
-            /* Modifiers and dead-keys */
+            /* Modifiers and dead-keys. A double tap locks Shift, Ctrl, Alt, Fn and Meta when the
+               "lock_double_tap" setting is on (maintainer 2026-11-23: only Shift did, as upstream;
+               a second tap released Ctrl). */
             "shift" -> modifierKey(0xE00A, Modifier.SHIFT, FLAG_DOUBLE_TAP_LOCK)
-            "ctrl" -> modifierKey("Ctrl", Modifier.CTRL, 0)
-            "alt" -> modifierKey("Alt", Modifier.ALT, 0)
+            "ctrl" -> modifierKey("Ctrl", Modifier.CTRL, FLAG_DOUBLE_TAP_LOCK)
+            "alt" -> modifierKey("Alt", Modifier.ALT, FLAG_DOUBLE_TAP_LOCK)
             "accent_aigu" -> diacritic(0xE050, Modifier.AIGU)
             "accent_caron" -> diacritic(0xE051, Modifier.CARON)
             "accent_cedille" -> diacritic(0xE052, Modifier.CEDILLE)
@@ -524,13 +602,18 @@ class KeyValue private constructor(
             "accent_horn" -> diacritic(0xE061, Modifier.HORN)
             "accent_hook_above" -> diacritic(0xE062, Modifier.HOOK_ABOVE)
             "accent_double_grave" -> diacritic(0xE063, Modifier.DOUBLE_GRAVE)
+            /* gh #187. Text labels (dotted circle + the combining mark) rather than
+               special_font.ttf glyphs: the committed font has no U+E064/U+E065 and this
+               build box cannot run fontforge (`buildKeyboardFont`). */
+            "accent_macron_below" -> textDiacritic("\u25CC\u0331", Modifier.MACRON_BELOW)
+            "accent_ring_below" -> textDiacritic("\u25CC\u0325", Modifier.RING_BELOW)
             "superscript" -> modifierKey("Sup", Modifier.SUPERSCRIPT, 0)
             "subscript" -> modifierKey("Sub", Modifier.SUBSCRIPT, 0)
             "ordinal" -> modifierKey("Ord", Modifier.ORDINAL, 0)
             "arrows" -> modifierKey("Arr", Modifier.ARROWS, 0)
             "box" -> modifierKey("Box", Modifier.BOX, 0)
-            "fn" -> modifierKey("Fn", Modifier.FN, 0)
-            "meta" -> modifierKey("Meta", Modifier.META, 0)
+            "fn" -> modifierKey("Fn", Modifier.FN, FLAG_DOUBLE_TAP_LOCK)
+            "meta" -> modifierKey("Meta", Modifier.META, FLAG_DOUBLE_TAP_LOCK)
 
             /* Combining diacritics */
             /* Glyphs is the corresponding dead-key + 0x0100. */
@@ -553,6 +636,9 @@ class KeyValue private constructor(
             "combining_dot_below" -> makeCharKey(0xE160, '\u0323', 0)
             "combining_horn" -> makeCharKey(0xE161, '\u031B', 0)
             "combining_hook_above" -> makeCharKey(0xE162, '\u0309', 0)
+            /* gh #187: text labels, no key-font glyph (see accent_macron_below). */
+            "combining_macron_below" -> makeCharKey('\u0331', "\u25CC\u0331", 0)
+            "combining_ring_below" -> makeCharKey('\u0325', "\u25CC\u0325", 0)
             /* Combining diacritics that do not have a corresponding dead keys start
                at 0xE200. */
             "combining_vertical_tilde" -> makeCharKey(0xE200, '\u033E', 0)
@@ -584,6 +670,7 @@ class KeyValue private constructor(
             "config" -> eventKey(0xE004, Event.CONFIG, FLAG_SMALLER_FONT)
             "switch_text" -> eventKey("ABC", Event.SWITCH_TEXT, FLAG_SMALLER_FONT)
             "switch_numeric" -> eventKey("123+", Event.SWITCH_NUMERIC, FLAG_SMALLER_FONT)
+            "switch_symbols" -> eventKey("!#1", Event.SWITCH_SYMBOLS, FLAG_SMALLER_FONT)
             "switch_emoji" -> eventKey(0xE001, Event.SWITCH_EMOJI, FLAG_SMALLER_FONT)
             "switch_back_emoji" -> eventKey("ABC", Event.SWITCH_BACK_EMOJI, 0)
             "switch_clipboard" -> eventKey(0xE017, Event.SWITCH_CLIPBOARD, 0)
@@ -597,11 +684,26 @@ class KeyValue private constructor(
             "capslock" -> eventKey(0xE012, Event.CAPS_LOCK, 0)
             "voice_typing" -> eventKey(0xE015, Event.SWITCH_VOICE_TYPING, FLAG_SMALLER_FONT)
             "voice_typing_chooser" -> eventKey(0xE015, Event.SWITCH_VOICE_TYPING_CHOOSER, FLAG_SMALLER_FONT)
+            // On-device dictation with an imported voice pack (same microphone glyph).
+            "voice_input" -> eventKey(0xE015, Event.VOICE_INPUT, FLAG_SMALLER_FONT)
             "switch_gif" -> eventKey("GIF", Event.SWITCH_GIF, FLAG_SMALLER_FONT)
+            // gh #175: collapse the keyboard to a thin bar / a floating button.
+            "minimize_bar" -> eventKey("▁", Event.MINIMIZE_BAR, 0)
+            "minimize_fab" -> eventKey("◉", Event.MINIMIZE_FAB, 0)
+            "hide_keyboard" -> eventKey("⌄", Event.HIDE_KEYBOARD, 0)
+            // Step through Theme Manager's themes from the current one, applying each.
+            "theme_next" -> eventKey("◐+", Event.THEME_NEXT, FLAG_SMALLER_FONT)
+            "theme_previous" -> eventKey("◐−", Event.THEME_PREVIOUS, FLAG_SMALLER_FONT)
+            // Animated scenes on / off (the Appearance switch).
+            "toggle_scene_motion" -> eventKey("◐≈", Event.TOGGLE_SCENE_MOTION, FLAG_SMALLER_FONT)
+            // True Black Scenes on / off (the Appearance switch).
+            "toggle_true_black" -> eventKey("◐●", Event.TOGGLE_TRUE_BLACK, FLAG_SMALLER_FONT)
             "switch_back_gif" -> eventKey("ABC", Event.SWITCH_BACK_GIF, 0)
 
             /* Key events */
-            "esc" -> keyeventKey("Esc", KeyEvent.KEYCODE_ESCAPE, FLAG_SMALLER_FONT)
+            // "escape" is an alias for "esc" (ARC-107): layouts using the long name
+            // used to silently type the literal text "escape".
+            "esc", "escape" -> keyeventKey("Esc", KeyEvent.KEYCODE_ESCAPE, FLAG_SMALLER_FONT)
             "enter" -> keyeventKey(0xE00E, KeyEvent.KEYCODE_ENTER, 0)
             "up" -> keyeventKey(0xE005, KeyEvent.KEYCODE_DPAD_UP, 0)
             "right" -> keyeventKey(0xE006, KeyEvent.KEYCODE_DPAD_RIGHT, FLAG_SMALLER_FONT)
@@ -715,8 +817,14 @@ class KeyValue private constructor(
             /* Editing keys */
             "copy" -> editingKey(0xE030, Editing.COPY)
             // #156: Private copy — stores the selection in CleverKeys' clipboard only, never the OS clipboard.
-            // Text label (no key-font glyph reserved for this) so it always renders; small font to fit the key.
-            "copy_private" -> editingKey("🔒⎘", Editing.COPY_PRIVATE, FLAG_SMALLER_FONT)
+            // Key-font glyph U+E039 (copy sheets with a padlock, src/main/special_font/039.svg). Was the
+            // text label "🔒⎘" until 2026-10-08: a colour emoji drawn at sublabel size dwarfed the
+            // other sublabels and ran over the key's main letter (Seeker report). Saved mappings
+            // carrying that old default are upgraded by CommandRegistry.upgradeLegacyDefaultLabel.
+            "copy_private" -> editingKey(0xE039, Editing.COPY_PRIVATE)
+            "append_possessive" -> editingKey("'s", Editing.APPEND_POSSESSIVE)
+            "append_apostrophe" -> editingKey("'", Editing.APPEND_APOSTROPHE)
+            "clear_clipboard" -> editingKey("⌧", Editing.CLEAR_CLIPBOARD)
             "paste" -> editingKey(0xE032, Editing.PASTE)
             "cut" -> editingKey(0xE031, Editing.CUT)
             "selectAll" -> editingKey(0xE033, Editing.SELECT_ALL)
@@ -727,7 +835,9 @@ class KeyValue private constructor(
             "delete_word" -> editingKey(0xE01B, Editing.DELETE_WORD)
             "forward_delete_word" -> editingKey(0xE01C, Editing.FORWARD_DELETE_WORD)
             "clear" -> editingKey("clr", Editing.CLEAR, FLAG_SMALLER_FONT)
-            "delete_last_word" -> editingKey("word", Editing.DELETE_LAST_WORD)
+            // The key font's word-delete icon, as delete_word: a text label ("word") would be English
+            // on every layout, and Backspace NW carries it on every language layout (2026-11-22).
+            "delete_last_word" -> editingKey(0xE01B, Editing.DELETE_LAST_WORD)
             "cursor_left" -> sliderKey(Slider.Cursor_left, 1)
             "cursor_right" -> sliderKey(Slider.Cursor_right, 1)
             "cursor_up" -> sliderKey(Slider.Cursor_up, 1)
@@ -749,6 +859,22 @@ class KeyValue private constructor(
             "replaceText" -> editingKey("repl", Editing.REPLACE)
             "textAssist" -> editingKey(0xE038, Editing.ASSIST)
             "autofill" -> editingKey("auto", Editing.AUTOFILL)
+            // The editor-menu variants: the bare android.R.id.textAssist / replaceText context-menu
+            // action — what the textAssist/replaceText layout keys sent before 7d1a3271. Plain-text
+            // labels (one font, FLAG_SMALLER_FONT like "repl"): the key-font glyph of textAssist
+            // cannot be combined with a text marker in a single sublabel.
+            // Removed from the catalogue 2026-10-17; resolvable so saved mappings refuse visibly.
+            "textAssistMenu" -> editingKey("asst", Editing.ASSIST_MENU)
+            "replaceTextMenu" -> editingKey("rplc", Editing.REPLACE_MENU)
+            // 2026-10-17 editor commands. Plain-text labels of at most 4 chars (single-font
+            // sublabel rule; CommandRegistry.getDisplayInfo truncates to 4).
+            "word_left" -> editingKey("←w", Editing.WORD_LEFT)
+            "word_right" -> editingKey("w→", Editing.WORD_RIGHT)
+            "select_word_left" -> editingKey("⇐w", Editing.SELECT_WORD_LEFT)
+            "select_word_right" -> editingKey("w⇒", Editing.SELECT_WORD_RIGHT)
+            "select_word" -> editingKey("[w]", Editing.SELECT_WORD)
+            "select_line" -> editingKey("[ln]", Editing.SELECT_LINE)
+            "case_cycle" -> editingKey("Aa", Editing.CASE_CYCLE)
 
             /* Document navigation - Ctrl+Home/End to move to start/end of entire text */
             "doc_home" -> editingKey(0xE00B, Editing.CURSOR_DOC_START)

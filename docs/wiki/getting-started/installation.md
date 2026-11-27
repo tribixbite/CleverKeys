@@ -4,8 +4,8 @@ Getting CleverKeys on your Android device is quick and easy.
 
 ## Requirements
 
-- **Android 5.0 (Lollipop)** or higher (minSdk 21)
-- Approximately **25 MB** of storage space (includes ONNX neural model)
+- **Android 7.0 (Nougat)** or higher (minSdk 24)
+- Approximately **35 MB** of storage space (includes the on-device swipe model and dictionaries)
 - No internet connection required - works fully offline
 
 ## Installation Methods
@@ -76,6 +76,7 @@ CleverKeys requests minimal permissions:
 |------------|-------------|---------|
 | Vibration | `android.permission.VIBRATE` | Haptic feedback on key presses |
 | User Dictionary | `android.permission.READ_USER_DICTIONARY` | Reading system user dictionary for word suggestions |
+| Microphone | `android.permission.RECORD_AUDIO` | [Voice input](../typing/voice-input.md) only. Off by default: Android asks for it only when you turn voice input on or import a voice pack, and audio never leaves the device |
 
 **No internet permission** — CleverKeys never sends data to any server.
 **No storage permission** — Uses app-private storage and Android's Storage Access Framework (SAF) for backup/restore.
@@ -90,7 +91,7 @@ CleverKeys requests minimal permissions:
 
 ### App crashes on first launch
 
-- Ensure you're running Android 5.0 or higher
+- Ensure you're running Android 7.0 or higher
 - Try clearing app data: Settings → Apps → CleverKeys → Clear Data
 
 ---

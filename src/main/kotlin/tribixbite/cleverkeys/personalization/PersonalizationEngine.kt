@@ -65,10 +65,21 @@ class PersonalizationEngine(private val context: Context) {
     // Settings
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private var enabled: Boolean = prefs.getBoolean(PREF_ENABLED, true)
-    private var aggression: LearningAggression = LearningAggression.valueOf(
-        prefs.getString(PREF_AGGRESSION, LearningAggression.BALANCED.name)
-            ?: LearningAggression.BALANCED.name
-    )
+    private var aggression: LearningAggression = storedAggression()
+
+    /**
+     * The stored aggression, or BALANCED when it is absent, unknown (a newer build's value, a
+     * hand-edited file) or not a string. `valueOf` used to throw here and take the whole engine
+     * down with it (review 2026-11-14, pre-existing).
+     */
+    private fun storedAggression(): LearningAggression {
+        val stored = try {
+            prefs.getString(PREF_AGGRESSION, null)
+        } catch (e: ClassCastException) {
+            null
+        }
+        return LearningAggression.values().firstOrNull { it.name == stored } ?: LearningAggression.BALANCED
+    }
 
     init {
         Log.d(TAG, "PersonalizationEngine initialized (enabled=$enabled, aggression=$aggression)")
@@ -119,16 +130,46 @@ class PersonalizationEngine(private val context: Context) {
      * If personalization is enabled, adds/updates the word in user vocabulary.
      * No-op if personalization is disabled.
      */
+    private var lastIncrementReceipt: UserVocabulary.IncrementReceipt? = null
+
     fun recordWordTyped(word: String, timestamp: Long = System.currentTimeMillis()) {
-        if (!enabled) {
-            return // Learning disabled
-        }
+        lastIncrementReceipt = null
+        lastIncrementReceipt = recordWordTypedWithReceipt(word, timestamp)
+    }
 
-        if (word.isEmpty() || word.length < 2) {
-            return // Skip very short words
-        }
+    internal fun latestIncrementReceipt(): UserVocabulary.IncrementReceipt? = lastIncrementReceipt
 
-        vocabulary.recordWordUsage(word, timestamp)
+    internal fun recordWordTypedWithReceipt(
+        word: String, timestamp: Long = System.currentTimeMillis()
+    ): UserVocabulary.IncrementReceipt? {
+        if (!enabled || word.length < 2) return null
+        return vocabulary.recordWordUsageWithReceipt(word, timestamp)
+    }
+
+    // The predictor acquires context-store locks before this vocabulary lock. No editor calls
+    // are made under these locks; they only protect validation and in-memory learning updates.
+    internal fun learningLock(): Any = vocabulary
+
+    internal fun receiptVersion(): Long = vocabulary.receiptVersion()
+
+    internal fun isReceiptCurrent(receipt: UserVocabulary.IncrementReceipt): Boolean =
+        vocabulary.isReceiptCurrent(receipt)
+
+    internal fun rollbackReceipt(receipt: UserVocabulary.IncrementReceipt): Boolean =
+        enabled && vocabulary.rollbackReceipt(receipt)
+
+    /**
+     * Inverse of [recordWordTyped] for a commit the user rejected (swipe replaced from the
+     * bar, backspace undo, autocorrect undo — `WordPredictor.rollbackCommittedWord`).
+     * No-op while disabled, mirroring the record: a word whose record was suppressed is
+     * never decremented.
+     *
+     * @return true if one usage was removed
+     */
+    fun unrecordWordTyped(word: String): Boolean {
+        if (!enabled) return false
+        if (word.isEmpty() || word.length < 2) return false
+        return vocabulary.unrecordWordUsage(word)
     }
 
     /**
@@ -281,6 +322,7 @@ class PersonalizationEngine(private val context: Context) {
                 frequencyScore = 0.0f,
                 recencyScore = 0.0f,
                 baseBoost = 0.0f,
+                aggression = null,
                 aggressionMultiplier = 0.0f,
                 finalBoost = 0.0f,
                 explanation = "Personalization is disabled"
@@ -298,6 +340,7 @@ class PersonalizationEngine(private val context: Context) {
                 frequencyScore = 0.0f,
                 recencyScore = 0.0f,
                 baseBoost = 0.0f,
+                aggression = aggression,
                 aggressionMultiplier = aggression.multiplier,
                 finalBoost = 0.0f,
                 explanation = "Word not in user vocabulary"
@@ -326,6 +369,7 @@ class PersonalizationEngine(private val context: Context) {
             frequencyScore = frequencyScore,
             recencyScore = recencyScore,
             baseBoost = baseBoost,
+            aggression = aggression,
             aggressionMultiplier = aggression.multiplier,
             finalBoost = finalBoost,
             explanation = explanation
@@ -369,6 +413,7 @@ data class BoostExplanation(
     val frequencyScore: Float,
     val recencyScore: Float,
     val baseBoost: Float,
+    val aggression: PersonalizationEngine.LearningAggression?,
     val aggressionMultiplier: Float,
     val finalBoost: Float,
     val explanation: String

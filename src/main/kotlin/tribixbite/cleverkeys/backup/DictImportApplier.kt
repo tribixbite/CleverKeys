@@ -5,6 +5,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import tribixbite.cleverkeys.LanguagePreferenceKeys
+import tribixbite.cleverkeys.SwipePriority
 
 /**
  * Stateless apply step for `DictImportPlan`.
@@ -22,18 +23,44 @@ object DictImportApplier {
     private val mapType = object : TypeToken<MutableMap<String, Int>>() {}.type
 
     /**
-     * Returns count summary as `Pair<customApplied, disabledApplied>`.
-     * Caller wraps into the project's `DictionaryImportResult` type.
+     * What one apply wrote. Destructures as `(custom, disabled)` like the `Pair` it replaced;
+     * [prioritiesApplied] was missing, so a priorities-only import did not reload the keyboard
+     * (review 2026-11-25 S9).
+     */
+    data class Counts(val customApplied: Int, val disabledApplied: Int, val prioritiesApplied: Int) {
+        /** The stored dictionary changed: the keyboard must reload it. */
+        val changedAnything: Boolean
+            get() = customApplied + disabledApplied + prioritiesApplied > 0
+    }
+
+    /**
+     * The levels of [levels] an import writes for one language: only for a word in [wordsAfter]
+     * (a personal-dictionary word once the import lands, so a word left out gets none) that has
+     * no level in [current] (an import adds, never lowers or overrides a level set here). Shared
+     * by the apply step and the preview's count ([DictImportPlan.newSwipePriorityCount]).
+     */
+    fun prioritiesToApply(
+        levels: Map<String, SwipePriority>,
+        wordsAfter: Set<String>,
+        current: Map<String, SwipePriority>,
+    ): Map<String, SwipePriority> = levels.filterKeys { word -> word in wordsAfter && word !in current }
+
+    /**
+     * Returns the [Counts] written. Caller wraps into the project's `DictionaryImportResult` type.
      */
     fun apply(
         plan: DictImportPlan,
         excludedCustom: Set<LangWord>,
         excludedDisabled: Set<LangWord>,
         prefs: SharedPreferences,
-    ): Pair<Int, Int> {
+    ): Counts {
         val editor = prefs.edit()
         var customApplied = 0
         var disabledApplied = 0
+
+        // The custom-word map each language ends up with — what swipe priorities are
+        // checked against below.
+        val finalCustom = HashMap<String, Set<String>>()
 
         // Custom words: read-modify-write per language, but write goes through
         // the SAME editor so commit() is atomic across all languages.
@@ -52,7 +79,23 @@ object DictImportApplier {
             }
 
             editor.putString(key, gson.toJson(existing))
+            finalCustom[lang] = existing.keys.toSet()
         }
+
+        // Swipe priorities (2026-10-08): a level is applied only to a word that IS a
+        // personal-dictionary word once this import lands (so a deselected word gets none),
+        // and only where this device has no level for it yet — an import adds, never lowers.
+        var prioritiesApplied = 0
+        for ((lang, levels) in plan.mergedSwipePrioritiesByLang) {
+            val words = finalCustom[lang] ?: readCustomWordKeys(prefs, lang)
+            val key = LanguagePreferenceKeys.swipePriorityKey(lang)
+            var current = SwipePriority.parseMap(prefs.getString(key, null))
+            val toApply = prioritiesToApply(levels, words, current)
+            for ((word, level) in toApply) current = SwipePriority.withLevel(current, word, level)
+            prioritiesApplied += toApply.size
+            if (toApply.isNotEmpty()) editor.putString(key, SwipePriority.toJson(current))
+        }
+        if (prioritiesApplied > 0) Log.i(TAG, "Applied $prioritiesApplied swipe priorities")
 
         // Disabled words: same pattern with StringSet storage.
         for ((lang, words) in plan.mergedDisabledWordsByLang) {
@@ -72,8 +115,21 @@ object DictImportApplier {
         }
 
         if (!editor.commit()) {
+            // Nothing was written: a failure, not would-be counts (review 2026-11-14 M7).
             Log.w(TAG, "editor.commit() returned false — disk full or IPC failure")
+            throw tribixbite.cleverkeys.ClassifiedIoException(
+                tribixbite.cleverkeys.IoFailureReason.READ_WRITE, "dictionary commit failed"
+            )
         }
-        return customApplied to disabledApplied
+        return Counts(customApplied, disabledApplied, prioritiesApplied)
+    }
+
+    /** The stored custom-word keys of [lang] (a language the plan carries no words for). */
+    private fun readCustomWordKeys(prefs: SharedPreferences, lang: String): Set<String> = try {
+        gson.fromJson<MutableMap<String, Int>>(
+            prefs.getString(LanguagePreferenceKeys.customWordsKey(lang), "{}"), mapType
+        )?.keys ?: emptySet()
+    } catch (_: Exception) {
+        emptySet()
     }
 }

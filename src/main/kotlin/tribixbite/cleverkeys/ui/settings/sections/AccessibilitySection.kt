@@ -14,10 +14,13 @@ import androidx.compose.ui.unit.sp
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.toSliderRange
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.SettingsSlider
 import tribixbite.cleverkeys.ui.settings.SettingsSwitch
 import tribixbite.cleverkeys.ui.settings.saveSetting
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsActivity.AccessibilitySection() {
@@ -40,7 +43,7 @@ internal fun SettingsActivity.AccessibilitySection() {
 
                 // v1.2.8: Vibration settings moved to Accessibility section
                 Text(
-                    text = "Haptic Feedback",
+                    text = stringResource(R.string.accessibility_haptic_feedback_header),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
@@ -63,18 +66,38 @@ internal fun SettingsActivity.AccessibilitySection() {
                 )
 
                 if (vibrationEnabled) {
+                    // #154: the explicit way back to the system haptic. ON = vibrate_custom
+                    // false = VibratorCompat's low-latency performHapticFeedback path (the
+                    // default); OFF = the Vibrator one-shot of the duration below. Before
+                    // this switch existed, touching the slider stored vibrate_custom=true and
+                    // no UI path could undo it short of a full settings reset.
+                    SettingsSwitch(
+                        title = stringResource(R.string.accessibility_system_vibration_title),
+                        description = stringResource(R.string.accessibility_system_vibration_desc),
+                        checked = !vibrateCustom,
+                        onCheckedChange = { useSystem ->
+                            vibrateCustom = !useSystem
+                            saveSetting("vibrate_custom", !useSystem)
+                            Config.globalConfig().vibrate_custom = !useSystem
+                        }
+                    )
+
+                    // Visible-but-disabled while the system pattern is in use: the stored
+                    // duration is kept and applies again as soon as the switch is turned off.
                     SettingsSlider(
                         title = stringResource(R.string.accessibility_custom_duration_title),
                         description = stringResource(R.string.accessibility_custom_duration_desc),
                         value = vibrationDuration.toFloat(),
-                        valueRange = 5f..100f,
-                        steps = 19,
+                        valueRange = SettingsRanges.VIBRATE_DURATION.toSliderRange(),
+                        increment = 5f,
+                        enabled = vibrateCustom,
                         onValueChange = {
-                            vibrationDuration = it.toInt()
+                            vibrationDuration = it.roundToInt()
                             saveSetting("vibrate_duration", vibrationDuration)
-                            // Only enable custom mode when user explicitly drags the slider.
-                            // This preserves the low-latency performHapticFeedback path for
-                            // users who don't need a custom duration (fixes #154).
+                            // The slider is only enabled in custom mode, so this re-asserts the
+                            // user's explicit choice; the "Use system vibration" switch above
+                            // is the way back to the system pattern (#154).
+                            vibrateCustom = true
                             saveSetting("vibrate_custom", true)
                             Config.globalConfig().vibrate_custom = true
                             Config.globalConfig().vibrate_duration = vibrationDuration.toLong()
@@ -85,7 +108,7 @@ internal fun SettingsActivity.AccessibilitySection() {
                     // Per-event haptic feedback controls
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Haptic Events",
+                        text = stringResource(R.string.accessibility_haptic_events_header),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)

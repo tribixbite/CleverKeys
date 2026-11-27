@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.gson.Gson
 import io.mockk.every
 import io.mockk.mockk
@@ -20,9 +21,10 @@ import java.util.Locale
  *
  * Tests user word operations (add, remove, isUserWord, clear) and language switching.
  *
- * NOTE: DictionaryManager's constructor calls setLanguage() which creates WordPredictor →
- * AsyncDictionaryLoader → Handler(Looper.getMainLooper()) — all android.jar stubs.
- * mockkConstructor can't intercept Handler from android.jar on JVM.
+ * NOTE: the constructor still reaches android.jar stubs — `DirectBootAwarePreferences` and the
+ * legacy-custom-words migration. (Until ARC-079 it also built a `WordPredictor` per language,
+ * whose `AsyncDictionaryLoader` → `Handler(Looper.getMainLooper())` chain was the hard blocker;
+ * `setLanguage` is now pure bookkeeping and is exercised directly below.)
  *
  * Strategy: Create DictionaryManager via Objenesis (without calling constructor),
  * then set private fields via reflection. This tests the user word CRUD methods
@@ -62,7 +64,11 @@ class DictionaryManagerTest {
         // classes, recursing into MockK's kotlin-reflect description builder.
         Locale.setDefault(Locale.ENGLISH)
 
-        // Create mock SharedPreferences + Editor (DirectBootAware prefs)
+        // Create mock SharedPreferences + Editor (DirectBootAware prefs).
+        // The store is READ-YOUR-WRITES: getString serves whatever putString last saved
+        // (via [savedStrings]). C-4 made membership merge against a FRESH pref read on
+        // every mutation, so a store whose reads ignore writes would misrepresent the
+        // production contract — and is exactly how the stale-membership stomp hid.
         mockPrefs = mockk(relaxed = true)
         mockEditor = mockk(relaxed = true)
         every { mockPrefs.edit() } returns mockEditor
@@ -70,7 +76,13 @@ class DictionaryManagerTest {
             savedStrings[firstArg()] = secondArg()
             mockEditor
         }
-        every { mockEditor.remove(any()) } returns mockEditor
+        every { mockEditor.remove(any()) } answers {
+            savedStrings.remove(firstArg<String>())
+            mockEditor
+        }
+        every { mockPrefs.getString(any(), any()) } answers {
+            savedStrings[firstArg()] ?: secondArg()
+        }
 
         // Create mock legacy prefs + editor
         mockLegacyPrefs = mockk(relaxed = true)
@@ -101,7 +113,9 @@ class DictionaryManagerTest {
         language: String = "en",
         existingWords: String? = null
     ): DictionaryManager {
-        every { mockPrefs.getString("custom_words_$language", null) } returns existingWords
+        // Seed the read-your-writes store rather than stubbing getString directly, so
+        // subsequent production writes to the same key stay visible to production reads.
+        if (existingWords != null) savedStrings["custom_words_$language"] = existingWords
 
         // Create instance via Objenesis (no constructor called)
         val objenesis = org.objenesis.ObjenesisStd()
@@ -112,10 +126,8 @@ class DictionaryManagerTest {
         setField(manager, clazz, "context", mockContext)
         setField(manager, clazz, "prefs", mockPrefs)
         setField(manager, clazz, "gson", Gson())
-        setField(manager, clazz, "predictors", mutableMapOf<String, Any>())
         setField(manager, clazz, "userWords", mutableSetOf<String>())
         setField(manager, clazz, "currentLanguage", language)
-        setField(manager, clazz, "currentPredictor", null)
 
         // Load user words from prefs (mimics what loadUserWords() does)
         invokeLoadUserWords(manager)
@@ -138,13 +150,6 @@ class DictionaryManagerTest {
     /** Invoke private loadUserWords() via reflection */
     private fun invokeLoadUserWords(manager: DictionaryManager) {
         val method = DictionaryManager::class.java.getDeclaredMethod("loadUserWords")
-        method.isAccessible = true
-        method.invoke(manager)
-    }
-
-    /** Invoke private saveUserWords() via reflection */
-    private fun invokeSaveUserWords(manager: DictionaryManager) {
-        val method = DictionaryManager::class.java.getDeclaredMethod("saveUserWords")
         method.isAccessible = true
         method.invoke(manager)
     }
@@ -185,13 +190,14 @@ class DictionaryManagerTest {
         verify { mockLegacyEditor.remove("user_words") }
         verify { mockLegacyEditor.apply() }
 
-        // Verify migrated JSON contains all words with frequency 100
+        // Verify migrated JSON contains all words at the wave-U2 default (255 — top of
+        // the 1..255 stored user scale; the legacy set carried no frequencies)
         val savedJson = savedStrings["custom_words_en"]
         assertThat(savedJson).isNotNull()
         assertThat(savedJson).contains("\"hello\"")
         assertThat(savedJson).contains("\"world\"")
         assertThat(savedJson).contains("\"test\"")
-        assertThat(savedJson).contains("100")
+        assertThat(savedJson).contains("255")
     }
 
     @Test
@@ -240,6 +246,40 @@ class DictionaryManagerTest {
         assertThat(savedStrings).isEmpty()
     }
 
+    /**
+     * The undoable "Added … to dictionary" confirmation (2026-09-26) may only undo an add that
+     * actually INSERTED: a word the user already had must never be removed by an undo of a
+     * no-op add. [DictionaryManager.addUserWord] reports which it was.
+     */
+    @Test
+    fun `addUserWord reports true only when the word was new to the store`() {
+        val manager = buildManager(existingWords = """{"kept":200}""")
+
+        assertThat(manager.addUserWord("kotlin")).isTrue()
+        assertWithMessage("a second add of the same word inserts nothing")
+            .that(manager.addUserWord("kotlin")).isFalse()
+        assertWithMessage("a word already stored before the add inserts nothing")
+            .that(manager.addUserWord("kept")).isFalse()
+        assertWithMessage("membership is exact-case, so another casing IS a new entry")
+            .that(manager.addUserWord("Kept")).isTrue()
+    }
+
+    @Test
+    fun `addUserWord reports false for a word another writer stored since load`() {
+        val manager = buildManager()
+        // The Dictionary Manager UI (CustomDictionarySource) wrote it after this manager loaded.
+        savedStrings["custom_words_en"] = """{"zeb":150}"""
+
+        assertThat(manager.addUserWord("zeb")).isFalse()
+    }
+
+    @Test
+    fun `addUserWord with null or empty reports false`() {
+        val manager = buildManager()
+        assertThat(manager.addUserWord(null)).isFalse()
+        assertThat(manager.addUserWord("")).isFalse()
+    }
+
     @Test
     fun `addUserWord with empty string is no-op`() {
         val manager = buildManager()
@@ -261,6 +301,77 @@ class DictionaryManagerTest {
 
         manager.removeUserWord("remove_me")
         assertThat(manager.isUserWord("remove_me")).isFalse()
+    }
+
+    // =========================================================================
+    // C-4 (2026-09-06 audit): cross-writer stomp. `custom_words_<lang>` has THREE
+    // writers — this class (IME add paths), CustomDictionarySource (the Dictionary
+    // Manager UI's Custom-Words tab), and backup import. Every whole-store rewrite
+    // here must merge membership against a FRESH pref read, or another writer's
+    // words are silently destroyed / resurrected by the next IME-side mutation.
+    // =========================================================================
+
+    /** The store as production reads it back — parsed from the last JSON write. */
+    private fun storedWords(key: String = "custom_words_en"): Map<String, Int> {
+        val json = savedStrings[key] ?: return emptyMap()
+        val type = object : com.google.gson.reflect.TypeToken<Map<String, Int>>() {}.type
+        return Gson().fromJson(json, type)
+    }
+
+    @Test
+    fun `addUserWord preserves a word another writer added since load`() {
+        // IME comes up with an empty custom dictionary...
+        val manager = buildManager()
+
+        // ...then the user adds a word in the Dictionary Manager UI, which writes through
+        // CustomDictionarySource — a DIFFERENT writer this instance never observes.
+        kotlinx.coroutines.runBlocking {
+            CustomDictionarySource(mockPrefs, "en").addWord("flurble", 255)
+        }
+        assertThat(storedWords()).containsEntry("flurble", 255)
+
+        // The next IME-side add ("Add to dictionary?" prompt) must not stomp it.
+        manager.addUserWord("zeb")
+
+        val stored = storedWords()
+        assertThat(stored).containsEntry("flurble", 255)
+        assertThat(stored).containsEntry("zeb", 255)
+        // And the in-RAM membership adopts the foreign add, so the contraction
+        // guard (isUserWordIgnoringCase) protects it without a language switch.
+        assertThat(manager.isUserWord("flurble")).isTrue()
+    }
+
+    @Test
+    fun `addUserWord does not resurrect a word another writer deleted`() {
+        val manager = buildManager(existingWords = """{"flurble":255}""")
+        assertThat(manager.isUserWord("flurble")).isTrue()
+
+        // Deleted in the Dictionary Manager UI while this instance still holds it in RAM.
+        kotlinx.coroutines.runBlocking {
+            CustomDictionarySource(mockPrefs, "en").deleteWord("flurble")
+        }
+        assertThat(storedWords()).doesNotContainKey("flurble")
+
+        manager.addUserWord("zeb")
+
+        val stored = storedWords()
+        assertThat(stored).containsEntry("zeb", 255)
+        assertThat(stored).doesNotContainKey("flurble")
+        assertThat(manager.isUserWord("flurble")).isFalse()
+    }
+
+    @Test
+    fun `removeUserWord removes only its word and preserves foreign adds`() {
+        val manager = buildManager(existingWords = """{"mine":40}""")
+        kotlinx.coroutines.runBlocking {
+            CustomDictionarySource(mockPrefs, "en").addWord("theirs", 200)
+        }
+
+        manager.removeUserWord("mine")
+
+        val stored = storedWords()
+        assertThat(stored).doesNotContainKey("mine")
+        assertThat(stored).containsEntry("theirs", 200)
     }
 
     // =========================================================================
@@ -316,12 +427,50 @@ class DictionaryManagerTest {
         assertThat(manager.isUserWord("bonjour")).isTrue()
     }
 
+    /**
+     * ARC-079 — `setLanguage` is pure bookkeeping: current language + the user-word set for
+     * that language. It must NOT build a predictor.
+     *
+     * Before ARC-079 this test could not exist: `setLanguage` constructed a `WordPredictor`,
+     * whose `AsyncDictionaryLoader` reaches `Handler(Looper.getMainLooper())` — an android.jar
+     * stub that throws on the JVM (the reason this whole file goes through Objenesis in the
+     * first place, see the class KDoc). That the call now completes here IS the assertion that
+     * the duplicate full-dictionary residency is gone; the source-level pin lives in
+     * [LearningWiringDriftTest].
+     */
+    @Test
+    fun `setLanguage swaps the user-word set without constructing a predictor`() {
+        val manager = buildManager(language = "en", existingWords = """{"hello":100}""")
+        assertThat(manager.isUserWord("hello")).isTrue()
+
+        every { mockPrefs.getString("custom_words_fr", null) } returns """{"bonjour":100}"""
+
+        manager.setLanguage("fr")
+
+        assertThat(manager.getCurrentLanguage()).isEqualTo("fr")
+        assertThat(manager.isUserWord("bonjour")).isTrue()
+        // The previous language's custom words are not carried over — a French field must not
+        // treat an English-only custom word as user-owned.
+        assertThat(manager.isUserWord("hello")).isFalse()
+    }
+
+    @Test
+    fun `setLanguage with null falls back to English`() {
+        val manager = buildManager(language = "fr")
+        every { mockPrefs.getString("custom_words_en", null) } returns """{"hello":100}"""
+
+        manager.setLanguage(null)
+
+        assertThat(manager.getCurrentLanguage()).isEqualTo("en")
+        assertThat(manager.isUserWord("hello")).isTrue()
+    }
+
     // =========================================================================
     // JSON persistence format
     // =========================================================================
 
     @Test
-    fun `user words saved as JSON map with frequency 100`() {
+    fun `user words saved as JSON map with the default frequency 255`() {
         val manager = buildManager()
         savedStrings.clear()
 
@@ -329,8 +478,98 @@ class DictionaryManagerTest {
 
         val json = savedStrings["custom_words_en"]
         assertThat(json).isNotNull()
-        // Gson serializes Map<String, Int> — expect {"testword":100}
+        // Gson serializes Map<String, Int> — expect {"testword":255} (wave U2:
+        // a user-added word defaults to the top of the 1..255 stored scale)
         assertThat(json).contains("\"testword\"")
-        assertThat(json).contains("100")
+        assertThat(json).contains("255")
+    }
+
+    @Test
+    fun `saveUserWords preserves a stored frequency the user set`() {
+        // Wave U2 regression guard: the old saveUserWords rewrote EVERY word to 100 on
+        // any add/remove, destroying dialog-set frequencies. Adding a second word must
+        // keep the first word's stored value.
+        val manager = buildManager(existingWords = """{"boosted":40}""")
+        every { mockPrefs.getString("custom_words_en", null) } returns """{"boosted":40}"""
+        savedStrings.clear()
+
+        manager.addUserWord("testword")
+
+        val json = savedStrings["custom_words_en"]
+        assertThat(json).isNotNull()
+        assertThat(json).contains("\"boosted\":40")
+        assertThat(json).contains("\"testword\":255")
+    }
+
+    // =========================================================================
+    // User swipe priority (2026-10-08, docs/eval/2026-10-08-user-swipe-priority.md)
+    // =========================================================================
+
+    private fun storedPriorities(key: String = "swipe_priority_en"): Map<String, SwipePriority> =
+        SwipePriority.parseMap(savedStrings[key])
+
+    @Test
+    fun `swipe priority is set and read for a personal-dictionary word only`() {
+        val manager = buildManager(existingWords = """{"Adb":255,"wet":255}""")
+
+        assertWithMessage("not a user word: no level, nothing written")
+            .that(manager.getSwipePriority("an")).isNull()
+        assertThat(manager.setSwipePriority("an", SwipePriority.HIGH)).isFalse()
+        assertThat(savedStrings).doesNotContainKey("swipe_priority_en")
+
+        assertThat(manager.getSwipePriority("wet")).isEqualTo(SwipePriority.NORMAL)
+        assertThat(manager.setSwipePriority("adb", SwipePriority.HIGHEST)).isTrue()
+        assertWithMessage("stored under the casing the dictionary holds")
+            .that(storedPriorities()).containsExactly("Adb", SwipePriority.HIGHEST)
+        assertThat(manager.getSwipePriority("ADB")).isEqualTo(SwipePriority.HIGHEST)
+
+        manager.setSwipePriority("adb", SwipePriority.NORMAL)
+        assertWithMessage("back to NORMAL removes the key: absence is the default")
+            .that(savedStrings).doesNotContainKey("swipe_priority_en")
+    }
+
+    @Test
+    fun `removing a word drops its swipe priority and clearing drops them all`() {
+        val manager = buildManager(existingWords = """{"adb":255,"wet":255}""")
+        manager.setSwipePriority("adb", SwipePriority.HIGH)
+        manager.setSwipePriority("wet", SwipePriority.HIGHEST)
+
+        manager.removeUserWord("adb")
+        assertThat(storedPriorities()).containsExactly("wet", SwipePriority.HIGHEST)
+
+        manager.clearUserDictionary()
+        assertThat(savedStrings).doesNotContainKey("swipe_priority_en")
+    }
+
+    @Test
+    fun `adding a word keeps the other words' levels untouched`() {
+        val manager = buildManager(existingWords = """{"adb":255}""")
+        manager.setSwipePriority("adb", SwipePriority.HIGH)
+        manager.addUserWord("wet")
+        assertThat(storedPriorities()).containsExactly("adb", SwipePriority.HIGH)
+    }
+
+    @Test
+    fun `dictionary manager custom source carries the level through add, rename and delete`() {
+        kotlinx.coroutines.runBlocking {
+            val source = CustomDictionarySource(mockPrefs, "en")
+            source.addWord("adb", 255, SwipePriority.HIGHEST)
+            source.addWord("plain", 200)
+            val listed = source.getAllWords().associate { it.word to it.swipePriority }
+            assertWithMessage("the row state the Dictionary Manager shows")
+                .that(listed).containsExactly("adb", SwipePriority.HIGHEST, "plain", SwipePriority.NORMAL)
+
+            source.updateWord("adb", "ADB", 255)
+            assertWithMessage("a rename carries the level")
+                .that(storedPriorities()).containsExactly("ADB", SwipePriority.HIGHEST)
+
+            source.updateWord("ADB", "ADB", 250, SwipePriority.HIGH)
+            assertThat(storedPriorities()).containsExactly("ADB", SwipePriority.HIGH)
+            assertThat(storedWords()).containsEntry("ADB", 250)
+
+            source.deleteWord("ADB")
+            assertThat(savedStrings).doesNotContainKey("swipe_priority_en")
+            assertThat(source.getAllWords().map { it.word }).containsExactly("plain")
+        }
     }
 }

@@ -154,11 +154,105 @@ class DebugLoggingManagerTest {
     // close() test
     // =========================================================================
 
+    /**
+     * Review 2026-11-14 (low): the service opened this log and appended a "Started" line on every
+     * create, for a sink nothing wrote to. It now opens on the first write, and the service does
+     * not open it.
+     */
+    @Test
+    fun `the log opens on the first write, not at service create`() {
+        val log = java.io.File(manager.getLogFilePath())
+        log.delete()
+        val fresh = DebugLoggingManager(mockContext, testPackageName)
+        assertThat(log.exists()).isFalse()
+
+        fresh.writeToLogFile("trace 1\n")
+        fresh.close()
+
+        assertThat(log.readText()).isEqualTo("trace 1\n")
+        log.delete()
+        val service = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt")
+        assertThat(service).doesNotContain("initializeLogWriter")
+    }
+
     @Test
     fun `close can be called safely without prior init`() {
         // logWriter is null, close should not throw
         manager.close()
         // Verify no crash — test passes if no exception
+    }
+
+    // =========================================================================
+    // I-8 (comprehensive audit 2026-09-06): the SET_DEBUG_MODE receiver must not be
+    // spoofable by third-party apps on API 24-25.
+    //
+    // A DYNAMICALLY registered receiver without RECEIVER_NOT_EXPORTED receives matching
+    // implicit broadcasts from ANY installed app — the old comment's "app-internal
+    // broadcast ... not reachable by other apps pre-26" claim is true only for manifest
+    // components. A hostile `am broadcast -a tribixbite.cleverkeys.SET_DEBUG_MODE` from
+    // another app silently switched on the I-1 recording path with every consent toggle
+    // off. The fix registers the pre-26 receiver behind a SIGNATURE-protected permission,
+    // so only apps signed with our certificate can deliver the broadcast.
+    //
+    // These are source/manifest pins: `object : BroadcastReceiver()` calls the
+    // android.jar stub constructor (throws "Stub!"), so registerDebugModeReceiver cannot
+    // execute in this tier, and framework permission ENFORCEMENT is untestable off-device
+    // regardless — what is pinnable is that the permission is declared, signature-level,
+    // requested, and actually passed to the pre-26 registration.
+    // =========================================================================
+
+    private val managerSource: String by lazy {
+        val f = java.io.File("src/main/kotlin/tribixbite/cleverkeys/DebugLoggingManager.kt")
+        check(f.isFile) { "${f.path} not found — run with the project root as CWD." }
+        f.readText()
+    }
+
+    @Test
+    fun `the debug mode receiver is registered app-private on every API level`() {
+        // Review 2026-11-14 M3: the not-exported flag is honoured only from API 33, so below it
+        // the receiver must sit behind the signature permission — PrivateReceivers decides
+        // (PrivateReceiversTest pins each level).
+        val body = managerSource.substringAfter("fun registerDebugModeReceiver(")
+            .substringBefore("fun unregisterDebugModeReceiver(")
+        assertThat(body).isNotEmpty()
+        assertThat(body).contains("PrivateReceivers.register(context, receiver, filter)")
+        // And the unguarded 3-arg form must be gone entirely.
+        assertThat(body).doesNotContain("registerReceiver(debugModeReceiver, filter)")
+    }
+
+    @Test
+    fun `debug log lines are forwarded only while a CleverKeys field is being edited`() {
+        // Review 2026-11-14 M4: in split-screen the debug screen stays started while the user
+        // types in ANOTHER app, and cursor-sync lines carry the text around the cursor.
+        assertThat(DebugLoggingManager.forwardsLogsFor("tribixbite.cleverkeys", "tribixbite.cleverkeys")).isTrue()
+        assertThat(DebugLoggingManager.forwardsLogsFor("com.android.chrome", "tribixbite.cleverkeys")).isFalse()
+        assertThat(DebugLoggingManager.forwardsLogsFor(null, "tribixbite.cleverkeys")).isFalse()
+        val send = managerSource.substringAfter("fun sendDebugLog(").substringBefore("\n    }\n")
+        assertThat(send).contains("forwardsLogsFor(")
+    }
+
+    @Test
+    fun `copied debug logs are marked sensitive so no clipboard history keeps them`() {
+        val activity = java.io.File("src/main/kotlin/tribixbite/cleverkeys/activities/SwipeDebugActivity.kt").readText()
+        val copy = activity.substringAfter("private fun copyLogsToClipboard(").substringBefore("private fun ")
+        assertThat(copy).contains("android.content.extra.IS_SENSITIVE")
+    }
+
+    @Test
+    fun `the debug mode permission is declared signature-level and requested in the manifest`() {
+        val manifest = java.io.File("AndroidManifest.xml").readText()
+        // The name is variant-scoped (2026-10-26) so the debug and release packages, signed
+        // with different keys, do not both define it: `${applicationId}` in the manifest,
+        // BuildConfig.APPLICATION_ID in Kotlin. ReleasePackagingDriftTest pins that the
+        // release build still resolves to the v1.5.0 name.
+        val permission = "\${applicationId}.permission.SET_DEBUG_MODE"
+        assertThat(managerSource).contains(
+            "PERMISSION_SET_DEBUG_MODE = BuildConfig.APPLICATION_ID + \".permission.SET_DEBUG_MODE\""
+        )
+        assertThat(DebugLoggingManager.PERMISSION_SET_DEBUG_MODE)
+            .isEqualTo(BuildConfig.APPLICATION_ID + ".permission.SET_DEBUG_MODE")
+        assertThat(manifest).contains("<permission android:name=\"$permission\" android:protectionLevel=\"signature\"/>")
+        assertThat(manifest).contains("<uses-permission android:name=\"$permission\"/>")
     }
 
     // =========================================================================

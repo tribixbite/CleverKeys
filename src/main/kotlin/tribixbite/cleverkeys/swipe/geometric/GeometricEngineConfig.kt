@@ -56,6 +56,82 @@ data class GeometricEngineConfig(
      * As-Built Notes.
      */
     val locationTunnelHalfWidth: Int = 0,
+    /**
+     * LENGTH-SCALED ORDERING SLACK (research doc OQ-10 / ARC-028, `urik` §1 L812-817:
+     * graded, word-length-scaled ordering tolerance — 0 violations for short words,
+     * 1 for longer). The graded re-cut of the REJECTED global location tunnel above,
+     * differing on exactly the two axes that made the global tunnel regress CLEAN:
+     *
+     *  1. **Length-gated**: the ±W window applies ONLY to template variants whose
+     *     path length (kw) is ≥ [orderingSlackMinTemplateLenKw]. Short templates —
+     *     where colliding near-collinear paths are separated by tiny location margins
+     *     and the shape channel is faded out — keep STRICT index alignment.
+     *  2. **Interior-only**: the endpoints (i = 0, N−1) always match strictly. The
+     *     global tunnel's one-sided clamped window relaxed location fidelity exactly
+     *     where the α end-weights say it matters most — a core reason it broke CLEAN
+     *     (see [locationTunnelHalfWidth]'s DESIGN NOTE).
+     *
+     * `0` (default) is a bit-identical no-op. Mutually exclusive with the legacy
+     * global tunnel (`init` fails fast if both are set).
+     *
+     * **Default `0` (OFF) — measured, DECLINED as a default (2026-09-01, ARC-028).**
+     * The sweep (`GeoOqSweepTest`: W∈{1,2} × minLen∈{2,3,4} kw, 250 words × 3 seeds ×
+     * qwerty/dvorak/weird × CLEAN/TYPICAL/SLOPPY + the 8,521-trace local real-corpus
+     * replay) reproduced the global tunnel's trade-off DESPITE the length gate and
+     * strict endpoints: SLOPPY improves everywhere (dvorak top-3 74.0→77.6, qwerty
+     * 79.5→81.2) but CLEAN/TYPICAL top-1/top-3 REGRESS on every layout (dvorak CLEAN
+     * top-1 85.6→79.7, qwerty CLEAN top-3 98.4→96.5 — under the 0.97 floor; W=2 is
+     * strictly worse). The min-over-window helps colliding candidates on careful
+     * traces just as much as it forgives jitter, and the interior indices it relaxes
+     * are exactly where clean-trace discrimination lives — the length gate cannot
+     * separate those. NOTABLE recorded finding: on the REAL corpus the slack is a NET
+     * WIN (+3.0 top-1 / +1.9 top-3 overall at W=1; +3.2…+4.0 top-1 on len≥4 words,
+     * −0.3/−1.0 on len 2–3) because real traces sit closer to SLOPPY than CLEAN —
+     * so a future PER-DECODE ADAPTIVE gate (enable slack only for traces measured
+     * messy) is a plausible follow-up; a static default cannot ship under the
+     * any-tier non-regression rule. Knob retained for that experiment.
+     */
+    val orderingSlackTunnelW: Int = 0,
+    /**
+     * Minimum template path length (kw units) at/above which [orderingSlackTunnelW]
+     * applies — the "length-scaled" half of OQ-10. Path length is the same per-variant
+     * kw measure the short-word shape fade keys off ([shortWordShapeFloorKw]), i.e.
+     * the natural word-length proxy already carried by every template. Ignored while
+     * `orderingSlackTunnelW == 0`.
+     */
+    val orderingSlackMinTemplateLenKw: Float = 3.0f,
+    /**
+     * PER-DECODE ADAPTIVE GATE for the OQ-10 ordering slack (ARC-108). When `> 0`
+     * (and `orderingSlackTunnelW > 0`), the slack applies ONLY to decodes whose
+     * gesture measures SLOPPY: [ProcessedGesture.nonCornerWobbleDeg] — the mean
+     * physical-frame turn angle (degrees) at interior resampled points below the
+     * corner threshold, i.e. path jitter that is not legitimate letter geometry —
+     * must be ≥ this threshold. Clean traces keep exact strict ordering, so the
+     * slack's collision cost cannot touch them. `0` (default) means UNGATED: the
+     * static Wave-G behavior whenever the slack itself is enabled.
+     *
+     * Signal choice (measured 2026-09-01, `GeoOqSweepTest.oq10a`, 750 traces/tier ×
+     * 3 layouts + 8,521 real traces): non-corner wobble separates real/SLOPPY from
+     * CLEAN best of 5 candidates (CLEAN pass at ≥7° is 3.5–8.4% across layouts vs
+     * REAL 74.2%; raw-residual and arc-loss have worse CLEAN tails or worse real
+     * recall; ARC-029's reversal count doesn't separate at all — real median 1).
+     *
+     * **Default `0` (OFF) — measured, PARKED (2026-09-02, ARC-108).** The `oq10b`
+     * threshold sweep (gates {6,7,9,11}° at W=1/minLen=3, plus minLen=4; synthetic
+     * 250×3 × 3 layouts × 3 tiers + the 8,521-trace real-corpus replay) shows the
+     * gate WORKS as designed — the static slack's CLEAN regressions (−5.9 worst)
+     * vanish (0.0/−0.1 at every gate) and SLOPPY keeps +1.2…+2.3 — but no threshold
+     * meets BOTH ship bars: every gate retaining ≥ +2.0 of the real corpus's +3.0
+     * top-1 win (gate ≤ 9°) still regresses TYPICAL −0.3…−1.1 somewhere, and the
+     * only near-clean gate (11°: qwerty+dvorak fully green; weird TYPICAL top-3/5
+     * −0.3) retains just +1.4. Root cause: real traces occupy the TYPICAL↔SLOPPY
+     * band of every per-trace sloppiness signal, so a gate open for most real
+     * traces admits a material TYPICAL fraction. Full tables + Phase-A separation
+     * data: spec As-Built ARC-108 note + the audit ledger. Re-measure Phase A
+     * before reusing this threshold on device-captured (sub-pixel) traces — the
+     * corpus's coordinate quantization inflates the wobble signal slightly.
+     */
+    val orderingSlackWobbleGateDeg: Float = 0f,
     /** λ_f, frequency-prior weight: prior term = −λ_f·ln(1 + ordinalRank). §5 derivation. */
     val frequencyWeight: Float = 0.12f,
     /**
@@ -96,6 +172,35 @@ data class GeometricEngineConfig(
     val startNeighborRadius: Float = 0.9f,
     /** Soft end-anchor radius (kw); ends are looser than starts (ASK precedent — users overshoot ends). */
     val endNeighborRadius: Float = 1.1f,
+    /**
+     * DIRECTION-AWARE OVERSHOOT CLAMP on the END anchor (research doc OQ-9 / ARC-027,
+     * ASK `ask` §6-D + `urik` §3 precedent: overshoot≈free, undershoot-expensive).
+     * The symmetric endpoint penalty charges a gesture that ends PAST the template's
+     * last key — continuing in the direction of travel — exactly as much as one that
+     * misses ORTHOGONALLY to it, yet end overshoot is the dominant benign noise mode
+     * (the synthetic SLOPPY tier models it at p=0.6, o ∈ [0, 0.4] kw; real swipes
+     * carry momentum through the last key). When `< 1`, the END-anchor error vector
+     * is decomposed against the gesture's final travel direction and the ALONG-TRAVEL
+     * positive (overshoot) component is scaled by this factor before the radial
+     * `endNeighborRadius` slack is applied; the orthogonal component and any
+     * undershoot (error opposite to travel) keep full cost. `1.0` is a bit-identical
+     * no-op (the symmetric penalty).
+     *
+     * **Default `1.0` (OFF) — measured NEUTRAL, DECLINED as a default (2026-09-01,
+     * ARC-027).** The {1.0, 0.5, 0.25, 0.0} sweep (`GeoOqSweepTest`: 250 words × 3
+     * seeds × en/qwerty + en/dvorak + en/weird × CLEAN/TYPICAL/SLOPPY, plus the
+     * 8,521-trace local real-corpus replay) measured every top-1/3/5 delta within
+     * ±0.1 pt with NO improvement anywhere (the only movement was −0.1: qwerty
+     * TYPICAL top-1, dvorak SLOPPY top-3/top-5). Root cause of the null result: the
+     * end-anchor slack `endNeighborRadius = 1.1 kw` already EXCEEDS the realistic
+     * overshoot magnitude (synthetic SLOPPY caps at 0.4 kw), so pure along-travel
+     * overshoot almost never clears the radius and there is nothing left for the
+     * clamp to discount; the residual overshoot cost lives in the LENGTH-RATIO
+     * penalty (which overshoot also inflates), deliberately out of this knob's
+     * scope. Kept as an ablatable no-op knob (same policy as the rejected
+     * [locationTunnelHalfWidth]) for corpora/layouts with heavier end noise.
+     */
+    val endOvershootCostScale: Float = 1.0f,
     /** Length-ratio prune lower bound (gesturePathLen / templatePathLen). */
     val lengthRatioMin: Float = 0.55f,
     /** Length-ratio prune upper bound. */
@@ -160,6 +265,43 @@ data class GeometricEngineConfig(
     val deadLayoutCoverageThreshold: Float = 0.20f,
     /** Softmax temperature T for the S(w) → 0–1000 mapping (fixed, not min-max). */
     val softmaxTemperature: Float = 1.0f,
+    /**
+     * Interior turn angle (degrees) at/above which a resampled gesture point counts as
+     * a DIRECTION REVERSAL (OQ-11 / ARC-029, `urik` §2: Urik computes and discards its
+     * `directionReversals`; we surface the count as a decode-quality signal). Distinct
+     * from [cornerAngleThresholdDeg] (55° — ordinary letter-to-letter corners): 150°+
+     * is a near-hairpin, which legitimate inter-letter geometry produces only for
+     * genuine back-tracks — so the count correlates with corner-cut/overshoot noise
+     * and gesture messiness rather than word shape.
+     */
+    val reversalAngleThresholdDeg: Float = 150f,
+    /**
+     * REVERSAL-COUNT CONFIDENCE signal strength (OQ-11 / ARC-029): each detected
+     * direction reversal in the gesture MULTIPLIES the softmax temperature by
+     * `(1 + slope)` — i.e. effective T = `softmaxTemperature · min(1 + slope · reversals,
+     * reversalConfidenceTempMax)` — flattening the emitted 0–1000 posterior for messy
+     * traces. This touches CONFIDENCE ONLY, never ranking: a temperature change is
+     * monotone on the scores, so the ranked word order is bit-identical at any value
+     * (asserted in tests). `0` (default) is a bit-identical no-op.
+     *
+     * **Default `0` (OFF) — measured, DECLINED as a default (2026-09-01, ARC-029).**
+     * The real-corpus measurement (`GeoOqSweepTest.oq11`, 8,505 decodes) refutes BOTH
+     * premises of the research doc's OQ-11: (1) reversal count does NOT predict
+     * decode error on real traces — top-1 accuracy by bucket {0, 1, 2, 3+} is
+     * 55.7 / 54.0 / 57.1 / 56.0% (flat, non-monotone), because real reversals are
+     * mostly LEGITIMATE path geometry (back-tracks between same-row letters), not
+     * noise; (2) the emitted posterior is already strongly UNDER-confident (mean
+     * top-1 confidence 28.3% vs 55.3% actual accuracy), so flattening it further
+     * moves calibration the WRONG way — 10-bin ECE degrades monotonically with
+     * slope (0.272 → 0.296 → 0.311 → 0.324 → 0.338 for slopes 0/0.15/0.3/0.5/1.0).
+     * If anything the posterior needs SHARPENING, which this knob deliberately
+     * cannot do (slope ≥ 0). [ProcessedGesture.reversalCount] stays computed and
+     * plumbed so the measurement is re-runnable on future corpora; the knob stays a
+     * documented no-op (same policy as the rejected location tunnel).
+     */
+    val reversalConfidenceTempSlope: Float = 0f,
+    /** Cap on the reversal-driven temperature MULTIPLIER (bounds the flattening). */
+    val reversalConfidenceTempMax: Float = 2.5f,
     /** Maximum ranked candidates emitted in the PredictionResult. */
     val maxResults: Int = 10,
     /** Per-index lazy full-template memo capacity (Tier B LRU). */
@@ -178,12 +320,37 @@ data class GeometricEngineConfig(
         require(shortWordShapeFloorKw > 0f) { "shortWordShapeFloorKw must be > 0, was $shortWordShapeFloorKw" }
         require(lengthRatioSigma > 0f) { "lengthRatioSigma must be > 0, was $lengthRatioSigma" }
         require(softmaxTemperature > 0f) { "softmaxTemperature must be > 0, was $softmaxTemperature" }
+        require(reversalAngleThresholdDeg > 0f && reversalAngleThresholdDeg <= 180f) {
+            "reversalAngleThresholdDeg must be in (0, 180], was $reversalAngleThresholdDeg"
+        }
+        require(reversalConfidenceTempSlope >= 0f) {
+            "reversalConfidenceTempSlope must be >= 0 (0 = off), was $reversalConfidenceTempSlope"
+        }
+        require(reversalConfidenceTempMax >= 1f) {
+            "reversalConfidenceTempMax must be >= 1 (a multiplier), was $reversalConfidenceTempMax"
+        }
         require(maxResults >= 1) { "maxResults must be >= 1, was $maxResults" }
         require(maxCandidatesScored >= 1) { "maxCandidatesScored must be >= 1, was $maxCandidatesScored" }
         require(extremityNeighbors >= 1) { "extremityNeighbors must be >= 1, was $extremityNeighbors" }
         require(endpointInsetKw >= 0f) { "endpointInsetKw must be >= 0 (0 = no-op), was $endpointInsetKw" }
+        require(endOvershootCostScale in 0f..1f) {
+            "endOvershootCostScale must be in [0, 1] (1 = symmetric no-op), was $endOvershootCostScale"
+        }
         require(locationTunnelHalfWidth >= 0) {
             "locationTunnelHalfWidth must be >= 0 (0 = strict alignment), was $locationTunnelHalfWidth"
+        }
+        require(orderingSlackTunnelW >= 0) {
+            "orderingSlackTunnelW must be >= 0 (0 = off), was $orderingSlackTunnelW"
+        }
+        require(orderingSlackMinTemplateLenKw >= 0f) {
+            "orderingSlackMinTemplateLenKw must be >= 0, was $orderingSlackMinTemplateLenKw"
+        }
+        require(orderingSlackWobbleGateDeg >= 0f) {
+            "orderingSlackWobbleGateDeg must be >= 0 (0 = ungated), was $orderingSlackWobbleGateDeg"
+        }
+        require(locationTunnelHalfWidth == 0 || orderingSlackTunnelW == 0) {
+            "the legacy global location tunnel and the OQ-10 ordering slack are mutually " +
+                "exclusive; set only one of locationTunnelHalfWidth/orderingSlackTunnelW"
         }
         require(directionPenaltyWeight >= 0f) {
             "directionPenaltyWeight must be >= 0 (0 = off), was $directionPenaltyWeight"

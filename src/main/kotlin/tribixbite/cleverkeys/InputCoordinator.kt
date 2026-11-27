@@ -7,6 +7,7 @@ import android.os.Looper
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import tribixbite.cleverkeys.ml.SwipeMLData
+import tribixbite.cleverkeys.swipe.CtcEngineAdapter
 import tribixbite.cleverkeys.swipe.GeometricEngineAdapter
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import java.util.concurrent.ExecutorService
@@ -15,42 +16,134 @@ import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
 
 /**
- * Owns a single-threaded prediction executor and its in-flight task, exposing a small
+ * Owns a single-threaded prediction executor and its in-flight tasks, exposing a small
  * cancel/submit/shutdown surface. Pure JVM (no Android types) so it is unit-testable.
+ *
+ * ## Two priority slots (WP9 audit M-2, 2026-08-11)
+ *
+ * The runner tracks the in-flight task of each slot independently while still executing
+ * everything on ONE thread (so callers keep single-thread confinement of their own state):
+ *
+ *  - **Foreground** ([cancelAndSubmit]) — user-visible work whose result is awaited (a swipe
+ *    decode, a typing prediction). A new foreground submission cancels the previous foreground
+ *    task AND any in-flight background task: the newest user gesture always wins the thread.
+ *  - **Background** ([submitBackground]) — opportunistic work nobody is waiting on (an engine
+ *    prewarm). A new background submission cancels only the previous *background* task; it
+ *    NEVER cancels foreground work. This is the M-2 fix: before it existed, a prewarm posted
+ *    from `onStartInputView` could cancel an in-flight swipe decode, silently losing the swipe.
+ *
+ * Both slots run FIFO on the same executor, so a queued background task delays (but never
+ * cancels) a later foreground task; that is bounded by the prewarm's own build cost and was
+ * the pre-existing behavior.
+ *
+ * Every submitted task starts with a cleared interrupt status: cancelling a *running* task
+ * interrupts the shared worker thread, and a task that returns without consuming that
+ * interrupt would otherwise leak the flag into the next task (which typically treats
+ * `isInterrupted` as "I was superseded, drop my result" — a silent result loss).
  *
  * Submissions after [shutdown] are silently dropped rather than throwing, which matches the
  * lifecycle where predictions can be requested while the IME is tearing down.
  */
 class PredictionTaskRunner(
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor(),
+    /**
+     * Receives anything a task lets escape (review 2026-11-14). `ExecutorService.submit` keeps
+     * a task's throwable inside its Future and nothing here ever reads those Futures, so before
+     * this sink an Error from a decode or a prewarm vanished without a trace. Called on the
+     * worker thread; the swipe adapters log it. The default does nothing, for callers (and
+     * tests) with nowhere to report to.
+     */
+    private val onTaskError: (Throwable) -> Unit = {},
 ) {
     @Volatile
     private var currentTask: Future<*>? = null
+
+    @Volatile
+    private var backgroundTask: Future<*>? = null
 
     /** True once the underlying executor has been shut down. */
     val isShutdown: Boolean
         get() = executor.isShutdown
 
-    /** Cancels (interrupting) the currently-running task, if any. */
+    /** Cancels (interrupting) the currently-running FOREGROUND task, if any. */
     fun cancelCurrent() {
         currentTask?.cancel(true)
     }
 
-    /** Cancels the current task then submits [task]; a no-op if the executor is already shut down. */
-    fun cancelAndSubmit(task: Runnable) {
-        cancelCurrent()
-        if (executor.isShutdown) return
-        currentTask = try {
-            executor.submit(task)
-        } catch (e: RejectedExecutionException) {
-            null
-        }
+    /** Cancels (interrupting) the currently-running BACKGROUND task, if any. */
+    fun cancelBackground() {
+        backgroundTask?.cancel(true)
     }
 
-    /** Cancels the in-flight task and shuts the executor down, interrupting running work. */
+    /**
+     * Cancels the in-flight foreground AND background tasks, then submits [task] in the
+     * foreground slot; a no-op if the executor is already shut down.
+     */
+    fun cancelAndSubmit(task: Runnable) {
+        cancelCurrent()
+        cancelBackground()
+        if (executor.isShutdown) return
+        currentTask = submitGuarded(task)
+    }
+
+    /**
+     * Submits [task] in the background slot, superseding (cancelling) only a previous
+     * background task. Foreground work in flight is left running — see the class KDoc.
+     * A no-op if the executor is already shut down.
+     */
+    fun submitBackground(task: Runnable) {
+        cancelBackground()
+        if (executor.isShutdown) return
+        backgroundTask = submitGuarded(task)
+    }
+
+    /** Submits [task] with a stale-interrupt clear, swallowing post-shutdown rejection. */
+    private fun submitGuarded(task: Runnable): Future<*>? = try {
+        executor.submit {
+            // Drop an interrupt left over from a cancelled predecessor before this task's own
+            // work starts (see class KDoc). Harmless for this task's own cancellation: a task
+            // cancelled while still queued never runs at all, and a cancel landing after this
+            // point sets the flag again.
+            Thread.interrupted()
+            try {
+                task.run()
+            } catch (t: Throwable) {
+                // Report, then rethrow so the Future still records the failure as before.
+                onTaskError(t)
+                throw t
+            }
+        }
+    } catch (e: RejectedExecutionException) {
+        null
+    }
+
+    /** Cancels the in-flight tasks and shuts the executor down, interrupting running work. */
     fun shutdown() {
         cancelCurrent()
+        cancelBackground()
         executor.shutdownNow()
+    }
+
+    /**
+     * Blocks until the worker thread has actually finished, or [timeoutMs] elapses.
+     *
+     * Exists so an owner holding a NATIVE resource can release it safely. [shutdown] only
+     * *requests* termination — `shutdownNow` interrupts the worker, but a task already inside a
+     * native call (an ORT `session.run`) keeps running until that call returns. Closing the
+     * session at that moment is undefined behaviour in ONNX Runtime, so the only safe release
+     * point is after the thread is confirmed dead.
+     *
+     * @return true if the executor terminated within the timeout — i.e. it is now safe to free
+     *   anything the worker was using. False means a task is still running and the caller must
+     *   NOT release native state; leaking it until process death is the correct trade.
+     */
+    fun awaitTermination(timeoutMs: Long): Boolean = try {
+        executor.awaitTermination(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } catch (e: InterruptedException) {
+        // Restore the flag and report "not terminated" — the caller's contract is to skip the
+        // release, which is the safe direction.
+        Thread.currentThread().interrupt()
+        false
     }
 }
 
@@ -58,8 +151,8 @@ class PredictionTaskRunner(
  * Thin swipe-gesture / ML front-end and cursor-sync bookkeeper (WP9 R-1 step 6).
  *
  * Owns:
- * - Swipe gesture completion → neural prediction request ([handleSwipeTyping] /
- *   [performSwipeTyping], incl. the cold-start engine-ready replay guard)
+ * - Swipe gesture completion → swipe decode request ([handleSwipeTyping] →
+ *   [performCtcSwipeTyping] / [performGeometricSwipeTyping], incl. the stale-input guard)
  * - Swipe ML trace capture ([getCurrentSwipeData] / [resetSwipeData]) — consumed by
  *   SuggestionHandler (auto-insert path) and SuggestionBridge (tap path) via MLDataCollector
  * - Cursor-sync bookkeeping: SAS-1 position invalidation, the 100ms debounce, and
@@ -72,7 +165,7 @@ class PredictionTaskRunner(
  * [SuggestionHandler] — THE single pipeline (possessive augmentation, password guard,
  * contraction injection, exact-add, `specialPromptActive` prompt guard, and the one
  * deletion/spacing/tracking commit engine). InputCoordinator's divergent duplicates were
- * deleted in R-1 step 6 (see docs/audit/remediation/3-core-ime.md).
+ * deleted in R-1 step 6 (see docs/history/audits/remediation/3-core-ime.md).
  *
  * This is also the planned insertion site for the R-1 step 7 SwipeEngineRouter (geometric
  * engine for non-QWERTY layouts): any engine's prediction list feeds the same
@@ -84,8 +177,16 @@ class InputCoordinator(
     private val contextTracker: PredictionContextTracker,
     private val predictionCoordinator: PredictionCoordinator,
     private var suggestionBar: SuggestionBar?,
-    private val keyboardView: Keyboard2View
+    private val keyboardViewProvider: () -> Keyboard2View
 ) {
+
+    /**
+     * Audit A-2: late-bound view — theme changes replace the service's view instance, so a
+     * constructor-captured val would read geometry from (and post haptics to) the detached
+     * old view after any theme change. Pinned by [KeyboardViewLateBindingDriftTest].
+     */
+    private val keyboardView: Keyboard2View get() = keyboardViewProvider()
+
     companion object {
         private const val TAG = "InputCoordinator"
 
@@ -114,6 +215,11 @@ class InputCoordinator(
             return capturedIc != null && capturedIc === liveIc && capturedEditor === liveEditor
         }
     }
+
+    // Engine creation, callbacks and shutdown are serialized on the main thread. A retired
+    // service can remain reachable through framework back callbacks, so shutdown must drop
+    // its heavy engines and reject late callbacks rather than relying on service collection.
+    private var closed = false
 
     // v1.2.6: Handler for debouncing cursor sync
     private val syncHandler = Handler(Looper.getMainLooper())
@@ -163,7 +269,7 @@ class InputCoordinator(
      */
     private var swipeResultDelegate: SuggestionHandler? = null
 
-    /** Wires the unified-swipe delegate (see [swipeResultDelegate]); set by ManagerInitializer. */
+    /** Wires the unified-swipe delegate (see [swipeResultDelegate]); set by KeyboardComponentGraph. */
     fun setSwipeResultDelegate(handler: SuggestionHandler?) {
         swipeResultDelegate = handler
     }
@@ -179,7 +285,7 @@ class InputCoordinator(
      */
     private var cursorSyncDelegate: SuggestionHandler? = null
 
-    /** Wires the unified cursor-sync delegate (see [cursorSyncDelegate]); set by ManagerInitializer. */
+    /** Wires the unified cursor-sync delegate (see [cursorSyncDelegate]); set by KeyboardComponentGraph. */
     fun setCursorSyncDelegate(handler: SuggestionHandler?) {
         cursorSyncDelegate = handler
     }
@@ -229,6 +335,7 @@ class InputCoordinator(
         language: String = "en",
         editorInfo: EditorInfo? = null
     ) {
+        if (closed) return
         // SAS-1: cursor movement invalidates the pending auto-space swallow unless
         // it reports exactly the stamped position (the auto-space commit's own
         // onUpdateSelection callback). Synchronous — must run before any debounce.
@@ -239,14 +346,8 @@ class InputCoordinator(
 
         // Schedule new sync with debounce delay
         pendingSyncRunnable = Runnable {
+            if (closed) return@Runnable
             contextTracker.synchronizeWithCursor(ic, language, editorInfo)
-
-            // Editor was externally emptied (e.g., messaging SEND) — the tracker
-            // already reset itself; reset the session layers above it too so no
-            // stale word/bigram state leaks into the next message.
-            if (contextTracker.consumeEmptyEditorReset()) {
-                cursorSyncDelegate?.handleEditorClearedExternally()
-            }
 
             // Trigger predictions for the synced word
             // v1.2.7 FIX: Use PREFIX ONLY for prediction lookup, not fullWord
@@ -263,14 +364,14 @@ class InputCoordinator(
                 // bookkeeping above (onCursorPositionChanged, debounce, synchronizeWithCursor with
                 // the caller's language) stays here. Step 6 deleted the legacy IC-only pipeline;
                 // an unwired delegate means a misconfigured harness, not a fallback.
-                cursorSyncDelegate?.handleCursorSyncPrediction()
+                cursorSyncDelegate?.handleCursorSyncPrediction(ic, editorInfo)
                     ?: android.util.Log.e(TAG, "cursorSyncDelegate not wired — cursor-sync predictions dropped")
             } else {
                 // v1.2.6 FIX: Don't clear suggestions if showing special prompts or swipe corrections
                 // After autocorrect/swipe, cursor moves to after space (prefix empty), but we want
                 // to keep showing suggestions for undo/correction/add-to-dictionary
                 val hasAutocorrectUndo = contextTracker.getLastAutocorrectOriginalWord() != null
-                val hasSwipeCorrections = contextTracker.getLastCommitSource() == PredictionSource.NEURAL_SWIPE
+                val hasSwipeCorrections = contextTracker.getLastCommitSource() == PredictionSource.SWIPE
 
                 if (!hasAutocorrectUndo && !hasSwipeCorrections) {
                     // Next-word call-site 4 (audit §4.4): cursor parked with no
@@ -304,13 +405,24 @@ class InputCoordinator(
 
     /**
      * Releases coordinator resources: cancels any pending cursor sync and stops the
-     * geometric adapter's background thread (if it was ever created). (Step 6: IC no longer
-     * owns a prediction executor — the single suggestion executor lives on SuggestionHandler
-     * and is shut down there; step 8 adds the geometric decode thread, owned here.)
+     * geometric/CTC adapters' background threads (if they were ever created). (Step 6: IC no
+     * longer owns a prediction executor — the single suggestion executor lives on
+     * SuggestionHandler and is shut down there; step 8 adds the geometric decode thread and
+     * G5 the CTC decode thread, owned here.)
      */
     fun shutdown() {
+        if (closed) return
+        closed = true
         cancelPendingCursorSync()
-        geometricAdapter?.shutdown()
+        val retiredGeometric = geometricAdapter
+        val retiredCtc = ctcAdapter
+        geometricAdapter = null
+        ctcAdapter = null
+        currentSwipeData = null
+        // A still-running worker keeps its own adapter alive until it returns. Detaching
+        // ownership here releases idle tries without clearing maps under an active decode.
+        retiredGeometric?.shutdown()
+        retiredCtc?.shutdown()
     }
 
     /**
@@ -337,11 +449,19 @@ class InputCoordinator(
      * [shiftActive] / [shiftLocked] default to this instance's fields so callers that don't thread
      * the state (none in production — the async callback always passes it) stay behavior-identical.
      * WP9 step 6: the legacy IC-only presentation/commit path and the `unified_swipe_pipeline`
-     * flag were deleted; the delegate is mandatory (ManagerInitializer wires it) and an unwired
+     * flag were deleted; the delegate is mandatory (KeyboardComponentGraph wires it) and an unwired
      * delegate clears the bar and logs rather than running a divergent fallback.
      *
      * @param shiftActive True if shift was latched (single tap) when the swipe started.
      * @param shiftLocked True if shift was LOCKED (caps lock) when the swipe started.
+     * @param origin the [SuggestionOrigin] of the engine that ACTUALLY decoded this swipe
+     *   (audit M2 — each dispatch path passes its own engine, so a geometric decode under
+     *   ctc mode's non-served-language fallthrough is tagged GEOMETRIC).
+     *   Null falls back to the old mode-derived approximation
+     *   ([SuggestionOrigin.forSwipeEngineMode]) for callers predating the threading.
+     * @param languages CK-150-024 — optional per-word source language parallel to [predictions],
+     *   supplied ONLY by the dual-language CTC decode whose merged slate mixes lexicons. Null
+     *   (every other path) leaves the language-wide possessive gate in charge.
      */
     fun handlePredictionResults(
         predictions: List<String>?,
@@ -350,8 +470,12 @@ class InputCoordinator(
         editorInfo: EditorInfo?,
         resources: Resources,
         shiftActive: Boolean = wasShiftActiveAtSwipeStart,
-        shiftLocked: Boolean = wasShiftLockedAtSwipeStart
+        shiftLocked: Boolean = wasShiftLockedAtSwipeStart,
+        origin: SuggestionOrigin? = null,
+        languages: List<String>? = null,
+        commitGuard: EditorCommitGuard? = null
     ) {
+        if (closed) return
         // Keep the fields in sync with the request-carried state (single source of truth for the
         // default-param seam used by tests and the oracle).
         wasShiftActiveAtSwipeStart = shiftActive
@@ -364,7 +488,8 @@ class InputCoordinator(
             return
         }
         delegate.handleSwipePredictionResults(
-            predictions, scores, ic, editorInfo, resources, shiftActive, shiftLocked, this
+            predictions, scores, ic, editorInfo, resources, shiftActive, shiftLocked, this, origin,
+            languages, commitGuard
         )
     }
 
@@ -382,7 +507,9 @@ class InputCoordinator(
      * Posted to the view's thread (was IC.onSuggestionSelected's post-commit clearing).
      */
     internal fun clearLatchedShiftAfterSwipe() {
+        if (closed) return
         keyboardView.post {
+            if (closed) return@post
             keyboardView.clearLatchedModifiers()
         }
     }
@@ -403,6 +530,7 @@ class InputCoordinator(
         capturedIc: InputConnection?,
         capturedEditor: EditorInfo?
     ): Boolean {
+        if (closed) return false
         val provider = currentInputProvider
         val live = provider?.current()
         return isReplayInputStillCurrent(
@@ -419,6 +547,14 @@ class InputCoordinator(
      * @param wasShiftActive v1.32.926: True if shift was latched (single tap) - capitalize first letter
      * @param wasShiftLocked v1.33.8: True if shift was locked (caps lock) - uppercase entire word
      */
+    /** Per-request guard/acknowledgement used by the serialized continuous phrase queue. */
+    class SwipeCommitControl(
+        val isCurrent: () -> Boolean,
+        val complete: (String?) -> Unit,
+        val prepareCommit: () -> Unit = {},
+        val commitGuard: EditorCommitGuard? = null,
+    )
+
     fun handleSwipeTyping(
         swipedKeys: List<KeyboardData.Key>,
         swipePath: List<android.graphics.PointF>?,
@@ -427,8 +563,20 @@ class InputCoordinator(
         editorInfo: EditorInfo?,
         resources: Resources,
         wasShiftActive: Boolean = false,  // v1.32.926: Track if shift was latched when swipe started
-        wasShiftLocked: Boolean = false   // v1.33.8: Track if shift was LOCKED (caps lock) when swipe started
+        wasShiftLocked: Boolean = false,  // v1.33.8: Track if shift was LOCKED (caps lock) when swipe started
+        control: SwipeCommitControl? = null,
+        // Short-word fix (2026-10-07): the UNSMOOTHED trace plus one finger-lift sample, for
+        // the CTC encoder only (it was trained on raw samples). swipePath/timestamps stay the
+        // recognizer's smoothed path, which the geometric engine was tuned on. Null (callers
+        // without a recognizer trace) → CTC falls back to swipePath.
+        ctcTrace: RawSwipeTrace? = null,
     ) {
+        if (closed || control?.isCurrent() == false) { control?.complete(null); return }
+        // Review 2026-11-14 M16: claim this swipe's place in the cross-engine order. Each
+        // adapter drops a superseded decode by its own generation counter, and neither knows
+        // the other's — so a swipe whose CTC decode failed over to geometric could commit
+        // AFTER a newer swipe that CTC decoded fast. Every engine callback re-checks this.
+        val sequence = ++swipeSequence
         // v1.32.926: Store shift state for capitalize first letter in onSuggestionSelected
         wasShiftActiveAtSwipeStart = wasShiftActive
         // v1.33.8: Store caps lock state for ALL CAPS transformation in onSuggestionSelected
@@ -437,65 +585,75 @@ class InputCoordinator(
         // Clear auto-inserted word tracking when new swipe starts
         contextTracker.clearLastAutoInsertedWord()
 
-        if (!config.swipe_typing_enabled) return
+        if (!config.swipe_typing_enabled) { control?.complete(null); return }
+        // A one-key letter segment is an observed explicit choice, not a failed-decode guess.
+        // English I/a are valid words even though their path cannot satisfy model length gates.
+        if (control != null && config.primary_language == "en" && swipedKeys.distinct().size == 1) {
+            val char = swipedKeys.first().keys[0]?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
+            if (char == 'i' || char == 'a') {
+                contextTracker.setWasLastInputSwipe(true)
+                control?.prepareCommit()
+                handlePredictionResults(listOf(char.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked, commitGuard = control.commitGuard)
+                control.complete(contextTracker.getLastAutoInsertedWord())
+                return
+            }
+        }
         // WP9 R-1 step 7: mode+layout-routed engine selection (swipe_engine_mode pref —
-        // neural = QWERTY-only swipe as before; hybrid = neural on QWERTY + geometric
-        // elsewhere; geometric = SHARK2 everywhere). One engine owns each swipe end-to-end;
-        // both feed the same SuggestionHandler seam downstream.
+        // ctc (default) = CTC trie-beam on Latin layouts, geometric elsewhere;
+        // geometric = SHARK2 everywhere). One engine owns each swipe end-to-end; both feed
+        // the same SuggestionHandler seam downstream. The router is total — there is no
+        // "no engine" outcome, so every layout swipes.
         when (SwipeEngineRouter.route(
             keyboardView.getKeyboard(), SwipeEngineRouter.Mode.fromPref(config.swipe_engine_mode)
         )) {
-            SwipeEngineRouter.Engine.NONE -> return
-            SwipeEngineRouter.Engine.GEOMETRIC -> {
-                performGeometricSwipeTyping(
-                    swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
-                    wasShiftActive, wasShiftLocked
-                )
-                return
-            }
-            SwipeEngineRouter.Engine.NEURAL -> Unit // falls through to the neural flow below
+            SwipeEngineRouter.Engine.GEOMETRIC -> performGeometricSwipeTyping(
+                swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
+                wasShiftActive, wasShiftLocked, control, rawTrace = ctcTrace, sequence = sequence
+            )
+            SwipeEngineRouter.Engine.CTC -> performCtcSwipeTyping(
+                swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
+                wasShiftActive, wasShiftLocked, control, ctcTrace, sequence
+            )
         }
-
-        // OPTIMIZATION: Ensure the neural engine is loaded before running the swipe. If it is
-        // not yet ready, initialize it OFF the main thread and resume via performSwipeTyping
-        // once the attempt completes — never busy-wait on the UI thread. The replay path calls
-        // performSwipeTyping directly, so there is no re-enqueue loop.
-        if (config.swipe_typing_enabled && predictionCoordinator.getNeuralEngine() == null) {
-            predictionCoordinator.runWhenNeuralEngineReady { _ ->
-                // The replay fires after init settles (possibly seconds later). Guard against the
-                // input field having changed in the meantime — committing this swipe's word into a
-                // now-different field (or a closed connection) would corrupt unrelated text.
-                if (isReplayInputStillCurrent(ic, editorInfo)) {
-                    performSwipeTyping(
-                        swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
-                        wasShiftActive, wasShiftLocked
-                    )
-                } else {
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                        android.util.Log.d(TAG, "Dropping cold-start swipe replay: input field changed since swipe")
-                    }
-                }
-            }
-            return
-        }
-
-        performSwipeTyping(
-            swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
-            wasShiftActive, wasShiftLocked
-        )
     }
+
+    /**
+     * Cross-engine swipe order (review 2026-11-14 M16): incremented on the main thread by
+     * [handleSwipeTyping] for every swipe it accepts; an engine callback may act only while
+     * its swipe still holds the newest value. Within one engine this matches what the
+     * adapter's generation guard already did (a newer swipe supersedes an older decode); the
+     * coordinator-level counter extends it across the CTC → geometric hand-off. A continuous
+     * phrase dispatches its next segment only after the previous one completed, so its
+     * segments never supersede one another.
+     */
+    private var swipeSequence = 0L
+
+    /** True while the swipe that claimed [sequence] is still the newest one (main thread). */
+    private fun isNewestSwipe(sequence: Long): Boolean = sequence == swipeSequence
 
     /**
      * Marks swipe state + prepares the ML trace capture shared by BOTH engines (WP9 step 8):
      * sets `wasLastInputSwipe`, snapshots the raw path/timestamps into [currentSwipeData], and
      * records the gesture tracker's key sequence (ML data only — each engine recalculates keys
      * from the raw path independently).
+     *
+     * [engine] tags the capture with the decoder that produced its suggestions — the only
+     * two values written today are [SwipeMLData.ENGINE_CTC] and
+     * [SwipeMLData.ENGINE_GEOMETRIC], one per call site, since those are the only two
+     * engines that survive ([SwipeMLData.ENGINE_NEURAL] is retained for READING exports
+     * captured before the neural engine's removal on 2026-08-18). The layout name is read
+     * from the live keyboard. Audit n-2 (2026-08-11): without those two fields a
+     * ЙЦУКЕН/Dvorak geometric trace is indistinguishable from a QWERTY CTC one in an ML
+     * export, so a future model-training corpus built from exports would silently mix
+     * incompatible key geometries.
      */
     private fun beginSwipeCapture(
         swipedKeys: List<KeyboardData.Key>,
         swipePath: List<android.graphics.PointF>?,
         timestamps: List<Long>?,
-        resources: Resources
+        resources: Resources,
+        engine: String,
+        rawTrace: RawSwipeTrace? = null,
     ) {
         // Mark that last input was a swipe for ML data collection
         contextTracker.setWasLastInputSwipe(true)
@@ -505,7 +663,9 @@ class InputCoordinator(
         currentSwipeData = SwipeMLData(
             "", "user_selection",
             metrics.widthPixels, metrics.heightPixels,
-            keyboardView.height
+            keyboardView.height,
+            layoutName = keyboardView.getKeyboard()?.name ?: SwipeMLData.UNKNOWN,
+            engine = engine
         )
 
         // Add swipe path points with timestamps
@@ -517,6 +677,14 @@ class InputCoordinator(
             }
         }
 
+        // The CTC encoder's raw trace (unsmoothed + lift), whichever engine decodes: the
+        // smoothed path above is not what CTC featurizes (typing audit, 2026-10-08).
+        rawTrace?.let { trace ->
+            for (i in trace.points.indices) {
+                currentSwipeData?.addRawTracePoint(trace.points[i].x, trace.points[i].y, trace.timestamps[i])
+            }
+        }
+
         // Build key sequence from swiped keys for ML data ONLY
         swipedKeys.forEach { key ->
             key.keys[0]?.let { kv ->
@@ -524,6 +692,30 @@ class InputCoordinator(
                     currentSwipeData?.addRegisteredKey(kv.getChar().toString())
                 }
             }
+        }
+
+        // Swipe Playground (2026-09-03): snapshot the ACTIVE layout's per-key hit-test
+        // boxes into the trace. Captured here — at swipe time, from the same
+        // KeyboardGeometry rect math hit-testing uses — because a later layout switch
+        // would make a results-time snapshot describe the wrong keyboard. Char keys only:
+        // occlusion analysis relates the finger path to letters, and modifier/edge cells
+        // would double the payload for no analytical value. Raw px in the keyboard-view
+        // frame, the same frame the raw touch points were sampled in (see KeyGeom KDoc).
+        val kb = keyboardView.getKeyboard()
+        val geomParams = keyboardView.geometryParams()
+        if (kb != null && geomParams != null) {
+            currentSwipeData?.setKeyGeometry(
+                tribixbite.cleverkeys.a11y.KeyboardGeometry.computeKeyRects(kb, geomParams)
+                    .mapNotNull { kr ->
+                        kr.kv.takeIf { it.getKind() == KeyValue.Kind.Char }?.let {
+                            SwipeMLData.KeyGeom(
+                                it.getChar().toString(),
+                                kr.bounds.left, kr.bounds.top,
+                                kr.bounds.right, kr.bounds.bottom
+                            )
+                        }
+                    }
+            )
         }
     }
 
@@ -536,7 +728,7 @@ class InputCoordinator(
 
     /**
      * Decodes a non-QWERTY swipe with the geometric engine (off the main thread) and feeds
-     * the result into the SAME pipeline as neural results — [handlePredictionResults] →
+     * the result into the SAME pipeline as CTC results — [handlePredictionResults] →
      * [SuggestionHandler.handleSwipePredictionResults] — so the geometric path inherits the
      * password guard, possessive augmentation, shift/caps transform, and THE commit engine.
      * An empty decode (no dictionary for the language, dead layout, degenerate trace) flows
@@ -550,64 +742,100 @@ class InputCoordinator(
         editorInfo: EditorInfo?,
         resources: Resources,
         wasShiftActive: Boolean,
-        wasShiftLocked: Boolean
+        wasShiftLocked: Boolean,
+        control: SwipeCommitControl? = null,
+        // ML capture only: the geometric engine always decodes the smoothed swipePath.
+        rawTrace: RawSwipeTrace? = null,
+        // The [swipeSequence] value this swipe claimed in handleSwipeTyping (review 2026-11-14 M16).
+        sequence: Long,
     ) {
-        if (swipePath.isNullOrEmpty() || timestamps == null) return
-        val keyboard = keyboardView.getKeyboard() ?: return
-        val params = keyboardView.geometryParams() ?: return
+        if (swipePath.isNullOrEmpty() || timestamps == null) { control?.complete(null); return }
+        val keyboard = keyboardView.getKeyboard() ?: run { control?.complete(null); return }
+        val params = keyboardView.geometryParams() ?: run { control?.complete(null); return }
         val frameW = keyboardView.width.toFloat()
         val frameH = keyboardView.height.toFloat()
-        if (frameW <= 0f || frameH <= 0f) return
+        if (frameW <= 0f || frameH <= 0f) { control?.complete(null); return }
 
-        // Same swipe-state + ML-trace capture as the neural path (D5 collection works
-        // identically for geometric selections).
-        beginSwipeCapture(swipedKeys, swipePath, timestamps, resources)
+        // Same swipe-state + ML-trace capture as the CTC path (D5 collection works
+        // identically for geometric selections), tagged with the geometric engine + layout
+        // so ML exports stay separable from QWERTY/CTC traces (audit n-2).
+        beginSwipeCapture(swipedKeys, swipePath, timestamps, resources, SwipeMLData.ENGINE_GEOMETRIC, rawTrace)
 
         val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
             ?: config.primary_language
         geometricAdapterOrCreate().decodeAsync(
             keyboard, params, frameW, frameH, swipePath, timestamps, language
         ) { result ->
-            handlePredictionResults(
-                result.words, result.scores, ic, editorInfo, resources,
-                wasShiftActive, wasShiftLocked
-            )
-        }
-    }
-
-    /**
-     * Proactive background warm-up of the geometric engine (WP9 step 8 duty 4): called on
-     * layout switches (CleverKeysService.onStartInputView) so the first non-QWERTY swipe
-     * avoids the 150-400 ms synchronous Tier-A index build. Posted to the view so the frame
-     * dimensions are the post-layout ones; a no-op unless the router would pick GEOMETRIC.
-     */
-    fun prewarmGeometricEngine() {
-        if (!config.swipe_typing_enabled) return
-        val mode = SwipeEngineRouter.Mode.fromPref(config.swipe_engine_mode)
-        if (mode == SwipeEngineRouter.Mode.NEURAL) return
-        keyboardView.post {
-            val keyboard = keyboardView.getKeyboard() ?: return@post
-            if (SwipeEngineRouter.route(keyboard, mode) != SwipeEngineRouter.Engine.GEOMETRIC) {
-                return@post
+            if (control?.isCurrent() == false) { control.complete(null); return@decodeAsync }
+            // M16: a newer swipe started while this one decoded (typically this is a CTC
+            // failure re-decoded here, and the newer swipe already went through CTC). Its
+            // word must not be committed after the newer one's.
+            if (!isNewestSwipe(sequence)) {
+                control?.complete(null)
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping geometric decode: superseded by a newer swipe")
+                return@decodeAsync
             }
-            val params = keyboardView.geometryParams() ?: return@post
-            val frameW = keyboardView.width.toFloat()
-            val frameH = keyboardView.height.toFloat()
-            if (frameW <= 0f || frameH <= 0f) return@post
-            val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
-                ?: config.primary_language
-            geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language)
+            // The decode callback replays the InputConnection/EditorInfo captured at swipe
+            // time. A decode can land after the field changed (cold Tier-A build takes
+            // 150-400 ms, and a same-field restart or an app switch replaces both handles),
+            // so apply the SAME staleness guard the CTC decode callback uses — otherwise
+            // this word would be committed into an unrelated field (audit M-2).
+            if (isReplayInputStillCurrent(ic, editorInfo)) {
+                control?.prepareCommit()
+                handlePredictionResults(
+                    result.words, result.scores, ic, editorInfo, resources,
+                    wasShiftActive, wasShiftLocked,
+                    // M2: tag with the engine that ACTUALLY decoded (a hybrid/ctc-mode
+                    // non-QWERTY swipe is geometric, not the mode's namesake engine).
+                    // ARC-097: derived from the routed Engine rather than written as an
+                    // origin literal, so the engine→origin mapping has exactly ONE
+                    // implementation — the one SuggestionProvenanceTest pins for totality.
+                    SuggestionOrigin.forRoutedEngine(SwipeEngineRouter.Engine.GEOMETRIC),
+                    commitGuard = control?.commitGuard
+                )
+                control?.complete(contextTracker.getLastAutoInsertedWord())
+            } else {
+                // A continuous phrase waits for this acknowledgement; never leave it pending.
+                control?.complete(null)
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping geometric decode: input field changed since swipe")
+            }
         }
     }
 
+    // ── G5: CTC engine path (QWERTY-Latin layouts under ctc mode) ───────────────────────
+
+    private var ctcAdapter: CtcEngineAdapter? = null
+
+    private fun ctcAdapterOrCreate(): CtcEngineAdapter =
+        ctcAdapter ?: CtcEngineAdapter(context).also { ctcAdapter = it }
+
     /**
-     * Runs the actual swipe prediction once the neural engine is (or is confirmed not) ready.
+     * Decodes a swipe with the CTC engine (off the main thread) and feeds the result
+     * into the SAME pipeline as geometric results — [handlePredictionResults]
+     * → [SuggestionHandler.handleSwipePredictionResults] — inheriting the password
+     * guard, possessive augmentation, shift/caps transform, and THE commit engine.
+     * A degenerate trace flows through as an empty prediction list → the pipeline clears the bar.
+     * A decode that FAILS does not: since ARC-083 the adapter reports it through
+     * `onDecodeFailure` and this swipe is re-dispatched to [performGeometricSwipeTyping],
+     * because an empty slate is indistinguishable from "no candidates" downstream.
      *
-     * Split out of [handleSwipeTyping] so the engine-readiness wait can be non-blocking: the
-     * dispatch in [handleSwipeTyping] resumes here on the main thread. Shift state is passed
-     * as params rather than re-read from fields (already captured in [handleSwipeTyping]).
+     * Audit M1 — the CTC model is layout-agnostic but the lexicon + λ preset are
+     * per-language, and only the languages [tribixbite.cleverkeys.swipe.ctc.CtcLanguageSupport]
+     * reports are served (en/fr/de/es, it/pt/sv on the provisional tier, ru on the val-only tier,
+     * **plus any imported Latin language pack this device measured as a–z-typeable** —
+     * [tribixbite.cleverkeys.swipe.ctc.CtcImportedPackSupport], 2026-08-29), so the active
+     * language is read BEFORE dispatch: an unserved-language swipe falls through to
+     * [performGeometricSwipeTyping]. Net ctc-mode semantics: CTC(served language,
+     * alphabet-complete layout) / geometric(everything else) — every cell keeps swipe.
+     * The adapter keeps its own language gate as defense-in-depth.
+     *
+     * The dynamic half deliberately flows through the SAME `supportsLanguage` gate rather than a
+     * parallel check: `CtcLanguageSupport.sourceFor` consults the static table first and the
+     * installed packs on a miss, so the dispatcher, the prewarm, `CtcScoringParams.presetFor` and
+     * the settings fallback card all resolve one membership answer. Nothing below changed when
+     * imported packs became serveable, which is the point.
      */
-    private fun performSwipeTyping(
+    private fun performCtcSwipeTyping(
         swipedKeys: List<KeyboardData.Key>,
         swipePath: List<android.graphics.PointF>?,
         timestamps: List<Long>?,
@@ -615,69 +843,194 @@ class InputCoordinator(
         editorInfo: EditorInfo?,
         resources: Resources,
         wasShiftActive: Boolean,
-        wasShiftLocked: Boolean
+        wasShiftLocked: Boolean,
+        control: SwipeCommitControl? = null,
+        ctcTrace: RawSwipeTrace? = null,
+        // The [swipeSequence] value this swipe claimed in handleSwipeTyping (review 2026-11-14 M16).
+        sequence: Long,
     ) {
-        if (predictionCoordinator.getNeuralEngine() == null) {
-            // Fallback to word predictor if engine not initialized
-            if (predictionCoordinator.getWordPredictor() == null) return
+        val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
+            ?: config.primary_language
+        // GH #186/#61: the ACTIVE secondary (null on a layout with a language binding), so a
+        // bound layout's swipes never merge in another language's lexicon.
+        val secondaryLanguage = config.active_secondary_language
+            ?.takeIf { it != language && CtcEngineAdapter.supportsLanguage(it) }
+        if (!CtcEngineAdapter.supportsLanguage(language)) {
+            // M1: CTC serves only the languages CtcLanguageSupport reports (en/fr/de/es, the
+            // provisional it/pt/sv since 2026-08-18, ru since 2026-08-29, and since the same day
+            // any imported Latin pack measured a–z-typeable), so any other language falls through
+            // to the geometric engine, which decodes ANY layout in ANY language. Before
+            // 2026-08-18 the QWERTY-Latin family fell through to the neural transformer instead;
+            // with that engine removed this is unconditional. This is the cell a Ukrainian- or
+            // Turkish-on-QWERTY user lands in — Dutch left it when its pack became serveable, and
+            // it must never return without dispatching.
+            performGeometricSwipeTyping(
+                swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
+                wasShiftActive, wasShiftLocked, control, rawTrace = ctcTrace, sequence = sequence
+            )
+            return
+        }
+        if (swipePath.isNullOrEmpty() || timestamps == null) { control?.complete(null); return }
+        val keyboard = keyboardView.getKeyboard() ?: run { control?.complete(null); return }
+        val params = keyboardView.geometryParams() ?: run { control?.complete(null); return }
+        val frameW = keyboardView.width.toFloat()
+        val frameH = keyboardView.height.toFloat()
+        if (frameW <= 0f || frameH <= 0f) { control?.complete(null); return }
 
-            // Ensure prediction engines are initialized (lazy initialization)
-            predictionCoordinator.ensureInitialized()
+        // Three reasons to hand this swipe to geometric, checked together because they have the
+        // same remedy:
+        //  1. the router gates on layout METADATA (the script attribute), but this layout may
+        //     still lack one of the ACTIVE LANGUAGE's alphabet keys, so no CtcLayout can be built
+        //     and the bar would be left empty. Geometric decodes it fine. Memoized — the decode
+        //     below reuses this geometry build. Since the multi-script wiring the alphabet is
+        //     per language, so the language has to be passed in: `cyrl_jcuken_ru` supports ru and
+        //     not en, `latn_qwerty_us` the reverse;
+        //  2. the ONNX session for THIS LANGUAGE'S encoder failed to load
+        //     MAX_MODEL_LOAD_ATTEMPTS times and latched. Without this check the decode returns
+        //     an EMPTY slate, which the shared pipeline cannot distinguish from "no candidates"
+        //     — the bar clears and swipe silently stops working, with nothing logged at the
+        //     point of failure and nothing for the user to act on. That was the app's only
+        //     remaining path to no engine at all once `ctc` became the default and neural was
+        //     deleted. The latch is per model asset, so a dead script graph cannot disable
+        //     English;
+        //  3. the language's lexicon SOURCE is absent. New with the multi-script wiring: a
+        //     langpack-sourced language (ru) is served only while its pack is installed, and
+        //     `pref_primary_language` is a plain string a backup import can set to a language
+        //     whose pack was never imported. Same empty-slate failure as (2) if unchecked.
+        val ctcAdapter = ctcAdapterOrCreate()
+        if (ctcAdapter.isModelPermanentlyUnavailable(language) ||
+            !ctcAdapter.hasLexiconSource(language) ||
+            !ctcAdapter.supportsLayout(keyboard, params, frameW, frameH, language)
+        ) {
+            performGeometricSwipeTyping(
+                swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
+                wasShiftActive, wasShiftLocked, control, rawTrace = ctcTrace, sequence = sequence
+            )
+            return
         }
 
-        beginSwipeCapture(swipedKeys, swipePath, timestamps, resources)
+        // Same swipe-state + ML-trace capture as the geometric path, tagged with
+        // the CTC engine + layout so ML exports stay separable per decoder (audit n-2).
+        beginSwipeCapture(swipedKeys, swipePath, timestamps, resources, SwipeMLData.ENGINE_CTC, ctcTrace)
 
-        if (!swipePath.isNullOrEmpty()) {
-            // Create SwipeInput exactly like SwipeCalibrationActivity (empty swipedKeys)
-            // This ensures neural system handles key detection internally for consistency
-            // The neural network will recalculate keys from the full path without filtering
-            val swipeInput = SwipeInput(
-                swipePath,
-                timestamps ?: emptyList(),
-                emptyList() // Empty - neural recalculates keys
-            )
+        // The CTC encoder featurizes the unsmoothed trace (+ lift sample) when the gesture layer
+        // supplied one; every geometric hand-off in this function keeps the smoothed swipePath.
+        ctcAdapterOrCreate().decodeAsync(
+            keyboard, params, frameW, frameH,
+            ctcTrace?.points ?: swipePath, ctcTrace?.timestamps ?: timestamps,
+            language, secondaryLanguage,
+            onDecodeFailure = {
+                // ARC-083 — the fourth reason to hand this swipe to geometric, and the only one
+                // that cannot be checked before dispatch: the decode itself failed. The three
+                // gates above cover state that is knowable up front (unserved language,
+                // letter-incomplete layout, LATCHED session, absent lexicon source); this covers
+                // a TRANSIENT fault — an ORT hiccup inside session.run, a decode racing a
+                // layout/trie swap, an encoder load failing for the first time. Nothing latched,
+                // so CTC serves the next swipe as usual; this one gets the engine that can still
+                // decode it, instead of the empty slate that used to clear the bar
+                // indistinguishably from "no candidates". Runs on the main thread (the adapter
+                // posts it), which is where performGeometricSwipeTyping must be called.
+                //
+                // Terminal: the geometric path never routes back here, so a failure costs at
+                // most one extra decode per swipe, and a geometric failure falls through to its
+                // own empty result — the final fallback.
+                //
+                // M16 (review 2026-11-14): only while this is still the newest swipe. A newer
+                // swipe already owns the bar; re-decoding this one would let its word commit
+                // after the newer one, or (on a geometric-routed newer swipe) cancel it.
+                if (!isNewestSwipe(sequence)) {
+                    control?.complete(null)
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping CTC geometric fallback: superseded by a newer swipe")
+                } else if (control?.isCurrent() != false && isReplayInputStillCurrent(ic, editorInfo)) {
+                    performGeometricSwipeTyping(
+                        swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
+                        wasShiftActive, wasShiftLocked, control, rawTrace = ctcTrace, sequence = sequence
+                    )
+                } else {
+                    control?.complete(null)
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping CTC geometric fallback: input changed")
+                }
+            },
+        ) { result ->
+            if (control?.isCurrent() == false) { control.complete(null); return@decodeAsync }
+            // M16: superseded by a newer swipe routed to the OTHER engine (the CTC adapter's
+            // own generation guard covers a newer CTC swipe).
+            if (!isNewestSwipe(sequence)) { control?.complete(null); return@decodeAsync }
+            // The decode callback replays the InputConnection/EditorInfo captured at swipe
+            // time. A decode can land after the field changed (cold path builds the ONNX
+            // session + 98k-word trie, and a same-field restart or an app switch replaces
+            // both handles), so apply the SAME staleness guard as the geometric path
+            // (audit M-2) — otherwise this word could commit into an unrelated field.
+            if (isReplayInputStillCurrent(ic, editorInfo)) {
+                control?.prepareCommit()
+                handlePredictionResults(
+                    result.words, result.scores, ic, editorInfo, resources,
+                    wasShiftActive, wasShiftLocked,
+                    // M2: this dispatch IS the CTC adapter, so the tag is exact.
+                    // ARC-097: same single-implementation rule as the geometric callback.
+                    SuggestionOrigin.forRoutedEngine(SwipeEngineRouter.Engine.CTC),
+                    // CK-150-024: non-null only for a dual-language merged slate.
+                    result.languages, control?.commitGuard
+                )
+                control?.complete(contextTracker.getLastAutoInsertedWord())
+            } else {
+                // A continuous phrase waits for this acknowledgement; never leave it pending.
+                control?.complete(null)
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping CTC decode: input field changed since swipe")
+            }
+        }
+    }
 
-            // UNIFIED PREDICTION STRATEGY: All predictions wait for gesture completion
-            // This matches SwipeCalibrationActivity behavior and eliminates premature predictions
-
-            // Cancel any pending predictions first
-            predictionCoordinator.getAsyncPredictionHandler()?.cancelPendingPredictions()
-
-            // Request predictions asynchronously - always done on gesture completion
-            // which matches the calibration activity's ACTION_UP behavior
-            predictionCoordinator.getAsyncPredictionHandler()?.let { handler ->
-                handler.requestPredictions(swipeInput, object : AsyncPredictionHandler.PredictionCallback {
-                    override fun onPredictionsReady(predictions: List<String>, scores: List<Int>) {
-                        // Process predictions on UI thread. WP9 step 3: thread this swipe request's
-                        // shift-at-start state through to handlePredictionResults (the callback
-                        // closure carries the captured wasShiftActive/wasShiftLocked) so the casing
-                        // transform reads the request-carried state, not shared fields.
-                        handlePredictionResults(
-                            predictions, scores, ic, editorInfo, resources,
-                            wasShiftActive, wasShiftLocked
-                        )
-                    }
-
-                    override fun onPredictionError(error: String) {
-                        // Clear suggestions on error
-                        suggestionBar?.clearSuggestions()
-                    }
-                })
-            } ?: run {
-                // Fallback to synchronous prediction if async handler not available
-                // Ensure engine is available before calling predict
-                predictionCoordinator.getNeuralEngine()?.let { engine ->
-                    val startTime = System.currentTimeMillis()
-                    val result = engine.predict(swipeInput)
-                    val predictionTime = System.currentTimeMillis() - startTime
-                    val predictions = result.words
-
-                    // Show suggestions in the bar
-                    if (predictions.isNotEmpty()) {
-                        suggestionBar?.let { bar ->
-                            bar.setShowDebugScores(config.swipe_show_debug_scores)
-                            bar.setSuggestionsWithScores(predictions, result.scores)
+    /**
+     * Proactive background warm-up of the geometric/CTC engine (WP9 step 8 duty 4): called on
+     * layout switches (CleverKeysService.onStartInputView) so the first swipe avoids the
+     * synchronous cold build (geometric: 150-400 ms Tier-A index; ctc: ONNX session +
+     * 98k-word trie). Posted to the view so the frame dimensions are the post-layout ones;
+     * a no-op unless the router would pick GEOMETRIC or CTC.
+     */
+    fun prewarmGeometricEngine() {
+        if (closed || !config.swipe_typing_enabled) return
+        val mode = SwipeEngineRouter.Mode.fromPref(config.swipe_engine_mode)
+        keyboardView.post {
+            if (closed) return@post
+            val keyboard = keyboardView.getKeyboard() ?: return@post
+            val params = keyboardView.geometryParams() ?: return@post
+            val frameW = keyboardView.width.toFloat()
+            val frameH = keyboardView.height.toFloat()
+            if (frameW <= 0f || frameH <= 0f) return@post
+            val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
+                ?: config.primary_language
+            when (SwipeEngineRouter.route(keyboard, mode)) {
+                SwipeEngineRouter.Engine.GEOMETRIC ->
+                    geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language)
+                // G5: front-load the ONNX session + 98k-word trie build (~100-300 ms
+                // background) so the first ctc swipe decodes in warm-path time.
+                // Warm the engine that will ACTUALLY serve this (layout, language) pair —
+                // the CTC dispatch falls through to geometric for an unsupported language
+                // or a letter-incomplete Latin layout, and warming CTC for those would
+                // leave the real engine cold. `warmUpAsync` itself no-ops on an unsupported
+                // language, so the geometric branch here is what actually front-loads the
+                // fallthrough case.
+                SwipeEngineRouter.Engine.CTC -> {
+                    val ctc = ctcAdapterOrCreate()
+                    // Same three conditions the dispatcher applies, so prewarm never warms an
+                    // engine the next swipe will not use: a dead session means geometric serves
+                    // it, and warming CTC would leave geometric cold for the swipe that follows.
+                    val ctcServes = !ctc.isModelPermanentlyUnavailable(language) &&
+                        CtcEngineAdapter.supportsLanguage(language) &&
+                        ctc.hasLexiconSource(language) &&
+                        ctc.supportsLayout(keyboard, params, frameW, frameH, language)
+                    when {
+                        ctcServes -> {
+                            // Same ACTIVE secondary the dispatcher merges (GH #186/#61).
+                            val secondary = config.active_secondary_language
+                            ctc.warmUpAsync(
+                                keyboard, params, frameW, frameH, language, secondary
+                            )
                         }
+                        // Keep this call on ONE line: CoreImeHygieneDriftTest source-scans
+                        // for the literal `geometricAdapterOrCreate().warmUpAsync`.
+                        else -> geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language)
                     }
                 }
             }

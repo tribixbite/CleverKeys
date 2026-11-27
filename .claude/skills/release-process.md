@@ -22,13 +22,49 @@ CleverKeys ships **two separate changelog channels** plus a third human-readable
 
 **Common pitfall**: `CHANGELOG.md` may be missing the most recent release entry while fastlane + GitHub bodies are present. The fastlane channel and GitHub release body are the load-bearing changelogs; `CHANGELOG.md` is a secondary record that's been intermittently maintained.
 
+## Release Record (`docs/RELEASE_RECORD.md`) — the fourth file, and it is enforced
+
+Every release also gets a section in `docs/RELEASE_RECORD.md`, the append-only book that maps
+each user-facing claim of a release note to the code that implements it (`path#Symbol`) and the
+test that pins it (`File.kt#method`, never line numbers). Two pure-tier tests guard it, both in
+`build.gradle`'s `pureTestClasses`:
+
+- `src/test/kotlin/tribixbite/cleverkeys/ReleaseRecordDriftTest.kt` fails when a fastlane
+  changelog exists without a record section (`everyPublishedReleaseHasASection`), when an anchor
+  no longer resolves (`everyAnchorResolvesInTheCurrentTree`), or when a released section's bytes
+  change (`historyIsImmutable`, SHA-256 pinned in `versionBlockSha256`).
+- `ReleaseMetadataDriftTest.releaseChannelsAgreeWithRuntimeCtcPolicy` pins `RELEASE_NOTES.md`
+  and the three fastlane files (byte-identical, paths derived from `build.gradle`'s version)
+  against `CtcLanguageSupport`.
+
+**Before tagging** (the pending section is editable only until the tag exists):
+1. Append or complete the `## vX.Y.Z (versionCode N, unreleased)` section: one row per claim in
+   the fastlane note plus the CHANGELOG-only fixes it summarises. `GUARDED` rows need a code AND
+   a test anchor, `PRESENT-UNTESTED` rows a code anchor only. Never edit an older section — add a
+   superseding row in the current one.
+2. Run both guards (`-PtestClass` takes ONE class, relative to `tribixbite.cleverkeys`):
+   `scripts/gradle-guard.sh runPureTests -PtestClass=ReleaseRecordDriftTest` and
+   `scripts/gradle-guard.sh runPureTests -PtestClass=ReleaseMetadataDriftTest`.
+3. Fold the same claims into `CHANGELOG.md`'s section (Keep-A-Changelog, plain and factual).
+
+**At tag time**, in `ReleaseRecordDriftTest`: replace the section's `unreleased` date with the
+publish date, remove the version from `PENDING_RELEASES`, and add its block hash to
+`versionBlockSha256` (run the test once; `historyIsImmutable`'s failure message prints the actual
+hash). From then on the section is history.
+
+Pitfall (CLAUDE.md "Test-rename and mock-test traps"): renaming a test method that a record row
+anchors breaks the anchor — `rg -n '<method>' docs/RELEASE_RECORD.md` before renaming any test.
+
 ## Pre-Release Checklist
 
 Before starting a release:
 - [ ] All planned features/fixes are merged
-- [ ] Tests pass: `./gradlew runPureTests` (or skip on Termux — too slow; rely on CI)
-- [ ] Build succeeds: `./gradlew compileDebugKotlin`
+- [ ] Tests pass: `./scripts/gradle-guard.sh runPureTests runMockTests` (run locally on Termux)
+- [ ] Build succeeds: `./scripts/gradle-guard.sh compileDebugKotlin`
 - [ ] Manual testing completed
+- [ ] `docs/RELEASE_RECORD.md` has the new version's section (see "Release Record" above) and
+      `ReleaseRecordDriftTest` + `ReleaseMetadataDriftTest` are green
+- [ ] `CHANGELOG.md` section folds in every user-visible change since the last tag
 - [ ] `memory/todo.md` updated with completed items
 - [ ] No `0words.py`-style stray scratch files in `git status`
 - [ ] Last `release.yml` run on previous tag was green (`gh run list --workflow=release.yml --limit 1`)
@@ -151,7 +187,7 @@ Release-readiness sanity check for CleverKeys at <repo path>.
 3. `git diff <tag>..HEAD -- build.gradle gradle.properties gradle/wrapper/` — flag any AGP/Gradle/Kotlin/dependency bumps (LOW/MEDIUM/HIGH reproducibility risk)
 4. CI status: last release.yml + recent ci.yml runs
 5. Untracked files verdict (each file: keep / .gitignore / delete)
-6. Test status (or skip if Termux)
+6. Actual local test status; do not skip solely because the host is Termux
 
 Deliver: structured report with each section as a heading.
 ```
@@ -183,7 +219,7 @@ Semantic versioning:
 
 ### 3. Update build.gradle
 
-Edit `build.gradle` lines 58-60:
+Edit the `ext.VERSION_*` lines in `build.gradle` (near line 140 as of 2026-10-07; the position drifts — locate with `rg -n 'ext.VERSION_' build.gradle`):
 ```gradle
 ext.VERSION_MAJOR = 1
 ext.VERSION_MINOR = 2
@@ -249,11 +285,19 @@ FIXES:
 • Flag emoji names now show country (Japan vs Regional Indicator)
 ```
 
+### 4b. Append the Release Record Section
+
+Add (or finish) the `## vX.Y.Z (versionCode N, unreleased)` section at the BOTTOM of
+`docs/RELEASE_RECORD.md`, one row per claim in the fastlane note (see "Release Record" above),
+and make sure `ReleaseRecordDriftTest.PENDING_RELEASES` names the version. Run the two drift
+tests. The `unreleased` date, the `PENDING_RELEASES` entry and the hash pin are updated at tag
+time, not here.
+
 ### 5. Commit Version Bump
 
 ```bash
 # Stage changes
-git add build.gradle fastlane/
+git add build.gradle fastlane/ RELEASE_NOTES.md docs/RELEASE_RECORD.md CHANGELOG.md
 
 # Commit with version in message
 git commit -m "chore: bump version to v1.2.6
@@ -261,7 +305,7 @@ git commit -m "chore: bump version to v1.2.6
 - Update VERSION_PATCH in build.gradle
 - Add fastlane changelog for v1.2.6
 
--- claude-opus-4-5"
+— GPT-6"
 ```
 
 ### 6. Create and Push Tag
@@ -332,8 +376,10 @@ done
 
 | File | Purpose |
 |------|---------|
-| `build.gradle` | VERSION_MAJOR/MINOR/PATCH (lines 58-60) |
+| `build.gradle` | `ext.VERSION_MAJOR/MINOR/PATCH` (near line 140 as of 2026-10-07; `rg -n 'ext.VERSION_' build.gradle`) |
 | `fastlane/metadata/android/en-US/changelogs/` | F-Droid/Fastlane changelogs |
+| `docs/RELEASE_RECORD.md` | Append-only record of every published claim → code + test anchor; pinned by `ReleaseRecordDriftTest` |
+| `src/test/kotlin/tribixbite/cleverkeys/ReleaseRecordDriftTest.kt` | `PENDING_RELEASES` and `versionBlockSha256` to update at tag time |
 | `.github/workflows/release.yml` | GitHub Actions release workflow |
 | `memory/todo.md` | Track completed work for changelog |
 
@@ -352,6 +398,17 @@ done
 ### Don't conflate the build recipe with the changelog
 - `metadata/fdroid/tribixbite.cleverkeys.yml` is the F-Droid build recipe — versionCode, commit, ABI splits, prebuild hooks. Don't put release notes here. Its `CurrentVersion:` field is auto-updated by F-Droid's bot post-publish, not manually.
 - Release notes for F-Droid go in `fastlane/metadata/android/en-US/changelogs/{baseCode}{abi}.txt` — **THREE separate files per release**, one per ABI.
+- The local `metadata/fdroid/tribixbite.cleverkeys.yml` is a **verbatim mirror of upstream
+  fdroiddata** (last synced 2026-10-31, through 1.5.0): `curl -sL
+  https://gitlab.com/fdroid/fdroiddata/-/raw/master/metadata/tribixbite.cleverkeys.yml -o
+  metadata/fdroid/tribixbite.cleverkeys.yml` after F-Droid publishes a release. Never hand-add
+  the next version's `Builds:` entries or bump `CurrentVersion` — `AutoUpdateMode`/checkupdates
+  writes both by copying the previous block. Upstream's `commit:` hashes predate the history
+  rewrite and are not in the local clone (GitHub still serves them; their trees equal the local
+  tags'). `ReleasePackagingDriftTest` parses this copy (ABI slots, `PREFIX_BOOST_ERA_VERSIONS`);
+  when 2.0.0 lands upstream, its blocks must NOT carry the `prefix_boosts` scanignore (the
+  directory was deleted after 1.5.0) — if checkupdates copies it, the sync turns that test red,
+  which is the cue to get it removed in fdroiddata.
 
 ### Don't undercount work
 - 100+ commits with mostly `fix:` titles can still be a MINOR release if those fixes ship a new tab, new schema, or new modal. Read commit *bodies* and *file diffs*, not just titles. If in doubt, spawn an audit subagent — it's faster and avoids context bloat.
@@ -367,7 +424,7 @@ done
 - Adding `androidTestImplementation` deps doesn't affect the release APK (test-scoped). Adding `implementation` deps does.
 
 ### Untracked files at release time
-- Stray scratch files (`0words.py`, ad-hoc word lists) are NOT in the tagged tree because `git archive` only includes tracked files. So they don't leak into the release. But they CAN signal incomplete in-progress work — pause and ask before tagging.
+- AGP packages assets from the filesystem, including ignored/untracked files under production asset directories. Inspect the built APK as well as git status. Experimental `ctc_bench` models belong only under `src/androidTest/assets/`; verify their absence from the app APK. Preserve other sessions' changes and obtain explicit publication authority before tagging.
 
 ### Fastlane changelog 500-char limit (soft, but aim for it)
 - F-Droid docs specify `max 500 chars` for `changelogs/{versionCode}.txt`. The limit is a fastlane Play Store inheritance — F-Droid does NOT reject overlong files but truncates the in-app "What's New" preview.
@@ -395,6 +452,38 @@ F-Droid requires byte-identical builds. If verification fails:
 1. Check `build.gradle` reproducibility settings
 2. Verify Java 17, SDK 34, build-tools 34.0.0
 3. See `.github/workflows/release.yml` for exact build steps
+
+### Local reproducibility check (run before tagging; last run 2026-11-01)
+F-Droid's recipe is `binary:` + `AllowedAPKSigningKeys`: it builds each ABI UNSIGNED from a fresh
+clone in its own directory (prebuild `sed … include '<abi>'`), then `apksigcopier` copies the
+signature of the GitHub binary onto its build and verifies it. Reproduce that locally:
+
+1. Two fresh `git clone`s of the same commit at DIFFERENT, different-length paths.
+2. In each: the prebuild sed (`include 'arm64-v8a'`), `LOCAL_BUILD`/`RELEASE_KEYSTORE*` UNSET
+   (unset `RELEASE_KEYSTORE` = no signingConfig = unsigned; `LOCAL_BUILD` flips
+   `ENABLE_VERBOSE_LOGGING` and so changes the dex), then
+   `scripts/gradle-guard.sh clean assembleRelease --no-build-cache` with
+   `GRADLE_GUARD_XMX=2048m GRADLE_GUARD_METASPACE=1024m` (do NOT use `build-on-termux.sh`: it
+   exports `LOCAL_BUILD=true` and signs with a throwaway key).
+3. JDK 17 on Termux: the `openjdk-17` package's libs carry a RUNPATH into java-21's lib dir and
+   die with `JNU_GetStringPlatformCharsStrict`; export `JAVA_HOME=$PREFIX/lib/jvm/java-17-openjdk`
+   AND `LD_LIBRARY_PATH=$JAVA_HOME/lib`.
+4. Compare: `sha256sum` of the two unsigned APKs; then sign a copy of one with a throwaway key
+   (`apksigner sign`, exactly what `release.yml` does to the gradle output) and run
+   `apksigcopier compare signed.apk --unsigned other.apk` — the F-Droid verification path
+   (`apksigcopier compare` needs a SIGNED first argument; two unsigned APKs cannot be compared
+   with it).
+
+Result 2026-11-01 (R8 + resource shrinking on, AGP 8.8.2, JDK 17.0.15; clone 1 at `0b5eb513`, clone 2
+at `b4b5fe39`, which differs only in `docs/`, `memory/` and an unpackaged script): the two
+unsigned arm64 APKs were byte-identical (25,870,625 B, sha256 `45deee47…0d076c`, 1,001 entries,
+same order/timestamps/methods), and `apksigcopier compare` (1.1.1) exited 0. `normalizeApkPaths`
+found nothing to rename and copied the APK unchanged (it does not sign it). Not covered: a
+cross-builder comparison — the local build uses Termux's native aapt2 and Termux JDK 17, and no
+CI release artifact exists for an untagged commit (`release.yml` runs on `v*` tags only;
+`ci.yml`, `build-apk.yml` and `nightly.yml` upload debug APKs), so the first cross-builder check
+is F-Droid's own verification of the tagged release. `release.yml` signs the gradle output
+directly with `apksigner`; there is no `inplace-fix.py` step (an older note said so).
 
 ## API Reference
 

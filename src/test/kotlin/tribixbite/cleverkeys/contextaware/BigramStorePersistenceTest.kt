@@ -7,8 +7,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tribixbite.cleverkeys.persist.InMemoryLearnedStorage
+import tribixbite.cleverkeys.persist.LearnedDataStorage
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 /**
  * Pure-JVM persistence tests for the language-keyed singleton [BigramStore]
@@ -282,6 +287,55 @@ class BigramStorePersistenceTest {
         assertEquals(1.0f, store.getProbability("en", "i", "am"), 1e-6f)
     }
 
+    /**
+     * Review 2026-11-14 (Stores, low): a backup carrying huge per-entry frequencies used to
+     * overflow the Int context total (two entries of Int.MAX_VALUE summed to -2), so every
+     * conditional probability of that context came out negative or zero. Frequencies are capped
+     * per entry and totals saturate, so the imported context keeps sane probabilities.
+     */
+    @Test
+    fun `huge imported frequencies never overflow the context total`() {
+        val store = newStore(InMemoryLearnedStorage())
+        store.recordBigram("en", "i", "am")
+        val max = Int.MAX_VALUE
+        store.importFromJson(
+            "en",
+            """[{"word1":"i","word2":"am","frequency":$max},{"word1":"i","word2":"was","frequency":$max}]"""
+        )
+        val entries = store.getAllBigrams("en", "i")
+        assertEquals(2, entries.size)
+        for (e in entries) {
+            assertTrue("frequency of ${e.word2} must stay positive: ${e.frequency}", e.frequency > 0)
+            val p = store.getProbability("en", "i", e.word2)
+            assertTrue("P(${e.word2}|i) must be in (0, 1]: $p", p > 0f && p <= 1f)
+        }
+        // Both pairs were imported at the same capped size, so they are equally likely.
+        assertEquals(store.getProbability("en", "i", "am"), store.getProbability("en", "i", "was"), 0.01f)
+    }
+
+    /**
+     * Follow-up review 2026-11-15: the import saturates, but LOADING summed the context total with
+     * a plain `+`, so a store an older import already filled with huge frequencies re-wrapped the
+     * total negative on every start.
+     */
+    @Test
+    fun `huge stored frequencies never overflow the context total on load`() {
+        val storage = InMemoryLearnedStorage()
+        val max = Int.MAX_VALUE
+        storage.seed(
+            "bigrams_json_en",
+            """[{"word1":"i","word2":"am","frequency":$max,"probability":0.5},
+                {"word1":"i","word2":"was","frequency":$max,"probability":0.5}]"""
+        )
+        val store = newStore(storage)
+        // Probabilities are stored; the loaded total is what the next observation divides by.
+        store.recordBigram("en", "i", "am")
+        for (w in listOf("am", "was")) {
+            val p = store.getProbability("en", "i", w)
+            assertTrue("P($w|i) must be in (0, 1]: $p", p > 0f && p <= 1f)
+        }
+    }
+
     @Test
     fun `invalid import JSON is ignored`() {
         val storage = InMemoryLearnedStorage()
@@ -308,5 +362,149 @@ class BigramStorePersistenceTest {
 
         val fr = store.getStatistics("fr")
         assertEquals(1, fr.totalBigrams)
+    }
+
+    // ------------------------------------------------- backup import (M2, 2026-10-20)
+
+    /**
+     * A malformed entry in the middle of a backup section must cost only that entry. Before
+     * 2026-10-20 the first throw aborted the loop mid-merge: entries before it stayed in
+     * memory with stale probabilities, entries after it were lost, nothing was persisted,
+     * and the caller still counted the whole section as restored.
+     */
+    @Test
+    fun `import skips a malformed entry and still applies and persists the valid ones`() {
+        val storage = InMemoryLearnedStorage()
+        val store = newStore(storage)
+        val payload = """
+            [
+              {"word1":"i","word2":"want","frequency":3,"probability":1.0},
+              42,
+              {"word1":"no","frequency":1,"probability":1.0},
+              {"word1":"see","word2":"you","frequency":"many","probability":1.0},
+              {"word1":"see","word2":"you","frequency":2,"probability":1.0}
+            ]
+        """.trimIndent()
+
+        // The return value is what the backup restore reports as restored: valid entries only.
+        assertEquals(2, store.importFromJson("en", payload))
+
+        assertEquals(2, store.getTotalBigramCount("en"))
+        assertEquals(1.0f, store.getProbability("en", "i", "want"), 1e-6f)
+        assertEquals(1.0f, store.getProbability("en", "see", "you"), 1e-6f)
+        // Persisted by the import's own checkpoint, without an explicit flush.
+        assertEquals(2, newStore(storage).getTotalBigramCount("en"))
+    }
+
+    // ------------------------------------------------- concurrent first touch
+
+    /**
+     * The lazy per-language table must be built exactly ONCE even when several
+     * threads touch a brand-new language simultaneously.
+     *
+     * Guards the double-checked replacement for `ConcurrentHashMap#computeIfAbsent`
+     * (written while `minSdk` was 21, when the API-24 default method was illegal;
+     * retained since ARC-113 raised the floor to 24): Kotlin's `getOrPut` is
+     * the tempting one-liner and is a get-then-`put`, so a second builder
+     * REPLACES the table a first thread is already recording into and those
+     * records vanish from the store.
+     */
+    @Test
+    fun `concurrent first touch of a new language loses no records`() {
+        val storage = InMemoryLearnedStorage()
+        val store = newStore(storage)
+        val threads = 4
+        val perThread = 15 // < MAX_BIGRAMS_PER_WORD (20), so nothing is capped away
+        val rounds = 10    // 10 never-seen languages ⇒ 10 independent first-touch races
+        val barrier = CyclicBarrier(threads)
+
+        val workers = (0 until threads).map { t ->
+            thread {
+                for (r in 0 until rounds) {
+                    barrier.await() // all threads enter language "l$r" together
+                    repeat(perThread) { i -> store.recordBigram("l$r", "w$t", "x$i") }
+                }
+            }
+        }
+        workers.forEach { it.join(30_000) }
+
+        for (r in 0 until rounds) {
+            assertEquals("language l$r", threads * perThread, store.getTotalBigramCount("l$r"))
+            assertEquals("language l$r", threads, store.getContextWordCount("l$r"))
+        }
+    }
+
+    /**
+     * Same race, on the side-effecting path: the legacy un-keyed blob is loaded
+     * and then DELETED during construction, so a duplicated construction could
+     * lose it entirely (one thread deletes the key, the other's empty table wins).
+     */
+    /**
+     * The construction of the "en" table has SIDE EFFECTS — it loads the legacy
+     * un-keyed blob and then DELETES it — so running it twice can lose the
+     * migration outright: the second builder reads a legacy key that is already
+     * gone and its empty table can win the publish race.
+     *
+     * [ConstructionRaceGate] forces that interleaving deterministically instead
+     * of hoping a thread scheduler produces it: with a correct once-only
+     * construction the second thread never reaches storage at all, which is what
+     * `keyedReads == 1` asserts.
+     */
+    @Test
+    fun `a forced construction race still migrates the legacy blob exactly once`() {
+        val backing = InMemoryLearnedStorage()
+        backing.seed(
+            BigramStore.LEGACY_KEY_BIGRAMS,
+            """[{"word1":"i","word2":"am","frequency":4,"probability":1.0}]"""
+        )
+        val gate = ConstructionRaceGate(backing, "bigrams_json_en")
+        val store = BigramStore(gate, 60_000, 120_000, scheduler)
+        val start = CountDownLatch(1)
+
+        val workers = (0 until 2).map {
+            thread {
+                start.await()
+                // getContextWordCount reaches forLanguage WITHOUT holding the data
+                // lock — the same unsynchronized entry recordBigram/getPredictions
+                // use, and therefore the path where the construction can race.
+                store.getContextWordCount("en")
+            }
+        }
+        start.countDown()
+        workers.forEach { it.join(10_000) }
+
+        assertEquals("the language table must be built exactly once", 1, gate.keyedReads.get())
+        assertEquals(1, store.getTotalBigramCount("en"))
+        assertEquals(4, store.getAllBigrams("en", "i").first().frequency)
+        assertNull(backing.getString(BigramStore.LEGACY_KEY_BIGRAMS))
+    }
+
+    /**
+     * Holds every thread that reaches [gatedKey] until a second one arrives (or
+     * [gateMs] elapses), turning the lazy-construction race from "maybe, if the
+     * scheduler cooperates" into a deterministic interleaving. A correct
+     * implementation makes the second arrival impossible, so the gate times out.
+     */
+    private class ConstructionRaceGate(
+        private val delegate: InMemoryLearnedStorage,
+        private val gatedKey: String,
+        private val gateMs: Long = 400
+    ) : LearnedDataStorage {
+        /** How many threads reached storage for the gated language's own key. */
+        val keyedReads = AtomicInteger(0)
+        private val bothInside = CountDownLatch(2)
+
+        override fun getString(key: String): String? {
+            if (key == gatedKey) {
+                keyedReads.incrementAndGet()
+                bothInside.countDown()
+                bothInside.await(gateMs, TimeUnit.MILLISECONDS)
+            }
+            return delegate.getString(key)
+        }
+
+        override fun putString(key: String, value: String) = delegate.putString(key, value)
+        override fun remove(key: String) = delegate.remove(key)
+        override fun keys(): Set<String> = delegate.keys()
     }
 }

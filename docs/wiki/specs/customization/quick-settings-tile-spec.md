@@ -1,126 +1,102 @@
 ---
 title: Quick Settings Tile — Technical Specification
-description: KeyboardTileService quick-settings tile for fast keyboard switcher access
+description: KeyboardTileService shows or hides the keyboard; the input-method picker opens only when CleverKeys is not the current keyboard
+user_guide: /wiki/getting-started/quick-settings/
 status: implemented
-version: v1.4.0
+version: v2.0.0
 ---
 
 # Quick Settings Tile
 
 ## Overview
 
-CleverKeys provides an Android Quick Settings tile that allows users to quickly access the keyboard switcher from the notification shade. Tapping the tile opens the system input method picker, providing a convenient way to switch between keyboards without navigating to system settings.
+`KeyboardTileService` is a `TileService` whose tap shows or hides the keyboard (show/hide since
+2026-11-11; from 2026-10-20 it minimized and restored instead). The decision is pure:
+`KeyboardTileDecision.actionFor(isCurrentIme, CleverKeysService.tileSnapshot())`. The picker
+opens only when CleverKeys is not the current IME or the service is not running; an app cannot
+select an IME itself. Engineering history, device logs and the overlay-permission research live
+in `docs/specs/keyboard-minimize.md` ("Quick Settings tile" and "Overlay permission check").
 
 ## Key Files
 
-| File | Class/Function | Purpose |
+| File | Class / member | Purpose |
 |------|----------------|---------|
-| `src/main/kotlin/tribixbite/cleverkeys/KeyboardTileService.kt` | `KeyboardTileService` | TileService implementation |
-| `AndroidManifest.xml` | Service registration | Declares tile service |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyboardTileService.kt` | `KeyboardTileService` | `TileService`; reads state in `onStartListening`, acts in `onClick`, re-reads the tile 300 ms and 1 s after a tap |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyboardTileAction.kt` | `KeyboardTileAction` (enum), `KeyboardTileDecision.actionFor`, `TileWindowSnapshot`, `EditorRef`, `TileShowSession` | Pure decision table and the deferred-show state machine |
+| `src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt` | `tileSnapshot()`, `getInstance()`, `hideFromTile()`, `showFromTile()`, `onWindowShown` / `onWindowHidden` | Hide bookkeeping the tile reads; `requestHideSelf` / `requestShowSelf` |
+| `res/values/strings.xml` | `tile_subtitle_*`, `tile_descr_*` | Subtitle (API 29+) and content description per action |
+| `AndroidManifest.xml` | `<service>` with `BIND_QUICK_SETTINGS_TILE` | Tile registration |
 
-## Architecture
-
-```
-Quick Settings Panel
-       |
-       v (user taps tile)
-+------------------+
-| KeyboardTile     | -- Android calls onClick()
-| Service          |
-+------------------+
-       |
-       v
-+------------------+
-| showInputMethod  | -- Opens system IME picker
-| Picker()         |
-+------------------+
-       |
-       v (fallback)
-+------------------+
-| Open Input       | -- If picker fails, opens settings
-| Method Settings  |
-+------------------+
-```
-
-## Public API
-
-### KeyboardTileService
+## Actions
 
 ```kotlin
-@RequiresApi(Build.VERSION_CODES.N)
-class KeyboardTileService : TileService() {
-
-    // Called when Quick Settings panel opens
-    override fun onStartListening() {
-        updateTileState()
-    }
-
-    // Called when user taps the tile
-    override fun onClick() {
-        showInputMethodPicker()
-    }
-
-    // Called when user adds tile to panel
-    override fun onTileAdded() {
-        updateTileState()
-    }
-
-    // Update tile visual state
-    private fun updateTileState() {
-        qsTile?.apply {
-            state = if (isCleverKeysActive()) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            updateTile()
-        }
-    }
-
-    // Show system input method picker
-    private fun showInputMethodPicker() {
-        val imm = getSystemService(InputMethodManager::class.java)
-        imm?.showInputMethodPicker()
-    }
+// KeyboardTileAction.kt
+enum class KeyboardTileAction {
+    /** Another keyboard is selected (or CleverKeys is not running): open the picker. */
+    PICK_KEYBOARD,
+    /** The keyboard is on screen, or was until the shade opened over it: hide it. */
+    HIDE,
+    /** The keyboard is hidden: show it, full size (asked for even with no editor focused). */
+    SHOW,
 }
 ```
 
-## Implementation Details
+## Decision Table
 
-### Tile States
+"Visible" needs both the `onWindowShown` / `onWindowHidden` bookkeeping and
+`isInputViewShown()` (on the home screen a Saga reported `mIsInputViewShown=true` with
+`mDecorViewVisible=false`). A hide is the user's when Back was pressed while the keyboard
+showed, the `hide_keyboard` key was used, or the tile hid it.
 
-| State | Condition | Visual |
-|-------|-----------|--------|
-| `STATE_ACTIVE` | CleverKeys is current input method | Highlighted/colored |
-| `STATE_INACTIVE` | Another keyboard is active | Dimmed/gray |
+| CleverKeys selected? | Window | Tap | Subtitle (API 29+) |
+|---|---|---|---|
+| no, or service not running | any | input-method picker | Switch keyboard |
+| yes | visible, full or minimized | hide (`requestHideSelf`) | Toggle |
+| yes | hidden ≤ 10 s ago (`RECENT_HIDE_MS`), not by the user, over an editor, input still in that app, unbound, or SystemUI | stays hidden; the hide now counts as the user's, so the next tap shows | Toggle |
+| yes | otherwise | deferred show, full size | Toggle |
 
-### Input Method Detection
+## Deferred Show
 
-```kotlin
-private fun isCleverKeysActive(): Boolean {
-    val currentIme = Settings.Secure.getString(
-        contentResolver,
-        Settings.Secure.DEFAULT_INPUT_METHOD
-    )
-    return currentIme?.contains(packageName) == true
-}
-```
+`TileShowSession` is pure; the service drives it on its main `Handler`:
 
-### Fallback Behavior
+- the tap arms a request bound to the editor's package; the service calls `requestShowSelf(0)`
+  (API 28+; `showSoftInputFromInputMethod(token, 0)` below) at once and then every 250 ms for up
+  to 8 s, with or without an editor focused;
+- `onWindowShown` stops the loop and reports the requested show once; the service expands to
+  the full keyboard;
+- cancelled by `onStartInput` for another package, a hardware key (`onKeyDown`), a tile hide,
+  the deadline, and `onDestroy`. The first show inside the window counts as the requested one:
+  `requestShowSelf` is asynchronous with no token.
 
-If `InputMethodManager.showInputMethodPicker()` fails:
+## Constraints
 
-```kotlin
-private fun showInputMethodPicker() {
-    try {
-        val imm = getSystemService(InputMethodManager::class.java)
-        imm?.showInputMethodPicker()
-    } catch (e: Exception) {
-        // Fallback: open system input method settings
-        val intent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        startActivity(intent)
-    }
-}
-```
+- **No editor:** the show is asked for anyway, never the picker; the system decides whether it
+  can show over a window with no text field.
+- **Shade stays open.** `startActivityAndCollapse` and `showDialog` collapse it but take
+  window focus from the app, so its editor loses the keyboard. `StatusBarManager.collapsePanels`
+  is hidden API behind `EXPAND_STATUS_BAR` and blocked for apps targeting Android 12+.
+- **Lifecycle:** the tile reaches the service through `CleverKeysService.getInstance()`, set in
+  `onCreate` and cleared in `onDestroy`; the tile keeps no reference between callbacks.
+- **Web editors (known limitation):** a page's textarea in Chrome loses editor focus when the
+  shade opens (Chrome hides the IME itself, `ORIGIN_CLIENT_HIDE_SOFT_INPUT`). The deferred show
+  lands but the system hides it about 0.3 s later (`HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR`).
+  Such fields need a tap after the shade closes. Native editors, including Chrome's address
+  bar, pass.
+- **Diagnostics:** verbose builds (`LOCAL_BUILD=true`) log every decision, retry and window
+  callback under the tag `CleverKeys/Tile` (`adb logcat -s CleverKeys/Tile`).
 
-### AndroidManifest Registration
+## Overlay Permission
+
+Bringing the keyboard back from the tile does **not** need `SYSTEM_ALERT_WINDOW` (checked
+2026-10-22 against AOSP 9–16 sources and on a Saga running Android 14). `requestShowSelf`
+reaches `InputMethodManagerService.showMySoftInput`, which checks only that the caller is the
+current IME and then shows for the current client; the IME window is `TYPE_INPUT_METHOD`,
+admitted by the IME token, not by the overlay app-op. The expanded shade is
+`TYPE_NOTIFICATION_SHADE` with `FLAG_ALT_FOCUSABLE_IM`: it never takes IME focus, so the app
+stays the IME target and a shown keyboard is only covered, not hidden. Only a button that must
+stay on screen after the input window is gone would need an overlay (roadmap item, unbuilt).
+
+## AndroidManifest Registration
 
 ```xml
 <service
@@ -128,24 +104,31 @@ private fun showInputMethodPicker() {
     android:label="@string/app_name"
     android:icon="@mipmap/ic_launcher"
     android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-    android:exported="true">
+    android:exported="true"
+    tools:targetApi="24">
   <intent-filter>
     <action android:name="android.service.quicksettings.action.QS_TILE"/>
   </intent-filter>
 </service>
 ```
 
-### Requirements
+## Requirements
 
-- Android 7.0 (API 24) or higher (TileService introduced in API 24)
-- CleverKeys must be installed and enabled as an input method
-- User must manually add tile to Quick Settings panel
+- Android 7.0 (API 24) or higher (`TileService` introduced in API 24); subtitles on API 29+
+- CleverKeys installed; show and hide additionally need it selected as the current IME
+- User must add the tile to the Quick Settings panel manually
 
-### User Flow
+## Test Coverage
 
-1. Pull down notification shade
-2. Tap "Edit" or pencil icon to customize tiles
-3. Find "CleverKeys" in available tiles
-4. Drag to active tiles area
-5. Tile now appears in Quick Settings
-6. Tap tile → system IME picker appears → select keyboard
+| Suite | File | Scope |
+|-------|------|-------|
+| Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/KeyboardTileActionTest.kt` | Every decision branch, the `TileShowSession` state machine, subtitle strings in all locales |
+| Mock | `src/test/kotlin/tribixbite/cleverkeys/KeyboardTileServiceTest.kt` | Source-level `onClick` routing |
+
+Owed device check: the shade flow (`cmd statusbar expand-settings` → `click-tile` → `collapse`)
+for a shown, a minimized, a Back-dismissed and a shade-hidden keyboard, and a tap on the home
+screen.
+
+## Related Specifications
+
+- [Command Palette](command-palette-spec.md) — the `hide_keyboard` command, whose hide path the tile shares

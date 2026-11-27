@@ -17,6 +17,7 @@ import java.io.File
 import java.io.FileReader
 import java.io.FileWriter
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * Manages custom short swipe mappings with JSON persistence.
@@ -66,6 +67,22 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
     /** Observable state for UI updates */
     private val _mappingsFlow = MutableStateFlow<List<ShortSwipeMapping>>(emptyList())
     val mappingsFlow: StateFlow<List<ShortSwipeMapping>> = _mappingsFlow.asStateFlow()
+
+    /**
+     * Called after every persisted change, on the saving (IO) thread. For Views that draw the
+     * mappings and have no coroutine scope (Keyboard2View): without it, "Reset all" left the
+     * customization screen's keyboard drawing the deleted labels until it was rebuilt
+     * (Saga 2026-10-21). Listeners must hop to their own thread themselves.
+     */
+    private val changeListeners = CopyOnWriteArraySet<() -> Unit>()
+
+    fun addChangeListener(listener: () -> Unit) {
+        changeListeners += listener
+    }
+
+    fun removeChangeListener(listener: () -> Unit) {
+        changeListeners -= listener
+    }
 
     /** Whether data has been loaded */
     private var isLoaded = false
@@ -148,6 +165,7 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
                 }
 
                 _mappingsFlow.value = mappingList
+                changeListeners.forEach { it() }
                 Log.i(TAG, "Saved ${mappingList.size} custom short swipe mappings")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save custom mappings", e)
@@ -166,7 +184,7 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
      * @return The custom mapping, or null if none exists
      */
     fun getMapping(keyCode: String, direction: SwipeDirection): ShortSwipeMapping? {
-        val key = "${keyCode.lowercase()}:${direction.name}"
+        val key = "${ShortSwipeKeyCodes.canonical(keyCode)}:${direction.name}"
         return mappingCache[key]
     }
 
@@ -182,7 +200,7 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
      * @return Map of direction to mapping (immutable; empty when none)
      */
     fun getMappingsForKey(keyCode: String): Map<SwipeDirection, ShortSwipeMapping> {
-        return byKeyIndex[keyCode.lowercase()] ?: emptyMap()
+        return byKeyIndex[ShortSwipeKeyCodes.canonical(keyCode)] ?: emptyMap()
     }
 
     /**
@@ -198,8 +216,11 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
      * @param mapping The mapping to save
      */
     suspend fun setMapping(mapping: ShortSwipeMapping) {
+        // Stored under the RUNTIME key code (ShortSwipeKeyCodes): "\n" from the customization
+        // screen's text capture is Enter's glyph, "A" is "a" — else the keyboard never drew it.
+        val stored = mapping.withCanonicalKeyCode()
         fileMutex.withLock {
-            mappingCache[mapping.toStorageKey()] = mapping
+            mappingCache[stored.toStorageKey()] = stored
             saveMappingsLocked()
         }
     }
@@ -213,7 +234,7 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
      */
     suspend fun removeMapping(keyCode: String, direction: SwipeDirection): Boolean {
         fileMutex.withLock {
-            val key = "${keyCode.lowercase()}:${direction.name}"
+            val key = "${ShortSwipeKeyCodes.canonical(keyCode)}:${direction.name}"
             val removed = mappingCache.remove(key) != null
             if (removed) {
                 saveMappingsLocked()
@@ -230,7 +251,7 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
      */
     suspend fun removeMappingsForKey(keyCode: String): Int {
         fileMutex.withLock {
-            val normalizedKey = keyCode.lowercase()
+            val normalizedKey = ShortSwipeKeyCodes.canonical(keyCode)
             val toRemove = mappingCache.keys.filter { it.startsWith("$normalizedKey:") }
             toRemove.forEach { mappingCache.remove(it) }
 
@@ -242,14 +263,33 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
     }
 
     /**
-     * Reset all custom mappings.
+     * Reset all custom mappings. Returns what was removed, so the screen can offer Undo
+     * ([restoreAfterReset]). Layout subkeys and modified layout copies are not touched.
      */
-    suspend fun resetAll() {
-        fileMutex.withLock {
+    suspend fun resetAll(): List<ShortSwipeMapping> {
+        val removed = fileMutex.withLock {
+            val snapshot = mappingCache.values.toList()
             mappingCache.clear()
             saveMappingsLocked()
+            snapshot
         }
-        Log.i(TAG, "Reset all custom short swipe mappings")
+        Log.i(TAG, "Reset all custom short swipe mappings (${removed.size})")
+        return removed
+    }
+
+    /**
+     * Undo of [resetAll]: puts [removed] back, except where a mapping made since the reset holds
+     * the same key and direction ([restorableAfterReset]). Returns how many came back.
+     */
+    suspend fun restoreAfterReset(removed: List<ShortSwipeMapping>): Int {
+        val restored = fileMutex.withLock {
+            val back = restorableAfterReset(mappingCache.keys.toSet(), removed)
+            back.forEach { mappingCache[it.toStorageKey()] = it }
+            if (back.isNotEmpty()) saveMappingsLocked()
+            back.size
+        }
+        Log.i(TAG, "Restored $restored short swipe mappings after Reset All")
+        return restored
     }
 
     // ========== Export/Import ==========
@@ -267,7 +307,10 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
      * Import mappings from JSON string.
      *
      * @param json The JSON string to import
-     * @param merge If true, merge with existing mappings; if false, replace all
+     * @param merge If true, merge with existing mappings — on a key+direction collision
+     *   the IMPORTED mapping wins, non-colliding existing mappings survive (G-3,
+     *   maintainer decision 2026-09-08; collisions are surfaced beforehand as `changed`
+     *   rows in the import-preview diff). If false, replace all.
      * @return Number of mappings imported
      */
     suspend fun importFromJson(json: String, merge: Boolean = false): Int {
@@ -275,13 +318,25 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
             // Parse outside the lock; mutate + persist inside it so the import can't
             // interleave with loadMappings' clear+repopulate or other mutators.
             val customizations = gson.fromJson(json, ShortSwipeCustomizations::class.java)
-            val mappingList = customizations.toMappingList()
+            val mappingList = customizations?.toMappingList().orEmpty()
+
+            // G-2 (comprehensive audit 2026-09-06): an import that parses to ZERO mappings
+            // must not touch the existing set. REPLACE used to clear FIRST and only then
+            // discover the payload was empty/unparseable — destroying the user's
+            // customizations for an import that delivered nothing. Clearing everything is
+            // an explicit resetAll() action, never an import side effect.
+            if (mappingList.isEmpty()) {
+                Log.w(TAG, "Import parsed 0 mappings — existing customizations left untouched")
+                return 0
+            }
 
             fileMutex.withLock {
                 if (!merge) {
                     mappingCache.clear()
                 }
                 mappingList.forEach { mapping ->
+                    // G-3 (decided 2026-09-08): unconditional put — in merge mode an
+                    // imported mapping WINS a key+direction collision with a local one.
                     mappingCache[mapping.toStorageKey()] = mapping
                 }
                 saveMappingsLocked()
@@ -295,10 +350,22 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
     }
 
     /**
+     * Put back an [exportToJson] snapshot exactly — unlike [importFromJson], an EMPTY snapshot
+     * clears the mappings, because the snapshot is the user's own earlier state (a full restore
+     * rolling back after a later section failed; review 2026-11-14 M6).
+     */
+    suspend fun restoreFromJson(json: String) {
+        val customizations = gson.fromJson(json, ShortSwipeCustomizations::class.java)
+        importFromMappings(customizations?.toMappingList().orEmpty(), merge = false)
+    }
+
+    /**
      * Import mappings from a list of ShortSwipeMapping objects.
      *
      * @param mappings The list of mappings to import
-     * @param merge If true, merge with existing mappings; if false, replace all
+     * @param merge If true, merge with existing mappings — imported mappings win
+     *   key+direction collisions, non-colliding existing mappings survive (G-3, same
+     *   semantics as [importFromJson]). If false, replace all.
      * @return Number of mappings imported
      */
     suspend fun importFromMappings(mappings: List<ShortSwipeMapping>, merge: Boolean = false): Int {
@@ -308,7 +375,8 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
                     mappingCache.clear()
                 }
                 mappings.forEach { mapping ->
-                    mappingCache[mapping.toStorageKey()] = mapping
+                    val stored = mapping.withCanonicalKeyCode()
+                    mappingCache[stored.toStorageKey()] = stored
                 }
                 saveMappingsLocked()
             }
@@ -343,6 +411,27 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
     companion object {
         private const val TAG = "ShortSwipeCustomMgr"
         private const val FILE_NAME = "short_swipe_customizations.json"
+
+        /**
+         * Whether a key whose main value's string is [keyCode] can carry custom mappings: non-empty
+         * and at most 4 characters (longer strings are special keys' names). Shared by the draw
+         * overlay in `Keyboard2View` and the subkey popover, so a slot the popover lets the user
+         * assign is always one the keyboard will draw.
+         */
+        /**
+         * The mappings Undo puts back after "Reset All" removed [removed]: each one stored under
+         * its runtime key code ([ShortSwipeMapping.withCanonicalKeyCode]), except where a mapping
+         * made since the reset already holds that key and direction ([currentKeys] are storage
+         * keys) — Undo never overwrites a newer choice. Pure (`ShortSwipeResetUndoTest`).
+         */
+        @JvmStatic
+        fun restorableAfterReset(currentKeys: Set<String>, removed: Collection<ShortSwipeMapping>): List<ShortSwipeMapping> {
+            val taken = HashSet(currentKeys)
+            return removed.map { it.withCanonicalKeyCode() }.filter { taken.add(it.toStorageKey()) }
+        }
+
+        @JvmStatic
+        fun isMappableKeyCode(keyCode: String): Boolean = keyCode.isNotEmpty() && keyCode.length <= 4
 
         /**
          * Build the per-key render index from a set of mappings.

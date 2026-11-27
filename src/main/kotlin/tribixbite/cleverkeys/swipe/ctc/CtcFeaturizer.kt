@@ -125,8 +125,16 @@ object CtcFeaturizer {
      * Full featurization of a normalized ([0,1]) touch path into the encoder's `[2, 64]`
      * tensor, flattened row-major as `[x0..x63, y0..y63]` (float32).
      *
-     * Input points must already be in the layout's [0,1] coordinate frame — apply
-     * [normalizeRawX]/[normalizeRawY] first for raw device pixels.
+     * Input points must already be in the layout's [0,1] coordinate frame. For raw device
+     * pixels that frame is the LETTER-KEY BOUNDING BOX affine built by
+     * `CtcEngineAdapter.buildMappedLayout` — `(raw − origin) * inv` per axis, the exact
+     * frame the `layout_keys` centers handed to [buildPaddedLayout] are expressed in.
+     *
+     * Do NOT normalize with [normalizeRawX]/[normalizeRawY] here (ARC-025): that is FUTO's
+     * 4/3-aspect DEVICE-frame mapping, it is production-dead in this repo (zero production
+     * callers — reference/eval-harness only, `docs/specs/ctc-swipe-engine.md`), and the
+     * shipped encoder was trained on letter-box-normalized paths, so feeding it a
+     * 4/3-corrected trace mis-places every sample.
      *
      * @param px normalized x per raw sample.
      * @param py normalized y per raw sample.
@@ -155,7 +163,11 @@ object CtcFeaturizer {
         )
 
     /**
-     * Map a raw device x-pixel into the model's [0,1] frame:
+     * **PRODUCTION-DEAD** (ARC-025) — reference/eval-harness only, kept so the FUTO
+     * integration study stays reproducible. The shipping path normalizes over the
+     * letter-key bounding box in `CtcEngineAdapter.buildMappedLayout`; see [featurize].
+     *
+     * Map a raw device x-pixel into FUTO's device [0,1] frame:
      * `rawX / keyboardWidth * sx + ox` (integration study §4c). `sx`/`ox` are the layout
      * affine from FUTO's `SpecialDecoder.matchLayout`; identity (`1,0`) for a layout that
      * matches the canonical frame directly.
@@ -164,7 +176,11 @@ object CtcFeaturizer {
         rawX / keyboardWidth * sx + ox
 
     /**
-     * Map a raw device y-pixel into the model's [0,1] frame WITH the 4/3 vertical aspect
+     * **PRODUCTION-DEAD** (ARC-025) — reference/eval-harness only, same rationale as
+     * [normalizeRawX]. Wiring this into a decode path (multiscript included) would feed the
+     * letter-box-trained encoder a 4/3-corrected trace.
+     *
+     * Map a raw device y-pixel into FUTO's device [0,1] frame WITH the 4/3 vertical aspect
      * correction, clamped to 1: `min(1, rawY / keyboardHeight * (4/3) * sy + oy)`
      * (integration study §3c / §4c — the "tapping Q must pass Q's center" contract).
      */
@@ -176,12 +192,16 @@ object CtcFeaturizer {
      * slots `[0..K)` as `(cx, cy)` (rest `(0,0)`), and a boolean mask true for the K real
      * keys (`engine.cpp::build_padded_layout_inputs`). Both are padded to [MAX_KEYS].
      *
+     * Alias keys ([CtcLayout.aliasTargets]) follow in slots `[K..K+A)`, also masked true; their
+     * fold columns ([CtcLayout.aliasTargets], [CtcLayout.aliasSecondTargets]) travel with them.
+     *
      * @return [PaddedLayout] with `keys` (length `MAX_KEYS*2`, interleaved cx,cy) and
      *   `mask` (length `MAX_KEYS`).
      */
     fun buildPaddedLayout(layout: CtcLayout): PaddedLayout {
         val k = layout.alphabet.size
-        require(k <= MAX_KEYS) { "layout has $k keys, exceeds MAX_KEYS=$MAX_KEYS" }
+        val a = layout.aliasTargets.size
+        require(k + a <= MAX_KEYS) { "layout has $k keys + $a aliases, exceeds MAX_KEYS=$MAX_KEYS" }
         val keys = FloatArray(MAX_KEYS * 2)
         val mask = BooleanArray(MAX_KEYS)
         for (i in 0 until k) {
@@ -189,9 +209,29 @@ object CtcFeaturizer {
             keys[i * 2 + 1] = layout.keyCentersY[i]
             mask[i] = true
         }
-        return PaddedLayout(keys, mask)
+        for (j in 0 until a) {
+            keys[(k + j) * 2] = layout.aliasCentersX[j]
+            keys[(k + j) * 2 + 1] = layout.aliasCentersY[j]
+            mask[k + j] = true
+        }
+        return PaddedLayout(
+            keys, mask, k, layout.aliasTargets.copyOf(), layout.aliasSecondTargets.copyOf()
+        )
     }
 
-    /** Padded encoder layout tensors: interleaved key centers + real-key mask. */
-    class PaddedLayout(val keys: FloatArray, val mask: BooleanArray)
+    /**
+     * Padded encoder layout tensors: interleaved key centers + real-key mask.
+     *
+     * @property numLetters the alphabet's K slots; the emission slice keeps these columns.
+     * @property aliasTargets for alias slot `K + j`, the column its emission folds into.
+     * @property aliasSecondTargets for alias slot `K + j`, a second fold column or -1; empty
+     *   means none for every alias slot ([CtcLayout.aliasSecondTargets]).
+     */
+    class PaddedLayout(
+        val keys: FloatArray,
+        val mask: BooleanArray,
+        val numLetters: Int = mask.count { it },
+        val aliasTargets: IntArray = IntArray(0),
+        val aliasSecondTargets: IntArray = IntArray(0),
+    )
 }

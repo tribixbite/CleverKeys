@@ -23,10 +23,14 @@ class ConfigIntegrationTest {
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
-        // Initialize Config for testing
-        if (TestConfigHelper.ensureConfigInitialized(context)) {
-            config = Config.globalConfig()
-        }
+        // Initialize Config for testing. Fail ALL tests loudly if unavailable —
+        // the `config ?: return` guards below would otherwise turn the whole
+        // class into silent no-op passes (ARC-044).
+        assertTrue(
+            "Config must initialize for this suite to be meaningful",
+            TestConfigHelper.ensureConfigInitialized(context)
+        )
+        config = Config.globalConfig()
     }
 
     // =========================================================================
@@ -37,6 +41,10 @@ class ConfigIntegrationTest {
     fun testConfigAvailable() {
         // Config should be initialized by TestConfigHelper
         assertNotNull("Config should be available", config)
+        assertSame(
+            "Setup's config must be the global singleton",
+            config, Config.globalConfig()
+        )
     }
 
     @Test
@@ -118,8 +126,15 @@ class ConfigIntegrationTest {
     @Test
     fun testHapticKeyPress() {
         val cfg = config ?: return
-        val haptic = cfg.haptic_key_press
-        // Can be true or false
+        val original = cfg.haptic_key_press
+        try {
+            cfg.haptic_key_press = true
+            assertTrue("haptic_key_press must accept true", cfg.haptic_key_press)
+            cfg.haptic_key_press = false
+            assertFalse("haptic_key_press must accept false", cfg.haptic_key_press)
+        } finally {
+            cfg.haptic_key_press = original
+        }
     }
 
     // =========================================================================
@@ -141,30 +156,8 @@ class ConfigIntegrationTest {
     }
 
     // =========================================================================
-    // Neural prediction settings
+    // Swipe engine settings
     // =========================================================================
-
-    @Test
-    fun testNeuralBeamWidth() {
-        val cfg = config ?: return
-        val beamWidth = cfg.neural_beam_width
-        assertTrue("Beam width should be non-negative", beamWidth >= 0)
-    }
-
-    @Test
-    fun testNeuralMaxLength() {
-        val cfg = config ?: return
-        val maxLength = cfg.neural_max_length
-        assertTrue("Max length should be non-negative", maxLength >= 0)
-    }
-
-    @Test
-    fun testNeuralConfidenceThreshold() {
-        val cfg = config ?: return
-        val threshold = cfg.neural_confidence_threshold
-        assertTrue("Confidence threshold should be between 0 and 1",
-            threshold in 0f..1f)
-    }
 
     // =========================================================================
     // Tap settings
@@ -184,8 +177,15 @@ class ConfigIntegrationTest {
     @Test
     fun testAutoCorrectionEnabled() {
         val cfg = config ?: return
-        val enabled = cfg.autocorrect_enabled
-        // Value can be true or false
+        val original = cfg.autocorrect_enabled
+        try {
+            cfg.autocorrect_enabled = true
+            assertTrue("autocorrect_enabled must accept true", cfg.autocorrect_enabled)
+            cfg.autocorrect_enabled = false
+            assertFalse("autocorrect_enabled must accept false", cfg.autocorrect_enabled)
+        } finally {
+            cfg.autocorrect_enabled = original
+        }
     }
 
     // =========================================================================
@@ -196,14 +196,14 @@ class ConfigIntegrationTest {
     fun testThemeId() {
         val cfg = config ?: return
         val themeId = cfg.theme
-        // Theme ID is an integer
+        assertTrue("Theme resource id must be non-negative", themeId >= 0)
     }
 
     @Test
     fun testThemeName() {
         val cfg = config ?: return
         val themeName = cfg.themeName
-        assertNotNull("Theme name should not be null", themeName)
+        assertTrue("Theme name must be a non-blank identifier", themeName.isNotBlank())
     }
 
     // =========================================================================
@@ -321,61 +321,7 @@ class ConfigIntegrationTest {
         assertTrue("Swipe min dwell time should be non-negative", minDwellTime >= 0)
     }
 
-    @Test
-    fun testSwipeSensitivityLowPresetValues() {
-        // Low preset: Higher thresholds = less sensitive
-        // swipeMinDistance = 80f, swipeMinKeyDistance = 60f, swipeMinDwellTime = 30
-        val lowDistance = 80f
-        val lowKeyDistance = 60f
-        val lowDwellTime = 30
-
-        assertTrue("Low preset distance should be greater than medium",
-            lowDistance > 50f)
-        assertTrue("Low preset key distance should be greater than medium",
-            lowKeyDistance > 40f)
-        assertTrue("Low preset dwell time should be greater than medium",
-            lowDwellTime > 15)
-    }
-
-    @Test
-    fun testSwipeSensitivityMediumPresetValues() {
-        // Medium preset: Default values
-        // swipeMinDistance = 50f, swipeMinKeyDistance = 40f, swipeMinDwellTime = 15
-        val mediumDistance = 50f
-        val mediumKeyDistance = 40f
-        val mediumDwellTime = 15
-
-        assertTrue("Medium preset distance should be between low and high",
-            mediumDistance > 30f && mediumDistance < 80f)
-    }
-
-    @Test
-    fun testSwipeSensitivityHighPresetValues() {
-        // High preset: Lower thresholds = more sensitive
-        // swipeMinDistance = 30f, swipeMinKeyDistance = 25f, swipeMinDwellTime = 5
-        val highDistance = 30f
-        val highKeyDistance = 25f
-        val highDwellTime = 5
-
-        assertTrue("High preset distance should be less than medium",
-            highDistance < 50f)
-        assertTrue("High preset key distance should be less than medium",
-            highKeyDistance < 40f)
-        assertTrue("High preset dwell time should be less than medium",
-            highDwellTime < 15)
-    }
-
-    @Test
-    fun testSwipeSensitivityPresetOrdering() {
-        // Verify preset values follow logical ordering:
-        // Low (80) > Medium (50) > High (30)
-        val lowDistance = 80f
-        val mediumDistance = 50f
-        val highDistance = 30f
-
-        assertTrue("Low sensitivity should require more distance than medium",
-            lowDistance > mediumDistance)
-        assertTrue("Medium sensitivity should require more distance than high",
-            mediumDistance > highDistance)
-    }
+    // The swipe sensitivity presets' values are pinned by the pure
+    // SwipeSensitivityPresetsTest against the real table (2026-11-24); the four tests that
+    // stood here compared local constants and kept passing while Medium drifted off the defaults.
 }

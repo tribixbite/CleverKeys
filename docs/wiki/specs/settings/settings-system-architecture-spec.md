@@ -18,7 +18,7 @@ This document covers the cross-cutting architecture (defaults, Config singleton,
 | File | Class/Function | Purpose |
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Config`, `Defaults` | Global configuration class, centralized defaults |
-| `src/main/kotlin/tribixbite/cleverkeys/SettingsActivity.kt` | `SettingsActivity` | Settings shell — hosts the Compose screen, launchers, and search index |
+| `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` | `SettingsActivity` | Settings shell — hosts the Compose screen, launchers, and search index |
 | `src/main/kotlin/tribixbite/cleverkeys/ui/settings/` | `SettingsScreen`, `SettingsSearch`, controls/dialogs/persistence | Decomposed settings UI layer (v1.5.0 refactor) |
 | `src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/` | 17 per-section composables (`AppearanceSection`, `ClipboardSection`, ...) | One file per collapsible section |
 | `src/main/kotlin/tribixbite/cleverkeys/ConfigurationManager.kt` | `ConfigurationManager` | Owns Config + FoldStateTracker; observes prefs and notifies listeners |
@@ -33,7 +33,7 @@ SettingsActivity (Material 3 Compose)
     ├── PreferenceScreen (collapsible sections)
     │   ├── Appearance Section
     │   ├── Input Behavior Section
-    │   ├── Neural Prediction Section
+    │   ├── Swipe Typing Section
     │   ├── Gestures Section
     │   ├── Layout Section
     │   ├── Clipboard Section
@@ -76,10 +76,10 @@ object Defaults {
     const val VIBRATE_CUSTOM = false           // :72
     const val VIBRATE_DURATION = 20            // :73
 
-    // Neural Prediction
-    const val NEURAL_BEAM_WIDTH = 6            // :134
-    const val NEURAL_MAX_LENGTH = 20           // :135
-    const val NEURAL_CONFIDENCE_THRESHOLD = 0.01f  // :136
+    // Swipe decoding
+    const val SWIPE_ENGINE_MODE = "ctc"
+    const val CTC_BEAM_WIDTH = 100
+    const val ONNX_XNNPACK_THREADS = 2
     const val SWIPE_TYPING_ENABLED = true      // :164
 
     // Gestures (units: % of key diagonal)
@@ -96,7 +96,7 @@ object Defaults {
 }
 ```
 
-For exact current values per area, see the per-area specs ([Appearance](appearance-spec.md), [Input Behavior](input-behavior-spec.md), [Haptics](haptics-spec.md), [Neural Settings](neural-settings-spec.md)).
+For exact current values per area, see the per-area specs ([Appearance](appearance-spec.md), [Input Behavior](input-behavior-spec.md), [Haptics](haptics-spec.md)).
 
 ### Settings Categories
 
@@ -104,7 +104,7 @@ For exact current values per area, see the per-area specs ([Appearance](appearan
 |----------|----------------|--------------|
 | Appearance | ~15 | theme, keyboard_height, opacity, borders |
 | Input Behavior | ~10 | longpress_timeout, vibration, key_repeat |
-| Neural | ~8 | beam_width, confidence, swipe_enabled |
+| Swipe Typing | ~4 | swipe_engine_mode, ctc_beam_width, swipe_typing_enabled |
 | Gestures | ~12 | short_swipe distances, slider sensitivity |
 | Layout | ~8 | margins, number_row, extra_keys |
 | Clipboard | ~5 | history_enabled, history_size, exclusions |
@@ -233,55 +233,50 @@ fun SettingsSwitch(
     }
 }
 
+// ui/settings/SettingsControls.kt:225
 @Composable
-fun SettingsSlider(
+internal fun SettingsActivity.SettingsSlider(
     title: String,
+    description: String,
     value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onValueChange: (Float) -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Slider(value = value, valueRange = range, onValueChange = onValueChange)
-    }
-}
+    valueRange: ClosedFloatingPointRange<Float>,
+    /** Distance between two stops, in [value]'s unit; the Compose step count is derived from it. */
+    increment: Float,
+    onValueChange: (Float) -> Unit,
+    displayValue: String,
+    /** False = visible but inert and dimmed; see [SettingsSwitch]'s `enabled` for the rationale. */
+    enabled: Boolean = true
+)
 ```
 
-### Storage Permissions (Android 11+)
+Callers pass an `increment`, never a raw Compose step count: Compose's `Slider(steps = n)`
+counts the stops *between* the ends, so a 0..100 slider in 1s needs 99. The conversion is
+`sliderSteps(range, increment)` in `Config.kt` (`((end − start) / increment).roundToInt() − 1`,
+floored at 0); raw `Slider`s elsewhere must call it too (audit 2026-10-20: about 40 sliders had
+passed the interval count and every stop fell between two values). Settings search addresses a
+control by a locale-independent `settingId` (`settingIdsFor`, `SettingsSearch.kt`), not by its
+title.
 
-```xml
-<!-- AndroidManifest.xml -->
-<!-- Legacy permissions for Android 10 and below -->
-<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-    android:maxSdkVersion="29" />
-<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-    android:maxSdkVersion="29" />
+### Storage Permissions
 
-<!-- For Android 11+, use scoped storage via MediaStore or SAF -->
-```
-
-App-specific storage doesn't require permissions:
-
-```kotlin
-val appDir = context.getExternalFilesDir(null)  // No permission needed
-```
+`AndroidManifest.xml` declares **no** storage permission (`READ_/WRITE_EXTERNAL_STORAGE` are
+absent, as is `INTERNET`). Backups, language packs, dictionaries and GIF packs are read and
+written through the Storage Access Framework (document picker) and the app's own
+`filesDir`, neither of which needs a permission on any supported API level.
 
 ### Theme Application
 
-```kotlin
-// ConfigurationManager.kt
-fun applyTheme(themeName: String) {
-    val theme = KeyboardTheme.loadTheme(context, themeName)
-    KeyboardTheme.current = theme
-
-    // Notify keyboard view to redraw
-    CleverKeysService.getInstance()?.requestKeyboardRedraw()
-}
-```
+There is no `applyTheme()`. The `theme` preference is a theme id string; `Config.kt` resolves
+it to an `R.style` (the `when (themeName)` table near `Config.kt:1960`: built-in ids such as
+`light`, `dark`, `jewel`, `cleverkeysdark`; `monet*` ids fall back to `Light`/`Dark` without
+Material You; `decorative_*`/`custom_*` ids render through `ThemeProvider`, see
+[Themes](../customization/themes-spec.md)). A change reaches the keyboard like every other
+preference: `ConfigurationManager` observes `SharedPreferences`, refreshes `Config`, and the
+registered `ConfigChangeListener`s rebuild their views.
 
 ### Settings Change Listener
 
-`Config` reacts to preference changes through `ConfigurationManager`, which implements `SharedPreferences.OnSharedPreferenceChangeListener` and notifies registered `ConfigChangeListener` instances. Components that depend on a specific subset of preferences (theme, keyboard height, neural parameters, etc.) implement the listener interface rather than each reading SharedPreferences directly.
+`Config` reacts to preference changes through `ConfigurationManager`, which implements `SharedPreferences.OnSharedPreferenceChangeListener` and notifies registered `ConfigChangeListener` instances. Components that depend on a specific subset of preferences (theme, keyboard height, swipe-engine parameters, etc.) implement the listener interface rather than each reading SharedPreferences directly.
 
 ### Collapsible Sections Pattern
 
@@ -323,6 +318,6 @@ This architectural spec covers the shared scaffolding. For exact values, ranges,
 - [Appearance Settings](appearance-spec.md) — theme, keyboard height, opacity, borders, label brightness
 - [Input Behavior Settings](input-behavior-spec.md) — long-press timeout, key repeat, swipe geometry
 - [Haptics Settings](haptics-spec.md) — master haptic toggle and per-event vibration
-- [Neural Settings](neural-settings-spec.md) — beam width, confidence threshold, prefix boost
+- [CTC Swipe Engine](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/ctc-swipe-engine.md) — beam width and the ONNX-threads knob
 
 For backup/restore and the import-preview pipeline (which exercises `SETTINGS_DEFAULTS`, `PrefValue`, and the diff engine), see the backup/restore specs.

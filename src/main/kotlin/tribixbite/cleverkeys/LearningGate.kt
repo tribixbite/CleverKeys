@@ -5,8 +5,10 @@ package tribixbite.cleverkeys
  * Task A). Single source of truth for the question "may this typing-derived
  * signal be recorded/persisted right now?".
  *
- * The `on_device_learning_enabled` preference (default ON; this is the opt-OUT)
- * short-circuits EVERY learn path at the write layer:
+ * The `on_device_learning_enabled` preference (opt-IN on fresh installs since
+ * v2.0 — default OFF; upgrading installs are seeded an explicit `true` by the
+ * v4 migration so an update never silently changes behavior, see
+ * [LearningMigration]) short-circuits EVERY learn path at the write layer:
  *
  * | Path | Store | Gated via |
  * |---|---|---|
@@ -14,11 +16,21 @@ package tribixbite.cleverkeys
  * | Personalization vocabulary | `UserVocabulary` | [learnCommittedWord] → [canLearnPersonalization] (plus `PersonalizationEngine.setEnabled` sync in `WordPredictor.setConfig`) |
  * | Selection adaptation | `UserAdaptationManager` prefs | [canLearnAdaptation] (call site: `SuggestionHandler.onSuggestionSelected`) |
  * | Swipe-ML traces | `SwipeMLDataStore` | [canCollectSwipeMl] (call site: `PrivacyManager.canCollectSwipeData`, checked by `MLDataCollector` before storing) |
+ * | Swipe corrections (the "Prefer “Y” when swiping?" offer + ML-row relabel) | `SwipeCorrectionStore` | [canLearnSwipeCorrections] + incognito + password (call site: `SuggestionHandler.swipeCorrectionsAllowed`) |
  *
  * READ paths that surface previously learned data are gated too, so turning the
  * master off makes the learned stores fully inert (neither written nor read):
- * [canUseLearnedContext] (dynamic context boost + next-word candidate source)
- * and the personalization boost (returns 0 once the engine is disabled).
+ *
+ * | Read path | Source | Gated via |
+ * |---|---|---|
+ * | Dynamic context boost (prefix scoring), swipe rescoring evidence | `ContextModel` | [canUseLearnedContext] |
+ * | Next-word LEARNED tier (n-gram continuations, personalization re-rank, learned-vocabulary allow-list) | `ContextModel`, `UserVocabulary` | [canUseLearnedNextWord] (call site: `NextWordPredictor.decideTiers` → `candidatesFor`) |
+ * | Next-word STATIC tier (shipped context LM / curated bigram seed) | `BigramModel` asset — NOT learned | none of the learning gates, by design (maintainer decision 2026-09-26): feature pref + ordinary suggestion-bar guards only, see `NextWordPredictor.decideTiers` |
+ * | Personalization boost | `PersonalizationEngine` | returns 0 once the engine is disabled |
+ *
+ * Accepting a next-word candidate is an ordinary bar selection: the committed word reaches
+ * [learnCommittedWord] and `UserAdaptationManager` through the same gates as any other
+ * commit, so with the master off it is not recorded anywhere.
  *
  * Everything here is pure JVM so the privacy contract is unit-testable
  * ([tribixbite.cleverkeys.OnDeviceLearningPrivacyTest] wires this funnel to the
@@ -28,12 +40,28 @@ package tribixbite.cleverkeys
  * OUT OF SCOPE — deliberate (L7, review 2026-08-06; the settings toggle copy is
  * scoped to match): the master gate covers AUTOMATIC recording of typing
  * behavior. Data the user EXPLICITLY creates is governed by its own controls:
- * - `SwipeCalibrationActivity` traces — recorded only during a calibration
- *   session the user starts, behind its own consent flow.
- * - `NeuralPerformanceStats` — prediction latency/accuracy aggregates behind
+ * - `SwipePerformanceStats` — prediction latency/accuracy aggregates behind
  *   the separate performance-stats preference (no text content).
  * - Backup restore — importing a backup repopulates learned stores even with
  *   the master off; restoring one's own exported data is an explicit act.
+ *
+ * Corrected 2026-08-28: this list used to name `SwipeCalibrationActivity` traces as a
+ * third exception. That activity was DELETED on 2026-08-18 with the neural engine.
+ * (`ShortSwipeCalibrationActivity` still exists but is unrelated: short-swipe gesture
+ * tuning, zero `SwipeMLDataStore` references.) `strings.xml`'s
+ * `privacy_on_device_learning_desc` carried the same stale exception and was corrected
+ * with it — see the translation-debt note there.
+ *
+ * Updated 2026-09-03 (Swipe Playground): a user-started trace-collection session exists
+ * AGAIN. `SwipeMLDataStore` now has exactly TWO write paths:
+ *  - `MLDataCollector` — AUTOMATIC collection during normal typing, INSIDE the master
+ *    gate (`PrivacyManager.canCollectSwipeData` → [canCollectSwipeMl]);
+ *  - `tribixbite.cleverkeys.ml.PlaygroundTraceRecorder` — records ONLY while the Swipe
+ *    Playground (`SwipeDebugActivity`) is open, i.e. during an explicit user session on
+ *    a screen whose stated purpose is recording swipes (the successor to the deleted
+ *    calibration activity). Like the other explicit-act exceptions above it sits
+ *    OUTSIDE the master gate; the playground UI discloses that traces contain typed
+ *    content, and it never writes a row the automatic path already stored.
  */
 object LearningGate {
 
@@ -84,17 +112,44 @@ object LearningGate {
      */
     fun canUseAdaptation(onDeviceLearningEnabled: Boolean): Boolean = onDeviceLearningEnabled
 
+    /**
+     * May swipe corrections (a swipe auto-insert the user replaced or undid, and the word they
+     * wanted) be recorded, and may the recorded counts drive the "Prefer “Y” when swiping?"
+     * offer (learning-system audit 2026-09-26, Resolution)? Master gate only: the store feeds an
+     * OFFER the user must accept, not a ranking signal, so no per-feature pref sits beside it.
+     * The caller additionally requires a field that allows personalized learning and is not a
+     * password field.
+     */
+    fun canLearnSwipeCorrections(onDeviceLearningEnabled: Boolean): Boolean = onDeviceLearningEnabled
+
     /** May swipe-ML trajectory data be collected/stored? */
     fun canCollectSwipeMl(onDeviceLearningEnabled: Boolean, collectSwipeEnabled: Boolean): Boolean =
         onDeviceLearningEnabled && collectSwipeEnabled
 
     /**
-     * May previously learned context data be READ (dynamic context boost,
-     * next-word candidate generation)? Master off ⇒ the learned store is fully
+     * May previously learned context data be READ (dynamic context boost, swipe
+     * rescoring, next-word LEARNED-tier candidates — the latter via [canUseLearnedNextWord])? Master off ⇒ the learned store is fully
      * inert, not just frozen.
      */
     fun canUseLearnedContext(onDeviceLearningEnabled: Boolean, contextAwareEnabled: Boolean): Boolean =
         onDeviceLearningEnabled && contextAwareEnabled
+
+    /**
+     * May next-word read its LEARNED tier (the user's n-gram continuations, the personalization
+     * boost that re-ranks them, and the learned-vocabulary allow-list)? [canUseLearnedContext]
+     * plus the per-field incognito flag: an `IME_FLAG_NO_PERSONALIZED_LEARNING` field must not
+     * be shown suggestions derived from what the user typed elsewhere.
+     *
+     * The static (shipped) tier is deliberately NOT behind this gate — see
+     * `NextWordPredictor.decideTiers` for why neither the master gate, the context-aware pref
+     * nor the incognito flag applies to it.
+     */
+    fun canUseLearnedNextWord(
+        onDeviceLearningEnabled: Boolean,
+        contextAwareEnabled: Boolean,
+        fieldAllowsPersonalizedLearning: Boolean
+    ): Boolean =
+        canUseLearnedContext(onDeviceLearningEnabled, contextAwareEnabled) && fieldAllowsPersonalizedLearning
 
     /**
      * THE learn funnel for a committed word (production caller:
@@ -108,6 +163,12 @@ object LearningGate {
      * bigram/trigram ending at [committedWord] (M3, review 2026-08-06 — the
      * previous full-window replay re-recorded earlier pairs on every commit,
      * so a single typing inflated frequencies past the "seen ≥2×" floor).
+     *
+     * Typo hygiene (learning-system audit 2026-09-26): the production context sink applies
+     * [tribixbite.cleverkeys.LearnableWordPolicy] per n-gram, so an out-of-lexicon word
+     * reaches the context LM only once the user has committed it repeatedly (or added it to
+     * their dictionary). The personalization sink still receives every committed word: it IS
+     * the repeat tally the policy reads, and its read paths apply the same policy.
      *
      * @param recentWords rolling committed-word window, most recent last,
      *   INCLUDING [committedWord]
@@ -130,12 +191,15 @@ object LearningGate {
     ) {
         // M5: an incognito field's no-learning request outranks every user pref.
         val master = onDeviceLearningEnabled && fieldAllowsPersonalizedLearning
+        // ORDER MATTERS (typo hygiene, 2026-09-26): the vocabulary tally runs FIRST so the
+        // context sink's LearnableWordPolicy sees this commit in the word's observation
+        // count — "committed 3 times" then means the third commit learns, not the fourth.
+        if (canLearnPersonalization(master, personalizedLearningEnabled)) {
+            recordWordUsage(committedWord)
+        }
         if (canLearnContext(master, contextAwareEnabled) && recentWords.size >= 2) {
             val sequenceLength = kotlin.math.min(CONTEXT_WINDOW, recentWords.size)
             recordSequence(recentWords.takeLast(sequenceLength))
-        }
-        if (canLearnPersonalization(master, personalizedLearningEnabled)) {
-            recordWordUsage(committedWord)
         }
     }
 }

@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys.contextaware
 
 import android.content.Context
+import tribixbite.cleverkeys.LearnableWordPolicy
 
 /**
  * A learned next-word continuation with the raw statistics needed for
@@ -56,7 +57,18 @@ class ContextModel internal constructor(
     language: String
 ) {
     companion object {
-        // Boost multipliers for context probabilities
+        // Boost multipliers for context probabilities.
+        //
+        // DECLINED KNOB (2026-08-28, ledger ARC-026 — audit §3.2-3 proposed a
+        // `context_max_boost` slider over MAX_BOOST/BOOST_EXPONENT). Kept private
+        // constants on purpose:
+        //  - the 2026-08-26 next-word audit deliberately kept the user-facing surface
+        //    minimal; every extra shape knob is one more thing to explain and support;
+        //  - a boost-SHAPE control has the same per-scale footgun as the rescoring λ:
+        //    the value that helps at one context-probability scale actively hurts at
+        //    another, and the user has no instrument to tell which regime they are in.
+        // Revisit only with an offline replay that shows a per-user optimum spread wide
+        // enough to justify exposing it.
         private const val MAX_BOOST = 5.0f  // Maximum 5x boost for very likely words
         private const val MIN_BOOST = 1.0f  // No boost (neutral)
         private const val BOOST_EXPONENT = 2.0f  // Non-linear boost: boost = (1 + prob)^2
@@ -88,10 +100,16 @@ class ContextModel internal constructor(
      * this on language switch / auto-detection so learning and lookups stay
      * language-isolated.
      */
+    private var languageEpoch = 0L
+
     @Volatile
     var language: String = BigramStore.normalizeLanguage(language)
         set(value) {
-            field = BigramStore.normalizeLanguage(value)
+            withLearningLocks {
+                val normalized = BigramStore.normalizeLanguage(value)
+                if (field != normalized) languageEpoch++
+                field = normalized
+            }
         }
 
     /**
@@ -145,16 +163,76 @@ class ContextModel internal constructor(
      * [recordSequence] remains for bulk paths (import replay, tests) where the
      * whole sequence is genuinely new.
      *
+     * TYPO HYGIENE (learning-system audit 2026-09-26): an n-gram is recorded only when
+     * EVERY word in it passes [isLearnable] (production: `LearnableWordPolicy.isLearnable`
+     * — in the lexicon, in the user dictionary, or committed repeatedly). A typo therefore
+     * never enters either store, as the context word or as the continuation, while the
+     * n-grams around it that ARE clean still learn (a typo in trigram position 1 blocks
+     * only the trigram, not the bigram after it).
+     *
      * @param words rolling committed-word window, most recent last (only the
      *   trailing 3 words are consulted)
+     * @param isLearnable per-word write gate; the default admits everything (bulk/test paths)
      */
-    fun recordCommit(words: List<String>) {
+    fun recordCommit(words: List<String>, isLearnable: (String) -> Boolean = { true }) {
+        recordCommitWithReceipt(words, isLearnable)
+    }
+
+    internal class CommitReceipt internal constructor(
+        internal val owner: ContextModel,
+        internal val languageEpoch: Long,
+        internal val bigramVersion: Long,
+        internal val trigramVersion: Long?,
+        internal val bigram: BigramStore.IncrementReceipt?,
+        internal val trigram: TrigramStore.IncrementReceipt?
+    ) {
+        internal var consumed = false
+    }
+
+    /** Fixed cross-store lock order: bigram, trigram, then (at the predictor) vocabulary. */
+    internal fun <T> withLearningLocks(action: () -> T): T = synchronized(bigramStore) {
+        val trigrams = trigramStore
+        if (trigrams == null) action() else synchronized(trigrams, action)
+    }
+
+    internal fun recordCommitWithReceipt(
+        words: List<String>, isLearnable: (String) -> Boolean = { true }
+    ): CommitReceipt = withLearningLocks {
+        var bigram: BigramStore.IncrementReceipt? = null
+        var trigram: TrigramStore.IncrementReceipt? = null
         val n = words.size
-        if (n < 2) return
-        bigramStore.recordBigram(language, words[n - 2], words[n - 1])
-        if (trigramStore != null && n >= 3) {
-            trigramStore.recordTrigram(language, words[n - 3], words[n - 2], words[n - 1])
+        if (n >= 2 && isLearnable(words[n - 1]) && isLearnable(words[n - 2])) {
+            bigram = bigramStore.recordBigramWithReceipt(language, words[n - 2], words[n - 1])
+            if (n >= 3 && isLearnable(words[n - 3])) {
+                trigram = trigramStore?.recordTrigramWithReceipt(
+                    language, words[n - 3], words[n - 2], words[n - 1]
+                )
+            }
         }
+        CommitReceipt(this, languageEpoch, bigramStore.receiptVersion(), trigramStore?.receiptVersion(), bigram, trigram)
+    }
+
+    internal fun isReceiptCurrent(receipt: CommitReceipt): Boolean = withLearningLocks {
+        receipt.owner === this && !receipt.consumed && receipt.languageEpoch == languageEpoch &&
+            receipt.bigramVersion == bigramStore.receiptVersion() &&
+            receipt.trigramVersion == trigramStore?.receiptVersion() &&
+            (receipt.bigram?.let(bigramStore::isReceiptCurrent) ?: true) &&
+            (receipt.trigram?.let { trigramStore?.isReceiptCurrent(it) == true } ?: true)
+    }
+
+    /**
+     * No learnability re-evaluation: reverse only the increments whose sinks issued receipts.
+     *
+     * TODO(audit A7, pre-existing): a commit that pushed another continuation out of its prefix's
+     * budget ([ContinuationBudget]) is reversed without bringing that entry back; the rollback
+     * restores the counts it wrote, not what the budget evicted to make room for them.
+     */
+    internal fun rollbackReceipt(receipt: CommitReceipt): Boolean = withLearningLocks {
+        if (!isReceiptCurrent(receipt)) return@withLearningLocks false
+        receipt.consumed = true
+        val bigramUndone = receipt.bigram?.let(bigramStore::rollbackReceipt) ?: true
+        val trigramUndone = receipt.trigram?.let { trigramStore?.rollbackReceipt(it) == true } ?: true
+        bigramUndone && trigramUndone
     }
 
     /**
@@ -164,16 +242,85 @@ class ContextModel internal constructor(
      * recorded are un-recorded. Unknown n-grams no-op (safe when the original
      * record was gate-suppressed).
      *
+     * Takes the SAME [isLearnable] predicate as [recordCommit] so that an n-gram the
+     * write gate skipped is not decremented here — otherwise undoing a typo would eat one
+     * legitimate observation of an identical pair learned earlier.
+     *
      * @param words rolling committed-word window, most recent (the rejected
      *   word) last — only the trailing 3 words are consulted
+     * @param isLearnable the per-word write gate [recordCommit] was given
+     * @param storeLanguage the language store the commit wrote to; null for the active one. A
+     *   detected next-word switch can move [language] between the record and its rollback
      */
-    fun rollbackCommit(words: List<String>) {
+    fun rollbackCommit(
+        words: List<String>,
+        isLearnable: (String) -> Boolean = { true },
+        storeLanguage: String? = null
+    ) {
         val n = words.size
         if (n < 2) return
-        bigramStore.unrecordBigram(language, words[n - 2], words[n - 1])
-        if (trigramStore != null && n >= 3) {
-            trigramStore.unrecordTrigram(language, words[n - 3], words[n - 2], words[n - 1])
+        val last = words[n - 1]
+        val prev = words[n - 2]
+        if (!isLearnable(last) || !isLearnable(prev)) return
+        val lang = storeLanguage?.let(BigramStore::normalizeLanguage) ?: language
+        bigramStore.unrecordBigram(lang, prev, last)
+        if (trigramStore != null && n >= 3 && isLearnable(words[n - 3])) {
+            trigramStore.unrecordTrigram(lang, words[n - 3], prev, last)
         }
+    }
+
+    /**
+     * TYPO-HYGIENE PURGE (learning-system audit 2026-09-26): delete learned bigrams and
+     * trigrams of [language] that contain a word failing [isLearnable] AND were observed at
+     * most `LearnableWordPolicy.PURGE_MAX_FREQUENCY` times — typos learned before the write
+     * gate existed (or that slipped in while the lexicon was still loading) go, while a
+     * frequently typed phrase survives even if one of its words is not in any dictionary.
+     *
+     * Scheduling is migration-style: the store keeps a per-language stamp of the last run.
+     * No stamp (every install upgrading into this code) ⇒ the purge runs at the first
+     * opportunity — the one-time cleanup; afterwards it re-runs once
+     * `LearnableWordPolicy.PURGE_INTERVAL_MS` has elapsed. The caller runs this OFF the main
+     * thread (it may load the language's tables) and only when the master learning gate and
+     * the context-aware gate are on — with learning off the stores are inert, neither read
+     * nor rewritten.
+     *
+     * @param language the language whose lexicon [isLearnable] reflects — passed explicitly
+     *   rather than read from [language] so a concurrent language switch cannot pair one
+     *   language's lexicon with another language's store
+     * @param force run even if not due (tests / an explicit maintenance request)
+     * @return entries removed across both stores, or null when the purge was not due
+     */
+    /**
+     * Is [purgeUnlearnable] due for [language]? A cheap stamp read, so a caller can skip
+     * building the purge's lexicon snapshot on the (weekly-idle) common path.
+     */
+    fun isTypoPurgeDue(language: String, nowMs: Long = System.currentTimeMillis()): Boolean =
+        LearnableWordPolicy.isPurgeDue(bigramStore.getTypoPurgeStamp(BigramStore.normalizeLanguage(language)), nowMs)
+
+    fun purgeUnlearnable(
+        language: String,
+        isLearnable: (String) -> Boolean,
+        nowMs: Long = System.currentTimeMillis(),
+        force: Boolean = false
+    ): Int? {
+        val lang = BigramStore.normalizeLanguage(language)
+        if (!force && !LearnableWordPolicy.isPurgeDue(bigramStore.getTypoPurgeStamp(lang), nowMs)) {
+            return null
+        }
+        // Memoize: the same few thousand words recur across tens of thousands of entries.
+        val memo = HashMap<String, Boolean>()
+        val learnable: (String) -> Boolean = { w -> memo.getOrPut(w) { isLearnable(w) } }
+
+        var removed = bigramStore.purgeEntries(lang) {
+            LearnableWordPolicy.shouldPurge(it.frequency, listOf(it.word1, it.word2), learnable)
+        }
+        if (trigramStore != null) {
+            removed += trigramStore.purgeEntries(lang) {
+                LearnableWordPolicy.shouldPurge(it.frequency, listOf(it.word1, it.word2, it.word3), learnable)
+            }
+        }
+        bigramStore.setTypoPurgeStamp(lang, nowMs)
+        return removed
     }
 
     /**
@@ -228,6 +375,76 @@ class ContextModel internal constructor(
 
         return MIN_BOOST  // No context match
     }
+
+    /**
+     * The learned evidence for [candidateWord], or null when there is none the stores are
+     * confident about — the swipe-rescoring counterpart to [getContextBoost].
+     *
+     * Returns the full [ContextContinuation] rather than just a boost because a rank-1 promotion
+     * must clear the stricter `NextWordPredictor` floors, which are expressed in frequency AND
+     * probability. A collapsed multiplier cannot reconstruct either.
+     *
+     * **Policy is identical to [getContextBoost] by construction** — trigram preferred when two
+     * words of context exist, bigram backoff otherwise, both gated on the stores' own confidence
+     * floors. The two must not drift: if this one used a different backoff, the boost that decides
+     * the SORT and the counts that decide the PROMOTION would describe different n-grams.
+     *
+     * **Non-loading.** Every ordinary store accessor builds a language's table from persisted
+     * storage on a miss. This path runs on the main thread during a swipe, where that blob load
+     * is the documented cause of first-swipe jank, so both store lookups are the non-loading
+     * variants and this returns null rather than blocking. A swipe taken before the store warms
+     * is simply not rescored; the next-word append path warms it on the executor moments later.
+     */
+    fun getContextEvidence(
+        candidateWord: String,
+        previousWords: List<String>,
+    ): ContextContinuation? {
+        if (previousWords.isEmpty() || candidateWord.isEmpty()) return null
+
+        if (trigramStore != null && previousWords.size >= TRIGRAM_WINDOW) {
+            val w1 = previousWords[previousWords.size - 2]
+            val w2 = previousWords.last()
+            val entry = trigramStore.getConfidentEntry(language, w1, w2, candidateWord)
+            if (entry != null && entry.probability >= MIN_TRIGRAM_PROB) {
+                return ContextContinuation(
+                    word = candidateWord,
+                    frequency = entry.frequency,
+                    probability = entry.probability,
+                    fromTrigram = true,
+                )
+            }
+        }
+
+        val entry = bigramStore.getConfidentEntry(language, previousWords.last(), candidateWord)
+            ?: return null
+        if (entry.probability < MIN_BIGRAM_PROB) return null
+        return ContextContinuation(
+            word = candidateWord,
+            frequency = entry.frequency,
+            probability = entry.probability,
+            fromTrigram = false,
+        )
+    }
+
+    /**
+     * The boost [getContextBoost] would return for an already-looked-up [continuation].
+     *
+     * Exists so callers that need the raw counts AND the multiplier do not re-derive `(1 + p)^2`
+     * themselves. The formula, its exponent and its clamp live in exactly one place; a second
+     * copy would drift the moment any of the three changed.
+     */
+    fun boostFor(continuation: ContextContinuation): Float =
+        calculateBoost(continuation.probability)
+
+    /**
+     * True when BOTH stores already hold this model's language in RAM.
+     *
+     * The caller's fast path: if this is false, skip rescoring entirely rather than have
+     * [getContextEvidence] return null for every candidate one lookup at a time.
+     */
+    fun isLoadedInMemory(): Boolean =
+        bigramStore.isLanguageLoaded(language) &&
+            (trigramStore?.isLanguageLoaded(language) ?: true)
 
     /**
      * Get top N predictions given context words.
@@ -378,9 +595,11 @@ class ContextModel internal constructor(
      * Export the active language's context data as JSON.
      */
     fun exportToJson(): String {
-        // NOTE: the backup payload format carries bigrams only
-        // (`learned_bigrams_by_language`); trigrams re-learn quickly from typing
-        // and are deliberately excluded to keep the format stable.
+        // NOTE: THIS method returns bigrams only — it is the per-language analysis/debug
+        // export, not the backup payload. The BACKUP path does carry both n-gram orders
+        // since ARC-022: `BackupRestoreManager.buildDictionariesJson` writes
+        // `learned_bigrams_by_language` AND `learned_trigrams_by_language`, reading each
+        // store directly rather than going through here.
         return bigramStore.exportToJson(language)
     }
 

@@ -1,6 +1,5 @@
 package tribixbite.cleverkeys
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -27,14 +26,14 @@ import java.io.IOException
  *   adb shell am broadcast -a tribixbite.cleverkeys.SET_DEBUG_MODE --ez debug_enabled true
  *
  * Responsibilities:
- * - Initialize log writer for file-based logging
+ * - File-based logging (the writer opens on first use)
  * - Register/unregister broadcast receiver for debug mode control
  * - Send debug messages to SwipeDebugActivity
- * - Propagate debug mode changes to components (SuggestionHandler, NeuralLayoutHelper)
+ * - Propagate debug mode changes to components (SuggestionHandler, via DebugModePropagator)
  *
  * NOT included (remains in CleverKeysService):
  * - Lifecycle management (onCreate/onDestroy calls)
- * - Component reference management (SuggestionHandler, NeuralLayoutHelper)
+ * - Component reference management (SuggestionHandler)
  * - Actual component initialization
  *
  * This utility is extracted from CleverKeysService.java for better code organization
@@ -47,10 +46,31 @@ class DebugLoggingManager(
     private val packageName: String
 ) {
     companion object {
+        /** Debug log lines leave the IME only while [editorPackage] is CleverKeys itself ([ownPackage]). */
+        @JvmStatic
+        fun forwardsLogsFor(editorPackage: String?, ownPackage: String): Boolean = editorPackage == ownPackage
+
         private const val DEBUG_MODE_ACTION = "tribixbite.cleverkeys.SET_DEBUG_MODE"
         private const val EXTRA_DEBUG_ENABLED = "debug_enabled"
         private const val LOG_FILE_NAME = "swipe_log.txt"
         private const val TAG = "DebugLoggingManager"
+
+        /**
+         * I-8 (comprehensive audit 2026-09-06): signature-protected permission gating the
+         * SET_DEBUG_MODE receiver on API 24-25, where RECEIVER_NOT_EXPORTED is unavailable.
+         * Declared in AndroidManifest.xml with `protectionLevel="signature"` and requested
+         * via `<uses-permission>`, so only apps signed with this app's certificate (i.e.
+         * this app itself) can deliver the broadcast. Without it, ANY installed app could
+         * flip debug mode on those API levels — silently enabling the playground
+         * recording path (I-1) with every consent toggle off.
+         *
+         * The name is `<applicationId>.permission.SET_DEBUG_MODE`, matching the manifest's
+         * `${applicationId}` placeholder: `tribixbite.cleverkeys.permission.SET_DEBUG_MODE`
+         * in release (unchanged since v1.5.0) and `tribixbite.cleverkeys.debug.…` in debug,
+         * so the two differently signed packages never define the same permission and can
+         * be installed side by side.
+         */
+        const val PERMISSION_SET_DEBUG_MODE = BuildConfig.APPLICATION_ID + ".permission.SET_DEBUG_MODE"
     }
 
     /**
@@ -75,24 +95,15 @@ class DebugLoggingManager(
     private val debugModeListeners = mutableListOf<DebugModeListener>()
 
     /**
-     * Initialize log writer for swipe analysis.
-     *
-     * Creates/opens the log file and writes a startup message.
-     * If initialization fails, file logging will be silently disabled.
-     *
-     * @return True if log writer was initialized successfully, false otherwise
+     * The swipe-analysis log writer, opened on first use (review 2026-11-14, low): the service used
+     * to open it and append a "Started" line on every create, for a sink nothing wrote to, so the
+     * file only ever grew and an fd was held for the service's lifetime. Null when it cannot open
+     * (file logging is then silently off).
      */
-    fun initializeLogWriter(): Boolean {
-        try {
-            logWriter = BufferedWriter(FileWriter(logFilePath, true))
-            logWriter?.write("\n=== CleverKeysService Started: ${java.util.Date()} ===\n")
-            logWriter?.flush()
-            return true
-        } catch (e: IOException) {
-            // Silently fail if log file can't be created
-            logWriter = null
-            return false
-        }
+    private fun openLogWriter(): BufferedWriter? = logWriter ?: try {
+        BufferedWriter(FileWriter(logFilePath, true)).also { logWriter = it }
+    } catch (e: IOException) {
+        null
     }
 
     /**
@@ -103,14 +114,13 @@ class DebugLoggingManager(
      *
      * @param context Application context for receiver registration
      */
-    // Context.RECEIVER_NOT_EXPORTED is a compile-time-inlined int constant (public API 33).
-    // The flag value (0x4) is honored by registerReceiver from API 26 onward, which is why
-    // it's used inside the SDK_INT >= O guard here; on API 21-25 the 3-arg form is used.
-    @SuppressLint("InlinedApi")
+    // App-private on every API level through PrivateReceivers: the not-exported flag is
+    // honoured only from API 33, so below it the signature permission is the I-8 protection
+    // (review 2026-11-14 M3 — the old O guard left API 26-32 exported).
     fun registerDebugModeReceiver(context: Context) {
         if (debugModeReceiver != null) return // Already registered
 
-        debugModeReceiver = object : BroadcastReceiver() {
+        val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (DEBUG_MODE_ACTION == intent.action) {
                     val newDebugMode = intent.getBooleanExtra(EXTRA_DEBUG_ENABLED, false)
@@ -119,16 +129,14 @@ class DebugLoggingManager(
             }
         }
 
+        debugModeReceiver = receiver
         val filter = IntentFilter(DEBUG_MODE_ACTION)
-        // RECEIVER_NOT_EXPORTED (and the 4-arg registerReceiver) require API 26. On API
-        // 21-25 use the 3-arg form: an app-internal broadcast with no exported components
-        // is not reachable by other apps pre-26, so the security posture is unchanged.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.registerReceiver(debugModeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            context.registerReceiver(debugModeReceiver, filter)
-        }
+        // A dynamic receiver without protection receives matching implicit broadcasts from ANY
+        // installed app ("exported=false protects only manifest components" — I-8). Below API
+        // 33 delivery then requires the SENDER to hold [PERMISSION_SET_DEBUG_MODE], which only
+        // same-signature apps can, so the `adb shell am broadcast` toggle works there only via
+        // the in-app playground, mirroring the NOT_EXPORTED posture on 33+.
+        PrivateReceivers.register(context, receiver, filter)
     }
 
     /**
@@ -193,6 +201,12 @@ class DebugLoggingManager(
      */
     fun sendDebugLog(message: String) {
         if (!debugMode) return
+        // Only while CleverKeys' own field (the debug playground) is being edited: in split-screen
+        // the debug screen stays started while the user types in ANOTHER app, and cursor-sync
+        // lines carry the text around the cursor (review 2026-11-14 M4).
+        val editorPackage = (context as? android.inputmethodservice.InputMethodService)
+            ?.currentInputEditorInfo?.packageName
+        if (!forwardsLogsFor(editorPackage, packageName)) return
 
         try {
             val intent = Intent(SwipeDebugActivity.ACTION_DEBUG_LOG)
@@ -208,14 +222,15 @@ class DebugLoggingManager(
      * Write message to log file.
      *
      * For persistent logging of swipe analysis data.
-     * If log writer is not initialized, this is a no-op.
+     * Opens the log on first use; a no-op when it cannot be opened.
      *
      * @param message Message to write to log file
      */
     fun writeToLogFile(message: String) {
+        val writer = openLogWriter() ?: return
         try {
-            logWriter?.write(message)
-            logWriter?.flush()
+            writer.write(message)
+            writer.flush()
         } catch (e: IOException) {
             // Silently fail if logging fails
         }

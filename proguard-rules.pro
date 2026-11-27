@@ -1,11 +1,28 @@
-# CleverKeys ProGuard Rules
-# NOTE: R8 in AGP 8.x is deterministic by default. No special flags needed.
+# CleverKeys ProGuard Rules — LIVE as of 2026-08-29 (ARC-008).
 #
-# WARNING (2026-07-20 R8 audit): shrinkResources must stay FALSE unless a
-# res/raw keep.xml is added — R.raw.numeric / R.raw.pin / R.raw.version_info
-# are loaded via resources.getIdentifier() and look unused to the shrinker.
+# These rules are consumed by the RELEASE build only (`minifyEnabled true` +
+# `shrinkResources true`, build.gradle release block). Debug stays unminified so
+# the ew-cli instrumented suite keeps testing un-obfuscated code.
+#
+# R8 in AGP 8.x is deterministic by default; determinism was re-verified on
+# 2026-08-29 by hashing classes*.dex across two clean `assembleRelease` runs.
+#
+# CORRECTION (supersedes the 2026-07-20 note that blocked shrinkResources):
+# the claim that R.raw.numeric / R.raw.pin / R.raw.version_info are reached via
+# `resources.getIdentifier()` is FALSE. The only `getIdentifier` calls in
+# production are Keyboard2View.kt:244/:263 and they resolve *framework*
+# (`"android"` package) identifiers — `config_showNavigationBar`,
+# `navigation_bar_height` — which the app resource shrinker never touches.
+# Every app raw resource is reached by a real `R.raw.*` constant
+# (LayoutManager.kt:206/:209, KeyboardReceiver.kt:198, Emoji.kt:27,
+# SettingsInfoCards.kt:231, LayoutsPreference.kt:143) or by an `@raw/…` entry in
+# the generated `res/values/layouts.xml` `layout_ids` integer-array, so no
+# keep.xml is required. Retention is asserted empirically after each release
+# build — see the ARC-008 entry in memory/HANDOFF.md.
 
-# Theory #3: Ensure InputMethodService subclasses aren't stripped
+# =============================================================================
+# Android entry points
+# =============================================================================
 
 # Keep all InputMethodService implementations
 -keep class * extends android.inputmethodservice.InputMethodService {
@@ -13,39 +30,32 @@
     protected *;
 }
 
-# Keep our specific services (FIXED: was tribixbite.keyboard2)
+# Keep our specific services (FIXED: was tribixbite.keyboard2).
+# LOAD-BEARING, not belt-and-braces: CleverKeysService.kt:1059 passes
+# `javaClass.name` into IMEStatusHelper.checkAndPromptDefaultIME, which compares
+# it against the InputMethodManager's enabled-IME list. That list carries the
+# manifest name, so an obfuscated class name would silently break the
+# "set CleverKeys as your default keyboard" prompt.
 -keep class tribixbite.cleverkeys.CleverKeysService { *; }
 
-# Keep all CleverKeys ONNX/neural classes
+# Custom Views inflated by name from res/layout/*.xml. aapt2 auto-generates
+# constructor keeps for these, but they are the IME's own panes — pin them so a
+# future aapt2/AGP change cannot quietly drop the inflation constructors.
+-keep class tribixbite.cleverkeys.ClipboardHistoryView { *; }
+-keep class tribixbite.cleverkeys.EmojiGridView { *; }
+-keep class tribixbite.cleverkeys.EmojiGroupButtonsBar { *; }
+-keep class tribixbite.cleverkeys.gif.GifGroupButtonsBar { *; }
+
+# Keep the ONNX session loader (onnx/ModelLoader) — the CTC encoder builds its
+# OrtSession through it. The rest of the onnx package was deleted with the transformer
+# engine on 2026-08-18.
 -keep class tribixbite.cleverkeys.onnx.** { *; }
-# CRITICAL: Keep inner classes in onnx package (PredictionPostProcessor.Result,
-# PredictionPostProcessor.Candidate, BeamSearchEngine.BeamState, etc.)
--keep class tribixbite.cleverkeys.onnx.**$** { *; }
 -dontwarn tribixbite.cleverkeys.onnx.**
-
-# Keep all neural prediction related classes
--keep class tribixbite.cleverkeys.SwipeTrajectoryProcessor { *; }
--keep class tribixbite.cleverkeys.SwipeTrajectoryProcessor$** { *; }
--keep class tribixbite.cleverkeys.SwipePredictionCandidate { *; }
--keep class tribixbite.cleverkeys.Vocabulary { *; }
--keep class tribixbite.cleverkeys.CharacterTokenizer { *; }
-
-# CRITICAL: Keep beam search data models - required for prediction pipeline
--keep class tribixbite.cleverkeys.BeamSearchState { *; }
--keep class tribixbite.cleverkeys.IndexValue { *; }
--keep class tribixbite.cleverkeys.BeamSearchCandidate { *; }
-
-# CRITICAL: Keep vocabulary types - prediction results use these
--keep class tribixbite.cleverkeys.WordInfo { *; }
--keep class tribixbite.cleverkeys.CandidateWord { *; }
--keep class tribixbite.cleverkeys.FilteredPrediction { *; }
--keep class tribixbite.cleverkeys.SwipeStats { *; }
--keep class tribixbite.cleverkeys.VocabularyStats { *; }
 
 # CRITICAL: Keep gesture recognizer types
 -keep class tribixbite.cleverkeys.SwipeResult { *; }
 
-# CRITICAL: Keep PredictionResult - THE main return type for neural predictions
+# CRITICAL: Keep PredictionResult - THE main return type for swipe predictions
 -keep class tribixbite.cleverkeys.PredictionResult { *; }
 
 # Keep dictionary loading classes
@@ -65,26 +75,10 @@
 -keep class tribixbite.cleverkeys.Config { *; }
 -keep class tribixbite.cleverkeys.Config$** { *; }
 
-# Keep neural engine and prediction coordinator
--keep class tribixbite.cleverkeys.NeuralSwipeTypingEngine { *; }
--keep class tribixbite.cleverkeys.NeuralSwipeTypingEngine$** { *; }
--keep class tribixbite.cleverkeys.AsyncPredictionHandler { *; }
--keep class tribixbite.cleverkeys.AsyncPredictionHandler$** { *; }
+# Keep the prediction coordinator and the tap-typing predictor
 -keep class tribixbite.cleverkeys.PredictionCoordinator { *; }
 -keep class tribixbite.cleverkeys.WordPredictor { *; }
 -keep class tribixbite.cleverkeys.WordPredictor$** { *; }
-
-# Keep coordinate normalizer and its data classes
--keep class tribixbite.cleverkeys.CoordinateNormalizer { *; }
--keep class tribixbite.cleverkeys.CoordinateNormalizer$** { *; }
-
-# Keep vocabulary classes
--keep class tribixbite.cleverkeys.NeuralVocabulary { *; }
--keep class tribixbite.cleverkeys.OptimizedVocabulary { *; }
--keep class tribixbite.cleverkeys.VocabularyTrie { *; }
--keep class tribixbite.cleverkeys.VocabularyTrie$** { *; }
--keep class tribixbite.cleverkeys.VocabularyCache { *; }
--keep class tribixbite.cleverkeys.VocabularyUtils { *; }
 
 # Keep contraction manager
 -keep class tribixbite.cleverkeys.ContractionManager { *; }
@@ -93,18 +87,12 @@
 -keep class tribixbite.cleverkeys.ProbabilisticKeyDetector { *; }
 
 # Keep swipe processing classes
--keep class tribixbite.cleverkeys.SwipeResampler { *; }
--keep class tribixbite.cleverkeys.SwipeResampler$** { *; }
--keep class tribixbite.cleverkeys.TrajectoryFeatureCalculator { *; }
--keep class tribixbite.cleverkeys.TrajectoryFeatureCalculator$** { *; }
--keep class tribixbite.cleverkeys.NeuralLayoutBridge { *; }
--keep class tribixbite.cleverkeys.NeuralLayoutHelper { *; }
+# (SwipeResampler deleted before 2026-08-29 — dead rule removed, ARC-008)
+# KeyboardDimensionsHelper keep removed 2026-10-28: the class was deleted (no production
+# caller, todo 13c; pinned by DeadPlumbingDriftTest).
 
-# CRITICAL: Keep KeyboardGrid - used for nearest key detection during swipe
--keep class tribixbite.cleverkeys.KeyboardGrid { *; }
-
-# CRITICAL: Keep TrajectoryObjectPool - memory pooling for trajectory processing
--keep class tribixbite.cleverkeys.TrajectoryObjectPool { *; }
+# KeyboardGrid keep removed 2026-09-07: zero-caller neural-era orphan deleted;
+# its "nearest key detection" claim describes ProbabilisticKeyDetector, not this class.
 
 # Keep ML data classes and store
 -keep class tribixbite.cleverkeys.ml.** { *; }
@@ -114,10 +102,9 @@
 # Keep gesture recognizer classes
 # (SwipeGestureRecognizer/ContinuousSwipeGestureRecognizer deleted in the
 #  2026-07-18 dead-code purge — rules removed)
+# (SwipeDetector deleted before 2026-08-29 — dead rule removed, ARC-008)
 -keep class tribixbite.cleverkeys.EnhancedSwipeGestureRecognizer { *; }
 -keep class tribixbite.cleverkeys.ImprovedSwipeGestureRecognizer { *; }
--keep class tribixbite.cleverkeys.SwipeDetector { *; }
--keep class tribixbite.cleverkeys.SwipeDetector$** { *; }
 
 # Keep Pointers class and nested classes (critical for touch handling)
 -keep class tribixbite.cleverkeys.Pointers { *; }
@@ -139,15 +126,20 @@
 -keep class tribixbite.cleverkeys.KeyValue$Macro { *; }
 -keep class tribixbite.cleverkeys.KeyValue$Companion { *; }
 
-# Keep SwipeInput class for prediction input handling
--keep class tribixbite.cleverkeys.SwipeInput { *; }
+# B-2 (2026-09-06 audit): the SwipeInput keep that stood here ("prediction input
+# handling") described the ADR-011-deleted neural pipeline; the class had zero production
+# call sites and was deleted with SwipePruner. Same class of stale rule as the five
+# ARC-008 removed (SwipeResampler, SwipeDetector, onnx.SessionConfigurator, root
+# SwipeDirection/ActionType). DeadPlumbingDriftTest pins that it stays gone.
 
 # Keep KeyboardData and Key class for swipe detection
 -keep class tribixbite.cleverkeys.KeyboardData { *; }
 -keep class tribixbite.cleverkeys.KeyboardData$Key { *; }
 
-# Keep Keyboard2View fields for reflection access by NeuralLayoutHelper
-# NeuralLayoutHelper.extractKeyPositionsFromLayout() uses reflection to access _keyboard field
+# Keep Keyboard2View wholesale. The reflection consumer that motivated this
+# (the layout helper's reflection into the private _keyboard field) was deleted with the
+# transformer engine on 2026-08-18; the keep is retained because the view
+# is the IME's inflated root and is referenced from XML.
 -keep class tribixbite.cleverkeys.Keyboard2View { *; }
 -keepclassmembers class tribixbite.cleverkeys.Keyboard2View {
     private ** _keyboard;
@@ -155,6 +147,19 @@
     <fields>;
 }
 -keepnames class tribixbite.cleverkeys.Keyboard2View { *; }
+
+# -----------------------------------------------------------------------------
+# CONSERVATIVE BLANKET KEEPS — deliberately retained for the FIRST minified
+# release (ARC-008, 2026-08-29), not because they are required.
+#
+# androidx.lifecycle and androidx.savedstate both ship their own correct
+# consumer proguard.txt inside their AARs (verified 2026-08-29), so these
+# `**{*;}` keeps are redundant; androidx.compose.** is the single largest
+# retained blob in the DEX. Narrowing them is the remaining shrink headroom,
+# but each one widens what the one-maintainer soak has to cover, so it is
+# deferred to a follow-up with its own soak rather than folded into the
+# enable-R8 change. See memory/HANDOFF.md ARC-008.
+# -----------------------------------------------------------------------------
 
 # Keep AndroidX Lifecycle components
 -keep class androidx.lifecycle.** { *; }
@@ -180,7 +185,19 @@
 -keep class kotlinx.coroutines.internal.MainDispatcherFactory { *; }
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
-# Force deterministic ServiceLoader behavior
+# Force deterministic ServiceLoader behavior.
+#
+# ARC-062: this rule is why `Dispatchers.Main` in a RELEASE build resolves through
+# `java.util.ServiceLoader` reading META-INF/services/...MainDispatcherFactory out of the
+# APK — with R8 on, the flag folds to false and the FastServiceLoader (Class.forName) path
+# is gone from the shipped DEX entirely (baksmali-verified). Two consequences, both of
+# which look fine at compile time and fail only at runtime, only in release:
+#   - the `-keep` / `-keepnames` above must stay (they keep
+#     kotlinx.coroutines.android.AndroidDispatcherFactory's NAME, which is the string
+#     inside that service file);
+#   - build.gradle must not exclude META-INF/services/kotlinx.coroutines.** from packaging
+#     (see the comment at that spot).
+# Deleting THIS rule is the safe direction: it restores the Class.forName path.
 -assumenosideeffects class kotlinx.coroutines.internal.MainDispatcherLoader {
     boolean FAST_SERVICE_LOADER_ENABLED return false;
 }
@@ -193,19 +210,10 @@
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
 
-# Keep Gson for tokenizer JSON parsing (CRITICAL for neural predictions)
-# Without these rules, tokenizer_config.json parsing fails silently in release builds
+# Keep Gson (CRITICAL: custom words, langpack manifests, clipboard tags and the
+# settings backup format all round-trip through it; R8 field renaming corrupts them)
 -keep class com.google.gson.** { *; }
 -dontwarn com.google.gson.**
-
-# Keep SwipeTokenizer inner classes used for Gson deserialization
--keep class tribixbite.cleverkeys.SwipeTokenizer { *; }
--keep class tribixbite.cleverkeys.SwipeTokenizer$TokenizerConfig { *; }
--keep class tribixbite.cleverkeys.SwipeTokenizer$Companion { *; }
--keepclassmembers class tribixbite.cleverkeys.SwipeTokenizer$TokenizerConfig {
-    <fields>;
-    <init>(...);
-}
 
 # Keep all native methods (JNI)
 -keepclasseswithmembernames class * {
@@ -235,10 +243,6 @@
 -keep class tribixbite.cleverkeys.BackupRestoreManager { *; }
 -keep class tribixbite.cleverkeys.BackupRestoreManager$** { *; }
 
-# Keep personalization data classes
--keep class tribixbite.cleverkeys.PersonalizationManager { *; }
--keep class tribixbite.cleverkeys.PersonalizationManager$** { *; }
-
 # CRITICAL: UserVocabulary Gson-deserializes List<UserWordUsage> (typed TypeToken);
 # without this keep, R8 field renaming silently corrupts vocabulary load/import.
 -keep class tribixbite.cleverkeys.personalization.** { *; }
@@ -254,18 +258,15 @@
 -keep class tribixbite.cleverkeys.IMEStatusHelper { *; }
 -keep class tribixbite.cleverkeys.WindowLayoutUtils { *; }
 
-# Keep model metadata and version manager
--keep class tribixbite.cleverkeys.NeuralModelMetadata { *; }
--keep class tribixbite.cleverkeys.NeuralModelMetadata$** { *; }
--keep class tribixbite.cleverkeys.ModelVersionManager { *; }
--keep class tribixbite.cleverkeys.ModelVersionManager$** { *; }
-
 # Keep LauncherActivity inner classes (animation data classes)
 -keep class tribixbite.cleverkeys.LauncherActivity$** { *; }
 
-# CRITICAL: Keep enums used in swipe detection
--keep enum tribixbite.cleverkeys.SwipeDirection { *; }
--keep enum tribixbite.cleverkeys.ActionType { *; }
+# CRITICAL: Keep enums used in swipe detection.
+# SwipeDirection and ActionType were listed here under the ROOT package and
+# matched nothing — both actually live in `tribixbite.cleverkeys.customization`
+# (customization/SwipeDirection.kt:7, customization/ActionType.kt:6) and are
+# already covered by the `customization.**` keep further down. Dead rules
+# removed 2026-08-29 (ARC-008).
 -keep enum tribixbite.cleverkeys.PredictionSource { *; }
 -keep enum tribixbite.cleverkeys.NumberLayout { *; }
 
@@ -277,20 +278,29 @@
 -keep class tribixbite.cleverkeys.ComposeKeyData { *; }
 
 # ========== JNI/ONNX SPECIFIC RULES ==========
+#
+# The onnxruntime-android 1.20.0 AAR ships NO consumer proguard.txt (verified
+# 2026-08-29 by listing the AAR: only jni/*/lib*.so + R.txt). The
+# `-keep class ai.onnxruntime.** { *; }` above is therefore the ONLY thing
+# standing between R8 and libonnxruntime4j_jni.so's FindClass/GetFieldID
+# lookups. Do not narrow it without re-running the soak.
+#
+# The three rules that used to live here were all redundant or dead and were
+# removed 2026-08-29 (ARC-008):
+#   - a verbatim duplicate of the `native <methods>` keep above;
+#   - `-keepnames`/`-keepclassmembers` on `onnx.**`, subsumed by the
+#     `-keep class tribixbite.cleverkeys.onnx.** { *; }` near the top;
+#   - `onnx.SessionConfigurator`, a class deleted with the transformer engine
+#     on 2026-08-18 (the package holds only ModelLoader.kt today).
 
-# Prevent R8 from breaking JNI method links with ONNX Runtime
--keepclassmembers class * {
-    native <methods>;
-}
-
-# Keep all classes that interact with ONNX tensors (prevent JNI obfuscation)
--keepnames class tribixbite.cleverkeys.onnx.**
--keepclassmembers class tribixbite.cleverkeys.onnx.** {
-    *;
-}
-
-# Keep ONNX session configurator
--keep class tribixbite.cleverkeys.onnx.SessionConfigurator { *; }
+# =============================================================================
+# Audit artifacts — regenerated on every release build, all under build/ so
+# nothing lands in the repo. `full-r8-config.txt` is the MERGED configuration
+# (our rules + the AGP default file + every AAR's consumer rules + aapt2's
+# generated manifest/layout keeps); AGP additionally writes usage.txt (what was
+# stripped), seeds.txt (what matched a keep) and mapping.txt beside it.
+# =============================================================================
+-printconfiguration build/outputs/mapping/release/full-r8-config.txt
 
 # Ensure Kotlin metadata is preserved for proper reflection
 -keepattributes *Annotation*

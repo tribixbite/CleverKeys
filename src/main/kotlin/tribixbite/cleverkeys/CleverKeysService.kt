@@ -22,8 +22,13 @@ import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodSubtype
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import tribixbite.cleverkeys.minimize.KeyboardMinimizer
+import tribixbite.cleverkeys.minimize.MinimizedKeyboardView
+import tribixbite.cleverkeys.minimize.MinimizedStyle
 import tribixbite.cleverkeys.ml.SwipeMLData
-import tribixbite.cleverkeys.onnx.SwipePredictorOrchestrator
+import tribixbite.cleverkeys.theme.KeyboardViewThemeStamp
+import tribixbite.cleverkeys.theme.KeyboardViewThemeTracker
+import tribixbite.cleverkeys.theme.ThemeProvider
 
 /**
  * Main InputMethodService implementation for Unexpected Keyboard.
@@ -32,7 +37,7 @@ import tribixbite.cleverkeys.onnx.SwipePredictorOrchestrator
  * - **View Lifecycle**: Creates and manages keyboard views, content panes (emoji/clipboard), and input views
  * - **Layout Management**: Delegates to [LayoutManager] for keyboard layout loading and switching
  * - **Input Processing**: Coordinates with [KeyEventHandler] for key events and text input
- * - **Prediction System**: Manages neural network-based swipe typing via [PredictionCoordinator]
+ * - **Prediction System**: Manages swipe typing and tap prediction via [PredictionCoordinator]
  * - **Configuration**: Maintains keyboard settings through [ConfigurationManager]
  * - **Clipboard**: Handles clipboard history via [ClipboardManager]
  * - **Suggestions**: Displays word predictions through [SuggestionBar] and [SuggestionHandler]
@@ -43,8 +48,9 @@ import tribixbite.cleverkeys.onnx.SwipePredictorOrchestrator
  * lifecycle methods (onCreate, onCreateInputView, onStartInputView, etc.) in this class.
  *
  * ## Prediction Strategy
- * All predictions wait for gesture completion to avoid premature suggestions. This matches
- * SwipeCalibrationActivity behavior and ensures consistent user experience.
+ * All predictions wait for gesture completion to avoid premature suggestions — a partial trace
+ * is not evidence about the intended word, and decoding one produces suggestions the user never
+ * asked for.
  *
  * ## Key Lifecycle Methods
  * - [onCreate]: Initialize managers and load configuration
@@ -60,9 +66,20 @@ class CleverKeysService : InputMethodService(),
     SuggestionBar.OnSuggestionSelectedListener,
     ConfigChangeListener {
 
-    // Unified prediction strategy: All predictions wait for gesture completion
-    // to match SwipeCalibrationActivity behavior and eliminate premature predictions
+    // Unified prediction strategy: all predictions wait for gesture completion, so a partial
+    // trace never produces a suggestion.
     private lateinit var _keyboardView: Keyboard2View
+
+    /**
+     * gh #175: the minimize_bar / minimize_fab commands swap the input view for a thin bar or a
+     * floating button; every setInputView goes through it (see [setInputView]).
+     */
+    private val _minimizer: KeyboardMinimizer<View> = KeyboardMinimizer(
+        show = { setInputView(it) },
+        createMinimized = {
+            MinimizedKeyboardView(this).apply { onExpand = { _minimizer.expand() } }
+        },
+    )
     private lateinit var _keyeventhandler: KeyEventHandler
 
     // Layout management (v1.32.363: extracted to LayoutManager)
@@ -73,6 +90,9 @@ class CleverKeysService : InputMethodService(),
     private var _topPane: FrameLayout? = null // TopPane that holds scrollView or contentPaneContainer
     private var _scrollView: android.widget.HorizontalScrollView? = null // ScrollView with suggestion bar
     var actionId: Int = 0 // Action performed by the Action key.
+
+    /** The field's standard editor action, pushed to the keyboard view with every layout (a look's action icon). */
+    private var editorAction: tribixbite.cleverkeys.theme.ActionKind? = null
     private lateinit var _handler: Handler
 
     // Clipboard management (v1.32.349: extracted to ClipboardManager)
@@ -82,14 +102,27 @@ class CleverKeysService : InputMethodService(),
     private lateinit var _configManager: ConfigurationManager
     private var _config: Config? = null // Cached reference from _configManager, updated by ConfigChangeListener
 
-    // Track the theme ID used to create the current keyboard view (for stale view detection)
-    private var _currentViewThemeId: Int = 0
+    /** The preferences [onCreate] registered this service's listeners on; null until then. */
+    private var _listenerPrefs: SharedPreferences? = null
+
+    /**
+     * Stale-view detection for the keyboard view: what it was inflated with (style id, effective
+     * theme name and, for runtime themes, the colours). An edit of the displayed custom theme
+     * changes only the colours, so a name/id comparison missed it (Pixel 2026-10-25).
+     */
+    private val _viewTheme = KeyboardViewThemeTracker { currentKeyboardThemeStamp() }
 
     // Prediction coordination (v1.32.346: extracted to PredictionCoordinator)
     private var _predictionCoordinator: PredictionCoordinator? = null
 
     // UI components (remain in CleverKeysService for view integration)
     private var _suggestionBar: SuggestionBar? = null
+
+    /**
+     * On-device voice input (docs/specs/voice-input.md), created on the first voice_input key
+     * press — nothing about it (no thread, no model, no microphone) exists before that.
+     */
+    private var _voiceInput: tribixbite.cleverkeys.stt.VoiceInputController? = null
     private var _inputViewContainer: LinearLayout? = null
 
     // Prediction context tracking (v1.32.342: extracted to PredictionContextTracker)
@@ -104,9 +137,6 @@ class CleverKeysService : InputMethodService(),
     // Suggestion handling (v1.32.361: extracted to SuggestionHandler)
     private lateinit var _suggestionHandler: SuggestionHandler
 
-    // Neural layout helper (v1.32.362: extracted to NeuralLayoutHelper)
-    private lateinit var _neuralLayoutHelper: NeuralLayoutHelper
-
     // Subtype management (v1.32.365: extracted to SubtypeManager)
     private var _subtypeManager: SubtypeManager? = null
 
@@ -118,6 +148,11 @@ class CleverKeysService : InputMethodService(),
 
     // KeyEventHandler bridge (v1.32.390: extracted to KeyEventReceiverBridge)
     private lateinit var _receiverBridge: KeyEventReceiverBridge
+
+    // Composition root (ARC-072 slice 3: the six *Initializer files collapsed into
+    // wiring/KeyboardComponentGraph). Built in onCreate once config exists; the
+    // manager fields below are cached reads from it.
+    private lateinit var _graph: KeyboardComponentGraph
 
     // ML data collection (v1.32.370: extracted to MLDataCollector)
     private lateinit var _mlDataCollector: MLDataCollector
@@ -131,8 +166,6 @@ class CleverKeysService : InputMethodService(),
     // Suggestion/prediction bridge (v1.32.406: extracted to SuggestionBridge)
     private lateinit var _suggestionBridge: SuggestionBridge
 
-    // Neural layout bridge (v1.32.407: extracted to NeuralLayoutBridge)
-    private lateinit var _neuralLayoutBridge: NeuralLayoutBridge
 
     // Layout bridge (v1.32.408: extracted to LayoutBridge)
     private lateinit var _layoutBridge: LayoutBridge
@@ -140,16 +173,63 @@ class CleverKeysService : InputMethodService(),
     // Preference UI update handler (v1.32.412: extracted to PreferenceUIUpdateHandler)
     private var _preferenceUIUpdateHandler: PreferenceUIUpdateHandler? = null
 
+    // GH #186/#61: the single language-change path, built by the composition root.
+    private var _activeLanguageSync: ActiveLanguageSync? = null
+
     // Theme change broadcast receiver
     private var _themeChangeReceiver: BroadcastReceiver? = null
 
-    // #9: Track last layout name to avoid repeated swipe-unsupported toasts
-    // TODO #9: re-enable toast tracking when layout-switch toast is reliable
-    // private var _lastSwipeUnsupportedToastLayout: String? = null
+    /** [ACTION_LANGUAGE_PACKS_CHANGED] receiver, unregistered in onDestroy. */
+    private var _languagePacksReceiver: BroadcastReceiver? = null
+
+    /**
+     * The primary language and its installed pack's dictionary file (path, size, mtime) as the
+     * keyboard last loaded it; null file part = no pack (a bundled dictionary). Lets
+     * [onLanguagePacksChanged] tell a re-imported or removed PRIMARY pack (audit B5, 2026-11-26:
+     * only the secondary was reloaded).
+     */
+    private var _primaryPackStamp: Pair<String, String?>? = null
+
+    private fun primaryPackStamp(language: String): Pair<String, String?> = language to try {
+        tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(this).getDictionaryPath(language)
+            ?.let { "${it.path}:${it.length()}:${it.lastModified()}" }
+    } catch (e: Exception) {
+        null
+    }
 
     companion object {
+        /** Lets a theme change re-inflate the keyboard before its name shows in the bar. */
+        private const val THEME_MESSAGE_DELAY_MS = 350L
+
         /** Broadcast action sent when theme changes in ThemeSettingsActivity */
         const val ACTION_THEME_CHANGED = "tribixbite.cleverkeys.ACTION_THEME_CHANGED"
+
+        /**
+         * App-private broadcast: a language pack was imported or removed (Settings →
+         * Multi-Language). An import changes no preference, so without it the keyboard kept a
+         * stored secondary whose pack had just arrived resolved to none until its next Config
+         * refresh (2026-11-26).
+         */
+        const val ACTION_LANGUAGE_PACKS_CHANGED = "tribixbite.cleverkeys.ACTION_LANGUAGE_PACKS_CHANGED"
+
+        /** Tell a running keyboard that the installed language packs changed. Any thread. */
+        @JvmStatic
+        fun notifyLanguagePacksChanged(context: Context) {
+            context.sendBroadcast(Intent(ACTION_LANGUAGE_PACKS_CHANGED).setPackage(context.packageName))
+        }
+
+        /**
+         * Boolean extra of [ACTION_THEME_CHANGED]: rebuild the keyboard view even when its theme
+         * looks current (Theme Manager's "Restart keyboard" button). It replaced a process kill,
+         * which left the next text field without a keyboard until two field switches.
+         */
+        const val EXTRA_REBUILD_KEYBOARD = "tribixbite.cleverkeys.extra.REBUILD_KEYBOARD"
+
+        /** Logcat tag for the Quick Settings tile diagnostics (verbose builds only). */
+        const val TILE_TAG = "CleverKeys/Tile"
+
+        /** How long a returned process-text result waits for an editor to restart input. */
+        private const val PROCESS_TEXT_SETTLE_MS = 3_000L
 
         /** Flag indicating we're in short swipe customization mode (for UI to react) */
         @Volatile
@@ -179,6 +259,31 @@ class CleverKeysService : InputMethodService(),
         fun getInstance(): CleverKeysService? = _instance
 
         /**
+         * Re-warms the geometric swipe engine after a Full Geometric Settings knob change
+         * (WP9 audit m-3). The adapter bakes the three user knobs into an immutable
+         * `GeometricEngineConfig`, so a change invalidates the built engine AND its template
+         * cache; without this hook the rebuild happened lazily inside the first post-change
+         * swipe (150-400 ms on the decode thread — no jank, but the first swipe pays it),
+         * which made the "background re-warm" claim in the spec and the activity header
+         * aspirational rather than true.
+         *
+         * Safe to call from any UI in this process (settings run in the IME's process): a
+         * no-op when the service is not running, when swipe typing is off, when the mode does
+         * not route to the geometric engine, or when the keyboard view is not laid out yet —
+         * in which case `onStartInputView`'s prewarm covers the next appearance anyway. The
+         * warm-up itself runs in the adapter's BACKGROUND task slot, so it can never cancel an
+         * in-flight decode (audit M-2).
+         *
+         * Must be called on the main thread (it touches the live keyboard view).
+         */
+        @JvmStatic
+        fun requestGeometricRewarm() {
+            val instance = _instance ?: return
+            if (!instance::_inputCoordinator.isInitialized) return
+            instance._inputCoordinator.prewarmGeometricEngine()
+        }
+
+        /**
          * Find a key by its main character in the current keyboard layout.
          * This looks through all rows and keys to find one where the main key (index 0)
          * matches the given character.
@@ -195,23 +300,72 @@ class CleverKeysService : InputMethodService(),
                 return null
             }
 
-            // Search through all rows and keys
+            return findKeyByTypedText(layout, char)
+        }
+
+        /**
+         * The key of [layout] that types [text]: a character or string key whose value is [text],
+         * or a key-font key (Enter, Space, Tab) whose runtime short-swipe code
+         * ([tribixbite.cleverkeys.customization.ShortSwipeKeyCodes]) is the one [text] maps to —
+         * the customization screen captures Enter as "\n", which matches no character key.
+         */
+        @JvmStatic
+        fun findKeyByTypedText(layout: KeyboardData, text: String): KeyboardData.Key? {
+            val lower = text.lowercase()
+            val code = tribixbite.cleverkeys.customization.ShortSwipeKeyCodes.canonical(text)
             for (row in layout.rows) {
                 for (key in row.keys) {
-                    // Check if the main key (index 0) matches the character
                     val mainKv = key.keys.getOrNull(0) ?: continue
-                    val mainChar = when (mainKv.getKind()) {
+                    val typed = when (mainKv.getKind()) {
                         KeyValue.Kind.Char -> mainKv.getChar().lowercaseChar().toString()
                         KeyValue.Kind.String -> mainKv.getString().lowercase()
-                        else -> continue
+                        else -> null
                     }
-                    if (mainChar == char.lowercase()) {
-                        return key
-                    }
+                    if (typed == lower) return key
+                }
+            }
+            // No key types it as text: the key whose glyph code it maps to (Enter for "\n").
+            for (row in layout.rows) {
+                for (key in row.keys) {
+                    if (tribixbite.cleverkeys.customization.ShortSwipeKeyCodes.ofKey(key.keys.getOrNull(0)) == code) return key
                 }
             }
             return null
         }
+
+        /**
+         * Where the keyboard's current layout comes from, for Short Swipe Customization's
+         * subkey sources (docs/specs/subkey-customization-current.md): the index of the current
+         * entry of the `layouts` preference, the layout as that entry defines it (before Extra
+         * Keys and the bottom row are added), whether a pane (numeric, emoji …) is showing
+         * instead, and — for the System entry — which built-in layout it resolves to.
+         * Null when the keyboard is not running.
+         */
+        @JvmStatic
+        fun layoutSourceSnapshot(): LayoutSourceSnapshot? {
+            val instance = _instance ?: return null
+            val manager = instance._layoutManager ?: return null
+            return try {
+                val unmodified = manager.current_layout_unmodified()
+                LayoutSourceSnapshot(
+                    entryIndex = manager.getCurrentLayoutIndex(),
+                    unmodified = unmodified,
+                    paneShowing = manager.getCurrentSpecialLayout() != null,
+                    builtInName = KeyboardData.cachedResourceIdOf(unmodified)
+                        ?.let { tribixbite.cleverkeys.prefs.LayoutsPreference.nameOfLayoutId(instance.resources, it) },
+                )
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        /** See [layoutSourceSnapshot]. */
+        data class LayoutSourceSnapshot(
+            val entryIndex: Int,
+            val unmodified: KeyboardData,
+            val paneShowing: Boolean,
+            val builtInName: String?,
+        )
 
         /**
          * Get the row height for a key in the current layout.
@@ -274,24 +428,6 @@ class CleverKeysService : InputMethodService(),
         _layoutBridge.incrTextLayout(delta)
     }
 
-    // TODO #9: Re-enable layout-switch toast when reliability issues are resolved.
-    //  The toast didn't fire consistently across devices/API levels — likely because
-    //  onStartInputView timing varies and getKeyboard() may return stale data.
-    //  The settings warning card still covers the case for users checking settings.
-    // private fun checkSwipeSupportForCurrentLayout() {
-    //     val config = _config ?: return
-    //     if (!config.swipe_typing_enabled) return
-    //     val layout = _keyboardView.getKeyboard() ?: return
-    //     if (Config.isSwipeTypingSupportedForLayout(layout)) {
-    //         _lastSwipeUnsupportedToastLayout = null
-    //         return
-    //     }
-    //     val layoutName = layout.name ?: return
-    //     if (_lastSwipeUnsupportedToastLayout == layoutName) return
-    //     _lastSwipeUnsupportedToastLayout = layoutName
-    //     Toast.makeText(this, "Swipe typing paused — $layoutName not supported yet", Toast.LENGTH_SHORT).show()
-    // }
-
     /**
      * Set special layout (numeric, emoji, etc.).
      * (v1.32.363: Delegated to LayoutManager)
@@ -339,20 +475,53 @@ class CleverKeysService : InputMethodService(),
 
         val prefs = DirectBootAwarePreferences.get_shared_preferences(this)
         _handler = Handler(mainLooper)
+        _lastOrientation = resources.configuration.orientation
 
         // Create bridge for KeyEventHandler to KeyboardReceiver delegation (v1.32.390)
         // Receiver will be initialized later and set on the bridge
         _receiverBridge = KeyEventReceiverBridge.create(this, _handler)
         _keyeventhandler = KeyEventHandler(_receiverBridge)
+        // textAssist / replaceText: when a result arrives and no editor restarts input to take
+        // it (onStartInput below), deliver it anyway after a short settle delay.
+        ProcessTextReturn.onResultReady = {
+            _handler.postDelayed({ _keyeventhandler.deliverProcessTextResult() }, PROCESS_TEXT_SETTLE_MS)
+        }
 
         // Create FoldStateTracker for device fold state monitoring
         val foldStateTracker = FoldStateTracker(this)
 
+        // Per-layout theme binding: let Config tell a missing bound theme (deleted DIY theme,
+        // backup from another device) from an available one, so it renders the global theme.
+        // Installed BEFORE initGlobalConfig, whose refresh resolves the first effective theme.
+        val themeProvider = tribixbite.cleverkeys.theme.ThemeProvider.getInstance(this)
+        Config.themeAvailability = themeProvider::isAvailable
+        // A stored secondary with no installed or bundled dictionary resolves to none at read
+        // time ([Config.languageAvailability]); before initGlobalConfig, like the theme check.
+        Config.ensureLanguageAvailability(this)
+
+        // Keyboard sizing reads the display's full bounds, never this service's displayMetrics
+        // (their height changes after the first configuration change on Android 15+).
+        // Weakly held: the hook is static and must not keep a destroyed service alive.
+        val sizingContext = java.lang.ref.WeakReference(this)
+        Config.screenSize = { sizingContext.get()?.let { ScreenSize.of(it) } }
+
         // Initialize global config for KeyEventHandler
         Config.initGlobalConfig(prefs, resources, _keyeventhandler, foldStateTracker.isUnfolded())
 
-        // Prewarm emoji keyword index for fast search (loads in background on IO thread)
-        EmojiKeywordIndex.prewarm(this)
+        // D2: an install that already serves German (an upgrade, a restored backup) gets its
+        // Swiss-spelling value here, before any dictionary loads and before the preference
+        // listeners exist, so the write refreshes nothing.
+        seedGermanSwissSpelling(Config.globalConfig())?.let { Config.globalConfig().german_swiss_spelling = it }
+
+        // The emoji keyword index (7.66 MiB of trie) is NOT loaded here: the emoji grid starts its
+        // background load when the emoji pane opens (2026-11-26 memory analysis, candidate 5).
+
+        // Let the pure CTC language table see this device's imported language packs. Must run
+        // before the first swipe: `performCtcSwipeTyping` asks CtcEngineAdapter.supportsLanguage
+        // BEFORE it creates the adapter, so without this the first swipe in an
+        // imported-pack language would fall to geometric even with a measured-eligible pack.
+        // Cheap — it registers a resolver and touches no file. Pinned by CoreImeHygieneDriftTest.
+        tribixbite.cleverkeys.swipe.CtcInstalledPacks.bind(this)
 
         // Initialize configuration manager (v1.32.345: extracted configuration management)
         _configManager = ConfigurationManager(this, Config.globalConfig(), foldStateTracker)
@@ -363,34 +532,49 @@ class CleverKeysService : InputMethodService(),
         prefs.registerOnSharedPreferenceChangeListener(_configManager)
         // Also register this service to handle theme changes directly
         prefs.registerOnSharedPreferenceChangeListener(this)
+        // Kept so onDestroy unregisters from the same instance (releasePreferenceListeners).
+        _listenerPrefs = prefs
 
         // Register theme change broadcast receiver (for immediate theme updates from ThemeSettingsActivity)
-        _themeChangeReceiver = object : BroadcastReceiver() {
+        val themeChangeReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == ACTION_THEME_CHANGED) {
                     // 1. Refresh config to pick up new values (colors, etc.)
                     _configManager.refresh(resources)
                     
-                    // 2. FORCE view recreation.
-                    // Even if the theme ID hasn't changed (e.g. editing custom theme colors),
-                    // we need to recreate the view to pick up the new colors.
-                    // Passing 0, 0 forces the logic in onThemeChanged to run.
-                    if (isInputViewShown) {
+                    // 2. Rebuild the view when its colours are stale. The style id and the theme
+                    // name may be unchanged (an edited custom theme): the tracker compares the
+                    // colours too. A theme switch was already re-inflated by the refresh above
+                    // (onThemeChanged), so it is not stale here. A HIDDEN keyboard is left
+                    // alone: onStartInputView rebuilds it before it is shown (Pixel 2026-10-25:
+                    // the old `if (isInputViewShown)` alone dropped hidden edits for good).
+                    // EXTRA_REBUILD_KEYBOARD forces it (shown now, hidden at the next show).
+                    val forced = intent.getBooleanExtra(EXTRA_REBUILD_KEYBOARD, false)
+                    if (_viewTheme.shouldRebuildOnThemeBroadcast(isInputViewShown, forced)) {
                         onThemeChanged(0, 0)
                     }
                 }
             }
         }
-        val filter = IntentFilter(ACTION_THEME_CHANGED)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(_themeChangeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(_themeChangeReceiver, filter)
-        }
+        // App-private on every API level (review 2026-11-14 M3: the plain form was exported
+        // below API 33; the sender, ThemeSettingsActivity, is this app).
+        _themeChangeReceiver = themeChangeReceiver
+        PrivateReceivers.register(this, themeChangeReceiver, IntentFilter(ACTION_THEME_CHANGED))
 
-        // Check if we're the default IME and remind user if not
-        checkAndPromptDefaultIME()
+        // A language pack imported or removed in Settings: re-resolve the languages at once.
+        val languagePacksReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == ACTION_LANGUAGE_PACKS_CHANGED) onLanguagePacksChanged()
+            }
+        }
+        _languagePacksReceiver = languagePacksReceiver
+        PrivateReceivers.register(this, languagePacksReceiver, IntentFilter(ACTION_LANGUAGE_PACKS_CHANGED))
+        _primaryPackStamp = _config?.activeLanguages()?.primary?.let { primaryPackStamp(it) }
+
+        // The default-keyboard reminder (I-7) is NOT checked here: Android creates this service
+        // only while CleverKeys is becoming the selected keyboard, so the check could only misfire
+        // (reading the previous default mid-switch) and burn the once-per-boot slot. The launcher
+        // and Settings check on resume instead (IMEStatusHelper.checkAndPromptFromApp).
         _keyboardView = inflate_view(R.layout.keyboard) as Keyboard2View
         _keyboardView.reset()
         Logs.set_debug_logs(resources.getBoolean(R.bool.debug_logs))
@@ -398,47 +582,39 @@ class CleverKeysService : InputMethodService(),
 
         // Fold state change callback is handled by ConfigurationManager
 
-        // Initialize all managers (v1.32.388: extracted to ManagerInitializer)
+        // Build the composition root (ARC-072 slice 3: was ManagerInitializer +
+        // PredictionInitializer + PropagatorInitializer wiring spread over 6 files).
+        // The read order below is the construction order — the graph's `by lazy` members
+        // fire on first read, preserving the retired Initializers' exact sequence.
         val config = _config ?: return  // Early return if config not initialized
-        val managers = ManagerInitializer.create(this, config, _keyboardView, _keyeventhandler).initialize()
+        // A-2: hand the graph a PROVIDER, not the view instance — onThemeChanged (and the
+        // stale-theme branch of onStartInputView) replace _keyboardView, and everything the
+        // graph wires (receiver, bridges, coordinators, propagator) must follow to the live view.
+        _graph = KeyboardComponentGraph(this, config, { _keyboardView }, _keyeventhandler, _handler, _receiverBridge)
 
-        _contractionManager = managers.contractionManager
-        _clipboardManager = managers.clipboardManager
-        _contextTracker = managers.contextTracker
+        // Managers (first read constructs the whole cluster in dependency order)
+        _contractionManager = _graph.contractionManager
+        _clipboardManager = _graph.clipboardManager
+        _contextTracker = _graph.contextTracker
         _receiverBridge.setContextTracker(_contextTracker)  // v1.2.7: for smart punctuation
-        _predictionCoordinator = managers.predictionCoordinator
-        _inputCoordinator = managers.inputCoordinator
-        _suggestionHandler = managers.suggestionHandler
-        _neuralLayoutHelper = managers.neuralLayoutHelper
-        _mlDataCollector = managers.mlDataCollector
+        _predictionCoordinator = _graph.predictionCoordinator
+        _inputCoordinator = _graph.inputCoordinator
+        _suggestionHandler = _graph.suggestionHandler
+        // Learning-system audit 2026-09-26 (W2/W5): the #110 backspace undos and Enter / the IME
+        // action are only visible to KeyEventHandler; route them to the learn-funnel owner.
+        _keyeventhandler.learningHooks = _suggestionHandler
+        _mlDataCollector = _graph.mlDataCollector
+        // Read right after the managers so its seed is the languages they were built with.
+        _activeLanguageSync = _graph.activeLanguageSync
 
-        // Initialize suggestion bridge (v1.32.406: extracted to SuggestionBridge)
-        val predictionCoord = _predictionCoordinator  // Capture for smart cast
-        _suggestionBridge = SuggestionBridge.create(
-            this,
-            _suggestionHandler,
-            _mlDataCollector,
-            _inputCoordinator,
-            _contextTracker,
-            predictionCoord,
-            _keyboardView
-        )
+        // Suggestion bridge (v1.32.406: extracted to SuggestionBridge; built by the graph)
+        _suggestionBridge = _graph.suggestionBridge
 
-        // Initialize neural layout bridge (v1.32.407: extracted to NeuralLayoutBridge)
-        _neuralLayoutBridge = NeuralLayoutBridge.create(_neuralLayoutHelper, _keyboardView)
-
-        // Initialize prediction components if enabled (v1.32.405: extracted to PredictionInitializer)
-        val predCoord = _predictionCoordinator  // Capture for smart cast
-        PredictionInitializer.create(config, predCoord, _keyboardView, this)
-            .initializeIfEnabled()
+        // Wire the view's service handle (unconditional) and load prediction models if enabled
+        _graph.wireSwipeTypingComponents()
 
         // Initialize debug logging manager (v1.32.384)
         _debugLoggingManager = DebugLoggingManager(this, packageName)
-        _debugLoggingManager.initializeLogWriter()
-
-        // Connect debug logger to prediction coordinator for neural engine logging (v1.32.461)
-        // This enables key detection logs to appear in SwipeDebugActivity
-        _predictionCoordinator?.setDebugLogger { message -> _debugLoggingManager.sendDebugLog(message) }
 
         // Connect debug logger to input coordinator for prediction handling logging
         // This enables prediction selection/insertion logs to appear in SwipeDebugActivity
@@ -449,29 +625,49 @@ class CleverKeysService : InputMethodService(),
         // into a stale/other field). Reads the service's current values at call time.
         _inputCoordinator.setCurrentInputProvider { currentInputConnection to currentInputEditorInfo }
 
-        // Initialize propagators (v1.32.396: extracted propagator initialization)
-        // Creates and registers DebugModePropagator, builds ConfigPropagator with all managers
-        val propagators = PropagatorInitializer.create(
-            _suggestionHandler,
-            _neuralLayoutHelper,
+        // Propagators (v1.32.396; ARC-072: built by the graph). Creates and registers the
+        // DebugModePropagator, then builds the ConfigPropagator with all managers.
+        // _layoutManager/_subtypeManager are still null here — same values the retired
+        // PropagatorInitializer captured at this point in onCreate.
+        _configPropagator = _graph.buildConfigPropagator(
             _debugLoggerImpl,
             _debugLoggingManager,
-            _clipboardManager,
-            _predictionCoordinator,
-            _inputCoordinator,
             _layoutManager,
-            _keyboardView,
             _subtypeManager
-        ).initialize()
-
-        _configPropagator = propagators.configPropagator
+        )
 
         // Register broadcast receiver for debug mode control (v1.32.384: delegated to DebugLoggingManager)
         _debugLoggingManager.registerDebugModeReceiver(this)
     }
 
+    /**
+     * Memory pressure, or the keyboard's UI hidden: the painted backdrops keep only the
+     * painting used last (BackdropDrawable's cache otherwise holds up to its budget).
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            tribixbite.cleverkeys.theme.BackdropDrawable.trimCache()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        // First: a retired service must not react to any preference write made from here on.
+        releasePreferenceListeners()
+        Utils.dismiss_ime_dialogs()
+        _voiceInput?.release()
+        _voiceInput = null
+        // Tile: stop the deferred-show loop so no callback outlives the service.
+        _tileShow.cancel()
+        _rotationGuard.cancel()
+        _rotationModifiers.cancel()
+        _rotationPane.cancel()
+        if (::_handler.isInitialized) {
+            _handler.removeCallbacks(_tileShowTick)
+            _handler.removeCallbacks(_rotationShowTick)
+        }
+        ProcessTextReturn.onResultReady = null
 
         // Clear static instance reference
         if (_instance == this) {
@@ -487,6 +683,14 @@ class CleverKeysService : InputMethodService(),
             }
             _themeChangeReceiver = null
         }
+        _languagePacksReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (e: Exception) {
+                // Receiver may not have been registered
+            }
+            _languagePacksReceiver = null
+        }
 
         // Cleanup all managers (v1.32.404: extracted to CleanupHandler)
         CleanupHandler.create(
@@ -501,6 +705,29 @@ class CleverKeysService : InputMethodService(),
 
         // Cleanup DirectBootManager (v1.1.75: Direct Boot compatibility)
         DirectBootManager.getInstance(this).cleanup()
+    }
+
+    /**
+     * Undo [onCreate]'s preference registrations (2026-11-26 debug-build log analysis).
+     *
+     * They were never removed. The framework keeps a retired service reachable (the IME
+     * back-callback root, docs/audit/2026-11-26-memory-analysis.md), so SharedPreferences' weakly
+     * held listeners stayed alive, and every preference write refreshed each retired service's
+     * Config and ran its [ActiveLanguageSync]: one primary-language change loaded the typing
+     * contractions six times on the Saga (five retired services, each "WordPredictor not
+     * initialized"). Pinned by `ServicePrefListenerLifecycleDriftTest`.
+     */
+    private fun releasePreferenceListeners() {
+        _listenerPrefs?.let { prefs ->
+            if (::_configManager.isInitialized) {
+                prefs.unregisterOnSharedPreferenceChangeListener(_configManager)
+            }
+            prefs.unregisterOnSharedPreferenceChangeListener(this)
+        }
+        _listenerPrefs = null
+        if (::_configManager.isInitialized) {
+            _configManager.unregisterConfigChangeListener(this)
+        }
     }
 
     /**
@@ -531,12 +758,18 @@ class CleverKeysService : InputMethodService(),
     /**
      * Refreshes IME subtype settings and initializes managers.
      * (v1.32.365: Simplified by delegating to SubtypeManager)
-     * (v1.32.409: Delegated to SubtypeLayoutInitializer)
+     * (v1.32.409: extracted to SubtypeLayoutInitializer; ARC-072: absorbed into the graph)
      */
-    private fun refreshSubtypeImm() {
-        val config = _config  // Capture for null safety
-        val result = SubtypeLayoutInitializer.create(this, config, _keyboardView)
-            .refreshSubtypeAndLayout(_subtypeManager, _layoutManager, resources)
+    private fun refreshSubtypeImm(changedTo: InputMethodSubtype? = null) {
+        if (!::_graph.isInitialized) {
+            // Degenerate pre-config path: onCreate early-returned before building the graph
+            // (config was null). Preserves the retired SubtypeLayoutInitializer's null-config
+            // behavior — create the SubtypeManager, leave LayoutManager/LayoutBridge unset.
+            _subtypeManager = _subtypeManager ?: SubtypeManager(this)
+            return
+        }
+        val result =
+            _graph.refreshSubtypeAndLayout(_subtypeManager, _layoutManager, resources, changedTo)
 
         _subtypeManager = result.subtypeManager
         _layoutManager = result.layoutManager
@@ -552,10 +785,17 @@ class CleverKeysService : InputMethodService(),
      * Extracts action label, action ID, and Enter/Action key swap behavior.
      */
     private fun refresh_action_label(info: EditorInfo) {
-        val actionInfo = EditorInfoHelper.extractActionInfo(info, resources)
+        // #139: the "Enter always inserts a new line" preference keeps Enter a newline key
+        // in multi-line fields. Read per field start, so a change applies from the next field.
+        val actionInfo = EditorInfoHelper.extractActionInfo(
+            info, resources, _config?.enter_always_newline ?: Defaults.ENTER_ALWAYS_NEWLINE
+        )
 
         _config?.actionLabel = actionInfo.actionLabel
         actionId = actionInfo.actionId
+        // A look draws the action's icon (LookActionKeys) only for a standard action; an editor's
+        // own label (EditorInfo.actionLabel) is shown as text, so it has no kind.
+        editorAction = if (info.actionLabel != null) null else tribixbite.cleverkeys.theme.ActionKind.of(actionInfo.actionId)
         _config?.swapEnterActionKey = actionInfo.swapEnterActionKey
     }
 
@@ -576,8 +816,74 @@ class CleverKeysService : InputMethodService(),
         // Update cached reference
         _config = newConfig
 
+        // D2: the first time German becomes a served language, Swiss spelling gets its value
+        // from the system languages (on for de-CH / de-LI). The write is a preference change:
+        // it refreshes this same Config and re-enters this method with the key present, so the
+        // German dictionary below loads with the seeded value. Once per install.
+        seedGermanSwissSpelling(newConfig)
+
         // Propagate config to all managers (v1.32.386: delegated to ConfigPropagator)
         _configPropagator?.propagateConfig(newConfig, resources)
+
+        // GH #186/#61: the ONE language-change path. Runs after every Config refresh, so a
+        // layout switch onto/off a layout with a language binding reloads exactly like a
+        // language preference change does. Guarded like the other propagation: a failed
+        // dictionary reload must never take the IME down.
+        try {
+            _activeLanguageSync?.apply(newConfig.activeLanguages())
+            // D2: a Swiss-spelling flip reloads the German lexicons (same refresh, after the
+            // languages themselves are settled).
+            _activeLanguageSync?.applySwissSpelling(newConfig.german_swiss_spelling)
+        } catch (t: Throwable) {
+            android.util.Log.e("CleverKeysService", "Active language sync failed", t)
+        }
+    }
+
+    /**
+     * D2: [LanguagePrefs.seedGermanSwissSpelling] for the languages [config] serves now.
+     *
+     * @return the value written, or null when the key already existed, German is not served, or
+     *   the preferences could not be written (never fatal: the static default stays in force)
+     */
+    private fun seedGermanSwissSpelling(config: Config): Boolean? = try {
+        val active = config.activeLanguages()
+        LanguagePrefs.seedGermanSwissSpelling(
+            DirectBootAwarePreferences.get_shared_preferences(this),
+            listOf(active.primary, active.secondary),
+            LanguagePrefs.systemLocales(resources.configuration),
+        )
+    } catch (t: Throwable) {
+        android.util.Log.e("CleverKeysService", "Swiss spelling seed failed", t)
+        null
+    }
+
+    /**
+     * GH #186/#61: called by the primary/secondary language toggles. While the current layout
+     * has a language binding the toggles would change nothing visible, so say which language
+     * the layout sets instead.
+     *
+     * @return true when a binding is active (the toggle must then do nothing else).
+     */
+    fun explainLayoutLanguageBinding(): Boolean {
+        val bound = _config?.layout_bound_language ?: return false
+        val name = LanguageDisplayNames.displayName(bound, resources.configuration.locales[0])
+        showSuggestionBarMessage(getString(R.string.keyboard_lang_bound_by_layout, name))
+        return true
+    }
+
+    /**
+     * GH #186/#61: tell the user a layout's language binding changed the active language,
+     * and warn when that language has no dictionary on this device (the layout still works;
+     * predictions and autocorrect stay empty until its language pack is imported).
+     */
+    fun announceLayoutLanguage(language: String) {
+        val name = LanguageDisplayNames.displayName(language, resources.configuration.locales[0])
+        if (LanguageAvailability.isAvailable(this, language)) {
+            showSuggestionBarMessage(getString(R.string.keyboard_lang_layout_active, name))
+        } else {
+            // Longer: the warning has to be readable, not just glimpsed.
+            showSuggestionBarMessage(getString(R.string.keyboard_lang_layout_missing, name), 3000L)
+        }
     }
 
     /**
@@ -585,7 +891,40 @@ class CleverKeysService : InputMethodService(),
      * Re-creates keyboard views with new theme.
      */
     override fun onThemeChanged(oldTheme: Int, newTheme: Int) {
-        // Recreate views with new theme
+        // Timed for the keyboard-look switch budget (space-bar swipe between familiar-style
+        // layouts re-inflates the view; docs/specs/layout-system.md "Keyboard looks").
+        val rebuildStartNs = System.nanoTime()
+        // The new view starts with no modifiers. What is latched or locked on the old one (caps
+        // lock, Ctrl, auto-capitalisation's Shift) goes over to it: a theme change mid-typing (a
+        // command, a layout bound to another theme, the system's dark mode) is not the user
+        // leaving them (maintainer, 2026-11-23). A hidden keyboard holds none (onFinishInputView).
+        val held = _keyboardView.heldModifiers()
+        recreateThemedViews()
+
+        // Per-layout theme binding: a theme change can arrive MID-TYPING (switching onto a layout
+        // bound to another theme). Handing the bare view to setInputView would drop the
+        // suggestion strip until the next field focus, so while the keyboard is shown rebuild
+        // the whole input hierarchy now through the same setup onStartInputView uses (it sees
+        // the container no longer holds this view and rebuilds it, suggestion bar included).
+        // Hidden: the next onStartInputView does that rebuild.
+        val info = currentInputEditorInfo
+        if (isInputViewShown && info != null && _config != null) {
+            installPredictionViews(info)
+        } else {
+            setInputView(_keyboardView)
+        }
+        _keyboardView.restoreHeldModifiers(held)
+        android.util.Log.i("CleverKeysService", "Theme rebuild: theme=${_config?.themeName} shown=$isInputViewShown " +
+            "took ${(System.nanoTime() - rebuildStartNs) / 1_000_000} ms")
+    }
+
+    /**
+     * Re-inflate the keyboard view with the current theme and drop every view built with the
+     * old one (emoji pane, clipboard pane views). Shared by [onThemeChanged] and the stale-view
+     * branch of [onStartInputView], so a theme edited while the keyboard was hidden restyles
+     * the clipboard pane as well (Pixel 2026-10-25). The caller installs the new view.
+     */
+    private fun recreateThemedViews() {
         _keyboardView = inflate_view(R.layout.keyboard) as Keyboard2View
         _emojiPane = null
 
@@ -594,14 +933,13 @@ class CleverKeysService : InputMethodService(),
 
         // CRITICAL: Set the keyboard layout on the new view to enable swipe/touch handling
         // Without this, _keyboard is null and key positions aren't calculated
+        _keyboardView.setEditorAction(editorAction)
         _keyboardView.setKeyboard(current_layout())
 
         // Re-initialize swipe typing components on the new view
-        // Pass null for word predictor (will be initialized by PredictionInitializer on next input)
+        // Pass null for word predictor (re-wired by PredictionViewSetup on next input)
         // The service reference enables swipe handling callbacks
         _keyboardView.setSwipeTypingComponents(null, this)
-
-        setInputView(_keyboardView)
     }
 
     /**
@@ -612,58 +950,77 @@ class CleverKeysService : InputMethodService(),
         return _layoutManager?.refresh_special_layout(info)
     }
 
+    /**
+     * textAssist / replaceText (2026-10-17): a process-text app's result waits in
+     * [ProcessTextReturn] until an editor starts input again; deliver it then (posted, so the
+     * connection is settled). Our own trampoline activity is skipped — it has no editor.
+     */
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        // Tile: a deferred show armed for another app's editor must not land here.
+        if (_tileShow.hasPending) tileLog { "onStartInput ${attribute?.packageName} while a deferred show is armed" }
+        _tileShow.onStartInput(attribute?.packageName)
+        // Another editor bound (not a restart): the next input view may be a look-alike field.
+        if (::_suggestionHandler.isInitialized) _suggestionHandler.onInputStarted(restarting)
+        _rotationGuard.onStartInput(attribute?.packageName, restarting)
+        _rotationModifiers.onStartInput(attribute?.packageName)
+        if (ProcessTextReturn.hasResult() && attribute != null && attribute.packageName != packageName) {
+            _handler.post { if (::_keyeventhandler.isInitialized) _keyeventhandler.deliverProcessTextResult() }
+        }
+    }
+
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        // Voice input belongs to the field it started in: a new field ends it (FR-8) without a
+        // write — the connection is already the new field's (a clear would delete its selection).
+        _voiceInput?.onFieldChanged()
+        _viewEditor = editorRefOf(info)
+        _keyboardView.cancelContinuousSwipe()
+        _suggestionHandler.onEditorSessionChanged()
+        // Only a new field resets the detected next-word language (not a restart or a re-show).
+        _suggestionHandler.onInputFieldStarted(info, restarting, currentInputConnection)
+        // A confirmation ("Added “X” to dictionary") belongs to the field it was shown in. The bar
+        // refuses clearSuggestions while a message shows, so drop it first (Note10+ r18,
+        // 2026-11-26: it stayed ~3 min). A restart of the same field keeps it, and with no message
+        // the bar is left alone (inline autofill chips may already be on it).
+        if (!restarting) _suggestionBar?.let { bar -> if (bar.dismissTemporaryMessage()) bar.clearSuggestions() }
+        // Record a copy the clipboard listener could not see (Saga 2026-10-07): one bounded
+        // read of the current clip, recorded only if this service has not observed it.
+        ClipboardHistoryService.on_keyboard_shown()
         // NOTE: Config refresh is handled by SharedPreferences listener (onSharedPreferenceChanged)
         // We only do initial config load here if config is completely null (shouldn't happen normally)
         if (_config == null) {
             refresh_config()
         }
 
-        // Clear language detection history when switching to a new text field (not restarting)
-        // This resets the language detector's word tracking for fresh context
-        if (!restarting) {
-            try {
-                SwipePredictorOrchestrator.getInstance(this).clearLanguageHistory()
-            } catch (e: Exception) {
-                // Ignore - orchestrator may not be initialized yet
-            }
+        // ARC-006: the per-field `clearLanguageHistory()` call that stood here was deleted
+        // 2026-08-28 along with UnigramLanguageDetector — it cleared a word window nothing
+        // read. The remaining per-field resets live in KeyEventHandler.started(info) below.
+
+        // Initialize subtype and layout if not already done (v1.32.413: ensure layoutManager is ready)
+        // This is needed for receiver initialization which depends on layoutManager. It runs
+        // BEFORE the stale-view rebuild below, which reads the current layout through the bridge
+        // this creates: a fresh service whose view went stale before its first show crashed
+        // there (Saga 2026-11-25, a dark-mode switch; CoreImeHygieneDriftTest).
+        if (_layoutManager == null) {
+            refreshSubtypeImm()
         }
 
-        // Check if the current view was created with a stale theme
-        val latestThemeId = _config?.theme ?: 0
-        if (_currentViewThemeId != latestThemeId && latestThemeId != 0) {
-            _keyboardView = inflate_view(R.layout.keyboard) as Keyboard2View
-            _emojiPane = null
-            _keyboardView.setKeyboard(current_layout())
-            _keyboardView.setSwipeTypingComponents(null, this)
+        // Rebuild a view inflated with a stale theme: another style id, another theme name
+        // (runtime themes, and layouts bound to them, share one style id) or other colours of
+        // the same runtime theme (edited while the keyboard was hidden).
+        if (_viewTheme.shouldRebuildOnShow()) {
+            recreateThemedViews()
             setInputView(_keyboardView)
         } else if (_keyboardView.parent == null) {
             // Ensure view is attached if it was detached
             setInputView(_keyboardView)
         }
 
-        // Initialize subtype and layout if not already done (v1.32.413: ensure layoutManager is ready)
-        // This is needed for receiver initialization which depends on layoutManager
-        if (_layoutManager == null) {
-            refreshSubtypeImm()
-        }
-
-        // Initialize KeyboardReceiver if needed (v1.32.397: extracted to ReceiverInitializer)
+        // Initialize KeyboardReceiver if needed (v1.32.397: extracted to ReceiverInitializer;
+        // ARC-072: absorbed into the graph)
         // Lazy initialization: creates receiver on first call, returns existing on subsequent calls
-        // Note: initializeIfNeeded() may return null if layoutManager not ready (rare edge case)
-        val subtypeMan = _subtypeManager  // Capture for null safety
-        _receiver = ReceiverInitializer.create(
-            this,
-            this,
-            _keyboardView,
-            _layoutManager,
-            _clipboardManager,
-            _contextTracker,
-            _inputCoordinator,
-            subtypeMan,
-            _handler,
-            _receiverBridge
-        ).initializeIfNeeded(_receiver)
+        // Note: createReceiverIfNeeded() may return null if layoutManager not ready (rare edge case)
+        _receiver = _graph.createReceiverIfNeeded(_receiver, _layoutManager, _subtypeManager)
 
         // NOTE: Content pane state is now managed by KeyboardReceiver.resetContentPaneState()
         // which is called in onFinishInputView. No visibility manipulation needed here.
@@ -678,9 +1035,12 @@ class CleverKeysService : InputMethodService(),
             _layoutManager?.clearSpecialLayout()
         }
 
+        _keyboardView.setEditorAction(editorAction)
         _keyboardView.setKeyboard(current_layout())
-        // TODO #9: toast on non-QWERTY layout switch — disabled (not showing reliably across devices)
-        // checkSwipeSupportForCurrentLayout()
+        // A rotation's restarts (the IME's own, and the new window of an app recreated by it) reset
+        // the view: put back what was latched or locked at the rotation. Before started(): its
+        // auto-capitalisation then sees the user's Shift and leaves it alone.
+        restoreRotationModifiers(editorRefOf(info))
         // WP9 R-1 step 8: background-warm the geometric engine when this layout routes to it,
         // so the first non-QWERTY swipe avoids the synchronous template-index build. No-op
         // unless swipe typing is on AND swipe_engine_mode is hybrid/geometric.
@@ -688,70 +1048,400 @@ class CleverKeysService : InputMethodService(),
         _keyeventhandler.started(info)
 
         // Setup prediction views (v1.32.400: extracted prediction/swipe setup logic)
-        // Handles initialization, suggestion bar creation, neural engine dimensions, and cleanup
-        val config = _config  // Capture for null safety
-        val predCoordinator = _predictionCoordinator  // Capture for null safety
-        config?.let { cfg ->
-            val predictionSetup = PredictionViewSetup.create(
-                this,
-                cfg,
-                _keyboardView,
-                predCoordinator,
-                _inputCoordinator,
-                _suggestionHandler,
-                _neuralLayoutHelper,
-                _receiver,
-                _emojiPane
-            ).setupPredictionViews(_suggestionBar, _inputViewContainer, _contentPaneContainer, _topPane, _scrollView)
+        // Handles initialization, suggestion bar creation, keyboard dimensions, and cleanup
+        installPredictionViews(info)
 
-            // Update components from setup result
-            _suggestionBar = predictionSetup.suggestionBar
-            _inputViewContainer = predictionSetup.inputViewContainer
-            _contentPaneContainer = predictionSetup.contentPaneContainer
-            _topPane = predictionSetup.topPane
-            _scrollView = predictionSetup.scrollView
-            setInputView(predictionSetup.inputView)
-
-            // #41 v5: Emoji search manager persists across onStartInputView calls
-            // Only create once; it gets initialized when emoji pane is first opened
-            if (_emojiSearchManager == null) {
-                _emojiSearchManager = EmojiSearchManager()
-            }
-            _receiver?.setEmojiSearchManager(_emojiSearchManager!!)
-
-            // Password field detection: disable predictions and show eye toggle
-            val isPasswordField = SuggestionBar.isPasswordField(info)
-            _suggestionBar?.setPasswordMode(isPasswordField)
-            _suggestionHandler?.setPasswordMode(isPasswordField)
-
-            // M5 (review 2026-08-06): honor IME_FLAG_NO_PERSONALIZED_LEARNING —
-            // incognito fields (private browser tabs etc.) suppress the learn
-            // funnel, selection-adaptation recording, and next-word surfacing.
-            _suggestionHandler?.setFieldPersonalizedLearningAllowed(
-                LearningGate.fieldAllowsPersonalizedLearning(info.imeOptions)
-            )
-            // #39: Allow swipe predictions in password fields if enabled
-            _suggestionBar?.setAllowSwipeInPasswordMode(_config?.swipe_on_password_fields ?: false)
-            // Wire up InputConnectionProvider for accurate password text reading
-            // This enables the eye toggle to show actual field content even after cursor moves
-            _suggestionBar?.setInputConnectionProvider { currentInputConnection }
-        }
-
-        // Neural key positions are now set by PredictionViewSetup's GlobalLayoutListener
+        // Key positions are read per swipe from Keyboard2View.geometryParams()
         // The manual post() call here was causing redundant "key positions set" logs and layout updates
 
         _config?.let { Logs.debug_startup_input_view(info, it) }
+        // A rotation's new window finishes the old input view (closing the pane) even when the
+        // system restores the keyboard itself, with no hide in between.
+        reopenRotationPane()
+    }
+
+    /**
+     * Build (or re-propagate) the input-view hierarchy around [_keyboardView] — suggestion bar,
+     * content-pane container, top pane — and install it as the input view, then apply the
+     * per-field state for [info] (password mode, personalized-learning gate). The ONE setup path:
+     * [onStartInputView] calls it per field, and [onThemeChanged] calls it while the keyboard is
+     * shown so a theme switch from a layout binding keeps the suggestion strip.
+     * (v1.32.400: prediction/swipe setup extracted to PredictionViewSetup.)
+     */
+    private fun installPredictionViews(info: EditorInfo) {
+        val cfg = _config ?: return  // Capture for null safety
+        val predCoordinator = _predictionCoordinator  // Capture for null safety
+
+        val predictionSetup = PredictionViewSetup.create(
+            this,
+            cfg,
+            _keyboardView,
+            predCoordinator,
+            _inputCoordinator,
+            _suggestionHandler,
+            _receiver,
+            _emojiPane
+        ).setupPredictionViews(_suggestionBar, _inputViewContainer, _contentPaneContainer, _topPane, _scrollView)
+
+        // Update components from setup result
+        _suggestionBar = predictionSetup.suggestionBar
+        _inputViewContainer = predictionSetup.inputViewContainer
+        _contentPaneContainer = predictionSetup.contentPaneContainer
+        _topPane = predictionSetup.topPane
+        _scrollView = predictionSetup.scrollView
+        setInputView(predictionSetup.inputView)
+
+        // #41 v5: Emoji search manager persists across onStartInputView calls
+        // Only create once; it gets initialized when emoji pane is first opened
+        if (_emojiSearchManager == null) {
+            _emojiSearchManager = EmojiSearchManager()
+        }
+        _receiver?.setEmojiSearchManager(_emojiSearchManager!!)
+
+        // Password field detection: disable predictions and show eye toggle
+        val isPasswordField = SuggestionBar.isPasswordField(info)
+        _suggestionBar?.setPasswordMode(isPasswordField)
+        _suggestionHandler?.setPasswordMode(isPasswordField)
+
+        // M5 (review 2026-08-06): honor IME_FLAG_NO_PERSONALIZED_LEARNING —
+        // incognito fields (private browser tabs etc.) suppress the learn
+        // funnel, selection-adaptation recording, and next-word surfacing.
+        _suggestionHandler?.setFieldPersonalizedLearningAllowed(
+            LearningGate.fieldAllowsPersonalizedLearning(info.imeOptions)
+        )
+        // #39: Allow swipe predictions in password fields if enabled
+        _suggestionBar?.setAllowSwipeInPasswordMode(_config?.swipe_on_password_fields ?: false)
+        // Wire up InputConnectionProvider for accurate password text reading
+        // This enables the eye toggle to show actual field content even after cursor moves
+        _suggestionBar?.setInputConnectionProvider { currentInputConnection }
     }
 
     override fun setInputView(v: View) {
-        val parent = v.parent
+        // While minimized the requested view is remembered as the one to expand back to, and
+        // the minimized view stays (gh #175).
+        val shown = _minimizer.resolve(v)
+        val parent = shown.parent
         if (parent != null && parent is ViewGroup) {
-            parent.removeView(v)
+            parent.removeView(shown)
         }
-        super.setInputView(v)
+        super.setInputView(shown)
         updateSoftInputWindowLayoutParams()
-        v.requestApplyInsets()
+        shown.requestApplyInsets()
     }
+
+    /** gh #175: collapse the keyboard to [style] until it is tapped or hidden. */
+    fun minimizeKeyboard(style: MinimizedStyle) {
+        _minimizer.minimize(style) { view ->
+            (view as MinimizedKeyboardView).bind(style, _keyboardView.getTheme())
+        }
+    }
+
+    // =========================================================================
+    // Quick Settings tile (KeyboardTileService). The tile runs in this process on the main
+    // thread and reaches this service through [getInstance], which is set in onCreate and
+    // cleared in onDestroy, so the tile never holds the service past its lifetime.
+    // =========================================================================
+
+    /** Tile bookkeeping: the hide time and editor, whose hide it was, and a deferred show. */
+    private val _tileShow = TileShowSession()
+
+    /** Asks the keyboard back when an app's relaunch hides it on rotation; see [RotationShowGuard]. */
+    private val _rotationGuard = RotationShowGuard()
+
+    /**
+     * The Shift, caps lock, Ctrl, Alt or Fn held at a rotation, put back after each reset the
+     * rotation causes; see [RotationModifierCarry] (maintainer report 2026-11-22).
+     */
+    private val _rotationModifiers = RotationModifierCarry<List<Pointers.HeldModifier>>()
+
+    /** The orientation of the last configuration seen, so [onConfigurationChanged] can tell a rotation. */
+    private var _lastOrientation = android.content.res.Configuration.ORIENTATION_UNDEFINED
+
+    /**
+     * The content pane open when [_rotationGuard] armed (its opening event), reopened when the
+     * keyboard comes back if the system closed it (the hide in between resets it), never when the
+     * user closed or changed it; see [RotationPaneRestore].
+     */
+    private val _rotationPane = RotationPaneRestore<KeyValue.Event>()
+
+    /** Uptime of the last orientation change, for the rotation diagnostics in [onWindowHidden]. */
+    private var _rotationAtMs = 0L
+
+    /**
+     * Reopens [_rotationPane] once the keyboard is back after a rotation and the pane is closed:
+     * the rotated app's new window finishes the old input view (resetContentPaneState), whether
+     * the system restores the keyboard itself or [_rotationGuard] asks for it. Posted, so the
+     * input view being started is in place; a no-op once the guard's window has passed.
+     */
+    private fun reopenRotationPane() {
+        if (_rotationPane.pendingPane == null) return
+        if (!_rotationGuard.isArmed) {
+            _rotationPane.cancel()
+            return
+        }
+        _handler.post {
+            if (!isTileWindowVisible()) return@post
+            val pane = _rotationPane.paneToReopen(_rotationGuard.isArmed, _receiver?.openPaneEvent()) ?: return@post
+            _receiver?.handle_event_key(pane)
+            tileLog { "rotation: reopened pane $pane" }
+        }
+    }
+
+    /**
+     * Whether the IME window is on screen, from onWindowShown / onWindowHidden. Read through
+     * [isTileWindowVisible], which also requires `isInputViewShown()`.
+     */
+    private var _windowVisible = false
+
+    /** The editor the input view was last started for (onStartInputView). */
+    private var _viewEditor: EditorRef? = null
+
+    /** Deferred-show requests sent since the tile armed the current one (for the log). */
+    private var _tileShowAttempts = 0
+
+    /**
+     * Both visibility signals must agree: on the Saga the platform's own flags disagreed
+     * (`mIsInputViewShown=true` with `mDecorViewVisible=false` on the home screen, 2026-10-20),
+     * so one stale signal must never read as "the keyboard is showing".
+     */
+    private fun isTileWindowVisible(): Boolean = _windowVisible && isInputViewShown
+
+    /** The editor input is bound to now, or null when input has not started / no connection. */
+    private fun currentEditorRef(): EditorRef? {
+        if (!currentInputStarted || currentInputConnection == null) return null
+        return editorRefOf(currentInputEditorInfo)
+    }
+
+    private fun editorRefOf(info: EditorInfo?): EditorRef? = info?.let {
+        EditorRef(
+            packageName = it.packageName,
+            fieldId = it.fieldId,
+            typeNull = (it.inputType and android.text.InputType.TYPE_MASK_CLASS) == android.text.InputType.TYPE_NULL,
+        )
+    }
+
+    /** Verbose-build-only tile diagnostics (logcat tag [TILE_TAG]). */
+    private fun tileLog(message: () -> String) {
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TILE_TAG, message())
+    }
+
+    /** The deferred-show retry loop; posted on [_handler], removed in onDestroy. */
+    private val _tileShowTick = object : Runnable {
+        override fun run() {
+            val visible = isTileWindowVisible()
+            when (_tileShow.tick(android.os.SystemClock.uptimeMillis(), visible)) {
+                TileShowSession.Tick.REQUEST_SHOW -> {
+                    _tileShowAttempts++
+                    requestShowSelfCompat()
+                    tileLog {
+                        "retry #$_tileShowAttempts: requestShowSelf sent " +
+                            "(started=$currentInputStarted editor=${currentEditorRef()})"
+                    }
+                    _handler.postDelayed(this, TileShowSession.RETRY_INTERVAL_MS)
+                }
+                TileShowSession.Tick.EXPIRED ->
+                    tileLog { "deferred show expired after $_tileShowAttempts attempts, never shown" }
+                TileShowSession.Tick.IDLE ->
+                    tileLog { "retry loop stopped (visible=$visible pending=${_tileShow.hasPending})" }
+            }
+        }
+    }
+
+    /** [RotationShowGuard]'s loop; posted on [_handler] after a hide, removed in onDestroy. */
+    private val _rotationShowTick = object : Runnable {
+        override fun run() {
+            val visible = isTileWindowVisible()
+            val current = currentEditorRef()
+            when (_rotationGuard.check(android.os.SystemClock.uptimeMillis(), visible, current)) {
+                RotationShowGuard.Check.REQUEST_SHOW -> {
+                    requestShowSelfCompat()
+                    tileLog { "rotation: requestShowSelf sent (editor=$current)" }
+                    _handler.postDelayed(this, RotationShowGuard.SHOW_SETTLE_MS)
+                }
+                RotationShowGuard.Check.WAIT -> _handler.postDelayed(this, RotationShowGuard.RETRY_INTERVAL_MS)
+                RotationShowGuard.Check.DONE ->
+                    tileLog { "rotation: loop done (visible=$visible armed=${_rotationGuard.isArmed})" }
+            }
+        }
+    }
+
+    /** The input window as the Quick Settings tile sees it. Main thread. */
+    fun tileSnapshot(): TileWindowSnapshot = TileWindowSnapshot(
+        windowVisible = isTileWindowVisible(),
+        current = currentEditorRef(),
+        lastEditor = _tileShow.lastEditor,
+        hiddenAgeMs = _tileShow.hiddenAgeMs(android.os.SystemClock.uptimeMillis()),
+        dismissedByUser = _tileShow.dismissedByUser,
+    )
+
+    /**
+     * Logs one tile decision with every input (verbose builds), so a device run can be read
+     * from logcat alone. [source] is "tap" or "label".
+     */
+    fun logTileDecision(source: String, isCurrentIme: Boolean, snapshot: TileWindowSnapshot, action: KeyboardTileAction) {
+        tileLog {
+            "$source: currentIme=$isCurrentIme $snapshot " +
+                "flags(windowShownCb=$_windowVisible isInputViewShown=$isInputViewShown) -> $action"
+        }
+    }
+
+    /**
+     * Tile tap while the keyboard shows (full or minimized): hide it, as the user's own
+     * dismissal, the same path the `hide_keyboard` command takes. When the shade has already
+     * hidden it ([KeyboardTileDecision.wasShownBeforeTheShade]) it stays hidden, and that hide
+     * now counts as the user's, so the next tap shows it.
+     */
+    fun hideFromTile() {
+        _tileShow.cancel()
+        _handler.removeCallbacks(_tileShowTick)
+        if (isTileWindowVisible()) hideKeyboardByUser() else _tileShow.markHiddenByUser()
+    }
+
+    /**
+     * Tile tap while the keyboard is hidden: arm a deferred show and start the retry loop. The
+     * first request goes out at once when an editor is focused (it works under the shade, and
+     * with `cmd statusbar click-tile`); the loop keeps asking while an app hides its own
+     * keyboard around the shade, and waits while no editor is focused, until the window shows
+     * or [TileShowSession.RETRY_WINDOW_MS] passes. [onWindowShown] then brings it back full
+     * size. The request is bound to the app the keyboard was last shown in.
+     */
+    fun showFromTile() {
+        val editorPackage = _tileShow.lastEditor?.packageName ?: currentEditorRef()?.packageName
+        _tileShow.request(editorPackage, android.os.SystemClock.uptimeMillis())
+        _tileShowAttempts = 0
+        tileLog { "deferred show armed for $editorPackage" }
+        _handler.removeCallbacks(_tileShowTick)
+        _tileShowTick.run()
+    }
+
+    /**
+     * Ask the system to show this IME (the tile's deferred show and [RotationShowGuard]). API 28+
+     * has [requestShowSelf]; older releases take the IME window token. The system ignores either
+     * while no client is focused.
+     */
+    private fun requestShowSelfCompat() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            requestShowSelf(0)
+        } else {
+            val token = window?.window?.attributes?.token ?: return
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+            @Suppress("DEPRECATION")
+            imm.showSoftInputFromInputMethod(token, 0)
+        }
+    }
+
+    /**
+     * The user's own hide: the hide_keyboard key or the tile. Marks the hide as a dismissal (so
+     * the tile does not read it as the shade's) before asking the system to hide the window.
+     */
+    fun hideKeyboardByUser() {
+        _tileShow.noteUserDismiss()
+        requestHideSelf(0)
+    }
+
+    /**
+     * The `theme_next` / `theme_previous` commands: applies the theme [delta] steps from the
+     * current one in Theme Manager's order (wrapping), exactly as choosing its card does, and
+     * names it in the suggestion bar once the keyboard has redrawn (a Toast would sit under
+     * the keyboard window).
+     */
+    fun cycleTheme(delta: Int) {
+        val themes = ThemeSettingsActivity.themesInOrder(this)
+        val current = DirectBootAwarePreferences.get_shared_preferences(this).getString("theme", Defaults.THEME) ?: Defaults.THEME
+        val next = tribixbite.cleverkeys.theme.ThemeOrder.step(themes.map { it.first }, current, delta) ?: return
+        ThemeSettingsActivity.applyTheme(this, next)
+        val name = themes.first { it.first == next }.second
+        _handler.postDelayed({ showSuggestionBarMessage(getString(R.string.theme_cycle_message, name)) }, THEME_MESSAGE_DELAY_MS)
+    }
+
+    /**
+     * The `toggle_scene_motion` command: flips Appearance → Animated scenes
+     * (`look_backdrop_motion`). The preference listener reloads the config and the keyboard
+     * view applies it at once (`setKeyboard`); the suggestion bar names the new state.
+     */
+    fun toggleSceneMotion() {
+        val prefs = DirectBootAwarePreferences.get_shared_preferences(this)
+        val on = !Config.safeGetBoolean(prefs, "look_backdrop_motion", Defaults.LOOK_BACKDROP_MOTION)
+        prefs.edit().putBoolean("look_backdrop_motion", on).apply()
+        showSuggestionBarMessage(getString(if (on) R.string.scene_motion_on_message else R.string.scene_motion_off_message))
+    }
+
+    /**
+     * The `toggle_true_black` command: flips Appearance → True Black Scenes
+     * (`look_scene_true_black`); the keyboard repaints its scene (BackdropDrawable.setTuning)
+     * and the suggestion bar names the new state.
+     */
+    fun toggleTrueBlack() {
+        val prefs = DirectBootAwarePreferences.get_shared_preferences(this)
+        val on = !Config.safeGetBoolean(prefs, "look_scene_true_black", Defaults.LOOK_SCENE_TRUE_BLACK)
+        prefs.edit().putBoolean("look_scene_true_black", on).apply()
+        showSuggestionBarMessage(getString(if (on) R.string.scene_true_black_on_message else R.string.scene_true_black_off_message))
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        _windowVisible = true
+        _handler.removeCallbacks(_tileShowTick)
+        val requested = _tileShow.onWindowShown()
+        tileLog { "onWindowShown: editor=$_viewEditor tileShow=$requested after $_tileShowAttempts attempts" }
+        // The tile's show is the full keyboard (a minimized one is reset on hide already).
+        if (requested) _minimizer.expand()
+        // Back after a rotation: reopen the pane the new window's input start closed.
+        reopenRotationPane()
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        _voiceInput?.cancel()
+        _windowVisible = false
+        val now = android.os.SystemClock.uptimeMillis()
+        _tileShow.onWindowHidden(_viewEditor, now)
+        tileLog { "onWindowHidden: editor=$_viewEditor byUser=${_tileShow.dismissedByUser}" }
+        // A hide right after a rotation that the user did not make: the app's relaunch.
+        val guarded = _rotationGuard.isArmed
+        val restore = _rotationGuard.onWindowHidden(_tileShow.dismissedByUser, now)
+        if (guarded) tileLog { "rotation: hidden ${now - _rotationAtMs} ms after it, restore=$restore" }
+        if (restore) {
+            _handler.removeCallbacks(_rotationShowTick)
+            _handler.postDelayed(_rotationShowTick, RotationShowGuard.RETRY_INTERVAL_MS)
+        }
+    }
+
+    /**
+     * Back while the keyboard shows is the user dismissing it (marked for the tile); any
+     * hardware key while a deferred show is armed means the user is typing: drop the show.
+     */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK && isTileWindowVisible()) _tileShow.noteUserDismiss()
+        if (_tileShow.hasPending) tileLog { "deferred show cancelled by key $keyCode" }
+        _tileShow.onUserInput()
+        _rotationGuard.onUserInput(RotationShowGuard.UserInput.HARDWARE_KEY)
+        _rotationPane.onUserInput()
+        return super.onKeyDown(keyCode, event)
+    }
+
+    /**
+     * The floating button leaves the app the whole screen (content insets at the window's
+     * bottom) and takes touches only on the button itself, so the rest of the strip it sits in
+     * passes taps and scrolls through to the app. The bar keeps the default insets: the app is
+     * resized to sit above it.
+     */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val view = _minimizer.minimized as? MinimizedKeyboardView ?: return
+        val plan = tribixbite.cleverkeys.minimize.MinimizedInsets.plan(
+            _minimizer.style, view.isAttachedToWindow
+        ) { view.rootView.height } ?: return
+        outInsets.contentTopInsets = plan.topInsets
+        outInsets.visibleTopInsets = plan.topInsets
+        if (plan.touchRegionOnly) {
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            view.touchableArea(_touchableRect)
+            outInsets.touchableRegion.set(_touchableRect)
+        }
+    }
+
+    private val _touchableRect = android.graphics.Rect()
 
     override fun updateFullscreenMode() {
         super.updateFullscreenMode()
@@ -771,20 +1461,89 @@ class CleverKeysService : InputMethodService(),
     }
 
     override fun onCurrentInputMethodSubtypeChanged(subtype: InputMethodSubtype) {
-        refreshSubtypeImm()
+        // gh #160: pass the DELIVERED subtype through — re-deriving via the IMM inside this
+        // callback can return the old subtype, and tag-only matching aliases duplicate
+        // languageTags (ar/ar_TN); either way the switch was invisible.
+        refreshSubtypeImm(changedTo = subtype)
+        _keyboardView.setEditorAction(editorAction)
         _keyboardView.setKeyboard(current_layout())
-        // TODO #9: toast on non-QWERTY layout switch — disabled (not showing reliably across devices)
-        // checkSwipeSupportForCurrentLayout()
+        restoreAutoCapitalisation()
         // REMOVED: Redundant layout update - now handled exclusively by PredictionViewSetup's GlobalLayoutListener
         // This eliminates double initialization and input lag on app switches
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        val changedAtMs = android.os.SystemClock.uptimeMillis()
+        // Taken before super, for every configuration change: its restart resets the view
+        // (Keyboard2View.reset), and the app may be recreated by it, for a rotation and as much for
+        // the system's dark mode, a font size or a resize (maintainer, 2026-11-23).
+        _rotationModifiers.onConfigurationChanged(
+            currentEditorRef(), _keyboardView.heldModifiers().ifEmpty { null }, changedAtMs
+        )
+        // Before super: its RESET_NEW_CONFIGURATION re-show comes next, and the guard needs the
+        // window and editor as they were before the rotation.
+        if (newConfig.orientation != _lastOrientation &&
+            _lastOrientation != android.content.res.Configuration.ORIENTATION_UNDEFINED
+        ) {
+            _rotationAtMs = changedAtMs
+            val pane = _receiver?.openPaneEvent()
+            _rotationGuard.onOrientationChanged(isTileWindowVisible(), currentEditorRef(), _rotationAtMs, pane != null)
+            _rotationPane.onRotation(pane, _rotationGuard.isArmed)
+            tileLog { "rotation: ${_lastOrientation} -> ${newConfig.orientation} armed=${_rotationGuard.isArmed} " +
+                "modifiers=${_rotationModifiers.isArmed}" }
+        }
+        _lastOrientation = newConfig.orientation
         super.onConfigurationChanged(newConfig)
         // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
         // Without this, landscape margins are never applied because Config.orientation_landscape
         // isn't updated when the device rotates
         refresh_config()
+        // The refresh keeps what the view holds (ConfigPropagator.resetKeyboardView; a theme rebuild
+        // in it hands that to the new view). Once more for the field shown now, in case super's
+        // restart showed it without them (a no-op when it put them back), and auto-capitalisation
+        // asked again.
+        if (isInputViewShown) {
+            restoreRotationModifiers(currentEditorRef())
+            restoreAutoCapitalisation()
+        }
+    }
+
+    /** Puts back what [_rotationModifiers] carries for [editor], if anything. */
+    private fun restoreRotationModifiers(editor: EditorRef?) {
+        val held = _rotationModifiers.heldFor(editor, android.os.SystemClock.uptimeMillis()) ?: return
+        _keyboardView.restoreHeldModifiers(held)
+        tileLog { "rotation: put back ${held.size} held modifier(s)" }
+    }
+
+    /**
+     * Shows auto-capitalisation's Shift again after something other than a field start reset the
+     * keyboard view, which drops every modifier ([Keyboard2View.reset]): a letter layout shown
+     * again (KeyboardReceiver), a subtype change, a configuration refresh. A field start needs
+     * none: onStartInputView runs auto-capitalisation itself. Todo item 42.
+     */
+    fun restoreAutoCapitalisation() {
+        if (isInputViewShown && ::_keyeventhandler.isInitialized) _keyeventhandler.onKeyboardReset()
+    }
+
+    /**
+     * A finger or a TalkBack activation on a key (Keyboard2View): the user is typing. Drops the
+     * carried modifiers and the pane restore (pre-tag review S3, 2026-11-25), and tells the show
+     * guard, which stays armed: typing while the phone rotates still gets the keyboard back in an
+     * app whose relaunch hides it. Only a submit ([onEditorSubmit]) or a hardware key disarms it.
+     */
+    fun onKeyboardTouched() {
+        _rotationModifiers.onUserInput()
+        _rotationGuard.onUserInput(RotationShowGuard.UserInput.KEY_TOUCH)
+        _rotationPane.onUserInput()
+    }
+
+    /**
+     * Enter or the action key went to the app (KeyEventHandler, KeyboardReceiver): the user
+     * submitted. An app that hides the keyboard right after (a search showing its results) keeps
+     * its hide, so the rotation show guard is disarmed (pre-tag review S3 and its follow-up).
+     */
+    fun onEditorSubmit() {
+        _rotationGuard.onUserInput(RotationShowGuard.UserInput.SUBMIT)
     }
 
     override fun onUpdateSelection(
@@ -796,33 +1555,64 @@ class CleverKeysService : InputMethodService(),
         candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // Selection UI sees every callback, including ranges owned by a suffix
+        // edit. Only manual/unowned movement reaches phrase and cursor tracking.
         _keyeventhandler.selection_updated(oldSelStart, newSelStart)
         if ((oldSelStart == oldSelEnd) != (newSelStart == newSelEnd)) {
             _keyboardView.set_selection_state(newSelStart != newSelEnd)
         }
+        _suggestionHandler.onEditorSelectionChanged(newSelStart, newSelEnd) {
+            _keyboardView.onContinuousSelectionChanged(newSelStart, newSelEnd)
 
-        // v1.2.6: Trigger cursor-aware prediction sync when cursor moves
-        // Only sync when cursor position changes (not selection range change)
-        // and when there's no active selection (newSelStart == newSelEnd)
-        if (newSelStart == newSelEnd && oldSelStart != newSelStart) {
-            _inputCoordinator.onCursorMoved(
-                newPosition = newSelStart,
-                ic = currentInputConnection,
-                language = _config?.primary_language ?: "en",
-                editorInfo = currentInputEditorInfo
+            // An edit may have deleted the newest learned word (Saga r20 F5; a deleted or overtyped
+            // selection too, audit A2): its learning goes now, before the cursor sync below decides
+            // the bar. The handler decides which updates can be such an edit.
+            _suggestionHandler.onUnownedSelectionUpdate(
+                oldSelStart, oldSelEnd, newSelStart, newSelEnd, currentInputConnection
             )
+
+            // Cursor prediction sync applies only to collapsed, moved selections.
+            if (newSelStart == newSelEnd && oldSelStart != newSelStart) {
+                _inputCoordinator.onCursorMoved(
+                    newPosition = newSelStart,
+                    ic = currentInputConnection,
+                    language = _config?.primary_language ?: "en",
+                    editorInfo = currentInputEditorInfo
+                )
+            }
         }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        // Keyboard hidden / field left: stop listening and drop the uncommitted tail (FR-8).
+        _voiceInput?.cancel()
+        _keyboardView.cancelContinuousSwipe()
+        _suggestionHandler.onEditorSessionChanged()
+        // Dialogs shown over the keyboard (clipboard filter, private-exposure confirm, …) go with
+        // it; left open they reappear with the keyboard in the next app.
+        Utils.dismiss_ime_dialogs()
         super.onFinishInputView(finishingInput)
+        // gh #175: a minimized keyboard comes back full size the next time it is shown.
+        _minimizer.reset()
         _keyboardView.reset()
 
-        // Clear suggestions to prevent stale state/crashes on app switch
+        // Clear suggestions to prevent stale state/crashes on app switch. A live bar message is
+        // dropped first: clearSuggestions leaves one alone (Note10+ r18, 2026-11-26).
+        _suggestionBar?.dismissTemporaryMessage()
         _suggestionBar?.clearSuggestions()
+        // clearSuggestions leaves the password UI alone; the field's password must not outlive it.
+        _suggestionBar?.clearPasswordText()
 
         // v1.2.6: Cancel any pending cursor sync
         _inputCoordinator.cancelPendingCursorSync()
+
+        // W5 (audit 2026-09-26): the word typed right before leaving the field ("…see you" +
+        // tap elsewhere) never passed through a space/punctuation completion. Learn it through
+        // the normal gated funnel (password/incognito/master all apply) BEFORE the tracker is
+        // cleared and the learned stores are checkpointed below.
+        if (::_suggestionHandler.isInitialized) {
+            _suggestionHandler.flushTypedWordOnFinishInput(currentInputConnection)
+        }
 
         // Clear prediction context to prevent cross-app text leaking
         // (e.g., typing "t" in app A then "h" in app B showing "th" predictions)
@@ -833,6 +1623,9 @@ class CleverKeysService : InputMethodService(),
         // no-op when nothing is dirty (2026-08-06 persistence fix).
         _predictionCoordinator?.flushLearnedData()
 
+        // Before the reset closes it: a pane the rotation's pane restore holds that is still open
+        // is being closed by the system and may come back; none open means the user closed it.
+        _rotationPane.onInputViewFinishing(_receiver?.openPaneEvent())
         // Reset content pane state (hide emoji/clipboard if open)
         _receiver?.resetContentPaneState()
     }
@@ -859,6 +1652,10 @@ class CleverKeysService : InputMethodService(),
 
         val inlineSuggestions = response.inlineSuggestions
         if (inlineSuggestions.isEmpty()) {
+            // The platform sends an empty response to remove the chips it sent before (AOSP
+            // InlineSuggestionSession skips one only after another empty response): clear them,
+            // or chips for a field that no longer matches stay in the bar.
+            _suggestionBar?.setInlineAutofillView(null)
             return false
         }
 
@@ -891,18 +1688,47 @@ class CleverKeysService : InputMethodService(),
 
         // Initialize handler lazily (depends on components that may not exist yet)
         if (_preferenceUIUpdateHandler == null) {
+            // Language reloads are not here: they go through ActiveLanguageSync from
+            // onConfigChanged (GH #186/#61), which also sees layout switches.
             _preferenceUIUpdateHandler = PreferenceUIUpdateHandler.create(
-                this,  // Context for language dictionary reload (v1.1.86)
                 _config,
                 _layoutBridge,
-                _predictionCoordinator,
-                _keyboardView,
-                _suggestionBar,
-                _contractionManager  // v1.2.0: Enable contraction reload on language toggle
+                { _keyboardView },
+                { _suggestionBar }
             )
         }
 
         _preferenceUIUpdateHandler?.handlePreferenceChange(key)
+        // The secondary language's custom / disabled words: its dictionary is rebuilt.
+        if (key != null) _predictionCoordinator?.onUserWordsChanged(key)
+        // A disabled-words change reaches the predictor's disabled sets (both languages) now,
+        // before the next swipe is filtered (Saga r20 F6: they reloaded only at the next tap).
+        if (key != null && LanguagePreferenceKeys.languageFromDisabledWordsKey(key) != null) {
+            _predictionCoordinator?.getWordPredictor()?.reloadDisabledWords()
+        }
+    }
+
+    /**
+     * [ACTION_LANGUAGE_PACKS_CHANGED]: re-resolve the active languages now. The refresh runs
+     * [onConfigChanged], whose ActiveLanguageSync loads a secondary that became available (a pack
+     * imported for a stored-but-missing secondary) and drops one that went. A pack re-imported
+     * for the SAME active secondary changes no resolution, so its dictionary is reloaded here from
+     * the new file.
+     */
+    private fun onLanguagePacksChanged() {
+        val before = _config?.activeLanguages()?.secondary
+        _configManager.refresh(resources)
+        val after = _config?.activeLanguages()?.secondary
+        if (after != null && after == before) _predictionCoordinator?.reloadWordPredictorSecondaryDictionary(after)
+        // The PRIMARY's pack re-imported or removed: its dictionary is reloaded from what is there
+        // now (a language change reloads through ActiveLanguageSync instead).
+        val primary = _config?.activeLanguages()?.primary ?: return
+        val stamp = primaryPackStamp(primary)
+        val known = _primaryPackStamp
+        if (known != null && known.first == primary && known.second != stamp.second) {
+            _predictionCoordinator?.reloadWordPredictorDictionary(primary)
+        }
+        _primaryPackStamp = stamp
     }
 
     override fun onEvaluateFullscreenMode(): Boolean {
@@ -960,6 +1786,10 @@ class CleverKeysService : InputMethodService(),
         _suggestionBridge.handleBackspace()
     }
 
+    fun handleNonTextInput() {
+        _suggestionBridge.handleNonTextInput()
+    }
+
     fun handleDeleteLastWord() {
         _suggestionBridge.handleDeleteLastWord()
     }
@@ -973,29 +1803,60 @@ class CleverKeysService : InputMethodService(),
         _receiver?.handle_event_key(event)
     }
 
-    // Neural Layout Methods (v1.32.407: Delegated to NeuralLayoutBridge)
-    private fun calculateDynamicKeyboardHeight(): Float {
-        return _neuralLayoutBridge.calculateDynamicKeyboardHeight()
+    /** The voice_input key / command (KeyboardReceiver → here). */
+    fun onVoiceInputKey() {
+        val controller = _voiceInput ?: tribixbite.cleverkeys.stt.VoiceInputController(
+            VoiceInputBridge(
+                context = this,
+                prefsProvider = { DirectBootAwarePreferences.get_shared_preferences(this) },
+                editorInfo = { currentInputEditorInfo },
+                inputConnection = { currentInputConnection },
+                inlineTarget = { if (::_keyeventhandler.isInitialized) _keyeventhandler.activeInlineTarget() else null },
+                suggestionBar = { _suggestionBar },
+                announcer = { if (::_keyboardView.isInitialized) _keyboardView else null },
+                config = { _config },
+                onExternalEdit = {
+                    // Dictation wrote to the field: the typed-word state no longer describes it.
+                    if (::_contextTracker.isInitialized) _contextTracker.clearCurrentWord()
+                    if (::_suggestionHandler.isInitialized) _suggestionHandler.onEditorSessionChanged()
+                },
+            )
+        ).also { _voiceInput = it }
+        controller.onKeyPressed()
     }
 
-    private fun getUserKeyboardHeightPercent(): Int {
-        return _neuralLayoutBridge.getUserKeyboardHeightPercent()
-    }
+    // Todo 13c (2026-10-28): the private calculateDynamicKeyboardHeight /
+    // getUserKeyboardHeightPercent wrappers had no caller, and they were the only callers of
+    // KeyboardDimensionsHelper's height methods; the helper is deleted (DeadPlumbingDriftTest).
+    // The keyboard height comes from Config.refresh (KeyboardHeightPrefs.percent).
 
     // Called by Keyboard2View when swipe typing completes.
     // wasShiftActive (v1.32.926): shift state for capitalize-first-letter;
     // wasShiftLocked (v1.33.8): caps-lock state for ALL CAPS.
+    fun cancelContinuousSwipe() { _keyboardView.cancelContinuousSwipe() }
+
+    /** Drop destructive ownership after an editor-verification failure in a phrase. */
+    fun onContinuousCommitRejected() { _suggestionHandler.onExplicitEdit() }
+
+    /** The verified separator belongs to the same word; do not learn it again. */
+    fun appendContinuousSeparator(ic: android.view.inputmethod.InputConnection,
+        info: android.view.inputmethod.EditorInfo, word: String, ownsSession: () -> Boolean): Boolean =
+        _suggestionHandler.appendContinuousSeparator(ic, info, word, ownsSession)
+
     fun handleSwipeTyping(
         swipedKeys: List<KeyboardData.Key>,
         swipePath: List<android.graphics.PointF>,
         timestamps: List<Long>,
         wasShiftActive: Boolean = false,
-        wasShiftLocked: Boolean = false
+        wasShiftLocked: Boolean = false,
+        control: InputCoordinator.SwipeCommitControl? = null,
+        /** CTC-only unsmoothed trace (+ lift sample); null → CTC uses [swipePath]. */
+        ctcTrace: RawSwipeTrace? = null,
     ) {
         // v1.32.350: Delegated to InputCoordinator
         val ic = currentInputConnection
         val editorInfo = currentInputEditorInfo
-        _inputCoordinator.handleSwipeTyping(swipedKeys, swipePath, timestamps, ic, editorInfo, resources, wasShiftActive, wasShiftLocked)
+        _inputCoordinator.handleSwipeTyping(swipedKeys, swipePath, timestamps, ic, editorInfo, resources, wasShiftActive, wasShiftLocked, control, ctcTrace)
     }
 
     /**
@@ -1005,33 +1866,32 @@ class CleverKeysService : InputMethodService(),
      */
     fun inflate_view(layout: Int): View {
         val themeId = _config?.theme ?: 0
-        // Stamp the theme ID when inflating keyboard layout (for stale view detection in onStartInputView)
+        // Stamp the keyboard view's theme (for stale view detection in onStartInputView and
+        // the theme-changed receiver)
         if (layout == R.layout.keyboard) {
-            _currentViewThemeId = themeId
+            _viewTheme.onKeyboardViewInflated()
         }
         return View.inflate(ContextThemeWrapper(this, themeId), layout, null)
     }
 
-    // CGR Prediction Methods (v1.32.407: Delegated to NeuralLayoutBridge)
-    fun updateCGRPredictions() {
-        _neuralLayoutBridge.updateCGRPredictions()
+    /** The theme a keyboard view inflated now would be drawn with. */
+    private fun currentKeyboardThemeStamp(): KeyboardViewThemeStamp {
+        val cfg = _config
+        val provider = ThemeProvider.getInstance(this)
+        return KeyboardViewThemeStamp.of(
+            cfg?.theme ?: 0, cfg?.themeName ?: "",
+            runtimeAppearance = { name -> provider.appearanceOf(name) },
+        ) { name -> provider.getColorScheme(name) }
     }
 
-    fun checkCGRPredictions() {
-        _neuralLayoutBridge.checkCGRPredictions()
-    }
+    // ARC-084 (2026-08-29): updateCGRPredictions/checkCGRPredictions were re-exported here
+    // for "Keyboard2View's CGR store/clear path" — a path whose store had no caller. The
+    // whole chain is deleted; pinned by DeadPlumbingDriftTest.
 
-    fun updateSwipePredictions(predictions: List<String>) {
-        _neuralLayoutBridge.updateSwipePredictions(predictions)
-    }
-
-    fun completeSwipePredictions(finalPredictions: List<String>) {
-        _neuralLayoutBridge.completeSwipePredictions(finalPredictions)
-    }
-
-    fun clearSwipePredictions() {
-        _neuralLayoutBridge.clearSwipePredictions()
-    }
+    // ARC-099 (2026-08-30): three pass-throughs to the KeyboardDimensionsHelper "legacy"
+    // swipe-prediction methods were re-exported here with zero callers of their own — the
+    // only thing that made those helpers reachable by the linker. Whole chain deleted;
+    // pinned by DeadPlumbingDriftTest.
 
     /**
      * Show a temporary message in the suggestion bar.
@@ -1043,17 +1903,6 @@ class CleverKeysService : InputMethodService(),
      */
     fun showSuggestionBarMessage(message: String, durationMs: Long = 1500L) {
         _suggestionBar?.showTemporaryMessage(message, durationMs)
-    }
-
-    // CRITICAL: Extract key positions for neural swipe (v1.32.407: Delegated to NeuralLayoutBridge)
-    private fun setNeuralKeyboardLayout() {
-        _neuralLayoutBridge.setNeuralKeyboardLayout()
-    }
-
-    // Check if default IME, show notification if not (v1.32.377: Delegated to IMEStatusHelper)
-    private fun checkAndPromptDefaultIME() {
-        val prefs = DirectBootAwarePreferences.get_shared_preferences(this)
-        IMEStatusHelper.checkAndPromptDefaultIME(this, _handler, prefs, packageName, javaClass.name)
     }
 
     // v1.32.341: loadContractionMappings() method removed - functionality moved to ContractionManager class

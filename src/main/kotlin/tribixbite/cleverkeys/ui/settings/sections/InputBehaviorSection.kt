@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.toSliderRange
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.SettingsDropdown
 import tribixbite.cleverkeys.ui.settings.SettingsSlider
@@ -29,6 +31,7 @@ import tribixbite.cleverkeys.ui.settings.SettingsSwitch
 import tribixbite.cleverkeys.ui.settings.openExtraKeysConfig
 import tribixbite.cleverkeys.ui.settings.openLayoutManager
 import tribixbite.cleverkeys.ui.settings.saveSetting
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsActivity.InputBehaviorSection() {
@@ -42,7 +45,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     onClick = { openLayoutManager() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Manage Keyboard Layouts")
+                    Text(stringResource(R.string.input_manage_layouts))
                 }
 
                 // Extra Keys Configuration button
@@ -50,7 +53,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     onClick = { openExtraKeysConfig() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Configure Extra Keys")
+                    Text(stringResource(R.string.input_configure_extra_keys))
                 }
 
                 // Phase 1: Typing/Prediction Settings
@@ -69,10 +72,10 @@ internal fun SettingsActivity.InputBehaviorSection() {
                         title = stringResource(R.string.input_suggestion_bar_opacity_title),
                         description = stringResource(R.string.input_suggestion_bar_opacity_desc),
                         value = suggestionBarOpacity.toFloat(),
-                        valueRange = 0f..100f,
-                        steps = 100,
+                        valueRange = SettingsRanges.OPACITY_PERCENT.toSliderRange(),
+                        increment = 1f,
                         onValueChange = {
-                            suggestionBarOpacity = it.toInt()
+                            suggestionBarOpacity = it.roundToInt()
                             saveSetting("suggestion_bar_opacity", suggestionBarOpacity)
                         },
                         displayValue = "$suggestionBarOpacity%"
@@ -102,6 +105,19 @@ internal fun SettingsActivity.InputBehaviorSection() {
                         }
                     )
 
+                    // F-8 / #42 (maintainer decision 2026-09-08): the exact-typed-word
+                    // suggestion had a live reader (SuggestionHandler) but no control.
+                    SettingsSwitch(
+                        title = stringResource(R.string.input_show_exact_typed_title),
+                        description = stringResource(R.string.input_show_exact_typed_desc),
+                        checked = showExactTypedWord,
+                        onCheckedChange = {
+                            showExactTypedWord = it
+                            saveSetting("show_exact_typed_word", it)
+                            Config.globalConfig()?.show_exact_typed_word = it
+                        }
+                    )
+
                     // #110: Backspace undo swipe — delete entire swiped word on immediate backspace
                     if (swipeTypingEnabled) {
                         SettingsSwitch(
@@ -126,7 +142,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Advanced Prediction Settings", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.input_advanced_prediction), fontWeight = FontWeight.SemiBold)
                         Icon(
                             imageVector = if (wordPredictionAdvancedExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = null
@@ -145,26 +161,34 @@ internal fun SettingsActivity.InputBehaviorSection() {
                                 }
                             )
 
-                            // Opt-in next-word prediction (audit 2026-08-06 §4.3) —
-                            // meaningless without the context LM, so gated on it.
-                            if (contextAwarePredictionsEnabled) {
-                                SettingsSwitch(
-                                    title = stringResource(R.string.input_next_word_title),
-                                    description = stringResource(R.string.input_next_word_desc),
-                                    checked = nextWordPredictionEnabled,
-                                    onCheckedChange = {
-                                        nextWordPredictionEnabled = it
-                                        saveSetting("next_word_prediction_enabled", it)
-                                        Config.globalConfig()?.next_word_prediction_enabled = it
-                                    }
-                                )
-                            }
+                            // Next-word prediction (audit 2026-08-06 §4.3; default ON since
+                            // 2026-09-26). ALWAYS enabled: the shipped static tier works with
+                            // on-device learning and the context LM both off, so neither is a
+                            // prerequisite any more (it used to be DISABLED while Context-Aware
+                            // was off). The learned tier stays behind the learning gates at
+                            // runtime — NextWordPredictor.decideTiers +
+                            // LearningGate.canUseLearnedNextWord — and the description says so.
+                            SettingsSwitch(
+                                title = stringResource(R.string.input_next_word_title),
+                                description = stringResource(R.string.input_next_word_desc),
+                                checked = nextWordPredictionEnabled,
+                                onCheckedChange = {
+                                    nextWordPredictionEnabled = it
+                                    saveSetting("next_word_prediction_enabled", it)
+                                    Config.globalConfig()?.next_word_prediction_enabled = it
+                                }
+                            )
 
                             // Which phrase model feeds the context boost (audit §3.2-2)
                             SettingsDropdown(
                                 title = stringResource(R.string.input_context_source_title),
                                 description = stringResource(R.string.input_context_source_desc),
-                                options = listOf("Built-in + Learned", "Learned Only", "Built-in Only"),
+                                // Display labels only, index-aligned with the `when` below; the stored pref value is the id string.
+                                options = listOf(
+                                    stringResource(R.string.input_context_source_both),
+                                    stringResource(R.string.input_context_source_learned_only),
+                                    stringResource(R.string.input_context_source_static_only)
+                                ),
                                 selectedIndex = when (contextSource) {
                                     "learned_only" -> 1
                                     "static_only" -> 2
@@ -191,51 +215,61 @@ internal fun SettingsActivity.InputBehaviorSection() {
                                 }
                             )
 
-                            if (personalizedLearningEnabled) {
-                                // Continuous personalization strength (audit §3.2-1) —
-                                // the aggression enum below stays as a preset on top.
-                                SettingsSlider(
-                                    title = stringResource(R.string.input_personalization_weight_title),
-                                    description = stringResource(R.string.input_personalization_weight_desc),
-                                    value = personalizationWeight,
-                                    valueRange = 0f..2f,
-                                    steps = 19,
-                                    onValueChange = {
-                                        personalizationWeight = it
-                                        saveSetting("personalization_weight", personalizationWeight)
-                                        Config.globalConfig()?.personalization_weight = personalizationWeight
-                                    },
-                                    displayValue = "%.1fx".format(personalizationWeight)
-                                )
+                            // Continuous personalization strength (audit §3.2-1) — the
+                            // aggression enum below stays as a preset on top. Both are
+                            // DISABLED (not hidden) when Personalized Learning is off, for
+                            // the same reasons as the next-word switch above (audit
+                            // 2026-08-26): a hidden control can't own its stored state, and
+                            // its search entry lands nowhere while it isn't composed.
+                            SettingsSlider(
+                                title = stringResource(R.string.input_personalization_weight_title),
+                                description = stringResource(R.string.input_personalization_weight_desc),
+                                value = personalizationWeight,
+                                valueRange = 0f..2f,
+                                increment = 0.1f,
+                                enabled = personalizedLearningEnabled,
+                                onValueChange = {
+                                    personalizationWeight = it
+                                    saveSetting("personalization_weight", personalizationWeight)
+                                    Config.globalConfig()?.personalization_weight = personalizationWeight
+                                },
+                                displayValue = "%.1fx".format(personalizationWeight)
+                            )
 
-                                SettingsDropdown(
-                                    title = stringResource(R.string.input_learning_aggression_title),
-                                    description = stringResource(R.string.input_learning_aggression_desc),
-                                    options = listOf("Conservative", "Balanced", "Aggressive"),
-                                    selectedIndex = when (learningAggression) {
-                                        "CONSERVATIVE" -> 0
-                                        "BALANCED" -> 1
-                                        "AGGRESSIVE" -> 2
-                                        else -> 1
-                                    },
-                                    onSelectionChange = { index ->
-                                        learningAggression = when (index) {
-                                            0 -> "CONSERVATIVE"
-                                            1 -> "BALANCED"
-                                            2 -> "AGGRESSIVE"
-                                            else -> "BALANCED"
-                                        }
-                                        saveSetting("learning_aggression", learningAggression)
+                            SettingsDropdown(
+                                title = stringResource(R.string.input_learning_aggression_title),
+                                description = stringResource(R.string.input_learning_aggression_desc),
+                                // Display labels only, index-aligned with the `when` below; the stored pref value is the id string.
+                                // Same labels as the suggestion-provenance card's aggression line.
+                                options = listOf(
+                                    stringResource(R.string.provenance_aggression_conservative),
+                                    stringResource(R.string.provenance_aggression_balanced),
+                                    stringResource(R.string.provenance_aggression_aggressive)
+                                ),
+                                selectedIndex = when (learningAggression) {
+                                    "CONSERVATIVE" -> 0
+                                    "BALANCED" -> 1
+                                    "AGGRESSIVE" -> 2
+                                    else -> 1
+                                },
+                                enabled = personalizedLearningEnabled,
+                                onSelectionChange = { index ->
+                                    learningAggression = when (index) {
+                                        0 -> "CONSERVATIVE"
+                                        1 -> "BALANCED"
+                                        2 -> "AGGRESSIVE"
+                                        else -> "BALANCED"
                                     }
-                                )
-                            }
+                                    saveSetting("learning_aggression", learningAggression)
+                                }
+                            )
 
                             SettingsSlider(
                                 title = stringResource(R.string.input_context_boost_title),
                                 description = stringResource(R.string.input_context_boost_desc),
                                 value = predictionContextBoost,
                                 valueRange = 0.5f..5.0f,
-                                steps = 45,
+                                increment = 0.1f,
                                 onValueChange = {
                                     predictionContextBoost = it
                                     saveSetting("prediction_context_boost", predictionContextBoost)
@@ -248,7 +282,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                                 description = stringResource(R.string.input_frequency_scale_desc),
                                 value = predictionFrequencyScale,
                                 valueRange = 100f..5000f,
-                                steps = 49,
+                                increment = 100f,
                                 onValueChange = {
                                     predictionFrequencyScale = it
                                     saveSetting("prediction_frequency_scale", predictionFrequencyScale)
@@ -300,6 +334,17 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     }
                 )
 
+                SettingsSwitch(
+                    title = stringResource(R.string.input_space_before_opening_punctuation_title),
+                    description = stringResource(R.string.input_space_before_opening_punctuation_desc),
+                    checked = spaceBeforeOpeningPunctuation,
+                    onCheckedChange = {
+                        spaceBeforeOpeningPunctuation = it
+                        saveSetting("space_before_opening_punctuation", it)
+                        Config.globalConfig().space_before_opening_punctuation = it
+                    }
+                )
+
                 // v1.2.8: Vibration settings moved to Accessibility section
 
                 SettingsSlider(
@@ -307,9 +352,9 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     description = stringResource(R.string.input_swipe_distance_threshold_desc),
                     value = swipeDistance.toFloat(),
                     valueRange = 5f..30f,
-                    steps = 25,
+                    increment = 1f,
                     onValueChange = {
-                        swipeDistance = it.toInt()
+                        swipeDistance = it.roundToInt()
                         saveSetting("swipe_dist", swipeDistance.toString())
                     },
                     displayValue = "$swipeDistance"
@@ -319,10 +364,10 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     title = stringResource(R.string.input_circle_gesture_title),
                     description = stringResource(R.string.input_circle_gesture_desc),
                     value = circleSensitivity.toFloat(),
-                    valueRange = 1f..5f,
-                    steps = 4,
+                    valueRange = SettingsRanges.CIRCLE_SENSITIVITY.toSliderRange(),
+                    increment = 1f,
                     onValueChange = {
-                        circleSensitivity = it.toInt()
+                        circleSensitivity = it.roundToInt()
                         saveSetting("circle_sensitivity", circleSensitivity.toString())
                     },
                     displayValue = "$circleSensitivity"
@@ -332,10 +377,13 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     title = stringResource(R.string.input_space_slider_title),
                     description = stringResource(R.string.input_space_slider_desc),
                     value = sliderSensitivity.toFloat(),
-                    valueRange = 0f..100f,
-                    steps = 100,
+                    // F-3: floor 1 (SettingsRanges) — 0% made slide_step_px 0 and the
+                    // space slider divided by it (rightward slide moved the cursor left).
+                    valueRange = SettingsRanges.SLIDER_SENSITIVITY_PERCENT.first.toFloat()..
+                        SettingsRanges.SLIDER_SENSITIVITY_PERCENT.last.toFloat(),
+                    increment = 1f,
                     onValueChange = {
-                        sliderSensitivity = it.toInt()
+                        sliderSensitivity = it.roundToInt()
                         saveSetting("slider_sensitivity", sliderSensitivity.toString())
                     },
                     displayValue = "$sliderSensitivity%"
@@ -345,10 +393,10 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     title = stringResource(R.string.input_long_press_timeout_title),
                     description = stringResource(R.string.input_long_press_timeout_desc),
                     value = longPressTimeout.toFloat(),
-                    valueRange = 200f..1000f,
-                    steps = 16,
+                    valueRange = SettingsRanges.LONGPRESS_TIMEOUT.toSliderRange(),
+                    increment = 50f,
                     onValueChange = {
-                        longPressTimeout = it.toInt()
+                        longPressTimeout = it.roundToInt()
                         saveSetting("longpress_timeout", longPressTimeout)
                     },
                     displayValue = "${longPressTimeout}ms"
@@ -358,10 +406,12 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     title = stringResource(R.string.input_long_press_interval_title),
                     description = stringResource(R.string.input_long_press_interval_desc),
                     value = longPressInterval.toFloat(),
-                    valueRange = 25f..200f,
-                    steps = 35,
+                    // F-4: shared with the import validator + Config clamp (SettingsRanges).
+                    valueRange = SettingsRanges.LONGPRESS_INTERVAL.first.toFloat()..
+                        SettingsRanges.LONGPRESS_INTERVAL.last.toFloat(),
+                    increment = 5f,
                     onValueChange = {
-                        longPressInterval = it.toInt()
+                        longPressInterval = it.roundToInt()
                         saveSetting("longpress_interval", longPressInterval)
                     },
                     displayValue = "${longPressInterval}ms"
@@ -383,13 +433,34 @@ internal fun SettingsActivity.InputBehaviorSection() {
                         title = stringResource(R.string.input_backspace_only_repeat_title),
                         description = stringResource(R.string.input_backspace_only_repeat_desc),
                         checked = keyRepeatBackspaceOnly,
-                        onCheckedChange = {
-                            keyRepeatBackspaceOnly = it
-                            saveSetting("keyrepeat_backspace_only", it)
-                            Config.globalConfig()?.keyrepeat_backspace_only = it
+                        onCheckedChange = { backspaceOnly ->
+                            keyRepeatBackspaceOnly = backspaceOnly
+                            saveSetting("keyrepeat_backspace_only", backspaceOnly)
+                            // ARC-072: `keyrepeat_backspace_only` is mirrored into the
+                            // ConfigSnapshot the touch path captures at pointer-down, so a
+                            // raw field write would leave every gesture running on the old
+                            // value until the preference listener's refresh landed. edit{}
+                            // applies the write and re-publishes the read-model together.
+                            Config.globalConfig()?.edit {
+                                keyrepeat_backspace_only = backspaceOnly
+                            }
                         }
                     )
                 }
+
+                // 2026-11-22 (maintainer): Delete word in text with key=value pairs (a link's query
+                // or not) removes one pair per press (UrlQueryDelete); off = the plain word delete.
+                SettingsSwitch(
+                    title = stringResource(R.string.input_delete_word_url_pairs_title),
+                    description = stringResource(R.string.input_delete_word_url_pairs_desc),
+                    checked = deleteWordUrlPairs,
+                    highlightId = "delete_word_url_pairs",
+                    onCheckedChange = {
+                        deleteWordUrlPairs = it
+                        saveSetting("delete_word_url_pairs", it)
+                        Config.globalConfig()?.delete_word_url_pairs = it
+                    }
+                )
 
                 SettingsSwitch(
                     title = stringResource(R.string.input_double_tap_shift_title),
@@ -411,10 +482,28 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     }
                 )
 
+                // #139: keep Enter a newline key in multi-line fields whose app asks for an
+                // action (WhatsApp Send). Single-line fields keep their action; the decision
+                // lives in EditorInfoHelper.shouldSwapEnterActionKey and is read per field.
+                SettingsSwitch(
+                    title = stringResource(R.string.input_enter_always_newline_title),
+                    description = stringResource(R.string.input_enter_always_newline_desc),
+                    checked = enterAlwaysNewline,
+                    onCheckedChange = {
+                        enterAlwaysNewline = it
+                        saveSetting("enter_always_newline", it)
+                    }
+                )
+
                 SettingsDropdown(
                     title = stringResource(R.string.input_number_row_title),
                     description = stringResource(R.string.input_number_row_desc),
-                    options = listOf("Hidden", "Numbers Only", "Numbers + Symbols"),
+                    // Display labels only, index-aligned with the `when` below; the stored pref value is the id string.
+                    options = listOf(
+                        stringResource(R.string.input_number_row_hidden),
+                        stringResource(R.string.input_number_row_numbers_only),
+                        stringResource(R.string.input_number_row_numbers_symbols)
+                    ),
                     selectedIndex = when (numberRowMode) {
                         "no_number_row" -> 0
                         "no_symbols" -> 1
@@ -435,7 +524,12 @@ internal fun SettingsActivity.InputBehaviorSection() {
                 SettingsDropdown(
                     title = stringResource(R.string.input_show_numpad_title),
                     description = stringResource(R.string.input_show_numpad_desc),
-                    options = listOf("Never", "Landscape Only", "Always"),
+                    // Display labels only, index-aligned with the `when` below; the stored pref value is the id string.
+                    options = listOf(
+                        stringResource(R.string.input_show_numpad_never),
+                        stringResource(R.string.input_show_numpad_landscape_only),
+                        stringResource(R.string.input_show_numpad_always)
+                    ),
                     selectedIndex = when (showNumpadMode) {
                         "never" -> 0
                         "landscape" -> 1
@@ -456,7 +550,11 @@ internal fun SettingsActivity.InputBehaviorSection() {
                 SettingsDropdown(
                     title = stringResource(R.string.input_numpad_layout_title),
                     description = stringResource(R.string.input_numpad_layout_desc),
-                    options = listOf("High First (7-8-9 on top)", "Low First (1-2-3 on top)"),
+                    // Display labels only; the stored pref value stays "default"/"low_first".
+                    options = listOf(
+                        stringResource(R.string.input_numpad_layout_high_first),
+                        stringResource(R.string.input_numpad_layout_low_first)
+                    ),
                     selectedIndex = if (numpadLayout == "low_first") 1 else 0,
                     onSelectionChange = { index ->
                         numpadLayout = if (index == 1) "low_first" else "default"
@@ -470,7 +568,14 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     checked = pinEntryEnabled,
                     onCheckedChange = {
                         pinEntryEnabled = it
-                        saveSetting("pin_entry_enabled", it)
+                        // F-6 (2026-09-06): write the key the runtime actually reads.
+                        // The old `pin_entry_enabled` write drove nothing — its only
+                        // reader is Config.migrate's ONE-TIME seeding of
+                        // number_entry_layout, which runs at first launch before
+                        // Settings can ever be opened, so the switch was a no-op on
+                        // every install. `number_entry_layout` feeds
+                        // Config.selected_number_layout live via the pref listener.
+                        saveSetting("number_entry_layout", if (it) "pin" else "number")
                     }
                 )
             }

@@ -1,0 +1,1593 @@
+package tribixbite.cleverkeys
+
+import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
+import android.os.Build.VERSION
+import android.os.UserManager
+import android.widget.Toast
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlin.coroutines.EmptyCoroutineContext
+import tribixbite.cleverkeys.clipboard.ClipboardBulkPlans
+import tribixbite.cleverkeys.clipboard.ClipboardCatchUp
+import tribixbite.cleverkeys.clipboard.ClipboardCleanResult
+import tribixbite.cleverkeys.clipboard.ClipboardCopyResult
+import tribixbite.cleverkeys.clipboard.ClipboardThumbnailRepair
+import tribixbite.cleverkeys.clipboard.EditedClipFollow
+import tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfig
+import tribixbite.cleverkeys.clipboard.sanitize.systemClipboardRewrite
+import java.io.InputStreamReader
+import java.nio.charset.StandardCharsets
+
+class ClipboardHistoryService private constructor(ctx: Context) {
+    private val _context: Context = ctx.applicationContext
+    private val _database: ClipboardDatabase = ClipboardDatabase.getInstance(_context)
+    private val _cm: ClipboardManager = _context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    private var _pasteCallback: ClipboardPasteCallback? = null
+    private var _listener: OnClipboardHistoryChange? = null
+    private var _isListenerRegistered = false
+    private var _systemListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+
+    /**
+     * The last primary-clip set event this service OBSERVED (listener, registration read or
+     * keyboard-shown catch-up), recorded before any capture filter runs. The registration read
+     * and the catch-up in [onKeyboardShown] record only clips that differ from it, so a skipped
+     * clip stays skipped and a history entry the user deleted is not re-added while it is still
+     * on the clipboard. Main thread only (listener callbacks and IME lifecycle both run there).
+     *
+     * Persisted ([ClipboardCatchUp.encode], one string in [LAST_SEEN_PREFS]) so the identity
+     * survives an IME switch-away, a process restart and a reboot-free service rebuild: before
+     * 2026-10-08 it lived only in memory, the registration read on every `on_startup` saw `null`
+     * and re-recorded whatever was on the clipboard — including a clip the user had deleted.
+     * Never the clip's content: a set timestamp (API 26+) or a 32-bit content hash (API 24-25).
+     * Accessed only through [lastSeenClip].
+     */
+    private var _lastSeenClip: ClipboardCatchUp.ClipFingerprint? = null
+
+    /** Whether [_lastSeenClip] has been read from [LAST_SEEN_PREFS] in this process. */
+    private var _lastSeenLoaded = false
+
+    /** [_lastSeenClip], loaded from its pref on first use and written through on every change. */
+    private var lastSeenClip: ClipboardCatchUp.ClipFingerprint?
+        get() {
+            if (!_lastSeenLoaded) {
+                lastSeenPrefs()?.let { prefs ->
+                    _lastSeenClip = ClipboardCatchUp.decode(prefs.getString(LAST_SEEN_KEY, null))
+                    _lastSeenLoaded = true
+                }
+            }
+            return _lastSeenClip
+        }
+        set(value) {
+            _lastSeenLoaded = true
+            if (value == _lastSeenClip) return
+            _lastSeenClip = value
+            lastSeenPrefs()?.edit()?.putString(LAST_SEEN_KEY, ClipboardCatchUp.encode(value))?.apply()
+        }
+
+    /**
+     * Credential-protected prefs for [lastSeenClip]; null while the device is locked (direct
+     * boot), when the clipboard is unreadable anyway — the next read retries. A separate file,
+     * so it is outside Auto Backup's allowlist and the settings export.
+     */
+    private fun lastSeenPrefs(): android.content.SharedPreferences? = try {
+        _context.getSharedPreferences(LAST_SEEN_PREFS, Context.MODE_PRIVATE)
+    } catch (e: IllegalStateException) {
+        null
+    }
+
+    // Coroutine scope for IO-dispatched clipboard reads (survives entire service lifetime)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    // Media manager for clipboard media file storage and thumbnails
+    private val _mediaManager: ClipboardMediaManager by lazy { ClipboardMediaManager(_context) }
+
+    // URL sanitizer config — lazy because Config may not be initialised at construction
+    private val _sanitizationConfig: SanitizationConfig by lazy {
+        SanitizationConfig(_context)
+    }
+
+    /**
+     * Receives [SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED] from the settings
+     * UI (toggle change, custom-rules import). Drops the cached sanitizer so the next
+     * clipboard insert rebuilds it from the stored toggles + on-disk custom file (a toggle change
+     * alone already rebuilds it, the cache is keyed on the stored toggles; the custom file's
+     * content is what needs this).
+     */
+    private val _sanitizationRulesReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, intent: Intent?) {
+            if (intent?.action == SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED) {
+                // Keep the in-memory Config's copy of the toggles current for its other readers;
+                // the sanitizer itself reads the stored settings (Fable review 2026-11-26).
+                try {
+                    Config.globalConfig().reloadSanitizationSettings()
+                } catch (e: Exception) {
+                    android.util.Log.w("ClipboardHistory", "Config not ready on sanitization rules change", e)
+                }
+                _sanitizationConfig.rebuild()
+            }
+        }
+    }
+    private var _sanitizationReceiverRegistered = false
+
+    init {
+        // Listen for sanitization toggle/file changes so the cached ruleset stays fresh.
+        // Mirrors the dictionary-import receiver pattern used by DictionaryManagerActivity.
+        // Defensive: a receiver-registration failure (e.g. LocalBroadcastManager unavailable in an
+        // edge/headless context) must NOT abort service construction — the core clipboard store
+        // still works; only the live sanitization-rules refresh is lost until next process start.
+        try {
+            LocalBroadcastManager.getInstance(_context).registerReceiver(
+                _sanitizationRulesReceiver,
+                IntentFilter(SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED)
+            )
+            _sanitizationReceiverRegistered = true
+        } catch (e: Throwable) {
+            android.util.Log.w("ClipboardHistory", "Sanitization-rules receiver not registered: ${e.message}")
+        }
+    }
+
+    init {
+        // Handle expired entries based on current user setting
+        val ttlMs = storedTtlMs()
+        if (ttlMs == Long.MAX_VALUE) {
+            // User has "never expire" — rescue entries with stale expiry timestamps
+            // from when the default was 7 days. Don't delete anything by time.
+            _database.rescueExpiredEntries()
+        } else {
+            // User has a finite duration — clean up expired entries and orphaned media
+            val (_, expiredMediaPaths) = _database.cleanupExpiredEntries()
+            for (path in expiredMediaPaths) {
+                if (!_database.isMediaPathReferenced(path)) {
+                    _mediaManager.deleteMedia(path)
+                }
+            }
+        }
+
+        // Reconcile media files with DB on startup — delete orphan files not in any table
+        serviceScope.launch(Dispatchers.IO) {
+            val referencedPaths = _database.getAllReferencedMediaPaths()
+            _mediaManager.cleanupOrphans(referencedPaths)
+            repairMissingThumbnails()
+        }
+
+        // Note: Listener registration is deferred to attemptToRegisterListener()
+        // which will be called from on_startup() and can be retried when keyboard gains focus
+    }
+
+    /**
+     * Register clipboard listener for system-wide monitoring.
+     * On Android 10+, being the default IME grants clipboard access even when keyboard is hidden.
+     * This listener persists for the entire InputMethodService lifetime.
+     * Should be called ONCE from InputMethodService.onCreate().
+     */
+    fun registerClipboardListener() {
+        if (_isListenerRegistered) return
+
+        // On Android 10+ (API 29+), being default IME grants system-wide clipboard access
+        if (VERSION.SDK_INT >= 29 && !isDefaultIme()) {
+            android.util.Log.w("ClipboardHistory", "Clipboard access requires this keyboard to be set as default input method")
+            // User notification will be handled by settings UI showing clipboard status
+            return
+        }
+
+        try {
+            val listener = SystemListener()
+            _cm.addPrimaryClipChangedListener(listener)
+            _systemListener = listener
+            _isListenerRegistered = true
+            android.util.Log.i("ClipboardHistory", "Clipboard listener registered for system-wide monitoring")
+
+            // Record the current clip in case it changed while no listener was registered —
+            // unless this service already observed it (persisted [lastSeenClip]), so a clip the
+            // user deleted from history is not re-added by an IME switch-back or a restart.
+            captureClip(catchUp = true)
+        } catch (e: SecurityException) {
+            _isListenerRegistered = false
+            android.util.Log.e("ClipboardHistory", "Clipboard access denied: " + e.message)
+        } catch (e: Exception) {
+            _isListenerRegistered = false
+            android.util.Log.e("ClipboardHistory", "Failed to register clipboard listener", e)
+        }
+    }
+
+    /**
+     * Keyboard-shown catch-up (Saga report, 2026-10-07). Called from `onStartInputView`.
+     *
+     * The platform delivers [SystemListener] callbacks to the default IME while its keyboard is
+     * hidden, but nothing is delivered while no listener is registered — the IME process was
+     * reaped or is restarting, another keyboard was selected, or [registerClipboardListener]
+     * bailed at `onCreate` because the default-IME check failed (nothing used to retry it). A
+     * copy made in such a gap (e.g. Chrome's selection-toolbar Copy) was lost for good.
+     *
+     * Here: an unregistered listener is registered again (registration itself reads the current
+     * clip); otherwise the current clip is read once and handed to the normal capture path only
+     * when it is a set event this service has not observed ([ClipboardCatchUp.shouldRecord]).
+     * Every capture filter — password-manager exclusion, IS_SENSITIVE, size limit, dedupe,
+     * sanitizer, the history switch — applies unchanged.
+     */
+    fun onKeyboardShown() {
+        if (!_isListenerRegistered) {
+            registerClipboardListener()
+            return
+        }
+        if (!storedCapture().historyEnabled) return
+        // API 24-25: ClipDescription has no set timestamp, so a catch-up could only tell clips
+        // apart by reading the whole clip over Binder on every keyboard show. It is also
+        // unnecessary there: before API 29 the platform delivers onPrimaryClipChanged to every
+        // registered listener regardless of focus or default-IME status, so a registered
+        // listener has already observed every set event. Gaps happen only while no listener is
+        // registered, and registration (above) performs the one read that covers them.
+        if (VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        captureClip(catchUp = true)
+    }
+
+    /**
+     * Unregister clipboard listener. Call from InputMethodService.onDestroy().
+     * Properly removes the stored listener instance to prevent memory leaks
+     * (SystemListener is an inner class holding a reference to this service).
+     */
+    fun unregisterClipboardListener() {
+        // Always tear down the sanitization broadcast receiver, even if the system
+        // clipboard listener never registered (e.g. non-default IME path).
+        if (_sanitizationReceiverRegistered) {
+            try {
+                LocalBroadcastManager.getInstance(_context)
+                    .unregisterReceiver(_sanitizationRulesReceiver)
+            } catch (e: Exception) {
+                android.util.Log.w("ClipboardHistory", "Error unregistering sanitization receiver", e)
+            }
+            _sanitizationReceiverRegistered = false
+        }
+
+        if (!_isListenerRegistered) return
+
+        try {
+            _systemListener?.let { _cm.removePrimaryClipChangedListener(it) }
+            _systemListener = null
+            _isListenerRegistered = false
+            android.util.Log.i("ClipboardHistory", "Clipboard listener unregistered")
+        } catch (e: Exception) {
+            android.util.Log.e("ClipboardHistory", "Error cleaning up clipboard listener", e)
+        }
+    }
+
+    /**
+     * Check if this keyboard is set as the default input method.
+     * Required for clipboard access on Android 10+.
+     */
+    private fun isDefaultIme(): Boolean {
+        return try {
+            val defaultIme = android.provider.Settings.Secure.getString(
+                _context.contentResolver,
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
+            )
+            defaultIme != null && defaultIme.startsWith(_context.packageName)
+        } catch (e: Exception) {
+            android.util.Log.e("ClipboardHistory", "Failed to check default IME status", e)
+            false
+        }
+    }
+
+    /**
+     * Get clipboard feature status for user feedback.
+     * Returns status message indicating if clipboard monitoring is active.
+     */
+    fun getClipboardStatus(): String {
+        if (!storedCapture().historyEnabled)
+            return "Clipboard history disabled in settings"
+
+        if (!_isListenerRegistered) {
+            if (VERSION.SDK_INT >= 29 && !isDefaultIme())
+                return "Clipboard access requires setting this keyboard as default input method"
+            return "Clipboard monitoring inactive - open keyboard to activate"
+        }
+
+        val activeEntries = _database.getActiveEntryCount()
+        return String.format(java.util.Locale.ROOT, "Clipboard monitoring active (%d entries)", activeEntries)
+    }
+
+    fun clearExpiredAndGetHistory(): List<ClipboardEntry> {
+        // Only run time-based cleanup when user has a finite duration set
+        val ttlMs = storedTtlMs()
+        if (ttlMs != Long.MAX_VALUE) {
+            val (_, expiredMediaPaths) = _database.cleanupExpiredEntries()
+            expiredMediaPaths.forEach { mediaPath ->
+                if (!_database.isMediaPathReferenced(mediaPath)) {
+                    _mediaManager.deleteMedia(mediaPath)
+                }
+            }
+        }
+        return try {
+            val entries = _database.getActiveClipboardEntries()
+            // Issue #71: Original 100-entry limit was for TransactionTooLargeException prevention,
+            // but since ClipboardHistoryView accesses service in-process (no IPC), this isn't needed.
+            // Respect user's configured limit (0 = unlimited, otherwise use their setting). By Size
+            // has no count: the count slider is hidden then, and cutting the list to its stored
+            // value hid entries that still counted against the MB budget (Fable audit D1).
+            val limits = storedLimits()
+            val configLimit = if (limits.bySize) 0 else limits.maxEntries
+            if (configLimit > 0 && entries.size > configLimit) {
+                entries.take(configLimit)
+            } else {
+                entries  // Return all entries (unlimited)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("ClipboardHistory", "Error retrieving clipboard history: ${e.message}")
+            emptyList()
+        }
+    }
+
+    /** This will call [on_clipboard_history_change]. */
+    fun removeHistoryEntry(clip: String) {
+        // D-4: decide "is this the current OS clip" from the ACTUAL primary clip, not from
+        // history[0] — the newest history row may be a #156 private entry (whose text never
+        // touched the OS clipboard by design) or superseded by a skipped capture (e.g. a
+        // password manager's IS_SENSITIVE clip). Comparing against history[0] wiped the
+        // user's real clipboard in both cases. Private rows never clear the OS clipboard.
+        val entryIsPrivate = try {
+            _database.getActiveClipboardEntries().firstOrNull { it.content == clip }?.isPrivate == true
+        } catch (e: Exception) {
+            false
+        }
+        val osClipText = try {
+            _cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        } catch (e: Exception) {
+            null // Android 10+ denies primaryClip when unfocused — best-effort: don't clear
+        }
+        val isCurrentClip = !entryIsPrivate && osClipText != null && osClipText == clip
+
+        // If removing the entry that is actually on the OS clipboard, clear it too
+        if (isCurrentClip) {
+            clearPrimaryClipboard(_cm)
+        }
+
+        // Remove from database — returns media_path if entry had associated media file
+        val mediaPath = _database.removeClipboardEntry(clip)
+        // Clean up the media file if no other table still references it
+        if (mediaPath != null && !_database.isMediaPathReferenced(mediaPath)) {
+            _mediaManager.deleteMedia(mediaPath)
+        }
+        notifyHistoryChanged()
+    }
+
+    /**
+     * D-5: count-mode pruning with media-file cleanup, shared by both store paths.
+     * Mirrors the size-mode branch: [ClipboardDatabase.applySizeLimit] surfaces the pruned
+     * rows' media paths, and each file is deleted iff no other table's COPY still references
+     * it. Previously count mode (the DEFAULT limit type) dropped the rows without cleanup,
+     * orphaning on-disk media until the next process start's cleanupOrphans — an IME process
+     * routinely lives for days. Internal for direct JVM-test access.
+     */
+    internal fun pruneByCountAndCleanMedia(maxHistorySize: Int) {
+        if (maxHistorySize <= 0) return
+        val (_, mediaPaths) = _database.applySizeLimit(maxHistorySize)
+        for (path in mediaPaths) {
+            if (!_database.isMediaPathReferenced(path)) _mediaManager.deleteMedia(path)
+        }
+    }
+
+    /**
+     * D-6: whether the stored media file is actually animated (GIF NETSCAPE/ANIMEXTS loop
+     * marker, WebP VP8X ANIM flag) — header parse only, no decode. Best-effort false on any
+     * failure (missing file, traversal-confined path). Used by the pane's play badge, which
+     * previously badged EVERY WebP via a `mediaPath != null` heuristic that is vacuously true
+     * for saved media.
+     */
+    fun isMediaAnimated(mediaPath: String, mimeType: String): Boolean = try {
+        _mediaManager.isAnimated(_mediaManager.getMediaFile(mediaPath).absolutePath, mimeType)
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Add clipboard entries to the history, skipping consecutive duplicates and
+        empty strings. */
+    fun addClip(clip: String?) {
+        if (!storedCapture().historyEnabled) return
+        // OS-listener path: sanitize + optionally rewrite the OS clipboard, non-private insert.
+        storeClip(clip, rewriteOsClipboard = true, isPrivate = false, sourcePackage = null)
+    }
+
+    /**
+     * #156 private-copy write path. Stores [text] directly into the clipboard DB marked private,
+     * and — critically — NEVER calls [systemClipboardRewrite]/setPrimaryClip. That is the whole
+     * security point: the plaintext must not reach the OS clipboard. Enforced by review and by
+     * PrivateCopyServiceTest's `verify(exactly = 0) { setPrimaryClip(any()) }`.
+     *
+     * Own gate (Decision #4): unlike [addClip], this works even when `clipboard_history_enabled`
+     * is false — that pref governs OS-clipboard *monitoring*, and a privacy-focused user may want
+     * monitoring off with private copy as the only capture route.
+     */
+    fun addPrivateClip(text: String?, sourcePackage: String?) {
+        storeClip(text, rewriteOsClipboard = false, isPrivate = true, sourcePackage = sourcePackage)
+    }
+
+    /**
+     * Shared core of [addClip] and [addPrivateClip]. The two paths differ ONLY in:
+     *   - [rewriteOsClipboard]: the private path passes `false`, so the [systemClipboardRewrite]
+     *     branch (the only setPrimaryClip caller here) is structurally unreachable for it.
+     *   - [isPrivate] / [sourcePackage]: threaded into the DB insert.
+     * Size-cap, sanitize, insert and pruning are identical (store hygiene applies to both).
+     */
+    private fun storeClip(
+        clip: String?,
+        rewriteOsClipboard: Boolean,
+        isPrivate: Boolean,
+        sourcePackage: String?
+    ) {
+        if (clip == null || clip.trim().isEmpty()) return
+
+        // Our own write after an edit ([followEditOnSystemClipboard]): the edited row already holds
+        // exactly this text, and storing it again could only add a trimmed copy beside it.
+        if (rewriteOsClipboard && clip == ownEditOnSystemClip) {
+            ownEditOnSystemClip = null
+            return
+        }
+
+        // The limits come from the stored settings, not the in-memory Config: storeClip is
+        // reachable on a cold-start exported-activity path (PROCESS_TEXT / editing-key) where the
+        // IME never ran, and after a restore in such a process Config holds the old limits
+        // ([storedLimits]). An unset setting reads as its documented default.
+        val limits = storedLimits()
+
+        // Check maximum item size limit
+        val maxSizeKb = limits.maxItemSizeKb
+        if (maxSizeKb > 0) {
+            try {
+                val sizeBytes = clip.toByteArray(java.nio.charset.StandardCharsets.UTF_8).size
+                val maxSizeBytes = maxSizeKb * 1024
+
+                if (sizeBytes > maxSizeBytes) {
+                    // Item exceeds size limit - reject and notify user
+                    android.util.Log.w("ClipboardHistory", "Clipboard item too large: $sizeBytes bytes (limit: $maxSizeBytes bytes)")
+
+                    // Show toast notification to user. Shares the string resource with the
+                    // PROCESS_TEXT entry point (Finding 10) so both surfaces show identical wording.
+                    val message = _context.getString(
+                        R.string.private_copy_too_large, sizeBytes / 1024, maxSizeKb)
+                    Toast.makeText(_context, message, Toast.LENGTH_LONG).show()
+                    return // Don't add to clipboard history
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("ClipboardHistory", "Error checking clipboard item size: " + e.message)
+                // Continue with add if size check fails
+            }
+        }
+
+        // Calculate expiry time from user-configured duration (minutes, -1 = never expire)
+        val expiryTime = freshExpiryTimestamp()
+
+        // URL sanitization (text/plain only). No-op when all three toggles are off.
+        // Sanitizing the *stored* content is store hygiene — applies to private entries too.
+        // The switches are the STORED ones, read once for both uses below (Fable review
+        // 2026-11-26): Config was stale after a restore without the keyboard, and where it was
+        // never built its read threw here, before the insert, and the clip was lost.
+        val sanitize = _sanitizationConfig.storedSwitches()
+        val processed = _sanitizationConfig.sanitizer(sanitize).process(clip)
+
+        // OS-clipboard rewrite: ONLY on the OS-listener path. If sanitization actually cleaned
+        // the URL and the user opted in, overwrite the Android system clipboard so pastes from ANY
+        // app deliver the sanitized URL. Idempotent (re-fired listener re-sanitizes → no loop).
+        // #156 SECURITY INVARIANT: the private path passes rewriteOsClipboard=false, so this
+        // setPrimaryClip-bearing branch never runs for a private copy — plaintext never reaches
+        // the OS clipboard. See [systemClipboardRewrite].
+        if (rewriteOsClipboard) {
+            systemClipboardRewrite(
+                original = clip,
+                processed = processed,
+                enabled = sanitize.rewriteSystemClipboard,
+            )?.let { rewriteSystemClipboard(it) }
+        }
+
+        // Add to database (handles duplicate detection + sticky-privacy merge automatically)
+        val added = _database.addClipboardEntry(processed, expiryTime, isPrivate, sourcePackage)
+
+        if (added) {
+            applyHistoryLimits(limits)
+            notifyHistoryChanged()
+        }
+    }
+
+    /**
+     * The app's settings store (what Settings and a settings import write). Device-protected,
+     * so it is readable before the first unlock too.
+     */
+    private fun storedSettings(): SharedPreferences = DirectBootAwarePreferences.get_shared_preferences(_context)
+
+    /**
+     * The History limits as stored NOW. Never the in-memory Config: only the keyboard service's
+     * listener refreshes it, so after a full restore in a process without the keyboard it held
+     * the old limit type and values and the next capture was pruned by them (pre-tag review
+     * 2026-11-25, follow-up to S8). A SharedPreferences read is an in-memory map lookup.
+     */
+    private fun storedLimits(): ClipboardHistoryLimits = ClipboardHistoryLimits.fromSettings(storedSettings())
+
+    /** The History TTL from the stored Entry Duration ([storedHistoryTtlMs]), same reason. */
+    private fun storedTtlMs(): Long = storedHistoryTtlMs(storedSettings())
+
+    /** The expiry a History row copied now gets: now + the stored Entry Duration, or never. */
+    private fun freshExpiryTimestamp(): Long {
+        val ttlMs = storedTtlMs()
+        return if (ttlMs == Long.MAX_VALUE) Long.MAX_VALUE else System.currentTimeMillis() + ttlMs
+    }
+
+    /**
+     * The capture switches as stored NOW ([ClipboardCaptureSettings]): History on/off, the
+     * password-manager and IS_SENSITIVE exclusions and the media toggles and cap. Same reason as
+     * [storedLimits]: History turned off by a restore in a process without the keyboard kept
+     * capturing while it read Config (Fable audit 2026-11-26).
+     */
+    private fun storedCapture(): ClipboardCaptureSettings = ClipboardCaptureSettings.fromSettings(storedSettings())
+
+    /**
+     * Apply the stored history limit after an insert (based on limit type); [limits] defaults to
+     * the stored ones ([storedLimits]).
+     */
+    private fun applyHistoryLimits(limits: ClipboardHistoryLimits = storedLimits()) {
+        if (limits.bySize) {
+            // Apply size-based limit (total MB — includes text + thumbnails + media files)
+            val maxSizeMB = limits.totalSizeMb
+            if (maxSizeMB > 0) {
+                val (_, mediaPaths) = _database.applySizeLimitBytes(maxSizeMB, _context.filesDir)
+                // Delete media files of pruned entries (only if no other table references them)
+                for (path in mediaPaths) {
+                    if (!_database.isMediaPathReferenced(path)) _mediaManager.deleteMedia(path)
+                }
+            }
+        } else {
+            // Apply count-based limit (default)
+            pruneByCountAndCleanMedia(limits.maxEntries)
+        }
+    }
+
+    // ─── Selection bulk actions (2026-10-07) ───
+    // Called on an IO thread by ClipboardSelectionHolder.runConfirmed. They deliberately do NOT
+    // call the history-change listener (the list view, which must be touched on the main
+    // thread); the holder's observer refreshes the attached view once the action finishes.
+
+    /**
+     * Add to Pinned / Add to Todos for a frozen selection: each row is copied with the same
+     * per-entry insert the row buttons use ([ClipboardDatabase.pinEntry] /
+     * [ClipboardDatabase.addTodoEntry]) — COPY semantics, media fields, privacy marker and
+     * provenance travel — and all inserts commit in one transaction. Rows the target already
+     * holds are counted, not duplicated; an insert the database refuses is counted as failed.
+     */
+    fun copyEntriesTo(target: ClipboardTab, entries: List<ClipboardEntry>): Result<ClipboardCopyResult> = runCatching {
+        require(target != ClipboardTab.HISTORY) { "History is not a copy target" }
+        _database.runInTransaction {
+            var added = 0
+            var present = 0
+            var failed = 0
+            for (entry in entries) {
+                val exists = if (target == ClipboardTab.PINNED) _database.isPinned(entry.content)
+                    else _database.isTodo(entry.content)
+                if (exists) { present++; continue }
+                val inserted = if (target == ClipboardTab.PINNED) {
+                    _database.pinEntry(entry.content, entry.timestamp, entry.mimeType, entry.thumbnailBlob,
+                        entry.mediaPath, entry.isPrivate, entry.sourcePackage)
+                } else {
+                    _database.addTodoEntry(entry.content, entry.timestamp, entry.mimeType, entry.thumbnailBlob,
+                        entry.mediaPath, entry.isPrivate, entry.sourcePackage)
+                }
+                if (inserted) added++ else failed++
+            }
+            ClipboardCopyResult(added, present, failed)
+        }
+    }
+
+    /**
+     * Merge: store [plan]'s text as ONE new History clipping (private when any source was).
+     * The originals are untouched. An explicit user action, so it works even when OS-clipboard
+     * monitoring is off; the size limit was enforced by [ClipboardBulkPlans.planMerge] and the
+     * normal history limits apply afterwards, exactly as for a capture.
+     */
+    fun addMergedClip(plan: ClipboardBulkPlans.MergePlan): Result<Unit> = runCatching {
+        val expiryTime = freshExpiryTimestamp()
+        check(_database.addClipboardEntry(plan.text, expiryTime, plan.isPrivate, null)) {
+            "Merged clipping was not stored"
+        }
+        applyHistoryLimits()
+    }
+
+    /**
+     * Clean in place: each planned edit goes through [editEntryFollowingClipboard], the inline editor's own
+     * validation and per-table update (copies in other tabs stay). A row edited or removed since
+     * the confirmation, or whose cleaned text duplicates another row, is counted as failed.
+     * (editEntryContent notifies the listener; the list view ignores reloads while the holder
+     * reports a running action, so nothing touches it off the main thread.)
+     */
+    fun applyClean(tab: ClipboardTab, plan: ClipboardBulkPlans.CleanPlan): Result<ClipboardCleanResult> = runCatching {
+        // One clipping cleaned is the one the user means to paste: it may fill an EMPTY Android
+        // clipboard (cleared an hour after the last copy, maintainer 2026-11-24). Several cleaned
+        // at once is tidying up: only the row that IS the system clip follows.
+        val fillEmpty = plan.edits.size == 1
+        var cleaned = 0
+        var onClipboard = false
+        for ((entry, text) in plan.edits) {
+            val outcome = editEntryFollowingClipboard(entry.content, text, tab, fillEmpty)
+            if (outcome.result is EditEntryResult.Success) cleaned++
+            if (outcome.onSystemClipboard) onClipboard = true
+        }
+        ClipboardCleanResult(cleaned, plan.unchanged, plan.skippedMedia, plan.edits.size - cleaned, onClipboard)
+    }
+
+    /**
+     * Replace the system clipboard's primary clip with [sanitized] (the cleaned URL text).
+     *
+     * Posted to the main thread: `setPrimaryClip` requires a Looper thread and [addClip] may
+     * run on `Dispatchers.IO` for content-URI text (see [processClipUri]); `serviceScope` is
+     * `Dispatchers.Main.immediate`. Best-effort — Android 10+ throws [SecurityException] when
+     * the IME isn't focused, swallowed exactly like the read path in [addCurrentClip].
+     *
+     * Note: the original clip's label/metadata is not preserved (we only receive the text).
+     * For sanitized URLs a neutral label is fine.
+     */
+    private fun rewriteSystemClipboard(sanitized: String) {
+        serviceScope.launch {
+            try {
+                _cm.setPrimaryClip(ClipData.newPlainText("CleverKeys", sanitized))
+            } catch (e: SecurityException) {
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    android.util.Log.d("ClipboardHistory",
+                        "Cannot rewrite system clipboard (app not in focus): " + e.message)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("ClipboardHistory", "System clipboard rewrite failed: " + e.message)
+            }
+        }
+    }
+
+    /** Measure saved payload on IO, never stat files while rendering/filtering on the IME thread. */
+    fun measureEntry(entry: ClipboardEntry): ClipboardEntry {
+        val mediaBytes = entry.mediaPath?.let { path ->
+            // Imported paths are untrusted; the manager enforces containment in clipboard_media.
+            runCatching { _mediaManager.getMediaFile(path).length() }.getOrDefault(0L)
+        } ?: 0L
+        return entry.withSizeBytes(ClipboardSizePolicy.utf8Bytes(entry.content) +
+            (entry.thumbnailBlob?.size ?: 0) + mediaBytes)
+    }
+
+    /** Confirmed current-tab deletion, retaining shared media and the OS clipboard. Call on IO. */
+    fun deleteSnapshot(snapshot: ClipboardDeleteSnapshot): Result<Int> =
+        _database.deleteSnapshot(snapshot).map { (count, paths) ->
+            for (path in paths) {
+                if (!_database.isMediaPathReferenced(path)) _mediaManager.deleteMedia(path)
+            }
+            count
+        }
+
+    fun clearHistory() {
+        val result = _database.clearAllEntries()
+        // Clean up media files that are no longer referenced by any table
+        result.getOrNull()?.second?.forEach { mediaPath ->
+            if (!_database.isMediaPathReferenced(mediaPath)) {
+                _mediaManager.deleteMedia(mediaPath)
+            }
+        }
+        notifyHistoryChanged()
+    }
+
+    /**
+     * Regenerate thumbnails that media rows lack — every image of 80 px or less copied under
+     * v1.5.0 (see [ClipboardThumbnailRepair]). Runs on IO from the constructor; an open pane is
+     * told to reload when anything was stored, so the fallback icon is replaced in place.
+     */
+    private fun repairMissingThumbnails() {
+        try {
+            val missing = _database.getMediaPathsMissingThumbnail()
+            if (missing.isEmpty()) return
+            val outcome = ClipboardThumbnailRepair.repair(
+                missing = missing,
+                fileExists = { path ->
+                    try {
+                        _mediaManager.getMediaFile(path).isFile
+                    } catch (e: Exception) {
+                        false // a path outside the media dir (SecurityException) is never decoded
+                    }
+                },
+                generate = { path, mime -> _mediaManager.generateThumbnail(_mediaManager.getMediaFile(path).absolutePath, mime) },
+                store = { path, blob -> _database.setThumbnailForMediaPath(path, blob) },
+            )
+            android.util.Log.i("ClipboardHistory", "Thumbnail repair: $outcome of ${missing.size} media paths")
+            if (outcome.repaired > 0) notifyHistoryChanged()
+        } catch (e: Exception) {
+            android.util.Log.w("ClipboardHistory", "Thumbnail repair failed: ${e.message}")
+        }
+    }
+
+    fun setOnClipboardHistoryChange(l: OnClipboardHistoryChange?) {
+        _listener = l
+    }
+
+    /**
+     * Tell the history-change listener (the clipboard pane) on the MAIN thread. History changes
+     * also happen on `Dispatchers.IO` — a copied image or text URI is captured there
+     * ([processClipUri] → [addMediaClip] / [addClip]) — and the pane's reload touches views.
+     * Called from IO it threw "Animators may only be run on Looper threads" after marking the
+     * pane not ready, so the pane stayed on "Loading results…" (Saga 2026-10-25). Off the main
+     * thread the call is posted; on it, it runs at once as before. The listener is read when the
+     * call runs, so a pane detached meanwhile is not called. A listener failure is logged with
+     * its stack trace and never aborts the history change that triggered it.
+     */
+    private fun notifyHistoryChanged() {
+        if (_listener == null) return // No pane attached: nothing to tell.
+        val main = Dispatchers.Main.immediate
+        if (main.isDispatchNeeded(EmptyCoroutineContext)) {
+            main.dispatch(EmptyCoroutineContext, Runnable { deliverHistoryChanged() })
+        } else {
+            deliverHistoryChanged()
+        }
+    }
+
+    private fun deliverHistoryChanged() {
+        try {
+            _listener?.on_clipboard_history_change()
+        } catch (e: Exception) {
+            android.util.Log.e("ClipboardHistory", "Clipboard history listener failed", e)
+        }
+    }
+
+    /** Pin a clipboard entry (copies to independent pinned_entries table). Returns true if new, false if duplicate. */
+    fun pinEntry(clip: String, createdTimestamp: Long = System.currentTimeMillis(),
+                 mimeType: String = ClipboardEntry.MIME_TEXT_PLAIN,
+                 thumbnailBlob: ByteArray? = null, mediaPath: String? = null): Boolean {
+        // #156 COPY semantics: preserve the private marker + provenance on the pinned copy.
+        val (isPrivate, sourcePackage) = _database.getPrivateMarker(clip)
+        val added = _database.pinEntry(clip, createdTimestamp, mimeType, thumbnailBlob, mediaPath, isPrivate, sourcePackage)
+        if (added) notifyHistoryChanged()
+        return added
+    }
+
+    /** Unpin a clipboard entry (removes from pinned_entries; history copy unaffected) */
+    fun unpinEntry(clip: String) {
+        val mediaPath = _database.unpinEntry(clip)
+        if (mediaPath != null && !_database.isMediaPathReferenced(mediaPath)) {
+            _mediaManager.deleteMedia(mediaPath)
+        }
+        notifyHistoryChanged()
+    }
+
+    /** Check if content is pinned */
+    fun isPinned(clip: String): Boolean = _database.isPinned(clip)
+
+    /** Add content to todo list (copies to independent todo_entries table).
+     * @return true if added, false if already a todo (duplicate) */
+    fun addToTodo(clip: String, createdTimestamp: Long = System.currentTimeMillis(),
+                  mimeType: String = ClipboardEntry.MIME_TEXT_PLAIN,
+                  thumbnailBlob: ByteArray? = null, mediaPath: String? = null): Boolean {
+        // #156 COPY semantics: preserve the private marker + provenance on the todo copy.
+        val (isPrivate, sourcePackage) = _database.getPrivateMarker(clip)
+        val added = _database.addTodoEntry(clip, createdTimestamp, mimeType, thumbnailBlob, mediaPath, isPrivate, sourcePackage)
+        if (added) notifyHistoryChanged()
+        return added
+    }
+
+    /** Remove content from todo list (removes from todo_entries; history copy unaffected) */
+    fun removeFromTodo(clip: String) {
+        val mediaPath = _database.removeTodoEntry(clip)
+        if (mediaPath != null && !_database.isMediaPathReferenced(mediaPath)) {
+            _mediaManager.deleteMedia(mediaPath)
+        }
+        notifyHistoryChanged()
+    }
+
+    /** Update todo entry status (active/planned/completed) */
+    fun setTodoStatus(clip: String, status: String) {
+        val updated = _database.setTodoEntryStatus(clip, status)
+        if (updated) notifyHistoryChanged()
+    }
+
+    /**
+     * Reorder (2026-10-27): move [moved] of [tab] (Pinned or To-dos) so it sits after [after]
+     * and before [before] — the visible rows it was dropped between, null for an open end.
+     * Rows are named by their row id; the database plans the write against its own current
+     * order and refuses a stale request (see [ClipboardDatabase.moveEntry]).
+     *
+     * @return true when the order changed.
+     */
+    fun moveInTab(tab: ClipboardTab, moved: ClipboardEntry, after: ClipboardEntry?, before: ClipboardEntry?): Boolean {
+        val written = _database.moveEntry(tab, moved.rowId, after?.rowId, before?.rowId)
+        if (written) notifyHistoryChanged()
+        return written
+    }
+
+    /**
+     * Edit the content of a clipboard entry in-place (inline edit).
+     * Routes to the correct database table based on [tab].
+     * Validates size limit. Content is compared and stored EXACTLY (UT-4):
+     * whitespace/newline-only changes are real edits and persist verbatim.
+     * COPY semantics: only the entry in the specified tab is modified;
+     * copies in other tabs are unaffected. One edited clipping may also go onto Android's
+     * clipboard ([followEditOnSystemClipboard]). This is the inline editor's path: on History an
+     * edit into another row's text MERGES into that row (maintainer decision 2026-11-26,
+     * [ClipboardDatabase.updateHistoryEntryContentMerging]); Pinned and To-dos refuse it.
+     *
+     * @return EditEntryResult indicating success, duplicate conflict, or error
+     */
+    fun editEntryContent(oldContent: String, newContent: String, tab: ClipboardTab): EditEntryResult =
+        editEntryFollowingClipboard(oldContent, newContent, tab, fillEmptyClipboard = true, mergeHistoryDuplicate = true).result
+
+    /** [editEntryContent]'s result, and whether the edited text was put on Android's clipboard. */
+    data class EditOutcome(val result: EditEntryResult, val onSystemClipboard: Boolean)
+
+    /**
+     * [editEntryContent], with the caller saying whether the edit may fill an EMPTY Android
+     * clipboard ([fillEmptyClipboard]: one clipping edited or cleaned) and learning whether the
+     * edited text was put there ([EditOutcome.onSystemClipboard]: decided here, written on the
+     * main thread just after). [mergeHistoryDuplicate]: a History edit into another row's text
+     * merges into it (the inline editor); false keeps the refusal (Clean, which tidies a selection).
+     * After a merge the follow is the same: the edited row was the clip, or the clipboard is empty,
+     * and the merged text goes there; when the existing row is the clip it already holds that text.
+     */
+    fun editEntryFollowingClipboard(
+        oldContent: String,
+        newContent: String,
+        tab: ClipboardTab,
+        fillEmptyClipboard: Boolean,
+        mergeHistoryDuplicate: Boolean = false,
+    ): EditOutcome {
+        // Shared exact-comparison policy (no trim — see ClipboardEditPolicy KDoc)
+        when (ClipboardEditPolicy.decide(oldContent, newContent)) {
+            is ClipboardEditPolicy.Decision.NoOp -> return EditOutcome(EditEntryResult.Success, false)
+            is ClipboardEditPolicy.Decision.Invalid -> return EditOutcome(EditEntryResult.InvalidContent, false)
+            is ClipboardEditPolicy.Decision.Apply -> { /* fall through to size check + DB write */ }
+        }
+
+        // Validate size limit (stored, as for a capture: [storedLimits])
+        val maxSizeKb = storedLimits().maxItemSizeKb
+        if (maxSizeKb > 0) {
+            val sizeBytes = newContent.toByteArray(java.nio.charset.StandardCharsets.UTF_8).size
+            if (sizeBytes > maxSizeKb * 1024) {
+                return EditOutcome(EditEntryResult.InvalidContent, false)
+            }
+        }
+
+        // Route to correct table (exact strings — DB layer stores newContent verbatim)
+        val result = when (tab) {
+            ClipboardTab.HISTORY ->
+                if (mergeHistoryDuplicate) _database.updateHistoryEntryContentMerging(oldContent, newContent, freshExpiryTimestamp())
+                else _database.updateHistoryEntryContent(oldContent, newContent)
+            ClipboardTab.PINNED -> _database.updatePinnedEntryContent(oldContent, newContent)
+            ClipboardTab.TODOS -> _database.updateTodoEntryContent(oldContent, newContent)
+        }
+
+        if (result !is EditEntryResult.Success) return EditOutcome(result, false)
+        notifyHistoryChanged()
+        return EditOutcome(result, followEditOnSystemClipboard(tab, oldContent, newContent, fillEmptyClipboard))
+    }
+
+    /** What [followEditOnSystemClipboard] last put on Android's clipboard; its capture is skipped once. */
+    @Volatile
+    private var ownEditOnSystemClip: String? = null
+
+    /**
+     * The edited row was the clip on Android's clipboard, or the clipboard is empty and
+     * [fillEmpty]: put the edited text there, so the paste key, the app's own Paste and RustDesk's
+     * paste give what the pane shows (maintainer 2026-11-23 and 2026-11-24; [EditedClipFollow]
+     * decides; a fragment the editor cut or copied stays, maintainer 2026-11-26). Inline edits and
+     * Clean both come through here. True when the text is put.
+     */
+    private fun followEditOnSystemClipboard(tab: ClipboardTab, oldContent: String, newContent: String, fillEmpty: Boolean): Boolean {
+        if (tab != ClipboardTab.HISTORY) return false
+        val put = EditedClipFollow.textToPut(
+            tab, _database.historyEntryIsPrivate(newContent), readSystemClipForFollow(), oldContent, newContent, fillEmpty,
+            storedForm = ::storedFormOf,
+        ) ?: return false
+        ownEditOnSystemClip = put
+        serviceScope.launch {
+            try {
+                _cm.setPrimaryClip(ClipData.newPlainText("CleverKeys", put))
+            } catch (e: Exception) {
+                ownEditOnSystemClip = null
+                android.util.Log.w("ClipboardHistory", "Edited clip not put on the system clipboard: " + e.message)
+            }
+        }
+        return true
+    }
+
+    /** [text] in the form the History stores a copy of it ([storeClip]: URL-cleaned, trimmed). */
+    private fun storedFormOf(text: String): String = _sanitizationConfig.sanitizer().process(text).trim()
+
+    /**
+     * Android's clipboard as [EditedClipFollow] needs it. The pane is open in this keyboard, the
+     * default IME, so the read is allowed; a null clip is an empty clipboard (the hourly
+     * auto-clear calls clearPrimaryClip). A refused read (SecurityException) is [EditedClipFollow.SystemClip.Unknown].
+     */
+    private fun readSystemClipForFollow(): EditedClipFollow.SystemClip = try {
+        val clip = _cm.primaryClip
+        val first = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        EditedClipFollow.SystemClip.of(
+            itemCount = clip?.itemCount,
+            firstText = first?.text?.toString(),
+            firstHasNonText = first != null && (first.uri != null || first.intent != null),
+        )
+    } catch (e: Exception) {
+        EditedClipFollow.SystemClip.Unknown
+    }
+
+    /** Get all pinned clipboard entries */
+    fun getPinnedEntries(): List<ClipboardEntry> {
+        return _database.getPinnedEntries()
+    }
+
+    // ─── Tag management wrappers (database methods exist, service exposes + notifies) ───
+
+    /** Set tags for a pinned entry. Returns true if updated. */
+    fun setPinnedTags(clip: String, tags: List<String>): Boolean {
+        val updated = _database.setPinnedEntryTags(clip, tags)
+        if (updated) notifyHistoryChanged()
+        return updated
+    }
+
+    /** Set tags for a todo entry. Returns true if updated. */
+    fun setTodoTags(clip: String, tags: List<String>): Boolean {
+        val updated = _database.setTodoEntryTags(clip, tags)
+        if (updated) notifyHistoryChanged()
+        return updated
+    }
+
+    /** Get all unique tags across pinned entries */
+    fun getAllPinnedTags(): Set<String> = _database.getAllPinnedTags()
+
+    /** See [ClipboardDatabase.historyEntryTimestamp]. */
+    fun historyEntryTimestamp(content: String): Long? = _database.historyEntryTimestamp(content)
+
+    /** Get all unique tags across todo entries */
+    fun getAllTodoTags(): Set<String> = _database.getAllTodoTags()
+
+    /** Get statistics about clipboard storage */
+    fun getStorageStats(): String {
+        val stats = _database.getStorageStats()
+
+        // Format size in human-readable format (KB/MB)
+        val activeSize = formatBytes(stats.activeSizeBytes)
+        val pinnedSize = formatBytes(stats.pinnedSizeBytes)
+
+        // Build multi-line summary with active and pinned breakdown
+        val sb = StringBuilder()
+        sb.append(String.format(java.util.Locale.ROOT, "%d active entries (%s)", stats.activeEntries, activeSize))
+
+        if (stats.pinnedEntries > 0) {
+            sb.append(String.format(java.util.Locale.ROOT, "\n%d pinned (%s)", stats.pinnedEntries, pinnedSize))
+        }
+
+        return sb.toString()
+    }
+
+    /** Format bytes into human-readable string (KB or MB) */
+    private fun formatBytes(bytes: Long): String {
+        return when {
+            bytes < 1024 -> "$bytes B"
+            bytes < 1024 * 1024 -> String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0)
+            else -> String.format(java.util.Locale.ROOT, "%.2f MB", bytes / (1024.0 * 1024.0))
+        }
+    }
+
+    fun interface OnClipboardHistoryChange {
+        fun on_clipboard_history_change()
+    }
+
+    /**
+     * Get the package name of the currently running foreground app.
+     * Returns null if detection fails or permission not granted.
+     */
+    @Suppress("DEPRECATION")
+    private fun getForegroundAppPackage(): String? {
+        return try {
+            if (VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                // UsageStatsManager (requires PACKAGE_USAGE_STATS permission). The 5.1+ guard
+                // is vestigial — always true at minSdk 24 (ARC-113) — and retained as-is.
+                val usageStatsManager = _context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                if (usageStatsManager != null) {
+                    val endTime = System.currentTimeMillis()
+                    val startTime = endTime - 5000 // Last 5 seconds
+                    val usageStats = usageStatsManager.queryUsageStats(
+                        UsageStatsManager.INTERVAL_DAILY, startTime, endTime
+                    )
+                    if (!usageStats.isNullOrEmpty()) {
+                        // Find the most recently used app
+                        val recentApp = usageStats.maxByOrNull { it.lastTimeUsed }
+                        if (recentApp != null && recentApp.lastTimeUsed > startTime) {
+                            return recentApp.packageName
+                        }
+                    }
+                }
+            }
+
+            // Fallback: Use ActivityManager (deprecated but works on older APIs)
+            val activityManager = _context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            if (activityManager != null) {
+                val runningTasks = activityManager.getRunningTasks(1)
+                if (!runningTasks.isNullOrEmpty()) {
+                    return runningTasks[0].topActivity?.packageName
+                }
+            }
+            null
+        } catch (e: SecurityException) {
+            // Permission not granted - this is expected, silently return null
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                android.util.Log.d("ClipboardHistory", "Cannot detect foreground app: ${e.message}")
+            }
+            null
+        } catch (e: Exception) {
+            android.util.Log.w("ClipboardHistory", "Error detecting foreground app: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Check if the given package is a known password manager.
+     */
+    private fun isPasswordManagerApp(packageName: String?): Boolean {
+        if (packageName == null) return false
+        return Defaults.PASSWORD_MANAGER_PACKAGES.contains(packageName)
+    }
+
+    /**
+     * Add what is currently in the system clipboard into the history.
+     *
+     * Reads ClipData metadata on the main thread (fast Binder IPC for small metadata),
+     * then dispatches URI content streaming to Dispatchers.IO to prevent ANR.
+     *
+     * When an item has text, it goes through addClip() as before.
+     * When an item has a content:// URI instead:
+     * - text MIME: stream text via ContentResolver.openInputStream (bypasses Binder limit)
+     * - media MIME: save file via ClipboardMediaManager, store thumbnail in DB
+     */
+    private fun addCurrentClip() = captureClip(catchUp = false)
+
+    /**
+     * Shared body of [addCurrentClip] (listener / registration) and the [onKeyboardShown]
+     * catch-up. Every read marks the clip OBSERVED in [lastSeenClip] before any filter runs;
+     * with [catchUp] (registration read and keyboard-shown catch-up) an already-observed clip is
+     * left alone, checked from the description's set time first so that, on API 26+, an
+     * unchanged clipboard costs one small description read and never a content fetch.
+     */
+    private fun captureClip(catchUp: Boolean) {
+        try {
+            // One stored-settings read per capture ([storedCapture]), never the in-memory Config.
+            val capture = storedCapture()
+            // Password-manager exclusion (#62, setting `clipboard_exclude_password_managers`)
+            if (capture.excludePasswordManagers) {
+                val foregroundApp = getForegroundAppPackage()
+                if (isPasswordManagerApp(foregroundApp)) {
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                        android.util.Log.d("ClipboardHistory", "Skipping clipboard from password manager: $foregroundApp")
+                    }
+                    // Mark the set event observed from its DESCRIPTION only (API 26+ timestamp),
+                    // so the secret never crosses into this process yet a later catch-up in an
+                    // ordinary app does not record it. Without a timestamp nothing is marked.
+                    clipSetTime(runCatching { _cm.primaryClipDescription }.getOrNull())
+                        .takeIf { it > 0 }
+                        ?.let { lastSeenClip = ClipboardCatchUp.fingerprint(it, emptyList()) }
+                    return // Don't store clipboard from password managers
+                }
+            }
+
+            if (catchUp) {
+                // Cheap pre-check (API 26+): the set timestamp is the whole identity and lives
+                // in the DESCRIPTION, so an already-observed clip is rejected without fetching
+                // its content over Binder (which can be up to the ~1 MB transaction limit).
+                val setAt = clipSetTime(runCatching { _cm.primaryClipDescription }.getOrNull())
+                if (setAt > 0 && !ClipboardCatchUp.shouldRecord(
+                        historyEnabled = true,
+                        current = ClipboardCatchUp.fingerprint(setAt, emptyList()),
+                        lastSeen = lastSeenClip,
+                    )
+                ) {
+                    return
+                }
+            }
+
+            val clip = _cm.primaryClip ?: return
+            val seen = ClipboardCatchUp.fingerprint(clipSetTime(clip.description), clipItemKeys(clip))
+            if (catchUp && !ClipboardCatchUp.shouldRecord(historyEnabled = true, current = seen, lastSeen = lastSeenClip)) {
+                return
+            }
+            lastSeenClip = seen
+
+            // #86: Android 13+ (API 33): Respect IS_SENSITIVE flag set by password managers
+            // This is a more robust detection than package blocklisting
+            if (capture.respectSensitiveFlag &&
+                VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val extras = clip.description?.extras
+                if (extras != null) {
+                    val isSensitive = extras.getBoolean("android.content.extra.IS_SENSITIVE", false)
+                    if (isSensitive) {
+                        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                            android.util.Log.d("ClipboardHistory", "Skipping sensitive clipboard content (IS_SENSITIVE flag)")
+                        }
+                        return // Don't store sensitive content
+                    }
+                }
+            }
+
+            val count = clip.itemCount
+            for (i in 0 until count) {
+                val item = clip.getItemAt(i)
+                val text = item.text
+
+                if (text != null) {
+                    // Standard text content — handle synchronously (already on main, fast)
+                    addClip(text.toString())
+                } else if (item.uri != null) {
+                    // Content URI — dispatch to IO thread to prevent ANR
+                    // Android grants temp read access while IME is active; read promptly
+                    val uri = item.uri
+                    serviceScope.launch(Dispatchers.IO) {
+                        processClipUri(uri)
+                    }
+                }
+            }
+        } catch (e: SecurityException) {
+            // Android 10+ denies clipboard access when app is not in focus
+            // This is expected behavior - we can only access clipboard when keyboard is visible
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                android.util.Log.d("ClipboardHistoryService", "Clipboard access denied (app not in focus): " + e.message)
+            }
+        } catch (e: Exception) {
+            // Catches TransactionTooLargeException (Binder IPC limit ~1MB) and other
+            // unexpected exceptions from _cm.primaryClip. The clipboard content is too
+            // large to cross the Binder boundary — our per-item size limit (clipboard_max_item_size_kb)
+            // cannot help because the data never reaches our code.
+            android.util.Log.w("ClipboardHistoryService",
+                "Clipboard read failed (${e.javaClass.simpleName}): ${e.message?.take(100)}")
+        }
+    }
+
+    /**
+     * Process a content:// URI from the clipboard on IO thread.
+     *
+     * Routes by MIME type:
+     * - text: stream to String, add via addClip() (bypasses Binder IPC limit for large text)
+     * - media: save file + thumbnail via ClipboardMediaManager, add via addMediaClip()
+     */
+    private fun processClipUri(uri: Uri) {
+        try {
+            val capture = storedCapture()
+            if (!capture.historyEnabled) return
+
+            val mimeType = _context.contentResolver.getType(uri) ?: "application/octet-stream"
+
+            if (mimeType.startsWith("text/")) {
+                // Text content via URI — stream directly (bypasses Binder ~1MB limit)
+                val text = readTextFromUri(uri)
+                if (text != null) {
+                    addClip(text)
+                }
+            } else {
+                // Media content (image, video, PDF, etc.) — skip in text-only or media-disabled mode
+                if (!capture.capturesMedia) return
+
+                val result = _mediaManager.saveMedia(uri, mimeType, capture.maxMediaBytes) ?: return
+
+                addMediaClip(
+                    content = result.displayName,
+                    mimeType = result.mimeType,
+                    thumbnailBlob = result.thumbnailBlob,
+                    mediaPath = result.mediaPath,
+                    contentHash = result.contentHash
+                )
+            }
+        } catch (e: SecurityException) {
+            // URI permission may have expired (clipboard changed before we read)
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                android.util.Log.d("ClipboardHistory", "URI permission expired: ${e.message}")
+            }
+        } catch (e: Exception) {
+            // With the stack trace: a bare message hid where the failure came from (2026-10-25).
+            android.util.Log.w("ClipboardHistory", "Failed to process clip URI", e)
+        }
+    }
+
+    /**
+     * Stream text content from a content:// URI.
+     * Respects clipboard_max_item_size_kb limit. Returns null if stream fails or exceeds limit.
+     */
+    private fun readTextFromUri(uri: Uri): String? {
+        val maxSizeKb = storedLimits().maxItemSizeKb
+        val maxSizeBytes = if (maxSizeKb > 0) maxSizeKb * 1024 else Int.MAX_VALUE
+
+        return try {
+            val inputStream = _context.contentResolver.openInputStream(uri) ?: return null
+            inputStream.use { stream ->
+                val reader = InputStreamReader(stream, StandardCharsets.UTF_8)
+                val sb = StringBuilder()
+                val buffer = CharArray(4096)
+                var charsRead = reader.read(buffer)
+                while (charsRead != -1) {
+                    sb.append(buffer, 0, charsRead)
+                    // Approximate byte check (UTF-8 can be 1-4 bytes per char)
+                    if (sb.length * 2 > maxSizeBytes) {
+                        android.util.Log.w("ClipboardHistory",
+                            "Text URI content too large (>${maxSizeKb}KB), truncating")
+                        return sb.substring(0, maxSizeBytes / 2).toString()
+                    }
+                    charsRead = reader.read(buffer)
+                }
+                val result = sb.toString().trim()
+                if (result.isEmpty()) null else result
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("ClipboardHistory", "Failed to read text from URI: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Add a media clipboard entry (image, video, PDF, etc.) to the database.
+     * Uses content hash for dedup instead of String.hashCode().
+     */
+    private fun addMediaClip(
+        content: String,
+        mimeType: String,
+        thumbnailBlob: ByteArray?,
+        mediaPath: String,
+        contentHash: String
+    ) {
+        if (!storedCapture().historyEnabled) return
+
+        val expiryTime = freshExpiryTimestamp()
+
+        val added = _database.addMediaClipboardEntry(
+            content = content,
+            expiryTimestamp = expiryTime,
+            mimeType = mimeType,
+            thumbnailBlob = thumbnailBlob,
+            mediaPath = mediaPath,
+            contentHash = contentHash
+        )
+
+        if (added) {
+            // Apply the stored limits (size includes text + thumbnails + media files on disk)
+            applyHistoryLimits()
+
+            notifyHistoryChanged()
+        }
+    }
+
+    /** `ClipDescription.getTimestamp()` (API 26+); 0 when unavailable. */
+    private fun clipSetTime(description: android.content.ClipDescription?): Long =
+        if (description != null && VERSION.SDK_INT >= Build.VERSION_CODES.O) description.timestamp else 0L
+
+    /** Per-item identity for the no-timestamp fingerprint: text, else URI string, else null. */
+    private fun clipItemKeys(clip: ClipData): List<String?> =
+        (0 until clip.itemCount).map { i ->
+            val item = clip.getItemAt(i)
+            item.text?.toString() ?: item.uri?.toString()
+        }
+
+    inner class SystemListener : ClipboardManager.OnPrimaryClipChangedListener {
+        override fun onPrimaryClipChanged() {
+            addCurrentClip()
+        }
+    }
+
+    // HistoryEntry class removed - now using SQLite database storage
+
+    interface ClipboardPasteCallback {
+        fun paste_from_clipboard_pane(content: String)
+        /**
+         * Paste media content via commitContent (API 25+). Returns true if successful.
+         *
+         * [isPrivate] threads the entry's #156 private marker to the implementation: for a
+         * private entry the system-clipboard fallback MUST fail rather than fall back
+         * (design §5.6 / ARC-001) — putting the media URI on the OS clipboard is exactly
+         * the exposure private copy exists to prevent.
+         */
+        fun paste_media_from_clipboard_pane(
+            mimeType: String,
+            mediaPath: String,
+            isPrivate: Boolean,
+        ): Boolean = false
+    }
+
+    companion object {
+        /** SharedPreferences file holding only [lastSeenClip] (not backed up, not exported). */
+        const val LAST_SEEN_PREFS = "clipboard_last_seen"
+        private const val LAST_SEEN_KEY = "last_seen_clip"
+
+        /**
+         * Clear Android's clipboard without reading it or initializing the saved-history service.
+         * Explicitly assigned command: no database writes, selection edits or bulk-delete behavior.
+         * API 21–27 retain one empty text item because native clearing starts at API 28.
+         */
+        fun clearSystemClipboard(context: Context): Int {
+            val cleared = try {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard != null && clearPrimaryClipboard(clipboard)
+            } catch (e: Exception) {
+                android.util.Log.w("ClipboardHistory", "System clipboard unavailable", e)
+                false
+            }
+            return if (cleared) R.string.system_clipboard_cleared else R.string.system_clipboard_clear_failed
+        }
+
+        /** Shared platform operation; production always uses the actual SDK, tests exercise both branches. */
+        @SuppressLint("NewApi") // Lint cannot infer the SDK guard through the injected host-test parameter.
+        internal fun clearPrimaryClipboard(clipboard: ClipboardManager, sdk: Int = VERSION.SDK_INT): Boolean {
+            return try {
+                if (sdk >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip()
+                else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                true
+            } catch (e: Exception) {
+                // OEM/Binder failures and profile restrictions must not crash the keyboard.
+                android.util.Log.w("ClipboardHistory", "Cannot clear system clipboard", e)
+                false
+            }
+        }
+
+        // Stored callback for deferred initialization
+        private var _pendingCallback: ClipboardPasteCallback? = null
+        // Only ever holds ctx.applicationContext (assigned in on_startup) and is nulled after
+        // deferred init runs — never retains an Activity/Service context.
+        @SuppressLint("StaticFieldLeak")
+        private var _pendingContext: Context? = null
+
+        /**
+         * Check if user has unlocked the device (Direct Boot compatibility).
+         */
+        private fun isUserUnlocked(ctx: Context): Boolean {
+            return if (Build.VERSION.SDK_INT >= 24) {
+                val userManager = ctx.getSystemService(Context.USER_SERVICE) as? UserManager
+                userManager?.isUserUnlocked ?: true
+            } else {
+                true // Pre-N doesn't have Direct Boot
+            }
+        }
+
+        /** Start the service on startup and start listening to clipboard changes.
+         *  IMPORTANT: This should be called from InputMethodService.onCreate() to ensure
+         *  system-wide clipboard monitoring for the entire service lifetime.
+         *
+         *  DIRECT BOOT: Clipboard history uses SQLite which requires Credential Encrypted
+         *  storage. If the device is locked, initialization is deferred until user unlocks. */
+        @JvmStatic
+        fun on_startup(ctx: Context, cb: ClipboardPasteCallback) {
+            if (isUserUnlocked(ctx)) {
+                // Device is unlocked, initialize immediately
+                initializeService(ctx, cb)
+            } else {
+                // Device is locked, defer initialization
+                android.util.Log.i("ClipboardHistory", "Device locked - deferring clipboard initialization")
+                _pendingCallback = cb
+                _pendingContext = ctx.applicationContext
+                DirectBootManager.getInstance(ctx).registerUnlockCallback {
+                    android.util.Log.i("ClipboardHistory", "Device unlocked - initializing clipboard service")
+                    _pendingContext?.let { context ->
+                        _pendingCallback?.let { callback ->
+                            initializeService(context, callback)
+                        }
+                    }
+                    _pendingCallback = null
+                    _pendingContext = null
+                }
+            }
+        }
+
+        /**
+         * Actually initialize the clipboard service (called when user is unlocked).
+         */
+        private fun initializeService(ctx: Context, cb: ClipboardPasteCallback) {
+            // One-time repair of limits an old import stored as String (a no-op once they are
+            // Int). It ran only when Settings loaded; the service reads them first (audit D6).
+            ClipboardHistoryLimits.rewriteStoredTextAsInt(DirectBootAwarePreferences.get_shared_preferences(ctx))
+            val service = get_service(ctx)
+            if (service != null) {
+                service._pasteCallback = cb
+                // Register listener immediately on service startup for system-wide monitoring
+                service.registerClipboardListener()
+            }
+        }
+
+        /**
+         * Keyboard-shown clipboard catch-up; call from `onStartInputView`. A no-op until the
+         * service exists (it is never constructed here — on a locked device it is deferred).
+         */
+        @JvmStatic
+        fun on_keyboard_shown() {
+            _service?.onKeyboardShown()
+        }
+
+        /** Cleanup and unregister listener. Call from InputMethodService.onDestroy(). */
+        @JvmStatic
+        fun on_shutdown() {
+            _service?.unregisterClipboardListener()
+        }
+
+        /** Start the service if it hasn't been started before. Returns [null] if the
+            feature is unsupported. Thread-safe via double-checked locking. */
+        @JvmStatic
+        fun get_service(ctx: Context): ClipboardHistoryService? {
+            // minSdk 24 always exceeds the old API<=11 unsupported floor, so no gate is needed.
+            return _service ?: synchronized(this) {
+                _service ?: ClipboardHistoryService(ctx).also { _service = it }
+            }
+        }
+
+        /**
+         * #156 entry point for both the in-IME "Private copy" action and the PROCESS_TEXT activity.
+         * Resolves (or lazily constructs) the singleton service and stores [text] privately.
+         * Safe from a bare activity context — the constructor does NOT register the OS-clipboard
+         * listener, so this never accidentally starts clipboard monitoring. Returns true on success.
+         *
+         * NEVER touches the OS clipboard (delegates to [addPrivateClip], the no-setPrimaryClip path).
+         */
+        @JvmStatic
+        fun privateCopy(ctx: Context, text: String?, sourcePackage: String?): Boolean {
+            if (text.isNullOrEmpty()) return false
+            val service = get_service(ctx) ?: run {
+                android.util.Log.w("ClipboardHistory", "privateCopy: service unavailable (unsupported SDK)")
+                return false
+            }
+            service.addPrivateClip(text, sourcePackage)
+            return true
+        }
+
+        @JvmStatic
+        fun set_history_enabled(e: Boolean) {
+            Config.globalConfig().set_clipboard_history_enabled(e)
+            // Read the @Volatile singleton once: the check and every use see the same instance.
+            val service = _service ?: return
+
+            if (e) {
+                // Re-enable: rescue stale entries if "never expire" is set, then re-register
+                if (service.storedTtlMs() == Long.MAX_VALUE) {
+                    service._database.rescueExpiredEntries()
+                }
+                service.addCurrentClip()
+                service.registerClipboardListener()
+            }
+            // NOTE: When disabling, we DO NOT clear history data
+            // This preserves user data and allows re-enabling without data loss
+            // History will simply stop recording new clipboard changes
+        }
+
+        /** Send the given string to the editor (text entries). */
+        @JvmStatic
+        fun paste(clip: String) {
+            // Same read-once idiom as pasteMedia: the callback is replaced on every IME re-init.
+            val cb = _service?._pasteCallback
+            if (cb != null)
+                cb.paste_from_clipboard_pane(clip)
+            else
+                android.util.Log.w("ClipboardHistory", "Cannot paste - callback not initialized")
+        }
+
+        /** Send media content to the editor via commitContent (v4 media entries). */
+        @JvmStatic
+        fun pasteMedia(mimeType: String, mediaPath: String, isPrivate: Boolean): Boolean {
+            val cb = _service?._pasteCallback
+            if (cb == null) {
+                android.util.Log.w("ClipboardHistory", "Cannot paste media - callback not initialized")
+                return false
+            }
+            return cb.paste_media_from_clipboard_pane(mimeType, mediaPath, isPrivate)
+        }
+
+        /**
+         * Called from SettingsActivity when the user changes the Entry Duration slider.
+         * Re-reads the duration from Config and rescues entries with stale expiry timestamps
+         * if the new duration is "never expire". This ensures mid-session changes take
+         * effect immediately without requiring a keyboard restart.
+         */
+        @JvmStatic
+        fun onDurationSettingChanged() {
+            val service = _service ?: return
+            // Re-read fresh config from SharedPreferences
+            Config.globalConfig().reloadClipboardDuration()
+            val ttlMs = service.storedTtlMs()
+            if (ttlMs == Long.MAX_VALUE) {
+                service._database.rescueExpiredEntries()
+            }
+        }
+
+        /** Clipboard history is persistently stored in SQLite database and survives app restarts.
+            Entries expire based on clipboard_history_duration config (default: never expire) unless pinned.
+            The configurable size limit (clipboard_history_limit) controls maximum entries (0 = unlimited). */
+        // getHistoryTtlMs() (the TTL from the in-memory Config) was removed 2026-11-25: every
+        // service path now reads the stored Entry Duration ([storedHistoryTtlMs]), so a capture
+        // after a restore in a process without the keyboard gets the restored duration.
+
+        /** The preference holding the Entry Duration, in minutes (-1 = never expire). */
+        const val PREF_HISTORY_DURATION = "clipboard_history_duration"
+
+        /** A History TTL for an Entry Duration of [durationMinutes]; any negative value means
+         *  never expire ([Long.MAX_VALUE]). */
+        @JvmStatic
+        fun ttlMsForDurationMinutes(durationMinutes: Int): Long =
+            if (durationMinutes >= 0) {
+                java.util.concurrent.TimeUnit.MINUTES.toMillis(durationMinutes.toLong())
+            } else {
+                Long.MAX_VALUE
+            }
+
+        /**
+         * The History TTL from the Entry Duration as STORED in [settings] (the app's settings
+         * store, which Settings and a settings import write), not from the in-memory Config.
+         * In a process where the keyboard is not running (a restore on a new phone, the headless
+         * backup activity, Settings alone) Config still holds the duration from when it was
+         * built, or was never built and reads as "never expire"; a full restore imports the
+         * settings and then the clipboard, so the restored rows got the old duration (pre-tag
+         * review 2026-11-25, S8; the learned-vocabulary cap had the same bug, `UserVocabulary.storedCap`).
+         * The safe reader accepts the value whatever type an import stored it as; an unset or
+         * unparsable value is the default (never expire).
+         */
+        @JvmStatic
+        fun storedHistoryTtlMs(settings: SharedPreferences): Long {
+            val stored = Config.safeGetString(settings, PREF_HISTORY_DURATION, Defaults.CLIPBOARD_HISTORY_DURATION)
+            return ttlMsForDurationMinutes(stored.trim().toIntOrNull() ?: Defaults.CLIPBOARD_HISTORY_DURATION_FALLBACK)
+        }
+
+        /** The expiry timestamp for a row stored at [now] with [ttlMs] to live: [Long.MAX_VALUE]
+         *  for never expire, and saturating rather than overflowing for a huge finite TTL. */
+        @JvmStatic
+        fun expiryAt(ttlMs: Long, now: Long): Long =
+            if (ttlMs == Long.MAX_VALUE || ttlMs > Long.MAX_VALUE - now) Long.MAX_VALUE else now + ttlMs
+
+        // Process-lifetime singleton. The service's own constructor stores only
+        // ctx.applicationContext (see `_context`), so this never leaks a shorter-lived context.
+        @SuppressLint("StaticFieldLeak")
+        @Volatile private var _service: ClipboardHistoryService? = null
+
+        // Deprecated snake_case aliases for Java compatibility
+        @Deprecated("Use on_startup", ReplaceWith("on_startup(ctx, cb)"))
+        @JvmStatic
+        fun onStartup(ctx: Context, cb: ClipboardPasteCallback) = on_startup(ctx, cb)
+
+        @Deprecated("Use on_shutdown", ReplaceWith("on_shutdown()"))
+        @JvmStatic
+        fun onShutdown() = on_shutdown()
+
+        @Deprecated("Use get_service", ReplaceWith("get_service(ctx)"))
+        @JvmStatic
+        fun getService(ctx: Context) = get_service(ctx)
+
+        @Deprecated("Use set_history_enabled", ReplaceWith("set_history_enabled(e)"))
+        @JvmStatic
+        fun setHistoryEnabled(e: Boolean) = set_history_enabled(e)
+    }
+}
+
+/**
+ * Delete [clip] from [tab]'s own table only — what a row's delete does on that tab (the
+ * edit-mode / media delete button and GH #175(2) swipe-to-delete). Pinned and Todos are
+ * independent COPY tables, so the same text elsewhere stays; each path removes the media
+ * file once no table references it, and notifies the listener.
+ *
+ * An extension rather than a member on purpose: it is pure dispatch onto the three per-tab
+ * members, and as a static call it still reaches them on a mocked service, so tests keep
+ * verifying the real per-tab delete instead of a stubbed wrapper.
+ */
+/**
+ * Is the row a pending swipe-delete hid still the one swiped? Only History rows carry a version
+ * (their timestamp, bumped by a re-copy that de-duplicates into the same row); Pinned and Todos
+ * have no re-copy path, so they always count as unchanged. A row already gone counts as unchanged
+ * (the delete is then a no-op). Review 2026-11-14 M26.
+ */
+fun ClipboardHistoryService.isPendingRowUnchanged(p: tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion.Pending): Boolean {
+    if (p.tab != ClipboardTab.HISTORY || p.version == null) return true
+    val now = historyEntryTimestamp(p.content) ?: return true
+    return now == p.version
+}
+
+fun ClipboardHistoryService.removeFromTab(tab: ClipboardTab, clip: String) {
+    when (tab) {
+        ClipboardTab.HISTORY -> removeHistoryEntry(clip)
+        ClipboardTab.PINNED -> unpinEntry(clip)
+        ClipboardTab.TODOS -> removeFromTodo(clip)
+    }
+}

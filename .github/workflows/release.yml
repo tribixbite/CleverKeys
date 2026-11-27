@@ -15,17 +15,70 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        fetch-depth: 0
+
+    - name: Require tag commit on main
+      run: |
+        git fetch origin main --no-tags
+        git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+          || { echo "::error::tag commit is not reachable from main"; exit 1; }
+
+    # CK-150-035: this used to run in the final `release` job, after ~1h of gates. A tag that
+    # does not match build.gradle is knowable in seconds, so it is checked here — first thing
+    # after the checkout, before any toolchain setup.
+    - name: Verify tag matches build.gradle version
+      run: |
+        TAG_VERSION=${GITHUB_REF_NAME#v}
+
+        # Extract VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH from build.gradle
+        GRADLE_MAJOR=$(grep "VERSION_MAJOR" build.gradle | head -1 | sed 's/.*= *//' | tr -d ' ')
+        GRADLE_MINOR=$(grep "VERSION_MINOR" build.gradle | head -1 | sed 's/.*= *//' | tr -d ' ')
+        GRADLE_PATCH=$(grep "VERSION_PATCH" build.gradle | head -1 | sed 's/.*= *//' | tr -d ' ')
+        GRADLE_VERSION="${GRADLE_MAJOR}.${GRADLE_MINOR}.${GRADLE_PATCH}"
+
+        echo "🏷️  Git Tag Version: $TAG_VERSION"
+        echo "📦 Gradle Version:  $GRADLE_VERSION"
+
+        if [ "$TAG_VERSION" != "$GRADLE_VERSION" ]; then
+          echo "::error::VERSION MISMATCH! Git tag ($TAG_VERSION) does not match build.gradle ($GRADLE_VERSION)"
+          echo "Please update VERSION_MAJOR/MINOR/PATCH in build.gradle to match the tag."
+          exit 1
+        fi
+
+        echo "✅ Version match confirmed!"
+
+    - name: Source hygiene preflight
+      run: |
+        test -z "$(git status --porcelain --untracked-files=all)"
+        # CK-150-035: the range used to be hardcoded `v1.5.0..HEAD`, which silently widens
+        # every release (at v1.7 it would re-check two releases' worth of commits). Derive
+        # the previous tag instead, via `git describe --tags --abbrev=0` (the idiom the
+        # changelog fallback uses below), with two necessary tightenings:
+        #   - `HEAD^`, because HEAD *is* the release tag: describing from HEAD returns the
+        #     tag being released, making the range empty and the check vacuous;
+        #   - `--match 'v*'`, because the repo also carries non-release `dev-*` tags that
+        #     would otherwise win and produce a meaningless range.
+        # `fetch-depth: 0` above is what makes the tags available here; if it ever regresses
+        # this fails loudly instead of degrading into a no-op.
+        PREV_TAG=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || echo "")
+        if [ -z "$PREV_TAG" ]; then
+          echo "::error::no previous v* tag reachable from HEAD^ — cannot derive the whitespace-check range (is the checkout missing tags?)"
+          exit 1
+        fi
+        echo "Whitespace check over $PREV_TAG..HEAD"
+        git diff --check "$PREV_TAG..HEAD"
 
     - name: Setup Java 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
       with:
         java-version: '17'
         distribution: 'temurin'
         cache: gradle
 
     - name: Setup Android SDK
-      uses: android-actions/setup-android@v3
+      uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
 
     # runMockTests resolves android.jar from platforms/android-34 for the stubs.
     - name: Install pinned SDK components
@@ -41,8 +94,84 @@ jobs:
       timeout-minutes: 20
       run: ./gradlew runMockTests --stacktrace
 
-  release:
+    - name: Run Android lint and compile instrumented tests
+      run: ./gradlew lintDebug compileDebugAndroidTestKotlin --stacktrace
+
+    - name: Build emulator artifacts
+      run: ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+
+    - name: Upload emulator artifacts
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: release-gate-apks
+        path: |
+          build/outputs/apk/debug/*x86_64*.apk
+          build/outputs/apk/androidTest/debug/*.apk
+        if-no-files-found: error
+
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      with:
+        bun-version: latest
+
+    - name: Run web-demo parity and smoke tests
+      working-directory: web_demo/tests
+      run: |
+        bun install --frozen-lockfile
+        bun run ctc-app-parity
+        bun run ctc-app-smoke
+        bun run f-regression
+
+    - name: Verify demo model matches Android asset
+      run: cmp web_demo/ctc_swipe_encoder.onnx src/main/assets/models/ctc_swipe_encoder.onnx
+
+  device-gate:
+    runs-on: ubuntu-latest
     needs: test
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: release-gate-apks
+        path: ./gate-apks
+    - name: Resolve APKs
+      run: |
+        echo "APK_FILE=$(find gate-apks -path '*debug*' -name '*x86_64*.apk' ! -path '*androidTest*' | head -1)" >> "$GITHUB_ENV"
+        echo "TEST_APK_FILE=$(find gate-apks -path '*androidTest*' -name '*.apk' | head -1)" >> "$GITHUB_ENV"
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Run curated device and accessibility gates
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+      with:
+        api-level: 34
+        target: google_apis
+        arch: x86_64
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+        disable-animations: true
+        script: bash .github/scripts/emulator-ci.sh gate
+
+  security-gate:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+    - name: Block high/critical repository vulnerabilities
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        scan-type: fs
+        scan-ref: .
+        format: table
+        severity: HIGH,CRITICAL
+        # Accepted: unfixed upstream CVEs do not block release; fixed HIGH/CRITICAL do.
+        # Revisit each release.
+        ignore-unfixed: true
+        exit-code: '1'
+
+  release:
+    needs: [test, device-gate, security-gate]
     runs-on: ubuntu-latest
     # REPRODUCIBILITY: Set deterministic locale and timezone for consistent builds
     env:
@@ -52,20 +181,20 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         fetch-depth: 0
 
     # REPRODUCIBILITY: Pin Java 17 to match F-Droid build server
     # Different Java versions can produce different R8/DEX output
     - name: Setup Java 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
       with:
         java-version: '17'
         distribution: 'temurin'
 
     - name: Setup Android SDK
-      uses: android-actions/setup-android@v3
+      uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
 
     # REPRODUCIBILITY: Install FRESH SDK components to match F-Droid exactly
     # GitHub may have outdated cached versions - remove and reinstall to get latest revision
@@ -90,7 +219,7 @@ jobs:
         ls -la $BUILD_TOOLS_DIR/zipalign $BUILD_TOOLS_DIR/apksigner 2>/dev/null || echo "Tools check"
 
     - name: Cache Gradle packages
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           ~/.gradle/caches
@@ -118,26 +247,23 @@ jobs:
         echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_ENV
         echo "📦 Version: $VERSION (code: $VERSION_CODE)"
 
-    - name: Verify tag matches build.gradle version
+    # The authoritative tag↔build.gradle check now runs in the `test` gate job (CK-150-035),
+    # so a mismatch fails in seconds instead of after ~1h of gates. This is a cheap re-assert
+    # against the VERSION this job actually builds with, in case the two jobs ever check out
+    # different trees.
+    - name: Re-assert tag matches build.gradle version
       run: |
-        TAG_VERSION=${GITHUB_REF_NAME#v}
-
-        # Extract VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH from build.gradle
         GRADLE_MAJOR=$(grep "VERSION_MAJOR" build.gradle | head -1 | sed 's/.*= *//' | tr -d ' ')
         GRADLE_MINOR=$(grep "VERSION_MINOR" build.gradle | head -1 | sed 's/.*= *//' | tr -d ' ')
         GRADLE_PATCH=$(grep "VERSION_PATCH" build.gradle | head -1 | sed 's/.*= *//' | tr -d ' ')
         GRADLE_VERSION="${GRADLE_MAJOR}.${GRADLE_MINOR}.${GRADLE_PATCH}"
 
-        echo "🏷️  Git Tag Version: $TAG_VERSION"
-        echo "📦 Gradle Version:  $GRADLE_VERSION"
-
-        if [ "$TAG_VERSION" != "$GRADLE_VERSION" ]; then
-          echo "::error::VERSION MISMATCH! Git tag ($TAG_VERSION) does not match build.gradle ($GRADLE_VERSION)"
-          echo "Please update VERSION_MAJOR/MINOR/PATCH in build.gradle to match the tag."
+        if [ "$VERSION" != "$GRADLE_VERSION" ]; then
+          echo "::error::VERSION MISMATCH! Git tag ($VERSION) does not match build.gradle ($GRADLE_VERSION)"
           exit 1
         fi
 
-        echo "✅ Version match confirmed!"
+        echo "✅ Version match confirmed ($VERSION)"
 
     # Decode keystore for later signing (do NOT set RELEASE_KEYSTORE env var here
     # to ensure build.gradle builds unsigned APK)
@@ -257,13 +383,15 @@ jobs:
           else
             # Final fallback: generate from commits
             echo "⚠️ No changelog found, generating from commits"
-            LAST_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+            # --match 'v*' for the same reason as :65 — this repo carries `dev-*` tags
+            # that would otherwise hijack the "previous release" lookup.
+            LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || echo "")
             if [ -n "$LAST_TAG" ]; then
               echo "Changes since $LAST_TAG:" >> CHANGELOG.md
               echo "" >> CHANGELOG.md
               git log $LAST_TAG..HEAD --pretty=format:"- %s" >> CHANGELOG.md
             else
-              echo "- Initial release with neural swipe typing" >> CHANGELOG.md
+              echo "- Initial release with on-device swipe typing" >> CHANGELOG.md
             fi
           fi
         fi
@@ -308,7 +436,7 @@ jobs:
         echo "| **x86_64** | Emulators, Chromebooks | $((${{ env.VERSION_CODE }} * 10 + 3)) |" >> CHANGELOG.md
 
     - name: Create Release
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
       with:
         files: build/outputs/apk/release/CleverKeys-*.apk
         name: CleverKeys ${{ env.TAG_NAME }}
@@ -320,7 +448,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Upload to artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: cleverkeys-release-${{ env.TAG_NAME }}
         path: |
@@ -359,4 +487,4 @@ jobs:
     - name: Release notification
       run: |
         echo "CleverKeys ${{ github.ref_name }} has been successfully released!"
-        echo "Users can now download the latest APK with neural swipe typing."
+        echo "Users can now download the latest APK with on-device swipe typing."

@@ -1,5 +1,9 @@
 package tribixbite.cleverkeys.ui.settings
 
+import tribixbite.cleverkeys.swipe.SwipeEngineRouter
+import tribixbite.cleverkeys.LanguagePrefs
+import tribixbite.cleverkeys.MarginPrefKeys
+import tribixbite.cleverkeys.KeyboardHeightPrefs
 import android.content.Intent
 import android.content.SharedPreferences
 import android.widget.Toast
@@ -7,15 +11,19 @@ import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import kotlinx.coroutines.launch
 import tribixbite.cleverkeys.Config
+import tribixbite.cleverkeys.ClipboardHistoryLimits
 import tribixbite.cleverkeys.Defaults
 import tribixbite.cleverkeys.Logs
 import tribixbite.cleverkeys.PrivateCopyProcessTextActivity
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.ui.settings.sections.setPrivateCopyToolbarComponentEnabled
 import tribixbite.cleverkeys.ui.settings.io.detectAvailableV2Dictionaries
 import tribixbite.cleverkeys.ui.settings.io.recomputeCustomRulesStatus
 import tribixbite.cleverkeys.ui.settings.io.refreshInstalledGifPacks
+import tribixbite.cleverkeys.ui.settings.io.refreshBoundLayoutLanguages
 import tribixbite.cleverkeys.ui.settings.io.refreshInstalledLanguagePacks
 
 /**
@@ -25,64 +33,76 @@ import tribixbite.cleverkeys.ui.settings.io.refreshInstalledLanguagePacks
 internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         // Handle preference changes for reactive updates
         when (key) {
+            "continuous_swipe_enabled" -> { continuousSwipeEnabled = prefs.getSafeBoolean(key, Defaults.CONTINUOUS_SWIPE_ENABLED) }
             "swipe_typing_enabled" -> {
-                swipeTypingEnabled = prefs.getBoolean(key, Defaults.SWIPE_TYPING_ENABLED)
+                swipeTypingEnabled = prefs.getSafeBoolean(key, Defaults.SWIPE_TYPING_ENABLED)
             }
-            "swipe_engine_mode" -> {
+            // D2: a backup import or reset moves the switch too; a language choice that makes
+            // German served for the first time seeds it from the system languages.
+            LanguagePrefs.GERMAN_SWISS_SPELLING -> { germanSwissSpelling = LanguagePrefs.germanSwissSpelling(prefs) }
+            LanguagePrefs.PRIMARY, LanguagePrefs.SECONDARY, LanguagePrefs.MULTILANG -> refreshGermanSwissSpelling()
+            // GH #147/#87: a backup import or reset changes this outside the switch; the Swipe
+            // Typing master switch's disabled state reads it, so keep the state in step.
+            "short_swipes_only" -> {
+                shortSwipesOnly = prefs.getSafeBoolean(key, Defaults.SHORT_SWIPES_ONLY)
+            }
+            SwipeEngineRouter.Mode.PREF_KEY -> {
+                // L1: case-canonical at read, matching Config.refresh — an imported "CTC"
+                // must select the same dropdown row/knob visibility as "ctc".
                 swipeEngineMode = prefs.getSafeString(key, Defaults.SWIPE_ENGINE_MODE)
-            }
-            "neural_beam_width" -> {
-                beamWidth = prefs.getInt(key, Defaults.NEURAL_BEAM_WIDTH)
-            }
-            "neural_max_length" -> {
-                maxLength = prefs.getInt(key, Defaults.NEURAL_MAX_LENGTH)
-            }
-            "neural_confidence_threshold" -> {
-                confidenceThreshold = prefs.getFloat(key, Defaults.NEURAL_CONFIDENCE_THRESHOLD)
+                    .lowercase(java.util.Locale.ROOT)
             }
             "keyboard_height" -> {
-                keyboardHeight = prefs.getInt(key, Defaults.KEYBOARD_HEIGHT_PORTRAIT)
+                keyboardHeight = prefs.getSafeInt(key, Defaults.KEYBOARD_HEIGHT_PORTRAIT)
+                refreshUnfoldedHeights()   // an unset inner height follows this one
             }
+            KeyboardHeightPrefs.PORTRAIT_UNFOLDED, KeyboardHeightPrefs.LANDSCAPE_UNFOLDED -> {
+                refreshUnfoldedHeights()
+            }
+            // GH #190: a backup import or reset must move the dropdown/slider too.
+            "selection_delete_mode" -> { selectionDeleteMode = readSelectionDeleteMode() }
+            "selection_delete_step_dp" -> { selectionDeleteStepDp = readSelectionDeleteStepDp() }
             "vibration_enabled" -> {
-                vibrationEnabled = prefs.getBoolean(key, Defaults.HAPTIC_ENABLED)
+                vibrationEnabled = prefs.getSafeBoolean(key, Defaults.HAPTIC_ENABLED)
             }
             "debug_enabled" -> {
-                debugEnabled = prefs.getBoolean(key, Defaults.DEBUG_ENABLED)
+                debugEnabled = prefs.getSafeBoolean(key, Defaults.DEBUG_ENABLED)
                 Logs.setDebugEnabled(debugEnabled)
             }
             "clipboard_history_enabled" -> {
-                clipboardHistoryEnabled = prefs.getBoolean(key, Defaults.CLIPBOARD_HISTORY_ENABLED)
+                clipboardHistoryEnabled = prefs.getSafeBoolean(key, Defaults.CLIPBOARD_HISTORY_ENABLED)
             }
             "gif_enabled" -> {
-                gifEnabled = prefs.getBoolean(key, Defaults.GIF_ENABLED)
+                gifEnabled = prefs.getSafeBoolean(key, Defaults.GIF_ENABLED)
             }
             "autocapitalisation" -> {
-                autoCapitalizationEnabled = prefs.getBoolean(key, Defaults.AUTOCAPITALISATION)
+                autoCapitalizationEnabled = prefs.getSafeBoolean(key, Defaults.AUTOCAPITALISATION)
             }
             "autocapitalize_i_words" -> {
-                capitalizeIWords = prefs.getBoolean(key, Defaults.AUTOCAPITALIZE_I_WORDS)
+                capitalizeIWords = prefs.getSafeBoolean(key, Defaults.AUTOCAPITALIZE_I_WORDS)
             }
             // Adaptive layout settings
             "keyboard_height_landscape" -> {
-                keyboardHeightLandscape = prefs.getInt(key, Defaults.KEYBOARD_HEIGHT_LANDSCAPE)
+                keyboardHeightLandscape = prefs.getSafeInt(key, Defaults.KEYBOARD_HEIGHT_LANDSCAPE)
+                refreshUnfoldedHeights()
             }
-            "margin_bottom_portrait" -> {
-                marginBottomPortrait = prefs.getInt(key, Defaults.MARGIN_BOTTOM_PORTRAIT)
+            MarginPrefKeys.BOTTOM_PORTRAIT -> {
+                marginBottomPortrait = prefs.getSafeInt(key, Defaults.MARGIN_BOTTOM_PORTRAIT)
             }
-            "margin_bottom_landscape" -> {
-                marginBottomLandscape = prefs.getInt(key, Defaults.MARGIN_BOTTOM_LANDSCAPE)
+            MarginPrefKeys.BOTTOM_LANDSCAPE -> {
+                marginBottomLandscape = prefs.getSafeInt(key, Defaults.MARGIN_BOTTOM_LANDSCAPE)
             }
-            "margin_left_portrait" -> {
-                marginLeftPortrait = prefs.getInt(key, Defaults.MARGIN_LEFT_PORTRAIT)
+            MarginPrefKeys.LEFT_PORTRAIT -> {
+                marginLeftPortrait = prefs.getSafeInt(key, Defaults.MARGIN_LEFT_PORTRAIT)
             }
-            "margin_left_landscape" -> {
-                marginLeftLandscape = prefs.getInt(key, Defaults.MARGIN_LEFT_LANDSCAPE)
+            MarginPrefKeys.LEFT_LANDSCAPE -> {
+                marginLeftLandscape = prefs.getSafeInt(key, Defaults.MARGIN_LEFT_LANDSCAPE)
             }
-            "margin_right_portrait" -> {
-                marginRightPortrait = prefs.getInt(key, Defaults.MARGIN_RIGHT_PORTRAIT)
+            MarginPrefKeys.RIGHT_PORTRAIT -> {
+                marginRightPortrait = prefs.getSafeInt(key, Defaults.MARGIN_RIGHT_PORTRAIT)
             }
-            "margin_right_landscape" -> {
-                marginRightLandscape = prefs.getInt(key, Defaults.MARGIN_RIGHT_LANDSCAPE)
+            MarginPrefKeys.RIGHT_LANDSCAPE -> {
+                marginRightLandscape = prefs.getSafeInt(key, Defaults.MARGIN_RIGHT_LANDSCAPE)
             }
             // Gesture sensitivity settings
             "swipe_dist" -> {
@@ -93,56 +113,101 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             }
             // Long press settings
             "longpress_timeout" -> {
-                longPressTimeout = prefs.getInt(key, Defaults.LONGPRESS_TIMEOUT)
+                longPressTimeout = prefs.getSafeInt(key, Defaults.LONGPRESS_TIMEOUT)
             }
             "longpress_interval" -> {
-                longPressInterval = prefs.getInt(key, Defaults.LONGPRESS_INTERVAL)
+                longPressInterval = prefs.getSafeInt(key, Defaults.LONGPRESS_INTERVAL)
             }
             "keyrepeat_enabled" -> {
-                keyRepeatEnabled = prefs.getBoolean(key, Defaults.KEYREPEAT_ENABLED)
+                keyRepeatEnabled = prefs.getSafeBoolean(key, Defaults.KEYREPEAT_ENABLED)
             }
             // Visual customization settings
             "label_brightness" -> {
-                labelBrightness = prefs.getInt(key, Defaults.LABEL_BRIGHTNESS)
+                labelBrightness = prefs.getSafeInt(key, Defaults.LABEL_BRIGHTNESS)
             }
             "keyboard_opacity" -> {
-                keyboardOpacity = prefs.getInt(key, Defaults.KEYBOARD_OPACITY)
+                keyboardOpacity = prefs.getSafeInt(key, Defaults.KEYBOARD_OPACITY)
             }
             "key_opacity" -> {
-                keyOpacity = prefs.getInt(key, Defaults.KEY_OPACITY)
+                keyOpacity = prefs.getSafeInt(key, Defaults.KEY_OPACITY)
             }
             "key_activated_opacity" -> {
-                keyActivatedOpacity = prefs.getInt(key, Defaults.KEY_ACTIVATED_OPACITY)
+                keyActivatedOpacity = prefs.getSafeInt(key, Defaults.KEY_ACTIVATED_OPACITY)
+            }
+            "key_border_opacity" -> {
+                keyBorderOpacity = prefs.getSafeInt(key, Defaults.KEY_BORDER_OPACITY)
             }
             // Spacing and sizing settings
             "character_size" -> {
-                characterSize = (prefs.getFloat(key, Defaults.CHARACTER_SIZE) * 100).toInt()
+                characterSize = (prefs.getSafeFloat(key, Defaults.CHARACTER_SIZE) * 100).toInt()
             }
             "secondary_label_size_scale" -> {
-                secondaryLabelSizeScale = (prefs.getFloat(key, Defaults.SECONDARY_LABEL_SIZE_SCALE) * 100).toInt()
+                secondaryLabelSizeScale = (prefs.getSafeFloat(key, Defaults.SECONDARY_LABEL_SIZE_SCALE) * 100).toInt()
             }
             "key_vertical_margin" -> {
-                keyVerticalMargin = (prefs.getFloat(key, Defaults.KEY_VERTICAL_MARGIN) * 100).toInt()
+                keyVerticalMargin = (prefs.getSafeFloat(key, Defaults.KEY_VERTICAL_MARGIN) * 100).toInt()
             }
             "key_horizontal_margin" -> {
-                keyHorizontalMargin = (prefs.getFloat(key, Defaults.KEY_HORIZONTAL_MARGIN) * 100).toInt()
+                keyHorizontalMargin = (prefs.getSafeFloat(key, Defaults.KEY_HORIZONTAL_MARGIN) * 100).toInt()
             }
             // Border customization settings
             "border_config" -> {
-                borderConfigEnabled = prefs.getBoolean(key, Defaults.BORDER_CONFIG)
+                borderConfigEnabled = prefs.getSafeBoolean(key, Defaults.BORDER_CONFIG)
+            }
+            "look_show_hints" -> {
+                lookShowHints = prefs.getSafeBoolean(key, Defaults.LOOK_SHOW_HINTS)
+            }
+            "look_key_preview" -> {
+                lookKeyPreview = prefs.getSafeBoolean(key, Defaults.LOOK_KEY_PREVIEW)
+            }
+            "look_space_language" -> {
+                lookSpaceLanguage = prefs.getSafeBoolean(key, Defaults.LOOK_SPACE_LANGUAGE)
+            }
+            "look_backdrop_motion" -> {
+                lookBackdropMotion = prefs.getSafeBoolean(key, Defaults.LOOK_BACKDROP_MOTION)
+            }
+            "look_motion_speed" -> {
+                lookMotionSpeed = prefs.getSafeInt(key, Defaults.LOOK_MOTION_SPEED)
+            }
+            "look_motion_intensity" -> {
+                lookMotionIntensity = prefs.getSafeInt(key, Defaults.LOOK_MOTION_INTENSITY)
+            }
+            "look_motion_twinkle" -> {
+                lookMotionTwinkle = prefs.getSafeInt(key, Defaults.LOOK_MOTION_TWINKLE)
+            }
+            "look_scene_crisp" -> {
+                lookSceneCrisp = prefs.getSafeBoolean(key, Defaults.LOOK_SCENE_CRISP)
+            }
+            "look_scene_true_black" -> {
+                lookSceneTrueBlack = prefs.getSafeBoolean(key, Defaults.LOOK_SCENE_TRUE_BLACK)
+            }
+            "look_motion_resume_ms" -> {
+                lookMotionResumeMs = prefs.getSafeInt(key, Defaults.LOOK_MOTION_RESUME_MS)
+            }
+            "look_motion_idle_s" -> {
+                lookMotionIdleS = prefs.getSafeInt(key, Defaults.LOOK_MOTION_IDLE_S)
+            }
+            "look_motion_fps" -> {
+                lookMotionFps = prefs.getSafeInt(key, Defaults.LOOK_MOTION_FPS)
+            }
+            "look_scene_overlay" -> {
+                lookSceneOverlay = prefs.getSafeBoolean(key, Defaults.LOOK_SCENE_OVERLAY)
             }
             "custom_border_radius" -> {
-                customBorderRadius = prefs.getInt(key, Defaults.CUSTOM_BORDER_RADIUS)
+                customBorderRadius = prefs.getSafeInt(key, Defaults.CUSTOM_BORDER_RADIUS)
             }
             "custom_border_line_width" -> {
-                customBorderLineWidth = prefs.getInt(key, Defaults.CUSTOM_BORDER_LINE_WIDTH)
+                customBorderLineWidth = prefs.getSafeInt(key, Defaults.CUSTOM_BORDER_LINE_WIDTH)
             }
             // Behavior settings
             "lock_double_tap" -> {
-                doubleTapLockShift = prefs.getBoolean(key, Defaults.DOUBLE_TAP_LOCK_SHIFT)
+                doubleTapLockShift = prefs.getSafeBoolean(key, Defaults.DOUBLE_TAP_LOCK_SHIFT)
             }
             "switch_input_immediate" -> {
-                switchInputImmediate = prefs.getBoolean(key, Defaults.SWITCH_INPUT_IMMEDIATE)
+                switchInputImmediate = prefs.getSafeBoolean(key, Defaults.SWITCH_INPUT_IMMEDIATE)
+            }
+            "enter_always_newline" -> {
+                enterAlwaysNewline = prefs.getSafeBoolean(key, Defaults.ENTER_ALWAYS_NEWLINE)
             }
             // Number row and numpad settings
             "number_row" -> {
@@ -154,44 +219,40 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             "numpad_layout" -> {
                 numpadLayout = prefs.getSafeString(key, Defaults.NUMPAD_LAYOUT)
             }
-            "pin_entry_enabled" -> {
-                pinEntryEnabled = prefs.getBoolean(key, false)
+            // F-6: the Pin Entry switch is backed by number_entry_layout now —
+            // pin_entry_enabled is DEPRECATED (its only reader was Config.migrate's
+            // one-time seeding, so the old switch changed nothing post-install).
+            "number_entry_layout" -> {
+                pinEntryEnabled = prefs.getSafeString(key, Defaults.NUMBER_ENTRY_LAYOUT) == "pin"
             }
             // Phase 1: Exposed Config.kt settings listeners
             "word_prediction_enabled" -> {
-                wordPredictionEnabled = prefs.getBoolean(key, Defaults.WORD_PREDICTION_ENABLED)
+                wordPredictionEnabled = prefs.getSafeBoolean(key, Defaults.WORD_PREDICTION_ENABLED)
             }
             "suggestion_bar_opacity" -> {
                 suggestionBarOpacity = Config.safeGetInt(prefs, key, Defaults.SUGGESTION_BAR_OPACITY)
             }
             "autocorrect_enabled" -> {
-                autoCorrectEnabled = prefs.getBoolean(key, Defaults.AUTOCORRECT_ENABLED)
+                autoCorrectEnabled = prefs.getSafeBoolean(key, Defaults.AUTOCORRECT_ENABLED)
             }
-            "termux_mode_enabled" -> {
-                termuxModeEnabled = prefs.getBoolean(key, Defaults.TERMUX_MODE_ENABLED)
+            "custom_terminal_packages" -> {
+                customTerminalPackages = prefs.getSafeString(key, Defaults.CUSTOM_TERMINAL_PACKAGES)
             }
             "vibrate_duration" -> {
-                vibrationDuration = prefs.getInt(key, Defaults.VIBRATE_DURATION)
+                vibrationDuration = prefs.getSafeInt(key, Defaults.VIBRATE_DURATION)
+            }
+            "vibrate_custom" -> {
+                vibrateCustom = prefs.getSafeBoolean(key, Defaults.VIBRATE_CUSTOM)
             }
             "swipe_show_debug_scores" -> {
-                swipeDebugEnabled = prefs.getBoolean(key, Defaults.SWIPE_SHOW_DEBUG_SCORES)
+                swipeDebugEnabled = prefs.getSafeBoolean(key, Defaults.SWIPE_SHOW_DEBUG_SCORES)
             }
             // Phase 5: Gesture settings listeners
             "slider_sensitivity" -> {
-                sliderSensitivity = prefs.getSafeString(key, Defaults.SLIDER_SENSITIVITY).toIntOrNull() ?: 30
-            }
-            // Swipe Corrections settings
-            "swipe_beam_autocorrect_enabled" -> {
-                swipeBeamAutocorrectEnabled = prefs.getBoolean(key, Defaults.SWIPE_BEAM_AUTOCORRECT_ENABLED)
+                sliderSensitivity = prefs.getSafeString(key, Defaults.SLIDER_SENSITIVITY).toIntOrNull() ?: Defaults.SLIDER_SENSITIVITY_FALLBACK.toInt()
             }
             "swipe_final_autocorrect_enabled" -> {
-                swipeFinalAutocorrectEnabled = prefs.getBoolean(key, Defaults.SWIPE_FINAL_AUTOCORRECT_ENABLED)
-            }
-            "swipe_correction_preset" -> {
-                swipeCorrectionPreset = prefs.getSafeString(key, "balanced")
-            }
-            "swipe_fuzzy_match_mode" -> {
-                swipeFuzzyMatchMode = prefs.getSafeString(key, Defaults.SWIPE_FUZZY_MATCH_MODE)
+                swipeFinalAutocorrectEnabled = prefs.getSafeBoolean(key, Defaults.SWIPE_FINAL_AUTOCORRECT_ENABLED)
             }
             "autocorrect_max_length_diff" -> {
                 autocorrectMaxLengthDiff = Config.safeGetInt(prefs, key, Defaults.AUTOCORRECT_MAX_LENGTH_DIFF)
@@ -199,58 +260,60 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             "autocorrect_prefix_length" -> {
                 autocorrectPrefixLength = Config.safeGetInt(prefs, key, Defaults.AUTOCORRECT_PREFIX_LENGTH)
             }
-            "autocorrect_max_beam_candidates" -> {
-                autocorrectMaxBeamCandidates = Config.safeGetInt(prefs, key, Defaults.AUTOCORRECT_MAX_BEAM_CANDIDATES)
+            // Ranking & Tuning group: any of its keys (a slider, a backup import, the group's
+            // reset) re-reads the whole snapshot through the predictor's own clamped reader.
+            in AutocorrectTuning.Keys.ALL_KEYS -> {
+                autocorrectTuning = AutocorrectTuning.fromPrefs(prefs)
             }
-            "swipe_prediction_source" -> {
-                swipePredictionSource = Config.safeGetInt(prefs, key, Defaults.SWIPE_PREDICTION_SOURCE)
-            }
-            "swipe_common_words_boost" -> {
-                swipeCommonWordsBoost = Config.safeGetFloat(prefs, key, Defaults.SWIPE_COMMON_WORDS_BOOST)
-            }
-            "swipe_top5000_boost" -> {
-                swipeTop5000Boost = Config.safeGetFloat(prefs, key, Defaults.SWIPE_TOP5000_BOOST)
-            }
-            "swipe_rare_words_penalty" -> {
-                swipeRareWordsPenalty = Config.safeGetFloat(prefs, key, Defaults.SWIPE_RARE_WORDS_PENALTY)
-            }
+            // ARC-051: no branches for swipe_fuzzy_match_mode, autocorrect_max_beam_candidates,
+            // swipe_prediction_source, swipe_common_words_boost, swipe_top5000_boost or
+            // swipe_rare_words_penalty. All six are in SettingsValidation.DEPRECATED_KEYS and
+            // their SettingsActivity backing fields are gone; parsing them here only produced a
+            // write no one read. ARC-085 removed swipe_correction_preset for the same reason
+            // (its "Correction Style" dropdown never had a reader at all).
         }
 }
 
 internal fun SettingsActivity.loadCurrentSettings() {
         // Swipe typing master switch
+        continuousSwipeEnabled = prefs.getSafeBoolean("continuous_swipe_enabled", Defaults.CONTINUOUS_SWIPE_ENABLED)
         swipeTypingEnabled = prefs.getSafeBoolean("swipe_typing_enabled", Defaults.SWIPE_TYPING_ENABLED)
         swipeOnPasswordFields = prefs.getSafeBoolean("swipe_on_password_fields", Defaults.SWIPE_ON_PASSWORD_FIELDS)
 
-        // #9: Check if current layout supports neural swipe typing
-        val currentLayout = config.layouts.getOrNull(config.get_current_layout())
-        currentLayoutSupportsSwipe = Config.isSwipeTypingSupportedForLayout(currentLayout)
-        // null layout = SystemLayout → resolves to latn_qwerty_us at runtime
-        currentLayoutName = currentLayout?.name ?: "System"
-
-        // Neural prediction settings
-        swipeEngineMode = prefs.getSafeString("swipe_engine_mode", Defaults.SWIPE_ENGINE_MODE)
-        beamWidth = prefs.getSafeInt("neural_beam_width", Defaults.NEURAL_BEAM_WIDTH)
-        maxLength = prefs.getSafeInt("neural_max_length", Defaults.NEURAL_MAX_LENGTH)
-        confidenceThreshold = prefs.getSafeFloat("neural_confidence_threshold", Defaults.NEURAL_CONFIDENCE_THRESHOLD)
+        // Swipe engine settings (swipe_engine_mode case-canonicalized — L1, see
+        // handlePreferenceChanged). The #9 "does this layout support swipe" state was
+        // removed with the neural engine (2026-08-18): every layout swipes now.
+        swipeEngineMode = prefs.getSafeString(SwipeEngineRouter.Mode.PREF_KEY, Defaults.SWIPE_ENGINE_MODE)
+            .lowercase(java.util.Locale.ROOT)
+        swipeSmoothingWindow =
+            Config.safeGetInt(prefs, "swipe_smoothing_window", Defaults.SWIPE_SMOOTHING_WINDOW)
+                .coerceIn(SettingsRanges.SWIPE_SMOOTHING_WINDOW)
+        fingerOcclusionOffset =
+            Config.safeGetInt(prefs, "finger_occlusion_offset", Defaults.FINGER_OCCLUSION_OFFSET)
+                .coerceIn(SettingsRanges.FINGER_OCCLUSION_OFFSET)
+        swipeContextRescoring =
+            prefs.getSafeBoolean("swipe_context_rescoring", Defaults.SWIPE_CONTEXT_RESCORING)
 
         // Appearance settings
         keyboardHeight = prefs.getSafeInt("keyboard_height", Defaults.KEYBOARD_HEIGHT_PORTRAIT)
         keyboardHeightLandscape = prefs.getSafeInt("keyboard_height_landscape", Defaults.KEYBOARD_HEIGHT_LANDSCAPE)
+        refreshUnfoldedHeights()
+        scaleNumpadHeight = prefs.getSafeBoolean("scale_numpad_height", Defaults.SCALE_NUMPAD_HEIGHT)
 
         // Adaptive layout settings (percentages)
-        marginBottomPortrait = prefs.getSafeInt("margin_bottom_portrait", Defaults.MARGIN_BOTTOM_PORTRAIT)
-        marginBottomLandscape = prefs.getSafeInt("margin_bottom_landscape", Defaults.MARGIN_BOTTOM_LANDSCAPE)
-        marginLeftPortrait = prefs.getSafeInt("margin_left_portrait", Defaults.MARGIN_LEFT_PORTRAIT)
-        marginLeftLandscape = prefs.getSafeInt("margin_left_landscape", Defaults.MARGIN_LEFT_LANDSCAPE)
-        marginRightPortrait = prefs.getSafeInt("margin_right_portrait", Defaults.MARGIN_RIGHT_PORTRAIT)
-        marginRightLandscape = prefs.getSafeInt("margin_right_landscape", Defaults.MARGIN_RIGHT_LANDSCAPE)
+        marginBottomPortrait = prefs.getSafeInt(MarginPrefKeys.BOTTOM_PORTRAIT, Defaults.MARGIN_BOTTOM_PORTRAIT)
+        marginBottomLandscape = prefs.getSafeInt(MarginPrefKeys.BOTTOM_LANDSCAPE, Defaults.MARGIN_BOTTOM_LANDSCAPE)
+        marginLeftPortrait = prefs.getSafeInt(MarginPrefKeys.LEFT_PORTRAIT, Defaults.MARGIN_LEFT_PORTRAIT)
+        marginLeftLandscape = prefs.getSafeInt(MarginPrefKeys.LEFT_LANDSCAPE, Defaults.MARGIN_LEFT_LANDSCAPE)
+        marginRightPortrait = prefs.getSafeInt(MarginPrefKeys.RIGHT_PORTRAIT, Defaults.MARGIN_RIGHT_PORTRAIT)
+        marginRightLandscape = prefs.getSafeInt(MarginPrefKeys.RIGHT_LANDSCAPE, Defaults.MARGIN_RIGHT_LANDSCAPE)
 
         // Visual customization settings
         labelBrightness = prefs.getSafeInt("label_brightness", Defaults.LABEL_BRIGHTNESS)
         keyboardOpacity = prefs.getSafeInt("keyboard_opacity", Defaults.KEYBOARD_OPACITY)
         keyOpacity = prefs.getSafeInt("key_opacity", Defaults.KEY_OPACITY)
         keyActivatedOpacity = prefs.getSafeInt("key_activated_opacity", Defaults.KEY_ACTIVATED_OPACITY)
+        keyBorderOpacity = prefs.getSafeInt("key_border_opacity", Defaults.KEY_BORDER_OPACITY)
 
         // Spacing and sizing settings
         characterSize = (prefs.getSafeFloat("character_size", Defaults.CHARACTER_SIZE) * 100).toInt()
@@ -260,45 +323,81 @@ internal fun SettingsActivity.loadCurrentSettings() {
 
         // Border customization settings
         borderConfigEnabled = prefs.getSafeBoolean("border_config", Defaults.BORDER_CONFIG)
+        lookShowHints = prefs.getSafeBoolean("look_show_hints", Defaults.LOOK_SHOW_HINTS)
+        lookKeyPreview = prefs.getSafeBoolean("look_key_preview", Defaults.LOOK_KEY_PREVIEW)
+        lookSpaceLanguage = prefs.getSafeBoolean("look_space_language", Defaults.LOOK_SPACE_LANGUAGE)
+        lookBackdropMotion = prefs.getSafeBoolean("look_backdrop_motion", Defaults.LOOK_BACKDROP_MOTION)
+        lookMotionSpeed = prefs.getSafeInt("look_motion_speed", Defaults.LOOK_MOTION_SPEED)
+        lookMotionIntensity = prefs.getSafeInt("look_motion_intensity", Defaults.LOOK_MOTION_INTENSITY)
+        lookMotionTwinkle = prefs.getSafeInt("look_motion_twinkle", Defaults.LOOK_MOTION_TWINKLE)
+        lookSceneCrisp = prefs.getSafeBoolean("look_scene_crisp", Defaults.LOOK_SCENE_CRISP)
+        lookSceneTrueBlack = prefs.getSafeBoolean("look_scene_true_black", Defaults.LOOK_SCENE_TRUE_BLACK)
+        lookMotionResumeMs = prefs.getSafeInt("look_motion_resume_ms", Defaults.LOOK_MOTION_RESUME_MS)
+        lookMotionIdleS = prefs.getSafeInt("look_motion_idle_s", Defaults.LOOK_MOTION_IDLE_S)
+        lookMotionFps = prefs.getSafeInt("look_motion_fps", Defaults.LOOK_MOTION_FPS)
+        lookSceneOverlay = prefs.getSafeBoolean("look_scene_overlay", Defaults.LOOK_SCENE_OVERLAY)
         customBorderRadius = prefs.getSafeInt("custom_border_radius", Defaults.CUSTOM_BORDER_RADIUS)
         customBorderLineWidth = prefs.getSafeInt("custom_border_line_width", Defaults.CUSTOM_BORDER_LINE_WIDTH)
 
         // Input behavior settings
         vibrationEnabled = prefs.getSafeBoolean("vibration_enabled", Defaults.HAPTIC_ENABLED)
         clipboardHistoryEnabled = prefs.getSafeBoolean("clipboard_history_enabled", Defaults.CLIPBOARD_HISTORY_ENABLED)
-        clipboardHistoryLimit = prefs.getSafeString("clipboard_history_limit", Defaults.CLIPBOARD_HISTORY_LIMIT).toIntOrNull() ?: Defaults.CLIPBOARD_HISTORY_LIMIT_FALLBACK
+        // An older import left the limits as String: store them as the Int they are, once.
+        ClipboardHistoryLimits.rewriteStoredTextAsInt(prefs)
+        // The three clipboard limits are STORED as Int, as the sliders write them (Note10+ r17,
+        // 2026-11-26: a String read logged a type warning each time); getSafeInt also takes the
+        // numeric String an older import left. `ConfigMistypedPrefDriftTest` pins one type per key.
+        clipboardHistoryLimit = prefs.getSafeInt("clipboard_history_limit", Defaults.CLIPBOARD_HISTORY_LIMIT_FALLBACK)
         clipboardHistoryDuration = prefs.getSafeString("clipboard_history_duration", Defaults.CLIPBOARD_HISTORY_DURATION).toIntOrNull() ?: Defaults.CLIPBOARD_HISTORY_DURATION_FALLBACK
-        clipboardPaneHeightPercent = Config.safeGetInt(prefs, "clipboard_pane_height_percent", Defaults.CLIPBOARD_PANE_HEIGHT_PERCENT).coerceIn(10, 50)
-        clipboardMaxItemSizeKb = (prefs.getSafeString("clipboard_max_item_size_kb", Defaults.CLIPBOARD_MAX_ITEM_SIZE_KB).toIntOrNull() ?: Defaults.CLIPBOARD_MAX_ITEM_SIZE_KB_FALLBACK).coerceIn(64, 1024)
-        // Migrate stale values exceeding Binder limit (was 5000KB max, now 1024KB)
-        if (clipboardMaxItemSizeKb < (prefs.getSafeString("clipboard_max_item_size_kb", "0").toIntOrNull() ?: 0)) {
+        clipboardPaneHeightPercent = Config.safeGetInt(prefs, "clipboard_pane_height_percent", Defaults.CLIPBOARD_PANE_HEIGHT_PERCENT)
+            .coerceIn(SettingsRanges.CLIPBOARD_PANE_HEIGHT_PERCENT)
+        clipboardMaxItemSizeKb = prefs.getSafeInt("clipboard_max_item_size_kb", Defaults.CLIPBOARD_MAX_ITEM_SIZE_KB_FALLBACK)
+            .coerceIn(SettingsRanges.CLIPBOARD_MAX_ITEM_SIZE_KB.first, SettingsRanges.CLIPBOARD_MAX_ITEM_SIZE_KB.last)
+        // F-10: BIDIRECTIONAL write-back of any out-of-range stored value. The old
+        // `<` guard migrated only OVERSIZE legacy values (5000KB-era), so an
+        // imported sub-64 value displayed as "64KB" here while the clipboard
+        // service enforced the raw value indefinitely. Only fires when the key
+        // actually holds a numeric value that disagrees with the clamp.
+        val storedMaxItemSizeKb = if (prefs.contains("clipboard_max_item_size_kb")) {
+            prefs.getSafeInt("clipboard_max_item_size_kb", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
+        } else null
+        if (storedMaxItemSizeKb != null && storedMaxItemSizeKb != clipboardMaxItemSizeKb) {
             saveSetting("clipboard_max_item_size_kb", clipboardMaxItemSizeKb)
         }
         clipboardLimitType = prefs.getSafeString("clipboard_limit_type", Defaults.CLIPBOARD_LIMIT_TYPE)
-        clipboardSizeLimitMb = prefs.getSafeString("clipboard_size_limit_mb", Defaults.CLIPBOARD_SIZE_LIMIT_MB).toIntOrNull() ?: Defaults.CLIPBOARD_SIZE_LIMIT_MB_FALLBACK
+        clipboardSizeLimitMb = prefs.getSafeInt("clipboard_size_limit_mb", Defaults.CLIPBOARD_SIZE_LIMIT_MB_FALLBACK)
         clipboardExcludePasswordManagers = prefs.getSafeBoolean("clipboard_exclude_password_managers", Defaults.CLIPBOARD_EXCLUDE_PASSWORD_MANAGERS)
         clipboardRespectSensitiveFlag = prefs.getSafeBoolean("clipboard_respect_sensitive_flag", Defaults.CLIPBOARD_RESPECT_SENSITIVE_FLAG)
-        clipboardTextOnly = prefs.getSafeBoolean("clipboard_text_only", false)
-        clipboardPinnedEnabled = prefs.getSafeBoolean("clipboard_pinned_enabled", true)
-        clipboardTodoEnabled = prefs.getSafeBoolean("clipboard_todo_enabled", true)
+        clipboardTextOnly = prefs.getSafeBoolean("clipboard_text_only", Defaults.CLIPBOARD_TEXT_ONLY)
+        // F-8: media capture toggle + size cap (clamped through the shared range,
+        // same value Config.refresh enforces at the read site).
+        clipboardMediaEnabled = prefs.getSafeBoolean("clipboard_media_enabled", Defaults.CLIPBOARD_MEDIA_ENABLED)
+        clipboardMaxMediaSizeMb = prefs.getSafeInt("clipboard_max_media_size_mb", Defaults.CLIPBOARD_MAX_MEDIA_SIZE_MB)
+            .coerceIn(SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB.first, SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB.last)
+        clipboardPinnedEnabled = prefs.getSafeBoolean("clipboard_pinned_enabled", Defaults.CLIPBOARD_PINNED_ENABLED)
+        clipboardTodoEnabled = prefs.getSafeBoolean("clipboard_todo_enabled", Defaults.CLIPBOARD_TODO_ENABLED)
+        clipboardSwipeDeleteEnabled = prefs.getSafeBoolean("clipboard_swipe_delete_enabled", Defaults.CLIPBOARD_SWIPE_DELETE_ENABLED)
         // #156: PROCESS_TEXT selection-toolbar entry point — opt-in, default false (design §6.6).
-        clipboardPrivateCopyToolbarEnabled = prefs.getSafeBoolean(PrivateCopyProcessTextActivity.PREF_TOOLBAR_ENABLED, false)
+        clipboardPrivateCopyToolbarEnabled = prefs.getSafeBoolean(PrivateCopyProcessTextActivity.PREF_TOOLBAR_ENABLED, Defaults.CLIPBOARD_PRIVATE_COPY_TOOLBAR_ENABLED)
+        // ARC-037: the PROCESS_TEXT confirmation toast — opt-OUT, default true.
+        clipboardPrivateCopyToastEnabled = prefs.getSafeBoolean(PrivateCopyProcessTextActivity.PREF_TOAST_ENABLED, Defaults.CLIPBOARD_PRIVATE_COPY_TOAST_ENABLED)
         // Reconcile the OS component-enabled state with the persisted pref (e.g. after a restore or
         // reinstall the manifest default is disabled, but the pref may say the user opted in).
         setPrivateCopyToolbarComponentEnabled(clipboardPrivateCopyToolbarEnabled)
 
-        // URL sanitization toggles (Chunk 4) — defaults match Config.kt (all off)
-        clipboardSanitizeLinksEnabled = prefs.getSafeBoolean("clipboard_sanitize_links_enabled", false)
-        clipboardEmbedEnrichEnabled = prefs.getSafeBoolean("clipboard_embed_enrich_enabled", false)
-        clipboardCustomRulesEnabled = prefs.getSafeBoolean("clipboard_custom_rules_enabled", false)
-        clipboardSanitizeSystemClipboard = prefs.getSafeBoolean("clipboard_sanitize_system_clipboard", true)
-        clipboardCustomRulesUri = prefs.getString("clipboard_custom_rules_uri", null)
+        // URL sanitization toggles (Chunk 4) — the same Defaults constants Config reads
+        clipboardSanitizeLinksEnabled = prefs.getSafeBoolean("clipboard_sanitize_links_enabled", Defaults.CLIPBOARD_SANITIZE_LINKS_ENABLED)
+        clipboardEmbedEnrichEnabled = prefs.getSafeBoolean("clipboard_embed_enrich_enabled", Defaults.CLIPBOARD_EMBED_ENRICH_ENABLED)
+        clipboardCustomRulesEnabled = prefs.getSafeBoolean("clipboard_custom_rules_enabled", Defaults.CLIPBOARD_CUSTOM_RULES_ENABLED)
+        clipboardSanitizeSystemClipboard = prefs.getSafeBoolean("clipboard_sanitize_system_clipboard", Defaults.CLIPBOARD_SANITIZE_SYSTEM_CLIPBOARD)
+        clipboardCustomRulesUri = Config.safeGetString(prefs, "clipboard_custom_rules_uri", "").takeIf { it.isNotEmpty() }
         // Status text reflects the on-disk copy of custom.substitutions.json (computed lazily).
         recomputeCustomRulesStatus()
 
         // GIF Panel
         gifEnabled = prefs.getSafeBoolean("gif_enabled", Defaults.GIF_ENABLED)
-        gifThumbnailColumns = Config.safeGetInt(prefs, "gif_thumbnail_columns", Defaults.GIF_THUMBNAIL_COLUMNS).coerceIn(2, 5)
+        gifThumbnailColumns = Config.safeGetInt(prefs, "gif_thumbnail_columns", Defaults.GIF_THUMBNAIL_COLUMNS)
+            .coerceIn(SettingsRanges.GIF_THUMBNAIL_COLUMNS)
         refreshInstalledGifPacks()
 
         autoCapitalizationEnabled = prefs.getSafeBoolean("autocapitalisation", Defaults.AUTOCAPITALISATION)
@@ -307,7 +406,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
         // Gesture sensitivity settings
         swipeDistance = prefs.getSafeString("swipe_dist", Defaults.SWIPE_DIST).toIntOrNull() ?: Defaults.SWIPE_DIST_FALLBACK.toInt()
         circleSensitivity = prefs.getSafeString("circle_sensitivity", Defaults.CIRCLE_SENSITIVITY).toIntOrNull() ?: Defaults.CIRCLE_SENSITIVITY_FALLBACK
-        sliderSensitivity = prefs.getSafeString("slider_sensitivity", Defaults.SLIDER_SENSITIVITY).toIntOrNull() ?: 30
+        sliderSensitivity = prefs.getSafeString("slider_sensitivity", Defaults.SLIDER_SENSITIVITY).toIntOrNull() ?: Defaults.SLIDER_SENSITIVITY_FALLBACK.toInt()
 
         // Long press settings
         longPressTimeout = prefs.getSafeInt("longpress_timeout", Defaults.LONGPRESS_TIMEOUT)
@@ -318,7 +417,11 @@ internal fun SettingsActivity.loadCurrentSettings() {
         // Behavior settings
         doubleTapLockShift = prefs.getSafeBoolean("lock_double_tap", Defaults.DOUBLE_TAP_LOCK_SHIFT)
         switchInputImmediate = prefs.getSafeBoolean("switch_input_immediate", Defaults.SWITCH_INPUT_IMMEDIATE)
+        enterAlwaysNewline = prefs.getSafeBoolean("enter_always_newline", Defaults.ENTER_ALWAYS_NEWLINE)
         smartPunctuationEnabled = prefs.getSafeBoolean("smart_punctuation", Defaults.SMART_PUNCTUATION)
+        spaceBeforeOpeningPunctuation = prefs.getSafeBoolean(
+            "space_before_opening_punctuation", Defaults.SPACE_BEFORE_OPENING_PUNCTUATION,
+        )
 
         // Gesture tuning settings
         tapDurationThreshold = Config.safeGetInt(prefs, "tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD)
@@ -329,7 +432,6 @@ internal fun SettingsActivity.loadCurrentSettings() {
         swipeMinDwellTime = Config.safeGetInt(prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME)
         swipeNoiseThreshold = Config.safeGetFloat(prefs, "swipe_noise_threshold", Defaults.SWIPE_NOISE_THRESHOLD)
         swipeHighVelocityThreshold = Config.safeGetFloat(prefs, "swipe_high_velocity_threshold", Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
-        fingerOcclusionOffset = Config.safeGetFloat(prefs, "finger_occlusion_offset", Defaults.FINGER_OCCLUSION_OFFSET)
         sliderSpeedSmoothing = Config.safeGetFloat(prefs, "slider_speed_smoothing", Defaults.SLIDER_SPEED_SMOOTHING)
         sliderSpeedMax = Config.safeGetFloat(prefs, "slider_speed_max", Defaults.SLIDER_SPEED_MAX)
 
@@ -337,7 +439,8 @@ internal fun SettingsActivity.loadCurrentSettings() {
         numberRowMode = prefs.getSafeString("number_row", Defaults.NUMBER_ROW)
         showNumpadMode = prefs.getSafeString("show_numpad", Defaults.SHOW_NUMPAD)
         numpadLayout = prefs.getSafeString("numpad_layout", Defaults.NUMPAD_LAYOUT)
-        pinEntryEnabled = prefs.getSafeBoolean("pin_entry_enabled", false)
+        // F-6: derive from the key the runtime reads (see handlePreferenceChanged).
+        pinEntryEnabled = prefs.getSafeString("number_entry_layout", Defaults.NUMBER_ENTRY_LAYOUT) == "pin"
 
         // Advanced settings
         debugEnabled = prefs.getSafeBoolean("debug_enabled", Defaults.DEBUG_ENABLED)
@@ -346,12 +449,16 @@ internal fun SettingsActivity.loadCurrentSettings() {
         wordPredictionEnabled = prefs.getSafeBoolean("word_prediction_enabled", Defaults.WORD_PREDICTION_ENABLED)
         autoSpaceAfterSuggestion = prefs.getSafeBoolean("auto_space_after_suggestion", Defaults.AUTO_SPACE_AFTER_SUGGESTION)
         autoSpaceBeforeSuggestion = prefs.getSafeBoolean("auto_space_before_suggestion", Defaults.AUTO_SPACE_BEFORE_SUGGESTION)
+        showExactTypedWord = prefs.getSafeBoolean("show_exact_typed_word", Defaults.SHOW_EXACT_TYPED_WORD)
         backspaceUndoSwipe = prefs.getSafeBoolean("backspace_undo_swipe", Defaults.BACKSPACE_UNDO_SWIPE)
         backspaceUndoAutocorrect = prefs.getSafeBoolean("backspace_undo_autocorrect", Defaults.BACKSPACE_UNDO_AUTOCORRECT)
+        deleteWordUrlPairs = prefs.getSafeBoolean("delete_word_url_pairs", Defaults.DELETE_WORD_URL_PAIRS)
         suggestionBarOpacity = Config.safeGetInt(prefs, "suggestion_bar_opacity", Defaults.SUGGESTION_BAR_OPACITY)
         autoCorrectEnabled = prefs.getSafeBoolean("autocorrect_enabled", Defaults.AUTOCORRECT_ENABLED)
-        termuxModeEnabled = prefs.getSafeBoolean("termux_mode_enabled", Defaults.TERMUX_MODE_ENABLED)
+        customTerminalPackages = prefs.getSafeString("custom_terminal_packages", Defaults.CUSTOM_TERMINAL_PACKAGES)
+        imeDefaultPromptEnabled = prefs.getSafeBoolean("ime_default_prompt_enabled", Defaults.IME_DEFAULT_PROMPT_ENABLED)
         vibrationDuration = prefs.getSafeInt("vibrate_duration", Defaults.VIBRATE_DURATION)
+        vibrateCustom = prefs.getSafeBoolean("vibrate_custom", Defaults.VIBRATE_CUSTOM)
         // Per-event haptic feedback
         hapticKeyPress = prefs.getSafeBoolean("haptic_key_press", Defaults.HAPTIC_KEY_PRESS)
         hapticPredictionTap = prefs.getSafeBoolean("haptic_prediction_tap", Defaults.HAPTIC_PREDICTION_TAP)
@@ -361,17 +468,13 @@ internal fun SettingsActivity.loadCurrentSettings() {
         swipeDebugEnabled = prefs.getSafeBoolean("swipe_show_debug_scores", Defaults.SWIPE_SHOW_DEBUG_SCORES)
 
         // Swipe Corrections settings
-        swipeBeamAutocorrectEnabled = prefs.getSafeBoolean("swipe_beam_autocorrect_enabled", Defaults.SWIPE_BEAM_AUTOCORRECT_ENABLED)
         swipeFinalAutocorrectEnabled = prefs.getSafeBoolean("swipe_final_autocorrect_enabled", Defaults.SWIPE_FINAL_AUTOCORRECT_ENABLED)
-        swipeCorrectionPreset = prefs.getSafeString("swipe_correction_preset", "balanced")
-        swipeFuzzyMatchMode = prefs.getSafeString("swipe_fuzzy_match_mode", Defaults.SWIPE_FUZZY_MATCH_MODE)
         autocorrectMaxLengthDiff = Config.safeGetInt(prefs, "autocorrect_max_length_diff", Defaults.AUTOCORRECT_MAX_LENGTH_DIFF)
         autocorrectPrefixLength = Config.safeGetInt(prefs, "autocorrect_prefix_length", Defaults.AUTOCORRECT_PREFIX_LENGTH)
-        autocorrectMaxBeamCandidates = Config.safeGetInt(prefs, "autocorrect_max_beam_candidates", Defaults.AUTOCORRECT_MAX_BEAM_CANDIDATES)
-        swipePredictionSource = Config.safeGetInt(prefs, "swipe_prediction_source", Defaults.SWIPE_PREDICTION_SOURCE)
-        swipeCommonWordsBoost = Config.safeGetFloat(prefs, "swipe_common_words_boost", Defaults.SWIPE_COMMON_WORDS_BOOST)
-        swipeTop5000Boost = Config.safeGetFloat(prefs, "swipe_top5000_boost", Defaults.SWIPE_TOP5000_BOOST)
-        swipeRareWordsPenalty = Config.safeGetFloat(prefs, "swipe_rare_words_penalty", Defaults.SWIPE_RARE_WORDS_PENALTY)
+        autocorrectTuning = AutocorrectTuning.fromPrefs(prefs)
+        // ARC-051 (six keys) + ARC-085 (swipe_correction_preset): the DEPRECATED_KEYS that used
+        // to be read here are not loaded at all — see the note on the removed SettingsActivity
+        // fields.
 
         // Swipe trail appearance settings
         swipeTrailEnabled = prefs.getSafeBoolean("swipe_trail_enabled", Defaults.SWIPE_TRAIL_ENABLED)
@@ -396,32 +499,23 @@ internal fun SettingsActivity.loadCurrentSettings() {
         autocorrectCharMatchThreshold = Config.safeGetFloat(prefs, "autocorrect_char_match_threshold", Defaults.AUTOCORRECT_CHAR_MATCH_THRESHOLD)
         autocorrectMinFrequency = Config.safeGetInt(prefs, "autocorrect_confidence_min_frequency", Defaults.AUTOCORRECT_MIN_FREQUENCY)
 
-        // #136: neural_user_max_seq_length pref is preserved in Config for
-        // backup/restore round-trips, but no longer surfaced in this UI —
-        // values >250 crash the encoder. SwipePredictorOrchestrator clamps
-        // any stored value to MODEL_MAX_SEQUENCE_LENGTH at runtime.
-
         // Multi-language settings
-        multiLangEnabled = prefs.getSafeBoolean("pref_enable_multilang", Defaults.ENABLE_MULTILANG)
-        primaryLanguage = prefs.getSafeString("pref_primary_language", Defaults.PRIMARY_LANGUAGE)
-        secondaryLanguage = prefs.getSafeString("pref_secondary_language", "none")
+        multiLangEnabled = prefs.getSafeBoolean(LanguagePrefs.MULTILANG, Defaults.ENABLE_MULTILANG)
+        primaryLanguage = prefs.getSafeString(LanguagePrefs.PRIMARY, Defaults.PRIMARY_LANGUAGE)
+        secondaryLanguage = prefs.getSafeString(LanguagePrefs.SECONDARY, Defaults.SECONDARY_LANGUAGE)
         autoDetectLanguage = prefs.getSafeBoolean("pref_auto_detect_language", Defaults.AUTO_DETECT_LANGUAGE)
         languageDetectionSensitivity = Config.safeGetFloat(prefs, "pref_language_detection_sensitivity", Defaults.LANGUAGE_DETECTION_SENSITIVITY)
         secondaryPredictionWeight = Config.safeGetFloat(prefs, "pref_secondary_prediction_weight", Defaults.SECONDARY_PREDICTION_WEIGHT)
-        // Load per-language prefix boost values (falls back to global default if not set)
-        prefixBoostMultiplier = Config.safeGetFloat(prefs, "neural_prefix_boost_multiplier_$primaryLanguage", Defaults.NEURAL_PREFIX_BOOST_MULTIPLIER)
-        prefixBoostMax = Config.safeGetFloat(prefs, "neural_prefix_boost_max_$primaryLanguage", Defaults.NEURAL_PREFIX_BOOST_MAX)
-        // Prefix boost safety settings (global, not per-language)
-        maxCumulativeBoost = Config.safeGetFloat(prefs, "neural_max_cumulative_boost", Defaults.NEURAL_MAX_CUMULATIVE_BOOST)
-        strictStartChar = prefs.getSafeBoolean("neural_strict_start_char", Defaults.NEURAL_STRICT_START_CHAR)
-        primaryLanguageAlt = prefs.getSafeString("pref_primary_language_alt", "es")
-        secondaryLanguageAlt = prefs.getSafeString("pref_secondary_language_alt", "none")
+        primaryLanguageAlt = prefs.getSafeString(LanguagePrefs.PRIMARY_ALT, Defaults.PRIMARY_LANGUAGE_ALT)
+        secondaryLanguageAlt = prefs.getSafeString(LanguagePrefs.SECONDARY_ALT, Defaults.SECONDARY_LANGUAGE_ALT)
 
         // Detect available V2 dictionaries for secondary language options
         availableSecondaryLanguages = detectAvailableV2Dictionaries()
 
         // Load installed language packs
         refreshInstalledLanguagePacks()
+        refreshBoundLayoutLanguages()
+        refreshGermanSwissSpelling()
 
         // Privacy settings - collection OFF by default (CleverKeys is fully offline);
         // the MASTER on-device learning gate defaults ON (it is the opt-OUT)
@@ -433,17 +527,37 @@ internal fun SettingsActivity.loadCurrentSettings() {
         shortGesturesEnabled = prefs.getSafeBoolean("short_gestures_enabled", Defaults.SHORT_GESTURES_ENABLED)
         shortGestureMinDistance = Config.safeGetInt(prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE)
         shortGestureMaxDistance = Config.safeGetInt(prefs, "short_gesture_max_distance", Defaults.SHORT_GESTURE_MAX_DISTANCE)
+        shortSwipesOnly = prefs.getSafeBoolean("short_swipes_only", Defaults.SHORT_SWIPES_ONLY)
+
+        // Subkey popover settings
+        subkeyPopoverEnabled = prefs.getSafeBoolean("subkey_popover_enabled", Defaults.SUBKEY_POPOVER_ENABLED)
+        subkeyPopoverNeutralWidth = Config.safeGetInt(prefs, "subkey_popover_neutral_width", Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH)
+        subkeyPopoverNeutralHeight = Config.safeGetInt(prefs, "subkey_popover_neutral_height", Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT)
 
         // Selection-delete mode settings
         selectionDeleteVerticalThreshold = Config.safeGetInt(prefs, "selection_delete_vertical_threshold", Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD)
         selectionDeleteVerticalSpeed = Config.safeGetFloat(prefs, "selection_delete_vertical_speed", Defaults.SELECTION_DELETE_VERTICAL_SPEED)
+        selectionDeleteMode = readSelectionDeleteMode()
+        selectionDeleteStepDp = readSelectionDeleteStepDp()
 
         // Swipe debug advanced settings
         swipeDebugDetailedLogging = prefs.getSafeBoolean("swipe_debug_detailed_logging", Defaults.SWIPE_DEBUG_DETAILED_LOGGING)
-        swipeDebugShowRawOutput = prefs.getSafeBoolean("swipe_debug_show_raw_output", Defaults.SWIPE_DEBUG_SHOW_RAW_OUTPUT)
-        swipeShowRawBeamPredictions = prefs.getSafeBoolean("swipe_show_raw_beam_predictions", Defaults.SWIPE_SHOW_RAW_BEAM_PREDICTIONS)
         suggestionProvenanceMarkers = prefs.getSafeBoolean("suggestion_provenance_markers", Defaults.SUGGESTION_PROVENANCE_MARKERS)
 }
+
+/**
+ * GH #190: the stored backspace-swipe mode, canonicalised exactly as `Config.refresh` reads
+ * it — anything other than "follow" is the speed-by-distance default.
+ */
+private fun SettingsActivity.readSelectionDeleteMode(): String =
+    if (prefs.getSafeString("selection_delete_mode", Defaults.SELECTION_DELETE_MODE)
+            .lowercase(java.util.Locale.ROOT) == Defaults.SELECTION_DELETE_MODE_FOLLOW
+    ) Defaults.SELECTION_DELETE_MODE_FOLLOW else Defaults.SELECTION_DELETE_MODE_SPEED
+
+/** GH #190: the stored follow-finger step, clamped like `Config.refresh` clamps it. */
+private fun SettingsActivity.readSelectionDeleteStepDp(): Int =
+    Config.safeGetInt(prefs, "selection_delete_step_dp", Defaults.SELECTION_DELETE_STEP_DP)
+        .coerceIn(SettingsRanges.SELECTION_DELETE_STEP_DP)
 
 internal fun SettingsActivity.saveSetting(key: String, value: Any) {
         val _self = this  // capture extension receiver for use inside non-inline lambdas
@@ -463,7 +577,7 @@ internal fun SettingsActivity.saveSetting(key: String, value: Any) {
                 _self.updateConfigFromSettings()
 
                 // Broadcast language changes so other activities can refresh
-                if (key in listOf("pref_primary_language", "pref_secondary_language", "pref_enable_multilang")) {
+                if (key in LanguagePrefs.SERVING_KEYS) {
                     LocalBroadcastManager.getInstance(_self)
                         .sendBroadcast(Intent("tribixbite.cleverkeys.LANGUAGE_CHANGED"))
                 }
@@ -479,27 +593,59 @@ internal fun SettingsActivity.saveSetting(key: String, value: Any) {
         }
 }
 
+/**
+ * D2: bring [SettingsActivity.germanSwissSpelling] in step with the stored preference, first
+ * giving the preference its one-time value when German is selected (primary, secondary with
+ * Multi-Language on, or a layout's bound language) and the key is still absent
+ * ([LanguagePrefs.seedGermanSwissSpelling]: on for a de-CH / de-LI system language). Reads the
+ * STORED language choice: this process may not have the keyboard's Config.
+ */
+internal fun SettingsActivity.refreshGermanSwissSpelling() {
+    try {
+        val user = LanguagePrefs.userLanguages(prefs)
+        LanguagePrefs.seedGermanSwissSpelling(
+            prefs,
+            listOf(user.primary, user.secondary) + boundLayoutLanguages,
+            LanguagePrefs.systemLocales(resources.configuration),
+        )
+    } catch (e: Exception) {
+        android.util.Log.w(SettingsActivity.TAG, "Swiss spelling seed failed", e)
+    }
+    germanSwissSpelling = LanguagePrefs.germanSwissSpelling(prefs)
+}
+
+/** Re-reads the effective inner-screen heights (following the outer value while unset). */
+internal fun SettingsActivity.refreshUnfoldedHeights() {
+    keyboardHeightUnfolded = KeyboardHeightPrefs.percent(prefs, landscape = false, unfolded = true)
+    keyboardHeightLandscapeUnfolded = KeyboardHeightPrefs.percent(prefs, landscape = true, unfolded = true)
+}
+
 internal fun SettingsActivity.updateConfigFromSettings() {
         // Update global config from current settings
         // Note: Config.theme uses R.style.* resource IDs, converted from theme name
         // vibrate_custom is intentionally NOT set here — it is only set to true when the
         // user explicitly drags the duration slider. Mapping vibrationEnabled → vibrate_custom
         // was the root cause of #154 (it forced every user into the slow createOneShot path).
+        // keyboardHeightPercent is deliberately NOT set here — it is orientation-resolved
+        // (keyboard_height / keyboard_height_landscape / *_unfolded) and Config.refresh(),
+        // fired by the ConfigurationManager SharedPreferences listener during the same
+        // apply(), is the only writer that knows which of the four keys applies right now.
+        // Mapping the portrait slider state into it made every saveSetting() call stomp the
+        // landscape height with the portrait value — root cause of #161 (portrait slider
+        // controlled both orientations, landscape slider appeared dead). Same bug shape as
+        // the #154 vibrate_custom stomp documented above; pinned by
+        // KeyboardHeightOrientationDriftTest.
         config.apply {
-            keyboardHeightPercent = keyboardHeight
             swipe_engine_mode = swipeEngineMode
-            neural_beam_width = beamWidth
-            neural_max_length = maxLength
-            neural_confidence_threshold = confidenceThreshold
+            swipe_context_rescoring = swipeContextRescoring
             // Swipe corrections settings (these update the Config object)
-            swipe_beam_autocorrect_enabled = swipeBeamAutocorrectEnabled
             swipe_final_autocorrect_enabled = swipeFinalAutocorrectEnabled
-            swipe_fuzzy_match_mode = swipeFuzzyMatchMode
             autocorrect_max_length_diff = autocorrectMaxLengthDiff
             autocorrect_prefix_length = autocorrectPrefixLength
-            autocorrect_max_beam_candidates = autocorrectMaxBeamCandidates
-            swipe_common_words_boost = swipeCommonWordsBoost
-            swipe_top5000_boost = swipeTop5000Boost
-            swipe_rare_words_penalty = swipeRareWordsPenalty
+            autocorrect_tuning = autocorrectTuning
+            // swipe_fuzzy_match_mode, autocorrect_max_beam_candidates and the three word-scoring
+            // multipliers were pushed here too. Their Config fields are gone: every consumer
+            // died with OptimizedVocabulary, so the fields were being written on every settings
+            // change and read by nothing.
         }
 }

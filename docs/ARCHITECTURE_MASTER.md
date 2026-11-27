@@ -1,7 +1,7 @@
 # CleverKeys Master Architecture Document
 
-**Version**: 1.2.0
-**Last Updated**: 2026-08-06 (added §6.5-6.7: learned context LM, next-word, learning privacy gate)
+**Version**: 1.3.0
+**Last Updated**: 2026-08-18 (neural engine removed — ADR-011; §1 and the former §5.1/5.2 retired, CTC promoted to §5.1 and to the default mode)
 **Status**: Complete (Triple-Checked)
 
 This document contains all parameters, weights, coefficients, thresholds, and configuration values used in CleverKeys.
@@ -10,7 +10,7 @@ This document contains all parameters, weights, coefficients, thresholds, and co
 
 ## Table of Contents
 
-1. [Neural Prediction Parameters](#1-neural-prediction-parameters)
+1. [Swipe Prediction Parameters](#1-swipe-prediction-parameters)
 2. [Swipe Detection Parameters](#2-swipe-detection-parameters)
 3. [Gesture Recognition Parameters](#3-gesture-recognition-parameters)
 4. [ONNX Model Configuration](#4-onnx-model-configuration)
@@ -22,58 +22,35 @@ This document contains all parameters, weights, coefficients, thresholds, and co
 
 ---
 
-## 1. Neural Prediction Parameters
+## 1. Swipe Prediction Parameters
 
-### 1.1 Core Neural Settings (Config.kt)
-
-| Parameter | Type | Default | Range | Description |
-|-----------|------|---------|-------|-------------|
-| `neural_prediction_enabled` | Boolean | true | - | Enable ONNX neural prediction |
-| `neural_beam_width` | Int | 3 | 1-16 | Number of beams in beam search |
-| `neural_max_length` | Int | 15 | 10-35 | Maximum word length |
-| `neural_confidence_threshold` | Float | 0.01 | 0.0-1.0 | Minimum confidence to accept prediction |
-| `neural_batch_beams` | Boolean | false | - | Batch beam inference (50-70% speedup) |
-| `neural_greedy_search` | Boolean | false | - | Use greedy instead of beam search |
-
-### 1.2 Beam Search Tuning (Config.kt)
-
-| Parameter | Type | Default | Range | Description |
-|-----------|------|---------|-------|-------------|
-| `neural_beam_alpha` | Float | 1.0 | 0.0-2.0 | Length normalization alpha |
-| `neural_beam_prune_confidence` | Float | 0.03 | 0.0-0.5 | Minimum beam confidence to continue |
-| `neural_beam_score_gap` | Float | 20.0 | 0.0-20.0 | Max score gap for early stopping |
-
-### 1.3 Neural Model Versioning (Config.kt)
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `neural_model_version` | String | "v2" | Model version identifier |
-| `neural_use_quantized` | Boolean | true | Use INT8 quantized models |
-| `neural_user_max_seq_length` | Int | 0 (auto) | Trajectory sequence length (0 = auto) |
-| `neural_resampling_mode` | String | "discard" | Trajectory resampling: linear, spline, discard |
-| `neural_custom_encoder_path` | String | null | Custom encoder model path |
-| `neural_custom_decoder_path` | String | null | Custom decoder model path |
+> **Removed 2026-08-18 (ADR-011)**: §1.1–1.3 documented the ONNX transformer's
+> `neural_*` preferences — beam width, max length, confidence threshold, batch/greedy
+> toggles, beam alpha/prune/score-gap, model versioning and resampling. That engine and all
+> ~25 of those preferences are gone; the keys are in
+> `backup/SettingsValidation.DEPRECATED_KEYS` so old backups import cleanly, and nothing
+> reads them. The archived reference is `docs/history/neural-engine/`.
+>
+> The surviving swipe parameters are the CTC engine's (§5.1) and the geometric engine's
+> (`GeometricEngineConfig.kt`, documented in `docs/specs/geometric-swipe-engine.md`).
 
 ### 1.4 Debug Settings (Config.kt)
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `swipe_debug_detailed_logging` | Boolean | false | Enable detailed swipe logging |
-| `swipe_debug_show_raw_output` | Boolean | true | Show raw neural output |
-| `swipe_show_raw_beam_predictions` | Boolean | false | Show raw beam predictions |
 | `swipe_show_debug_scores` | Boolean | false | Show debug scores in UI |
 | `termux_mode_enabled` | Boolean | false | Enable Termux compatibility mode |
 
-### 1.5 Token Mapping (BeamSearchEngine.kt)
+### 1.5 Token Mapping
 
-```
-PAD_IDX = 0   # Padding token
-UNK_IDX = 1   # Unknown token
-SOS_IDX = 2   # Start of sequence
-EOS_IDX = 3   # End of sequence
-a = 4, b = 5, c = 6, ..., z = 29
-space = 30, apostrophe = 31, hyphen = 32
-```
+> **Removed 2026-08-18 (ADR-011)**: the fixed token table above lived in the transformer's
+> `BeamSearchEngine.kt` (PAD/UNK/SOS/EOS = 0–3, a–z = 4–29, space/apostrophe/hyphen =
+> 30–32), deleted with that engine. The CTC engine has **no static token table**: emission
+> class column `c` means "the `c`-th key of the layout the caller passed in", plus one
+> trailing blank column (`swipe/ctc/CtcEmissions.kt`, `CtcLayout.kt` — key geometry is a
+> model INPUT). For every layout the shipped adapter builds, the column order is
+> alphabetical a–z (`CtcEngineAdapter.ALPHABET`).
 
 ### 1.6 Word Prediction Settings (Config.kt)
 
@@ -114,7 +91,7 @@ space = 30, apostrophe = 31, hyphen = 32
 
 | Parameter | Type | Default | Range | Description |
 |-----------|------|---------|-------|-------------|
-| `swipe_confidence_weight` | Float | 0.8 | 0.0-1.0 | Neural confidence weight |
+| `swipe_confidence_weight` | Float | 0.8 | 0.0-1.0 | Decoder confidence weight (orphaned — see the TODO in `Config.refresh`) |
 | `swipe_frequency_weight` | Float | 0.2 | 0.0-1.0 | Dictionary frequency weight |
 | `swipe_common_words_boost` | Float | 1.0 | 0.5-2.0 | Boost for common words |
 | `swipe_top5000_boost` | Float | 1.0 | 0.5-2.0 | Boost for top 5000 words |
@@ -161,17 +138,14 @@ space = 30, apostrophe = 31, hyphen = 32
 
 ## 3. Gesture Recognition Parameters
 
-### 3.1 CGR Constants (ContinuousGestureRecognizer.kt)
+### 3.1 CGR Constants
 
-| Constant | Default | Keyboard-Optimal | Description |
-|----------|---------|------------------|-------------|
-| `DEFAULT_E_SIGMA` | 200.0 | 120.0 | Error sigma for Gaussian |
-| `DEFAULT_BETA` | 400.0 | 400.0 | Beta parameter (variance ratio) |
-| `DEFAULT_LAMBDA` | 0.4 | 0.65 | Lambda interpolation weight (Euclidean vs angular) |
-| `DEFAULT_KAPPA` | 1.0 | 2.5 | Kappa parameter (end-point bias) |
-| `LENGTH_FILTER` | - | 0.70 | User-configurable length similarity threshold |
-| `MAX_RESAMPLING_PTS` | 3500 | 5000 | Max points for resampling |
-| `SAMPLE_POINT_DISTANCE` | 10 | 10 | Pixels between sample points |
+> **Removed 2026-06-10** (`25f6bcd1`, "delete dead recognizers"): `ContinuousGestureRecognizer.kt`
+> and its σ/β/λ/κ constants were dead code and were deleted along with
+> `SwipeGestureRecognizer` and `LoopGestureDetector`. No CGR exists anywhere in the app.
+> Live gesture classification is `GestureClassifier` (tap vs swipe decision) +
+> `EnhancedSwipeGestureRecognizer` (swipe-path capture), both driven from `Pointers.kt`;
+> swipe *decoding* is the CTC/geometric engines (§5.1 and `GeometricEngineConfig.kt`).
 
 ### 3.2 Gesture Timing (Config.kt)
 
@@ -182,16 +156,13 @@ space = 30, apostrophe = 31, hyphen = 32
 | `longPressTimeout` | Long | 600 | 200-1500 | Long press activation (ms) |
 | `longPressInterval` | Long | 25 | 10-100 | Key repeat interval (ms) |
 
-### 3.3 Loop Gesture Detection (LoopGestureDetector.kt)
+### 3.3 Loop Gesture Detection
 
-| Constant | Value | Description |
-|----------|-------|-------------|
-| `MIN_LOOP_ANGLE` | 270.0° | Minimum angle for loop |
-| `MAX_LOOP_ANGLE` | 450.0° | Maximum angle for loop |
-| `MIN_LOOP_RADIUS` | 15.0px | Minimum loop radius |
-| `MAX_LOOP_RADIUS_FACTOR` | 1.5 | Max radius multiplier |
-| `MIN_LOOP_POINTS` | 8 | Minimum points for loop |
-| `CLOSURE_THRESHOLD` | 30.0px | Distance for loop closure |
+> **Removed 2026-06-10** (`25f6bcd1`): `LoopGestureDetector.kt` was dead code, deleted with
+> the other dead recognizers. Repeated-letter handling in swipe decoding is now the
+> geometric engine's duplicate-collapse + loop-variant templates
+> (`swipe/geometric/TemplateGenerator.kt`); the CTC beam needs no loop detection (its
+> decoder allows repeated characters without an intervening blank — `CtcBeamDecoder.kt`).
 
 ### 3.4 Rotation Detection (Gesture.kt)
 
@@ -207,69 +178,77 @@ space = 30, apostrophe = 31, hyphen = 32
 
 | Model | File | Size | Description |
 |-------|------|------|-------------|
-| Encoder | `swipe_encoder_android.onnx` | ~4MB | Trajectory encoder (quantized INT8) |
-| Decoder | `swipe_decoder_android.onnx` | ~4MB | Character decoder (quantized INT8) |
+| CTC encoder | `models/ctc_swipe_encoder.onnx` | 2.91 MB | Per-frame character emissions from a swipe trajectory |
 
-### 4.2 Encoder Input Tensors (SwipePredictorOrchestrator.kt)
+Loaded through `onnx/ModelLoader.kt` (XNNPACK-first, NNAPI/QNN providers probed), thread
+count from `onnx_xnnpack_threads`.
 
-| Tensor | Shape | Type | Description |
-|--------|-------|------|-------------|
-| `trajectory_features` | [1, 150, 6] | Float32 | (x, y, vx, vy, ax, ay) normalized |
-| `nearest_keys` | [1, 150] | Int64 | Character indices (a=4, ..., z=29) |
-| `src_mask` | [1, 150] | Float32 | Attention mask (0=valid, 1=pad) |
+> **Removed 2026-08-18 (ADR-011)**: the transformer's `swipe_encoder_android.onnx` (5.3 MB)
+> and `swipe_decoder_android.onnx` (5.0 MB), their tokenizer/model configs and the 11
+> `prefix_boosts/*.bin` tries are deleted. Their tensor signatures and feature layout are
+> archived in `docs/history/neural-engine/ONNX_DECODE_PIPELINE.md`.
 
-### 4.3 Feature Extraction (6 features)
+### 4.2 CTC Encoder I/O
 
-| Feature | Index | Formula | Range |
-|---------|-------|---------|-------|
-| x | 0 | x / keyboard_width | [0, 1] |
-| y | 1 | y / keyboard_height | [0, 1] |
-| vx | 2 | (x[i] - x[i-1]) / dt | normalized |
-| vy | 3 | (y[i] - y[i-1]) / dt | normalized |
-| ax | 4 | (vx[i] - vx[i-1]) / dt | normalized |
-| ay | 5 | (vy[i] - vy[i-1]) / dt | normalized |
+The CTC encoder is LAYOUT-AGNOSTIC: key geometry is a model input, not a training-time
+assumption. Exact tensor names, shapes and the featurizer contract are in
+`docs/specs/ctc-swipe-engine.md` (kept there so this document cannot drift from the spec).
 
-### 4.4 Decoder Output
-
-| Tensor | Shape | Type | Description |
-|--------|-------|------|-------------|
-| `logits` | [batch, seq_len, 35] | Float32 | Token probabilities |
+The geometric engine uses no ONNX model at all.
 
 ---
 
 ## 5. Beam Search Parameters
 
-> **Scope note (2026-07-20)**: beam search belongs to the NEURAL pipeline only
-> (autoregressive ONNX decoder). The geometric swipe engine
-> (`swipe/geometric/`, spec: `docs/specs/geometric-swipe-engine.md`) does NOT
-> use beam search — it is a SHARK2-style whole-word template matcher (prune →
-> score → top-K). Its full tunable surface lives in `GeometricEngineConfig.kt`
-> and is documented in the spec's Config Surface + As-Built Notes sections;
-> values are not duplicated here to avoid drift.
+> **Scope note (2026-07-20, updated 2026-08-18)**: the autoregressive ONNX decoder's beam
+> parameters (former §5.1) and its greedy-search constants (former §5.2) were deleted with
+> that engine on 2026-08-18 — see ADR-011 and `docs/history/neural-engine/`. Two engines
+> remain and neither shares those parameters. The geometric engine
+> (`swipe/geometric/`, spec: `docs/specs/geometric-swipe-engine.md`) does NOT use beam
+> search at all — it is a SHARK2-style whole-word template matcher (prune → score → top-K),
+> and its full tunable surface lives in `GeometricEngineConfig.kt`, documented in the spec's
+> Config Surface + As-Built Notes sections (values are not duplicated here to avoid drift).
+> The CTC engine (§5.1 below) uses its OWN trie beam with its own parameters.
 
-### 5.1 Constants (BeamSearchEngine.kt)
+### 5.1 CTC Swipe Engine (`swipe/ctc/` + `CtcEngineAdapter.kt`, DEFAULT `ctc` mode)
 
-| Constant | Value | Description |
-|----------|-------|-------------|
-| `BEAM_WIDTH` | 8 | Default beam width |
-| `MAX_LENGTH` | 20 | Maximum output length |
-| `DECODER_SEQ_LEN` | 20 | Must match model export |
-| `LOG_PROB_THRESHOLD` | -13.8 | Approx ln(1e-6) |
-| `PRUNE_STEP_THRESHOLD` | 2 | Steps before pruning starts |
-| `ADAPTIVE_WIDTH_STEP` | 5 | Steps before width adaptation |
-| `SCORE_GAP_STEP` | 3 | Steps before score gap check |
-| `DIVERSITY_LAMBDA` | 0.5 | Penalty weight for similar beams |
-| `LENGTH_PENALTY_ALPHA` | 1.2 | Length normalization factor |
-| `ADAPTIVE_WIDTH_CONFIDENCE` | 0.8 | Pruning confidence threshold |
-| `SCORE_GAP_THRESHOLD` | 5.0 | Early stopping score gap |
+The default swipe engine (spec: `docs/specs/ctc-swipe-engine.md`): a non-autoregressive
+CTC trie-beam decoder over a 2.91 MB CleverKeys-trained ONNX emission encoder
+(`models/ctc_swipe_encoder.onnx`, `OnnxCtcEmissionModel`). Selected by
+`swipe_engine_mode = "ctc"` (the DEFAULT since 2026-08-18); routing is CTC on any
+a-z-complete Latin layout for a served language (`CtcLanguageSupport.SUPPORTED` — seven:
+en/fr/de/es, plus it/pt/sv which are `PROVISIONAL`, enabled 2026-08-18 on scale-transferred
+evidence with **no per-language accuracy bar**), geometric for every other
+language and every non-Latin layout (`SwipeEngineRouter.Mode.CTC` +
+`InputCoordinator.performCtcSwipeTyping`'s language fallthrough) — the router is total, so
+no layout is left without an engine. Test-validated at 89.31/93.79/94.50 top-1/3/5 on the
+**English** FUTO test-2400 split
+(see `docs/eval/2026-07-24-test2400-head2head.md` addendum). That is an English number; the
+provisional languages have none.
 
-### 5.2 Greedy Search (GreedySearchEngine.kt)
+Ship preset `CtcScoringParams.tunedV2` (scoring constants deliberately not user-exposed):
 
-| Constant | Value | Description |
-|----------|-------|-------------|
-| `PAD_IDX` | 0 | Padding token index |
-| `SOS_IDX` | 2 | Start token index |
-| `EOS_IDX` | 3 | End token index |
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| `gamma` | 0.9 | Final length-normalization exponent |
+| `lambda` | **per lexicon scale** | Log-frequency weight. **4.0** for the `en_enhanced.json` scale (compressed 134–255 byte scores) and **2.0** for the CKDT `.bin` scale (`freq = 255 − rank`, ~8× the log spread), selected by `CtcScoringParams.presetFor(language)` off `CtcLanguageSupport.SUPPORTED` — i.e. 4.0 for en, 2.0 for fr/de/es/it/pt/sv. λ is calibrated against the lexicon's frequency SCALE, not the language |
+| `beta` | 0.25 | Final length bonus |
+| `alpha` | 0.0 | (unused in ship preset) |
+| `gammaPrune` | 0.25 | Length-aware prune exponent |
+| `betaPrune` | 0.9882 | Length-aware prune bonus |
+| `beamWidth` | 100 | Default; user-tunable via `ctc_beam_width` (10–300, `CtcSettingsActivity`) |
+| `topK` | 8 | Adapter slate size handed to the suggestion pipeline |
+
+Lexicon, per language (`CtcLanguageSupport.assetFor`): **en** reads bundled
+`dictionaries/en_enhanced.json` a-z-stripped; **fr/de/es/it/pt/sv** read the bundled CKDT
+`dictionaries/<lang>_enhanced.bin` — the same asset the geometric engine uses — at
+`freq = max(1, 255 − rank)` (`CtcCkdtLexicon`), then projected onto a–z with the canonical
+accented form kept for display (`CtcAzProjection`). Either source is then merged with the
+active language's user custom words − disabled words (`CtcLexiconMerge`), rebuilt on
+content-hash change. Contraction aliases
+are overlaid to display forms in the adapter (`ContractionOverlay`). Suggestion
+provenance tags `SuggestionOrigin.CTC` for CTC-decoded swipes
+(`SuggestionProvenance.forRoutedEngine`).
 
 ---
 
@@ -354,12 +333,16 @@ Persistent, language-keyed, process-singleton learned n-gram stores. Full spec:
 | `keyboardOpacity` | Int | 100% → 255 | Keyboard opacity (0-255) |
 | `keyOpacity` | Int | 100% → 255 | Key opacity (0-255) |
 
-### 7.2 Clipboard (ClipboardDatabase.kt)
+### 7.2 Clipboard (ClipboardDatabase.kt / ClipboardHistoryService.kt)
 
 | Constant | Value | Description |
 |----------|-------|-------------|
-| `HISTORY_TTL_MS` | 7 days | History retention time |
-| `DATABASE_VERSION` | 1 | SQLite schema version |
+| `DATABASE_VERSION` | 5 | SQLite schema version (`ClipboardDatabase.kt:1869` — v5 added `is_private`/`source_package` for #156 Private copy) |
+
+> There is no `HISTORY_TTL_MS` constant (verified 2026-08-21 — a "7 days" constant was
+> listed here in error). Retention is user-configured: `clipboard_history_duration`
+> (minutes; **-1 = never expire, the default**) is converted at read time by
+> `ClipboardHistoryService.getHistoryTtlMs()` (returns `Long.MAX_VALUE` for -1).
 
 ### 7.3 Wide Screen Detection (Config.kt)
 
@@ -371,12 +354,15 @@ Persistent, language-keyed, process-singleton learned n-gram stores. Full spec:
 
 ## 8. Performance Tuning
 
-### 8.1 Async Handling (AsyncPredictionHandler.kt)
+### 8.1 Async Handling (PredictionTaskRunner, `InputCoordinator.kt:47`)
 
-| Constant | Value | Description |
-|----------|-------|-------------|
-| `MSG_PREDICT` | 1 | Prediction message ID |
-| `MSG_CANCEL_PENDING` | 2 | Cancel message ID |
+> `AsyncPredictionHandler` (a Handler/message-based queue, `MSG_PREDICT`/`MSG_CANCEL_PENDING`)
+> was deleted with the neural engine on 2026-08-18 (ADR-011). Off-main decode now runs on
+> `PredictionTaskRunner` (defined in `InputCoordinator.kt`): a single decode thread with a
+> FOREGROUND slot (`cancelAndSubmit` — a new swipe cancels the previous decode) and a
+> BACKGROUND slot (prewarm work that never cancels a running decode). Both engine adapters
+> (`swipe/CtcEngineAdapter.kt`, `swipe/GeometricEngineAdapter.kt`) own one instance each;
+> behavior pinned by `PredictionTaskRunnerTest`.
 
 ### 8.2 Dictionary Manager (DictionaryManagerActivity.kt)
 
@@ -384,11 +370,15 @@ Persistent, language-keyed, process-singleton learned n-gram stores. Full spec:
 |----------|-------|-------------|
 | `SEARCH_DEBOUNCE_MS` | 300 | Search debounce delay |
 
-### 8.3 Model Version Manager (ModelVersionManager.kt)
+### 8.3 Model Load Failure Latch (`swipe/CtcEngineAdapter.kt`)
+
+> `ModelVersionManager` (multi-version model fallback, `MAX_CONSECUTIVE_FAILURES = 3`) was
+> deleted with the neural engine on 2026-08-18 (ADR-011). There is now ONE bundled model
+> and no version fallback; the surviving failure handling is the adapter's load latch:
 
 | Constant | Value | Description |
 |----------|-------|-------------|
-| `MAX_CONSECUTIVE_FAILURES` | 3 | Max failures before fallback |
+| `MAX_MODEL_LOAD_ATTEMPTS` | 3 | ONNX session load attempts before the adapter latches `isModelPermanentlyUnavailable()`; `InputCoordinator.performCtcSwipeTyping` then routes the swipe to the geometric engine |
 
 ### 8.4 Swipe Gesture Recognizer (ImprovedSwipeGestureRecognizer.kt)
 
@@ -405,78 +395,56 @@ Persistent, language-keyed, process-singleton learned n-gram stores. Full spec:
                                   │
                                   ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                       TOUCH EVENTS                               │
-│  ┌─────────────┐    ┌──────────────┐    ┌─────────────────┐    │
-│  │ ACTION_DOWN │───▶│ SwipeDetector │───▶│ StartGesture    │    │
-│  └─────────────┘    └──────────────┘    └─────────────────┘    │
-│  ┌─────────────┐    ┌──────────────┐    ┌─────────────────┐    │
-│  │ ACTION_MOVE │───▶│ CollectPoints │───▶│ TouchedKeys     │    │
-│  └─────────────┘    └──────────────┘    └─────────────────┘    │
-│  ┌─────────────┐    ┌──────────────┐    ┌─────────────────┐    │
-│  │ ACTION_UP   │───▶│ FinalizeSwipe │───▶│ TriggerPredict  │    │
-│  └─────────────┘    └──────────────┘    └─────────────────┘    │
+│         TOUCH EVENTS (Keyboard2View.onTouch → Pointers)          │
+│  There is no `SwipeDetector` class (verified 2026-08-21).        │
+│  ┌─────────────┐   ┌───────────────────────┐   ┌────────────┐  │
+│  │ ACTION_DOWN │──▶│ Pointers.onTouchDown  │──▶│ start path │  │
+│  └─────────────┘   │  (+ EnhancedSwipe-    │   │ capture    │  │
+│                    │   GestureRecognizer)  │   └────────────┘  │
+│  ┌─────────────┐   ┌───────────────────────┐   ┌────────────┐  │
+│  │ ACTION_MOVE │──▶│ Pointers.onTouchMove  │──▶│ collect    │  │
+│  └─────────────┘   │  path points          │   │ TouchedKeys│  │
+│                    └───────────────────────┘   └────────────┘  │
+│  ┌─────────────┐   ┌───────────────────────┐   ┌────────────┐  │
+│  │ ACTION_UP   │──▶│ Pointers.onTouchUp →  │──▶│ swipe →    │  │
+│  └─────────────┘   │ GestureClassifier     │   │ decode;    │  │
+│                    │ (TAP vs SWIPE)        │   │ tap → key  │  │
+│                    └───────────────────────┘   └────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
                                   │
                                   ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                    FEATURE EXTRACTION                            │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ SwipeTrajectoryProcessor                                   │  │
-│  │  ├── smoothTrajectory(windowSize=3)                       │  │
-│  │  ├── normalizeCoordinates(x/width, y/height)              │  │
-│  │  ├── calculateVelocities(Δpos/Δtime)                      │  │
-│  │  ├── calculateAccelerations(Δvel/Δtime)                   │  │
-│  │  ├── detectNearestKeys(QWERTY grid)                       │  │
-│  │  └── padOrTruncate(target=150)                            │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│                                                                   │
-│  Output: [1, 150, 6] trajectory + [1, 150] keys + [1, 150] mask │
+│                    ENGINE ROUTING                                │
+│  SwipeEngineRouter.route(layout, swipe_engine_mode)             │
+│    ├── Latin script + ctc mode  ─────────▶ CTC                  │
+│    └── otherwise                ─────────▶ GEOMETRIC            │
+│  InputCoordinator.performCtcSwipeTyping then falls through to   │
+│  GEOMETRIC for any language CtcLanguageSupport does not serve,  │
+│  and for a Latin layout missing an a–z key.                     │
 └─────────────────────────────────────────────────────────────────┘
-                                  │
-                                  ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                     ONNX ENCODER                                 │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ swipe_encoder_android.onnx (4MB INT8 quantized)           │  │
-│  │  ├── 6 Transformer encoder layers                         │  │
-│  │  ├── 8-head self-attention                                │  │
-│  │  └── Output: memory [1, 150, 256]                         │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│  Latency: < 30ms on mid-range devices                           │
-└─────────────────────────────────────────────────────────────────┘
-                                  │
-                                  ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    BEAM SEARCH DECODER                           │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ BeamSearchEngine (width=8, max_length=20)                 │  │
-│  │  ├── Initialize: beams = [SOS]                            │  │
-│  │  ├── Loop: batched decoder inference                      │  │
-│  │  │   ├── logits = decoder(memory, tokens)                │  │
-│  │  │   ├── log_softmax(logits)                             │  │
-│  │  │   ├── topK(beam_width)                                │  │
-│  │  │   ├── score += log_prob                               │  │
-│  │  │   └── finished if EOS or max_length                   │  │
-│  │  └── Return: top N candidates sorted by score            │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│  Latency: < 50ms (batched), < 200ms (sequential)                │
-└─────────────────────────────────────────────────────────────────┘
-                                  │
-                                  ▼
+                    │                            │
+                    ▼                            ▼
+┌───────────────────────────────┐  ┌──────────────────────────────┐
+│         CTC ENGINE            │  │      GEOMETRIC ENGINE        │
+│  CtcFeaturizer                │  │  Template index per          │
+│   └─ trajectory + live key    │  │  (layout, language)          │
+│      geometry (layout-agnostic)│  │  SHARK2-style shape match:  │
+│  ctc_swipe_encoder.onnx       │  │   prune → score → top-K      │
+│   └─ per-frame emissions      │  │                              │
+│  CtcBeamDecoder               │  │  GeometricEngineConfig.kt    │
+│   └─ Viterbi trie beam over   │  │  (28 knobs, 3 user-exposed)  │
+│      the merged lexicon       │  │                              │
+│      (ctc_beam_width, tunedV2)│  │                              │
+└───────────────────────────────┘  └──────────────────────────────┘
+                    │                            │
+                    └────────────┬───────────────┘
+                                 ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                    POST-PROCESSING                               │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ SwipeTokenizer.decode()                                   │  │
-│  │  └── tokens [2,8,5,12,12,15,3] → "hello"                 │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ VocabularyFilter (optional)                               │  │
-│  │  └── Filter out-of-vocabulary predictions                │  │
-│  └───────────────────────────────────────────────────────────┘  │
-│  ┌───────────────────────────────────────────────────────────┐  │
-│  │ ScoreConversion                                           │  │
-│  │  └── log_prob → confidence (0-1000 scale)                │  │
-│  └───────────────────────────────────────────────────────────┘  │
+│  ContractionOverlay  ("dont" → "don't", accented forms)          │
+│  SuggestionHandler.handleSwipePredictionResults                  │
+│   └─ password guard, possessive augmentation, shift/caps,        │
+│      the single commit engine                                    │
 └─────────────────────────────────────────────────────────────────┘
                                   │
                                   ▼
@@ -484,8 +452,7 @@ Persistent, language-keyed, process-singleton learned n-gram stores. Full spec:
 │                       OUTPUT                                     │
 │  PredictionResult(                                               │
 │    words = ["hello", "hallo", "help"],                          │
-│    scores = [950, 820, 780],                                    │
-│    confidences = [0.95, 0.82, 0.78]                             │
+│    scores = [950, 820, 780]   // engine-relative, never mixed    │
 │  )                                                               │
 └─────────────────────────────────────────────────────────────────┘
                                   │
@@ -500,12 +467,12 @@ Persistent, language-keyed, process-singleton learned n-gram stores. Full spec:
 | File | Description |
 |------|-------------|
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | Main configuration class |
-| `src/main/kotlin/tribixbite/cleverkeys/onnx/BeamSearchEngine.kt` | Beam search constants |
-| `src/main/kotlin/tribixbite/cleverkeys/onnx/TensorFactory.kt` | Tensor creation |
-| `src/main/kotlin/tribixbite/cleverkeys/ContinuousGestureRecognizer.kt` | CGR parameters |
-| `src/main/kotlin/tribixbite/cleverkeys/LoopGestureDetector.kt` | Loop detection |
+| `src/main/kotlin/tribixbite/cleverkeys/swipe/ctc/CtcBeamDecoder.kt` | CTC trie-beam decoder |
+| `src/main/kotlin/tribixbite/cleverkeys/swipe/geometric/GeometricEngineConfig.kt` | Geometric engine constants |
+| `src/main/kotlin/tribixbite/cleverkeys/swipe/OnnxCtcEmissionModel.kt` | ONNX tensor creation for the CTC encoder (`TensorFactory`, `ContinuousGestureRecognizer` and `LoopGestureDetector` are deleted — §3.1/§3.3/§1.5 notes) |
+| `src/main/kotlin/tribixbite/cleverkeys/GestureClassifier.kt` | Tap-vs-swipe classification |
 | `src/main/kotlin/tribixbite/cleverkeys/BigramModel.kt` | Language model |
-| `res/xml/settings.xml` | Settings UI definitions |
+| `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` + `ui/settings/sections/` | Settings UI (Compose — there is no `res/xml/settings.xml`) |
 
 ---
 
@@ -513,9 +480,10 @@ Persistent, language-keyed, process-singleton learned n-gram stores. Full spec:
 
 All settings are stored in SharedPreferences with these keys:
 
-### Neural/Swipe Keys
-- `neural_prediction_enabled`, `neural_beam_width`, `neural_max_length`
+### Swipe Keys
+- `swipe_typing_enabled`, `onnx_xnnpack_threads`
 - `swipe_typing_enabled`, `swipe_min_distance`, `swipe_trail_enabled`
+- `swipe_engine_mode` (ctc/geometric), `ctc_beam_width`
 
 ### Auto-correction Keys
 - `autocorrect_enabled`, `autocorrect_min_word_length`

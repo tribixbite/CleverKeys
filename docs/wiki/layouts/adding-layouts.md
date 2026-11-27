@@ -29,6 +29,54 @@ CleverKeys includes several pre-installed layouts:
 | **Dvorak** | Alternative English layout |
 | **Colemak** | Ergonomic alternative layout |
 
+### Familiar-style layouts
+
+If you are coming from another phone keyboard, four US-English QWERTY layouts copy the
+arrangement of its default letter pane, so your thumbs find keys where they expect them, and
+each comes with that keyboard's **look** — colours, key shapes and gaps, in light and dark
+following your system (see [Themes](../customization/themes.md#familiar-looks)). With several
+of them enabled, swiping the space bar switches both the layout and the look.
+Add one from **Settings > Layout Manager > Add Layout**.
+
+| Layout | Number row | Letter hints | Bottom row (key widths) |
+|--------|------------|--------------|-------------------------|
+| **QWERTY (iOS-style)** | none | none | 123 (1.25) · emoji (1.25) · space (5) · return (2.5) |
+| **QWERTY (Gboard-style)** | none | digits 1–0 on the top row | ?123 (1.5) · comma (1) · emoji (1) · space (4) · period (1) · enter (1.5) |
+| **QWERTY (SwiftKey-style)** | none | digits 1–0 up on the top row (symbols `% ^ ~ \| [ ] < > { }` up-right), `@ # & * - + = ( )` and `_ $ " ' : ; /` up below — not drawn | 123 (1) · emoji (1) · comma, mic above (1) · space (4.5) · period, `? !` (1) · enter (1.5) |
+| **QWERTY (Samsung-style)** | none | none | !#1 (1.5) · comma, emoji above (1) · space (5) · period (1) · enter (1.5) |
+
+All four keep the half-key indent of the second row and have all 26 letters as keys, so
+both swipe engines serve them as they serve standard QWERTY. Their own bottom row replaces
+CleverKeys' standard one, so the standard row's keys moved to corners: Ctrl and Fn on the
+123 key; settings, clipboard, GIF and the keyboard picker on the emoji key (Samsung-style: on
+the comma); arrows, Home/End of document and dictation on enter (SwiftKey-style: dictation
+on the comma); and the space bar still moves the cursor when you slide along it.
+
+What they cannot copy:
+
+- **Symbol pages.** 123 / ?123 / !#1 opens CleverKeys' own number pane, not the other
+  keyboard's symbol pages.
+- **Press-and-hold menus.** Hints are swipe corners here: swipe toward the hint or, with
+  the subkey popover on, hold the key. iOS-style accents come from your language's extra
+  keys.
+- **Keys drawn outside the keyboard**, such as the iPhone's globe and microphone buttons
+  below the keys: these are the keyboard-picker and dictation corners instead.
+- **Extra Keys.** Keys enabled under **Settings > Extra Keys** (for example cut/copy/paste
+  on Z/X/C/V) are still added as on every layout; turn them off there for a cleaner board.
+- **Fonts, icons and see-through effects.** The looks use the phone's standard font and
+  CleverKeys' own icons; iOS 26's translucent "glass" background is drawn as a flat colour,
+  and Gboard's Material You colours use one fixed palette rather than your wallpaper's.
+
+To keep your own theme on one of these layouts, set its **Theme** chip in Layout Manager to
+**Follow global theme**. Their looks draw only the hints the real keyboards show (Gboard's
+top-row digits; none on the others), but every corner still works when you swipe toward it;
+**Settings > Appearance > Show gesture hints on familiar looks** draws them all.
+
+These layouts and looks copy a key arrangement and a visual style only; they use no artwork,
+icons or fonts from those keyboards. CleverKeys is not affiliated with or endorsed by Apple,
+Google, Microsoft or Samsung; iOS, Gboard, SwiftKey and Samsung Keyboard are their owners'
+trademarks.
+
 ## Adding Language Layouts
 
 ### Via Language Pack Import
@@ -108,15 +156,15 @@ For specific use cases:
 
 | Feature | Status |
 |---------|--------|
-| **Custom layout creation** | Not currently available |
-| **Layout import** | Via language packs only |
+| **Custom layout creation** | Available: add your own layout XML in Layout Manager, see [Custom Layouts](custom-layouts.md) |
+| **Layout import** | Language packs bring dictionaries, not layouts; a layout is either built in or pasted as custom XML |
 | **Per-app layouts** | Not supported |
 
 ## Common Questions
 
 ### Q: How do I get layouts for my language?
 
-A: Build a language pack using the provided Python scripts, then import via Settings > 🌐 Multi-Language > Import Pack. The pack provides the dictionary; the matching layout must exist in the app's layout list.
+A: Build a language pack using the provided Python scripts, then import via Settings > 🌐 Multi-Language > Import Pack. The pack provides the dictionary; the matching layout must exist in the app's layout list or be added as a [custom layout](custom-layouts.md).
 
 ### Q: Can I create custom layouts?
 

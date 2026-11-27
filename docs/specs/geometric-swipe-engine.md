@@ -3,24 +3,33 @@
 ## Feature Overview
 **Feature Name**: Geometric Swipe Engine (`swipe.geometric`) — dictionary-driven, zero-training swipe decoder for arbitrary layouts and scripts
 **Priority**: P1
-**Status**: Implemented AND WIRED (WP9 R-1 steps 7-9 landed 2026-07-21: `swipe/SwipeEngineRouter` + `swipe/GeometricEngineAdapter` + `swipe_engine_mode` pref (neural|hybrid|geometric, default neural; Settings → Swipe Typing → Prediction Engine); see `docs/audit/remediation/3-core-ime.md` § "Steps 7-9 — LANDED") — all 6 phases committed and green; as-built deltas in § As-Built Notes (2026-07-20)
+**Status**: Implemented AND WIRED (WP9 R-1 steps 7-9 landed 2026-07-21: `swipe/SwipeEngineRouter` + `swipe/GeometricEngineAdapter` + `swipe_engine_mode` pref (ctc|geometric, default ctc since 2026-08-18 — ADR-011; Settings → Swipe Typing → Prediction Engine); see `docs/history/audits/remediation/3-core-ime.md` § "Steps 7-9 — LANDED") — all 6 phases committed and green; as-built deltas in § As-Built Notes (2026-07-20)
 **Target Version**: v1.6.x (engine + pure-JVM tests only; router/wiring deferred to WP9)
 
 ### Summary
-A pure-JVM SHARK2-style template matcher that decodes swipe traces against per-layout key centroids and a per-language dictionary, producing `PredictionResult(words, scores 0–1000)` — the same output type the neural pipeline ultimately emits — for any layout geometry (Cyrillic ЙЦУКЕН, AZERTY, Dvorak, Arabic, user-authored XML) with zero training data.
+A pure-JVM SHARK2-style template matcher that decodes swipe traces against per-layout key centroids and a per-language dictionary, producing `PredictionResult(words, scores 0–1000)` — the same output type every swipe engine emits — for any layout geometry (Cyrillic ЙЦУКЕН, AZERTY, Dvorak, Arabic, user-authored XML) with zero training data.
 
 ### Motivation
+
+> **Historical (2026-08-21)**: this section states the problem as it stood when the geometric
+> engine was proposed, and two of its premises no longer hold. The v1 transformer was DELETED
+> on 2026-08-18 (ADR-011), and `Config.isSwipeTypingSupportedForLayout` — the allowlist gate
+> cited below — went with it. Routing is now `swipe/SwipeEngineRouter.route(layout, mode)`:
+> CTC for a–z-complete Latin layouts in the seven served languages, geometric everywhere else.
+> Every layout swipes; there is no allowlist. Kept because the motivation explains WHY this
+> engine exists.
+
 - The v1 transformer is trained on English+QWERTY only; swipe is gated by an allowlist `script == "latin" && name.contains("QWERTY")` (`Config.isSwipeTypingSupportedForLayout`, `Config.kt:1146-1163`; KDoc: "#9: When algorithmic swipe is implemented, this can expand"; live gate at `InputCoordinator.kt:1124-1126`). Users of ЙЦУКЕН, AZERTY, QWERTZ, Dvorak, Colemak, Arabic, and all custom XML layouts get no swipe at all (`README.md:234-247`).
-- **Correction (verified)**: Greek QWERTY does *not* currently lose swipe — `srcs/layouts/grek_qwerty.xml:2` declares `script="latin"` with name `"QWERTY (Greek)"`, so the allowlist returns TRUE and the QWERTY-trained neural model runs on Greek text today. That is a mis-gating bug (the `Config.kt:1155-1156` comment says "exclude Greek/Georgian QWERTY" but the layout's own metadata defeats it) — **file it as a separate issue**; it is evidence that layout `script` attributes are untrustworthy metadata (see Script Abstraction), not a premise of this spec.
+- **Correction (verified)**: Greek QWERTY does *not* currently lose swipe — `srcs/layouts/grek_qwerty.xml:2` declares `script="latin"` with name `"QWERTY (Greek)"`, so the allowlist returned TRUE and the QWERTY-trained transformer ran on Greek text (moot since 2026-08-18: that engine and the allowlist are both gone). That is a mis-gating bug (the `Config.kt:1155-1156` comment says "exclude Greek/Georgian QWERTY" but the layout's own metadata defeats it) — **file it as a separate issue**; it is evidence that layout `script` attributes are untrustworthy metadata (see Script Abstraction), not a premise of this spec.
 - `ROADMAP.md:51-60` mandates the dual-path plan: keep the transformer for QWERTY+Latin; add a geometric/template matcher (Urik/AnySoftKeyboard family) for everything else; first target Russian ЙЦУКЕН, then AZERTY/QWERTZ/Dvorak/Colemak/Neo2; ship behind a feature flag with per-layout auto-routing.
 - Neural per-layout retraining cannot cover **user-authored arbitrary XML layouts** (arbitrary key widths/shifts/row counts/row scale, `KeyboardData.kt:228-241,269`) — only a geometric engine generalizes there. (Swipe corpora for Russian now exist — FUTO ~1.04M swipes, Yandex Cup 2023 — so issue #6's "no datasets" is stale; those corpora become free *evaluation* data, never training data.)
-- **WP9 pipeline unification is DEFERRED** (`docs/audit/2026-07-18-grade-a-roadmap.md:89-91`). This work package builds the engine and its test suite only. Zero modifications to `SuggestionHandler`, `InputCoordinator` (gate at `:1124-1126`), `onnx/SwipePredictorOrchestrator`, `CleverKeysService`, or `Config.isSwipeTypingSupportedForLayout`.
+- **WP9 pipeline unification is DEFERRED** (`docs/history/audits/2026-07-18-grade-a-roadmap.md:89-91`). This work package builds the engine and its test suite only. Zero modifications to `SuggestionHandler`, `InputCoordinator` (gate at `:1124-1126`), `onnx/SwipePredictorOrchestrator`, `CleverKeysService`, or `Config.isSwipeTypingSupportedForLayout`. *(Overtaken by events: WP9 wiring later landed — see Status line — and `SwipePredictorOrchestrator` plus the `isSwipeTypingSupportedForLayout` allowlist were deleted with the neural engine on 2026-08-18, ADR-011. The live router is `swipe/SwipeEngineRouter`.)*
 - Dictionary-scale note: the shipped default English dictionary is **98,140 words** (`memory/todo.md:171-174`, verified: `en_enhanced.json` has 98,140 entries; `README.md`'s "52,000" table row is stale). **98,140 is the primary sizing case for every English budget in this spec.**
 
 ## Requirements
 
 ### Functional Requirements
-1. **FR-1**: Decode a raw touch trace (`(x, y, t)` triples, key-area-local px) against an arbitrary layout geometry + dictionary into ranked word candidates; output type is the existing pure `tribixbite.cleverkeys.PredictionResult` (`PredictionResult.kt:7-10`: `words: List<String>`, `scores: List<Int>` 0–1000, sorted desc, deduped lowercase-keeping-best per `onnx/PredictionPostProcessor.kt:119-137` semantics).
+1. **FR-1**: Decode a raw touch trace (`(x, y, t)` triples, key-area-local px) against an arbitrary layout geometry + dictionary into ranked word candidates; output type is the existing pure `tribixbite.cleverkeys.PredictionResult` (`PredictionResult.kt:7-10`: `words: List<String>`, `scores: List<Int>` 0–1000, sorted desc, deduped lowercase-keeping-best — semantics inherited at design time from the neural `onnx/PredictionPostProcessor.kt:119-137`, deleted 2026-08-18 (ADR-011); as-built they live in `CandidateRanker` step 2, "dedupe by lowercase, keeping the best-scoring").
 2. **FR-2**: Layout input is a pure geometry model derived from any `KeyboardData`-shaped layout (arbitrary rows, per-key `width`/`shift`, per-row `height`/`shift`/`scale` renormalization), with no assumption of 3 rows / 10 columns / Latin script anywhere.
 3. **FR-3**: Script support v1: Latin (incl. accents), Cyrillic (incl. ё/ъ corner aliasing, loc-resolved Ukrainian ї/є/і/ґ), Greek (tonos stripping, final sigma), Arabic (harakat stripping, hamza-form aliasing per actual key placement, لا handling), Hebrew (final forms, niqqud stripping). Deferred: Devanagari/abugidas, Hangul, CJK (see NON-Goals).
 4. **FR-4**: Words containing codepoints untypeable on the active layout are silently skipped (no template) — automatic per-layout vocabulary filtering — **with a coverage guard**: `warmUp` reports the typeable fraction; below `deadLayoutCoverageThreshold` (0.20) the index is flagged `DEAD_LAYOUT` so future routing and tests can detect silently-dead layouts.
@@ -60,13 +69,13 @@ A pure-JVM SHARK2-style template matcher that decodes swipe traces against per-l
 
 Algorithm family: **SHARK2** (Kristensson & Zhai, UIST 2004) with FlorisBoard's production machinery as starting points, AnySoftKeyboard's SoA precompute/bucket patterns, and Urik's minimal layout interface. Independent benchmark expectation (FUTO, arXiv 2606.25247): a well-built SHARK2 reaches ~80% top-1 QWERTY / ~59% top-1 ЙЦУКЕН on *real* swipes — the bar is "usable suggestions on layouts that today have zero swipe," not "beat the transformer."
 
-**Router seam note**: the neural orchestrator's signature is `fun predict(input: SwipeInput): PredictionPostProcessor.Result` (`onnx/SwipePredictorOrchestrator.kt:297` — note the file lives in `onnx/`, and its return type is the richer `Result`, not `PredictionResult`). This engine mirrors the *final candidate shape* (`PredictionResult`), which is what `PredictionPostProcessor.Result` reduces to for the suggestion bar; the WP9 router adapts between them.
+**Router seam note** *(historical — both cited classes were deleted with the neural engine on 2026-08-18, ADR-011)*: at design time the neural orchestrator's signature was `fun predict(input: SwipeInput): PredictionPostProcessor.Result` (`onnx/SwipePredictorOrchestrator.kt:297` — the richer `Result`, not `PredictionResult`), and this engine mirrored the *final candidate shape* (`PredictionResult`) that `Result` reduced to for the suggestion bar. As-built the question is moot: both surviving adapters (`swipe/CtcEngineAdapter`, `swipe/GeometricEngineAdapter`) deliver plain `PredictionResult` through `SwipeEngineRouter`, so no shape adaptation exists in the live router.
 
 **Conflict resolutions (from the research round, updated post-critique):**
 
 | Conflict | Resolution |
 |---|---|
-| Package name | **`tribixbite.cleverkeys.swipe.geometric`** — parent `swipe/` reserved as the future router seam. Single-class run: `./gradlew runPureTests -PtestClass=swipe.geometric.GeoDecoderCoreTest` (dotted subpackages proven by `onnx.PrefixBoostTrieTest`, `src/test/kotlin/.../onnx/PrefixBoostTrieTest.kt:1`). |
+| Package name | **`tribixbite.cleverkeys.swipe.geometric`** — parent `swipe/` reserved as the future router seam. Single-class run: `./gradlew runPureTests -PtestClass=swipe.geometric.GeoDecoderCoreTest` (dotted subpackages were proven at design time by `onnx.PrefixBoostTrieTest` — since deleted with the neural engine, 2026-08-18; the surviving proof is `onnx.ModelLoaderReadBytesTest` and the whole `swipe.geometric.*`/`swipe.ctc.*` suites). |
 | Resample N: 200 vs 32 | **Default N=32, configurable.** 128 B/word templates, ~µs-scale per-candidate cost. Phase 6 validates 32 vs 64; thresholds pinned at N=32. |
 | Distance metric: banded DTW vs proportional matching | **Default = proportional (index-aligned) matching** (`dtwBand=0`) — SHARK2 tested and rejected elasticity (wrong templates snap on; O(N²)). DTW retained as experimental config path; no threshold depends on it. |
 | Score blend | **Log-domain SHARK2 Bayes** — the Gaussian product is additive in log space; unifies multiplicative and additive proposals, numerically stable, FUTO-upgrade-compatible. Urik's 60-constant ensemble rejected; 2 sanity penalties + 1 bonus adopted (bounded, see below). |
@@ -87,7 +96,7 @@ d_kw(a, b) = sqrt( (Δu)² + (Δv / aspect)² ) / kw        where aspect = keyAr
 `nearestKeys(u, v, k)` takes normalized coordinates and ranks by `d_kw`. Every threshold below is in kw units unless marked "normalized-shape units".
 
 **1. Preprocess** (per swipe, O(P + N)) → `ProcessedGesture`:
-- Normalize to [0,1]²; arc-length uniform resample to N=32 (algorithm family of the existing pure `SwipeResampler.kt` — port, don't import).
+- Normalize to [0,1]²; arc-length uniform resample to N=32. This was written as "port, don't import" from the then-existing pure `SwipeResampler.kt`, whose modes truncate/merge by INDEX — the wrong operation for shape matching. That file was deleted in `c0b9b252` (production-dead after the neural engine went), so the port is now simply this engine's own implementation; the distinction is preserved in `GesturePreprocessor`/`TemplateGenerator` comments.
 - Corners: interior resampled points with turn angle ≥ `cornerAngleThresholdDeg` (55°). **Corners are a soft scoring feature only — never a hard filter** (smooth real-world turns and collinear words like "ash"/"ask" produce zero detectable corners).
 - Path length (kw units), bbox, k-nearest start/end key ids.
 - Gating (duration/length minimums) is the **caller's** job; the engine decodes what it is given.
@@ -139,7 +148,7 @@ r(w) = ordinal frequency rank of w in the dictionary (0 = most frequent)
 - **Endpoint anchors**: quadratic soft penalty for start/end beyond `startNeighborRadius`/`endNeighborRadius` of the first/last template key (ASK precedent: end slack > start slack — users overshoot ends).
 - **Corner-anchor bonus** (normalized and capped — an unbounded per-corner bonus is a length/complexity bias): `cornerBonus = cornerAnchorBonus · matchedCorners / max(1, templateCornerCount)`, total ≤ `cornerAnchorBonus` (0.25). Included in the Phase-6 ablation.
 
-**7. Rank & emit**: partial-select top `maxResults=10` by S(w); dedupe lowercase-keep-best; map scores via **fixed-temperature softmax** `score_i = round(1000 · softmax(S_i / softmaxTemperature))` (T=1.0) — *not* min-max, so a garbage decode where all candidates tie yields flat mid scores rather than a fake 1000. `SwipeDecodingEngine` KDoc must still state loudly: **scores are engine-relative and not calibrated against neural-score thresholds** — a WP9 router must not compare them across engines. Canonical dictionary form (with accents) is returned — "café", "ещё" — the accent-recovery model of CKDT canonical forms (`BinaryDictionaryLoader.kt:60-71`).
+**7. Rank & emit**: partial-select top `maxResults=10` by S(w); dedupe lowercase-keep-best; map scores via **fixed-temperature softmax** `score_i = round(1000 · softmax(S_i / softmaxTemperature))` (T=1.0) — *not* min-max, so a garbage decode where all candidates tie yields flat mid scores rather than a fake 1000. `SwipeDecodingEngine` KDoc must still state loudly: **scores are engine-relative and not calibrated against the CTC decoder's log-probabilities** — a WP9 router must not compare them across engines. Canonical dictionary form (with accents) is returned — "café", "ещё" — the accent-recovery model of CKDT canonical forms (`BinaryDictionaryLoader.kt:60-71`).
 
 ### Geometry & Script Abstraction
 
@@ -247,11 +256,12 @@ data class GeometricSwipeRequest(
 )
 
 /**
- * Router seam. Mirrors the FINAL candidate shape of the neural path
- * (onnx/SwipePredictorOrchestrator.predict at :297 returns the richer
- * PredictionPostProcessor.Result; this engine emits the reduced PredictionResult).
+ * Router seam. Emits the final candidate shape (PredictionResult) directly.
+ * (Design-time framing: it "mirrored the reduced form of the neural
+ * orchestrator's PredictionPostProcessor.Result" — both of those classes were
+ * deleted 2026-08-18, ADR-011.)
  * SCORES ARE ENGINE-RELATIVE (softmax posterior × 1000) — NOT comparable to
- * neural-score thresholds. Thread-safety: all methods are safe to call from any
+ * the CTC decoder's scores. Thread-safety: all methods are safe to call from any
  * thread; cache mutation is internally synchronized; decode() snapshots the index
  * and scores lock-free (Tier-B memo access is a synchronized LRU).
  */
@@ -267,7 +277,7 @@ class GeometricSwipeEngine(
 ) : SwipeDecodingEngine
 ```
 
-Threading contract: `decode()` is synchronous; the future adapter wraps it in `withContext(Dispatchers.Default)` (mirroring `AsyncPredictionHandler`'s off-main pattern). `warmUp` is background-only by convention but safe concurrently with `decode` (internal synchronization; a decode racing a warmUp for the same key either sees the old index or blocks briefly on the synchronous-fallback path). Core never spawns threads and never reads prefs. A pure-JVM stress test (4 threads interleaving decode/warmUp/evict) asserts no exceptions and that a single-threaded rerun is bit-identical (NFR-4).
+Threading contract: `decode()` is synchronous; the adapter runs it off-main (as-built: `GeometricEngineAdapter` submits to `PredictionTaskRunner`'s single decode thread and delivers on main — the spec's original reference point, the neural `AsyncPredictionHandler`, was deleted 2026-08-18 with that engine). `warmUp` is background-only by convention but safe concurrently with `decode` (internal synchronization; a decode racing a warmUp for the same key either sees the old index or blocks briefly on the synchronous-fallback path). Core never spawns threads and never reads prefs. A pure-JVM stress test (4 threads interleaving decode/warmUp/evict) asserts no exceptions and that a single-threaded rerun is bit-identical (NFR-4).
 
 ### Module / File Skeleton
 
@@ -289,9 +299,9 @@ Threading contract: `decode()` is synchronous; the future adapter wraps it in `w
 | `CandidateRanker.kt` | Score blend, top-K, softmax→0–1000, dedupe. |
 | `GeometricEngineConfig.kt` | All knobs (below). |
 
-**Not in this package, named for later (WP9)**: `tribixbite.cleverkeys.swipe.GeometricEngineAdapter` — `SwipeInput`/`PointF` → `TracePoint`; `KeyboardData` + `a11y/KeyboardGeometry.computeKeyRects` (`KeyboardGeometry.kt:171` — proven rect math for arbitrary widths/shifts) → `LayoutGeometry` (**fingerprint memoized per immutable `KeyboardData` instance — an adapter concern, not a core one**); `DictionaryManager` words → `GeometricDictionary` **including bumping `version` on custom-word/disabled-word mutations** (ContentObserver already exists); and `SwipeEngineRouter`. Reserved pref key: superseded as-built by `swipe_engine_mode` (see Status line). As-built 2026-07-23: three engine knobs are user-tunable via `GeometricSettingsActivity` ("Full Geometric Settings", reachable when the engine mode uses geo) — `geo_max_results` (→ `maxResults`), `geo_frequency_weight` (→ `frequencyWeight`), `geo_endpoint_inset_kw` (→ `endpointInsetKw`); the adapter rebuilds its engine (fresh TemplateCache, background re-warm) when they change, clamped to safe ranges. All other knobs remain code-only (calibrated). All three keys classified in `SETTINGS_DEFAULTS`.
+**Not in this package, named for later (WP9)**: `tribixbite.cleverkeys.swipe.GeometricEngineAdapter` — `SwipeInput`/`PointF` → `TracePoint`; `KeyboardData` + `a11y/KeyboardGeometry.computeKeyRects` (`KeyboardGeometry.kt:171` — proven rect math for arbitrary widths/shifts) → `LayoutGeometry` (**fingerprint memoized per immutable `KeyboardData` instance — an adapter concern, not a core one**); `DictionaryManager` words → `GeometricDictionary` **including bumping `version` on custom-word/disabled-word mutations** (ContentObserver already exists); and `SwipeEngineRouter`. Reserved pref key: superseded as-built by `swipe_engine_mode` (see Status line). As-built 2026-07-23: three engine knobs are user-tunable via `GeometricSettingsActivity` ("Full Geometric Settings", reachable when the engine mode uses geo) — `geo_max_results` (→ `maxResults`), `geo_frequency_weight` (→ `frequencyWeight`), `geo_endpoint_inset_kw` (→ `endpointInsetKw`); the adapter rebuilds its engine (fresh TemplateCache) on the next decode after any of them changes, and `GeometricSettingsActivity` posts a debounced `CleverKeysService.requestGeometricRewarm()` so that rebuild happens in the BACKGROUND task slot instead of inside the first post-change swipe (WP9 audit m-3, 2026-08-11 — the re-warm was previously claimed but purely lazy). Knobs are clamped to the SAME ranges the sliders expose (`GeoKnobRanges`, single source of truth for UI + adapter — audit m-2). All other knobs remain code-only (calibrated). All three keys classified in `SETTINGS_DEFAULTS`.
 
-**Purity enforcement**: a drift test scans `swipe/geometric/` sources (comment-stripped) for the token regex `\bandroidx?\.` **anywhere**, not just import lines — the codebase's own leak pattern is a fully-qualified `android.util.Log.w(...)` with no import (`Keyboard2View.kt:1124`); `VocabularyTrie.kt:3`'s `import android.util.Log` squeak-by must not be copied.
+**Purity enforcement**: a drift test scans `swipe/geometric/` sources (comment-stripped) for the token regex `\bandroidx?\.` **anywhere**, not just import lines — the codebase's own leak pattern is a fully-qualified `android.util.Log.w(...)` with no import (`Keyboard2View.kt:1124`); the then-extant `VocabularyTrie.kt:3` (`import android.util.Log` in an otherwise-pure class; deleted 2026-08-18 with the neural engine) was the squeak-by not to copy.
 
 ### Template Cache Design (honest memory math @ 98,140 words)
 
@@ -339,7 +349,7 @@ data class GeometricEngineConfig(
     val startNeighborRadius: Float = 0.9f,    // kw units
     val endNeighborRadius: Float = 1.1f,      // ends looser (ASK precedent)
     val lengthRatioMin: Float = 0.55f, val lengthRatioMax: Float = 1.9f,
-    val maxCandidatesScored: Int = 800,
+    val maxCandidatesScored: Int = 1200,          // was 800; raised with the endpoint-bucket widening (GeometricEngineConfig.kt:220,249)
     val extremityNeighbors: Int = 2,          // per end; widened when dense
     val denseLayoutKwThreshold: Float = 0.075f, // kw below this (≳13 columns) ⇒ 3-nearest buckets
     val dtwBand: Int = 0,                     // 0 = proportional matching (default); >0 experimental
@@ -351,7 +361,7 @@ data class GeometricEngineConfig(
     val indexCacheCapacity: Int = 3,
 )
 ```
-Plain data class — core never reads SharedPreferences. Future calibration flows through a config instance (grade-a-roadmap `SwipeCalibrationActivity` precedent).
+Plain data class — core never reads SharedPreferences. Calibration flows through a config instance (the grade-a-roadmap's `SwipeCalibrationActivity` precedent is gone — that activity was deleted with the neural engine, 2026-08-18/ADR-011; as-built the three user-tunable knobs flow prefs → `GeometricSettingsActivity` → adapter-rebuilt `GeometricEngineConfig`, see § Module/File Skeleton).
 
 ### Dictionary sources & loaders (per accuracy language — exact files, verified)
 
@@ -362,6 +372,19 @@ All CKDT V2 magics verified on disk. One pure loader covers everything:
 - **ru**: `scripts/dictionaries/langpack-ru.zip` → **`dictionary.bin`** (CKDT magic verified; manifest `wordCount: 50000`) via `java.util.zip.ZipFile` (relative-path pattern per `DictionaryBinFormatTest`). **`unigrams.txt` is 5,000 bare words with NO frequency column (verified) — frequency-ordering cross-check ONLY, never the harness lexicon.** The ru harness asserts `dictionary.size ≥ 50_000` so the fixture cannot silently regress to the 5k list.
 - **fr**: `src/main/assets/dictionaries/fr_enhanced.bin` (CKDT verified). **`fr.txt` is a 58-line sample stub (verified `wc -l`) — never use it.**
 - **de**: `de_enhanced.bin` (CKDT verified). Same warning for `de.txt` (58 lines).
+
+### User swipe priority (2026-10-08)
+
+Personal-dictionary words the user raised (Normal / High / Highest, `swipe_priority_<lang>`)
+carry a bonus on the merged dictionary: `GeometricUserWordMerge.merge(…, bonusByWord)` builds
+a per-ordinal array that `GeometricDictionary.swipeBonus(i)` serves; base dictionaries return 0.
+`GeometricSwipeEngine` adds it to `S(w)` of PRUNER SURVIVORS only, so it re-ranks words whose
+start/end buckets and prefilter the trace already passed and can never surface an unrelated
+word. High = 2.0, Highest = 4.0 (`UserSwipePriorityBonus.GEO_*`), equal to the CTC values
+because both engines show a temperature-1 softmax, so equal bonuses multiply the odds equally.
+With nothing raised the merge carries no array and decodes byte-identically. The priority JSON
+is part of `LexiconContentVersion`, like the words. Measurement:
+`docs/eval/2026-10-08-user-swipe-priority.md` §6; pins in `GeoUserSwipePriorityTest`.
 
 ## Implementation Plan
 Each phase compiles, registers every new test class in `pureTestClasses` (`build.gradle:365` — mandatory: `TestRunnerListDriftTest` fails otherwise), and is green under `runPureTests` before the next begins.
@@ -393,18 +416,18 @@ Each phase compiles, registers every new test class in `pureTestClasses` (`build
 - [ ] Tune σ/λ against the harness; **ratchet `GeoAccuracyThresholds` to the final table** (Testing Strategy) and remove the PROVISIONAL marker. Ablations asserted: frequency prior (with-prior top-1 > without, measured on the ordinal-rank prior which actually has dynamic range), corner-anchor bonus, short-word shape fade.
 - [ ] `GeoConfusablesTest` (confusion-matrix discovery + golden must-resolve pairs; ذ/د pre-seeded as accepted-collision), `GeoDoubleLetterTest` (incl. `её`/`ее`), `GeoShortWordTest` (CLEAN-tier assertion proving the shape-fade mitigation, not just lowered floors), path-collision census + one 98k full-sweep run behind `-PgeoFull`.
 - [ ] **build.gradle edit (required — Gradle `-P` properties do not reach the forked JavaExec JVM)**: forward the flag on `runPureTests`: `systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')`; tests read `System.getProperty("geoFull")`. (`-PtestClass` only works because build.gradle itself consumes it at `:467-472`.)
-- [ ] `GeoBenchmarkTest` (PipelineBenchmarkTest style: warmup, sorted latencies, printed stats + **memo hit rate**): asserts NFR-1 verbatim (median ≤ 30 ms, p95 ≤ 60 ms, all-cold median ≤ 45 ms @ 98k) — absolute-latency asserts guarded by `Assume.assumeTrue(System.getenv("CI") == null)` (shared ubuntu runners flake; structural/relative asserts always run). Memory: `estimatedBytes()` ≤ 2.5 MB/index structural; Runtime-delta smoke < 32 MB.
+- [ ] `GeoBenchmarkTest` (warmup, sorted latencies, printed stats + **memo hit rate** — the style of the neural `PipelineBenchmarkTest`, deleted 2026-08-18 with that engine): asserts NFR-1 verbatim (median ≤ 30 ms, p95 ≤ 60 ms, all-cold median ≤ 45 ms @ 98k) — absolute-latency asserts guarded by `Assume.assumeTrue(System.getenv("CI") == null)` (shared ubuntu runners flake; structural/relative asserts always run). Memory: `estimatedBytes()` ≤ 2.5 MB/index structural; Runtime-delta smoke < 32 MB.
 - [ ] N=32 vs 64 and dtwBand=0 vs small-band decided empirically; defaults stay unless the harness shows a win.
 
-### Phase 7 (optional, separately gated) — Neural characterization golden file
-- [ ] One-time generation of `src/test/resources/golden/neural_qwerty_en.json` (~300 CLEAN traces × neural top-K) via **proot-distro Ubuntu JVM** (glibc — ORT JVM natives load there; `scripts/run-pure-tests.sh` already requires proot-distro), against the current model signatures (encoder: `actual_length` int32 scalar; decoder: int32 `target_tokens`/`actual_src_length`, pre-log-softmaxed `log_probs`; tokens a=4…z=29). Fallbacks: web_demo via headless-Chromium CDP; ew-cli one-off (Pixel7/API34, debug APK, `--use-orchestrator --timeout 25m`).
+### Phase 7 (CANCELLED 2026-08-18 — the neural engine was removed, ADR-011) — Neural characterization golden file
+- [ ] One-time generation of `src/test/resources/golden/neural_qwerty_en.json` (~300 CLEAN traces × neural top-K) via **proot-distro Ubuntu JVM** (glibc — ORT JVM natives load there; `scripts/run-pure-tests.sh` used to require proot-distro for this reason, but as of ARC-098 it is a thin wrapper over the on-device `runPureTests` task, which points `onnxruntime.native.path` at the bionic natives from the onnxruntime-android AAR instead), against the current model signatures (encoder: `actual_length` int32 scalar; decoder: int32 `target_tokens`/`actual_src_length`, pre-log-softmaxed `log_probs`; tokens a=4…z=29). Fallbacks: web_demo via headless-Chromium CDP; ew-cli one-off (Pixel7/API34, debug APK, `--use-orchestrator --timeout 25m`).
 - [ ] `GeoNeuralCharacterizationTest`: regenerate traces from (word, seed), assert geometric top-3 ⊇ neural top-1 ≥ 80% (ratchet to 85%), `Assume.assumeTrue(goldenFile.exists())`; KDoc: consistency oracle, not ground truth.
 - **Rejected**: in-process ONNX under on-device `runPureTests` — ORT JVM jar ships glibc natives, Termux JVM is bionic (`OnnxPredictionTest.kt.local` is `@Ignore`d for exactly this).
 
 ## Testing Strategy
 
 ### Unit Tests
-Per phases above. Every class appended to `pureTestClasses` as a `// Geometric swipe engine — pure JVM` block. Shared helpers (`GeoTestFixtures.kt`, `GoldenFile.kt`, `CkdtDictionaryReader` support) carry no `Test` suffix so the drift scanner skips them. **`android.graphics.PointF` is a stubbed landmine on JVM (all coords (0,0) — documented `NeuralPredictionPureTest.kt:9-11`) — it never appears in engine or tests.** CI: identical classes run on ubuntu-x64 via the standard test task for free (Test tasks are only disabled on ARM64); absolute-latency asserts are CI-skipped as above.
+Per phases above. Every class appended to `pureTestClasses` as a `// Geometric swipe engine — pure JVM` block. Shared helpers (`GeoTestFixtures.kt`, `GoldenFile.kt`, `CkdtDictionaryReader` support) carry no `Test` suffix so the drift scanner skips them. **`android.graphics.PointF` is a stubbed landmine on JVM (all coords (0,0) — originally documented in `NeuralPredictionPureTest.kt:9-11`, deleted 2026-08-18 with the neural engine; the fact still holds) — it never appears in engine or tests.** CI: identical classes run on ubuntu-x64 via the standard test task for free (Test tasks are only disabled on ARM64); absolute-latency asserts are CI-skipped as above.
 
 ### Accuracy Thresholds (FINAL table — asserted in Phase 6; Phase 5 uses provisional floors)
 Measure the **ambiguity ceiling** first (ideal-trace decode over the sample against the full dictionary; ceiling = fraction not frequency-outranked by a colliding template), then assert:
@@ -424,7 +447,7 @@ Non-QWERTY layouts: same floors − 3 pts initially (ЙЦУКЕН: 31 center let
 - Suite runtime: default geo additions < 90 s inside `runPureTests` (≈ 900 harness decodes by construction); full census behind `-PgeoFull`.
 
 ## Dependencies
-- **Internal**: reuses `tribixbite.cleverkeys.PredictionResult` (pure) verbatim; algorithm patterns ported (not imported) from `SwipeResampler.kt`, `ProbabilisticKeyDetector` (Gaussian σ=0.5·keySize precedent), `BinaryDictionaryLoader.kt:55-90` (CKDT format doc); `a11y/KeyboardGeometry` for the Phase-1 cross-check and the future adapter. Nothing from `OptimizedVocabulary`/`DictionaryManager`/`KeyboardData` in core.
+- **Internal**: reuses `tribixbite.cleverkeys.PredictionResult` (pure) verbatim; algorithm patterns ported (not imported) from `SwipeResampler.kt` (deleted in `c0b9b252`; see § above), `ProbabilisticKeyDetector` (Gaussian σ=0.5·keySize precedent), `BinaryDictionaryLoader.kt:55-90` (CKDT format doc); `a11y/KeyboardGeometry` for the Phase-1 cross-check and the future adapter. Nothing from `OptimizedVocabulary` (since deleted with the neural engine, 2026-08-18)/`DictionaryManager`/`KeyboardData` in core.
 - **External**: none new. `kotlin.*`, `java.util.*` (incl. `java.util.zip`), `javax.xml.parsers` (test-only).
 - **Breaking changes**: none — no live code path touched.
 
@@ -440,7 +463,16 @@ Non-QWERTY layouts: same floors − 3 pts initially (ЙЦУКЕН: 31 center let
 - Perf/memory budgets (NFR-1/NFR-2) green at 98,140 words; `runPureTests` wall-time growth < 90 s.
 
 ## NON-Goals (explicit)
-1. **No wiring into the live pipeline** — `SuggestionHandler`, `InputCoordinator.kt:1124-1126` gate, `onnx/SwipePredictorOrchestrator`, `Config.isSwipeTypingSupportedForLayout`, `CleverKeysService` untouched. Router + `geometric_swipe_engine` flag + adapter (incl. dictionary-version propagation) are WP9 scope.
+
+> **Superseded (2026-08-21)**: #1 below is no longer true — the engine IS wired into the live
+> pipeline (WP9 R-1 steps 7-9, reflected in this spec's own Status line). `InputCoordinator`
+> delegates to `SuggestionHandler.handleSwipePredictionResults` (`InputCoordinator.kt:446`),
+> which both engines pass through; the `InputCoordinator.kt:1124-1126` gate cited below no
+> longer exists (that file is now 807 lines) and neither does
+> `Config.isSwipeTypingSupportedForLayout` or `onnx/SwipePredictorOrchestrator`. The list is
+> kept because it records what was deliberately deferred at design time.
+
+1. **No wiring into the live pipeline** — `SuggestionHandler`, `InputCoordinator.kt:1124-1126` gate, `onnx/SwipePredictorOrchestrator`, `Config.isSwipeTypingSupportedForLayout`, `CleverKeysService` untouched. Router + `geometric_swipe_engine` flag + adapter (incl. dictionary-version propagation) are WP9 scope. *(Since overtaken: the WP9 router landed 2026-07-21, and the orchestrator + allowlist were deleted with the neural engine on 2026-08-18 — ADR-011.)*
 2. **No Android adapter in this package** (named/designed only).
 3. **Deferred scripts**: Devanagari + abugidas (shift-plane graphemes, virama zigzag; needs a collapsed-alphabet mode), Hangul (jamo de/recomposition — bounded follow-up), CJK; lam-alef shaping-aware matching.
 4. **No training, no per-layout data**: FUTO/Yandex corpora as *evaluation* replays only.
@@ -499,10 +531,10 @@ Non-QWERTY layouts: same floors − 3 pts initially (ЙЦУКЕН: 31 center let
 | m29 | Purity regex misses fully-qualified android.* | Token scan `\bandroidx?\.` on comment-stripped sources. |
 | m30 | Phase-3 pruner input type undefined | `ProcessedGesture` defined in Phase 1 as the contract; Phase 3 constructs it directly. |
 | m31 | Fixture letter/loc/escape rules unspecified | Letter rule + loc-inclusion + escape stripping pinned in Phase 1. |
-| — | Draft citation fixes found during verification | Orchestrator is `onnx/SwipePredictorOrchestrator.kt:297` returning `PredictionPostProcessor.Result` (noted at router seam); README swipe warning at 234-247; JCUKEN letter rows 11/11/9 confirmed (31 center letters); dedupe semantics path corrected to `onnx/PredictionPostProcessor.kt:119-137`. |
+| — | Draft citation fixes found during verification | Orchestrator is `onnx/SwipePredictorOrchestrator.kt:297` returning `PredictionPostProcessor.Result` (noted at router seam); README swipe warning at 234-247; JCUKEN letter rows 11/11/9 confirmed (31 center letters); dedupe semantics path corrected to `onnx/PredictionPostProcessor.kt:119-137`. *(The two `onnx/` citations describe the neural pipeline as then-built; both files were deleted 2026-08-18 — ADR-011.)* |
 
 ---
-**Created**: 2026-07-20 (revised same day post-critique) · **Owner**: swipe.geometric work package · **Sources**: 5 research reports + 3-lens adversarial critique; primary refs `ROADMAP.md:51-60`, `README.md:234-247,395-408`, `docs/audit/2026-07-18-grade-a-roadmap.md:89-91`, `Config.kt:1146-1163`, `memory/todo.md:171-174`, SHARK2 (UIST 2004), FlorisBoard `StatisticalGlideTypingClassifier`, AnySoftKeyboard `GestureTypingDetector`, Urik, FUTO (arXiv 2606.25247). All disputed repo facts re-verified against the working tree on 2026-07-20.
+**Created**: 2026-07-20 (revised same day post-critique) · **Owner**: swipe.geometric work package · **Sources**: 5 research reports + 3-lens adversarial critique; primary refs `ROADMAP.md:51-60`, `README.md:234-247,395-408`, `docs/history/audits/2026-07-18-grade-a-roadmap.md:89-91`, `Config.kt:1146-1163`, `memory/todo.md:171-174`, SHARK2 (UIST 2004), FlorisBoard `StatisticalGlideTypingClassifier`, AnySoftKeyboard `GestureTypingDetector`, Urik, FUTO (arXiv 2606.25247). All disputed repo facts re-verified against the working tree on 2026-07-20.
 ---
 
 ## As-Built Notes (2026-07-20)
@@ -545,13 +577,15 @@ lives in its commit message / phase report. Deltas vs the tables above:
    layouts) are gracefully excluded — surfaced via
    `TemplateIndex.overLengthExcludedCount`, never thrown.
 5. **Tier-3 script gate uses `Character.UnicodeBlock`, not `UnicodeScript`**
-   (UnicodeScript is Android API 24+; minSdk is 21 — commit `e92c948e`).
+   (UnicodeScript is Android API 24+; minSdk was 21 when this was built — commit
+   `e92c948e`. minSdk is 24 since ARC-113, so the gate choice is now historical, not
+   load-bearing).
 6. **dtwBand is a reserved knob enforced to 0** — the experimental DTW path was
    evaluated and not implemented (no measured win).
 
 ## As-Built Notes — SLOPPY-tier fix (2026-07-20, addendum)
 
-Resolves the open OQ-1 SLOPPY item (`docs/audit/2026-07-20-geo-sloppy-research.md`):
+Resolves the open OQ-1 SLOPPY item (`docs/history/audits/2026-07-20-geo-sloppy-research.md`):
 `sloppy_underGeoFull` was red on en/weird (64.5%) and en/Dvorak (75.8%) vs the 0.78 floor.
 
 **Step 0 (measurement, `GeoSloppyPruneRecallTest`, -PgeoFull) — the decision maker.**
@@ -594,16 +628,26 @@ QWERTY CLEAN top-3 98.1→95.6% (< 0.97) and the tail-canary gap 0.05→0.11 (> 
 min-over-window relaxes clean-trace location discrimination, exactly why v1 dropped it
 (OQ-1). Knob retained OFF for future gated/calibrated experiments.
 
-**FINAL measured (N=32 defaults, full grid 500×K=5):**
+**CURRENT measured (N=32 defaults, full grid 500×K=5):**
+
+The fr/de/ru rows were re-measured on 2026-07-20 after the evidence-classifier
+dictionary regeneration (fr/de 25k→40k; ru re-curated at 50k). The executable source of
+truth is `GeoAccuracyThresholds.kt`; unlike the historical table previously printed here,
+these figures describe the dictionaries now shipped.
+
 ```
   layout      CLEAN t1/t3   TYPICAL t1/t3/t5    SLOPPY t1/t3/t5     recall C/T/S
   en/QWERTY   87.2/98.2     83.4/95.9/98.2      63.8/80.7/85.7      100/99.3/96.5
-  ru/JCUKEN   94.5/99.6     91.3/98.5/98.9      75.2/89.8/92.7      100/99.0/96.9
+  ru/JCUKEN   95.3/100.0    91.2/98.4/99.0      75.6/90.1/93.4      100/99.2/97.6
   en/Dvorak   ~85/97.7      78.0/93.8/96.5      56.4/75.8/81.7      ~100/99/93
   en/weird    ~88/99.0      81.0/94.6/96.6      51.9/68.5/74.3       98/99/88
-  fr/AZERTY   86.2/98.5     80.8/96.8/98.6      64.4/85.5/90.0        –/99.8/–
-  de/QWERTZ   91.2/99.6     86.4/98.3/99.3      71.0/88.8/93.2        –/99.8/–
+  fr/AZERTY   87.3/98.7     81.4/95.7/98.2      60.9/80.6/86.8        –/99.6/–
+  de/QWERTZ   91.1/98.9     85.7/97.6/99.2      70.0/86.9/92.2        –/99.8/–
 ```
+
+Historical pre-regeneration rows retained for triage context: fr `86.2/98.5 ·
+80.8/96.8/98.6 · 64.4/85.5/90.0`; de `91.2/99.6 · 86.4/98.3/99.3 ·
+71.0/88.8/93.2`; ru `94.5/99.6 · 91.3/98.5/98.9 · 75.2/89.8/92.7`.
 
 **Floor outcomes.**
 - **en/weird → documented per-layout fixture floor** `WEIRD_SLOPPY_TOP3 = 0.66` (measured
@@ -678,8 +722,9 @@ of the synthetic Dvorak KNOWN PARTIAL.
 - **Corpus**: `scripts/fetch_futo_multilayout_sample.mjs` pulls ALL rows for each layout
   via the datasets-server `/filter` API (`dual_finger=0 AND language=<mapped>`), writing
   per-layout `~/.cache/cleverkeys-test/futo_swipe5_<layout>.jsonl.gz` (NOT committed; the
-  SCRIPT is the artifact). Dictionary mapping: dvorak→en (98k), azerty→fr (25k), qwertz &
-  german→de (25k), spanish→es (50k).
+  SCRIPT is the artifact). Dictionary mapping: dvorak→en (98k), azerty→fr (40k), qwertz &
+  german→de (40k), spanish→es (50k). The original run used 25k fr/de dictionaries; the
+  regeneration note below gives the current fixed-sample replay.
 - **Geometry**: the OFFICIAL FUTO per-layout `swipe-5/layouts/<layout>.json`, committed at
   `src/test/resources/layouts/futo_<layout>.json` (26–29 keys incl. `'` / ä ö ü / ñ; NO
   bottom row). The Dvorak geometry is a 4-row FUTO canvas (`q`/`z` on a separate low row,
@@ -688,8 +733,16 @@ of the synthetic Dvorak KNOWN PARTIAL.
 - **Coverage & projection**: decoded only if BOTH in-dictionary AND projectable. Accents
   (é/ä/ñ) project via the engine's NFD/alias tiers (kept). `ß` has NO NFD decomposition and
   no key on german/qwertz → untypeable → counted+reported (0 hit the decode set in this
-  sample; azerty's only proj-fail was 1 `œ`). The smaller 25k fr/de dicts show lower
-  coverage (OOV 84–87%) than en's 98k (96%) / es's 50k (93%) — reported prominently below.
+  sample; azerty's only proj-fail was 1 `œ`). The current 40k fr/de dictionaries improve
+  coverage over the historical 25k run; exact current values are recorded below.
+
+> **Historical pre-regeneration A/B table.** The table below is the original fixed-sample
+> experiment and remains useful for the A-vs-B tuning comparison, but its fr/de coverage
+> and accuracy are not current-dictionary claims. The 40k rerun recorded in
+> `GeoRealCorpusMultiLayoutTest` reports current A headlines: azerty
+> `76.9/89.9/93.7` (89.6% coverage), qwertz `76.2/87.4/90.6` (87.5%), german
+> `71.1/81.7/84.3` (87.9%), and spanish `73.9/86.6/89.8` (93.3%). Dvorak/en is
+> unchanged. The same test retains the per-layout A≥B−1 point guard.
 
 **A/B on 10 429 in-dict real traces (A = shipped defaults, B = pre-fix
 endpointInset=0/dirPenalty=0/cap=800):**
@@ -750,16 +803,15 @@ inputs (neural side NOT implemented here — that is the Phase-7 / WP9 bridge).
   the shipped en dictionary carries ZERO apostrophe words → apostrophe words are untypeable
   by construction.
 - **Geometry source (repo-authoritative, NOT srcs/layouts XML)**: the `qwerty_english` grid
-  per-key PIXEL centroids from `tools/test_cli_predict.py` / `.ts` (`QWERTY_KEYS`), identical
-  to the `KeyboardGrid` derived from `model/train_character_model.py`'s
-  `data/data_preprocessed/gridname_to_grid.json`. 26 letter keys on a 36 px horizontal /
-  59 px vertical pitch, NO bottom row. Transcribed verbatim into the test's
-  `QWERTY_ENGLISH_KEYS`; centroids normalized to [0,1] over the canvas.
+  per-key PIXEL centroids from `src/test/resources/layouts/qwerty_english_pixels.csv`,
+  extracted from the retired neural CLI and identical to the training repo grid JSON.
+  26 letter keys use a 36 px horizontal / 59 px vertical pitch with no bottom row.
+  `GeoLocalCorpusReplayTest` loads and validates the fixture before decoding.
 - **Canvas reconciliation (evidence-checked, per the GEOMETRY CAUTION)**: measured extents
   across all 8,607 traces are x ∈ [0.87, 360.00], y ∈ [0.00, 215.00] → canonical canvas is
-  **360 × 215 px**. The `/280` divisor in `test_cli_predict.py` is an unrelated NEURAL-input
+  **360 × 215 px**. The retired neural runner's `/280` divisor was an unrelated model-input
   squash, not the geometric coordinate frame, and is deliberately ignored. Two independent
-  geometry sanity checks were run BEFORE the full grid:
+  geometry sanity checks were run before the full grid:
   - **START-key nearest-match 73.1% / END-key 66.4%** — much lower than FUTO's 94.7% start,
     BUT the median start-point distance to the true first-key centroid is only **14.3 px**
     (< the 36 px key pitch) and misses are to ADJACENT keys (`d`→`f`, `e`→`r`). This is
@@ -820,9 +872,9 @@ which was a 100-sample smoke over a different file (`swype-model-training/swipes
   actual_src_length [1] i32 → log_probs [beams,20,30]` (pre-log-softmaxed) — no drift vs
   the runner; broadcast batched beam search (web_demo `stepBatched` semantics: score = sum
   log-probs, EOS carry, early-stop when all finished or step≥10 ∧ ≥3 finished). The
-  standalone Kotlin runner (`tools/standalone_tests/test_onnx_cli.kt`) targets the OLD
-  `swipe_model_character_quant` models (150-len, `src_mask`/`target_mask` bool, int64) and
-  was NOT used. Decode settings: **beam=8, max-len 19 (decoder seq cap), position-only
+  standalone Kotlin runner (`tools/standalone_tests/test_onnx_cli.kt`, deleted 2026-08-28
+  per ARC-047) targeted the OLD `swipe_model_character_quant` models (150-len,
+  `src_mask`/`target_mask` bool, int64) and was NOT used. Decode settings: **beam=8, max-len 19 (decoder seq cap), position-only
   features** (below); same in-dict filter as the geo test (word ∈ 98,140-word
   `en_enhanced.json`) → identical n=8,521 @ 99.0% coverage; 0 decode errors; 106 min CPU.
 - **TIMESTAMP HANDICAP (stated per protocol)**: this corpus has corrupt timestamps
@@ -851,7 +903,7 @@ By length stratum (top-1/3/5): RAW 2-3 `63.7/72.0/74.5` (n=1291), 4-6 `54.5/63.8
 4-6 `61.8/68.4/69.3`, 7+ `47.2/50.6/50.7`; PRODUCTION 2-3 `63.7/69.9/73.0`,
 4-6 `57.5/66.4/70.1`, 7+ `45.4/57.0/60.4`.
 
-**What `--production` replicates (transcribed from the Kotlin, with citations)**:
+**What `--production` replicates (transcribed from the Kotlin, with citations)** — *record of the eval-time (2026-07) neural pipeline: every class/file cited in this block (`BeamSearchEngine`, `SwipePredictorOrchestrator`, `OptimizedVocabulary`, `PrefixBoostTrie`, the neural `Config` constants) was deleted with that engine on 2026-08-18 (ADR-011; archived reference: `docs/history/neural-engine/`). The measurements stand as the historical baseline the geometric engine was compared against; the citations are NOT resolvable in the current tree*:
 trie-CONSTRAINED beam search — logits masked against the 98,140-word vocabulary trie,
 EOS allowed only at complete words (`applyTrieMasking`, `onnx/BeamSearchEngine.kt:367-415`);
 beam width **6** (`Config.kt:134`); length-normalized scoring
@@ -911,7 +963,9 @@ filterPredictions with shipped defaults, but NOT: personalization/UserVocabulary
 custom-words autocorrect (empty on first-install and in eval), context-aware/next-word
 reranking (no sentence context in the corpus), language-detection & secondary-dictionary
 paths (en-only corpus), contraction display mapping (corpus targets are apostrophe-free),
-or `PersonalizationManager` frequency adaptation — these are user-state-dependent and
+or `PersonalizationEngine` frequency adaptation (the never-wired `PersonalizationManager`
+this caveat used to name was deleted 2026-09-06 — audit C-7: dead, and LearningGate-free,
+so wiring it as named would have bypassed the privacy gates) — these are user-state-dependent and
 inert on first-install defaults, so the PRODUCTION column models a fresh install.
 (2) Production defaults `neural_batch_beams=false` (sequential decode); the runner uses
 the batched decoder call, which returns numerically identical per-position log-probs
@@ -919,3 +973,130 @@ the batched decoder call, which returns numerically identical per-position log-p
 (position-only) is unchanged and measured ~free on this corpus. (4) Per-trace outputs
 LOCAL-ONLY at `~/.cache/cleverkeys-test/neural_head2head_pos_beam8.jsonl` (bare) and
 `~/.cache/cleverkeys-test/neural_head2head_production.jsonl` (production; never committed).
+
+## As-Built Notes — Wave-G OQ sweep (2026-09-01, ARC-027/028/029)
+
+The three OQ items the 2026-07-20 research doc left open (§4: OQ-9/OQ-10/OQ-11) were
+implemented behind bit-identical no-op defaults and measured with a dedicated instrument,
+`GeoOqSweepTest` (`-PgeoSweep=true`): per knob value, the SAME deterministic 250-word ×
+3-seed stratified sample across en/qwerty + en/dvorak + en/weird × CLEAN/TYPICAL/SLOPPY,
+side by side with the shipped baseline in one JVM run, plus the full ~8.5k-trace LOCAL
+real-corpus replay (shared loader `GeoLocalCorpus` — identical rows/geometry to the
+official `GeoLocalCorpusReplayTest` A/B gate). Campaign rule: no default changes without
+these tables showing a non-regressing improvement.
+
+**OQ-9 / ARC-027 — direction-aware end-overshoot clamp: MEASURED NEUTRAL, DECLINED as a
+default.** Mechanism (`PathScorer.endAnchorDistanceKw`, knob `endOvershootCostScale`):
+decompose the end-anchor error against the gesture's final travel direction and scale the
+along-travel (overshoot) component before the `endNeighborRadius` slack; orthogonal miss
+and undershoot keep full cost (ASK overshoot≈free / undershoot-expensive asymmetry).
+Sweep {1.0, 0.5, 0.25, 0.0}: every synthetic top-1/3/5 delta within ±0.1 pt and never
+positive (the only movement was −0.1 pt: qwerty TYPICAL top-1; dvorak SLOPPY top-3/5);
+real corpus (n=8521) flat at 55.2/68.0/71.7 for every scale (len-strata ±0.1). Root
+cause of the null: `endNeighborRadius = 1.1 kw` already exceeds realistic overshoot
+(SLOPPY caps at 0.4 kw), so pure overshoot almost never clears the radius — the research
+doc's "universal small lift" premise does not hold on this scorer because the symmetric
+penalty was ALREADY effectively overshoot-free at real magnitudes; the residual overshoot
+cost sits in the length-ratio penalty, out of the item's scope. Disposition: knob kept as
+a documented no-op (default 1.0, same policy as the rejected location tunnel); OQ-9
+closes as "tried, measured, declined".
+
+**OQ-10 / ARC-028 — length-scaled ordering slack: MEASURED, DECLINED as a default (with a
+notable recorded finding).** Mechanism (`PathScorer.locationDistance` slack path, knobs
+`orderingSlackTunnelW` + `orderingSlackMinTemplateLenKw`): the graded re-cut of the
+rejected global location tunnel — the ±W min applies only to templates ≥ minLen kw path
+length and only at INTERIOR indices (endpoints always strict), the two axes blamed for
+the global tunnel's CLEAN regression. Sweep (W∈{1,2} × minLen∈{2,3,4} kw): the trade-off
+survives both fixes. SLOPPY lifts everywhere (dvorak top-3 74.0→77.6, qwerty 79.5→81.2,
+weird 66.4→67.6 at W=1) but CLEAN/TYPICAL top-1/top-3 regress on EVERY layout (dvorak
+CLEAN top-1 −5.9, qwerty CLEAN top-3 98.4→96.5 < the 0.97 floor, weird CLEAN top-1 −2.4;
+W=2 strictly worse, dvorak CLEAN top-1 −10.5). minLen {2,3,4} barely differentiates —
+most decodable words exceed 4 kw of path, so the gate excludes only the shortest words
+and cannot protect clean-trace discrimination at the relaxed interior indices.
+REAL-CORPUS finding worth keeping: on the 8,521-trace local replay the slack is a NET
+WIN — W1 +3.0 top-1 / +1.9 top-3 overall (len≥4 strata +3.2…+4.0 top-1; len 2–3
+−0.3/−1.0) — consistent with real swipes sitting between TYPICAL and SLOPPY. A STATIC
+default cannot ship under the any-tier non-regression rule, but a PER-DECODE adaptive
+gate (enable slack only for traces measured messy) is a recorded follow-up idea; the
+knobs remain for that experiment. Disposition: OQ-10 closes as "tried, measured,
+declined"; unit tests pin the no-op identity, the strict endpoints, and the
+tunnel-mutual-exclusion fail-fast.
+
+**OQ-11 / ARC-029 — reversal-count confidence signal: MEASURED, DECLINED (premise
+refuted).** Mechanism: the preprocessor now COUNTS near-hairpin direction reversals
+(interior turn ≥ `reversalAngleThresholdDeg`, default 150° — the same turn-angle rule as
+corner detection at a far steeper threshold) into `ProcessedGesture.reversalCount`
+instead of discarding the turn angles, and the ranker can scale its softmax temperature
+by `min(1 + slope·reversals, cap)` (`reversalConfidenceTempSlope`, default 0 =
+bit-identical no-op). Confidence-only by construction: a temperature change is monotone
+on the scores, so ranking cannot move (unit-tested), and no accuracy floor can be
+affected. The real-corpus measurement (8,505 decodes) refuted both halves of the Urik
+premise: reversal count does NOT correlate with decode error (top-1 accuracy by bucket
+{0,1,2,3+} = 55.7/54.0/57.1/56.0% — flat; real reversals are legitimate same-row
+back-track geometry, not noise), and the emitted posterior is already UNDER-confident
+(mean top-1 confidence 28.3% vs 55.3% accuracy), so reversal-driven flattening degrades
+10-bin ECE monotonically (0.272 at slope 0 → 0.338 at slope 1.0). Disposition: OQ-11
+closes as "tried, measured, declined"; the count stays computed + plumbed (re-runnable
+measurement, trivial O(N) cost), the slope stays 0. Follow-up worth recording: the
+posterior's chronic UNDER-confidence (28% vs 55%) suggests the fixed
+`softmaxTemperature = 1.0` is too HIGH for calibration purposes — a global temperature
+DECREASE, not a per-decode increase, is the direction a future calibration pass should
+sweep (nothing currently consumes absolute confidence, so this is cosmetic today).
+
+## As-Built Notes — ARC-108 per-decode adaptive slack gate (2026-09-02)
+
+The Wave-G OQ-10 closure recorded one follow-up: the ordering slack is +3.0 top-1 /
++1.9 top-3 on the 8,521-trace real corpus yet regresses CLEAN/TYPICAL synthetics, so a
+PER-DECODE gate — enable the slack only for traces that measure sloppy — might capture
+the real win without violating the any-tier rule. ARC-108 built and measured that gate.
+**Outcome: PARKED — no threshold satisfies both ship bars; the mechanism ships
+default-off.**
+
+**Mechanism (in-tree, default-off).** The preprocessor computes
+`ProcessedGesture.nonCornerWobbleDeg`: the mean PHYSICAL-frame turn angle (degrees) at
+interior resampled points whose turn is below `cornerAngleThresholdDeg` — path jitter
+that is not legitimate letter-corner geometry (O(N), computed always, like
+`reversalCount`). `PathScorer.locationDistance` consumes it through the new knob
+`orderingSlackWobbleGateDeg`: when `> 0` (and the slack itself is enabled), the ±W
+interior min applies only to decodes with wobble ≥ the threshold; `0` is the ungated
+static Wave-G behavior; overall default remains `orderingSlackTunnelW = 0`, so shipped
+decodes are bit-identical. Unit tests pin: gate closed below threshold (strict
+identity), open at/above (inclusive ≥, equals the static slack), gate-0 inertness, the
+length gate never bypassed, straight/corner/jitter signal semantics, `process()`
+plumbing, and negative-knob fail-fast.
+
+**Phase A — signal separation** (`GeoOqSweepTest.oq10a`, preprocessing-only, 750
+traces/tier × qwerty/dvorak/weird + the real corpus). Five candidates measured
+(mean interior turn; non-corner wobble; resample arc-loss `1 − resampledKw/rawKw`;
+mean raw-point-to-resample-chord residual kw; mean nearest-key residual kw; plus
+ARC-029's reversal count). Non-corner wobble wins: at ≥7° CLEAN passes 3.5/3.5/8.4%
+(qwerty/dvorak/weird), TYPICAL 34.4/27.3/47.1%, SLOPPY 63.1/60.7/68.1%, REAL **74.2%**.
+The raw-residual signal separates REAL from TYPICAL harder (≥0.04 kw: REAL 42.7% vs
+TYPICAL 5.6–11.5%) but with a worse CLEAN tail and too little real recall; nearest-key
+residual is dominated by word geometry and layout pitch (and the REAL gap is partly a
+corpus-grid artifact); reversal count does not separate (REAL median 1, tiers overlap).
+Caveat recorded: the corpus's quantized coordinates (~0.03 kw y-quantum) inflate
+wobble/residual slightly relative to live sub-pixel touch streams.
+
+**Phase B — threshold sweep** (`oq10b`, the Wave-G instrument: synthetic 250×3 × 3
+layouts × 3 tiers + full real-corpus replay; W=1/minLen=3, gates {6,7,9,11}°, plus a
+minLen=4 variant). Ship bars: (a) no synthetic tier on any layout beyond ±0.1 pt vs
+off; (b) real corpus retains ≥ +2.0 of the +3.0 static top-1 win. Results: the gate
+DOES kill the CLEAN regression everywhere (worst CLEAN cell −0.1 at gate6/7, 0.0 at
+gate9/11 — vs −5.9 static) and SLOPPY keeps +1.2…+2.3, but TYPICAL harm and real
+retention trade off monotonically with no feasible point: gate6 +2.7 real but TYPICAL
+−1.1; gate7 +2.5 / TYPICAL −0.7 (top-1 qw/dv) and weird top-3 −0.8; gate9 +2.0 /
+TYPICAL −0.7 (dvorak); gate11 is fully green on qwerty+dvorak and weird CLEAN, but
+weird TYPICAL top-3/top-5 sit at −0.3 and real retention drops to +1.4. minLen=4 does
+not change the picture (identical to gate7 to 0.1 pt). Root cause: real traces live in
+the TYPICAL↔SLOPPY band of every per-trace sloppiness signal (Phase A shows the same
+overlap), so a gate open for ≳2/3 of real traces necessarily admits 10–30% of TYPICAL
+synthetics — the same pinch Wave-G measured from the static side. Determinism: the full
+`oq10b` sweep re-run is bit-identical.
+
+**Disposition.** No default change; `orderingSlackWobbleGateDeg` stays 0 and the slack
+stays off; no accuracy floor moved. Both instruments are re-runnable
+(`scripts/gradle-guard.sh runPureTests -PtestClass=swipe.geometric.GeoOqSweepTest
+-PgeoSweep=true -PoqOnly=oq10a|oq10b`). If a future corpus of DEVICE-captured
+(sub-pixel) traces materializes, re-run Phase A first — the wobble threshold calibrated
+on this quantized corpus should not be reused as-is. ARC-108 closes measured-and-parked.

@@ -22,19 +22,19 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup Java 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
       with:
         java-version: '17'
         distribution: 'temurin'
 
     - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v4
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     - name: Cache Gradle packages
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           ~/.gradle/caches
@@ -47,7 +47,9 @@ jobs:
       id: build
       run: |
         chmod +x gradlew
-        ./gradlew assembleDebug --stacktrace
+        # assembleDebugAndroidTest too: without the test APK the emulator job can only smoke
+        # test, which is how two instrumented failures sat red for a day and a half.
+        ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
         # Find the x86_64 APK for emulator testing
         X86_APK=$(find build/outputs/apk/debug -name "*x86_64*.apk" | head -1)
         if [ -z "$X86_APK" ]; then
@@ -58,15 +60,23 @@ jobs:
         echo "Found APK for testing: $X86_APK"
 
     - name: Upload APK for testing
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: apks
         path: build/outputs/apk/debug/*x86_64*.apk
         retention-days: 1
         if-no-files-found: warn
 
+    - name: Upload androidTest APK
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: apks-androidtest
+        path: build/outputs/apk/androidTest/debug/*.apk
+        retention-days: 1
+        if-no-files-found: error
+
     - name: Upload universal APK as fallback
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: apks-universal
         path: build/outputs/apk/debug/*universal*.apk
@@ -77,13 +87,16 @@ jobs:
     name: UI Tests (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest
     needs: build
+    # A healthy run takes ~3 min per API level; a hung emulator used to hold the job for the
+    # 6 h default (API 24, 2026-10-21).
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # Focus on key API levels: min supported, common, latest
-        api-level: [21, 29, 34]
+        # Focus on key API levels: min supported (24 since ARC-113), common, latest
+        api-level: [24, 29, 34]
         include:
-          - api-level: 21
+          - api-level: 24
             target: default
             arch: x86_64
           - api-level: 29
@@ -95,29 +108,38 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup Java 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
       with:
         java-version: '17'
         distribution: 'temurin'
 
     - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v4
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     - name: Download APK
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
       with:
         name: apks
         path: ./apk/
 
+    - name: Download androidTest APK
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: apks-androidtest
+        path: ./apk-test/
+
     - name: Verify APK download
       run: |
         echo "Downloaded APK files:"
-        ls -la ./apk/
+        ls -la ./apk/ ./apk-test/
         APK_FILE=$(find ./apk -name "*.apk" | head -1)
         echo "APK_FILE=$APK_FILE" >> $GITHUB_ENV
+        TEST_APK_FILE=$(find ./apk-test -name "*.apk" | head -1)
+        [ -n "$TEST_APK_FILE" ] || { echo "::error::androidTest APK missing"; exit 1; }
+        echo "TEST_APK_FILE=$TEST_APK_FILE" >> $GITHUB_ENV
 
     - name: Enable KVM
       run: |
@@ -125,90 +147,50 @@ jobs:
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
 
-    - name: Cache AVD
-      uses: actions/cache@v4
-      id: avd-cache
-      with:
-        path: |
-          ~/.android/avd/*
-          ~/.android/adb*
-        key: avd-${{ matrix.api-level }}-${{ matrix.target }}-${{ matrix.arch }}-v2
-
-    - name: Create AVD and generate snapshot
-      if: steps.avd-cache.outputs.cache-hit != 'true'
-      uses: reactivecircus/android-emulator-runner@v2
-      with:
-        api-level: ${{ matrix.api-level }}
-        target: ${{ matrix.target }}
-        arch: ${{ matrix.arch }}
-        force-avd-creation: false
-        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-        disable-animations: false
-        script: echo "Generated AVD snapshot for caching."
-
     - name: Run UI Tests on Emulator
-      uses: reactivecircus/android-emulator-runner@v2
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
       with:
         api-level: ${{ matrix.api-level }}
         target: ${{ matrix.target }}
         arch: ${{ matrix.arch }}
-        force-avd-creation: false
-        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
         disable-animations: true
-        script: |
-          set -euo pipefail
-          # Debug build applies applicationIdSuffix '.debug'; component classes
-          # keep their original (non-suffixed) fully-qualified names.
-          PKG=tribixbite.cleverkeys.debug
-          IME_COMPONENT="$PKG/tribixbite.cleverkeys.CleverKeysService"
-
-          echo "Installing APK: ${{ env.APK_FILE }}"
-          adb install "${{ env.APK_FILE }}"
-
-          echo "Available input methods:"
-          adb shell ime list -a
-
-          adb shell ime enable "$IME_COMPONENT"
-          adb shell ime set "$IME_COMPONENT"
-
-          # Hard-assert the IME registered — a silent no-op used to pass here.
-          adb shell dumpsys input_method | grep -q "$PKG" \
-            || { echo "::error::CleverKeys IME not registered"; exit 1; }
-
-          adb shell am start -W -n "$PKG/tribixbite.cleverkeys.SettingsActivity"
-          sleep 2
-          adb shell pidof "$PKG" || { echo "::error::App process died"; exit 1; }
-
-          # Capture screenshot (best-effort — not a gate).
-          adb exec-out screencap -p > settings-screenshot.png || true
-          echo "Smoke test completed"
+        script: bash .github/scripts/emulator-ci.sh gate
+    - name: Upload instrumentation log
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: instrumentation-log-api${{ matrix.api-level }}
+        path: instrumentation.log
+        retention-days: 7
+        if-no-files-found: warn
 
     - name: Upload settings screenshot
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: ui-settings-screenshot-api${{ matrix.api-level }}
         path: settings-screenshot.png
         retention-days: 7
         if-no-files-found: ignore
 
-  visual-regression:
-    name: Visual Regression Tests
+  screenshot-capture:
+    name: Screenshot Capture
     runs-on: ubuntu-latest
     needs: build
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup Java 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
       with:
         java-version: '17'
         distribution: 'temurin'
 
     - name: Download APK
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
       with:
         name: apks
         path: ./apk/
@@ -224,48 +206,26 @@ jobs:
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
 
-    - name: Run Visual Regression Tests
-      uses: reactivecircus/android-emulator-runner@v2
+    - name: Capture Settings Screenshot
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
       with:
         api-level: 33
         target: google_apis
         arch: x86_64
-        force-avd-creation: false
-        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
         disable-animations: true
-        script: |
-          set -euo pipefail
-          PKG=tribixbite.cleverkeys.debug
-          IME_COMPONENT="$PKG/tribixbite.cleverkeys.CleverKeysService"
-
-          adb install "${{ env.APK_FILE }}"
-
-          adb shell ime enable "$IME_COMPONENT"
-          adb shell ime set "$IME_COMPONENT"
-
-          adb shell dumpsys input_method | grep -q "$PKG" \
-            || { echo "::error::CleverKeys IME not registered"; exit 1; }
-
-          mkdir -p screenshots
-
-          adb shell am start -W -n "$PKG/tribixbite.cleverkeys.SettingsActivity"
-          sleep 2
-          adb shell pidof "$PKG" || { echo "::error::App process died"; exit 1; }
-          adb exec-out screencap -p > screenshots/settings-screen.png || true
-
-          echo "Visual regression test completed"
-
-    - name: Upload visual regression artifacts
-      uses: actions/upload-artifact@v4
+        script: bash .github/scripts/emulator-ci.sh capture
+    - name: Upload screenshot artifacts
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
-        name: visual-regression-screenshots
+        name: settings-screenshot-capture
         path: screenshots/
         retention-days: 30
         if-no-files-found: ignore
 
     - name: Generate summary
       run: |
-        echo "## Visual Regression Test Results" >> $GITHUB_STEP_SUMMARY
+        echo "## Screenshot Capture Results" >> $GITHUB_STEP_SUMMARY
         if [ -d screenshots ] && [ "$(ls -A screenshots)" ]; then
           echo "- Keyboard Layout: Captured" >> $GITHUB_STEP_SUMMARY
           echo "- Shift State: Captured" >> $GITHUB_STEP_SUMMARY
@@ -280,24 +240,33 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup Java 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
       with:
         java-version: '17'
         distribution: 'temurin'
 
     - name: Download APK
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
       with:
         name: apks
         path: ./apk/
+
+    - name: Download androidTest APK
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: apks-androidtest
+        path: ./apk-test/
 
     - name: Verify APK download
       run: |
         APK_FILE=$(find ./apk -name "*.apk" | head -1)
         echo "APK_FILE=$APK_FILE" >> $GITHUB_ENV
+        TEST_APK_FILE=$(find ./apk-test -name "*.apk" | head -1)
+        [ -n "$TEST_APK_FILE" ] || { echo "::error::androidTest APK missing"; exit 1; }
+        echo "TEST_APK_FILE=$TEST_APK_FILE" >> $GITHUB_ENV
 
     - name: Enable KVM
       run: |
@@ -306,44 +275,33 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
     - name: Run Accessibility Tests
-      uses: reactivecircus/android-emulator-runner@v2
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
       with:
         api-level: 33
         target: google_apis
         arch: x86_64
-        force-avd-creation: false
-        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
         disable-animations: true
-        script: |
-          set -euo pipefail
-          PKG=tribixbite.cleverkeys.debug
-          IME_COMPONENT="$PKG/tribixbite.cleverkeys.CleverKeysService"
-
-          adb install "${{ env.APK_FILE }}"
-
-          adb shell ime enable "$IME_COMPONENT"
-          adb shell ime set "$IME_COMPONENT"
-
-          # Enable accessibility services for testing
-          adb shell settings put secure accessibility_enabled 1
-
-          # Hard-assert the IME registered before claiming accessibility passed.
-          adb shell dumpsys input_method | grep -q "$PKG" \
-            || { echo "::error::CleverKeys IME not registered"; exit 1; }
-
-          echo "Accessibility test completed"
-
+        script: bash .github/scripts/emulator-ci.sh a11y
     - name: Generate accessibility summary
       if: success()
       run: |
         echo "## Accessibility Test Results" >> $GITHUB_STEP_SUMMARY
         echo "- Keyboard installed and enabled" >> $GITHUB_STEP_SUMMARY
         echo "- IME registration verified via dumpsys" >> $GITHUB_STEP_SUMMARY
+        echo "- Keyboard accessibility instrumented test passed" >> $GITHUB_STEP_SUMMARY
+    - name: Upload accessibility instrumentation log
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: accessibility-instrumentation-log
+        path: instrumentation.log
+        if-no-files-found: warn
 
   test-summary:
     name: Test Summary
     runs-on: ubuntu-latest
-    needs: [ui-tests, visual-regression, accessibility-testing]
+    needs: [ui-tests, screenshot-capture, accessibility-testing]
     if: always()
 
     steps:
@@ -353,10 +311,10 @@ jobs:
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "## Test Results Overview" >> $GITHUB_STEP_SUMMARY
         echo "- **UI Tests**: ${{ needs.ui-tests.result }}" >> $GITHUB_STEP_SUMMARY
-        echo "- **Visual Regression**: ${{ needs.visual-regression.result }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Screenshot Capture**: ${{ needs.screenshot-capture.result }}" >> $GITHUB_STEP_SUMMARY
         echo "- **Accessibility Tests**: ${{ needs.accessibility-testing.result }}" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "## Key Metrics Tested" >> $GITHUB_STEP_SUMMARY
         echo "- UI responsiveness across Android versions (API 21, 29, 34)" >> $GITHUB_STEP_SUMMARY
-        echo "- Visual consistency of keyboard layouts" >> $GITHUB_STEP_SUMMARY
-        echo "- Accessibility compliance" >> $GITHUB_STEP_SUMMARY
+        echo "- Settings screen capture artifact (no baseline comparison)" >> $GITHUB_STEP_SUMMARY
+        echo "- Keyboard virtual nodes, actions, hover-off path, and touch-path smoke" >> $GITHUB_STEP_SUMMARY

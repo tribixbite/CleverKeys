@@ -245,15 +245,6 @@ class IssueRegressionTest {
     }
 
     // =========================================================================
-    // #70 — Termux mode
-    // =========================================================================
-
-    @Test
-    fun `issue 70 — termux mode enabled by default`() {
-        assertThat(Defaults.TERMUX_MODE_ENABLED).isTrue()
-    }
-
-    // =========================================================================
     // #35 — Autocorrect defaults
     // =========================================================================
 
@@ -266,11 +257,6 @@ class IssueRegressionTest {
     fun `issue 35 — autocorrect min word length is 2`() {
         // 2026-05-15: lowered from 3 to 2 — 2-char typos are common.
         assertThat(Defaults.AUTOCORRECT_MIN_WORD_LENGTH).isEqualTo(2)
-    }
-
-    @Test
-    fun `issue 35 — swipe beam autocorrect enabled`() {
-        assertThat(Defaults.SWIPE_BEAM_AUTOCORRECT_ENABLED).isTrue()
     }
 
     @Test
@@ -322,7 +308,7 @@ class IssueRegressionTest {
     @Test
     fun `issue 92 — theme default is a valid theme name`() {
         assertThat(Defaults.THEME).isNotEmpty()
-        assertThat(Defaults.THEME).isEqualTo("cleverkeysdark")
+        assertThat(Defaults.THEME).isEqualTo(tribixbite.cleverkeys.theme.KeyboardLooks.CLEVERKEYS)
     }
 
     // =========================================================================
@@ -401,12 +387,6 @@ class IssueRegressionTest {
     // #58 — Finger occlusion offset (config-level check)
     // =========================================================================
 
-    @Test
-    fun `issue 58 — finger occlusion offset in valid range`() {
-        assertThat(Defaults.FINGER_OCCLUSION_OFFSET).isAtLeast(0f)
-        assertThat(Defaults.FINGER_OCCLUSION_OFFSET).isAtMost(50f)
-    }
-
     // =========================================================================
     // #67 — Clipboard history toggle (config-level check)
     // =========================================================================
@@ -460,18 +440,6 @@ class IssueRegressionTest {
             .isEqualTo(Defaults.CLIPBOARD_MAX_ITEM_SIZE_KB_FALLBACK)
         assertThat(Defaults.CLIPBOARD_SIZE_LIMIT_MB.toInt())
             .isEqualTo(Defaults.CLIPBOARD_SIZE_LIMIT_MB_FALLBACK)
-    }
-
-    @Test
-    fun `neural defaults are production-safe`() {
-        // Temperature must be positive for valid softmax
-        assertThat(Defaults.NEURAL_TEMPERATURE).isGreaterThan(0f)
-        // Beam width must be reasonable
-        assertThat(Defaults.NEURAL_BEAM_WIDTH).isAtLeast(1)
-        assertThat(Defaults.NEURAL_BEAM_WIDTH).isAtMost(20)
-        // Confidence threshold in 0-1 range
-        assertThat(Defaults.NEURAL_CONFIDENCE_THRESHOLD).isAtLeast(0f)
-        assertThat(Defaults.NEURAL_CONFIDENCE_THRESHOLD).isAtMost(1f)
     }
 
     // =========================================================================

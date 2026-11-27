@@ -30,9 +30,9 @@ object KeyLabels {
         val symbol = kv.getString()
         if (kv.hasFlagsAny(KeyValue.FLAG_KEY_FONT) || isPrivateUse(symbol)) {
             // PUA glyph or font-key with no mapping — echoing would read as garbage.
-            return kindFallback(kv)
+            return kindFallback(kv, getString)
         }
-        return symbol.ifEmpty { kindFallback(kv) }
+        return symbol.ifEmpty { kindFallback(kv, getString) }
     }
 
     /**
@@ -52,6 +52,7 @@ object KeyLabels {
             // (a snippet/emoticon/timestamp preview). Non-font, so echo it.
             KeyValue.Kind.String,
             KeyValue.Kind.Macro,
+            KeyValue.Kind.Template,
             KeyValue.Kind.Timestamp -> kv.getString().ifEmpty { null }
             else -> null
         }
@@ -106,7 +107,8 @@ object KeyLabels {
             KeyValue.Event.SWITCH_BACK_EMOJI,
             KeyValue.Event.SWITCH_BACK_CLIPBOARD,
             KeyValue.Event.SWITCH_BACK_GIF -> getString(R.string.key_descr_switch_text)
-            KeyValue.Event.SWITCH_NUMERIC -> getString(R.string.key_descr_switch_numeric)
+            KeyValue.Event.SWITCH_NUMERIC,
+            KeyValue.Event.SWITCH_SYMBOLS -> getString(R.string.key_descr_switch_numeric)
             KeyValue.Event.SWITCH_EMOJI -> getString(R.string.key_descr_switch_emoji)
             KeyValue.Event.SWITCH_GIF -> getString(R.string.key_descr_switch_gif)
             KeyValue.Event.SWITCH_CLIPBOARD -> getString(R.string.key_descr_clipboard)
@@ -118,9 +120,34 @@ object KeyLabels {
             KeyValue.Event.CAPS_LOCK -> getString(R.string.key_descr_capslock)
             KeyValue.Event.SWITCH_VOICE_TYPING,
             KeyValue.Event.SWITCH_VOICE_TYPING_CHOOSER -> getString(R.string.key_descr_voice_typing)
+            KeyValue.Event.VOICE_INPUT -> getString(R.string.key_descr_voice_input)
             KeyValue.Event.CONFIG -> getString(R.string.key_descr_config)
-            KeyValue.Event.ACTION -> getString(R.string.key_descr_action)
+            KeyValue.Event.MINIMIZE_BAR -> getString(R.string.cmd_minimize_bar)
+            KeyValue.Event.MINIMIZE_FAB -> getString(R.string.cmd_minimize_fab)
+            KeyValue.Event.HIDE_KEYBOARD -> getString(R.string.cmd_hide_keyboard)
+            KeyValue.Event.THEME_NEXT -> getString(R.string.cmd_theme_next)
+            KeyValue.Event.THEME_PREVIOUS -> getString(R.string.cmd_theme_previous)
+            KeyValue.Event.TOGGLE_SCENE_MOTION -> getString(R.string.cmd_toggle_scene_motion)
+            KeyValue.Event.TOGGLE_TRUE_BLACK -> getString(R.string.cmd_toggle_true_black)
+            KeyValue.Event.ACTION -> describeAction(kv, getString)
         }
+
+    /**
+     * The editor-action key (the Enter replacement in Go / Search / Send / … fields) speaks the
+     * action it performs. LayoutModifier builds it with [KeyValue.makeActionKey] from
+     * `Config.actionLabel` — the localized `key_action_*` string or the app's own
+     * `EditorInfo.actionLabel` — so its symbol IS the spoken name, the same text the key shows.
+     * The unreplaced layout placeholder (`action`, symbol "Action") and an empty label keep the
+     * generic `key_descr_action`.
+     */
+    private fun describeAction(kv: KeyValue, getString: (Int) -> String): String {
+        val label = kv.getString()
+        val usable = label.isNotBlank() && !isPrivateUse(label) && kv != ACTION_PLACEHOLDER
+        return if (usable) label else getString(R.string.key_descr_action)
+    }
+
+    /** The layout's raw `action` key, before LayoutModifier gives it the editor's label. */
+    private val ACTION_PLACEHOLDER: KeyValue by lazy { KeyValue.getKeyByName("action") }
 
     private fun describeModifier(kv: KeyValue, getString: (Int) -> String): String? =
         when (kv.getModifier()) {
@@ -140,6 +167,9 @@ object KeyLabels {
     private fun describeEditing(kv: KeyValue, getString: (Int) -> String): String? =
         when (kv.getEditing()) {
             KeyValue.Editing.COPY -> getString(R.string.key_descr_copy)
+            KeyValue.Editing.APPEND_POSSESSIVE -> getString(R.string.cmd_append_possessive)
+            KeyValue.Editing.APPEND_APOSTROPHE -> getString(R.string.cmd_append_apostrophe)
+            KeyValue.Editing.CLEAR_CLIPBOARD -> getString(R.string.cmd_clear_clipboard)
             KeyValue.Editing.COPY_PRIVATE -> getString(R.string.key_descr_copy_private)
             KeyValue.Editing.PASTE -> getString(R.string.key_descr_paste)
             KeyValue.Editing.CUT -> getString(R.string.key_descr_cut)
@@ -155,6 +185,16 @@ object KeyLabels {
             KeyValue.Editing.CURSOR_DOC_END -> getString(R.string.key_descr_doc_end)
             KeyValue.Editing.CLEAR -> getString(R.string.key_descr_clear)
             KeyValue.Editing.SELECTION_CANCEL -> getString(R.string.key_descr_selection_cancel)
+            // Removed command: a saved key still on the keyboard announces why it does nothing.
+            KeyValue.Editing.ASSIST_MENU -> getString(R.string.text_assist_menu_removed)
+            KeyValue.Editing.REPLACE_MENU -> getString(R.string.cmd_replace_text_menu)
+            KeyValue.Editing.WORD_LEFT -> getString(R.string.cmd_word_left)
+            KeyValue.Editing.WORD_RIGHT -> getString(R.string.cmd_word_right)
+            KeyValue.Editing.SELECT_WORD_LEFT -> getString(R.string.cmd_select_word_left)
+            KeyValue.Editing.SELECT_WORD_RIGHT -> getString(R.string.cmd_select_word_right)
+            KeyValue.Editing.SELECT_WORD -> getString(R.string.cmd_select_word)
+            KeyValue.Editing.SELECT_LINE -> getString(R.string.cmd_select_line)
+            KeyValue.Editing.CASE_CYCLE -> getString(R.string.cmd_case_cycle)
             // REPLACE/SHARE/ASSIST are context-menu actions with real text labels
             // supplied by the framework; echo their (non-font) symbol.
             KeyValue.Editing.REPLACE,
@@ -175,13 +215,15 @@ object KeyLabels {
     /**
      * Last-resort label when nothing else matched and the symbol is unsafe to
      * echo (font/PUA). Uses the Kind + value name so the reader says something
-     * meaningful ("Shift", "Key 131") instead of a garbage glyph.
+     * meaningful ("Shift", "Key 131") instead of a garbage glyph. The keycode
+     * form is localized (`key_descr_keycode`, "Key %1$d"); the enum-name forms are
+     * internal identifiers reached only for keys no explicit mapping covers.
      */
-    private fun kindFallback(kv: KeyValue): String = when (kv.getKind()) {
+    private fun kindFallback(kv: KeyValue, getString: (Int) -> String): String = when (kv.getKind()) {
         KeyValue.Kind.Modifier -> kv.getModifier().name.lowercase().replaceFirstChar { it.uppercase() }
         KeyValue.Kind.Event -> kv.getEvent().name.lowercase().replace('_', ' ')
         KeyValue.Kind.Editing -> kv.getEditing().name.lowercase().replace('_', ' ')
-        KeyValue.Kind.Keyevent -> "Key ${kv.getKeyevent()}"
+        KeyValue.Kind.Keyevent -> getString(R.string.key_descr_keycode).format(kv.getKeyevent())
         KeyValue.Kind.Placeholder -> kv.getPlaceholder().name.lowercase().replace('_', ' ')
         else -> kv.getKind().name
     }

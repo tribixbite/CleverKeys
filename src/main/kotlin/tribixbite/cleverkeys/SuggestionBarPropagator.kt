@@ -11,7 +11,6 @@ import android.widget.HorizontalScrollView
  * to managers that need them:
  * - InputCoordinator: Needs SuggestionBar for prediction display
  * - SuggestionHandler: Needs SuggestionBar for suggestion management
- * - NeuralLayoutHelper: Needs SuggestionBar for neural predictions
  * - KeyboardReceiver: Needs emoji/clipboard pane references
  *
  * @since v1.32.394
@@ -19,7 +18,6 @@ import android.widget.HorizontalScrollView
 class SuggestionBarPropagator(
     private val inputCoordinator: InputCoordinator?,
     private val suggestionHandler: SuggestionHandler?,
-    private val neuralLayoutHelper: NeuralLayoutHelper?,
     private val receiver: KeyboardReceiver?
 ) {
     /**
@@ -28,7 +26,6 @@ class SuggestionBarPropagator(
     fun propagateSuggestionBar(suggestionBar: SuggestionBar) {
         inputCoordinator?.setSuggestionBar(suggestionBar)
         suggestionHandler?.setSuggestionBar(suggestionBar)
-        neuralLayoutHelper?.setSuggestionBar(suggestionBar)
     }
 
     /**
@@ -87,13 +84,11 @@ class SuggestionBarPropagator(
         fun create(
             inputCoordinator: InputCoordinator?,
             suggestionHandler: SuggestionHandler?,
-            neuralLayoutHelper: NeuralLayoutHelper?,
             receiver: KeyboardReceiver?
         ): SuggestionBarPropagator {
             return SuggestionBarPropagator(
                 inputCoordinator,
                 suggestionHandler,
-                neuralLayoutHelper,
                 receiver
             )
         }

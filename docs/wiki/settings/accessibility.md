@@ -1,21 +1,22 @@
 ---
 title: Accessibility Settings
-description: Haptic feedback and audio settings
+description: Vibration feedback settings and TalkBack use
 category: Settings
 difficulty: beginner
 ---
 
 # Accessibility Settings
 
-CleverKeys includes haptic feedback and audio settings in the Accessibility section.
+The Accessibility section of Settings holds the vibration (haptic) settings. CleverKeys has
+no key-press sound option.
 
 ## Quick Summary
 
 | What | Description |
 |------|-------------|
-| **Purpose** | Haptic feedback and sound settings |
+| **Purpose** | Vibration feedback |
 | **Access** | Settings > Accessibility |
-| **Features** | Vibration, haptic triggers, keypress sound |
+| **Features** | Master vibration switch, system or custom vibration, five haptic events |
 
 ## Vibration Settings
 
@@ -28,14 +29,19 @@ Enable/disable all haptic feedback:
 | **Enabled** | Vibration feedback active |
 | **Disabled** | No vibration feedback |
 
-### Vibration Duration
+### Use System Vibration
 
-Custom vibration length in milliseconds:
+On by default. Key presses use your phone's built-in haptic pattern, which has the lowest
+latency. Turn it off to set your own vibration length.
+
+### Custom Duration (optional)
+
+Active only while **Use System Vibration** is off:
 
 | Range | Description |
 |-------|-------------|
-| **1-100ms** | Adjust duration of haptic feedback |
-| **Default: 20ms** | Brief, subtle feedback |
+| **5–100 ms** (5 ms steps) | Length of each vibration |
+| **Default: 20 ms** | Brief, subtle feedback |
 
 ## Haptic Feedback Triggers
 
@@ -51,27 +57,37 @@ Configure which actions trigger haptic feedback:
 
 Each trigger can be independently enabled/disabled.
 
-## Sound Settings
-
-### Sound on Keypress
-
-Play audio feedback on key taps:
-
-| Setting | Effect |
-|---------|--------|
-| **Enabled** | Click sound on each key |
-| **Disabled** | Silent typing |
-
 ## Tips
 
 - **Battery conscious**: Disable vibration to save battery
-- **Silent typing**: Disable both vibration and sound
-- **Subtle feedback**: Use short vibration duration (10-15ms)
-- **Strong feedback**: Use longer vibration duration (40-50ms)
+- **Silent typing**: Turn off **Vibration Feedback**
+- **Subtle feedback**: Turn off **Use System Vibration** and set a short duration (5–15 ms)
+- **Strong feedback**: Turn off **Use System Vibration** and set a longer duration (40–50 ms)
+
+## TalkBack
+
+With TalkBack on, explore the keyboard by touch: each key announces its name (letters, Shift,
+Backspace, Ctrl, Space …) and a double-tap presses it. Shift and Caps Lock announce whether they
+are on.
+
+TalkBack uses swipes for its own navigation, so the keyboard never sees a short swipe while it is
+on. Every short swipe of a key is offered instead in TalkBack's **Actions** menu for that key:
+put focus on the key, open the menu (swipe up then right, or a three-finger tap, depending on
+your TalkBack gesture settings) and choose the action. Each entry names what the swipe does and
+its direction, for example "Clipboard manager (Southwest)" on Ctrl, which opens the clipboard
+pane. The menu lists exactly what a swipe would do at that moment: your custom short-swipe
+mappings replace the layout's subkeys, a direction set to "removed" is left out, a latched Shift
+applies, and nothing is listed while **Short gestures** is turned off.
+
+[Voice input](../typing/voice-input.md) announces when listening starts, stops or is cancelled.
+
+The subkey popover (hold a key) does not open under TalkBack; its slots are the same short
+swipes, so the Actions menu covers them.
 
 ## System Integration
 
-CleverKeys respects Android's system-wide accessibility settings where applicable. For additional accessibility features like TalkBack screen reader support, configure them in Android's system accessibility settings.
+CleverKeys respects Android's system-wide accessibility settings where applicable. TalkBack
+itself is turned on in Android's accessibility settings.
 
 ## Related Features
 

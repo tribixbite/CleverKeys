@@ -10,6 +10,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import tribixbite.cleverkeys.clipboard.ClipboardSelection
 
 /**
  * Instrumented tests for ClipboardDatabase.
@@ -198,7 +199,7 @@ class ClipboardDatabaseTest {
         db.addTodoEntry("Todo item")
 
         // 6 entries in clipboard_entries; limit to 2 → remove 4 oldest
-        val removed = db.applySizeLimit(2)
+        val (removed, _) = db.applySizeLimit(2)
         assertEquals("Should remove 4 oldest history entries", 4, removed)
         assertEquals("Should have 2 newest history entries", 2, db.getTotalEntryCount())
         // Todo copy in independent table is unaffected
@@ -213,13 +214,13 @@ class ClipboardDatabaseTest {
         db.addClipboardEntry("Todo survives", futureExpiry)
         db.addTodoEntry("Todo survives")
 
-        val removed = db.applySizeLimit(0) // 0 is a no-op per the code
+        val (removed, _) = db.applySizeLimit(0) // 0 is a no-op per the code
         assertEquals("Size limit 0 should be no-op", 0, removed)
 
         // Add a 3rd entry; clipboard_entries now has 3 rows
         db.addClipboardEntry("Regular 2", futureExpiry)
         // Limit to 1 → remove 2 oldest (largeContent + "Todo survives")
-        val removed2 = db.applySizeLimit(1)
+        val (removed2, _) = db.applySizeLimit(1)
         assertEquals("Should remove 2 oldest history entries", 2, removed2)
         // Todo copy in independent table is unaffected
         assertEquals("Todo should survive in todo_entries", 1, db.getTodoEntries().size)
@@ -483,7 +484,7 @@ class ClipboardDatabaseTest {
             db.addClipboardEntry("Entry $i", futureExpiry)
             Thread.sleep(10) // Ensure different timestamps
         }
-        val removed = db.applySizeLimit(3)
+        val (removed, _) = db.applySizeLimit(3)
         assertEquals("Should remove 2 oldest entries", 2, removed)
     }
 
@@ -491,14 +492,36 @@ class ClipboardDatabaseTest {
     fun testApplySizeLimitNoOpWhenUnderLimit() {
         db.addClipboardEntry("Entry 1", futureExpiry)
         db.addClipboardEntry("Entry 2", futureExpiry)
-        val removed = db.applySizeLimit(10)
+        val (removed, _) = db.applySizeLimit(10)
         assertEquals("Should remove nothing when under limit", 0, removed)
     }
 
     @Test
     fun testApplySizeLimitZero() {
-        val removed = db.applySizeLimit(0)
+        val (removed, mediaPaths) = db.applySizeLimit(0)
         assertEquals(0, removed)
+        assertEquals(emptyList<String>(), mediaPaths)
+    }
+
+    @Test
+    fun testApplySizeLimitSurfacesPrunedMediaPaths() {
+        // D-5 (2026-09-06 audit): count-based pruning must surface the doomed rows'
+        // media_path values (like applySizeLimitBytes) so the service can delete the
+        // on-disk files — previously the rows were DELETEd blind and media orphaned
+        // until the next process start's cleanupOrphans.
+        db.addMediaClipboardEntry(
+            content = "old.png", expiryTimestamp = futureExpiry, mimeType = "image/png",
+            thumbnailBlob = null, mediaPath = "clipboard_media/007/old.png", contentHash = "h1"
+        )
+        Thread.sleep(10)
+        db.addClipboardEntry("newer 1", futureExpiry)
+        Thread.sleep(10)
+        db.addClipboardEntry("newer 2", futureExpiry)
+
+        val (removed, mediaPaths) = db.applySizeLimit(2)
+
+        assertEquals("Should prune the single oldest entry", 1, removed)
+        assertEquals(listOf("clipboard_media/007/old.png"), mediaPaths)
     }
 
     // =========================================================================
@@ -594,25 +617,28 @@ class ClipboardDatabaseTest {
     @Test
     fun testClipboardEntryRelativeTime() {
         val recentEntry = ClipboardEntry("Recent", System.currentTimeMillis())
-        val relativeTime = recentEntry.getRelativeTime()
+        val relativeTime = recentEntry.relativeTime()
         assertNotNull(relativeTime)
-        assertEquals("Just now", relativeTime)
+        assertEquals(RelativeTime.JustNow, relativeTime)
+        // Resolves through the app-locale resource, never an empty label.
+        assertEquals(
+            context.getString(R.string.clipboard_time_just_now),
+            recentEntry.getRelativeTime(context.resources)
+        )
     }
 
     @Test
     fun testClipboardEntryRelativeTimeMinutes() {
         val fiveMinAgo = System.currentTimeMillis() - (5 * 60 * 1000)
         val entry = ClipboardEntry("Old", fiveMinAgo)
-        val relativeTime = entry.getRelativeTime()
-        assertTrue("Should show minutes", relativeTime.contains("m ago"))
+        assertEquals("Should show minutes", RelativeTime.MinutesAgo(5), entry.relativeTime())
     }
 
     @Test
     fun testClipboardEntryRelativeTimeHours() {
         val twoHoursAgo = System.currentTimeMillis() - (2 * 60 * 60 * 1000)
         val entry = ClipboardEntry("Older", twoHoursAgo)
-        val relativeTime = entry.getRelativeTime()
-        assertTrue("Should show hours", relativeTime.contains("h ago"))
+        assertEquals("Should show hours", RelativeTime.HoursAgo(2), entry.relativeTime())
     }
 
     @Test
@@ -972,6 +998,42 @@ class ClipboardDatabaseTest {
     }
 
     @Test
+    fun testImportFailurePropagatesAndRollsBack() {
+        // CK-150-019: a failure inside the import transaction must PROPAGATE. It used to be
+        // swallowed and reported as partial counts, so BackupRestoreManager's media rollback
+        // and its `success = false` result were unreachable — a failed import told the user it
+        // had worked and left the committed media files behind.
+        db.addClipboardEntry("Pre-existing", futureExpiry)
+
+        val badImport = JSONObject().apply {
+            put("export_version", 2)
+            put("active_entries", JSONArray().apply {
+                put(JSONObject().apply {
+                    put("content", "Row before the failure")
+                    put("timestamp", System.currentTimeMillis())
+                })
+                // No "content" key — getString() throws mid-transaction.
+                put(JSONObject().apply {
+                    put("timestamp", System.currentTimeMillis())
+                })
+            })
+        }
+
+        try {
+            db.importFromJSON(badImport)
+            fail("A failed import must throw, not return partial counts")
+        } catch (_: Exception) {
+            // expected
+        }
+
+        assertEquals("Transaction must roll back entirely", 1, db.getTotalEntryCount())
+        assertFalse(
+            "No row from the failed import may survive",
+            db.getActiveClipboardEntries().any { it.content == "Row before the failure" }
+        )
+    }
+
+    @Test
     fun testImportWithInvalidJsonReturnsZeros() {
         // Completely invalid JSON structure — should not crash
         val badJson = JSONObject().apply {
@@ -999,6 +1061,74 @@ class ClipboardDatabaseTest {
         assertEquals("Pinned imported", 0, result[1])
         assertEquals("Todo imported", 0, result[2])
         assertEquals("Duplicates", 0, result[3])
+    }
+
+    /**
+     * ARC-034: the three import loops used to run `0 until entries.length()` with no ceiling,
+     * so a hand-built export could make one array drive unbounded INSERT+dedup work inside a
+     * single transaction. Each array is now capped at
+     * [ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY]; the overflow is DROPPED (a clipboard
+     * import is additive, so a partial one is still useful) and reported in result slot 4.
+     *
+     * Deliberately +3 over the cap rather than a large multiple: the assertion is about the
+     * boundary, and every extra element is a real INSERT on the emulator.
+     */
+    @Test
+    fun testImportCapsEachArrayAndReportsTheTruncation() {
+        val overCap = ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY + 3
+        val now = System.currentTimeMillis()
+        val json = JSONObject().apply {
+            put("export_version", 2)
+            put("active_entries", JSONArray().apply {
+                for (i in 0 until overCap) {
+                    put(JSONObject().apply {
+                        // Distinct content → distinct hash → nothing is skipped as a duplicate,
+                        // so `added` isolates the cap from the dedup path.
+                        put("content", "flood entry $i")
+                        put("timestamp", now + i)
+                    })
+                }
+            })
+            put("pinned_entries", JSONArray())
+            put("todo_entries", JSONArray())
+        }
+
+        val result = db.importFromJSON(json)
+
+        assertEquals(
+            "active import stops at the per-array cap",
+            ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY, result[0]
+        )
+        assertEquals("no duplicates in this payload", 0, result[3])
+        assertEquals("the 3 over-cap entries are reported as truncated", 3, result[4])
+        assertEquals(
+            "and nothing beyond the cap reached the table",
+            ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY, db.getTotalEntryCount()
+        )
+    }
+
+    @Test
+    fun testImportAtExactlyTheArrayCapIsNotTruncated() {
+        // The cap must be inclusive: a payload of exactly MAX must import whole, with 0
+        // truncated. An off-by-one here would silently drop a user's last entry.
+        val atCap = ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY
+        val now = System.currentTimeMillis()
+        val json = JSONObject().apply {
+            put("export_version", 2)
+            put("active_entries", JSONArray().apply {
+                for (i in 0 until atCap) {
+                    put(JSONObject().apply {
+                        put("content", "at-cap entry $i")
+                        put("timestamp", now + i)
+                    })
+                }
+            })
+        }
+
+        val result = db.importFromJSON(json)
+
+        assertEquals("a payload of exactly the cap imports whole", atCap, result[0])
+        assertEquals("and reports no truncation", 0, result[4])
     }
 
     @Test
@@ -1166,6 +1296,75 @@ class ClipboardDatabaseTest {
         assertEquals(2, entries.size)
         assertTrue(entries.any { it.content == "Entry A" })
         assertTrue(entries.any { it.content == "Entry B" })
+    }
+
+    /**
+     * Maintainer decision 2026-11-26: the inline editor's History update MERGES into a row that
+     * already holds the new text: the edited row is removed and the existing one moves to the top
+     * with a fresh expiry, as a new copy of that text would (ClipboardDatabase.addClipboardEntry's
+     * #108 move). The plain update above keeps refusing (Clean uses it).
+     */
+    @Test
+    fun testMergingEditFoldsIntoTheExistingHistoryRow() {
+        clearAllTables()
+        db.addClipboardEntry("https://github.com/tribixbite/rustdesk-server", futureExpiry)
+        Thread.sleep(5)
+        db.addClipboardEntry("https://github.com/rustdesk/rustdesk-server", futureExpiry)
+        val oldTop = db.historyEntryTimestamp("https://github.com/rustdesk/rustdesk-server")!!
+        Thread.sleep(5)
+        val freshExpiry = System.currentTimeMillis() + 7_200_000L
+
+        val result = db.updateHistoryEntryContentMerging(
+            "https://github.com/rustdesk/rustdesk-server", "https://github.com/tribixbite/rustdesk-server", freshExpiry,
+        )
+
+        assertEquals(EditEntryResult.Success, result)
+        val entries = db.getActiveClipboardEntries()
+        assertEquals("one row remains", listOf("https://github.com/tribixbite/rustdesk-server"), entries.map { it.content })
+        assertTrue("it moved to the top", entries.single().timestamp > oldTop)
+    }
+
+    @Test
+    fun testMergingEditKeepsPrivacySticky() {
+        clearAllTables()
+        db.addClipboardEntry("shared text", futureExpiry, isPrivate = false)
+        db.addClipboardEntry("secret draft", futureExpiry, isPrivate = true, sourcePackage = "org.vault")
+
+        assertEquals(EditEntryResult.Success, db.updateHistoryEntryContentMerging("secret draft", "shared text", futureExpiry))
+
+        val merged = db.getActiveClipboardEntries().single()
+        assertEquals("shared text", merged.content)
+        assertTrue("an edited private row keeps the merged text private (#156)", merged.isPrivate)
+        assertEquals("org.vault", merged.sourcePackage)
+    }
+
+    @Test
+    fun testMergingEditNeverFoldsIntoAMediaRow() {
+        clearAllTables()
+        db.addMediaClipboardEntry("IMG_2041.png", futureExpiry, "image/png", null, "clipboard_media/1/IMG_2041.png", "sha-1")
+        db.addClipboardEntry("a caption", futureExpiry)
+
+        val result = db.updateHistoryEntryContentMerging("a caption", "IMG_2041.png", futureExpiry)
+
+        // A media row's content_hash is its file's SHA-256, never the text hash, so it is not even
+        // found as a duplicate: the caption is edited in place and the picture's row is untouched.
+        assertEquals(EditEntryResult.Success, result)
+        val entries = db.getActiveClipboardEntries()
+        assertEquals(2, entries.size)
+        assertTrue("the picture is still a picture", entries.any { it.content == "IMG_2041.png" && it.isMedia })
+        assertTrue("the edited caption is a text row", entries.any { it.content == "IMG_2041.png" && !it.isMedia })
+    }
+
+    @Test
+    fun testMergingEditWithoutADuplicateIsAPlainEdit() {
+        clearAllTables()
+        db.addClipboardEntry("Entry A", futureExpiry)
+        val stamp = db.historyEntryTimestamp("Entry A")!!
+
+        assertEquals(EditEntryResult.Success, db.updateHistoryEntryContentMerging("Entry A", "Entry A2", futureExpiry))
+
+        assertEquals("the edit keeps the row's place", stamp, db.historyEntryTimestamp("Entry A2"))
+        assertEquals(1, db.getActiveClipboardEntries().size)
     }
 
     @Test
@@ -1416,6 +1615,87 @@ class ClipboardDatabaseTest {
         clearAllTables()
 
         val result = db.updateHistoryEntryContent("Does not exist", "New content")
-        assertTrue("Should return Error for missing entry", result is EditEntryResult.Error)
+        // 2026-10-26 (todo 22): a missing row is the optimistic-concurrency conflict.
+        assertTrue("Should return EntryChanged for missing entry", result is EditEntryResult.EntryChanged)
+    }
+
+    @Test
+    fun anEditOfAnEntryThatChangedSinceItWasOpenedIsRefused() {
+        clearAllTables()
+        assertTrue(db.addClipboardEntry("opened text", futureExpiry))
+        // another writer changes the row after the editor opened "opened text"
+        assertEquals(EditEntryResult.Success, db.updateHistoryEntryContent("opened text", "changed elsewhere"))
+
+        val result = db.updateHistoryEntryContent("opened text", "the editor's version")
+
+        assertEquals(EditEntryResult.EntryChanged, result)
+        assertEquals(listOf("changed elsewhere"), db.getActiveClipboardEntries().map { it.content })
+    }
+    @Test
+    fun bulkSnapshotAcrossPagesSkipsNewAndEditedEntries() {
+        repeat(205) { assertTrue(db.addClipboardEntry("bulk-$it", futureExpiry)) }
+        val snapshot = ClipboardDeleteSnapshot(ClipboardTab.HISTORY, db.getActiveClipboardEntries())
+        assertEquals(205, snapshot.entries.size)
+        assertTrue(db.addClipboardEntry("new-after-confirmation", futureExpiry))
+        assertEquals(EditEntryResult.Success, db.updateHistoryEntryContent("bulk-0", "changed-after-confirmation"))
+        assertEquals(204, db.deleteSnapshot(snapshot).getOrThrow().first)
+        assertEquals(setOf("new-after-confirmation", "changed-after-confirmation"),
+            db.getActiveClipboardEntries().map { it.content }.toSet())
+    }
+
+    @Test
+    fun bulkSnapshotsAreTabScopedAndRetainSharedMediaReferences() {
+        val media = "clipboard_media/test/shared.png"
+        assertTrue(db.addMediaClipboardEntry("media", futureExpiry, "image/png", byteArrayOf(1), media, "bulk-media-fixture-hash"))
+        assertTrue(db.pinEntry("media", System.currentTimeMillis(), "image/png", byteArrayOf(1), media))
+        assertTrue(db.addTodoEntry("media", System.currentTimeMillis(), "image/png", byteArrayOf(1), media))
+        val history = ClipboardDeleteSnapshot(ClipboardTab.HISTORY, db.getActiveClipboardEntries())
+        assertEquals(setOf(media), db.deleteSnapshot(history).getOrThrow().second)
+        assertEquals(1, db.getPinnedEntries().size)
+        assertEquals(1, db.getTodoEntries().size)
+        assertTrue(db.isMediaPathReferenced(media))
+        assertEquals(1, db.deleteSnapshot(ClipboardDeleteSnapshot(ClipboardTab.PINNED, db.getPinnedEntries())).getOrThrow().first)
+        assertTrue(db.isMediaPathReferenced(media))
+        assertEquals(1, db.deleteSnapshot(ClipboardDeleteSnapshot(ClipboardTab.TODOS, db.getTodoEntries())).getOrThrow().first)
+        assertFalse(db.isMediaPathReferenced(media))
+    }
+
+    @Test
+    fun bulkSnapshotRollsBackWhenAnyIdentityIsInvalid() {
+        db.addClipboardEntry("retained-on-error", futureExpiry)
+        val rows = db.getActiveClipboardEntries() + ClipboardEntry("invalid", 1, rowId = 0)
+        assertTrue(db.deleteSnapshot(ClipboardDeleteSnapshot(ClipboardTab.HISTORY, rows)).isFailure)
+        assertEquals(listOf("retained-on-error"), db.getActiveClipboardEntries().map { it.content })
+    }
+
+    @Test
+    fun bulkSnapshotSkipsMetadataChangesAndRepeatedConfirmationIsHarmless() {
+        db.pinEntry("tagged", System.currentTimeMillis())
+        val snapshot = ClipboardDeleteSnapshot(ClipboardTab.PINNED, db.getPinnedEntries())
+        db.setPinnedEntryTags("tagged", listOf("changed"))
+        assertEquals(0, db.deleteSnapshot(snapshot).getOrThrow().first)
+        val current = ClipboardDeleteSnapshot(ClipboardTab.PINNED, db.getPinnedEntries())
+        assertEquals(1, db.deleteSnapshot(current).getOrThrow().first)
+        assertEquals(0, db.deleteSnapshot(current).getOrThrow().first)
+    }
+
+    /**
+     * Persistent selection (2026-10-07) against real rows: a selection built on one load,
+     * reconciled against a reload in which one row was edited, deletes only the unchanged
+     * rows — by row identity — and leaves the edited row and the pinned COPY in place.
+     */
+    @Test
+    fun selectionResolvedAfterReloadDeletesUnchangedRowsByIdentityAndKeepsCopies() {
+        repeat(3) { assertTrue(db.addClipboardEntry("sel-$it", futureExpiry)) }
+        assertTrue(db.pinEntry("sel-0", System.currentTimeMillis()))
+        val selection = ClipboardSelection(ClipboardTab.HISTORY)
+        assertEquals(3, selection.selectAll(db.getActiveClipboardEntries()))
+        assertEquals(EditEntryResult.Success, db.updateHistoryEntryContent("sel-1", "sel-1 edited"))
+        val reloaded = db.getActiveClipboardEntries()
+        assertEquals(1, selection.reconcile(reloaded))
+        val snapshot = selection.resolve(reloaded)
+        assertEquals(2, db.deleteSnapshot(snapshot).getOrThrow().first)
+        assertEquals(listOf("sel-1 edited"), db.getActiveClipboardEntries().map { it.content })
+        assertEquals(listOf("sel-0"), db.getPinnedEntries().map { it.content })
     }
 }

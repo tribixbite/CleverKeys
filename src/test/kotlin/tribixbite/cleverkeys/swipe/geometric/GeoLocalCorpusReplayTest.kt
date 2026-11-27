@@ -2,7 +2,6 @@ package tribixbite.cleverkeys.swipe.geometric
 
 import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
-import java.util.zip.GZIPInputStream
 import org.junit.Assume
 import org.junit.Test
 
@@ -32,28 +31,25 @@ import org.junit.Test
  * Run: `sh gradlew runPureTests -PtestClass=swipe.geometric.GeoLocalCorpusReplayTest -PgeoFull=true`
  *
  * ## Geometry source (DOCUMENTED, per spec deliverable — reconciled with evidence)
- * The `qwerty_english` grid geometry is defined in the repo at
- * `tools/test_cli_predict.py` / `tools/test_cli_predict.ts` (the `QWERTY_KEYS` centroid
- * table) and `model/train_character_model.py` (`KeyboardGrid`, loading
- * `data/data_preprocessed/gridname_to_grid.json`). All three agree on the SAME per-key
- * PIXEL centroids, laid out on a 36 px horizontal / 59 px vertical pitch:
+ * The `qwerty_english` grid geometry is pinned at
+ * `src/test/resources/layouts/qwerty_english_pixels.csv`, extracted verbatim from the
+ * retired neural CLI and identical to the training repo's grid JSON. The pixel centroids
+ * use a 36 px horizontal / 59 px vertical pitch:
  * ```
  *   q(18,34) w(54,34) e(90,34) r(126,34) t(162,34) y(198,34) u(234,34) i(270,34) o(306,34) p(342,34)
  *   a(36,93) s(72,93) d(108,93) f(144,93) g(180,93) h(216,93) j(252,93) k(288,93) l(324,93)
  *   z(72,152) x(108,152) c(144,152) v(180,152) b(216,152) n(252,152) m(288,152)
  * ```
- * The replay [LayoutGeometry] is built directly from THIS table (NOT from an
- * `srcs/layouts` XML) — [QWERTY_ENGLISH_KEYS] below is a verbatim transcription. This is
- * the exact geometry the neural pipeline's nearest-key feature uses, so the replay is
- * faithful to the corpus's coordinate frame.
+ * The replay [LayoutGeometry] is built directly from this fixture (not from an
+ * `srcs/layouts` XML), preserving the corpus coordinate frame without depending on the
+ * retired CLI.
  *
  * ### Canvas reconciliation (evidence-checked, per the GEOMETRY CAUTION)
  * Measured extents across all 8,607 traces: x ∈ [0.87, 360.00], y ∈ [0.00, 215.00].
  * The canonical grid canvas is therefore **360 × 215 px** (bottom-row centroid 152 +
- * half key height). The `/280` divisor in `test_cli_predict.py`'s `extractFeatures` is an
- * unrelated NEURAL-MODEL input squash (it just maps px into a [0,1)-ish band the encoder
- * was trained on) — it is NOT the geometric coordinate frame and is deliberately ignored
- * here. Geometry validated by two independent evidence checks BEFORE the full grid run:
+ * half key height). The retired neural runner's `/280` y normalization was an unrelated
+ * model-input squash, not the geometric coordinate frame, and is deliberately ignored.
+ * Geometry validated by two independent evidence checks BEFORE the full grid run:
  *  - START-key nearest-match 73.0% / END-key 66.1% — LOWER than FUTO's 94.7% start match,
  *    but the median start-point distance to the true first-key centroid is only 14.3 px
  *    (< the 36 px key pitch) and the misses are to ADJACENT keys (`d`→`f`, `e`→`r`). This
@@ -78,15 +74,21 @@ import org.junit.Test
  */
 class GeoLocalCorpusReplayTest {
 
+    @Test
+    fun pinnedQwertyEnglishPixelFixtureIsComplete() {
+        val keys = GeoLocalCorpus.QWERTY_ENGLISH_KEYS
+        assertWithMessage("fixture key count").that(keys).hasSize(26)
+        assertWithMessage("fixture letters")
+            .that(keys.map { it.letter }.joinToString(""))
+            .isEqualTo("qwertyuiopasdfghjklzxcvbnm")
+        assertWithMessage("q centroid").that(keys.first()).isEqualTo(GeoLocalCorpus.GridKey("q", 18f, 34f))
+        assertWithMessage("m centroid").that(keys.last()).isEqualTo(GeoLocalCorpus.GridKey("m", 288f, 152f))
+    }
+
     // ── corpus + geometry sources ────────────────────────────────────────────
 
-    /** LOCAL-ONLY gzipped JSONL cache (regenerate via scripts/build_local_corpus_replay.mjs). */
-    private val cacheFile: File = run {
-        val override = System.getenv("CLEVERKEYS_TEST_CACHE")
-        val dir = if (!override.isNullOrEmpty()) File(override)
-        else File(System.getProperty("user.home"), ".cache/cleverkeys-test")
-        File(dir, "combined_english_swipes.jsonl.gz")
-    }
+    /** LOCAL-ONLY gzipped JSONL cache (shared loader — see [GeoLocalCorpus]). */
+    private val cacheFile: File = GeoLocalCorpus.cacheFile
 
     /** Full shipped English dictionary (98,140 CKDT) — the same lexicon every en replay
      *  and the synthetic QWERTY accuracy test decode against. */
@@ -110,14 +112,6 @@ class GeoLocalCorpusReplayTest {
     )
 
     // ── data model ─────────────────────────────────────────────────────────────
-
-    /** One replay row: canonical word + canvas px extents + normalized trace points. */
-    private data class ReplayRow(
-        val word: String,
-        val w: Float,
-        val h: Float,
-        val pts: List<FloatArray>, // each = [x, y, t] with x,y normalized [0,1]
-    )
 
     /** Length stratum by codepoint count (apostrophes stripped — none in this corpus). */
     private enum class LenStratum(val label: String) { SHORT_2_3("2-3"), MID_4_6("4-6"), LONG_7_PLUS("7+") }
@@ -161,7 +155,7 @@ class GeoLocalCorpusReplayTest {
             cacheFile.exists(),
         )
 
-        val rows = loadSample(cacheFile)
+        val rows = GeoLocalCorpus.load(cacheFile)
         println("[replay] loaded ${rows.size} real traces from ${cacheFile.name}")
 
         // ── dictionary coverage: fraction of corpus words present in the full en dict ──
@@ -176,8 +170,8 @@ class GeoLocalCorpusReplayTest {
             "(OOV=$oovCount — rare/technical terms absent from the 98k en dict; decoding only in-dict words)")
 
         // ── single fixed canvas → single aspect bucket → one warmed engine per config ──
-        val aspect = if (inDict.isNotEmpty()) inDict[0].w / inDict[0].h else CANVAS_ASPECT
-        val layout = buildQwertyEnglishLayout(aspect)
+        val aspect = if (inDict.isNotEmpty()) inDict[0].w / inDict[0].h else GeoLocalCorpus.CANVAS_ASPECT
+        val layout = GeoLocalCorpus.buildQwertyEnglishLayout(aspect)
         // Endpoint sanity match-rates on the SHIPPED geometry (documented in the report,
         // reconciled above — LOW start/end match is corpus difficulty, not a bad grid).
         val (startMatch, endMatch) = endpointMatchRates(inDict, layout)
@@ -198,7 +192,7 @@ class GeoLocalCorpusReplayTest {
 
         for (r in inDict) {
             val ordinal = ordinalOf(r.word)
-            val trace = toTrace(r)
+            val trace = GeoLocalCorpus.toTrace(r)
             if (trace.size < 3) continue
             decodeInto(a, r, trace, layout, engineA, prepA, prunerA, indexA, ordinal)
             decodeInto(b, r, trace, layout, engineB, prepB, prunerB, indexB, ordinal)
@@ -217,7 +211,7 @@ class GeoLocalCorpusReplayTest {
         println("[replay] LOCAL combined-test: ${pct(a.overall.top1())} / ${pct(a.overall.top3())} / " +
             "${pct(a.overall.top5())}  (t1/t3/t5) @ ${pct(coverage)} cov")
         println("[replay] NOTE this is the NEURAL model's held-out set (neural top-1 ~53% per " +
-            "tools/test_cli_predict.py); the geometric-vs-neural bridge decodes IDENTICAL inputs.")
+            "the retired neural CLI measurement); the geometric-vs-neural bridge decodes IDENTICAL inputs.")
 
         // ── regression floors (PROVISIONAL — ~4 pts below the first measured run) ──
         // Added AFTER the report-only first run (measured A: see the constants). These
@@ -237,7 +231,7 @@ class GeoLocalCorpusReplayTest {
     /** Decode one trace under a config's engine and record top-K + prune survival. */
     private fun decodeInto(
         tallies: ConfigTallies,
-        row: ReplayRow,
+        row: GeoLocalCorpus.Row,
         trace: List<TracePoint>,
         layout: LayoutGeometry,
         engine: GeometricSwipeEngine,
@@ -268,61 +262,10 @@ class GeoLocalCorpusReplayTest {
         }
     }
 
-    // ── qwerty_english geometry builder ─────────────────────────────────────────
-
-    /** One `qwerty_english` key: letter + PIXEL centroid (from the repo grid tables). */
-    private data class GridKey(val letter: String, val px: Float, val py: Float)
-
-    /**
-     * Build the replay [LayoutGeometry] for a given [aspect] from the repo-authoritative
-     * `qwerty_english` PIXEL centroids ([QWERTY_ENGLISH_KEYS]). Pixel centroids are
-     * normalized to [0,1] over the 360×215 canvas (matching the loader's normalized pts);
-     * key hit-boxes use the uniform grid pitch (36 px wide, 59 px tall). Row/col are
-     * assigned row-major by (py, px) so ids are deterministic. NO bottom/function row is
-     * appended (the corpus canvas IS the letter area — same as the FUTO builder).
-     */
-    private fun buildQwertyEnglishLayout(aspect: Float): LayoutGeometry {
-        // Row grouping by py; col by px within row.
-        val distinctPy = QWERTY_ENGLISH_KEYS.map { it.py }.distinct().sorted()
-        val rowIndexOf = HashMap<Float, Int>()
-        distinctPy.forEachIndexed { i, py -> rowIndexOf[py] = i }
-
-        val ordered = QWERTY_ENGLISH_KEYS.sortedWith(compareBy({ rowIndexOf.getValue(it.py) }, { it.px }))
-        val keys = ArrayList<SwipeKey>(ordered.size)
-        val chars = HashMap<Int, MutableList<Int>>()
-        val colCounters = HashMap<Int, Int>()
-        // Uniform key hit-box (px pitch), normalized to the canvas.
-        val kwNorm = KEY_PITCH_X_PX / CANVAS_W
-        val khNorm = KEY_PITCH_Y_PX / CANVAS_H
-        ordered.forEachIndexed { id, k ->
-            val row = rowIndexOf.getValue(k.py)
-            val col = colCounters.getOrDefault(row, 0)
-            colCounters[row] = col + 1
-            keys.add(
-                SwipeKey(
-                    id = id,
-                    label = k.letter,
-                    cx = k.px / CANVAS_W, cy = k.py / CANVAS_H,
-                    w = kwNorm, h = khNorm,
-                    row = row, col = col,
-                    isLetterNode = true,
-                ),
-            )
-            chars.getOrPut(k.letter.codePointAt(0)) { ArrayList() }.add(id)
-        }
-        val frozen = HashMap<Int, IntArray>(chars.size)
-        for ((cp, ids) in chars) frozen[cp] = ids.toIntArray()
-        return LayoutGeometry(
-            keys = keys,
-            chars = frozen,
-            aliases = emptyMap(),
-            aspect = aspect,
-            meanKeyWidth = kwNorm,
-        )
-    }
+    // ── qwerty_english geometry builder moved to [GeoLocalCorpus] ────────────────
 
     /** Start/end nearest-key match rate on [layout] over [rows] — geometry sanity check. */
-    private fun endpointMatchRates(rows: List<ReplayRow>, layout: LayoutGeometry): Pair<Double, Double> {
+    private fun endpointMatchRates(rows: List<GeoLocalCorpus.Row>, layout: LayoutGeometry): Pair<Double, Double> {
         var startHit = 0; var endHit = 0; var tot = 0
         for (r in rows) {
             val letters = r.word.filter { it in 'a'..'z' }
@@ -351,41 +294,7 @@ class GeoLocalCorpusReplayTest {
         return best
     }
 
-    // ── loading / helpers (identical contract to GeoRealCorpusReplayTest) ────────
-
-    /** Read the gzipped JSONL cache into [ReplayRow]s (tiny hand parse per line). */
-    private fun loadSample(file: File): List<ReplayRow> {
-        val out = ArrayList<ReplayRow>(9000)
-        GZIPInputStream(file.inputStream()).bufferedReader().useLines { seq ->
-            for (line in seq) {
-                if (line.isBlank()) continue
-                out.add(parseLine(line))
-            }
-        }
-        return out
-    }
-
-    /** Parse one `{"word":..,"w":..,"h":..,"pts":[[x,y,t],...]}` line. */
-    private fun parseLine(line: String): ReplayRow {
-        val word = Regex("\"word\"\\s*:\\s*\"([^\"]*)\"").find(line)!!.groupValues[1]
-        val w = Regex("\"w\"\\s*:\\s*(-?[0-9.eE]+)").find(line)!!.groupValues[1].toFloat()
-        val h = Regex("\"h\"\\s*:\\s*(-?[0-9.eE]+)").find(line)!!.groupValues[1].toFloat()
-        val ptsStr = Regex("\"pts\"\\s*:\\s*\\[(.*)\\]\\s*\\}\\s*$").find(line)!!.groupValues[1]
-        val pts = ArrayList<FloatArray>()
-        for (m in Regex("\\[\\s*(-?[0-9.eE]+)\\s*,\\s*(-?[0-9.eE]+)\\s*,\\s*(-?[0-9.eE]+)\\s*\\]").findAll(ptsStr)) {
-            pts.add(floatArrayOf(m.groupValues[1].toFloat(), m.groupValues[2].toFloat(), m.groupValues[3].toFloat()))
-        }
-        return ReplayRow(word, w, h, pts)
-    }
-
-    /** Convert a [ReplayRow] to key-area-local-PIXEL [TracePoint]s (normalized × canvas). */
-    private fun toTrace(r: ReplayRow): List<TracePoint> {
-        val out = ArrayList<TracePoint>(r.pts.size)
-        for (p in r.pts) {
-            out.add(TracePoint(p[0] * r.w, p[1] * r.h, p[2].toLong()))
-        }
-        return out
-    }
+    // ── loading / helpers moved to [GeoLocalCorpus] ─────────────────────────────
 
     /** 0-based rank of [word] in [result], or -1 if absent. */
     private fun rankOf(word: String, result: tribixbite.cleverkeys.PredictionResult): Int {
@@ -418,7 +327,7 @@ class GeoLocalCorpusReplayTest {
     ) {
         println("")
         println("===================== LOCAL COMBINED-CORPUS REPLAY (neural held-out test) =====================")
-        println("geometry: repo qwerty_english centroids (tools/test_cli_predict.*, 26 keys, 360x215px, no bottom row)")
+        println("geometry: qwerty_english_pixels.csv (26 keys, 360x215px, no bottom row)")
         println("sanity: start-key ${pct(startMatch)}  end-key ${pct(endMatch)}   (adjacent-key noise; geometry OK)")
         println("decoded (in-dict): $decoded traces   coverage: ${pct(coverage)}   OOV: $oov")
         println("-----------------------------------------------------------------------------------------------")
@@ -478,34 +387,6 @@ class GeoLocalCorpusReplayTest {
     private fun pct(x: Double): String = "%.1f%%".format(x * 100).padStart(6)
 
     companion object {
-        /** Canonical `qwerty_english` grid canvas (px) — see class KDoc reconciliation. */
-        private const val CANVAS_W = 360f
-        private const val CANVAS_H = 215f
-        private const val CANVAS_ASPECT = CANVAS_W / CANVAS_H // ≈ 1.674
-
-        /** Uniform key hit-box pitch on the `qwerty_english` grid (px). */
-        private const val KEY_PITCH_X_PX = 36f
-        private const val KEY_PITCH_Y_PX = 59f // 34 → 93 → 152 row spacing
-
-        /**
-         * The repo-authoritative `qwerty_english` per-key PIXEL centroids, transcribed
-         * verbatim from `tools/test_cli_predict.py` / `.ts` `QWERTY_KEYS` (identical to the
-         * `KeyboardGrid` derived from `model/train_character_model.py`'s grid JSON). NO
-         * bottom/function row — this IS the letter area the corpus x,y live in.
-         */
-        private val QWERTY_ENGLISH_KEYS: List<GridKey> = listOf(
-            GridKey("q", 18f, 34f), GridKey("w", 54f, 34f), GridKey("e", 90f, 34f),
-            GridKey("r", 126f, 34f), GridKey("t", 162f, 34f), GridKey("y", 198f, 34f),
-            GridKey("u", 234f, 34f), GridKey("i", 270f, 34f), GridKey("o", 306f, 34f),
-            GridKey("p", 342f, 34f),
-            GridKey("a", 36f, 93f), GridKey("s", 72f, 93f), GridKey("d", 108f, 93f),
-            GridKey("f", 144f, 93f), GridKey("g", 180f, 93f), GridKey("h", 216f, 93f),
-            GridKey("j", 252f, 93f), GridKey("k", 288f, 93f), GridKey("l", 324f, 93f),
-            GridKey("z", 72f, 152f), GridKey("x", 108f, 152f), GridKey("c", 144f, 152f),
-            GridKey("v", 180f, 152f), GridKey("b", 216f, 152f), GridKey("n", 252f, 152f),
-            GridKey("m", 288f, 152f),
-        )
-
         /**
          * Tolerance (absolute fraction) for the A-vs-B non-regression guard and the
          * CRITICAL-finding banner. ~1 pt absorbs decode-count sampling noise between the

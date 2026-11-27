@@ -3,28 +3,66 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
-import androidx.preference.PreferenceManager
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.util.Locale
 
 /**
- * Manages word dictionaries for different languages and user custom words
+ * The active prediction language and the user's custom words for it.
  *
  * v1.2.2: Uses same storage as CustomDictionarySource (custom_words_{lang} in DirectBootAwarePreferences)
  * so words added here appear in Dictionary Manager UI and can be deleted.
+ *
+ * ## What this class is NOT (ARC-079, 2026-08-29)
+ *
+ * It used to also keep a per-language [WordPredictor] cache, retaining one predictor for each
+ * of the up-to-4 configured language slots so a slot toggle would not pay an async reload.
+ * Each of those predictors loaded a **full dictionary** — the same ~5-10 MB
+ * `PredictionCoordinator` had already loaded for the language actually being typed in — and
+ * **no consumer ever read a prediction out of them**: nothing here handed a predictor out, and
+ * every consumer gets theirs from `PredictionCoordinator.getWordPredictor()`. The cache's only
+ * readers were its own bookkeeping (`isLoading`/`flushLearnedData`/`cleanup`) plus a
+ * `preloadLanguages()` with zero callers. It also started a redundant UserDictionary
+ * ContentObserver per cached language.
+ *
+ * The learned data those predictors appeared to protect is not per-instance: `ContextModel`
+ * goes through `BigramStore`/`TrigramStore.getInstance`, and `PersonalizationEngine` through
+ * `UserVocabulary.getInstance` — process singletons. So the coordinator's single predictor
+ * flushes exactly the same stores, and the deletion loses no user learning. See
+ * `PredictionCoordinatorLifecycleTest` for the surviving flush/teardown contract and
+ * `LearningWiringDriftTest` for the residency pin that keeps a predictor out of this class.
  */
 class DictionaryManager(private val context: Context) {
 
     // Use DirectBootAwarePreferences for consistency with CustomDictionarySource
     private val prefs: SharedPreferences = DirectBootAwarePreferences.get_shared_preferences(context)
     private val gson = Gson()
-    private val predictors = mutableMapOf<String, WordPredictor>()
     private val userWords = mutableSetOf<String>()
     private var currentLanguage: String = "en"
-    private var currentPredictor: WordPredictor? = null
+
+    /**
+     * Case-folded shadow of [userWords] — a READ-SIDE view, never the storage.
+     *
+     * [userWords] keeps exact, case-sensitive membership: a user who added both `Foo` and `foo`
+     * owns two entries, removing one leaves the other, and both persist verbatim. This view
+     * exists so [isUserWordIgnoringCase] can answer "did the user claim ANY casing of this
+     * string?" as a set lookup, without changing what is stored, added, removed or written back.
+     *
+     * `null` means "not computed" — which is also the state of a freshly allocated instance —
+     * so [mutateUserWords] can invalidate by assignment and the worst case of a missed read is a
+     * rebuild, never a stale answer.
+     */
+    private var foldedUserWordsCache: Set<String>? = null
 
     init {
+        // Pre-v1.1.86 GLOBAL custom_words/disabled_words → the per-language `_en` keys.
+        // Re-homed here 2026-08-18: this ran inside OptimizedVocabulary's load, which is
+        // being deleted with the neural engine. It must run BEFORE migrateLegacyCustomWords
+        // below, because that one CREATES custom_words_<lang> and this one skips whenever
+        // custom_words_en already exists — reversing the order would strand every
+        // pre-v1.1.86 user's custom and disabled words. Idempotent (version-flagged).
+        LanguagePreferenceKeys.migrateToLanguageSpecific(prefs)
+
         // Migrate legacy custom words BEFORE loading (one-time migration)
         migrateLegacyCustomWords()
         setLanguage(Locale.getDefault().language)
@@ -79,7 +117,10 @@ class DictionaryManager(private val context: Context) {
             var migratedCount = 0
             for (word in legacyWords) {
                 if (!existingWords.containsKey(word)) {
-                    existingWords[word] = 100 // Default frequency
+                    // Wave U2: user-added words default to the top of the 1..255
+                    // stored scale — the legacy set had no frequencies, and these
+                    // are words the user explicitly claimed.
+                    existingWords[word] = UserWordFrequency.DEFAULT
                     migratedCount++
                 }
             }
@@ -102,96 +143,175 @@ class DictionaryManager(private val context: Context) {
     }
 
     /**
-     * Set the active language for prediction.
+     * Set the active prediction language.
      *
-     * OPTIMIZATION v3 (perftodos3.md Todo 1): Uses async loading to prevent UI freezes.
+     * Pure bookkeeping since ARC-079: it records the language and swaps in that language's
+     * user-word set. The dictionary behind it is loaded by the ONE predictor the process
+     * owns — `PredictionCoordinator.reloadWordPredictorDictionary` / `setConfig` call
+     * `wordPredictor.loadDictionaryAsync(...)` and this method together, so there is no path
+     * that moves the active language without reloading the serving dictionary.
+     *
+     * Callers rely on this being SYNCHRONOUS: `PreferenceUIUpdateHandler` re-warms the swipe
+     * engine immediately afterwards and the prewarm reads [getCurrentLanguage].
      */
     fun setLanguage(languageCode: String?) {
         val code = languageCode ?: "en"
         val languageChanged = currentLanguage != code
-        val previousLanguage = currentLanguage
         currentLanguage = code
 
         // Reload user words if language changed
         if (languageChanged) {
             loadUserWords()
-
-            // Evict stale predictors to free memory (~5-10MB per instance).
-            // Keep all configured languages: primary, secondary, and their alternates
-            // (up to 4). Users can toggle between primary↔alt_primary and
-            // secondary↔alt_secondary without paying async reload penalty.
-            val keepSet = getConfiguredLanguages()
-            val keysToEvict = predictors.keys.filter { it !in keepSet }
-            for (k in keysToEvict) {
-                // Flush learned data (context LM + user vocabulary) BEFORE eviction —
-                // otherwise the evicted language's unsaved learning is lost (2026-08-06 fix)
-                predictors[k]?.persistLearnedData()
-                predictors[k]?.stopObservingDictionaryChanges()
-                predictors.remove(k)
-                Log.i(TAG, "Evicted predictor for '$k' (learned data flushed, memory freed)")
-            }
-        }
-
-        // Get or create predictor for this language
-        currentPredictor = predictors.getOrPut(code) {
-            WordPredictor().apply {
-                setContext(context) // Enable disabled words filtering
-
-                // M2 (review 2026-08-06): thread the global Config in so this
-                // predictor's learning/read gates reflect the user's REAL
-                // preferences. Config.refresh() mutates the same instance, so the
-                // reference stays current. Without a config the gates fail
-                // CLOSED (WordPredictor defaults `?: false`), never open.
-                Config.globalConfigOrNull()?.let { setConfig(it) }
-
-                // CRITICAL: Use async loading to prevent UI freeze during language switching
-                val capturedCode = code
-                loadDictionaryAsync(context, capturedCode) {
-                    // Prevent orphaned observer: if this predictor was evicted before
-                    // loading finished, don't start an observer on a dead instance
-                    if (predictors[capturedCode] === this) {
-                        startObservingDictionaryChanges()
-                        Log.i(TAG, "Dictionary loaded and observer activated for: $capturedCode")
-                    } else {
-                        Log.w(TAG, "Predictor for '$capturedCode' evicted before load finished, skipping observer")
-                    }
-                }
-            }
         }
     }
 
     /**
      * Add a word to the user dictionary for current language.
      * Uses same storage as CustomDictionarySource so words appear in Dictionary Manager.
+     *
+     * @return true when [word] was NEW to the store (exact case, against a fresh read — so a word
+     *   another writer stored since load counts as already present). The IME's undoable
+     *   "Added … to dictionary" confirmation offers its undo only for a true add, so an undo can
+     *   never remove a word the user already had.
      */
-    fun addUserWord(word: String?) {
-        if (word.isNullOrEmpty()) return
+    fun addUserWord(word: String?): Boolean = addUserWord(word, currentLanguage)
 
-        userWords.add(word)
-        saveUserWords()
-        Log.d(TAG, "Added '$word' to custom words for '$currentLanguage'")
+    /**
+     * [addUserWord] into [language]'s `custom_words_<language>` list, which need not be the
+     * active one: in multi-language mode a word added while Auto-Detect has switched to the
+     * secondary language belongs to the secondary's list (2026-11-26, Pixel: `parcero` typed in
+     * Spanish with English + Spanish landed in CUSTOM [EN]). The in-memory set follows only when
+     * [language] is the active language; the secondary's predictors read the stored list.
+     */
+    fun addUserWord(word: String?, language: String): Boolean {
+        if (word.isNullOrEmpty()) return false
+
+        val inserted = word in persistUserWords(language, added = setOf(word))
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Added '$word' to custom words for '$language' (new=$inserted)")
+        return inserted
     }
 
     /**
      * Remove a word from the user dictionary
      */
     fun removeUserWord(word: String) {
-        userWords.remove(word)
-        saveUserWords()
+        removeUserWord(word, currentLanguage)
+    }
+
+    /** [removeUserWord] from [language]'s list (the undo of [addUserWord] with a language). */
+    fun removeUserWord(word: String, language: String) {
+        persistUserWords(language, removed = setOf(word))
+    }
+
+    /** Is [word] stored, exactly, in [language]'s list (a fresh read; any language)? */
+    fun isUserWord(word: String, language: String): Boolean =
+        if (language == currentLanguage) isUserWord(word)
+        else word in readStoredWordMap(LanguagePreferenceKeys.customWordsKey(language))
+
+    /**
+     * The swipe priority of personal-dictionary word [word] (any casing), or null when [word]
+     * is not a personal-dictionary word at all. Read fresh from the store, so a level set in
+     * the Dictionary Manager is seen immediately. Used by the "Prefer … when swiping?" offer to
+     * decide whether there is still a level to raise to ([SwipeCorrectionPolicy.offerLevel]).
+     */
+    fun getSwipePriority(word: String): SwipePriority? {
+        val stored = storedUserWordFor(word) ?: return null
+        val map = SwipePriority.parseMap(
+            prefs.getString(LanguagePreferenceKeys.swipePriorityKey(currentLanguage), null)
+        )
+        return map[stored] ?: SwipePriority.NORMAL
     }
 
     /**
-     * Check if a word is in the user dictionary
+     * Set the swipe priority of personal-dictionary word [word] (matched in any casing; the
+     * level is stored under the casing the dictionary holds). [SwipePriority.NORMAL] removes
+     * the entry.
+     *
+     * @return false (nothing written) when [word] is not a personal-dictionary word — a level
+     *   only ever applies to a word the user owns.
+     */
+    fun setSwipePriority(word: String, priority: SwipePriority): Boolean {
+        val stored = storedUserWordFor(word) ?: return false
+        val key = LanguagePreferenceKeys.swipePriorityKey(currentLanguage)
+        val updated = SwipePriority.withLevel(SwipePriority.parseMap(prefs.getString(key, null)), stored, priority)
+        val editor = prefs.edit()
+        if (updated.isEmpty()) editor.remove(key) else editor.putString(key, SwipePriority.toJson(updated))
+        editor.apply()
+        return true
+    }
+
+    /** The stored spelling of [word] in the FRESHLY read store: exact first, then case-folded. */
+    private fun storedUserWordFor(word: String): String? {
+        val keys = readStoredWordMap(getCustomWordsKey()).keys
+        if (word in keys) return word
+        val folded = word.lowercase(Locale.ROOT)
+        return keys.firstOrNull { it.lowercase(Locale.ROOT) == folded }
+    }
+
+    /**
+     * Check if a word is in the user dictionary, EXACTLY as stored.
+     *
+     * This is the storage's own semantics and the right question for "is this string, as
+     * written, one the user added". For "did the user claim this word at all", which is what a
+     * destructive rewrite must ask, use [isUserWordIgnoringCase].
      */
     fun isUserWord(word: String): Boolean = word in userWords
 
     /**
-     * Clear the user dictionary
+     * True when the user dictionary holds [word] in ANY casing.
+     *
+     * The one consumer is `SuggestionHandler.replaceModeContractionFor`, guard #4 of the
+     * contraction system: a REPLACE-mode mapping SUBSTITUTES the display form and takes the
+     * typed word's slot, so it must not fire on a word the user added by hand. That question is
+     * about the word, not about its casing — someone who added `DONT` in caps has claimed the
+     * string just as firmly as someone who added `dont`, and rewriting either to `don't`
+     * destroys it in its own slot.
+     *
+     * It reads [foldedUserWordsCache] rather than folding the set on every lookup because the
+     * call sits on the typing hot path (every prediction, every keystroke); the fold is built
+     * once per mutation of the set, which happens only when the user adds, removes or clears a
+     * word, or the active language reloads.
+     *
+     * **Why [Locale.ROOT] and not the user's locale.** Locale-sensitive case pairs — Turkish
+     * dotless `ı`/`I`, Lithuanian accented `i` — would make the fold disagree with itself
+     * depending on the device locale, so `Foo` could be found under one locale and missed under
+     * another for the SAME stored set. `Locale.ROOT` is deterministic, and the languages that
+     * ship REPLACE-mode contraction data (en, fr, it, de, nl) contain no such pair, so nothing
+     * is lost by it. Do not "fix" this into a per-locale fold: it would make the answer depend
+     * on state that is not the word set.
+     */
+    fun isUserWordIgnoringCase(word: String): Boolean =
+        word.lowercase(Locale.ROOT) in foldedUserWords()
+
+    /**
+     * Clear the user dictionary — the whole store, including entries other writers
+     * added since our last load. "Clear" is the one mutation whose scope is
+     * legitimately everything, so it bypasses the fresh-read merge by declaring the
+     * stored map empty.
      */
     fun clearUserDictionary() {
-        userWords.clear()
-        saveUserWords()
+        persistUserWords(clearStored = true)
     }
+
+    /**
+     * Mutate [userWords] and drop the derived case-folded view, together.
+     *
+     * Every write to the set goes through here so the two cannot drift. A new write site that
+     * skipped it would leave [isUserWordIgnoringCase] describing the previous contents —
+     * protecting a word the user deleted, or failing to protect one they just added — with no
+     * behavioural test necessarily noticing, which is why `ContractionUserWordGuardTest` also
+     * pins this structurally.
+     */
+    private fun mutateUserWords(block: MutableSet<String>.() -> Unit) {
+        userWords.block()
+        foldedUserWordsCache = null
+    }
+
+    /** The case-folded view, rebuilt on first read after any mutation. */
+    private fun foldedUserWords(): Set<String> =
+        foldedUserWordsCache
+            ?: userWords.mapTo(HashSet<String>(userWords.size)) { it.lowercase(Locale.ROOT) }
+                .also { foldedUserWordsCache = it }
 
     /**
      * Get the custom words key for current language.
@@ -205,32 +325,85 @@ class DictionaryManager(private val context: Context) {
      * Load user words from preferences (JSON format matching CustomDictionarySource)
      */
     private fun loadUserWords() {
-        val key = getCustomWordsKey()
-        val jsonString = prefs.getString(key, null)
-        userWords.clear()
+        val stored = readStoredWordMap(getCustomWordsKey())
 
-        if (jsonString != null) {
-            try {
-                val type = object : TypeToken<MutableMap<String, Int>>() {}.type
-                val wordsMap: MutableMap<String, Int>? = gson.fromJson(jsonString, type)
-                wordsMap?.keys?.let { userWords.addAll(it) }
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to parse custom words JSON", e)
-            }
+        // Clear + repopulate is ONE mutation as far as the folded view is concerned: it is
+        // invalidated once, at the end, so a language switch cannot leave the previous
+        // language's words visible to the contraction guard.
+        mutateUserWords {
+            clear()
+            addAll(stored.keys)
         }
-        Log.d(TAG, "Loaded ${userWords.size} custom words for '$currentLanguage'")
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Loaded ${userWords.size} custom words for '$currentLanguage'")
+    }
+
+    /** The stored word→frequency map for [key], freshly read; empty on absence or parse failure. */
+    private fun readStoredWordMap(key: String): Map<String, Int> {
+        val jsonString = prefs.getString(key, null) ?: return emptyMap()
+        return try {
+            val type = object : TypeToken<MutableMap<String, Int>>() {}.type
+            gson.fromJson<MutableMap<String, Int>>(jsonString, type) ?: emptyMap()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse custom words JSON", e)
+            emptyMap()
+        }
     }
 
     /**
-     * Save user words to preferences (JSON format matching CustomDictionarySource)
+     * The ONE write path to `custom_words_<lang>`: apply this mutation's delta on top of a
+     * FRESH read of the store, adopt the result in RAM, persist it.
+     *
+     * C-4 (2026-09-06 audit, P1): the store has other writers — `CustomDictionarySource`
+     * (Dictionary Manager UI) and backup import — and the old `saveUserWords` rewrote the
+     * whole pref from the in-RAM [userWords] set, which is loaded only at construction and
+     * on language change. Any word another writer added since then was silently DELETED by
+     * the next IME-side add, and any word they deleted was resurrected. Membership is
+     * therefore rebuilt as `freshStoredKeys + added − removed`: stale RAM never
+     * contributes, so both stomp directions are closed. [userWords] is then synced to the
+     * merged result (through [mutateUserWords], so the contraction guard's folded view
+     * follows), which also lets `isUserWordIgnoringCase` see foreign adds at the next
+     * mutation instead of the next language switch.
+     *
+     * Wave U2 (preserved here): frequencies already stored are KEPT — only words new to
+     * the store get [UserWordFrequency.DEFAULT]. Removal is exact-case, matching the
+     * set's case-sensitive membership contract (see [foldedUserWordsCache] KDoc).
+     *
+     * @param clearStored treat the store as empty regardless of its contents — the
+     *   "clear everything" semantics of [clearUserDictionary], the one whole-store scope.
+     * @return the words of [added] that were NOT in the freshly read store (the true inserts)
      */
-    private fun saveUserWords() {
-        val key = getCustomWordsKey()
-        // Convert to map with default frequency of 100
-        val wordsMap = userWords.associateWith { 100 }
-        prefs.edit()
-            .putString(key, gson.toJson(wordsMap))
-            .apply()
+    private fun persistUserWords(
+        language: String = currentLanguage,
+        added: Set<String> = emptySet(),
+        removed: Set<String> = emptySet(),
+        clearStored: Boolean = false,
+    ): Set<String> {
+        val key = LanguagePreferenceKeys.customWordsKey(language)
+        val stored: Map<String, Int> = if (clearStored) emptyMap() else readStoredWordMap(key)
+        val merged = LinkedHashSet(stored.keys).apply {
+            addAll(added)
+            removeAll(removed)
+        }
+        // The in-memory set mirrors the ACTIVE language only; another language's list is read
+        // from the store by its consumers (the secondary dictionary, the swipe lexicon).
+        if (language == currentLanguage) {
+            mutateUserWords {
+                clear()
+                addAll(merged)
+            }
+        }
+        val wordsMap = merged.associateWith { stored[it] ?: UserWordFrequency.DEFAULT }
+        val editor = prefs.edit().putString(key, gson.toJson(wordsMap))
+        // A word that leaves the store leaves its swipe priority too (same editor, so the two
+        // keys can never disagree on disk): re-adding it later starts at NORMAL.
+        val priorityKey = LanguagePreferenceKeys.swipePriorityKey(language)
+        val priorities = SwipePriority.parseMap(prefs.getString(priorityKey, null))
+        val kept = priorities.filterKeys { it in merged }
+        if (kept.size != priorities.size) {
+            if (kept.isEmpty()) editor.remove(priorityKey) else editor.putString(priorityKey, SwipePriority.toJson(kept))
+        }
+        editor.apply()
+        return added.filterTo(HashSet()) { it !in stored && it !in removed }
     }
 
     /**
@@ -238,94 +411,18 @@ class DictionaryManager(private val context: Context) {
      */
     fun getCurrentLanguage(): String? = currentLanguage
 
-    /**
-     * Check if the current predictor is loading.
-     *
-     * @return true if dictionary is loading asynchronously, false otherwise
-     */
-    fun isLoading(): Boolean = currentPredictor?.isLoading() == true
-
-    /**
-     * Preload dictionaries for given languages.
-     *
-     * OPTIMIZATION v3 (perftodos3.md Todo 1): Uses async loading for all languages.
-     */
-    fun preloadLanguages(languageCodes: Array<String>) {
-        for (code in languageCodes) {
-            predictors.getOrPut(code) {
-                val capturedCode = code
-                WordPredictor().apply {
-                    setContext(context) // Enable disabled words filtering
-
-                    // M2: same global-config threading as setLanguage — without a
-                    // config, learning/read gates fail CLOSED.
-                    Config.globalConfigOrNull()?.let { setConfig(it) }
-
-                    // CRITICAL: Use async loading to prevent UI freeze during preloading
-                    loadDictionaryAsync(context, capturedCode) {
-                        // Prevent orphaned observer if predictor was evicted before load finished
-                        if (predictors[capturedCode] === this) {
-                            startObservingDictionaryChanges()
-                            Log.i(TAG, "Preloaded dictionary and activated observer for: $capturedCode")
-                        } else {
-                            Log.w(TAG, "Predictor for '$capturedCode' evicted before preload finished, skipping observer")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Returns the set of all configured language codes that should be retained.
-     * Includes primary, secondary, and their alternates (up to 4 languages).
-     * "none" and empty strings are excluded.
-     *
-     * NOTE (resolved TODO, 2026-08-06): if more simultaneous language slots are
-     * added beyond the current 4 (primary, secondary, alt_primary,
-     * alt_secondary), their pref keys MUST be added to the setOfNotNull() call
-     * below — the eviction logic in setLanguage() only retains predictors in
-     * this set. This invariant is now ENFORCED by
-     * [tribixbite.cleverkeys.LanguageSlotCoverageDriftTest], which scans the
-     * codebase for `pref_*_language(_alt)` slot keys and fails when one is not
-     * read here.
-     */
-    private fun getConfiguredLanguages(): Set<String> {
-        val langPrefs = PreferenceManager.getDefaultSharedPreferences(context)
-        return setOfNotNull(
-            langPrefs.getString("pref_primary_language", "en"),
-            langPrefs.getString("pref_secondary_language", null),
-            langPrefs.getString("pref_primary_language_alt", null),
-            langPrefs.getString("pref_secondary_language_alt", null)
-        ).filter { it != "none" && it.isNotEmpty() }.toSet()
-    }
-
-    /**
-     * Flush all live predictors' learned data (context LM bigrams + user
-     * vocabulary) to persistent storage. Cheap no-op when nothing is dirty.
-     *
-     * Called at input-session boundaries (PredictionCoordinator.flushLearnedData);
-     * H1 (review 2026-08-06): also clears each predictor's rolling recent-words
-     * window so no learned bigram can span a field/app boundary.
-     */
-    fun flushLearnedData() {
-        for ((_, predictor) in predictors) {
-            predictor.persistLearnedData()
-            predictor.clearContext()
-        }
-    }
-
-    /** Release all predictor instances and their observers. */
-    fun cleanup() {
-        for ((_, predictor) in predictors) {
-            // Checkpoint learned data before teardown (2026-08-06 persistence fix)
-            predictor.persistLearnedData()
-            predictor.stopObservingDictionaryChanges()
-        }
-        predictors.clear()
-        currentPredictor = null
-        Log.i(TAG, "Cleaned up all predictors")
-    }
+    // ARC-079 (2026-08-29) — deleted with the per-language predictor cache:
+    //
+    //   isLoading()             had no production caller (one instrumented smoke test only);
+    //                           load state belongs to the serving predictor, which consumers
+    //                           reach via PredictionCoordinator.getWordPredictor().
+    //   preloadLanguages()      had NO callers at all — it existed solely to warm the cache.
+    //   getConfiguredLanguages() served only the cache's eviction retention set.
+    //   flushLearnedData()      \ both fanned out to cached predictors that were never fed a
+    //   cleanup()               / word; the coordinator flushes the same singleton stores.
+    //
+    // PredictionCoordinator.flushLearnedData/shutdown are now the sole learned-data
+    // checkpoints (PredictionCoordinatorLifecycleTest).
 
     companion object {
         private const val TAG = "DictionaryManager"

@@ -5,6 +5,29 @@ import org.junit.Test
 
 class DictImportPlanBuilderTest {
 
+    /**
+     * Review 2026-11-14 (low): no word-count cap. A file within the read's byte cap can hold about
+     * a million words, all written into one preference value on apply. 100,000 per language (the
+     * language-pack dictionary ceiling) is refused above, accepted at the limit.
+     */
+    @Test
+    fun moreWordsThanTheCapForOneLanguageAreRefused() {
+        fun json(n: Int) = (0 until n).joinToString(
+            separator = ",",
+            prefix = "{\"custom_words_by_language\":{\"en\":{",
+            postfix = "}}}",
+        ) { "\"w$it\":1" }
+
+        val atCap = DictImportPlanBuilder.fromJson(json(100_000), emptyMap(), emptyMap())
+        assertThat(atCap.perLanguage["en"]!!.newCustomWords).hasSize(100_000)
+
+        val failure = runCatching { DictImportPlanBuilder.fromJson(json(100_001), emptyMap(), emptyMap()) }
+            .exceptionOrNull()
+        assertThat(failure).isNotNull()
+        assertThat(tribixbite.cleverkeys.IoFailureClassifier.classify(failure))
+            .isEqualTo(tribixbite.cleverkeys.IoFailureReason.TOO_LARGE)
+    }
+
     @Test
     fun v2Format_perLanguageDeltas() {
         val json = """{"custom_words_by_language":{"en":{"foo":50,"bar":100}}}"""
@@ -97,5 +120,95 @@ class DictImportPlanBuilderTest {
         val plan = DictImportPlanBuilder.fromJson(json, emptyMap(), emptyMap())
         val en = plan.perLanguage["en"]!!
         assertThat(en.newCustomWords["foo"]).isEqualTo(100)
+    }
+
+    @Test
+    fun learnedDataSections_areCountedAndCarriedInThePlan() {
+        val json = """{
+            "custom_words_by_language":{"en":{"visible":50}},
+            "learned_bigrams_by_language":{
+                "en":[{"a":1},{"b":2}],
+                "fr":[{"c":3}]
+            },
+            "learned_trigrams_by_language":{"en":[{"t":1}]},
+            "user_vocabulary":[{"word":"one"},{"word":"two"}]
+        }""".trimIndent()
+
+        val plan = DictImportPlanBuilder.fromJson(json, emptyMap(), emptyMap())
+
+        assertThat(plan.learnedData.bigramEntries).isEqualTo(3)
+        assertThat(plan.learnedData.trigramEntries).isEqualTo(1)
+        assertThat(plan.learnedData.vocabularyWords).isEqualTo(2)
+        assertThat(plan.learnedData.vocabularyPresent).isTrue()
+        assertThat(plan.learnedData.hasEffect).isTrue()
+        assertThat(plan.learnedData.totalEntries).isEqualTo(6)
+        assertThat(plan.learnedData.rawJson).contains("learned_bigrams_by_language")
+        assertThat(plan.learnedData.rawJson).contains("learned_trigrams_by_language")
+        assertThat(plan.learnedData.rawJson).contains("user_vocabulary")
+        assertThat(plan.learnedData.rawJson).doesNotContain("custom_words_by_language")
+    }
+
+    @Test
+    fun emptyVocabularySection_isStillAPreviewedReplaceOperation() {
+        val plan = DictImportPlanBuilder.fromJson(
+            """{"user_vocabulary":[]}""",
+            emptyMap(),
+            emptyMap(),
+        )
+
+        assertThat(plan.perLanguage).isEmpty()
+        assertThat(plan.learnedData.vocabularyWords).isEqualTo(0)
+        assertThat(plan.learnedData.vocabularyPresent).isTrue()
+        assertThat(plan.learnedData.hasEffect).isTrue()
+        assertThat(plan.learnedData.rawJson).contains("user_vocabulary")
+    }
+
+    /**
+     * ARC-094 no-noise guarantee (2026-09-01 audit fill-in): a payload carrying NO learned
+     * sections must yield the inert NONE plan, so the preview renders no learned-data card.
+     * This was guaranteed by the default but never asserted — an accidental fallback to a
+     * non-NONE default would have added a phantom row to every dictionary-only import.
+     */
+    @Test
+    fun payloadWithoutLearnedSections_yieldsNonePlan_soPreviewAddsNoRow() {
+        val plan = DictImportPlanBuilder.fromJson(
+            jsonString = """{"custom_words_by_language":{"en":{"foo":50}}}""",
+            currentCustomByLang = emptyMap(),
+            currentDisabledByLang = emptyMap(),
+        )
+
+        // Value equality, deliberately not identity: the builder constructs an equal inert
+        // plan rather than returning the NONE singleton, and the no-noise guarantee hinges
+        // on hasEffect/rawJson, not on which instance carries them.
+        assertThat(plan.learnedData).isEqualTo(LearnedDataImportPlan.NONE)
+        assertThat(plan.learnedData.hasEffect).isFalse()
+        assertThat(plan.learnedData.rawJson).isNull()
+    }
+
+    /** Review 2026-11-25 S9: a priorities-only file is a change, a file whose levels are all set is not. */
+    @Test
+    fun newSwipePriorityCount_countsOnlyTheLevelsTheApplyWouldWrite() {
+        val json = """{"custom_words_by_language":{"en":{"adb":255}},
+            "swipe_priority_by_language":{"en":{"adb":2,"wet":1,"nowhere":1}}}"""
+        val plan = DictImportPlanBuilder.fromJson(
+            json,
+            currentCustomByLang = mapOf("en" to mapOf("adb" to 255, "wet" to 200)),
+            currentDisabledByLang = emptyMap(),
+            currentSwipePrioritiesByLang = mapOf("en" to mapOf("wet" to tribixbite.cleverkeys.SwipePriority.HIGH)),
+        )
+        // adb: a word here with no level → counted; wet: already raised here; nowhere: no word.
+        assertThat(plan.newSwipePriorityCount).isEqualTo(1)
+        assertThat(plan.perLanguage).isEmpty()
+        assertThat(plan.hasChanges).isTrue()
+
+        val settled = DictImportPlanBuilder.fromJson(
+            json,
+            currentCustomByLang = mapOf("en" to mapOf("adb" to 255, "wet" to 200)),
+            currentDisabledByLang = emptyMap(),
+            currentSwipePrioritiesByLang = mapOf(
+                "en" to mapOf("adb" to tribixbite.cleverkeys.SwipePriority.HIGH, "wet" to tribixbite.cleverkeys.SwipePriority.HIGH),
+            ),
+        )
+        assertThat(settled.hasChanges).isFalse()
     }
 }

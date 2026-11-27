@@ -21,10 +21,11 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.view.ViewCompat
 import tribixbite.cleverkeys.gif.Gif
 import tribixbite.cleverkeys.gif.GifAssetManager
+import tribixbite.cleverkeys.gif.GifInsertPolicy
+import tribixbite.cleverkeys.minimize.MinimizedStyle
 import tribixbite.cleverkeys.gif.GifGridManager
 import tribixbite.cleverkeys.gif.GifGroupButtonsBar
 
@@ -55,7 +56,7 @@ import tribixbite.cleverkeys.gif.GifGroupButtonsBar
 class KeyboardReceiver(
     private val context: Context,
     private val keyboard2: CleverKeysService,
-    private val keyboardView: Keyboard2View,
+    private val keyboardViewProvider: () -> Keyboard2View,
     private val layoutManager: LayoutManager,
     private val clipboardManager: ClipboardManager,
     private val contextTracker: PredictionContextTracker,
@@ -63,6 +64,16 @@ class KeyboardReceiver(
     private val subtypeManager: SubtypeManager,
     private val handler: Handler
 ) : KeyEventHandler.IReceiver {
+
+    /**
+     * Audit A-2: the view is LATE-BOUND. `onThemeChanged` (and the stale-theme branch of
+     * `onStartInputView`) replace the service's `_keyboardView` with a freshly inflated view;
+     * a constructor-captured `Keyboard2View` val would keep dispatching layout switches and
+     * shift-state updates to the detached OLD view for the rest of the process lifetime.
+     * Resolving through the provider on every access guarantees calls land on the live view.
+     * Pinned by [KeyboardViewLateBindingDriftTest].
+     */
+    private val keyboardView: Keyboard2View get() = keyboardViewProvider()
 
     // View references
     private var emojiPane: ViewGroup? = null
@@ -111,12 +122,36 @@ class KeyboardReceiver(
         this.topPane = topPane
         this.scrollView = scrollView
         this.suggestionBarHeight = suggestionBarHeight
+        val previousPaneHeight = this.contentPaneHeight
         this.contentPaneHeight = contentPaneHeight
+        // A rotation restarts the input view (InputMethodService.resetStateForNewConfiguration
+        // -> onStartInputView) WITHOUT onFinishInputView, so an open pane stays open and this
+        // call brings the new orientation's height. Without the resize a pane opened in
+        // portrait kept its portrait height in landscape (the keyboard's bottom row pushed
+        // off screen) and one opened in landscape stayed short in portrait (maintainer
+        // report, Pixel 8 Pro repro 2026-11-18).
+        if (isContentPaneShowing && contentPaneHeight > 0 && contentPaneHeight != previousPaneHeight) {
+            resizeOpenPane(contentPaneHeight)
+        }
 
         // Set up clipboard close button callback to trigger SWITCH_BACK_CLIPBOARD event
         clipboardManager.setOnCloseCallback {
             handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
         }
+    }
+
+    /**
+     * Give the open pane (every child of [contentPaneContainer], each sized with an explicit
+     * height by its opener) and [topPane] the new [height].
+     */
+    private fun resizeOpenPane(height: Int) {
+        val top = topPane ?: return
+        val content = contentPaneContainer ?: return
+        val scroll = scrollView ?: return
+        for (i in 0 until content.childCount) {
+            content.getChildAt(i)?.layoutParams = paneLayoutParams(height)
+        }
+        SuggestionBarPane.switchToContentPaneMode(top, content, scroll, height)
     }
 
     /**
@@ -128,7 +163,7 @@ class KeyboardReceiver(
         val content = contentPaneContainer ?: return
         val scroll = scrollView ?: return
 
-        SuggestionBarInitializer.switchToContentPaneMode(top, content, scroll, contentPaneHeight)
+        SuggestionBarPane.switchToContentPaneMode(top, content, scroll, contentPaneHeight)
         isContentPaneShowing = true
     }
 
@@ -149,7 +184,22 @@ class KeyboardReceiver(
             return
         }
 
-        SuggestionBarInitializer.switchToSuggestionBarMode(top, content, scroll, suggestionBarHeight)
+        SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, suggestionBarHeight)
+    }
+
+    /**
+     * The event that opens the content pane showing now, or null when none is. The service
+     * keeps it across a rotation the app's relaunch hides ([RotationShowGuard]): the hide runs
+     * [resetContentPaneState], so the pane is reopened with this when the keyboard comes back.
+     */
+    fun openPaneEvent(): KeyValue.Event? {
+        if (!isContentPaneShowing) return null
+        return when (currentPaneType) {
+            PaneType.EMOJI -> KeyValue.Event.SWITCH_EMOJI
+            PaneType.CLIPBOARD -> KeyValue.Event.SWITCH_CLIPBOARD
+            PaneType.GIF -> KeyValue.Event.SWITCH_GIF
+            PaneType.NONE -> null
+        }
     }
 
     /**
@@ -165,11 +215,7 @@ class KeyboardReceiver(
 
         // Always reset pane type to prevent toggle issues
         currentPaneType = PaneType.NONE
-        emojiSearchManager?.onPaneClosed()
-        clipboardManager.resetSearchOnHide()
-        // Clear GIF search state so isGifPaneOpen() returns false
-        gifSearchActive = false
-        gifSearchInput = null
+        closeCurrentPaneRoutingState()
     }
 
     /**
@@ -178,6 +224,72 @@ class KeyboardReceiver(
      */
     fun setEmojiSearchManager(manager: EmojiSearchManager) {
         this.emojiSearchManager = manager
+    }
+
+    /**
+     * Audit A-3/E-2: clears EVERY pane's key-routing state — the SWITCH_BACK_* prologue,
+     * extracted so the three openers run it too. The openers physically evict the showing
+     * pane (`removeAllViews()`) but used to leave its routing flag set; since
+     * KeyEventHandler.sendText routes strictly by flag priority (tag → edit → search →
+     * emoji → gif), a direct pane-to-pane switch left a stale higher-priority flag
+     * shadowing the live pane: typing (and the DEL ladder) went into a DETACHED search
+     * EditText, and the GIF key toggle-inverted (a stale `gifSearchActive` made it close
+     * everything instead of opening GIF). Callers: the three SWITCH_* openers (after their
+     * toggle/guard checks, before hosting the new pane) and SWITCH_BACK_*.
+     */
+    private fun closeCurrentPaneRoutingState() {
+        // Exit clipboard search mode
+        clipboardManager.resetSearchOnHide()
+        // #41 v4: notify emoji search manager its pane is going away (clears searchActive)
+        emojiSearchManager?.onPaneClosed()
+        // Clear GIF search state so isGifPaneOpen() returns false
+        gifSearchActive = false
+        gifSearchInput = null
+    }
+
+    /**
+     * Audit H-3 (the #130 class on the two remaining surfaces): paint a freshly inflated
+     * emoji/GIF pane with the ACTIVE runtime theme's colors. Every color in those layouts
+     * is a theme-attr (`?attr`) reference, but `Config.getThemeId` maps all `custom_*`/`decorative_*`
+     * names to the hardcoded CleverKeysDark base style — so under any runtime theme the
+     * panes rendered base-purple until this repaint (the clipboard pane got the same
+     * treatment in a7940256). No-op for built-in XML themes, whose attrs resolve correctly.
+     *
+     * @param searchBarId/groupBarId/paginationBarId chrome bars painted colorKey
+     * @param labelViewIds  ImageButtons tinted / TextViews colored with labelColor
+     * @param subLabelViewIds TextViews colored with subLabelColor (hints handled inline)
+     */
+    private fun applyRuntimeThemeToPane(
+        pane: ViewGroup,
+        searchBarId: Int,
+        groupBarId: Int,
+        searchInputId: Int,
+        gridId: Int,
+        noResultsId: Int,
+        labelViewIds: IntArray,
+        paginationBarId: Int? = null,
+        subLabelViewIds: IntArray = intArrayOf(),
+    ) {
+        val config = Config.globalConfig()
+        if (!config.isRuntimeTheme()) return
+        val theme = try {
+            tribixbite.cleverkeys.theme.ThemeProvider.getInstance(context).getTheme(config.themeName)
+        } catch (e: Exception) {
+            // Dangling custom theme id (H-2 territory) — leave the XML base colors up.
+            android.util.Log.w(TAG, "Runtime theme unavailable for pane repaint: ${e.message}")
+            return
+        }
+        PaneRuntimeTheme.paint(
+            pane,
+            PaneRuntimeTheme.Colors(
+                background = theme.colorKeyboardBackground,
+                key = theme.colorKey,
+                label = theme.labelColor,
+                subLabel = theme.subLabelColor,
+            ),
+            searchBarId, groupBarId, searchInputId, gridId, noResultsId,
+            labelViewIds, paginationBarId, subLabelViewIds,
+        )
     }
 
     override fun handle_event_key(ev: KeyValue.Event) {
@@ -189,9 +301,7 @@ class KeyboardReceiver(
                 context.startActivity(intent)
             }
 
-            KeyValue.Event.SWITCH_TEXT -> {
-                keyboardView.setKeyboard(layoutManager.clearSpecialLayout())
-            }
+            KeyValue.Event.SWITCH_TEXT -> showTextLayout(layoutManager.clearSpecialLayout())
 
             KeyValue.Event.SWITCH_NUMERIC -> {
                 // Static resource name → direct R reference (no reflection needed).
@@ -201,12 +311,29 @@ class KeyboardReceiver(
                 }
             }
 
+            KeyValue.Event.SWITCH_SYMBOLS -> {
+                // The layout's own symbol pane (Samsung-style's pages), else the number pane.
+                layoutManager.loadSymbols(keyboardView.getKeyboard())?.let { keyboardView.setKeyboard(it) }
+            }
+
             KeyValue.Event.SWITCH_EMOJI -> {
                 // Toggle behavior: if emoji pane already visible, close it
                 if (currentPaneType == PaneType.EMOJI && isContentPaneShowing) {
                     handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
                     return
                 }
+
+                // #148: refuse without a host container — NEVER setInputView(pane), which
+                // replaced the whole keyboard and bypassed the inset-aware wrapper. The
+                // container is built unconditionally since ARC-002 (cb7cebd4), so this only
+                // fires on a propagation regression.
+                val container = contentPaneContainer ?: run {
+                    android.util.Log.e(TAG, "SWITCH_EMOJI with no contentPaneContainer — refusing (gh #148)")
+                    return
+                }
+
+                // A-3/E-2: evicting another pane must also clear its routing flags
+                closeCurrentPaneRoutingState()
 
                 // Always inflate fresh to avoid stale view issues after app switch
                 emojiPane = keyboard2.inflate_view(R.layout.emoji_pane) as ViewGroup
@@ -215,22 +342,27 @@ class KeyboardReceiver(
                 val pane = emojiPane
 
                 // Show emoji pane in content container (keyboard stays visible below)
-                contentPaneContainer?.let { container ->
-                    container.removeAllViews()
-                    // Detach pane from any existing parent first
-                    (pane?.parent as? ViewGroup)?.removeView(pane)
-                    // Set pane with explicit height
-                    pane?.layoutParams = android.widget.FrameLayout.LayoutParams(
-                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                        contentPaneHeight
+                container.removeAllViews()
+                // Detach pane from any existing parent first
+                (pane?.parent as? ViewGroup)?.removeView(pane)
+                // Set pane with explicit height
+                pane?.layoutParams = paneLayoutParams(contentPaneHeight)
+                container.addView(pane)
+                // Keep the pane's controls out of the display cutout / side bars, like the keys.
+                pane?.let { WindowLayoutUtils.keepPaneClearOfSideInsets(it) }
+                showContentPane()
+
+                // H-3: runtime (custom/decorative) themes need a programmatic repaint
+                pane?.let {
+                    applyRuntimeThemeToPane(
+                        it,
+                        searchBarId = R.id.emoji_search_bar,
+                        groupBarId = R.id.emoji_group_buttons,
+                        searchInputId = R.id.emoji_search_input,
+                        gridId = R.id.emoji_grid,
+                        noResultsId = R.id.emoji_no_results,
+                        labelViewIds = intArrayOf(R.id.emoji_search_clear, R.id.emoji_close_button),
                     )
-                    container.addView(pane)
-                    showContentPane()
-                } ?: run {
-                    // Fallback for when predictions disabled (no container)
-                    if (pane != null) {
-                        keyboard2.setInputView(pane)
-                    }
                 }
 
                 currentPaneType = PaneType.EMOJI
@@ -274,6 +406,15 @@ class KeyboardReceiver(
                     return
                 }
 
+                // #148: refuse without a host container — see the SWITCH_EMOJI guard.
+                val container = contentPaneContainer ?: run {
+                    android.util.Log.e(TAG, "SWITCH_CLIPBOARD with no contentPaneContainer — refusing (gh #148)")
+                    return
+                }
+
+                // A-3/E-2: evicting another pane must also clear its routing flags
+                closeCurrentPaneRoutingState()
+
                 // Get clipboard pane from manager (lazy initialization)
                 val clipboardPane = clipboardManager.getClipboardPane(keyboard2.layoutInflater)
 
@@ -281,28 +422,29 @@ class KeyboardReceiver(
                 clipboardManager.resetSearchOnShow()
 
                 // Show clipboard pane in content container (keyboard stays visible below)
-                contentPaneContainer?.let { container ->
-                    container.removeAllViews()
-                    // Detach pane from any existing parent first
-                    (clipboardPane.parent as? ViewGroup)?.removeView(clipboardPane)
-                    // Set pane with explicit height
-                    clipboardPane.layoutParams = android.widget.FrameLayout.LayoutParams(
-                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                        contentPaneHeight
-                    )
-                    container.addView(clipboardPane)
-                    showContentPane()
-                } ?: run {
-                    // Fallback for when predictions disabled (no container)
-                    keyboard2.setInputView(clipboardPane)
-                }
+                container.removeAllViews()
+                // Detach pane from any existing parent first
+                (clipboardPane.parent as? ViewGroup)?.removeView(clipboardPane)
+                // Set pane with explicit height
+                clipboardPane.layoutParams = paneLayoutParams(contentPaneHeight)
+                container.addView(clipboardPane)
+                // Saga landscape 2026-10-26: the editor's cancel/delete sat under the camera
+                // cutout, where a systemui overlay owns the touches. Pad like the keys.
+                WindowLayoutUtils.keepPaneClearOfSideInsets(clipboardPane)
+                showContentPane()
 
                 currentPaneType = PaneType.CLIPBOARD
             }
 
             KeyValue.Event.SWITCH_GIF -> {
-                // GIF panel is opt-in — ignore key if disabled in settings
-                if (!Config.globalConfig().gif_enabled) return
+                // GIF panel is opt-in — ignore key if disabled in settings. The key's swipe has
+                // already spent auto-capitalisation's Shift (a subkey spends one-shot modifiers),
+                // so ask again: at a sentence start the next letter stays a capital (Note10+,
+                // 2026-11-25).
+                if (!Config.globalConfig().gif_enabled) {
+                    keyboard2.restoreAutoCapitalisation()
+                    return
+                }
 
                 // Toggle behavior: if GIF pane already visible, close it
                 if (gifSearchActive) {
@@ -310,23 +452,41 @@ class KeyboardReceiver(
                     return
                 }
 
+                // #148: refuse without a host container — see the SWITCH_EMOJI guard.
+                val container = contentPaneContainer ?: run {
+                    android.util.Log.e(TAG, "SWITCH_GIF with no contentPaneContainer — refusing (gh #148)")
+                    return
+                }
+
+                // A-3/E-2: evicting another pane must also clear its routing flags
+                closeCurrentPaneRoutingState()
+
                 // Inflate fresh GIF pane layout
                 val gifPaneView = keyboard2.inflate_view(R.layout.gif_pane) as ViewGroup
 
                 // Show GIF pane in content container (keyboard stays visible below)
-                contentPaneContainer?.let { container ->
-                    container.removeAllViews()
-                    (gifPaneView.parent as? ViewGroup)?.removeView(gifPaneView)
-                    gifPaneView.layoutParams = android.widget.FrameLayout.LayoutParams(
-                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                        contentPaneHeight
-                    )
-                    container.addView(gifPaneView)
-                    showContentPane()
-                } ?: run {
-                    // Fallback for when predictions disabled (no container)
-                    keyboard2.setInputView(gifPaneView)
-                }
+                container.removeAllViews()
+                (gifPaneView.parent as? ViewGroup)?.removeView(gifPaneView)
+                gifPaneView.layoutParams = paneLayoutParams(contentPaneHeight)
+                container.addView(gifPaneView)
+                WindowLayoutUtils.keepPaneClearOfSideInsets(gifPaneView)
+                showContentPane()
+
+                // H-3: runtime (custom/decorative) themes need a programmatic repaint
+                applyRuntimeThemeToPane(
+                    gifPaneView,
+                    searchBarId = R.id.gif_search_bar,
+                    groupBarId = R.id.gif_group_buttons,
+                    searchInputId = R.id.gif_search_input,
+                    gridId = R.id.gif_grid,
+                    noResultsId = R.id.gif_no_results,
+                    labelViewIds = intArrayOf(
+                        R.id.gif_search_clear, R.id.gif_close_button,
+                        R.id.gif_page_prev, R.id.gif_page_next
+                    ),
+                    paginationBarId = R.id.gif_pagination_bar,
+                    subLabelViewIds = intArrayOf(R.id.gif_page_info),
+                )
 
                 currentPaneType = PaneType.GIF
 
@@ -335,24 +495,9 @@ class KeyboardReceiver(
                 val gifColumns = Config.globalConfig().gif_thumbnail_columns
                 val gifGrid = recyclerView?.let { GifGridManager(context, it, gifColumns) }
                 gifGrid?.onGifSelected = { gif ->
-                    // Tap inserts the Giphy URL as text into the input field
-                    val url = gif.getGiphyUrl()
-                    val ic = keyboard2.currentInputConnection
-                    android.util.Log.d("GifPanel", "onGifSelected: url=$url ic=${ic != null} searchText='${gif.searchText}'")
-                    if (url != null && ic != null) {
-                        val ok = ic.commitText(url, 1)
-                        android.util.Log.d("GifPanel", "commitText result=$ok")
-                    } else {
-                        // Fallback: if commitText can't work, copy URL to clipboard
-                        if (url != null) {
-                            val clip = android.content.ClipData.newPlainText("GIF URL", url)
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cm.setPrimaryClip(clip)
-                            Toast.makeText(context, "URL copied", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, "No URL for this GIF", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    // #149: primary delivery is the locally-shipped media via commitContent;
+                    // a (case-preserved) Giphy URL is only the text fallback. See insertGif.
+                    insertGif(gif)
                     // Record usage and close GIF pane
                     handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
                 }
@@ -372,6 +517,15 @@ class KeyboardReceiver(
                 val searchClear = gifPaneView.findViewById<ImageButton>(R.id.gif_search_clear)
                 val noResults = gifPaneView.findViewById<TextView>(R.id.gif_no_results)
 
+                // Audit E-5: "No results" keys off the async results callback — reading
+                // getResultCount() right after search() returns the PREVIOUS query's count
+                // (search debounces 150 ms + queries on IO), so the indicator never showed
+                // for the query actually typed.
+                gifGrid?.onResultsChanged = { query, count ->
+                    noResults?.visibility =
+                        if (query.isNotEmpty() && count == 0) View.VISIBLE else View.GONE
+                }
+
                 searchInput?.addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -379,9 +533,6 @@ class KeyboardReceiver(
                         val query = s?.toString()?.trim() ?: ""
                         searchClear?.visibility = if (query.isNotEmpty()) View.VISIBLE else View.GONE
                         gifGrid?.search(query)
-                        // Show/hide no results message
-                        val count = gifGrid?.getResultCount() ?: 0
-                        noResults?.visibility = if (query.isNotEmpty() && count == 0) View.VISIBLE else View.GONE
                     }
                 })
 
@@ -399,6 +550,8 @@ class KeyboardReceiver(
                 val pageInfo = gifPaneView.findViewById<TextView>(R.id.gif_page_info)
                 val pagePrev = gifPaneView.findViewById<TextView>(R.id.gif_page_prev)
                 val pageNext = gifPaneView.findViewById<TextView>(R.id.gif_page_next)
+                // ◀/▶ swap under RTL, where the bar lays "previous" out on the right.
+                PanePagerArrows.apply(pagePrev, pageNext)
 
                 gifGrid?.onPaginationChanged = { needsPagination, currentPage, totalPages ->
                     paginationBar?.visibility = if (needsPagination) View.VISIBLE else View.GONE
@@ -423,27 +576,33 @@ class KeyboardReceiver(
             KeyValue.Event.SWITCH_BACK_EMOJI,
             KeyValue.Event.SWITCH_BACK_CLIPBOARD,
             KeyValue.Event.SWITCH_BACK_GIF -> {
-                // Exit clipboard search mode when switching back
-                clipboardManager.resetSearchOnHide()
-
-                // #41 v4: Notify emoji search manager pane is closing
-                emojiSearchManager?.onPaneClosed()
-
-                // Clear GIF search state when pane closes
-                gifSearchActive = false
-                gifSearchInput = null
+                // A-3/E-2: shared routing-state clear (clipboard search, emoji, GIF)
+                closeCurrentPaneRoutingState()
 
                 // Reset pane tracking
                 currentPaneType = PaneType.NONE
 
-                // Swap back: hide content pane, show suggestion bar, resize wrapper
+                // Swap back: hide content pane, show suggestion bar, resize wrapper.
+                // #148: no setInputView restore here — a pane can no longer BE the input
+                // view (the openers refuse without a container), so there is nothing to
+                // restore; hideContentPane() is a safe no-op when the views are null.
                 hideContentPane()
-
-                // Fallback for when predictions disabled
-                if (contentPaneContainer == null) {
-                    keyboard2.setInputView(keyboardView)
-                }
+                // The key that opened the pane spent the one-shot Shift like any key, so ask
+                // auto-capitalisation again: in an empty field the letters came back lowercase
+                // (Pixel, 2026-11-24). The editor decides, so after an inserted emoji it stays off.
+                keyboard2.restoreAutoCapitalisation()
             }
+
+            // gh #175: collapse to a thin bar / a floating button; tapping it expands again.
+            KeyValue.Event.MINIMIZE_BAR -> keyboard2.minimizeKeyboard(MinimizedStyle.BAR)
+            KeyValue.Event.MINIMIZE_FAB -> keyboard2.minimizeKeyboard(MinimizedStyle.FAB)
+            // gh #175: hide the keyboard entirely (the app's own focus/tap brings it back).
+            KeyValue.Event.HIDE_KEYBOARD -> keyboard2.hideKeyboardByUser()
+            // Apply the next / previous theme in Theme Manager's order.
+            KeyValue.Event.THEME_NEXT -> keyboard2.cycleTheme(1)
+            KeyValue.Event.THEME_PREVIOUS -> keyboard2.cycleTheme(-1)
+            KeyValue.Event.TOGGLE_SCENE_MOTION -> keyboard2.toggleSceneMotion()
+            KeyValue.Event.TOGGLE_TRUE_BLACK -> keyboard2.toggleTrueBlack()
 
             KeyValue.Event.CHANGE_METHOD_PICKER -> {
                 subtypeManager.inputMethodManager.showInputMethodPicker()
@@ -461,18 +620,16 @@ class KeyboardReceiver(
 
             KeyValue.Event.ACTION -> {
                 keyboard2.currentInputConnection?.performEditorAction(keyboard2.actionId)
+                // A submit: the rotation show guard lets the app's hide stand.
+                keyboard2.onEditorSubmit()
             }
 
             KeyValue.Event.SWITCH_FORWARD -> {
-                if (layoutManager.getLayoutCount() > 1) {
-                    keyboardView.setKeyboard(layoutManager.incrTextLayout(1))
-                }
+                if (layoutManager.getLayoutCount() > 1) showTextLayout(layoutManager.incrTextLayout(1))
             }
 
             KeyValue.Event.SWITCH_BACKWARD -> {
-                if (layoutManager.getLayoutCount() > 1) {
-                    keyboardView.setKeyboard(layoutManager.incrTextLayout(-1))
-                }
+                if (layoutManager.getLayoutCount() > 1) showTextLayout(layoutManager.incrTextLayout(-1))
             }
 
             KeyValue.Event.SWITCH_GREEKMATH -> {
@@ -486,26 +643,161 @@ class KeyboardReceiver(
                 set_shift_state(true, true)
             }
 
-            KeyValue.Event.SWITCH_VOICE_TYPING -> {
-                if (!VoiceImeSwitcher.switch_to_voice_ime(
-                        keyboard2,
-                        subtypeManager.inputMethodManager,
-                        Config.globalPrefs()
-                    )
-                ) {
-                    keyboard2.getConfig()?.shouldOfferVoiceTyping = false
-                }
-            }
+            // The mic key and its long press: the built-in voice input when it is ready, else a
+            // system voice IME, else the built-in path's Settings message (VoiceKeyRouting).
+            KeyValue.Event.SWITCH_VOICE_TYPING -> VoiceImeSwitcher.onVoiceTypingKey(
+                keyboard2, subtypeManager.inputMethodManager, Config.globalPrefs(), builtInVoice()
+            )
 
-            KeyValue.Event.SWITCH_VOICE_TYPING_CHOOSER -> {
-                VoiceImeSwitcher.choose_voice_ime(
-                    keyboard2,
-                    subtypeManager.inputMethodManager,
-                    Config.globalPrefs()
-                )
-            }
+            // On-device voice input (docs/specs/voice-input.md): start/stop listening.
+            KeyValue.Event.VOICE_INPUT -> keyboard2.onVoiceInputKey()
+
+            KeyValue.Event.SWITCH_VOICE_TYPING_CHOOSER -> VoiceImeSwitcher.onVoiceChooserKey(
+                keyboard2, subtypeManager.inputMethodManager, Config.globalPrefs(), builtInVoice()
+            )
 
             else -> {} // Unhandled events
+        }
+    }
+
+    /**
+     * Shows a letter layout: ABC back from a pane, the next or previous layout. Setting a layout
+     * resets the view, which drops every modifier, auto-capitalisation's Shift with it, so the
+     * service is asked to show it again (todo item 42). The number, symbol and Greek/Math panes
+     * are not letter layouts: the number pane has a Shift key of its own, and a Shift latched there
+     * would turn its arrow keys into selection.
+     */
+    private fun showTextLayout(layout: KeyboardData) {
+        keyboardView.setKeyboard(layout)
+        keyboard2.restoreAutoCapitalisation()
+    }
+
+    /**
+     * CleverKeys' own voice input for the voice keys: ready when switched on in Settings with a
+     * usable pack installed (read at the press; a directory scan of the installed packs).
+     */
+    private fun builtInVoice(): VoiceImeSwitcher.BuiltInVoice {
+        val prefs = Config.globalPrefs()
+        val ready = tribixbite.cleverkeys.stt.VoicePacks.isEnabled(prefs) &&
+            tribixbite.cleverkeys.stt.VoicePacks.manager(context).installedPacks().isNotEmpty()
+        return VoiceImeSwitcher.BuiltInVoice(
+            ready = ready,
+            label = context.getString(R.string.voice_chooser_builtin),
+            start = keyboard2::onVoiceInputKey,
+        )
+    }
+
+    /**
+     * #149: insert a tapped GIF.
+     *
+     * Delivery ladder (decided by the pure [GifInsertPolicy] so the matrix is unit-tested):
+     *  1. COMMIT_MEDIA — the locally-shipped animated WebP via InputConnection.commitContent
+     *     (API 25+, editor accepts image/webp). Works for EVERY pack, old and new, and is
+     *     the only path that inserts the actual GIF; the pack ships the media offline and
+     *     the app has no INTERNET permission.
+     *  2. COMMIT_URL_TEXT — the case-preserved Giphy URL as text. Only available when the
+     *     pack carries a marked ID ([Gif.getGiphyId]); legacy packs return null there,
+     *     because their reconstructed URLs were dead 404s (case-smashed/compound tokens —
+     *     the original #149 defect).
+     *  3. COPY_MEDIA_TO_CLIPBOARD / COPY_URL_TO_CLIPBOARD — clipboard fallbacks when no
+     *     InputConnection (or no URL) is available.
+     *
+     * Internal (not private) so the mock tier can drive it directly
+     * (KeyboardReceiverPaneHostTest) — the grid-manager wiring needs a real RecyclerView.
+     */
+    internal fun insertGif(gif: Gif) {
+        val ic = keyboard2.currentInputConnection
+        val url = gif.getGiphyUrl()
+        val fullFile = java.io.File(context.filesDir, gif.getFullPath())
+        val hasLocalMedia = fullFile.exists() && fullFile.length() > 0
+        val editorMimes: Array<String> = try {
+            keyboard2.currentInputEditorInfo?.let {
+                androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(it)
+            } ?: emptyArray()
+        } catch (e: Exception) {
+            emptyArray()
+        }
+        val editorAcceptsWebp =
+            GifInsertPolicy.editorAcceptsMime(editorMimes, GifInsertPolicy.MIME_WEBP)
+
+        val action = GifInsertPolicy.decide(
+            Build.VERSION.SDK_INT, ic != null, hasLocalMedia, editorAcceptsWebp, url != null
+        )
+        android.util.Log.d(
+            "GifPanel",
+            "onGifSelected: action=$action media=$hasLocalMedia editorWebp=$editorAcceptsWebp url=${url != null}"
+        )
+        when (action) {
+            GifInsertPolicy.Action.COMMIT_MEDIA -> {
+                if (!commitGifMedia(fullFile, gif, ic!!)) {
+                    // Editor advertised support but refused at runtime — same ladder minus media.
+                    when (GifInsertPolicy.afterFailedMediaCommit(true, url != null)) {
+                        GifInsertPolicy.Action.COMMIT_URL_TEXT -> ic.commitText(url, 1)
+                        else -> copyGifMediaToClipboard(fullFile, gif)
+                    }
+                }
+            }
+            GifInsertPolicy.Action.COMMIT_URL_TEXT -> ic!!.commitText(url, 1)
+            GifInsertPolicy.Action.COPY_MEDIA_TO_CLIPBOARD -> copyGifMediaToClipboard(fullFile, gif)
+            GifInsertPolicy.Action.COPY_URL_TO_CLIPBOARD -> {
+                val clip = android.content.ClipData.newPlainText("GIF URL", url)
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(clip)
+                keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_url_copied))
+            }
+            GifInsertPolicy.Action.NONE ->
+                // Legacy pack without full media in a URL-less world: nothing honest to
+                // insert (the old behavior committed a dead link). Toasts are IME-suppressed
+                // on Android 13+; the suggestion bar is the feedback surface (#156 pattern).
+                keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_media_unavailable))
+        }
+    }
+
+    /**
+     * Commit the local animated WebP via commitContent — the same machinery as
+     * KeyEventHandler.paste_media_from_clipboard_pane, re-implemented here because that
+     * helper resolves paths through ClipboardMediaManager (clipboard_media/), not the
+     * GIF store. Returns false when the editor refuses.
+     */
+    private fun commitGifMedia(file: java.io.File, gif: Gif, ic: InputConnection): Boolean {
+        return try {
+            val editorInfo = keyboard2.currentInputEditorInfo ?: return false
+            val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            )
+            val description = android.content.ClipDescription(
+                gif.getDisplayName(), arrayOf(GifInsertPolicy.MIME_WEBP)
+            )
+            val inputContentInfo = androidx.core.view.inputmethod.InputContentInfoCompat(
+                contentUri, description, null
+            )
+            val flags = androidx.core.view.inputmethod.InputConnectionCompat
+                .INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+            val committed = androidx.core.view.inputmethod.InputConnectionCompat.commitContent(
+                ic, editorInfo, inputContentInfo, flags, null
+            )
+            android.util.Log.d("GifPanel", "commitContent result=$committed")
+            committed
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "GIF commitContent failed: ${e.message}")
+            false
+        }
+    }
+
+    /** Put the local GIF media on the system clipboard (same shape as long-press "Copy GIF"). */
+    private fun copyGifMediaToClipboard(file: java.io.File, gif: Gif) {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            )
+            val clip = android.content.ClipData.newUri(
+                context.contentResolver, gif.getDisplayName(), uri
+            )
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(clip)
+            keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_gif_copied))
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Copy GIF failed: ${e.message}")
         }
     }
 
@@ -572,18 +864,19 @@ class KeyboardReceiver(
         // "Copy URL" — copies the Giphy animated GIF URL
         val url = gif.getGiphyUrl()
         if (url != null) {
-            addAction("Copy URL") {
+            addAction(context.getString(R.string.gif_action_copy_url)) {
                 val clip = android.content.ClipData.newPlainText("GIF URL", url)
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(clip)
-                Toast.makeText(context, "URL copied", Toast.LENGTH_SHORT).show()
+                // E-10: suggestion-bar feedback — Toasts are IME-suppressed on Android 13+ (#156)
+                keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_url_copied))
             }
         }
 
         // "Copy GIF" — only shown when full animated file exists on device
         val fullGifFile = java.io.File(context.filesDir, gif.getFullPath())
         if (fullGifFile.exists()) {
-            addAction("Copy GIF") {
+            addAction(context.getString(R.string.gif_action_copy_gif)) {
                 try {
                     val uri = androidx.core.content.FileProvider.getUriForFile(
                         context,
@@ -597,7 +890,8 @@ class KeyboardReceiver(
                     )
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(clip)
-                    Toast.makeText(context, "GIF copied", Toast.LENGTH_SHORT).show()
+                    // E-10: suggestion-bar feedback — Toasts are IME-suppressed on Android 13+ (#156)
+                    keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_gif_copied))
                 } catch (e: Exception) {
                     android.util.Log.w("KeyboardReceiver", "Copy GIF failed: ${e.message}")
                 }
@@ -607,11 +901,12 @@ class KeyboardReceiver(
         // "Copy keywords"
         val keywords = gif.getKeywords()
         if (keywords.isNotEmpty()) {
-            addAction("Copy keywords") {
+            addAction(context.getString(R.string.gif_action_copy_keywords)) {
                 val clip = android.content.ClipData.newPlainText("GIF keywords", keywords.joinToString(", "))
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(clip)
-                Toast.makeText(context, "Keywords copied", Toast.LENGTH_SHORT).show()
+                // E-10: suggestion-bar feedback — Toasts are IME-suppressed on Android 13+ (#156)
+                keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_keywords_copied))
             }
         }
 
@@ -656,6 +951,8 @@ class KeyboardReceiver(
     }
 
     // #156: private-copy feedback via the suggestion bar (Toasts are IME-suppressed on Android 13+).
+    override fun onExplicitEditStarted() { inputCoordinator.resetSwipeData(); keyboard2.cancelContinuousSwipe() }
+
     override fun showPrivateCopyFeedback(message: String) {
         keyboard2.showSuggestionBarMessage(message)
     }
@@ -665,6 +962,7 @@ class KeyboardReceiver(
     }
 
     override fun handle_text_typed(text: String) {
+        keyboard2.cancelContinuousSwipe()
         // Reset swipe tracking when regular typing occurs
         contextTracker.setWasLastInputSwipe(false)
         inputCoordinator.resetSwipeData()
@@ -673,6 +971,14 @@ class KeyboardReceiver(
 
     override fun handle_backspace() {
         keyboard2.handleBackspace()
+    }
+
+    override fun handle_non_text_input() {
+        keyboard2.handleNonTextInput()
+    }
+
+    override fun onEditorSubmit() {
+        keyboard2.onEditorSubmit()
     }
 
     override fun handle_delete_last_word() {
@@ -733,9 +1039,24 @@ class KeyboardReceiver(
         clipboardManager.selectAllInEdit()
     }
 
+    override fun undoClipboardEdit() {
+        clipboardManager.undoInEdit()
+    }
+
+    override fun redoClipboardEdit() {
+        clipboardManager.redoInEdit()
+    }
+
+    override fun copyFromClipboardEdit() {
+        clipboardManager.copyFromEdit()
+    }
+
     override fun dispatchKeyToClipboardEdit(keyCode: Int) {
         clipboardManager.dispatchKeyToEdit(keyCode)
     }
+
+    override fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean =
+        clipboardManager.navigateInEdit(command)
 
     // #41 v5: Emoji search routes typing to visible EditText (IME can't type into own views)
     override fun isEmojiPaneOpen(): Boolean {
@@ -777,6 +1098,38 @@ class KeyboardReceiver(
         }
     }
 
+    // Swipe typing into inline fields: each field's state / range replacement, read from and
+    // written to the SAME views the tap-typing routes above use (setText + setSelection).
+    override fun inlineFieldState(field: InlineField): InlineFieldState? = when (field) {
+        InlineField.CLIPBOARD_TAG, InlineField.CLIPBOARD_EDIT, InlineField.CLIPBOARD_SEARCH ->
+            clipboardManager.inlineFieldState(field)
+        InlineField.EMOJI_SEARCH -> emojiSearchManager?.takeIf { it.isEmojiPaneOpen() }?.searchFieldState()
+        InlineField.GIF_SEARCH -> gifSearchInput?.takeIf { gifSearchActive }?.let {
+            InlineFieldState.appendOnly(it.text?.toString() ?: "", System.identityHashCode(it).toLong())
+        }
+    }
+
+    override fun replaceInInlineField(field: InlineField, start: Int, end: Int, text: String): Boolean =
+        when (field) {
+            InlineField.CLIPBOARD_TAG, InlineField.CLIPBOARD_EDIT, InlineField.CLIPBOARD_SEARCH ->
+                clipboardManager.replaceInInlineField(field, start, end, text)
+            InlineField.EMOJI_SEARCH ->
+                emojiSearchManager?.takeIf { it.isEmojiPaneOpen() }?.replaceSearchText(start, end, text) ?: false
+            InlineField.GIF_SEARCH -> {
+                val input = gifSearchInput?.takeIf { gifSearchActive }
+                val newText = input?.let {
+                    InlineFieldState.appendOnlyReplace(it.text?.toString() ?: "", start, end, text)
+                }
+                if (input != null && newText != null) {
+                    input.setText(newText)
+                    input.setSelection(newText.length)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
     // #110: Backspace undo swipe — expose swipe state to KeyEventHandler
     override fun wasLastInputSwipe(): Boolean = contextTracker.wasLastInputSwipe()
     override fun getLastAutoInsertedWord(): String? = contextTracker.getLastAutoInsertedWord()
@@ -792,5 +1145,84 @@ class KeyboardReceiver(
         contextTracker.clearAutocorrectTracking()
         contextTracker.clearLastAutoInsertedWord()
         inputCoordinator.resetSwipeData()
+    }
+
+    companion object {
+        private const val TAG = "KeyboardReceiver"
+
+        /**
+         * Seam for the pane-sizing LayoutParams the three openers assign. Constructed here
+         * rather than inline so the mock tier can intercept it (android.jar stub
+         * constructors throw "Stub!"); behavior is identical to the previous inline
+         * FrameLayout.LayoutParams(MATCH_PARENT, height).
+         */
+        @JvmStatic
+        internal fun paneLayoutParams(height: Int): android.widget.FrameLayout.LayoutParams =
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                height
+            )
+    }
+}
+
+/**
+ * The view-painting half of [KeyboardReceiver.applyRuntimeThemeToPane] (audit H-3), split out so
+ * an instrumented test can paint a really inflated pane with known colours. The receiver resolves
+ * the runtime theme; this only writes colours onto views. A colour of 0 means "the theme does
+ * not define it" and leaves the XML base colour in place.
+ */
+internal object PaneRuntimeTheme {
+
+    /** The four runtime-theme colours a content pane uses. */
+    data class Colors(val background: Int, val key: Int, val label: Int, val subLabel: Int)
+
+    @JvmStatic
+    fun paint(
+        pane: ViewGroup,
+        colors: Colors,
+        searchBarId: Int,
+        groupBarId: Int,
+        searchInputId: Int,
+        gridId: Int,
+        noResultsId: Int,
+        labelViewIds: IntArray,
+        paginationBarId: Int? = null,
+        subLabelViewIds: IntArray = intArrayOf(),
+    ) {
+        val bg = colors.background
+        val key = colors.key
+        val label = colors.label
+        val sub = colors.subLabel
+
+        if (bg != 0) {
+            pane.setBackgroundColor(bg)
+            pane.findViewById<View?>(gridId)?.setBackgroundColor(bg)
+            pane.findViewById<View?>(noResultsId)?.setBackgroundColor(bg)
+        }
+        if (key != 0) {
+            pane.findViewById<View?>(searchBarId)?.setBackgroundColor(key)
+            pane.findViewById<View?>(groupBarId)?.setBackgroundColor(key)
+            paginationBarId?.let { pane.findViewById<View?>(it)?.setBackgroundColor(key) }
+        }
+        if (label != 0) {
+            for (id in labelViewIds) {
+                when (val v = pane.findViewById<View?>(id)) {
+                    is ImageButton -> v.setColorFilter(label, android.graphics.PorterDuff.Mode.SRC_IN)
+                    is TextView -> v.setTextColor(label)
+                    else -> {}
+                }
+            }
+            (pane.findViewById<View?>(searchInputId) as? TextView)?.setTextColor(label)
+            // The emoji grid's cells (text faces like `:)` show this colour) take it too, now
+            // and when they are created later; the GIF grid has no text cells.
+            (pane.findViewById<View?>(gridId) as? EmojiGridView)?.setCellTextColor(label)
+        }
+        if (sub != 0) {
+            (pane.findViewById<View?>(searchInputId) as? TextView)?.setHintTextColor(sub)
+            (pane.findViewById<View?>(noResultsId) as? TextView)?.setTextColor(sub)
+            for (id in subLabelViewIds) {
+                (pane.findViewById<View?>(id) as? TextView)?.setTextColor(sub)
+            }
+        }
     }
 }

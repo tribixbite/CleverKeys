@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import tribixbite.cleverkeys.backup.BackupSourceInfo
 import tribixbite.cleverkeys.backup.ShortSwipeImporter
 import tribixbite.cleverkeys.backup.crypto.BackupCrypto
 import tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore
@@ -55,7 +56,7 @@ class BackupRestoreManagerEncryptionTest {
           "metadata": { "app_version": "1.5.0", "screen_width": 1080, "screen_height": 2400, "screen_density": 3.0 },
           "preferences": {
             "swipe_typing_enabled": true,
-            "neural_beam_width": 8,
+            "ctc_beam_width": 120,
             "theme": "dark_material"
           }
         }
@@ -146,7 +147,23 @@ class BackupRestoreManagerEncryptionTest {
         every { uri.scheme } returns "content"
         every { uri.lastPathSegment } returns "out.dat"
         every { contentResolver.openOutputStream(uri) } returns sink
+        every { contentResolver.openOutputStream(uri, any()) } returns sink
         return uri
+    }
+
+    /**
+     * A provider document as Android 10+ external storage behaves: mode "w" writes from offset 0
+     * WITHOUT truncating, so a shorter rewrite keeps the old file's tail; "wt" truncates.
+     */
+    private class ProviderDocument(var bytes: ByteArray) {
+        fun open(mode: String): java.io.OutputStream = object : ByteArrayOutputStream() {
+            override fun close() {
+                super.close()
+                val written = toByteArray()
+                bytes = if ("t" in mode) written
+                else written + bytes.copyOfRange(minOf(written.size, bytes.size), bytes.size)
+            }
+        }
     }
 
     private fun encryptSettings(json: String): ByteArray =
@@ -171,11 +188,28 @@ class BackupRestoreManagerEncryptionTest {
 
         // SettingsImportPlan is a data class — structural equality proves the pure
         // preview engine sees exactly the same input for encrypted vs plaintext.
+        //
+        // ARC-036: `source` is the deliberate exception — it describes the CONTAINER, not the
+        // payload, so it must differ. Normalizing it here keeps this test's original claim
+        // (identical payload-derived plan) exact rather than weakening it to a field subset.
         assertEquals(
             "Encrypted import must build the identical SettingsImportPlan as plaintext",
-            plainPlan, encPlan,
+            plainPlan, encPlan.copy(source = plainPlan.source),
         )
         assertTrue("plan should carry changes", encPlan.changes.isNotEmpty() || encPlan.parseSkippedKeys.isNotEmpty())
+
+        // ARC-036: the header timestamp reaches the preview model instead of being discarded.
+        // This is what the backup-encryption design's replay-risk acceptance (§7 residual #2)
+        // leaned on — a replayed old backup must be visibly stale before the user taps Apply.
+        assertEquals(
+            "a plaintext source carries no export timestamp",
+            BackupSourceInfo.PLAINTEXT, plainPlan.source,
+        )
+        assertTrue("an encrypted source is flagged as encrypted", encPlan.source.encrypted)
+        assertEquals(
+            "the CKENC1 header's AAD-covered export timestamp is preserved verbatim",
+            java.lang.Long.valueOf(1_700_000_000_000L), encPlan.source.exportTimestampMs,
+        )
     }
 
     // ── headless mandatory-encryption import gate (TOCTOU fix, 2026-07-18) ─────────
@@ -444,5 +478,89 @@ class BackupRestoreManagerEncryptionTest {
         } catch (e: javax.crypto.AEADBadTagException) {
             // expected
         }
+    }
+    // ── review 2026-11-14: a set-but-unreadable password, null streams, truncation ──
+
+    @Test
+    fun uiDefaultExport_storedPasswordUnreadable_failsClosedInsteadOfWritingPlaintext() {
+        // The Keystore key is gone (Keystore reset, or the prefs restored onto another device):
+        // a password is SET, but getPassphrase() cannot unwrap it. The export used to take the
+        // "no password configured" branch and write plaintext for a user who asked for encryption.
+        every { passphraseStore.hasPassphrase() } returns true
+        every { passphraseStore.getPassphrase() } returns null
+        val mgr = newManager()
+        mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_DEFAULT
+        val sink = ByteArrayOutputStream()
+
+        try {
+            mgr.exportConfig(uriForOutput(sink), prefs)
+            fail("an unreadable stored password must fail the export")
+        } catch (e: Exception) {
+            assertEquals(IoFailureReason.BACKUP_PASSWORD_UNREADABLE, IoFailureClassifier.classify(e))
+        }
+        assertEquals("nothing may be written", 0, sink.size())
+    }
+
+    @Test
+    fun export_providerReturnsNoStream_isAFailureNotASuccess() {
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.scheme } returns "content"
+        every { contentResolver.openOutputStream(uri) } returns null
+        every { contentResolver.openOutputStream(uri, any()) } returns null
+        val mgr = newManager()
+        mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_PLAINTEXT_OPTOUT
+
+        try {
+            mgr.exportConfig(uri, prefs)
+            fail("an export whose destination never opened must not report success")
+        } catch (e: Exception) {
+            assertEquals(IoFailureReason.FILE_NOT_FOUND, IoFailureClassifier.classify(e))
+        }
+    }
+
+    @Test
+    fun export_overALongerExistingDocument_leavesNoStaleTail() {
+        val stale = ByteArray(64 * 1024) { 'x'.code.toByte() }
+        val doc = ProviderDocument(stale)
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.scheme } returns "content"
+        every { contentResolver.openOutputStream(uri) } answers { doc.open("w") }
+        every { contentResolver.openOutputStream(uri, any()) } answers { doc.open(secondArg()) }
+        val mgr = newManager()
+        mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_PLAINTEXT_OPTOUT
+
+        mgr.exportConfig(uri, prefs)
+
+        val text = String(doc.bytes, Charsets.UTF_8)
+        assertTrue("the export is shorter than the stale file", text.length < stale.size)
+        // The whole document must be the new JSON: a kept tail makes it unparseable.
+        org.json.JSONObject(text)
+    }
+
+    /**
+     * Review 2026-11-14 (low): a settings export copied every stored preference, so the
+     * personal dictionary (`custom_words_<lang>`), disabled words and swipe priorities went into
+     * a file people share as "my settings". Settings import already drops those keys (they belong
+     * to the dictionary import, and a full backup carries them in its own dictionaries file).
+     */
+    @Test
+    fun settingsExport_leavesOutThePersonalDictionaryKeys() {
+        every { prefs.all } returns mapOf(
+            "custom_words_en" to """{"zorblax":120}""",
+            "disabled_words_en" to setOf("secretname"),
+            "swipe_priority_en" to """{"zorblax":"HIGH"}""",
+            "keyboard_height" to 35,
+        )
+        val sink = ByteArrayOutputStream()
+        val mgr = newManager()
+        mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_PLAINTEXT_OPTOUT
+
+        mgr.exportConfig(uriForOutput(sink), prefs)
+
+        val preferences = org.json.JSONObject(String(sink.toByteArray(), Charsets.UTF_8)).getJSONObject("preferences")
+        for (key in listOf("custom_words_en", "disabled_words_en", "swipe_priority_en")) {
+            assertTrue("$key must not be in a settings export", !preferences.has(key))
+        }
+        assertEquals("ordinary settings are still exported", 35, preferences.getInt("keyboard_height"))
     }
 }

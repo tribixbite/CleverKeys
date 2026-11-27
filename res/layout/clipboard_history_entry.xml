@@ -6,6 +6,32 @@
     android:layout_width="fill_parent"
     android:layout_height="wrap_content">
 
+  <!-- Selection mode (2026-10-07): GONE outside selection mode. 48dp touch target; the
+       contentDescription (set per row) names the clipping, so TalkBack announces
+       "<clipping>, checkbox, checked/not checked". Tapping the row text toggles it too. -->
+  <CheckBox
+      android:id="@+id/clipboard_entry_select"
+      android:layout_width="48dp"
+      android:layout_height="48dp"
+      android:layout_gravity="center_vertical"
+      android:layout_marginStart="4dp"
+      android:buttonTint="?attr/colorLabel"
+      android:visibility="gone"/>
+
+  <!-- Reorder handle (2026-10-27): Pinned and To-dos rows in normal mode; GONE on History, in
+       selection and edit mode. Touch-and-drag on it moves the row (ClipboardHistoryView handles
+       the gesture over the icon plus 10dp on each side, full row height); dimmed while a search
+       or filter pauses reordering. TalkBack: the row text and this handle carry "Move up /
+       Move down / Move to top" custom actions. Not clickable: the list routes its touches. -->
+  <View
+      android:id="@+id/clipboard_entry_drag_handle"
+      android:contentDescription="@string/clipboard_reorder_handle_descr"
+      style="@style/clipboardEntryButton"
+      android:layout_gravity="center_vertical"
+      android:layout_marginStart="8dp"
+      android:background="@drawable/ic_drag_handle"
+      android:visibility="gone"/>
+
   <!-- Media thumbnail container: GONE for text entries, VISIBLE for media -->
   <FrameLayout
       android:id="@+id/clipboard_entry_thumbnail_container"
@@ -49,28 +75,110 @@
       android:visibility="gone"
       android:contentDescription="@string/clipboard_private_entry" />
 
+  <!-- Text column: the entry body, its inline editor, and (expanded only) the #156
+       provenance line. These three are mutually exclusive/stacked, so they share one
+       weighted column instead of competing for width as root-level siblings. -->
+  <LinearLayout
+      android:id="@+id/clipboard_entry_text_column"
+      android:orientation="vertical"
+      android:layout_width="fill_parent"
+      android:layout_height="wrap_content"
+      android:layout_weight="1">
+
   <!-- Normal text display (hidden during edit) -->
   <TextView
       android:id="@+id/clipboard_entry_text"
       style="@style/clipboardEntry"
+      android:layout_weight="0"
       android:maxLines="1"
       android:ellipsize="end"/>
 
-  <!-- Inline edit field: overlays TextView when editing. Uses inputType="none"
-       (TYPE_NULL) per IME best practice — prevents framework from calling restartInput()
-       on setText(), which breaks key routing after newline insertion.
-       Cursor tracking is handled by editingCursorPosition in ClipboardHistoryView.
-       Multiline display is controlled by minLines/maxLines, not inputType. -->
+  <!-- #156 provenance line — VISIBLE only when the row is expanded AND the entry carries a
+       source_package. Design §8: "entry expanded/detail view adds the provenance line".
+       Attribution for privately-copied entries; absent for pre-V5 rows and ordinary captures. -->
+  <TextView
+      android:id="@+id/clipboard_entry_provenance"
+      android:layout_width="fill_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="14dp"
+      android:layout_marginEnd="14dp"
+      android:layout_marginBottom="12dp"
+      android:textSize="12sp"
+      android:textColor="?attr/colorSubLabel"
+      android:maxLines="2"
+      android:ellipsize="end"
+      android:visibility="gone"/>
+
+  <!-- Inline edit field: overlays TextView when editing. The IME owns this field and writes
+       it with setText()/setSelection() (ClipboardHistoryView); the platform never serves it as
+       an input target, so setText() never triggers restartInput().
+       inputType: "none" is the attribute's UNSET value — an EditText then stays
+       TYPE_CLASS_TEXT with suggestions, which ran the spell checker, and tapping an underlined
+       word opened its SuggestionsPopupWindow. That popup is focusable: it took window focus
+       from the app, the app hid the keyboard and the edit was lost (Saga 2026-10-25, long
+       to-do entries). textNoSuggestions turns the spell checker off; textMultiLine keeps the
+       field multi-line (minLines/maxLines size it). ClipboardHistoryView focuses the field and
+       turns showSoftInputOnFocus off (no public XML attribute): the keyboard is the input
+       method, so focusing the field must not ask the platform to show one.
+       Cursor tracking is handled by editingCursorPosition in ClipboardHistoryView. -->
+  <!-- Paged editing (todo 22, 2026-10-26): VISIBLE only while editing an entry too long to edit
+       whole (ClipboardEditPages). The field below then holds one page; prev / next move
+       between pages (long-press: first / last page) and keep unsaved edits. The label is a
+       polite live region, so TalkBack reads the new page number after a move. -->
+  <LinearLayout
+      android:id="@+id/clipboard_entry_edit_pager"
+      android:orientation="horizontal"
+      android:layout_width="fill_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="8dp"
+      android:layout_marginTop="4dp"
+      android:gravity="center_vertical"
+      android:visibility="gone">
+
+    <View
+        android:id="@+id/clipboard_entry_edit_page_prev"
+        android:contentDescription="@string/clipboard_edit_page_previous"
+        style="@style/clipboardEntryButton"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:rotation="90"
+        android:background="@drawable/ic_expand_more"/>
+
+    <TextView
+        android:id="@+id/clipboard_entry_edit_page_label"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:textSize="13sp"
+        android:textColor="?attr/colorSubLabel"
+        android:accessibilityLiveRegion="polite"/>
+
+    <View
+        android:id="@+id/clipboard_entry_edit_page_next"
+        android:contentDescription="@string/clipboard_edit_page_next"
+        style="@style/clipboardEntryButton"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:rotation="-90"
+        android:background="@drawable/ic_expand_more"/>
+
+  </LinearLayout>
+
   <!-- Inline overlay editor for the clipboard entry's own text. Not autofillable
        (edits arbitrary clipboard content) → importantForAutofill="no". LabelFor is
        suppressed: this field overlays the visible clipboard_entry_text above it, which
        is the accessible label; a hint/contentDescription would add a hardcoded string or
-       shadow the edited value for TalkBack. -->
-  <EditText
+       shadow the edited value for TalkBack.
+       ClipboardEditField (2026-11-26): an EditText whose tap at the end of a line that wraps
+       inside a word goes after that line's last character, and which reports caret moves so a
+       row re-bind keeps the caret where the user put it. -->
+  <tribixbite.cleverkeys.clipboard.ClipboardEditField
       android:id="@+id/clipboard_entry_edit_field"
       style="@style/clipboardEntry"
+      android:layout_weight="0"
       android:visibility="gone"
-      android:inputType="none"
+      android:inputType="textMultiLine|textNoSuggestions"
       android:importantForAutofill="no"
       android:minLines="2"
       android:maxLines="50"
@@ -81,6 +189,22 @@
       android:textColor="#FFFFFFFF"
       android:textColorHint="#99FFFFFF"
       tools:ignore="LabelFor"/>
+
+  <!-- D-7: inline save_edit failure (duplicate/invalid/db error). Toasts render behind the
+       IME window (ime-visual-feedback.md), so edit-save errors surface here and the edit
+       session stays open instead of silently discarding the user's changes. -->
+  <TextView
+      android:id="@+id/clipboard_entry_edit_error"
+      android:layout_width="fill_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="14dp"
+      android:layout_marginEnd="14dp"
+      android:layout_marginBottom="4dp"
+      android:textSize="12sp"
+      android:textColor="#FFEF5350"
+      android:visibility="gone"/>
+
+  </LinearLayout>
 
   <!-- ─── Button column: stacked vertically on the right side ─── -->
   <LinearLayout
@@ -102,6 +226,7 @@
 
       <View
           android:id="@+id/clipboard_entry_expand"
+          android:contentDescription="@string/clipboard_entry_expand_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_expand_more"
           android:visibility="gone"
@@ -109,6 +234,7 @@
 
       <View
           android:id="@+id/clipboard_entry_edit"
+          android:contentDescription="@string/clipboard_entry_edit_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_clipboard_edit"
           android:visibility="gone"
@@ -116,6 +242,7 @@
 
       <View
           android:id="@+id/clipboard_entry_paste"
+          android:contentDescription="@string/key_descr_paste"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_clipboard_paste"/>
 
@@ -133,12 +260,14 @@
       <!-- Pin / Save to pinned (history tab) -->
       <View
           android:id="@+id/clipboard_entry_addpin"
+          android:contentDescription="@string/clipboard_entry_pin_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_clipboard_save"/>
 
       <!-- Unpin (pinned tab only) -->
       <View
           android:id="@+id/clipboard_entry_unpin"
+          android:contentDescription="@string/clipboard_entry_unpin_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_unpin"
           android:visibility="gone"/>
@@ -146,12 +275,14 @@
       <!-- Add to Todo (history + pinned tabs) -->
       <View
           android:id="@+id/clipboard_entry_addtodo"
+          android:contentDescription="@string/clipboard_entry_todo_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_clipboard_todo"/>
 
       <!-- Done/check button — marks todo as completed (todos tab only) -->
       <View
           android:id="@+id/clipboard_entry_done"
+          android:contentDescription="@string/clipboard_entry_done_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_clipboard_save_edit"
           android:visibility="gone"/>
@@ -159,6 +290,7 @@
       <!-- Status cycle (todos tab only) -->
       <View
           android:id="@+id/clipboard_entry_status"
+          android:contentDescription="@string/clipboard_entry_status_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_status_cycle"
           android:visibility="gone"/>
@@ -166,6 +298,7 @@
       <!-- Tags (pinned + todos tabs) -->
       <View
           android:id="@+id/clipboard_entry_tags"
+          android:contentDescription="@string/clipboard_entry_tags_descr"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_tag"
           android:visibility="gone"/>
@@ -182,12 +315,14 @@
 
       <View
           android:id="@+id/clipboard_entry_save"
+          android:contentDescription="@string/common_save"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_clipboard_save_edit"
           android:layout_marginEnd="4dp"/>
 
       <View
           android:id="@+id/clipboard_entry_cancel"
+          android:contentDescription="@string/common_cancel"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_clipboard_cancel"/>
 
@@ -204,6 +339,7 @@
 
       <View
           android:id="@+id/clipboard_entry_delete"
+          android:contentDescription="@string/common_delete"
           style="@style/clipboardEntryButton"
           android:background="@drawable/ic_delete"/>
 

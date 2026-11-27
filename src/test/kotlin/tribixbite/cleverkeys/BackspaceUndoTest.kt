@@ -198,31 +198,31 @@ class BackspaceUndoTest {
 
     @Test
     fun `KeyEventReceiverBridge delegates getLastAutoInsertedWord`() {
-        val source = readSource("KeyEventReceiverBridge.kt")
+        val source = readSource("wiring/KeyEventReceiverBridge.kt")
         assertThat(source).contains("override fun getLastAutoInsertedWord()")
     }
 
     @Test
     fun `KeyEventReceiverBridge delegates wasLastInputSwipe`() {
-        val source = readSource("KeyEventReceiverBridge.kt")
+        val source = readSource("wiring/KeyEventReceiverBridge.kt")
         assertThat(source).contains("override fun wasLastInputSwipe()")
     }
 
     @Test
     fun `KeyEventReceiverBridge delegates clearSwipeUndoState`() {
-        val source = readSource("KeyEventReceiverBridge.kt")
+        val source = readSource("wiring/KeyEventReceiverBridge.kt")
         assertThat(source).contains("override fun clearSwipeUndoState()")
     }
 
     @Test
     fun `KeyEventReceiverBridge delegates getLastAutocorrectOriginalWord`() {
-        val source = readSource("KeyEventReceiverBridge.kt")
+        val source = readSource("wiring/KeyEventReceiverBridge.kt")
         assertThat(source).contains("override fun getLastAutocorrectOriginalWord()")
     }
 
     @Test
     fun `KeyEventReceiverBridge delegates clearAutocorrectUndoState`() {
-        val source = readSource("KeyEventReceiverBridge.kt")
+        val source = readSource("wiring/KeyEventReceiverBridge.kt")
         assertThat(source).contains("override fun clearAutocorrectUndoState()")
     }
 
@@ -296,9 +296,16 @@ class BackspaceUndoTest {
     fun `SuggestionHandler pipeline has contraction and exact_add support`() {
         // The single pipeline (typing + cursor-sync since step 5) must carry paired/non-paired
         // contraction injection and the exact_add wire (via the shared typed model).
+        //
+        // The non-paired lookup is asserted through `replaceModeContractionFor` rather than
+        // `getNonPairedMapping` directly: since 2026-08-20 every REPLACE lookup in this file
+        // routes through that helper so it cannot skip the user-dictionary guard, and
+        // `CoreImeHygieneDriftTest` pins that no direct call site reappears. The behaviour this
+        // test protects is unchanged — the pipeline still injects the REPLACE form for the exact
+        // typed partial — so only the name it travels under has moved.
         val source = readSource("SuggestionHandler.kt")
         assertThat(source).contains("getPairedContractions(partial)")
-        assertThat(source).contains("getNonPairedMapping(partial)")
+        assertThat(source).contains("replaceModeContractionFor(partial)")
         assertThat(source).contains("Suggestion.ExactAdd(")
         assertThat(source).contains("show_exact_typed_word")
     }
@@ -307,8 +314,19 @@ class BackspaceUndoTest {
     fun `pipeline has minimum prefix length for paired contractions`() {
         // Paired contraction injection for 1-2 char prefixes corrupts frequency
         // ranking (e.g., "t" → "t's" outranks "the"). The single pipeline must guard.
+        //
+        // 2026-08-29: the floor moved out of an inline `partial.length >= 3` into
+        // ContractionInjectionPolicy, which owns the whole rule — the floor PLUS its one
+        // documented exception (`id → i'd`, the only two-letter first-person base; UT-7).
+        // So this now pins two things: the pipeline delegates rather than hand-rolling, and the
+        // floor still exists in the policy. `ContractionInjectionPolicyTest` pins the behaviour.
         val sugHandler = readSource("SuggestionHandler.kt")
-        assertThat(sugHandler).contains("partial.length >= 3")
+        assertThat(sugHandler).contains("ContractionInjectionPolicy.injectableVariants(")
+        assertThat(sugHandler).doesNotContain("partial.length >= 3")
+
+        val policy = readSource("ContractionInjectionPolicy.kt")
+        assertThat(policy).contains("MIN_BASE_LENGTH = 3")
+        assertThat(policy).contains("partial.length >= MIN_BASE_LENGTH")
     }
 
     @Test

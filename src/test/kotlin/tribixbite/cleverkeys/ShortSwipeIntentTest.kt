@@ -12,7 +12,7 @@ import tribixbite.cleverkeys.customization.*
  * - IntentDefinition.PRESETS validation
  * - ActionType enum and serialization (if applicable)
  * - ShortSwipeMapping constants and helpers
- * - XmlAttributeMapper.toXmlValue for profile export
+ * - XmlAttributeMapper.layoutValue for Export XML and layout copies
  *
  * Note: CustomShortSwipeExecutor and KeyValueParser are NOT tested here
  * because they require Android Context (Intent, InputConnection, etc.)
@@ -54,6 +54,28 @@ class ShortSwipeIntentTest {
         assertThat(result.extras).isNotNull()
         assertThat(result.extras).containsEntry("key1", "value1")
         assertThat(result.extras).containsEntry("key2", "value2")
+    }
+
+    /**
+     * Review 2026-11-14 (low, "plausible"): a hand-edited or restored intent whose extras hold a
+     * number, boolean or nested object was thought to parse into non-String map values that crash
+     * the assign screen's `(k, v)` rendering. Pinned here instead: `extras` is declared
+     * `Map<String, String>` and String is final, so Gson reads every value with its String adapter —
+     * scalars become their text and a nested object fails the whole parse (null, the "invalid
+     * intent" row), so no non-String value can reach a consumer.
+     */
+    @Test
+    fun `parseFromGson never yields non-String extra values`() {
+        val scalars = IntentDefinition.parseFromGson(
+            """{"name":"x","extras":{"n":5,"b":true,"s":"t"}}"""
+        )
+        assertThat(scalars).isNotNull()
+        scalars!!.extras!!.values.forEach { assertThat(it).isInstanceOf(String::class.java) }
+        assertThat(scalars.extras).containsEntry("n", "5")
+        assertThat(scalars.extras).containsEntry("b", "true")
+
+        val nested = IntentDefinition.parseFromGson("""{"name":"x","extras":{"o":{"k":1}}}""")
+        assertThat(nested).isNull()
     }
 
     @Test
@@ -298,33 +320,35 @@ class ShortSwipeIntentTest {
     fun `ActionType enum has expected values`() {
         val types = ActionType.values()
 
-        // 5 since #141 added TIMESTAMP
-        assertThat(types).hasLength(5)
+        // TEMPLATE is appended after the five existing types for persisted compatibility.
+        assertThat(types).hasLength(6)
         assertThat(types).asList().contains(ActionType.TEXT)
         assertThat(types).asList().contains(ActionType.COMMAND)
         assertThat(types).asList().contains(ActionType.KEY_EVENT)
         assertThat(types).asList().contains(ActionType.INTENT)
         assertThat(types).asList().contains(ActionType.TIMESTAMP)
+        assertThat(types).asList().contains(ActionType.TEMPLATE)
     }
 
     @Test
     fun `ActionType displayName is set for all types`() {
+        // Labels are string resources since the 2026-09-29 i18n sweep; resolve the English text.
         for (type in ActionType.values()) {
-            assertThat(type.displayName).isNotEmpty()
+            assertThat(EnglishResourceText.string(type.displayNameRes)).isNotEmpty()
         }
     }
 
     @Test
     fun `ActionType description is set for all types`() {
         for (type in ActionType.values()) {
-            assertThat(type.description).isNotEmpty()
+            assertThat(EnglishResourceText.string(type.descriptionRes)).isNotEmpty()
         }
     }
 
     @Test
     fun `ActionType INTENT has correct display info`() {
-        assertThat(ActionType.INTENT.displayName).isEqualTo("Send Intent")
-        assertThat(ActionType.INTENT.description).contains("Android Intent")
+        assertThat(EnglishResourceText.string(ActionType.INTENT.displayNameRes)).isEqualTo("Send Intent")
+        assertThat(EnglishResourceText.string(ActionType.INTENT.descriptionRes)).contains("Android Intent")
     }
 
     // =========================================================================
@@ -501,9 +525,16 @@ class ShortSwipeIntentTest {
     // =========================================================================
     // E. XmlAttributeMapper Tests
     // =========================================================================
+    // 2026-10-30: these pinned the old Export XML output — a bare `'Hello'`, `keyevent:66`,
+    // `intent:'…'` and `COPY`. That output was wrong: the layout parser reads an action only
+    // after a `label:` prefix, so each of those imported as a key TYPING its source (`'Hello'`
+    // with its quotes, "66" under the label "keyevent", the intent JSON) and `COPY` is not a
+    // layout key name at all (getKeyByName's unknown-name fallback types "COPY"). The expected
+    // values below are what `layoutValue` — the one serializer for Export XML and layout copies —
+    // writes; XmlActionRoundTripTest pins that each reads back as the same action.
 
     @Test
-    fun `toXmlValue for TEXT wraps in single quotes`() {
+    fun `layoutValue for TEXT is a labelled quoted string`() {
         val mapping = ShortSwipeMapping.textInput(
             keyCode = "a",
             direction = SwipeDirection.N,
@@ -511,28 +542,23 @@ class ShortSwipeIntentTest {
             text = "Hello"
         )
 
-        val xmlValue = XmlAttributeMapper.toXmlValue(mapping)
-
-        assertThat(xmlValue).isEqualTo("'Hello'")
+        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("HI:'Hello'")
     }
 
     @Test
-    fun `toXmlValue for TEXT escapes single quotes`() {
+    fun `layoutValue for TEXT escapes single quotes and backslashes`() {
         val mapping = ShortSwipeMapping.textInput(
             keyCode = "a",
             direction = SwipeDirection.N,
             displayText = "Q",
-            text = "It's great"
+            text = "It's C:\\x"
         )
 
-        val xmlValue = XmlAttributeMapper.toXmlValue(mapping)
-
-        assertThat(xmlValue).isEqualTo("'It\\'s great'")
-        assertThat(xmlValue).contains("\\'")
+        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("Q:'It\\'s C:\\\\x'")
     }
 
     @Test
-    fun `toXmlValue for COMMAND returns command name`() {
+    fun `layoutValue for a legacy COMMAND is its layout key name`() {
         val mapping = ShortSwipeMapping.command(
             keyCode = "c",
             direction = SwipeDirection.W,
@@ -540,14 +566,12 @@ class ShortSwipeIntentTest {
             command = AvailableCommand.COPY
         )
 
-        val xmlValue = XmlAttributeMapper.toXmlValue(mapping)
-
-        // KeyValue.getKeyByName("COPY") finds it, so the raw command name is used
-        assertThat(xmlValue).isEqualTo("COPY")
+        // "COPY" is not a layout key name; the custom swipe runs the `copy` editing key.
+        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("copy")
     }
 
     @Test
-    fun `toXmlValue for KEY_EVENT uses keyevent prefix`() {
+    fun `layoutValue for KEY_EVENT is a labelled keyevent`() {
         val mapping = ShortSwipeMapping.keyEvent(
             keyCode = "enter",
             direction = SwipeDirection.S,
@@ -555,13 +579,11 @@ class ShortSwipeIntentTest {
             keyEventCode = 66
         )
 
-        val xmlValue = XmlAttributeMapper.toXmlValue(mapping)
-
-        assertThat(xmlValue).isEqualTo("keyevent:66")
+        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("ENT:keyevent:66")
     }
 
     @Test
-    fun `toXmlValue for INTENT wraps JSON in quoted syntax`() {
+    fun `layoutValue for INTENT wraps JSON in labelled quoted syntax`() {
         val json = """{"name":"Test","action":"test.action"}"""
         val mapping = ShortSwipeMapping.intent(
             keyCode = "a",
@@ -570,15 +592,15 @@ class ShortSwipeIntentTest {
             intentJson = json
         )
 
-        val xmlValue = XmlAttributeMapper.toXmlValue(mapping)
+        val xmlValue = XmlAttributeMapper.layoutValue(mapping)!!
 
-        assertThat(xmlValue).startsWith("intent:'")
+        assertThat(xmlValue).startsWith("INT:intent:'")
         assertThat(xmlValue).endsWith("'")
         assertThat(xmlValue).contains("\"name\":\"Test\"")
     }
 
     @Test
-    fun `toXmlValue for INTENT escapes single quotes in JSON`() {
+    fun `layoutValue for INTENT escapes single quotes in JSON`() {
         val json = """{"name":"It's a test"}"""
         val mapping = ShortSwipeMapping.intent(
             keyCode = "a",
@@ -587,9 +609,8 @@ class ShortSwipeIntentTest {
             intentJson = json
         )
 
-        val xmlValue = XmlAttributeMapper.toXmlValue(mapping)
+        val xmlValue = XmlAttributeMapper.layoutValue(mapping)!!
 
-        assertThat(xmlValue).contains("\\'")
         // Should escape the single quote in "It's"
         assertThat(xmlValue).matches(".*It\\\\'s.*")
     }

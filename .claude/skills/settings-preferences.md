@@ -11,7 +11,7 @@ Use this skill when adding, modifying, or removing settings/preferences in the C
 | File | Purpose |
 |------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | All defaults, preference reading, setter methods |
-| `src/main/kotlin/tribixbite/cleverkeys/SettingsActivity.kt` | Compose-based settings UI (~4800 lines) |
+| `src/main/kotlin/tribixbite/cleverkeys/activities/SettingsActivity.kt` | Compose settings shell — state, SAF launchers, `setContent { SettingsScreen() }` (the screen body lives in `ui/settings/` + `ui/settings/sections/`) |
 | `src/main/kotlin/tribixbite/cleverkeys/ConfigurationManager.kt` | Manages Config instance, notifies listeners |
 
 ### Config.kt Structure (3 sections to modify)
@@ -41,57 +41,23 @@ class Config {                       // Line ~337
 }
 ```
 
-### SettingsActivity.kt Structure (4 sections to modify)
+### Current settings integration
 
-```kotlin
-class SettingsActivity : ComponentActivity() {
+`SettingsActivity` owns state and launchers. `ui/settings/SettingsPersistence.kt`
+initializes preference-backed state, handles preference changes, and persists updates. `SettingsScreen.kt` composes extension sections under `ui/settings/sections/`.
+Add a control to the matching section and follow an adjacent setting through all these
+files rather than relying on historical line numbers.
 
-    // 1. STATE VARIABLES (~line 163-356)
-    private var newFeatureEnabled by mutableStateOf(false)
-    private var newSectionExpanded by mutableStateOf(false)
-
-    // 2. COLLAPSE ALL (~line 399-411)
-    private fun collapseAllSections() {
-        newSectionExpanded = false  // Add here
-    }
-
-    // 3. SEARCHABLE SETTINGS (~line 525-570)
-    SearchableSetting("New Feature", listOf("keyword1"), "SectionName",
-        expandSection = { newSectionExpanded = true }, settingId = "new_feature")
-
-    // 4. PREFERENCE CHANGE LISTENER (~line 755-770)
-    "new_feature_enabled" -> {
-        newFeatureEnabled = prefs.getBoolean(key, Defaults.NEW_FEATURE)
-    }
-
-    // 5. UI SECTION (find insertion point among CollapsibleSettingsSection blocks)
-    CollapsibleSettingsSection(
-        title = "🎬 Section Title",
-        expanded = newSectionExpanded,
-        onExpandChange = { newSectionExpanded = it }
-    ) {
-        SettingsSwitch(
-            title = "Feature Name",
-            description = "What this does",
-            checked = newFeatureEnabled,
-            onCheckedChange = {
-                newFeatureEnabled = it
-                saveSetting("new_feature_enabled", it)
-            }
-        )
-    }
-
-    // 6. INIT FROM PREFS (~line 4600+)
-    newFeatureEnabled = prefs.getSafeBoolean("new_feature_enabled", Defaults.NEW_FEATURE)
-}
-```
+For a gesture-critical field, update immutable `prefs/ConfigSnapshot.kt` and snapshot
+fixtures as well as `Config.Defaults`, the live Config field, and `refresh()`. Capture
+preferences at pointer-down so a setting change does not alter an active gesture.
 
 ## Available Compose Components
 
 | Component | Use For |
 |-----------|---------|
 | `SettingsSwitch(title, description, checked, onCheckedChange)` | Boolean toggles |
-| `SettingsSlider(title, description, value, valueRange, steps, onValueChange, displayValue)` | Numeric sliders |
+| `SettingsSlider(title, description, value, valueRange, increment, onValueChange, displayValue, enabled = true)` | Numeric sliders. `increment` is the distance between two stops in the value's unit; the Compose step count is derived by `Config.sliderSteps(range, increment)` (Config.kt ~689; `e7c94474` fixed ~40 sliders that passed the interval count). A raw `Slider` must call `sliderSteps` itself |
 | `SettingsDropdown(title, description, options, selectedIndex, onSelectionChange)` | Selection lists |
 | `CollapsibleSettingsSection(title, expanded, onExpandChange) { content }` | Grouped sections |
 | `SettingsSection(title) { content }` | Non-collapsible sections |
@@ -105,7 +71,7 @@ safeGetBoolean(prefs, key, default)  // Parses string/int as boolean
 safeGetString(prefs, key, default)   // Converts any type to string
 ```
 
-## `saveSetting()` (SettingsActivity.kt line ~4767)
+## `saveSetting()` (ui/settings/SettingsPersistence.kt)
 
 Accepts `Any` — dispatches to `putBoolean/putInt/putFloat/putString/putLong` based on type.
 
@@ -134,13 +100,15 @@ if (featureEnabled) {
    as activity navigation or FAQ links.) See "Search Coverage" below.
 8. [ ] Add preference change handler (~line 755)
 9. [ ] Add UI in `SettingsScreen()` composable
-10. [ ] Init from prefs in `initSettingsFromPrefs()` (~line 4600)
+10. [ ] Init preference-backed state in SettingsPersistence.kt
+11. [ ] Update ConfigSnapshot and its fixtures when gesture-critical
+12. [ ] Classify backup validation/defaults and add all supported locale resources
 
-## Existing Sections (in order)
+## Existing Sections (in order, `ui/settings/SettingsScreen.kt` ~229–277, re-read 2026-10-23)
 
-Activities, Multi-Language, Privacy, Neural, Appearance, Swipe Trail,
-Input, Swipe Corrections, Gesture Tuning, Accessibility, **Clipboard**,
-Backup & Restore, Advanced, Info, Help & FAQ
+Test Keyboard, Activities, Swipe Typing, Appearance, Swipe Trail, Input Behavior,
+Auto-Correction, Gesture Tuning, Accessibility, **Clipboard**, GIF Panel, Backup & Restore,
+Multi-Language, Privacy, Advanced, Version actions, Help & FAQ
 
 ## Notable Config Chunks
 
@@ -165,7 +133,7 @@ never drift out of sync with the UI (it used to be a hand-maintained parallel li
 how the URL toggles and a whole Auto-Correction section silently fell out of search).
 
 - `scripts/generate_settings_search_index.py` (run by the `generateSettingsSearchIndex`
-  Gradle task, wired into `preBuild`) scans `SettingsActivity.kt` for every `SettingsSwitch`
+  Gradle task, wired into `preBuild`) scans the settings shell and section sources for every `SettingsSwitch`
   / `SettingsSlider` / `SettingsDropdown`, takes the control's **full title** (resolving
   `stringResource(...)` via `res/values/strings.xml`), derives keywords from the title words
   + a small synonym map, infers the enclosing collapsible section, and emits
@@ -190,7 +158,7 @@ any control title-word is uncovered — catching generator gaps.
 ## Autocorrect Knobs (v1.4.0 + KeyAdjacency)
 
 Calibrated thresholds — don't change without re-running `AutocorrectTest`
-(36 instrumented + 31 pure-JVM `KeyAdjacencyTest` cases):
+(57 instrumented cases) and `autocorrect/KeyAdjacencyTest` (34 pure-JVM cases; counts re-read 2026-10-23):
 
 | Key | Default | Range | Controls |
 |-----|---------|-------|----------|
@@ -201,10 +169,16 @@ Calibrated thresholds — don't change without re-running `AutocorrectTest`
 | `autocorrect_max_length_diff` | 2 | 0-5 | Allow ±N length candidates |
 | `autocorrect_confidence_min_frequency` | 100 | 0+ | Winner must clear this dict frequency |
 
-Selection has four hardcoded tiers in `WordPredictor.kt:~1900` —
-`SCORE_TIEBREAK_GAP=0.10f`, `ALIAS_SCORE_BONUS=0.15f`,
-`MIN_SAME_LENGTH_EXACT_RATIO=0.50f`, `LENGTH_DIFF_ED_BUDGET=0.5f`. See
-`docs/wiki/specs/typing/autocorrect-spec.md` for the calibration rationale.
+Ranking and every selection constant are settings since 2026-10-18: `autocorrect/AutocorrectTuning.kt`
+`Keys` is the single definition (key, default, range) used by `Config.refresh()` →
+`Config.autocorrect_tuning` (null on an Objenesis test Config = DEFAULT), `SettingsValidation`,
+`SettingsDefaults` and the "Ranking & Tuning" group. Adding a tuning key there classifies it
+everywhere; add its slider in `AutocorrectTuningSliders` + `AutoCorrectionSection` and its two
+strings in all 22 string files. A choice (StringKey) restricts its `values` to what the UI
+offers: `autocorrect_unfinished_word_mode` lists `UnfinishedWordMode.OFFERED` (`keep`, `off`),
+so the unoffered `complete` eval seam can be reached neither from a backup nor a hand-edited pref
+(round 7, eval doc §19.5). Default ranking is `channel` (edit cost + λ·rank); weights and
+evidence: `docs/wiki/specs/typing/autocorrect-spec.md` "Channel Ranking".
 
 ## Backup/Restore + Spec Site Integration
 
@@ -218,3 +192,132 @@ The companion spec at `docs/wiki/specs/settings/settings-system-
 architecture-spec.md` documents the full pipeline: Defaults singleton,
 Config constructor, ConfigurationManager listener, observer pattern,
 backup serialization format.
+
+## Extra-key additions
+
+Update `ExtraKeysPreference.EXTRA_KEYS`, title/description resources and
+`ExtraKeysPreference.categorizedKeys` together (the activity consumes this shared catalog partition). The screen renders only
+categorized keys: adding to the underlying list alone increases the count while
+hiding the row, even under an exact-name search. Protect new keys with a Compose
+search/visibility test and assert opt-in state without toggling user preferences.
+
+Use stable lazy-item keys for extra-key rows and category headers. Resolve each
+row’s title/description from its current key/resources; unkeyed `remember` showed
+Greek/Math for `clear_clipboard` after filtering on Seeker. Search must match the
+displayed title as well as the identifier and description. For UI tests, distinguish
+the search field from the identical key-name text and scroll the filtered row into
+view before asserting visibility; never toggle a real device’s preference to test defaults.
+
+Custom terminal packages: use `TerminalUtils.parseCustomPackages` for settings and
+backup validation. Store a canonical String, publish an immutable Config snapshot
+and pass it to each shared terminal-routing caller. Save/cancel/clear/rotation,
+exact-match removal, whole-list rejection and non-string backup types need tests.
+The Extra Keys catalog-completeness test guards against uncategorized entries.
+Extra Keys headers and rows use one keyed lazy list: fixed headers can consume the
+landscape viewport. Preserve the query with rememberSaveable; test row reachability
+and recreation through actual UI behavior, without requiring a specific header layout.
+
+## Continuous swipe (October 6 development)
+
+`continuous_swipe_enabled` is Boolean/default false. Keep Config refresh/snapshot,
+SettingsPersistence/UI, searchable title and typed SettingsDefaults backup/reset aligned.
+Its switch appears under enabled Swipe Typing. The gesture checks both live toggles and
+its captured Config snapshot before every result; turning swipe off suspends behavior.
+
+## Per-layout theme binding is NOT a preference (2026-10-15, `e237fa95`)
+
+The binding is the `theme` field of each `layouts` entry (and `<keyboard theme="…">` in a
+layout XML), resolved by `LayoutThemeBinding.resolve` at the END of every `Config.refresh()`
+(not in `set_current_layout`). A layout switch never writes the global `theme` pref;
+`ConfigurationManager` re-inflates only when the EFFECTIVE theme changes, and `onThemeChanged`
+rebuilds the suggestion strip while shown. Backup carries the binding inside the classified
+`layouts` blob (the import preview lists per-layout theme changes) — do not add a parallel pref
+or a `SettingsDefaults` entry for it. Deleting a DIY theme asks the keyboard to re-resolve; a
+theme missing on this device falls back to the global one. Spec: `docs/specs/layout-system.md`
+"Per-layout theme binding". Bar colours under a bound theme come from `SuggestionBarPalette`
+(every text role ≥ 3:1 on the bar, `9e2a9804`).
+
+## Per-layout key gaps / border are NOT preferences (2026-10-27)
+
+`key_horizontal_margin`, `key_vertical_margin`, `border_config`, `custom_border_radius` and
+`custom_border_line_width` stay the GLOBAL defaults. A layout overrides any of them through the
+`key_geometry` object of its `layouts` entry (per field: absent = XML `key_*` default,
+`"inherit"` = global, a value in the pref's own unit) — never by writing the prefs. Precedence:
+per-layout choice > layout XML > effective look > global. Backup carries it inside the
+classified `layouts` blob (import preview: `LayoutThemeBindingDiff.geometryChanges`); loading
+drops out-of-range values (`LayoutKeyGeometry.normalizeEntry`, ranges from `SettingsRanges`).
+Do not add prefs or `SettingsDefaults` entries for it. Spec: `docs/specs/layout-system.md`
+"Per-layout key geometry".
+
+## October 2026 additions (all verified at HEAD 2026-10-23)
+
+- **`SettingsRanges`** (`Config.kt` ~533): the one definition of every bounded range —
+  `KEYBOARD_HEIGHT` 20..60, `LONGPRESS_INTERVAL` 25..200, `CHARACTER_SIZE` 0.5..2.0,
+  `OPACITY_PERCENT` 0..100, `CLIPBOARD_PANE_HEIGHT_PERCENT` 10..50, the margin percents, …
+  The sliders, `Config.refresh()` and backup validation all read it, so an imported
+  out-of-range value cannot produce a state the UI cannot show (audit M1, 2026-10-20).
+- **Single key definitions**: `LanguagePrefs` (`pref_primary_language` etc.; `userLanguages`
+  delegates the primary+secondary rule to `LayoutLanguageBinding.resolve`) and
+  `MarginPrefKeys` (per side × orientation × screen). Do not restate the literals (audit L2/L6/L13).
+- **Foldables** (`a6f870d6`, spec `docs/specs/foldable-keyboard-height.md`): inner-screen
+  keys carry `KeyboardHeightPrefs.UNFOLDED_SUFFIX` and follow the outer value until set
+  (`KeyboardHeightPrefs.percent(prefs, landscape, unfolded)` is THE reader); two Appearance sliders.
+- **Gated controls and search** (`fb3695b8`): the generated search entries carry `gateIds`
+  (the switches that reveal a hidden control, innermost first); `expandAndScrollTo(settingId,
+  gateIds)` lands on the revealing switch when the target is hidden (56 gated controls).
+- New prefs: `clipboard_swipe_delete_enabled` (GH #175 part 2, default ON, `2787468d`),
+  `enter_always_newline` (GH #139, default OFF) and the Accessibility "Use System Vibration"
+  switch (GH #154; ON = `vibrate_custom` false), both `2a6c43fc`.
+- The settings file is read through `DirectBootAwarePreferences`; the custom-theme store is a
+  DIFFERENT prefs file (`custom_keyboard_themes`), see `theme-system.md`.
+
+## A preference that is SEEDED on first use (2026-11-25, `pref_german_swiss_spelling`)
+
+Swiss German spelling (`LanguagePrefs.GERMAN_SWISS_SPELLING`, switch in the Multi-Language section,
+shown only while German is selected) has a static default (off) AND a first value the device
+picks itself: `LanguagePrefs.seedGermanSwissSpelling` writes it once (`commit`), the first time
+German is served, on for a de-CH / de-LI system language. Consequences for such a key:
+
+- Readers that can run outside the keyboard (lexicon loaders, Settings) read the STORED value
+  (`LanguagePrefs.germanSwissSpelling`), not Config.
+- It changes what a lexicon HOLDS without changing the served language, so `ActiveLanguageSync`
+  has its own entry for it (`applySwissSpelling`), fed from `onConfigChanged`.
+- Backup: keep it in `SETTINGS_DEFAULTS` (type check, reset removes it) and list it in
+  `SEEDED_WHEN_ABSENT_KEYS`, so an imported value equal to the default is still written over an
+  absent key. Do not add it to `SettingsResetPolicy.seedValues`: a reset must leave it absent.
+- Its switch is gated on a language choice, not on another switch, so the generated search entry
+  has no `gateIds`; a search for it while German is not selected finds the section only.
+
+## Internal prefs added October 2026 (classify as INTERNAL, never exported)
+
+- `voice_input_enabled` and `voice_mic_permission_blocked` (2026-10-29, voice input): the switch is
+  this device's opt-in to the microphone, so a restore elsewhere must not turn it on (the
+  maintainer rule: no microphone request until the user turns voice input on). Keys live in
+  `stt.VoicePacks`; Settings → Voice input is `ui/settings/sections/VoiceInputSection.kt`
+  (section key `voice`), its SAF/permission plumbing `ui/settings/io/SettingsVoiceHandlers.kt`.
+
+- `legacy_custom_freq_offer_dismissed` (per language): the Custom-tab offer to raise
+  frequency-100 words was dismissed for the listed words; the offer returns only when a word at
+  100 outside that set appears (e.g. from a backup import). Policy: `LegacyCustomWordFrequency`.
+
+## Autocorrect constants that are not prefs
+
+- `DROPPED_DOUBLE_MARGIN_STEPS = 64` (DD-M, `WordPredictor`): DEV-tuned and TEST-gated on the
+  shipped `en_enhanced.bin` scale (`docs/eval/2026-10-11-dropped-double-margin.md` §5). Re-tune
+  only against the `.bin`, never the CTC JSON (see `dictionary-pipeline.md`).
+- `autocorrect_prefix_length` > 0 interacts with DD-M unmeasured (todo "Open now"): at prefix
+  length 1, `very`/`from` fail the prefix check, so `bery`/`grom` are not corrected.
+
+<!-- moved verbatim from CLAUDE.md on 2026-11-14 -->
+## Autocorrect tuning and long evals (2026-10-18)
+
+Every autocorrect weight lives in `autocorrect/AutocorrectTuning.kt` (`Keys` = key, default and
+range for prefs, validation, backup and UI); `Config.autocorrect_tuning` is null on an Objenesis
+test Config, which means DEFAULT. The sweep's gates pass about 200 candidates per input (length
+difference 2), so a weight grid needs a bound-based pre-filter (`ChannelRankingEval`). Run a
+multi-hour eval from a separate `git worktree`: another session's half-finished edits in the
+shared tree broke the eval's compile.
+
+<!-- moved verbatim from CLAUDE.md on 2026-11-14 -->
+### Settings search scroll targets (from CLAUDE.md § String resources and translations)
+- Settings search scroll targets are recorded by `onGloballyPositioned`, which also fires mid expand-animation with in-flight offsets. Scroll only once a position is registered AND unchanged across polls (`expandAndScrollTo`), and record positions relative to the scroll viewport (`contentYOf`), never raw `positionInRoot`.

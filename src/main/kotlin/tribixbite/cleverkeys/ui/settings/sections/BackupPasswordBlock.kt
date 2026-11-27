@@ -26,9 +26,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tribixbite.cleverkeys.BackupRestoreActivity
+import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.ui.settings.saveSetting
 
@@ -44,9 +46,11 @@ private const val WEAK_LEN = 12
  */
 @Composable
 internal fun SettingsActivity.BackupPasswordBlock() {
-    // `remember` on a mutableState so status re-reads after a Set/Remove without a
-    // full recomposition trigger from elsewhere. hasPassphrase is cheap (prefs read).
-    var hasPassphrase by remember { mutableStateOf(backupPassphraseStore.hasPassphrase()) }
+    // Whether a password is set lives on the Activity ([SettingsActivity.backupPasswordSet]) so the
+    // section's "Export unencrypted…" offer follows a Set/Remove here too. The protection label is
+    // this block's alone; it is re-read after each Set/Remove.
+    val hasPassphrase = backupPasswordSet
+    var protectionState by remember { mutableStateOf(backupPassphraseStore.protectionState()) }
     var showSetDialog by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf(false) }
     var isChange by remember { mutableStateOf(false) }
@@ -55,22 +59,21 @@ internal fun SettingsActivity.BackupPasswordBlock() {
     }
 
     Text(
-        text = "Backup Password",
+        text = stringResource(R.string.backup_password_title),
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(bottom = 4.dp),
     )
 
     if (hasPassphrase) {
         Text(
-            text = "Set ✓ — exports are encrypted 🔒",
+            text = stringResource(BackupRestoreActivity.protectionStateLabelRes(protectionState)),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 4.dp),
         )
     } else {
         Text(
-            text = "Not set. Required for automation (am start) export/import; " +
-                "encrypts all backups.",
+            text = stringResource(R.string.backup_password_not_set_desc),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(bottom = 4.dp),
@@ -85,14 +88,19 @@ internal fun SettingsActivity.BackupPasswordBlock() {
             onClick = { isChange = false; showSetDialog = true },
             modifier = Modifier.weight(1f),
         ) {
-            Text(if (hasPassphrase) "Change Password" else "Set Password")
+            Text(
+                stringResource(
+                    if (hasPassphrase) R.string.backup_password_change
+                    else R.string.backup_password_set
+                )
+            )
         }
         if (hasPassphrase) {
             OutlinedButton(
                 onClick = { showRemoveDialog = true },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Remove")
+                Text(stringResource(R.string.backup_password_remove))
             }
         }
     }
@@ -105,10 +113,9 @@ internal fun SettingsActivity.BackupPasswordBlock() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text("Allow password via automation intent", fontSize = 13.sp)
+            Text(stringResource(R.string.backup_password_allow_intent_title), fontSize = 13.sp)
             Text(
-                text = "Off by default. When on, IMPORT via am start may pass " +
-                    "--es passphrase. Leaks via shell history — use HISTIGNORE / a leading space.",
+                text = stringResource(R.string.backup_password_allow_intent_desc),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -129,10 +136,24 @@ internal fun SettingsActivity.BackupPasswordBlock() {
             isChange = hasPassphrase,
             onDismiss = { showSetDialog = false },
             onConfirm = { newPass ->
-                backupPassphraseStore.setPassphrase(newPass)
-                java.util.Arrays.fill(newPass, ' ')
-                hasPassphrase = true
-                showSetDialog = false
+                try {
+                    backupPassphraseStore.setPassphrase(newPass)
+                    backupPasswordSet = true
+                    protectionState = backupPassphraseStore.protectionState()
+                    showSetDialog = false
+                    null
+                } catch (e: tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore.StorageUnavailableException) {
+                    // The store's own message is a diagnostic detail (not localized); it is kept
+                    // as the formatted arg because this dialog has always surfaced it, and it is
+                    // the only signal distinguishing a Keystore wrap failure from a commit
+                    // failure. The sentence around it is localized (CK-150-030).
+                    getString(
+                        R.string.backup_passphrase_storage_unavailable,
+                        e.message.orEmpty(),
+                    ).trim()
+                } finally {
+                    java.util.Arrays.fill(newPass, ' ')
+                }
             },
             verifyCurrent = { candidate ->
                 val stored = backupPassphraseStore.getPassphrase()
@@ -152,7 +173,8 @@ internal fun SettingsActivity.BackupPasswordBlock() {
                 stored?.let { java.util.Arrays.fill(it, ' ') }
                 if (ok) {
                     backupPassphraseStore.clear()
-                    hasPassphrase = false
+                    backupPasswordSet = false
+                    protectionState = backupPassphraseStore.protectionState()
                     showRemoveDialog = false
                 }
                 ok
@@ -170,7 +192,7 @@ internal fun SettingsActivity.BackupPasswordBlock() {
 private fun BackupPasswordSetDialog(
     isChange: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (CharArray) -> Unit,
+    onConfirm: (CharArray) -> String?,
     verifyCurrent: (CharArray) -> Boolean,
 ) {
     var current by remember { mutableStateOf("") }
@@ -179,19 +201,32 @@ private fun BackupPasswordSetDialog(
     var show by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Validation messages are assigned from a non-composable onClick lambda, so they
+    // must be resolved here, in composable scope.
+    val errIncorrect = stringResource(R.string.backup_password_error_incorrect)
+    val errTooShort = stringResource(R.string.backup_password_error_too_short, MIN_LEN)
+    val errMismatch = stringResource(R.string.backup_password_error_mismatch)
+
     val transform: VisualTransformation =
         if (show) VisualTransformation.None else PasswordVisualTransformation()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isChange) "Change Backup Password" else "Set Backup Password") },
+        title = {
+            Text(
+                stringResource(
+                    if (isChange) R.string.backup_password_change_dialog_title
+                    else R.string.backup_password_set_dialog_title
+                )
+            )
+        },
         text = {
             Column {
                 if (isChange) {
                     OutlinedTextField(
                         value = current,
                         onValueChange = { current = it; error = null },
-                        label = { Text("Current password") },
+                        label = { Text(stringResource(R.string.backup_password_current_label)) },
                         singleLine = true,
                         visualTransformation = transform,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -202,7 +237,7 @@ private fun BackupPasswordSetDialog(
                 OutlinedTextField(
                     value = pass,
                     onValueChange = { pass = it; error = null },
-                    label = { Text("New password") },
+                    label = { Text(stringResource(R.string.backup_password_new_label)) },
                     singleLine = true,
                     visualTransformation = transform,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -212,7 +247,7 @@ private fun BackupPasswordSetDialog(
                 OutlinedTextField(
                     value = confirm,
                     onValueChange = { confirm = it; error = null },
-                    label = { Text("Confirm password") },
+                    label = { Text(stringResource(R.string.backup_password_confirm_label)) },
                     singleLine = true,
                     visualTransformation = transform,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -220,11 +255,11 @@ private fun BackupPasswordSetDialog(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = show, onCheckedChange = { show = it })
-                    Text("Show password", fontSize = 13.sp)
+                    Text(stringResource(R.string.backup_password_show), fontSize = 13.sp)
                 }
                 if (pass.isNotEmpty() && pass.length in MIN_LEN until WEAK_LEN) {
                     Text(
-                        "Weak: under $WEAK_LEN characters is easier to brute-force. Consider a longer passphrase.",
+                        stringResource(R.string.backup_password_weak_warning, WEAK_LEN),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -237,18 +272,15 @@ private fun BackupPasswordSetDialog(
         confirmButton = {
             TextButton(onClick = {
                 when {
-                    isChange && !verifyCurrent(current.toCharArray()) ->
-                        error = "Current password is incorrect."
-                    pass.length < MIN_LEN ->
-                        error = "Password must be at least $MIN_LEN characters."
-                    pass != confirm ->
-                        error = "Passwords do not match."
-                    else -> onConfirm(pass.toCharArray())
+                    isChange && !verifyCurrent(current.toCharArray()) -> error = errIncorrect
+                    pass.length < MIN_LEN -> error = errTooShort
+                    pass != confirm -> error = errMismatch
+                    else -> onConfirm(pass.toCharArray())?.let { error = it }
                 }
-            }) { Text("Save") }
+            }) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
     )
 }
@@ -266,25 +298,26 @@ private fun BackupPasswordRemoveDialog(
     var show by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Assigned from the non-composable confirm lambda — resolve in composable scope.
+    val errIncorrect = stringResource(R.string.backup_password_error_incorrect)
+
     val transform: VisualTransformation =
         if (show) VisualTransformation.None else PasswordVisualTransformation()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Remove Backup Password") },
+        title = { Text(stringResource(R.string.backup_password_remove_dialog_title)) },
         text = {
             Column {
                 Text(
-                    "Automation backup/restore will stop working, and new exports will " +
-                        "be unencrypted only via the manual opt-out. Enter the current " +
-                        "password to confirm.",
+                    stringResource(R.string.backup_password_remove_dialog_body),
                     fontSize = 12.sp,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = current,
                     onValueChange = { current = it; error = null },
-                    label = { Text("Current password") },
+                    label = { Text(stringResource(R.string.backup_password_current_label)) },
                     singleLine = true,
                     visualTransformation = transform,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -292,7 +325,7 @@ private fun BackupPasswordRemoveDialog(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = show, onCheckedChange = { show = it })
-                    Text("Show password", fontSize = 13.sp)
+                    Text(stringResource(R.string.backup_password_show), fontSize = 13.sp)
                 }
                 error?.let {
                     Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
@@ -302,12 +335,12 @@ private fun BackupPasswordRemoveDialog(
         confirmButton = {
             TextButton(onClick = {
                 if (!onConfirm(current.toCharArray())) {
-                    error = "Current password is incorrect."
+                    error = errIncorrect
                 }
-            }) { Text("Remove") }
+            }) { Text(stringResource(R.string.backup_password_remove)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
     )
 }

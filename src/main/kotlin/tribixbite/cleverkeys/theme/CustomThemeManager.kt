@@ -2,7 +2,9 @@ package tribixbite.cleverkeys.theme
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Resources
 import android.os.Build
+import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import tribixbite.cleverkeys.R
 import java.io.File
 import java.util.UUID
 
@@ -58,9 +61,11 @@ class CustomThemeManager(private val context: Context) {
     val customThemes: StateFlow<List<CustomTheme>> = _customThemes.asStateFlow()
 
     companion object {
+        private const val TAG = "CustomThemeManager"
         private const val PREFS_NAME = "custom_keyboard_themes"
         private const val KEY_THEMES = "themes"
-        private const val MAX_CUSTOM_THEMES = 50
+        /** The most DIY themes the store keeps (also the backup restore's cap). */
+        const val MAX_CUSTOM_THEMES = 50
     }
 
     /**
@@ -147,7 +152,7 @@ class CustomThemeManager(private val context: Context) {
             file.writeText(json.toString(2))
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to export theme '${theme.name}' to ${file.name}", e)
             false
         }
     }
@@ -180,7 +185,7 @@ class CustomThemeManager(private val context: Context) {
                 null
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to import theme from file ${file.name}", e)
             null
         }
     }
@@ -203,9 +208,37 @@ class CustomThemeManager(private val context: Context) {
                 null
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to import theme from JSON string", e)
             null
         }
+    }
+
+    /**
+     * Every stored theme as a JSON array of [CustomTheme.toJson] objects: the themes of the
+     * backup's `custom_themes` section (`backup/CustomThemeBackup`).
+     */
+    fun exportAllThemesJson(): String =
+        JSONArray().apply { _customThemes.value.forEach { put(it.toJson()) } }.toString()
+
+    /**
+     * Backup restore: make the stored set exactly [themesArrayJson] (a JSON array of
+     * [CustomTheme.toJson] objects, ids and timestamps kept) and persist it with `commit()`, so a
+     * restored `theme = custom_<id>` never outlives its theme across a process kill.
+     *
+     * All or nothing: every entry is parsed before anything is written.
+     *
+     * @return the number of stored themes.
+     * @throws org.json.JSONException when an entry does not parse; the store is then unchanged.
+     * @throws IllegalArgumentException when the set exceeds [MAX_CUSTOM_THEMES].
+     * @throws IllegalStateException when the write fails; the store is then unchanged.
+     */
+    fun replaceAllThemes(themesArrayJson: String): Int {
+        val array = JSONArray(themesArrayJson)
+        val themes = (0 until array.length()).map { CustomTheme.fromJson(array.getJSONObject(it)) }
+        require(themes.size <= MAX_CUSTOM_THEMES) { "${themes.size} themes exceed the limit of $MAX_CUSTOM_THEMES" }
+        check(saveCustomThemesToPrefs(themes, synchronous = true)) { "Could not write ${themes.size} custom themes" }
+        _customThemes.value = themes
+        return themes.size
     }
 
     /**
@@ -258,32 +291,37 @@ class CustomThemeManager(private val context: Context) {
                 try {
                     CustomTheme.fromJson(jsonArray.getJSONObject(index))
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    // One corrupt entry must not discard the rest of the stored themes.
+                    Log.e(TAG, "Skipping unparseable stored theme at index $index", e)
                     null
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to load custom themes from preferences", e)
             emptyList()
         }
     }
 
     /**
-     * Save custom themes to SharedPreferences.
+     * Save custom themes to SharedPreferences. [synchronous] commits (and reports the disk
+     * write's result) instead of the default asynchronous apply.
      */
-    private fun saveCustomThemesToPrefs(themes: List<CustomTheme>): Boolean {
+    private fun saveCustomThemesToPrefs(themes: List<CustomTheme>, synchronous: Boolean = false): Boolean {
         return try {
             val jsonArray = JSONArray()
             themes.forEach { theme ->
                 jsonArray.put(theme.toJson())
             }
 
-            prefs.edit()
-                .putString(KEY_THEMES, jsonArray.toString())
-                .apply()
-            true
+            val editor = prefs.edit().putString(KEY_THEMES, jsonArray.toString())
+            if (synchronous) {
+                editor.commit()
+            } else {
+                editor.apply()
+                true
+            }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to persist ${themes.size} custom themes to preferences", e)
             false
         }
     }
@@ -291,14 +329,35 @@ class CustomThemeManager(private val context: Context) {
 
 /**
  * Custom theme data class with JSON serialization.
+ *
+ * Format versions (backward compatible both ways, docs/specs/layout-system.md "Layout themes"):
+ *  - 1 (every theme before 2026-10-28): `id`, `name`, `createdAt`, `modifiedAt` and the 17
+ *    [KeyboardColorScheme] colours in `colors`. Rendered exactly as before.
+ *  - 2: the same fields plus `formatVersion: 2` and `look`, a [ThemeSpec] ([ThemeSpecJson]) with
+ *    everything a layout `<theme>` can carry beyond the 17 colours — look-only colours, light /
+ *    dark variants, key geometry, hints, pills, preview. An older build reads `colors` and
+ *    ignores the rest, so the theme still loads there (without its geometry).
+ *
+ * @property extension the version-2 `look` part, or null (version 1). Its common `colors` never
+ *   repeat the 17 DIY roles: those live in [colors] alone ([fullSpec] joins the two).
  */
 data class CustomTheme(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val colors: KeyboardColorScheme,
     val createdAt: Long = System.currentTimeMillis(),
-    val modifiedAt: Long = System.currentTimeMillis()
+    val modifiedAt: Long = System.currentTimeMillis(),
+    val extension: ThemeSpec? = null,
 ) {
+    /**
+     * The whole appearance as one spec: [colors] as the common DIY colours, the [extension]'s
+     * look-only colours, variants, geometry and policies. The theme name is the spec's name.
+     */
+    fun fullSpec(): ThemeSpec {
+        val ext = extension ?: ThemeSpec()
+        return ext.copy(name = name, colors = ThemeSpecs.schemeColors(colors) + ext.colors)
+    }
+
     /**
      * Convert to ThemeInfo for use in theme selector.
      */
@@ -307,7 +366,7 @@ data class CustomTheme(
         name = name,
         category = ThemeCategory.CUSTOM,
         colorScheme = colors,
-        description = "Custom theme created ${formatTimestamp(createdAt)}",
+        createdAt = createdAt,
         isDeletable = true,
         isExportable = true
     )
@@ -322,6 +381,12 @@ data class CustomTheme(
             put("createdAt", createdAt)
             put("modifiedAt", modifiedAt)
             put("colors", colors.toJson())
+            // Version 2 only when there is something beyond the 17 colours: a version-1 theme
+            // keeps its exact stored JSON (and its backups) byte for byte.
+            extension?.let {
+                put("formatVersion", FORMAT_VERSION_LOOK)
+                put("look", ThemeSpecJson.toJson(it))
+            }
         }
     }
 
@@ -335,21 +400,54 @@ data class CustomTheme(
                 name = json.getString("name"),
                 createdAt = json.getLong("createdAt"),
                 modifiedAt = json.getLong("modifiedAt"),
-                colors = KeyboardColorSchemeHelper.fromJson(json.getJSONObject("colors"))
+                colors = KeyboardColorSchemeHelper.fromJson(json.getJSONObject("colors")),
+                extension = json.optJSONObject("look")?.let { split(ThemeSpecJson.fromJson(it)) },
             )
         }
 
-        private fun formatTimestamp(timestamp: Long): String {
-            val now = System.currentTimeMillis()
-            val diff = now - timestamp
-            val days = diff / (24 * 60 * 60 * 1000)
+        /** `formatVersion` of a theme with a [CustomTheme.extension]. */
+        const val FORMAT_VERSION_LOOK = 2
 
+        /**
+         * A custom theme holding everything of [spec] (an embedded layout `<theme>`, or a look):
+         * the 17 DIY colours come from [spec]'s common colours where it defines them and from
+         * [base] (the theme it inherits from — the user's global theme in the current mode)
+         * otherwise; the rest is kept as the [CustomTheme.extension], variants and geometry
+         * included. [CustomTheme.fullSpec] of the result defines every field [spec] defines with
+         * the same value (`CustomThemeSpecTest`: XML → custom theme → XML loses nothing).
+         */
+        fun fromSpec(spec: ThemeSpec, name: String, base: KeyboardColorScheme, id: String = UUID.randomUUID().toString()): CustomTheme {
+            val baseColors = ThemeSpecs.schemeColors(base)
+            val diy = baseColors + spec.colors.filterKeys { it.diy }
+            val colors = ThemeSpecs.render(ThemeSpec(colors = diy), base).scheme
+            return CustomTheme(id = id, name = name, colors = colors, extension = split(spec.copy(name = null)))
+        }
+
+        /** [spec] without its common DIY colours (they belong in `colors`); null when nothing is left. */
+        private fun split(spec: ThemeSpec): ThemeSpec? =
+            spec.copy(name = null, colors = spec.colors.filterKeys { !it.diy }).takeIf { !it.isEmpty }
+
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /**
+         * Localized "Custom theme created <age>" description for a custom theme card.
+         * Each age bucket is a whole sentence (plurals for counts) so translators never
+         * assemble fragments. A creation time in the future (clock change) reads as "today".
+         */
+        fun createdDescription(res: Resources, createdAt: Long, now: Long): String {
+            val days = ((now - createdAt) / DAY_MS).coerceAtLeast(0L)
             return when {
-                days == 0L -> "today"
-                days == 1L -> "yesterday"
-                days < 7 -> "$days days ago"
-                days < 30 -> "${days / 7} weeks ago"
-                else -> "${days / 30} months ago"
+                days == 0L -> res.getString(R.string.theme_custom_created_today)
+                days == 1L -> res.getString(R.string.theme_custom_created_yesterday)
+                days < 7 -> days.toInt().let {
+                    res.getQuantityString(R.plurals.theme_custom_created_days_ago, it, it)
+                }
+                days < 30 -> (days / 7).toInt().let {
+                    res.getQuantityString(R.plurals.theme_custom_created_weeks_ago, it, it)
+                }
+                else -> (days / 30).toInt().let {
+                    res.getQuantityString(R.plurals.theme_custom_created_months_ago, it, it)
+                }
             }
         }
     }

@@ -82,9 +82,32 @@ dialog before applying any changes:
     layout names being added/removed and key-count changes per
     shared-name layout (e.g. `+ azerty  − dvorak  (1 unchanged)` or
     `~ qwerty: 50→52 keys`).
+  - **Per-layout themes** — a layout's theme binding is saved inside the
+    `layouts` row. When an import changes it, the row lists each layout
+    whose theme changes (e.g. `latn_qwerty_us: theme Follow global theme
+    → cobalt`). A layout bound to a DIY theme that is missing on this
+    device uses the global theme until you pick another in Layout Manager.
+  - **DIY themes** (since 2.0.0) — custom themes are in the settings
+    export and the full backup. The preview lists one row per theme
+    (`+ Ocean`, `~ Dusk` for a changed one, `− Old` under Replace) above
+    a Skip / Merge / Replace choice: **Merge** (the default) lets the
+    file win for a theme with the same id and keeps your other themes,
+    **Replace** installs exactly the file's themes. The themes are
+    written before the settings, so a restored selection of a DIY theme
+    comes back with its theme instead of falling back to CleverKeys Dark.
+    If Replace removes the theme you have selected and the backup selects
+    no other, the keyboard switches to CleverKeys Dark. Backups made
+    before 2.0.0 have no themes and leave yours untouched. (Until
+    2026-10-25 DIY themes were in no backup at all — not by design: they
+    live in their own store, outside the settings the export reads, and
+    nothing carried it. A reinstall plus a restore lost them.)
   - **Short-swipe diff** — short-swipe customizations show a per-mapping
     diff above the Skip/Merge/Replace radio so you can see exactly
-    which `key+direction` mappings will change.
+    which `key+direction` mappings will change. In **Merge** mode the
+    file wins on conflicts: an imported mapping replaces your local
+    mapping for the same key and direction (shown as a *changed* row in
+    the diff), while local mappings the file doesn't touch are kept.
+    **Replace** wipes all existing mappings and installs the file's set.
   - **Invalid/skipped section** — keys that can't be imported
     (deprecated, internal, dictionary words routed elsewhere,
     type-mismatched) are listed with a clear reason.
@@ -97,7 +120,7 @@ Exports all keyboard settings to a JSON file:
 
 | Included | Description |
 |----------|-------------|
-| **All Settings** | Appearance, behavior, neural settings |
+| **All Settings** | Appearance, behavior, swipe engine settings |
 | **Theme Selection** | Current theme choice |
 | **Custom Subkeys** | Per-key customizations |
 
@@ -149,7 +172,9 @@ Exports clipboard history in two formats:
 3. Browse to your backup JSON file
 4. **Import preview** opens — review the changes, deselect any rows
    you don't want, choose a Short-swipe import mode (Skip / Merge /
-   Replace), tap **Apply (N)** to commit. Settings apply immediately.
+   Replace — Merge keeps your other mappings but the file wins where
+   both define the same key+direction), tap **Apply (N)** to commit.
+   Settings apply immediately.
 
 ### Import Dictionary
 
@@ -199,10 +224,19 @@ Go to **Settings → 💾 Backup & Restore → Backup Password** and tap **Set P
 
 - **All exports are encrypted** into a `CKENC1` container (AES-256-GCM, key derived
   from your password via PBKDF2-HMAC-SHA256 @ 600,000 iterations).
-- Encrypted files get a `.ckenc` suffix appended to their normal name
-  (`cleverkeys_settings_2026-07-17.json.ckenc`, `..._clipboard.zip.ckenc`). Detection
-  never trusts the extension — the file's magic bytes decide.
+- Encrypted files get a `.ckenc` suffix appended to their normal name — the Export
+  buttons pre-fill the file picker with `cleverkeys-config.json.ckenc`,
+  `cleverkeys-dictionary.json.ckenc`, `cleverkeys-clipboard-full.zip.ckenc`,
+  `cleverkeys_full_backup_<date>.zip.ckenc`, and so on. You can rename the file in the
+  picker; nothing depends on the name. Detection never trusts the extension — the file's
+  magic bytes decide. (Automation exports write to whatever path *you* pass on the
+  `am start` command line, so the suffix is yours to add there.)
 - **Restoring on another device** works by entering the *same* password there.
+- **The settings and dictionary import previews tell you what you are about to apply
+  *from*:** an encrypted file shows `🔒 Encrypted backup — exported <date/time>`, read
+  out of the container's authenticated header, so you can spot a file that is much
+  older than you expected before tapping Apply. A plaintext file shows *"Unencrypted
+  backup — consider re-exporting encrypted."* instead.
 
 **A Backup Password is REQUIRED for automation.** The `am start` export/import commands
 below fail closed with *"Set a backup password in Settings → Backup & Restore first"*
@@ -285,27 +319,37 @@ All backup operations can be triggered via Android intents for scripting and aut
 
 ### Basic Examples
 
-```bash
-# Export settings to Downloads/CleverKeys/
-am start -a tribixbite.cleverkeys.action.EXPORT_SETTINGS \
-  -n tribixbite.cleverkeys/.BackupRestoreActivity
+An export needs the file to write as the intent's data (`-d`); without it the command only
+opens Settings. CleverKeys can write to its own folder `Android/data/tribixbite.cleverkeys/files/`
+and to `Download/CleverKeys/` (checked 2026-11-24 on a Pixel 8 Pro, Galaxy Note10+ and Saga):
 
-# Import dictionary via base64 (bypasses scoped storage)
+```bash
+# Export settings, encrypted with your backup password
+am start -a tribixbite.cleverkeys.action.EXPORT_SETTINGS \
+  -n tribixbite.cleverkeys/.BackupRestoreActivity \
+  -d file:///sdcard/Download/CleverKeys/settings.json.ckenc
+
+# Import an encrypted dictionary backup via base64 (bypasses scoped storage)
 am start -a tribixbite.cleverkeys.action.IMPORT_DICTIONARIES \
   -n tribixbite.cleverkeys/.BackupRestoreActivity \
-  --es json_base64 "$(base64 -w0 < dictionaries.json)"
+  --es json_base64 "$(base64 -w0 < dictionaries.json.ckenc)"
 ```
+
+Commands are accepted at most once every 2 seconds; one sent sooner is refused ("throttled").
 
 ### The `json_base64` Extra
 
-On Android 10+, files modified or created by external apps (cp, vim, Termux) become
-inaccessible to CleverKeys due to scoped storage restrictions. The `json_base64` intent
-extra bypasses this by passing file content inline as base64:
+On Android 10+, files modified or created by external apps (cp, vim, Termux, `adb push`) become
+inaccessible to CleverKeys due to scoped storage restrictions: the import fails with "file not
+readable" (before 2026-11-24 the message wrongly said plaintext backups are not accepted). The
+`json_base64` intent extra bypasses
+this by passing the file's content inline as base64. Automation imports accept only encrypted
+backups, so pass a `.ckenc` file:
 
 ```bash
 am start -a tribixbite.cleverkeys.action.IMPORT_SETTINGS \
   -n tribixbite.cleverkeys/.BackupRestoreActivity \
-  --es json_base64 "$(base64 -w0 < backup.json)"
+  --es json_base64 "$(base64 -w0 < backup.json.ckenc)"
 ```
 
 **Size limits**:
@@ -317,6 +361,11 @@ am start -a tribixbite.cleverkeys.action.IMPORT_SETTINGS \
 
 Clipboard backups can exceed the `am start` argument limit. This script splits a JSON
 backup into chunks and imports each one. Requires `jq` and `python3`.
+
+> **2.0:** the script sends each chunk as plaintext, which automation imports refuse
+> ("plaintext backups are not accepted via automation"). Use the in-app **Import Clip** button
+> instead, or export with CleverKeys into its own folder (`-d file:///sdcard/Android/data/tribixbite.cleverkeys/files/…`)
+> and import that file by the same path: a file CleverKeys wrote itself has no size limit.
 
 ```bash
 # Chunked clipboard import — handles files of any size
@@ -377,7 +426,7 @@ for i,(ce,hp) in enumerate(chunks):
 
 ### Clipboard History Disappearing
 
-Entries expire based on the **History Duration** setting in Clipboard Settings:
+Entries expire based on the **History Duration** setting in the Clipboard section of Settings:
 - Default: **Never expire** (duration = -1)
 - Can be set to 1 hour, 1 day, 7 days, or custom
 - Pinned items and TODO items never expire regardless of this setting

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<keyboard bottom_row="false">
+<keyboard bottom_row="false" numpad_height="true">
   <row>
     <key width="0.75" key0="loc esc" key2="~" key4="!"/>
     <key width="0.75" key0="(" key2="[" key4="{"/>
@@ -19,7 +19,9 @@
     <key width="0.75" key0="-" key1="^"/>
   </row>
   <row>
-    <key width="0.75" key0="switch_greekmath"/>
+    <!-- #77: `loc` so the Greek/Math Extra Keys checkbox governs the pane toggle
+         (modify_numpad strips checkbox-governed loc keys that are not enabled). -->
+    <key width="0.75" key0="loc switch_greekmath"/>
     <key width="0.75" key0="shift" key2="fn" key4="loc alt"/>
     <key key0="1" key1="superscript" key2="ordinal" key3="subscript"/>
     <key key0="2"/>

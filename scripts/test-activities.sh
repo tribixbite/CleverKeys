@@ -4,9 +4,9 @@
 
 set -e
 
-PACKAGE="tribixbite.keyboard2.debug"
-ACTIVITY_PACKAGE="tribixbite.keyboard2"
-APK_PATH="build/outputs/apk/debug/tribixbite.keyboard2.debug.apk"
+PACKAGE="tribixbite.cleverkeys.debug"
+ACTIVITY_PACKAGE="tribixbite.cleverkeys"
+APK_PATH="$(ls -t build/outputs/apk/debug/CleverKeys-v*-arm64-v8a.apk build/outputs/apk/debug/*.apk 2>/dev/null | head -1)"
 
 echo "════════════════════════════════════════════════════════════════"
 echo "  CleverKeys Material 3 Activities - Automated Testing Suite"
@@ -101,7 +101,9 @@ mkdir -p test-screenshots
 # Step 1: Build APK
 echo ""
 print_status "Step 1: Building APK..."
-if ./gradlew assembleDebug 2>&1 | tail -5; then
+# PIPESTATUS, not the pipe's rc: `if cmd | tail` would test tail's exit code.
+"$(dirname "$0")/gradle-guard.sh" assembleDebug 2>&1 | tail -5
+if [ "${PIPESTATUS[0]}" -eq 0 ]; then
     print_success "APK built successfully"
 else
     print_error "Failed to build APK"
@@ -153,8 +155,8 @@ echo "════════════════════════�
 ACTIVITIES=(
     ".LauncherActivity:Launcher Activity"
     ".SettingsActivity:Main Settings (Material 3)"
-    ".NeuralSettingsActivity:Neural Prediction Settings (Material 3)"
-    ".neural.NeuralBrowserActivityM3:Neural Model Browser (Material 3)"
+    ".CtcSettingsActivity:CTC Engine Settings (Material 3)"
+    ".GeometricSettingsActivity:Geometric Engine Settings (Material 3)"
     ".SwipeCalibrationActivity:Swipe Calibration"
 )
 

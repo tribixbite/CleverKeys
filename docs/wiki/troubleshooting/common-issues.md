@@ -3,7 +3,6 @@ title: Common Issues
 description: Solutions for frequently encountered problems
 category: Troubleshooting
 difficulty: beginner
-related_spec: ../specs/troubleshooting/common-issues-spec.md
 ---
 
 # Common Issues
@@ -52,6 +51,23 @@ Solutions for the most frequently encountered problems with CleverKeys.
    - Temporarily disable other keyboards
    - Disable accessibility services one by one
 
+### Issue: Keyboard closes when I rotate the phone
+
+If the keyboard was on screen when you rotated, CleverKeys keeps it there:
+
+- **Apps that rebuild their screen on rotation** (the Google app's search box, for example):
+  if Android closes the keyboard for the rebuilt screen, CleverKeys brings it back.
+- **An open clipboard, emoji or GIF panel** comes back with the keyboard.
+- **Apps that close the keyboard themselves** on rotation are left alone, because that is the
+  app's choice. Discord does this on wide screens, where it switches to its channel list.
+  The exception: if a panel was open, the panel can make the keyboard taller than the turned
+  screen, and that is why Discord closed it. In that case the keyboard comes back once, with
+  the panel.
+- **A keyboard you closed yourself** (Back, or the hide key) stays closed.
+
+If it still closes, note the app and whether a panel was open, and report it on the
+[issue tracker](https://github.com/tribixbite/CleverKeys/issues).
+
 ## Typing Issues
 
 ### Issue: Wrong characters appear
@@ -61,7 +77,7 @@ Solutions for the most frequently encountered problems with CleverKeys.
 | Cause | Solution |
 |-------|----------|
 | Wrong layout | Check active layout in Layout Manager |
-| Autocorrect | Adjust autocorrect in Word Prediction section |
+| Autocorrect | Adjust autocorrect in the Auto-Correction section |
 | Language mismatch | Check language configuration |
 
 ### Issue: Autocorrect making wrong corrections
@@ -69,8 +85,8 @@ Solutions for the most frequently encountered problems with CleverKeys.
 **Solutions:**
 
 1. **Adjust autocorrect settings**
-   - Settings > Word Prediction section (expand it)
-   - Toggle Autocorrect on/off or adjust Min Word Length
+   - Settings > Auto-Correction section (expand it)
+   - Toggle Enable Auto-Correction on/off or adjust Minimum Word Length
 
 2. **Add words to dictionary**
    - When corrected wrongly, tap suggestion bar
@@ -85,7 +101,7 @@ Solutions for the most frequently encountered problems with CleverKeys.
 **Solutions:**
 
 1. Check if predictions enabled:
-   - Settings > Word Prediction section
+   - Settings > Input Behavior section, Word Prediction group
    - Ensure **Word Predictions** is enabled
 
 2. Check language support:
@@ -157,7 +173,7 @@ Some apps override keyboard behavior:
 **Solutions:**
 
 1. **Add extra keys for terminals**
-   - Settings > Activities > Extra Keys
+   - Settings > Activities > Configure Extra Keys
    - Add Ctrl, Tab, Escape
 
 2. **Check app permissions**
@@ -187,27 +203,27 @@ Some apps override keyboard behavior:
 
 **Solution:**
 
-1. **Disable neural swipe typing**
+1. **Disable swipe typing**
    - Open CleverKeys Settings
-   - Go to **Neural Prediction** section
+   - Go to the **Swipe Typing** section
    - Disable **Swipe Typing**
    - Use tap typing instead
 
 2. **Why this happens**
-   - Neural swipe prediction uses an ONNX machine learning model
+   - Swipe prediction uses an on-device machine learning model
    - Older devices may lack sufficient memory or CPU power
    - The model requires real-time inference during gestures
 
 > [!NOTE]
-> CleverKeys' neural prediction is optimized for modern devices. If your device is from 2017 or earlier, disabling swipe typing provides a stable experience while retaining all other features.
+> CleverKeys' swipe prediction is optimized for modern devices. If your device is from 2017 or earlier, disabling swipe typing — or switching the Prediction Engine to Geometric — provides a stable experience while retaining all other features.
 
 ### Issue: Keyboard is slow or laggy
 
 **Solutions:**
 
 1. **Reduce prediction beam width**
-   - Settings > Neural Prediction > Beam Width
-   - Try 3-4 instead of 6+
+   - Settings > Swipe Typing > Full CTC Settings > Beam Width
+   - The default is 100 (range 10–300); try 50 and check that swipe accuracy is still acceptable
 
 2. **Disable haptic feedback**
    - Settings > Accessibility section
@@ -335,7 +351,3 @@ If problems persist:
 - [Reset Defaults](reset-defaults.md) - Start fresh
 - [Backup & Restore](backup-restore.md) - Preserve settings
 - [Performance](performance.md) - Speed issues
-
-## Technical Details
-
-See [Common Issues Technical Specification](../specs/troubleshooting/common-issues-spec.md).

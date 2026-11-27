@@ -1,10 +1,12 @@
 package tribixbite.cleverkeys.personalization
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.Defaults
+import tribixbite.cleverkeys.DirectBootAwarePreferences
 import tribixbite.cleverkeys.persist.DebouncedPersister
 import tribixbite.cleverkeys.persist.LearnedDataStorage
 import tribixbite.cleverkeys.persist.SharedPrefsLearnedStorage
@@ -66,9 +68,14 @@ class UserVocabulary internal constructor(
         private var instance: UserVocabulary? = null
 
         /** Process-wide singleton backed by the `user_vocabulary` SharedPreferences file. */
+        /** The preference holding the vocabulary size cap. */
+        internal const val PREF_MAX_WORDS = "personalization_max_words"
+
         @JvmStatic
         fun getInstance(context: Context): UserVocabulary {
             return instance ?: synchronized(this) {
+                // The app's settings (the store a settings import and the Settings slider write).
+                val settings = DirectBootAwarePreferences.get_shared_preferences(context.applicationContext)
                 instance ?: UserVocabulary(
                     storage = SharedPrefsLearnedStorage(
                         context.applicationContext
@@ -78,16 +85,22 @@ class UserVocabulary internal constructor(
                         if (e != null) android.util.Log.e(TAG, msg, e)
                         else android.util.Log.d(TAG, msg)
                     },
-                    // Dynamic provider: the singleton picks up preference
-                    // changes without reconstruction. Falls back to the
-                    // compile-time default before Config is initialized.
-                    maxWords = {
-                        Config.globalConfig()?.personalization_max_words
-                            ?: Defaults.PERSONALIZATION_MAX_WORDS
-                    }
+                    // Dynamic provider: the singleton picks up preference changes without
+                    // reconstruction. It reads the STORED cap, not the in-memory Config: only the
+                    // keyboard service's listener refreshes Config, so in a process without the
+                    // keyboard (a restore on a new phone, the headless backup activity) Config
+                    // still held the cap from before a settings import, and the dictionary import
+                    // right after cut the restored vocabulary to it (Note10+ 2026-11-24: 7,165
+                    // learned words became 5,000 with the cap 10,000 just restored). A
+                    // SharedPreferences read is an in-memory map lookup.
+                    maxWords = { storedCap(settings) }
                 ).also { instance = it }
             }
         }
+
+        /** The cap as stored in [settings] ([PREF_MAX_WORDS]), the default when unset or unreadable. */
+        internal fun storedCap(settings: SharedPreferences): Int =
+            Config.safeGetInt(settings, PREF_MAX_WORDS, Defaults.PERSONALIZATION_MAX_WORDS)
     }
 
     // Primary storage: word → usage data
@@ -140,6 +153,7 @@ class UserVocabulary internal constructor(
         synchronized(this) {
             val overflow = vocabulary.size - currentCap()
             if (overflow <= 0) return 0
+            mutationVersion++
             removeLowestValueWords(overflow, currentTime)
             removed = overflow
         }
@@ -158,14 +172,42 @@ class UserVocabulary internal constructor(
      * Persistence: marks the store dirty; the debounced persister writes back
      * in the background (NOT a per-word serialization).
      */
+    // Store-wide invalidation intentionally expires a receipt after any unrelated mutation,
+    // including cleanup, imports and explicit forget. A reset never revives an old token.
+    private var mutationVersion: Long = 0
+
+    internal class IncrementReceipt internal constructor(
+        internal val owner: UserVocabulary, internal val version: Long, internal val word: String
+    ) {
+        internal var consumed = false
+    }
+
+    internal fun receiptVersion(): Long = synchronized(this) { mutationVersion }
+
+    internal fun isReceiptCurrent(receipt: IncrementReceipt): Boolean = synchronized(this) {
+        receipt.owner === this && !receipt.consumed && receipt.version == mutationVersion
+    }
+
+    /** Reverses one owned count; timestamp updates and capacity evictions are not rewound. */
+    internal fun rollbackReceipt(receipt: IncrementReceipt): Boolean = synchronized(this) {
+        if (!isReceiptCurrent(receipt)) return false
+        receipt.consumed = true
+        unrecordWordUsage(receipt.word)
+    }
+
     fun recordWordUsage(word: String, timestamp: Long = System.currentTimeMillis()) {
+        recordWordUsageWithReceipt(word, timestamp)
+    }
+
+    internal fun recordWordUsageWithReceipt(word: String, timestamp: Long = System.currentTimeMillis()): IncrementReceipt? {
         val normalized = UserWordUsage.normalizeWord(word)
 
         if (normalized.isEmpty() || normalized.length < 2) {
-            return // Skip very short words
+            return null // Skip very short words
         }
 
-        synchronized(this) {
+        val receipt = synchronized(this) {
+            mutationVersion++
             val existing = vocabulary[normalized]
 
             if (existing != null) {
@@ -192,9 +234,38 @@ class UserVocabulary internal constructor(
             if (timestamp - lastCleanup > CLEANUP_INTERVAL_MS) {
                 performCleanupAsync()
             }
+            IncrementReceipt(this, mutationVersion, normalized)
         }
 
         persister.markDirty()
+        return receipt
+    }
+
+    /**
+     * Inverse of [recordWordUsage] (learning rollback, learning-system audit 2026-09-26):
+     * remove ONE usage of [word] because the commit that recorded it was rejected by the
+     * user. At zero the entry is removed entirely, so a rejected never-before-seen word
+     * leaves no trace. `lastUsed`/`firstUsed` are left as they are — the rollback cannot
+     * know the previous timestamp, and recency only feeds the boost of a word that is still
+     * tracked; no other word is touched. No-op for an unknown word.
+     *
+     * @return true if a usage was removed
+     */
+    fun unrecordWordUsage(word: String): Boolean {
+        val normalized = UserWordUsage.normalizeWord(word)
+        if (normalized.isEmpty()) return false
+        val changed = synchronized(this) {
+            mutationVersion++
+            val existing = vocabulary[normalized] ?: return false
+            if (existing.usageCount <= 1) {
+                vocabulary.remove(normalized)
+            } else {
+                vocabulary[normalized] = existing.copy(usageCount = existing.usageCount - 1)
+            }
+            true
+        }
+        if (changed) persister.markDirty()
+        return changed
     }
 
     /**
@@ -256,7 +327,10 @@ class UserVocabulary internal constructor(
      */
     fun removeWord(word: String): Boolean {
         val normalized = UserWordUsage.normalizeWord(word)
-        val removed = synchronized(this) { vocabulary.remove(normalized) != null }
+        val removed = synchronized(this) {
+            mutationVersion++
+            vocabulary.remove(normalized) != null
+        }
         if (removed) {
             persister.markDirty()
             // L4 (review 2026-08-06): user-initiated delete — flush promptly so
@@ -278,6 +352,7 @@ class UserVocabulary internal constructor(
 
         synchronized(this) {
             val staleWords = vocabulary.values.filter { it.isStale(currentTime) }
+            if (staleWords.isNotEmpty()) mutationVersion++
 
             staleWords.forEach { usage ->
                 vocabulary.remove(usage.word)
@@ -318,6 +393,7 @@ class UserVocabulary internal constructor(
         // lock [writeToStorage] holds across serialize+write, so an in-flight
         // flush can never re-persist the just-forgotten vocabulary.
         synchronized(this) {
+            mutationVersion++
             vocabulary.clear()
             lastCleanup = System.currentTimeMillis()
             storage.remove(PREFS_KEY_WORDS)
@@ -334,23 +410,36 @@ class UserVocabulary internal constructor(
     }
 
     /**
-     * Import vocabulary from JSON string (replaces current vocabulary).
+     * Import vocabulary from JSON string (replaces current vocabulary with the VALID rows).
      *
-     * @return number of words imported (0 on parse failure)
+     * The payload is a backup section passed through verbatim, so every row is checked before
+     * anything changes (review 2026-11-14 M5): Gson builds a row without `"word"` with
+     * `word == null` despite the non-null type, and the old clear-then-insert threw on it with
+     * the table already emptied — the next flush then saved the empty table over the user's
+     * vocabulary. A row needs a non-blank word, a usage count ≥ 1 and non-negative timestamps;
+     * other rows are skipped. A payload with no valid row leaves the vocabulary untouched.
+     *
+     * @return number of words imported (0 on parse failure or when no row is valid)
      */
     fun importFromJson(json: String): Int {
         return try {
-            val type = object : TypeToken<List<UserWordUsage>>() {}.type
-            val imported: List<UserWordUsage> = gson.fromJson(json, type)
+            val type = object : TypeToken<List<UserWordUsage?>>() {}.type
+            val imported: List<UserWordUsage?> = gson.fromJson(json, type) ?: emptyList()
+            val valid = imported.mapNotNull { row -> row?.takeIf(::isValidImportRow) }
+            if (valid.isEmpty()) {
+                log("Vocabulary import has no valid row (${imported.size} rows); keeping the current vocabulary", null)
+                return 0
+            }
 
             synchronized(this) {
+                mutationVersion++
                 vocabulary.clear()
 
                 // Exports are sorted by boost descending (getAllWords), so a
                 // first-N cut keeps the highest-value words when the payload
                 // exceeds the configured cap.
                 val cap = currentCap()
-                imported.forEach { usage ->
+                valid.forEach { usage ->
                     if (vocabulary.size < cap) {
                         vocabulary[usage.word] = usage
                     }
@@ -365,6 +454,14 @@ class UserVocabulary internal constructor(
             log("Failed to import vocabulary from JSON", e)
             0
         }
+    }
+
+    /** A backup row the store can hold: Gson may hand over a null `word` (see [importFromJson]). */
+    private fun isValidImportRow(row: UserWordUsage): Boolean {
+        @Suppress("SENSELESS_COMPARISON") // Gson bypasses Kotlin's null checks.
+        val word: String? = row.word
+        return word != null && word.isNotBlank() && row.usageCount >= 1 &&
+            row.lastUsed >= 0 && row.firstUsed >= 0
     }
 
     /** @return true if there are unflushed in-RAM changes. */

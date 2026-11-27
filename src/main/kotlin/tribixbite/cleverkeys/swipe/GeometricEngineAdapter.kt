@@ -9,26 +9,32 @@ import org.json.JSONObject
 import tribixbite.cleverkeys.BuildConfig
 import tribixbite.cleverkeys.ContractionManager
 import tribixbite.cleverkeys.DirectBootAwarePreferences
+import tribixbite.cleverkeys.LanguagePrefs
+import tribixbite.cleverkeys.SwissSpelling
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
-import tribixbite.cleverkeys.LanguagePreferenceKeys
 import tribixbite.cleverkeys.PredictionResult
 import tribixbite.cleverkeys.PredictionTaskRunner
+import tribixbite.cleverkeys.SwipePriority
 import tribixbite.cleverkeys.a11y.KeyboardGeometry
-import tribixbite.cleverkeys.swipe.geometric.ArrayBackedDictionary
 import tribixbite.cleverkeys.Config
+import tribixbite.cleverkeys.GeoKnobRanges
+import tribixbite.cleverkeys.UserDictionaryWords
+import tribixbite.cleverkeys.swipe.ctc.CtcEnLexiconJson
+import tribixbite.cleverkeys.swipe.ctc.CtcLanguageSupport
 import tribixbite.cleverkeys.swipe.geometric.CkdtDictionaryReader
 import tribixbite.cleverkeys.swipe.geometric.GeometricDictionary
 import tribixbite.cleverkeys.swipe.geometric.GeometricEngineConfig
 import tribixbite.cleverkeys.swipe.geometric.GeometricSwipeEngine
 import tribixbite.cleverkeys.swipe.geometric.GeometricSwipeRequest
+import tribixbite.cleverkeys.swipe.geometric.GeometricUserWordMerge
 import tribixbite.cleverkeys.swipe.geometric.LayoutGeometry
 import tribixbite.cleverkeys.swipe.geometric.SwipeKey
 import tribixbite.cleverkeys.swipe.geometric.TracePoint
 import java.io.File
 import java.lang.ref.WeakReference
-import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * WP9 R-1 step 8 — the impurity boundary between the Android IME and the pure-JVM
@@ -40,27 +46,67 @@ import java.util.Locale
  *     the SAME view-pixel frame the swipe trace is measured in. Memoized per immutable
  *     KeyboardData instance + frame; fingerprint churn on orientation change is by-design
  *     (a rotation genuinely changes geometry).
- *  2. `PointF` trace → [TracePoint] (key-area-local px + the frame extents).
+ *  2. `PointF` trace → [TracePoint] (key-area-local px + the frame extents), with the
+ *     `finger_occlusion_offset` Y shift applied at ingest via the shared [FingerOcclusion]
+ *     math so the engine-agnostic slider means the same thing here as on CTC (ARC-005).
  *  3. Dictionary words → [GeometricDictionary]: reads the SAME source the production
  *     dictionary pipeline uses (imported langpack `files/langpacks/{code}/dictionary.bin`,
- *     else the bundled `dictionaries/{code}_enhanced.bin` asset — both V2 CKDT), MERGES
- *     custom words (prepended — user-added words get favorable frequency rank; custom
- *     overrides disabled, matching WordPredictor semantics) and FILTERS disabled words.
- *     The `version` generation token is a content hash of (source id, custom-words JSON,
- *     disabled set), recomputed on every ensure — any custom/disabled mutation therefore
- *     changes the engine cache key and forces a template-index rebuild without this class
- *     having to participate in the ContentObserver plumbing.
+ *     else the bundled `dictionaries/{code}_enhanced.bin` asset — both V2 CKDT), MERGES the
+ *     user's words (prepended — user-added words get favorable frequency rank; user words
+ *     override disabled, matching WordPredictor semantics) and FILTERS disabled words.
+ *     "User words" means BOTH stores the tap path merges (ARC-081): the app's own
+ *     `custom_words_<lang>` preference AND the platform `UserDictionary.Words` provider rows
+ *     for this language, combined by [UserDictionarySnapshot.mergeWithCustom] with the
+ *     preference winning a collision. Until 2026-08-29 only the preference was read, so a word
+ *     added to the SYSTEM user dictionary completed on tap and could never be swiped.
+ *     The `version` generation token is [LexiconContentVersion] over (source id, custom-words
+ *     JSON, disabled set, provider-snapshot fingerprint), recomputed on every ensure — any
+ *     custom/disabled/provider mutation therefore changes the engine cache key and forces a
+ *     template-index rebuild without this class having to participate in the ContentObserver
+ *     plumbing. That rebuild is re-warmed in the background by [SwipeRewarmScheduler]
+ *     (ARC-082) rather than being paid by the next swipe.
  *  4. Background [warmUpAsync] on layout/language switch so the first swipe avoids the
  *     150-400 ms synchronous Tier-A build. Memory ceiling is the engine's own
  *     `indexCacheCapacity=3` (≤ ~7.5 MB, spec NFR-2).
  *
- * Threading: conversion + decode run on a single background thread (the engine's `decode`
- * is synchronous and allocation-light); results post to the main thread. A new decode
- * cancels the in-flight one (last-swipe-wins, mirroring AsyncPredictionHandler).
+ * ## Concurrency contract (WP9 audit M-2, 2026-08-11)
+ *
+ * All engine-side state (`engineInstance`, the geometry/dictionary memos, the
+ * [ContractionManager]) is confined to ONE background thread — the single thread of [tasks].
+ * [decodeAsync] and [warmUpAsync] therefore never run concurrently, and none of that state
+ * needs synchronization. What they do NOT share is cancellation:
+ *
+ *  - [decodeAsync] submits in the runner's FOREGROUND slot: a new swipe cancels the previous
+ *    swipe's decode (last-swipe-wins, mirroring AsyncPredictionHandler) and also cancels an
+ *    in-flight prewarm so the user's gesture gets the thread immediately.
+ *  - [warmUpAsync] submits in the BACKGROUND slot: a prewarm supersedes an older prewarm but
+ *    NEVER cancels a decode. Before this split, the `onStartInputView` prewarm
+ *    (`CleverKeysService` → `InputCoordinator.prewarmGeometricEngine`) could cancel an
+ *    in-flight decode on a same-field restart, silently losing the swipe.
+ *
+ * Result delivery is guarded by a monotonic decode generation rather than the worker's
+ * interrupt flag: only the newest decode may post to the main thread, so a superseded decode
+ * can never deliver stale suggestions even if its cancellation interrupt is missed.
+ *
+ * Staleness of the *input field* is NOT this class's concern: the decode callback runs on the
+ * main thread with the caller's captured InputConnection/EditorInfo, and the caller
+ * (`InputCoordinator.performGeometricSwipeTyping`) re-checks
+ * `InputCoordinator.isReplayInputStillCurrent` before committing.
+ *
  * KeyboardData is immutable and safe to read off-main; the PointF trace is snapshotted
  * into pure [TracePoint]s on the caller thread before hopping.
  */
-class GeometricEngineAdapter(private val context: Context) {
+class GeometricEngineAdapter(
+    private val context: Context,
+    /**
+     * ARC-081 seam: the platform user-dictionary rows for a language. Injectable so a harness
+     * can drive the merge with a fixed snapshot instead of whatever the device's real personal
+     * dictionary happens to hold. Reads a ContentProvider, so it runs on the adapter's
+     * background thread with every other dictionary load.
+     */
+    private val userDictionarySource: (String) -> UserDictionarySnapshot =
+        { language -> UserDictionaryWords.snapshot(context, language) },
+) {
 
     companion object {
         private const val TAG = "GeometricEngineAdapter"
@@ -70,8 +116,16 @@ class GeometricEngineAdapter(private val context: Context) {
         private const val LAST_CORNER_SLOT = 8
     }
 
-    private val tasks = PredictionTaskRunner()
+    // Anything a task lets escape is logged rather than lost in an unread Future (review
+    // 2026-11-14); decodeAsync's own catch already answers the swipe for a decode Error.
+    private val tasks = PredictionTaskRunner(onTaskError = { Log.e(TAG, "Geometric task failed", it) })
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Monotonic decode counter — see the class KDoc. Incremented on the main thread by every
+     * [decodeAsync]; a decode may only deliver while it still holds the newest value.
+     */
+    private val decodeGeneration = AtomicLong(0)
 
     // ── Engine (rebuilt when the user-tunable knobs change) ─────────────────────────
     // The three Full Geometric Settings knobs are baked into the immutable
@@ -84,10 +138,14 @@ class GeometricEngineAdapter(private val context: Context) {
 
     private fun engineFor(): GeometricSwipeEngine {
         val config = Config.globalConfig()
+        // Clamp to the SAME ranges the Full Geometric Settings sliders expose
+        // ([GeoKnobRanges] is the single source of truth both sides read). Config values can
+        // arrive from a hand-edited or imported settings backup, which bypasses the sliders —
+        // without this the engine could run knobs the UI cannot display or undo (audit m-2).
         val knobs = Triple(
-            config.geo_max_results.coerceIn(1, 32),
-            config.geo_frequency_weight.coerceIn(0f, 1f),
-            config.geo_endpoint_inset_kw.coerceIn(0f, 2f),
+            GeoKnobRanges.clampMaxResults(config.geo_max_results),
+            GeoKnobRanges.clampFrequencyWeight(config.geo_frequency_weight),
+            GeoKnobRanges.clampEndpointInsetKw(config.geo_endpoint_inset_kw),
         )
         engineInstance?.let { if (engineKnobs == knobs) return it }
         val built = GeometricSwipeEngine(
@@ -103,12 +161,26 @@ class GeometricEngineAdapter(private val context: Context) {
     }
 
     // ── Geometry memo (per immutable KeyboardData instance + frame + params) ────────
+
+    /**
+     * The pure [LayoutGeometry] plus the two VIEW-PIXEL facts the pure model deliberately
+     * does not carry: the letter keys' bounding-box height and how many keyboard rows they
+     * occupy. [FingerOcclusion] turns those into the ingest Y shift (ARC-005) — the same
+     * pair [CtcEngineAdapter] derives from its letter-box affine, so one knob means one
+     * thing on both engines.
+     */
+    private class MappedGeometry(
+        val geometry: LayoutGeometry,
+        val letterBoxHeightPx: Float,
+        val letterRowCount: Int,
+    )
+
     private class GeometryMemo(
         val source: WeakReference<KeyboardData>,
         val params: KeyboardGeometry.Params,
         val frameWidthPx: Float,
         val frameHeightPx: Float,
-        val geometry: LayoutGeometry?,
+        val mapped: MappedGeometry?,
     )
 
     @Volatile
@@ -116,49 +188,112 @@ class GeometricEngineAdapter(private val context: Context) {
 
     // ── Dictionary memo (per language + content-hash version) ───────────────────────
     /**
-     * The merged dictionary plus its lowercase word → ordinal-rank map. The ordinal map
-     * feeds [ContractionOverlay]'s real-word guard (see its KDoc for the audit numbers):
-     * an alias that ranks among the language's common words must never be replaced.
+     * The merged dictionary plus the two overlay tables its decode results are rewritten
+     * through:
+     *
+     *  - [ordinals] — lowercase word → ordinal rank, feeding [ContractionOverlay]'s real-word
+     *    guard (see its KDoc for the audit numbers): an alias that ranks among the language's
+     *    common words must never be replaced;
+     *  - [pairingBaseFrequencies] — paired-contraction base → its `en_enhanced.json` byte
+     *    frequency, feeding the overlay's "variant ahead of base" promotion rule. Populated
+     *    ONLY for the bundled English dictionary (see [enPairingBaseFrequencies]); EMPTY
+     *    otherwise, which the overlay reads as "never promote";
+     *  - [userPreferences] — decoded word → the joiner user word (`she'd`, `l'une`) the user
+     *    wants shown for it ([UserJoinerPreference]), keyed like CTC's so both engines honour
+     *    the same entry alike. This engine cannot decode a surface that exists ONLY through a
+     *    joiner user word (`xray` for `x-ray` — its templates skip the joiner form and nothing
+     *    adds the stripped surface), so here the preference matters for surfaces that are
+     *    dictionary words of their own (`shed`, `lune`, `coop`).
      */
     private class DictMemo(
         val dictionary: GeometricDictionary,
         val ordinals: HashMap<String, Int>,
+        val pairingBaseFrequencies: Map<String, Int>,
+        val userPreferences: Map<String, UserJoinerPreference.Preference>,
     )
 
-    @Volatile
-    private var dictionaryMemo: DictMemo? = null
+    /**
+     * Two slots, access-ordered — the same discipline (and the same shape) as
+     * [CtcEngineAdapter]'s `trieMemos`, adopted 2026-08-28 (ARC-015).
+     *
+     * A single slot meant an en↔fr toggle re-read the CKDT `dictionary.bin` and rebuilt the
+     * ordinal map on EVERY switch, on the decode thread, in front of the user's first swipe
+     * in the new language — and bilingual toggling is exactly the traffic this adapter sees.
+     * Two slots hold the pair a bilingual user actually alternates between; a third language
+     * evicts the least recently used one, so the retained set stays bounded at the previous
+     * language's merged word array plus its ordinal map. The engine's template index is
+     * unaffected — that has its own `indexCacheCapacity=3` ceiling (spec NFR-2).
+     *
+     * Confined to the adapter's single background thread (class KDoc), like every other
+     * memo here, so the map needs no synchronization; the field is `val` so its reference
+     * is safely published.
+     */
+    private val dictionaryMemos = LexiconMemo<DictMemo>(capacity = 2)
 
-    // ── Contraction display overlay (parity with the neural vocab layer) ────────────
+    // ── Contraction display overlay (parity with the deleted vocabulary layer) ──────
     // Every dictionary stores contractions as apostrophe-free ALIASES ("theyd", "cest")
     // because the display forms are untypeable — apostrophe is not a swipe key
-    // (LayoutProjection tier-5 skips them). The overlay mirrors neural's emission logic
+    // (LayoutProjection tier-5 skips them). The overlay mirrors the old emission logic
     // (paired-first, real-word-guarded replace-vs-variant); the pure decision matrix
     // lives in [ContractionOverlay] and is unit-tested in runPureTests.
     private var contractionManager: ContractionManager? = null
     private var contractionLanguage: String? = null
 
-    /** Lazily builds/reloads the contraction mapping for [language] (decode thread only). */
+    /**
+     * Lazily builds/reloads the contraction mapping for [language] (decode thread only).
+     *
+     * The mappings are scoped to the ACTIVE DECODE LANGUAGE
+     * ([ContractionManager.loadSwipeDisplayMappings] executes the policy; the rule and its
+     * rationale live in [SwipeContractionPolicy]): English keeps the bundled base set, every
+     * other language gets ONLY its own file. Code-switching is a bug — English morphology
+     * must not bleed into a sentence the user is typing in another language, which is the
+     * same call `OptimizedVocabulary` made in v1.1.88 (clears the English
+     * contractions before loading the target language's) and the same call the shared
+     * pipeline already makes for possessives (`SuggestionHandler.shouldAugmentPossessives`).
+     *
+     * Until 2026-08-16 this adapter loaded the bundled ENGLISH base for EVERY language
+     * (mirroring the typing pipeline's `PreferenceUIUpdateHandler`/`KeyboardComponentGraph`
+     * order), which let an English pairing keyed on a word that also exists in the active
+     * language inject an English variant — a `fr` decode of `franco` also offering
+     * `franco's`, whose base `francos` is not a French word.
+     *
+     * The manager instance is REUSED across language switches (the memo below is keyed by
+     * [contractionLanguage]), so the loader must start from a cleared state on every switch
+     * — it does, in both branches.
+     *
+     * [ContractionOverlay]'s real-word ordinal guard stays as defense in depth: it is still
+     * load-bearing WITHIN a language, where a language's own file maps a key that is also
+     * one of its common words (fr `la`→`l'a`, `les`→`l'es`, `ma`→`m'a`; de `im`). Those are
+     * KEPT with the contraction merely appended, never substituted.
+     */
     private fun contractionsFor(language: String): ContractionManager {
         val existing = contractionManager
         if (existing != null && contractionLanguage == language) return existing
         val cm = existing ?: ContractionManager(context)
-        // Mirror production loading (PreferenceUIUpdateHandler / ManagerInitializer):
-        // base set (clears), then language-specific, then the extra contractions_en.json
-        // entries — earlier loads win on key collisions, so the active language's own
-        // mappings take precedence over the English extras.
-        cm.loadMappings()
-        if (language != "en") cm.loadLanguageContractions(language)
-        cm.loadLanguageContractions("en")
+        cm.loadSwipeDisplayMappings(language)
         contractionManager = cm
         contractionLanguage = language
         return cm
     }
 
-    /** Applies [ContractionOverlay] with this language's mappings + dictionary ranks. */
+    /**
+     * Applies [ContractionOverlay] with this language's mappings + dictionary ranks, and the
+     * pairing/base frequencies its paired-variant placement compares — the SAME inputs the CTC
+     * adapter passes, so both engines place `shed`/`she'd`, `id`/`i'd`, `its`/`it's` alike.
+     *
+     * The base frequency ([pairingBaseFrequencies]) is NOT this engine's CKDT rank — a rank is
+     * not on the pairing file's byte scale — but `en_enhanced.json`'s byte for the base, merged
+     * with the user's words exactly as CTC merges them ([PairingBaseFrequencies]). So an `id`
+     * decoded at rank 0 yields `i'd` first here too (promotion parity, 2026-09-26). Empty for
+     * every non-English dictionary and for an English language pack, which then splice but
+     * never promote — the same outcome CTC gives its CKDT sources.
+     */
     private fun applyContractionDisplay(
         result: PredictionResult,
         language: String,
         ordinals: HashMap<String, Int>,
+        pairingBaseFrequencies: Map<String, Int>,
+        userPreferences: Map<String, UserJoinerPreference.Preference>,
     ): PredictionResult {
         if (result.words.isEmpty()) return result
         val cm = contractionsFor(language)
@@ -168,16 +303,9 @@ class GeometricEngineAdapter(private val context: Context) {
             pairedVariants = { cm.getPairedContractions(it) },
             nonPairedMapping = { cm.getNonPairedMapping(it) },
             wordOrdinal = { ordinals[it] },
-            realWord = { w ->
-                val l = w.lowercase(Locale.ROOT)
-                // Data-derived real-word guard: a mapped contraction key that
-                // exists in the ACTIVE dictionary is a genuine word (it "luna",
-                // fr "dans") and keeps its slot unless it is curated junk
-                // (en "theyd", fr "cest"), which must be replaced. Matches the
-                // WordPredictor loader's protection decision.
-                if (l in ContractionManager.JUNK_CONTRACTION_ALIASES) false
-                else ordinals.containsKey(l)
-            },
+            pairedVariantFrequency = { base, variant -> cm.getPairedVariantFrequency(base, variant) },
+            baseFrequency = { pairingBaseFrequencies[it] },
+            userPreferredForm = { userPreferences[it] },
         )
         return PredictionResult(words, scores)
     }
@@ -187,6 +315,11 @@ class GeometricEngineAdapter(private val context: Context) {
      * [PredictionResult] to [onResult] ON THE MAIN THREAD. Delivers an EMPTY result when
      * the layout yields no usable geometry or no dictionary exists for [language] — the
      * caller treats that exactly like a no-prediction swipe (bar cleared by the pipeline).
+     *
+     * Runs in the runner's FOREGROUND slot: it supersedes both an older decode and any
+     * in-flight prewarm, and only the newest decode may deliver a result (see the class
+     * KDoc's concurrency contract). A superseded decode calls back NOT AT ALL — callers must
+     * not treat "no callback" as an error.
      *
      * Must be called on the main thread (reads live view-derived state; snapshots the
      * mutable PointF trace before hopping threads).
@@ -201,7 +334,14 @@ class GeometricEngineAdapter(private val context: Context) {
         language: String,
         onResult: (PredictionResult) -> Unit,
     ) {
-        if (frameWidthPx <= 0f || frameHeightPx <= 0f || swipePath.isEmpty()) {
+        // A trace whose timestamps do not cover every point is degenerate too (review
+        // 2026-11-14): the snapshot below would stamp the tail at t = 0.
+        if (frameWidthPx <= 0f || frameHeightPx <= 0f ||
+            !SwipeTraceInput.isDecodable(swipePath.size, timestamps.size)
+        ) {
+            // Still claim a generation: this degenerate swipe is the newest one, so an older
+            // decode already in flight must not land on the bar after our empty result.
+            decodeGeneration.incrementAndGet()
             onResult(PredictionResult(emptyList(), emptyList()))
             return
         }
@@ -209,34 +349,72 @@ class GeometricEngineAdapter(private val context: Context) {
         val points = ArrayList<TracePoint>(swipePath.size)
         for (i in swipePath.indices) {
             val p = swipePath[i]
-            points.add(TracePoint(p.x, p.y, timestamps.getOrElse(i) { 0L }))
+            points.add(TracePoint(p.x, p.y, timestamps[i])) // sizes equal: checked above
         }
+        // Claim a generation BEFORE submitting: whichever decode holds the newest generation
+        // when the work finishes is the only one allowed to post. Independent of the worker's
+        // interrupt flag, so a missed/absorbed interrupt cannot leak a stale suggestion list.
+        val generation = decodeGeneration.incrementAndGet()
         tasks.cancelAndSubmit {
             try {
-                val geometry = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)
-                val memo = if (geometry != null) dictionaryFor(language) else null
-                val result = if (geometry == null || memo == null) {
+                val mapped = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)
+                val memo = if (mapped != null) dictionaryFor(language) else null
+                val result = if (mapped == null || memo == null) {
                     PredictionResult(emptyList(), emptyList())
                 } else {
+                    // Finger-occlusion compensation at ingest, in RAW view px, before the
+                    // pure engine normalizes over the frame — the same shift, from the same
+                    // pref and the same letter-box math, that CtcEngineAdapter applies
+                    // (ARC-005: the slider is engine-agnostic, so a geometric-served cell
+                    // must not silently ignore it). Off by default, and at 0 the original
+                    // trace list is passed through untouched.
+                    val yShift = FingerOcclusion.yShiftPx(
+                        Config.globalConfig().finger_occlusion_offset,
+                        letterBoxHeightPx = mapped.letterBoxHeightPx,
+                        letterRowCount = mapped.letterRowCount,
+                    )
+                    val trace = if (yShift == 0f) points else {
+                        ArrayList<TracePoint>(points.size).also { shifted ->
+                            for (p in points) shifted.add(TracePoint(p.x, p.y + yShift, p.tMillis))
+                        }
+                    }
                     applyContractionDisplay(
                         engineFor().decode(
-                            GeometricSwipeRequest(points, frameWidthPx, frameHeightPx, geometry, memo.dictionary)
+                            GeometricSwipeRequest(
+                                trace, frameWidthPx, frameHeightPx, mapped.geometry, memo.dictionary
+                            )
                         ),
                         language,
-                        memo.ordinals
+                        memo.ordinals,
+                        memo.pairingBaseFrequencies,
+                        memo.userPreferences,
                     )
                 }
-                if (!Thread.currentThread().isInterrupted) {
-                    mainHandler.post { onResult(result) }
-                }
+                postIfNewest(generation, result, onResult)
             } catch (e: InterruptedException) {
                 // Cancelled by a newer swipe — drop silently.
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Errors included (review 2026-11-14): a StackOverflowError/OOM escaping this
+                // task vanished into the executor's unread Future, so the swipe was never
+                // answered and a continuous phrase waiting for it stalled. This is the last
+                // engine in the chain; an empty slate is its answer to any failure.
                 Log.e(TAG, "Geometric decode failed", e)
-                if (!Thread.currentThread().isInterrupted) {
-                    mainHandler.post { onResult(PredictionResult(emptyList(), emptyList())) }
-                }
+                postIfNewest(generation, PredictionResult(emptyList(), emptyList()), onResult)
             }
+        }
+    }
+
+    /** Posts [result] to the main thread iff [generation] is still the newest decode. */
+    private fun postIfNewest(
+        generation: Long,
+        result: PredictionResult,
+        onResult: (PredictionResult) -> Unit,
+    ) {
+        if (decodeGeneration.get() != generation) return
+        mainHandler.post {
+            // Re-check on the main thread: a newer swipe can land between the background
+            // check and this runnable, and the newest decode always owns the bar.
+            if (decodeGeneration.get() == generation) onResult(result)
         }
     }
 
@@ -244,6 +422,10 @@ class GeometricEngineAdapter(private val context: Context) {
      * Background warm-up: builds the layout geometry, the merged dictionary, and the
      * engine's Tier-A template index so the first real swipe decodes in warm-path time.
      * Idempotent — the engine's cache makes a repeat warmUp a no-op.
+     *
+     * Runs in the runner's BACKGROUND slot (audit M-2): a prewarm supersedes an older prewarm
+     * but never cancels an in-flight [decodeAsync]. A decode may cancel THIS work — that is
+     * intended (the user's swipe owns the thread; the decode then builds what it needs).
      */
     fun warmUpAsync(
         keyboard: KeyboardData,
@@ -253,11 +435,12 @@ class GeometricEngineAdapter(private val context: Context) {
         language: String,
     ) {
         if (frameWidthPx <= 0f || frameHeightPx <= 0f) return
-        tasks.cancelAndSubmit {
+        tasks.submitBackground {
             try {
-                val geometry = geometryFor(keyboard, params, frameWidthPx, frameHeightPx) ?: return@cancelAndSubmit
-                val memo = dictionaryFor(language) ?: return@cancelAndSubmit
-                val warm = engineFor().warmUp(geometry, memo.dictionary)
+                val mapped = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)
+                    ?: return@submitBackground
+                val memo = dictionaryFor(language) ?: return@submitBackground
+                val warm = engineFor().warmUp(mapped.geometry, memo.dictionary)
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                     Log.d(
                         TAG,
@@ -286,12 +469,12 @@ class GeometricEngineAdapter(private val context: Context) {
         params: KeyboardGeometry.Params,
         frameWidthPx: Float,
         frameHeightPx: Float,
-    ): LayoutGeometry? {
+    ): MappedGeometry? {
         geometryMemo?.let { memo ->
             if (memo.source.get() === keyboard && memo.params == params &&
                 memo.frameWidthPx == frameWidthPx && memo.frameHeightPx == frameHeightPx
             ) {
-                return memo.geometry
+                return memo.mapped
             }
         }
         val built = try {
@@ -314,13 +497,19 @@ class GeometricEngineAdapter(private val context: Context) {
      *  - case folding per codepoint via [Locale.ROOT] lowercase.
      * `loc` resolution already happened upstream (the live KeyboardData is post
      * LayoutModifier.modify_layout), so surviving corners are real KeyValues here.
+     *
+     * Also measures the LETTER-KEY BOUNDING BOX in view px and the number of keyboard rows
+     * its letter keys occupy — [FingerOcclusion]'s two inputs (ARC-005). Measured over the
+     * same letter-node rects the geometry is built from, which is the union
+     * [CtcEngineAdapter.buildMappedLayout] takes over its a–z keys, so both engines shift a
+     * trace identically on any layout both can serve.
      */
     private fun buildGeometry(
         keyboard: KeyboardData,
         params: KeyboardGeometry.Params,
         frameWidthPx: Float,
         frameHeightPx: Float,
-    ): LayoutGeometry? {
+    ): MappedGeometry? {
         val rects = KeyboardGeometry.computeKeyRects(keyboard, params)
         if (rects.isEmpty()) return null
 
@@ -329,6 +518,10 @@ class GeometricEngineAdapter(private val context: Context) {
         val aliases = HashMap<Int, Int>()
         var letterWidthSum = 0f
         var letterCount = 0
+        // Letter-key bounding box in view px + the distinct rows those letters live in.
+        var letterTopPx = Float.MAX_VALUE
+        var letterBottomPx = -Float.MAX_VALUE
+        val letterRows = HashSet<Int>(4)
 
         // computeKeyRects walks rows row-major, emitting one rect per key with a non-null
         // center (placeholders excluded). Recover (row, col) by walking the same order.
@@ -375,6 +568,9 @@ class GeometricEngineAdapter(private val context: Context) {
                 if (isLetterNode) {
                     letterWidthSum += wU
                     letterCount++
+                    if (rect.bounds.top < letterTopPx) letterTopPx = rect.bounds.top
+                    if (rect.bounds.bottom > letterBottomPx) letterBottomPx = rect.bounds.bottom
+                    letterRows.add(rowIdx)
                     // chars: tier-1 (single-codepoint center) and tier-2 (multi-codepoint
                     // component fallback) entries both map each codepoint → this key.
                     var i = 0
@@ -393,12 +589,16 @@ class GeometricEngineAdapter(private val context: Context) {
 
         if (letterCount == 0) return null // nothing swipeable on this layout
 
-        return LayoutGeometry(
-            keys = keys,
-            chars = chars.mapValues { (_, ids) -> ids.toIntArray() },
-            aliases = aliases,
-            aspect = frameWidthPx / frameHeightPx,
-            meanKeyWidth = letterWidthSum / letterCount,
+        return MappedGeometry(
+            geometry = LayoutGeometry(
+                keys = keys,
+                chars = chars.mapValues { (_, ids) -> ids.toIntArray() },
+                aliases = aliases,
+                aspect = frameWidthPx / frameHeightPx,
+                meanKeyWidth = letterWidthSum / letterCount,
+            ),
+            letterBoxHeightPx = letterBottomPx - letterTopPx,
+            letterRowCount = letterRows.size,
         )
     }
 
@@ -427,11 +627,31 @@ class GeometricEngineAdapter(private val context: Context) {
     // ═══════════════════════════ Dictionary conversion ═══════════════════════════
 
     private fun dictionaryFor(language: String): DictMemo? {
+        // TODO: this is the THIRD language-normalization in the swipe package and the only
+        // one that does not strip a region subtag — `CtcLanguageSupport.normalize` and
+        // `SwipeContractionPolicy.baseSubtag` (which delegates to it) both cut at `-`/`_`.
+        // A region-bearing tag would therefore key this path's custom/disabled words to
+        // `custom_words_fr-ca` while the CTC path uses `custom_words_fr`, silently splitting
+        // one user's personal dictionary across two engines. Latent today, NOT a live bug:
+        // every producer feeds a bare code (`Locale.getDefault().language`, and the
+        // `pref_primary_language*` settings lists), and `DictionaryManager.setLanguage`
+        // stores what it is given without normalizing. Fix by normalizing here too if a
+        // region-bearing tag ever becomes reachable — do not add a fourth copy.
         val lang = language.lowercase(Locale.ROOT)
+        // The same three personal-dictionary reads the CTC lexicon makes (audit L7); swipe
+        // priority (2026-10-08) is part of the version, like the words themselves.
         val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
-        val customJson = prefs.getString(LanguagePreferenceKeys.customWordsKey(lang), "{}") ?: "{}"
-        val disabled = prefs.getStringSet(LanguagePreferenceKeys.disabledWordsKey(lang), emptySet())
-            ?: emptySet()
+        val (customJson, storedDisabled, priorityJson) = UserLexiconInputs.read(prefs, lang)
+        // D2: Swiss German spelling, as in `CtcEngineAdapter.lexiconFor`: the base list is
+        // respelled at read, the choice is part of the memo key, and a `straße` disabled in
+        // Dictionary Manager disables the respelled `strasse` too.
+        val swissSpelling = SwissSpelling.appliesTo(LanguagePrefs.germanSwissSpelling(prefs), lang)
+        val disabled = SwissSpelling.foldDisabled(swissSpelling, storedDisabled)
+
+        // ARC-081: the platform user dictionary is the SECOND user-word store, and it is
+        // mutable outside this app entirely, so it has to be read here (not cached across
+        // builds) and folded into the version below.
+        val userDictionary = userDictionarySource(lang)
 
         val langpackFile = File(context.filesDir, "langpacks/$lang/dictionary.bin")
         val sourceId = if (langpackFile.isFile) {
@@ -439,53 +659,137 @@ class GeometricEngineAdapter(private val context: Context) {
         } else {
             "asset:dictionaries/${lang}_enhanced.bin"
         }
-        val version = contentVersion(sourceId, customJson, disabled)
+        val version = LexiconContentVersion.of(
+            sourceId, customJson, disabled, userDictionary.fingerprint, priorityJson,
+            SwissSpelling.lexiconVariant(swissSpelling, lang),
+        )
 
-        dictionaryMemo?.let { memo ->
-            if (memo.dictionary.language == lang && memo.dictionary.version == version) return memo
-        }
+        // The LANGUAGE is part of the memo identity, not just the content hash — the same
+        // invariant `CtcEngineAdapter.lexiconFor` states: a language switch may never reuse
+        // the previous language's dictionary, and reading the language explicitly (rather
+        // than trusting the map key alone) keeps that legible at the hit site.
+        //
+        // A miss drops the stale memo before the rebuild below (memory analysis 2026-11-26, as in
+        // `CtcEngineAdapter.lexiconFor`): its ordinal map and word array are not kept beside the
+        // new ones, except while the template cache still holds that dictionary's index.
+        dictionaryMemos.current(lang) { memo ->
+            memo.dictionary.language == lang && memo.dictionary.version == version
+        }?.let { return it }
 
+        // Only the shipped (or pack) list is respelled; the user's words are merged below.
+        val respell: ((List<String>) -> List<String>)? =
+            if (swissSpelling) SwissSpelling::foldWords else null
         val base = try {
             if (langpackFile.isFile) {
-                langpackFile.inputStream().use { CkdtDictionaryReader.read(it, lang, version) }
+                langpackFile.inputStream().use { CkdtDictionaryReader.read(it, lang, version, respell) }
             } else {
                 context.assets.open("dictionaries/${lang}_enhanced.bin")
-                    .use { CkdtDictionaryReader.read(it, lang, version) }
+                    .use { CkdtDictionaryReader.read(it, lang, version, respell) }
             }
+        } catch (e: InterruptedException) {
+            // A cancellation (the CKDT reader checks the worker's interrupt flag), not a
+            // missing dictionary: rethrow, as CtcEngineAdapter.lexiconFor does (review
+            // 2026-11-14). Caught below, it was logged as "no dictionary source" and dropped
+            // this language's memo slot, so the next swipe re-read the whole file.
+            throw e
         } catch (e: Exception) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                 Log.d(TAG, "No geometric dictionary source for '$lang': ${e.javaClass.simpleName}")
             }
-            dictionaryMemo = null
+            // Only THIS language's slot is empty (the miss above emptied it): the other slot may
+            // still hold a perfectly good dictionary for the language the user toggles back to.
             return null
         }
 
-        val merged = mergeUserWords(base, customJson, disabled, lang, version)
+        val userWords = userWordsOf(customJson, lang, userDictionary)
+        // Raised personal-dictionary words carry an S(w) bonus on the merged dictionary
+        // ([UserSwipePriorityBonus]); none raised → no bonus array, the pre-priority merge.
+        val bonusByWord = UserSwipePriorityBonus.geometricBonusByWord(
+            userWords, SwipePriority.parseMap(priorityJson)
+        )
+        // TODO: Saga r21 case 10 (2026-11-26) is fixed for CTC only. A disabled paired key (`well`)
+        //  leaves this dictionary with its contraction (`we'll`), as it always has here. Keep it
+        //  through `DisabledPairedSurfaces` (pass `disabled` minus the kept words to the merge),
+        //  filter the slate after the overlay as `CtcSlateAssembly` does, and pass the overlay
+        //  `isExcludedBase`; pin it with a geometric replay.
+        val merged = GeometricUserWordMerge.merge(base, userWords, disabled, lang, version, bonusByWord)
         // Lowercase word → ordinal rank, for ContractionOverlay's real-word guard. First
         // occurrence wins (ties can only come from case-variant duplicates).
         val ordinals = HashMap<String, Int>(merged.size * 2)
         for (i in 0 until merged.size) {
-            ordinals.putIfAbsent(merged.word(i).lowercase(Locale.ROOT), i)
+            // `containsKey` + set is a first-wins insert (single-threaded build, so no
+            // atomicity is lost). The *default* `Map#putIfAbsent` (API 24) was avoided
+            // while `minSdk` was 21; legal since ARC-113 raised the floor to 24 —
+            // this spelling is retained as-is, behavior-identical.
+            val key = merged.word(i).lowercase(Locale.ROOT)
+            if (!ordinals.containsKey(key)) ordinals[key] = i
         }
-        val built = DictMemo(merged, ordinals)
-        dictionaryMemo = built
+        // Promotion parity with CTC — the bundled English dictionary only. An English language
+        // pack is a different lexicon, so the JSON's bytes would not describe it; CTC likewise
+        // compares only against its EN_JSON source.
+        val pairingBaseFrequencies =
+            if (lang == SwipeContractionPolicy.ENGLISH && !langpackFile.isFile) {
+                enPairingBaseFrequencies(language, userWords, disabled)
+            } else {
+                emptyMap()
+            }
+        // Decoded words here are canonical dictionary forms, so the surface key is the user
+        // word minus its joiners with accents kept ([UserJoinerPreference.joinerFree]).
+        val userPreferences = UserJoinerPreference.build(
+            userWords, UserJoinerPreference::joinerFree, { ordinals.containsKey(it) }
+        )
+        val built = DictMemo(merged, ordinals, pairingBaseFrequencies, userPreferences)
+        dictionaryMemos[lang] = built
         return built
     }
 
     /**
-     * Overlay user state on the CKDT base: custom words are PREPENDED in (frequency desc,
-     * word asc) order — ordinal rank feeds the engine's `−λ_f·ln(1+rank)` prior only
-     * logarithmically, so front-loading a handful of user words is a mild, deliberate
-     * boost and never buries the head of the base dictionary. Disabled words are removed
-     * (custom overrides disabled, matching WordPredictor's customAndUserWords semantics).
+     * `en_enhanced.json`'s byte frequency for every paired-contraction base with a known
+     * pairing frequency, merged with [userWords] minus [disabled] exactly as the CTC lexicon
+     * does — see [PairingBaseFrequencies] for why the CKDT rank this engine decodes with cannot
+     * serve. Reads the same asset the CTC en lexicon is built from
+     * ([CtcLanguageSupport.assetFor]), once per dictionary-memo version; retains only the
+     * ~1.8k-entry result.
+     *
+     * Any failure degrades to an empty map — the overlay then splices without promoting, the
+     * pre-parity behaviour — rather than failing the dictionary build the decode depends on.
      */
-    private fun mergeUserWords(
-        base: GeometricDictionary,
-        customJson: String,
-        disabled: Set<String>,
+    private fun enPairingBaseFrequencies(
         language: String,
-        version: Long,
-    ): GeometricDictionary {
+        userWords: List<Pair<String, Int>>,
+        disabled: Set<String>,
+    ): Map<String, Int> {
+        val asset = CtcLanguageSupport.assetFor(SwipeContractionPolicy.ENGLISH) ?: return emptyMap()
+        return try {
+            // Streamed (Fable review 2026-11-26), like the CTC lexicon: the 1.75 MiB asset is
+            // never decoded whole into a String; the reader holds one key at a time.
+            val base = context.assets.open(asset).use { input ->
+                CtcEnLexiconJson.readPairs(input) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Dictionary load cancelled")
+                }
+            }
+            PairingBaseFrequencies.fromEnLexicon(
+                base, userWords, disabled, contractionsFor(language).getPairedFrequencyBases()
+            )
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No pairing base frequencies for '$language' — promotion disabled", e)
+            emptyMap()
+        }
+    }
+
+    /**
+     * The user-word list overlaid on the CKDT base. The Android half only: parse the
+     * custom-words JSON and combine it with the platform provider snapshot (ARC-081); the
+     * ordering and filtering policy lives in the pure [GeometricUserWordMerge], which is where
+     * its rationale and its unit tests are. The same list feeds [enPairingBaseFrequencies].
+     */
+    private fun userWordsOf(
+        customJson: String,
+        language: String,
+        userDictionary: UserDictionarySnapshot,
+    ): List<Pair<String, Int>> {
         val custom = ArrayList<Pair<String, Int>>()
         if (customJson != "{}") {
             try {
@@ -499,37 +803,6 @@ class GeometricEngineAdapter(private val context: Context) {
                 Log.w(TAG, "Malformed custom-words JSON for '$language' — ignoring", e)
             }
         }
-        if (custom.isEmpty() && disabled.isEmpty()) return base
-
-        custom.sortWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
-        val customLower = custom.mapTo(HashSet()) { it.first.lowercase(Locale.ROOT) }
-        val disabledLower = disabled.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
-
-        val words = ArrayList<String>(base.size + custom.size)
-        custom.mapTo(words) { it.first }
-        for (i in 0 until base.size) {
-            val w = base.word(i)
-            val lower = w.lowercase(Locale.ROOT)
-            if (lower in customLower || lower in disabledLower) continue
-            words.add(w)
-        }
-        return ArrayBackedDictionary(language, version, words.toTypedArray())
-    }
-
-    /** Stable 64-bit content version over (source identity, custom JSON, disabled set). */
-    private fun contentVersion(sourceId: String, customJson: String, disabled: Set<String>): Long {
-        val md = MessageDigest.getInstance("SHA-256")
-        md.update(sourceId.toByteArray(Charsets.UTF_8))
-        md.update(0)
-        md.update(customJson.toByteArray(Charsets.UTF_8))
-        md.update(0)
-        for (w in disabled.sorted()) {
-            md.update(w.toByteArray(Charsets.UTF_8))
-            md.update(1)
-        }
-        val d = md.digest()
-        var v = 0L
-        for (i in 0 until 8) v = (v shl 8) or (d[i].toLong() and 0xFF)
-        return v
+        return UserDictionarySnapshot.mergeWithCustom(custom, userDictionary)
     }
 }

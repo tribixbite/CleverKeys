@@ -15,7 +15,7 @@ Customize what happens when you swipe in each of the 8 directions from any key. 
 | What | Description |
 |------|-------------|
 | **Purpose** | Customize subkey actions per direction |
-| **Access** | Settings > Activities > Per-Key Customization |
+| **Access** | Settings > Activities > Short Swipe Calibration > Customize Per-Key Actions, or hold a key with the [Subkey Popover](../gestures/subkey-popover.md) on |
 | **Directions** | 8 directions (N, NE, E, SE, S, SW, W, NW) |
 
 ## Understanding Subkeys
@@ -30,40 +30,93 @@ Each key has up to 8 subkey positions:
     SW   S   SE
 ```
 
-When you short swipe in a direction, the corresponding subkey is activated.
+When you short swipe in a direction, the corresponding subkey is activated. With the
+[Subkey Popover](../gestures/subkey-popover.md) on, holding the key shows the same eight
+slots around your finger.
 
 ## How to Customize
 
-### Step 1: Open Customization
+### From Settings
 
 1. Open CleverKeys Settings (gear icon)
-2. Navigate to **Activities** section
-3. Tap **Per-Key Customization**
+2. In the **Activities** section, tap **Customize Per-Key Actions**
+3. The screen shows your actual keyboard. **Tap the key** you want to customize; a
+   magnified key opens with its 8 directions, and below it a **Subkeys** list of all eight
+   directions clockwise from north: what each one does and where it comes from (see
+   [Where each subkey comes from](#where-each-subkey-comes-from))
+4. **Tap a direction**. The [Command Palette](command-palette.md) opens:
+   - for an empty direction, pick a command, or one of the quick actions (Dynamic
+     template, Custom Text, Send Intent, Timestamp);
+   - for a direction you already customized, the palette opens in that action's editor,
+     filled in. Back out of the editor to choose a different action;
+   - for a subkey the current **built-in** layout defines, you are asked first whether to
+     change the layout (in a copy) or all layouts — see
+     [Changing a layout's own subkey](#changing-a-layouts-own-subkey)
+5. Confirm the label shown on the key. The mapping is saved immediately
 
-### Step 2: Select a Key
+The list of your custom mappings on the key screen lets you delete one. **Reset All** in the
+top bar asks first, naming how many custom mappings it removes, and then offers **Undo**;
+it is greyed out when there is nothing to reset. It removes custom short
+swipes only: subkeys stored in a layout and modified layout copies stay as they are.
 
-1. The keyboard layout is displayed
-2. **Tap the key** you want to customize
-3. A detail panel opens showing all 8 directions
+Enter, Space and Tab can be customized like any other key; the dialog names them ("Enter")
+and the mapping is drawn and performed on that key. After saving, the "Mapped …" message
+names the command (for example "Voice input (on device)").
 
-### Step 3: Edit a Direction
+### Where each subkey comes from
 
-1. Tap the direction you want to change
-2. Choose from:
-   - **Character**: Type a letter, symbol, or emoji
-   - **Action**: Select from built-in actions
-   - **Remove**: Clear the subkey
+Each row of the **Subkeys** list carries a badge:
 
-### Step 4: Save Changes
+| Badge | Meaning |
+|-------|---------|
+| **Layout** | The current layout's own subkey (from its XML) |
+| **Built-in** | A subkey of the shared bottom row or another part every layout shares. Changing it always makes a custom short swipe; it never edits a layout |
+| **Extra key** | An extra key placed in that corner (Settings → Extra Keys) |
+| **Hidden** | A layout subkey that Extra Keys has turned off |
+| **Custom** | Your custom short swipe. When it covers another subkey the row says which one it replaces ("Replaces …") |
+| **Removed** | A subkey you removed with a custom mapping |
 
-Changes are saved automatically. Tap **Done** to return.
+### Changing a layout's own subkey
+
+Changing or removing a subkey that the current **built-in** layout defines asks **Change a
+subkey of the layout?** first:
+
+- **Create copy** saves the change in a copy of the layout named "<layout> (modified)". The
+  copy takes the layout's place in your layout list and keeps its language, theme and key
+  spacing choices. The built-in layout itself never changes. Later edits of that layout's
+  subkeys change the copy directly, without asking again.
+- **Change in all layouts** makes a custom short swipe instead, as before 2.0: it applies to
+  that key in every layout.
+
+A layout you made or imported yourself (including a modified copy) is edited in place. An
+action that a layout file cannot hold (for example pasting a pinned clip) is saved as a custom
+short swipe, and a message says so.
+
+In **Layout Manager** a copy is marked "Modified copy of <layout>" and offers **Revert to
+original**: the built-in layout takes its place again, the changed subkeys are discarded, and
+its language, theme and key spacing choices are kept. Backup & Restore and **Export XML**
+carry a copy like any custom layout.
+
+### From the Keyboard (Subkey Popover)
+
+With **Subkey popover on hold** turned on (Settings > Gesture Tuning):
+
+1. **Hold** the key until the popover opens
+2. To add an action, slide to an empty slot (shown as **+**) and let go. The command
+   palette opens for that key and direction
+3. To change an action, rest your finger on its slot for 3 seconds. The edit screen says
+   where the subkey comes from and offers **Edit**, **Reassign**, **Restore default** (when
+   your action covers a layout subkey) and **Remove**
+
+Both routes follow the same rules, including the copy question for a built-in layout's own
+subkey. See [Subkey Popover](../gestures/subkey-popover.md).
 
 ## Available Actions
 
 | Action | Description |
 |--------|-------------|
 | **Characters** | Any Unicode character |
-| **Delete Word** | Delete previous word |
+| **Delete Word** | Delete previous word (in text with `key=value` pairs, such as a link: one pair) |
 | **Cursor Left/Right** | Move cursor |
 | **Home/End** | Jump to line start/end |
 | **Tab** | Insert tab character |
@@ -71,6 +124,12 @@ Changes are saved automatically. Tap **Done** to return.
 | **Undo/Redo** | Undo or redo action |
 | **Copy/Cut/Paste** | Clipboard operations (terminal-aware — see below) |
 | **Select All** | Select all text |
+| **Word Left/Right, Select Word Left/Right** | Move by a word, or extend the selection by a word |
+| **Select Word / Select Line** | Select the word or line at the cursor |
+| **Cycle Case** | lower → Title → UPPER for the selection or the word at the cursor |
+| **Share** | Share the selected text in any app |
+| **Append 's / Append apostrophe** | Attach an exact suffix to the last verified word; Backspace undoes only that suffix |
+| **Dynamic template** | Expand clipboard, selection, UUID or a caret marker (see below) |
 | **Timestamp** | Insert current date/time using a SimpleDateFormat pattern (see below) |
 
 ### Timestamp Action
@@ -85,6 +144,38 @@ The **Timestamp** action type inserts the current date and/or time, formatted vi
 | `yyyy-MM-dd'T'HH:mm:ssXXX` | `2026-05-22T14:30:00+00:00` (ISO 8601) |
 
 Any valid SimpleDateFormat pattern works. The Command Palette dialog also offers a few preset chips covering the common date/time formats.
+
+## Dynamic Templates (development build)
+
+Choose **Dynamic template** in the command palette, or enable that option in the
+custom-text editor. The per-key screen and popover assignment use the same editor.
+Existing **Custom text** mappings remain literal, including text like `{uuid}`.
+
+| Token | Result |
+|-------|--------|
+| `{clipboard}` | Current plain clipboard text; media/URI clips are refused |
+| `{selection}` | Selected text, or empty text at a confirmed collapsed caret |
+| `{uuid}` | One UUIDv4 per invocation; repeated tokens share that UUID |
+| `{cursor}` | One caret marker, removed from the inserted text |
+
+For example, `[{selection}]({cursor})` wraps a selected label and leaves the caret
+inside the parentheses. `{{uuid}}` inserts the literal text `{uuid}`. Tokens inside
+clipboard or selected text are inserted literally; they are not expanded again.
+
+Templates are limited to 4,096 UTF-16 units, and expanded text to 65,536. Unknown
+tokens, unmatched braces, duplicate caret markers and unavailable token inputs are
+refused before editing. The editor must provide selection/content readback; password
+fields and active clipboard, emoji or GIF editors refuse these actions. Assignment
+previews never read your clipboard or selection. Template text is not automatically
+added to personalized vocabulary.
+
+If an app accepts the text but refuses caret movement, the text may remain inserted
+and the action reports failure. CleverKeys does not retry or erase an uncertain edit.
+An app can partially accept an edit; inspect the field before invoking it again.
+
+Custom-layout syntax: `{}:template:'[{selection}]({cursor})'`, or
+`:template symbol='{}':'[{selection}]({cursor})'`. XML export preserves the explicit
+TEMPLATE type, quotes and backslashes; mappings and backups retain the same type.
 
 ## Common Customizations
 
@@ -134,26 +225,27 @@ Pinned entries are ordered **most-recently-pinned first**. If you request an ind
 
 To set up:
 
-1. Go to **Settings > Activities > Per-Key Customization**
-2. Select a key and direction
-3. Choose **Command** as the action type
-4. Search for "paste_pinned" or browse the **Clipboard** category
-5. Select the desired slot (1-5)
+1. Go to **Settings > Activities > Short Swipe Calibration > Customize Per-Key Actions** and tap a key and direction,
+   or let go on an empty slot of the [Subkey Popover](../gestures/subkey-popover.md)
+2. In the command palette, search for "paste_pinned" or browse the **Clipboard** category
+3. Select the desired slot (1-5)
 
 > [!TIP]
 > Pin your most-used text snippets (email signature, address, code boilerplate) and bind them to swipe directions for instant insertion.
 
 ### Terminal-Aware Actions
 
-Some actions adapt their behavior when typing in terminal apps like Termux:
+**Paste** adapts when you type in a terminal app such as Termux:
 
 | Action | Standard Apps | Terminal Apps |
 |--------|---------------|---------------|
-| **Paste** | Android paste API | Ctrl+V key event |
-| **Copy** | Android copy API | Standard |
-| **Cut** | Android cut API | Standard |
+| **Paste** | Android paste action | Types the current clipboard text directly |
+| **Copy** | Android copy action | Same |
+| **Cut** | Android cut action | Same |
 
-This is automatic — the same paste customization works in both regular apps and terminals.
+Terminals usually ignore Android's paste action, so CleverKeys inserts the clipboard text
+itself. This is automatic for known terminal apps; add others under **Settings > Advanced >
+Custom terminal packages** (see [Advanced Settings](../settings/advanced.md)).
 
 ### Custom Text Input
 
@@ -175,15 +267,16 @@ The text input field includes a **paste button** (icon in the trailing position)
 
 To restore defaults:
 
-1. Go to **Settings > Activities > Backup & Restore**
+1. Expand the **Settings > Backup & Restore** section
 2. Use the restore function to reset to default configuration
 
 ## Settings
 
 | Setting | Location | Description |
 |---------|----------|-------------|
-| **Per-Key Customization** | Activities section | Visual subkey editor |
-| **Backup & Restore** | Activities section | Save/restore customizations |
+| **Customize Per-Key Actions** | Activities > Short Swipe Calibration | Visual subkey editor |
+| **Subkey popover on hold** | Gesture Tuning | Assign and edit slots from the keyboard |
+| **Backup & Restore** | Backup & Restore section | Save/restore customizations |
 
 ## Related Features
 
@@ -194,3 +287,32 @@ To restore defaults:
 ## Technical Details
 
 See [Per-Key Actions Technical Specification](../specs/customization/per-key-actions-spec.md).
+
+## Explicit Apostrophe Suffix Commands (development build)
+
+Assign **Append 's** or **Append apostrophe** to a short swipe, popover slot, ordinary
+layout key or Extra Keys. After `James`, Append 's produces `James's`; after `parents`,
+Append apostrophe produces `parents'`. The command makes the spelling explicit and
+does not infer singular/plural grammar. Literal apostrophe flicks and TEXT snippets
+continue to use their existing behavior.
+
+The command requires the exact last word and caret position to remain verified.
+It attaches before that word's single owned trailing space, or inserts no space when
+the original commit was spaceless. It refuses selected ranges, password fields,
+inline editors, terminals and remote-desktop fields (see
+[Advanced Settings](../settings/advanced.md#terminal-apps)) and stale editor/word ownership. Observed caret movement, changing
+fields or preferences, typing another character, or invoking a duplicate suffix
+invalidates attachment. Android does not identify which operation caused a selection
+callback: an identical manual move during the brief owned-callback window can be
+ambiguous, so cross-editor manual testing remains necessary.
+
+Immediately press Backspace to undo only the suffix, preserving the base word and
+its spacing. A refused or partial undo consumes that key press so whole-word swipe
+undo cannot delete the word underneath it. An uncertain editor write can leave text
+or a selection changed; there is no blind retry or compensating deletion.
+
+Personalized learning replaces the exact owned commit with the full suffixed word.
+Undo uses a fresh identity to replace it back; fragments like `s` are not separately
+learned. If a learning receipt expires after the text edit, the text remains and
+learning context is cleared rather than inventing another observation. Owned counts
+can be reversed; old timestamps and vocabulary evictions are not restored.

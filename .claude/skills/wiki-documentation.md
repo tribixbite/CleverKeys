@@ -52,6 +52,15 @@ The remark plugin rewrites internal links at build time:
 
 Specs rewrite to a trailing-slash route (Astro convention), NOT `.html`. The legacy `.html` URLs continue to resolve via the no-clobber `cp -rn` step in `.github/workflows/deploy-web-demo.yml`.
 
+Frontmatter is not processed by this plugin: `SpecsLayout.astro` renders `user_guide`
+directly as `href`. Use a public `/wiki/<category>/<page>/` route there, and retain
+relative Markdown links in the body for repository navigation (verified 2026-10-06).
+
+Links to internal `docs/specs/` notes are not public Astro routes. Use their GitHub
+source URL in rendered wiki pages; the current remark fallback strips `.md` and
+otherwise produces a broken relative URL. Verify final HTML hrefs, not only Markdown
+paths or a successful site build (confirmed 2026-10-06).
+
 ## Directory Structure
 
 ```
@@ -76,14 +85,15 @@ docs/wiki/
     ├── clipboard/
     └── troubleshooting/
 
-docs/specs/                       # Internal engineering notes (with banners
-│                                 # pointing to canonical docs/wiki/specs/ paths)
+docs/specs/                       # Internal engineering notes (39 .md at HEAD 2026-10-23;
+│                                 # banners point to canonical docs/wiki/specs/ paths)
 ├── README.md                     # Index
 ├── SPEC_TEMPLATE.md
 ├── architectural-decisions.md    # Engineering-only, no wiki counterpart
-├── kv-cache-optimization.md      # Engineering-only
-├── memory-pool-optimization.md   # Engineering-only
-└── ...
+├── keyboard-minimize.md          # Engineering-only (minimize + Quick Settings tile)
+├── foldable-keyboard-height.md   # Engineering-only
+└── ...                           # (kv-cache / memory-pool notes moved to
+                                  #  docs/history/neural-engine/ with ADR-011)
 ```
 
 ## Wiki Page Format
@@ -159,7 +169,7 @@ See [Feature Name Technical Specification](../specs/{category}/{page-name}-spec.
 ---
 title: Feature Name — Technical Specification
 description: One-line summary for the /specs/ landing card
-user_guide: ../../{category}/{page-name}.md   # Back-link to paired wiki page
+user_guide: /wiki/{category}/{page-name}/    # Rendered guide route; frontmatter is not rewritten
 status: implemented                            # enum: implemented | planning | planned | in-progress
 version: v1.4.0                                # current app version (or version feature was introduced)
 ---
@@ -255,7 +265,7 @@ Termux build invocation (avoids the `#!/usr/bin/env` shebang issue):
 
 ```bash
 cd site
-bun --bun node_modules/astro/astro.js build
+bun run build:termux
 ```
 
 Should produce N+2 pages (N existing + new wiki + new spec). Check `site/dist/wiki/<cat>/<name>/index.html` and `site/dist/specs/<cat>/<name>-spec/index.html` both exist.
@@ -334,8 +344,8 @@ docs(specs): fix factual contradictions in selection-delete-spec
 ## Hard-won Lessons (v1.4.0 doc rearchitecture)
 
 - **Astro content collection schemas catch real bugs.** A typo in `status: planned` vs `status: planning` becomes a build error, not a silently-broken badge. Keep the `status` enum tight.
-- **The `docs/wiki/specs/` ↔ `web_demo/specs/` dual rendering is intentional but messy.** Astro generates `/specs/<cat>/<name>-spec/index.html`; static fallbacks live at `/specs/<name>.html`. `cp -rn` (no-clobber) in the deploy workflow ensures Astro wins where they collide. Don't try to "unify" the two — the legacy HTML pages cover topics that haven't been migrated yet.
+- **Legacy wiki URLs redirect; legacy specs still render separately.** `deploy-web-demo.yml` generates redirects from every `web_demo/wiki/**/*.html` path to the canonical Astro route; it does not publish those old wiki bodies. The `docs/wiki/specs/` ↔ `web_demo/specs/` dual rendering is intentional but messy. Astro generates `/specs/<cat>/<name>-spec/index.html`; static fallbacks live at `/specs/<name>.html`. `cp -rn` (no-clobber) in the deploy workflow ensures Astro wins where they collide. Don't try to "unify" the two — the legacy HTML pages cover topics that haven't been migrated yet.
 - **Three doc trees coexist deliberately.** `docs/wiki/specs/` is the canonical source for everything live; `docs/specs/` retains engineering-only specs (perf optimizations, ADRs, testing strategy) that don't need a public URL; `web_demo/specs/` is purely legacy fallbacks. Don't delete `docs/specs/*.md` outright — it's referenced by README.md, CLAUDE.md, TABLE_OF_CONTENTS, and specs-config.json.
 - **Spec content rots faster than wiki content.** Wiki guides describe stable user-facing behavior; specs cite specific class names + line numbers that drift on every commit. When auditing, prioritize spec verification over wiki refresh.
-- **The remark plugin's `.md` → URL rewriting is path-sensitive.** Links inside `docs/wiki/<cat>/foo.md` rewrite differently than links inside `docs/wiki/specs/<cat>/foo-spec.md`. Test cross-references via `bun --bun node_modules/astro/astro.js build` + grep the dist output before considering a link "working".
-- **Termux can't run `bun run build` directly.** The `astro` shebang points to `/usr/bin/env` which doesn't exist on Android. Use `cd site && bun --bun node_modules/astro/astro.js build` instead.
+- **The remark plugin's `.md` → URL rewriting is path-sensitive.** Links inside `docs/wiki/<cat>/foo.md` rewrite differently than links inside `docs/wiki/specs/<cat>/foo-spec.md`. Test cross-references via `bun run build:termux` + grep the dist output before considering a link "working".
+- **Termux build (verified 2026-09-27, Astro 7.3.2):** `cd site && bun run build:termux` runs `node_modules/astro/bin/astro.mjs` under Bun throughout. The old `astro/astro.js` entry no longer exists. Mixing Bun-installed glibc bindings with bionic Node can fail on Sätteri; keeping the build under Bun passed all 84 pages without native-package patches.

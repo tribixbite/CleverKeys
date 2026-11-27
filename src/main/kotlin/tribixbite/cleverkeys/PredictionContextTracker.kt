@@ -35,6 +35,11 @@ class PredictionContextTracker {
         // Maximum chars to read from InputConnection for word detection
         private const val MAX_TEXT_READ = 50
 
+        // #151 TSR: how many unmatched cursor callbacks a trailing-space watch survives
+        // before it expires. 1 stale deletion callback was observed on-device (Chrome
+        // omnibox); 3 leaves headroom without letting a cursor jump keep it alive long.
+        private const val TRAILING_SPACE_WATCH_BUDGET = 3
+
         // CJK Unicode blocks that don't use space-based word boundaries.
         // Character.UnicodeScript (HAN/HIRAGANA/…) requires API 24; Character.UnicodeBlock
         // is available on all supported APIs (21+) and covers the same scripts, so we key
@@ -56,6 +61,14 @@ class PredictionContextTracker {
         )
 
         // Word boundary characters (not including apostrophe, which is context-dependent)
+        /** Unicode symbol categories (emoji, ☺ ★, math, currency, modifier symbols): never a word. */
+        private val SYMBOL_TYPES = setOf(
+            Character.OTHER_SYMBOL, Character.MATH_SYMBOL, Character.CURRENCY_SYMBOL, Character.MODIFIER_SYMBOL,
+        )
+
+        /** U+FE00–U+FE0F: the text/emoji presentation selectors after a symbol (`❤️`). */
+        private val VARIATION_SELECTORS = '︀'..'️'
+
         private val WORD_BOUNDARIES = setOf(
             ' ', '\t', '\n', '\r',           // Whitespace
             '.', ',', ';', ':', '!', '?',    // Sentence punctuation
@@ -74,15 +87,21 @@ class PredictionContextTracker {
          * KeyEventHandler (stamp validation at punctuation time).
          */
         fun currentCursorPosition(ic: InputConnection?): Int {
-            if (ic == null) return -1
+            return currentSelection(ic)?.first ?: -1
+        }
+
+        /** Absolute UTF-16 selection endpoints, or null when the editor cannot report them. */
+        fun currentSelection(ic: InputConnection?): Pair<Int, Int>? {
+            if (ic == null) return null
             return try {
                 val extracted = ic.getExtractedText(
                     android.view.inputmethod.ExtractedTextRequest(), 0
-                ) ?: return -1
-                if (extracted.selectionStart < 0) -1
-                else extracted.startOffset + extracted.selectionStart
+                ) ?: return null
+                if (extracted.selectionStart < 0 || extracted.selectionEnd < 0 || extracted.startOffset < 0) null
+                else (extracted.startOffset + extracted.selectionStart) to
+                    (extracted.startOffset + extracted.selectionEnd)
             } catch (e: Exception) {
-                -1
+                null
             }
         }
     }
@@ -123,6 +142,10 @@ class PredictionContextTracker {
     // Used for smart deletion: if user taps suggestion, we can delete it cleanly
     private var lastAutoInsertedWord: String? = null
 
+    // The exact text that auto-insert committed (" hello ", "hello ", "hello"…), when known:
+    // a bar tap that replaces the auto-insert deletes exactly this and nothing before it.
+    private var lastAutoInsertedText: String? = null
+
     // Source of last committed text (swipe, typing, candidate selection, etc.)
     // Used for context-aware deletion behavior
     private var lastCommitSource = PredictionSource.UNKNOWN
@@ -142,14 +165,54 @@ class PredictionContextTracker {
         private set
 
     /**
+     * The one cursor position an IME edit passes through on its way to [autoSpaceStampedPosition]
+     * (-1 = none). A sentence end deletes the automatic space and then commits `. `, so the
+     * editor reports the cursor after the deletion before it reports the stamp; that first
+     * callback is the keyboard's own and must not read as a cursor move (it did on a Saga,
+     * 2026-11-09: `wait` + `...` gave `Wait. ..`). Consumed by its callback.
+     */
+    private var autoSpaceTransitPosition: Int = -1
+
+    /**
+     * Feature C (SmartAutoSpace.needsSpaceBeforeOpener, 2026-11-07): cursor position where a
+     * keyboard-committed word ended without a space after it (the automatic space is off), or
+     * where a closing mark attached to such a word ended (`hello,`). An opening mark typed
+     * exactly here gets a space before it. -1 = none. Verified at use against the editor's
+     * cursor, so a cursor move simply never matches; any other keystroke clears it.
+     */
+    var wordEndStamp: Int = -1
+        private set
+
+    /**
+     * Feature C: cursor position right after a `'` the keyboard read as an OPENING quote and
+     * spaced (`John '`). A letter tapped exactly here pulls it back onto the word (`John's`).
+     * -1 = none.
+     */
+    var openingApostropheStamp: Int = -1
+        private set
+
+    fun markWordEnd(position: Int) { wordEndStamp = position }
+
+    fun markOpeningApostrophe(position: Int) { openingApostropheStamp = position }
+
+    /** Feature C: drop both stamps (any other input, a field switch). */
+    fun invalidateWordEnd() {
+        wordEndStamp = -1
+        openingApostropheStamp = -1
+    }
+
+    /**
      * SAS-1: mark that an automatic trailing space was just committed.
      *
      * @param expectedCursorPosition Absolute cursor position the commit left the
      *   cursor at (pre-commit position + committed text length), or -1 if unknown.
+     * @param transitPosition The cursor position an earlier step of the same edit left
+     *   (the deletion before the commit), whose callback is still to come; -1 = none.
      */
-    fun markAutoSpacePending(expectedCursorPosition: Int) {
+    fun markAutoSpacePending(expectedCursorPosition: Int, transitPosition: Int = -1) {
         lastSpaceWasAutoInserted = true
         autoSpaceStampedPosition = expectedCursorPosition
+        autoSpaceTransitPosition = if (expectedCursorPosition >= 0) transitPosition else -1
     }
 
     /**
@@ -160,6 +223,7 @@ class PredictionContextTracker {
     fun invalidateAutoSpacePending() {
         lastSpaceWasAutoInserted = false
         autoSpaceStampedPosition = -1
+        autoSpaceTransitPosition = -1
     }
 
     /**
@@ -171,11 +235,149 @@ class PredictionContextTracker {
      * SmartAutoSpace.isSwallowEligible still guards against eating a manual space.
      */
     fun onCursorPositionChanged(newPosition: Int) {
-        if (lastSpaceWasAutoInserted &&
-            autoSpaceStampedPosition >= 0 &&
-            newPosition != autoSpaceStampedPosition
+        if (lastSpaceWasAutoInserted && autoSpaceStampedPosition >= 0) {
+            when (newPosition) {
+                // The stamp itself: the edit is complete; no transit callback is still owed
+                // (an editor may coalesce it away).
+                autoSpaceStampedPosition -> autoSpaceTransitPosition = -1
+                // The keyboard's own intermediate callback, once.
+                autoSpaceTransitPosition -> autoSpaceTransitPosition = -1
+                else -> invalidateAutoSpacePending()
+            }
+        }
+        // #151 TSR: independent of SAS-1 — the dropped-space callback (stamp−1) that
+        // invalidates the auto-space above is exactly the signature that ARMS the
+        // trailing-space repair.
+        resolveTrailingSpaceWatch(newPosition)
+    }
+
+    // ==================== #151 TSR: trailing-space repair state ====================
+    // Some composing-less editors (URL bars, GPTAssist-class fields) drop the TRAILING
+    // space of a committed "word " app-side. The SAS-1 state can't drive a repair:
+    // the post-commit selection callback reports exactly stamp−1 there, which
+    // onCursorPositionChanged (correctly) treats as invalidation. So the repair gets
+    // its own three-phase state: ARM at suggestion-commit time (watch stamp + the
+    // committed text minus its trailing space), RESOLVE on the next cursor callback
+    // (stamp → editor kept the space, clear; stamp−1 → dropped-space signature, a
+    // space is OWED; anything else → clear), CONSUME on the next keystroke
+    // (takeOwedTrailingSpace — KeyEventHandler inserts the owed space before an
+    // alphanumeric char after re-verifying the editor text; any keystroke clears).
+
+    /** #151 TSR: expected post-commit cursor position while awaiting resolution; -1 = not watching. */
+    private var trailingSpaceWatchStamp: Int = -1
+
+    /** #151 TSR: the committed text minus its trailing space (verify-at-use key). */
+    private var trailingSpaceWatchText: String = ""
+
+    /** #151 TSR: cursor position where the dropped space is owed (stamp−1); -1 = nothing owed. */
+    private var owedSpacePosition: Int = -1
+
+    /**
+     * #151 TSR: unmatched-callback budget while watching. Editors deliver STALE
+     * selection callbacks for edits issued before the commit (device-observed: Chrome's
+     * omnibox reports the partial-word deletion's pos AFTER the commit, before the
+     * dropped-space callback) — the watch must survive a few strangers, but a genuine
+     * cursor jump's stream of unrelated positions must still kill it.
+     */
+    private var trailingSpaceWatchBudget: Int = 0
+
+    /**
+     * #151 TSR phase 1 (ARM): a suggestion commit whose text ended in a space just
+     * happened. Watch the next cursor callback for the dropped-space signature.
+     *
+     * @param expectedCursorPosition pre-commit cursor position + committed length, or
+     *   -1 when the editor has no ExtractedText support — then the signature cannot be
+     *   discriminated from a cursor move and the watch is NOT armed (documented
+     *   degradation: no repair, but never a spurious space).
+     * @param committedTextWithoutSpace the committed text minus the trailing space
+     *   (may include a leading auto-space) — re-verified against the editor at use.
+     */
+    fun markTrailingSpaceWatch(expectedCursorPosition: Int, committedTextWithoutSpace: String) {
+        if (expectedCursorPosition < 1 || committedTextWithoutSpace.isEmpty()) {
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                android.util.Log.d(
+                    TAG,
+                    "TSR: watch NOT armed (stamp=$expectedCursorPosition, " +
+                        "wordLen=${committedTextWithoutSpace.length})"
+                )
+            }
+            clearTrailingSpaceWatch()
+            return
+        }
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            android.util.Log.d(
+                TAG,
+                "TSR: watch armed (stamp=$expectedCursorPosition, " +
+                    "wordLen=${committedTextWithoutSpace.length})"
+            )
+        }
+        trailingSpaceWatchStamp = expectedCursorPosition
+        trailingSpaceWatchText = committedTextWithoutSpace
+        owedSpacePosition = -1
+        trailingSpaceWatchBudget = TRAILING_SPACE_WATCH_BUDGET
+    }
+
+    /** #151 TSR: drop both the pending watch and any owed space. */
+    fun clearTrailingSpaceWatch() {
+        trailingSpaceWatchStamp = -1
+        trailingSpaceWatchText = ""
+        owedSpacePosition = -1
+        trailingSpaceWatchBudget = 0
+    }
+
+    /**
+     * #151 TSR phase 3 (CONSUME): called by KeyEventHandler on EVERY keystroke.
+     * Returns the committed text (minus its trailing space) when a dropped space is
+     * owed at the current position — the caller re-verifies it against the editor and
+     * prepends the owed space to an alphanumeric commit. ALWAYS clears the state:
+     * whatever the keystroke was, the repair window is one keystroke wide.
+     */
+    fun takeOwedTrailingSpace(): String? {
+        val owed = if (owedSpacePosition >= 0) trailingSpaceWatchText else null
+        clearTrailingSpaceWatch()
+        return owed
+    }
+
+    /**
+     * #151 TSR phase 2 (RESOLVE), fed by [onCursorPositionChanged]: discriminate the
+     * post-commit callback. Exactly the stamp → the editor kept the space; stamp−1 →
+     * the dropped-space signature (owed); anything else → a real cursor move, clear.
+     * Once owed, any callback away from the owed position clears (cursor jump /
+     * late-applied space — both must disarm so the repair can never double-space).
+     */
+    private fun resolveTrailingSpaceWatch(newPosition: Int) {
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING &&
+            (trailingSpaceWatchStamp >= 0 || owedSpacePosition >= 0)
         ) {
-            invalidateAutoSpacePending()
+            android.util.Log.d(
+                TAG,
+                "TSR: resolve(pos=$newPosition) watchStamp=$trailingSpaceWatchStamp " +
+                    "owedPos=$owedSpacePosition"
+            )
+        }
+        if (trailingSpaceWatchStamp >= 0) {
+            when (newPosition) {
+                trailingSpaceWatchStamp -> clearTrailingSpaceWatch()
+                trailingSpaceWatchStamp - 1 -> {
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                        android.util.Log.d(
+                            TAG,
+                            "TSR: dropped-space signature (cursor $newPosition = stamp " +
+                                "${trailingSpaceWatchStamp}−1) — space owed at next keystroke"
+                        )
+                    }
+                    owedSpacePosition = newPosition
+                    trailingSpaceWatchStamp = -1
+                }
+                else -> {
+                    // Stale intermediate callback (pre-commit edits reported late) or a
+                    // genuine cursor jump — tolerate the former, expire on the latter.
+                    trailingSpaceWatchBudget--
+                    if (trailingSpaceWatchBudget <= 0) clearTrailingSpaceWatch()
+                }
+            }
+        } else if (owedSpacePosition >= 0 && newPosition != owedSpacePosition) {
+            clearTrailingSpaceWatch()
         }
     }
 
@@ -254,6 +456,22 @@ class PredictionContextTracker {
         // Track for smart deletion
         lastCommitSource = source
         lastAutoInsertedWord = if (autoInserted) word else null
+        lastAutoInsertedText = null
+    }
+
+    /**
+     * Undo [commitWord] for a word the user rejected (replaced from the suggestion bar,
+     * backspace-undone, autocorrect reverted): drop it from the context history so the
+     * replacement is not predicted as following the rejected word. Only the NEWEST entry
+     * is removed, and only when it is [word] (case-insensitive) — if anything was committed
+     * after it, the history is left alone rather than guessing.
+     *
+     * @return true when the rejected word was removed
+     */
+    fun rollbackLastWord(word: String): Boolean {
+        if (contextWords.isEmpty() || contextWords.last() != word.lowercase()) return false
+        contextWords.removeAt(contextWords.size - 1)
+        return true
     }
 
     /**
@@ -301,6 +519,7 @@ class PredictionContextTracker {
      */
     fun clearLastAutoInsertedWord() {
         lastAutoInsertedWord = null
+        lastAutoInsertedText = null
     }
 
     /**
@@ -308,10 +527,15 @@ class PredictionContextTracker {
      * Used in special cases where auto-insertion happens outside commitWord().
      *
      * @param word The word that was auto-inserted
+     * @param insertedText the exact text that commit wrote, spaces included (null = unknown)
      */
-    fun setLastAutoInsertedWord(word: String) {
+    fun setLastAutoInsertedWord(word: String, insertedText: String? = null) {
         lastAutoInsertedWord = word
+        lastAutoInsertedText = insertedText
     }
+
+    /** The exact text of the last auto-insert ([setLastAutoInsertedWord]), or null if unknown. */
+    fun getLastAutoInsertedText(): String? = lastAutoInsertedText
 
     /**
      * Gets the source of the last committed text.
@@ -370,6 +594,7 @@ class PredictionContextTracker {
         contextWords.clear()
         wasLastInputSwipeFlag = false
         lastAutoInsertedWord = null
+        lastAutoInsertedText = null
         lastCommitSource = PredictionSource.UNKNOWN
         lastAutocorrectOriginalWord = null
         rawPrefixForDeletion = ""
@@ -378,22 +603,9 @@ class PredictionContextTracker {
         expectingSelectionUpdate = false
         // SAS-1: field switch invalidates the pending auto-space swallow
         invalidateAutoSpacePending()
-    }
-
-    /**
-     * Set by [synchronizeWithCursor] when a sync discovered the editor was
-     * externally emptied (message sent / draft cleared) while session state
-     * existed — i.e., a real buffer reset happened, not just an empty new field.
-     * Consumed once by InputCoordinator so the layers above this tracker
-     * (predictor rolling window, suggestion bar, modal flags) reset in step.
-     */
-    @Volatile
-    private var emptyEditorResetPending = false
-
-    fun consumeEmptyEditorReset(): Boolean {
-        val pending = emptyEditorResetPending
-        emptyEditorResetPending = false
-        return pending
+        invalidateWordEnd()
+        // #151 TSR: field switch also drops any trailing-space watch / owed space
+        clearTrailingSpaceWatch()
     }
 
     /**
@@ -515,31 +727,21 @@ class PredictionContextTracker {
         // Skip for input types where prediction is inappropriate
         if (!shouldSyncForInputType(editorInfo)) return
 
+        // Terminal-style editors (terminals and BLIND remote fields, TerminalUtils.editorKind):
+        // the readback is not the user's text — a terminal reads "", RustDesk's hidden field
+        // reads 1024 '1' placeholders plus everything typed this session — so a sync would
+        // replace the keystroke-tracked word with "" or a 1000-char digit run, and a later
+        // suggestion tap would delete that many characters on the remote (2026-10-13). The
+        // keystroke tracker is the only record of the word there; keep it.
+        if (editorInfo != null &&
+            TerminalUtils.isTerminalApp(editorInfo, Config.globalConfigOrNull()?.custom_terminal_packages)
+        ) return
+
         // Skip for CJK text (no space-based word boundaries)
         if (isCJKLanguage(language)) return
 
         val beforeText = ic.getTextBeforeCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
         val afterText = ic.getTextAfterCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
-
-        // External editor clear (e.g., a messaging app's SEND button emptied the
-        // compose box while the IME stayed attached). Every session buffer below
-        // refers to text that no longer exists — if we keep it, the previous
-        // message's last word leaks into the next message's predictions, swipe
-        // decoding and learned bigrams ("dirty message buffer"). Reset the whole
-        // session here; InputCoordinator consumes the flag to reset the layers
-        // above this tracker (predictor window, suggestion bar, modal flags).
-        // A cursor merely PARKED at position 0 has afterText non-empty → no reset.
-        if (beforeText.isEmpty() && afterText.isEmpty()) {
-            val hadSessionState = contextWords.isNotEmpty() ||
-                getCurrentWordLength() > 0 ||
-                lastCommitSource != PredictionSource.UNKNOWN ||
-                !lastAutoInsertedWord.isNullOrEmpty()
-            clearAll()
-            if (hadSessionState) {
-                emptyEditorResetPending = true
-            }
-            return
-        }
 
         // Check if we're in CJK text based on surrounding chars
         if (containsCJKCharacters(beforeText) || containsCJKCharacters(afterText)) {
@@ -554,8 +756,8 @@ class PredictionContextTracker {
         // Extract word prefix (before cursor) and suffix (after cursor)
         // v1.2.6: Pass afterText to prefix extraction and beforeText to suffix extraction
         // to properly handle apostrophes at cursor boundary (e.g., "don'|t")
-        val (normalizedPrefix, rawPrefix) = extractWordPrefix(beforeText, afterText)
-        val (normalizedSuffix, rawSuffix) = extractWordSuffix(afterText, beforeText)
+        val (normalizedPrefix, rawPrefix) = extractWordPrefix(beforeText, afterText, language)
+        val (normalizedSuffix, rawSuffix) = extractWordSuffix(afterText, beforeText, language)
 
         // Update state
         // Issue #72: Use rawPrefix/rawSuffix to preserve original case for add-to-dictionary prompts
@@ -597,7 +799,7 @@ class PredictionContextTracker {
      * @param afterText Text after cursor (for apostrophe boundary check)
      * @return Pair of (normalizedPrefix, rawPrefix) - normalized for lookup, raw for deletion
      */
-    private fun extractWordPrefix(beforeText: String, afterText: String = ""): Pair<String, String> {
+    private fun extractWordPrefix(beforeText: String, afterText: String = "", language: String? = null): Pair<String, String> {
         if (beforeText.isEmpty()) return Pair("", "")
 
         var startIndex = beforeText.length
@@ -615,6 +817,16 @@ class PredictionContextTracker {
                     break
                 }
             }
+            // Persian half-space (2026-10-23): inside the word only between Arabic-script
+            // letters; a half-space just typed before the cursor stays with its word
+            // (WordChars cursor-edge rule, the twin of the apostrophe case above).
+            if (char == WordChars.ZWNJ) {
+                if (WordChars.isZwnjWordCharBeforeCursor(beforeText, i, afterText)) {
+                    startIndex = i
+                    continue
+                }
+                break
+            }
             if (isWordChar(char, beforeText, i)) {
                 startIndex = i
             } else {
@@ -623,7 +835,7 @@ class PredictionContextTracker {
         }
 
         val rawPrefix = beforeText.substring(startIndex)
-        val normalizedPrefix = normalizeForPrediction(rawPrefix)
+        val normalizedPrefix = normalizeForPrediction(rawPrefix, language)
         return Pair(normalizedPrefix, rawPrefix)
     }
 
@@ -635,7 +847,7 @@ class PredictionContextTracker {
      * @param beforeText Text before cursor (for apostrophe boundary check)
      * @return Pair of (normalizedSuffix, rawSuffix) - normalized for lookup, raw for deletion
      */
-    private fun extractWordSuffix(afterText: String, beforeText: String = ""): Pair<String, String> {
+    private fun extractWordSuffix(afterText: String, beforeText: String = "", language: String? = null): Pair<String, String> {
         if (afterText.isEmpty()) return Pair("", "")
 
         var endIndex = 0
@@ -653,6 +865,13 @@ class PredictionContextTracker {
                     break
                 }
             }
+            if (char == WordChars.ZWNJ) {
+                if (WordChars.isZwnjWordCharAfterCursor(afterText, i, beforeText)) {
+                    endIndex = i + 1
+                    continue
+                }
+                break
+            }
             if (isWordChar(char, afterText, i)) {
                 endIndex = i + 1
             } else {
@@ -661,7 +880,7 @@ class PredictionContextTracker {
         }
 
         val rawSuffix = afterText.substring(0, endIndex)
-        val normalizedSuffix = normalizeForPrediction(rawSuffix)
+        val normalizedSuffix = normalizeForPrediction(rawSuffix, language)
         return Pair(normalizedSuffix, rawSuffix)
     }
 
@@ -685,6 +904,11 @@ class PredictionContextTracker {
         // Letters are always word characters
         if (char.isLetter()) return true
 
+        // Persian half-space: a word character only between Arabic-script letters (WordChars).
+        // It used to fall through to `true` below for EVERY script, so the composing word kept
+        // a Latin or Sinhala ZWNJ that selection, navigation and the tokeniser all split at.
+        if (char == WordChars.ZWNJ) return WordChars.isJoiningZwnjAt(text, pos)
+
         // Digits break words (test|123 → prefix="test", suffix="")
         if (char.isDigit()) return false
 
@@ -697,23 +921,68 @@ class PredictionContextTracker {
             return before?.isLetter() == true && after?.isLetter() == true
         }
 
+        // Emojis and other symbols are never part of a word (device pass 2026-11-18: after two
+        // emojis the bar offered `+😂🍕` and a typed letter made the word `😂🍕a`). A surrogate
+        // pair is judged by its whole code point, so a letter outside the Basic Plane still counts.
+        if (Character.isSurrogate(char)) {
+            val cp = if (Character.isHighSurrogate(char)) Character.codePointAt(text, pos)
+                else Character.codePointBefore(text, pos + 1)
+            return Character.isLetter(cp) || isMarkType(Character.getType(cp))
+        }
+        // ZWJ joins a word only inside a script that composes with it (Bengali ra-phala); the
+        // ZWJ of an emoji sequence (`👩‍💻`) ends the word like the emoji around it.
+        if (char == WordChars.ZWJ) {
+            return WordChars.isComposingZwj(WordChars.baseCharBefore(text, pos), text.getOrNull(pos + 1))
+        }
+        if (char in VARIATION_SELECTORS || Character.getType(char).toByte() in SYMBOL_TYPES) return false
+
         // Check against explicit word boundaries
         return char !in WORD_BOUNDARIES && !char.isWhitespace()
+    }
+
+    private fun isMarkType(type: Int): Boolean = type.toByte().let {
+        it == Character.NON_SPACING_MARK || it == Character.COMBINING_SPACING_MARK || it == Character.ENCLOSING_MARK
     }
 
     /**
      * Normalizes text for prediction lookup.
      * Removes diacritics/accents so "café" matches "cafe" in dictionary.
      *
+     * Arabic-script characters never go through NFD (2026-10-23): it decomposes `ۀ` into the
+     * KURDISH letter `ە` + hamza and the hamza carriers `أ ؤ ئ` / `آ` into bare letters, and then
+     * strips the hamza or madda — folding letters the dictionary keeps apart. They get the
+     * language's lookup fold instead ([ArabicScriptFold]: `fa` maps ي ك ى → ی ک ی and ۀ ة ە → ه)
+     * and only their harakat (U+064B–U+0652, superscript alef U+0670) are dropped. Every other
+     * character is decomposed and stripped of its combining marks exactly as before.
+     *
      * @param text Text to normalize
+     * @param language Language whose lookup fold applies (null = none)
      * @return Normalized text (lowercase, no diacritics)
      */
-    private fun normalizeForPrediction(text: String): String {
-        // NFD decomposition separates base chars from combining diacritics
-        val normalized = Normalizer.normalize(text, Normalizer.Form.NFD)
-        // Remove combining diacritical marks (Unicode category Mn)
-        return normalized.replace(Regex("\\p{Mn}"), "").lowercase()
+    private fun normalizeForPrediction(text: String, language: String? = null): String {
+        if (text.none { isArabicScript(it) }) {
+            // NFD decomposition separates base chars from combining diacritics
+            val normalized = Normalizer.normalize(text, Normalizer.Form.NFD)
+            // Remove combining diacritical marks (Unicode category Mn)
+            return normalized.replace(Regex("\\p{Mn}"), "").lowercase()
+        }
+        val folded = ArabicScriptFold.fold(text, language)
+        val out = StringBuilder(folded.length)
+        for (c in folded) {
+            when {
+                c in '\u064B'..'\u0652' || c == '\u0670' -> Unit // harakat: optional vowel marks
+                isArabicScript(c) -> out.append(c)
+                else -> out.append(
+                    Normalizer.normalize(c.toString(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}"), "")
+                )
+            }
+        }
+        return out.toString().lowercase()
     }
+
+    /** True for any code unit of the Arabic script (letters, marks, Arabic-only punctuation). */
+    private fun isArabicScript(c: Char): Boolean =
+        Character.UnicodeScript.of(c.code) == Character.UnicodeScript.ARABIC
 
     /**
      * Checks if sync should be skipped for this input type.

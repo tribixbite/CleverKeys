@@ -482,6 +482,314 @@ class GeoDecoderCoreTest {
             .that(bonus).isAtMost(config.cornerAnchorBonus)
     }
 
+    // ── OQ-9 / ARC-027: direction-aware end-overshoot clamp ───────────────────────
+
+    /** Straight rightward N-point gesture polyline from (0.1, 0.5) to (0.9, 0.5). */
+    private fun straightRightGesture(n: Int): FloatArray {
+        val g = FloatArray(n * 2)
+        for (i in 0 until n) {
+            g[2 * i] = 0.1f + 0.8f * i / (n - 1)
+            g[2 * i + 1] = 0.5f
+        }
+        return g
+    }
+
+    /** Wrap an interleaved polyline in a minimal [ProcessedGesture] (endpoint tests only). */
+    private fun gestureOf(points: FloatArray): ProcessedGesture = ProcessedGesture(
+        points = points,
+        pathLengthKw = 1f,
+        bbox = floatArrayOf(0f, 0f, 1f, 1f),
+        cornerIndices = IntArray(0),
+        startNearest = IntArray(0),
+        endNearest = IntArray(0),
+        startNearestInset = IntArray(0),
+        endNearestInset = IntArray(0),
+    )
+
+    @Test
+    fun pathScorer_endOvershootClamp_defaultScaleIsBitIdenticalToSymmetric() {
+        // scale = 1.0 (the shipped default) must reproduce the symmetric d_kw endpoint
+        // penalty EXACTLY — the knob is a bit-identical no-op until turned down.
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val scorer = PathScorer(config) // default endOvershootCostScale = 1.0
+        val n = config.resamplePoints
+        val g = straightRightGesture(n)
+        // Template ends 0.25 normalized-u short of the gesture end (pure along-travel
+        // overshoot, ~2.5 kw — well past endNeighborRadius) and starts at the gesture start.
+        val t = g.copyOf()
+        t[2 * (n - 1)] = g[2 * (n - 1)] - 0.25f
+        val dEnd = layout.dKw(g[2 * (n - 1)], g[2 * (n - 1) + 1], t[2 * (n - 1)], t[2 * (n - 1) + 1])
+        assertWithMessage("effective end distance at scale=1 must equal the symmetric d_kw")
+            .that(scorer.endAnchorDistanceKw(g, t, layout)).isEqualTo(dEnd)
+        val overEnd = (dEnd - config.endNeighborRadius).coerceAtLeast(0f)
+        assertWithMessage("endpointPenalty at scale=1 must equal the symmetric formula")
+            .that(scorer.endpointPenalty(gestureOf(g), t, layout)).isEqualTo(overEnd * overEnd)
+    }
+
+    @Test
+    fun pathScorer_endOvershootClamp_discountsAlongTravelOvershootOnly() {
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val symmetric = PathScorer(config)
+        val clamped = PathScorer(config.copy(endOvershootCostScale = 0.25f))
+        val free = PathScorer(config.copy(endOvershootCostScale = 0f))
+        val n = config.resamplePoints
+        val g = straightRightGesture(n)
+
+        // 1) PURE OVERSHOOT (gesture ends past the template end, along +x travel):
+        //    clamped < symmetric; at scale=0 the end anchor cost vanishes entirely.
+        val tOver = g.copyOf()
+        tOver[2 * (n - 1)] = g[2 * (n - 1)] - 0.25f
+        val pSym = symmetric.endpointPenalty(gestureOf(g), tOver, layout)
+        val pClamp = clamped.endpointPenalty(gestureOf(g), tOver, layout)
+        val pFree = free.endpointPenalty(gestureOf(g), tOver, layout)
+        assertWithMessage("symmetric penalty must be positive for a 2.5 kw overshoot")
+            .that(pSym).isGreaterThan(0f)
+        assertWithMessage("scaled overshoot must cost strictly less than symmetric")
+            .that(pClamp).isLessThan(pSym)
+        assertWithMessage("scale=0 must make pure along-travel overshoot free")
+            .that(pFree).isEqualTo(0f)
+
+        // 2) ORTHOGONAL MISS (template end displaced perpendicular to travel): the
+        //    clamp must NOT discount it — identical penalty at every scale.
+        val tOrtho = g.copyOf()
+        tOrtho[2 * (n - 1) + 1] = g[2 * (n - 1) + 1] - 0.25f * layout.aspect // equal physical size
+        assertWithMessage("orthogonal end miss must be unaffected by the overshoot clamp")
+            .that(clamped.endpointPenalty(gestureOf(g), tOrtho, layout))
+            .isEqualTo(symmetric.endpointPenalty(gestureOf(g), tOrtho, layout))
+
+        // 3) UNDERSHOOT (template end past the gesture end — the gesture stopped short):
+        //    full symmetric cost is kept (the ASK asymmetry: undershoot stays expensive).
+        val tUnder = g.copyOf()
+        tUnder[2 * (n - 1)] = g[2 * (n - 1)] + 0.25f
+        assertWithMessage("undershoot must keep the full symmetric cost")
+            .that(clamped.endpointPenalty(gestureOf(g), tUnder, layout))
+            .isEqualTo(symmetric.endpointPenalty(gestureOf(g), tUnder, layout))
+    }
+
+    // ── OQ-10 / ARC-028: length-scaled ordering slack ─────────────────────────────
+
+    @Test
+    fun pathScorer_orderingSlack_shortTemplateStaysStrict_andEndpointsNeverRelax() {
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val strict = PathScorer(config) // both tunnels off
+        val slack = PathScorer(config.copy(orderingSlackTunnelW = 1, orderingSlackMinTemplateLenKw = 3f))
+        val n = config.resamplePoints
+        val g = straightRightGesture(n)
+
+        // Template with a MID-PATH wobble (interior points shifted one index's worth):
+        // a reordering-style residual the ±1 interior window can absorb.
+        val tWobble = g.copyOf()
+        for (i in 1 until n - 1) tWobble[2 * i] = g[2 * (if (i < n - 1) i + 1 else i)]
+
+        // (a) Below the length gate the slack path must be BIT-IDENTICAL to strict.
+        assertWithMessage("template below orderingSlackMinTemplateLenKw must score strictly")
+            .that(slack.locationDistance(g, tWobble, layout, templateLenKw = 1f))
+            .isEqualTo(strict.locationDistance(g, tWobble, layout))
+
+        // (b) At/above the gate the interior ±W min can only reduce the distance, and
+        // must strictly help on this constructed index-shift wobble.
+        val dStrict = strict.locationDistance(g, tWobble, layout)
+        val dSlack = slack.locationDistance(g, tWobble, layout, templateLenKw = 5f)
+        assertWithMessage("ordering slack must not increase the location distance")
+            .that(dSlack).isAtMost(dStrict)
+        assertWithMessage("ordering slack must absorb an interior index-shift wobble")
+            .that(dSlack).isLessThan(dStrict)
+
+        // (c) An ENDPOINT-ONLY deviation must be untouched by the slack (endpoints
+        // always strict — the anti-CLEAN-regression property the global tunnel lacked).
+        val tEnd = g.copyOf()
+        tEnd[2 * (n - 1)] = g[2 * (n - 1)] - 0.2f
+        assertWithMessage("endpoint deviations must not be relaxed by the ordering slack")
+            .that(slack.locationDistance(g, tEnd, layout, templateLenKw = 5f))
+            .isEqualTo(strict.locationDistance(g, tEnd, layout))
+    }
+
+    @Test
+    fun config_orderingSlack_andLegacyTunnel_areMutuallyExclusive() {
+        var threw = false
+        try {
+            GeometricEngineConfig(locationTunnelHalfWidth = 1, orderingSlackTunnelW = 1)
+        } catch (e: IllegalArgumentException) {
+            threw = true
+        }
+        assertWithMessage("setting both tunnel knobs must fail fast").that(threw).isTrue()
+    }
+
+    // ── ARC-108: per-decode adaptive gate for the ordering slack ──────────────────
+
+    @Test
+    fun pathScorer_orderingSlackWobbleGate_closedBelowThreshold_openAtThreshold() {
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val strict = PathScorer(config) // slack off entirely
+        val static = PathScorer(config.copy(orderingSlackTunnelW = 1, orderingSlackMinTemplateLenKw = 3f))
+        val gated = PathScorer(
+            config.copy(
+                orderingSlackTunnelW = 1,
+                orderingSlackMinTemplateLenKw = 3f,
+                orderingSlackWobbleGateDeg = 7f,
+            ),
+        )
+        val n = config.resamplePoints
+        val g = straightRightGesture(n)
+        // Interior index-shift wobble template — the case the slack strictly helps.
+        val tWobble = g.copyOf()
+        for (i in 1 until n - 1) tWobble[2 * i] = g[2 * (if (i < n - 1) i + 1 else i)]
+
+        val dStrict = strict.locationDistance(g, tWobble, layout)
+        val dSlack = static.locationDistance(g, tWobble, layout, templateLenKw = 5f)
+        assertWithMessage("precondition: the slack must move this constructed case")
+            .that(dSlack).isLessThan(dStrict)
+
+        // (a) CLEAN gesture (wobble below the gate) → gate CLOSED → bit-identical strict.
+        assertWithMessage("below-threshold wobble must keep strict interior ordering")
+            .that(gated.locationDistance(g, tWobble, layout, templateLenKw = 5f, gestureWobbleDeg = 3f))
+            .isEqualTo(dStrict)
+
+        // (b) SLOPPY gesture (wobble at/above the gate) → gate OPEN → the slack path.
+        assertWithMessage("at-threshold wobble must open the gate (inclusive >=)")
+            .that(gated.locationDistance(g, tWobble, layout, templateLenKw = 5f, gestureWobbleDeg = 7f))
+            .isEqualTo(dSlack)
+        assertWithMessage("above-threshold wobble must open the gate")
+            .that(gated.locationDistance(g, tWobble, layout, templateLenKw = 5f, gestureWobbleDeg = 12f))
+            .isEqualTo(dSlack)
+
+        // (c) Gate knob 0 (default) = UNGATED static Wave-G behavior at any wobble.
+        assertWithMessage("gate 0 must be inert (static slack) even for a clean gesture")
+            .that(static.locationDistance(g, tWobble, layout, templateLenKw = 5f, gestureWobbleDeg = 0f))
+            .isEqualTo(dSlack)
+
+        // (d) The gate never bypasses the LENGTH gate: short template stays strict
+        // even when the gesture is sloppy.
+        assertWithMessage("a below-minLen template must stay strict regardless of wobble")
+            .that(gated.locationDistance(g, tWobble, layout, templateLenKw = 1f, gestureWobbleDeg = 30f))
+            .isEqualTo(dStrict)
+    }
+
+    @Test
+    fun preprocessor_nonCornerWobble_zeroOnStraight_cornersExcluded_positiveOnJitter() {
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val prep = GesturePreprocessor(config)
+
+        // Straight line: every interior turn is 0° (< corner threshold) → mean 0.
+        val straight = straightRightGesture(config.resamplePoints)
+        assertWithMessage("a straight path has zero non-corner wobble")
+            .that(prep.nonCornerWobbleDeg(straight, layout)).isEqualTo(0f)
+
+        // L-path with one 90° PHYSICAL corner and otherwise straight legs: the corner
+        // turn (>= 55°) is EXCLUDED, the straight legs contribute 0 → wobble stays 0.
+        // (Explicit polyline — no resampling — like the reversal counting-rule test.)
+        val a = layout.aspect
+        val ell = floatArrayOf(
+            0.1f, 0.5f, 0.2f, 0.5f, 0.3f, 0.5f,          // rightward leg
+            0.3f, 0.5f + 0.1f * a, 0.3f, 0.5f + 0.2f * a, // downward leg (physical 90°)
+        )
+        assertWithMessage("legitimate corners must not count as wobble")
+            .that(prep.nonCornerWobbleDeg(ell, layout)).isEqualTo(0f)
+
+        // Small zig-zag jitter (sub-corner turns) → strictly positive wobble.
+        val n = 12
+        val zig = FloatArray(n * 2)
+        for (i in 0 until n) {
+            zig[2 * i] = 0.1f + 0.06f * i
+            zig[2 * i + 1] = 0.5f + (if (i % 2 == 0) 0.01f else -0.01f) * a
+        }
+        val wobble = prep.nonCornerWobbleDeg(zig, layout)
+        assertWithMessage("sub-corner zig-zag jitter must yield positive wobble")
+            .that(wobble).isGreaterThan(0f)
+        assertWithMessage("this jitter's turns must all be below the corner threshold")
+            .that(wobble).isLessThan(config.cornerAngleThresholdDeg)
+
+        // The full preprocess pipeline plumbs the signal through (real trace, real frame).
+        val trace = ArrayList<TracePoint>(n)
+        for (i in 0 until n) trace.add(TracePoint(zig[2 * i] * 1000f, zig[2 * i + 1] * 500f, i.toLong()))
+        val gesture = prep.process(trace, 1000f, 500f, layout)
+        assertWithMessage("process() must populate nonCornerWobbleDeg")
+            .that(gesture.nonCornerWobbleDeg).isGreaterThan(0f)
+    }
+
+    @Test
+    fun config_orderingSlackWobbleGate_negativeFailsFast() {
+        var threw = false
+        try {
+            GeometricEngineConfig(orderingSlackWobbleGateDeg = -1f)
+        } catch (e: IllegalArgumentException) {
+            threw = true
+        }
+        assertWithMessage("a negative wobble gate must fail fast").that(threw).isTrue()
+    }
+
+    // ── OQ-11 / ARC-029: reversal count as a confidence signal ────────────────────
+
+    @Test
+    fun preprocessor_countsReversals_onBacktrack_notOnCornersOrStraights() {
+        // Counting-rule semantics on EXPLICIT polylines (no resampling — a resampled
+        // vertex that falls between two sample points legitimately splits its turn,
+        // see the corner-test note; the rule itself is what is pinned here).
+        // 180° back-track at index 2 → exactly one reversal.
+        val backtrack = floatArrayOf(0.1f, 0.5f, 0.3f, 0.5f, 0.5f, 0.5f, 0.35f, 0.5f, 0.2f, 0.5f)
+        // 90° L-turn at index 1: a legitimate letter-to-letter corner, NOT a reversal.
+        val ell = floatArrayOf(0.1f, 0.2f, 0.5f, 0.2f, 0.5f, 0.6f)
+        val straight = floatArrayOf(0.1f, 0.1f, 0.3f, 0.2f, 0.5f, 0.3f, 0.7f, 0.4f)
+        assertWithMessage("a 180-degree back-track must count exactly one reversal")
+            .that(preprocessor.countReversals(backtrack)).isEqualTo(1)
+        assertWithMessage("a 90-degree corner is NOT a reversal (150-degree threshold)")
+            .that(preprocessor.countReversals(ell)).isEqualTo(0)
+        assertWithMessage("a straight polyline has no reversals")
+            .that(preprocessor.countReversals(straight)).isEqualTo(0)
+        // But the same 90° corner IS a corner (55° threshold) — the two detectors
+        // deliberately sit at different thresholds on the same turn-angle rule.
+        assertWithMessage("the 90-degree corner must still trip the 55-degree corner rule")
+            .that(preprocessor.detectCorners(ell).size).isAtLeast(1)
+
+        // End-to-end wiring: process() must populate reversalCount from the RESAMPLED
+        // polyline it emits (field == recount on gesture.points).
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val trace = listOf(
+            TracePoint(100f, 300f, 0), TracePoint(900f, 300f, 1), TracePoint(200f, 340f, 2),
+        )
+        val g = preprocessor.process(trace, keyAreaWidthPx, keyAreaHeightPx, layout)
+        assertWithMessage("process() must wire reversalCount from the resampled polyline")
+            .that(g.reversalCount).isEqualTo(preprocessor.countReversals(g.points))
+    }
+
+    @Test
+    fun ranker_reversalTemperature_flattensConfidence_neverReordersWords() {
+        val base = CandidateRanker(config) // slope = 0 (default)
+        val signal = CandidateRanker(config.copy(reversalConfidenceTempSlope = 0.5f))
+        val scored = listOf(
+            CandidateRanker.Scored(3, "best", -1.0f),
+            CandidateRanker.Scored(1, "mid", -1.8f),
+            CandidateRanker.Scored(7, "worst", -3.0f),
+        )
+        val r0 = base.rank(scored, reversalCount = 2)
+        val rSlope0Rev = signal.rank(scored, reversalCount = 0)
+        val rSlopeRev = signal.rank(scored, reversalCount = 2)
+
+        // Slope 0 (default) ignores the count entirely; slope>0 with 0 reversals is
+        // also the identity — bit-identical confidences both ways.
+        assertWithMessage("default slope must ignore the reversal count")
+            .that(r0.scores).isEqualTo(base.rank(scored, reversalCount = 0).scores)
+        assertWithMessage("zero reversals must be the identity at any slope")
+            .that(rSlope0Rev.scores).isEqualTo(r0.scores)
+
+        // With reversals + slope, the ORDER is untouched (confidence-only contract) …
+        assertWithMessage("reversal temperature must never reorder the words")
+            .that(rSlopeRev.words).isEqualTo(r0.words)
+        // … and the posterior is strictly flatter: top-1 confidence drops, the
+        // bottom candidate's confidence rises.
+        assertWithMessage("top-1 confidence must drop for a messy (2-reversal) trace")
+            .that(rSlopeRev.scores[0]).isLessThan(r0.scores[0])
+        assertWithMessage("tail confidence must rise as the posterior flattens")
+            .that(rSlopeRev.scores[2]).isGreaterThan(r0.scores[2])
+
+        // The multiplier cap bounds the flattening.
+        val capped = CandidateRanker(
+            config.copy(reversalConfidenceTempSlope = 0.5f, reversalConfidenceTempMax = 2f)
+        )
+        assertWithMessage("cap must bound the effective temperature")
+            .that(capped.effectiveTemperature(100)).isEqualTo(config.softmaxTemperature * 2f)
+    }
+
     // ── Engine-level concurrency stress (spec threading contract / NFR-4) ─────────
 
     @Test
@@ -549,6 +857,31 @@ class GeoDecoderCoreTest {
                 .that(out.words).isEqualTo(reference[ti].words)
             assertThat(out.scores).isEqualTo(reference[ti].scores)
         }
+    }
+
+    /**
+     * Review 2026-11-14 (swipe, low): case-variant duplicates (`to`/`To`/`TO` — the merged
+     * dictionary can hold a user word beside its base form) used to take separate top-K
+     * slots; the ranker then folded them into one, so the slate came back SHORTER than
+     * `maxResults` even though other plausible words had been scored. The fold must happen
+     * before the top-K cut.
+     */
+    @Test
+    fun caseVariantDuplicates_doNotShortenTheSlate() {
+        val layout = GeoLayoutFixtures.loadShipped("latn_qwerty_us")
+        val dict = ArrayBackedDictionary(
+            "en", 1L, arrayOf("to", "To", "TO", "tp", "yo", "ti", "go", "too"),
+        )
+        val engine = GeometricSwipeEngine(config.copy(maxResults = 3))
+        engine.warmUp(layout, dict)
+        val trace = requireNotNull(idealTrace("to", layout))
+
+        val result = engine.decode(request(trace, layout, dict))
+
+        assertWithMessage("slate ${result.words}: one case-folded 'to' plus two other words")
+            .that(result.words).hasSize(3)
+        assertThat(result.words.map { it.lowercase() }.toSet()).hasSize(3)
+        assertThat(result.words.first()).isEqualTo("to")
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────

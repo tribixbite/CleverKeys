@@ -17,6 +17,8 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import tribixbite.cleverkeys.backup.CustomThemeBackup
+import tribixbite.cleverkeys.backup.CustomThemeStore
 import tribixbite.cleverkeys.backup.RealShortSwipeImporter
 import tribixbite.cleverkeys.backup.ShortSwipeImporter
 import tribixbite.cleverkeys.backup.ShortSwipeImportMode
@@ -164,7 +166,7 @@ class BackupRestoreFullBackupTest {
         }
         every { clipboardDb.getAllReferencedMediaPaths() } returns emptySet()
         every { clipboardDb.getReferencedMediaPaths(any()) } returns emptySet()
-        every { clipboardDb.importFromJSON(any()) } returns intArrayOf(0, 0, 0, 0)
+        every { clipboardDb.importFromJSON(any()) } returns intArrayOf(0, 0, 0, 0, 0)
 
         // Stub ShortSwipeCustomizationManager.getInstance + return empty mappings.
         mockkObject(ShortSwipeCustomizationManager.Companion)
@@ -197,6 +199,7 @@ class BackupRestoreFullBackupTest {
         every { uri.scheme } returns "content"
         every { uri.lastPathSegment } returns "cleverkeys_full_backup_2026-05-21.zip"
         every { contentResolver.openOutputStream(uri) } returns capturedOutput
+        every { contentResolver.openOutputStream(uri, any()) } returns capturedOutput
         return uri
     }
 
@@ -317,7 +320,8 @@ class BackupRestoreFullBackupTest {
 
         // clipboardDb.importFromJSON is the relaxed stub returning [0,0,0,0]; the point
         // is that we REACHED it (gate passed, decrypt succeeded, ZIP parsed).
-        assertEquals("2026-07-18T00:00:00", result.sourceVersion)
+        // The file's export date (reported as its "version" until 2026-11-24).
+        assertEquals("2026-07-18T00:00:00", result.exportDate)
         verify(atLeast = 1) { clipboardDb.importFromJSON(any()) }
     }
 
@@ -364,6 +368,87 @@ class BackupRestoreFullBackupTest {
         assertTrue("dictionaries has metadata", dict.has("metadata"))
         // v2 = language-specific format (matches single-file exportDictionaries output)
         assertEquals(2, dict.get("metadata").asJsonObject.get("format_version").asInt)
+    }
+
+    // ── ARC-022: learned n-grams ride the dictionaries payload ─────────────────
+
+    /**
+     * Both n-gram orders must be present in the exported dictionaries payload. Before
+     * ARC-022 only `learned_bigrams_by_language` was written, so a device migration
+     * carried the blunter half of the context LM and dropped the trigrams — which
+     * `ContextModel` PREFERS for both boosting and next-word.
+     */
+    @Test
+    fun exportFullBackup_dictionariesCarryBothLearnedNgramOrders() {
+        val mgr = newManager()
+        val result = mgr.exportFullBackup(fakeUriForOutput(), prefs)
+        assertTrue(result.success)
+
+        val entries = zipEntries(capturedOutput.toByteArray())
+        val dict = JsonParser
+            .parseString(String(entries[BackupRestoreManager.ENTRY_DICTIONARIES]!!, Charsets.UTF_8))
+            .asJsonObject
+
+        assertTrue("learned bigrams section present", dict.has("learned_bigrams_by_language"))
+        assertTrue("learned trigrams section present", dict.has("learned_trigrams_by_language"))
+        assertTrue(dict.get("learned_trigrams_by_language").isJsonObject)
+    }
+
+    /**
+     * BACKWARD COMPATIBILITY: a dictionaries payload written before ARC-022 has no
+     * `learned_trigrams_by_language` key. The importer must treat it as a no-op and
+     * still apply everything else, rather than failing the whole restore.
+     */
+    @Test
+    fun importFullBackup_legacyDictionariesWithoutTrigramSectionStillImports() {
+        val legacyDict = """
+            {"metadata":{"format_version":2},
+             "custom_words_by_language":{"en":{"kotlin":5}},
+             "learned_bigrams_by_language":{},
+             "user_vocabulary":[]}
+        """.trimIndent()
+        val zipBytes = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to
+                """{"format":"cleverkeys_full_backup","format_version":1,"app_version":"1.4.0-test"}"""
+                    .toByteArray(Charsets.UTF_8),
+            BackupRestoreManager.ENTRY_DICTIONARIES to legacyDict.toByteArray(Charsets.UTF_8),
+        ))
+
+        val mgr = newManager()
+        val result = mgr.importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertTrue("legacy payload must import: err=${result.errorMessage}", result.success)
+        assertEquals(1, result.customWordsImported)
+    }
+
+    /**
+     * A full backup's config.json from 1.x carries the dictionary as settings keys
+     * (`custom_words_<lang>`, `disabled_words_<lang>`, `swipe_priority_<lang>`). Since S9
+     * (2026-11-25) the settings apply writes them, but the restore's result counted only
+     * dictionaries.json's words: the 1.x words were added and the summary said 0 (2.1 item,
+     * agents 2026-11-26). Both sections' words and levels are counted now.
+     */
+    @Test
+    fun importFullBackup_countsTheDictionaryWordsA1xConfigCarries() {
+        val configJson = """{"preferences":{""" +
+            """"custom_words_en":"{\"Bostonian\":100,\"zazen\":120}",""" +
+            """"disabled_words_en":["teh"],""" +
+            """"swipe_priority_en":"{\"zazen\":2}"}}"""
+        val dictionaries = """{"custom_words_by_language":{"en":{"kotlin":5}}}"""
+        val zipBytes = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to
+                """{"format":"cleverkeys_full_backup","format_version":1,"app_version":"1.4.0-test"}"""
+                    .toByteArray(Charsets.UTF_8),
+            BackupRestoreManager.ENTRY_CONFIG to configJson.toByteArray(Charsets.UTF_8),
+            BackupRestoreManager.ENTRY_DICTIONARIES to dictionaries.toByteArray(Charsets.UTF_8),
+        ))
+
+        val result = newManager().importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertTrue("import should succeed: err=${result.errorMessage}", result.success)
+        assertEquals("2 words from config.json + 1 from dictionaries.json", 3, result.customWordsImported)
+        assertEquals(1, result.disabledWordsImported)
+        assertEquals(1, result.swipePrioritiesImported)
     }
 
     @Test
@@ -540,6 +625,31 @@ class BackupRestoreFullBackupTest {
     }
 
     @Test
+    fun exportFullBackup_aMediaRowOutsideTheMediaDirIsSkippedNotFatal() {
+        // Follow-up review 2026-11-15: an older backup could import a crafted `media_path`. The
+        // export's getMediaFile threw SecurityException out of the loop, so EVERY full backup (and
+        // clipboard ZIP export) failed until that row was gone. Skip the row; export the rest.
+        val filesDir = File(System.getProperty("java.io.tmpdir"), "ck-test-files")
+        val good = File(filesDir, "clipboard_media/ab/good.png").apply { parentFile!!.mkdirs(); writeText("png") }
+        try {
+            // The fixture's getMediaFile skips containment; model the real manager, which throws.
+            every { anyConstructed<ClipboardMediaManager>().getMediaFile(match { ".." in it }) } throws
+                SecurityException("Media path escapes clipboard_media dir")
+            every { clipboardDb.getReferencedMediaPaths(any()) } returns
+                linkedSetOf("clipboard_media/../databases/clipboard.db", "clipboard_media/ab/good.png")
+
+            val result = newManager().exportFullBackup(fakeUriForOutput(), prefs)
+
+            assertTrue("the backup must still succeed: ${result.errorMessage}", result.success)
+            val entries = zipEntries(capturedOutput.toByteArray())
+            assertTrue("the valid media file is exported", "clipboard_media/ab/good.png" in entries)
+            assertFalse(entries.keys.any { ".." in it })
+        } finally {
+            good.delete()
+        }
+    }
+
+    @Test
     fun exportFullBackup_encrypted_packsAllMediaViaIncludePrivateTrue() {
         every { clipboardDb.getReferencedMediaPaths(false) } returns emptySet()
         every { clipboardDb.getReferencedMediaPaths(true) } returns emptySet()
@@ -586,7 +696,7 @@ class BackupRestoreFullBackupTest {
         val configJson = """{"preferences":{"clipboard_private_copy_toolbar_enabled":false}}"""
         val mgr = newManager()
         val plan = mgr.buildSettingsImportPlan(fakeReopenableUriForInput(configJson.toByteArray(Charsets.UTF_8)), prefs)
-        mgr.applySettingsImportPlan(plan, emptySet(), ShortSwipeImportMode.REPLACE, prefs)
+        mgr.applySettingsImportPlan(plan, emptySet(), ShortSwipeImportMode.REPLACE, prefs, ShortSwipeImportMode.REPLACE)
 
         // enabled=false → reconciler invoked with false (covers single-file / headless importConfig).
         verify(atLeast = 1) { reconcilePrivateCopyToolbarComponent(context, false) }
@@ -616,5 +726,83 @@ class BackupRestoreFullBackupTest {
         assertEquals("config.json", BackupRestoreManager.ENTRY_CONFIG)
         assertEquals("dictionaries.json", BackupRestoreManager.ENTRY_DICTIONARIES)
         assertEquals("clipboard_history.json", BackupRestoreManager.ENTRY_CLIPBOARD_JSON)
+    }
+
+    // ── Saga 2026-10-25: custom (DIY) themes ride config.json ──────────────────────
+
+    /** In-memory DIY-theme store; [replaceAll] keeps exactly what it is given. */
+    private class InMemoryThemeStore(var stored: String) : CustomThemeStore {
+        override fun exportThemesJson(): String = stored
+        override fun replaceAll(themesArrayJson: String): Int {
+            stored = themesArrayJson
+            return CustomThemeBackup.parseStored(themesArrayJson)!!.size
+        }
+    }
+
+    private fun diyTheme(id: String, name: String): JsonObject = JsonObject().apply {
+        addProperty("id", id)
+        addProperty("name", name)
+        addProperty("createdAt", 1_761_000_000_000L)
+        addProperty("modifiedAt", 1_761_000_000_001L)
+        add("colors", JsonObject().apply {
+            CustomThemeBackup.COLOR_KEYS.forEachIndexed { i, key -> addProperty(key, 0xFF336699.toInt() + i) }
+        })
+    }
+
+    @Test
+    fun fullBackup_roundTripRestoresDeletedCustomThemesAndTheirSelection() {
+        // Export with two DIY themes, one of them selected.
+        val themes = CustomThemeBackup.toArrayJson(listOf(diyTheme("t1", "Ocean"), diyTheme("t2", "Dusk")))
+        val store = InMemoryThemeStore(themes)
+        every { prefs.all } returns mapOf("theme" to "custom_t2")
+        val exportResult = BackupRestoreManager(context, shortSwipeImporter, customThemeStore = store)
+            .exportFullBackup(fakeUriForOutput(), prefs)
+        assertTrue(exportResult.success)
+        val config = JsonParser.parseString(
+            String(zipEntries(capturedOutput.toByteArray())[BackupRestoreManager.ENTRY_CONFIG]!!, Charsets.UTF_8)
+        ).asJsonObject
+        assertTrue("config.json must carry the custom_themes section", config.has(CustomThemeBackup.SECTION_KEY))
+
+        // Reinstall: the themes are gone and the keyboard fell back.
+        store.stored = "[]"
+        every { prefs.all } returns mapOf("theme" to "cleverkeysdark")
+        val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        every { prefs.edit() } returns editor
+        every { editor.commit() } returns true
+
+        val result = BackupRestoreManager(context, shortSwipeImporter, customThemeStore = store)
+            .importFullBackup(fakeUriForInput(capturedOutput.toByteArray()), prefs)
+
+        assertTrue("import should succeed: err=${result.errorMessage}", result.success)
+        assertEquals(2, result.customThemesImported)
+        assertEquals(themes, store.stored)
+        // The selection comes back with its theme.
+        verify { editor.putString("theme", "custom_t2") }
+    }
+
+    @Test
+    fun fullBackup_failedImportRollsTheCustomThemesBack() {
+        val original = CustomThemeBackup.toArrayJson(listOf(diyTheme("mine", "Mine")))
+        val store = InMemoryThemeStore(original)
+        val configJson = JsonObject().apply {
+            add("preferences", JsonObject())
+            add(CustomThemeBackup.SECTION_KEY, CustomThemeBackup.section(
+                CustomThemeBackup.toArrayJson(listOf(diyTheme("file", "From file")))
+            ))
+        }.toString()
+        // The clipboard section fails after the config (and its themes) applied.
+        every { clipboardDb.importFromJSON(any()) } throws RuntimeException("simulated db failure")
+        val zipBytes = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to
+                """{"format":"cleverkeys_full_backup","format_version":1,"app_version":"2.0.0"}""".toByteArray(Charsets.UTF_8),
+            BackupRestoreManager.ENTRY_CONFIG to configJson.toByteArray(Charsets.UTF_8),
+            BackupRestoreManager.ENTRY_CLIPBOARD_JSON to """{"version":4,"active":[]}""".toByteArray(Charsets.UTF_8),
+        ))
+
+        val result = BackupRestoreManager(context, shortSwipeImporter, customThemeStore = store)
+            .importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertFalse(result.success)
+        assertEquals(original, store.stored)
     }
 }

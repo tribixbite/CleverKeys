@@ -1,14 +1,20 @@
-CleverKeys is an open-source gesture keyboard featuring a custom neural network engine, unlimited clipboard history, and extensive customization. Unlike other open-source keyboards, gesture typing works reliably everywhere — including Termux and terminal emulators.
+CleverKeys is an open-source gesture keyboard featuring a custom on-device swipe engine, unlimited clipboard history, and extensive customization. Unlike other open-source keyboards, gesture typing works reliably everywhere — including Termux and terminal emulators.
 
 <b>RELIABLE GESTURE TYPING IN TERMUX</b>
 CleverKeys is the only open-source keyboard with stable, production-ready gesture typing that works in Termux. Other keyboards either disable gestures in terminals, produce corrupted output, or remain in alpha/experimental state. CleverKeys works everywhere — terminal emulators, SSH sessions, and developer tools.
 
-<b>NEURAL NETWORK SWIPE ENGINE</b>
-• Custom transformer neural network trained for gesture recognition
+<b>ON-DEVICE SWIPE ENGINE</b>
+• Custom CTC model trained for gesture recognition, plus a layout-agnostic geometric decoder
 • Sub-100ms predictions with XNNPACK hardware acceleration
 • 100% local processing — works offline, no cloud dependency
 • Tunable beam search (width, length normalization, pruning, early stopping)
 • Open training code and datasets at github.com/tribixbite/CleverKeys-ML
+
+<b>ON-DEVICE VOICE INPUT (OPT-IN)</b>
+• Dictate with a Voice input key; recognition runs on the phone, offline
+• Uses a voice pack you import once (English, Moonshine v2, MIT: tiny about 45 MB, or the more accurate small about 142 MB); no speech model is bundled
+• Off by default: the microphone permission is requested only when you turn voice input on or import a voice pack
+• Audio is never stored and never leaves the device
 
 <b>208 CUSTOMIZABLE SHORT-SWIPE GESTURES</b>
 • 8 directions × 26 letter keys = 208 one-touch gestures
@@ -28,6 +34,7 @@ As an Input Method Editor, CleverKeys has legitimate clipboard access that other
 
 <b>PRIVACY FIRST</b>
 • Zero network permissions — literally cannot phone home
+• Microphone only for opt-in voice input, requested when you enable it
 • No analytics, telemetry, or tracking
 • No cloud sync or data collection
 • All processing on-device
@@ -50,4 +57,6 @@ As an Input Method Editor, CleverKeys has legitimate clipboard access that other
 • Backup & Restore all settings and custom data
 • Layout profile import/export with gestures included
 
-CleverKeys is a complete Kotlin rewrite of Unexpected Keyboard with neural network gesture typing, clipboard history, and per-key gesture customization added. The ML model architecture, training code, and datasets are all publicly available.
+English word suggestions use a built-in context model derived from the Leipzig Corpora Collection (CC BY 4.0) and Tatoeba (CC BY 2.0 FR); see NOTICE for attribution.
+
+CleverKeys is a complete Kotlin rewrite of Unexpected Keyboard with on-device gesture typing, clipboard history, and per-key gesture customization added. The ML model architecture, training code, and datasets are all publicly available.

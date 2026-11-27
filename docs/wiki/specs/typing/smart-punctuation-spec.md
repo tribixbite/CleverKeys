@@ -1,7 +1,7 @@
 ---
 title: Smart Punctuation - Technical Specification
 description: Auto-space tracking, closing-punctuation space swallowing, and opening-punctuation leading-space suppression (SAS-1)
-user_guide: ../../typing/smart-punctuation.md
+user_guide: /wiki/typing/smart-punctuation/
 status: implemented
 version: v1.5.0
 ---
@@ -146,20 +146,26 @@ fun invalidateAutoSpacePending() {
 }
 ```
 
-The absolute cursor position is read via `ExtractedText` and degrades to `-1` when the editor doesn't support it:
+Absolute selection endpoints are read from one `ExtractedText` snapshot. Positions
+are UTF-16 offsets, including `startOffset`; an unreadable editor returns null.
 
 ```kotlin
-// PredictionContextTracker.kt:64-76
 fun currentCursorPosition(ic: InputConnection?): Int {
-    if (ic == null) return -1
+    return currentSelection(ic)?.first ?: -1
+}
+
+/** Absolute UTF-16 selection endpoints, or null when the editor cannot report them. */
+fun currentSelection(ic: InputConnection?): Pair<Int, Int>? {
+    if (ic == null) return null
     return try {
         val extracted = ic.getExtractedText(
             android.view.inputmethod.ExtractedTextRequest(), 0
-        ) ?: return -1
-        if (extracted.selectionStart < 0) -1
-        else extracted.startOffset + extracted.selectionStart
+        ) ?: return null
+        if (extracted.selectionStart < 0 || extracted.selectionEnd < 0 || extracted.startOffset < 0) null
+        else (extracted.startOffset + extracted.selectionStart) to
+            (extracted.startOffset + extracted.selectionEnd)
     } catch (e: Exception) {
-        -1
+        null
     }
 }
 ```
@@ -209,21 +215,29 @@ fun isSwallowEligible(
 
 Only a plain `' '` qualifies (tabs/newlines are never eaten). When either position is unknown (`-1`, editors without ExtractedText), eligibility degrades to the legacy v1.2.7 flag-plus-space check rather than breaking those editors.
 
+The caller additionally checks both selection endpoints. A selected range starting
+at the old stamp cannot consume the space before that range. When extraction is
+unavailable, the existing selected-text fallback remains; this is not the strict
+ownership/readback used by explicit suffix commands.
+
 ### Swallow execution (KeyEventHandler.sendText)
 
 ```kotlin
-// KeyEventHandler.kt:367-401
+// KeyEventHandler.sendText
 val smartPuncEnabled = Config.globalConfig().smart_punctuation
 val isPunctChar = isSmartPunctuationChar(char)
 val isQuote = isQuoteChar(char)
 
 if (smartPuncEnabled && (isPunctChar || isQuote)) {
     val textBefore = conn.getTextBeforeCursor(500, 0)  // Get enough context for quote counting
-    val eligible = SmartAutoSpace.isSwallowEligible(
+    val selection = PredictionContextTracker.currentSelection(conn)
+    val collapsedSelection = if (selection != null) selection.first == selection.second
+        else try { conn.getSelectedText(0).isNullOrEmpty() } catch (_: Exception) { false }
+    val eligible = collapsedSelection && SmartAutoSpace.isSwallowEligible(
         autoSpacePending = recv.wasLastSpaceAutoInserted(),
         stampedPosition = recv.getAutoSpaceStampedPosition(),
         actualPrevChar = textBefore?.lastOrNull(),
-        actualPosition = PredictionContextTracker.currentCursorPosition(conn)
+        actualPosition = selection?.first ?: -1
     )
 
     if (isPunctChar && eligible) {
@@ -299,6 +313,56 @@ fun onCursorPositionChanged(newPosition: Int) {
     }
 }
 ```
+
+## Feature C — A Space Before Opening Punctuation (2026-11-07)
+
+Setting **Space before opening punctuation** (`space_before_opening_punctuation`, default on,
+under Smart Punctuation). An opening mark typed straight after a word the keyboard committed
+(a swipe or a chosen suggestion) gets a space before it; closing marks still attach (Feature B).
+
+- **Where it fires.** Only at a *word-end stamp* (`PredictionContextTracker.wordEndStamp`): set by
+  `SuggestionHandler` when a word is committed without a trailing space because the automatic
+  space is off, and by `KeyEventHandler.sendText` after a closing mark attached to such a word
+  (`hello ` + `,` → `hello,`, stamped after the comma; not after `.` `!` `?`, which re-add the
+  automatic space). Verified at use against the editor's cursor; any other keystroke clears it.
+  Typing `f(x)`, `user@mail` or `US$5` letter by letter never has a stamp, so it is unchanged.
+  An editor that dropped the automatic space (#151 TSR) owes the space to an opener as well.
+- **Openers** (`SmartAutoSpace.isSpacedOpener`): `( [ { “ ‘ ¿ ¡ $ € £ ¥ @ #`, a straight `"` that
+  opens (even count before it), and a `'` whose `apostropheRole` is OPENING.
+- **The apostrophe** (`SmartAutoSpace.apostropheRole`): after the automatic space (or at a word
+  end) a `'` CLOSES when a single quote is still open (`said 'hello` + `'` → `said 'hello'`), is
+  the plural POSSESSIVE after a word ending in s (`kids` + `'` → `kids'`), and otherwise OPENS a
+  quote, keeping or getting its space (`said` + `'` → `said '`). A letter TAPPED right after a
+  spaced `'` (the opening-apostrophe stamp) pulls it back onto the word: `John '` + `s` →
+  `John's`; a swiped word there stays quoted. With the setting off, `'` after the automatic space
+  always attaches, as before.
+- Tests: `SmartAutoSpaceLogicTest` (pure: pairing, roles, the stamp rule) and
+  `OpeningPunctuationSpacingTest` (mock, the real `sendText`: comma then opener, the automatic
+  space off, both quote kinds closing, possessives, letter-by-letter typing, the setting off, and
+  the ellipsis chain `wait` + `...` → `wait... `). The instrumented `SmartAutoSpaceTest` pins
+  Features A/B with this setting off.
+
+### The sentence-end chain on a real editor (fixed 2026-11-09)
+
+A `.` `!` `?` that swallows the automatic space deletes it and then commits `. `, two editor
+writes. The editor reports a selection callback for EACH, after `sendText` has already re-stamped
+the new space; the first callback (the cursor after the deletion) read as a cursor move and
+dropped the stamp, so on a Saga in Chrome `wait` + `...` gave `Wait. ..` (`?!` takes the same
+path; pinned in the mock test, not run on the phone) — the maintainer's half-remembered "space
+after a period" bug. The re-stamp now records
+that intermediate position as a TRANSIT (`PredictionContextTracker.markAutoSpacePending(stamp,
+transitPosition)`, via `IReceiver.markAutoSpacePendingAfterTransit`): its one callback is the
+keyboard's own and is consumed; any other position still invalidates. Pinned with the real
+tracker and late callbacks in `OpeningPunctuationSpacingTest.anEllipsisChainsWhenTheEditorReportsEveryStep`
+and `aRealCursorMoveStillEndsTheChain`; device PASS after the fix in `memory/todo.md` item 36.
+
+A swipe that starts while a typed word is tracked commits a separating space first (`i` + swipe
+`think` → `i think `). That space is now verified at use (`SuggestionHandler`): in an ordinary
+editor whose text before the cursor no longer ends in a word character it is skipped and the gone
+word is not learned. An app-side select-all + delete collapses the selection to its START, which
+`onUpdateSelection` never syncs, so a swipe into the emptied field began with a space (`" Kids "`,
+Saga 2026-11-09). Terminal and remote fields keep the old rule. Pinned in
+`LearningFunnelBookkeepingTest.aSwipeAfterTheTypedWordWasDeletedAppSideGetsNoSeparator`.
 
 ## Key Code Patterns
 
@@ -419,6 +483,7 @@ override fun markAutoSpacePending(expectedCursorPosition: Int) {
 | Setting | Config Key | Default | Source |
 |---------|------------|---------|--------|
 | Smart Punctuation | `smart_punctuation` | `true` | `Config.kt:581` (default `Config.kt:95`) |
+| Space before opening punctuation | `space_before_opening_punctuation` | `true` | `Defaults.SPACE_BEFORE_OPENING_PUNCTUATION` (Feature C) |
 | Auto-space before suggestion | `auto_space_before_suggestion` | `true` | `Config.kt:611` (default `Config.kt:309`) |
 | Auto-space after suggestion | `auto_space_after_suggestion` | `true` | `Config.kt:610` (default `Config.kt:308`) |
 | Double Space Period | `double_space_to_period` | `true` | `Config.kt:579` (default `Config.kt:104`) |
@@ -431,9 +496,9 @@ SAS-1 introduces no new preference keys.
 | Suite | File | Cases |
 |-------|------|-------|
 | Pure JVM (`runPureTests`) | `src/test/kotlin/tribixbite/cleverkeys/SmartAutoSpaceLogicTest.kt` | 22 |
-| Instrumented (ew-cli, Pixel7 API 34) | `src/androidTest/kotlin/tribixbite/cleverkeys/SmartAutoSpaceTest.kt` | 28 |
+| Instrumented (ew-cli, Pixel7 API 34) | `src/androidTest/kotlin/tribixbite/cleverkeys/SmartAutoSpaceTest.kt` | 31 |
 
-The pure suite covers the opener/closer classification tables and every `isSwallowEligible` branch (no-flag, non-space prev char, empty field, position match/mismatch, unknown-stamp and unknown-position degradation, tab/newline rejection). The instrumented suite drives the real `KeyEventHandler` key path with a `TestInputConnection` implementing `ExtractedText`: opener suppression for swipe and tap commits, all closer swallows (incl. `”` `’` `…` `'`), possessive-apostrophe keep, manual-space preservation, cursor-move/backspace/field-switch invalidation, punctuation chaining, plain-typing regression, and a #151 URL-bar control. Full-suite gate: 1371/1371 instrumented tests green (2026-07-15, run `1c06495a`).
+The pure suite covers the opener/closer classification tables and every `isSwallowEligible` branch (no-flag, non-space prev char, empty field, position match/mismatch, unknown-stamp and unknown-position degradation, tab/newline rejection). The instrumented suite drives the real `KeyEventHandler` key path with a `TestInputConnection` implementing `ExtractedText`: opener suppression for swipe and tap commits, all closer swallows (incl. `”` `’` `…` `'`), possessive-apostrophe keep, manual-space preservation, cursor-move/backspace/field-switch invalidation, punctuation chaining, plain-typing regression, and a #151 URL-bar control. The October 6 additions cover literal curly apostrophe attachment, manual-space preservation, and replacing selected text without removing the preceding space. The selected-range regression failed before the fix and passed afterward. Current full-suite evidence is in the [testing strategy](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/testing-strategy.md); the older 1,371-test July result is historical.
 
 ## Related Specifications
 
@@ -445,6 +510,7 @@ The pure suite covers the opener/closer classification tables and every `isSwall
 
 | Version | Change |
 |---------|--------|
+| v2.0.0 | Feature C: space before opening punctuation at a committed word's end (setting, default on); `'` opens / closes / possessive by context |
 | v1.5.0 | SAS-1: shared `SmartAutoSpace` pure logic; leading-space suppression after opening punctuation; position-stamped verify-at-use swallow eligibility; closer set extended with `”` `’` `…` `'`; chaining clobber fixed |
 | v1.2.8 | Auto-space after sentence-ending punctuation for autocap integration |
 | v1.2.7 | Added auto-inserted space tracking for manual space preservation |

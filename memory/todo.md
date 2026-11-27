@@ -1,2688 +1,1040 @@
-# CleverKeys TODO
-
-## 🟡 IN PROGRESS — CTC on-device latency measurement (G3) (2026-08-08)
-
-`src/androidTest/kotlin/tribixbite/cleverkeys/swipe/ctc/CtcOnnxLatencyBenchmarkTest.kt` +
-`src/androidTest/assets/ctc_bench/*.onnx` (4 models, 11 MB, **androidTest APK only** —
-verified absent from the app APK). Measures the four Phase-E/F candidate encoders under two
-session configs (production `ModelLoader` mirror w/ XNNPACK@2, and the `bench_latency.py`
-`intra_op=inter_op=1` CPU protocol) plus the full featurize→NN→slice→beam@100 path over the
-real bundled 98k `en_enhanced.json` trie at the tunedV2/E1 preset.
-
-- [x] Test + frozen fixture (`CtcBenchFixture.kt`: golden `en_qwerty` layout + the 85-sample
-      "keyboard" trace) written; `compileDebugKotlin` + `compileDebugAndroidTestKotlin` green
-- [x] Debug + androidTest APKs built; assets confirmed packaged in the test APK only
-- [x] **Desktop cross-check** (temporary JVM probe against the same ORT Java API, deleted after
-      use, WSL x86_64 `intra_op=inter_op=1`): ch128 **0.554 ms** / ch192 **1.001** /
-      resbn80 **0.257** / resbn72 **0.211** (PHASE_F laptop: 0.455 / 0.877 / 0.215 / 0.186 —
-      this box reads 14–22 % high, ratios preserved). Trie build **90 ms**, beam@100 mean
-      **7.3 ms** (p90 12.6), NN+beam total mean **9.6 ms**, greedy + beam top-1 both `keyboard`.
-      ⇒ well inside the 100–300 ms neural budget on desktop; on-device number still needed.
-- [ ] **BLOCKED: run on emulator.wtf.** `EW_API_TOKEN` is NOT set in this environment and
-      `ew-cli` is not installed here (the skill's install is on the Termux device). Exact
-      command is in the test's KDoc header; re-run there:
-      `EW_VERSION=1.3.4 ew-cli --app build/outputs/apk/debug/CleverKeys-*-x86_64.apk --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk --outputs-dir ~/ew-output --timeout 40m --device model=Pixel7,version=34 --use-orchestrator --test-targets "class tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"`
-      then pull mean/p50/p90/p99 from the `CtcLatencyBench` logcat lines in `~/ew-output`.
-
-## ✅ DONE — web demo CTC engine switcher (2026-08-08)
-
-`web_demo/demo/` now has an engine `<select>` (shipped transformer / CTC accurate ch128 /
-CTC fast resbn80) with the full 146,964-word FUTO vocab on the CTC path, a JS port of the
-`CleverKeys-ML/ctc` featurizer + FUTO Viterbi trie beam, no CDN deps, and an in-browser test
-harness. Full write-up + results tables: `web_demo/README.md`.
-
-- [x] `tools/build_ctc_vocab.py` — 165,644 AOSP entries → 146,964-word front-coded blob,
-      918,638 B (409 KB gz); `--verify` matches the Python loader with 0.000e+00 log_freq deviation
-- [x] Vendored `onnxruntime-web` 1.18.0 in `demo/vendor/ort/` — jsdelivr CDN removed
-- [x] CTC ONNX + `en_qwerty.json` in `demo/models/` with sha256s in `PROVENANCE.md`
-- [x] `demo/ctc-engine.js` — featurize (60 Hz → fixed-64), CSR trie (330,762 nodes, ~21 ms build),
-      `futoViterbiBeam`, `greedyCtc`
-- [x] Engine dropdown + latency breakdown (featurize/nn/beam) + CTC top-8 with scores;
-      `loadModels` split so one engine's models failing only disables that dropdown entry
-- [x] `web_demo/serve.py` — local server mirroring the CI deploy flatten
-- [x] Parity: featurizer **bit-identical** (max abs deviation 0), beam **top-8 ordering** exact
-      on 3 paths × 2 engines; residual ~1.9e-6 on scores is WASM-vs-native encoder float drift
-- [x] Browser sweep (headless Chrome + puppeteer MCP): CTC 8/9 both engines (matching Python
-      exactly, same single `four`→`for` miss), transformer 5/9 on these synthetic constant-speed
-      paths (out-of-distribution for its velocity features — NOT a model-quality comparison).
-      Latency: transformer 356.1 ms · ch128 3.13 ms · resbn80 2.32 ms
-- [x] `web_demo/README.md` — run instructions, format rationale, full results tables
-- [x] **Deployed + verified LIVE at https://cleverkeys.app/demo/** (2026-08-08). No workflow
-      change was needed: `deploy-web-demo.yml` already recurses `web_demo/demo/` into
-      `site/dist/demo/`, so `models/` + `vendor/ort/` rode along (dist 36 MB, run 31290929882).
-      Live browser check with real mouse-path swipes (curved, eased, dwell-at-key; key centres
-      read from the live DOM) on 4 words × 3 engines: ch128 4/4 (6.1–11.3 ms), resbn80 4/4
-      (3.9–4.7 ms), transformer 3/4 (`hello`→`herpetological`; 327–472 ms). All model/vocab/
-      wasm requests 200, `ort-wasm-simd.wasm` served as `application/wasm`; only console error
-      is a site-wide `/favicon.ico` 404. Astro docs routes (`/`, `/wiki/`, `/specs/`) unaffected.
-
-Follow-ups (not blocking):
-- [ ] `/favicon.ico` 404s site-wide — add one to `site/public/`.
-- [ ] The demo styles itself from `cdn.tailwindcss.com` at runtime (Tailwind logs its
-      "not for production" warning). Works on Pages, but it is the demo's last CDN dependency.
-- [ ] Replay real human traces (not synthetic splines) through the demo so the transformer
-      column is a fair comparison; the synthetic fixture only validates plumbing + parity.
-- [ ] The CTC engines are demo-only — wiring `ctc` into `swipe_engine_mode` on-device is still
-      item B below.
-
-## 🔴 HANDOFF — OUTSTANDING TASKS (read first; as of 2026-08-07, HEAD af9634f9)
-
-**Session context:** completed the context-LM/privacy/next-word wave + a full FUTO-decoder
-eval + the CTC-engine decision. Everything below is committed & green (runPureTests 1854,
-runMockTests 299, androidTest compiles; full ew-cli on the *pipeline* tests green — 42
-pre-existing Compose-UI flakes are NOT ours). Detailed DONE lists are in the two ✅ sections
-just below. Outstanding, prioritized:
-
-### A. Context-LM — small follow-ups (shipped features, verify/finish)
-- [ ] **Manual on-device UX check** of next-word + learned-data manager + the "Learn From My
-      Typing" master privacy toggle — these are opt-in and NOT device-validated yet. UX walkthrough:
-      `docs/wiki/typing/next-word-prediction.md`.
-- [x] **`ContextLearningInstrumentedTest`** (new, 9 tests) — **PASSED 9/9 on-device** (ew-cli
-      Pixel7/API34, 2026-08-07): real-SharedPreferences persistence round-trips + master-gate-OFF
-      and incognito-field write-suppression + next-word on a real bar. Privacy gate validated on
-      real prefs. Re-run: `--test-targets "class tribixbite.cleverkeys.ContextLearningInstrumentedTest"`.
-- [ ] Trigram **individual** browse/delete in `LearningDataSection` (bulk-clear only today).
-- [ ] `hybrid` swipe mode is provenance-tagged `NEURAL_BEAM` (minor; give it its own origin).
-- [ ] (by-design, documented) backup *restore* repopulates learned stores even with master OFF (L7).
-
-### B. FUTO / CTC swipe engine — the big future path (spec+module+guide all landed, NOT wired)
-- [ ] **Train the CTC model on a GPU box** per `docs/guides/train-ctc-swipe-model.md` → produces the
-      CTC ONNX encoder. **This is the gating dependency (needs GPU infra — user's machine).** The
-      Kotlin decode module (`swipe/ctc/`, parity-tested) + spec (`docs/specs/ctc-swipe-engine.md`)
-      already exist; only the model is missing.
-- [ ] After a model: wire `ctc` into `swipe_engine_mode` (plan step G5); then Phase-2 refinement head
-      (measured **+5.88 pt** lever). Decisions already made: **retrain→ONNX** (not FUTO `.pte`),
-      **confidence-gated cascade** over a pure router, train-from-scratch = license-clean. Full
-      rationale: `docs/audit/2026-08-06-futo-engine-integration-decision.md`.
-- [ ] **Neural+geo rank fusion** — a parallel hedge, NO model/license deps (~2.5 days). Fusion is GO
-      on every stratum (**+14 pt** long-word union headroom, measured on test+val). Plan:
-      `docs/audit/remediation-plans/hybrid-engine-rank-fusion.md`; go/no-go gate already passed offline.
-- Reference eval: `docs/eval/2026-07-24-test2400-head2head.md` (2,400 test + 9,918 val, 4-engine
-      + fusion) and `docs/eval/2026-08-06-offline-decoder-speedup.md` (speedup verdict: adopt neither).
-
-### C. Older still-open (from the log below — not touched this session)
-- [ ] **P2 non-en tap contraction bug** (German "im"→"I'm" top, loses "im"): `SuggestionHandler`'s
-      ContractionManager loads en contractions for every language, unguarded — mirror
-      OptimizedVocabulary's per-language isolation. Details in the 2026-07-23 verification note below.
-- [ ] 42 pre-existing **Compose-UI test flakes** (activity-resolution, infinite-animation idle timeout,
-      scroll-reach) — separate CI-stability tech debt, fail on `main` too, not caused by this session.
-- [ ] Older gated items (unchanged): R8 release flip (device soak), git-history rewrite (gated on
-      F-Droid v1.5.0 publish), JCUKEN real-corpus replay (off-Hub). See the ✅ log below.
-
----
-
-## ✅ Context-LM wave COMPLETE (2026-08-06, commits 997d8f78 → 295edc43 → f6824477)
-- [x] **Persistent context LM** — BigramStore/TrigramStore singletons, language-keyed
-      (`bigrams_json_<lang>` / `trigrams_json_<lang>`), `persist/DebouncedPersister`
-      (5s debounce / 30s max) write-back; legacy blob migration; UserVocabulary save-storm
-      fixed; trigram→bigram backoff in `ContextModel.getNextWordCandidates`.
-- [x] **MASTER privacy gate** — `on_device_learning_enabled` (default ON, opt-OUT) +
-      `LearningGate` chokepoint: ALL learn paths write-gated (bigram/trigram, personalization
-      vocab, selection adaptation, swipe-ML) AND read paths inert with master off;
-      `IME_FLAG_NO_PERSONALIZED_LEARNING` honored per-field; forget-on-disable dialog;
-      closed the ungated UserAdaptationManager gap.
-- [x] **Opt-in next-word prediction** — `next_word_prediction_enabled` (default OFF),
-      `NextWordPredictor` (floors freq≥2 / prob≥5%, dict/user-vocab filter), 4 call-sites
-      (space-complete, tap-chain, swipe-append ≤2, cursor-park), bar-generation staleness
-      guards, backspace dismissal, sentence-boundary context reset.
-- [x] **Transparency** — `SuggestionProvenance` (SuggestionOrigin per bar entry,
-      `UnifiedScore.combine` = single score implementation + breakdown), long-press
-      provenance sheet, opt-in `suggestion_provenance_markers`; `context_source` +
-      `personalization_weight` knobs.
-- [x] **Learned-data manager** — `LearningDataSection`: per-language counts, browse/delete
-      phrases + words, bulk forget; learned n-grams + vocab ride Backup & Restore.
-- [x] All 20 independent-review findings resolved (f6824477): H2 swipe-alternates
-      regression, H3 adaptation read gate, M3 window-replay inflation, M5 incognito,
-      M6 generation guards, races (LearnedStoreForgetRaceTest), LearningWiringDriftTest.
-- [x] Docs (2026-08-06): `docs/specs/context-learning-and-next-word.md` (canonical spec +
-      UX walkthrough), wiki `typing/next-word-prediction.md` (+ paired spec), privacy /
-      input-behavior / autocorrect wiki updates, ARCHITECTURE_MASTER §6.5-6.7,
-      SETTINGS_MAPPING/COMPARISON, README.
-- DEFERRED (documented, not scheduled): cursor-park reads session context only (L5 —
-  no InputConnection editor scan); trigrams not individually browsable (bulk clear only);
-  backup restore repopulates learned stores with master off (L7 out-of-scope by design);
-  hybrid swipe mode provenance-tagged NEURAL_BEAM.
-
-## ✅ FUTO decoder eval + CTC engine decision COMPLETE (2026-08-06)
-- [x] Same-split head-to-head (2,400 test + 9,918 held-out val): neural/geo/FUTO floor +
-      Viterbi-beam ceiling; contraction-lexicon fix (a-z normalize) measured; fusion GO
-      on every stratum. `docs/eval/2026-07-24-test2400-head2head.md` + companions.
-- [x] Offline decoder speedup: **adopt neither** — XNNPACK EP 0.80× (slower, partition
-      copies), int8 no-op (decoder already int8-dynamic-quantized). Bit-identical outputs.
-      `docs/eval/2026-08-06-offline-decoder-speedup.md`.
-- [x] FUTO engine integration decision: .pte→ONNX infeasible; ExecuTorch-in-app costly;
-      **retrain own CTC → ONNX recommended** (license-clean).
-      `docs/audit/2026-08-06-futo-engine-integration-decision.md`.
-- [x] `swipe/ctc/` design-only module landed (decode+featurize+trie, pure-JVM tested, NOT
-      wired; blocked on CTC model export) — `docs/specs/ctc-swipe-engine.md`; training
-      guide for GPU box: `docs/guides/train-ctc-swipe-model.md`.
-
-## 🔜 NEXT — geo-engine queued implementation (state as of 2026-07-20 context-clear)
-- [x] **Local-corpus replay (neural-vs-geo bridge) DONE 2026-07-21** —
-      `GeoLocalCorpusReplayTest` (`-PgeoFull` + local-cache gated) replays ALL 8,607 REAL
-      en/QWERTY swipes from `~/storage/shared/Download/combined_english_swipes_test.jsonl.txt`
-      (the NEURAL model's held-out test set) through the shipped engine on the repo-authoritative
-      `qwerty_english` grid (26 centroids from `tools/test_cli_predict.py`, 360×215px canvas
-      reconciled from measured extents — NOT srcs XML). Converter `scripts/build_local_corpus_replay.mjs`
-      → `~/.cache/cleverkeys-test/combined_english_swipes.jsonl.gz` (DATA local-only; 0 rows
-      dropped — corpus already clean; apostrophe class 0 but sub-tallied). Geometry sanity:
-      start-key 73.1% / end-key 66.4% (median start dist 14.3px < 36px pitch = adjacent-key
-      noise, NOT bad grid) + 88.7% per-word letter coverage. **A/B over 8,521 in-dict traces
-      (99.0% cov): A(shipped) 55.2/68.0/71.7 (t1/t3/t5) recall 82.8% vs B(pre-fix) 53.3/64.6/67.6
-      recall 76.5% → Δ +2.0/+3.5/+4.1/+6.3, A≥B on EVERY metric & stratum** (biggest A/B deltas
-      of all 3 corpora). This corpus is ~20pts HARDER than FUTO (75.2/85.4/87.9) — it's the
-      neural set (ONNX ~53% top-1). Bridge headline: **zero-training geo (55.2%) ≈ trained neural
-      (~53%) on identical inputs.** Neural side of the head-to-head deliberately NOT implemented
-      (Phase-7/WP9). PROVISIONAL floors ~4pts below A + A≥B−1pt guard. Full suite 1654 green.
-      Spec As-Built § "Real-corpus replay — LOCAL COMBINED CORPUS".
-- [ ] JCUKEN real replay: still blocked on corpus (NOT on HF — verified; Yandex Cup 2023
-      is off-Hub; proshian/neural-swipe-typing repo has acquisition pointers).
-- [ ] OQ-8 (Dvorak direction-channel closer): DE-PRIORITIZED — real Dvorak top-3 79.9%
-      clears the 0.78 floor; synthetic-only gap. Revisit only with real evidence.
-- [x] **Neural half of the head-to-head DONE 2026-07-21** — SAME 8,521 in-dict traces decoded
-      through the CURRENT production ONNX models (`tools/test_cli_predict.py` extended in place
-      with `--corpus` mode; onnxruntime 1.27.0 under proot-distro Ubuntu; signatures verified,
-      beam=8, position-only per corrupt-t handicap; 0 errors, 106 min). **Neural RAW
-      47.9/57.4/60.9, DICT-FILTERED 56.7/62.2/62.9 vs geo A 55.2/68.0/71.7** — supersedes the
-      "~53%" 100-sample anecdote. STRONGLY COMPLEMENTARY by length: neural wins 2-3
-      (66.0 vs 42.1 top-1, +23.9), geo wins 7+ (59.4 vs 47.2 top-1, +12.2; +20.9 top-5) and all
-      top-3/5 depth (neural candidate exhaustion: filt top-5≈top-3). Velocity probe (500, prod
-      formula ms-scale clipped): 49.4 vs 49.0 pos-only — no signal, no catastrophe. WP9 router
-      implication: length-aware routing (neural ≤6 / geo 7+) or rank-merge beats either alone.
-      Spec § "Neural head-to-head (local corpus)". Per-trace results LOCAL-ONLY at
-      `~/.cache/cleverkeys-test/neural_head2head_pos_beam8.jsonl`.
-- [x] **Corrected head-to-head: PRODUCTION-equivalent neural decode DONE 2026-07-21** — the
-      bare decode above was not apples-to-apples (geo ran its full pipeline, neural a partial
-      one). `tools/test_cli_predict.py` extended in place with `--production`: faithful port of
-      the on-device English path — trie-CONSTRAINED beam (width 6, α=1.4 length-norm,
-      `BeamSearchEngine.kt`) + `OptimizedVocabulary.filterPredictions` rerank
-      (0.80·conf + 0.114·freq, tier boosts 1.0, dict-fuzzy rescue, top-10). Audit findings:
-      prefix boost is a NO-OP for en (`loadFromAssets("en")` unloads; no en.bin asset);
-      strictStartChar off by default; swipe-stats gates inert (SwipeInput built with empty
-      touchedKeys). Full 8,521-trace rerun (62.5 min, 0 errors; bare columns reproduced
-      bit-identically): **PRODUCTION 53.7/63.2/66.7** vs bare-filt 56.7/62.2/62.9 vs geo A
-      55.2/68.0/71.7 — top-1 −3.0 but top-3/5 +1.0/+3.8 (trie fixes candidate exhaustion:
-      top-5>top-3 now). Verified faithful, not a port bug (probe demotions are NN-confidence
-      driven, e.g. otello 0.70 vs own 0.19). **Router implication REVISED: geo now leads
-      overall top-1 (+1.5) and all depth; neural keeps 2-3 (+21.6 top-1); 4-6 near-tie;
-      split becomes neural ≤3 / geo 4+ (or rank-merge)** — old "neural ≤6" was a bare-decode
-      artifact. Spec section rewritten (old neural column relabeled "bare decode
-      (underrepresents production)"). Per-trace LOCAL-ONLY at
-      `~/.cache/cleverkeys-test/neural_head2head_production.jsonl`.
-- [ ] Phase 7 (optional, gated): neural characterization golden file (`GeoNeuralCharacterizationTest`
-      consistency oracle) — the head-to-head above provides the evidence base; golden-file
-      generation for a CI-checkable consistency assert remains open.
-- [x] WP9 wiring COMPLETE: step 6 (single pipeline) + steps 7-9 (geo router/adapter/oracle)
-      ALL LANDED 2026-07-21, plus same-day v1.1: `swipe_engine_mode` selector
-      (neural|hybrid|geometric, default neural) with full Settings UI — section renamed
-      "👆 Swipe Typing" (22 locales), Prediction Engine dropdown, neural sliders moved to
-      Full Neural Settings only; + Full Geometric Settings screen (GeometricSettingsActivity:
-      geo_max_results / geo_frequency_weight / geo_endpoint_inset_kw, adapter rebuilds engine
-      on change). Remaining: phase-2 QWERTY-en rank-merge experiment.
-- Hard-won this round (also in project memory `geo-engine-datasets` file): HF datasets-server
-  `/filter?where="col"='val'` endpoint slices big datasets server-side (rare-slice fetch in
-  ~30 reqs vs 592); FUTO swipe-5 = multi-layout run (layout/language/dual_finger cols +
-  official layout JSONs at swipe-5/layouts/); corpus caches at
-  `~/.cache/cleverkeys-test/futo_*.jsonl.gz` (regenerate via scripts/fetch_futo_*.mjs).
-
-## ✅ Web-demo neural pipeline parity audit + fix (2026-07-21, web_demo/ only)
-- Audited `web_demo/demo/index.html` + `swipe-vocabulary.js` against the production Kotlin
-  (BeamSearchEngine/PrefixBoostTrie/OptimizedVocabulary/PredictionPostProcessor/
-  SwipeTrajectoryProcessor) with shipped Config defaults. Headline gaps FIXED:
-  (a) NO vocab-trie logit masking (beam was unconstrained) — ported applyTrieMasking incl.
-  EOS-only-if-word + masked re-log-softmax (idempotent on the model's log_probs);
-  (b) NO length normalization / real confidences — ported GNMT normFactor (alpha=1.4),
-  convertToCandidate confidence + 0.01 threshold (UI previously FABRICATED confidences
-  1.0−0.1·rank); (c) rerank formula was 0.6/0.4 log-freq — now (0.8·conf+0.2·0.57·freq)·boost
-  with (raw−128)/127 byte-score normalization, rank tiers 100/3000, min-freq gate
-  max(len-floor, 0.01); (d) nearest keys were DOM hit-tests (PAD in gaps) — now KeyboardGrid
-  port per point; accel off-by-one (started i=2 not i=1) + accel-from-clipped-v fixed;
-  zero-pad parity. Beam loop: token-seq dedupe, low-prob prune, adaptive width @12,
-  score-gap 80 @12, finished≥beamWidth stop (was ≥3@10). Defaults beamWidth 6 / maxLength 20.
-  Stale 52k dict → APK's 98,140-word en_enhanced.json. PREFIX BOOST = correctly N/A for en
-  (production unloads trie for "en"; assets ship no en.bin) — documented no-op hook at the
-  masking site. Verified: headless node VM smoke running the SHIPPED inline JS + real ONNX
-  (onnxruntime-web wasm) — 7/7 synthetic swipes top-1 (the/hello/keyboard/dont/world/this/about).
-
-## ✅ Multi-language dictionary regeneration — evidence classifier ported, DONE 2026-07-20
-`build_en_wordlist.py` → `scripts/build_wordlist.py` (LANG_CONFIG, 14 langs; `--lang en`
-bit-identical — keep 98,140 + identical reason-Counter). Regenerated: bundled es 50k,
-fr/de/it/pt/sv 25k→40k; langpacks nl 40k, ru 50k (re-curated), el 39,860, tr 40k,
-id 28,637, ms 25,861, tl 27,922 (Tier-D corpus ceilings), sw determinism-fixed. Oracle
-tiers A–D per `.claude/skills/dictionary-pipeline.md`; AOSP snapshots + sha256 in
-`scripts/data/PROVENANCE.md`; As-Built in `docs/specs/typo-drop-rescue-pipeline.md`.
-Validation: full suite OK (1653), geo synthetic fr/de/ru re-measured (ru improved all
-tiers; fr/de SLOPPY dips root-caused as sample-composition — see GeoAccuracyThresholds),
-real-corpus coverage azerty 87.0→89.6 / qwertz 84.0→87.5 / german 84.5→87.9, spanish
-accuracy improved outright, en controls bit-identical; multi-layout floors re-set at
-measured−4pt (GeoRealCorpusMultiLayoutTest comment carries before→after).
-Open: non-EN allowlists seeded empty (curation via `cleverkeys-dictgen-<lang>-*` review
-artifacts); el ships σ-final forms (wordfreq casefold, documented); BRITISH_RULES/NLTK/
-held-out eval remain EN-only.
-
-## ✅ Geometric swipe engine (standalone) — spec approved + IMPLEMENTED 2026-07-20
-Spec: `docs/specs/geometric-swipe-engine.md` (SHARK2-style, layout-agnostic, zero-training,
-pure-JVM `swipe.geometric` package; NOT wired into live pipeline — WP9 stays deferred).
-- [x] Phase 1 — Geometry core + fixtures (6a7f08f10)
-- [x] Phase 2 — Projection tiers, templates, CKDT/JSON/ru-zip dictionary loaders (4afb333d)
-- [x] Phase 3 — TemplateIndex/TemplateCache/CandidatePruner (+memory assertion) (0985aea6)
-- [x] Phase 4 — Preprocessor, PathScorer, CandidateRanker, engine facade (d41944d3)
-- [x] Phase 5 — Synthetic trace generator + accuracy harness (d20d6c9a)
-- [x] Phase 6 — Tuning, FINAL threshold ratchet, adversarial + perf benches, -PgeoFull (b260b8be)
-- [ ] Phase 7 (optional, gated) — neural characterization golden file
-- [x] Audit-remediation round 2026-07-20: TemplateIndex collapse-scratch overflow fixed
-      (AIOOBE at 66+ collapsed keys / wrong lastKeyId at 65), decode() NaN/Inf trace guard,
-      over-128-kw templates gracefully excluded (was a require() throw reachable from decode),
-      ambiguity ceiling now measured + asserted (CLEAN top-1 ≥ ceiling−3pts), SLOPPY top-1 +
-      SLOPPY prune-recall floors enforced under -PgeoFull, engine-level 4-thread
-      decode/warmUp/evict stress test, resampler/corner-detector duplicate-copy pin tests,
-      path-collision census (-PgeoFull), memo hit-rate measurement fixed (LRU-saturation
-      miscount), dtwBand enforced 0 (reserved), LayoutGeometry aspect/kw validation,
-      purity-scanner string-literal awareness + NUL byte fix, PROVISIONAL→FINAL label sweep,
-      spec As-Built Notes appendix + Status flip. Deviations noted: SLOPPY top-5 0.82,
-      whole-pruner recall floors (see spec § As-Built Notes).
-- [x] RESOLVED 2026-07-20 — geoFull SLOPPY decision (was: en/weird 64.5% + en/Dvorak
-      75.8% vs 0.78). Executed `docs/audit/2026-07-20-geo-sloppy-research.md`:
-      **Step 0** (new `GeoSloppyPruneRecallTest`, -PgeoFull) measured the attribution —
-      weird PRUNER-limited (recall 80.2% vs 93.3% QWERTY), Dvorak SCORER-limited
-      (recall 92.9% healthy, short same-row reordering). **Fix = 3 levers, all
-      regression-grid-validated**: `endpointInsetKw=0.30` (recall), `directionPenaltyWeight=0.30`
-      (CLEAN-safe scorer signal — the location tunnel was REJECTED as a default because it
-      regressed QWERTY CLEAN 98.1→95.6%), `maxCandidatesScored 800→1200` (restores TYPICAL
-      cap-survival ≥99% after the inset union). QWERTY SLOPPY improved on every tier
-      (top-5 84.2→85.7% clears the aspirational 0.85). **Outcomes**: en/weird → documented
-      fixture floor `WEIRD_SLOPPY_TOP3=0.66` (measured 68.5%, top-5 ceiling 74.3% — 0.78
-      intrinsically unreachable; adversarial fixture per research §3); en/Dvorak → floor
-      NOT lowered (real layout), documented KNOWN PARTIAL at 75.8% (only the CLEAN-breaking
-      tunnel reaches 78.2%, by a brittle 0.2 pt) — OQ-8 direction-channel-at-higher-weight
-      is the tracked CLEAN-safe closer. Numbers/decision trail in the spec As-Built Notes
-      addendum + `GeoAccuracyThresholds`.
-- [x] Real-corpus REPLAY (non-circular check) DONE 2026-07-20 — `GeoRealCorpusReplayTest`
-      (`-PgeoFull` + local-cache gated) replays 3912 REAL FUTO swipe-1/test human swipes
-      (MIT) through the shipped engine on the OFFICIAL FUTO `qwerty.json` geometry (per-key
-      rects, letter-area, no bottom row; committed at `src/test/resources/layouts/`).
-      Sample fetched by `scripts/fetch_futo_replay_sample.mjs` to a local cache (data not
-      committed). Coverage 97.8% vs the 98k en dict. **A/B result — this week's SLOPPY
-      tuning is NOT circular**: A(shipped endpointInset=.30/dirPenalty=.30/cap=1200) 75.2/
-      85.4/87.9 (t1/t3/t5) + prune-recall 93.0% vs B(pre-fix 0/0/800) 74.6/84.3/86.3 +
-      90.6% → Δ +0.6/+1.1/+1.6/+2.4, A≥B on every metric & every length stratum (no
-      CRITICAL A≤B). Real is ~8-12 pts under synthetic TYPICAL (harder, near-SLOPPY);
-      −4.9 pt gap to the paper's ~80.05% SHARK2 QWERTY anchor. PROVISIONAL floors ~4pts
-      below measured + A≥B−1pt guard. Numbers in spec As-Built § "Real-corpus replay".
-- [x] Real-corpus REPLAY on NON-QWERTY layouts DONE 2026-07-20 — `GeoRealCorpusMultiLayoutTest`
-      (`-PgeoFull` + per-layout local-cache gated) replays REAL FUTO **swipe-5/train** human
-      swipes on the layouts the engine actually serves: dvorak/en, azerty/fr, qwertz+german/de,
-      spanish/es (per-row `layout`/`language`/`dual_finger` cols; single-finger + lang-matched).
-      Sample by `scripts/fetch_futo_multilayout_sample.mjs` (local cache, data not committed);
-      OFFICIAL FUTO layout geometries committed at `src/test/resources/layouts/futo_<layout>.json`.
-      **A/B over 10,429 in-dict real traces — A≥B on EVERY metric of EVERY layout (non-circular
-      confirmed for the production regime):** dvorak 76.8/79.9/80.4, azerty 78.2/91.1/94.2,
-      qwertz 77.3/88.7/91.3, german 71.8/82.5/85.2, spanish 73.4/86.1/88.5 (t1/t3/t5). Coverage
-      dvorak 96% / spanish 93% / fr+de 84-87% (smaller 25k dicts → higher OOV, reported).
-      **DVORAK VERDICT (OQ-8): real top-3 = 79.9% ≥ 78%** → synthetic SLOPPY (77.0%) OVERSTATES
-      Dvorak difficulty; OQ-8 urgency DROPS (scorer gap is a synthetic-noise artifact, not a
-      real-world defect) — OQ-8 stays tracked but de-prioritized. ß untypeable (no NFD, no key)
-      → counted+reported (0 in sample); accents é/ä/ñ project via NFD/alias tiers. PROVISIONAL
-      per-layout floors ~4pts below A + A≥B−1pt guard. Spec As-Built § "Real-corpus replay —
-      MULTI-LAYOUT".
-      JCUKEN (ru) replay: **CONFIRMED not on HuggingFace** (FUTO swipe-5 has no Cyrillic layout
-      rows; Yandex Cup 2023 corpus is off-Hub) — still deferred (evaluation-only, Non-Goal 4).
-- [x] Follow-ups DONE 2026-07-20 (fixed directly per user, no issue filed): README en row
-      52k→98,140 (binary-verified all bundled counts); grek_qwerty `script="latin"`→`"greek"`
-- [x] NOTE from lint session: LayoutProjection's UnicodeScript gate crashed API 21-23 (NewApi);
-      rewritten as UnicodeBlock (purity-compliant, GeoProjection/Accuracy suites green) in e92c948e.
-
-## ✅ Translation review + warning burn-down + WP9 oracle (2026-07-20 cont., 7a9bf03c..d54109d1+)
-- **21-locale native review** (5 Sonnet agents): 96 corrections — fr paste-as-plain-text said
-  "Copier", es PageUp/Down swapped, ZWNJ translated as its opposite in 4 locales, tr debug notes in
-  TalkBack labels, lv/uk wrong-register action keys, clipboard_remove_confirm asked to delete the
-  whole clipboard in 7 locales. Commit 7a9bf03c.
-- **Warning burn-down** (3 Opus): 1544-entry baseline → 113 remaining. DefaultLocale 64 (ROOT vs
-  getDefault per-site, JSON-export ROOT load-bearing), Autoboxing 104, UnusedAttribute 82 targetApi,
-  DirectBoot @TargetApi rescope saved a latent API 21-23 crash, debug swipe-log moved off hardcoded
-  Termux path (DebugLoggingManagerTest stubs filesDir now). Commit d54109d1. Wave-2 agent running
-  for the final 113 (HardcodedText 58 triage + SetTextI18n 37 + tail).
-- **WP9 oracle SHIPPED** (design 3a7a402e): PipelineCharacterizationTest 31 instrumented +
-  PipelineOracleJvmTest 15 pure; 5 ORACLE-FLIP divergence pins (possessives/password/prompt-guard/
-  shift-location/ML-split) tied to R-1 steps 3-5; pinned real quirk: augmentPredictionsWithPossessives
-  yields "Book's's" (no ends-with-'s guard) — TODO post-unification. Suites: 1621 pure + 299 mock OK.
-- **Parallel-session collision**: concurrent sessions share this working tree; an uncommitted fix
-  was clobbered by a checkout. Lesson recorded in CLAUDE.md header: commit immediately.
-- **LINT DEBT: ZERO (3c6d6916).** Wave-2 landed (48 new strings × 21 locales, tools:text
-  placeholders, performClick overrides, DrawAllocation hoists, -v21 merge). lint-baseline.xml
-  regenerated EMPTY — `lintDebug` → "No issues found." with abortOnError=true. From 1544
-  baselined issues (656 errors + 888 warnings) to 0 masked, all real fixes.
-- **ew-cli full run DONE**: 1441 tests, only 2 failures = my own oracle pins that the DEVICE
-  disproved (static map wrong twice): dictionary carries possessive forms so "book's" surfaces on
-  every path (D1 delta is augmentation-function-only, swipe-path pin stands); cursor-sync posts
-  NOTHING for unknown words (exact-add neutralized by isInDictionary '?: true' + isNotEmpty guard)
-  — a REAL missed divergence, now ORACLE-FLIP(step 5). Re-pinned; targeted rerun 31/31 green.
-  **WP9 step 2 (characterization oracle) COMPLETE.**
-- **R-1 STEP 3 DONE** (b8c24a9d): shift/caps transform on SuggestionHandler companion (static —
-  IC constructs before SH), state rides the swipe request's PredictionCallback closure; IC fields
-  kept only for onSuggestionSelected indicator-clear (delete at step 6). Oracle harness re-seamed
-  same-commit, assertion values unchanged; targeted ew-cli 31/31 green (run b713a993).
-  Next unification step: **step 4** — reroute swipe auto-insert to SH (possessives+password guard
-  gain swipe; flips 2 oracle pins; feature-flag per plan).
-- **R-1 STEP 4 DONE** (first behavior-changing step): swipe result path reroutes IC→SH behind
-  debug pref `Config.unified_swipe_pipeline` (DEFAULT TRUE; `Defaults.UNIFIED_SWIPE_PIPELINE`,
-  loaded from `"unified_swipe_pipeline"`, classified in `SETTINGS_DEFAULTS` — drift-test safe).
-  New `SuggestionHandler.handleSwipePredictionResults` owns the BAR (case+shift transform,
-  `augmentPredictionsWithPossessives` → D1, password-field guard → D2) and delegates the COMMIT
-  back to extracted `InputCoordinator.autoInsertTopSuggestion` (byte-identical; `IC.onSuggestionSelected`
-  untouched) — smallest change keeping commit-oracles 1/4/5/5b/9/11/12 byte-identical. **D5 (ML via
-  MLDataCollector) DEFERRED to step 6** (kept IC commit holds the inline ML block; oracle skips D5's
-  pin). Oracle flips: scenario 7 `passwordField_stillCommitsToday`→`passwordField_suppressedWhenNotOptedIn`
-  (buffer ""); scenario 8 `possessivesAbsentFromBarToday`→`possessivesPresentInBar` ("book's" present).
-  Added 2 legacy-path tests (flag FALSE → old behavior). Harness wires
-  `setSwipeResultDelegate` + sets flag true. Wired in ManagerInitializer. NOT gradle-tested locally
-  (orchestrator runs pure/mock + full ew-cli). ORACLE-FLIP(step 4) comments marked LANDED.
-- **WP8 DONE** (717bbd19 + i18n commits): theme/CleverKeysTheme.kt single M3 source (KeyboardTheme
-  now thin alias, zero call-site churn; ShortSwipe+ExtraKeys unified onto branded scheme —
-  INTENDED visual change, worth an on-device glance; ThemeSettings keeps purple via override).
-  70 Compose literals extracted, search index byte-identical (134 entries), 70×21 locales
-  translated (93465c91 + follow-up). DEFERRED from WP8: ~130 index-sensitive section control
-  title=/description= params (needs generator-aware batch), ~17 ColorAttributeRow labels,
-  interpolated strings (need format-args), ~40 AppearanceSection slider descriptions.
-- **R-1 STEP 4 LANDED + GATED** (7fe65a17): swipe results now flow through
-  SuggestionHandler.handleSwipePredictionResults (bar presentation: case preservation, shift
-  transform, +possessives D1, +password guard D2) with the commit engine kept byte-identical in
-  IC.autoInsertTopSuggestion. Feature-flagged `unified_swipe_pipeline` (default TRUE, drift-test
-  registered); legacy path pinned by 2 new oracle tests. D5 (ML capture via MLDataCollector)
-  deferred to step 6 (would touch the kept commit path). FULL ew-cli gate: **1443/1443 green**
-  (run 7082ad17). Also this round: full-tests + local release build both green pre-step-4
-  (1650 pure/299 mock/1441 instrumented/BUILD SUCCESSFUL 3 ABIs), ew-cli timeout 30m→40m
-  (suite outgrew it), SettingsActivityComposeTest search-hint resource fix.
-- **R-1 STEP 5 LANDED (pending orchestrator gate)**: cursor-sync prediction rerouted from IC to SH
-  under the SAME `unified_swipe_pipeline` flag. IC.onCursorMoved KEEPS bookkeeping
-  (onCursorPositionChanged + 100ms debounce + synchronizeWithCursor(ic,language,editorInfo)); only the
-  prediction+post phase (non-empty prefix) dispatches to new `SH.handleCursorSyncPrediction` →
-  `updatePredictionsForCurrentWord` (the SAME pipeline typing uses, incl. the specialPromptActive
-  guard) → R-7 resolved STRUCTURALLY (no new shared mutable state). Legacy `triggerPredictionsForPrefix`
-  kept for flag-off/unwired. Deltas: exact-add now surfaces for unknown word w/ zero predictions
-  (oracle 26 flipped: unknownWordPostsNothingToday → unknownWordShowsExactAdd); possessives = NO delta
-  (dictionary-supplied on both paths, scenario 25 unchanged). Dual-apostrophe search restored in
-  updatePredictionsForCurrentWord (no-op for letters-only typing path). New deterministic
-  `oracle_cursorSync_doesNotClobberAutocorrectUndoPrompt` (scenario 18, was SKIPPED) + 2 legacy-path
-  guards. Wired via ManagerInitializer.setCursorSyncDelegate. Files: SuggestionHandler.kt,
-  InputCoordinator.kt, ManagerInitializer.kt, PipelineCharacterizationTest.kt, wp9 oracle doc,
-  3-core-ime.md (R-7 marked RESOLVED). GATED: full ew-cli **1452/1452 green** (run 0a86ff66) incl. 4 new clipboard TDD tests. Committed 63ebf231.
-- **Clipboard bug batch FIXED (TDD, 33c8bdcd)**: filter crash = wave-1 SwitchCompat under framework
-  dialog theme (NPE at measure; reverted to framework Switch, documented); private-only filter was
-  crash-masked, intact; private-copy PROCESS_TEXT chain verified + test-pinned (default-off by design;
-  device: check selection-menu ⋮ overflow + restart target app after enabling); tab-icon tint = wave-1
-  app:tint ignored by framework inflater (reverted to android:tint=?attr/colorLabel in clipboard/
-  emoji/gif panes). ALSO: ew-cli 1.4.0 auto-update broke on-device (zstd JNI libpthread) — pin
-  EW_VERSION=1.3.4 (skill updated, 5f482fce).
-- **R-1 STEP 6 LANDED (2026-07-21)**: unification COMPLETE — IC's commit engine/cursor-sync
-  pipeline/executor + dead CKS→bridge→SH legacy chain + `unified_swipe_pipeline` flag DELETED;
-  swipe commit runs SH.onSuggestionSelected(isManualSelection=false); D5 ML via MLDataCollector;
-  #82-for-swipe production semantic preserved in SmartAutoSpace (2 JVM pins flipped); oracle
-  updated (4 legacy guards deleted, 5b rerouted, 16b deleted, 19 rewritten). Full JVM 1654 green;
-  FULL ew-cli 1447/1447 green (949bdcf9 + gate).
-  Details: wp9-pipeline-unification-oracle.md §"Step 6 — LANDED".
-- **R-1 STEPS 7-9 LANDED (2026-07-21)**: SwipeEngineRouter (layout-routed v1) at the IC gate;
-  GeometricEngineAdapter (KeyboardData→LayoutGeometry via a11y rect math, prod dictionaries +
-  custom/disabled overlay w/ content-hash versioning, background warmup from onStartInputView);
-  `geometric_swipe_engine` pref default OFF (no UI — debug-pref pattern). Oracle:
-  SwipeEngineRouterTest (9 JVM) + GeometricSwipeOracleTest (6 instrumented incl. p95<150ms gate).
-- **VERIFICATION 2026-07-23 (neural + tap contraction audit)**: NEURAL = defended (v1.1.88
-  clears en contractions for non-en; freq>0.65 replace-vs-variant guard; paired guard at
-  OptimizedVocabulary:463; minor: cached path clears en for non-en but non-cached keeps en
-  fallback — guard covers both). TAP = two real bugs found:
-  (a) FIXED: paired bases (well/were/hell/girls/states) polluted the non-paired map from BOTH
-  sources → SH's transform REPLACED those real words in the bar (typing "wer" showed "we're",
-  no "were"). ContractionManager.loadMappings now reclassifies paired bases out of nonPaired
-  (contract-restoring); ContractionManagerTest pin flipped.
-  (b) FIXED [P2]: non-en tap typing — PreferenceUIUpdateHandler ALWAYS loads en contractions
-  for every language, and SH's updatePredictionsForCurrentWord injected/transformed via
-  getNonPairedMapping UNGUARDED → German typing "im" (16th most common de word) showed "I'm"
-  top + lost "im"; same for fr/it collisions NOT in the paired map. Geo path was already
-  immune (ContractionOverlay ordinal guard). FIX (2026-08-13): threaded a real-word guard
-  into the tap path — WordPredictor.isCommonRealWord(word) (dict freq normalized by
-  dictMaxFrequency > 0.65, excluding the ACTIVE language's contractionAliases so en "im"/"dont"
-  stay rewritable) — SH now KEEPS real-word aliases and appends the contraction as a variant
-  (mirrors ContractionOverlay rule 2a/2b) instead of replacing. Oracle: 4 new
-  AutoCorrectEndToEndTest guards (en aliases rewritable, real en words real, absent word not
-  real, synthetic de "im" kept / "dont" rewritable). Verify on-device: scripts/run-test.sh.
-- **PROPOSED**: hybrid engine rank fusion (per-swipe RRF merge on QWERTY, wait-both timing,
-  neural-timeout→geo fallback) — `docs/audit/remediation-plans/hybrid-engine-rank-fusion.md`;
-  offline corpus-replay go/no-go gate BEFORE wiring; awaiting user sign-off.
-- **NEXT (R-1)**: Termux-deletion DECISION (user-visible, separate) remains open.
-- **WP8 FULLY COMPLETE** (bd8aafb3): the deferred index-sensitive batch — 285 control
-  titles/descriptions/section headers/ColorAttributeRow labels/format-arg strings extracted
-  (search index byte-identical, 134 entries), translated into all 21 locales (~5,985 entries,
-  7 Sonnet agents + central hardening: 28 unescaped apostrophes, formatted=false for literal-%
-  strings, en-dashes, SettingsSearchCoverageTest now stringResource-aware). lintDebug clean,
-  empty baseline. Remaining WP8-adjacent (low priority): <plurals> for 2 count strings (TODO'd),
-  conditional/dynamic description branches, non-control Text labels.
-- **Parallel-session note**: geoswipe WIP GesturePreprocessor.kt carries 2 SuspiciousIndentation
-  lint errors (uncommitted, their session) — likely semicolon-joined-statement false positives
-  (same pattern defused in CleverKeysService); their next lintDebug will fail until addressed.
-      + method.xml el subtype `script=greek` (pair-flip keeps ExtraKeys £/€ merge) +
-      SwipeLayoutSupportTest Greek case now asserts isFalse (was codifying the bug).
-      Note for geoswipe audit: LayoutProjection.kt:26 comment "grek_qwerty claims latin" is
-      now stale (kept during impl to avoid conflicting with in-flight phase agents).
-
-## ✅ Roadmap WP5+WP6 + R8 soak evidence (2026-07-20, commits 5b5d91dd..HEAD)
-- **WP5 scope-cancel** (R-6): Pointers member scope + close() via onDetachedFromWindow;
-  EmojiKeywordIndex.cancel() via CleanupHandler. **WP6-R2 render perf**: getMappingsForKey
-  O(1) @Volatile immutable byKey index (was per-key-per-frame filter+associateBy),
-  keyCodeLower cached at setKeyboard, hasCustomMappings early-out.
-- **WP6-R3 SuggestionBar**: sealed Suggestion/SelectionRoute (dict_add:/exact_add: literals only
-  in Suggestion.kt; wire format kept — List<String> hard-locked by RenderingTruth/ContractionFlicker/
-  SuggestionStateMachine instrumented contracts), TextView recycling (index-stable pools, dedup
-  preserved, 6 takeover modes clear pools), i18n suggestion_add_to_dictionary in all 21 locales.
-- **Verified on-device**: FULL ew-cli suite **1410/1410 green** (baseline run 9e7d96dd).
-- **R8 soak (gate evidence)**: shrink+optimize minified debug also **1410/1410 green**
-  (run f1f1100a) with audited keeps. proguard audit closed a REAL gap (personalization pkg
-  unkept while UserVocabulary Gson-deserializes List<UserWordUsage>). Tooling wall documented in
-  proguard-soak-testkeep.pro: AGP doesn't applymapping the test APK + lib dedupe → obfuscated-app
-  instrumented runs impossible ("No tests!"); soak uses -dontobfuscate. **Release R8 flip still
-  gated on**: obfuscated manual smoke + F-Droid reproducible-DEX verification → USER DECISION.
-- Remaining roadmap: WP8 i18n/theming unification, WP9 pipeline unification (DEFER, needs oracle
-  + soak), WP10 strangler, git-history rewrite (gated on F-Droid v1.5.0 publish).
-
-## ✅ Lint debt burn-down: 656 errors → 0 (2026-07-20, commits 29f790fb..2b13a2ff)
-Full resolution of the baselined lint-error debt via 9 parallel Opus agents (4 fixers + 5 translators),
-Fable orchestration + central verify. Baseline now warnings-only (511, was 1544 mixed).
-- **Key insight**: all 292 unused strings were exactly the untranslated set — one deletion pass killed
-  292 errors + 292 warnings. Remaining 126 strings translated into all 21 locales (~1900 entries).
-- **Latent field bugs fixed** (were hidden in baseline): SlideBarPreference bare `min` resolving to
-  ProgressBar#getMin (API-26 crash on 21-25 + wrong math), Character.UnicodeScript companion class-load
-  crash on API<24 (PredictionContextTracker), 76 LongLogTag crashes (Log.isLoggable API<26), Keystore
-  path un-annotated, backup rules structurally broken (42 Fatal — rewritten as strict allowlists:
-  only theme/emoji aesthetic prefs back up; all sensitive data stays excluded).
-- **Verified**: lintDebug 0 errors/0 warnings (511 baseline-filtered), compile green,
-  runPureTests 1449 OK, runMockTests 299 OK. abortOnError=true stays on — new errors fail the build.
-- **Remaining (phase 3, optional)**: 511 warning/info in baseline — top buckets UnusedAttribute 82,
-  DefaultLocale 65, HardcodedText 58 (overlaps WP8 i18n extraction), TypographyDashes 39 (mostly
-  hyphens in new translations), SetTextI18n 37, AutoboxingStateCreation 104 (info). 3 UnusedResources
-  are false positives on generated raw/ resources (getIdentifier-loaded).
-
-## ✅ Private-copy audit + remediation re-eval + grade-A push (2026-07-18)
-Big multi-agent session (Fable audits/reviews/planning, Opus implementation). 16 commits.
-- **#156 private-copy audit** (workflow code-review, 8 finder angles + verify): fixed a HIGH cut-leak
-  (inline-edit CUT of a private entry bypassed the confirm gate, `ClipboardHistoryView.cutFromEditText`),
-  rate-limiter backward-clock jam, `storeClip` cold-start NPE, silent over-cap feedback, DRY IME dispatch
-  (`clipboard/PrivateCopyDispatch`), extra-keys binding — commit 1db22cd6b. Plus the design-vs-impl gap:
-  `copy_private` was never wired into the command layer (624725d9b) and had no wiki docs (91ecf6d54).
-- **Private-copy follow-ups**: 'Private only' filter across all tabs (2249dac0f); backup export
-  private-data fixes — silent full-backup private loss, private media in plaintext ZIP, import component
-  reconciliation, double passphrase resolution (dae96408b).
-- **Fable remediation re-eval** (7/8 commits SOLID, crypto hand-verified): found + fixed F1 headless
-  plaintext-import TOCTOU/fail-open (649441968), and F2/F3/F4 neural init-retry-backoff-never-engaged +
-  post-shutdown session leak + stale-IC replay (2352989f1).
-- **Grade-A batch** (roadmap docs/audit/2026-07-18-grade-a-roadmap.md): Turkish-i key mislocation,
-  moveCursorSel guard, supportsRtl, PII log gating (de097df8a); ~4,120 LOC verified-dead-code deletion
-  (de097df8a + 4c3d7ab72); Python dictionary-pipeline integrity — spell-oracle fail-loud, V2 truncation,
-  reproducible langpack ZIPs (457a30d3b); eng-practices — lint gate abortOnError=true + baseline regen,
-  versionCode overflow guard, AutoSpaceLogicTest→real seam, CI dedup (b7dfd5279).
-- **TalkBack accessibility** (the audit's #1 grade lever, UI a11y 1/10): ExploreByTouchHelper virtual
-  view tree, pure geometry + labeller (22 pure tests), ACTION_CLICK via Pointers for modifier latching,
-  removed dead sticky_keys/voice_guidance toggles — commit 73315ece6. Plan: docs/audit/2026-07-18-accessibility-implementation-plan.md.
-- **ew-cli full run**: first pass 1395/1405, 10 failures ALL pre-existing test-drift (V4→V5 asserts,
-  a leaked backup passphrase making later exports encrypt, reflection signature drift, a >512KB payload
-  over the Binder limit) — zero production regressions; fixed in 11988e519. Second full pass 1408/1410,
-  only the 2 NEW a11y instrumented tests failing (test-env: dummy-node enumeration + ComposeKeyData not
-  initialized) — fixed in 11f3e9eba; targeted re-run 5/5 green incl. realTouchSwipeStillReachesThe
-  GesturePipeline (geometry extraction did NOT regress swipe). **FULL SUITE GREEN.**
-- **DEFERRED to reach A** (honest ceiling this session ≈ B+): pipeline unification (needs instrumented
-  oracle + soak), R8 re-enable (device soak + reflection-keep audit), git-history rewrite (18.4 GiB,
-  gated on F-Droid publish of v1.5.0), architecture strangler (ConfigSnapshot, package reorg). Also
-  smaller: WP5 scope-cancel, WP6 SuggestionBar perf, WP8 i18n/theming.
-- **User rule recorded** (memory): Opus 4.8 subagents for code implementation, Fable for audits/reviews/planning.
-
-## ✅ Encrypted backups SHIPPED (2026-07-17, commit 1114bb749) → docs/audit/remediation-plans/security-backup-encryption.md
-Closes the exported-BackupRestoreActivity exfil/injection vector (audit #2) WITHOUT breaking
-Termux `am start` automation — backups are AES-256-GCM encrypted so an attacker triggering an
-export gets ciphertext and injection fails the GCM tag. Two-stage Fable-plan→Opus-code→verify:
-**Stage A** pure crypto substrate `backup/crypto/` (Pbkdf2Sha256 RFC-2898 over Mac, CKENC1 AEAD
-format, BackupCrypto AES-256-GCM + streaming; 35 pure tests, PBKDF2 checked vs JCE reference).
-**Stage B** BackupPassphraseStore (Keystore-wrapped prefs), decrypt/encrypt seams in
-BackupRestoreManager (encrypted import → byte-identical SettingsImportPlan, preview preserved),
-BackupRestoreActivity fail-closed + plaintext-reject + default-off `--es passphrase` import
-hatch + 2s rate-limit, SettingsValidation.INTERNAL_KEYS (4 new keys, drift-enforced), password
-Set/Change/Remove UX + plaintext opt-out + decrypt-prompt, scripts/ckenc-decrypt.py, wiki.
-Full suite green: **1440 pure / 261 MockK**; instrumented E2E **9/9 green on emulator.wtf**
-(Pixel7/API34, verified real Keystore wrap + headless fail-closed/plaintext-reject).
-REMAINING: optional Argon2id upgrade (kdf_id reserved); wire ew-cli into CI (EW_API_TOKEN).
-
-## ✅ #156 Private copy/paste SHIPPED (2026-07-17, commits 520658ff5 + 168a2df9d) → docs/audit/remediation-plans/156-private-copy-paste.md
-User picked private-copy/paste over at-rest DB encryption. Copy selection into CleverKeys' clipboard
-WITHOUT it reaching the OS clipboard. Two entry points: in-IME COPY_PRIVATE key ("copy_private" 🔒⎘,
-KeyEventHandler + Keyboard2View) and a PROCESS_TEXT toolbar activity (PrivateCopyProcessTextActivity,
-exported+enabled=false opt-in, never setResult, rate-limited). Schema V5 (is_private+source_package,
-sticky merge, COPY-propagated through pin/todo). Export option B (private excluded from plaintext,
-in CKENC only). Panel 🔒 badge + confirm-before-OS-copy. SECURITY: never setPrimaryClip on the private
-path — MockK verify(exactly=0) + non-vacuous instrumented adoptShellPermissionIdentity clipboard reads.
-Verified: 30 pure + 7 MockK + **19/19 instrumented green on emulator.wtf** (Pixel7/API34). Full: 1470/268.
-Also fixed a regression from d7377403c: globalConfig()→ISE broke TestConfigHelper + ~12 instrumented
-NPE-catch sites → reverted to NPE-with-message (commit 520658ff5).
-AT-REST DB encryption still DEFERRED (156-at-rest-clipboard-encryption.md: narrow anti-forensic gain,
-large blind-index/V5-vs-V6 refactor). Clipboard DB has NO FTS (search is in-memory regex); content_hash
-is 32-bit hashCode. Follow-ups for private-copy: private-only-tab UX, whether to exclude private from
-history-monitoring entirely.
-
-## ✅ Audit-remediation Tier 1–2 EXECUTED (2026-07-17) → docs/audit/2026-07-17-code-quality-audit.md
-Fresh 7-agent code-quality audit (grade C+) then Fable-5-plan / Opus-4.8-code / central-verify
-pipeline across 5 disjoint work-streams + a trimmed security stream. Verified compile-clean,
-**1405 pure + 245 MockK tests green**, then committed as 6 conventional commits (bb5c1e8e0 neural,
-68c7754a6 core-ime, d7377403c data/docs, dd831d5f9 ci/repo, b5033e67f docs/audit, 5c1dcdd6b security).
-- **Neural:** per-swipe encoder tensor/Result leak closed (CloseOnceGuard + AutoCloseable
-  EncoderResult); greedy EOS Result leak; predict/cleanup RW-lock; readBytes model load;
-  retryable init. **Core-IME:** 5s main-thread busy-wait → EngineInitGate latch + non-blocking
-  swipe replay; silent swipe-commit catch now logs+resets; PredictionTaskRunner executor shutdown
-  wired via CleanupHandler; PII hot-path logs gated (vlog); Autocap coalesce. **Data/docs:** 12
-  clipboard PII logs gated; v1→v2 migration rethrow; null-safe Config.globalConfig; CLAUDE.md/
-  SECURITY.md/README doc-drift fixed. **CI/repo:** release.yml gated on runPureTests+runMockTests;
-  ui-testing.yml de-theatered (real IME-smoke, correct .debug pkg); TestRunnerListDriftTest;
-  ~119k dead LOC pruned (archive/, 2 obsolete *_character_quant.onnx APK-bundled models, stray
-  artifacts); strip-repo-history.sh hardened (NOT run). **Security:** 10 internal activities
-  de-exported; ClipboardMediaManager zip-slip guard confined to clipboard_media/ (tightened from
-  filesDir after the on-device MockK test caught the looser guard); BackupRestoreManager bounded
-  reads (32MB/entry) + MAX_IMPORT_ENTRIES.
-- **Audit correction:** finding #4 (ew-cli) was overstated — the 1,371-test instrumented suite is
-  real and run manually via ew-cli/emulator.wtf; the gap is CI-gating only (P1→P2).
-- **DEFERRED (need decisions / larger):** backup-ENCRYPTION implementation
-  (docs/audit/remediation-plans/security-backup-encryption.md — AES-256-GCM+PBKDF2, keeps `am start`
-  automation; open Qs: mandatory-vs-opt-out plaintext, PBKDF2-vs-Argon2id, #156 at-rest sequencing);
-  ew-cli CI job (needs EW_API_TOKEN secret); git-history rewrite EXECUTION (strip script gated on
-  F-Droid publish of v1.5.0); R8 re-enable (needs soak); TalkBack a11y; UI i18n; pipeline
-  unification; ConfigSnapshot; package reorg. Also: BackupRestoreActivity export stays open until
-  encryption lands (per user: encrypt backups rather than lock down, to keep automation).
-
-## ✅ Post-decomposition review EXECUTED (2026-07-13) → docs/todo/2026-07-13-post-decomposition-review.md
-3-agent review of the July settings-decomposition + dictionary + autocorrect work. Real bugs found:
-AC-1 (autocorrect min-freq default 500≠100 + slider 5000>SLIDER_MAX 2000), DICT-1 (gradle can
-downgrade en bin V2→V1), DEC-1 (gif_enabled search gate incomplete), AC-2 (custom words blocked by
-floor), + perf (weightedEditDistance no early-abandon/per-row alloc), dead state vars, docs. All P0/P1 + most P2 fixed across 9 commits (perf 8812a8cf0, AC-1 f179c50f3, DEC-1/2 935c6a117,
-AC-2 a813969da, DICT-1 1c7c3c970, batches 3096ea17c + 343d61e30, T8 9a6504452, AC-3). Every bug
-got a red-first test. Verified: 1288 pure green; batched ew gate 79/79 green incl. new
-SettingsViewModelRotationTest. Perf: DP path ~145→58ms. REMAINING (P2 tail, see doc §Execution log):
-DICT-4 blocklist unification, DEC-6 fallbackEncrypted move, AC-4 possessive-typo TODO, AC-5 KDoc note,
-TEST-1 leftovers (gamees/Hadnr/slider-e2e), en.txt apostrophe review, ONNX .sh audit.
-
-## ✅ SettingsActivity God-Object decomposition (2026-07-04, branch refactor/settings-decomposition)
-
-Executed docs/settings-fix-roadmap.md Tasks 0–7 via subagent-driven-development (fresh
-implementer + spec reviewer + quality reviewer per task, all against immutable git objects).
-**SettingsActivity.kt: 6,806 → 815 lines**; 34 focused files under ui/settings/{,io,sections}/;
-no production file ≥1000 lines (largest extracted: SettingsPersistence.kt 512). Pure
-Extract-Function relocation via `internal fun SettingsActivity.x()` extensions — byte-verbatim
-bodies (spec-reviewed function-by-function), zero behavior change.
-
-Commits: 66f44b0f5 (widen visibility) → 2c71d19a1 (leaf UI) → e37e5f4e8 (search) → 8b9577227
-(IO handlers ×7) → 6d2ead01d (persistence/presets/nav; incl. the 203-line onSharedPreferenceChanged
-body → handlePreferenceChanged delegate, the plan's only behavior-bearing move) → 317b3537a
-(sections 1–8) → 95653c802 (sections 9–17 + SettingsScreen.kt).
-
-Verified: compile green; 1278 pure JVM tests green throughout; **full ew-cli instrumented suite
-1309/1309 green** (Pixel7 API34, orchestrator). Search-index generator + SettingsSearchCoverageTest
-extended to scan sections/; GesturePrefAccessDriftTest allowlist extended.
-
-REGRESSION caught by the ew gate (NOT visible to compiler or pure tests): Task 4 moved
-performConfigImport/Export to extension functions (→ static SettingsBackupHandlersKt methods),
-breaking BackupRestoreActivityImportPreviewTest's `getDeclaredMethod` reflection with
-NoSuchMethodException. Fixed by retargeting reflection to the Kt facade (commit after 95653c802).
-This is exactly why the plan mandates the instrumented gate.
-
-Task 8 (state hoisting into a ViewModel/holder) deliberately DEFERRED per the plan's own
-recommendation — it's a data-flow rewrite, separate project.
-
-
-
-## ✅ Dictionary expansion 52k→98,140 SHIPPED (2026-07-03; artifacts regenerated + verified)
-
-Final production build (`build_en_wordlist.py --write`, defaults `--top 150000 --band 65000`):
-- **98,140 words** (was 52,002). CKDT v2 verified; en_words.txt/json/bin word sets identical;
-  post-gradle magic still CKDT (generateBinaryDictionaries doesn't clobber — bin newer than json).
-- **Held-out eval** (483 words from user's 32 dictionary-export backups, gitignored at
-  `scripts/dictionaries/en/en_user_export_eval.txt`): old dict covered **2%**; blind organic
-  pipeline **31%** @100k / **37%** @150k; production (with merit restores) **50%**.
-  Remainder = 57 brands/names deliberately per-user + own-typos correctly rejected +
-  28 possessives (runtime-solved by possessive guard) + personal jargon beyond 150k.
-- **Merit restores** (~60, documented in en_allowlist.txt §MERIT RESTORES): three systematic
-  oracle-gap classes found by the eval — short acronyms (kyc/llm/npm/nbd), post-2015 tech
-  vocabulary (autocomplete/dropdown/refactor/performant/janky), foreign-homograph tech
-  (cuda=pl distro/tpu=id osm=cs). Brands (dremel/sketchup/tmobile/flir…) NOT restored.
-- `--eval-blind` flag preserves the organic-measurement mode; default runs report-only.
-- Asset growth: bin 1.26→2.49MB, json 0.94→1.83MB (APK ≈ +2.1MB).
-- Guards green: AutocorrectTest inputs (broight/tge/questin/…) structurally blocklisted +
-  verified absent from shipped json; freq ordering sane (the=255).
-
-FOLLOW-UPS:
-- [x] ew-cli FULL suite run (2026-07-03): 1305 tests, 5 failures → root-caused + fixed + targeted
-  re-run 48/48 green. Failures were NOT dictionary regressions:
-  * 2 (tge→age, tfe→tie): my disabled-word test disabled "the" and restored prefs with async
-    apply() — orchestrator kills the process, restore write LOST, disabled={"the"} leaked into
-    later tests. Fixed: commit() both writes + inert word (zebra/zebrq). Lesson recorded in
-    .claude/skills/ew-cli-testing.md.
-  * 2 (teh tests): latent since 2026-06-17 junk removal — "teh" corrected to "ten" because
-    transposition wasn't modeled ("the" can't pass the 50% exact gate at 1/3). Fixed PROPERLY:
-    Damerau adjacent-transposition fast path in autoCorrect same-length scoring
-    (TRANSPOSITION_PENALTY=0.25, score 1−0.25/len lands in the freq-tiebreak band). Sim 16/18:
-    fixes teh/hte/becuase/freind classes, zero regressions on all calibrated cases.
-  * 1 (UrlSanitization scopeNoteVisible): stale since 2026-06-14 — asserted the OLD scope note
-    ("system clipboard is not modified") that the write-back feature reworded. Test updated.
-- [x] deleted vestigial `assets/en_enhanced.txt` (−400KB APK; never loaded) + removed the dead
-  reference in SwipeCalibrationActivity (calibration now en.txt-only — common words are better
-  calibration material anyway). Deleted 0words.py (fully absorbed into en_allowlist.txt).
-- [x] alias-bonus overtake FIXED (2026-07-04): replaced the +0.15 ALIAS_SCORE_BONUS score
-  bump (which could beat candidates up to 0.15 STRONGER — thier→this'd) with rule-based
-  tiebreaking on RAW scores: (1) raw-score dominance beyond ±0.10; in-band: (2) alias
-  privilege only at equal-or-better raw score (donr→don't preserved via the exact
-  dont/done 0.972 tie), (3) transposition beats 2-substitution regardless of frequency
-  (thsi→this, not the more frequent that), (4) frequency. TRANSPOSITION_PENALTY 0.25→0.15
-  so one swap ranks between 1-sub and 2-sub where it structurally belongs.
-  AutocorrectCandidate now carries raw score + isAlias/isTransposition/isMultiSub flags.
-  Sim 26/29 (misses: nad/clea legitimately in-dict; wnat→what is calibrated 1-sub+freq
-  behavior). Fixes: thier→their, recieve→receive, thsi→this. No regressions across the
-  full calibrated set (donr/hadnr/teh/hte/tge/tfe/broight/questin/wuestion/becuase/…).
-  4 new instrumented regression tests.
-- [x] docs: english-dictionary-pipeline.md updated to V4 (98,140; V4 history row; vestigial
-  txt marked deleted; V3 misspellings section marked historical)
-- [ ] perf watch: WordPredictor.autoCorrect linear sweep + OptimizedVocabulary trie now 98k
-  (88% more words); consider prefix-index-assisted candidate enumeration if corrections lag
-
-## ✅ (superseded stage) one-pass evidence classifier tooling (2026-07-02)
-
-Rearchitected the 2026-06-25 hybrid filter + typo-drop-rescue spec into ONE pass:
-`scripts/build_en_wordlist.py` (report mode default; `--write` regenerates
-`scripts/dictionaries/en/en_words.txt` → `en_enhanced.{json,bin}` via build_dictionary.py).
-
-- **Candidates**: wordfreq top-100k ∪ allowlist ∪ shipped-52k carryover.
-- **Positive oracles**: hunspell en_US ×3 case-forms (UPPER−Cap−lower = true initialisms
-  like ISP/NASA — raw UPPER acceptance would leak every proper noun), aspell en_GB,
-  British-suffix rules, NLTK words+names, pyspellchecker (verified clean of
-  teh/wich/recieve/alot), **AOSP LatinIME en wordlist** (165,544 headwords, Apache-2.0,
-  snapshot `scripts/data/aosp_en_wordlist.txt.gz` + PROVENANCE.md + NOTICE attribution;
-  `nonword`-flagged excluded), contraction keys, curated allowlist (928: user's 0words.py
-  lists + session curation; `scripts/dictionaries/en/en_allowlist.txt`).
-- **Negatives**: 7-rule ed1 typo detector (reused from detect_misspellings.py) with
-  len-tiered zipf gaps (≥6:2.0 / 4-5:2.5 / 3:3.0); foreign-language DOMINANCE (15 langs,
-  margin +1.0 — mere presence flagged sooo/ahhh/naruto wrongly); elongation exemption
-  (run≥3 collapsing to valid word); blocklist (54: n't fragments, freq-protected
-  misspellings alot/atleast/…, junk seeds, AutocorrectTest inputs tge/broight/questin/…).
-- **Bands** (maintainer spec 2026-06-25): rank<65k conservative; 65-100k keep only with
-  positive oracle (name-only insufficient); shipped carryover keep-unless-junk;
-  len≤2 needs oracle ∨ (shipped ∧ zipf≥3.0).
-- **Result (report mode)**: KEEP 79,944 (Δ+27,942), DROP 20,606. Shipped-lost 2,400 —
-  all with reasons (foreign function words, typo fragments, bigram noise). Guards
-  hard-fail the build: MUST_INCLUDE (the/gonna/yall/dont/im/theyre/immunizations/json/…),
-  blocklist-in-keep, valid seeds.
-- **Review artifacts** (~/git/swype/): cleverkeys-dictgen-{drops-review,shipped-lost,keep}.txt.
-- `docs/specs/typo-drop-rescue-pipeline.md` marked SUPERSEDED (fold-in per its own
-  Future-Enhancements §1; gazetteer/Wikidata/Wiktionary lanes deliberately not adopted).
-- **NEXT (needs maintainer)**: review the three artifacts → run `--write` → compile +
-  ew-cli AutocorrectTest (dict-content-sensitive: tge/tfe/questin/broight/thoight/rivers')
-  → consider deleting vestigial assets/en_enhanced.txt (~400KB APK savings, not loaded)
-  → watch: WordPredictor autoCorrect linear sweep + OptimizedVocabulary trie now over
-  80k words (perf/memory), json+bin asset growth ≈ +0.9MB.
-
-## ✅ Autocorrect possessive guard (2026-06-25, landed locally)
-
-Reported: typing "ember's glow" produced "rivers glow". Root cause: possessive forms
-("ember's", "dog's", "river's") are NEVER stored in the dictionary (only base nouns
-are), so autocorrect treated them as typos and corrected to the nearest same-ish dict
-word — reproduced: ember's→rivers, dog's→does, cat's→days, james'→games. Fix: new
-"1.6 possessive guard" in `autoCorrect` — if the text before the last apostrophe is a
-known word (dict or custom) and the suffix is "s" or empty (singular `'s` / plural
-`'`), return the possessive unchanged. Handles straight + curly apostrophes; other
-suffixes (`'t`, `'ll`…) still flow to the contraction-alias path. This also makes the
-26 manually-added possessive custom words (person's, friend's…) unnecessary going
-forward. 2 instrumented regression tests added; compile{Debug,DebugAndroidTest} green.
-
-## TODO: expand bundled dict to ~100k + typo filter (in progress 2026-06-25)
-Raise wordfreq cutoff 50k→100k; cut genuine typos/misspellings without losing
-slang/abbreviations. aspell+hunspell are installed on-device → usable as reference
-spell-validation. Keep wordfreq words that are (a) spell-valid OR (b) known
-slang/abbrev; drop low-freq tokens that are ed1 of a high-freq real word and not in
-reference. See autocorrect audit (this session).
-
-## ✅ Autocorrect min-frequency floor: map slider onto dict scale (2026-06-17, landed locally)
-
-Audit P0: the `autocorrect_confidence_min_frequency` slider (100..2000) was compared
-raw against the runtime dict frequency, but that scale depends on the LOAD PATH —
-`BinaryDictionaryLoader` V2 converts rank to `1_000_000 - rank*3900` (~5k..1M), while
-the JSON fallback scales to 100..10k. Net: in the primary (.bin) path the floor was a
-NO-OP (5000 ≫ 2000 → slider did nothing); on the JSON path it gated arbitrarily and a
-high value could disable autocorrect entirely. (My first-pass "128..255" reading was
-the *raw json*; the runtime scales it — corrected during impl.)
-
-Fix: new `autocorrect/FrequencyFloor.kt` maps the slider onto a FRACTION of the loaded
-dict's max frequency (`slider 100 → 0` no-op = prior default behaviour; `slider 2000 →
-0.6*maxFreq`). `MAX_STRICTNESS=0.6 < 1` ⇒ the most common words always clear the floor,
-so the slider can never fully disable autocorrect. Load-path-independent: same meaning
-whether maxFreq is 1M (.bin) or 10k (.json). `WordPredictor` caches max via a
-size-keyed `dictMaxFrequency()` (O(1) except on dict size change) and uses
-`Defaults.AUTOCORRECT_MIN_FREQUENCY` (100) as the null-fallback (was a stray `?: 500`).
-7 pure tests (`FrequencyFloorTest`, registered in runPureTests) green; compile green.
-
-NOTE (out of scope): `OptimizedVocabulary` reads the SAME pref but divides by 10000 on
-a 0..1 scale for SWIPE-prediction filtering — a different subsystem. Unifying the two
-interpretations of one pref is a separate follow-up.
-
-## ✅ Dictionary junk removal + build-time filter (2026-06-17, landed locally)
-
-Removed 40 corpus-noise entries from the bundled English dictionary (all 3 artifacts:
-`en_enhanced.{json,txt,bin}`), each verified safe via the contraction system, the
-curated `en.txt`, and Unicode script inspection. **52042 → 52002.**
-
-- **Rule 2 — apostrophe-split & typo fragments (18):** `doesn, didn, isn, wasn,
-  couldn, wouldn, aren, shan, ain` (n't LEFT-fragments — NOT contraction keys; the
-  real keys are the FULL forms `doesnt`/`isnt`, re-injected at runtime by
-  `WordPredictor.loadContractionKeysIntoMaps`, so those are KEPT) + `teh, wich, hav,
-  havin, abl, thr, thro, snd, ral` (typos).
-- **Rule 1 — non-Latin-script / symbol noise (22):** `ª º α β γ δ ε θ λ μ μg μm π σ
-  φ ω а в и на с ツ` (Greek/Cyrillic/symbol/katakana). Accented LATIN words KEPT
-  (`café, résumé, naïve, pokémon, montréal` …).
-
-Why they were there: the list was built from noisy web-text (wordfreq) corpora; these
-non-words then served as autocorrect CORRECTION TARGETS (e.g. `teg → teh`).
-
-**Filter** (so it stays clean) added to BOTH build paths, sharing one predicate:
-`scripts/generate_binary_dict.py` (V1 json→bin, the gradle `generateBinaryDictionaries`
-path) defines `ENGLISH_JUNK_BLOCKLIST` + `_is_latin_word` + `filter_junk`;
-`scripts/build_dictionary.py` (V2 wordfreq path) imports + applies them. Rule 1 is
-gated behind a >90%-ASCII check so it never fires on a Cyrillic/Greek language pack.
-
-The `.bin` is V2 (`CKDT`, accent-folding) — edited via index-preserving surgery
-(parse → drop 40 → remap accent-map indices → re-emit with the project's own
-`write_v2_binary`), validated by a byte-identical remove-0 round-trip. Accent-folding
-verified intact (`cafe → [cafe, café]`). json/bin word sets now identical.
-
-## ✅ Autocorrect respects disabled words as correction targets (2026-06-17, landed locally)
-
-Audit finding: `WordPredictor.autoCorrect()` never called `isWordDisabled()` — the
-candidate sweep iterated the whole dictionary with no disabled filter. So a
-user-disabled word stayed a valid correction TARGET (`bostom → boston` even after
-disabling `boston`), and bundled corpus-noise the user disabled (`teh`, `wich`, `hav`…)
-remained reachable. Fix: `if (disabledWords.isNotEmpty() && isWordDisabled(dictWord)) continue`
-in the candidate loop (the `isNotEmpty` guard avoids 52k redundant lowercases per call
-when no words are disabled). Regression test added (`reloadDisabledWords` + assert
-disabled `the` is never produced for `tge`). compile{Debug,DebugAndroidTest}Kotlin green.
-
-## ✅ Autocorrect: single-typo match must beat higher-freq lookalike (2026-06-17, landed locally)
-
-Reported: `broight` autocorrected to **`thought`** instead of `brought`. Root-caused
-by replaying `KeyAdjacency` scoring against the real 52k dict (`scripts`-side py harness):
-- `brought` = 6/7 exact (single adjacent `i↔u` sub), score **0.9841**, freq 239.
-- `thought` = 4/7 exact (THREE subs `b→t r→h i→u`), score **0.9059**, freq 247.
-- `0.9841 − 0.9059 = 0.078 < SCORE_TIEBREAK_GAP (0.10)` → fell through to the
-  frequency tiebreak, and `thought` (247) edged out `brought` (239).
-- Deeper cause: `MIN_SAME_LENGTH_EXACT_RATIO = 0.50` admits ⌊L/2⌋ subs, so a
-  7-letter word can differ by 3 keys and still qualify.
-
-Fix (`WordPredictor.kt`): added `MAX_SAME_LENGTH_SUBSTITUTIONS = 2` — a same-length
-candidate needing 3+ substituted positions is dropped at GATE 1 (before the
-score/frequency tiebreak), so structurally-poor lookalikes can't win on frequency.
-Binds only for length ≥ 6; short words still governed by the ratio gate. Python
-harness verified ALL calibrated cases preserved (`tge→the`, `tfe→the`,
-`questin→question`, `quuestion→question`, `donr→don't`, `thoight→thought`,
-`wuestion→question`) and `broight→brought` restored. Two regression tests added to
-`AutocorrectTest.kt` (needs ew-cli to execute on-device; compileDebugKotlin green).
-
-NOTE: This addresses same-length substitution lookalikes. Transposition typos
-(`becuase→because`, `hte→the`) remain mis-corrected — separate root cause (no
-Damerau adjacent-transposition support). See autocorrect audit (this session).
-
-## ✅ Sanitized URL → system clipboard (2026-06-14, landed locally)
-
-Feature ask: "can the sanitized url be copied to system clipboard too?" Until now
-the sanitizer only rewrote CleverKeys' OWN clipboard history (read path in
-`ClipboardHistoryService.addClip` → `sanitizer().process`); the Android *system*
-clipboard kept the original, so a normal long-press→Paste in another app still
-leaked trackers. Now opt-in (default ON, gated by the new
-`clipboard_sanitize_system_clipboard` pref) write-back:
-- New pure helper `systemClipboardRewrite(original, processed, enabled): String?`
-  in `clipboard/sanitize/UrlSanitizer.kt` — returns the text to push back, or null.
-  Two guards: toggle on AND `processed != original` (the latter also terminates the
-  re-entrant listener loop, since re-sanitizing a clean URL is idempotent → null).
-- `addClip` calls it and, on non-null, posts `_cm.setPrimaryClip(...)` to the main
-  thread via `rewriteSystemClipboard` (best-effort; swallows the Android 10+
-  not-focused SecurityException like the read path).
-- New "Also clean system clipboard" toggle under Settings → Clipboard → URL handling
-  (default ON); note text updated; auto-indexed into search (136 entries now, was 135).
-- Config field + `refresh()` + `reloadSanitizationSettings()` reads (default true);
-  `SETTINGS_DEFAULTS` classifies the key (drift test green).
-- Tests: 3 new pure `systemClipboardRewrite` cases in UrlSanitizerTest (18/18 green);
-  new instrumented `systemClipboardRewrite_defaultsOn_andReloadsMidSession` (default+
-  mid-session reload). Pure suite 1271 green; debug+androidTest compile clean; release
-  APK built+installed. The actual cross-app paste write is best-effort and clipboard
-  *reads* are restricted for unfocused test processes → needs a manual on-device check.
-
-## ✅ Gesture routing audit fixes (2026-06-10, all landed locally)
-
-Audit of the short-swipe vs word-swipe boundary work found and fixed (one
-change per commit, TDD via `PointersGestureRoutingTest` on ew-cli Pixel7
-API34; 13 routing tests green; pure suite 1267 green):
-- `c8ee910a1` word candidates only accept exact-direction subkeys (±1 fuzz
-  hijacked "the"→"%", tilted "we"→"2" on corner-dense layouts)
-- `231cb041b` swipe_typing_enabled gates every word route (silent letter loss
-  with swipe off + short gestures on)
-- `8ff63d5fe` Max Distance slider = the boundary; false "200%=OFF" retired
-- `7b9f29297` Minimum Swipe Distance description = word-candidacy role
-- `ff6566c1c` return-trip word rescue ("pop"/"lol" ended as first-letter tap)
-- `40f44d725` touch-up candidacy includes 2nd key registered on final sample
-- `4a277fdfc` spec Threshold Logic corrected; swipe_dist_px wide-key cap KEPT
-  (audit removal plan reversed — load-bearing for backspace/shift/space)
-- `5a7948f25` + `f72e1f031` dead recognizers deleted (SwipeGestureRecognizer,
-  ContinuousSwipeGestureRecognizer, LoopGestureDetector, SwipeDetector +
-  18 dead tests)
-- `0bc735743` Config initializers bound to Defaults consts
-
-**Verification round (2026-06-11):** `374292763` calibration activity was
-treating the % prefs as raw px (practice pad ~2× off, divergent slider
-ranges) — fixed to engine units; `971ef126a` T12 guard: custom mappings beat
-word candidacy (13/13 routing tests); `8ee1d0833` spec tables' fictional
-`circle_gesture_enabled` replaced with real `circle_sensitivity`, swipe_dist
-slider description now states its two live roles.
-
-**Race fix (2026-06-11):** `3a947623f` — the full-suite run failed the new
-custom-mapping guard test, exposing a REAL lost-update race in
-ShortSwipeCustomizationManager: mutators updated mappingCache outside
-fileMutex, so a mapping saved during the IME's init-time loadMappings could be
-erased by its clear() and the loss persisted (importFromJson, the live
-backup-restore path, had no locking at all; importFromMappings self-deadlocked
-— dormant, zero callers). Fixed via saveMappingsLocked + mutex around every
-mutation. Sentinel: customMapping_beatsWordCandidate under full-suite load.
-Final verification: full instrumented suite 1299/1299, 0 failures/flakes.
-
-**Unit-safety round (2026-06-11):** `23798a370` GesturePrefAccessDriftTest
-(forbids raw gesture-pref reads outside canonical layers; caught calibration's
-bypass) ; `d2f2f4a4d` fixed 3 latent px-vs-% comparisons (deferred nav-subkey,
-deferred backspace, selection-delete entry — triggered at ~half intended
-displacement) via shared `shortGestureMinDistancePx()` ; `3fd1cb249`
-PercentOfKey value class (Units.kt) — px-vs-% now uncompilable, à la Compose Dp.
-
-**Deliberate non-fixes:** MAX_POINT_INTERVAL_MS=500 still hardcoded (config
-candidate); GestureClassifier's keyWidth/2-or-time terms are near-vestigial
-(hasLeftStartingKey dominates for real gestures) — simplification candidate;
-~30°-tilted 2-key words still hit exact-corner subkeys (irreducible — same
-angle as a deliberate corner flick); T3's 8px boundary margin (theoretical
-fragility only); selection-delete entry threshold change has no dedicated
-behavioral test (type system + drift test are the guards). NOT PUSHED.
-
-## 🔜 Backup/Restore — next steps (priority order)
-
-Tracking what remains after the round-3-to-6 import-preview polish work.
-The settings preview UI is feature-complete; remaining work is the
-dictionary + clipboard import surfaces and any apply-path verification.
-
-### A. Dictionary import end-to-end verification (instrumented)
-
-The `DictionaryImportPreviewDialog` exists with per-word deselect, but
-hasn't been screenshot-verified against a real backup the way settings
-import was in rounds 3-6. Pure tests pass (`DictImportPlanBuilderTest`,
-`DictImportPlanApplyTest`); instrumented `BackupRestoreManagerImportDictionariesEndToEndTest`
-also passes. **Manual gap**: import a backup with diverse
-`custom_words_<lang>` (en, fr, es) and `disabled_words_<lang>` keys.
-Verify the preview shows per-language buckets correctly + per-word
-deselect actually filters the apply step. Verify the dictionary-
-imported broadcast reaches `DictionaryManagerActivity` and refreshes
-the tab list.
-
-### B. Clipboard import end-to-end verification (instrumented + manual)
-
-Three surfaces to exercise:
-  - **JSON v4 round-trip** — export from configured device → import to fresh
-  - **ZIP full-backup round-trip** — media-bearing entries; verify
-    thumbnail regeneration on import (lazy, not in export)
-  - **Schema migration paths** — v2/v3 → v4 import. Older backups should
-    still parse; `ClipboardDatabaseTest.testImportFromJSON` covers some
-    of this but a real old backup is the gold-standard check.
-
-Pinned + Todo tabs must survive both JSON and ZIP imports (separate
-`pinned_entries` and `todo_entries` tables in V4 schema).
-
-### C. Apply-path semantics under default flips (write check)
-
-Round 3-6 changed several Defaults (kbd_height 30→27, keyrepeat
-backspace_only false→true, etc.). The IMPORT-PREVIEW diff already
-suppresses no-op rows where proposed == default. But what does the
-APPLY path do when the user accepts that suppressed row? Per the
-builder code, suppressed rows aren't in `plan.changes`, so the apply
-step never writes them. That's correct semantics — but worth a
-fixture test asserting "apply doesn't write keys not in changes" so
-future regression here is caught.
-
-### D. Compose UI test for the new diff sections (ew-cli)
-
-  - `ShortSwipeDiffSummary` Composable — assert it renders given a
-    non-empty diff (use a stub `SettingsImportPlan` with a populated
-    `currentShortSwipeRawJson`).
-  - Layouts deep-diff render — assert "+ azerty  − dvorak" copy
-    appears in the dialog for a backup that swaps layouts.
-
-These would live alongside `SettingsImportPreviewDialogComposeTest.kt`.
-
-### E. Privacy toggle warning UI (deferred from round 4)
-
-Round-4 issue #3 from the per-row screenshot review. `privacy_collect_*`
-toggles flip silently during import — no visual distinction. Deferred
-by user. Future: red icon or warning chip on privacy-sensitive rows so
-a user importing a backup notices. Spec needed.
-
-### F. Open polish items
-
-  - `clipboard_max_item_size_kb` UX: now defaults to 512. If a user
-    pastes something larger, do we surface that the limit was hit?
-  - Wiki/FAQ: `docs/wiki/troubleshooting/backup-restore.md` updated
-    in 2026-05-20 doc pass — when adding new fields, mirror updates
-    there.
-
----
-
-## ✅ JSON layouts deep-diff + short-swipe mapping diff + build script polish (2026-05-20, round 6)
-
-Two import-preview enhancements (`0733ca6b8`) and one build-script
-behavior tweak (`dd193ef06`):
-
-**Layouts deep-diff**: when the `layouts` blob shows in the preview's
-Modified section, the diff drills INTO shared-name layouts. Output:
-  - `+ azerty  − dvorak  (1 unchanged)` — name set-diff
-  - `~ qwerty: 50→52 keys  (1 unchanged)` — per-layout key-count delta
-  - `1 layout with internal changes  (1 unchanged)` — same name +
-    same key count, but other field differs (script tag, key glyphs)
-
-`safeKeyCount()` guards against malformed `keys` field.
-
-**Short-swipe mapping diff**: new `ShortSwipeDiff` data class + pure
-`computeShortSwipeDiff(current, proposed)` helper +
-`ShortSwipeDiffSummary` Composable rendered above the
-Skip/Merge/Replace radio. Threaded `currentShortSwipeRawJson` through
-`SettingsImportPlan` (default null for back-compat). `BackupRestoreManager`
-snapshots via `ShortSwipeCustomizationManager.exportToJson()` (forces
-`loadMappings()` first; failure-tolerant — null disables the diff
-section). Output:
-
-    +3 new  −1 removed  ~2 changed  (8 unchanged)
-      + a:NE, b:SW, c:E
-      − d:W
-      ~ a:SE, b:N
-
-**Build script**: `--suspend-tmx` flag introduced; tmx-session-suspend
-no longer happens by default. Was killing user shells silently.
-
-Pure: 1211 OK. Mock: 194 OK.
-
-## ✅ Import preview polish + 5 more default flips (2026-05-15, round 5)
-
-`7463c9f61`. Structured JSON-blob diff (single-side rendering for
-ADDED rows: `[3 layouts: qwerty, dvorak, azerty]` / `{N keys}` /
-`[N items]`; combined-string two-side rendering for MODIFIED rows).
-Render helpers `internal` so pure-JVM tests can hit them.
-
-5 more default tunings:
-  - `KEY_ACTIVATED_OPACITY`           100  → 80
-  - `AUTOCORRECT_PREFIX_LENGTH`         1  → 0
-  - `AUTOCORRECT_CHAR_MATCH_THRESHOLD` 0.67 → 0.65
-  - `AUTOCORRECT_MIN_WORD_LENGTH`       3  → 2
-  - `CLIPBOARD_MAX_ITEM_SIZE_KB`      "256" → "512"
-
-## ✅ Import preview polish + 6 default flips (2026-05-15, round 4)
-
-`431d32c7f`. Six bug-fix + UX items + 6 default flips. The
-`circle_sensitivity` validation type-mismatch was a high-severity
-silent-data-loss bug — `isIntKey()` wrongly listed a Str pref.
-Removed `circle_sensitivity` + `clipboard_history_limit` from
-`isIntKey()`; both are stored as Str.
-
-UX:
-  - `Unset` → renders as `(none)` (was `(unset)`)
-  - layouts placeholder → `[N layouts]` summary (was opaque "JSON change")
-
-Default flips:
-  - `KEYBOARD_HEIGHT_PORTRAIT`     30 → 27
-  - `HAPTIC_SWIPE_COMPLETE`       false → true
-  - `KEYREPEAT_BACKSPACE_ONLY`    false → true
-  - `SWIPE_MIN_KEY_DISTANCE`       38f → 15f
-  - `NEURAL_BEAM_ALPHA`           1.0f → 1.4f
-  - `CLIPBOARD_HISTORY_LIMIT`     "50"/50 → "0"/0 (unlimited)
-
-## ✅ Import preview: architectural consolidation + per-row analysis fix (2026-05-14, round 3)
-
-User reviewed screenshots and listed 60+ visible rows. Root-cause analysis
-uncovered an architectural mess underneath the surface-level "missing
-defaults" complaint:
-
-- **Two parallel defaults maps had silently drifted**:
-  `BackupRestoreManager.getAllDefaultPreferences()` (used for export-seed)
-  vs. `SettingsDefaults.SETTINGS_DEFAULTS` (used for import-preview diff).
-  The legacy export-seed had 8 orphan entries the runtime never reads
-  (`enable_multilang`, `primary_language`, `auto_detect_language`,
-  `language_detection_sensitivity`, `double_tap_lock_shift`,
-  `autocorrect_min_frequency`, `keyboard_height_percent`,
-  `extra_key_switch_greekmath`) — they polluted every backup file.
-- **Drift test missed 3 helper families** (`prefs.getSafe*` camelCase,
-  `get_dip_pref`, `editor.put*`). The regex had a `(`-consumption bug
-  that made the literal-default-coverage measurement look complete when
-  it wasn't.
-- **No facility for per-language pattern defaults** —
-  `neural_prefix_boost_multiplier_fr` and friends fell through to Unset.
-- **Per-language dictionary words leaked into the settings preview** —
-  belonged in `DictImportPlan`'s own preview flow.
-- **Stringly-typed numeric prefs had type-flip noise** — `"50"` vs
-  `50` showed as a change row even when conceptually identical.
-
-Four sequential commits (`645597c5e`, `c79746a6a`, `d819a2c39`,
-`418cb5364`) fixed each layer:
-
-1. Unified to one source: `getAllDefaultPreferences()` now derives from
-   `SETTINGS_DEFAULTS` via `PrefValue.toExportableValue()`. Added 16
-   legitimate missing defaults (margins, keyboard_height, key_*_margin,
-   custom_border_line_width, privacy_collect_*, sticky_keys_*,
-   voice_guidance, swipe_top5000_boost, debug_enabled).
-   `SettingsValidation.DEPRECATED_KEYS` carries the 8 orphans;
-   `isDeprecatedPreference()` filter drops them from old backups.
-2. Drift test regex expanded to cover all 5 helper families + the
-   `(`-consumption bug fixed. 4 additional missed keys classified.
-3. `PATTERN_DEFAULTS` map + `lookupDefault()` for per-language keys.
-   4 IME/runtime keys added to `INTERNAL_KEYS`.
-4. `STRING_BUT_NUMERIC_KEYS` canonicalization + dictionary-key prefix
-   filter routing them to the dedicated dictionary import flow.
-
-### Hard-won lessons
-
-- **Two parallel implementations of the same concept always drift.**
-  Even when the second was written intentionally as a typed wrapper
-  with awareness of the original — the convenience of "just hand-add a
-  row" loses out to verification rigor. Single source of truth + a
-  derivation transform is the only stable shape.
-- **Regex drift tests need their own tests.** My initial regex had a
-  consumption bug that made it match nothing in the put-pattern branch.
-  Test was passing trivially. Lesson: when writing a scan-test, run it
-  once against a known sample with known classifications to confirm the
-  scan actually finds them. A passing scan-test with too-few matches is
-  worse than a failing one — it looks like coverage.
-- **Type-mismatched prefs (Str "50" vs Int 50) are a code smell pointing
-  at duplicated write paths.** The fix at the diff layer (canonicalize
-  both sides) is correct UX-wise, but the underlying duplication
-  (`putString` from slider AND `putInt` from Config setter) is a
-  separate technical-debt item worth cleaning up later.
-
-### Coverage summary
-
-Pure: 1183 OK (was 1178 + 5 new). Mock: 194 OK.
-All 60+ rows from the screenshot analysis are now either:
-- Suppressed (no-op against default),
-- Displayed with the real default as `current` (real changes), or
-- Filtered to the appropriate alternative flow (internal, deprecated,
-  or dictionary preview).
-
-## ✅ Import preview: 100% coverage + drift-detection test (2026-05-14, round 2)
-
-Closed the remaining 17 unclassified pref-read keys. Established a
-three-bucket classification contract (`SETTINGS_DEFAULTS` /
-`NON_DEFAULTED_KEYS` / `INTERNAL_KEYS`) and a pure-JVM drift test that
-walks `src/main/kotlin` at test time, regex-extracts every pref-read
-site, and asserts each key is classified.
-
-Bucket totals: 146 read keys = 138 defaults + 4 null-defaulted + 4
-internal. Zero unclassified. Drift test catches the silent-drift class
-of bug at PR-time instead of at the next user-visible noisy preview.
-
-### Architectural decisions (this round)
-
-- **Stay hand-maintained, don't codegen** — codegen would need AST
-  parsing to handle the `safeGet*` family + literal-default reads in
-  `SettingsActivity.kt`. Marginal value over the scan-test approach,
-  which is ~30 LOC + zero production-code change.
-- **Three buckets, not two** — `NON_DEFAULTED_KEYS` exists because some
-  reads (`clipboard_custom_rules_uri`, the three optional language-alt
-  slots) pass literal `null` as default. Cannot be expressed as a
-  `PrefValue` variant other than `Unset`; intentional fall-through to
-  the "(unset)" preview rendering is correct here.
-- **`SettingsValidation.INTERNAL_KEYS` is the unified source of truth**
-  for both export-filter and import-filter. `BackupRestoreManager.
-  isInternalPreference` was already delegating; the stale "synced with
-  BackupRestoreManager" comment is now removed.
-- **Disjoint-bucket invariant** — the drift test also asserts no key
-  appears in two buckets (catches copy-paste errors that would render
-  ambiguous behavior).
-
-### Hard-won lessons
-
-- Silent-drift bugs in preview-style features feel cheap to ignore
-  ("just hand-add a row when noise reappears") but accumulate quickly.
-  A 30-LOC scan-test is a 100x ROI vs. waiting for the next user
-  complaint.
-- For preview UIs that ask the user to accept/reject changes, the test
-  invariant should be "every code-side input is classified into a
-  documented bucket". Coverage is verifiable without running the UI.
-
-## ✅ Import preview: suppress no-op rows on fresh install (2026-05-14)
-
-Importing a config into a fresh install previously showed every key in
-the backup file as an "ADDED" change row, including keys whose proposed
-value equaled the compile-time default the user already experiences. A
-150-key backup produced 150 preview rows that the user couldn't act on
-meaningfully ("(unset) → value" is not informative).
-
-Fix: `SettingsImportPlanBuilder.fromJson` now accepts a
-`defaultSnapshot: Map<String, PrefValue>` mirroring `Config.kt`'s
-`prefs.get*(key, Defaults.X)` reads. The diff treats
-`current=Unset && proposed=defaults[key]` as no-op (skipped). Rows that
-DO change show the effective default as `current` so the dialog
-displays a real before/after.
-
-`backup/SettingsDefaults.kt` carries the hand-maintained map (~120
-entries, organized by domain). Keys absent fall through to pre-fix
-behavior (backward compatible).
-
-### Hard-won lessons
-
-- For preview-diffing systems comparing imported state vs. installed
-  state, the user's mental model of "current" is the **effective value
-  they perceive**, not the **stored prefs value**. On fresh installs
-  these diverge: stored=absent, perceived=default. The diff must
-  account for this or it generates noise.
-- The defaults map is hand-maintained. Audit comment in
-  `SettingsDefaults.kt` gives the exact grep command for catching new
-  reads added to Config.kt — if a future pref shows up as a noisy
-  "(unset) → default" row in fresh-install preview, that's the audit
-  to run.
-
-### Follow-ups
-
-- ~30 keys read via specialized paths (keyboard_height_*, margin_*,
-  current_layout_*) aren't in the map yet. They'll continue to appear
-  as "(unset) → value" on fresh install. Adding them is mechanical
-  but requires understanding the legacy-margin migration logic.
-
-## ✅ Backup & Restore: unify dedicated activity + inline section (2026-05-07)
-
-Eliminated the duplicate import/export surfaces. The inline "💾 Backup &
-Restore" section in `SettingsActivity` now hosts the full preview/approval
-flow + Clipboard ZIP (which were previously only in the dedicated
-`BackupRestoreActivity` Compose screen). The dedicated activity remains as
-a headless Intent target for Termux automation (`am start` with
-ACTION_*_SETTINGS / DICTIONARIES / CLIPBOARD) — all six action handlers
-preserved verbatim. When opened without a known action, it redirects to
-`SettingsActivity` with `scroll_to=backup_restore` extra, expanding +
-scrolling to the inline section.
-
-Net: the user sees ONE set of buttons (inline), with full feature parity
-including the preview/approval system they specifically called out, plus
-Clipboard ZIP for full media backup which the inline section previously
-lacked. BackupRestoreActivity shrank 1064 → 240 lines.
-
-### Hard-won lessons
-
-- `CollapsibleSettingsSection` gained optional `sectionId` parameter
-  recording position via `onGloballyPositioned`, so the SearchableSetting
-  search-tap + the Intent's `scroll_to=` extra can scroll-to + highlight
-  the section header. Useful pattern for future deep-link surface.
-- `viewModels()` delegate is needed (not just `mutableStateOf`) because the
-  preview plans aren't trivially `Parcelable` — ViewModel survives rotation
-  without requiring `rememberSaveable` machinery. Same pattern as the
-  retired BackupRestoreActivity, just hosted on SettingsActivity now.
-- The `testBackupRestoreManagerOverride` companion field mirrors the prior
-  `BackupRestoreActivity.testManagerOverride`. Instrumented tests inject
-  fakes via the field initializer / `init` block — JUnit constructs the
-  test instance BEFORE the `@get:Rule` fires onCreate, so this is the
-  earliest possible seam without exposing internals.
-- `BasicInstrumentedTest.testPackageName` and two
-  `SettingsSearchTest.searchAndTapResult_*` cases hardcoded
-  `"tribixbite.cleverkeys"` against `context.packageName` /
-  `device.currentPackageName`. Debug builds use `.debug` suffix per
-  `applicationIdSuffix '.debug'` in build.gradle. `startsWith` matchers
-  fix it for both flavors.
-
-### Verification
-
-Full ew-cli run on Pixel7 API 34 (UUID
-`5db03983-8e40-495d-85db-a5172bf5d951`) with `--timeout 25m`: **1270
-tests, 0 failures, 0 errors, 0 flakes, 0 skipped** (1302s = 21m 42s).
-The previously-missed alphabetical tail (Sho…Z, including
-`UrlSanitizationSettingsComposeTest`) all passed. `--timeout 25m` is the
-new floor for full-suite runs; `--timeout 15m` is no longer enough.
-
-## ✅ build-on-termux.sh: decode install failures with data-safety reassurance (2026-05-07)
-
-`adb install -r` cannot wipe data (Android either accepts the replace with
-data preserved, or rejects it). The script now decodes the common rejection
-codes (UPDATE_INCOMPATIBLE / VERSION_DOWNGRADE / INSUFFICIENT_STORAGE) into
-actionable messages with explicit "your data is SAFE" reassurance. Plus
-keystore-scenario hints for the UPDATE_INCOMPATIBLE case (release with
-mismatched env keystore vs missing env vars vs side-by-side debug option).
-
-## ✅ URL sanitizer: rule-as-regex fix (2026-05-06)
-
-Bundled ClearURLs `rules` entries are regex source strings (e.g.
-`(?:%3F)?spm`, `utm(?:_[a-z_]*)?`, `scm[_a-z-]*`), not literal param keys.
-The original `stripQueryParams` did string-equality set membership against
-the lowercased param key, so virtually every common tracking parameter
-(spm, utm_*, fbclid, gclid, srsltid, scm*) bypassed the strip — only
-literal-rule providers (sid, btsid) actually fired. Reported by user
-testing the same AliExpress URL we'd validated during design (the design
-test had used literal-string rules, hiding the bug).
-
-**Fix**: pre-compile each provider's `rules` as anchored case-insensitive
-regex (`^(?:rule)$`) at sanitizer construction; match param keys via
-`Regex.matches()`. Malformed patterns drop per-rule via `mapNotNull` so a
-single bad entry never disables a provider. Pure JVM regression tests
-exercise the four common bundled-rule shapes.
-
-### Hard-won lesson
-- When testing rule engines that consume an external rule format, write
-  at least one fixture that uses **the actual upstream regex syntax**, not
-  simplified literal strings. The pre-existing 8-test UrlSanitizerTest
-  used only literal rules and was therefore unable to detect this bug.
-
-## ✅ Clipboard URL sanitization (2026-05-05)
-
-Three independent toggles in Clipboard settings → URL handling:
-1. Sanitize tracking parameters — bundled ClearURLs ruleset (~700 providers, 60KB)
-2. Enrich embeds for sharing — 8 hand-curated providers (x→fxtwitter, reddit→rxddit, etc.)
-3. Use custom rules — user-supplied ClearURLs-format JSON via SAF picker
-
-All three use ClearURLs format. Per-provider field-level merge means custom rules can
-surgically disable bundled rules via `exceptions: [".*"]` — no all-or-nothing toggle pain.
-
-**Scope**: Hooks `ClipboardHistoryService.addClip` (text/plain). Sanitizes EVERY clipboard
-event CleverKeys observes via `OnPrimaryClipChangedListener` (own copies + system-clipboard
-changes from other apps + `am` Intents). The Android system clipboard is NOT modified —
-other apps still read original URLs. Only CleverKeys' history table + paste via CleverKeys'
-panel delivers the sanitized variant.
-
-### Hard-won lessons
-
-- ClearURLs format is the right format for any URL-rule modular system — covers
-  param-strip, host rewrite, regex strip, exceptions, complete-disable.
-- `RedirectionRule` extended with optional `replacement` template so the same data class
-  represents upstream chained-redirect-bypass (group 1 = target URL) AND embed-enrichment
-  host rewrites ($1 substitution).
-- Per-provider field-level merge (not full replacement, not flat append) is what enables
-  surgical user override of bundled rules via the `exceptions` field.
-- Bundle the ClearURLs minified snapshot as an asset (~60KB); CleverKeys explicitly bans
-  INTERNET so live refresh is impossible. Pin upstream commit SHA in
-  `src/main/assets/url_rules/clearurls.version` for periodic refresh tracking.
-- Hook URL sanitization at CleverKeys' own `ClipboardHistoryService.addClip` (immediately
-  before `_database.addClipboardEntry`), NOT Android system clipboard (would need
-  `READ_CLIPBOARD` permission).
-- For pure JVM tests of URL-scanning logic, hand-roll a regex (`Regex("https?://...")`)
-  rather than depending on `android.util.Patterns.WEB_URL` (not available outside
-  Android runtime). Keeps test tier consistent.
-- Cache invalidation via LocalBroadcastManager: SettingsActivity sends
-  `ACTION_SANITIZATION_RULES_CHANGED` from every toggle's `onCheckedChange` AND from
-  the SAF picker's success path. ClipboardHistoryService listens and calls
-  `SanitizationConfig.rebuild()` — the toggles take effect immediately, no reboot.
-- SAF custom-rules import: `customFile.parentFile?.mkdirs()` BEFORE `writeText()` — the
-  `url_rules/` subdir of `filesDir` doesn't exist by default, so writeText would throw.
-- Compose UI test isolation: emulator.wtf runs tests alphabetically and SharedPreferences
-  state survives across tests in the same suite. `@Before` must clear the toggles AND
-  call `activity.recreate()` on the main thread so onCreate re-reads fresh prefs.
-
-### Follow-ups
-
-- ClearURLs ruleset is a frozen snapshot. Refresh by re-pulling
-  `gitlab.com/ClearURLs/Rules/data.minify.json` and updating `clearurls.version`.
-- YouTube intentionally omitted from embed enrichment list (it embeds well natively).
-  Users can add via custom rules if desired.
-- `ClipboardSettingsActivity` orphan (700+ lines, never declared in AndroidManifest)
-  flagged in earlier session — out of scope for this feature, tracked separately.
-
-## ✅ BackupRestore import preview + export counts (2026-04-30)
-
-Two-phase build/apply split inside BackupRestoreManager. Settings + dictionary
-imports now show a preview dialog with deltas-only listings + per-key /
-per-word deselect. Export dialogs show real counts.
-
-- SettingsImportApplier + DictImportApplier: stateless, single editor.commit()
-  per import (replaces 4 separate apply()s in legacy dict path)
-- SettingsValidation.kt: single source of truth shared by IO + pure paths
-- ViewModel rotation: BackupRestoreViewModel hoists plan state through
-  config changes; user toggle state survives device rotation
-- 2-state-with-badge language header (NOT TriStateCheckbox) — tap on
-  partial-selection deselect-all destroys cherry-picked work
-- ShortSwipeImportMode 3-radio: SKIP / MERGE (default in SAF flow) / REPLACE
-- Headless Termux path preserved: importConfig keeps legacy merge=false
-  destructive default for ACTION_IMPORT_SETTINGS Intent callers
-
-### Hard-won lessons
-
-- BaseInputConnection-style fire-and-forget: `editor.apply()` is async; for
-  honest post-write counts use `editor.commit()` (synchronous).
-- `migrateLegacyMargins` synthesizes new keys but never calls
-  `editor.remove(oldKey)` — old margin keys orphan in SharedPreferences
-  forever. The new build path queues an explicit `internalRemoves` list.
-- `importDictionaries` accepts THREE concurrent formats (v2 + 2 legacy)
-  with first-writer-wins via `!containsKey` — when refactoring, preserve
-  ordering via `LinkedHashMap.putIfAbsent` (NOT `Map.plus` which is
-  last-writer-wins).
-- Material `TriStateCheckbox` cycles On→Off→Indeterminate→On; in a
-  selection list with cherry-picked deselects, that destroys user work.
-  Use a 2-state checkbox + count-badge instead (Gmail/GitHub pattern).
-- **Compose `Modifier.toggleable` vs `Modifier.selectable`** — toggleable models on/off
-  state; selectable models single-choice from a group. Radio rows MUST use selectable
-  (with `Role.RadioButton`) for correct accessibility semantics. Compose Test
-  `onNodeWithText().performClick()` works with either, but the role + click semantics
-  matter for screen readers. We use both in the same dialog (checkbox rows = toggleable,
-  radio rows = selectable).
-
-### Follow-ups
-
-- **`backup/SettingsExporter` not yet canonical for export.** `BackupRestoreManager.exportConfig`
-  preserves the legacy body (defaults via `getAllDefaultPreferences()`, JSON-string preserve via
-  `isJsonStringPreference()`) and computes count locally via `preferences.size()`.
-  `SettingsExporter.buildPreferencesJson` exists with 3 unit tests but isn't called outside the
-  test class. Migrate by extending `SettingsExporter` to handle defaults + JSON-string preserve,
-  then have `exportConfig` delegate to it. Until then the helper rot-risks if the legacy body
-  drifts.
-- **`Thread.sleep(500)` in `BackupRestoreActivityImportPreviewTest`** waits for the IO coroutine.
-  Replace with `composeRule.registerIdlingResource(...)` once the project has a coroutine idling
-  resource pattern.
-- **Reflection in same test class.** Tests call `getDeclaredMethod("performImport", Uri::class.java)`
-  to invoke private methods. If those methods get renamed, the test fails at runtime, not compile
-  time. Migrate to `@VisibleForTesting internal` once more activity-level tests appear.
-- **`BackupRestoreActivity.kt` at 1104 LOC** with 8 near-identical `perform*` handlers all doing
-  the same `lifecycleScope.launch + try + isProcessing` boilerplate. Worth extracting a
-  `runOperation(label, body)` helper if any future change adds another handler.
-
-## ✅ High-signal test expansion (2026-04-28)
-
-After reviewing whether to mechanically expand to ~400 mostly-display
-Compose tests (Gemini's enterprise list T1-T80 was the seed), pivoted
-to three high-signal flavors that catch bug classes mechanical
-display tests miss. 30 new tests, 30/30 green via ew-cli.
-
-- **Suggestion state-machine integration** (12 tests,
-  `SuggestionStateMachineIntegrationTest`) — wires real
-  `SuggestionHandler` + `BaseInputConnection` + `WordPredictor` and
-  exercises end-state of typing → backspace, suggestion selection,
-  capitalize-I commit, raw:/exact_add: prefix handling, manual
-  selection (#63), context window FIFO eviction at MAX_CONTEXT_WORDS=2.
-  Mirrors the `ContractionFlickerIntegrationTest` setup pattern for
-  OOM-resilient shared `WordPredictor` cache.
-- **Dialog-truth Compose** (10 tests, `DialogTruthComposeTest`) —
-  isolates `ColorPickerDialog` and `CustomThemeDialog` via
-  `createComposeRule().setContent`, captures callbacks with mock
-  lambdas, asserts that Cancel does NOT fire the commit callback and
-  Apply/Create DOES (with the right value). Locks contracts that
-  display-only tests cannot enforce. Includes the
-  "Apply does NOT auto-dismiss" invariant that keeps callers in
-  control of the close cycle.
-- **Rendering-truth instrumented** (8 tests,
-  `RenderingTruthInstrumentedTest`) — instantiates real `EmojiView`
-  and `SuggestionBar`, asserts post-set-data structural state:
-  `EmojiView.ellipsize == null` for real emojis (#118 runtime
-  guard), `TruncateAt.END` for emoticons, single-line invariant,
-  SuggestionBar dedup + clear semantics. Replacement for Roborazzi
-  goldens — Termux ARM64 doesn't reliably ship Robolectric's
-  nativeruntime, so pixel diffs would be brittle, but the
-  structural-state assertions catch the same regression class.
-
-### Hard-won Compose/IC test lessons
-
-- **`BaseInputConnection.commitText` writes to the IC's own internal
-  Editable, NOT to `targetView.getEditableText()`.** The
-  `EditText.text` you pass to `BaseInputConnection(view, true)` stays
-  empty after commitText. Read back via `inputConnection.editable`
-  for ground truth. Burned ~2 ew-cli iterations on this; documenting
-  here because the AOSP behavior surprised both our prior
-  `ContractionFlickerIntegrationTest` and Gemini's test plan.
-- **`PredictionContextTracker.commitWord(word)` lowercases unconditionally**
-  before adding to the context window. So capitalize-I
-  (`autocapitalize_i_words`) appears at the IC commit boundary,
-  never in `getContextWords()`. Tests asserting capitalization MUST
-  read back via the IC's editable.
-- **`MAX_CONTEXT_WORDS = 2`** in PredictionContextTracker — third
-  selection evicts the oldest. Tests expecting 3+ words in context
-  are wrong about the prod design.
-- **`PredictionCoordinator` lazy-inits `dictionaryManager` only after
-  `initializeWordPredictor()` runs.** Reflection-injecting just
-  `wordPredictor` leaves `dictionaryManager` null; `addUserWord`,
-  `refreshCustomWords`, etc. silently no-op. Inject both fields.
-- **`onNodeWithText("My Theme")` does NOT find the
-  `OutlinedTextField` itself** — only the placeholder Text node,
-  which has no `SetText` semantic action. Use
-  `composeTestRule.onNode(hasSetTextAction()).performTextInput(...)`
-  to drive Compose text fields where there's no `Modifier.testTag`.
-
-## ✅ Demo UX + perf overhaul (2026-04-19)
-
-Closed out the "gorgeous demo" polish pass:
-
-- **Default dictionary switched to the APK's `en_enhanced.json` (52k
-  curated words)** — same file the Android keyboard ships. The
-  broader 150k `swipe_vocabulary.json` is retained as the "Full"
-  option in a new settings panel. Added
-  `SwipeVocabulary.loadFromFlatFreq` so the flat `{word: freq}` dict
-  synthesises the common_words / top5000 / wordsByLength structure
-  the filter pipeline expects.
-- **Auto-insert on swipe**: after `processSwipe` produces filtered
-  predictions, the top candidate is appended with a trailing space
-  automatically. Multiple swipes chain into a sentence.
-  `selectWord()` now REPLACES the last auto-inserted word when a
-  different chip is tapped (override UX).
-- **Non-words hidden by default**: old pipeline padded results to 5
-  by dumping raw beam output into the chip row. Now the raw chips
-  appear only when the "Show raw beam output" toggle is on, styled
-  distinct (dashed border, muted) with a "raw" label separator.
-- **Batched beam-search decoder** (`stepBatched` in `decodeLogits`)
-  feeds `target_tokens` at `[num_beams, 20]` with broadcast `memory`,
-  running one decoder session per step instead of N. Fallback to
-  per-beam on shape errors. ~6–8× decoder speedup.
-- **WASM SIMD + threads** enabled via `ort.env.wasm`. Threads silently
-  fall back to 1 when GH Pages doesn't serve COOP/COEP headers;
-  SIMD is always a win.
-- **Settings panel** (gear button next to Dictionary) exposes:
-  dictionary, beam width (4/6/8/12), max decode length (15/20/25/35),
-  auto-insert, show-raw, batch-beams, WASM SIMD, WASM threads.
-  Persisted to `localStorage['cleverkeys.demo.config.v2']`. Changing
-  dict or WASM flags reloads the page; everything else applies live.
-- **Timing log**: every swipe now logs
-  `⏱ swipe → prediction took XXXms (beam=N maxLen=M batched=true)`
-  and the status bar shows `Ready (XXXms)`.
-- **Skill updated** (`~/.claude/skills/cleverkeys-site-deploy.md`)
-  and **memory updated** with the new arch/knobs + the two-dictionary
-  distinction + the CDN gzip false-alarm landmine.
-
-## ✅ Web demo restored with Android ONNX arch (2026-04-18)
-
-The /demo/ page was stuck on an "under construction" placeholder because
-`web_demo/demo/index.html` was a stub while the full featured 3154-line
-`web_demo/swipe-onnx.html` (swipe demo with beam search + custom
-dictionary import + niche-words loader) had never been wired in, and
-was still pointed at the old encoder/decoder ONNX files with the legacy
-`src_mask` / `target_mask` boolean-tensor inputs.
-
-The in-APK model switched to a new signature:
-  encoder inputs  = (trajectory_features f32, nearest_keys i32, actual_length i32)
-  decoder inputs  = (memory f32, target_tokens i32, actual_src_length i32)
-  decoder output  = log_probs (pre-log-softmaxed)
-
-Changes:
-- Copied `src/main/assets/models/swipe_encoder_android.onnx` +
-  `swipe_decoder_android.onnx` into `web_demo/` so the web demo runs
-  the exact same weights the Android build ships.
-- Removed the legacy `swipe_model_character_quant.onnx` /
-  `swipe_decoder_character_quant.onnx` files from `web_demo/`.
-- Rewrote the inference path in `web_demo/demo/index.html`
-  (derived from the old `swipe-onnx.html`):
-  - `nearest_keys` now int32 (was BigInt64).
-  - Dropped `src_mask`; added `actual_length` int32 scalar.
-  - Dropped `target_mask`; added `actual_src_length` int32 scalar.
-  - Target tokens now int32 (was BigInt64); decoder output read as
-    `log_probs` (not `logits`); beam scoring sums log-probs directly
-    (no JS softmax pass).
-- Rebuilt `web_demo/tokenizer_config.json` to keep both the
-  web-demo's `char_to_idx`/expanded `special_tokens` schema and the
-  Android tokenizer semantics.
-- Deleted the now-superseded `web_demo/swipe-onnx.html` and tightened
-  the deploy workflow's demo copy step (no more `elif` fallback).
-- Smoke-tested the deploy tree locally: every asset
-  (`swipe_encoder_android.onnx`, `swipe_decoder_android.onnx`,
-  `swipe_vocabulary.json` (5.2 MB), support JS, tokenizer)
-  resolves 200 under `/demo/`.
-
-Preserved behaviour:
-- Beam width 8, max length 35, vocabulary filter via
-  `SwipeVocabulary.filterPredictions` with personal/custom dictionary
-  boosts, niche-words loader, straight-line 2-char fallback, and all
-  accessibility hooks.
-
-## ✅ Site polish + F-Droid 1.3.0 metadata + doc skills (2026-04-18)
-
-- **Obtainium restored as primary install CTA** on cleverkeys.app. Hero,
-  header "Install" button, InstallTabs (now with an "Obtainium — Recommended"
-  tab as default), and footer all lead with the Obtainium deep-link; F-Droid
-  stays as secondary. Explanatory subcopy notes the 24–48 h F-Droid lag.
-- **Diagnosed + fixed F-Droid 1.2.9 / 1.3.0 pickup regression.** Earlier
-  guess (manual MR with Builds triplet) was wrong; my local staging
-  `fdroiddata_temp/` was a year-stale snapshot. Real upstream has been
-  auto-updating this whole time via `AutoUpdateMode: Version v%v` +
-  `UpdateCheckMode: HTTP` that scrapes `releases/latest` HTML with
-  regex `VersionCode:\s(\d+)|.|Version:\s([\d.]+)`. Commit
-  `a4eaa7e541` (v1.2.9, 2026-01-27) replaced the colon-delimited
-  `Version: x.y.z` / `VersionCode: N` lines in the release body with a
-  pipe-delimited markdown table, plus removed the guardian comment —
-  so the regex stopped matching, the bot couldn't detect new
-  versions, and F-Droid froze at 1.2.8 / 102083. Fix landed in
-  `.github/workflows/release.yml`: restored the colon-delimited lines
-  (kept the human-friendly table below) and put a loud guardian
-  comment back to stop it happening again. Replaced our tracked
-  mirror `metadata/fdroid/tribixbite.cleverkeys.yml` with the real
-  upstream content (36 Builds, bot-managed).
-  **To unstick v1.3.0 right now** (future releases will self-fix via
-  the workflow): edit the v1.3.0 release body on GitHub to prepend
-  `Version: 1.3.0\nVersionCode: 10300`. F-Droid's next bot scan
-  (≤24 h) will then auto-add the 103001/2/3 Builds entries. Skill
-  doc has the exact `gh release edit` command.
-- **README swipe-typing caveat** added next to the multi-language section,
-  making clear that swipe currently needs QWERTY + Latin script, and
-  pointing to the ROADMAP item ("Layout-Agnostic & Multi-Script Gesture
-  Model — Q2–Q3 2026") that tracks the fix. ROADMAP entry expanded with
-  explicit timeline + implementation plan.
-- **New skill docs** (user-global `~/.claude/skills/`):
-  - `cleverkeys-site-deploy.md` — Astro build, CI workflow, custom domain,
-    Termux ARM64 native-binding install recipe, cache smoke tests.
-  - `cleverkeys-wiki-authoring.md` — content collection layout, remark
-    link rewriter, sidebar ordering, rename/delete protocol.
-  - `cleverkeys-fdroid-release.md` — ABI-split versionCode math,
-    metadata structure, failure modes, per-release checklist.
-
-## ✅ Landing site rewrite: Astro 5 + Svelte 5 + Tailwind v4 (2026-04-17)
-
-Fully replaced the old single-file `web_demo/index.html` with a proper Astro
-project under `site/`. New landing matches `svelte-landing-page` + `impeccable`
-skill guidance: dark-first purple brand, custom SVG phone mockup with animated
-swipe-path demo as a Svelte island, stats ribbon, feature grid, install tabs
-(copy-to-clipboard island), language grid, demo/docs CTAs.
-
-Wiki (43 pages) migrated to Astro content collections sourced from
-`docs/wiki/**/*.md`. Shared `WikiLayout` with section sidebar, breadcrumbs, new
-prose styling. Custom remark plugin rewrites all `.md` cross-refs to clean
-`/wiki/<slug>/` routes and redirects spec references to `/specs/…html`.
-
-Custom domain: `site/public/CNAME = cleverkeys.app`. Workflow
-(`.github/workflows/deploy-web-demo.yml`) rewritten to install deps with Bun,
-run `astro build`, merge legacy `/demo/` and `/specs/` HTML + assets into
-`site/dist/`, and emit redirect shims for any old `.html` wiki URLs so external
-links don't 404. Fixed a broken wiki reference
-(`customization/custom-layouts.md` → split into per-key-actions + custom-layouts).
-
-- Site root: `site/` (Astro 5.18, Svelte 5.55, Tailwind 4.2, sitemap integration)
-- Build: `cd site && bun install && bun run build` → `site/dist/`
-- **Manual step**: Set "Custom domain" to `cleverkeys.app` in repo
-  Settings → Pages (CNAME file handles the certificate).
-
-## ✅ Memory/Performance Optimization (2026-04-09, continued 2026-04-10)
-
-### VocabularyTrie Compact Nodes (f183e1515)
-VocabularyTrie used `mutableMapOf<Char, TrieNode>()` (LinkedHashMap) per node.
-For 50k English words (~180k nodes), each node cost ~250 bytes average due to
-LinkedHashMap overhead (Entry objects, boxed Char keys, linked-list pointers).
-Total: ~45MB per trie instance.
-
-**Fix**: Replaced with compact parallel arrays (`CharArray` + `Array<TrieNode?>`).
-Leaf nodes share static empty-array singletons (36 bytes each). Linear scan on
-≤26 children is faster than HashMap due to CPU cache locality.
-
-**Estimated savings**: ~34MB per trie (45MB → 11MB). ~68MB for bilingual users.
-
-### Dictionary Manager Cache Eviction (b08c21859)
-`MainDictionarySource.sharedCache` (companion object) held 50k-word lists + prefix
-indices (~7MB per language) for the app's entire lifecycle. The Dictionary Manager
-is rarely used after initial setup.
-
-**Fix**: `DictionaryManagerActivity.onDestroy()` calls `MainDictionarySource.invalidateCache()`.
-
-**Estimated savings**: ~7-14MB (1-2 cached languages freed on activity close).
-
-### HashSet Prefix Indices (b08c21859)
-`WordPredictor`, `BinaryDictionaryLoader`, and `AsyncDictionaryLoader` used
-`mutableSetOf()` (LinkedHashSet) for prefix index values. The linked-list overhead
-adds ~16 bytes per entry across ~250k entries.
-
-**Fix**: Switched to `HashSet()` — same uniqueness guarantees, no linked-list overhead.
-
-**Estimated savings**: ~4MB.
-
-### VocabularyTrie Hot Path Allocation Fix (ac5066acd)
-Gemini 3 Pro review found `hasPrefix()`, `containsWord()`, `getAllowedNextChars()`
-each called `String.lowercase()`, allocating a new String per invocation. During beam
-search (beam_width=6, max_length=20), that's ~120 String allocations per swipe — all
-immediately GC-eligible.
-
-**Fix**: Replaced with per-character `Char.lowercaseChar()` (primitive, zero-alloc).
-Also switched `LinkedHashSet<Char>` to `HashSet<Char>` in `getAllowedNextChars()`.
-
-### Clipboard Filter Icon Theme Fix (23881fe20)
-Filter icon and filter dialog tag checkboxes used `android.R.attr.colorAccent` and
-`android.R.attr.textColorPrimary` — framework attrs that don't resolve in IME theme
-context. Fell back to hardcoded cyan `0xFF4FC3F7` in all themes.
-
-**Fix**: Replaced with `R.attr.colorLabelActivated` and `R.attr.colorLabel` — custom
-theme attrs defined by every keyboard theme. Also added `TodoEntry.VALID_STATUSES`
-validation on clipboard import to guard against corrupted status values.
-
-### Clipboard UX Fixes (2ba5831c5, f6208d28e)
-Issues found during manual testing:
-
-1. **Edit maxLines cap**: EditText had `maxLines="10"` — entries with 11+ lines were
-   clipped during editing. Raised to 50.
-2. **Todo/pin button feedback**: Toasts invisible in IME context (render behind keyboard).
-   Replaced with tab icon pulse animation (`onItemAddedToTab` callback, scale 1.0→1.5→1.0).
-   No text = no translations needed. Service `addToTodo()` returns Boolean for dedup detection.
-3. **Expand state lost after actions**: `applyFilter()` unconditionally reset page and cleared
-   `expandedStates` on every `loadDataAsync()` call. Entries collapsed after tapping any
-   action button. Fixed via `applyFilter(resetView: Boolean)` — data reloads pass `false`.
-4. **Filter dialog Match toggle overlap**: Switch `showText="true"` rendered "ANY"/"ALL" on
-   the switch track, overflowing on narrow IME panels. Removed showText, added dynamic label
-   "Match: Any" / "Match: All" updated via OnCheckedChangeListener. Tags header margin
-   increased from 4dp to 12dp for clear visual separation.
-
-### README Rewrite (013a0e265)
-README over-emphasized "only open source swipe engine" — restructured to showcase full
-feature set: clipboard system, multi-language hot-swap, GIF panel, TrackPoint cursor,
-autocorrect with contractions, 208 short-swipe actions, tags, regex search, etc.
-
-### Cross-Source Cache Coherence (b83109146)
-Enabling words in Disabled tab didn't make them appear in Active tab. Root cause:
-`DisabledDictionarySource.toggleWord()` updates SharedPreferences but `MainDictionarySource`
-caches 50k DictionaryWord objects with stale `.enabled` flags.
-
-**Fix**: Added `DictionaryDataSource.onRefresh()` interface method. `MainDictionarySource`
-overrides to re-scan cached words against current disabled set. O(n) scan ~50k words <5ms.
-
-### Coil Memory Cache Cap
-Coil 2.x defaults to 25% of available RAM (~250MB) for memory cache. For an IME loading
-80px WebP thumbnails (~5KB each), this was the primary contributor to the 500MB+ running
-services footprint. Capped at 32MB — holds ~6000 thumbnails, 64x the 100-item page size.
-
-**Fix (05404568e)**: `GifGridView.kt` — explicit `MemoryCache.Builder.maxSizeBytes(32MB)`.
-
-### Predictor Eviction + ONNX Cleanup
-`DictionaryManager.predictors` used `getOrPut()` but never removed entries. Each
-WordPredictor holds ~5-10MB. Switching N languages leaked N×5-10MB for the keyboard's
-lifetime. Additionally, `PredictionCoordinator.shutdown()` set `neuralEngine = null`
-without calling `cleanup()`, leaking native OrtSession resources.
-
-**Fix (220df6204, c985bf372)**:
-- `DictionaryManager.setLanguage()` evicts predictors not in configured language set
-- Configured set = up to 4 languages (primary, secondary, alt_primary, alt_secondary)
-- `loadDictionaryAsync` callback guards against orphaned observer (`predictors[code] === this`)
-- `DictionaryManager.cleanup()` releases all predictor instances on service destroy
-- `PredictionCoordinator.shutdown()` calls `neuralEngine.cleanup()` + `dictionaryManager.cleanup()`
-- Note: shutdown only fires on app update/disable, not during normal use
-
-**Estimated savings**: ~220MB (Coil ~218MB + predictors ~5-10MB per unused language).
-
-## ✅ Clipboard Edit Mode — Visibility Check Fix (2026-04-09)
-Edit mode on pinned/todo tabs appeared to work (UI showed EditText) but typed keys had
-no visible effect. Root cause: `activeEditingEditText` fast path checked `windowToken != null`
-but NOT `visibility == VISIBLE`. When `loadDataAsync()` completed during edit mode (tab switch
-race), `notifyDataSetChanged()` recycled the cached editField to a different position (GONE)
-while it retained a valid windowToken. All setText() calls went to the invisible recycled view.
-
-**Fix (6835ba57c)**: Added `et.visibility == VISIBLE` check to fast path. Falls through to
-slow path (child search) when cached ref is recycled/GONE.
-
-**Repro**: Edit + delete entry in history → switch to pinned → edit entry → type = no response.
-
-## Clipboard Entry Duration Fix — Settings Bug + Stale Expiry Rescue (2026-03-31)
-Entry Duration slider was missing from main SettingsActivity — only existed in dead
-ClipboardSettingsActivity (not in manifest, never launched). Users could not configure
-how long entries persist. Three root causes of silent entry deletion:
-
-1. **Dead class**: Duration slider only in `ClipboardSettingsActivity` (unreachable)
-2. **Default mismatch**: ClipboardSettingsActivity defaulted `clipboard_history_enabled`
-   to `false` (hiding all config UI) while Config defaults to `true`
-3. **Stale expiry**: Old entries carried 7-day TTL from before `-1` (never) default
-
-**Fixes (ff6a03b, 03739d1)**:
-- Added Entry Duration slider to SettingsActivity (9 presets: 1h→30d→Never)
-- Added `clipboardHistoryDuration` state var + prefs loading + searchable setting
-- Fixed ClipboardSettingsActivity defaults → use `Defaults.*` constants
-- Added `ClipboardDatabase.rescueExpiredEntries()` — updates stale expiry→MAX_VALUE
-- ClipboardHistoryService: rescue instead of delete when duration is "never"
-- `clearExpiredAndGetHistory()`: skip time-based cleanup when TTL is infinite
-- Warning text when count unlimited but duration finite
-
-**Remaining**: Device testing — verify Duration slider visible in Clipboard settings section,
-verify "Never expire" stops auto-deletion, verify old entries rescued after app restart.
-
-## Clipboard UI Overhaul — Icons, Tap-to-Expand, Tags & Status (2026-03-28)
-Replaced emoji tab icons (📋📌✓) with vector drawable ImageViews for consistent theming.
-Restructured entry layout: vertical button column on right side (primary → secondary → edit
-rows stacked). Reduces default button clutter from 6 to 3 buttons.
-
-**Changes (4c273da, b7947f7)**:
-- 6 new icons: ic_tab_history, ic_tab_pinned, ic_tab_todos, ic_tag, ic_unpin, ic_status_cycle
-- 5 existing icons updated to outline style for visual consistency
-- ClipboardEntry gains `tags: List<String>` + `todoStatus: String?` fields
-- getPinnedEntries()/getTodoEntries() now SELECT tags/status columns
-- ClipboardHistoryService wrappers: setPinnedTags, setTodoTags, getAllPinnedTags, getAllTodoTags
-- Tab-aware secondary buttons: History(pin/todo), Pinned(unpin/todo/tags), Todos(done/status/tags)
-- Delete button gated behind edit mode (edit_buttons row 3, under cancel)
-- Done button for todos: one-tap toggle between active↔completed
-- cycleTodoStatus(): active→planned→completed with [plan]/[done] prefix + strikethrough
-- Non-breaking spaces in timestamps prevent date wrapping mid-unit
-- ClipboardTagDialog: AlertDialog with FlowLayout chips, suggestions, new tag input
-- ClipboardManager tab fields: TextView? → ImageView?
-- Test fix: clipboard_entry_normal_buttons → primary_buttons (Espresso)
-
-**Build**: compileDebugKotlin OK, 1041 pure tests pass, release APK builds.
-**Device tested**: History tab verified — buttons stack vertically on right side, secondary row
-reveals on expand with correct tab-specific icons, no whitespace issues, timestamps don't wrap.
-**Additional fixes (9868e4c, b597b0f)**:
-- Delete button isolated on own row (row 4) below save/cancel — prevents accidental presses
-- Tag dialog constrained to 60% of panel height (max 320dp), positioned at top
-- Tag input key routing: full chain KeyEventHandler→KeyboardReceiver→ClipboardManager→View
-- Tag mode checked before edit mode in key routing priority
-
-**Inline tag panel conversion (5f15ad5)**:
-- Replaced AlertDialog with inline panel in clipboard_pane.xml (mutually exclusive with entry list)
-- ClipboardTagDialog.kt → ClipboardTagPanel: populate() builds into provided LinearLayout
-- Tag EditText ownership moved from ClipboardHistoryView to ClipboardManager
-- ClipboardHistoryView.onTagPanelRequested callback replaces direct dialog call
-- Header row with truncated entry preview + close button
-- Theme-aware colors via resolveThemeColor (colorLabel, colorSubLabel, colorKey)
-- Panel auto-hides on tab switch or pane close
-
-**Skill files created (.claude/skills/)**:
-- ime-key-routing.md — IME key routing chain pattern, priority order, how to add new modes
-- clipboard-panel-architecture.md — Panel layout, tabs, modes, data flow, common gotchas
-
-**Tag panel input fixes (90d95a6, 946ce9b, a3e5693)**:
-- Fix 1: setText()+setSelection() pattern instead of append()/editable.replace() (IME-owned views)
-- Fix 2: State machine mutual exclusion — exitEditMode()+clearSearch() on tag open, tag guards on
-  tab clicks, edit mode callback closes tag panel, setTagModeLockUI() dims tabs during tagging
-- Fix 3 (ROOT CAUSE): KeyEventReceiverBridge.kt was missing tag mode delegation methods
-  (isClipboardTagMode, insertToClipboardTag, backspaceClipboardTag). KeyEventHandler.recv is the
-  bridge, not KeyboardReceiver directly — calls fell through to IReceiver defaults (false/no-op).
-  Same bug class as emoji search (#41 v7). Skill updated: .claude/skills/ime-key-routing.md
-
-**Filter dialog extension (023b5da)**:
-- Renamed clipboard_date_filter_dialog → clipboard_filter_dialog (ScrollView-wrapped)
-- TODOS tab: status checkboxes (Active/Planned/Completed) with apply guard
-- PINNED+TODOS tabs: dynamic tag checkboxes with OR/AND match toggle
-- HISTORY tab: date section only (tags/status sections hidden)
-- Filter icon tints accent when any filter is active
-- clearAllFilters() resets all dimensions, tag/status reset on tab switch
-
-**Remaining (manual device verification)**:
-- [ ] Filter dialog: HISTORY tab shows date section only
-- [ ] Filter dialog: PINNED tab shows date + tags (no status)
-- [ ] Filter dialog: TODOS tab shows date + status + tags
-- [ ] Filter dialog: status checkboxes filter correctly
-- [ ] Filter dialog: tag checkboxes filter correctly (OR + AND modes)
-- [ ] Filter dialog: Clear resets all, icon tint resets
-- [ ] Filter dialog: can't Apply with all status unchecked
-- [ ] Tag panel: typing works into tag EditText (input captured, not sent to app)
-- [ ] Tag panel: chip add/remove, close restores list
-- [ ] Pinned tab: unpin/todo/tags buttons on expand
-- [ ] Todos tab: done/status/tags buttons on expand
-- [ ] Edit mode: delete on own row below save/cancel
-- [x] Remove diagnostic Toast+Log after tag input confirmed — fixed in 18ec94094
-- [x] Edit mode: arrow keys + Enter routed to inline EditText — fixed in 2da276127
-- [x] Edit mode: full setText+setSelection rewrite (editable.replace/dispatchKeyEvent broken on IME EditText) — f1e80d0ff
-- [x] Edit mode: TextWatcher cursor corruption fix (setText resets cursor to 0, TextWatcher captured wrong pos) — f1e80d0ff
-- [x] Edit mode: delete_entry exits edit mode (prevents isEditing() blocking all buttons) — f1e80d0ff
-- [x] Todo status filter: default (active only) was skipping filter pass, showing planned/completed — f1e80d0ff
-- [x] Edit mode: inputType="none" → "textMultiLine" — 3f0a25c55 — REVERTED: textMultiLine causes restartInput() after newline
-- [x] Edit mode: revert to inputType="none" (TYPE_NULL is IME-safe, Editable spans work regardless) — 03c0ab424
-- [x] Edit mode: use editingCursorPosition as source of truth instead of et.selectionStart — 3f0a25c55
-- [x] Edit mode: delete_entry always cancels edit mode (was only matching on content) — 3f0a25c55
-- [x] Edit mode: reverse cursor priority — trust et.selectionStart first (textMultiLine makes it reliable), editingCursorPosition as view-recycling fallback — 824c3f764
-- [x] Edit mode: restore selection handling in insertEditText (selectAll+type replaces) and backspaceEditText (selectAll+backspace clears) — 824c3f764
-- [x] Edit mode: rescue cursor from active EditText in getView() to preserve tap-to-reposition — 0fa3f53c9 — REMOVED: unnecessary with scrap view guard
-- [x] Edit mode: guard editingEditText against ListView scrap view theft — 4139fd00d
-  Root cause: Enter → height change → measureHeightOfChildren() → getView(scrap) → editingEditText overwritten with invisible detached view → all subsequent input lost
-- [x] Edit mode: dynamic activeEditingEditText property (windowToken + child search fallback) — 00d8b7381
-  Belt+suspenders: guard prevents scrap theft, dynamic property recovers if reference goes stale.
-  Also: direct editingInProgressText sync in insertEditText/backspaceEditText/cutFromEditText,
-  save_edit() reads editingInProgressText instead of potentially-stale EditText widget.
-- [x] Edit mode: restructure getView guard — cursor/listeners/TextWatcher outside guard — 002a89409
-  Guard was too broad: setSelection, setOnClickListener, TextWatcher all inside guard.
-  After ListView recycles view (Enter → height change), new view missed all setup.
-  Bug 1: cursor jumped to 0 after Enter (setText resets, setSelection was guarded).
-  Bug 2: save/cancel/delete buttons stopped working (new widget, no listeners).
-  Bug 3: Enter appeared broken on pinned/todos (manifestation of bugs 1+2).
-  Fix: guard only protects editingEditText=editField. All other setup runs every getView call.
-  TextWatcher uses tag-based cleanup (getTag/setTag) to prevent accumulation.
-  Documented in skills: ime-key-routing.md "ListView Scrap View Architecture".
-- [x] Edit mode: Gemini review — TextWatcher cleanup in normal-mode, isEditing() guard, save_edit simplify — 3bff571f9
-  Gemini 3 Pro confirmed: guard restructure correct, scrap windowToken=null (safe), architecture sound.
-- [ ] Edit mode: verify Enter, arrows, paste, backspace, tap-to-reposition, save/cancel/delete work on all tabs
-
-## Clipboard Regex Search — COMPLETE (2026-03-27)
-VSCode-style `.*` toggle button in search bar. OFF = plain substring match (unchanged),
-ON = regex with case-insensitive matching. Glob shorthand: bare `*` → `.*`, bare `?` → `.`.
-Full regex power available (anchors, alternation, character classes, escape sequences).
-Invalid regex shows red text, matches nothing, no crash. State resets on search clear.
-**Files**: ClipboardSearchUtils.kt (pure Kotlin), ClipboardHistoryView.kt (filter logic),
-ClipboardManager.kt (toggle wiring + error feedback), clipboard_pane.xml (toggle button).
-**Tests (fe60dfc)**: 31 JVM tests — shorthand expansion (17), regex matching (10), error handling (4).
-**Remaining**: Device testing — verify toggle appears, glob matching, `^http` anchoring, invalid regex red text.
-
-## Inline Clipboard Editing — COMPLETE (2026-03-27)
-Tap pencil icon on text entry → inline EditText with save/cancel. Key routing via IReceiver
-pattern (same as search bar). Database: EditEntryResult + per-table update with dedup guard.
-COPY semantics preserved across tabs. Mutual exclusion with search mode.
-**Bug fixes (8413dc6)**: 3 user-reported bugs resolved with 10 regression tests:
-1. Search/edit conflict — entering edit now clears search; routing order swapped (edit before search)
-2. Cut drift — content-identity tracking replaces position-based (survives list shifts from cut)
-3. Empty text breaks typing — editingInProgressText + TextWatcher + cursor clamping + reload suppression
-**Tests (c7c7253, 76bdb2c, 57bfa8b)**: 45 instrumented tests total:
-- 23 original (20 direct getView + 3 Activity-hosted Bug #3 lifecycle)
-- 16 new: paste (4), cut (5), selectAll (4), save_edit (3) — discovered ClipboardManager name shadow bug
-- 6 Espresso UI tests: tap edit/save/cancel buttons, verify view state transitions, media entry guard
-All pass on Pixel7 API 34 via emulator.wtf.
-**Bug fix (76bdb2c)**: ClipboardManager name shadow — Kotlin resolved same-package class instead of android.content.ClipboardManager, silently breaking paste/cut/long-press copy. Fixed with import alias.
-**Bug fix (25f2584)**: Search filter preserved when entering edit mode — only disables search input routing, keeps filter visible.
-**Bug fix (bbff54c)**: UI lockdown during edit mode — search bar, tabs, pagination, date filter, entry actions all blocked during edit. Save button disabled when content blank. Paste-from-clipboard-pane uses sendTextDirect() to bypass edit routing. onEditModeExited callback restores UI state.
-**Feature tests (38a12ca)**: 55 ClipboardFeatureTest covering tags (16), todo status (7), text-only export (5), export/import roundtrip (5), COPY semantics (4), media model/ref tracking (8), config toggles (2), v2 compat (1), long-press media copy bug (2), export format (4), pinned position (1).
-**Feature tests batch 2 (048670d)**: 48 ClipboardFeatureTest2 covering getFormattedText spans (4: strikethrough, prefix, color), toClipboardEntry conversions (3), getRelativeTime boundaries (8: 60s/60m/24h/yesterday/days/week/timestamp fields), formatDate consistency (1), isMedia on PinnedEntry/TodoEntry (2), tagsToJson roundtrip (2), StorageStats accuracy (4: empty/counts/size/expired), edit entry dedup/blank/trim/hash/preserve (8), empty DB export (2), import dedup (2), Unicode roundtrip (2), forward compat (1), entry ordering (3), large content 50KB (2).
-**Known bugs documented in tests**:
-- Long-press media entry copies filename as plain text instead of URI+image (ClipData.newPlainText vs newUri)
-- SettingsActivity export only does JSON — ZIP export exists in BackupRestoreManager but isn't wired from settings
-**Remaining**: Device testing — verify delete-until-empty + retype works, search tap blocked during edit, tab switch blocked.
-
-## Content URI Support + Media Clipboard (v3→v4) — COMPLETE (2026-03-26)
-All 9 phases implemented and compiling:
-1. ✅ Schema v4 migration (mime_type, thumbnail_blob, media_path columns)
-2. ✅ ClipboardMediaManager (MIME-aware storage, thumbnails, cleanup)
-3. ✅ Content URI streaming in addCurrentClip (IO dispatch + Binder bypass)
-4. ✅ MIME-agnostic media capture from system clipboard
-5. ✅ Database CRUD for media-aware entries (enriched return types)
-6. ✅ Media rendering in clipboard history view (thumbnails + MIME icons)
-7. ✅ Media paste via commitContent + FileProvider (all MIME types)
-8. ✅ Dual export format (JSON text-only + ZIP full backup with media)
-9. ✅ Media clipboard settings + orphan cleanup
-
-**Documentation**: All 8 docs updated for v4 (a8d5127) — spec rewrite, wiki guides, FAQ, privacy, backup-restore, TOC.
-**Remaining**: Device testing — build release APK, install, test image/video/PDF copy-paste end-to-end.
-
-## Open Issues — Corrected from GitHub (2026-02-25)
-
-### Phase 1 — Simple Fixes (completed)
-- ✅ **#51** KEYBOARD_OPACITY 81→100 (transparent background on first use)
-- ✅ **#96** WordListFragment.refresh() preserves search/sort state
-- ✅ **#50** Swedish language detection patterns added to LanguageDetector
-- ✅ **IssueRegressionTest.kt** — 57 pure JVM tests covering all open bugs
-
-### Phase 2 — Close Already-Completed Issues (user will close)
-Issues already implemented, need user verification + close:
-- **#21** Subkey system (long-press alternate chars) — already closed
-- **#48** Context-aware predictions / inline autofill — already closed
-- **#50** Swedish language detection — implemented, still open
-- **#62** Password manager clipboard exclusion — already closed
-- ✅ **#70** Scoped storage import fix — 6-step fallback + json_base64 bypass (6888f77f7)
-- **#74** Haptic not disabled when Vibrate Feedback disabled — per-event controls exist
-- **#81** Separate Long-Press Repeat for Backspace vs Character — config exists
-- ✅ **#82** Auto-space before tapped suggestion — new `auto_space_before_suggestion` toggle (821f943fb)
-
-### Bugs — Confirmed Real Issues
-- **#30** Per-key short swipe customization to keyboard events does nothing
-  - v1.1.7.8, Android 16. Customizing P/O/K/J short swipes to keyboard events
-- ✅ **#35** Overly dark darkmode — fixed in commit 9213de835 (settings uses DayNight theme)
-- **#55** Crashes on ancient phone — Nexus 6 / Android 11 / LineageOS
-  - Keyboard exits immediately on use; likely ONNX or memory issue on old device
-- **#71** Opening clipboard causes device freeze for 2-3 seconds — **FIX NEXT (priority 1)**
-  - v1.2.5, Android 15. ClipboardHistoryView.init{} calls clearExpiredAndGetHistory() sync on UI thread
-  - Fix: manual CoroutineScope(SupervisorJob()+Dispatchers.Main) in onAttachedToWindow, cancel in
-    onDetachedFromWindow. Do NOT use findViewTreeLifecycleOwner (null in IME context).
-  - Move db call to withContext(Dispatchers.IO), replace history reference atomically on Main thread
-  - Register OnClipboardHistoryChange callback safely — handler must tolerate pre-load empty state
-  - Risk: medium. Isolated to ClipboardHistoryView.kt. Gemini 3.1 Pro validated (2026-03-02)
-- **#75** Swipe behaviour broken on Swiss French QWERTZ layout
-  - Pixel 8a, Android 16 LineageOS. Swiping on QWERTZ layout misbehaves
-- **#77** Cannot completely disable Greek/Math toggle in custom XML layout
-  - v1.2.5, Android 15. bottom_row="false" custom layout, Greek/Math key persists
-- **#78** Word prediction doesn't replace typed text (flicker issue) — **FIX LAST (priority 3, high risk)**
-  - v1.2.5, Android 15. SuggestionHandler calls deleteSurroundingText then commitText
-  - Root cause: two separate IPC calls cause visible flicker. Missing batch edit wrapping.
-  - Phase 1 (safe): wrap NON-TERMUX path in beginBatchEdit/endBatchEdit. Skip Termux path
-    (KEYCODE_DEL/DPAD_RIGHT bypass IC batching, wrapping is useless). Apps that ignore
-    batch edit degrade gracefully to current behavior (no worse).
-  - Phase 1 bonus: batch edit coalesces onUpdateSelection → contextTracker sees one update
-    instead of intermediate "deleted but not replaced" state. Actually HELPS cursor sync.
-  - Phase 2 (deferred): composing-aware replacement with setComposingRegion (risky, varies by app)
-  - Do NOT call finishComposingText() before commitText (causes duplication)
-  - Test in: Chrome URL bar (hardest), mid-word cursor replacement, Samsung OneUI
-  - Risk: high (touches typing core). Gemini 3.1 Pro validated (2026-03-02)
-- **#79** UI/Header flickering at top of screen during settings scrolling — **FIX SECOND (priority 2)**
-  - v1.2.5, Android 15. AnimatedVisibility + expandVertically in 11+ CollapsibleSettingsSections
-    inside Column+verticalScroll forces full remeasure on expand/collapse during scroll
-  - Phase 1 (now): replace AnimatedVisibility with Modifier.animateContentSize() on inner Column.
-    ~5 line change per section. animateContentSize handles conditional if(expanded) content fine.
-    Memory concern (always-composed collapsed) is negligible for settings sections.
-  - Phase 2 (deferred): LazyColumn migration. Only if scroll jump on collapse is unacceptable.
-  - Known limitation: scroll position may jump slightly when section above viewport collapses.
-    Only LazyColumn has proper scroll anchoring. Acceptable for Phase 1 (cosmetic fix for cosmetic bug).
-  - Risk: low. Gemini 3.1 Pro validated (2026-03-02)
-- **#83** "Keys per direction" not used on average length swipe
-  - v1.2.5, Android 12. Short swipe keys inaccessible at normal swipe length
-- ✅ **#92** Custom background color ignored in custom themes — fixed 737dd0c16
-  - Theme.colorKeyboardBackground populated from scheme, Keyboard2View applies programmatically
-- **#96** Dictionary search resets after dis/enabling a word
-  - v1.2.8, Android 16. Already fixed (WordListFragment.refresh preserves state)
-- ✅ **#104** Turning off compose key breaks touchpad/arrow keys — fixed 279890c43
-  - Short swipe on null key0 now computes direction directly in deferred nav handler
-
-### Features — Low/Medium Effort
-- ✅ **#35** (already fixed) Settings dark mode follows system theme (DayNight)
-- **#59** Clipboard delete option + individual item delete + copy timestamps
-- **#67** Script error — build_all_languages.py references missing get_wordlist.py
-  - `python3 build_all_languages.py --lang fr` fails; get_wordlist.py not in repo
-- **#72** Capitalize suggestions for "I" and proper nouns
-  - I and contractions (I'll, I'm, I'd) + names should retain capitalization
-- **#84** Smart Punctuation with configurable time threshold
-  - Only apply smart punctuation within a time interval; precise formatting needed
-- **#87** Long swipes should map to short swipes when swipe typing disabled
-  - Currently long swipes treated as taps when swipe typing off; should be short swipes
-- **#93** Custom Themes: add hex color input field
-  - Sliders are hard to use for precise color matching; hex input requested
-- **#94** Copy version info on long press of Version Information modal
-  - For easier bug reporting — long press to copy version to clipboard
-- **#97** Request to disable/remove English dictionary
-  - Polish user: English dictionary suggests wrong words; wants to disable it
-- **#99** Unclear/outdated documentation of build_langpack.py
-  - Hungarian user tried to build langpack; docs incomplete/outdated
-- ✅ **#107** Clipboard: Long-press copies to system clipboard (c5e1eb6fc)
-- ✅ **#108** Clipboard: Move re-copied text to top of list (72adabb9f)
-- ✅ **#109** Improve the look of the autofill suggestion style (72adabb9f + display cutoff fix)
-- ✅ **#113** Paste shortcut works in Termux — Ctrl+V fallback for terminal apps (72adabb9f + c5e1eb6fc short swipe fix)
-- ✅ **#110** Backspace undo swipe (fixed bug) + backspace undo autocorrect (new feature)
-
-### Features — High Effort / Community
-- **#26** Docs: clarify language support + update README comparison table
-  - README implies broader language support than actual; needs accuracy
-- **#31** Next word prediction / Cyrillic layout prediction
-  - T9/prediction only works for English; Cyrillic layouts get no suggestions
-- **#49** Turkish language support — dictionary + keyboard layout
-- **#52** MessageEase layout contribution + gesture tuning concepts
-  - Community layout contribution; novel gesture/UX interaction patterns
-- **#58** Scaling number keyboard — number pad wastes space, should resize
-- **#61** Switch between more than 2 languages actively
-- **#68** Greek dictionary — suggestion to use HeliBoard dictionaries
-- **#69** Two finger swiping — unique feature request (Nintype-style)
-- **#80** Clipboard Suggestion Strip + UI navigation improvements
-- **#88** Arabic language support
-- **#90** Custom size for keyboard/row — bottom_row="false" sizing bug
-- **#101** Autocorrect/gesture recognition training game
-  - FUTO-style training mode to improve neural model in safe environment
-- **#111** Expanded comparison table for Urik keyboard
-
-### Deferred
-- **#89** Google Play Store Release — requires Play Store account + compliance
-
-### GIF Panel — COMPLETE
-- All 9 implementation steps done. File-picker import working.
-  User has tested and confirmed GIF pack import/removal/display functional.
-
----
-
-## Completed (2026-02-28)
-- ✅ **Text limit raised + paste_pinned commands** (e78d1a47b):
-  - Removed arbitrary 100-char limit on TEXT actions (now 4096, matching MAX_ACTION_LENGTH)
-  - Added paste_pinned_1..5 commands to CommandRegistry (CLIPBOARD category)
-  - CustomShortSwipeExecutor reads Nth pinned entry via ClipboardDatabase.getInstance()
-  - Graceful error: toast "Pinned entry #N not found (X pinned)" when index exceeds pins
-  - **ew-cli**: 14/14 PastePinnedCommandTest pass; full suite 789 tests, 788 pass, 1 flaky (VocabularyRankingTest)
-  - Wiki/spec docs updated: per-key-actions.md, clipboard-history.md, short-swipe-customization.md
-- ✅ **Paste in custom text input** (905bd8d2e):
-  - Compose OutlinedTextField in Dialog doesn't receive performContextMenuAction(paste) from IME
-  - Added trailing paste icon button using ClipboardManager.primaryClip directly
-  - Auto-focuses text field on section open via FocusRequester + LaunchedEffect
-- ✅ **#113 short swipe paste in Termux** (c5e1eb6fc):
-  - CustomShortSwipeExecutor.handlePaste() sends Ctrl+V in terminal apps
-  - Both AvailableCommand.PASTE and CommandRegistry "paste" paths fixed
-  - Previously only KeyEventHandler.handlePaste() had terminal fallback
-- ✅ **#107 clipboard long-press copy** (c5e1eb6fc):
-  - Long-press on clipboard history entry copies text to system clipboard
-  - Uses ClipboardManager.setPrimaryClip() with toast confirmation
-- ✅ **ClipboardDatabaseTest dedup fix** (c5e1eb6fc):
-  - Test expected `false` for duplicate add, but #108 changed to move-to-top (returns `true`)
-  - Updated assertion: `assertFalse` → `assertTrue`, message updated
-
-## Completed (2026-03-15)
-- ✅ **Contraction suggestion flicker — pipeline symmetry fix** (f6584c33e, c021fc8dd):
-  - **Root cause**: SuggestionHandler (typing path) and InputCoordinator (cursor sync path)
-    posted different predictions to the same SuggestionBar. Cursor sync fires ~100ms after
-    typing, overwriting with stale/different results → visible flicker
-  - **Fix**: Made both pipelines produce identical output (paired/non-paired contractions,
-    I-word capitalization, exact_add, prefix guard). SuggestionBar deduplicates identical content
-  - **Paired contraction prefix guard** (ADR-009): `prefix.length >= 3` blocks single-char
-    entries like "t"→"t's" from corrupting frequency ranking
-  - **exact_add in cursor sync** (ADR-008): InputCoordinator now appends `exact_add:$word`
-    for non-dictionary words, matching SuggestionHandler behavior
-  - **Context clearance** (ADR-010): `contextTracker.clearAll()` in onFinishInputView()
-    prevents cross-app text leaking
-  - Handler.post() replaces View.post() for detached-view safety
-- ✅ **Contraction flicker tests** (5960751d0, 0bb56b844):
-  - ContractionFlickerTest: 20 instrumented tests (prefix guard, pipeline symmetry)
-  - ContractionFlickerIntegrationTest: 7 instrumented tests (real component wiring)
-  - JVM source-scanning tests verify both pipelines contain required logic
-  - 987 JVM tests, 887 instrumented tests — all pass
-- ✅ **Flaky SettingsSearchTest fix** (639c7b989):
-  - "backspace" query returned 5 results overflowing 200dp search results card
-  - Changed to "backspace undo" (2 results, both visible without scrolling)
-- ✅ **Spec/doc updates** (9d730ac48):
-  - ADR-008, ADR-009, ADR-010 in architectural-decisions.md
-  - Dual pipeline section in core-keyboard-system.md
-  - Cursor sync pipeline in cursor-aware-predictions.md
-  - Updated test counts in testing-strategy.md, ew-cli skill, MEMORY.md
-
-## Completed (2026-02-27)
-- ✅ **#110 backspace undo swipe + autocorrect** (8d4bdf19f, 3a030003d):
-  - **Bug fix 1**: swipe undo broken — `wasLastInputSwipe` cleared by `onSuggestionSelected()`
-    before backspace handler could check it. Replaced with `lastAutocorrectOriginalWord` null-check
-  - **Bug fix 2**: `KeyEventReceiverBridge` never delegated the 5 IReceiver backspace undo methods,
-    so both features were dead code at runtime. Bridge now delegates to KeyboardReceiver.
-  - **New feature**: GBoard-style backspace undo autocorrect — pressing backspace immediately
-    after autocorrect reverts to original word. Does NOT add to dictionary (lighter than suggestion bar undo)
-  - New `backspace_undo_autocorrect` toggle (default ON), gated by autocorrect_enabled
-  - 26 source-scanning + context tracker tests (BackspaceUndoTest.kt)
-- ✅ **#108 clipboard dedup reorder** (72adabb9f):
-  - Duplicate clipboard entries now move to top instead of being silently ignored
-  - Updates timestamp + expiry on existing row (no delete/reinsert)
-- ✅ **#113 Termux paste** (72adabb9f):
-  - Paste key sends Ctrl+V key event in terminal apps (Termux, ConnectBot, etc.)
-  - Uses TerminalUtils.isTerminalApp() for detection
-  - Added getCurrentEditorInfo() to KeyEventHandler.IReceiver interface
-- ✅ **#109 autofill chip style + display cutoff** (72adabb9f + fix):
-  - Larger text (14sp title, 11sp subtitle), 8dp horizontal padding
-  - Max chip width uses display width (was hardcoded 740px)
-  - Chip background: lighter gray (#353535), subtle border, 20dp corner radius
-  - **Display cutoff fix**: SuggestionBar 8dp padding was stealing 16dp from 40dp container,
-    leaving only 24dp for autofill chips. Padding now removed in password/autofill mode.
-  - InlinePresentationSpec height aligned to actual 40dp container (was 44dp from resource)
-  - Explicit `visibility = VISIBLE` in setInlineAutofillView() for safety
-  - **ew-cli instrumented tests**: 15/15 pass on Pixel7 API 34 (SuggestionBarAutofillTest.kt)
-- ✅ **#82 auto_space_before_suggestion** (823f2f16e):
-  - New boolean toggle: controls leading space before tapped suggestions
-  - When disabled: "this:" + tap "english" → "this:english" (no leading space)
-  - Swipe auto-inserts always add leading space (preserves word separation)
-  - Both code paths gated (SuggestionHandler.kt + InputCoordinator.kt)
-  - Settings UI: toggle in Word Prediction section, searchable
-- ✅ **GIF panel merged to main** (6d4e6ca6d):
-  - Merged feature/gif-panel-clean branch (39 commits)
-  - 866 pure JVM tests pass (790 main + 76 GIF)
-
-## Completed (2026-02-25)
-- ✅ **56 new instrumented tests** (5e4762c33):
-  - TypingSimulationTest: +25 tests (REAL_WORD_CONTRACTION_BASES + extended autocorrect)
-  - DictionaryDataSourceTest: +19 tests (disabled filtering, shared cache, toggle coherence)
-  - VocabularyRankingTest: +12 tests (contraction scoring, trie, paired base handling)
-  - TypingSimulationTest refactored to shared singleton predictor (OOM-resilient)
-  - ew-cli: 650 tests, 2 OOM flakes (unrelated), 0 real failures
-- ✅ **3 UX fixes** (b13402e88):
-  - **Contraction swipe ranking**: Promoted contraction vocabulary entries from
-    tier 1 (0.6f freq, 1.0× boost) to tier 2 (0.88f freq, 1.3× boost). Existing
-    binary dict synthetic entries also upgraded. Variant fallback raised to 0.85f.
-    Words like "don't", "doesn't", "she'll" now compete fairly with common words.
-  - **Disabled words in ACTIVE tab**: Added `enabled == true` filter in
-    `WordListFragment.loadWords()` and `filter()` for ACTIVE tab only.
-    Disabled words now only appear in the DISABLED tab as expected.
-  - **Dictionary Manager slow load**: Shared `MainDictionarySource` cache
-    (50k words + prefix index) across instances via companion object static
-    cache. First open still loads from disk; subsequent opens are instant.
-    Added `invalidateCache()` method for language changes.
-- ✅ **Prior session fix** (f29fa33eb): Replaced contraction_pairings.json
-  file I/O with curated `REAL_WORD_CONTRACTION_BASES` constant set (11 words)
-  to avoid false positives ("hes"/"shes"/"intl" are not real English words)
-
-## Completed (2026-02-24)
-- ✅ **5 prediction/dictionary bug fixes** (7c509a3d):
-  - **Bug 4**: Dictionary Manager toggle not updating UI — stale `cachedWords` in
-    `MainDictionarySource.getAllWords()`. Fix: `DictionaryWord.enabled` → `var`,
-    update cache in-place on toggle (no 50k-word reload)
-  - **Bug 5**: Contraction frequency N+1 perf regression in `OptimizedVocabulary.kt`
-    — `getWordsWithPrefix()` called per contraction during scoring. Fix: build
-    `contractionFrequencyCache` at load time, O(1) lookup in hot path
-  - **Bug 21**: Custom word "Boston" overridden by disabled "boston" in tap typing —
-    `isWordDisabled()` unconditional. Fix: track `customAndUserWords` set, exempt
-    from disabled check (custom word wins over disabled)
-  - **Bug 22**: Paired contractions missing for tap-typing (its → it's) —
-    `SuggestionHandler` only called `getNonPairedMapping()`. Fix: add
-    `pairedContractions` map to `ContractionManager`, inject paired variants
-  - **Bug 23**: Autocorrect not applying contractions (im → I'm) — contraction
-    aliases added to dictionary made `autoCorrect()` skip them. Fix: track
-    `contractionAliases` map, check before dictionary containsKey
-- ✅ **TypingSimulationTest.kt**: 37 instrumented end-to-end tests — ALL PASSING on ew-cli
-  - Paired contraction lookup (its, well, were, hell)
-  - Non-paired contraction mapping (dont, cant, im, wont)
-  - Autocorrect contraction expansion with I-capitalization
-  - Dictionary toggle cache coherence (toggle + re-fetch without reload)
-  - Custom word override of disabled dictionary entries
-  - End-to-end typing scenarios (contraction-heavy sentences)
-  - Prediction pipeline integration (scores, ordering, empty input)
-  - Verified: 675 total instrumented tests, 0 failures (Pixel7 API 34)
-- ✅ **3 additional fixes discovered during ew-cli testing** (4ba4609, baedaea):
-  - Test wiring: TypingSimulationTest missing `predictor.setConfig(config)` call
-  - Contraction aliases: binary dict contains synthetic "dont"/"cant" entries —
-    now uses `contraction_pairings.json` as real-word authority instead of dict check
-  - Paired classification: `loadMappings()` now loads JSON paired data after binary
-    to fix misclassification of "well"/"were"/"hell" in binary derivation
-
-## Completed (2026-02-17)
-- ✅ **Dictionary pipeline spec + skill**: Full architecture documentation
-  - `docs/specs/english-dictionary-pipeline.md` — build flow, contraction system, quality issues
-  - `.claude/skills/dictionary-pipeline.md` — build commands, key files, pitfalls
-  - Traced en_enhanced.bin lineage: V1 (upstream 49k) → V3 (curated 52k, 15 typos removed)
-  - Identified remaining misspellings: teh, wich, hav still in V3 dictionary
-  - Identified vestigial files: en_enhanced.txt (V1, not loaded), contractions_en.json (duplicate)
-- ✅ **Docs fix**: README + wiki langpack commands were broken (missing --input/--dict)
-  - Verified all 3 build commands actually run on Termux/ARM64
-- ✅ **Misspelling detection pipeline**: `scripts/detect_misspellings.py`
-  - Multi-stage: whitelist(NLTK 239k + pyspell 160k + hunspell + British + contractions + possessives)
-    → edit-distance-1 matching → zipf frequency gap ≥1.5 → foreign language filter (15 langs)
-  - V3 scan results: ~347 wrong plurals, ~592 review candidates in `scripts/misspelling_review.txt`
-  - Consulted Gemini 2.5 Pro via PAL for approach guidance (phonetic + frequency + multi-source whitelist)
-  - Updated spec and skill with pipeline documentation
-
-## Completed (2026-02-11)
-- ✅ **#48 autofill fix**: 3 changes for inline autofill on password fields
-  - Removed password mode block in SuggestionBar.setInlineAutofillView() (was silently blocking all autofill)
-  - Added android:supportsInlineSuggestions="true" to method.xml
-  - Added error logging for null inflate results in InlineAutofillUtils.kt
-- ✅ **#50 docs fix**: Fixed README.md and wiki language-packs.md (missing --name argument)
-- ✅ **Comprehensive test expansion**: 132 new tests (4 files)
-  - TerminalUtilsTest.kt: 28 MockK tests for #70 terminal app detection
-  - KeyRepeatLogicTest.kt: 22 MockK tests for #81 backspace-only logic truth table
-  - AutoSpaceLogicTest.kt: 25 pure JVM tests for #82 auto-space decision logic
-  - IssueRegressionTest.kt: 57 pure JVM tests covering all open issue config defaults
-  - Fix #51: KEYBOARD_OPACITY 81→100 (fully opaque default)
-  - Fix #96: WordListFragment.refresh()/toggleWord()/deleteWord() preserve search state
-  - Fix #50: Swedish character frequency + common word patterns in LanguageDetector
-  - LanguageDetectorTest: 4 new Swedish detection instrumented tests
-  - ConfigDefaultsTest updated for new opacity default
-  - All 781 pure JVM + 176 MockK tests pass
-  - **Total tests**: ~1,561 (781 pure + 176 mock + ~604 instrumented)
-- ✅ **Persistent memory file**: memory/issue-action-plan.md with full phase plan
-- ✅ **Tier 2 instrumented tests**: 58 new tests on emulator.wtf (542 → 600 total)
-  - SwipeMLDataStoreTest (36): SQLite CRUD, async store/load, search, pagination, statistics,
-    batch operations, SwipeMLData model (JSON round-trip, validation, dedup, normalization)
-  - ClipboardDatabaseTest (39): add/retrieve, expiry, pin/todo management, size limits,
-    export/import round-trip, ClipboardEntry model, ordering, storage stats
-  - LanguageDetectorTest enhanced (18 → 30): detectLanguageWithConfidence,
-    detectLanguageFromWordsWithConfidence, unsupported language checks, DetectionResult data class
-- ✅ **Production bug fix**: PersonalizationManager.applyFrequencyDecay
-  - Fixed ConcurrentHashMap.Entry.setValue UnsupportedOperationException on API 34
-  - Replaced removeIf+setValue with explicit iterate+put/remove pattern
-- ✅ **OOM test failures fixed**: WordPredictorTest + SwipePredictionTest (12 failures → 0)
-  - WordPredictorTest: reflection-based 57-word test dictionary injection
-  - SwipePredictionTest: OOM guard on NeuralSwipeTypingEngine construction
-- **Total test coverage**: ~898 local (770 pure + 128 mock) + 600 instrumented = ~1,498 tests
-
-## Completed (2026-02-10)
-- ✅ **Major feature instrumented tests**: 94 new tests on emulator.wtf (427 → 521 total)
-  - SuggestionRankerTest (20): scoring formula, ranking, merge/dedup, language context, prefix boost
-  - PersonalizationManagerTest (23): word frequency, bigrams, predictions, decay bug documentation
-  - ContractionManagerTest (23): binary/JSON loading, lookup, possessives, language contractions
-  - EditorInfoHelperTest (22): action extraction, label/resource mapping, swap enter flag
-  - UserAdaptationManagerTest (22): singleton, selection tracking, multipliers, persistence
-  - BackupRestoreManagerTest (12): config/dict export-import round-trip, metadata, screen mismatch
-- ✅ **Instrumented gap-fill tests**: 36 new tests on emulator.wtf (391 → 427 total)
-  - PrivacyManagerInstrumentedTest (13): org.json audit trail, exportSettings JSON, full lifecycle
-  - DirectBootInstrumentedTest (11): PreferenceManager paths, device-protected storage,
-    copy_preferences all types, checkNeedMigration, DirectBootManager singleton/callback/cleanup
-  - DebugLoggingManagerInstrumentedTest (12): BroadcastReceiver register/unregister, debug mode
-    toggle via broadcast, sendDebugLog with real Intent, listener notification, full lifecycle
-  - Fixed EmojiSearchTest: testGetEmojiNameForUnknownReturnsNull was wrong — isEmoticon heuristic
-    classifies ASCII strings >2 chars as emoticons, returning "emoticon" not null
-  - All 13 MockK-excluded paths now covered by instrumented tests on real Android
-- ✅ **MockK-based test suite**: 128 tests for Android-dependent code (699 → 827 total)
-  - PrivacyManagerTest (43): consent, data collection, anonymization, retention, audit trail
-  - DirectBootManagerTest (15): singleton lifecycle, unlock detection, DE preferences
-  - DirectBootAwarePreferencesTest (4): copy to protected storage, API level branching
-  - DebugLoggingManagerTest (9): debug state, listener management, close safety
-  - AutocapitalisationTest (12): state machine (started/typed/event_sent/selection/pause)
-  - DictionaryManagerTest (14): user word CRUD, legacy migration, language switching, JSON format
-  - VibratorCompatTest (11): master/per-event haptic toggles, feedback constants, vibrator fallback
-  - SwipePrunerTest (20): already existed, moved from pure to mock runner
-  - Added `runMockTests` Gradle task (JavaExec + android.jar on classpath)
-  - Added `runAllTests` task combining pure (699) + MockK (128) = 827 total
-  - Key techniques: Unsafe reflection for SDK_INT on Java 21, mockkStatic with function refs
-    for @JvmStatic, direct field assignment for @JvmField var, Objenesis constructor bypass
-  - Excluded paths (require Robolectric): BroadcastReceiver anonymous subclasses,
-    Intent constructors, org.json stubs, PreferenceManager AAR dependency
-- ✅ **Comprehensive test suite upgrade**: 5-agent team, 287 new tests (412 → 699 total)
-  - GestureTest: state machine directions, edge cases
-  - ModmapTest: modifier key mapping (Shift/Fn/Ctrl)
-  - ComposeKeyPureTest: compose key sequence constants
-  - KeyValueParserTest: 73 tests for key definition parsing (named keys, keyevents, macros, flags)
-  - CoordinateNormalizerTest: coordinate normalization, key sequence extraction, QWERTY bounds
-  - TrajectoryFeatureCalculatorTest: velocity/acceleration from trajectory points
-  - NeuralPredictionPureTest: 32 tests salvaged from Robolectric (data classes, quality tiers)
-  - IntegrationPureTest: 14 tests salvaged from Robolectric (pipeline integration)
-  - onnx/PrefixBoostTrieTest: binary trie loading, prefix boost, failure links
-  - onnx/BroadcastSupportTest: tensor shape broadcasting rules
-  - SwipePrunerTest: written but excluded from pureTestClasses (requires android.util.Log + MockK)
-  - Fixed 12 test failures: parser syntax mismatches, reflection exception wrapping, dedup logic
-  - All 699 tests pass on ARM64 via `./gradlew runPureTests`
-
-## Completed (2026-02-09)
-- ✅ **Website, Wiki & CI review and fixes**: 3-agent review + 4-agent fix team
-  - Wiki: Added 6 missing pages to wiki-config.json (FAQ, quick-settings, password-fields,
-    smart-punctuation, user-dictionary, profiles)
-  - Wiki: Created docs/wiki/layouts/profiles.md from orphaned HTML (was missing source)
-  - Wiki: Regenerated all 42 wiki HTML pages + updated search-index.json (was 36, now 42)
-  - Workflows: Deleted redundant setup-pages.yml (conflicted with deploy-web-demo.yml)
-  - Workflows: Pinned aquasecurity/trivy-action@0.28.0 (was @master, security risk)
-  - Workflows: Added permissions blocks to build.yml and build-apk.yml
-  - Specs: Fixed generate-specs.js template (meta viewport, table rendering, code blocks)
-  - Specs: Regenerated all 12 spec HTML pages with improved quality
-  - Homepage: Synced content with README.md, improved demo placeholder
-  - Deploy: Updated workflow to copy search-index.json and all wiki assets
-- ✅ **Intent action type review fixes**: addressed 13 issues from 3-agent code review
-  - CRITICAL: Fixed setData/setType mutual clearing → setDataAndType()
-  - CRITICAL: Fixed executeCommand always returning true (discarded when result)
-  - Added null-safe Gson deserialization (IntentDefinition.parseFromGson) for Unsafe bypass
-  - Added INTENT_PREFIX constant to IntentDefinition (DRY with KeyValueParser)
-  - Fixed URI validation: scheme check instead of useless try/catch on Uri.parse()
-  - Extended package validation to SERVICE and BROADCAST targets
-  - Fixed single-quote escaping in XmlAttributeMapper TEXT round-trip
-  - Fixed CommandPaletteDialog label max (hardcoded 8 → MAX_DISPLAY_LENGTH=4)
-  - IntentEditorDialog: removed unused imports, .values()→.entries, variable shadowing fix,
-    added contentDescription for accessibility, deduplicate extras before add
-  - Compilation verified on ARM64 Termux (1186 classes, 0 errors)
-- ✅ **Intent feature unit tests**: comprehensive pure JVM test coverage
-  - Created ShortSwipeIntentTest.kt with 55 tests covering all non-Android functionality
-  - IntentDefinition.parseFromGson: null-safety, default values, malformed JSON handling
-  - IntentDefinition.PRESETS: validation of all 11 preset intents
-  - ActionType: fromString case-insensitivity, enum values, display info
-  - ShortSwipeMapping: constants, factory methods, getIntentDefinition(), storage keys
-  - XmlAttributeMapper.toXmlValue: TEXT quotes, COMMAND mapping, KEY_EVENT prefix, INTENT JSON escaping
-  - ShortSwipeCustomizations: round-trip storage format conversion
-  - AvailableCommand: fromString, groupedByCategory, display properties
-  - All tests follow existing patterns (Truth assertions, @Test annotations, pure JVM)
-  - Registered in build.gradle pureTestClasses list for ARM64 runner
-- ✅ **Spec updated with INTENT action type**: `docs/specs/short-swipe-customization.md`
-  - Added IntentDefinition data class, IntentTargetType enum, parseFromGson docs
-  - Added intent validation rules (action/package, installed check, URI scheme)
-  - Added execution flow (setDataAndType pitfall, dispatch by target type)
-  - Added 11 intent presets table, XML round-trip format, factory/accessor methods
-  - Updated architecture diagram, key files table, ActionType enum, storage format example
-- ✅ **Cleanup**: restored squoosh submodule to committed pointer, added `.tmp-*.sh` to .gitignore
-
-## Completed (2026-02-04)
-- ✅ **Intent action type for short swipe customization**: complete feature implementation
-  - Added ActionType.INTENT enum with full serialization support
-  - IntentDefinition data class with 11 common presets (browser, share, dial, email, settings, camera, maps, search, termux command)
-  - IntentEditorDialog with edit mode, preset selection via FlowRow chips
-  - KeyValueParser intent: syntax for XML import/export round-trip
-  - Intent validation: package existence check, URI validation, activity resolution
-  - canExecuteIntent() for UI validation before saving
-  - getIntentDefinition() helper on ShortSwipeMapping
-  - XmlAttributeMapper uses quoted JSON: intent:'json'
-  - All 357 tests pass
-
-## Completed (2026-02-02)
-- ✅ **BeamSearchEngine testability refactor**: extracted DecoderSessionInterface, OrtDecoderSession adapter
-  - BeamSearchEngine now fully ONNX-free (all tensor ops behind interface)
-  - Shared processLogitsForBeam() eliminates seq/batch duplication
-  - Replaced android.util.Log with debugLogger callback
-  - 12 beam search tests: scoring, trie masking, batched parity, temperature, dedup
-- ✅ **calculateMatchQuality fix**: non-edit-distance mode now uses maxLen denominator
-  - "cat" vs "caterpillar" was 1.0 (wrong), now 3/11 ≈ 0.27 (correct)
-- ✅ **selectMiddleIndices exposed**: internal visibility + 5 weighted distribution tests
-- ✅ **Pipeline integration tests**: 7 tests chaining SwipeResampler → BeamSearchEngine → VocabularyTrie → VocabularyUtils → AccentNormalizer
-- ✅ **Gradle runPureTests task**: JavaExec-based JVM test runner, no proot needed
-  - Usage: `./gradlew runPureTests [-PtestClass=ClassName]`
-- ✅ **ONNX Runtime aarch64 native libs**: tested, blocked by glibc dependency (libdl.so.2 not available on Termux/bionic). Real inference benchmarks require Android instrumented tests.
-- ✅ Test suite: 357 tests across 12 classes, all passing
-
-## Completed (2026-01-29)
-- ✅ Settings UI: moved Batch Processing, Greedy Search, ONNX Threads from main settings to NeuralSettingsActivity
-- ✅ Settings UI: replaced Advanced Neural Settings expander with "Full Neural Settings" button
-- ✅ Settings UI: replaced Reset Defaults with Cancel button in NeuralSettingsActivity
-- ✅ Wiki audit: completed full pass of ALL ~35 wiki pages against source code
-- ✅ Wiki audit: fixed ALL 39 HTML bottom nav buttons (broken relative paths)
-- ✅ Wiki audit: fixed installation page (minSdk 21 not 26, ~25MB not 65MB, correct permissions)
-- ✅ Wiki audit: added Obtainium and F-Droid installation instructions
-- ✅ Wiki audit: fixed first-time-setup default height (30%/40% not 100%)
-- ✅ Wiki audit: fixed neural-settings (ONNX threads default 2 not "auto", max length 20 not "varies")
-- ✅ Wiki audit: fixed common-issues (removed nonexistent "Export Debug Info", removed "Android 16")
-- ✅ Wiki audit: fixed basic-typing (suggestion bar best-match-on-left, removed nonexistent long-press)
-- ✅ Wiki audit: fixed smart-punctuation (double-space location → Gesture Tuning)
-- ✅ Wiki audit: updated neural-settings page for removed Advanced section → Full Neural Settings button
-- ✅ Wiki audit: verified all remaining pages against source code (typing, gestures, customization, settings, clipboard, troubleshooting, layouts, FAQ)
-- ✅ Spec files: created neural-settings-spec.md with source references
-- ✅ Spec files: updated installation-spec, setup-spec, haptics-spec, appearance-spec with source location tables
-- ✅ Deep line-by-line wiki audit (batches 7-10, 35+ pages re-verified):
-  - swipe-typing.md: fixed suggestion bar layout (Center/Left/Right → left-to-right by confidence)
-  - swipe-typing.md: fixed "Encoder-only" → "Encoder-decoder transformer"
-  - autocorrect.md: removed fabricated "tap prediction twice to never autocorrect"
-  - special-characters.md: major rewrite — removed fabricated long-press popup section entirely
-  - emoji.md: fixed tooltip duration 2.5s → 2s (code: 2000ms)
-  - short-swipes.md: fixed long press comparison ("Popup menu" → "Key repeat")
-  - extra-keys.md: removed fabricated "Drag to reorder", "Key Order/Size" settings
-  - per-key-actions.md: removed fabricated "Reset Customizations Only", "Export Profile"
-  - neural-settings.md: fixed "Max Sequence Length" → "Max Word Length", encoder-decoder
-  - clipboard-history.md: fixed Per-Key Customization path (added "Activities >")
-  - shortcuts.md: removed fabricated "Long-press settings key", "Long-press paste", "Double-tap paste"
-  - text-selection.md: fixed TrackPoint activation ("Long swipe from spacebar" → "Long-press nav key")
-  - performance.md: removed fabricated "key popup" reference
-  - backup-restore.md: fixed all paths to include "Activities >" prefix
-  - reset-defaults.md: fixed "Export/Import Settings" → "Export/Import Config"
-  - multi-language.md: removed "Long-press or" from subkey access
-
-## Completed (2026-01-22)
-- ✅ Emoji long-press tooltip (PopupWindow, positioned above pressed emoji)
-- ✅ Emoji name lookup with Unicode fallback for unmapped emojis
-- ✅ Emoticon search keywords (shrug, lenny, tableflip, kaomoji, etc)
-- ✅ Emoticon grid overlap fix (padding, minHeight, grid spacing)
-- ✅ Flag emoji name mappings (260+ countries, shows "japan" not "regional indicator")
-- ✅ Emoticon name mappings (100+ smileys/kaomoji, shows "shrug" not "emoticon")
-- ✅ Cleanup: removed debug logs from KeyboardReceiver, unused tooltip XML files
-- ✅ Updated wiki (emoji.md) and spec (suggestion-bar-content-pane.md)
-- ✅ Created skills: emoji-panel.md, content-pane-layout.md
-- ✅ Created release-process.md skill (F-Droid API, fastlane changelogs, version codes)
-- ✅ Released v1.2.6 - Emoji Panel Polish (tooltip, name mappings, gap fixes)
-- ✅ Fixed clipboard history limit slider (0-500, 0 = unlimited) (#85)
-- ✅ GitHub issues triage (memory/issue-triage-2026-01-22.md)
-- ✅ Clipboard tabs: History (📋), Pinned (📌), Todos (✓) with icon-only UI
-- ✅ Close buttons for emoji/clipboard panes (#80)
-- ✅ Database migration v2: added is_todo column
-- ✅ Backwards-compatible todo export/import (export_version 2)
-- ✅ Fixed emoji close button triggering wrong event
-- ✅ Clipboard pagination (100 items per page, search all items)
-- ✅ Fixed clipboard import (fresh expiry, correct count indices)
-- ✅ Option to disable auto-space after suggestion (#82)
-- ✅ Separate backspace key repeat option (#81)
-- ✅ Respect Greek/Math disabled in numeric layer (#77)
-- ✅ Password manager clipboard exclusions: KeePassDX Libre, Chrome, Edge, Firefox (#86)
-- ✅ Android 13+ IS_SENSITIVE flag support (user setting, defaults on) (#86)
-- ✅ Created ew-cli testing skill (.claude/skills/ew-cli-testing.md)
-- ✅ Settings toggles now update Config immediately (fixes #81, #82 taking effect)
-- ✅ Added SettingsToggleTest for #81, #82, #86 verification
-- ✅ Fixed auto-space after tap suggestion (#82) - bug was in SuggestionHandler.kt
-- ✅ Fixed autocapitalization toggle not updating Config immediately
-- ✅ Added missing "Capitalize I Words" toggle UI (#72)
-- ✅ Fixed swipe capitalization after period (_mods not updated in set_shift_state)
-- ✅ Debug settings defaults: show_raw_output and show_raw_beam_predictions now OFF
-- ✅ Fixed raw predictions appearing at front of suggestions (now stay at end)
-- ✅ Added SettingsToggleTest tests for debug defaults, autocapitalization, I-words
-- ✅ All ew-cli instrumented tests passing
-- ✅ Fixed swipe predictions not applying user word case preservation (proper nouns)
-- ✅ Created wiki-documentation.md skill for consistent docs
-- ✅ Created user-dictionary wiki + spec pair (proper noun case preservation)
-- ✅ Fixed Android user dictionary case preservation (both sync/async loading paths)
-- ✅ Test keyboard fields use KeyboardCapitalization.Sentences (splash + settings)
-- ✅ Splash screen animation pauses when keyboard opens (eliminates input lag)
-- ✅ Smart punctuation respects manual spacebar (only attaches if space was auto-inserted)
-- ✅ Created smart punctuation wiki + spec pair (user guide + technical spec)
-- ✅ Fixed swipe capitalization at swipe START (captures shift state when swipe begins)
-- ✅ Smart punct adds space after sentence-ending punct (. ! ?) for autocap trigger
-- ✅ Fixed Capitalize I Words for swipe (use globalConfig in InputCoordinator/SuggestionHandler)
-- ✅ Renamed "Prediction Tap" to "Suggestion Tap" in haptic settings
-- ✅ Fixed master vibration toggle not updating Config.haptic_enabled immediately
-- ✅ Added SWIPE_COMPLETE haptic trigger when swipe word is auto-inserted
-- ✅ Moved vibration/haptic settings to Accessibility section
-- ✅ Fixed vibration not triggering (vibrate_custom must be true for duration to work)
-- ✅ v1.2.8 released (includes all v1.2.6 changes for F-Droid)
-- ✅ Verified Direct Boot safety: swipe_on_password_fields, dictionary loading all use DirectBootAwarePreferences
-
-## Completed (2026-01-27)
-- ✅ Wiki hallucination fixes (batch 4 - 6 pages from subagent audit):
-  - privacy.md: removed fabricated Personal Dictionary/Usage Patterns sections
-  - privacy.md: fixed clipboard settings (50 items, not 24h duration)
-  - language-packs.md: removed fabricated download UI and server browsing
-  - language-packs.md: corrected to file import via Backup & Restore
-  - autocorrect.md: fixed settings path to Word Prediction section
-  - autocorrect.md: removed fabricated "Suggest Contact Names" setting
-  - user-dictionary.md: removed fabricated "Long-Press on Suggestion" method
-  - common-issues.md: fixed all settings paths to actual section names
-  - common-issues.md: removed fabricated "Prediction Bar Height" setting
-  - performance.md: removed fabricated "Background Processing" setting
-  - performance.md: removed fabricated "Prediction Count" setting
-- ✅ Final verification audit (batch 5 - 3 pages):
-  - adding-layouts.md: removed fabricated "Language Packs" activity
-  - per-key-actions.md: fixed path "Customization" → "Activities"
-  - extra-keys.md: fixed path to "Activities > Extra Keys"
-- ✅ Comprehensive line-by-line audit (batch 6 - 10 fixes from deep verification):
-  - short-swipes.md: fixed path "Settings > Customization" → "Settings > Activities > Per-Key Customization"
-  - short-swipes.md: fixed location "Input Behavior" → "Gesture Tuning" for Enable Short Swipes
-  - clipboard-history.md: fixed default capacity "25 items" → "50 items"
-  - timestamp-keys.md: fixed path "Settings → Layout → Extra Keys" → "Settings → Activities → Extra Keys"
-  - timestamp-keys.md: fixed path "Settings → Per-Key Customization" → "Settings → Activities → Per-Key Customization"
-  - language-packs.md: fixed 3 paths missing "Activities" level for Backup & Restore
-  - adding-layouts.md: removed fabricated "Language Packs activity" reference
-  - backup-restore.md: fixed fabricated "View Collected Data" path → "Privacy & Data section"
-  - themes.md: fixed path "Settings > Backup & Restore" → "Settings > Activities > Backup & Restore"
-- ✅ All 69 wiki pages audited, all settings paths verified against SettingsActivity.kt
-
-## Completed (2026-01-26)
-- ✅ Added "Calibrate Per-Key Gestures" as third setup box on launcher screen
-- ✅ Updated calibration activity text: "trigger up to 8 subkey actions per key based on direction"
-- ✅ Created FAQ document (docs/wiki/FAQ.md) covering common questions
-- ✅ Added Help & FAQ section to Settings (bottom, collapsible with expandable FAQ items)
-- ✅ Added "Open Full Wiki" button linking to https://tribixbite.github.io/CleverKeys/wiki
-- ✅ Made FAQ searchable via Settings search
-- ✅ Fixed 240px overflow in calibration slider (50dp → 60dp)
-- ✅ Added shared PerKeyCustomizationButton composable (DRY between Settings/Calibration)
-- ✅ Corrected FAQ content with verified code behavior:
-  - Q subkey: NORTHEAST not north
-  - Spacebar cursor: proportional to distance
-  - TrackPoint: long-press nav keys, not spacebar
-  - Emoji: switch_emoji event, layout-dependent
-  - Removed non-existent long-press popup references
-- ✅ Wiki audit: identified extensive hallucinations in multiple pages (accessibility, themes, backup-restore, layouts)
-- ✅ Further FAQ corrections:
-  - TrackPoint: only nav key (between spacebar and enter), not generic "nav keys"
-  - Language switch: primary/secondary toggle, not switch_forward/switch_backward
-  - Emoji: SW on Fn key, not Ctrl
-  - Added clipboard FAQ (Fn swipe, History/Pinned/Todos tabs)
-- ✅ Calibration step persistence: shows checked forever after first click
-- ✅ Wiki hallucination fixes (batch 1 - 5 pages):
-  - FAQ.md synced with SettingsActivity (DRY)
-  - installation.md: Android 5.0 not 8.0
-  - accessibility.md: rewrote with actual features (haptics/sound only)
-  - backup-restore.md: removed fabricated auto-backup, QR, cloud features
-  - themes.md: corrected to 35+ themes
-- ✅ Wiki hallucination fixes (batch 2 - 7 pages):
-  - appearance.md: removed fabricated presets, animation, pop-up settings
-  - input-behavior.md: removed fabricated auto-cap modes, delete behavior
-  - cursor-navigation.md: removed fabricated Home/End on 'A' key
-  - first-time-setup.md: fixed Haptics→Accessibility, beam max 10→20
-  - swipe-typing.md: removed Neural Profile, Prediction Count
-  - custom-layouts.md: removed fabricated visual editor (it's text-based XML)
-  - adding-layouts.md: removed fabricated "Programmer" layout
-- ✅ Wiki hallucination fixes (batch 3 - 6 pages):
-  - haptics.md: section name Haptics→Accessibility
-  - neural-settings.md: removed Show Suggestions, Neural Profiles
-  - trackpoint-mode.md: fixed trigger to nav key (not arrow keys)
-  - emoji.md: removed fabricated long-press Enter/comma access
-  - clipboard-history.md: fixed NW→SW, removed long-press features
-  - short-swipes.md: fixed numbers direction N→NE
-
-## Pre-Release Audit (v1.3.0-rc — feature/gif-panel-clean)
-
-### Feature Changelog Since v1.2.9
-
-**New Features:**
-1. **GIF Panel (Offline)** — Full offline GIF system with no INTERNET permission
-   - File-picker import of ZIP packs (SAF/ACTION_OPEN_DOCUMENT)
-   - V4→V5 schema: FTS4 search, pack management, gif_pack_membership table
-   - Category browsing (17 emotion categories + Recently Used + All)
-   - GIF search via keyboard, compound word fallback (eyeroll → eye* roll*)
-   - Tap inserts Giphy URL, long-press shows copy/share PopupWindow
-   - Pagination (100 items/page) matching clipboard pattern
-   - Settings UI: enable toggle, grid columns, import/remove/list packs
-   - Share intent filter for ZIP files
-   - 7 new source files: Gif, GifCategory, GifDatabase, GifAssetManager, GifPackManager, GifGridView, GifGroupButtonsBar
-2. **Intent Action Type for Short Swipes** — Launch Android intents from swipe gestures
-   - IntentDefinition data class with 12 presets (browser, share, termux, maps, etc.)
-   - IntentEditorDialog with preset chips + full custom editing
-   - Termux: background + visible tab presets with SESSION_ACTION
-   - Toast feedback on all dispatch failures
-   - KeyValueParser `intent:'json'` syntax for XML round-trip
-3. **Discord GIF Pack Pipeline** — Build packs from real Discord usage data
-   - build_discord_pack.py: metadata→convert→thumbnail→pack.db→ZIP
-   - backfill_metadata.py: Tenor URL resolution + media_url slug parsing
-   - Category-based pack builder (build_all_packs.py) with 7 groups
-   - Byte-based splitting (~100 MB per pack for GitHub downloads)
-
-**Bug Fixes:**
-- Fix: Gif.matchesQuery() case-insensitive (was only lowering query, not searchText)
-- Fix: PopupWindow isFocusable=false (prevents content pane disappearing on long-press)
-- Fix: GIF search routing through KeyEventReceiverBridge
-- Fix: FTS5→FTS4 migration (FTS5 not available on all Android builds)
-- Fix: Termux intent SESSION_ACTION + background/visible presets
-- Fix: Intent dispatch toast feedback on all failure paths
-
-**Test Coverage:**
-- 857 pure JVM tests (was ~781 at v1.2.9)
-- 75 new GIF tests (GifTest: 43, GifCategoryTest: 32)
-- ShortSwipeIntentTest updated for Termux preset changes
-- All tests pass on ARM64 via `./gradlew runPureTests`
-- All instrumented tests pass on emulator.wtf Pixel7 API 34
-  - Run: `8ab94295-e067-4b42-919b-ccb51e1d6ec4`
-  - https://emulator.wtf/o/64da92b3-67fb-427a-b56d-11e62fff8751/r/8ab94295-e067-4b42-919b-ccb51e1d6ec4
-
-**Infrastructure:**
-- BeamSearchEngine testability refactor (ONNX-free, DecoderSessionInterface)
-- Pipeline integration tests with fake decoder
-- calculateMatchQuality length mismatch fix
-
-### Regression Risk Matrix (Manual Testing)
-
-| Area | Risk | What to Test | Why |
-|------|------|-------------|-----|
-| **GIF panel open/close** | HIGH | Enable GIFs → tap GIF key → panel opens → tap again → closes | New panel may interfere with emoji/clipboard panel state |
-| **GIF import** | HIGH | Settings → Import Pack → select ZIP → verify count | Core new feature, ATTACH DATABASE could fail on edge cases |
-| **GIF search** | HIGH | Open GIF panel → type search → results update | New search routing through KeyEventReceiverBridge |
-| **GIF long-press** | MED | Long-press GIF → popup menu → Copy/Share | PopupWindow focus steal fixed but needs device testing |
-| **GIF pagination** | MED | Scroll to bottom → "Next" button → page 2 loads | Offset-based queries, boundary conditions |
-| **GIF pack remove** | MED | Settings → remove pack → verify GIFs gone | DELETE + VACUUM + file cleanup chain |
-| **Keyboard typing** | HIGH | Normal typing, swipe typing, autocorrect | Any regression in core typing is critical |
-| **Short swipe intents** | MED | Configure Termux intent → swipe → command runs | New executor paths with toast feedback |
-| **Emoji/clipboard panels** | MED | Open emoji → close → open clipboard → close | GIF panel shares ViewFlipper with these |
-| **Content pane switching** | HIGH | GIF → emoji → clipboard → close → type → reopen | Panel state machine with 3 panels + keyboard |
-| **Settings search** | LOW | Search "GIF" → settings appear | New searchable entries added |
-| **Profile export/import** | LOW | Export profile → import on fresh install | Intent mappings in export format |
-| **FTS4 search quality** | MED | Search "laughing" → relevant results | FTS4 compound word tokenization |
-| **Pack ZIP validation** | LOW | Import corrupt/invalid ZIP → graceful error | Error handling in GifPackManager |
-| **Memory under load** | MED | Import large pack (5000+ GIFs) → browse → type | Coil image loading + RecyclerView recycling |
-
-### Test Commands
-```bash
-# Build and install release APK
-cd ../cleverkeys-gif-module && ./build-on-termux.sh
-
-# Run all pure JVM tests (857 tests)
-./gradlew runPureTests
-
-# Run single test class
-./gradlew runPureTests -PtestClass=GifTest
-```
-
----
-
-## In Progress
-- 🔄 Subkey System Unification (Option D) - awaiting user answers to clarifying questions
-  - See: `memory/subkey-unification-research.md`
-- 🔄 **GIF Panel (Offline)** — merged to main, pending device testing
-  - Spec: `docs/specs/gif-panel-spec.md`
-  - Release: https://github.com/tribixbite/CleverKeys/releases/tag/CleverKeys-GIF (prerelease)
-  - Architecture: No INTERNET permission. ZIP pack import via file picker (SAF).
-  - Schema: V5 with FTS4, gif_pack_membership table
-  - All 9 implementation steps complete + bug fixes applied
-  - Discord community pack: 6 ZIPs (575 MB, 5,232 GIFs) on GitHub pre-release
-  - Remaining:
-    - [ ] Test import of discord-community packs on device
-    - [ ] Build release APK and install on device
-    - [ ] Manual regression testing (see Regression Risk Matrix above)
-    - [ ] Verify: search "eyeroll", long-press popup, pagination controls
-    - [ ] Rebuild Giphy packs with updated pipeline (compound word indexing)
-    - [ ] Publish packs to GitHub Releases
-    - [ ] Legal review of GIF content redistribution
-
-## Completed (2026-01-25)
-- ✅ Subkey system investigation: XML subkeys, ShortSwipeCustomizationActivity, ExtraKeys
-- ✅ Created research doc with Options A-D analysis
-- ✅ Documented 5 clarifying questions for Option D implementation
-
-## Completed (2026-01-24)
-- ✅ French contraction frequency ordering (qu'est can now appear before quest if higher frequency)
-- ✅ Full AndroidX migration (ExtraKeysPreference, ListGroupPreference)
-- ✅ Added ONNX JVM runtime for unit tests (onnxruntime:1.20.0)
-
-## Completed (2026-01-23)
-- ✅ Fixed French contractions showing both forms (quest + qu'est)
-- ✅ Fixed CI test failures (ComposeKeyTest, OnnxPredictionTest)
-- ✅ Partial AndroidX migration (PreferenceManager classes)
-- ✅ Fixed 3 broken wiki links
-
-## Completed (2026-01-20)
-- ✅ Swedish language pack (sv_enhanced.bin, sv.bin, sv_unigrams.txt)
-- ✅ Emoticons category in emoji picker (#76) - 119 text emoticons
-- ✅ Tests for resolved issues (#41 emoji search, #71 clipboard, #72 I-words)
-- ✅ Tests for swipe sensitivity presets (Low/Medium/High/Custom)
-- ✅ Emoticons display fix (length-based text scaling for kaomoji)
-- ✅ Emoji/clipboard toggle behavior (tap to open/close)
-- ✅ Gap fix: ViewFlipper swaps suggestion bar/content pane with dynamic height
-- ✅ App-switch reset: Content pane state resets when keyboard hides
-
-## Code TODOs
-
-### SettingsActivity.kt:3434
-**Error Reports toggle has no backend**
-- Toggle is hidden in UI
-- Need async file logging implementation
-- Low priority
-
----
-
-## Investigations
-
-### English Words in French-Only Mode
-- **Issue**: English words appear when Primary=French, Secondary=None
-- **Diagnostic**: Logging added in commit 83ea45f7
-- **Debug**: `adb logcat | grep "getVocabularyTrie\|loadPrimaryDictionary"`
-- **Files**: `OptimizedVocabulary.kt`, `SwipePredictorOrchestrator.kt`
-
-### Long Word Prediction
-- **Fix applied**: Length normalization in beam search (22fc3279)
-- **Verify**: Swipe "dangerously" in SwipeDebugActivity
-- **Check**: Confidence values are length-normalized
-
----
-
-## Features
-
-### Settings UI Polish
-- [ ] Standardize units across distance settings (px vs dp vs %)
-- [x] Move Vibration settings to Accessibility section (v1.2.8)
-- [ ] Move Smart Punctuation to Auto-Correction section
-
-### Web Demo P2
-- [ ] Lazy loading for 12.5MB models
-- [ ] PWA/Service Worker for offline support
-
-### Clipboard Performance (from post-v1.3.0 review)
-- [ ] RecyclerView Migration: `ClipboardHistoryView` extends `NonScrollListView` — migrate to RecyclerView for scroll perf with many entries (ViewHolder, LayoutManager, drag/swipe/long-press callbacks)
-- [ ] Explicit State Machine: Replace supplementary booleans in `KeyboardReceiver` + `ClipboardManager` (`isContentPaneShowing`, `gifSearchActive`, `searchMode`, `tagMode`, `isEditing()`) with single `ModalState` enum to prevent impossible state combinations
-
-### Legacy Code Cleanup
-- [x] Migrate deprecated `android.preference.*` to `androidx.preference.*` (v1.2.10)
-
-### Documentation
-- [ ] Consolidate duplicate specs (top-level → wiki/specs)
-- [ ] See `docs/DOCS_AUDIT.md` for full analysis
-
----
-
-## Reference
-
-### Build
-```bash
-./build-on-termux.sh          # Full build + install
-./gradlew compileDebugKotlin  # Compilation check
-```
-
-### Test
-```bash
-# Instrumented (emulator.wtf) — 1128 tests, 0 failures
-ew-cli --app build/outputs/apk/debug/CleverKeys-v1.3.0-x86_64.apk \
-       --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk \
-       --device model=Pixel7,version=34 --use-orchestrator --timeout 15m \
-       --outputs-dir ~/ew-output
-
-# Local JVM (Gradle — preferred)
-./gradlew runPureTests                           # 1046 pure JVM tests
-./gradlew runMockTests                           # 176 MockK tests (needs android.jar)
-./gradlew runAllTests                            # all ~1222 tests
-./gradlew runPureTests -PtestClass=ClassName     # single class (pure)
-./gradlew runMockTests -PtestClass=ClassName     # single class (mock)
-```
-
-### Key Files
-| Purpose | File |
-|---------|------|
-| Settings | `Config.kt` |
-| Settings UI | `SettingsActivity.kt` |
-| Swipe prediction | `SwipePredictorOrchestrator.kt` |
-| Word prediction | `WordPredictor.kt` |
-| Gesture handling | `Pointers.kt` |
-
----
-
-*Archive: `memory/archive/todo/`*
-*Docs: `docs/TABLE_OF_CONTENTS.md`*
+# Current work queue
+
+Updated: 2026-11-17. Push state: read `git status -sb` (a hash written here went stale twice).
+Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
+bump, release, publish and GitHub posts still need explicit authorization. Reference state and
+rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
+[`docs/audit/2026-10-31-v2.0-release-readiness.md`](../docs/audit/2026-10-31-v2.0-release-readiness.md)
+(§5 "Before tagging" and its "Resolved" section).
+Campaign plan: [`docs/plans/2026-08-30-full-backlog-campaign.md`](../docs/plans/2026-08-30-full-backlog-campaign.md).
+Issue tracker: [`docs/audit/gh-issue-resolution.md`](../docs/audit/gh-issue-resolution.md).
+
+The "Open now" section is the only authoritative task list. Everything after it is dated history,
+kept for evidence; its open boxes were reconciled on 2026-10-18 against the 92 commits
+`b9ce12e6..47be5f23` and their messages, the test files, `docs/eval/`, `~/ew-output/` and the
+device-evidence dirs `build/oct7-*/` … `build/oct17c-*/` (screenshots and logcat, not in git).
+A history item that is still open says "→ Open now N" instead of carrying its own box, so
+duplicates are counted once.
+
+Split 2026-11-14 (nothing deleted): each Open-now item below keeps its owner, current status
+and a link to its full dated text in
+[`docs/history/todo-open-now-items-2026-11-14.md`](../docs/history/todo-open-now-items-2026-11-14.md) (item 34's round
+logs: [`docs/history/todo-item-34-scene-rounds.md`](../docs/history/todo-item-34-scene-rounds.md)). The dated sections
+that followed Open now (2026-09-27 → 10-17) are in
+[`docs/history/todo-archive-2026-09-to-10.md`](../docs/history/todo-archive-2026-09-to-10.md).
+
+## Open now (2026-10-18)
+
+**Status 2026-10-31.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). In 2.0 now:
+CTC default + geometric fallback, channel autocorrect ranking, familiar looks, layout themes and
+per-layout key geometry, clipboard reorder and paged editor, Unfinished Words, subkey sources and
+modified layout copies, Persian pack + half-space key, on-device voice input with pause-based
+endpointing (item 30), and the in-app Open-source licenses screen. The agent-side release
+documents are done (audit "Resolved": release record, GitHub body, wiki, NOTICE, CHANGELOG
+header, README counts, local F-Droid recipe synced from upstream). The tag waits on the
+MAINTAINER only: the soak sign-off (items 8, 9 and 30's real-voice/TalkBack/RustDesk checks;
+audit M1), the string-review decision (item 10, now including the licenses-screen strings; M2),
+then the tag sequence (M4) with the full suites and an instrumented run at the tag commit (A2).
+2.1 (not started): toolbar row above the keys and card-grid clipboard
+(`docs/plans/2026-10-05-recommended-features-and-gaps.md` §4.4, §4.5), the pack library (§3.2,
+item 33: choose the dictionary / voice pack per language), item 20's unowned roadmap,
+the RTX items 17–19, and CHANGELOG `[Unreleased]`.
+
+**Status 2026-11-17 (agent).** A2 DONE: pure 3,890 / mock 1,842 / instrumented 1,653 (API 34–37,
+after two stale tests were fixed) green on the current code (`a20209c8`). Before the tag: only the
+maintainer's M1 soak, M2 strings and M4 tag sequence. Known issues and the full list: release-readiness audit "Status
+2026-11-17". Review §4 device checks are all done.
+
+**Status 2026-11-21 (agent).** A2 re-run on the code since: the first try (`e505d449`) found the
+French swipe offering `francais` (item 37, fixed `a0f3958d`); at `c8f8eb6d` pure 3,950 / mock 1,862 /
+instrumented 1,665 (API 34–37, 0 failed, 2 expected skips) green, CI green. Release `a82f9da2`
+installed on the S25U and the Pixel. Audit "Status 2026-11-21".
+
+**Status 2026-11-22 (agent).** Delete word in a link removes one `key=value` pair (item 38,
+`a3245ff2`, device PASS on the Pixel); Swedish accent misspellings out (item 37, `931f5669`, sv.cklm
+gate all pass). Follow-ups the same day: any `&key=value` text behind a default-on setting
+(`b5de2e22`), word delete at Backspace NW on every layout as an icon (`45ef127a`, item 39), toggled
+modifiers readable on every theme (`34fefdd9`, item 40), 123+ on Ctrl's swipe-up edge in place of
+"ABC" (item 41); pure 3,978 / mock 1,876 green, CI green,
+device checks PASS on the Pixel; the 19 rendering/look/theme/subkey/layout-export/settings/a11y
+instrumented classes 185/185 on API 34 and 37 (`~/ew-output/toggles-layouts-2026-11-22/`).
+Release 5007948e installed on the S25U and the Pixel. Instrumented: the 9 affected classes (deletion, short swipes, pipeline, key events,
+auto-space, subkeys, clipboard editor, multi-language CTC, language detection) 253/253 on API 34
+and 37 (`~/ew-output/url-sv-2026-11-22/`). Release 17e8b8d4 (item 41) installed on the S25U and
+the Pixel, device PASS. **A2 DONE at 17e8b8d4**: full instrumented run, 1,665 tests on each of
+API 34–37, 0 failed, 2 expected skips (`Issue181NoFontProviderTest`, `VoiceEngineDeviceBenchmark`;
+app sha256 `fb756657399b4a1c…`, test `40a1b3577e389dd6…`, `~/ew-output/full-2026-11-22/`); pure
+3,978 / mock 1,876; CI green. Release notes: the GitHub body draft
+(`docs/plans/v2.0.0-github-release-body.md`) carries the features merged 11-01 … 11-22 and these
+counts; the fastlane note (`RELEASE_NOTES.md` = the three ABI files, 500 bytes / 486 chars) now
+names the new look, animated themes and True Black, the familiar looks, next-word, autocorrect,
+clipboard Clean/Merge and the rotation fix, in place of the learning/private-copy/backup/TalkBack/
+popover and minimize/terminal/macro lines (maintainer request 2026-11-22);
+`ReleaseMetadataDriftTest` and `ReleaseRecordDriftTest` green. Before the tag: only M1, M2, M4.
+
+**Status 2026-11-23 (agent).** Item 42 and the rotation report done (item 42 below): auto-capitalisation's
+Shift comes back after the number pane or a layout switch, and a latched or locked Shift, caps lock,
+Ctrl, Alt or Fn survives a rotation; pure 3,986 / mock 1,896; **A2 at the working tree over
+`43abdd2f`** (this fix plus the translation agent's commits): 1,668 on each of API 34–37, 0 failed, 2
+expected skips (app sha256 `82aaa8c6f429eab8…`, test `fe79375ec3fe1938…`, `~/ew-output/full-2026-11-23/`);
+device PASS on the Pixel, release d3e46f3b… installed there. The fastlane note was rewritten for
+users (maintainer 2026-11-22: "nobody knows what ctc means"): "New Swipe Engine", 89.3% first-guess
+accuracy in English (was 74.6%), 13 swipe languages on any layout (en/fr/de/es tested, rest beta, six
+via language packs), familiar looks instead of brand names, and private copy, encrypted backup,
+TalkBack actions, subkey popover, minimize and macros back in; 499 bytes / 485 chars;
+`ReleaseMetadataDriftTest` pins the same evidence tiers in that wording (count from the runtime
+table, no percentage but the benchmark's two). Before the tag: only M1, M2, M4.
+
+**Status 2026-11-23, later (agent).** Maintainer: "fix the theme/settings change modifier reset and
+the shift long-press lock and review the output of the 2 other agents who committed translations".
+Done (`31bab055`, `8325b953`, CI green): a configuration refresh (every preference written while
+typing) and a theme rebuild keep latched/locked Shift, caps lock, Ctrl, Alt, Fn; the carry arms for
+every configuration change (dark mode, font size), not only rotation; a long press on an already
+latched Shift (auto-capitalisation's at a sentence start) or Ctrl locks it. Tests seen failing first:
+9 mock, 4 instrumented on API 34 (`~/ew-output/mods-red-2026-11-23/`). After: pure 3,986 / mock
+1,909; full instrumented run at `8325b953`'s app (`~/ew-output/full-2026-11-23b/`, app sha256
+`6f18840f2f7bc26d…`): 1,672 on each of API 34–37, 0 failed on 34–36; on 37 the new long-press case
+failed once because its injected touch arrived while the keyboard was still sliding in (no Pointers
+event at all), so the test now waits 700 ms and checks a finger is on the keyboard before the hold;
+the class then passed on API 34–37 and on 37 twice (`~/ew-output/mods-class-2026-11-23c/`). Device:
+Pixel, release `03516da7…` — one long press at a sentence start typed "AA"; caps lock + Ctrl kept
+across a dark-mode switch that recreated Settings search ("put back 2 held modifier(s)"). Translations:
+an independent read of all 490 agent-changed cells; 5 meaning fixes applied (in ×2, ro, de, es),
+the rest left to a native speaker (`docs/audit/2026-11-23-translation-review-of-agent-edits.md`).
+Not changed: a long press on a Shift that is already LOCKED still unlocks it on release; with Ctrl
+and caps lock both on the letter keys still read lowercase. Before the tag: only M1, M2, M4.
+
+**Status 2026-11-23, afternoon (agent).** Maintainer: "fix the lowercase labels with ctrl + caps lock-
+and what happened to ctrl lock", the RustDesk report ("after using shift or control once it seems to
+bleed for all future input into the remote machine"), the paste report ("OS/system/unmodified
+clippings when i use the short swipe 'paste' … instead of the topmost clipping from ck clipboard") and
+"make it so holding ctrl and shift activate the subkey popup instead". Done (`b8cefeb7`, `a6f6172e`):
+capitals with Ctrl/Alt/Meta + caps lock (label only; key code unchanged); a double tap locks Ctrl,
+Alt, Fn, Meta like Shift (Ctrl double-tap lock had never existed: only Shift carried the flag, as
+upstream; setting text in 21 locales); a modifier's UP key event carries the meta state after release
+(Flutter apps such as RustDesk held Right-Ctrl/Shift otherwise; NOT verified in a RustDesk session —
+it would type into the maintainer's PC); editing the History row that is Android's clip puts the
+edit on Android's clipboard (never private rows or another app's clip); holding Shift or Ctrl opens
+their subkey popover when the popover and double-tap lock are on; a quick double tap at a sentence
+start (within 400 ms of releasing autocap's Shift) is caps lock. Seen failing first: 7 + 3 + 4 mock
+tests and `EditedClipPasteInstrumentedTest` on API 34 (pasted "ck paste original …"). After: pure
+3,991 / mock 1,935; A2 at `a6f6172e`'s app (`~/ew-output/full-2026-11-23c/`, app sha256
+`64de7d259a714a6f…`): 1,676 on each of API 34–37, 0 failed, 2 expected skips. Pixel, release
+`62fd71af…`: capital labels with Ctrl + caps lock, Ctrl double-tap lock, Shift popover on hold (the
+Pixel's own popover setting is OFF after the upgrade, so the hold locks there; turned on for the test
+and back off), quick double tap at a sentence start = caps lock. Not device-checked: the paste after
+an edit (it would change the phone's clipboard; emulator test on 4 APIs) and RustDesk. Open: Alt, Fn,
+Meta keep the locking hold (only Shift and Ctrl were asked for). Before the tag: only M1, M2, M4.
+
+**Status 2026-11-23, evening (agent).** Maintainer, on the batch proposed after "are these changes user
+friendly … shouldnt Fn key follow suit?": "do all but for d", and "dont overwrite the trackpoint style
+nav for holding the nav key (between space and return)". Done: (a) Fn, Alt and Meta hold like Shift and
+Ctrl (popover when they have subkeys; one with nothing to show still locks; keys with arrow subkeys keep
+TrackPoint); (b) a double tap locks only when the second press starts within 400 ms of the first release
+(`Pointers.DOUBLE_TAP_LOCK_MS`), a slower tap turns the modifier off; TalkBack and accessibility clicks
+(pointer id −2: Switch Access, Voice Access) lock on any second activation; (c) a modifier held while
+another finger types applies to those keys and ends with its finger (`joinHeldModifiersToChord`; the
+first key used to get nothing); (e) both settings' descriptions say how they change the hold (22 files,
+machine translated). Not done: (d) paste falling back to the newest CleverKeys clipping when Android has
+cleared its clipboard (maintainer: not wanted). Default layout has no Alt/Meta key: `loc` subkeys of Fn
+and Ctrl. Seen failing first: 11 mock tests; the accessibility/TalkBack exemptions by a mutant (2 failed).
+After: pure 3,991 / mock 1,953; CI green on `357ebd37`. A2 at its app (`~/ew-output/full-2026-11-23d/`):
+1,680 on each of API 34–37, 1,677 passed + 2 expected skips; the one failure on each was the new chord
+case's helper (`runOnMainSync` on the main thread), fixed and re-run as a class: 14/14 on 34–37 (35 after
+one IME-startup timeout), red on `a6f6172e`'s app first (`~/ew-output/mods-class-2026-11-23d/`). Pixel,
+release `d771e4fc…`: slow second Ctrl tap = off, quick = locked; Fn hold = lock with the popover off,
+Fn's popover with it on; nav-key hold = TrackPoint; and the maintainer's paste repro passes on the phone
+(edited row `cktest516xy` pasted as edited); test row deleted, the previous clip copied back, setting
+restored. Not on a device: the chord (no multi-touch over adb; emulator test), TalkBack/Switch Access,
+RustDesk. Before the tag: only M1, M2, M4.
+
+**Status 2026-11-23, night (agent).** Maintainer: "upgrading users should get the popup keys by default
+unless we had a good reason for not", and "button up outstanding". The v5 seed turned the popover OFF
+for every upgrade (owner, 2026-09-30) to keep a held letter repeating; 1.5 shipped Backspace-only repeat
+ON, so on its defaults a held letter did nothing. Now only an upgrade whose letters repeat is seeded OFF;
+installs already past config v5 (2.0 dev builds and their GitHub pre-releases) keep what they have, as
+an OFF there may be the user's own (no marker was written). Also fixed: hold Shift, tap Ctrl, lift Shift
+dropped the one-shot Ctrl. Seen failing first: 3 mock tests. The maintainer's S25U settings as of its
+newest export (2026-10-24, `Download/cleverkeys-config (17).json`): 30 values differ from the defaults
+(popover ON, double-tap lock ON, both stored at their defaults), 41 stored keys are no longer read. Committed `7ac2a3de`
+(CI green); pure 3,991 / mock 1,959; `ModifierStateAcrossResetsInstrumentedTest` 14/14 on API 34–37 at its
+app (`~/ew-output/mods-class-2026-11-23e/`). The modifier checks that need hands, TalkBack or a RustDesk
+session are in the manual checklist ("Modifiers"). Before the tag: only M1, M2, M4.
+
+**Status 2026-11-24, later (agent).** Maintainer: "i just cleaned a clipping and then tried to paste via
+subkey function and nothing happened"; restore his historical config, clipboard and dictionary backups
+into various CleverKeys versions on the Pixel, a Saga and the Note10+; encrypted text and media backup
+and restore on those phones (password "meowmeow"); manual tests not yet run, such as the `am` backup
+commands; "i cant reach 1.26 (default noise?) with the slider". Results:
+- **Fixed (`docs/RELEASE_RECORD.md` "Additions 2026-11-24 (1)"):**
+  - paste after Clean: Android 13+ empties its clipboard an hour after the last copy (device_config
+    `clipboard/auto_clear_enabled`, on on the S25U and the Pixel), so Clean had nothing to replace. One
+    cleaned or edited clipping now fills an EMPTY clipboard, and the pane says it is ready to paste.
+    Verified on the Pixel (release r3 `b50588ae…`): after the auto-clear, Clean on one row → "Cleaned 1
+    clipping. It is on the clipboard, ready to paste." → the `v` paste swipe pasted the cleaned text;
+  - the noise slider gets its 1.26 default as an extra stop (`SettingsSlider` `defaultValue`); the scan of
+    every settings slider found no other default off its stops;
+  - a dictionary restored right after the settings kept 5,000 of 7,165 learned words on a phone where
+    CleverKeys was not the running keyboard (the vocabulary read its cap from a stale in-memory Config);
+  - the size limit (Limit Type → By Size) deleted the NEWEST clippings: on the Pixel (5 MB limit) a
+    restore of older backups made the history 15 MB and 159 of its newest rows went.
+- **Restores, all on 2.0 unless named:**
+  - settings: 8 files from Nov 2025 (17 prefs) to Nov 2026 (233) via `am`, each re-exported and compared:
+    every value applied except 1.2.9/1.3.0's `short_gesture_max_distance` 250 (above the 50–200 range
+    1.2.9 itself enforced, so skipped as out of range) and 1.4/1.5's float `finger_occlusion_offset` 12.5
+    (13 via the ARC-093 coercion);
+  - dictionaries: 6 files (1.2.9 → 2.0): every custom and disabled word present after each;
+  - clipboard: 4 generations (export_version 2, 3, 4, 5): every row present (to-do status and pinned
+    tags follow the newer copy when a row already existed — merge semantics);
+  - media: the Nov 23 clipboard ZIP (20 images/GIFs) restored with all 20 files; thumbnails show (Saga).
+- **Version chain (Note10+, GitHub releases installed over each other):** 1.2.9 restored the Feb backups
+  (146 settings, 128 words, 312 clipboard rows); 1.3.0, 1.4.0 and 1.5.0 kept all of it; 1.5.0 then took
+  the July 1.5-era settings and dictionary but imported 0 rows from the July clipboard JSON
+  (export_version 5; 1.5.0 rolled back on an exception it logs as "null"). 1.5.0 → 2.0 kept everything
+  (only `finger_occlusion_offset` 12.5 → 0) and turned Subkey popover on hold ON. Saga: 1.5.0 restored the
+  June and August full backups (3,860 + 1,240 rows, 13 media); 2.0 over it kept every row and word.
+- **Encryption:** with no password the `am` commands refuse (both phones); with "meowmeow" every export is
+  `CKENC1` and decrypts with `scripts/ckenc-decrypt.py`; plaintext (file or `json_base64`), a wrong
+  password and a 1-bit tamper are refused; two exports 29 ms apart → the second throttled; a missing
+  payload opens Settings. Encrypted clipboard ZIP and full backup exported on the Pixel (7,193 rows, 20
+  media, byte-identical media); in-app import of a ZIP encrypted with another password asks for it,
+  refuses a wrong one and imports with the right one; the Pixel's encrypted full backup restored on the
+  Note10+ and the Saga (password prompt, settings, words, learned data, clipboard, 20 media).
+- **Verification, `9ad7136a`:** 4,007 pure and 1,962 mock pass; A2 1,684 instrumented on each of API
+  34–37 (`~/ew-output/restore-2026-11-24/`), 0 failed, 2 expected skips; the 3 new instrumented cases
+  (Clean fills an empty clipboard, the vocabulary keeps the stored cap, the size limit keeps the newest)
+  pass. Not seen failing first on the old code (written with the fixes); release r4 `f387c20a…` built,
+  not on a phone (adb went away first).
+- **Found (fixed later the same day, see the next bullet):** an unreadable `am` import file reported
+  as plaintext; "Export unencrypted…" missing after setting a password. Traced: 1.5.0 → 2.0 reading 0
+  for `finger_occlusion_offset` is correct (1.5.0 never STORED 12.5, it was its default; 1.x exports
+  wrote effective values, so only a restore of such a backup set 13).
+- **Open findings fixed while adb was away (maintainer: "fix the open findings while adb is down";
+  `docs/RELEASE_RECORD.md` "Additions 2026-11-24 (2)"):** a 1.x settings file's custom/disabled words
+  (and swipe priorities) are restored with it; its `finger_occlusion_offset` 12.5 (the old neural
+  default) restores as today's 0 (other fractional values still round, ARC-093); the Medium preset is
+  the defaults (72/15/7; High's key distance 25 → 15); a clipboard restore counts only the media it
+  added, shows the export date on its own line (not as "Source version") and clipboard exports write
+  `app_version`; "Export unencrypted…" and its armed notice follow the password (Compose state); the
+  import prompt clears "Wrong backup password" on edit; an unreadable `am` import says so; the three
+  clipboard limits stay Int after a restore or Reset All. Pure 4,026 and mock 1,969 pass (the pure and
+  mock red runs failed first for the expected reasons; tests of new functions were compile-red);
+  release r5 `75496e3d…` built (scratchpad `rel/ck-r5-arm64.apk`). The instrumented runs waited for
+  Wi-Fi (the host was on Verizon mobile data; one run uploads ~230 MB). Done that evening:
+  `BackupPasswordUiStateTest` (3) and `ClipboardFeatureTest2#export_namesTheAppVersion` pass on API
+  34 at `bf1d246a` (`~/ew-output/fix-2026-11-24/`) and all 4 FAIL on a worktree build with the five
+  fixed files at their pre-fix state (`~/ew-output/fix-red-2026-11-24/`: the offer missing after
+  Set, the error kept after an edit, no `app_version`).
+- **Re-checked on the phones with r5 (2026-11-24 evening, adb back):** a 1.2.9 settings file alone
+  restored its 151 custom and 9 disabled words (in-app import, Note10+, CleverKeys installed fresh
+  and NOT the running keyboard; Dictionary Manager shows 145 English custom and 9 disabled);
+  "Export unencrypted…" appeared at once after Set Password and went with Remove (Pixel); the
+  23 Nov clipboard ZIP imported twice reported "Media files restored: 20", then "0" with the merge
+  note (Note10+); a Pixel clipboard export names `app_version` 2.0.0. **Found and fixed
+  (`73ec0b12`, RELEASE_RECORD "Additions 2026-11-24 (3)"):** the result's "Restart the keyboard
+  for changes to take effect" was stale (an `am` import gave the open keyboard a number row and a
+  new height, same pid 20657; theme, words and learned data also reach it live), so the settings
+  and full-backup results drop it; `look_aurora_motion` (the public dev build dev-c091598's name for
+  Animated scenes, renamed the same day without a migration) was imported from 2.0 test-build
+  backups as an added setting nothing reads and is now tombstoned. The Pixel's export also held
+  `config_version`, `layouts_count` and `neural_prediction_enabled`, and the pre-1.0 dev exports
+  (`kb-config-*.json`/`uk-config.json`, app 1.32.x, Oct–Nov 2025) 20 more such keys; those were
+  tombstoned too (`73ec0b12`, `2d16e627`) and withdrawn the same evening: **maintainer: configs from
+  before v1.0.0 (2025-12-12, the first public release) need no import fixes.** Pure 4,029 / mock
+  1,969 pass after the withdrawal; the new tests failed first.
+- **A2 at `73ec0b12`** (`~/ew-output/a2-2026-11-24-r6/`): 1,684 instrumented on API 34, 36 and 37,
+  0 failed, 2 expected skips. API 35: 4 failed on one shard within 52 s, all "keyboard never shown"
+  timeouts (`ModifierStateAcrossResetsInstrumentedTest` ×3, `LayoutThemeSuggestionBarInstrumentedTest`
+  ×1; the IME failed `PHASE_WM_HAS_IME_INSETS_CONTROL_TARGET` on that emulator); both classes re-run
+  on API 35: 16/16 pass (`api35-rerun/`). The tombstone changes after this A2 are pure-only.
+- **Kept as decisions (not changed):**
+  - a clipboard restore keeps the to-do status and tags of a row the phone already has: the dialog
+    says "Imports merge with existing history without overwriting", and restoring an old backup to
+    recover one clipping must not revert every other to-do. Restoring several backups oldest-first
+    leaves the oldest statuses; newest-first gives the newest. Changing it needs a per-row
+    modified time (schema change) or a maintainer decision for "backup wins";
+  - a Replace with an empty short-swipe section leaves the mappings (G-2: clearing is Reset all,
+    never an import side effect);
+  - ~~"Restart the keyboard for changes to take effect" after a settings restore~~: checked on the
+    Pixel that evening, stale, removed (see the re-check bullet above). CTC threads still applies
+    only when the encoder session is next built; its own description says so.
+- **Device state, cleaned up 2026-11-24 17:00–17:12 (all three checked IN in `/sdcard/agent-sharing.md`):**
+  - **Pixel:** release r5 installed and stays; backup password REMOVED; its own clipboard baseline
+    re-imported (the 159 rows the old size-limit bug deleted are back: every baseline history,
+    pinned and to-do row present, 5,614 history rows). The r2 bug had also removed 1,624 rows
+    after the 10:53 ZIP export, including the S25U's 20 media; that ZIP was NOT re-imported, because
+    its 6.7 MB of media would make this phone's own 5 MB size limit keep only the newest 754 rows at
+    the next copy (3,112 of its own baseline rows gone; simulated from the exports). The maintainer's
+    merged historical words and clippings stay (merges cannot be undone). Its own 193 settings
+    restored; `config_version`, `layouts_count` and `neural_prediction_enabled` from a pre-1.0 file
+    stay stored there (nothing reads them; no tombstone, so a Reset All keeps them too). Short swipes: Reset all (8 historical mappings removed). Test files deleted, Chrome
+    `data:` tab closed (7 → 6 tabs), home in front.
+  - **Saga `.1.130`:** r5 installed over r3; password REMOVED; `Download/CleverKeys/ck-own-*` and the
+    empty folder this campaign made deleted; CleverKeys default, rotation 0/0, Settings in front as
+    at checkout.
+  - **Note10+:** CleverKeys uninstalled again after the re-checks, test files deleted; Samsung
+    Keyboard, auto-rotate 1, night mode as found. Its touchscreen still reports a constant contact,
+    now at display ~(365,841) (it was ~(655,481) this morning): something on the glass or a fault —
+    tell the maintainer.
+
+**Status 2026-11-24, night (agent).** Maintainer: "anything else you can think of to test? all 2.0.0
+outstanding buttoned up? check if the note 10 is still registering a touch", make the phone pad
+"have an ABC key instead of * (with * as a subkey for it…)", and "shouldnt the esc and tab and ABC
+key show popup subkeys on long press too?". Done (`docs/RELEASE_RECORD.md` "Additions 2026-11-24 (4)"):
+- **Phone pad** (`pin.xml`, what phone/number/date fields open): the bottom-left key is ABC, `*` at its
+  NW corner where ABC was, 123+ at SW (`PinLayoutKeysTest`).
+- **Command keys hold for their subkeys** when the popover is on: Esc, Tab, ABC, 123+, emoji and the
+  other Event/editing keys and the key events nobody holds to repeat (`Pointers.isPopoverCommandKey`).
+  One with nothing to show keeps its old hold; Enter and the action key keep theirs (a slow press
+  still sends), the arrows, jumps, deletes and volume/brightness/zoom/seek keys keep their repeat.
+- **Found on the Saga while checking those, fixed:** the phone pad's send key read "Action" in every
+  field (`modify_pinentry` only mapped digits; the key now goes through the number pane's modifier and
+  is written `enter` + `action`); a bottom-row key's popover grid was drawn behind the navigation bar
+  (clamped to the whole view; now it ends at the bottom inset; the same clamp applied to Ctrl and Fn).
+- **The open swipe item:** a SWIPE without word candidacy types its starting key instead of nothing
+  (the five FUTO traces: `he`, `was`, `on`, `in`, `a`; decoding the path instead is a TODO: CTC put
+  `he` first and `was`/`on`/`in` in its top 3, but the recognizer hands over only two-key paths).
+- Tests seen failing first: 5 + 4 mock (popover, action key, nav bar), 1 pure (phone pad), 1 mock
+  (swipe); guards for Enter, the action key, arrows, volume, nothing-to-show and digit order passed
+  before and after. Suites: pure 4,032 / mock 1,986. **A2** at the working tree over `f42722ae` (app
+  sha256 `cc1fdcecf58267e9…`, test `0855b7402b27082b…`, `~/ew-output/a2-2026-11-24-r7/`): 1,684 on each
+  of API 34–37, 0 failed, 2 expected skips.
+- **Device, Saga `.1.130`, release r7 `020dff2e…`** (r6 `76ae0595…` first): Chrome phone field → the
+  pad with ABC; tap ABC = letters; hold ABC = `*` NW and 123+ SW above the nav bar, each chosen from
+  it (`*` typed, 123+ opened the pane); the send key reads Next and moved focus to the next field.
+  123+ pane: hold Esc → `~` typed, hold Tab → `\` typed, hold ABC → Ctrl shown and a neutral release
+  stayed on the pane. Test tab closed, Settings in front, r7 stays.
+- **Note10+:** no touch now (26 s of `getevent` on sec_touchscreen: 0 events; `dumpsys input` Last Raw
+  Touch pointerCount=0); the Google app was in front, left as found.
+- **Pixel not used:** Minecraft was in front (someone using it).
+- `build-on-termux.sh release` without `--no-install` ran `termux-open` on the APK (an "Open with"
+  chooser on the host; it was gone, the host locked); now always `--no-install`.
+
+**Status 2026-11-24, late night (agent).** Maintainer: "talkback rustdesk chords and voice seem good"
+(recorded in the manual checklist as the maintainer's report), "continue running outstanding and also do
+language import and non english custom word import/export, emojis, gif". Pixel, release r7 (`020dff2e…`):
+- **Language packs:** nl (40,000 words) and ru (50,000) imported through Multi-Language → Import Pack,
+  listed in Manage with source/licence; Dutch as secondary: `Gezel` → Gezellig/Gezellige/Gezelschap, a
+  `fiets` swipe → diets, fiets. Found: Import Pack shows only with Multi-Language on (wiki fixed) and
+  Settings search did not find it (fixed, hand entry). The contraction-conflict dialog reappears on each
+  reselection of the same languages, and says "from an imported language pack" where English
+  shortcuts colliding with Dutch words are counted too (wording kept: a string change for 21 locales).
+- **Non-English custom words:** a dictionary file with nl/ru/de/fr words (`Weißwurstfrühstück`,
+  `приветик`, `garçonnièrette`, `œuvrette`) and a disabled de word: preview per language, applied
+  8 + 1, the export afterwards holds every word under its language, characters intact, nothing
+  else changed. de/fr words have no Dictionary Manager tab while those languages are not active
+  (stored, not lost). Found and fixed: secondary-language custom words not offered until a reload;
+  secondary-language disabled words never filtered.
+- **Emoji:** recents, people tab (skin tones inline), search `heart` typed into the pane's box, ❤️
+  inserted; after emojis the bar offers `and`/`are` for `a`. Found and fixed: closing the pane at a
+  sentence start lost the automatic capital.
+- **GIF:** panel turned on, `discord-community-06` (753) imported in ~4 s, page 2/8, search `cat`,
+  re-import → "Pack already installed … Replace?" → replaced; a GIF tapped in a Google Messages draft
+  to the fictional 555-0100 went in as an image (`commitContent result=true`, webp), removed unsent
+  (draft deleted). Found and fixed: after Fn's swipe-up with Shift latched the keys stayed drawn in
+  Fn's layer.
+- **Fixes** (RELEASE_RECORD "Additions 2026-11-24 (5)"; each test seen failing first, the predictor and
+  coordinator ones against mutants because they use new API): closing a pane restores the automatic
+  capital; the secondary language's custom/disabled words rebuild its dictionary at once and its
+  disabled words filter its candidates; a subkey swipe's pointer is retired with a redraw; Language
+  Packs in Settings search. **Release r8 `6af93925…` on the Pixel:** capital back after the emoji pane;
+  no Fn layer after Fn's swipe-up; `zwembadjuffie` offered right after its import with the keyboard
+  already open; disabled `fietsenstalling` not offered; search "language pack" → the Language Packs
+  block. Suites: pure 4,033 / mock 1,996. **A2** at that code (app sha256 `c7b2dd14ff689748…`, test unchanged
+  `0855b7402b27082b…`, `~/ew-output/a2-2026-11-24-r8/`): 1,684 on each of API 34–37, 0 failed, 2 expected skips.
+- **Pixel restored:** packs, test words (nl/ru/de/fr), the disabled words, GIF pack all removed;
+  Multi-Language OFF, secondary None, GIF panel OFF; the dictionary export equals the 22:07 baseline
+  (custom 802, disabled 18, priorities, bigrams, trigrams). The typing had added learned `gezellig`,
+  `diets`, `fietsenstal` and the phrase `gezellig → diets`: removed (Learning & Data). `thubfs` fell out
+  of the 5,000-word learned list when `fietsenstal` came in (not restorable without re-importing
+  learned data). Emoji recents now hold the test emojis. Test files deleted, Chrome tab closed,
+  home in front, checked IN. Not run: the toggled-modifier look on the CleverKeys look and Black
+  theme (item 40; Theme Manager does not show the selected theme without a long scroll, so the
+  Pixel's own theme could not be restored safely).
+
+**Status 2026-11-25 (agent).** Maintainer: "run the remaining phone checks on the saga". Saga `.1.130`,
+release r8 (`6af93925…`), then r9 (`5255c762…`) for the two fixes below, both re-checked on r9 (a swipe to
+the next layout and back in an empty field: capital `Q`; `groß` + space stays `groß`). Suites at r9 code
+(`9f4dcd49`): pure 4,033 / mock 2,006; A2 (`~/ew-output/a2-2026-11-25-r9/`): 1,684 on each of API 34–37,
+0 failed, 2 expected skips; CI green.
+- **Holds:** Enter held 2.2 s in a textarea → one newline, no popover; Send held in an
+  `enterkeyhint=send` field → one submit, no popover; a volume-up key (test layout) held → no popover,
+  one key event on release (Backspace-Only Repeat). In a native field it moved the media volume
+  (9 → 10 → 9); in Chrome the page took the key event and the volume did not move (Chrome's, not ours).
+- **Neo 2 bound to German:** a swipe over the `ß` key decodes the `ss` path (`straße` → `Strasse`).
+  FOUND: the German list has NO `ß` word at all (wordfreq casefolds; `strasse`, `gross`, `weiss`), so
+  a tapped `groß` + space committed `gros` — FIXED (a word typed with ß whose ss spelling is a word is
+  kept and known; `WordPredictorSharpSTest`). Open: swipes still show `Strasse`, the list's spelling;
+  Germany's spelling needs a German list rebuilt with ß (data, not done).
+- **Danish layout bound to Swedish** + `være` as a Swedish custom word: swiped v→æ→r→e three times, `være`
+  on the bar every time (rank 1 at a sentence start, rank 3 behind Swedish `var`/`vår` otherwise), as
+  the replay pin says. Bound to English the æ key has no alias (the en lexicon strips to a–z).
+- **FOUND and FIXED:** a swipe up or down on space to the next or previous layout at a sentence start
+  gave lowercase letters (the subkey's release cleared the Shift the switch had just latched;
+  `PointersSubkeySwipeRedrawTest`).
+- **Toggled modifiers (item 40):** CleverKeys look: latched Shift = filled arrow on the function fill,
+  locked = lavender fill with the caps bar; Ctrl latched / locked = two lavender fills, all readable.
+  Black: latched = blue fill, locked = green fill, black glyphs. CleverKeys Dark restored.
+- **Theme Creator pass:** every control changed and saved (Key Roles pills, filled Shift, separators
+  Hide, hints Digits only, hint size, Balloon preview, fill opacity, function text size, label weight,
+  border width / radius, horizontal gap, a colour from the picker, a Dark Mode colour); the preview and
+  the keyboard showed them, Edit read them back, Export as layout XML wrote them. Notes: the Gesture
+  Hints and Key-Press Preview chip rows scroll sideways and start clipped ("Digi", "B") at 1080 px in
+  English while the Separators row wraps; the mode variant list repeats every colour name, so the
+  Look Colors' "Latched Shift Key" also appears under Light / Dark Mode (I set the Light one by
+  mistake and saw no change in dark mode). Test theme deleted.
+- **Clipboard pane in split screen** (Settings over Chrome, portrait): opens over the keyboard with its
+  header, search, Select and results line; Chrome's field stays visible. Split ended.
+- **Quick Settings tile:** visible → hide; hidden → shown (full); minimized bar → hide, then shown
+  full; launcher tap → nothing over the launcher (shown 0.5–1.9 s under the shade, hidden by the system
+  on collapse), then a field tap inside the 8 s window → keyboard shown and kept. The shade no longer
+  hides the keyboard on this Saga (Chrome or native field), so the shade-hidden branch could not be
+  reached. Tile list restored byte for byte.
+- **Not run:** fast typing with two fingers (`sendevent` to the touchscreen is denied to the shell by
+  SELinux on this user build; no root), layers after rotation (scene + display-hardware blend; left
+  with the maintainer as before), the 1.5 → 2.0 popover upgrade (needs this phone's data uninstalled),
+  a media-only clip (would replace the phone's clip).
+- ~~**TODO (agent, small):** a custom layout's main-value arrow does not repeat~~ DONE 2026-11-25
+  (later): it counts as navigation, as #81 says (`ReleaseClaimGestureModesTest`).
+- ~~**TODO (data):** a German list with ß~~ DONE 2026-11-25 (later), see the next status block.
+
+**Status 2026-11-25, later (agent).** Maintainer: "rebuild the german dictionary with ß and finish
+outstanding", wipe CleverKeys data incl. clipboard on the Saga allowed (clipboard backed up first and
+restored), swipe 10+ contractions in several languages, then re-run today's fixed bugs on the Note10+.
+- **German ß** (`docs/eval/2026-11-25-german-sharp-s.md`): `scripts/sharp_s.py` respells wordfreq's
+  casefolded stream (de_DE_frami + Leipzig de web counts); 543 list words carry ß, Masse/Maße and 8
+  other pairs both kept, reformed ss words kept; shipped bin reproduced byte for byte first; pack
+  rebuilt. de.cklm rebuilt under a pre-registered gate: G1–G3, G4a, G5 pass, **G4 failed as written**
+  (rate drop from a larger scored population; on shared positions every cell ≥ +0.00) — shipped,
+  maintainer may overrule. Fixed with it: typed `gross` → `gros` (stuck-key collapse) → now `groß`.
+- **Arrow key repeat** under Backspace Only Repeat: done (above).
+- Suites before the device work: pure 4,037 / mock 2,010.
+- **Saga `.1.130`, release r10 `5c3afa60…`** (CleverKeys data wiped as allowed; the full backup taken
+  first held 199 settings and NO clipboard rows or words — the pane confirmed "Results: 0"; restored
+  after, config identical but for the export date):
+  - **1.5 → 2.0 popover upgrade:** 1.5.0 fresh on its defaults (Backspace Only Repeat on) → r10 over
+    it: Subkey popover on hold ON. 1.5.0 with Backspace Only Repeat OFF → r10: OFF. Both as designed.
+  - **Contraction swipes** (synthetic straight lines, launcher test field): en 9/12 committed
+    (`Don't can't I'm isn't won't let's didn't wouldn't that's`); `theyre` → there with they're 2nd,
+    `ive` → one with I've 2nd, `youre` → your, you're not in the top 5 (the item-8 pronoun family).
+    fr 7/9 (`C'est j'ai l'école n'est d'accord aujourd'hui s'il`; qu'il and l'été on the bar behind
+    the loanwords will/lee). it 5/8 (`l'acqua nell'ambito sull'altra quell'anno`, …); `ce`/`cose`
+    are real words on the same path (c'è 2nd; cos'è not in the top 5); `dellanno` → **dell'ano**
+    first, dell'anno 2nd — evidence for the item-35 decision (rank elisions by their own frequency).
+    de 2/2 (`Geht's gibt's`).
+  - **German ß:** swipes `straße große weiß heißt fußball schließlich` (8/8 with the two
+    contractions); tapped `gross strasse weiss heisst fuss` + space → `Groß straße weiß heißt fuß`,
+    `dass masse muss` kept.
+  - **Image-only clipboard** (Chrome "Copy image", test template `AB{clipboard}CD` on g N): template
+    → nothing typed, bar "Action unavailable in this editor or panel"; paste swipe the same; the pane
+    lists the PNG with its thumbnail; its send button into a textarea → nothing typed, no crash
+    (`commitContent returned false`). Finding (not changed): the message blames the editor when the
+    clipboard simply has no text (a new string needs item 10's 21 locales).
+  - **Found and fixed:** the swipe bar showed `i've` lowercase in slots after the first
+    (`SwipeContractionChoiceTest`); pure 4,037 / mock 2,013.
+- **Note10+, re-run of the fixes of 2026-11-24 night and 11-25 (release r11 `7798a6cd…`, then r12
+  `559767b0…`; CleverKeys installed fresh, uninstalled again after):** all PASS — emoji pane closed at
+  a sentence start keeps the capital (`H`); Fn's swipe-up leaves the letters drawn (no Fn layer);
+  Settings search "language pack" → Language Packs; space swipe up to QWERTZ (German) and down back
+  at a sentence start → capitals both ways; QWERTZ ß corner `Groß` + space stays, typed `strasse` →
+  `straße`; Chrome phone field: ABC bottom-left, its hold popover (`*`, 123+) ends above the nav bar,
+  a neutral release types nothing, Next moves focus; swipe bar `I've` in slot 2; German secondary:
+  a custom word added with the keyboard open offered at once, a disabled word gone at once.
+  **Found and fixed:** Fn's swipe-up with the GIF panel off spent the automatic capital (next letter
+  lowercase) — `LayoutSwitchAutocapTest`, PASS on r12. Pure 4,037 / mock 2,014. Not device-checked:
+  a main-value arrow's repeat (no shipped layout has one; extra keys offer no arrow; mock test).
+  Findings, not changed: typed `zauberk` with German secondary put English `Dauber` (a fuzzy
+  correction) in slot 1 above the user's own `Zauberkuchen`; on this Android 12 phone the keyboard
+  moves up once its suggestion bar appears, so key coordinates must be measured after the first key.
+- Saga `.1.130` then got r12 over r10 (data kept).
+
+**Status 2026-11-25, evening (agent).** Maintainer: "do all of it, set cleverkeys default on the note".
+- **A2 not run on emulator.wtf: the account is out of credits (HTTP 402).** Billing is the
+  maintainer's: https://emulator.wtf/o/64da92b3-67fb-427a-b56d-11e62fff8751/billing. Instead, every
+  instrumented class ran on the Saga `.1.130` one by one (`~/ew-output/saga-instr-2026-11-25/`):
+  1,667 pass, 4 fail, 2 skip. One real bug, FIXED: the keyboard's first show after a theme change
+  crashed (`_layoutBridge` read before `refreshSubtypeImm`). The other three re-ran green on the new
+  build (`saga-instr-2026-11-25-rerun/`): night-mode height 2/2 (a show that timed out once), private
+  copy 10/10 (the previous class's test image was the clip), imported pack 13/13 twice (a heap
+  overage left by the earlier classes). A full A2 still has to run once credits return.
+- **Auto-Detect Language FIXED:** it switched between any of six languages even with no secondary
+  set (measured `LanguageDetectionEvalTest`: 1.5–3.4% of words typed in another language switched).
+  Now only primary ↔ chosen secondary, and the two settings show only with a secondary.
+- **Contraction swipes:** item 8's they're/you're FIXED (`contraction_frequencies_en.json`, swipe
+  trie only; they're 4 → 22 / 39 on FUTO; the maintainer found the traces — FUTO spells them without
+  the apostrophe). Item 35 French FIXED (`contraction_frequencies_fr.json`; `d'être` rank 2, `qu'il`
+  first in 1–2 of 3 synthetic traces). Italian: no table (gate failed; needs human Italian traces).
+  `cos'è` stays at the bar's tail (paired elision, by design). English words in the French and
+  Italian lists: not dropped (the 2026-11-20 review).
+- Follow-up `2265ec39`: the language manager checks the chosen languages before it switches; wiki
+  Auto-Detect page corrected (sensitivity was described backwards). No Italian swipe corpus exists
+  (FUTO swipe-5: en/de/fr/es/pl/lt). **A2 at `2265ec39`** (`~/ew-output/a2-2026-11-25-r15/`): 1,684 on
+  each of API 34–37, 0 failed, 2 expected skips (emulator.wtf re-funded); pure 4,045 / mock 2,018; CI
+  green. Host disk was full (195 MB free): 2.2 GB of scratch APKs removed; `~/ew-output` is 17 GB.
+- Suites at `a535b83a`: pure 4,045 / mock 2,017. Release r14 (sha256 `122bb4de…`) on the Saga
+  (debug packages removed, CleverKeys default, Multi-Language off as found; swipes `they're you're
+  I've` and fr `qu'il d'été l'été c'est j'ai` checked).
+
+**Status 2026-11-25, late night (agent).** Maintainer: "do all of it, including uploading the updated
+langpacks". Done, each test-first (red then green), commits `73a51ab7..762cca58`:
+- **B1** ß readings capped at 64 spellings (`aa9b57ba`); **B2** whitespace preflight green, the
+  F-Droid recipe and `docs/eval/*.patch` exempt in `.gitattributes`, `prepare-release.sh` matches
+  `v*`, `SourceTextHygieneTest` runs the check every pure run (`73a51ab7`); **B3** the six packs
+  de/es/fr/it/pt/sv uploaded to `langpacks` and verified byte for byte (old copies kept in the
+  session scratchpad); their manifests still say `version: 2` (display-only field).
+- **S1** newest clip kept under the size limit, **S8** restored expiry from the stored pref
+  (`8b4bf500`); **S2** imports in a process-lifetime `ImportTracker` (`4fe3142b`); **S9** 1.x
+  words previewed and selectable (`16632023`); **S3** touch disarms the rotation guard, a
+  hand-closed pane stays closed (`9426af0b`); **S7** Auto-Detect among the chosen pair, "not
+  available" for an unscorable pair (`f90e6ca7`), the predictor's legacy fallback too
+  (`aa9b57ba`); **S4–S6** tables corrected, gates pre-registered (`cec0a86f`) and passed
+  (`29e8f45c`, `docs/eval/2026-11-25-contraction-table-cleanup.md`); **S10** docs (`e59719e7`).
+- **Found and fixed on the way:** autocorrect corrected a correctly typed word of the SECONDARY
+  language (en+es `pero` → `per`, de+en `fuss` → `fuß`); step 1 now counts the secondary lexicon
+  as `isInDictionary` does (`aa9b57ba`).
+- **D3** release note in CHANGELOG; **D2** second-language half fixed, the de-CH half is still the
+  maintainer's (CHANGELOG says there is no Swiss setting). **D1**, M1, M2, M4 (tag) unchanged.
+- **New 2.1 items from the agents:** keyboard-process clip captures and `applyHistoryLimits` still
+  read Config (stale outside the keyboard); clipboard custom-rules picker still in the activity
+  scope; a second GIF/langpack import mid-import is refused with a log line only (TODO); the GIF
+  "replace pack?" dialog is lost on rotation; full-backup restore does not count the 1.x words in
+  its result; the 4 new strings (S7 1, S9 3) in 21 locales are agent translations, unreviewed.
+- Not run: instrumented suite (A2) for this round, device checks of S2/S3; release r16 not built.
+
+**Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
+compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
+(`fda0160ae`, arm64 `6315d2b8…`) is on the Saga `.1.130` and the Note10+; the Pixel runs r17.
+- **Fable audit of the post-audit fixes** found a regression in `4f034ac03` (a detected switch moved
+  disabled/custom words to the secondary): fixed `2b005218b` (next-word language separate from the
+  dictionary language), plus `0d6bb34a6`, `c7125e150`, `b2da6758c`, `b20be6218`. Second Fable review:
+  stuck "Added …" bar message (`bf5d090b4`), next-word language returns to the primary (`42275cc46`),
+  link cleaning from stored settings (`9365dcc96`), name-field casing / geometric streaming / limit
+  types (`fda0160ae`).
+- **Peak fix** `b7dfc796c` (stale lexicon released before the rebuild, en list streamed). Saga debug
+  build: custom-word add peak live 99 MiB (was 154), probe max 165 MiB (was 195), IME-away 9.3 MiB
+  (was 38.4); one trie per language in the heap dump.
+- **Device:** Note10+ S1 By Size PASS, S3 (iii) real searches 10/10 hidden + control 20/20, clipboard
+  slider types, History-off, name-field casing, newline-then-rotate (Gmail 5/5), bar message 4/4,
+  link cleaning, `dart`: PASS. Saga: 10 instrumented classes (58 tests) PASS incl.
+  `SuggestionBarMessageTeardownTest`, `SanitizationReloadInstrumentedTest`, `CtcMultiLanguageInstrumentedTest`.
+- **Timing (r17):** Dictionary Manager list filled 0.40–0.65 s (Saga), 0.51–1.25 s (Note10+); keyboard
+  ready after an IME switch 0.44–0.80 s (Saga); Italian secondary +1.2 s.
+- **Open (agent, 2.1):** compact storage plan (Fable: tap prefix arrays 6–8 d, flat trie + cached image
+  6–8 d, incremental word insert 3–4 d; Dictionary Manager re-parses assets itself, separate 1.5 d fix);
+  English contraction list loaded 6× on a primary change; de+ru German list waits for the ru pack in
+  Dictionary Manager; a detected language's disabled words don't filter its next-word output.
+- Suites at `fda0160ae`: pure 4,141, mock 2,115, androidTest compiles. emulator.wtf is out of credits
+  (HTTP 402); A2 not re-run. Note10+ side effects (allowed): 10 test Google searches, HELLO WORLD clip gone.
+
+**Status 2026-11-26 (agent).** Maintainer: "ideal solution for d1 and d2 … implement … test all fixes
+with a new build on the saga, note and pixel … a custom non-English word added then swiped … fable
+audit"; later "why 300 MB" and "debug build memory analysis". Release r17 (`9dd2a0a25`, arm64
+sha256 `4cea9b43…`) is installed on the Saga `.1.130` and the Pixel; the Note10+ runs r16 (`279aabec…`).
+- **D1 done (confirmations, preregistered first):** de.cklm passes C1/C2 on Leipzig news 2023
+  (`docs/eval/2026-11-25-german-lm-heldout-confirmation.md`); the French table passes H1–H4 on 521
+  never-used qwerty/qwertz rows, +7 top-1 rows, 0 regressed (`…-french-table-heldout-confirmation.md`).
+  Both keep their assets. The maintainer may still overrule.
+- **D2 done:** Swiss spelling switch (block below), on the Saga: switch visibility, typing, bar,
+  swipe and a flip without restart all PASS.
+- **Device results r16** (`build/nov26-{saga,pixel,note10}/`): B1, secondary-language words, S2
+  rotation during import, S3 (10/10 each case), S5/S6 French swipes, S7 en+it note, S9 1.x preview,
+  custom words `Grüezi` (de) / `parcero` (en+es) added from the bar and swiped: PASS. FAIL then fixed:
+  `dart` → `d'art` (since 1.2.9; `255274a4a`), added words stored with the sentence-start capital
+  (`edc9132d6`), S7 en+es never switched (threshold, below). S1 NOT RUN (a real History row present).
+- **r17 retest:** `dart`/`sharia` kept, `cant`/`wont` still contract; added words stored lowercase at
+  sentence start, a deliberate mid-sentence capital kept; Pixel rotation (i)/(ii) 10/10, panes 6/6.
+  Case (iii) submit could not be run in the Google app without real searches; on Chrome it is
+  uninformative (Chrome hides the keyboard on every rotation itself).
+- **Fable audit of the remediation:** no blocker. Fixed from it: clipboard limits from stored
+  settings (`0498aa112`), rotation guard disarms only on submit (`e120bb2fd`), alias-floor comment and
+  spec (`a56d5d4b9`). Auto-Detect: one switch path (`4f034ac03`); threshold calibration failed its dev
+  rule, default stays 0.6 (`docs/eval/2026-11-26-auto-detect-threshold.md`).
+- **Memory** (`docs/audit/2026-11-26-memory-analysis.md`): a retired service kept the English
+  dictionary (18 MiB each) through the autocorrect memo: fixed `27db169ee`; emoji keyword index
+  lazy (`9dd2a0a25`, −7.7 MiB at start). r17 on the Saga: Java heap +3 MiB over 6 recreations.
+- **Open (agent, 2.1):** Auto-Detect needs a new scorer (it seldom switches at 0.6; Spanish has no
+  `es.cklm`); the Views count still grows ~18 per service recreation (framework back-callback root;
+  check with a debug heap dump); a custom-word add rebuilds the whole CTC trie (peak +50–67 MiB);
+  compact prefix tables / trie (memory report candidates 2–8); the en+de bypass passes typos that are
+  de-list words (`thier`, `wich`); S2 pack removals still in `lifecycleScope`; a word added in en+es
+  goes to the English list; "Auto-Detect is not available for this pair" shows with no pair.
+- **Open (maintainer):** M1 soak, M2 strings (now incl. the Swiss-spelling strings), M4 tag. The
+  Pixel test typing evicted ~20 old learned words (5,000 cap) and removed `shoyld` by mistake.
+- Suites at `9dd2a0a25`: pure 4,126, mock 2,095, androidTest compiles; CI green. A2 not re-run.
+
+**Status 2026-11-25, D2 (agent).** Swiss German spelling is a setting now
+(`pref_german_swiss_spelling`, "Swiss spelling (ss for ß)", Multi-Language section while German is
+selected; spec `docs/specs/dictionary-and-language-system.md` § Swiss German spelling).
+- Every German lexicon is respelled at load (`SwissSpelling`): tap primary and secondary, CTC and
+  geometric (memo keyed on the choice), next-word through aliases; the user's own words and the
+  typed text are never respelled. Seeded once from the system languages (on for de-CH / de-LI).
+- Tests: `SwissSpellingFoldTest`, `SwissSpellingSeedTest`, `SwissSpellingWiringDriftTest`,
+  `WordPredictorSharpSTest`, `CtcAccentKeyLayoutReplayTest`, `ActiveLanguageSyncTest`,
+  `SettingsImportPlanBuilderTest`.
+- **Open (device / maintainer):** not run on a phone (switch visibility, a flip reloading the
+  lexicons without a restart, a de-CH system language seeding it on); no Swiss corpus measured;
+  the 2 new strings in 21 locales are agent translations, unreviewed.
+- **Open (agent, 2.1):** Dictionary Manager still lists `straße` with the switch on (disabling it
+  there does disable `strasse`); a settings search for the switch while German is not selected
+  lands on the section only.
+
+**Status 2026-11-25, night (agent).** Maintainer: "audit changes since last audit and remediations of
+all audits since 1.5. request task list for bugs /gaps before tagging". Five Fable agents, read-only;
+the list is [`docs/audit/2026-11-25-pre-tag-review.md`](../docs/audit/2026-11-25-pre-tag-review.md).
+- **Blockers (§1):** B1 ß readings exponential in a run of `s` (`WordPredictor.sharpSReadings`, OOM
+  at ~35 `s`); B2 the tag workflow's `git diff --check` fails (24 whitespace errors, CK-150-017
+  regressed); B3 the `langpacks` release serves the 09-27 de/es/fr/it/pt/sv packs (re-upload needs
+  the maintainer's approval).
+- **Should fix (§2, agent):** S1 a clip over the size budget wipes History; S2 imports cut by a
+  rotation (GIF half-install, false "failed"); S3 touch typing does not disarm the rotation guard;
+  S4–S6 contraction-table data (English two-token wordfreq values, French paired keys, French
+  one-hit elisions above real words); S7 Auto-Detect argmax before the filter; S8 restored clip
+  expiry from stale Config; S9 1.x settings-file words applied unpreviewed; S10 doc drift.
+- **Maintainer (§3):** D1 two post-hoc gate results; D2 ß autocorrect without de-CH; D3 slow
+  modifier press with the popover (release note); D4 langpack re-upload; M1, M2, M4 as before.
+- Every High/P1 finding of every audit since v1.5 is fixed in code; minors and the earlier audits'
+  unrecorded leftovers are listed in §4 with owners. Release r15 built at `baa75be8` (arm64
+  `fd88c1ed…`), not installed; the phones run r14. `~/ew-output`: 54 APK copies deleted (5 GB), the
+  results kept (13 GB).
+
+**Status 2026-11-24 (agent).** Maintainer (2026-11-23 late): check the newest S25U export against the
+defaults; were the autocorrect gates benchmarked; turn the popover on for the Pixel and test a reset
+and a restore of the S25U backup there; which swipe settings to adopt; Backspace Undo Swipe on by
+default (it is, since #110: the S25U has it off); a battery of tests on the Note10+. Results:
+- **Import crash, FIXED.** On the Pixel (release 4112648a) Reset All brought all 182 compared settings
+  back to their defaults and kept the layouts. Importing the S25U settings export applied everything,
+  then crashed the app, keyboard included: the import writes `custom_border_line_width` as a Float,
+  and Settings' change handler read it with a raw `getInt`. Every read there now goes through the
+  `getSafe*` readers, which delegate to Config's (an imported 2.0 also shows as 2, not 0).
+- **Three smaller fixes from the same test:**
+  - the import preview names the backup's own screen density;
+  - `ime_prompt_last_boot_count` is device-bound (INTERNAL_KEYS);
+  - Settings' Reset All label is readable.
+- **Seen failing first:** 6 tests on the old code.
+- **Device verification, fixed build `13d354e1…`:**
+  - Pixel: importing its own baseline (border 2.0 → 0) applied 49 with no crash. The Pixel ended
+    on its own settings plus Subkey popover on hold ON (export diffed against the baseline). The
+    S25U's 24 short swipes were removed with Reset all; the S25U's boot count is left in its prefs
+    (unreadable on a release build; harmless).
+  - Note10+: the S25U full backup on a fresh install applied 46 settings, 628 custom words, 15
+    disabled words, 6,969 clipboard rows and 20 media files with no crash. Look and short swipes as
+    on the S25U; swipe `hello` decoded; then uninstalled.
+- **Benchmarks** (`docs/eval/2026-11-24-autocorrect-gates.md`, `…-swipe-preprocessing-settings.md`):
+  defaults stay. Length diff 3 adds nothing and costs ~45 % per autocorrect; threshold 0.6778 is
+  within noise. The S25U's dwell 9 drops fast short flicks at 120 Hz (0 gains / 11 losses); noise,
+  velocity and smoothing have no measurable effect on CTC. The S25U should go back to the defaults
+  for all six.
+- **Note10+ instrumented battery** (API 31, one `am instrument` per class, 7ac2a3de debug):
+  - 1,666 of 1,679 passed in 21 min (the Chrome-tab test excluded);
+  - 4 skipped by their assumptions;
+  - 9 failed, all test bugs that the orchestrator's fresh process hides on emulator.wtf:
+    - a DirectBoot cache shared between tests;
+    - One UI's extra recents sections;
+    - theme deletes lost to `apply()` at force-stop;
+    - an `ime set` race;
+    - a landscape display left behind by a landscape test.
+  - Test fixes are in `src/androidTest`.
+- **Verification:**
+  - Pure 3,994 / mock 1,961.
+  - The new `SettingsImportTypesInstrumentedTest` failed on the Note10+ against the old app with the
+    device's `ClassCastException`.
+  - On emulator.wtf API 34 and 37 it passed with the fixed app, and so did every changed test class:
+    48/48 on each (`~/ew-output/import-fix-2026-11-24/`).
+  - The Note10+ re-run of the fixed classes was NOT done: Play Protect rejected the new debug APK
+    (verification timeout, then REJECT). `verifier_verify_adb_installs` was left as found, pending
+    the maintainer's OK.
+  - **A2 at `fa18a6b0`** (app sha256 `d9aa2d61…`, test `a0364274…`, `~/ew-output/full-2026-11-24/`):
+    1,681 on each of API 34–37, 1,679 passed, the 2 expected skips, 0 failed. CI green.
+~~**Open (agent):** the touch-up classifier's SWIPE route skips `promoteWordCandidacy()`
+(`Pointers.kt:531-538`). A swipe longer than 272 px with < 2 keys registered at its last sample
+types nothing (5 of 100,000 FUTO traces at the defaults; found by the swipe replay). It needs a
+TAP fallback when candidacy still fails.~~ FIXED 2026-11-24 (night): such a SWIPE types its
+starting key (the five were `he`, `was`, `on`, `in`, `a`; decoding the path instead is a TODO in
+`Pointers.kt`, see the swipe eval and the night status below). Still open: geometric smoothing 1 vs
+3 is unmeasured (command in the swipe eval). Before the tag: only M1, M2, M4.
+
+**Review since v1.5.0 (2026-11-14; fixes 2026-11-15, agent):** `docs/audit/2026-11-14-post-v1.5-review.md`
+§2a is the status table. H1–H4 and all 26 mediums are fixed, and so are most lows; a follow-up audit
+of the fixes (two reviewers) found 14 more: 13 fixed, one kept as a stated residual. Every fix has a test seen failing on the
+unfixed code (or, for new API, not compiling). The remaining lows were fixed on 2026-11-15 (§2a
+"Remaining lows" row; one closed without change, with the reason). Still open: native review of
+`io_error_backup_password_unreadable` and five Settings strings (item 10); device checks in §4
+(lock-screen worst case, aurora first tick, Settings rotation — tablet landscape scene memory DONE
+2026-11-15 on the Tab S11, release `a20209c8`, Aurora, Frame Rate 10: PSS 246 MB still / 291 MB
+peak moving, 4 backdrop layers while shown, 0 after each of 20 mid-spell hides, native heap back to
+52 MB after 30 s idle, no deaths; the tablet's lock is a PATTERN, so its lock screen never uses an
+IME — the reboot there (maintainer OK) PASSED for first unlock: contraction reload ran, no deaths,
+Aurora drew and moved; password bouncer DONE too (maintainer set a password: CK is the bouncer
+IME, survives `am crash` as the only enabled IME, unlocks; review §4 item 2); now
+also: rotate during a voice-pack import). Done on the Saga 2026-11-15 (release `d82bd309`): Undo
+re-offered after a rotation, Look editor's single hint toggle; and on `a20209c8`: the snackbar sits
+above the keyboard and Undo brings the mapping back (1 → 0 → 1). Saga checked back IN.
+
+Owners: **device** = needs a test phone · **maintainer** = the maintainer's hands or decision ·
+**agent** = doable from this box · **RTX** = needs the ML training box.
+
+Test phones (2026-11-09, later): EVERY phone answers on `:5555` — Pixel 8 Pro `192.168.0.216`,
+Sagas `192.168.0.144` / `192.168.1.130` (CleverKeys Dark, CleverKeys default) and `.83` (ROOTED,
+`persist.adb.tcp.port=5555`, Gboard default, CleverKeys 2.0 release since 2026-11-09, IME disabled),
+Galaxy Note10+ `192.168.0.55` (secure lock screen — unusable unattended). Unrooted phones keep
+5555 until reboot; the host cron `~/git/termux-tools/tools/adb-pin-5555.sh` (list
+`~/.config/adb-pin-5555.list`) re-pins them through the rotated wireless port after one. **Check a
+phone OUT/IN in `/sdcard/agent-sharing.md` on the phone** (append a row; other projects' agents use
+the Pixel). `192.168.0.81` is THIS HOST (same boot_id) — never use it. Recipe for exact text checks: a
+Chrome `data:` textarea read over CDP (`adb forward tcp:N localabstract:chrome_devtools_remote`);
+where Chrome refuses `data:` (.83) use CleverKeys' own launcher field and read it with uiautomator.
+Synthetic swipes: one `adb shell` chain of `input motionevent` through key centres (landscape Saga:
+rows y 702/812/922/1027, Q at x 348, pitch 204; portrait Saga: rows y 1710/1872/2036, Q x 64,
+pitch 106; short swipes as DOWN + one MOVE + UP). google/artemis (`~/git/artemis`) has no model key.
+Seen from this box 2026-11-05: Pixel 8 Pro `192.168.0.216` wireless port 43213, Android
+17; Sagas `192.168.1.130` Android 14 no Termux, `192.168.0.144` and `192.168.0.83` Android 13 with
+Termux — `.83` was running a game, leave it alone; Play Protect blocks the DEBUG APK on the Pixel
+and on `.1.130` unless `settings put global verifier_verify_adb_installs 0` (delete it afterwards);
+on `.1.130` `cmd media_session volume --set` does nothing — use Volume keys while media plays. Older leases as reported on 2026-10-18 — rediscover with `nmap -sn` and
+`getprop ro.product.model`): Pixel 8 Pro `192.168.0.216`
+(wireless-debugging port rotates), Saga `192.168.0.202` (CleverKeys installed, enabled, not
+default), second Saga `192.168.0.144` (Termux installed; CleverKeys installed, IME disabled,
+Gboard default), Seeker `10.105.217.200` (was 192.168.0.170; drops Wi-Fi when idle). Never
+`stop`/`start` a Saga; leave no trace; restore any setting you change.
+
+1. [x] device: Termux drift re-test after `fd3eec40` — CLOSED 2026-10-22 (D2 PASS). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-1)
+2. [ ] maintainer: Persian half of #186/#61 — built 2026-10-23, Pixel device PASS. Left: native-speaker
+   review of the fa pack and the 4 possibly over-dropped words (اورا پیکه هنریکه سیاهو); Persian
+   swipe quality unvalidated; half-space completions for a joined prefix (# TODO in WordPredictor);
+   the أ ؤ إ gestures (`1d3bc1d0`) not device-checked; decision: the two Central Kurdish boards
+   declare no language (no ckb pack exists). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-2)
+3. [ ] device: clipboard Select/⋮ with TalkBack; #181 glyph filter without a font provider. TalkBack
+   cannot be driven over adb; each key's short swipes are TalkBack custom actions since 2026-10-26 →
+   maintainer: TalkBack on, Ctrl → Actions menu → "Clipboard manager (Southwest)". #181: no GMS-free
+   phone or emulator.wtf image exists → run `Issue181NoFontProviderTest` on a GMS-free phone (e.g.
+   LineageOS without GApps). #184 oversized UPDATE PASS 2026-10-28 (Saga 144). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-3)
+4. [ ] device: leftovers of the plan's "Maintainer device checks". PASS 2026-10-28 (Saga 202): "."
+   after lift, templates (textarea / password / pane search), font scale 2.0 pane header, fa/hu
+   settings search. NOT RUN: continuous swipe with auto-space OFF and interrupted phrases (JVM tests
+   only), narrow split-screen clipboard pane (PASS 2026-11-25, Saga `.1.130` portrait split), media-only
+   clip, font-scale entries, fa/hu pane page arrows. Finding: a font-scale change reaches an inflated pane only after an IME restart —
+   FIXED 2026-11-19 `356a1b84`: only the CLIPBOARD pane is cached (emoji/GIF inflate on every
+   open); its rebuild signature now carries font scale, densityDpi and locales, so the
+   `onConfigurationChanged` → `refresh_config` → `setConfig` path drops it
+   (`ClipboardPaneThemeInvalidationTest`, red on the old code). Saga `.82` PASS (release
+   `356a1b84`, sha256 5f216bf1…): system font size 1.0 → 2.0 → 1.0, the pane reopened at each
+   size with the same IME pid; `build/nov19-saga82-fontscale/`. Suites at `356a1b84`: pure 3,934 /
+   mock 1,856 green. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-4)
+5. [x] device: undo/redo leftovers — CLOSED 2026-11-18: every listed check PASS (Pixel 10-17,
+   Compose and Termux 10-21, private-entry Ctrl+C 10-22). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-5)
+6. [ ] device + maintainer: RustDesk / blind-field checks. MAINTAINER PASS 2026-10-26: paste and
+   suggestion taps; `teh`+space and Ctrl+Backspace PASS 10-25. The swipe-correction tap fix
+   `691aa8cf` (GH #192) was device-checked in Termux only, not in a RustDesk session. Not reported:
+   the same checks in a RustDesk remote terminal and in AVNC (TYPE_NULL); optional "clipboard is
+   empty" bar message (new string ×21) if the maintainer wants it. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-6)
+7. [ ] device: editor-command leftovers — all else PASS (Replace popup `d1acb09b`, device PASS
+   10-28). Open: one real rewriting/translating app that RETURNS process-text on a phone (the result
+   path is proven only on emulator.wtf API 33/34 by `ProcessTextResultInstrumentedTest`). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-7)
+8. [ ] maintainer soak: running every release as generated. Bugs (a) `they've`, (b) long to-do entry
+   editing, (c) bépo `été`: fixed or maintainer PASS 2026-10-26. Left: the soak → ARC-063 narrow the
+   blanket R8 keeps → tag decision; a few real traces of a hard pronoun contraction would decide a
+   ranking change (`they're`/`you're` lose to `there`/`your`) — FIXED 2026-11-25 on FUTO traces,
+   see that day's evening status; FIXED 2026-11-18: `ß`/`æ`/`œ` keys
+   have a CTC slot and `schön`/`schon`-type collisions offer both forms (spec "Collisions": real
+   FUTO traces t1 unchanged, t3 +0.1…+1.3 pt in de/es/fr; ß/æ boards synthetic pins only, no
+   corpus — device check PASS 2026-11-25 on the Saga, see that day's status; it found the German list
+   has no ß word and `groß` + space → `gros`, fixed); `yo` is nearly impossible to
+   swipe (always `to`; maintainer 2026-11-18) — the item-17 short-word family, see there. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-8)
+9. [ ] agent (objective) + maintainer (feel): pre-tag checks. #90, #168, #145, both minimize styles
+   PASS 2026-10-25 (Pixel). Full checklist 2026-11-09 (Pixel): 43 pass / 5 fail / 3 partial / 12 not
+   run. Open: `d'être` (item 35), the spoken TalkBack pass, voice items, a GIF tap into an editor
+   that accepts content, autofill inline (needs a test autofill service on a test phone); maintainer:
+   suffix/template/continuous feel. 2026-11-18 Saga `.82` (checklist rows): emoji panel by hand and
+   GIF import/browse/search/Replace/remove PASS; FAIL text emoticons invisible on a light runtime
+   look (FIXED 2026-11-18, `EmojiPaneRuntimeThemeTest`; with it the per-cell AppCompat log spam,
+   the stale GIF "Imported:" line after removal, GIF search spell-check, launcher rotation); FAIL inserted emojis count as part of the typed word (`+😂🍕`, then `😂🍕a`) — FIXED 2026-11-18
+   `ef4a2519` (`EmojiWordBoundaryTest`); Pixel PASS 2026-11-20 (release built at `e505d449`, launcher
+   test field: two emojis leave the bar empty, then `a` offers at/all/are). Rotation (maintainer 2026-11-19: Google app always, Discord with the clipboard open):
+   FIXED 2026-11-19 `RotationShowGuard` — Google app 8/8 kept (was 0/8; Gboard 3/8, SwiftKey 8/8),
+   the open pane comes back (4/4); Discord on the Pixel hides EVERY keyboard itself (its own
+   `hide(ime())`, window kept) and still does: the maintainer's Discord-with-clipboard case on the
+   S25U is unreproduced on the Pixel — retest there. Maintainer retest 2026-11-19 (S25U): works
+   with and without the clipboard, except the very first try; not reproduced on the Pixel (first
+   rotation of a fresh process, 3,215-entry clipboard open: kept, pane back). Its log had already
+   rotated; the hide now logs its delay after the rotation (`CleverKeys/Tile`) for the next miss.
+   Maintainer 2026-11-20 00:13-00:15 (S25U, Discord chat box, captured): every miss is Discord's own
+   `HIDE_SOFT_INPUT_BY_INSETS_API` 140-345 ms after the rotation, window kept, so the guard leaves it
+   (by design); pane closed 5/5 kept, pane open 2 of 7 hidden. Pixel, same Discord 356.3, chat box of
+   another channel: the first rotation hid it (496 ms) and Discord returned to its channel list over
+   the chat, while the IME stayed bound to the chat box. The IME cannot tell the two apart; open: does
+   the S25U show the chat or the channel list after the hide (maintainer): the chat. FIXED 2026-11-20:
+   the hide comes from the keyboard being taller than the new screen at the rotation (a pane open; the
+   pane closed just before kept it 5/5), so with a pane open the guard undoes it with one request and
+   the pane comes back (Pixel at S25U geometry: 3 hides in 50 rotations, all undone, 0 left closed;
+   previous build 7/10 closed). Stowing the pane during the re-show did nothing (9/10). Maintainer
+   retest 2026-11-20 (build 0b453fbe, installed on the S25U and the Pixel): fixed. CLOSED.
+   Password bar (maintainer 2026-11-19): a new password field showed the previous field's
+   password — FIXED, `SuggestionBar.setPasswordMode` resets per field (ew-cli red→green). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-9)
+10. [ ] maintainer: ONE native-speaker review of every string added since 2026-09-29 in 21 locales
+    (later items fold their strings in here). Sheets: `docs/i18n/review/2026-11/<locale>/` —
+    `1-translate.csv` 636 rows, `2-check.csv` 345, `3-read-through.csv` 34,378 optional; README
+    there. RE-EXPORTED 2026-11-19 at `301c3c43` (no reviewer cells had been filled, so nothing
+    was merged): the sheets now hold all 76 translatable English strings added or changed since
+    the 2026-11-03 export `ba5b0c93` (70 added incl. the scene/motion, Look, theme-cycle,
+    tile-toggle and border-opacity strings and the eight listed below; 6 changed:
+    `clipboard_clean_message`, `appearance_key_opacity_*`, `appearance_look_key_preview_*`,
+    `theme_builtin_cleverkeysdark_desc`), checked present in all 21 locales; 23 removed keys left
+    the sheets. Re-import: `python3 scripts/export_translation_review.py --import <locale>/*.csv
+    [--dry-run]`. Leads: `docs/audit/2026-10-22-translation-audit.md`. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-10)
+    RE-EXPORTED 2026-11-22 at `17e8b8d4` (still no reviewer cells filled): adds
+    `input_delete_word_url_pairs_title` / `_desc` (machine-translated 2026-11-22) to all 21
+    locales and refreshes the `code` column's line numbers; now 636 / 346 / 34,419 rows. The
+    maintainer plans an AGENT review of the sheets (2026-11-22); an agent review is recorded as
+    such, not as the native-speaker review M2 names.
+    2026-11-23 independent GPT-6 review: all 35,401 sheet rows read in 21 locales; findings in
+    `docs/audit/2026-11-23-translation-independent-review.md` (parallel active reviewer owns
+    sheet imports). Includes missing app-visibility disclosure in lv/ru/uk, opacity wording
+    inverted in cs/hu, and overlay/Shift-state meaning errors. Reconcile before treating the AI
+    corrections as complete; native review and the M2 shipping decision remain open.
+    2026-11-22/23 AGENT review DONE (Fable 5.1, one reviewer agent per locale; `docs/audit/2026-11-23-translation-agent-review.md`):
+    every row of every sheet read in all 21 locales; sheet 1 18/636 translated (the rest stay
+    English on purpose: printed key names, diacritic/theme names, units, Taglish), sheet 2
+    152/346 fixed, sheet 3 271/34,419 fixed, 45 native-speaker questions (report §6), 13
+    out-of-sheet strings corrected directly (ru/uk private-copy disclosure, cs/hu older opacity
+    keys). Imported and committed per locale (`b0b955426` … `1ee52c20f`), plus `50d538e5d`
+    answering the GPT-6 reconciliation table above (all its findings fixed except fa
+    `io_error_no_backup_password`, which is grammatical). Every cell passed the placeholder,
+    literal-%, length, glossary and register checks; the five Gradle translation classes
+    re-run once the concurrent keyboard session's `compileDebugUnitTestKotlin` is green again
+    (its red-phase tests, not the strings). Still an AI review: the native-speaker review and
+    the M2 decision remain OPEN.
+    2026-11-23 GPT-6 verification: reconciliation `50d538e5d` checked; all 441 cells imported,
+    0 refused. Gradle translation classes 24 passed; standard full suites 3,986 pure / 1,896
+    mock passed; post-reconciliation pure suite 3,986 passed (includes all translation classes).
+    Evidence and scope: both dated translation reports. Native review and M2 remain open.
+    2026-11-23 third independent AI review (Gemini 4 Neon, one reviewer subagent per locale;
+    `docs/audit/2026-11-23-translation-agent-review-gemini.md`): all 35,401 sheet rows read
+    across 21 locales starting from `edf0a8605`; 39 additional real defects fixed across 17
+    locales (sheet 1: 0, sheet 2: 2, sheet 3: 37 — grammar/agreement/particles in cs/de/it/ko/lv/pl/ro/tr,
+    RTL bidi arrow & size-hint meaning in fa, omitted "Word"/command label in fil, false friends in fr/ja/nl/tr,
+    inverted "from clipboard" backup lines in ru/uk, formal-register slips in ro, compound orthography in hu,
+    broken syntax in in); 0 CSV–XML mismatches, 0 import refusals. Gradle: 5 translation classes 24/24,
+    full `runPureTests` 3,986 OK, `runMockTests` 1,896 OK. Still an AI review: native-speaker review and
+    the M2 decision remain OPEN.
+    2026-11-23 review of the two agents' edits (maintainer asked; an Opus reviewer, read-only, all 490
+    changed cells: `docs/audit/2026-11-23-translation-review-of-agent-edits.md`): mechanics clean, no
+    Fable edit made a correct string wrong in meaning; applied `8325b953` — in
+    `autocorrect_dropped_double_margin_desc` (Gemini's "agar" inverted the tolerance) and
+    `autocorrect_channel_inflection_cost_desc` ("harus" restored), ro "Nu mai întreba" (Android's own
+    Romanian for that button; native to confirm), de/es `gesture_max_distance_desc` "at or below"
+    (outside the sheets). Both agents' reports got dated corrections (12 not 10 scene-overlay locales;
+    19 not 21 for the swipe sentence; Gemini's uk and "§6" claims). Native review and M2 remain OPEN.
+    Added 2026-11-15, in the sheets since the 2026-11-19 re-export: `io_error_backup_password_unreadable`,
+    `theme_save_failed`, `theme_limit_reached`, `extra_keys_reset_title`, `extra_keys_reset_message`,
+    `extra_keys_reset_done`; changed 2026-11-18: `clipboard_clean_message`; added 2026-11-18:
+    `dict_error_out_of_memory`. 2026-11-18: the five that were English and the stale Clean message
+    now have machine translations in all 21 locales, and every string added or changed since the
+    last LanguageTool run (76, `ef203c87`..`e33bfffa`) went through LanguageTool in its 14 locales
+    (audit §9; 1 fix, cs hu in ko lv tr vi unchecked). All still await this native review.
+11. [x] maintainer decisions (2026-10-25 questionnaire) — CLOSED 2026-11-18, every part DONE: es LM stays
+    unshipped (pre-registered retry failed; only UD Spanish-PUD unused), FLOOR_ONE ships for
+    de/fr/it/pt/sv (en keeps RAW), `finger_occlusion_offset` stays 0, the first Saga keeps CleverKeys
+    default, Text Assist keeps Android's chooser. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-11)
+12. [ ] DECIDED 2026-10-25: stay at targetSdk 34 for 2.0; bump in a later release (instrumented suite
+    green on API 35/36/37). Bump prerequisites: edge-to-edge insets in 13 of 15 activities and
+    `values-id` beside `values-in` (35), a predictive-back device pass of every Compose
+    dialog/activity (36), no large-screen orientation opt-out (37). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-12)
+13. [x] neighbour-substitution tiebreak — CLOSED 2026-10-25; setting, seam and eval deleted `2984b7da`. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-13)
+13b. [ ] agent → device: noisy-channel autocorrect ranking, DEFAULT since 2026-10-19 (`353003c6`; eval
+    `docs/eval/2026-10-18-channel-autocorrect-ranking.md`). Device PASS (Saga 2026-10-20; Hebrew
+    prefix typos on the Pixel 2026-10-22); Hebrew δ 0.5 and κ 3.0 shipped. Open: Arabic prefixes —
+    TODO pending an Arabic eval. (The block also logs 10-20 Saga PASSes of the QS tile, #147, #190,
+    #139, #154, #187.) [history](../docs/history/todo-open-now-items-2026-11-14.md#item-13b)
+13c. [ ] agent → device: code-quality audit 2026-10-20 — every HIGH/MED/LOW row fixed or moot. Left:
+    the last batch was "not run on instrumented or a device" at the time (covered since by the full
+    instrumented runs of 11-01 and 11-17); border-radius readout Pixel PASS 2026-11-20 (Custom Border
+    Config on: "Border Radius 0%", "as % of the key width"; switched back off);
+    Monet seed FIXED 2026-11-20: `MonetSeedScheme` reads the system palette `MonetLight`/`MonetDark`
+    draw (a theme created while Monet is selected, and the trail choosing Monet sets), Light/Dark
+    below API 31 (`MonetSeedSchemeTest` 5, compile-red first; mock 1,862 / pure 3,945 green). (KeyboardPreviewView and its "jewel" fallback were deleted 2026-11-15: no caller.) [history](../docs/history/todo-open-now-items-2026-11-14.md#item-13c)
+14. [ ] agent drafts every close comment / PR review into a file; maintainer approves per item before anything is posted (2026-10-25). GitHub — 38 DONE/FIXED close candidates + 2 NOT-REPRO/BY-DESIGN, PRs
+    #189/#183/#182 review and #164 close as superseded (`docs/audit/gh-issue-resolution.md`).
+    Drafts done (`docs/audit/2026-10-25-github-drafts.md`, 48 items). DECIDED 2026-10-26: hold every
+    draft until v2.0.0 is tagged, then the maintainer reviews them (re-check each against the tag first).
+15. [ ] maintainer: deferred review items. Summon after a system hide needs no overlay permission
+    (no code changed; wording follow-ups in `docs/specs/keyboard-minimize.md` "Overlay permission
+    check"); the suffix receipt readback is kept by design (reopen only with a jank profile). #175
+    swipe-to-delete built (`2787468d`), device PASS on every tab; open: its TalkBack "Delete" action
+    (not drivable over adb, item 3); strings → item 10. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-15)
+16. [x] agent: `autocorrect_prefix_length` — measured 2026-10-21; default 0 stays. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-16)
+17. [ ] RTX: short-word CTC — word-balanced fine-tune on the raw-path input contract so dwell-less
+    `ad`/`wet` decode. Same family (maintainer 2026-11-18): `yo` → `to` — y→o is the tail of the
+    t→y→u→i→o line and the encoder's prior favours `to`; never measured. Until then: `yo` as a custom
+    word at swipe priority High/Highest (not measured for this pair). Kit `ml/rtx-kits/17-short-word-ctc/` (gate: FUTO swipe-1 VALIDATION,
+    session-disjoint); prep check 2026-11-05 all PASS. Next: run it on the RTX box. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-17)
+18. [x] agent: apostrophe context chooser — round 3 PASSED, shipped, device check 2026-11-05. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-18)
+19. [ ] RTX: Bangla spelling-preserving dictionary + mark/conjunct geometry, then a validated
+    model/pack; ARC-061 `ctc_golden` fixture fix. Kit `ml/rtx-kits/19-bangla-pack/`; WordChars and
+    the kit §3 remainder DONE 2026-11-04/06. Open: TODO the Bangla conjunct form of a doubled
+    consonant (`ক্ক`); the model is blocked on a layout decision (centre keys cover 17–31 % of
+    words); Bangla questions follow WM Keyboard. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-19)
+20. [ ] unowned roadmap: 1.3 at-rest clipboard encryption, 2.3 dwell picker (measure first),
+    4.2 spline swipe trail (benchmark first), #187 below-accents, #175(3)/#80(3) toolbar,
+    4.3 opt-in floating quick-action button (future release; overlay permission requested only
+    on opt-in; maintainer 2026-10-22).
+    (4.1 live theme preview shipped 2026-10-08, `70b94c11`.)
+21. [ ] agent: final QA pass. Latest full instrumented run 2026-11-01 at `0b5eb513`: 1,655 pass / 0
+    fail / 1 environmental skip on API 34–37; 1.x → 2.0 upgrade tests 0 failures. Open:
+    `lintAnalyzeDebugAndroidTest` / `…UnitTest` OOM on Termux → let CI's lintDebug cover test
+    sources; the long Pinned-entry editor not run on the Pixel (Pinned PASS on Saga 144, item 8). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-21)
+22. [ ] agent: Saga 202 backup round trip + real 1.x upgrade (2026-10-25) PASS; findings (a)–(e)
+    FIXED (large-paste chunks, pane previews, paged editor, IO callbacks, hex field, palette header,
+    custom themes in backups). Not device-checked: the paged editor's conflict message (pinned by
+    `ClipboardPagedEditViewTest`) and its TalkBack labels. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-22)
+23. [x] agent: export dialogs' file names + learned-words search/pagination (2026-10-26). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-23)
+24. [ ] agent: Pinned and To-dos rows reorder (spec `docs/specs/clipboard-system.md`). Device PASS
+    2026-10-27; (b) and (c) DONE. Open: (a) TalkBack moves not driven on a device (adb cannot run
+    custom actions; pinned by `ClipboardReorderViewTest`). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-24)
+25. [ ] agent: keyboard looks (spec `docs/specs/layout-system.md` "Keyboard looks"); rounds 1–9 built
+    and device-checked through 2026-10-31. Open/structural: no toolbar row (2.1), system font,
+    SwiftKey's low-set comma/period glyph; key legends have no Creator control; Samsung light palette
+    and go/send/next/done icons unchecked (no reference); a look shows only 3 bar entries. FIXED
+    2026-11-18: the plain bar no longer highlights the first next-word chip (space types none;
+    `LookSuggestionBarInstrumentedTest.plainBarHighlightsNoNextWordPrediction`, red then green, ew API 34). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-25)
+26. [x] agent: per-layout key geometry (spec `docs/specs/layout-system.md` "Per-layout key geometry")
+    — CLOSED 2026-11-18: built; Saga 144 device passes 2026-10-27/28 incl. border OFF and the
+    density fix `32c8c4bb`; Add Layout landscape fixed; no check left. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-26)
+27. [ ] agent: layout `<theme>`, per-key/row styling, custom themes v2, theme ↔ layout export (spec
+    "Layout themes and per-key styling"). Device 2026-10-27 (Saga 202): checks 1–4 PASS after fixes.
+    Theme Creator pass of every control DONE 2026-11-25 (Saga, status of that day). Open: hint/preview
+    chip rows start clipped and scroll sideways (fa, and English at 1080 px) while Separators wraps; one 126 px-short IME after a night-mode switch (not
+    reproduced, unproven). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-27)
+28. [x] agent: inline-field word delete + deferred space after a swipe (`0a6dddf9`, device PASS 2026-10-28). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-28)
+29. [x] agent: "Unfinished Words" setting (device PASS 2026-11-05). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-29)
+30. [ ] maintainer + device: on-device voice input, SHIPS IN 2.0.0 (spec `docs/specs/voice-input.md`;
+    pause endpointing 2026-10-31). Agent device checks PASS on Saga 144 (permissions, pack import,
+    fields, key path, inline editor). NOT VERIFIED — maintainer: TalkBack announcements, RustDesk /
+    blind remote field, a person's real voice and pauses, noisy rooms. Open: 45 voice strings →
+    item 10; voice lines in `docs/plans/v2.0.0-manual-test-checklist.md`. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-30)
+31. [ ] device + maintainer: per-key subkey sources and modified layout copies (spec
+    `docs/specs/subkey-customization-current.md`). (a) and (b) DONE; Saga 144 device PASS 2026-10-30
+    (badges, Enter, copy, Revert, popover copy, Export XML round trip), its three findings fixed.
+    Open: TalkBack reading of the rows; (c) native review of the 24 new strings and
+    `layout_manager_export_not_written` (item 10). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-31)
+32. [ ] device + maintainer: voice engine follow-ups (research
+    `docs/research/2026-10-28-stt-engine-deep-dive.md` §6.5–6.7). Done: CPU EP with the arena ON
+    (XNNPACK rejected), small pack built + published, Saga/Pixel timings. Open: (a) a low-RAM phone
+    (dictating with small reaches 843 MB RSS on a Saga), optional JNI purge of the ~90 MB kept
+    after release; (b) a person's voice and a noisy room for small; (c) pack choice → item 33. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-32)
+33. [ ] agent (2.1): pack library — several dictionary and voice packs per language, a per-language
+   choice in Settings, Remove with a confirmation (`docs/plans/2026-10-05-recommended-features-and-gaps.md`
+   §3.2; maintainer request 2026-11-05). Today dictionary packs replace each other per language code
+   and voice packs use the first by name with no indication.
+
+34. [ ] device + maintainer: default look, CleverKeys Aurora, animated scenes (19 rounds to 11-14;
+    summary + cost model: `docs/specs/scene-backdrops-and-power.md`). Open: maintainer verdict on look,
+    aurora, scenes, motion; device: fresh install / upgrade-keeps-theme / custom-theme-delete /
+    per-layout gap / picker / key-press-preview items, theme commands, QS tile shade-hidden path
+    (unreachable on the Saga since its shade stopped hiding the keyboard; minimized + 8 s field tap
+    PASS 2026-11-25), layers after rotation; left on shared devices: only test Chrome tabs (Note10+:
+    checked 2026-11-18 — CleverKeys uninstalled, Samsung Keyboard, brightness auto; tablet: needs an
+    unlock). Both in the owners' hands; not worth a UI session. [log](../docs/history/todo-item-34-scene-rounds.md#item-34)
+35. [ ] device + maintainer: French/Italian accented elisions. Data fixed, replay 0 regressions;
+    `l'école`/`c'est`/`l'été` and it `C'è` PASS on device. **Maintainer decision**: rank elisions by
+    their own Leipzig frequency — DONE 2026-11-25 for French (Italian gate failed; evening status) (best arm, `d'être` rank 1–2; needs a per-key table + NOTICE +
+    relaxing `CoreImeHygieneDriftTest`; `docs/eval/2026-11-09-elision-base-frequency.md`); a human
+    `d'être` swipe. it `l'attivita` FIXED 2026-11-18: it.cklm rebuilt from the corrected table under a
+    pre-registered gate (all six pass; `scripts/build_static_lm.py` Italian config). it accent
+    misspellings FIXED 2026-11-19: 78 dropped from it_enhanced.bin (`perche`, `piu`, `perchè`, `pò`;
+    `it_blocklist.txt`), `qual'è`/`qual'era` + 4 bad `un'` elisions dropped (`MISSPELLED_DISPLAY`),
+    it.cklm rebuilt under a new gate; `docs/eval/2026-11-19-italian-accent-spellings.md`. Follow-up:
+    10 non-Italian elisions dropped (`a'i`, `fin'ora`, `l'une`), langpack-it.zip rebuilt. **Maintainer
+    decision**: the it lexicon has NO one-letter word (typed `è` → empty bar); adding `e è a o i`
+    failed the pre-registered tap gate (OOD prefix-1 top-1 -0.89 pt: the letter takes slot 1) though
+    the model gained; parked patch + numbers in the eval doc. Open: no table offers `po'`; fr/es/pt/sv
+    lack one-letter words too. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-35)
+36. [ ] device: "Space before opening punctuation" (default on; spec
+    `docs/wiki/specs/typing/smart-punctuation-spec.md` Feature C). Ellipsis chain fixed; the
+    checklist's "Punctuation and elisions" passes on Saga .144 except `d'être` (item 35). Open: a
+    human run; the setting's translations (item 10). [history](../docs/history/todo-open-now-items-2026-11-14.md#item-36)
+37. [ ] agent → maintainer: accent misspellings in the other Latin lexicons (2026-11-20; found by the
+    full instrumented run: `francais` in a French swipe slate, all four APIs). FIXED fr/es/pt/de the
+    Italian way: 313 / 668 / 160 / 4 spellings dropped (`francais`, `tambien`, `nao`, `munchen`),
+    reviewed keeps listed per language, fr.cklm and pt.cklm rebuilt under pre-registered gates (all
+    pass; de.cklm names none of its four), packs rebuilt; `scripts/accent_twin_audit.py`,
+    `AccentSpellingDriftTest`, `docs/eval/2026-11-20-accent-spellings.md`. The instrumented slate
+    check now allows a bare word that is its own canonical form (`wahrend` is real German). Swedish
+    FIXED 2026-11-22: 33 dropped (`ocksa`, `maste`, `over`, `goteborg`), 56 kept (English words
+    Swedish text uses as they are, `Brå`/`ÖB`, names, colloquial `sånna`/`äre`/`gö`, looked up),
+    sv.cklm rebuilt under its pre-registered gate (all pass; G4a flat), pack rebuilt;
+    `docs/eval/2026-11-22-swedish-accent-spellings.md`. Open: a native review of the keep/drop calls
+    (maintainer; for sv the colloquial keeps `assa`, `sä`, `ör`, `na`, `ma`, `ra` and `at`); not
+    device-checked.
+38. [x] agent: Delete word in a link removes one `key=value` pair (maintainer request 2026-11-22,
+    "would help to clean up long links"). `UrlQueryDelete` (pure) for the Delete Word key, the
+    backspace swipe (`delete_last_word`, which cut a 50-character slice before) and the inline
+    fields; the link stays valid after each press; terminals untouched. Tests seen failing first
+    (`UrlQueryDeleteTest`, `UrlQueryDeleteRoutingTest`, `InlineSwipeSessionTest`); wiki FAQ,
+    per-key actions, advanced settings, clipboard editor; skill `ime-key-routing.md`. Device PASS
+    2026-11-22 on the Pixel (release bb618b60): the backspace NW flick took
+    `…/item?id=42&utm_source=news&utm_medium=email` to `…?id=42&utm_source=news`, `…?id=42`,
+    `…/item` in the CleverKeys launcher field (Compose) and in Settings search (EditText); a caret
+    inside `utm=yz` removed that pair and its `&`; `later` after the link went as a word. The
+    `delete_word` key itself was not pressed on a device (no default binding; same applier).
+    Found on the way: the backspace round-trip gesture that the docs said produced `delete_word`
+    no longer exists (nothing sets `Modifier.GESTURE`; TODO left in `KeyModifier.applyGesture`).
+    Follow-up the same day (maintainer): any text with `&key=value` (or `?key=`) qualifies, link
+    or not, behind a default-on setting (Input Behavior → "Delete one key=value pair at a time",
+    `delete_word_url_pairs`, 21 locales translated by the agent, native review pending with
+    item 10). Device PASS 2026-11-22 (Pixel, 5007948e): `filter: size=m&color=red&sort=price` lost
+    one pair per NW flick; Settings search finds the toggle, on by default.
+39. [x] agent: word delete at Backspace NW on every language layout with a Backspace key (maintainer
+    2026-11-22: "preferably using a symbol"); 8 of 87 had it, 79 gained it (Colemak and Bone moved
+    forward delete NW → NE); `delete_last_word` draws the key font's word-delete icon (U+E01B) in
+    place of the English `word`. `BackspaceWordDeleteLayoutTest`. Not covered: ckb_fa, tj and os put
+    Backspace in a letter key's corner (no Backspace key). Backspace hold-to-repeat was already on
+    by default (Key Repeat on, Backspace Only Repeat on; 600 ms then every 25 ms) and the subkey
+    popover never claims Backspace. Device PASS 2026-11-22 (Pixel, release 5007948e): the NW
+    corner shows the icon; a 1.5 s Backspace hold deleted 36 characters.
+40. [x] agent: toggled modifiers readable on every theme (maintainer S25U screenshot 2026-11-22: a
+    toggled Ctrl on the true black themes had only a label tint; on the CleverKeys theme a toggled
+    Shift/Ctrl drew `#2E0F45` on a near-background fill, measured `#151219`, because the look's
+    light Caps Lock fill is drawn at the Activated Key Opacity setting). New TOGGLED frame for a
+    latched modifier, LOCKED for a locked one, both opaque, colours from `ToggledKeyPalette`
+    (contrast floors 2:1 fill, 4.5:1 label); a look's latched Shift keeps its glyph frame.
+    `ToggledKeyPaletteTest` (every XML theme), `KeyboardLookRenderTest`. Device PASS 2026-11-22
+    (Pixel, its neon theme, release 5007948e): latched Shift and Ctrl opaque magenta `#BA08C2`
+    with white labels and corners, locked Ctrl `#FF00FF` with black labels. CleverKeys look and
+    Black PASS 2026-11-25 (Saga `.1.130`, r8): look latched Shift = filled arrow on the function fill,
+    locked = lavender with the caps bar, Ctrl latched/locked two lavender fills; Black latched blue,
+    locked green, black glyphs; all readable.
+41. [x] agent: 123+ on Ctrl's swipe-up edge (maintainer 2026-11-22: "for any letter layout,
+    shouldnt the '123+' numpad toggle display for the North subkey of Ctrl instead of 'ABC'?").
+    `switch_numeric` moves from Ctrl SE to N on `res/xml/bottom_row.xml` and the three layouts
+    with their own bottom row (arab_pc_ir, arab_pc_ckb_fa, latn_neo2); `switch_back_clipboard`
+    ("ABC", closes an open pane, a no-op otherwise) leaves Ctrl, since every pane closes with its
+    close button or its opener key. Ctrl SE is now empty. `CtrlNumericSwitchLayoutTest` (mock);
+    the a11y fixtures that copy the Ctrl key follow it. The QWERTY Samsung/Gboard/iOS/SwiftKey
+    styles keep their own 123 key and are unchanged. Device PASS 2026-11-22 20:33 (Pixel, release
+    17e8b8d4, neon theme): Ctrl shows 123+ on its top edge, the clipboard icon bottom-left, nothing
+    bottom-right; a swipe up opened the number pane and its ABC key returned to the letters, with
+    nothing typed into the field.
+42. [x] agent (not a tag blocker; found during item 41's device check): in an empty field the
+    auto-capitalised Shift is gone after a trip to the number pane and back (123+ → ABC gives
+    lowercase letters). `Keyboard2View.setKeyboard` → `reset()` clears every modifier, and
+    `KeyboardReceiver`'s SWITCH_TEXT does not run auto-capitalisation again. Not caused by item 41
+    (the same path ran from Ctrl SE before). Fix: re-run the autocap check after SWITCH_TEXT, with
+    a test seen failing first; left for after the A2 run at 17e8b8d4 so that run stays valid.
+    **Done 2026-11-23**, with the maintainer's rotation report of 2026-11-22 ("shift/control state
+    persistence after rotation"), the same cause. (a) Letter layouts: `KeyboardReceiver.showTextLayout`
+    (ABC, next/previous layout) and a subtype change call `CleverKeysService.restoreAutoCapitalisation`
+    → `Autocapitalisation.refresh`, which asks the editor again (a digit typed on the number pane
+    keeps Shift off); the number, symbol and Greek/Math panes never latch it (the number pane's Shift
+    would turn its arrows into selection). (b) Rotation: `RotationModifierCarry` takes the latched and
+    locked modifiers (`Pointers.heldModifiers`) before the restart and `restoreHeldModifiers` puts them
+    back on the new layout's keys after each reset the rotation causes (onStartInputView and the
+    configuration refresh after it), for the same field within 3 s; a touch on the keyboard, input in
+    another app or a modifier with no key ends it; the refresh also re-runs auto-capitalisation (it
+    dropped autocap's Shift in apps that keep their window). Red: the new instrumented class failed
+    all 3 cases on the unfixed code (API 34, `~/ew-output/modstate-red-2026-11-22/`: Shift gone after
+    ABC; caps lock and Ctrl gone after a rotation, autocap's Shift too in a kept window); the 20 new
+    mock and 8 pure tests each fail with their fix undone (11 failures, mutation run). Green: pure
+    3,986 / mock 1,896; A2 1,668 on each of API 34–37, 0 failed, 2 expected skips (carried in
+    164–232 ms on the emulators). Device PASS (Pixel, release d3e46f3b…): ABC brings Shift back; caps
+    lock and Ctrl kept across portrait→landscape→portrait in the CleverKeys test field, Settings search
+    (both keep their window) and the Google app's search box (window recreated).

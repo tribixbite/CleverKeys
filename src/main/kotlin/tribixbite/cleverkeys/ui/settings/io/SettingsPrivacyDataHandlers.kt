@@ -4,8 +4,21 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
-import tribixbite.cleverkeys.NeuralPerformanceStats
+import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.SafOutput
+import tribixbite.cleverkeys.SwipePerformanceStats
 import tribixbite.cleverkeys.SettingsActivity
+
+/**
+ * "Export failed: <reason>" toast shared by the privacy-data exporters (perf stats, swipe data).
+ * The reason is the localized [IoFailureClassifier] category; the exception is logged.
+ */
+internal fun SettingsActivity.toastExportFailed(e: Exception) {
+    android.util.Log.w(SettingsActivity.TAG, "Privacy data export failed", e)
+    Toast.makeText(
+        this, getString(R.string.common_export_failed_detail, ioFailureText(e)), Toast.LENGTH_SHORT
+    ).show()
+}
 
 /**
  * View collected swipe data in a dialog with pagination
@@ -42,7 +55,10 @@ internal fun SettingsActivity.loadCollectedDataPage() {
                 collectedDataStats = dataStore.getStatistics()
             }
         } catch (e: Exception) {
-            Toast.makeText(_self, "Error loading data: ${e.message}", Toast.LENGTH_SHORT).show()
+            android.util.Log.w(SettingsActivity.TAG, "Loading collected swipe data failed", e)
+            Toast.makeText(
+                _self, getString(R.string.privacy_error_loading_data, ioFailureText(e)), Toast.LENGTH_SHORT
+            ).show()
         }
     }
 }
@@ -52,11 +68,14 @@ internal fun SettingsActivity.loadCollectedDataPage() {
  */
 internal fun SettingsActivity.viewPerfStats() {
     try {
-        val stats = NeuralPerformanceStats.getInstance(this)
+        val stats = SwipePerformanceStats.getInstance(this)
         perfStatsSummary = stats.formatSummary()
         showPerfStatsViewer = true
     } catch (e: Exception) {
-        Toast.makeText(this, "Error loading stats: ${e.message}", Toast.LENGTH_SHORT).show()
+        android.util.Log.w(SettingsActivity.TAG, "Loading performance stats failed", e)
+        Toast.makeText(
+            this, getString(R.string.privacy_error_loading_stats, ioFailureText(e)), Toast.LENGTH_SHORT
+        ).show()
     }
 }
 
@@ -69,29 +88,43 @@ internal fun SettingsActivity.exportPerfStats() {
         val filename = "perf_stats_${sdf.format(java.util.Date())}.json"
         perfStatsExportLauncher.launch(filename)
     } catch (e: Exception) {
-        Toast.makeText(this, "Could not open file picker: ${e.message}", Toast.LENGTH_SHORT).show()
+        toastFilePickerFailed(e)
     }
 }
 
 /**
  * Delete all collected swipe data with confirmation
  */
-internal fun SettingsActivity.deleteCollectedData() {
+/**
+ * Erase every stored swipe trace, behind a confirmation.
+ *
+ * @param onDeleted invoked on the main thread after the store is emptied, so the
+ *   caller can re-read its own counts. Replaces the old `recreate()` call, which
+ *   refreshed the stale stats by rebuilding the whole activity — collapsing every
+ *   section and discarding the user's scroll position for a delete performed
+ *   inside one collapsible block.
+ */
+internal fun SettingsActivity.deleteCollectedData(onDeleted: () -> Unit = {}) {
     android.app.AlertDialog.Builder(this)
-        .setTitle("Delete Collected Data")
-        .setMessage("This will permanently delete all collected swipe data.\n\n" +
-            "This action cannot be undone.")
-        .setPositiveButton("Delete") { _, _ ->
+        .setTitle(getString(R.string.privacy_delete_data_title))
+        .setMessage(getString(R.string.privacy_delete_data_body))
+        .setPositiveButton(getString(R.string.common_delete)) { _, _ ->
             val _self = this
             lifecycleScope.launch {
                 try {
                     val dataStore = tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(_self)
                     dataStore.clearAllData()
-                    Toast.makeText(_self, "All swipe data deleted", Toast.LENGTH_SHORT).show()
-                    // Force UI refresh by recreating activity
-                    _self.recreate()
+                    Toast.makeText(
+                        _self, R.string.privacy_delete_data_done, Toast.LENGTH_SHORT
+                    ).show()
+                    onDeleted()
                 } catch (e: Exception) {
-                    Toast.makeText(_self, "Error deleting data: ${e.message}", Toast.LENGTH_SHORT).show()
+                    android.util.Log.w(SettingsActivity.TAG, "Deleting collected swipe data failed", e)
+                    Toast.makeText(
+                        _self,
+                        _self.getString(R.string.privacy_delete_data_error, _self.ioFailureText(e)),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
@@ -103,8 +136,8 @@ internal fun SettingsActivity.performPerfStatsExport(uri: Uri) {
     val _self = this
     lifecycleScope.launch {
         try {
-            contentResolver.openOutputStream(uri)?.use { outputStream ->
-                val stats = NeuralPerformanceStats.getInstance(_self)
+            SafOutput.open("the export file") { mode -> contentResolver.openOutputStream(uri, mode) }.use { outputStream ->
+                val stats = SwipePerformanceStats.getInstance(_self)
                 val json = org.json.JSONObject().apply {
                     put("export_timestamp", System.currentTimeMillis())
                     put("total_predictions", stats.getTotalPredictions())
@@ -122,18 +155,10 @@ internal fun SettingsActivity.performPerfStatsExport(uri: Uri) {
                 java.io.OutputStreamWriter(outputStream, Charsets.UTF_8).use { writer ->
                     writer.write(json.toString(2))
                 }
-                Toast.makeText(
-                    _self,
-                    "Performance stats exported",
-                    Toast.LENGTH_SHORT
-                ).show()
-            } ?: throw Exception("Could not open file for writing")
+                Toast.makeText(_self, R.string.privacy_perf_stats_exported, Toast.LENGTH_SHORT).show()
+            }
         } catch (e: Exception) {
-            Toast.makeText(
-                _self,
-                "Export failed: ${e.message}",
-                Toast.LENGTH_SHORT
-            ).show()
+            toastExportFailed(e)
         }
     }
 }

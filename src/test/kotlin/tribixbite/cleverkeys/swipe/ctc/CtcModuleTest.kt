@@ -15,6 +15,29 @@ class CtcModuleTest {
 
     private val az = ('a'..'z').toList().toCharArray()
 
+    @Test
+    fun trieLoaders_abortInterruptedWorkWithoutConsumingCancellation() {
+        val loaders = listOf<(CharArray, Map<String, Double>) -> CtcLexiconTrie>(
+            CtcLexiconTrie::loadFromFrequencyMap,
+            CtcLexiconTrie::loadStrippingNonAlphabet,
+        )
+        for (load in loaders) {
+            try {
+                Thread.currentThread().interrupt()
+                try {
+                    load(az, linkedMapOf("cat" to 200.0, "dog" to 100.0))
+                    throw AssertionError("Interrupted load returned a partially built trie")
+                } catch (_: InterruptedException) {
+                    assertThat(Thread.currentThread().isInterrupted).isTrue()
+                }
+            } finally {
+                // JUnit shares this worker with unrelated tests.
+                Thread.interrupted()
+            }
+            assertThat(load(az, mapOf("cat" to 200.0)).contains("cat")).isTrue()
+        }
+    }
+
     // ── Emission slicing (engine.cpp predict_segment) ─────────────────────────────
 
     @Test
@@ -39,6 +62,82 @@ class CtcModuleTest {
             // Blank column came from the head's last slot (index maxKeys), NOT numLetters.
             assertWithMessage("blank col ($t)").that(sliced.at(t, numLetters)).isEqualTo((100 * t + maxKeys).toFloat())
         }
+    }
+
+    /**
+     * Alias key slots (bépo `é`, QWERTZ `ü`, 2026-10-25): slot `numLetters + j` is folded into
+     * column `aliasTargets[j]` by log-sum-exp, the other columns and the blank are untouched,
+     * and the folded columns still form one normalized distribution.
+     */
+    @Test
+    fun emissions_sliceFromHead_foldsAliasSlotsIntoTheirBaseLetter() {
+        val maxKeys = 6
+        val numLetters = 3
+        // One frame, probabilities a=0.1 b=0.2 c=0.1 alias(→a)=0.3 alias(→c)=0.1 pad=0 blank=0.2.
+        val p = floatArrayOf(0.1f, 0.2f, 0.1f, 0.3f, 0.1f, 0f, 0.2f)
+        val head = FloatArray(p.size) { if (p[it] == 0f) Float.NEGATIVE_INFINITY else Math.log(p[it].toDouble()).toFloat() }
+        val sliced = CtcEmissions.sliceFromHead(head, 1, maxKeys, numLetters, intArrayOf(0, 2))
+        assertThat(sliced.numClasses).isEqualTo(numLetters + 1)
+        assertThat(Math.exp(sliced.at(0, 0).toDouble())).isWithin(1e-6).of(0.4)
+        assertThat(Math.exp(sliced.at(0, 1).toDouble())).isWithin(1e-6).of(0.2)
+        assertThat(Math.exp(sliced.at(0, 2).toDouble())).isWithin(1e-6).of(0.2)
+        assertThat(Math.exp(sliced.at(0, 3).toDouble())).isWithin(1e-6).of(0.2)
+        val total = (0 until sliced.numClasses).sumOf { Math.exp(sliced.at(0, it).toDouble()) }
+        assertThat(total).isWithin(1e-6).of(1.0)
+    }
+
+    /**
+     * Two-letter alias keys (`æ`→`a`+`e`, 2026-11-18): the slot is folded into BOTH columns, each
+     * by log-sum-exp; a slot without a second target (-1) folds into one column as before.
+     */
+    @Test
+    fun emissions_sliceFromHead_foldsATwoLetterAliasIntoBothColumns() {
+        val maxKeys = 6
+        val numLetters = 3
+        // One frame: a=0.1 b=0.2 c=0.1 alias(→a,c)=0.3 alias(→b only)=0.1 pad=0 blank=0.2.
+        val p = floatArrayOf(0.1f, 0.2f, 0.1f, 0.3f, 0.1f, 0f, 0.2f)
+        val head = FloatArray(p.size) { if (p[it] == 0f) Float.NEGATIVE_INFINITY else Math.log(p[it].toDouble()).toFloat() }
+        val sliced = CtcEmissions.sliceFromHead(head, 1, maxKeys, numLetters, intArrayOf(0, 1), intArrayOf(2, -1))
+        assertThat(Math.exp(sliced.at(0, 0).toDouble())).isWithin(1e-6).of(0.4)
+        assertThat(Math.exp(sliced.at(0, 1).toDouble())).isWithin(1e-6).of(0.3)
+        assertThat(Math.exp(sliced.at(0, 2).toDouble())).isWithin(1e-6).of(0.4)
+        assertThat(Math.exp(sliced.at(0, 3).toDouble())).isWithin(1e-6).of(0.2)
+    }
+
+    /** A second target equal to the first, or outside the alphabet, is a wiring error. */
+    @Test
+    fun layout_rejectsABadSecondAliasTarget() {
+        fun layout(second: Int) = CtcLayout(
+            charArrayOf('a', 'e'), floatArrayOf(0.1f, 0.5f), floatArrayOf(0.2f, 0.2f),
+            aliasTargets = intArrayOf(0), aliasCentersX = floatArrayOf(0.3f), aliasCentersY = floatArrayOf(0.1f),
+            aliasSecondTargets = intArrayOf(second),
+        )
+        assertThat(layout(1).aliasSecondTargets.toList()).containsExactly(1)
+        assertThat(layout(-1).aliasSecondTargets.toList()).containsExactly(-1)
+        for (bad in listOf(0, 2)) {
+            try {
+                layout(bad)
+                assertWithMessage("expected IllegalArgumentException for second target $bad").fail()
+            } catch (e: IllegalArgumentException) {
+                // expected
+            }
+        }
+    }
+
+    /** The padded layout carries alias slots after the alphabet, masked, with their targets. */
+    @Test
+    fun featurizer_buildPaddedLayout_appendsAliasSlots() {
+        val layout = CtcLayout(
+            charArrayOf('a', 'e'), floatArrayOf(0.1f, 0.5f), floatArrayOf(0.2f, 0.2f),
+            aliasTargets = intArrayOf(1), aliasCentersX = floatArrayOf(0.3f), aliasCentersY = floatArrayOf(0.1f),
+        )
+        val padded = CtcFeaturizer.buildPaddedLayout(layout)
+        assertThat(padded.numLetters).isEqualTo(2)
+        assertThat(padded.aliasTargets.toList()).containsExactly(1)
+        assertThat(padded.aliasSecondTargets.toList()).isEmpty()
+        assertThat(padded.mask.count { it }).isEqualTo(3)
+        assertThat(padded.keys[4]).isEqualTo(0.3f)
+        assertThat(padded.keys[5]).isEqualTo(0.1f)
     }
 
     @Test
@@ -121,7 +220,29 @@ class CtcModuleTest {
         // FUTO commit-phase defaults: beam 300, top-4.
         assertThat(enc.beamWidth).isEqualTo(300)
         assertThat(enc.topK).isEqualTo(4)
+
+        // tunedV2 — the SHIP preset for the bundled CleverKeys-trained encoder
+        // (phaseM_kd_fresh_w1, test-validated on the app-trie footing via UNSEALING_4;
+        // must equal the golden fixture's top-level `preset` [0.9, 4.0, 0.25, 0.25, 0.9882]).
+        val ship = CtcScoringParams.tunedV2()
+        assertThat(ship.gamma).isEqualTo(0.9)
+        assertThat(ship.lambda).isEqualTo(4.0)
+        assertThat(ship.beta).isEqualTo(0.25)
+        assertThat(ship.alpha).isEqualTo(0.0)
+        assertThat(ship.gammaPrune).isEqualTo(0.25)
+        assertThat(ship.betaPrune).isEqualTo(0.9882)
+        // Validated operating point: beam 100 (NOT FUTO's 300), top-4 slate default.
+        assertThat(ship.beamWidth).isEqualTo(100)
+        assertThat(ship.topK).isEqualTo(4)
     }
+
+    // The per-language preset axis (integration-plan O10) is covered by
+    // `CtcLanguagePresetTest`, NOT here. An earlier revision of this class asserted a
+    // language-keyed axis (`ru` → an E1-based preset, everything else → `tunedV2`); that
+    // shape was superseded in this commit by a SCALE-keyed one — λ is chosen from the
+    // language's lexicon source (`CtcLanguageSupport.LexiconSource`), so every CKDT-scale
+    // language gets λ 2.0 without being named. Asserting the old shape here would pin a
+    // rule the decoder no longer follows.
 
     // ── Featurizer resampler branches + layout tensors ────────────────────────────
 
@@ -247,5 +368,75 @@ class CtcModuleTest {
         )
         assertThat(result.map { it.word }).contains("the")
         assertThat(result.first().word).isEqualTo("the")
+    }
+
+    // ── Node child-array growth beyond 26 (the saturation bug) ────────────────────
+
+    /**
+     * A node must accept one child per alphabet character for an alphabet WIDER than 26.
+     *
+     * ### The bug this pins
+     *
+     * `CtcTrieNode.addChild` grew its parallel arrays with
+     * `minOf(chars.size * 2, MAX_CHILDREN)` where `MAX_CHILDREN = 26`. The sequence is
+     * 2→4→8→16→26, and once capacity reaches 26 the clamp returns 26 forever: `copyOf(26)`
+     * hands back a same-size array and the next write throws `ArrayIndexOutOfBoundsException`.
+     *
+     * It was unreachable while every trie used the 26-char a–z alphabet, which is why it
+     * survived review — but Cyrillic has 33 letters and is on the roadmap, so this would have
+     * become a hard crash on the first Russian trie build rather than a caught regression.
+     *
+     * 33 is deliberate: it is exactly Cyrillic's alphabet size, and it is the first power-of-two
+     * boundary crossing (32→64) past the old clamp.
+     */
+    @Test
+    fun trieNodeAcceptsMoreThan26ChildrenForAWiderAlphabet() {
+        // 33 distinct characters, Cyrillic's count, none of them a–z.
+        val cyrillicSized = CharArray(33) { (0x0430 + it).toChar() }
+        val trie = CtcLexiconTrie(cyrillicSized)
+
+        // One two-character word per alphabet character gives the ROOT 33 distinct children —
+        // the root is the node that exceeds the old cap first.
+        for (ch in cyrillicSized) {
+            trie.insert("$ch${cyrillicSized[0]}", 1.0)
+        }
+
+        assertWithMessage(
+            "the root must hold one child per alphabet character; a cap at 26 throws on the 27th"
+        ).that(trie.root.childCount).isEqualTo(33)
+
+        // Every inserted word must still be retrievable — a bad grow/copy would silently drop
+        // or duplicate entries rather than throw.
+        for (ch in cyrillicSized) {
+            assertWithMessage("word for '$ch' survived the array growth")
+                .that(trie.contains("$ch${cyrillicSized[0]}")).isTrue()
+        }
+
+        // Insertion order is load-bearing for golden-trace parity with the Python port.
+        val childChars = (0 until trie.root.childCount).map { trie.root.childAt(it).incomingChar }
+        assertWithMessage("children stay in insertion order after growth")
+            .that(childChars).isEqualTo(cyrillicSized.toList())
+    }
+
+    /**
+     * An alphabet wider than the emission head is a wiring error and must fail at construction,
+     * not produce a trie whose deeper columns the decoder can never address.
+     */
+    @Test
+    fun trieRejectsAnAlphabetWiderThanTheEmissionHead() {
+        val tooWide = CharArray(CtcFeaturizer.MAX_KEYS + 1) { (0x0400 + it).toChar() }
+        val thrown = runCatching { CtcLexiconTrie(tooWide) }.exceptionOrNull()
+        assertWithMessage("an over-wide alphabet must be rejected at construction")
+            .that(thrown).isInstanceOf(IllegalArgumentException::class.java)
+
+        // Duplicates would make the char→column map non-injective and silently mis-decode.
+        val duplicated = charArrayOf('a', 'b', 'a')
+        assertWithMessage("a duplicated alphabet character must be rejected")
+            .that(runCatching { CtcLexiconTrie(duplicated) }.exceptionOrNull())
+            .isInstanceOf(IllegalArgumentException::class.java)
+
+        assertWithMessage("an empty alphabet must be rejected")
+            .that(runCatching { CtcLexiconTrie(CharArray(0)) }.exceptionOrNull())
+            .isInstanceOf(IllegalArgumentException::class.java)
     }
 }

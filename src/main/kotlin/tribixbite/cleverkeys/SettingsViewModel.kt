@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +48,7 @@ class SettingsViewModel : ViewModel() {
     var multiLangSectionExpanded by mutableStateOf(false)
     var privacySectionExpanded by mutableStateOf(false)
     /** Collapsed by default — Activities is primary entry point. */
-    var neuralSectionExpanded by mutableStateOf(false)
+    var swipeTypingSectionExpanded by mutableStateOf(false)
     /** No longer default-expanded since Theme moved to Activities. */
     var appearanceSectionExpanded by mutableStateOf(false)
     var swipeTrailSectionExpanded by mutableStateOf(false)
@@ -81,6 +82,14 @@ class SettingsViewModel : ViewModel() {
     var showGifRemovePackDialog by mutableStateOf<String?>(null)
     var showLanguagePackDialog by mutableStateOf(false)
 
+    /**
+     * The GIF "replace installed pack?" prompt, shown while non-null. DATA, not a dialog or a
+     * callback: this VM outlives the activity across a rotation, and the Settings content (not
+     * the collapsible GIF section) renders it, so the prompt survives both; the live activity
+     * turns a confirm into `performGifPackImport(uri, replaceExisting = true)`.
+     */
+    var pendingGifReplace by mutableStateOf<PendingGifReplace?>(null)
+
     // ── Collected-data viewer paging and content ──────────────────────────────
 
     var collectedDataList by mutableStateOf<List<SwipeMLData>>(emptyList())
@@ -96,6 +105,14 @@ class SettingsViewModel : ViewModel() {
     // ── Import-in-progress status (GIF / language pack) ──────────────────────
 
     var gifImportInProgress by mutableStateOf(false)
-    var gifImportStatus by mutableStateOf<String?>(null)
-    var languagePackImportStatus by mutableStateOf<String?>(null)
+    // ARC-075: typed, so the settings section branches on the variant instead of matching
+    // English message text (`startsWith("Error")`).
+    var gifImportStatus by
+        mutableStateOf<tribixbite.cleverkeys.ui.settings.io.GifImportStatus?>(null)
+    // Typed like gifImportStatus: the variant, not the message text, picks the colour.
+    var languagePackImportStatus by
+        mutableStateOf<tribixbite.cleverkeys.ui.settings.io.LanguagePackImportStatus?>(null)
 }
+
+/** A GIF pack import that found [name] already installed: [uri] is the file to replace it with. */
+data class PendingGifReplace(val uri: Uri, val name: String)

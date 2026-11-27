@@ -28,6 +28,58 @@ class EmojiSearchTest {
         runBlocking { EmojiKeywordIndex.awaitReady() }
     }
 
+    @Test
+    fun categoryAndSearchGridsExposeOnlyDeviceRenderableEmoji() {
+        TestConfigHelper.ensureConfigInitialized(context)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val themed = android.view.ContextThemeWrapper(context, R.style.Dark)
+            val grid = EmojiGridView(themed, null)
+            val cellContext = android.view.ContextThemeWrapper(themed, R.style.emojiGridButton)
+            val paint = EmojiGridView.EmojiView(cellContext).paint
+            var checked = 0
+            for (group in 0 until Emoji.getNumGroups() - 1) {
+                grid.setEmojiGroup(group)
+                for (i in 0 until grid.adapter.count) {
+                    val text = (grid.adapter.getItem(i) as Emoji).kv().getString()
+                    assertTrue("Category exposes missing glyph: $text", paint.hasGlyph(text))
+                    checked++
+                }
+            }
+            assertTrue("Must exercise real font-backed entries", checked > 100)
+            val count = grid.searchEmojis("face")
+            assertTrue(count > 0)
+            assertEquals(count, grid.adapter.count)
+            val textFaces = Emoji.getEmojisByGroup(Emoji.getNumGroups() - 1).toSet()
+            for (i in 0 until count) {
+                val emoji = grid.adapter.getItem(i) as Emoji
+                val text = emoji.kv().getString()
+                if (emoji in textFaces) {
+                    // Text faces are separate characters, not a single emoji ligature.
+                    text.codePoints().toArray().filterNot { Character.isWhitespace(it) ||
+                        Character.getType(it) == Character.FORMAT.toInt() ||
+                        Character.getType(it) == Character.CONTROL.toInt() ||
+                        it in 0xFE00..0xFE0F || it in 0xE0100..0xE01EF }.forEach {
+                        assertTrue("Text face exposes missing glyph: $text", paint.hasGlyph(String(Character.toChars(it))))
+                    }
+                } else {
+                    assertTrue("Search exposes missing glyph: $text", paint.hasGlyph(text))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun textEmoticonGroupRetainsAsciiFacesDespiteWholeStringGlyphProbe() {
+        TestConfigHelper.ensureConfigInitialized(context)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val grid = EmojiGridView(android.view.ContextThemeWrapper(context, R.style.Dark), null)
+            grid.setEmojiGroup(Emoji.getNumGroups() - 1)
+            val texts = (0 until grid.adapter.count).map { (grid.adapter.getItem(it) as Emoji).kv().getString() }
+            assertTrue("ASCII text faces must remain visible", texts.any { it == ":)" || it == ":D" || it == ";)" })
+        }
+    }
+
     // =========================================================================
     // Basic search functionality tests
     // =========================================================================
@@ -35,8 +87,16 @@ class EmojiSearchTest {
     @Test
     fun testSearchReturnsResults() {
         val results = Emoji.searchByName("smile")
-        assertNotNull("Search should return results", results)
         assertTrue("Search for 'smile' should return emojis", results.isNotEmpty())
+        // Every result must be a real, resolvable emoji entry — search must
+        // never fabricate entries outside the loaded emoji set.
+        results.forEach {
+            val payload = it.kv().getString()
+            assertNotNull(
+                "Search result '$payload' must resolve through getEmojiByString",
+                Emoji.getEmojiByString(payload)
+            )
+        }
     }
 
     @Test
@@ -178,24 +238,31 @@ class EmojiSearchTest {
 
     @Test
     fun testGetEmojiNameForGrinning() {
-        val name = Emoji.getEmojiName("😀")
-        assertNotNull("Grinning emoji should have a name", name)
+        // "grinning" is the FIRST nameMap entry mapping to 😀, and the reverse
+        // map stores only the first/canonical name.
+        assertEquals("Grinning emoji canonical name", "grinning", Emoji.getEmojiName("😀"))
     }
 
     @Test
     fun testGetEmojiNameForHeart() {
+        // ARC-106: initNameMap's duplicate "heart" key (the "<3" emoticon used to
+        // overwrite ❤️'s entry) is fixed — the emoji owns the bare name, so ❤️'s
+        // canonical long-press name is exactly "heart" (its first declared name;
+        // the emoticon moved to "heart emoticon"). Uniqueness of the literal keys
+        // is pinned by the pure EmojiNameMapDriftTest.
         val name = Emoji.getEmojiName("❤️")
         assertNotNull("Heart emoji should have a name", name)
+        assertEquals("Heart emoji canonical name", "heart", name)
     }
 
     @Test
     fun testGetEmojiNameForUnknownReturnsNonNull() {
-        // getEmojiName returns "emoticon" for any ASCII string > 2 chars
-        // (the isEmoticon heuristic detects ASCII-heavy strings as text emoticons)
-        // and Character.getName() returns a name for most valid codepoints,
-        // so effectively all non-empty strings return something
-        val name = Emoji.getEmojiName("xyz999notanemoji")
-        assertNotNull("Any non-empty string returns a name or 'emoticon'", name)
+        // The isEmoticon heuristic classifies any ASCII-heavy string longer
+        // than 2 chars as a text emoticon, so the tooltip label is "emoticon".
+        assertEquals(
+            "Unknown ASCII string must be labelled as an emoticon",
+            "emoticon", Emoji.getEmojiName("xyz999notanemoji")
+        )
     }
 
     // =========================================================================
@@ -283,22 +350,42 @@ class EmojiSearchTest {
     @Test
     fun testSearchWithSpecialCharacters() {
         val results = Emoji.searchByName("100")
-        // May or may not find 💯 depending on keyword mapping
-        assertNotNull("Search with numbers should not crash", results)
+        // The legacy nameMap maps "100" → 💯; whether it surfaces depends on how
+        // many index hits precede it, so pin the structural guarantees instead:
+        // bounded, valid, duplicate-free results.
+        assertTrue("Numeric search must respect the 100-result cap", results.size <= 100)
+        val payloads = results.map { it.kv().getString() }
+        assertEquals(
+            "Numeric search results must be duplicate-free",
+            payloads.size, payloads.toSet().size
+        )
     }
 
     @Test
     fun testSearchWithUnicodeInput() {
         val results = Emoji.searchByName("ö") // Swedish character
-        assertNotNull("Search with unicode should not crash", results)
+        // Non-ASCII queries may match nothing, but must never crash and must
+        // only ever return real entries.
+        results.forEach {
+            assertNotNull(
+                "Unicode-query result must resolve through getEmojiByString",
+                Emoji.getEmojiByString(it.kv().getString())
+            )
+        }
     }
 
     @Test
     fun testRepeatedSearchesDontLeak() {
-        // Perform many searches to check for memory issues
+        // Perform many searches to check for memory issues; each must respect
+        // the result cap and the no-duplicates guarantee.
         repeat(50) { i ->
             val results = Emoji.searchByName("test$i")
-            assertNotNull("Search $i should complete", results)
+            assertTrue("Search $i must respect the 100-result cap", results.size <= 100)
+            val payloads = results.map { it.kv().getString() }
+            assertEquals(
+                "Search $i results must be duplicate-free",
+                payloads.size, payloads.toSet().size
+            )
         }
     }
 }

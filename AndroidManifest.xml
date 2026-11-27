@@ -6,25 +6,39 @@
 
   <!-- PRIVACY: No INTERNET permission - CleverKeys is fully offline, no data leaves your device -->
 
-  <!-- Optional: Voice input support (not required for core keyboard functionality) -->
-  <!-- Uncomment if you want voice typing: -->
-  <!-- <uses-permission android:name="android.permission.RECORD_AUDIO"/> -->
+  <!-- On-device voice input (docs/specs/voice-input.md, maintainer decision 2026-10-29).
+       Declared here because <uses-permission> is static, but RECORD_AUDIO is a runtime
+       permission: it is GRANTED only through a request, and CleverKeys requests it only when
+       the user turns Settings → Voice input on or imports a voice pack (MicPermissionGate).
+       Audio is recognised on the device and never stored or sent: there is still no INTERNET. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
   <!-- User dictionary access for word suggestions (system dictionary only) -->
   <uses-permission android:name="android.permission.READ_USER_DICTIONARY"/>
 
+  <!-- I-8: signature-protected permission gating the dynamically-registered debug-mode
+       (and playground log/result) receivers on API 24-25, where RECEIVER_NOT_EXPORTED
+       is unavailable. Only apps signed with this app's certificate can hold it, so a
+       third-party broadcast can no longer switch on playground swipe recording.
+       Named after ${applicationId} so the debug package (.debug suffix, debug key) does not
+       define the same permission as the release package: Android refuses to install a second,
+       differently signed package that defines an existing permission name, which kept debug
+       and release from coexisting. Release still resolves to the v1.5.0 name
+       tribixbite.cleverkeys.permission.SET_DEBUG_MODE (ReleasePackagingDriftTest). -->
+  <permission android:name="${applicationId}.permission.SET_DEBUG_MODE" android:protectionLevel="signature"/>
+  <uses-permission android:name="${applicationId}.permission.SET_DEBUG_MODE"/>
+
   <!-- For Android 11+ (API 30+), use scoped storage via MediaStore or SAF (Storage Access Framework) -->
   <!-- No explicit permission needed for app-specific directories (getExternalFilesDir()) -->
 
-  <!-- largeHeap: oversized community language packs (900k+ words) need up to ~150MB
-       of Java heap for their in-memory indexes; the default per-app heap (often
-       192MB) is shared with the ONNX swipe engine. Loaders also rank-cap packs at
-       300k words, so this is headroom, not a license to load unbounded data. -->
+  <!-- largeHeap: the fork's oversized Italian pack (it-plus, ~985k words) needs more
+       Java heap for its in-memory indexes than the default per-app heap provides. The
+       loaders still rank-cap imported packs, so this is headroom, not unbounded loading. -->
   <application android:label="@string/app_name" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/ic_launcher" android:hardwareAccelerated="true" android:supportsRtl="true" android:largeHeap="true">
-    <!-- CleverKeys Neural Keyboard Service -->
+    <!-- CleverKeys Keyboard Service -->
     <!-- FIX: Removed applicationIdSuffix ".debug" from build.gradle to fix keyboard crash -->
     <service android:name="tribixbite.cleverkeys.CleverKeysService"
-             android:label="CleverKeys Keyboard"
+             android:label="@string/manifest_ime_service_label"
              android:permission="android.permission.BIND_INPUT_METHOD"
              android:exported="true"
              android:theme="@style/CleverKeysIMETheme"
@@ -42,7 +56,7 @@
     <service
         android:name="tribixbite.cleverkeys.KeyboardTileService"
         android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_qs_tile"
         android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
         android:exported="true"
         tools:targetApi="24">
@@ -74,7 +88,9 @@
       </intent-filter>
     </activity>
 
-    <activity android:name="tribixbite.cleverkeys.LauncherActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/launcherTheme" android:exported="true" android:directBootAware="true" tools:targetApi="24" android:windowSoftInputMode="adjustResize">
+    <!-- A single Compose screen that sizes itself from LocalConfiguration: it handles a rotation
+         in place, so the test field keeps its focus, its text and the keyboard (2026-11-18). -->
+    <activity android:name="tribixbite.cleverkeys.LauncherActivity" android:icon="@mipmap/ic_launcher" android:theme="@style/launcherTheme" android:exported="true" android:directBootAware="true" tools:targetApi="24" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
@@ -85,22 +101,28 @@
          (Intent(this, X::class.java)) from Settings/Launcher; never an external entry
          point. exported=false + no MAIN/DEFAULT filter closes the exported-activity
          attack surface (explicit Intents ignore intent-filters). -->
-    <activity android:name="tribixbite.cleverkeys.SwipeCalibrationActivity" android:label="@string/pref_swipe_calibration_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.NeuralSettingsActivity" android:label="Neural Settings" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
-    <activity android:name="tribixbite.cleverkeys.GeometricSettingsActivity" android:label="Geometric Settings" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.GeometricSettingsActivity" android:label="@string/geo_settings_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.CtcSettingsActivity" android:label="@string/ctc_settings_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <!-- Settings → Help & FAQ → Open-source licenses: NOTICE + the licence texts it cites,
+         packaged as assets by generateLicenseAssets (OpenSourceLicenses). -->
+    <activity android:name="tribixbite.cleverkeys.OpenSourceLicensesActivity" android:label="@string/licenses_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.DictionaryManagerActivity" android:label="Dictionary Manager" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.DictionaryManagerActivity" android:label="@string/activities_dictionary_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.LayoutManagerActivity" android:label="Keyboard Layouts" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.LayoutManagerActivity" android:label="@string/layout_manager_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.ThemeSettingsActivity" android:label="Keyboard Themes" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.ThemeSettingsActivity" android:label="@string/theme_settings_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.ExtraKeysConfigActivity" android:label="Extra Keys Configuration" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.ExtraKeysConfigActivity" android:label="@string/extra_keys_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.ShortSwipeCustomizationActivity" android:label="Short Swipe Customization" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <!-- Subkey popover assign/edit screen (docs/specs/subkey-popover.md): started by the IME over
+         the app being typed in, in its own task so finishing returns there. -->
+    <activity android:name="tribixbite.cleverkeys.popover.SubkeyAssignActivity" android:label="@string/subkey_assign_activity_label" android:theme="@style/subkeyAssignTheme" android:exported="false" android:directBootAware="true" android:taskAffinity="tribixbite.cleverkeys.subkeyassign" android:excludeFromRecents="true" android:noHistory="true" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.AutoCorrectionSettingsActivity" android:label="Auto-Correction Settings" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <!-- adjustResize: the screen shows the real keyboard, and Reset All's Undo snackbar was drawn
+         under it (device check 2026-11-15); a resized window keeps it above the keys. -->
+    <activity android:name="tribixbite.cleverkeys.ShortSwipeCustomizationActivity" android:label="@string/short_swipe_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
 
     <!-- FileProvider for sharing GIF files via content:// URIs (commitContent) -->
     <provider
@@ -113,13 +135,17 @@
           android:resource="@xml/gif_file_paths" />
     </provider>
 
-    <!-- Ghost activities removed: NeuralBrowserActivity, NeuralBrowserActivityM3, TestActivity (no source files) -->
+    <!-- Ghost activities removed (no source files); SwipeCalibrationActivity + the swipe-engine
+         settings screen for the removed transformer went on 2026-08-18 (ADR-011) -->
 
-    <activity android:name="tribixbite.cleverkeys.BackupRestoreActivity" android:label="Backup &amp; Restore" android:theme="@style/settingsTheme" android:exported="true" android:directBootAware="true" tools:targetApi="24">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN"/>
-        <category android:name="android.intent.category.DEFAULT"/>
-      </intent-filter>
+    <!-- Headless-only Intent target. exported="true" is REQUIRED (#70 Termux automation) but the
+         exported surface is scoped to the six custom backup actions below: the MAIN/DEFAULT filter
+         that used to sit here (ARC-022 audit item ARC-031) let ANY app resolve this component with
+         a bare ACTION_MAIN, and that path does nothing but redirect to SettingsActivity. The
+         redirect code path stays — an action-less explicit start (the in-app
+         SettingsNavigation.openBackupRestore, or a stale launcher shortcut) still degrades
+         gracefully — it just is no longer implicitly resolvable from outside the app. -->
+    <activity android:name="tribixbite.cleverkeys.BackupRestoreActivity" android:label="@string/manifest_backup_restore_label" android:theme="@style/settingsTheme" android:exported="true" android:directBootAware="true" tools:targetApi="24">
       <!-- #70: Intent filters for programmatic backup/restore automation (Termux, scripts) -->
       <intent-filter>
         <action android:name="tribixbite.cleverkeys.action.EXPORT_SETTINGS"/>
@@ -134,12 +160,39 @@
       </intent-filter>
     </activity>
 
-    <activity android:name="tribixbite.cleverkeys.ShortSwipeCalibrationActivity" android:label="Short Swipe Calibration" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.ShortSwipeCalibrationActivity" android:label="@string/calibration_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
-    <activity android:name="tribixbite.cleverkeys.SwipeDebugActivity" android:label="Swipe Debug Log" android:theme="@style/swipeDebugTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+    <activity android:name="tribixbite.cleverkeys.SwipeDebugActivity" android:label="@string/advanced_swipe_debug_log_title" android:theme="@style/swipeDebugTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
+
+    <!-- textAssist / replaceText (2026-10-17): transparent trampoline that starts the
+         ACTION_PROCESS_TEXT chooser FOR A RESULT (an IME service cannot receive one) and hands
+         the returned text to ProcessTextReturn. Not exported; own task (taskAffinity "") so
+         finishing returns to the app being typed in. Never noHistory: the result would be lost. -->
+    <activity
+        android:name="tribixbite.cleverkeys.ProcessTextActivity"
+        android:exported="false"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:excludeFromRecents="true"
+        android:taskAffinity=""
+        android:directBootAware="false"
+        tools:targetApi="24"/>
+
+    <!-- Voice input: the keyboard service cannot request a runtime permission, so this
+         transparent activity shows the system microphone prompt and finishes (like AOSP
+         LatinIME's PermissionsActivity). Not exported; own task so finishing returns to the app
+         being typed in. -->
+    <activity
+        android:name="tribixbite.cleverkeys.stt.MicPermissionActivity"
+        android:exported="false"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:excludeFromRecents="true"
+        android:noHistory="false"
+        android:taskAffinity=""
+        android:directBootAware="false"
+        tools:targetApi="24"/>
 
     <!-- #156 Private copy: selection-toolbar receiver. Exported BY DESIGN (threat review:
-         docs/audit/remediation-plans/156-private-copy-paste.md §6) but android:enabled="false"
+         docs/history/audits/remediation-plans/156-private-copy-paste.md §6) but android:enabled="false"
          until the user opts in via Settings → Clipboard. Inbound-only: reads EXTRA_PROCESS_TEXT,
          stores locally, returns no result (never setResult(RESULT_OK) → host text untouched). -->
     <activity

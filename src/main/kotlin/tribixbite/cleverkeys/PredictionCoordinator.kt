@@ -2,85 +2,17 @@ package tribixbite.cleverkeys
 
 import android.content.Context
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.UserManager
 import android.util.Log
 import tribixbite.cleverkeys.ml.SwipeMLDataStore
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
-import kotlin.concurrent.thread
-
-/**
- * Pure-JVM one-shot gate coordinating a single neural-engine initialization attempt.
- *
- * Replaces the former main-thread busy-wait: waiters park on a [CountDownLatch] instead of
- * spinning in a sleep loop, and a single [pending] action is flushed exactly once when the
- * attempt completes (or immediately if it already has). Contains NO Android types so it is
- * unit-testable on the JVM.
- */
-class EngineInitGate {
-    // Replaceable so a completed gate can be re-armed for a NEW attempt cycle (e.g. after a
-    // failed init's retry backoff elapses). Read/replaced under `latchLock`; individual latch
-    // operations are themselves thread-safe.
-    @Volatile
-    private var attemptDone = CountDownLatch(1)
-    private val latchLock = Any()
-    private val pending = AtomicReference<Runnable?>(null)
-
-    /** True once the current attempt cycle has finished, regardless of outcome. */
-    val hasCompletedAttempt: Boolean
-        get() = attemptDone.count == 0L
-
-    /** Marks the current initialization attempt complete and flushes any pending action. Idempotent. */
-    fun markAttemptComplete() {
-        attemptDone.countDown()
-        flushPending()
-    }
-
-    /**
-     * Re-arms the gate for a new attempt cycle if the previous one has completed: installs a
-     * fresh latch so new waiters park and [hasCompletedAttempt] reports false again. No-op if
-     * an attempt is already pending (latch still armed). Returns true if it re-armed.
-     */
-    fun rearmIfCompleted(): Boolean = synchronized(latchLock) {
-        if (attemptDone.count == 0L) {
-            attemptDone = CountDownLatch(1)
-            true
-        } else {
-            false
-        }
-    }
-
-    /** Parks the caller until the attempt completes or [timeout] elapses. Returns true if completed. */
-    fun awaitAttempt(timeout: Long, unit: TimeUnit): Boolean = attemptDone.await(timeout, unit)
-
-    /** Registers a one-shot action to run on completion; runs it now if the attempt already completed. */
-    fun setPending(action: Runnable) {
-        pending.set(action)
-        if (hasCompletedAttempt) flushPending()
-    }
-
-    /** Drops any registered pending action without running it. */
-    fun clearPending() {
-        pending.set(null)
-    }
-
-    /** Atomically claims and runs the pending action, guaranteeing it fires at most once. */
-    private fun flushPending() {
-        pending.getAndSet(null)?.run()
-    }
-}
 
 /**
  * Coordinates prediction engines and manages prediction lifecycle.
  *
  * This class centralizes the management of:
- * - DictionaryManager (dictionary loading and management)
- * - WordPredictor (typing predictions and context)
- * - NeuralSwipeTypingEngine (swipe typing ML model)
- * - AsyncPredictionHandler (asynchronous prediction processing)
+ * - DictionaryManager (active prediction language + the user's custom words)
+ * - WordPredictor (typing predictions and context) — the process's ONLY predictor
+ *   since ARC-079; it is the sole holder of loaded dictionaries and learned data.
  *
  * Responsibilities:
  * - Initialize and configure prediction engines
@@ -106,53 +38,17 @@ class PredictionCoordinator(
 
     // Prediction engines
     private var dictionaryManager: DictionaryManager? = null
-    private var wordPredictor: WordPredictor? = null
-    @Volatile
-    private var neuralEngine: NeuralSwipeTypingEngine? = null
-    @Volatile
-    private var asyncPredictionHandler: AsyncPredictionHandler? = null
+    private var wordPredictor: Predictor? = null
 
-    // Engine instance retained ACROSS init attempts (published to [neuralEngine] only on
-    // success). Keeping one instance is what makes NeuralSwipeTypingEngine's per-instance
-    // retry backoff (lastInitAttemptMs/initRetryIntervalMs) actually engage: constructing a
-    // fresh engine every attempt would reset that state and defeat the retry-storm guard, so
-    // a persistent failure would otherwise run a full tokenizer/vocab/model-byte load on every
-    // swipe. Only ever touched under `synchronized(this)` alongside isInitializingNeuralEngine.
-    private var pendingEngine: NeuralSwipeTypingEngine? = null
-
-    @Volatile
-    private var isInitializingNeuralEngine = false // v1.32.529: Track initialization state
-
-    // Set once shutdown() runs so a background init that completes afterwards cleans up the
-    // engine it built (freshly-opened OrtSessions) instead of publishing it into a torn-down
-    // coordinator — which would leak the ONNX native sessions with nothing left to close them.
-    @Volatile
-    private var isShutdown = false
-
-    // Test-only override for the retained engine's retry-backoff interval, applied when the
-    // engine is first constructed. null in production (engine uses its own default). Lets tests
-    // drive backoff behavior deterministically without real-time delays.
-    @Volatile
-    private var neuralRetryIntervalOverrideMs: Long? = null
-
-    // Test-only: run background init on the caller's thread (deterministic, no Handler.post /
-    // Looper needed off-device). Never set in production. See setRunInitInlineForTest.
-    @Volatile
-    private var runInitInlineForTest = false
-
-    // One-shot gate for background neural-engine init: lets callers park (no busy-wait) or
-    // register a non-blocking continuation that fires when the attempt finishes.
-    private val engineInitGate = EngineInitGate()
-    // Lazy so the coordinator can be constructed off-device (unit tests) without a real Looper;
-    // only materialized when a continuation is actually posted.
-    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    /**
+     * The secondary language last asked of [wordPredictor], or null for none: the language whose
+     * custom and disabled words [onUserWordsChanged] reloads.
+     */
+    private var secondaryLanguage: String? = null
 
     // Supporting services
     private var mlDataStore: SwipeMLDataStore? = null
     private var adaptationManager: UserAdaptationManager? = null
-
-    // Debug logging
-    private var debugLogger: NeuralSwipeTypingEngine.DebugLogger? = null
 
     // Track if PII components have been initialized (Direct Boot compatibility)
     @Volatile
@@ -190,14 +86,6 @@ class PredictionCoordinator(
                 Log.i(TAG, "Device unlocked - initializing PII components")
                 initializePiiComponents()
             }
-        }
-
-        // Initialize neural engine if swipe typing is enabled
-        // This uses DE storage so it's safe before unlock
-        // CRITICAL: Must be SYNCHRONOUS to ensure first swipe works
-        // ~200ms load is acceptable for cold start; singleton persists after
-        if (config.swipe_typing_enabled) {
-            initializeNeuralEngine()
         }
     }
 
@@ -238,8 +126,19 @@ class PredictionCoordinator(
         dictionaryManager = DictionaryManager(context).apply {
             setLanguage(primaryLang)
         }
+        // ARC-079: this phase used to be named `wordPredictor.dictionaryManager` because the
+        // manager built a full second predictor here. It no longer holds a dictionary at all —
+        // just the active language and the user's custom words — so a near-zero delta is now
+        // the EXPECTED reading, and is itself the on-device evidence that the duplicate
+        // residency is gone. (Adjudicating the total startup footprint remains ARC-070's
+        // device measurement, not this mark's job.)
+        MemoryProbe.mark("dictionaryManager.userWordsOnly", settle = true) { "lang=$primaryLang" }
 
         wordPredictor = WordPredictor().apply {
+            // TODO(init order): setContext runs before setConfig, so what setContext builds from
+            // the config sees its defaults (it kept the deleted MultiLanguageManager from ever
+            // being built). Swapping them changes when the learned stores and observers start;
+            // measure before reordering.
             setContext(context) // Enable disabled words filtering
             setConfig(config)
             adaptationManager?.let { setUserAdaptationManager(it) }
@@ -252,13 +151,21 @@ class PredictionCoordinator(
                 Log.d(TAG, "Dictionary loaded successfully: $primaryLang")
             }
 
-            // v1.1.93: Load secondary dictionary for bilingual touch typing
-            val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
-            val multiLangEnabled = prefs.getBoolean("pref_enable_multilang", false)
-            val secondaryLang = prefs.getString("pref_secondary_language", "none") ?: "none"
-            if (multiLangEnabled && secondaryLang != "none" && secondaryLang.isNotEmpty()) {
+            // v1.1.93: Load secondary dictionary for bilingual touch typing.
+            // Issue #179: async — this method runs on the MAIN thread inside IME onCreate
+            // (KeyboardComponentGraph.wireSwipeTypingComponents → initialize()), and for a
+            // multilang user whose secondary language is an imported language pack the
+            // blocking form parsed the whole pack file right here, on every process create.
+            //
+            // GH #186/#61: the ACTIVE secondary — null while a layout with a language binding
+            // is current (single-language), else the preference secondary under Multi-Language.
+            val secondaryLang = config.active_secondary_language
+            if (secondaryLang != null) {
                 Log.d(TAG, "Loading secondary dictionary for touch typing: $secondaryLang")
-                loadSecondaryDictionary(secondaryLang)
+                secondaryLanguage = secondaryLang
+                loadSecondaryDictionaryAsync(secondaryLang) {
+                    MemoryProbe.mark("wordPredictor.secondary", settle = true) { "lang=$secondaryLang" }
+                }
             }
 
             // OPTIMIZATION: Start observing dictionary changes for automatic updates
@@ -269,240 +176,21 @@ class PredictionCoordinator(
     }
 
     /**
-     * Initializes neural engine for swipe typing.
-     *
-     * Retains a single [NeuralSwipeTypingEngine] instance across attempts (in [pendingEngine])
-     * and re-drives its [NeuralSwipeTypingEngine.initialize], which owns the retry backoff. On
-     * a persistent failure the re-attempt short-circuits inside the engine (cheap, no model
-     * load) until the backoff window elapses — so this method stays cheap even when called
-     * synchronously per swipe via [ensureInitialized].
-     *
-     * OPTIMIZATION v1.32.529: Removed synchronized as it's now protected by double-checked
-     * locking in [runWhenNeuralEngineReady]/[initialize].
-     */
-    private fun initializeNeuralEngine() {
-        // Atomically claim the single in-flight init slot: skip if already published or another
-        // attempt is running. Doing the check-and-set under the monitor closes the double-spawn
-        // window (two callers both seeing isInitializingNeuralEngine == false).
-        synchronized(this) {
-            if (neuralEngine != null || isInitializingNeuralEngine) {
-                return
-            }
-            isInitializingNeuralEngine = true
-        }
-
-        try {
-            // Reuse the retained engine so its per-instance retry backoff persists across
-            // attempts; construct it only the first time.
-            val engine = pendingEngine ?: NeuralSwipeTypingEngine(context, config).also {
-                neuralRetryIntervalOverrideMs?.let { ms -> it.initRetryIntervalMs = ms }
-                pendingEngine = it
-            }
-
-            // Set debug logger before initialization so logs appear during model loading.
-            // Idempotent, safe to re-apply on retries.
-            debugLogger?.let {
-                engine.setDebugLogger(it)
-                Log.d(TAG, "Debug logger set on neural engine")
-            }
-
-            // CRITICAL: Call initialize() to actually load the ONNX models. On a prior failure
-            // still inside the backoff window this returns false WITHOUT re-loading the model.
-            val success = engine.initialize()
-            if (!success) {
-                Log.e(TAG, "Neural engine initialization returned false (will retry after backoff)")
-                // Keep pendingEngine so the backoff state survives; do NOT publish.
-                return
-            }
-
-            // Publish-or-cleanup decision must be atomic w.r.t. shutdown(): both read/write
-            // isShutdown + neuralEngine under `synchronized(this)` so a shutdown that runs
-            // concurrently can't slip between the check and the publish (which would leak the
-            // engine's freshly-opened OrtSessions with nothing left to close them).
-            val handler: AsyncPredictionHandler? = synchronized(this) {
-                if (isShutdown) {
-                    null // fall through to cleanup below
-                } else {
-                    neuralEngine = engine
-                    pendingEngine = null
-                    // Construct the handler under the lock so shutdown() observes it and can
-                    // shut it down (avoids a leaked handler thread).
-                    AsyncPredictionHandler(engine, context).also { asyncPredictionHandler = it }
-                }
-            }
-
-            if (handler == null) {
-                // Torn down while this (possibly background) attempt ran — clean up instead of
-                // publishing so the ONNX sessions are released.
-                Log.d(TAG, "Neural engine ready after shutdown — cleaning up instead of publishing")
-                try {
-                    engine.cleanup()
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error cleaning up post-shutdown neural engine", e)
-                }
-                return
-            }
-
-            Log.d(TAG, "NeuralSwipeTypingEngine initialized successfully")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize neural engine", e)
-            // Retain pendingEngine (backoff state) but never publish a partially-built engine.
-            asyncPredictionHandler = null
-        } finally {
-            isInitializingNeuralEngine = false
-            // Signal that the single init attempt is done (success or failure) so parked waiters
-            // wake and any registered non-blocking continuation fires exactly once.
-            engineInitGate.markAttemptComplete()
-        }
-    }
-
-    /**
-     * Runs [action] once the neural engine is (or is confirmed not) ready — never parks the
-     * caller's thread, so it is safe to call from the UI thread on swipe end.
-     *
-     * Invokes [action] with true if the neural engine is ready, false otherwise. If the engine
-     * is already available (or swipe typing is disabled) the action runs synchronously; otherwise
-     * a background init is kicked off (if eligible) and [action] is posted to the main thread once
-     * the attempt completes.
-     *
-     * On a PERSISTENT init failure the model load stays off the main thread: after the retry
-     * backoff (owned by [NeuralSwipeTypingEngine]) elapses, the gate is re-armed and a fresh
-     * background attempt is kicked — the caller never triggers a synchronous full model load.
-     *
-     * @param action callback receiving whether the neural engine is ready
-     */
-    fun runWhenNeuralEngineReady(action: (Boolean) -> Unit) {
-        // Swipe typing off: nothing to initialize.
-        if (!config.swipe_typing_enabled) {
-            action(false)
-            return
-        }
-
-        // Fast path: already initialized.
-        if (neuralEngine != null) {
-            action(true)
-            return
-        }
-
-        // Kick off (or re-kick) a single background init if eligible. Guard so exactly one
-        // attempt cycle is in flight, and only re-arm/retry once the engine's backoff allows.
-        synchronized(this) {
-            if (neuralEngine == null && !isInitializingNeuralEngine && !isShutdown) {
-                val firstAttempt = !engineInitGate.hasCompletedAttempt
-                // Re-attempt only if the retained engine's backoff window has elapsed (or no
-                // attempt has run yet). isReadyToRetryInit() is side-effect free.
-                val backoffElapsed = pendingEngine?.isReadyToRetryInit() ?: true
-                if (firstAttempt || backoffElapsed) {
-                    // Re-arm a completed gate so this new attempt's waiters/continuation see a
-                    // fresh cycle; no-op on the very first attempt (gate not yet completed).
-                    engineInitGate.rearmIfCompleted()
-                    // Register the continuation to fire (on the main thread) when THIS attempt
-                    // completes. Registered under the lock, before the attempt can complete.
-                    // Tests run inline and dispatch the continuation directly (no Handler/Looper).
-                    engineInitGate.setPending {
-                        if (runInitInlineForTest) {
-                            action(neuralEngine != null)
-                        } else {
-                            mainHandler.post { action(neuralEngine != null) }
-                        }
-                    }
-                    if (runInitInlineForTest) {
-                        // Deterministic path for unit tests: run on the caller's thread.
-                        initializeNeuralEngine()
-                    } else {
-                        thread(name = "NeuralEngineInit") {
-                            initializeNeuralEngine()
-                        }
-                    }
-                    return
-                }
-            }
-        }
-
-        // Not eligible to (re)attempt right now — either an attempt is already running (park the
-        // continuation on it) or we are inside the backoff window (report not-ready immediately
-        // rather than spin up a doomed attempt).
-        if (isInitializingNeuralEngine) {
-            engineInitGate.setPending {
-                mainHandler.post { action(neuralEngine != null) }
-            }
-        } else {
-            action(false)
-        }
-    }
-
-    /**
-     * Sets the debug logger for neural engine logging.
-     * Should be called before initialize() for model loading logs.
-     *
-     * @param logger Debug logger implementation that sends to SwipeDebugActivity
-     */
-    fun setDebugLogger(logger: NeuralSwipeTypingEngine.DebugLogger) {
-        debugLogger = logger
-
-        // Also set on existing engine if already initialized
-        neuralEngine?.let {
-            it.setDebugLogger(logger)
-            Log.d(TAG, "Debug logger updated on existing neural engine")
-        }
-    }
-
-    /**
-     * Set debug mode active state. When false, expensive debug logging is skipped.
-     */
-    fun setDebugModeActive(active: Boolean) {
-        neuralEngine?.setDebugModeActive(active)
-    }
-
-    /**
-     * Ensures word predictor is initialized (lazy initialization).
-     * Called when predictions are first requested.
-     *
-     * Note: If device is still locked, PII components won't be available
-     * and predictions will be limited.
-     */
-    fun ensureInitialized() {
-        // Only initialize PII components if user is unlocked
-        if (wordPredictor == null && isUserUnlocked()) {
-            initializePiiComponents()
-        }
-
-        // Neural engine: only (re)attempt when eligible. On a persistent failure the retained
-        // engine's backoff makes initializeNeuralEngine() a cheap no-op inside the window; the
-        // explicit isReadyToRetryInit() guard avoids even that roundtrip and, crucially, keeps a
-        // full model-load from being re-driven synchronously on the main thread per swipe.
-        if (config.swipe_typing_enabled && neuralEngine == null && !isShutdown) {
-            val eligible = pendingEngine?.isReadyToRetryInit() ?: true
-            if (eligible) {
-                initializeNeuralEngine()
-            }
-        }
-    }
-
-    /**
      * Updates configuration and propagates to engines.
      *
      * @param newConfig Updated configuration
      */
     fun setConfig(newConfig: Config) {
-        val oldPrimaryLang = config.primary_language
         config = newConfig
-        val newPrimaryLang = config.primary_language
-
-        // Update neural engine config if it exists
-        neuralEngine?.setConfig(config)
 
         // Update word predictor config if it exists
         wordPredictor?.setConfig(config)
 
-        // v1.1.89: Reload dictionary if primary language changed
-        if (oldPrimaryLang != newPrimaryLang && wordPredictor != null) {
-            Log.i(TAG, "Primary language changed from '$oldPrimaryLang' to '$newPrimaryLang' - reloading dictionary")
-            wordPredictor?.loadDictionaryAsync(context, newPrimaryLang) {
-                Log.i(TAG, "Dictionary reloaded for '$newPrimaryLang'")
-            }
-            dictionaryManager?.setLanguage(newPrimaryLang)
-        }
+        // Language changes are NOT detected here (GH #186/#61). This used to compare
+        // config.primary_language before and after the assignment, but the service hands the
+        // SAME Config instance back after refreshing it in place, so the comparison could never
+        // see a change. Dictionaries are reloaded by ActiveLanguageSync, which diffs against
+        // what is actually loaded and calls reloadWordPredictorDictionary below.
     }
 
     /**
@@ -541,10 +229,35 @@ class PredictionCoordinator(
 
         if (language == "none" || language.isEmpty()) {
             Log.i(TAG, "Unloading secondary dictionary for touch typing")
+            secondaryLanguage = null
             wordPredictor?.unloadSecondaryDictionary()
         } else {
+            // Issue #179: async — this fires from the main-thread preference listener, and a
+            // langpack secondary would otherwise be parsed on the UI thread mid-session.
             Log.i(TAG, "Loading secondary dictionary for touch typing: $language")
-            wordPredictor?.loadSecondaryDictionary(language)
+            secondaryLanguage = language
+            wordPredictor?.loadSecondaryDictionaryAsync(language)
+        }
+    }
+
+    /**
+     * A preference [key] changed (the service's listener). A change to the secondary language's
+     * custom or disabled words rebuilds its dictionary, as a language change does. The primary
+     * language's words reach the predictor through [UserDictionaryObserver], which listens to that
+     * one language; nothing listened to the secondary's, so a word imported into, added to or
+     * disabled in it changed nothing until the next language change or keyboard restart (Pixel,
+     * 2026-11-24: Dutch custom words from a dictionary backup were not offered). The rebuild is
+     * off the main thread, and only the latest of a burst is published (Dictionary Manager writes
+     * the preference once per word).
+     */
+    fun onUserWordsChanged(key: String) {
+        val language = LanguagePreferenceKeys.languageFromCustomWordsKey(key)
+            ?: LanguagePreferenceKeys.languageFromDisabledWordsKey(key)
+            ?: return
+        val secondary = secondaryLanguage ?: return
+        if (language.equals(secondary, ignoreCase = true)) {
+            Log.i(TAG, "Words of the secondary language '$secondary' changed: reloading its dictionary")
+            wordPredictor?.loadSecondaryDictionaryAsync(secondary)
         }
     }
 
@@ -557,42 +270,39 @@ class PredictionCoordinator(
     fun refreshCustomWords() {
         Log.d(TAG, "Refreshing custom words in all predictors")
 
-        // Reload in touch typing predictor
+        // Reload in touch typing predictor. The CTC engine re-derives its merged lexicon
+        // from a content hash, so it self-invalidates and needs no explicit reload here.
         wordPredictor?.reloadCustomAndUserWords()
-
-        // Reload in swipe typing neural engine
-        neuralEngine?.reloadCustomWords()
     }
+
+    // ── Unigram language detection: DELETED 2026-08-28 (ARC-006) ──────────────────────
+    //
+    // `UnigramLanguageDetector` was re-homed here from SwipePredictorOrchestrator during the
+    // neural removal (ADR-011 §E) on the strength of "every commit feeds it". It was fed —
+    // and read by nobody: `getLanguageScores`/`getDetectedLanguage` lost their last caller
+    // when `OptimizedVocabulary` was deleted, so the whole path cost a lazy per-language
+    // 5k-unigram asset load plus a sliding-window update on every committed word, produced
+    // no output, and swallowed its own failures.
+    //
+    // The detector class and its `assets/unigrams/*.txt` profiles are gone with it. Bringing
+    // it back means writing the CONSUMER first (auto language switching is the only design
+    // that ever wanted it) together with the pure test ADR-011 §E promised — the feed on its
+    // own is not evidence of anything. Auto-detection today runs through `LanguageDetector` in
+    // WordPredictor (the `MultiLanguageManager` beside it was deleted 2026-11-26, audit B2: it was
+    // never built in production), which is unaffected by this deletion.
 
     /**
      * Gets the WordPredictor instance.
      *
      * @return WordPredictor for typing predictions, or null if not initialized
      */
-    fun getWordPredictor(): WordPredictor? {
+    fun getWordPredictor(): Predictor? {
         return wordPredictor
     }
 
     /**
-     * Gets the NeuralSwipeTypingEngine instance.
-     *
-     * @return Neural engine for swipe predictions, or null if not initialized
-     */
-    fun getNeuralEngine(): NeuralSwipeTypingEngine? {
-        return neuralEngine
-    }
-
-    /**
-     * Gets the AsyncPredictionHandler instance.
-     *
-     * @return Async handler for background predictions, or null if not initialized
-     */
-    fun getAsyncPredictionHandler(): AsyncPredictionHandler? {
-        return asyncPredictionHandler
-    }
-
-    /**
-     * Gets the DictionaryManager instance.
+     * Gets the DictionaryManager instance — the active language and the user's custom words
+     * for it. Not a source of predictions or predictors (ARC-079).
      *
      * @return Dictionary manager, or null if not initialized
      */
@@ -619,15 +329,6 @@ class PredictionCoordinator(
     }
 
     /**
-     * Checks if swipe typing is available.
-     *
-     * @return true if neural engine is initialized and ready
-     */
-    fun isSwipeTypingAvailable(): Boolean {
-        return neuralEngine != null
-    }
-
-    /**
      * Checks if word prediction is available.
      *
      * @return true if word predictor is initialized and ready
@@ -638,23 +339,35 @@ class PredictionCoordinator(
 
     /**
      * Checkpoint all learned data (context LM bigrams + personalization
-     * vocabulary) held by the primary predictor and every per-language predictor
-     * in [DictionaryManager]. Asynchronous debounced-store flush — cheap no-op
-     * when nothing is dirty. Called from CleverKeysService.onFinishInputView and
-     * from [shutdown] — i.e. exactly at input-session boundaries.
+     * vocabulary) held by the predictor. Asynchronous debounced-store flush —
+     * cheap no-op when nothing is dirty. Called from
+     * CleverKeysService.onFinishInputView and from [shutdown] — i.e. exactly at
+     * input-session boundaries.
      *
-     * H1 (review 2026-08-06): after the flush, every predictor's rolling
-     * recent-words window is CLEARED. Without this, the learn funnel's window
-     * straddled the field/app boundary — the last words typed in app A were
-     * joined to the first word committed in app B, learned as a bigram, and
-     * surfaced cross-app by next-word prediction. (`_contextTracker.clearAll()`
-     * only cleared the surface tracker, not this buffer.)
+     * ARC-079: this used to fan out to [DictionaryManager]'s per-language
+     * predictor cache as well. That cache is deleted, so [wordPredictor] is the
+     * only holder left — which makes this method the ONLY checkpoint on the way
+     * to disk. Losing the call loses everything learned since the last boundary.
+     * (No user learning was lost with the cache: `ContextModel` and
+     * `PersonalizationEngine` sit on process singletons — BigramStore /
+     * TrigramStore / UserVocabulary `getInstance` — so the cached predictors were
+     * flushing the very same stores this line flushes.)
+     *
+     * H1 (review 2026-08-06) clears the predictor's learn window at a field boundary so that no
+     * pair joins the last words of app A to the first of app B. That clear USED to run here, at
+     * every onFinishInputView; it now runs when a NEW field starts
+     * (`SuggestionHandler.onInputFieldStarted`). Pixel / Note10+ / Saga r22 R3 (2026-11-27):
+     * hiding the keyboard (Back, or a rotation that recreates the input) and showing it again in
+     * the same field cleared the window, and with it the newest word's learn receipt and the
+     * one-slot commit record, so deleting that word afterwards reversed nothing (`fix → toy`
+     * kept, `fix → try` never learned).
      */
     fun flushLearnedData() {
         try {
             wordPredictor?.persistLearnedData()
-            wordPredictor?.clearContext()
-            dictionaryManager?.flushLearnedData()
+            // W6 (learning-system audit 2026-09-26): selection history is a learned store
+            // too — it used to be left out here, and its own cleanup() had no callers.
+            adaptationManager?.requestFlush()
         } catch (e: Exception) {
             Log.e(TAG, "Error flushing learned data", e)
         }
@@ -665,79 +378,22 @@ class PredictionCoordinator(
      * Should be called during keyboard shutdown.
      */
     fun shutdown() {
-        // Mark shutdown FIRST (before the lock) so an in-flight background init observes it on
-        // its fast @Volatile check and stops early. The publish-vs-cleanup decision inside
-        // initializeNeuralEngine and the field teardown here BOTH run under `synchronized(this)`,
-        // so a racing init can't slip between checking isShutdown and publishing its engine —
-        // whichever wins the monitor either publishes-then-gets-cleaned-here, or sees isShutdown
-        // and cleans up its own engine. Either way no OrtSession leaks.
-        isShutdown = true
-
-        // Snapshot + clear the engine references under the lock so the init thread and this
-        // teardown agree on exactly one owner of each engine.
-        val (engineToClose, pendingToClose, handlerToShut) = synchronized(this) {
-            val e = neuralEngine
-            val p = pendingEngine
-            val h = asyncPredictionHandler
-            neuralEngine = null
-            pendingEngine = null
-            asyncPredictionHandler = null
-            Triple(e, p, h)
-        }
-
-        // Shutdown async prediction handler
-        handlerToShut?.shutdown()
-
         // Checkpoint learned data (context LM bigrams + user vocabulary) BEFORE the
         // predictor/dictionary teardown below discards the live instances
         // (2026-08-06 persistence fix)
         flushLearnedData()
+        // The keyboard is going away: nothing may pair with what comes after it.
+        wordPredictor?.clearContext()
 
-        // Stop observing dictionary changes
-        wordPredictor?.stopObservingDictionaryChanges()
+        // Cancel owned loads and detach observation before dropping the serving predictor.
+        wordPredictor?.shutdown()
 
-        // Clean up ONNX native resources (OrtSessions) explicitly — GC alone is unreliable.
-        // Cover both the published engine and any retained-but-unpublished one (a failed/racing
-        // init may have left an engine in pendingEngine with open sessions).
-        try {
-            engineToClose?.cleanup()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error cleaning up neural engine", e)
-        }
-        try {
-            pendingToClose?.cleanup()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error cleaning up pending neural engine", e)
-        }
-
-        // Clean up all predictor instances held by DictionaryManager
-        dictionaryManager?.cleanup()
-
+        // ARC-079: the manager is not torn down here any more — it owns no predictor and no
+        // dictionary observer, so it has nothing to release beyond ordinary GC.
         wordPredictor = null
         dictionaryManager = null
 
-        // Drop any pending non-blocking continuation so it never fires post-shutdown.
-        engineInitGate.clearPending()
-
         Log.d(TAG, "PredictionCoordinator shutdown complete")
-    }
-
-    /**
-     * TEST-ONLY: override the retained neural engine's retry-backoff interval, applied when the
-     * engine is first constructed. Must be called before the first init attempt. Not used in
-     * production (the engine keeps its own default).
-     */
-    internal fun setNeuralRetryIntervalForTest(intervalMs: Long) {
-        neuralRetryIntervalOverrideMs = intervalMs
-    }
-
-    /**
-     * TEST-ONLY: run background neural init inline on the caller's thread (avoids Handler.post /
-     * a real Looper off-device and makes the [runWhenNeuralEngineReady] flow deterministic).
-     * Not used in production.
-     */
-    internal fun setRunInitInlineForTest(enabled: Boolean) {
-        runInitInlineForTest = enabled
     }
 
     /**
@@ -747,8 +403,8 @@ class PredictionCoordinator(
      * @return Human-readable state description
      */
     fun getDebugState(): String {
-        return "PredictionCoordinator{wordPredictor=${if (wordPredictor != null) "initialized" else "null"}, " +
-            "neuralEngine=${if (neuralEngine != null) "initialized" else "null"}, " +
-            "asyncHandler=${if (asyncPredictionHandler != null) "initialized" else "null"}}"
+        return "PredictionCoordinator{wordPredictor=" +
+            "${if (wordPredictor != null) "initialized" else "null"}, " +
+            "dictionaryManager=${if (dictionaryManager != null) "initialized" else "null"}}"
     }
 }

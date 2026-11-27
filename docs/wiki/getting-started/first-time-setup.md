@@ -60,7 +60,7 @@ Open CleverKeys settings:
 
 Add a row of function keys above the keyboard:
 
-- **Location**: Tap **Extra Keys** in the Activities section
+- **Location**: Tap **Configure Extra Keys** in the Activities section
 - **Popular additions**: Tab, Ctrl, Arrow keys, Clipboard
 - **Tip**: Drag keys to reorder them
 
@@ -75,12 +75,12 @@ Adjust how sensitive swipe detection is:
 
 ### Prediction Settings
 
-Configure neural prediction:
+Configure swipe prediction:
 
-- **Location**: Scroll to **Neural Prediction** section in Settings
+- **Location**: Scroll to the **Swipe Typing** section in Settings
 - **Settings**:
   - Swipe Typing: Enable/disable swipe input
-  - Beam Width: Number of candidates (default: 6, max: 20)
+  - Beam Width (under Full CTC Settings): how wide the swipe decoder searches (default: 100, range 10–300; the default is the measured optimum, lower it only on a slow phone)
 
 ## Quick Test
 
@@ -103,8 +103,8 @@ Adjust **Keyboard Height** sliders in the Appearance section of Settings.
 ### Predictions are inaccurate
 
 - Set correct primary language in Multi-Language section
-- Type more words to train the neural model
-- Increase **Beam Width** in Neural Prediction section (default: 6)
+- Type more words so personalization can learn your vocabulary
+- Increase **Beam Width** in Swipe Typing > Full CTC Settings (default: 100)
 
 ### Haptics don't work
 

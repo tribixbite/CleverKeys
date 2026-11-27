@@ -3,6 +3,15 @@ package tribixbite.cleverkeys
 import android.util.Log
 
 /**
+ * Constructor-scoped test seam for the crash guard. Production never supplies one; tests use it
+ * to throw an [Error] from inside [ConfigPropagator.propagateConfig] without global state or
+ * subclassing the final manager implementations.
+ */
+internal fun interface ConfigPropagationProbe {
+    fun beforePropagation()
+}
+
+/**
  * Propagates configuration changes to all keyboard managers and components.
  *
  * This class centralizes the logic for updating configuration across multiple
@@ -20,7 +29,6 @@ import android.util.Log
  * - PredictionCoordinator: Prediction engine settings
  * - InputCoordinator: Input handling settings
  * - SuggestionHandler: Suggestion display settings
- * - NeuralLayoutHelper: Neural network settings
  * - LayoutManager: Keyboard layout settings
  *
  * NOT included (remains in CleverKeysService):
@@ -38,11 +46,35 @@ class ConfigPropagator(
     private val predictionCoordinator: PredictionCoordinator?,
     private val inputCoordinator: InputCoordinator?,
     private val suggestionHandler: SuggestionHandler?,
-    private val neuralLayoutHelper: NeuralLayoutHelper?,
     private val layoutManager: LayoutManager?,
-    private val keyboardView: Keyboard2View?,
+    private val keyboardViewProvider: (() -> Keyboard2View)?,
     private val subtypeManager: SubtypeManager?
 ) {
+    private var propagationProbe: ConfigPropagationProbe? = null
+
+    /**
+     * Audit A-2: late-bound view — theme changes replace the service's view instance, so a
+     * constructor-captured val would reset the detached OLD view on every subsequent config
+     * propagation while the live view kept its stale config. Pinned by
+     * [KeyboardViewLateBindingDriftTest].
+     */
+    private val keyboardView: Keyboard2View? get() = keyboardViewProvider?.invoke()
+
+    internal constructor(
+        clipboardManager: ClipboardManager?,
+        predictionCoordinator: PredictionCoordinator?,
+        inputCoordinator: InputCoordinator?,
+        suggestionHandler: SuggestionHandler?,
+        layoutManager: LayoutManager?,
+        keyboardViewProvider: (() -> Keyboard2View)?,
+        subtypeManager: SubtypeManager?,
+        propagationProbe: ConfigPropagationProbe
+    ) : this(
+        clipboardManager, predictionCoordinator, inputCoordinator, suggestionHandler,
+        layoutManager, keyboardViewProvider, subtypeManager
+    ) {
+        this.propagationProbe = propagationProbe
+    }
     /**
      * Propagate configuration to all managers.
      *
@@ -57,6 +89,10 @@ class ConfigPropagator(
      */
     fun propagateConfig(config: Config, resources: android.content.res.Resources? = null) {
         try {
+            // ARC-074: constructor-scoped injection point that lets instrumentation prove the
+            // Throwable guard with an Error (not merely exercise the quiet path).
+            propagationProbe?.beforePropagation()
+
             // Refresh subtitle IME (requires resources)
             if (resources != null) {
                 subtypeManager?.refreshSubtype(config, resources)
@@ -74,9 +110,6 @@ class ConfigPropagator(
             // Update suggestion handler config
             suggestionHandler?.setConfig(config)
 
-            // Update neural layout helper config
-            neuralLayoutHelper?.setConfig(config)
-
             // Update layout manager config
             layoutManager?.setConfig(config)
 
@@ -93,10 +126,12 @@ class ConfigPropagator(
      * Reset keyboard view to apply configuration changes.
      *
      * This should be called after configuration changes to ensure
-     * the keyboard view reflects the new configuration.
+     * the keyboard view reflects the new configuration. What is latched or locked (Shift, caps
+     * lock, Ctrl …) stays: this runs for every preference written, also while typing, which is
+     * not the user leaving their modifiers ([Keyboard2View.resetKeepingHeldModifiers]).
      */
     fun resetKeyboardView() {
-        keyboardView?.reset()
+        keyboardView?.resetKeepingHeldModifiers()
     }
 
     /**
@@ -110,9 +145,8 @@ class ConfigPropagator(
         private var predictionCoordinator: PredictionCoordinator? = null
         private var inputCoordinator: InputCoordinator? = null
         private var suggestionHandler: SuggestionHandler? = null
-        private var neuralLayoutHelper: NeuralLayoutHelper? = null
         private var layoutManager: LayoutManager? = null
-        private var keyboardView: Keyboard2View? = null
+        private var keyboardViewProvider: (() -> Keyboard2View)? = null
         private var subtypeManager: SubtypeManager? = null
 
         fun setClipboardManager(manager: ClipboardManager?): Builder {
@@ -135,18 +169,14 @@ class ConfigPropagator(
             return this
         }
 
-        fun setNeuralLayoutHelper(helper: NeuralLayoutHelper?): Builder {
-            this.neuralLayoutHelper = helper
-            return this
-        }
-
         fun setLayoutManager(manager: LayoutManager?): Builder {
             this.layoutManager = manager
             return this
         }
 
-        fun setKeyboardView(view: Keyboard2View?): Builder {
-            this.keyboardView = view
+        /** A-2: takes a late-bound provider, never a captured view instance. */
+        fun setKeyboardViewProvider(provider: (() -> Keyboard2View)?): Builder {
+            this.keyboardViewProvider = provider
             return this
         }
 
@@ -161,9 +191,8 @@ class ConfigPropagator(
                 predictionCoordinator,
                 inputCoordinator,
                 suggestionHandler,
-                neuralLayoutHelper,
                 layoutManager,
-                keyboardView,
+                keyboardViewProvider,
                 subtypeManager
             )
         }

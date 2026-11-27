@@ -10,9 +10,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import tribixbite.cleverkeys.customization.CommandRouting
 import tribixbite.cleverkeys.customization.ShortSwipeCustomizationManager
 import tribixbite.cleverkeys.customization.ShortSwipeMapping
 import tribixbite.cleverkeys.customization.SwipeDirection
+import tribixbite.cleverkeys.popover.PopoverSlot
+import tribixbite.cleverkeys.popover.SubkeyAssignRequest
+import tribixbite.cleverkeys.popover.SubkeyPopoverGeometry
+import tribixbite.cleverkeys.popover.SubkeyPopoverMetrics
+import tribixbite.cleverkeys.popover.SubkeyPopoverSlots
+import tribixbite.cleverkeys.popover.SubkeyPopoverState
+import tribixbite.cleverkeys.prefs.ConfigSnapshot
+import tribixbite.cleverkeys.swipe.KeyLetter
 import java.util.NoSuchElementException
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -22,6 +31,34 @@ import kotlin.math.sqrt
 /**
  * Manage pointers (fingers) on the screen and long presses.
  * Call back to IPointerEventHandler.
+ *
+ * ## Gesture-scoped configuration (ARC-072)
+ *
+ * `Config.refresh()` rewrites 157 fields **in place**, one assignment at a time, on
+ * whatever thread asked for the change — a settings edit, a fold, a rotation, a theme
+ * broadcast. A gesture already in flight does not stop for that, so reading the live
+ * config from `onTouchMove`/`onTouchUp` can decide the second half of a swipe against a
+ * configuration the first half never saw (a min-distance from the old settings, a
+ * max-distance from the new). Nothing crashes; the gesture is simply classified against a
+ * state that never existed.
+ *
+ * So each [Pointer] captures the published [ConfigSnapshot] **once, when it is created**,
+ * and every decision for that pointer — thresholds, key-repeat, long-press timing, short
+ * gesture bounds, slide/swipe distances, selection-delete speed — reads that captured
+ * copy. A refresh landing mid-gesture therefore applies from the NEXT pointer-down.
+ *
+ * **Multi-touch:** a second finger landing while another is down captures its OWN
+ * snapshot rather than inheriting the first pointer's. Two reasons. Every
+ * configuration-driven decision in this class is scoped to a single pointer's lifecycle,
+ * so per-pointer capture already gives each gesture one internally consistent
+ * configuration — there is no decision that mixes two pointers' config values. And
+ * inheritance would have no bound: a latched modifier is a `Pointer` with `pointerId == -1`
+ * that survives arbitrarily many config changes, so a Shift latched before a settings
+ * change would freeze that setting for every key pressed afterwards until it was released.
+ *
+ * The live [_config] survives for exactly one purpose — taking the snapshot at capture
+ * time. `ConfigSnapshotRatchetTest` pins that: `snapshot` is the only member of it this
+ * file may touch.
  */
 class Pointers(
     private val _handler: IPointerEventHandler,
@@ -31,11 +68,24 @@ class Pointers(
 
     private val _longpress_handler: Handler = Handler(this)
     private val _ptrs = ArrayList<Pointer>()
-    private val _gestureClassifier = GestureClassifier(context)
+    private val _gestureClassifier = GestureClassifier()
     val _swipeRecognizer = EnhancedSwipeGestureRecognizer()
 
     /** Custom short swipe manager for user-defined gesture mappings */
     private val _customSwipeManager = ShortSwipeCustomizationManager.getInstance(context)
+
+    /**
+     * Auto-capitalisation's Shift that a tap has just released, and when ([now]). A second tap on
+     * Shift pressed within [DOUBLE_TAP_AFTER_AUTOCAP_MS] completes a double tap, so caps lock
+     * (onTouchUp), as at a sentence start in other keyboards; any other key pressed first ends it.
+     */
+    private var autocapShiftRelease: Pair<KeyValue, Long>? = null
+
+    /** Test seam for [now]; null (also when allocated without a constructor) is the real clock. */
+    @JvmField
+    internal var clockForTest: (() -> Long)? = null
+
+    private fun now(): Long = clockForTest?.invoke() ?: SubkeyPopoverState.now()
 
     /**
      * Owned coroutine scope for this Pointers instance. A [SupervisorJob] child of
@@ -101,10 +151,42 @@ class Pointers(
     }
 
     fun clear() {
+        var hadPopover = false
         for (p in _ptrs) {
             stopLongPress(p)
+            p.popover?.let { _longpress_handler.removeMessages(it.dwellWhat); hadPopover = true }
         }
         _ptrs.clear()
+        if (hadPopover) _handler.onSubkeyPopoverDismiss()
+    }
+
+    /**
+     * Called for a FIRST finger down (ACTION_DOWN): no finger can be on the keyboard, so a
+     * pointer still bound to a finger (pointerId ≥ 0) is a press whose release never arrived.
+     * Left in place it keeps its key drawn pressed (a look's key-press preview stays on screen)
+     * and turns every later touch into a "second finger" (no word swipe, immediate key-down).
+     * Latched and locked modifiers carry pointerId −1 / FLAG_P_LOCKED and are kept.
+     * Returns whether anything was dropped (maintainer report 2026-10-30, stuck preview).
+     */
+    fun dropStalePointers(): Boolean {
+        var dropped = false
+        for (i in _ptrs.size - 1 downTo 0) {
+            val p = _ptrs[i]
+            if (p.pointerId < 0 || p.hasFlagsAny(FLAG_P_LATCHED or FLAG_P_LOCKED)) continue
+            stopLongPress(p)
+            if (p.hasFlagsAny(FLAG_P_TRACKPOINT_MODE)) stopTrackPointRepeat(p)
+            if (p.hasFlagsAny(FLAG_P_SELECTION_DELETE_MODE)) stopSelectionDeleteRepeat(p)
+            if (p.popover != null) closeSubkeyPopover(p)
+            _ptrs.removeAt(i)
+            dropped = true
+        }
+        if (dropped) {
+            Log.w("Pointers", "dropStalePointers: a press never got its release; dropped it")
+            _handler.onSwipeCancel()
+            _swipeRecognizer.reset()
+            _handler.onPointerFlagsChanged(null)
+        }
+        return dropped
     }
 
     fun isKeyDown(k: KeyboardData.Key): Boolean {
@@ -128,11 +210,14 @@ class Pointers(
 
     /** The key must not be already latched. */
     internal fun add_fake_pointer(key: KeyboardData.Key, kv: KeyValue, locked: Boolean) {
-        var flags = pointer_flags_of_kv(kv) or FLAG_P_FAKE or FLAG_P_LATCHED
+        // Not part of any gesture (auto-capitalisation synthesises this), so it captures the
+        // configuration current at the moment it is added.
+        val snap = _config.snapshot
+        var flags = pointer_flags_of_kv(kv, snap) or FLAG_P_FAKE or FLAG_P_LATCHED
         if (locked) {
             flags = flags or FLAG_P_LOCKED
         }
-        val ptr = Pointer(-1, key, kv, 0f, 0f, Modifiers.EMPTY, flags)
+        val ptr = Pointer(-1, key, kv, 0f, 0f, Modifiers.EMPTY, flags, snap)
         _ptrs.add(ptr)
         _handler.onPointerFlagsChanged(null)
     }
@@ -176,19 +261,90 @@ class Pointers(
         }
     }
 
+    /**
+     * A latched or locked modifier as [heldModifiers] reports it: its value and the state bits of
+     * its pointer that outlive the press ([HELD_STATE_FLAGS]). [restoreHeldModifiers] puts the
+     * same modifier back on another layout instance with them, so the user's own latch stays
+     * theirs (a tap toggles it as before), a lock stays a lock, and auto-capitalisation's Shift
+     * stays auto-capitalisation's.
+     */
+    class HeldModifier internal constructor(val value: KeyValue, internal val flags: Int)
+
+    /**
+     * The modifiers latched or locked now, for carrying across a view reset (a rotation:
+     * [RotationModifierCarry]). Not a key still under a finger, and not a modifier on no key
+     * (selection mode), which the editor's own state sets again.
+     */
+    fun heldModifiers(): List<HeldModifier> = _ptrs.mapNotNull { p ->
+        val value = p.value
+        if (p.pointerId < 0 && value != null && p.key !== KeyboardData.Key.EMPTY && p.hasFlagsAny(FLAG_P_LATCHED)) {
+            HeldModifier(value, p.flags and HELD_STATE_FLAGS)
+        } else {
+            null
+        }
+    }
+
+    /**
+     * Puts [held] back after a reset ([clear]) dropped it, each on the key [keyFor] finds for its
+     * value on the layout shown now. One with no key there is dropped: a modifier the user cannot
+     * see could never be released. A modifier the user latched or locked again since, or a lock,
+     * stays as it is; auto-capitalisation's plain Shift, if it came back first, gives way to the
+     * carried one. Returns how many were put back; the caller redraws once for all of them.
+     */
+    internal fun restoreHeldModifiers(held: List<HeldModifier>, keyFor: (KeyValue) -> KeyboardData.Key?): Int {
+        val snap = _config.snapshot
+        var restored = 0
+        for (h in held) {
+            val key = keyFor(h.value) ?: continue
+            val existing = getLatched(key, h.value)
+            if (existing != null) {
+                val autocapShift = (existing.flags and FLAG_P_FAKE) != 0 && (existing.flags and FLAG_P_LOCKED) == 0
+                if (!autocapShift) continue
+                removePtr(existing)
+            }
+            _ptrs.add(Pointer(-1, key, h.value, 0f, 0f, Modifiers.EMPTY, h.flags, snap))
+            restored++
+        }
+        return restored
+    }
+
     // Receiving events
 
-    fun onTouchUp(pointerId: Int) {
+    /**
+     * @param liftX ACTION_UP x of this pointer; NaN (e.g. an accessibility tap, which has no
+     *   motion event) falls back to the pointer's last MOVE position.
+     * @param liftY ACTION_UP y, same fallback.
+     */
+    fun onTouchUp(pointerId: Int, liftX: Float = Float.NaN, liftY: Float = Float.NaN) {
         val ptr = getPtr(pointerId) ?: return
+        // Every word-swipe end below goes through this, so the CTC trace gets exactly one
+        // sample at the moment THIS pointer lifted (short-word fix, 2026-10-07). It is recorded
+        // only where the swipe actually ends, never for another finger's release.
+        fun endWordSwipe() {
+            _swipeRecognizer.recordLift(
+                if (liftX.isFinite()) liftX else ptr.lastX,
+                if (liftY.isFinite()) liftY else ptr.lastY,
+            )
+            _handler.onSwipeEnd(_swipeRecognizer)
+        }
 
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "=== onTouchUp START: ptr_value=${ptr.value}, flags=0x${ptr.flags.toString(16)}, pointerId=$pointerId ===")
 
+        // ARC-072: the configuration this gesture began under, captured at its pointer-down.
+        val snap = ptr.snap
+
         // Handle swipe typing completion
-        if (_config.swipe_typing_enabled && ptr.hasFlagsAny(FLAG_P_SWIPE_TYPING)) {
+        if (snap.swipe_typing_enabled && ptr.hasFlagsAny(FLAG_P_SWIPE_TYPING)) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: SWIPE_TYPING completion")
-            _handler.onSwipeEnd(_swipeRecognizer)
+            endWordSwipe()
             _swipeRecognizer.reset()
             removePtr(ptr)
+            return
+        }
+
+        // Subkey popover: the release resolves whatever slot is selected (or nothing).
+        if (ptr.hasFlagsAny(FLAG_P_POPOVER_MODE)) {
+            finishSubkeyPopover(ptr, snap)
             return
         }
 
@@ -226,35 +382,32 @@ class Pointers(
             // If barely moved (tap), output the primary key
             // If moved significantly, fall through to gesture classification for short swipe
             // (short_gesture_min_distance is % of key diagonal — convert, don't compare raw)
-            if (movementDist < shortGestureMinDistancePx(ptr.key)) {
+            if (movementDist < shortGestureMinDistancePx(ptr.key, snap)) {
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Deferred nav-subkey key TAP, outputting primary key")
-                if (ptr.value != null) {
-                    _handler.onPointerDown(ptr.value, false)
-                    _handler.onPointerUp(ptr.value, ptr.modifiers)
-                }
+                _handler.onPointerDown(ptr.value, false)
                 ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()
-                clearLatched()
-                removePtr(ptr)
-                return
-            }
-            // User moved - clear deferred flag
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Deferred nav-subkey key SWIPE, distance=$movementDist")
-            ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()
+                // GH #188: Compose shares this key with navigation arrows. Its pending
+                // prefix must use the common latch lifecycle below; emitting key-up and
+                // clearing modifiers here immediately cancels the new compose state.
+            } else {
+                // User moved - clear deferred flag and classify the navigation gesture.
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Deferred nav-subkey key SWIPE, distance=$movementDist")
+                ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()
 
-            // FIX #104: When key0 is null (e.g., compose key disabled by locale filter),
-            // gesture classification requires non-null ptr.value and will skip this key.
-            // Handle the nav swipe directly here instead of falling through.
-            if (ptr.value == null) {
-                val angle = atan2(dy.toDouble(), dx.toDouble()) + Math.PI
-                val direction = ((angle * 8 / Math.PI).toInt() + 12) % 16
-                val navKey = getNearestKeyAtDirection(ptr, direction)
-                if (navKey != null) {
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Null-key0 nav swipe, direction=$direction, key=$navKey")
-                    _handler.onPointerDown(navKey, true)
-                    clearLatched()
-                    removePtr(ptr)
-                    _handler.onPointerUp(navKey, ptr.modifiers)
-                    return
+                // FIX #104: A locale may remove key0, so gesture classification cannot
+                // handle this pointer. Resolve its navigation subkey directly instead.
+                if (ptr.value == null) {
+                    val angle = atan2(dy.toDouble(), dx.toDouble()) + Math.PI
+                    val direction = ((angle * 8 / Math.PI).toInt() + 12) % 16
+                    val navKey = getNearestKeyAtDirection(ptr, direction)
+                    if (navKey != null) {
+                        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Null-key0 nav swipe, direction=$direction, key=$navKey")
+                        _handler.onPointerDown(navKey, true)
+                        clearLatched()
+                        removePtr(ptr)
+                        _handler.onPointerUp(navKey, ptr.modifiers)
+                        return
+                    }
                 }
             }
             // Non-null key0: let gesture classification handle it (existing path)
@@ -270,7 +423,7 @@ class Pointers(
             // If barely moved (tap), output the backspace key
             // If moved significantly, fall through to gesture classification for short swipe (e.g., delete_last_word)
             // (short_gesture_min_distance is % of key diagonal — convert, don't compare raw)
-            if (movementDist < shortGestureMinDistancePx(ptr.key)) {
+            if (movementDist < shortGestureMinDistancePx(ptr.key, snap)) {
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Deferred backspace TAP, outputting backspace")
                 _handler.onPointerDown(ptr.value, false)
                 ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()
@@ -297,13 +450,24 @@ class Pointers(
         // This eliminates race conditions between multiple prediction systems
         // Allow entry if either Swipe Typing (Char keys) OR Short Gestures (Any key) is enabled
         val isCharKey = ptr_value != null && ptr_value.getKind() == KeyValue.Kind.Char
-        val canSwipeType = _config.swipe_typing_enabled && isCharKey
-        val canShortGesture = _config.short_gestures_enabled && ptr_value != null
+        // Word swipes START on a letter key (Seeker 2026-10-07: a swipe from Backspace across
+        // m/n/b typed "mb"), or are promoted from a sloppy space/digit/punctuation start — see
+        // mayBeWordSwipe. isCharKey alone is not the rule.
+        // GH #147/#87: "short swipes only" excludes word swipes outright. Config.refresh already
+        // folds the mode into swipe_typing_enabled; the explicit guard keeps this route closed
+        // for any snapshot built without that fold.
+        val canSwipeType = snap.swipe_typing_enabled && !snap.short_swipes_only && isCharKey &&
+            mayBeWordSwipe(ptr)
+        val canShortGesture = snap.short_gestures_enabled && ptr_value != null
+        // Entry into the classification block keeps its historical Char-key rule so a
+        // Space/punctuation gesture with short gestures OFF still reaches the TAP branch
+        // (which emits its deferred key-down); only the word-swipe ROUTES need canSwipeType.
+        val canClassify = (snap.swipe_typing_enabled && isCharKey) || canShortGesture
 
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Gesture check: isCharKey=$isCharKey, canSwipeType=$canSwipeType, canShortGesture=$canShortGesture, " +
             "gesture=${ptr.gesture}, hasExcludedFlags=${ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED)}, hasKey=${ptr.key != null}")
 
-        if ((canSwipeType || canShortGesture) && ptr.gesture == null &&
+        if (canClassify && ptr.gesture == null &&
             !ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED) &&
             ptr.key != null
         ) {
@@ -312,7 +476,7 @@ class Pointers(
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SKIPPING gesture block: canSwipe=$canSwipeType canShort=$canShortGesture " +
                 "gesture=${ptr.gesture} excluded=${ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED)} hasKey=${ptr.key != null}")
         }
-        if ((canSwipeType || canShortGesture) && ptr.gesture == null &&
+        if (canClassify && ptr.gesture == null &&
             !ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED) &&
             ptr.key != null
         ) {
@@ -341,16 +505,31 @@ class Pointers(
                 keyWidth
             )
 
-            val gestureType = _gestureClassifier.classify(gestureData)
+            // The classifier takes its thresholds from the snapshot this gesture captured
+            // at pointer-DOWN, so a Config.refresh() mid-swipe cannot change the verdict for
+            // a gesture that is already under way.
+            val gestureType = _gestureClassifier.classify(gestureData, snap)
 
-            // Only swipe-typing-eligible gestures may route to the neural predictor:
+            // Only swipe-typing-eligible gestures may route to the swipe decoder:
             // - non-Char keys (like Backspace): a long gesture must still be treated as a
             //   TAP/Short Gesture to allow directional actions (e.g. Delete Word)
             // - swipe typing disabled: SWIPE must degrade to TAP so the gesture commits the
             //   starting key instead of hitting onSwipeEnd (a no-op without word candidacy)
             //   and silently dropping the letter.
-            // canSwipeType = swipe_typing_enabled && isCharKey covers both.
-            val effectiveGestureType = if (!canSwipeType && gestureType == GestureClassifier.GestureType.SWIPE) {
+            // - a Char key that is not a letter (space, digit, punctuation): swipe typing
+            //   only starts on letters, so the gesture stays that key's tap/short swipe.
+            // canSwipeType = swipe_typing_enabled && isCharKey && letter start covers all three.
+            // - no word candidacy (fewer than two keys registered at the last sample: a flick
+            //   whose second key fell within one frame, a swipe that left the keyboard): the
+            //   decoder types nothing then. 5 of 100,000 FUTO traces did that (`he`, `was`, `on`,
+            //   `in`, `a`; docs/eval/2026-11-24-swipe-preprocessing-settings.md); they type the
+            //   starting key instead (2026-11-24).
+            // TODO: decode such a swipe's path instead of tapping. CTC put `he` first and `was`,
+            //   `on`, `in` in its top 3 (`a` not), but the recognizer's endSwipe() and
+            //   Keyboard2View.onSwipeEnd only hand over a path that registered two keys.
+            val effectiveGestureType = if (gestureType == GestureClassifier.GestureType.SWIPE &&
+                (!canSwipeType || !_swipeRecognizer.promoteWordCandidacy())
+            ) {
                 GestureClassifier.GestureType.TAP
             } else {
                 gestureType
@@ -364,9 +543,9 @@ class Pointers(
             }
 
             if (effectiveGestureType == GestureClassifier.GestureType.SWIPE) {
-                // This is a swipe gesture - send to neural predictor
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Sending to neural predictor")
-                _handler.onSwipeEnd(_swipeRecognizer)
+                // This is a swipe gesture - send to the swipe decoder
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Sending to swipe decoder")
+                endWordSwipe()
                 clearLatched() // Clear shift after swipe word completes
                 _swipeRecognizer.reset()
                 removePtr(ptr)
@@ -374,7 +553,7 @@ class Pointers(
             } else {
                 // This is a TAP - check for short gesture (within-key directional swipe)
                 vlog {
-                    "TAP path: short_gestures=${_config.short_gestures_enabled} " +
+                    "TAP path: short_gestures=${snap.short_gestures_enabled} " +
                         "hasLeftKey=${ptr.hasLeftStartingKey} " +
                         "pathSize=${swipePath?.size ?: 0} " +
                         "modifiers=${ptr.modifiers.size()}"
@@ -401,7 +580,11 @@ class Pointers(
                 // UPDATED v1.32.926: Check custom mappings BEFORE blocking check
                 // Custom user-defined mappings should ALWAYS work, even with shift active
                 // Only built-in sublabel gestures are blocked when modifiers are active on char keys
-                if (_config.short_gestures_enabled && (!ptr.hasLeftStartingKey || allowLeftKey) &&
+                // GH #147/#87 "short swipes only": leaving the starting key no longer disqualifies
+                // a short swipe, so every gesture of at least the minimum distance gets here.
+                val shortSwipesOnly = snap.short_swipes_only
+                if (snap.short_gestures_enabled &&
+                    (!ptr.hasLeftStartingKey || allowLeftKey || shortSwipesOnly) &&
                     distance > 0 // Basic check that we moved
                 ) {
                     
@@ -410,22 +593,24 @@ class Pointers(
                     // MIN threshold: percent-of-diagonal with the wide-key absolute cap —
                     // single source of truth shared with the deferred nav/backspace and
                     // selection-delete pre-checks.
-                    val minDistance = shortGestureMinDistancePx(ptr.key)
+                    val minDistance = shortGestureMinDistancePx(ptr.key, snap)
 
                     // v1.2.3 FIX: Restore max distance check that was removed in 7c2131f7
                     // The hasLeftStartingKey flag alone creates a gap where medium swipes (e.g., 140px)
-                    // that don't exceed max_distance still trigger short gestures instead of neural swipe.
-                    // By checking max explicitly here, swipes exceeding max fall through to neural prediction.
-                    val maxDistance = _config.short_gesture_max_distance.toPx(keyHypotenuse)
+                    // that don't exceed max_distance still trigger short gestures instead of a word swipe.
+                    // By checking max explicitly here, swipes exceeding max fall through to word prediction.
+                    val maxDistance = snap.shortGestureMaxDistancePx(keyHypotenuse)
 
                     vlog {
                         "Short gesture check: distance=$distance " +
                             "minDistance=$minDistance maxDistance=$maxDistance " +
-                            "(min=${_config.short_gesture_min_distance} max=${_config.short_gesture_max_distance} of $keyHypotenuse) " +
+                            "(min=${snap.short_gesture_min_distance} max=${snap.short_gesture_max_distance} of $keyHypotenuse) " +
                             "hasLeftKey=${ptr.hasLeftStartingKey}"
                     }
 
-                    if (distance >= minDistance && distance <= maxDistance) {
+                    // The max boundary only separates short from long swipes; with short swipes
+                    // only there is no long swipe, so any length at or past the minimum counts.
+                    if (distance >= minDistance && (shortSwipesOnly || distance <= maxDistance)) {
                         // Trigger short gesture - calculate direction (same as original repo)
                         val a = atan2(dy, dx) + Math.PI
                         // a is between 0 and 2pi, 0 is pointing to the left
@@ -453,13 +638,8 @@ class Pointers(
                         val customMapping = _customSwipeManager.getMapping(keyCode, swipeDir)
 
                         if (customMapping != null) {
-                            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "CUSTOM_SHORT_SWIPE: Found custom mapping for $keyCode:$swipeDir -> ${customMapping.actionType}:${customMapping.actionValue}")
-                            // Delegate to handler for custom mapping execution
                             // Custom mappings work even with shift active - this is intentional
-                            _handler.onCustomShortSwipe(customMapping)
-                            clearLatched()
-                            _swipeRecognizer.reset()
-                            removePtr(ptr)
+                            executeCustomShortSwipe(ptr, customMapping)
                             return
                         }
 
@@ -475,12 +655,24 @@ class Pointers(
                         // fuzz-only matches lose to the word fallback below. Non-candidates
                         // (single-key flicks, non-char keys e.g. backspace nw=delete_last_word)
                         // keep the full +/-1 forgiveness.
-                        val isWordCandidate = isCharKey && _config.swipe_typing_enabled &&
-                            _swipeRecognizer.promoteWordCandidacy()
+                        val isWordCandidate = canSwipeType && _swipeRecognizer.promoteWordCandidacy()
                         var gestureValue = if (isWordCandidate) {
                             _handler.modifyKey(getKeyAtDirection(ptr.key, direction), ptr.modifiers)
                         } else {
-                            getNearestKeyAtDirection(ptr, direction)
+                            // #171: the ±1 fuzz must consult the user's CUSTOM mapping at each
+                            // scanned bin BEFORE that bin's default subkey. The exact-bin custom
+                            // check above misses a flick whose angle noise lands one bin over
+                            // (e.g. a NW flick read as W/N), and the default-only fuzz then
+                            // resurrected the very default the user overrode — nondeterministic
+                            // "~ or !" decided by a few degrees. Nearest bin still wins overall.
+                            when (val resolved = resolveNearestShortSwipe(ptr, keyCode, direction)) {
+                                is ShortSwipeResolution.Custom -> {
+                                    executeCustomShortSwipe(ptr, resolved.mapping)
+                                    return
+                                }
+                                is ShortSwipeResolution.Default -> resolved.value
+                                null -> null
+                            }
                         }
 
                         vlog {
@@ -492,60 +684,12 @@ class Pointers(
                         }
 
                         if (gestureValue != null) {
-                            // v1.32.927: Apply shift capitalization to word sublabels
-                            // If shift is active and sublabel is a word (letters/apostrophe only),
-                            // capitalize the first character
-                            val hasShift = ptr.modifiers.has(KeyValue.Modifier.SHIFT)
-                            if (hasShift && gestureValue.getKind() == KeyValue.Kind.Char) {
-                                val str = gestureValue.getString()
-                                if (str.isNotEmpty() && str.all { it.isLetter() || it == '\'' }) {
-                                    // It's a word - capitalize first letter
-                                    val capitalized = str.replaceFirstChar { it.uppercaseChar() }
-                                    if (capitalized != str) {
-                                        gestureValue = if (capitalized.length == 1) {
-                                            KeyValue.makeCharKey(capitalized[0])
-                                        } else {
-                                            KeyValue.makeStringKey(capitalized)
-                                        }
-                                        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE: Shift active, capitalized word '$str' -> '$capitalized'")
-                                    }
-                                }
-                            }
-
-                            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE SUCCESS: triggering ${gestureValue}")
-
-                            // v1.1.88: Handle latchable keys (modifiers/dead keys) correctly
-                            // Dead keys like accent_aigu should LATCH, not output immediately
-                            val gestureFlags = pointer_flags_of_kv(gestureValue)
-                            if ((gestureFlags and FLAG_P_LATCHABLE) != 0) {
-                                // This is a latchable key (dead key/modifier) - create a latched pointer
-                                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE: Latchable key detected, creating latched pointer")
-                                // Clear existing latched modifiers if this is a non-special latchable key
-                                if ((gestureFlags and FLAG_P_CLEAR_LATCHED) != 0) {
-                                    clearLatched()
-                                }
-                                // Create a new latched pointer for this modifier
-                                val latchedFlags = gestureFlags or FLAG_P_LATCHED
-                                val latchedPtr = Pointer(-1, ptr.key, gestureValue, ptr.downX, ptr.downY, Modifiers.EMPTY, latchedFlags)
-                                _ptrs.add(latchedPtr)
-                                _handler.onPointerFlagsChanged(null)
-                                _swipeRecognizer.reset()
-                                removePtr(ptr)
-                                return
-                            }
-
-                            // Non-latchable key - trigger normally
-                            // Note: Navigation keys are handled during onTouchMove (hold-to-repeat mode)
-                            _handler.onPointerDown(gestureValue, false)
-                            _handler.onPointerUp(gestureValue, ptr.modifiers)
-                            clearLatched() // Clear shift after gesture completes
-                            _swipeRecognizer.reset()
-                            removePtr(ptr)
+                            emitSubkeyValue(ptr, gestureValue, snap)
                             return
                         } else {
                             // No subkey accepted for the swipe direction (none assigned, or only a
                             // +/-1-fuzzed corner match which word candidates reject above). Fall
-                            // back to a neural word swipe instead of dropping to a first-letter
+                            // back to a word swipe instead of dropping to a first-letter
                             // tap. This rescues compact words (e.g. "we", tilted "we", "the"-shaped
                             // gestures) swiped where no exact-direction sublabel exists. It cannot
                             // reintroduce the overshoot bug: an overshoot toward an exactly-aimed
@@ -556,10 +700,22 @@ class Pointers(
                             // hasLeftStartingKey.
                             if (isWordCandidate) {
                                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE->WORD: no subkey in direction $direction, committing word swipe")
-                                _handler.onSwipeEnd(_swipeRecognizer)
+                                endWordSwipe()
                                 clearLatched()
                                 _swipeRecognizer.reset()
                                 removePtr(ptr)
+                                return
+                            }
+                            // GH #147/#87: with short swipes only, a deliberate swipe toward an
+                            // empty direction of a key that HAS short swipes types nothing —
+                            // typing the starting key there is exactly the "long swipe becomes
+                            // a tap" complaint. A key with no short swipe at all keeps its tap,
+                            // so a sloppy press on Enter or Shift is not dropped.
+                            if (shortSwipesOnly && keyHasAnyShortSwipe(ptr, keyCode)) {
+                                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_SWIPES_ONLY: no subkey near direction $direction, gesture ignored")
+                                _swipeRecognizer.reset()
+                                removePtr(ptr)
+                                _handler.onPointerFlagsChanged(null)
                                 return
                             }
                             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE FAILED: getNearestKeyAtDirection returned null for direction $direction")
@@ -568,7 +724,7 @@ class Pointers(
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE SKIP: distance $distance < minDistance $minDistance")
                     }
                 } else {
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE BLOCKED: short_gestures_enabled=${_config.short_gestures_enabled} " +
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE BLOCKED: short_gestures_enabled=${snap.short_gestures_enabled} " +
                         "hasLeftStartingKey=${ptr.hasLeftStartingKey} allowLeftKey=$allowLeftKey " +
                         "distance=$distance")
                 }
@@ -581,12 +737,12 @@ class Pointers(
                 // Straight gestures (taps, overshoots, flicks) have displacement ~= path and
                 // can never satisfy the ratio; fast grazes fail the duration check. This
                 // restores the pre-boundary-gate behavior for exactly this gesture class.
-                if (isCharKey && _config.swipe_typing_enabled && _swipeRecognizer.promoteWordCandidacy() &&
-                    timeElapsed > _config.tap_duration_threshold &&
+                if (canSwipeType && _swipeRecognizer.promoteWordCandidacy() &&
+                    timeElapsed > snap.tap_duration_threshold &&
                     distance < totalDistance / 2
                 ) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "RETURN_TRIP_WORD: disp=$distance path=$totalDistance time=${timeElapsed}ms -> word")
-                    _handler.onSwipeEnd(_swipeRecognizer)
+                    endWordSwipe()
                     clearLatched()
                     _swipeRecognizer.reset()
                     removePtr(ptr)
@@ -608,15 +764,24 @@ class Pointers(
         // REMOVED: Legacy gesture.pointer_up() call - curved gestures obsolete
         val latched = getLatched(ptr)
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "onTouchUp path: latched=$latched, ptr.flags=0x${ptr.flags.toString(16)}, isLatchable=${(ptr.flags and FLAG_P_LATCHABLE) != 0}")
-        if (latched != null) { // Already latched
+        // A press that typed with another key (a chord, joinHeldModifiersToChord) is no tap on the
+        // latch: it lets go of itself below, and a lock already there (caps lock) stays.
+        if (latched != null && (ptr.flags and FLAG_P_LATCHABLE) != 0) { // Already latched
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Already latched, latched.flags=0x${latched.flags.toString(16)}")
             removePtr(ptr) // Remove duplicate
-            // Toggle lockable key, except if it's a fake pointer
-            if ((latched.flags and (FLAG_P_FAKE or FLAG_P_DOUBLE_TAP_LOCK)) == FLAG_P_DOUBLE_TAP_LOCK) {
+            // Toggle lockable key, except if it's a fake pointer; a slow second tap releases it.
+            if ((latched.flags and (FLAG_P_FAKE or FLAG_P_DOUBLE_TAP_LOCK)) == FLAG_P_DOUBLE_TAP_LOCK &&
+                completesDoubleTap(ptr, latched)
+            ) {
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Locking pointer (double-tap)")
                 lockPointer(latched)
             } else { // Otherwise, unlatch
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Unlatching")
+                // A tap on auto-capitalisation's Shift releases it, and may be the first of a
+                // double tap for caps lock (completed in the branch below).
+                autocapShiftRelease = if ((latched.flags and FLAG_P_FAKE) != 0 && ptr_value != null &&
+                    ptr.hasFlagsAny(FLAG_P_DOUBLE_TAP_LOCK)
+                ) ptr_value to now() else null
                 removePtr(latched)
                 _handler.onPointerUp(ptr_value, ptr.modifiers)
             }
@@ -628,10 +793,29 @@ class Pointers(
             }
             ptr.flags = ptr.flags or FLAG_P_LATCHED
             ptr.pointerId = -1
-            _handler.onPointerFlagsChanged(null)
+            ptr.latchedAt = now()
+            // The second tap of a double tap that began on auto-capitalisation's Shift: caps lock,
+            // as a double tap on a Shift the user latched gives. Since 2026-11-23 holding Shift opens
+            // its subkeys when the popover is on, so the double tap is how to lock it at a sentence
+            // start (maintainer); a slower second tap is an ordinary one-shot Shift. Timed to the
+            // second press, as [completesDoubleTap]; no accessibility exemption here: TalkBack and
+            // Switch Access keep their old order there (off, one-shot, then a third tap locks).
+            val release = autocapShiftRelease
+            autocapShiftRelease = null
+            if (release != null && release.first == ptr_value && ptr.hasFlagsAny(FLAG_P_DOUBLE_TAP_LOCK) &&
+                ptr.pressedAt - release.second <= DOUBLE_TAP_AFTER_AUTOCAP_MS
+            ) {
+                lockPointer(ptr)
+            } else {
+                _handler.onPointerFlagsChanged(null)
+            }
         } else {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Regular key up: clearing latched, value=$ptr_value, ptrs_before=${_ptrs.size}")
-            clearLatched()
+            // A typed key spends the one-shot modifiers. A modifier only reaches here after a chord
+            // (joinHeldModifiersToChord): the keys it typed with already spent theirs at their own
+            // release, so a modifier tapped during the hold (hold Shift, tap Ctrl, lift Shift) is
+            // still waiting for the next key; this release used to drop it.
+            if (ptr_value?.getKind() != KeyValue.Kind.Modifier) clearLatched()
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "After clearLatched: ptrs_after=${_ptrs.size}")
             removePtr(ptr)
             _handler.onPointerUp(ptr_value, ptr.modifiers)
@@ -639,7 +823,10 @@ class Pointers(
     }
 
     fun onTouchCancel() {
+        _handler.onSwipeCancel()
         clear()
+        // The cancelled gesture's path must not stay drawn as a trail (2026-10-30).
+        _swipeRecognizer.reset()
         _handler.onPointerFlagsChanged(null)  // No haptic on cancel
     }
 
@@ -654,6 +841,34 @@ class Pointers(
             }
         }
         return false
+    }
+
+    /**
+     * Whether [ptr]'s gesture may be a word swipe, given the key it STARTED on.
+     *
+     * - A letter start always may ([Pointer.startsOnLetter], [KeyLetter.startsWordSwipe]).
+     * - A non-letter CHARACTER start (space, digit, punctuation) is promoted only once the
+     *   finger has left that key by more than `short_gesture_max_distance`
+     *   ([Pointer.hasLeftStartingKey]) AND the recognizer has registered at least two letters
+     *   ([ImprovedSwipeGestureRecognizer.isSwipeTyping]): the user aimed at the first letter
+     *   and landed on its neighbour, so typing the space or digit instead of the word was the
+     *   wrong answer (typing audit, 2026-10-08). A short flick on that key stays its subkey.
+     * - Any other start never may: Backspace (the original "mb" bug), Shift and the other
+     *   modifiers, Enter, Tab — they keep their own short swipes and taps.
+     */
+    /**
+     * Whether a gesture may still turn into a word swipe while it moves: swipe typing is on,
+     * "short swipes only" is off, and it started on a letter. Such a gesture never fires an
+     * Event subkey mid-move (see onTouchMove); a non-letter start (space, punctuation) keeps the
+     * immediate Event subkey, as only a letter start is a word swipe from its first move.
+     */
+    private fun mayBecomeWordSwipe(ptr: Pointer, snap: ConfigSnapshot): Boolean =
+        snap.swipe_typing_enabled && !snap.short_swipes_only && ptr.startsOnLetter
+
+    private fun mayBeWordSwipe(ptr: Pointer): Boolean {
+        if (ptr.startsOnLetter) return true
+        if (ptr.key.keys[0]?.getKind() != KeyValue.Kind.Char) return false
+        return ptr.hasLeftStartingKey && _swipeRecognizer.isSwipeTyping()
     }
 
     /** Count active (non-latched) pointers for swipe detection. */
@@ -674,10 +889,25 @@ class Pointers(
             return
         }
 
+        // A second finger closes an open subkey popover, as mainstream keyboards do (audit
+        // 2026-10-08). Its pointer keeps FLAG_P_POPOVER_MODE with no state, so its moves select
+        // nothing and its release is inert (finishSubkeyPopover with no slot: nothing typed,
+        // no latch cleared). The new finger then behaves as a normal second pointer.
+        for (p in _ptrs) if (p.popover != null) closeSubkeyPopover(p)
+
+        // ARC-072 CAPTURE POINT. This is the one place a gesture reads the live config:
+        // every later decision for this pointer — here, in onTouchMove, in onTouchUp and in
+        // the long-press/repeat timers — reads this immutable copy, so a Config.refresh()
+        // that lands mid-gesture applies from the next pointer-down instead of rewriting
+        // the thresholds under a swipe already in progress. See the class KDoc for the
+        // multi-touch rule (each finger captures at its own down).
+        val snap = _config.snapshot
+        if (countActivePointers() > 0) _handler.onSwipeCancel()
+
         // Initialize swipe recognizer if swipe typing OR short gestures enabled
         // Short gestures (e.g. arrow key SW/NW for home/end) also need path tracking
         // Use countActivePointers() == 0 instead of _ptrs.isEmpty() to handle latched Shift
-        if ((_config.swipe_typing_enabled || _config.short_gestures_enabled) &&
+        if ((snap.swipe_typing_enabled || snap.short_gestures_enabled) &&
             countActivePointers() == 0 && key != null) {
             // v1.2.8: Capture shift state at swipe START for proper autocap after period
             // This must happen BEFORE the swipe, when autocap shift is still active
@@ -685,13 +915,20 @@ class Pointers(
             val shiftActive = currentMods.has(KeyValue.Modifier.SHIFT)
             val shiftLocked = _handler.isShiftLocked()
             _swipeRecognizer.startSwipe(x, y, key, shiftActive, shiftLocked)
+            _handler.onSwipeStart(x, y, key, snap, _swipeRecognizer)
         }
+
+        // A modifier another finger is holding applies to this key (Ctrl+C, Shift+letter).
+        joinHeldModifiersToChord()
 
         // Don't take latched modifiers into account if an other key is pressed.
         // The other key already "own" the latched modifiers and will clear them.
         val mods = getModifiers(isOtherPointerDown())
         val value = _handler.modifyKey(key.keys[0], mods)
-        val ptr = make_pointer(pointerId, key, value, x, y, mods)
+        // Any other key between the two taps ends a double tap begun on auto-capitalisation's Shift.
+        if (autocapShiftRelease?.first != value) autocapShiftRelease = null
+        val ptr = make_pointer(pointerId, key, value, x, y, mods, snap)
+        ptr.pressedAt = now()
         _ptrs.add(ptr)
 
         // CRITICAL FIX: Detect if this might be the start of a swipe gesture
@@ -699,15 +936,15 @@ class Pointers(
         // This allows holding space/letters to repeat while still supporting swipe typing
         // Use countActivePointers() instead of _ptrs.size to handle latched modifiers (Shift)
         val firstKey = key?.keys?.get(0)
-        val mightBeSwipe = _config.swipe_typing_enabled && countActivePointers() == 1 &&
+        val mightBeSwipe = snap.swipe_typing_enabled && countActivePointers() == 1 &&
             key != null && firstKey != null &&
             firstKey.getKind() == KeyValue.Kind.Char
 
         // Also check if this key has nav subkeys for potential TrackPoint mode
-        val hasNavSubkeys = _config.keyrepeat_enabled && hasNavigationSubkeys(ptr)
+        val hasNavSubkeys = snap.keyrepeat_enabled && hasNavigationSubkeys(ptr)
 
         // Check if this is a backspace key for potential selection-delete mode
-        val isBackspace = _config.keyrepeat_enabled && isBackspaceKey(value)
+        val isBackspace = snap.keyrepeat_enabled && isBackspaceKey(value)
 
         if (mightBeSwipe || hasNavSubkeys || isBackspace) {
             ptr.flags = ptr.flags or FLAG_P_DEFERRED_DOWN
@@ -716,7 +953,7 @@ class Pointers(
         // Start long press timer for key repeat - even for potential swipe keys
         // The handleLongPress will check if swipe typing has been activated and skip repeat if so
         // This allows holding space/letters to trigger key repeat when not moving
-        if (!(_config.swipe_typing_enabled && _swipeRecognizer.isSwipeTyping())) {
+        if (!(snap.swipe_typing_enabled && _swipeRecognizer.isSwipeTyping())) {
             startLongPress(ptr)
         }
 
@@ -731,19 +968,15 @@ class Pointers(
     }
 
     /**
-     * Minimum displacement (px) for a short swipe on [key]: the user's
-     * short_gesture_min_distance (PERCENT of the key diagonal) converted through the
-     * key's actual diagonal, capped by the absolute swipe_dist_px * 0.8 so wide keys
-     * (backspace/shift/space) don't demand uncomfortably long swipes. Single source
-     * of truth for every "did the finger move enough for a short swipe" pre-check —
-     * three call sites previously compared px displacement against the raw percent
-     * value (28 treated as 28px, ~half the intended threshold).
+     * Minimum displacement (px) for a short swipe on [key] under the gesture's captured
+     * [snap]. Resolves the key's actual diagonal through [_handler] and defers the
+     * threshold arithmetic to [ConfigSnapshot.shortGestureMinDistancePx], which is the
+     * single source of truth for every "did the finger move enough for a short swipe"
+     * pre-check — three call sites previously compared px displacement against the raw
+     * percent value (28 treated as 28px, ~half the intended threshold).
      */
-    private fun shortGestureMinDistancePx(key: KeyboardData.Key): Float {
-        val percentMin = _config.short_gesture_min_distance.toPx(_handler.getKeyHypotenuse(key))
-        val cap = if (_config.swipe_dist_px > 0) _config.swipe_dist_px * 0.8f else Float.MAX_VALUE
-        return min(percentMin, cap)
-    }
+    private fun shortGestureMinDistancePx(key: KeyboardData.Key, snap: ConfigSnapshot): Float =
+        snap.shortGestureMinDistancePx(_handler.getKeyHypotenuse(key))
 
     /**
      * [direction] is an int between [0] and [15] that represent 16 sections of a
@@ -788,6 +1021,174 @@ class Pointers(
         return null
     }
 
+    /**
+     * Whether [ptr]'s key has a short swipe in ANY direction: a layout subkey in one of the
+     * eight direction slots (after [IPointerEventHandler.modifyKey], so a subkey the handler
+     * removes does not count) or a user custom mapping for [keyCode]. Used only by the
+     * "short swipes only" mode (GH #147/#87) to decide between ignoring a swipe toward an
+     * empty direction and keeping the tap of a key that has no short swipes at all.
+     */
+    private fun keyHasAnyShortSwipe(ptr: Pointer, keyCode: String): Boolean {
+        for (i in 1 until ptr.key.keys.size) {
+            if (_handler.modifyKey(ptr.key.keys[i], ptr.modifiers) != null) return true
+        }
+        return keyCode.isNotEmpty() && _customSwipeManager.getMappingsForKey(keyCode).isNotEmpty()
+    }
+
+    /**
+     * Result of the fuzzed short-swipe resolution ([resolveNearestShortSwipe]): either a
+     * user-defined custom mapping or a layout default subkey, whichever is nearest.
+     */
+    private sealed interface ShortSwipeResolution {
+        class Custom(val mapping: ShortSwipeMapping) : ShortSwipeResolution
+        class Default(val value: KeyValue) : ShortSwipeResolution
+    }
+
+    /**
+     * Resolve a short swipe against BOTH sources with ONE scan (#171): at each of the
+     * fuzzed 16-bins — exact first, then ±1, the same forgiveness and order as
+     * [getNearestKeyAtDirection] — the user's custom mapping for that bin's
+     * [SwipeDirection] is consulted BEFORE the layout's default subkey. Consequences:
+     *  - a custom mapping always shadows the default occupying the same slot, even when
+     *    angle noise put the release vector one bin over (the #171 nondeterminism);
+     *  - an exact-bin default still beats a neighbor-bin custom mapping (nearest wins).
+     *
+     * Only used on the non-word-candidate path; word candidates keep their stricter
+     * exact-bin-only resolution (see the call site).
+     */
+    private fun resolveNearestShortSwipe(
+        ptr: Pointer,
+        keyCode: String,
+        direction: Int
+    ): ShortSwipeResolution? {
+        // Offset order 0, -1, +1 — identical to getNearestKeyAtDirection's scan.
+        var i = 0
+        while (i > -2) {
+            val d = (direction + i + 16) % 16
+            if (keyCode.isNotEmpty()) {
+                val m = _customSwipeManager.getMapping(keyCode, directionToSwipeDirection(d))
+                if (m != null) {
+                    return ShortSwipeResolution.Custom(m)
+                }
+            }
+            val k = _handler.modifyKey(getKeyAtDirection(ptr.key, d), ptr.modifiers)
+            if (k != null) {
+                // Slider distance guard kept in parity with getNearestKeyAtDirection —
+                // vacuous at ±1 (abs(i) <= 1) but preserved so the two scans cannot drift
+                // if the fuzz is ever widened.
+                if (!(k.getKind() == KeyValue.Kind.Slider && abs(i) >= 2)) {
+                    return ShortSwipeResolution.Default(k)
+                }
+            }
+            i = (i.inv() shr 31) - i
+        }
+        return null
+    }
+
+    /**
+     * Emit a matched custom short-swipe mapping and retire the gesture's pointer.
+     * Shared by the exact-bin custom check and [resolveNearestShortSwipe]'s fuzzed match.
+     */
+    private fun executeCustomShortSwipe(ptr: Pointer, mapping: ShortSwipeMapping) {
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            Log.d(
+                "Pointers",
+                "CUSTOM_SHORT_SWIPE: Found custom mapping for " +
+                    "${mapping.keyCode}:${mapping.direction} -> ${mapping.actionType}:${mapping.actionValue}"
+            )
+        }
+        // Modifiers, dead keys, compose, timestamp/macro/slider keys only work when pressed
+        // through the key pipeline (CommandRouting): emit them like a layout subkey.
+        val pipelineValue = CommandRouting.keyPipelineValue(mapping)
+        if (pipelineValue != null) {
+            emitSubkeyValue(ptr, pipelineValue, ptr.snap)
+            return
+        }
+        // The swipe spends the one-shot modifiers BEFORE its action, as a tap does ([onTouchUp]):
+        // an action may latch Shift itself (a layout switch asks auto-capitalisation again), and
+        // clearing afterwards took that Shift away. The executor reads no latched modifier.
+        clearLatched()
+        _handler.onCustomShortSwipe(mapping)
+        _swipeRecognizer.reset()
+        retireSwipedPointer(ptr)
+    }
+
+    /**
+     * Remove the pointer a short swipe or popover slot was emitted from, then redraw from the
+     * pointers left. [clearLatched] redraws while the swiped key is still down, and it has just
+     * taken "latchable" off a pressed modifier, so a swipe on Fn with auto-capitalisation's Shift
+     * latched left every key drawn in Fn's layer until the next key (Pixel, 2026-11-24).
+     */
+    private fun retireSwipedPointer(ptr: Pointer) {
+        removePtr(ptr)
+        _handler.onPointerFlagsChanged(null)
+    }
+
+    // ── Accessibility (TalkBack) short swipes ─────────────────────────────────
+
+    /**
+     * The eight short-swipe slots of [key] as a release on it would resolve them right now:
+     * at each direction the user's custom mapping first (a `removed` mapping blanks the slot),
+     * else the layout subkey with the current modifiers applied. This is the exact-bin rule of
+     * [onTouchUp] for a single-key flick and the same [SubkeyPopoverSlots.resolve] the subkey
+     * popover uses, so TalkBack's Actions menu, a real swipe and the popover always agree.
+     *
+     * Empty when short gestures are disabled — the actions honour that setting like swipes do.
+     * Explore-by-touch consumes swipes, so these actions are a TalkBack user's only way to
+     * reach them (maintainer report 2026-10-26: the clipboard pane, Ctrl south-west).
+     */
+    fun accessibilityShortSwipeSlots(key: KeyboardData.Key): List<PopoverSlot> {
+        if (!_config.snapshot.short_gestures_enabled) return emptyList()
+        return resolveShortSwipeSlots(key, getModifiers(isOtherPointerDown()))
+    }
+
+    /**
+     * Run the short swipe of [key] toward [direction] for an accessibility action, as if a
+     * finger had flicked that way: the slot is resolved by [accessibilityShortSwipeSlots]'s rule
+     * and dispatched through the SAME [emitSubkeyValue] / [executeCustomShortSwipe] a released
+     * flick uses — Shift capitalises word sublabels, latchable values latch, latched modifiers
+     * are cleared afterwards, custom commands reach the executor. Only the touch tracking that
+     * turns a finger path into a direction is skipped, because the direction is given.
+     *
+     * The synthetic pointer ([pointerId], at [x],[y]) is never added to the pointer list, so the
+     * key itself is not pressed and nothing is left behind.
+     *
+     * @return false (nothing done) when short gestures are off, a slide is in progress, or the
+     *   slot is empty.
+     */
+    fun performAccessibilityShortSwipe(
+        key: KeyboardData.Key,
+        direction: SwipeDirection,
+        pointerId: Int,
+        x: Float,
+        y: Float,
+    ): Boolean {
+        if (isSliding()) return false
+        val snap = _config.snapshot
+        if (!snap.short_gestures_enabled) return false
+        val mods = getModifiers(isOtherPointerDown())
+        val slot = resolveShortSwipeSlots(key, mods).firstOrNull { it.direction == direction }
+        vlog { "A11Y_SHORT_SWIPE: key=${key.keys[0]} dir=$direction slot=${slot?.let { it::class.simpleName }}" }
+        val ptr = make_pointer(pointerId, key, _handler.modifyKey(key.keys[0], mods), x, y, mods, snap)
+        when (slot) {
+            is PopoverSlot.Default -> emitSubkeyValue(ptr, slot.value, snap)
+            is PopoverSlot.Custom -> executeCustomShortSwipe(ptr, slot.mapping)
+            is PopoverSlot.Empty, null -> return false
+        }
+        _handler.onPointerFlagsChanged(null)
+        return true
+    }
+
+    /** Shared slot resolution for the accessibility listing and action (see [accessibilityShortSwipeSlots]). */
+    private fun resolveShortSwipeSlots(key: KeyboardData.Key, mods: Modifiers): List<PopoverSlot> {
+        // Same key code as onTouchUp's custom lookup (getMapping lowercases it).
+        val keyCode = key.keys[0]?.getString() ?: ""
+        return SubkeyPopoverSlots.resolve(
+            defaultAt = { dir -> _handler.modifyKey(key.keys[dir.subLabelIndex], mods) },
+            customAt = { dir -> if (keyCode.isEmpty()) null else _customSwipeManager.getMapping(keyCode, dir) },
+        )
+    }
+
     fun onTouchMove(x: Float, y: Float, pointerId: Int) {
         val ptr = getPtr(pointerId) ?: return
 
@@ -801,6 +1202,10 @@ class Pointers(
                 "flags=${ptr.flags}"
         }
 
+        // ARC-072: every decision below belongs to the gesture this pointer started, so it
+        // reads the snapshot captured at that pointer's down event, never the live config.
+        val snap = ptr.snap
+
         if (ptr.hasFlagsAny(FLAG_P_SLIDING)) {
             ptr.sliding?.onTouchMove(ptr, x, y)
             return
@@ -812,6 +1217,12 @@ class Pointers(
             return
         }
 
+        // Subkey popover: movement only moves the selection — no swipe path, slider or gesture.
+        if (ptr.hasFlagsAny(FLAG_P_POPOVER_MODE)) {
+            updateSubkeyPopover(ptr, x, y)
+            return
+        }
+
         // Handle TrackPoint mode: joystick-style - position tracked, timer handles repeating
         // Just update position, the handleTrackPointRepeat timer will use lastX/lastY
         if (ptr.hasFlagsAny(FLAG_P_TRACKPOINT_MODE)) {
@@ -820,12 +1231,20 @@ class Pointers(
             return // Don't process other gesture logic in TrackPoint mode
         }
 
+        // GH #190: follow-finger selection-delete — the selection is a function of where the
+        // finger is, so it is recomputed here on every move. The speed-by-distance mode keeps
+        // its historical path (its repeat timer reads lastX/lastY; the move falls through).
+        if (ptr.hasFlagsAny(FLAG_P_SELECTION_DELETE_MODE) && snap.selection_delete_follow_finger) {
+            updateFollowFingerSelection(ptr)
+            return
+        }
+
         // Track if pointer has left the starting key (for short gesture detection on UP)
         // Use short_gesture_max_distance to define the boundary (as % of key diagonal)
         // Higher values = more lenient, allows swipes further from key center
         if (ptr.key != null && !ptr.hasLeftStartingKey) {
             val keyHypotenuse = _handler.getKeyHypotenuse(ptr.key)
-            val maxAllowedDistance = _config.short_gesture_max_distance.toPx(keyHypotenuse)
+            val maxAllowedDistance = snap.shortGestureMaxDistancePx(keyHypotenuse)
 
             // Calculate distance from key center
             val keyCenterX = ptr.downX  // Approximation: touch down point is roughly key center
@@ -847,7 +1266,7 @@ class Pointers(
         val dy = adjustedY - ptr.downY
         val dist = abs(dx) + abs(dy)
 
-        if (dist >= _config.swipe_dist_px && ptr.gesture == null) {
+        if (dist >= snap.swipe_dist_px && ptr.gesture == null) {
             // Pointer moved significantly - check for special key activation FIRST
             val a = atan2(dy, dx) + Math.PI
             val direction = ((a * 8 / Math.PI).toInt() + 12) % 16
@@ -858,20 +1277,27 @@ class Pointers(
                     KeyValue.Kind.Slider -> {
                         // Slider key detected - enter sliding mode instead of swipe typing
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Slider detected at direction $direction, starting sliding mode")
-                        ptr.gesture = Gesture(direction)
+                        ptr.gesture = Gesture(direction, snap)
                         ptr.value = subkeyValue
-                        ptr.flags = pointer_flags_of_kv(subkeyValue)
+                        ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         startSliding(ptr, x, adjustedY, dx, dy, subkeyValue)
                         _handler.onPointerDown(subkeyValue, true)
                         return
                     }
-                    KeyValue.Kind.Event -> {
+                    // A gesture that may still be a WORD swipe (letter start, swipe typing on)
+                    // leaves an Event subkey to the release, which applies the same short/long
+                    // boundary as every character subkey. Firing it here hijacked words: the
+                    // voice key in `a`'s corner turned every "acid"-shaped swipe into a voice
+                    // press and, held, into the voice chooser dialog (maintainer 2026-10-30).
+                    KeyValue.Kind.Event -> if (!mayBecomeWordSwipe(ptr, snap)) {
                         // Event key detected (e.g., switch_forward, switch_backward)
                         // Trigger immediately and prevent swipe typing from intercepting
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Event key detected at direction $direction: ${subkeyValue.getEvent()}")
-                        ptr.gesture = Gesture(direction)
+                        ptr.gesture = Gesture(direction, snap)
                         ptr.value = subkeyValue
-                        ptr.flags = pointer_flags_of_kv(subkeyValue)
+                        ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
+                        // The gesture is decided: drop the path so no swipe trail outlives it.
+                        _swipeRecognizer.reset()
                         _handler.onPointerDown(subkeyValue, true)
                         return
                     }
@@ -890,15 +1316,20 @@ class Pointers(
         // TrackPoint mode only activates on HOLD, not short swipe
         val ptrValue = ptr.value
         val activePointers = countActivePointers()
-        val isSwipeTypingKey = _config.swipe_typing_enabled && activePointers == 1 &&
+        // Path collection follows the historical Char-key rule (space, digits and punctuation
+        // included): the recognizer must see a sloppy non-letter start's path for it to be
+        // promoted. The LATCH below applies the start-key rule (mayBeWordSwipe).
+        val isSwipeTypingKey = snap.swipe_typing_enabled && activePointers == 1 &&
             ptrValue != null && ptrValue.getKind() == KeyValue.Kind.Char
-        val isShortGestureKey = _config.short_gestures_enabled && activePointers == 1 && ptrValue != null
-        val shouldCollectPath = isSwipeTypingKey || isShortGestureKey
+        val isShortGestureKey = snap.short_gestures_enabled && activePointers == 1 && ptrValue != null
+        // A gesture already decided as an Event subkey (ptr.gesture set above) collects nothing:
+        // its path would only redraw a trail for a word that can no longer happen.
+        val shouldCollectPath = (isSwipeTypingKey || isShortGestureKey) && ptr.gesture == null
 
         vlog {
             "Path collection check: " +
-                "swipeEnabled=${_config.swipe_typing_enabled} " +
-                "shortGesturesEnabled=${_config.short_gestures_enabled} " +
+                "swipeEnabled=${snap.swipe_typing_enabled} " +
+                "shortGesturesEnabled=${snap.short_gestures_enabled} " +
                 "ptrsSize=${_ptrs.size} " +
                 "hasValue=${ptrValue != null} " +
                 "isChar=${ptrValue != null && ptrValue.getKind() == KeyValue.Kind.Char} " +
@@ -924,7 +1355,13 @@ class Pointers(
             // could latch FLAG_P_SWIPE_TYPING with swipe typing OFF and then be excluded
             // from BOTH the completion path (:163 requires the setting) and the touch-up
             // gesture block (flag exclusion).
-            if (_config.swipe_typing_enabled && _swipeRecognizer.isSwipeTyping() && ptr.hasLeftStartingKey) {
+            // isSwipeTypingKey + mayBeWordSwipe gate it on the START key (Seeker 2026-10-07): a
+            // short-gesture key such as Backspace also collects its path here, and the
+            // recognizer reports isSwipeTyping() once the finger has crossed two letters —
+            // without this check a swipe-left from Backspace over m/n/b typed "mb".
+            if (isSwipeTypingKey && !snap.short_swipes_only && _swipeRecognizer.isSwipeTyping() &&
+                ptr.hasLeftStartingKey && mayBeWordSwipe(ptr)
+            ) {
                 ptr.flags = ptr.flags or FLAG_P_SWIPE_TYPING
                 stopLongPress(ptr)
             }
@@ -997,6 +1434,42 @@ class Pointers(
         }
     }
 
+    /**
+     * Another key is going down: modifiers held down by other fingers (pressed, not latched) apply
+     * to it and to every key pressed until they are lifted, as on a hardware keyboard (Ctrl+C,
+     * Shift+letter, a fast typist's Shift still down as the next letter lands). Each joins the
+     * chord: it is no longer latchable, so its release only lets go of it ([onTouchUp]); its hold
+     * can no longer lock it or open its subkeys ([handleLongPress], [isSubkeyPopoverKey]); and
+     * [getModifiers] counts it from now on (its v1.2.2 exclusion is for a modifier touched alone).
+     * [clearLatched] does the same to a pressed modifier, but only at the chorded key's release,
+     * too late for that key: holding a modifier while tapping another key skipped the first key
+     * (maintainer 2026-11-23). Dead keys are modifiers too (hold ´ and tap e for é).
+     */
+    private fun joinHeldModifiersToChord() {
+        var joined = false
+        for (p in _ptrs) {
+            if (p.pointerId < 0 || p.hasFlagsAny(FLAG_P_LATCHED) || (p.flags and FLAG_P_LATCHABLE) == 0) continue
+            if (p.value?.getKind() != KeyValue.Kind.Modifier) continue
+            p.flags = p.flags and FLAG_P_LATCHABLE.inv()
+            stopLongPress(p)
+            joined = true
+        }
+        // Redraw (capitals while Shift is held) and let the IME send the modifier's own key down now.
+        if (joined) _handler.onPointerFlagsChanged(null)
+    }
+
+    /**
+     * Whether [second], a tap on the modifier [latched] holds, completes a double tap: it was
+     * pressed within [DOUBLE_TAP_LOCK_MS] of the tap that latched it, as in other keyboards. A
+     * slower one releases the modifier (maintainer 2026-11-23: every second tap used to lock, so
+     * cancelling a mistaken Ctrl took a third tap). Any second activation counts under TalkBack and
+     * for an accessibility click ([ACCESSIBILITY_POINTER_ID]: TalkBack, Switch Access, Voice
+     * Access), which cannot tap twice in a fraction of a second.
+     */
+    private fun completesDoubleTap(second: Pointer, latched: Pointer): Boolean =
+        second.pointerId == ACCESSIBILITY_POINTER_ID || _handler.isTouchExplorationEnabled() ||
+            second.pressedAt - latched.latchedAt <= DOUBLE_TAP_LOCK_MS
+
     /** Make a pointer into the locked state. */
     private fun lockPointer(ptr: Pointer, hapticEvent: HapticEvent? = null) {
         ptr.flags = (ptr.flags and FLAG_P_DOUBLE_TAP_LOCK.inv()) or FLAG_P_LOCKED
@@ -1031,6 +1504,12 @@ class Pointers(
                 handleSelectionDeleteRepeat(ptr)
                 return true
             }
+            // Subkey popover: the finger rested on one assigned slot for the dwell time
+            val popover = ptr.popover
+            if (popover != null && popover.dwellWhat == msg.what) {
+                onSubkeyPopoverDwell(ptr, popover)
+                return true
+            }
         }
         return false
     }
@@ -1038,7 +1517,7 @@ class Pointers(
     private fun startLongPress(ptr: Pointer) {
         val what = uniqueTimeoutWhat++
         ptr.timeoutWhat = what
-        _longpress_handler.sendEmptyMessageDelayed(what, _config.longPressTimeout.toLong())
+        _longpress_handler.sendEmptyMessageDelayed(what, ptr.snap.longPressTimeout.toLong())
     }
 
     private fun stopLongPress(ptr: Pointer) {
@@ -1099,7 +1578,7 @@ class Pointers(
         val maxDistance = keyHypotenuse * 0.5f
 
         // Vertical dead zone is configurable (% of key height)
-        val verticalDeadZone = keyHeight * (_config.selection_delete_vertical_threshold / 100.0f)
+        val verticalDeadZone = keyHeight * (ptr.snap.selection_delete_vertical_threshold / 100.0f)
 
         // Create modifiers with SHIFT for selection
         val shiftMod = KeyValue.makeInternalModifier(KeyValue.Modifier.SHIFT)
@@ -1158,7 +1637,7 @@ class Pointers(
             movedHorizontal && movedVertical -> {
                 // Both axes moved - use faster of the two (horizontal dominates)
                 val horizDelay = TRACKPOINT_MAX_DELAY - (maxHorizNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))
-                val vertDelay = (TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / _config.selection_delete_vertical_speed
+                val vertDelay = (TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / ptr.snap.selection_delete_vertical_speed
                 minOf(horizDelay, vertDelay).toLong()
             }
             movedHorizontal -> {
@@ -1167,7 +1646,7 @@ class Pointers(
             }
             movedVertical -> {
                 // Vertical only - slower speed using multiplier (lower multiplier = slower)
-                ((TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / _config.selection_delete_vertical_speed).toLong()
+                ((TRACKPOINT_MAX_DELAY - (maxVertNormalizedDist * (TRACKPOINT_MAX_DELAY - TRACKPOINT_MIN_DELAY))) / ptr.snap.selection_delete_vertical_speed).toLong()
             }
             else -> {
                 // Finger is in dead zone - check again after a short delay
@@ -1179,6 +1658,69 @@ class Pointers(
         val what = uniqueTimeoutWhat++
         ptr.selectionDeleteWhat = what
         _longpress_handler.sendEmptyMessageDelayed(what, repeatDelay)
+    }
+
+    /**
+     * GH #190: follow-finger (position-proportional) selection for backspace swipe+hold.
+     *
+     * The selection's extent is a pure function of the finger's offset from the activation
+     * point ([Pointer.keyCenterX]/[Pointer.keyCenterY], set when selection mode began):
+     *  - horizontal: `trunc(dx / step)` characters, signed (right positive), where `step` is
+     *    [ConfigSnapshot.selection_delete_step_px];
+     *  - vertical: zero inside the vertical dead zone (the same
+     *    `selection_delete_vertical_threshold` % of key height the speed mode uses), then one
+     *    line as soon as the finger leaves it and one more per further key height.
+     *
+     * The pointer remembers how many Shift+arrow steps it has already sent on each axis, so
+     * only the difference to the new target is sent: moving further extends the selection,
+     * moving back sends the opposite Shift+arrow and shrinks it. Release is unchanged from
+     * the speed mode — [onTouchUp] sends one DEL, which deletes the selection.
+     */
+    private fun updateFollowFingerSelection(ptr: Pointer) {
+        val snap = ptr.snap
+        val keyHypotenuse = _handler.getKeyHypotenuse(ptr.key)
+        // Same key-height approximation as handleSelectionDeleteRepeat.
+        val keyHeight = keyHypotenuse * 0.7f
+        val verticalDeadZone = keyHeight * (snap.selection_delete_vertical_threshold / 100.0f)
+
+        val targetX = followFingerSteps(ptr.lastX - ptr.keyCenterX, snap.selection_delete_step_px)
+        val dy = ptr.lastY - ptr.keyCenterY
+        val targetY = followFingerLines(dy, verticalDeadZone, keyHeight)
+
+        val shiftedMods = ptr.modifiers.with_extra_mod(
+            KeyValue.makeInternalModifier(KeyValue.Modifier.SHIFT)
+        )
+        // Horizontal first: within one line the character steps are what the user watches.
+        ptr.selectionStepsX = sendSelectionSteps(
+            ptr.selectionStepsX, targetX, shiftedMods,
+            positive = SELECTION_ARROW_RIGHT, negative = SELECTION_ARROW_LEFT
+        )
+        ptr.selectionStepsY = sendSelectionSteps(
+            ptr.selectionStepsY, targetY, shiftedMods,
+            positive = SELECTION_ARROW_DOWN, negative = SELECTION_ARROW_UP
+        )
+    }
+
+    /**
+     * Send `target - current` Shift+arrow presses (the [positive] arrow when the difference is
+     * positive, [negative] otherwise) and return the new sent-step count, i.e. [target].
+     */
+    private fun sendSelectionSteps(
+        current: Int,
+        target: Int,
+        shiftedMods: Modifiers,
+        positive: KeyValue,
+        negative: KeyValue
+    ): Int {
+        val delta = target - current
+        if (delta == 0) return current
+        val arrow = if (delta > 0) positive else negative
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SELECTION_DELETE follow-finger: ${abs(delta)}x ${arrow.getKeyevent()} ($current -> $target)")
+        repeat(abs(delta)) {
+            _handler.onPointerDown(arrow, false)
+            _handler.onPointerUp(arrow, shiftedMods)
+        }
+        return target
     }
 
     /** Handle TrackPoint joystick repeat - send nav keys based on X and Y distance from key center independently.
@@ -1278,13 +1820,17 @@ class Pointers(
         val dy = ptr.lastY - ptr.downY
         val movementDist = kotlin.math.sqrt(dx * dx + dy * dy)
 
+        // The repeat/TrackPoint/selection decisions belong to the press that is already in
+        // flight, so they read the configuration captured when that press began.
+        val snap = ptr.snap
+
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
             val hasNavSubkeys = hasNavigationSubkeys(ptr)
 
             // TrackPoint mode: If key has nav subkeys and long press fires, ALWAYS enter TrackPoint
             // This allows: quick swipe+release = short gesture, hold past longPressTimeout = TrackPoint
             // Movement doesn't prevent TrackPoint - user can move finger then hold to activate
-            if (_config.keyrepeat_enabled && hasNavSubkeys) {
+            if (snap.keyrepeat_enabled && hasNavSubkeys) {
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "TRACKPOINT: Entering TrackPoint mode for key with nav subkeys ${ptr.value}, movement=$movementDist")
                 ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_TRACKPOINT_MODE
                 // Store CURRENT finger position as joystick center (not initial touch point)
@@ -1302,9 +1848,9 @@ class Pointers(
             // Short swipe + hold → selection mode (Shift+arrows)
             // No movement + hold → normal key repeat
             val isBackspace = isBackspaceKey(ptr.value)
-            if (_config.keyrepeat_enabled && isBackspace) {
+            if (snap.keyrepeat_enabled && isBackspace) {
                 // (short_gesture_min_distance is % of key diagonal — convert, don't compare raw)
-                if (movementDist >= shortGestureMinDistancePx(ptr.key)) {
+                if (movementDist >= shortGestureMinDistancePx(ptr.key, snap)) {
                     // User did a short swipe then held - enter selection-delete mode
                     // Determine direction based on horizontal movement (left/right selection)
                     val direction = if (dx > 0) 1 else -1  // 1 = right, -1 = left
@@ -1316,24 +1862,51 @@ class Pointers(
                     ptr.keyCenterY = ptr.lastY
                     // Vibrate to indicate selection mode activation
                     _handler.onPointerFlagsChanged(HapticEvent.TRACKPOINT_ACTIVATE)
-                    // Start selection repeat timer
-                    startSelectionDeleteRepeat(ptr)
+                    if (snap.selection_delete_follow_finger) {
+                        // GH #190: follow-finger mode has no timer — every MOVE recomputes the
+                        // selection from the finger's travel ([updateFollowFingerSelection]).
+                        ptr.selectionStepsX = 0
+                        ptr.selectionStepsY = 0
+                    } else {
+                        // Start selection repeat timer (speed-by-distance joystick)
+                        startSelectionDeleteRepeat(ptr)
+                    }
                     return
                 }
                 // No significant movement - fall through to normal key repeat handling below
             }
 
             // For regular deferred keys (swipe typing), check movement threshold
-            if (movementDist > 15f && !isBackspace) {
+            if (movementDist > HOLD_STILLNESS_PX && !isBackspace) {
                 // User has moved - don't trigger key repeat, let swipe typing take over
                 // (Backspace is handled above - either selection mode or key repeat)
                 return
             }
         }
 
+        // GH #147/#87: with short swipes only, a finger that has travelled a short-swipe
+        // distance is a short swipe in progress, resolved at release — holding it must not
+        // lock, remap or key-repeat the starting key meanwhile.
+        if (snap.short_swipes_only && movementDist >= shortGestureMinDistancePx(ptr.key, snap)) {
+            return
+        }
+
+        // Hold-then-select subkey popover: replaces key repeat on the keys it applies to.
+        if (snap.subkey_popover_enabled && movementDist <= HOLD_STILLNESS_PX && tryOpenSubkeyPopover(ptr, snap)) {
+            return
+        }
+
         // Long press toggle lock on modifiers
         if ((ptr.flags and FLAG_P_LATCHABLE) != 0) {
             if (!ptr.hasFlagsAny(FLAG_P_CANT_LOCK)) {
+                // The modifier may be latched already: auto-capitalisation's Shift at a sentence
+                // start, or one the user tapped. Left in place, the release would find that latch
+                // ("already latched" in onTouchUp) and take both away, so the hold turned caps
+                // lock OFF (maintainer device check 2026-11-23). The hold supersedes the latch:
+                // this press alone carries the lock, drawn locked while the finger is still down,
+                // and its release latches it as the user's own. A modifier already locked keeps
+                // its old hold (the release unlocks it).
+                getLatched(ptr)?.takeIf { (it.flags and FLAG_P_LOCKED) == 0 }?.let(::removePtr)
                 lockPointer(ptr, HapticEvent.LONG_PRESS)
             }
             return
@@ -1355,9 +1928,11 @@ class Pointers(
             return
         }
         // For every other keys, key-repeat
-        // #81: If keyrepeat_backspace_only is enabled, skip repeat for non-backspace/nav keys
-        val isBackspaceOrNav = isBackspaceKey(kv) || hasNavigationSubkeys(ptr)
-        if (_config.keyrepeat_enabled && (!_config.keyrepeat_backspace_only || isBackspaceOrNav)) {
+        // #81: If keyrepeat_backspace_only is enabled, skip repeat for non-backspace/nav keys.
+        // Navigation is an arrow as the key's own value too (a custom layout's arrow key), not
+        // only a key with arrow subkeys; before 2026-11-25 such an arrow acted once on a hold.
+        val isBackspaceOrNav = isBackspaceKey(kv) || isNavigationKey(kv) || hasNavigationSubkeys(ptr)
+        if (snap.keyrepeat_enabled && (!snap.keyrepeat_backspace_only || isBackspaceOrNav)) {
             // If this was a deferred down (potential swipe), output the initial character first
             // This handles holding space/letters without moving - outputs initial char then repeats
             if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
@@ -1367,9 +1942,250 @@ class Pointers(
             _handler.onPointerHold(kv, ptr.modifiers)
             _longpress_handler.sendEmptyMessageDelayed(
                 ptr.timeoutWhat,
-                _config.longPressInterval.toLong()
+                snap.longPressInterval.toLong()
             )
         }
+    }
+
+    // Subkey popover (docs/specs/subkey-popover.md)
+
+    /**
+     * Whether holding [ptr]'s key may open the popover. Keys that already own the hold keep it:
+     * keys with navigation subkeys (TrackPoint, the nav key between space and Enter), the dead keys
+     * (latch), backspace (repeat/selection), keys `modify_long_press` remaps (voice/IME switch),
+     * Enter and the editor action key, and the arrows and page/line jumps (repeat). Text keys
+     * (Char/String), the lockable modifiers ([isPopoverModifier]) and the command keys
+     * ([isPopoverCommandKey]) open it.
+     */
+    private fun isSubkeyPopoverKey(ptr: Pointer): Boolean {
+        val value = ptr.value ?: return false
+        // Maintainer 2026-11-23: "dont overwrite the trackpoint style nav for holding the nav key".
+        if (hasNavigationSubkeys(ptr)) return false
+        // Shift, Ctrl, Fn, Alt and Meta: holding one shows its subkeys (maintainer 2026-11-23: "make
+        // it so holding ctrl and shift activate the subkey popup instead", then "shouldnt Fn key
+        // follow suit?"), while a double tap locks it. Only with the double-tap lock on, so locking
+        // stays reachable, and only for a press still on its own: one that has typed with another
+        // key (a chord) is spent. One with nothing to show keeps its lock ([tryOpenSubkeyPopover]).
+        if (isPopoverModifier(value)) {
+            return ptr.snap.double_tap_lock_shift && (ptr.flags and FLAG_P_LATCHABLE) != 0 &&
+                !ptr.hasFlagsAny(FLAG_P_LATCHED)
+        }
+        if (ptr.hasFlagsAny(FLAG_P_LATCHABLE or FLAG_P_LATCHED)) return false
+        if (KeyModifier.modify_long_press(value) != value) return false
+        if (isPopoverCommandKey(value)) return true
+        if (value.hasFlagsAny(KeyValue.FLAG_SPECIAL)) return false
+        if (value.getKind() != KeyValue.Kind.Char && value.getKind() != KeyValue.Kind.String) return false
+        if (value.getString().isBlank()) return false
+        return !isBackspaceKey(value)
+    }
+
+    /**
+     * The modifiers a double tap locks ([KeyValue.FLAG_DOUBLE_TAP_LOCK]: Shift, Ctrl, Alt, Fn and
+     * Meta), whose hold opens the popover when the double-tap lock is on (2026-11-23).
+     */
+    private fun isPopoverModifier(value: KeyValue): Boolean =
+        value.getKind() == KeyValue.Kind.Modifier && value.hasFlagsAny(KeyValue.FLAG_DOUBLE_TAP_LOCK)
+
+    /**
+     * Command keys whose hold has no use of its own, so it shows their subkeys (maintainer
+     * 2026-11-24: "shouldnt the esc and tab and ABC key show popup subkeys on long press too?"):
+     * the Event keys (ABC, 123+, emoji, the pane and layout switches) and the editing commands,
+     * which do nothing when held, and the key events nobody holds to repeat (Esc, Tab, Insert, the
+     * F keys, play/pause). The editor action key and [KEYEVENTS_KEEPING_THEIR_HOLD] keep their
+     * hold: a slow press of the key that sends must still send (a release in the popover's neutral
+     * zone sends nothing), and the arrows, jumps, deletes and volume keys repeat. A command key
+     * opens the popover only with something to show ([tryOpenSubkeyPopover]).
+     */
+    private fun isPopoverCommandKey(value: KeyValue): Boolean = when (value.getKind()) {
+        KeyValue.Kind.Event -> value.getEvent() != KeyValue.Event.ACTION
+        KeyValue.Kind.Editing -> true
+        KeyValue.Kind.Keyevent -> value.getKeyevent() !in KEYEVENTS_KEEPING_THEIR_HOLD
+        else -> false
+    }
+
+    /** Open the popover for [ptr] if it applies; false leaves the hold to the other behaviours. */
+    private fun tryOpenSubkeyPopover(ptr: Pointer, snap: ConfigSnapshot): Boolean {
+        // TalkBack / touch exploration: the popover is drawn only, with no accessibility nodes,
+        // so a blind user would get a silent hold that types nothing. Keep the old hold
+        // (key repeat) there (docs/specs/subkey-popover.md "Scope").
+        if (_handler.isTouchExplorationEnabled()) return false
+        if (!isSubkeyPopoverKey(ptr)) return false
+        val metrics = _handler.subkeyPopoverMetrics(ptr.key) ?: return false
+        val value = ptr.value ?: return false
+
+        val rawCode = ptr.key.keys[0]?.getString()?.lowercase() ?: ""
+        val keyCode = rawCode.takeIf { ShortSwipeCustomizationManager.isMappableKeyCode(it) }
+        val slots = SubkeyPopoverSlots.resolve(
+            defaultAt = { dir -> _handler.modifyKey(ptr.key.keys[dir.subLabelIndex], ptr.modifiers) },
+            customAt = { dir -> keyCode?.let { _customSwipeManager.getMapping(it, dir) } },
+        )
+        // A key with nothing to show and nothing assignable keeps its old hold (repeat). A modifier
+        // with nothing to show (an Alt or Meta key added to a layout) keeps its lock: an empty grid
+        // in place of the hold that locks it would look like a hold that does nothing. A command
+        // key with nothing to show keeps its hold too: on Esc or ABC an empty grid would only
+        // swallow a slow press.
+        if (slots.all { it is PopoverSlot.Empty } &&
+            (keyCode == null || isPopoverModifier(value) || isPopoverCommandKey(value))) return false
+        val state = SubkeyPopoverState(
+            keyCode = keyCode,
+            keyLabel = value.getString(),
+            keyLabelUsesKeyFont = value.hasFlagsAny(KeyValue.FLAG_KEY_FONT),
+            slots = slots,
+            restX = ptr.lastX,
+            restY = ptr.lastY,
+            centreX = SubkeyPopoverGeometry.gridCentre(ptr.lastX, metrics.cellWidth, metrics.viewWidth),
+            centreY = SubkeyPopoverGeometry.gridCentre(ptr.lastY, metrics.cellHeight, metrics.viewHeight),
+            cellWidth = metrics.cellWidth,
+            cellHeight = metrics.cellHeight,
+            neutralWidthFraction = snap.subkey_popover_neutral_width / 100f,
+            neutralHeightFraction = snap.subkey_popover_neutral_height / 100f,
+            openedAt = SubkeyPopoverState.now(),
+        )
+        vlog { "SUBKEY_POPOVER: open key=${ptr.key.keys[0]} code=$keyCode slots=${slots.map { it::class.simpleName }}" }
+
+        // The press is now a popover: never a tap, swipe word, or repeat.
+        ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_POPOVER_MODE
+        ptr.popover = state
+        if (snap.swipe_typing_enabled) _swipeRecognizer.reset()
+        _handler.onSubkeyPopoverShow(state)
+        _handler.onPointerFlagsChanged(HapticEvent.LONG_PRESS)
+        return true
+    }
+
+    private fun updateSubkeyPopover(ptr: Pointer, x: Float, y: Float) {
+        val state = ptr.popover ?: return
+        if (!state.track(x, y, SubkeyPopoverState.now())) return
+        _longpress_handler.removeMessages(state.dwellWhat)
+        state.dwellWhat = -1
+        val slot = state.slot(state.active)
+        if (slot != null && SubkeyPopoverSlots.isEditable(slot)) {
+            state.dwellWhat = uniqueTimeoutWhat++
+            _longpress_handler.sendEmptyMessageDelayed(state.dwellWhat, SubkeyPopoverState.DWELL_EDIT_MS)
+        }
+        _handler.onSubkeyPopoverUpdate(state)
+        // A light tick per slot change (the key-press haptic toggle governs it).
+        if (state.active != null) _handler.onPointerFlagsChanged(HapticEvent.KEY_PRESS)
+    }
+
+    /** The dwell timer fired on an assigned slot: close the popover and open its edit screen. */
+    private fun onSubkeyPopoverDwell(ptr: Pointer, state: SubkeyPopoverState) {
+        state.dwellWhat = -1
+        val slot = state.slot(state.active) ?: return
+        val keyCode = state.keyCode
+        // The finger is still down. The pointer KEEPS FLAG_P_POPOVER_MODE with no state, so its
+        // moves are ignored and its release lands in finishSubkeyPopover with no slot: nothing
+        // is typed, and the ordinary up path (short swipe, tap) never sees this press.
+        closeSubkeyPopover(ptr)
+        if (keyCode == null) return  // default subkey on a key that cannot carry mappings
+        _handler.onPointerFlagsChanged(HapticEvent.LONG_PRESS)
+        _handler.onSubkeyAssignRequested(assignRequest(keyCode, slot, SubkeyAssignRequest.Mode.EDIT))
+    }
+
+    /** Release in popover mode: emit, execute, or ask for an assignment — or nothing. */
+    private fun finishSubkeyPopover(ptr: Pointer, snap: ConfigSnapshot) {
+        val state = ptr.popover
+        closeSubkeyPopover(ptr)
+        val slot = state?.slot(state.active)
+        vlog { "SUBKEY_POPOVER: release slot=$slot" }
+        when (slot) {
+            null -> removePtr(ptr)  // neutral zone: nothing
+            is PopoverSlot.Default -> emitSubkeyValue(ptr, slot.value, snap)
+            is PopoverSlot.Custom -> executeCustomShortSwipe(ptr, slot.mapping)
+            is PopoverSlot.Empty -> {
+                removePtr(ptr)
+                val keyCode = state.keyCode ?: return
+                _handler.onSubkeyAssignRequested(assignRequest(keyCode, slot, SubkeyAssignRequest.Mode.ASSIGN))
+            }
+        }
+        _handler.onPointerFlagsChanged(null)
+    }
+
+    /** Hide the popover and stop its dwell timer. [FLAG_P_POPOVER_MODE] stays until release. */
+    private fun closeSubkeyPopover(ptr: Pointer) {
+        val state = ptr.popover ?: return
+        _longpress_handler.removeMessages(state.dwellWhat)
+        ptr.popover = null
+        _handler.onSubkeyPopoverDismiss()
+    }
+
+    private fun assignRequest(keyCode: String, slot: PopoverSlot, mode: SubkeyAssignRequest.Mode): SubkeyAssignRequest {
+        val label = SubkeyPopoverSlots.labelOf(slot)
+        return SubkeyAssignRequest(
+            keyCode = keyCode,
+            direction = slot.direction,
+            mode = mode,
+            hasDefault = when (slot) {
+                is PopoverSlot.Default -> true
+                is PopoverSlot.Custom -> slot.hidesDefault
+                is PopoverSlot.Empty -> slot.hiddenDefault
+            },
+            isCustom = slot is PopoverSlot.Custom,
+            currentLabel = label.text,
+            labelUsesKeyFont = label.useKeyFont,
+        )
+    }
+
+    /**
+     * Emit a subkey [value] chosen by a short swipe or the popover, then retire [ptr].
+     * Shift capitalises word sublabels (v1.32.927); latchable values (dead keys, modifiers)
+     * latch instead of typing (v1.1.88).
+     */
+    private fun emitSubkeyValue(ptr: Pointer, value: KeyValue, snap: ConfigSnapshot) {
+        var gestureValue = value
+        // v1.32.927: Apply shift capitalization to word sublabels
+        // If shift is active and sublabel is a word (letters/apostrophe only),
+        // capitalize the first character
+        val hasShift = ptr.modifiers.has(KeyValue.Modifier.SHIFT)
+        if (hasShift && gestureValue.getKind() == KeyValue.Kind.Char) {
+            val str = gestureValue.getString()
+            if (str.isNotEmpty() && str.all { it.isLetter() || it == '\'' }) {
+                // It's a word - capitalize first letter
+                val capitalized = str.replaceFirstChar { it.uppercaseChar() }
+                if (capitalized != str) {
+                    gestureValue = if (capitalized.length == 1) {
+                        KeyValue.makeCharKey(capitalized[0])
+                    } else {
+                        KeyValue.makeStringKey(capitalized)
+                    }
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE: Shift active, capitalized word '$str' -> '$capitalized'")
+                }
+            }
+        }
+
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE SUCCESS: triggering ${gestureValue}")
+
+        // v1.1.88: Handle latchable keys (modifiers/dead keys) correctly
+        // Dead keys like accent_aigu should LATCH, not output immediately
+        val gestureFlags = pointer_flags_of_kv(gestureValue, snap)
+        if ((gestureFlags and FLAG_P_LATCHABLE) != 0) {
+            // This is a latchable key (dead key/modifier) - create a latched pointer
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE: Latchable key detected, creating latched pointer")
+            // Clear existing latched modifiers if this is a non-special latchable key
+            if ((gestureFlags and FLAG_P_CLEAR_LATCHED) != 0) {
+                clearLatched()
+            }
+            // Create a new latched pointer for this modifier
+            val latchedFlags = gestureFlags or FLAG_P_LATCHED
+            // Synthesised BY this gesture: it carries the same snapshot,
+            // so the flags above and the pointer that holds them agree.
+            val latchedPtr = Pointer(-1, ptr.key, gestureValue, ptr.downX, ptr.downY, Modifiers.EMPTY, latchedFlags, snap)
+            _ptrs.add(latchedPtr)
+            _swipeRecognizer.reset()
+            retireSwipedPointer(ptr)
+            return
+        }
+
+        // Non-latchable key - trigger normally
+        // Note: Navigation keys are handled during onTouchMove (hold-to-repeat mode)
+        // The one-shot modifiers are spent before the key acts, in a tap's order ([onTouchUp]):
+        // the key still gets them through ptr.modifiers, and a Shift its action latches (a
+        // swipe up on space to the next layout asks auto-capitalisation again) stays. Cleared
+        // after, it took that Shift too: lowercase letters at a sentence start (Saga, 2026-11-25).
+        clearLatched()
+        _handler.onPointerDown(gestureValue, false)
+        _handler.onPointerUp(gestureValue, ptr.modifiers)
+        _swipeRecognizer.reset()
+        retireSwipedPointer(ptr)
     }
 
     // Sliding
@@ -1384,11 +2200,15 @@ class Pointers(
         val diry = if (dy < 0) -r else r
         stopLongPress(ptr)
         ptr.flags = ptr.flags or FLAG_P_SLIDING
-        ptr.sliding = Sliding(x, y, dirx, diry, kv.getSlider())
+        ptr.sliding = Sliding(x, y, dirx, diry, kv.getSlider(), ptr.snap)
     }
 
-    /** Return the [FLAG_P_*] flags that correspond to pressing [kv]. */
-    internal fun pointer_flags_of_kv(kv: KeyValue): Int {
+    /**
+     * Return the [FLAG_P_*] flags that correspond to pressing [kv] under the captured
+     * [snap]. Taking the snapshot as a parameter (rather than reading the live config)
+     * keeps a pointer's flags consistent with every other decision made for it.
+     */
+    internal fun pointer_flags_of_kv(kv: KeyValue, snap: ConfigSnapshot): Int {
         var flags = 0
         if (kv.hasFlagsAny(KeyValue.FLAG_LATCH)) {
             // Non-special latchable key must clear modifiers and can't be locked
@@ -1397,7 +2217,7 @@ class Pointers(
             }
             flags = flags or FLAG_P_LATCHABLE
         }
-        if (_config.double_tap_lock_shift &&
+        if (snap.double_tap_lock_shift &&
             kv.hasFlagsAny(KeyValue.FLAG_DOUBLE_TAP_LOCK)
         ) {
             flags = flags or FLAG_P_DOUBLE_TAP_LOCK
@@ -1486,10 +2306,11 @@ class Pointers(
         v: KeyValue?,
         x: Float,
         y: Float,
-        m: Modifiers
+        m: Modifiers,
+        snap: ConfigSnapshot
     ): Pointer {
-        val flags = if (v == null) 0 else pointer_flags_of_kv(v)
-        return Pointer(p, k, v, x, y, m, flags)
+        val flags = if (v == null) 0 else pointer_flags_of_kv(v, snap)
+        return Pointer(p, k, v, x, y, m, flags, snap)
     }
 
     internal class Pointer(
@@ -1504,7 +2325,13 @@ class Pointers(
         /** Modifier flags at the time the key was pressed. */
         val modifiers: Modifiers,
         /** See [FLAG_P_*] flags. */
-        var flags: Int
+        var flags: Int,
+        /**
+         * The configuration this pointer was created under (ARC-072). Immutable and never
+         * re-read from `Config`, so every decision from this pointer's down to its up sees
+         * one coherent configuration even if `Config.refresh()` runs in between.
+         */
+        val snap: ConfigSnapshot
     ) {
         /** Last known X position. */
         var lastX: Float = downX
@@ -1516,6 +2343,12 @@ class Pointers(
 
         /** Time when touch began (for gesture classification). */
         val downTime: Long = System.currentTimeMillis()
+
+        /** When this press began, on [Pointers.now]: the second press of a double tap is timed by it. */
+        var pressedAt: Long = 0L
+
+        /** When a tap latched this pointer, on [Pointers.now]; 0 for a latch not made by a tap here. */
+        var latchedAt: Long = 0L
 
         /** Identify timeout messages. */
         var timeoutWhat: Int = -1
@@ -1535,11 +2368,32 @@ class Pointers(
         /** Timeout identifier for selection-delete repeat messages. */
         var selectionDeleteWhat: Int = -1
 
+        /**
+         * GH #190 follow-finger mode: net Shift+Right (positive) / Shift+Left (negative) presses
+         * sent so far, i.e. the horizontal selection extent the editor currently holds.
+         */
+        var selectionStepsX: Int = 0
+
+        /** GH #190 follow-finger mode: net Shift+Down (positive) / Shift+Up (negative) presses. */
+        var selectionStepsY: Int = 0
+
         /** [null] when not in sliding mode. */
         var sliding: Sliding? = null
 
         /** Track if swipe has ever left the starting key's bounds (for short gesture detection). */
         var hasLeftStartingKey: Boolean = false
+
+        /**
+         * [KeyLetter.startsWordSwipe] for [key], resolved once at touch-down: the move path
+         * consults it on every MOVE, and the predicate allocates (string + case fold).
+         */
+        @JvmField val startsOnLetter: Boolean = KeyLetter.startsWordSwipe(key)
+
+        /**
+         * The open subkey popover. Null with [FLAG_P_POPOVER_MODE] still set after the dwell
+         * opened the edit screen: the press is spent and its release does nothing.
+         */
+        var popover: SubkeyPopoverState? = null
 
         fun hasFlagsAny(has: Int): Boolean {
             return (flags and has) != 0
@@ -1554,7 +2408,9 @@ class Pointers(
         val direction_x: Int,
         val direction_y: Int,
         /** The property which is being slided. */
-        val slider: KeyValue.Slider
+        val slider: KeyValue.Slider,
+        /** The owning pointer's captured configuration — a slide is one gesture. */
+        val snap: ConfigSnapshot
     ) {
         /** Accumulated distance since last event. */
         var d = 0f
@@ -1578,14 +2434,14 @@ class Pointers(
             // much easier to initiate cursor movement.
             val travelled = abs(x - last_x) + abs(y - last_y)
             if (last_move_ms == -1L) {
-                if (travelled < _config.slide_step_px) {
+                if (travelled < snap.slide_step_px) {
                     return
                 }
                 last_move_ms = System.currentTimeMillis()
             }
             d += ((x - last_x) * speed * direction_x +
                 (y - last_y) * speed * SLIDING_SPEED_VERTICAL_MULT * direction_y) /
-                _config.slide_step_px
+                snap.slide_step_px
             update_speed(travelled, x, y)
             // Send an event when [abs(d)] exceeds [1].
             val d_ = d.toInt()
@@ -1612,8 +2468,8 @@ class Pointers(
          */
         private fun update_speed(travelled: Float, x: Float, y: Float) {
             val now = System.currentTimeMillis()
-            val instant_speed = min(getSlidingSpeedMax(), travelled / (now - last_move_ms) + 1f)
-            speed = speed + (instant_speed - speed) * getSlidingSpeedSmoothing()
+            val instant_speed = min(snap.slider_speed_max, travelled / (now - last_move_ms) + 1f)
+            speed = speed + (instant_speed - speed) * snap.slider_speed_smoothing
             last_move_ms = now
             last_x = x
             last_y = y
@@ -1658,11 +2514,19 @@ class Pointers(
             return ModifiersDiffIterator(this, m2)
         }
 
-        override fun hashCode(): Int = _mods.contentHashCode()
+        // Over the first [_size] entries only (review 2026-11-14, low): `ofArray` dedupes in place,
+        // so the backing array can carry stale entries past `_size`; comparing the whole array
+        // made equal sets miss each other in KeyModifier's memo (extra sub-maps, never a wrong hit).
+        override fun hashCode(): Int {
+            var h = _size
+            for (i in 0 until _size) h = 31 * h + (_mods[i]?.hashCode() ?: 0)
+            return h
+        }
 
         override fun equals(other: Any?): Boolean {
-            if (other !is Modifiers) return false
-            return _mods.contentEquals(other._mods)
+            if (other !is Modifiers || other._size != _size) return false
+            for (i in 0 until _size) if (_mods[i] != other._mods[i]) return false
+            return true
         }
 
         companion object {
@@ -1765,6 +2629,9 @@ class Pointers(
         /** Key is repeating. */
         fun onPointerHold(k: KeyValue, mods: Modifiers)
 
+        fun onSwipeStart(x: Float, y: Float, key: KeyboardData.Key, snapshot: ConfigSnapshot, recognizer: ImprovedSwipeGestureRecognizer) {}
+        fun onSwipeCancel() {}
+
         /** Track swipe movement for swipe typing. */
         fun onSwipeMove(x: Float, y: Float, recognizer: ImprovedSwipeGestureRecognizer)
 
@@ -1793,6 +2660,30 @@ class Pointers(
 
         /** Execute a custom short swipe mapping defined by the user. */
         fun onCustomShortSwipe(mapping: ShortSwipeMapping)
+
+        // ---- Subkey popover (docs/specs/subkey-popover.md). Defaults keep test fakes and any
+        // host without a popover surface working: no metrics = the popover never opens. ----
+
+        /** Cell and view sizes for a popover on [key], or null when it cannot be shown. */
+        fun subkeyPopoverMetrics(key: KeyboardData.Key): SubkeyPopoverMetrics? = null
+
+        /** A popover opened; draw [state] until [onSubkeyPopoverDismiss]. */
+        fun onSubkeyPopoverShow(state: SubkeyPopoverState) {}
+
+        /** The popover's selection changed; redraw. */
+        fun onSubkeyPopoverUpdate(state: SubkeyPopoverState) {}
+
+        /** The popover closed. */
+        fun onSubkeyPopoverDismiss() {}
+
+        /** Open the assign or edit screen for a popover slot. */
+        fun onSubkeyAssignRequested(request: SubkeyAssignRequest) {}
+
+        /**
+         * Whether an accessibility service explores by touch (TalkBack). The popover has no
+         * accessibility surface, so it never opens then. Default false for test fakes.
+         */
+        fun isTouchExplorationEnabled(): Boolean = false
     }
 
     companion object {
@@ -1821,6 +2712,68 @@ class Pointers(
         /** Selection-delete mode - short swipe + hold on backspace to select text, delete on release. */
         const val FLAG_P_SELECTION_DELETE_MODE = 1 shl 11
 
+        /** Hold-then-select subkey popover is open for this pointer (docs/specs/subkey-popover.md). */
+        const val FLAG_P_POPOVER_MODE = 1 shl 12
+
+        /**
+         * The state bits of a latched or locked modifier that outlive its press, carried by
+         * [HeldModifier]; the gesture bits (sliding, swipe typing, deferred down, TrackPoint,
+         * selection delete, popover) belong to a finger and never carry.
+         */
+        private const val HELD_STATE_FLAGS = FLAG_P_LATCHABLE or FLAG_P_LATCHED or FLAG_P_FAKE or
+            FLAG_P_DOUBLE_TAP_LOCK or FLAG_P_LOCKED or FLAG_P_CLEAR_LATCHED or FLAG_P_CANT_LOCK
+
+        /** Movement (px) past which a hold is a swipe, not a hold — shared by repeat and popover. */
+        private const val HOLD_STILLNESS_PX = 15f
+
+        /**
+         * Key events whose hold stays theirs ([isPopoverCommandKey]): the arrows, page and line
+         * jumps, the two deletes and the volume, brightness, zoom and seek keys repeat, and Enter
+         * is the key that sends.
+         */
+        private val KEYEVENTS_KEEPING_THEIR_HOLD = setOf(
+            android.view.KeyEvent.KEYCODE_VOLUME_UP,
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN,
+            android.view.KeyEvent.KEYCODE_BRIGHTNESS_UP,
+            android.view.KeyEvent.KEYCODE_BRIGHTNESS_DOWN,
+            android.view.KeyEvent.KEYCODE_ZOOM_IN,
+            android.view.KeyEvent.KEYCODE_ZOOM_OUT,
+            android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+            android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+            android.view.KeyEvent.KEYCODE_DPAD_UP,
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+            android.view.KeyEvent.KEYCODE_PAGE_UP,
+            android.view.KeyEvent.KEYCODE_PAGE_DOWN,
+            android.view.KeyEvent.KEYCODE_MOVE_HOME,
+            android.view.KeyEvent.KEYCODE_MOVE_END,
+            android.view.KeyEvent.KEYCODE_DEL,
+            android.view.KeyEvent.KEYCODE_FORWARD_DEL,
+            android.view.KeyEvent.KEYCODE_ENTER,
+            android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+        )
+
+        /**
+         * A double tap on a lockable modifier: the second press starts within this of the first
+         * tap's release ([completesDoubleTap]). Android's own double-tap timeout is 300 ms; a little
+         * more here, as a modifier is tapped on its own rather than mid-word.
+         */
+        internal const val DOUBLE_TAP_LOCK_MS = 400L
+
+        /**
+         * The same window at a sentence start: a second tap on Shift pressed this soon after one
+         * released auto-capitalisation's Shift is a double tap (caps lock).
+         */
+        internal const val DOUBLE_TAP_AFTER_AUTOCAP_MS = DOUBLE_TAP_LOCK_MS
+
+        /**
+         * The pointer id of a key activated through accessibility (ACTION_CLICK from TalkBack, Switch
+         * Access, Voice Access; [Keyboard2View]'s activateKeyForAccessibility). Distinct from real
+         * touch ids (≥ 0) and from the −1 a latched pointer takes.
+         */
+        internal const val ACCESSIBILITY_POINTER_ID = -2
+
         /** Minimum movement (px) to trigger nav event in TrackPoint mode. */
         const val TRACKPOINT_MOVEMENT_THRESHOLD = 15f
 
@@ -1836,6 +2789,37 @@ class Pointers(
         /** Maximum repeat delay (ms) when finger just outside dead zone (slowest movement). */
         const val TRACKPOINT_MAX_DELAY = 200L
 
+        // GH #190: Shift+arrow keys used by follow-finger selection (symbol codes from KeyValue.kt,
+        // identical to the ones handleSelectionDeleteRepeat builds per repeat).
+        private val SELECTION_ARROW_LEFT = KeyValue.keyeventKey(0xE008, android.view.KeyEvent.KEYCODE_DPAD_LEFT, 0)
+        private val SELECTION_ARROW_RIGHT = KeyValue.keyeventKey(0xE006, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, 0)
+        private val SELECTION_ARROW_UP = KeyValue.keyeventKey(0xE005, android.view.KeyEvent.KEYCODE_DPAD_UP, 0)
+        private val SELECTION_ARROW_DOWN = KeyValue.keyeventKey(0xE007, android.view.KeyEvent.KEYCODE_DPAD_DOWN, 0)
+
+        /**
+         * GH #190: characters selected for a horizontal finger offset [dx] at [stepPx] per
+         * character. Truncates toward zero, so the selection is symmetric about the activation
+         * point and any return to within one step of it selects nothing. A non-positive or
+         * non-finite step selects nothing rather than dividing by it.
+         */
+        @JvmStatic
+        fun followFingerSteps(dx: Float, stepPx: Float): Int {
+            if (!(stepPx > 0f) || !dx.isFinite()) return 0
+            return (dx / stepPx).toInt()
+        }
+
+        /**
+         * GH #190: lines selected for a vertical finger offset [dy]: 0 within [deadZonePx],
+         * then 1 on leaving it plus one per further [linePx]. Signed like [dy] (down positive).
+         */
+        @JvmStatic
+        fun followFingerLines(dy: Float, deadZonePx: Float, linePx: Float): Int {
+            val absDy = abs(dy)
+            if (!dy.isFinite() || absDy <= deadZonePx || !(linePx > 0f)) return 0
+            val lines = 1 + ((absDy - deadZonePx) / linePx).toInt()
+            return if (dy > 0) lines else -lines
+        }
+
         private var uniqueTimeoutWhat = 0
 
         // Maps 16 directions (0-15) to 9 key positions (c=0, nw=1, ne=2, sw=3, se=4, w=5, e=6, n=7, s=8)
@@ -1848,15 +2832,11 @@ class Pointers(
         //  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15
         )
 
-        // Sliding constants - use Config where available, fallback to defaults
-        // These are used in Sliding class which may not have direct Config access
+        // ARC-072: slider_speed_smoothing / slider_speed_max used to be read here straight
+        // off the global on every move event. They now travel with the sliding pointer's
+        // captured ConfigSnapshot (see Sliding.snap), so a settings change cannot alter a
+        // slide's acceleration curve halfway through it.
         const val SLIDING_SPEED_VERTICAL_MULT = 0.5f
-
-        // Helper functions to get configurable slider values
-        @JvmStatic
-        fun getSlidingSpeedSmoothing(): Float = Config.globalConfig().slider_speed_smoothing
-        @JvmStatic
-        fun getSlidingSpeedMax(): Float = Config.globalConfig().slider_speed_max
 
         /**
          * Maps 16-direction index to 8-direction SwipeDirection.

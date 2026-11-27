@@ -1,6 +1,8 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.content.Intent
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -82,6 +84,73 @@ class PrivateCopyEditingKeyTest {
         assertFalse(ClipboardHistoryService.privateCopy(context, "", "com.x"))
         assertFalse(ClipboardHistoryService.privateCopy(context, null, "com.x"))
         assertEquals(0, db.getActiveClipboardEntries().size)
+    }
+
+    @Test
+    fun privateCopy_worksWithHistoryMonitoringDisabled_andNotifiesListener() {
+        val config = Config.globalConfig()
+        val originalHistoryEnabled = config.clipboard_history_enabled
+        val service = ClipboardHistoryService.get_service(context)!!
+        var callbacks = 0
+        service.setOnClipboardHistoryChange { callbacks++ }
+        config.clipboard_history_enabled = false
+        try {
+            assertTrue(ClipboardHistoryService.privateCopy(context, "private-only note", "com.private.app"))
+            val entry = db.getActiveClipboardEntries().firstOrNull { it.content == "private-only note" }
+            assertNotNull("private copy must bypass the OS-monitoring gate", entry)
+            assertTrue(entry!!.isPrivate)
+            // Listener calls are delivered on the main thread (2026-10-25); this test runs off it.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertEquals("successful private insert must refresh clipboard UI", 1, callbacks)
+        } finally {
+            service.setOnClipboardHistoryChange(null)
+            config.clipboard_history_enabled = originalHistoryEnabled
+        }
+    }
+
+    @Test
+    fun privateCopy_runsTheSameUrlSanitizerAsNormalHistory() {
+        // Wave-J fix round 2 (2026-09-02): write to Config.globalPrefs() — the EXACT store
+        // reloadSanitizationSettings() reads — not to DirectBootAwarePreferences. In a test
+        // process, whichever class ran initGlobalConfig first decided Config's store, and
+        // guessing it via DirectBootAware left the reload reading the OTHER store's stale
+        // false: the first Wave-J run stored the URL unsanitized for exactly that reason.
+        val prefs = Config.globalPrefs()
+        val config = Config.globalConfig()
+        val originalSanitize = config.clipboard_sanitize_links_enabled
+        val originalEmbed = config.clipboard_embed_enrich_enabled
+        val originalCustom = config.clipboard_custom_rules_enabled
+        val reload = Intent(SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED)
+        try {
+            prefs.edit()
+                .putBoolean("clipboard_sanitize_links_enabled", true)
+                .putBoolean("clipboard_embed_enrich_enabled", false)
+                .putBoolean("clipboard_custom_rules_enabled", false)
+                .commit()
+            LocalBroadcastManager.getInstance(context).sendBroadcastSync(reload)
+            // Wave-J fix (2026-09-02): the broadcast only reaches an ALREADY-constructed
+            // service instance. On a clean test process, privateCopy() below constructs the
+            // singleton lazily AFTER this point — the receiver never ran, so the lazily
+            // built sanitizer would read the STALE startup Config field (false) even though
+            // the pref is true. Mirror the receiver's refresh directly; the broadcast above
+            // still covers the pre-existing-instance case.
+            Config.globalConfig().reloadSanitizationSettings()
+
+            val tracked = "https://example.com/x?utm_source=a&utm_medium=b&keep=yes"
+            assertTrue(ClipboardHistoryService.privateCopy(context, tracked, "com.private.app"))
+            val entry = db.getActiveClipboardEntries().singleOrNull()
+            assertNotNull("sanitized private entry stored", entry)
+            assertEquals("https://example.com/x?keep=yes", entry!!.content)
+            assertTrue(entry.isPrivate)
+        } finally {
+            prefs.edit()
+                .putBoolean("clipboard_sanitize_links_enabled", originalSanitize)
+                .putBoolean("clipboard_embed_enrich_enabled", originalEmbed)
+                .putBoolean("clipboard_custom_rules_enabled", originalCustom)
+                .commit()
+            LocalBroadcastManager.getInstance(context).sendBroadcastSync(reload)
+            Config.globalConfig().reloadSanitizationSettings()
+        }
     }
 
     /**

@@ -1,9 +1,10 @@
 ---
 title: Clipboard History - Technical Specification
-user_guide: ../../clipboard/clipboard-history.md
+description: Persistent clipboard tabs, size filters, persistent selection with bulk actions, and capture catch-up
+user_guide: /wiki/clipboard/clipboard-history/
 status: implemented
 version: v1.4.0
-schema_version: v4
+schema_version: v5
 ---
 
 # Clipboard History Technical Specification
@@ -26,18 +27,111 @@ The clipboard history system maintains a persistent store of copied content — 
 | TodoEntry | `TodoEntry.kt` | Data model for todo items (COPY semantics) |
 | Config | `Config.kt` | Clipboard preferences and toggles |
 
+## Size Filtering, Selection and Bulk Actions
+
+The active tab’s query combines text, date/tag/type filters, and minimum/maximum
+payload bytes before pagination. Size bounds remain active when switching tabs;
+clearing all filters resets them. The native dialog disables Apply for an inverted
+range and preserves previous bounds on Cancel.
+
+Batch work goes through a persistent selection (2026-10-07). **Select** enters
+selection mode: rows show a checkbox, tapping (or long-pressing) a row toggles it, and
+per-row actions are hidden. The selection bar has five actions:
+
+| Action | Effect |
+|--------|--------|
+| Select/deselect all matching | Tri-state; adds every row matching the current search and filters on all pages, or removes them when all are selected |
+| Clear selection | Deselects everything (including rows the current search hides); stays in selection mode |
+| More actions (⋮) | **Add to Pinned** (not on Pinned), **Add to Todos** (not on Todos), **Merge**, **Clean**; disabled tabs are never offered as targets |
+| Delete selected | Confirmation, then a transactional delete |
+| Exit selection | Ends selection mode and forgets the selection |
+
+The selection holds row ids plus a 64-bit payload version per row, never content. It is
+not a filter: it survives search, regex, size/date/private/tag/status filter changes and
+paging. It also survives closing and reopening the pane, switching to the emoji/GIF pane
+and back, hiding the keyboard, rotation, switching fields or apps, and the theme rebuild;
+the pane reopens on the selection's tab. It ends only on **Exit selection**, a completed
+bulk action (Delete, Add to Pinned, Add to Todos, Merge, Clean), or its tab being disabled
+in Settings. It lives in memory in `ClipboardSelectionHolder`, so it is lost if Android
+kills the keyboard process. A selection belongs to the tab it started in; the other tab
+icons are hidden until Exit. Every completed load of that tab drops rows that vanished or
+whose payload changed.
+
+Each action freezes the selected, unchanged rows into a snapshot when its dialog opens.
+**Delete selected** re-checks each row by identity in one transaction, preserves new or
+changed rows and copies in other tabs, and removes media only when no tab references it.
+**Add to Pinned/Todos** copy rows (text and media) in one transaction; rows already present
+are counted, not duplicated. **Merge** creates one new History clipping from the selected
+text rows, oldest first, joined by newlines; media is skipped, the result must fit
+`clipboard_max_item_size_kb`, and it is private if any source is private. **Clean** edits
+text rows in place (trailing whitespace removed, soft line breaks inside paragraphs
+joined) through the inline-edit path. A failed action keeps the selection. Reported
+payload bytes are not a disk-reclamation estimate. The `clear_clipboard` command clears
+only Android’s system clipboard; it does not invoke database deletion.
+
+### Swipe to delete a row (#175 part 2, 2026-10-21)
+
+In normal mode (not selecting, not editing, not in the tag panel, no bulk action running) a
+horizontal swipe on a row deletes it from the current tab only, through the same per-tab path
+as the row's delete button (`removeFromTab`: history remove / unpin / un-todo, media removed
+when unreferenced). Classification (`ClipboardSwipePolicy`): nothing inside the touch slop;
+past it horizontal only if |dx| > 2·|dy|, else the ScrollView keeps the drag. A claimed row
+follows the finger; release beyond 35 % of its width or a ≥ 800 dp/s same-direction fling
+commits, otherwise it springs back. The row is hidden at once and "Deleted" + **Undo** show in
+the result row for 5 s (`ClipboardPendingDeletion`, held by the service-scoped
+`ClipboardManager`); Undo writes nothing. The delete runs at the end of the window, or at once
+on pane close/rebuild, keyboard hide, tab switch, search or filter change, selection, edit,
+tag panel, a bulk action, or the next swipe. Process death in the window keeps the entry.
+TalkBack: a "Delete" custom action per row takes the same path. Setting
+`clipboard_swipe_delete_enabled` (default on) turns the gesture off.
+
+**Keyboard dialogs.** Confirmation, filter and size-chooser dialogs shown from the keyboard
+are non-focusable (`ImeDialogWindowPolicy`: `FLAG_NOT_FOCUSABLE` plus
+`FLAG_WATCH_OUTSIDE_TOUCH`), so the app's editor keeps focus and the host app does not hide
+the keyboard when a dialog button is tapped; a touch outside cancels the dialog.
+
+`ClipboardFilterDialogTest` covers the actual size dialog and a 205-result batch,
+including Cancel, new/edit races, and pinned/todo copy preservation.
+[Internal architecture and validation](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/clipboard-system.md) documents
+the database predicates and snapshot transaction. Full-run results are recorded in
+[testing strategy](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/testing-strategy.md).
+
+## Capture While the Keyboard Is Closed (2026-10-08)
+
+As the default input method, CleverKeys may read the clipboard and receive change
+callbacks regardless of focus or keyboard visibility (AOSP 13/14 `ClipboardService`), so a
+copy made while the keyboard is merely hidden is captured normally. Copies are missed only
+while no listener is registered: another keyboard is selected, the CleverKeys process is
+dead or restarting, or registration failed at `onCreate`.
+
+`onStartInputView` calls `ClipboardHistoryService.on_keyboard_shown()`: an unregistered
+listener is registered again (which reads the current clip); otherwise, with history
+enabled, the current clip is read once and recorded only if it is a set event not already
+observed (`ClipboardCatchUp`, keyed by `ClipDescription` timestamp; content hash on API
+24–25). Every read marks the clip observed before filtering, so skipped (`IS_SENSITIVE`,
+password manager, size) and user-deleted clips are not re-added. Only the clip that is
+current at that moment can be recovered; earlier copies made during the gap are lost.
+Tests: `src/test/kotlin/tribixbite/cleverkeys/clipboard/ClipboardCatchUpTest.kt`.
+
 ## Data Models
 
-### ClipboardEntry (v4)
+### ClipboardEntry (v5)
 
 ```kotlin
-// ClipboardEntry.kt
+// ClipboardEntry.kt:17 (abridged)
 class ClipboardEntry(
     @JvmField val content: String,
     @JvmField val timestamp: Long,
     @JvmField val mimeType: String = MIME_TEXT_PLAIN,
     @JvmField val thumbnailBlob: ByteArray? = null,
-    @JvmField val mediaPath: String? = null
+    @JvmField val mediaPath: String? = null,
+    @JvmField val tags: List<String> = emptyList(),
+    @JvmField val todoStatus: String? = null,
+    // #156: private-copy marker (v5). isPrivate → lock badge + confirm before the OS clipboard;
+    // sourcePackage → provenance line ("via <app>" / "direct launch").
+    @JvmField val isPrivate: Boolean = false,
+    @JvmField val sourcePackage: String? = null,
+    @JvmField val rowId: Long = 0,
 ) {
     val isMedia: Boolean get() = mimeType != MIME_TEXT_PLAIN
     val isImage: Boolean get() = mimeType.startsWith("image/")
@@ -99,7 +193,9 @@ CREATE TABLE clipboard_entries (
     content_hash TEXT NOT NULL,
     mime_type TEXT DEFAULT 'text/plain',     -- v4
     thumbnail_blob BLOB,                     -- v4: ≤10KB WebP thumbnail
-    media_path TEXT                           -- v4: internal file path
+    media_path TEXT,                          -- v4: internal file path
+    is_private INTEGER NOT NULL DEFAULT 0,   -- v5: #156 private copy
+    source_package TEXT                       -- v5: #156 provenance
 );
 CREATE INDEX idx_content_hash ON clipboard_entries(content_hash);
 CREATE INDEX idx_timestamp ON clipboard_entries(timestamp DESC);
@@ -119,7 +215,9 @@ CREATE TABLE pinned_entries (
     tags TEXT DEFAULT '[]',                  -- JSON array
     mime_type TEXT DEFAULT 'text/plain',     -- v4
     thumbnail_blob BLOB,                     -- v4
-    media_path TEXT                           -- v4
+    media_path TEXT,                          -- v4
+    is_private INTEGER NOT NULL DEFAULT 0,   -- v5
+    source_package TEXT                       -- v5
 );
 CREATE INDEX idx_pinned_hash ON pinned_entries(content_hash);
 CREATE INDEX idx_pinned_pos ON pinned_entries(position ASC);
@@ -139,7 +237,9 @@ CREATE TABLE todo_entries (
     tags TEXT DEFAULT '[]',
     mime_type TEXT DEFAULT 'text/plain',     -- v4
     thumbnail_blob BLOB,                     -- v4
-    media_path TEXT                           -- v4
+    media_path TEXT,                          -- v4
+    is_private INTEGER NOT NULL DEFAULT 0,   -- v5
+    source_package TEXT                       -- v5
 );
 CREATE INDEX idx_todo_hash ON todo_entries(content_hash);
 CREATE INDEX idx_todo_pos ON todo_entries(position ASC);
@@ -153,6 +253,7 @@ CREATE INDEX idx_todo_status ON todo_entries(status);
 | v1→v2 | Add `is_todo` column | ALTER TABLE ADD COLUMN |
 | v2→v3 | Independent pinned/todo tables | CREATE-COPY-DROP-RENAME (pre-API 34 compat) |
 | v3→v4 | Media columns (mime_type, thumbnail_blob, media_path) | ALTER TABLE ADD COLUMN × 9 |
+| v4→v5 | Private copy (#156): `is_private INTEGER NOT NULL DEFAULT 0`, `source_package TEXT` on all three tables | ALTER TABLE ADD COLUMN × 6 (`migrateV4toV5`, `ClipboardDatabase.kt:250`); `DATABASE_VERSION = 5` (`:1956`) |
 
 All migrations are non-destructive. v2→v3 uses COPY semantics: pinned/todo entries are copied to new tables AND remain in history.
 
@@ -164,7 +265,7 @@ All migrations are non-destructive. v2→v3 uses COPY semantics: pinned/todo ent
 // ClipboardHistoryService.kt
 private fun addCurrentClip() {
     // 1. Check clipboard_history_enabled
-    // 2. Check password manager exclusion (foreground app detection)
+    // 2. Check password manager exclusion (best-effort foreground app detection)
     // 3. Check Android 13+ IS_SENSITIVE flag
     // 4. For each ClipData item:
     //    - If item.text != null: addClip(text) on main thread
@@ -398,25 +499,26 @@ Clipboard data is also included in the new one-click **Full Backup** ZIP (`cleve
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
 | Enable History | `clipboard_history_enabled` | true | bool |
-| History Limit | `clipboard_history_limit` | 50 | count or size-based |
+| History Limit | `clipboard_history_limit` | 0 (unlimited) | 0–500 entries (`SettingsRanges.CLIPBOARD_HISTORY_LIMIT`; stored as a string) |
 | History Duration | `clipboard_history_duration` | -1 (never) | minutes, -1=never |
-| Max Item Size (text) | `clipboard_max_item_size_kb` | 256 | 64-1024 KB |
+| Max Item Size (text) | `clipboard_max_item_size_kb` | 512 | 64-1024 KB |
 | Text-Only Mode | `clipboard_text_only` | false | bool — hides all media |
 | Media Clipboard | `clipboard_media_enabled` | true | bool — enables media capture |
 | Max Media Size | `clipboard_max_media_size_mb` | 10 | 1-50 MB |
 | Pinned Tab | `clipboard_pinned_enabled` | true | bool — show/hide tab |
 | Todo Tab | `clipboard_todo_enabled` | true | bool — show/hide tab |
+| Swipe to Delete | `clipboard_swipe_delete_enabled` | true | bool — swipe a row to delete it (5 s Undo) |
 | Exclude PWMs | `clipboard_exclude_password_managers` | true | bool |
 | Sensitive Flag | `clipboard_respect_sensitive_flag` | true | bool (Android 13+) |
-| Pane Height | `clipboard_pane_height_percent` | 45 | 20-80% |
+| Pane Height | `clipboard_pane_height_percent` | 30 | 10-50% of the keyboard area |
 
 ## Privacy and access control
 
 Privacy controls — password-manager exclusion, the Android 13+ `IS_SENSITIVE` flag, and media gating — are documented in [Clipboard Privacy](privacy-spec.md). Summary:
 
 - Clipboard media excluded from Android Auto Backup (`backup_rules.xml`, `data_extraction_rules.xml`)
-- Password manager exclusion via foreground app detection
-- Android 13+ IS_SENSITIVE flag respected
+- Android 13+ IS_SENSITIVE flag respected — the reliable password-manager protection
+- Best-effort password-manager exclusion via foreground app detection (normally inert: usage access is never requested)
 - No INTERNET permission — all processing is local
 - Media files stored in app-private `filesDir` (not accessible to other apps)
 
@@ -425,4 +527,4 @@ See [Clipboard Privacy](privacy-spec.md) for the full exclusion list, foreground
 ## Related Specifications
 
 - [Clipboard Privacy](privacy-spec.md) — password manager exclusion, IS_SENSITIVE handling, media gating
-- [Text Selection](text-selection-spec.md) - Selection integration
+- [Text Selection](../../clipboard/text-selection.md) - User guide to selecting the text that gets copied

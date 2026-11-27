@@ -8,21 +8,108 @@ object KeyModifier {
         [null] to disable. */
     private var modmap: Modmap? = null
 
+    /**
+     * Ceiling on resident memo entries (ARC-088).
+     *
+     * The sibling cache this mirrors (`Keyboard2View._keyCodeLowerCache`) is naturally bounded
+     * — one entry per laid-out key, fully rebuilt in `setKeyboard`. This memo's key space is
+     * open by comparison (modifier permutations x every [KeyValue] ever drawn). `Keyboard2View`
+     * invalidates it on every layout change by calling [set_modmap], including with `null`; a
+     * hard ceiling is still required because the active layout can expose open-ended macro and
+     * compose values over a process lifetime. In practice a single layout with every modifier combination stays far below it.
+     */
+    internal const val MODIFY_MEMO_MAX_ENTRIES = 2048
+
+    /**
+     * Memo for [modify]'s `(key, modifiers) -> key` mapping (ARC-088).
+     *
+     * `Keyboard2View.onDraw` reaches [modify] through `modifyKey` once per label plus once per
+     * sub-label — up to nine calls per key per frame — and a transforming modifier can allocate a fresh [KeyValue]. Nested rather than keyed on a composite `(key, mods)` pair
+     * so that a HIT allocates nothing at all; a `Pair`/data-class key would reintroduce the
+     * per-label allocation this exists to remove.
+     *
+     * Both key types have value semantics: [KeyValue] overrides `equals`/`hashCode`, and
+     * `Pointers.Modifiers` compares its backing array by content. Value keys are required, not
+     * incidental — `Keyboard2View` reassigns `_mods` from a freshly allocated
+     * `Pointers.getModifiers()` on every key up/down, so identity keys would never hit.
+     * Neither type is interned or compared by identity anywhere, and a `Modifiers`' array is
+     * never mutated after construction, so it is stable as a hash key.
+     *
+     * Not synchronized, matching the sibling cache's house style: every caller — `onDraw`,
+     * `KeyEventHandler`'s macro loop, and the TalkBack `describe` lambda — runs on the UI
+     * thread. Confined there by convention, as `Keyboard2View`'s caches are.
+     */
+    private val modifyMemo = HashMap<Pointers.Modifiers, HashMap<KeyValue, KeyValue?>>()
+
+    /** Resident entry count across all per-modifier sub-maps, tracked to avoid an O(n) sum. */
+    private var modifyMemoEntries = 0
+
     @JvmStatic
     fun set_modmap(mm: Modmap?) {
         modmap = mm
+        // The modmap is consulted FIRST by applyShift/applyFn/applyCtrl, so the same
+        // (key, modifiers) pair maps to a different result once it changes. Dropping the memo
+        // here is a correctness requirement, not housekeeping.
+        invalidateModifyMemo()
     }
 
     @JvmStatic
     @Deprecated("Use setModmap instead", ReplaceWith("setModmap(mm)"))
     fun setModmap(mm: Modmap?) {
         modmap = mm
+        invalidateModifyMemo()
     }
 
-    /** Modify a key according to modifiers. */
+    /**
+     * Drops every memoized [modify] result. See [modifyMemo]. Also called by `Config.refresh`
+     * (review 2026-11-14, low): some results read Config (`applyFnEvent`), and a preview view
+     * never calls [setModmap], so a config change left it drawing a stale result.
+     */
+    internal fun invalidateModifyMemo() {
+        modifyMemo.clear()
+        modifyMemoEntries = 0
+    }
+
+    /** Test seam: resident memo entries. See [MODIFY_MEMO_MAX_ENTRIES]. */
+    internal fun memoSizeForTest(): Int = modifyMemoEntries
+
+    /**
+     * Modify a key according to modifiers.
+     *
+     * Memoized — see [modifyMemo] for why, and for the invalidation contract.
+     */
     @JvmStatic
     fun modify(k: KeyValue?, mods: Pointers.Modifiers): KeyValue? {
         if (k == null) return null
+
+        var perMods = modifyMemo[mods]
+        if (perMods != null) {
+            val hit = perMods[k]
+            // One lookup on the common path; the containsKey probe only runs for the rare
+            // placeholder keys, whose memoized answer is a legitimate null.
+            if (hit != null) return hit
+            if (perMods.containsKey(k)) return null
+        }
+
+        val r = computeModify(k, mods)
+
+        if (modifyMemoEntries >= MODIFY_MEMO_MAX_ENTRIES) {
+            // Coarse generational eviction: clearing wholesale keeps the hit path free of any
+            // LRU bookkeeping, which is the path that runs per label per frame.
+            invalidateModifyMemo()
+            perMods = null
+        }
+        if (perMods == null) {
+            perMods = HashMap()
+            modifyMemo[mods] = perMods
+        }
+        perMods[k] = r
+        modifyMemoEntries++
+        return r
+    }
+
+    /** The uncached [modify] body. */
+    private fun computeModify(k: KeyValue, mods: Pointers.Modifiers): KeyValue? {
         val nMods = mods.size()
         var r: KeyValue = k
         for (i in 0 until nMods) {
@@ -88,6 +175,11 @@ object KeyModifier {
             KeyValue.Modifier.HORN -> applyCompose(k, ComposeKeyData.ACCENT_HORN)
             KeyValue.Modifier.HOOK_ABOVE -> applyCompose(k, ComposeKeyData.ACCENT_HOOK_ABOVE)
             KeyValue.Modifier.DOUBLE_GRAVE -> applyCompose(k, ComposeKeyData.ACCENT_DOUBLE_GRAVE)
+            // gh #187: precomposed where Unicode has one (ṯ, ḁ), else the combining mark (r̥).
+            KeyValue.Modifier.MACRON_BELOW ->
+                applyComposeOrCombiningOnLetter(k, ComposeKeyData.ACCENT_MACRON_BELOW, "\u0331")
+            KeyValue.Modifier.RING_BELOW ->
+                applyComposeOrCombiningOnLetter(k, ComposeKeyData.ACCENT_RING_BELOW, "\u0325")
             KeyValue.Modifier.ARROW_RIGHT -> applyCombiningChar(k, "\u20D7")
             KeyValue.Modifier.SELECTION_MODE -> applySelectionMode(k)
             else -> k
@@ -164,6 +256,21 @@ object KeyModifier {
         return r ?: applyDeadChar(k, deadChar)
     }
 
+    /**
+     * Apply the given compose state, or append [combining] to a letter the state has no
+     * precomposed form for. Unicode encodes only a few letters with a mark below (ḁ but no
+     * r with ring below), so the combining mark is the only way to type the rest. Non-letter
+     * keys are left unchanged, like [applyCompose] does, instead of gaining a stray mark.
+     */
+    private fun applyComposeOrCombiningOnLetter(k: KeyValue, state: Int, combining: String): KeyValue {
+        val r = ComposeKey.apply(state, k)
+        if (r != null) return r
+        if (k.getKind() == KeyValue.Kind.Char && Character.isLetter(k.getChar())) {
+            return applyCombiningChar(k, combining)
+        }
+        return k
+    }
+
     private fun applyCompose(k: KeyValue, state: Int): KeyValue {
         val r = ComposeKey.apply(state, k)
         return r ?: k
@@ -205,6 +312,14 @@ object KeyModifier {
                 val ks = k.getString()
                 val s = Utils.capitalize_string(ks)
                 if (s == ks) k else KeyValue.makeStringKey(s, k.getFlags())
+            }
+            // Ctrl, Alt or Meta made this letter a key event before Shift came: the modifiers
+            // apply highest first, and only the lowercase letter has a key code. Only its LABEL
+            // changes; the key code stays, and the app gets Shift through the meta state
+            // (maintainer 2026-11-23: with Ctrl and caps lock the letters read lowercase).
+            KeyValue.Kind.Keyevent -> {
+                val label = k.getString()
+                if (label.length == 1 && label[0].isLowerCase()) k.withSymbol(label[0].uppercaseChar().toString()) else k
             }
             else -> k
         }
@@ -360,6 +475,8 @@ object KeyModifier {
     }
 
     /** Modify a key affected by a round-trip or a clockwise circle gesture. */
+    // TODO: dead since the curved gestures were removed (Pointers: apply_gesture() is gone and
+    //  nothing sets Modifier.GESTURE, checked 2026-11-22); remove with the GESTURE modifier.
     private fun applyGesture(k: KeyValue): KeyValue {
         var modified = applyShift(k)
         if (modified != k) return modified

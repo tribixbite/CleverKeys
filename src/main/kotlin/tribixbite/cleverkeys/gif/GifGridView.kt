@@ -44,7 +44,15 @@ class GifGridManager(
     private val assetManager = GifAssetManager.getInstance(context)
     private val database = GifDatabase.getInstance(context)
     private val adapter = GifRecyclerAdapter()
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    // Audit E-1: an uncaught exception in a root coroutine of this scope reaches the default
+    // handler and KILLS THE IME PROCESS (the recordGifUsage upsert crash rode exactly this
+    // path on API 24-28). Grid work is best-effort UI plumbing — log and survive.
+    private val crashGuard = CoroutineExceptionHandler { _, t ->
+        android.util.Log.e("GifGridManager", "GIF grid coroutine failed", t)
+    }
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob() + crashGuard)
+    private var searchJob: Job? = null
 
     /** Coil image loader with IME-friendly memory limits.
      * Default Coil cache is 25% of available RAM (~200-300MB on modern phones).
@@ -76,6 +84,15 @@ class GifGridManager(
      */
     var onPaginationChanged: ((needsPagination: Boolean, currentPage: Int, totalPages: Int) -> Unit)? = null
 
+    /**
+     * Audit E-5: fired on the MAIN thread every time an async search/load actually lands,
+     * with the query it belongs to and the result count. The "No results" indicator must
+     * key off this — reading [getResultCount] synchronously after [search] returns the
+     * PREVIOUS list's size (search debounces 150 ms and queries on IO), so the indicator
+     * was always one query stale and effectively never showed.
+     */
+    var onResultsChanged: ((query: String, count: Int) -> Unit)? = null
+
     init {
         recyclerView.layoutManager = GridLayoutManager(context, columns)
         recyclerView.adapter = adapter
@@ -83,12 +100,23 @@ class GifGridManager(
         recyclerView.itemAnimator = null // No animations for perf
 
         // Load recently used on init, fall back to "All" if empty
-        scope.launch {
-            loadCategory(GifCategory.RECENTLY_USED)
-            if (gifList.isEmpty()) {
-                // No usage history yet — show all available GIFs
-                loadCategory(GifCategory.ALL)
-            }
+        scope.launch { loadDefaultView() }
+    }
+
+    /**
+     * Recently-used view, falling back to "All" when there is no usage history yet.
+     *
+     * Audit E-4: the fallback must also MOVE [currentCategory] to ALL — the old init left
+     * it at RECENTLY_USED while displaying the All list, so the next-page reload fetched
+     * recently-used (empty on a fresh install) and blanked the grid.
+     */
+    private suspend fun loadDefaultView() {
+        currentCategory = GifCategory.RECENTLY_USED
+        loadCategory(GifCategory.RECENTLY_USED)
+        if (gifList.isEmpty()) {
+            // No usage history yet — show all available GIFs
+            currentCategory = GifCategory.ALL
+            loadCategory(GifCategory.ALL)
         }
     }
 
@@ -99,6 +127,7 @@ class GifGridManager(
         currentCategory = category
         currentSearchQuery = ""
         currentPage = 0
+        searchJob?.cancel() // a pending debounced search must not overwrite the category view
         scope.launch { loadCategory(category) }
     }
 
@@ -111,17 +140,32 @@ class GifGridManager(
     fun search(query: String) {
         currentSearchQuery = query
         currentPage = 0
-        scope.launch {
+        // The caller invokes this on every keystroke with no debounce. Cancel the
+        // in-flight search so fast typing doesn't queue N full FTS passes behind
+        // one SQLite connection (issue #152), and coalesce keystrokes briefly.
+        searchJob?.cancel()
+        searchJob = scope.launch {
             if (query.isBlank()) {
-                gifList = database.getRecentlyUsedGifs(50)
-                totalItems = gifList.size
+                // Audit E-4: a cleared search restores the DEFAULT view (recent, falling
+                // back to All + category tracking) — the old bare recently-used load
+                // emptied the grid on any install without usage history. loadDefaultView
+                // notifies adapter/pagination itself.
+                currentPage = 0
+                loadDefaultView()
             } else {
-                totalItems = database.countSearchResults(query)
-                gifList = database.searchGifs(query, ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+                delay(SEARCH_DEBOUNCE_MS) // cancelled by the next keystroke
+                val page = database.searchGifs(query, ITEMS_PER_PAGE, 0)
+                // A partial first page IS the complete result set — skip the
+                // second FTS traversal that countSearchResults would run.
+                totalItems = if (page.size < ITEMS_PER_PAGE) page.size
+                    else database.countSearchResults(query)
+                gifList = page
+                adapter.notifyDataSetChanged()
+                recyclerView.scrollToPosition(0)
+                notifyPagination()
             }
-            adapter.notifyDataSetChanged()
-            recyclerView.scrollToPosition(0)
-            notifyPagination()
+            // Audit E-5: report the landed result count for THIS query (main thread here).
+            onResultsChanged?.invoke(query, gifList.size)
         }
     }
 
@@ -268,6 +312,9 @@ class GifGridManager(
     companion object {
         /** Items per page — matches clipboard pagination (100 items). */
         const val ITEMS_PER_PAGE = 100
+
+        /** Keystroke coalescing window for search-as-you-type (issue #152). */
+        private const val SEARCH_DEBOUNCE_MS = 150L
 
         /** Thumbnail decode target size (px). Keeps Coil memory low. */
         private const val THUMB_SIZE_PX = 200

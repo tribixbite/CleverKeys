@@ -11,7 +11,7 @@ import kotlin.math.sqrt
  *  1. **Normalize** each raw key-area-local pixel to `u = x / keyAreaWidthPx`,
  *     `v = y / keyAreaHeightPx` ∈ [0,1]² (the Coordinate contract).
  *  2. **Arc-length uniform resample** to N points (the algorithm family of the pure
- *     `SwipeResampler` — PORTED, not imported: `SwipeResampler` truncates/merges by
+ *     resampling is ARC-LENGTH based. The neural engine's index-based resampler truncated/merged by
  *     index, but the geometric decoder needs equidistant arc-length points so that
  *     the proportional shape/location matching compares like against like).
  *  3. **Corners** — interior resampled points whose turn angle ≥ `cornerAngleThresholdDeg`.
@@ -119,7 +119,77 @@ class GesturePreprocessor(private val config: GeometricEngineConfig) {
             endNearest = endNearest,
             startNearestInset = startNearestInset,
             endNearestInset = endNearestInset,
+            reversalCount = countReversals(resampled),
+            nonCornerWobbleDeg = nonCornerWobbleDeg(resampled, layout),
         )
+    }
+
+    /**
+     * The ARC-108 per-decode SLOPPINESS signal: mean turn angle (degrees) at interior
+     * resampled points whose turn is BELOW `cornerAngleThresholdDeg`, measured in the
+     * PHYSICAL frame (Δv divided by the layout aspect, matching [LayoutGeometry.dKw])
+     * so the number is layout-invariant. Legitimate letter corners (turns ≥ the corner
+     * threshold) are EXCLUDED — what remains is path jitter/wobble, which the Phase-A
+     * separation measurement (`GeoOqSweepTest.oq10a`, 2026-09-01) found to be the best
+     * of five candidate signals at separating real/SLOPPY traces from CLEAN ones
+     * (CLEAN pass ≤ 8.4% at the 7° threshold vs 74.2% on the 8,521-trace real corpus).
+     * Returns 0 when no sub-corner interior turn exists (straight or degenerate paths).
+     * Consumed ONLY by [PathScorer.locationDistance]'s ordering-slack gate — never a
+     * filter, never an input to pruning.
+     */
+    internal fun nonCornerWobbleDeg(poly: FloatArray, layout: LayoutGeometry): Float {
+        val count = poly.size / 2
+        if (count < 3) return 0f
+        val aspect = layout.aspect
+        val cornerRad = Math.toRadians(config.cornerAngleThresholdDeg.toDouble())
+        var sum = 0.0
+        var n = 0
+        for (i in 1 until count - 1) {
+            val ax = (poly[2 * i] - poly[2 * (i - 1)]).toDouble()
+            val ay = ((poly[2 * i + 1] - poly[2 * (i - 1) + 1]) / aspect).toDouble()
+            val bx = (poly[2 * (i + 1)] - poly[2 * i]).toDouble()
+            val by = ((poly[2 * (i + 1) + 1] - poly[2 * i + 1]) / aspect).toDouble()
+            val na = Math.sqrt(ax * ax + ay * ay)
+            val nb = Math.sqrt(bx * bx + by * by)
+            if (na <= 0.0 || nb <= 0.0) continue // coincident neighbor → no turn
+            var cos = (ax * bx + ay * by) / (na * nb)
+            if (cos > 1.0) cos = 1.0
+            if (cos < -1.0) cos = -1.0
+            val turn = Math.acos(cos)
+            if (turn < cornerRad) { sum += turn; n++ }
+        }
+        return if (n > 0) Math.toDegrees(sum / n).toFloat() else 0f
+    }
+
+    /**
+     * Number of interior resampled points whose turn angle is at least
+     * `reversalAngleThresholdDeg` — near-hairpin direction REVERSALS (OQ-11 /
+     * ARC-029). The same turn-angle rule as [detectCorners] at a much steeper
+     * threshold (150° default vs 55°): ordinary letter-to-letter corners do not
+     * count, genuine back-tracks (corner-cut overshoot, jitter spikes) do. A
+     * per-decode quality signal for the ranker's confidence temperature; NEVER a
+     * filter and never an input to scoring or pruning. Zero-length segments
+     * (coincident points) contribute no reversal.
+     */
+    internal fun countReversals(poly: FloatArray): Int {
+        val count = poly.size / 2
+        if (count < 3) return 0
+        val thresholdRad = Math.toRadians(config.reversalAngleThresholdDeg.toDouble())
+        var reversals = 0
+        for (i in 1 until count - 1) {
+            val ax = poly[2 * i] - poly[2 * (i - 1)]
+            val ay = poly[2 * i + 1] - poly[2 * (i - 1) + 1]
+            val bx = poly[2 * (i + 1)] - poly[2 * i]
+            val by = poly[2 * (i + 1) + 1] - poly[2 * i + 1]
+            val na = sqrt(ax * ax + ay * ay)
+            val nb = sqrt(bx * bx + by * by)
+            if (na <= 0f || nb <= 0f) continue // coincident neighbor → no turn
+            var cos = (ax * bx + ay * by) / (na * nb)
+            if (cos > 1f) cos = 1f
+            if (cos < -1f) cos = -1f
+            if (acos(cos.toDouble()) >= thresholdRad) reversals++
+        }
+        return reversals
     }
 
     /**
@@ -183,7 +253,7 @@ class GesturePreprocessor(private val config: GeometricEngineConfig) {
         return ux to uy
     }
 
-    // ── arc-length resampling (ported from SwipeResampler's family, not imported) ─
+    // ── arc-length resampling (own implementation; see the class KDoc for why) ─────
 
     /**
      * Arc-length UNIFORM resample of an interleaved (u,v) polyline to exactly [target]

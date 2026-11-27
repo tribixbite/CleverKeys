@@ -9,6 +9,15 @@ Use this skill when running instrumented tests on emulator.wtf cloud infrastruct
 - **`--device model=Pixel7,version=34`**: ALWAYS use API 34+. The APK has x86_64 native ONNX
   libraries and API 30 emulators are 32-bit x86 only — causes ABI mismatch install failure.
 - **`--outputs-dir ~/ew-output`**: ALWAYS. Must exist and be under home dir (Termux restricts /tmp).
+- **`--outputs merged_results_xml,logcat`**: use whenever the payload is `Log.i` output
+  (benchmarks, instrumented measurement harnesses). By default ew-cli fetches
+  `merged_results_xml,coverage,pulled_dirs` and the logcat is never pulled — the run "passes"
+  and the numbers are gone. **`--outputs` is an allowlist that REPLACES the default set, not
+  an addition to it**: bare `--outputs logcat` downloads logcat ONLY and `results.xml` is
+  never written, so a stale `results.xml` from an earlier run silently sits in `--outputs-dir`
+  and will be misread as this run's result (hit 2026-08-11 on the WP9 owed gate). Always
+  comma-list `merged_results_xml` alongside `logcat`. Verdict of last resort: ew-cli's own
+  `All tests passed` line plus the logcat's `TestRunner: run finished: N tests, 0 failed`.
 - **Debug APK for `--app`**: ALWAYS use debug APK, NOT release. Both `--app` and
   `--test` are debug-signed automatically (committed `debug.keystore`, no env
   needed). The release APK has a different signature → "Permission Denial:
@@ -27,10 +36,10 @@ app apk" is past the zstd path).
 
 ```bash
 # emulator.wtf token must be exported as EW_API_TOKEN. On this device it is
-# injected into the Claude Code shell env — verify with `env | grep EW_API_TOKEN`.
+# injected into the Claude Code shell env — check presence without printing its value.
 # It is NOT defined in ~/.bashrc, so re-sourcing your profile won't set it; in a
 # plain shell, export it yourself first.
-env | grep -q EW_API_TOKEN || echo "EW_API_TOKEN not set — export it before running ew-cli"
+test -n "$EW_API_TOKEN" || echo "EW_API_TOKEN not set — export it before running ew-cli"
 
 # Verify ew-cli is installed (it's a wrapper at ~/bin/ew-cli that java -jars the CLI)
 which ew-cli || pip install emulatorwtf-cli
@@ -49,7 +58,7 @@ which ew-cli || pip install emulatorwtf-cli
 
 ```bash
 # Build both debug + test APKs together
-./gradlew assembleDebug assembleDebugAndroidTest
+./scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest
 
 # APK locations (version may change)
 APP_APK="build/outputs/apk/debug/CleverKeys-v1.2.9-x86_64.apk"
@@ -59,15 +68,39 @@ TEST_APK="build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk"
 **WARNING**: `build-on-termux.sh` runs assembleRelease which cleans the debug build outputs.
 If you run build-on-termux.sh after assembleDebug, you MUST rebuild the debug APK.
 
+## Full-suite benchmark assets
+
+The unfiltered suite includes two `CtcOnnxLatencyBenchmarkTest` methods that require
+four experimental encoders. They intentionally fail when these assets are missing;
+do not turn the failure into a skip or substitute the shipped encoder. Before building
+the full test APK, copy the actual local ML artifacts into the ignored test-only path:
+
+```bash
+mkdir -p src/androidTest/assets/ctc_bench
+cp ../CleverKeys-ML/ctc/artifacts/ch128_s1234.onnx \
+   ../CleverKeys-ML/ctc/artifacts/ch192_s1234.onnx \
+   ../CleverKeys-ML/ctc/artifacts/fast_resbn80_s1234.onnx \
+   ../CleverKeys-ML/ctc/artifacts/fast_resbn72_s1234.onnx \
+   src/androidTest/assets/ctc_bench/
+sha256sum src/androidTest/assets/ctc_bench/*.onnx
+```
+
+Verify all four members are in the androidTest APK and absent from the app APK.
+They are test inputs, not production model changes. Record their provenance/hashes in
+`docs/specs/testing-strategy.md`. October 6's first full run executed 1,491 tests but
+failed these two methods because the models had not been supplied. After restoring
+the genuine artifacts and correcting a stale settings assertion, the full unfiltered
+three-shard rerun passed all 1,491 distinct tests with no errors/skips.
+
 ## Run All Tests
 
 ```bash
 mkdir -p ~/ew-output
-ew-cli \
+EW_VERSION=1.3.4 ew-cli \
   --app build/outputs/apk/debug/CleverKeys-*-x86_64.apk \
   --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk \
   --outputs-dir ~/ew-output \
-  --timeout 15m \
+  --timeout 40m \
   --device model=Pixel7,version=34 \
   --use-orchestrator
 ```
@@ -76,11 +109,11 @@ ew-cli \
 
 ```bash
 mkdir -p ~/ew-output
-ew-cli \
+EW_VERSION=1.3.4 ew-cli \
   --app build/outputs/apk/debug/CleverKeys-*-x86_64.apk \
   --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk \
   --outputs-dir ~/ew-output \
-  --timeout 15m \
+  --timeout 40m \
   --device model=Pixel7,version=34 \
   --use-orchestrator \
   --test-targets "class tribixbite.cleverkeys.SuggestionBarAutofillTest"
@@ -90,11 +123,11 @@ ew-cli \
 
 ```bash
 mkdir -p ~/ew-output
-ew-cli \
+EW_VERSION=1.3.4 ew-cli \
   --app build/outputs/apk/debug/CleverKeys-*-x86_64.apk \
   --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk \
   --outputs-dir ~/ew-output \
-  --timeout 15m \
+  --timeout 40m \
   --device model=Pixel7,version=34 \
   --use-orchestrator \
   --test-targets "class tribixbite.cleverkeys.AutocapitalizationTest#testIWordCapitalization_SingleI"
@@ -105,13 +138,32 @@ ew-cli \
 `--test-targets` is a SINGLE-VALUE flag — repeating it only honors the LAST occurrence. To run multiple classes in one invocation, comma-separate inside one quoted arg:
 
 ```bash
-ew-cli \
+EW_VERSION=1.3.4 ew-cli \
   --app ... \
   --test ... \
   --test-targets "class tribixbite.cleverkeys.Issue94VersionCopyComposeTest,tribixbite.cleverkeys.Issue93ThemeHexInputComposeTest,tribixbite.cleverkeys.Issue134ShowKeyboardButtonComposeTest"
 ```
 
 The first class needs the `class ` prefix; subsequent ones are bare FQCNs. Format mirrors `am instrument -e class A,B,C` semantics.
+
+## Reading Per-Class Counts Out of logcat (orchestrator doubles every test)
+
+When `results.xml` is missing (see the `--outputs` trap above), the logcat is the fallback —
+but the orchestrator logs each test **twice**. It first does a *collection* pass that emits a
+`started:`/`finished:` pair for every test within milliseconds (`run started: 48 tests` →
+`run finished: 48 tests` ~50 ms later, nothing actually executed), then runs each test in its
+own process (48 × `run started: 1 tests`). So raw `started:` greps report exactly 2× the real
+test count. Count DISTINCT names per class instead:
+
+```bash
+rg -o 'TestRunner: finished: (\S+)\(tribixbite\.cleverkeys\.MyTest\)' -r '$1' logcat.txt | sort -u | wc -l
+# every orchestrated process must report 0 failed / 0 ignored:
+rg -o 'run finished: (\d+) tests, (\d+) failed, (\d+) ignored' -r 'tests=$1 failed=$2 ignored=$3' logcat.txt | sort | uniq -c
+```
+
+A test hardened from `assumeTrue` to a hard assert should also leave **zero**
+`AssumptionViolated` lines — grep for them to prove the assertion path really ran rather than
+silently skipping.
 
 ## Compose UI Tests
 
@@ -129,7 +181,9 @@ Activity is auto-launched per test (~1.2-1.8s overhead). Assertion failures surf
 | Device | API | Notes |
 |--------|-----|-------|
 | `model=Pixel7,version=34` | 34 (Android 14) | **Default — stable, x86_64 support** |
-| `model=Pixel7,version=35` | 35 (Android 15) | Latest |
+| `model=Pixel7,version=35` | 35 (Android 15) | Full suite green 2026-10-17 |
+| `model=Pixel7,version=36` | 36 (Android 16) | Full suite green 2026-10-17 (needs espresso ≥ 3.7.0) |
+| `model=Pixel7,version=37` | 37 (Android 17) | Full suite green 2026-10-17 (needs espresso ≥ 3.7.0) |
 | `model=Pixel6,version=33` | 33 (Android 13) | IS_SENSITIVE flag testing |
 
 **Do NOT use API 30** — x86 only, ONNX native libs are x86_64.
@@ -138,18 +192,23 @@ Activity is auto-launched per test (~1.2-1.8s overhead). Assertion failures surf
 
 | Class | Tests | Purpose |
 |-------|-------|---------|
+`@Test` counts re-read from `src/androidTest` at HEAD 2026-10-23:
+
+| Class | Tests | Purpose |
+|-------|-------|---------|
 | `TypingSimulationTest` | 62 | End-to-end typing, contractions, autocorrect |
-| `GifTest` | 43 | GIF model, search, query matching |
-| `ClipboardDatabaseTest` | 39 | Clipboard CRUD, dedup, pin/todo, export |
-| `SwipeMLDataStoreTest` | 36 | Swipe data SQLite operations |
-| `GifCategoryTest` | 32 | GIF category model and filtering |
-| `LanguageDetectorTest` | 30 | Language detection with confidence |
+| `ClipboardDatabaseTest` | 109 | Clipboard CRUD, dedup, pin/todo, export, private copy |
+| `SwipeMLDataStoreTest` | 38 | Swipe data SQLite operations |
+| `LanguageDetectorTest` | 35 | Language detection with confidence |
 | `SuggestionBarAutofillTest` | 15 | Autofill padding, password mode (#109) |
-| `ContractionFlickerTest` | 20 | Pipeline symmetry, paired contraction prefix guard |
+| `ContractionFlickerTest` | 22 | Pipeline symmetry, paired contraction prefix guard |
 | `ContractionFlickerIntegrationTest` | 7 | Full real component wiring (SuggestionHandler+SuggestionBar+WordPredictor) |
 | `DictionaryDataSourceTest` | 19 | Dictionary cache, toggle coherence |
-| `VocabularyRankingTest` | 12 | Contraction scoring, trie lookup |
-| `SettingsSearchTest` | 5 | Settings search-to-scroll crash regression |
+| `swipe/ctc` pure suite | See testing strategy | Live contraction ranking/trie checks; transformer VocabularyRankingTest was removed |
+| `SettingsSearchTest` | 7 | Settings search-to-scroll crash regression |
+
+`GifTest` (49) and `GifCategoryTest` (32) are PURE JVM classes under `src/test/.../gif/`
+(`runPureTests`), not ew-cli classes — do not filter an ew-cli run on them.
 
 ## Infinitely-Animating Compose Screens Never Go Idle (hard-won, 2026-07-15)
 
@@ -166,6 +225,20 @@ composeTestRule.mainClock.advanceTimeBy(2_000)   // get past initial composition
 composeTestRule.mainClock.advanceTimeBy(1_000)   // let click effects run
 ```
 
+## A Test Cannot Write to the Test APK's Own Data Dir (hard-won, 2026-08-11)
+
+Instrumentation runs **inside the app-under-test's process, under the app's uid**, so
+`getInstrumentation().context` (the *test* package's context) hands out a `cacheDir` /
+`filesDir` the running process has no permission to write. Reads are fine — assets come
+out of the world-readable APK — but any write fails. Symptom seen in
+`CtcOnnxLatencyBenchmarkTest`: ORT aborted every session creation with
+`ORT_FAIL … SaveToOrtFormat Failed to save ORT format model to file:
+/data/user/0/tribixbite.cleverkeys.debug.test/cache/…`.
+
+Rule: read test-only assets from `getInstrumentation().context.assets`, but take **every
+writable path from `getInstrumentation().targetContext`** — which is also the faithful
+mirror of production, since the app caches into its own dir.
+
 ## Cross-Test State Leaks Under the Orchestrator (hard-won, 2026-07-03)
 
 The orchestrator runs each test in its own process and **kills the process the
@@ -181,6 +254,10 @@ Rules:
 1. Any prefs write a test must undo → use **`commit()`**, never `apply()`.
 2. Mutate **inert state**: don't disable/add words other tests' inputs are
    near ("zebra", not "the") — even a leak then can't cascade.
+   October 6: DictionaryDataSourceTest also leaked disabled because through apply()
+   teardown, breaking an unrelated transposition case in an otherwise 1,587/1,588
+   full run. Snapshot/restore exact prior state with checked commit(), not removal
+   of just the test-added words; fresh processes still share preference files.
 3. When on-device results contradict a faithful local simulation, suspect
    leaked state from an earlier test before suspecting the algorithm.
 
@@ -231,22 +308,17 @@ class MyFeatureTest {
 ```kotlin
 @Test
 fun testConfigSetting() {
+    // Initialize Config in the test fixture before accessing it. Missing fixture
+    // setup must fail the test instead of becoming a silent pass.
+    val config = Config.globalConfig()
+    val original = config.my_setting
     try {
-        val config = Config.globalConfig()
-        if (config != null) {
-            val original = config.my_setting
-            try {
-                config.my_setting = true
-                assertTrue(config.my_setting)
-
-                config.my_setting = false
-                assertFalse(config.my_setting)
-            } finally {
-                config.my_setting = original
-            }
-        }
-    } catch (e: NullPointerException) {
-        // Config not available without full keyboard init
+        config.my_setting = true
+        assertTrue(config.my_setting)
+        config.my_setting = false
+        assertFalse(config.my_setting)
+    } finally {
+        config.my_setting = original
     }
 }
 ```
@@ -255,8 +327,8 @@ fun testConfigSetting() {
 
 ### Get Detailed Output
 ```bash
-env | grep -q EW_API_TOKEN || echo "export EW_API_TOKEN first"
-ew-cli \
+test -n "$EW_API_TOKEN" || echo "export EW_API_TOKEN first"
+EW_VERSION=1.3.4 ew-cli \
   --app build/outputs/apk/debug/CleverKeys-*-x86_64.apk \
   --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk \
   --device model=Pixel7,version=35 \
@@ -269,7 +341,7 @@ ew-cli \
 ### View Logcat
 ```bash
 # Results include logcat in outputs-dir
-cat test-results/logcat.txt | grep -i "cleverkeys\|error\|exception"
+rg -i "cleverkeys|error|exception" test-results/logcat.txt
 ```
 
 ## CI Integration
@@ -297,7 +369,7 @@ If wiring ew-cli into CI, the CLI reads `EW_API_TOKEN`:
 ### API Token Issues
 ```bash
 # The var ew-cli reads is EW_API_TOKEN. Verify it's exported:
-env | grep EW_API_TOKEN
+test -n "$EW_API_TOKEN" || echo "EW_API_TOKEN is missing"
 
 # If empty: it is injected into the Claude Code shell env, NOT ~/.bashrc, so
 # `source ~/.bashrc` will NOT set it. Export it directly in a plain shell:
@@ -320,7 +392,7 @@ ls -la build/outputs/apk/androidTest/debug/
 
 # Rebuild if missing
 ./build-on-termux.sh
-./gradlew assembleDebugAndroidTest
+./scripts/gradle-guard.sh assembleDebugAndroidTest
 ```
 
 ### Test Timeout
@@ -341,7 +413,7 @@ You're using API 30 which is 32-bit x86 only. Switch to `--device model=Pixel7,v
 
 ### Test APK Not Found After build-on-termux.sh
 `build-on-termux.sh` runs assembleRelease which cleans debug outputs.
-Rebuild: `./gradlew assembleDebug assembleDebugAndroidTest`
+Rebuild: `./scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest`
 
 ## Related Files
 
@@ -350,4 +422,166 @@ Rebuild: `./gradlew assembleDebug assembleDebugAndroidTest`
 | `src/androidTest/kotlin/tribixbite/cleverkeys/` | Test sources |
 | `build.gradle` | Test dependencies |
 | `scripts/run-pure-tests.sh` | Local JVM tests |
-| `.github/workflows/test.yml` | CI test workflow |
+| `.github/workflows/ci.yml`, `ui-testing.yml`, `release.yml` | The workflows that run ew-cli / the emulator steps (there is no `test.yml`; the others are `build-apk.yml`, `nightly.yml`, `community-health.yml`, `deploy-web-demo.yml`). `ui-testing.yml` runs on PRs, a 06:00 schedule and manual dispatch only — a push does not re-run it |
+
+
+## October 6 complete feature gate
+
+The three-feature suite passes all 1,588 distinct methods (all prior 1,491 plus 97),
+zero failures/errors/skips/flakes, run `29e624bf-7d30-4c38-b87d-a8a5671b319a`.
+Exact app/test/release hashes and earlier failed-fixture evidence are recorded in
+`docs/specs/testing-strategy.md`; do not confuse that cloud result with pending Seeker
+manual checks. Combined assemble+lint needs the generated language-pack copy producer
+wired to asset merge, AndroidTest lint model generation AND AndroidTest lint analysis.
+
+
+## API 35–37 coverage (2026-10-17)
+
+Android 17 is rolling out; the app stays compileSdk/targetSdk 34. Same app APK
+(sha256 `189e6a55…2e3b7`) on every run, so no production code changed. Unfiltered
+3-shard orchestrated runs with the four genuine `ctc_bench` encoders:
+
+| API | First run | Final |
+|-----|-----------|-------|
+| 37 | 1492/1605 (113 failed) | **1606/1606** (run `9ecf3c72`) |
+| 36 | 1492/1605 (113 failed) | 1605/1606, last failure fixed → class 3/3 (`ccd85f35`) |
+| 35 | 1596/1605 (9 failed) | **1606/1606** (`90510405`) |
+
+No failure was an app bug on newer Android. Root causes:
+
+1. **Espresso < 3.7.0 is dead on API 36+** (100 tests on 36/37): every Espresso and Compose
+   rule interaction threw `NoSuchMethodException: android.hardware.input.InputManager.getInstance`
+   — a hidden API Android 16 removed. Fixed by espresso-core 3.7.0 + runner/rules/core 1.7.0 +
+   ext:junit 1.3.0 (`gradle.lockfile` regenerated; re-check the hand-kept
+   `kotlin-stdlib-common … debugAndroidTestRuntimeClasspath` line after any regeneration).
+2. **The 36/37 images ship `show_ime_with_hard_keyboard=0` with `keyboard=qwerty`** (35 ships 1).
+   AOSP `onEvaluateInputViewShown()` then refuses every show — ImeTracker logs
+   `onFailed at PHASE_IME_ON_SHOW_SOFT_INPUT_TRUE`, and `isInputViewShown` never turns true
+   (3 tests + the process-text bar message). Platform-standard; a phone without a physical
+   keyboard is unaffected. Any test that needs the input view ON SCREEN must use
+   `ShowImeWithHardKeyboardRule` (sets 1, logs and restores the prior value).
+3. **SystemUI clipboard overlay on 36/37** has no "Dismiss copied text" node and ignores the
+   `clipboard_overlay_enabled` device_config flag; it sat over the chooser's first target and
+   ate all taps. `ProcessTextResultInstrumentedTest` now swipes `clipboard_ui` away.
+4. **Stale on every API, not version-specific** (9 tests): since `68d91874` a `TYPE_NULL` editor
+   is a blind REMOTE field, and a bare `EditorInfo()` IS `TYPE_NULL` — fixtures must set
+   `inputType = TYPE_CLASS_TEXT` (TerminalUtils, SuggestionStateMachine).
+
+Android 17 all-apps changes checked against the code: implicit URI grants for ACTION_SEND
+(Android 18 enforcement) — both share paths already grant explicitly or send text only;
+"IME visibility not restored after unhandled rotation" concerns host apps, not the IME.
+
+## Real 1.x → 2.0 upgrade install (2026-10-25)
+
+`tools/upgrade-test/` installs a real v1.5.0 build, populates it through v1.5.0's own
+code, installs 2.0 over it with `pm install -r` (no uninstall), checks the data, then
+does backup export → uninstall → fresh install → import → checks again. It is NOT in
+any default suite. One command builds and runs it:
+
+```bash
+tools/upgrade-test/run-upgrade-test.sh            # build + run (API 34 and 36)
+EW_DEVICES="model=Pixel7,version=34 model=Pixel7,version=37" tools/upgrade-test/run-upgrade-test.sh run
+```
+
+**Why an orchestrator APK.** An instrumentation dies when its own target is reinstalled,
+and emulator.wtf keeps nothing between runs. So `orchestrator/` is a standalone Gradle
+project (not in `settings.gradle`) whose self-instrumenting library test APK runs as
+`ew-cli --library-test`, gets the six APKs through `--other-files /sdcard/upgrade/…`, and
+drives everything as the shell uid through `UiAutomation.executeShellCommandRwe("sh")`
+(stdin, so pipes and redirects work): `pm install -r`, `am instrument` of the seeder and
+verifier, `run-as` copies, `ime`, `dumpsys`. The report lands in `/sdcard/upgrade-out`
+(`--directories-to-pull`): one `.txt` per test plus the verifier's `results_*.json`.
+Use `--side-effects --no-test-cache`: the run is stateful, and an identical rerun would
+otherwise come back from the test cache.
+
+**Signing.** The GitHub v1.5.0 release APK and a local release build are signed by the same
+release key (SHA-256 `3c70de88…`), so `releaseSignedOverInstallSmoke` installs the real
+GitHub APK and a 2.0 release APK over it. A release build is minified and not debuggable,
+so nothing can be seeded or read through instrumentation there: that test checks only that
+the update is accepted, keeps the install, the IME binds and the app starts without a
+crash. The data test (`debugBuildUpgradeAndBackupRoundTrip`) uses DEBUG builds of both
+versions: `debug.keystore` has not changed since the first commit (`99bf7cfc…`), and the
+v1.5.0 debug build comes from a `git worktree` of the tag (`../cleverkeys-upg150`), built
+with its own copy of `gradle-guard.sh`. The script refuses to run if either pair's signers
+differ. Main's build config is not touched.
+
+**Seeding (v1.5.0 code paths only).** `seeder-v1.5.0/UpgradeSeedV150Test.kt` is copied into
+the tag worktree's androidTest: history through `ClipboardHistoryService.addClip` (plain,
+duplicate, unicode multi-line, a 524,188-byte entry 100 B under the 512 KB cap, and an
+entry 1 B over it, which 1.x refuses), old-dated history/pinned/to-do rows through the 1.x
+restore path `importFromJSON`, pins and tags (one, several, unicode), to-dos in all three
+statuses, two PNGs through `ClipboardMediaManager.saveMedia` (200×150 with a thumbnail,
+pinned too; 64×48, which v1.5.0 stores WITHOUT a thumbnail because its `generateThumbnail`
+recycled the bitmap it was about to compress, fixed in 2.0 by `c1bf9530`), custom words
+through `CustomDictionarySource`, a custom layout through `LayoutsPreference`, a short-swipe
+mapping through `ShortSwipeCustomizationManager`, and six non-default settings with the
+1.x settings screen's value types. No private entry: v1.5.0 has none (schema v4). It then
+writes a read-only dump (all rows and columns, schema, prefs, files) to
+`files/upgrade-test/seed_dump.json`.
+
+**Checks** (`verifier/UpgradeInstallVerifyTest.kt`, copied into a worktree of the commit under
+test; `shared/` goes into both trees): every 1.x row and column identical by id with
+`is_private=0`/`source_package=NULL`; `user_version` 5; columns and indexes equal to a
+fresh v5 (`onCreate` on an in-memory DB); every item through the 2.0 API; media bytes;
+words, layout, mapping, settings (prefs and `Config`); then `exportFullBackup`. After the
+fresh install: empty DB, schema equal to the upgraded one, `importFullBackup`, rows by
+content (id, expiry and thumbnail excluded) and the item checks again.
+
+**Traps found getting it green:**
+- The release package and the 2.0 debug package cannot be installed together:
+  `INSTALL_FAILED_DUPLICATE_PERMISSION` for `tribixbite.cleverkeys.permission.SET_DEBUG_MODE`
+  (fixed-name signature permission, `9c799506`). Each test starts by uninstalling both.
+- An IME records the CURRENT OS clip when it starts, and a duplicate is re-stamped to now:
+  a clip left by the other test showed up as an extra row and a changed timestamp. Each test
+  clears the OS clipboard first.
+- The release package's IME id is the short form `tribixbite.cleverkeys/.CleverKeysService`
+  (`ime enable` with the full name: "unrecognized IME ID"); `.debug` uses the full class name.
+- The IME is bound only for a focused editor, and a start-input that races `pm install -r`
+  is dropped until the next focus change: the probe re-focuses its own `ImeProbeActivity`
+  on every poll. API 37's `dumpsys input_method` has no `mCurId` line; read
+  `settings get secure default_input_method`.
+- `run-as pkg cat f > /sdcard/x` writes an EMPTY file (the run-as domain may not write the
+  FUSE fd); go through `/data/local/tmp`.
+
+**Results 2026-10-25** (2.0 = `81d65663`, app200 `b4c1f736…`, test200 `9f10579a…`, app150
+`7873c115…`, rel150 `5cfff11d…` = GitHub asset, rel200 `5ba42d42…`): both tests pass on API
+34 (runs `25f6020d`, `bedd6a3c`), 36 (`5aa94405`) and 37 (`bedd6a3c`); verifier 45
+checks after the over-install and 36 after the round trip, 0 failures on each API. Reported,
+not failed: Config's own `version` pref goes 3 → 5 and 2.0 adds `on_device_learning_enabled`
+and `subkey_popover_enabled`; the 64×48 image keeps its missing thumbnail after the update
+(2.0 does not backfill) and gets one after the backup round trip (import regenerates).
+
+<!-- moved verbatim from CLAUDE.md on 2026-11-14 -->
+## Instrumented tests on API 36+ (2026-10-17)
+
+Espresso < 3.7.0 dies on Android 16+ (`InputManager.getInstance` removed). The emulator.wtf
+36/37 images report a hardware keyboard with `show_ime_with_hard_keyboard=0`, so the IME
+input view never shows: tests that need it on screen use `ShowImeWithHardKeyboardRule`.
+A bare `EditorInfo()` is `TYPE_NULL`, i.e. a blind REMOTE field — set an input type.
+
+## Touches injected into the real keyboard (2026-11-23)
+
+`UiAutomation.injectInputEvent` at a key's accessibility bounds works, but a touch sent as soon as
+the IME reports shown can arrive while its window is still sliding in and land on the app below
+(API 37: the long-press case failed with no `Pointers` event at all). Wait past the show animation
+and confirm a finger pointer exists in `Keyboard2View._pointers` before holding; lift and retry if
+not (`ModifierStateAcrossResetsInstrumentedTest.holdingShiftAtASentenceStartLocksIt`).
+
+`Instrumentation.runOnMainSync` throws ("can not be called from the main application thread") when
+already on the main thread, and the polling helpers in our instrumented tests (`within`, `waitFor`)
+run their lambda there: read views directly inside them. A helper that wrapped its own read in
+`runOnMainSync` failed the new chord case on all four APIs before it touched the keyboard
+(2026-11-23). Two-finger input: inject `ACTION_POINTER_DOWN`/`UP` with
+`1 shl ACTION_POINTER_INDEX_SHIFT` and both pointers' coordinates (`chord` in
+`ModifierStateAcrossResetsInstrumentedTest`); `adb shell input` cannot do it on a device.
+
+## The suite on a real phone without the orchestrator (2026-11-23)
+
+There is no orchestrator APK on this box, so a device run is one `am instrument -w -r -e class X`
+per class (class-level isolation), driven from the host. Give each `adb shell` `< /dev/null`: in a
+`while read` loop it otherwise reads the rest of the class list as its stdin and the loop ends after
+the first class. Exclude `LayoutThemeSuggestionBarInstrumentedTest#chromeTextareaDeviceSequence`
+on a shared phone (`-e notClass`): it opens a Chrome `data:` tab and force-stops Chrome. Galaxy
+Note10+ (API 31), 7ac2a3de debug: 130 classes in 21 min, 1,666/1,679 passed; the failures and
+their causes are in `memory/todo.md` (2026-11-23 night status). A class that fails in the full
+sequence and passes alone is order-dependent; re-run it alone before reading it as a device bug.

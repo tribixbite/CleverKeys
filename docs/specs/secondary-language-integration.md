@@ -11,23 +11,25 @@ Multi-language typing system that allows users to type in two languages simultan
 | `src/main/kotlin/tribixbite/cleverkeys/AccentNormalizer.kt` | `AccentNormalizer` | Strips diacritical marks |
 | `src/main/kotlin/tribixbite/cleverkeys/NormalizedPrefixIndex.kt` | `NormalizedPrefixIndex` | Accent-aware prefix lookup |
 | `src/main/kotlin/tribixbite/cleverkeys/BinaryDictionaryLoader.kt` | V1/V2 loading | Dictionary loading |
-| `src/main/kotlin/tribixbite/cleverkeys/OptimizedVocabulary.kt` | Dual dictionaries | Primary + secondary management |
-| `src/main/kotlin/tribixbite/cleverkeys/SuggestionRanker.kt` | Merging | Combines results with scoring |
-| `src/main/kotlin/tribixbite/cleverkeys/UnigramLanguageDetector.kt` | Detection | Word-based language detection |
+| `src/main/kotlin/tribixbite/cleverkeys/WordPredictor.kt` | `loadSecondaryDictionary()`, `secondaryIndex` | Primary + secondary dictionary management for tap typing (`OptimizedVocabulary`, the neural-era owner of this role, was deleted 2026-08-18 — ADR-011) |
+| `src/main/kotlin/tribixbite/cleverkeys/WordPredictor.kt` | `predictInternal` secondary block | Merges secondary candidates inline (dedup against primary, `secondary_prediction_weight` penalty). The standalone `SuggestionRanker.kt` this row used to name had zero production callers post-ADR-011 and was deleted 2026-09-06 (audit C-6) |
+| `src/main/kotlin/tribixbite/cleverkeys/LanguageDetector.kt` | `detectLanguageFromWordsWithConfidence()` | Word/char-pattern language detection behind `WordPredictor`'s Auto-Detect (`UnigramLanguageDetector`, the unigram-profile detector this row used to name, was deleted 2026-08-28 — ARC-006, write-only) |
 | `src/main/kotlin/tribixbite/cleverkeys/langpack/LanguagePackManager.kt` | Pack import | Language pack storage |
 
 ## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                   Neural Swipe Predictor                     │
+│                     Swipe Decoder                            │
 │  Outputs 26-letter words: "espanol", "cafe"                 │
 └─────────────────────────────────────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    SuggestionRanker                          │
-│  Merges candidates from primary + secondary dictionaries     │
+│        WordPredictor.predictInternal (inline merge)          │
+│  Secondary candidates skip words already in the primary      │
+│  slate and score at calculateUnifiedScore ×                  │
+│  secondary_prediction_weight (default 0.9)                   │
 └─────────────────────────────────────────────────────────────┘
         │                                    │
         ▼                                    ▼
@@ -39,11 +41,13 @@ Multi-language typing system that allows users to type in two languages simultan
         │                                    │
         └────────────────┬───────────────────┘
                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│                UnigramLanguageDetector                       │
-│  Sliding window of 10 words, adjusts scoring multiplier     │
-└─────────────────────────────────────────────────────────────┘
+                  merged slate
 ```
+
+> The diagram used to end in a `UnigramLanguageDetector` box ("sliding window of 10 words,
+> adjusts scoring multiplier"). That class was **deleted 2026-08-28 (ARC-006)**: it never
+> adjusted any multiplier after `OptimizedVocabulary` was removed — it was fed on every
+> commit and read by nobody. Auto-detection runs through `LanguageDetector` in `WordPredictor`.
 
 ## Configuration
 
@@ -52,8 +56,16 @@ Multi-language typing system that allows users to type in two languages simultan
 | Enable Multi-Language | `pref_enable_multilang` | false | Master switch |
 | Primary Language | `pref_primary_language` | en | Main language |
 | Secondary Language | `pref_secondary_language` | none | Additional language |
-| Auto-Detect Language | `pref_auto_detect_language` | true | Enable detection |
-| Detection Sensitivity | `pref_language_detection_sensitivity` | 0.6 | Auto-switch threshold |
+| Auto-Detect Language | `pref_auto_detect_language` | true | Switch between primary and secondary as you type; shown and active only with a secondary language |
+| Detection Sensitivity | `pref_language_detection_sensitivity` | 0.6 | Minimum detector confidence to switch (higher switches less) |
+
+Auto-detection never switches to a language outside primary + secondary (2026-11-25,
+`detectLanguageFromWordsWithConfidence(…, chosen)`, `LearningFunnelBookkeepingTest`).
+Both detection branches switch through `WordPredictor.setLanguage` (2026-11-26), so a detected
+switch loads the new language's static next-word model and disabled words. The 0.6 default was
+swept on held-out text (`docs/eval/2026-11-26-auto-detect-threshold.md`): no value in 0.40–0.60
+both switches within ~20 words and keeps false switches under 3 per 1,000, so it stays; the
+detector score needs a redesign (2.1).
 
 ## Implementation Details
 
@@ -106,37 +118,33 @@ fun loadSecondaryDictionary(language: String): Boolean {
 }
 ```
 
-### Prediction Flow with Secondary Dictionary
+### Prediction Flow with Secondary Dictionary (as built)
+
+There is no `getSuggestions`/`currentLanguageMultiplier`. `WordPredictor.predictInternal`
+(`WordPredictor.kt:~2630-2660`) appends secondary candidates after the primary ones:
 
 ```kotlin
-fun getSuggestions(prefix: String, limit: Int): List<Candidate> {
-    val candidates = mutableListOf<Candidate>()
-
-    // Primary dictionary (with user words)
-    candidates += primaryIndex.getByNormalizedPrefix(prefix)
-
-    // Secondary dictionary (if loaded)
-    secondaryIndex?.let { secondary ->
-        val langMultiplier = vocabulary.currentLanguageMultiplier
-        secondary.getByNormalizedPrefix(prefix).forEach { entry ->
-            candidates += entry.copy(
-                score = entry.confidence * langMultiplier
-            )
-        }
-    }
-
-    return candidates.sortedByDescending { it.score }.take(limit)
-}
+// per hit of secIndex.getWordsWithPrefix(lowerSequence)   (WordPredictor.kt:2635)
+if (already present from primary || isWordDisabled(canonical)) continue
+val frequency = secondaryRankToFrequency(bestFrequencyRank)          // ((255 - rank) * 4000) + 1000
+val baseScore = calculateUnifiedScore(canonical, lowerSequence, frequency, context)
+val score = (baseScore * secondary_prediction_weight).toInt()         // default 0.9
+if (score > 0) candidates.add(WordCandidate(canonical, score))
 ```
 
-### Language Detection Algorithm
+The typo-tolerant pass (`~2990-3010`) does the same over `FuzzyPrefixMatcher` matches with
+`fromSecondary = true`. Candidates are then ranked by the shared unified score like any other.
 
-- Sliding window of 10 recent committed words
-- 5000 top unigrams per language (EN, ES bundled)
-- Dynamic multiplier adjusts secondary dictionary scoring:
-  - Secondary > threshold: boost (1.1+)
-  - Primary > threshold: penalty (0.85)
-  - Balanced: neutral (1.0)
+### Language Detection Algorithm (as built)
+
+- `LanguageDetector` scores per-language character-frequency tables and common-word arrays
+  (en, es, fr, pt, de, sv); no bundled unigram lists and no 5000-word profiles.
+- `WordPredictor` keeps the last `MAX_RECENT_WORDS = 20` committed words and runs
+  `tryAutoLanguageDetection` once at least 5 are present, when `auto_detect_language` is on and
+  the layout has no language binding; the switch threshold is `language_detection_sensitivity`
+  (default 0.6).
+- Detection never changes the secondary dictionary's weight: `secondary_prediction_weight`
+  is a fixed user preference (default 0.9), not a dynamic 0.85/1.0/1.1 multiplier.
 
 ### Language Pack ZIP Format
 
@@ -172,5 +180,5 @@ langpack-fr.zip
 |--------|----------------|
 | Memory | Secondary dictionary ~2-5MB in NormalizedPrefixIndex |
 | Lookup | O(log n) prefix search per dictionary, merged linearly |
-| Language Detection | O(1) per word (hash lookup in unigram set) |
+| Language Detection | character-frequency + common-word scoring over at most 20 recent words |
 | Pack Import | One-time extraction, ~1-2 seconds for 100k word pack |

@@ -52,6 +52,55 @@ class ClipboardMediaDatabaseTest {
         db.writableDatabase.delete("todo_entries", null, null)
     }
 
+    /** Emulator-only: foreground access to the real Android clipboard, preserving all DB tabs. */
+    @Test
+    fun clearSystemClipboardPreservesSavedMediaAndCopies() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val activity = instrumentation.startActivitySync(
+            android.content.Intent(context, SettingsActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        try {
+            val inserted = db.addMediaClipboardEntry("saved image", futureExpiry, "image/png",
+                testThumbnail, "media/kept.png", "clear-key-test")
+            assertTrue(inserted)
+            val entry = db.getActiveClipboardEntries().single()
+            db.pinEntry(content = entry.content, mimeType = entry.mimeType, thumbnailBlob = entry.thumbnailBlob,
+                mediaPath = entry.mediaPath, isPrivate = entry.isPrivate, sourcePackage = entry.sourcePackage)
+            db.addTodoEntry(content = entry.content, mimeType = entry.mimeType, thumbnailBlob = entry.thumbnailBlob,
+                mediaPath = entry.mediaPath, isPrivate = entry.isPrivate, sourcePackage = entry.sourcePackage)
+            fun snapshot(entries: List<ClipboardEntry>): List<List<Any?>> = entries.map {
+                listOf(it.rowId, it.content, it.timestamp, it.mimeType, it.thumbnailBlob?.toList(),
+                    it.mediaPath, it.tags, it.todoStatus, it.isPrivate, it.sourcePackage, it.sizeBytes)
+            }
+            val historyBefore = snapshot(db.getActiveClipboardEntries())
+            val pinnedBefore = snapshot(db.getPinnedEntries())
+            val todoBefore = snapshot(db.getTodoEntries())
+            instrumentation.runOnMainSync {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val clip = android.content.ClipData.newPlainText("clear key fixture", "zz-clear-key")
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    clip.description.extras = android.os.PersistableBundle().apply {
+                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                    }
+                }
+                cm.setPrimaryClip(clip)
+                assertTrue(cm.hasPrimaryClip())
+                assertEquals(R.string.system_clipboard_cleared, ClipboardHistoryService.clearSystemClipboard(context))
+                assertFalse(cm.hasPrimaryClip())
+            }
+            assertEquals(historyBefore, snapshot(db.getActiveClipboardEntries()))
+            assertEquals(pinnedBefore, snapshot(db.getPinnedEntries()))
+            assertEquals(todoBefore, snapshot(db.getTodoEntries()))
+            listOf(db.getActiveClipboardEntries(), db.getPinnedEntries(), db.getTodoEntries()).forEach {
+                assertArrayEquals(testThumbnail, it.single().thumbnailBlob)
+            }
+            assertTrue(db.isMediaPathReferenced("media/kept.png"))
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     // =========================================================================
     // Basic media entry CRUD
     // =========================================================================
@@ -403,34 +452,70 @@ class ClipboardMediaDatabaseTest {
 
     @Test
     fun testApplySizeLimitBytesReturnsMediaPaths() {
-        // applySizeLimitBytes iterates oldest→newest, accumulating sizes.
-        // Once running total exceeds the limit, ALL subsequent entries are marked for deletion.
-        // Strategy: fill most of 1MB with text entries, then add media entry LAST (newest)
-        // so it falls after the budget is exceeded and gets deleted.
+        // applySizeLimitBytes keeps the NEWEST clippings while they fit and removes the rest
+        // (ClipboardSizePolicy.idsOverSizeBudget). Until 2026-11-24 it walked oldest-first and
+        // removed the newest once the budget was spent; this test asserted that.
+        // Strategy: the media entry is the OLDEST, then ~900KB of newer text: the media entry is
+        // the one outside the budget, and its path comes back for file cleanup.
 
-        // Phase 1: fill ~900KB with text entries (oldest)
+        // Phase 1: the media entry, oldest (~200KB content)
+        db.addMediaClipboardEntry(
+            content = "early_photo_${"Z".repeat(200_000)}",
+            expiryTimestamp = futureExpiry,
+            mimeType = "image/jpeg",
+            thumbnailBlob = testThumbnail,
+            mediaPath = "clipboard_media/0/early_photo.jpg",
+            contentHash = "sha256_early_photo"
+        )
+        Thread.sleep(10)
+
+        // Phase 2: ~900KB of newer text entries
         for (i in 1..900) {
             db.addClipboardEntry("Fill_${i}_${"Y".repeat(1000)}", futureExpiry) // ~1KB each
             Thread.sleep(1)
         }
-        Thread.sleep(10)
 
-        // Phase 2: add media entry as newest — this tips over 1MB and gets deleted
-        db.addMediaClipboardEntry(
-            content = "late_photo_${"Z".repeat(200_000)}", // ~200KB content pushes total past 1MB
-            expiryTimestamp = futureExpiry,
-            mimeType = "image/jpeg",
-            thumbnailBlob = testThumbnail,
-            mediaPath = "clipboard_media/0/late_photo.jpg",
-            contentHash = "sha256_late_photo"
-        )
-
-        // Total: ~900KB text + ~200KB media = ~1.1MB > 1MB limit
-        // The media entry is newest, so it's the one tipping over the budget
+        // Total: ~200KB media + ~900KB text = ~1.1MB > 1MB limit; the oldest row goes
         val (removed, mediaPaths) = db.applySizeLimitBytes(1)
-        assertTrue("Should delete entries that pushed over limit", removed > 0)
+        assertTrue("Should delete the oldest entries over the limit", removed > 0)
         assertTrue("Should return media path of deleted media entry",
-            mediaPaths.contains("clipboard_media/0/late_photo.jpg"))
+            mediaPaths.contains("clipboard_media/0/early_photo.jpg"))
+        assertTrue("The newest clipping survives",
+            db.getActiveClipboardEntries().any { it.content.startsWith("Fill_900_") })
+    }
+
+    /**
+     * Pixel 2026-11-24: a 5 MB size limit removed 159 of the phone's NEWEST clippings after a
+     * restore of older backups, and kept the oldest. The newest stay now; the oldest go.
+     */
+    @Test
+    fun testApplySizeLimitBytesKeepsTheNewestClippings() {
+        val big = "B".repeat(600 * 1024)
+        db.addClipboardEntry("old_$big", futureExpiry)
+        Thread.sleep(10)
+        db.addClipboardEntry("new_$big", futureExpiry)
+
+        // 1.2MB in two rows under a 1MB limit: exactly one goes, the older one
+        val (removed, _) = db.applySizeLimitBytes(1)
+        assertEquals(1, removed)
+        val left = db.getActiveClipboardEntries().map { it.content.take(4) }
+        assertEquals(listOf("new_"), left)
+    }
+
+    /**
+     * Pre-tag review 2026-11-25 (S1): a newest clipping larger than the whole limit deleted every
+     * History row, itself included. It stays; the older rows go.
+     */
+    @Test
+    fun testApplySizeLimitBytesKeepsANewestClippingLargerThanTheLimit() {
+        db.addClipboardEntry("old_small", futureExpiry)
+        Thread.sleep(10)
+        db.addClipboardEntry("new_${"H".repeat(2 * 1024 * 1024)}", futureExpiry)
+
+        val (removed, _) = db.applySizeLimitBytes(1)
+        assertEquals(1, removed)
+        val left = db.getActiveClipboardEntries().map { it.content.take(4) }
+        assertEquals(listOf("new_"), left)
     }
 
     @Test

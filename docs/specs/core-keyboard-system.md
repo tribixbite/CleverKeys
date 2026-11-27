@@ -10,9 +10,9 @@ The core keyboard system is the foundation of CleverKeys, handling fundamental o
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt` | `CleverKeysService` | Main IME service, lifecycle management, layout switching |
 | `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `Keyboard2View` | Custom view rendering, touch event dispatch |
-| `src/main/kotlin/tribixbite/cleverkeys/Keyboard2.kt` | `Keyboard2` | Key layout logic, state management, key positioning |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `KeyEventHandler` | Key press processing, modifier tracking, compose sequences |
-| `src/main/kotlin/tribixbite/cleverkeys/InputConnectionManager.kt` | `InputConnectionManager` | Text editing, cursor control, clipboard operations |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyboardData.kt` | `KeyboardData` | Key layout model, key positioning (there is no `Keyboard2.kt`) |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `KeyEventHandler` | Key press processing, modifier tracking, text editing via `InputConnection` |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyboardReceiver.kt` | `KeyboardReceiver` | Implements `KeyEventHandler.IReceiver`; hands out `CleverKeysService.currentInputConnection` |
 | `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `Pointers` | Multi-touch handling, gesture recognition |
 | `src/main/kotlin/tribixbite/cleverkeys/Config.kt` | `Config` | Keyboard configuration, user preferences |
 
@@ -22,20 +22,28 @@ The core keyboard system is the foundation of CleverKeys, handling fundamental o
 CleverKeysService (InputMethodService)
     ├── Keyboard2View (Custom View)
     │   ├── Config (keyboard configuration)
-    │   ├── Keyboard2 (key layout logic)
+    │   ├── KeyboardData (key layout model)
     │   └── Pointers (touch handling)
-    ├── KeyEventHandler (key press processing)
-    ├── InputConnectionManager (text insertion)
+    ├── KeyEventHandler (key press processing + text insertion)
+    ├── KeyboardReceiver (IReceiver: InputConnection access, event routing)
     └── ConfigurationManager (runtime config)
 ```
 
+> **Note (2026-08-21)**: there is no `InputConnectionManager` class — a dead file of that
+> name was pruned on 2026-07-17 (`21616bbb`). Nothing wraps `InputConnection`: consumers
+> obtain the framework object directly. `KeyEventHandler` gets it via its `IReceiver`
+> interface (`KeyEventHandler.kt:970` — implemented by `KeyboardReceiver`, which returns
+> `CleverKeysService.currentInputConnection`); `SuggestionHandler` (the single commit
+> engine) and `InputCoordinator` (cursor sync + swipe decode replay) receive the
+> `InputConnection`/`EditorInfo` pair captured at event time.
+
 ### Component Responsibilities
 
-- **CleverKeysService**: Extends `InputMethodService`, manages IME lifecycle, handles `onCreateInputView()`, coordinates layout switching between main/numeric/emoji keyboards
+- **CleverKeysService**: Extends `InputMethodService`, manages IME lifecycle, handles `onCreateInputView()`, exposes the `LayoutBridge` layout surface (actual switching is dispatched by `KeyboardReceiver.handle_event_key` — emoji/clipboard/GIF are content panes, not layouts)
 - **Keyboard2View**: Custom `View` subclass that renders keys, handles `onTouchEvent()`, delegates to `Pointers` for multi-touch
-- **Keyboard2**: Manages which keys are displayed, their positions, and state (pressed, locked, shifted)
-- **KeyEventHandler**: Processes key activations, tracks modifier state (Shift, Ctrl, Alt), handles compose key sequences
-- **InputConnectionManager**: Wraps `InputConnection`, provides text insertion/deletion, cursor movement, selection handling
+- **KeyboardData**: Immutable layout model — which keys exist, their positions/widths/rows
+- **KeyEventHandler**: Processes key activations, tracks modifier state (Shift, Ctrl, Alt), handles compose key sequences, and performs text insertion/deletion directly on the `InputConnection` from its `IReceiver`
+- **KeyboardReceiver**: Implements `KeyEventHandler.IReceiver`; routes events and exposes `getCurrentInputConnection()`
 
 ## Dual Prediction Pipeline
 
@@ -72,135 +80,178 @@ CleverKeys has two independent prediction pipelines that both target the same Su
 ```
 Touch Event → Keyboard2View.onTouchEvent()
     → Pointers.onTouchEvent() (gesture classification)
-    → KeyEventHandler.handleKeyDown/Up()
-    → InputConnectionManager.commitText() / sendKeyEvent()
+    → KeyEventHandler (key activation)
+    → recv.getCurrentInputConnection().commitText() / sendKeyEvent()
+      (recv = KeyboardReceiver → CleverKeysService.currentInputConnection)
     → Target App receives text
 ```
 
 ### Layout Switching Flow
 
+Layout switching is EVENT-driven, not method-per-layout (verified 2026-08-21 — there is no
+`switchLayout`/`switchToNumeric`/`Keyboard2` anywhere). A layout key carries a
+`KeyValue.Kind.Event` value which `KeyEventHandler.key_up` routes to the receiver:
+
 ```
-User triggers layout switch (key or API)
-    → CleverKeysService.switchLayout(layoutId)
-    → Keyboard2.loadLayout(layoutId)
-    → Keyboard2View.invalidate() (re-render)
+User releases a layout key (e.g. SWITCH_NUMERIC, SWITCH_FORWARD)
+    → KeyEventHandler.key_up() — Kind.Event → recv.handle_event_key(ev)
+    → KeyboardReceiver.handle_event_key(ev) dispatches:
+        SWITCH_TEXT      → keyboardView.setKeyboard(layoutManager.clearSpecialLayout())
+        SWITCH_NUMERIC   → keyboardView.setKeyboard(layoutManager.loadNumpad(R.raw.numeric))
+        SWITCH_GREEKMATH → keyboardView.setKeyboard(layoutManager.loadNumpad(R.xml.greekmath))
+        SWITCH_FORWARD / SWITCH_BACKWARD
+                         → keyboardView.setKeyboard(layoutManager.incrTextLayout(±1))
+        SWITCH_EMOJI / SWITCH_CLIPBOARD / SWITCH_GIF
+                         → open a CONTENT PANE above the keyboard (not a layout change)
+    → Keyboard2View.setKeyboard() re-renders
 ```
+
+`LayoutManager` owns the layout list/state; `CleverKeysService` also exposes thin
+delegators to `LayoutBridge` (see Public API below) used by subtype/config plumbing.
 
 ## Configuration
 
+> Verified against `Config.kt` on 2026-08-21. Three keys previously listed here —
+> `keyboard_height_percent`, `key_vibration_enabled`, `swipe_enabled` — do not exist under those
+> names; the real keys are below. Copying the old names into code would have silently read the
+> default forever, since `getBoolean`/`getInt` on an absent key cannot fail.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `keyboard_height_percent` | Float | 0.30 | Keyboard height as fraction of screen |
+| `keyboard_height` | Int (percent) | 27 portrait / 40 landscape | Keyboard height, a percentage of the FULL display height in the current orientation (`ScreenSize`, `WindowLayoutUtils.kt`: WindowManager maximum window bounds, `getRealMetrics` below API 30; installed as `Config.screenSize` by the service). Not `Resources.displayMetrics`: on Android 15+ its height drops by the system bars after the IME's first configuration change (night-mode switch → shorter keyboard, 2026-10-27; `NightModeKeyboardHeightInstrumentedTest`). `keyboard_height_unfolded` is used instead when the device is a folded-open foldable (`Config.kt:673`) |
 | `hardware_acceleration` | Boolean | true | Enable GPU rendering (AndroidManifest) |
-| `longpress_timeout` | Int | 600 | Milliseconds before long-press triggers |
-| `key_vibration_enabled` | Boolean | true | Haptic feedback on key press |
-| `swipe_enabled` | Boolean | true | Enable swipe typing |
+| `longpress_timeout` | Int (ms) | 600 | Milliseconds before long-press triggers |
+| `vibration_enabled` | Boolean | true | Master haptic toggle; read into `Config.haptic_enabled` (`Config.kt:698`) |
+| `swipe_typing_enabled` | Boolean | true | Enable swipe typing |
 
 ## Public API
 
-### CleverKeysService
+> Transcribed from live code 2026-08-21. Earlier revisions of this section listed
+> `switchLayout(layoutId: String)`, `switchToNumeric()`, `switchToEmoji()`,
+> `switchToMain()`, `getCurrentLayoutId()`, `handleKeyDown(key, modifiers): Boolean`,
+> `handleKeyUp(key): Boolean`, `isModifierActive(...)` and `getModifierState()` —
+> **none of those methods exist**. Numeric/emoji/main switching is event-driven via
+> `KeyboardReceiver.handle_event_key` (see Layout Switching Flow above).
+
+### CleverKeysService (layout surface — all delegate to `LayoutBridge`)
 
 ```kotlin
-// Switch to a specific layout
-fun switchLayout(layoutId: String)
-
-// Get current layout ID
-fun getCurrentLayoutId(): String
-
-// Switch to numeric layout
-fun switchToNumeric()
-
-// Switch to emoji layout
-fun switchToEmoji()
-
-// Return to main layout
-fun switchToMain()
+// CleverKeysService.kt (verified signatures)
+fun current_layout(): KeyboardData             // layout currently visible
+fun current_layout_unmodified(): KeyboardData  // before per-editor modification
+fun setTextLayout(l: Int)                      // select text layout by index
+fun incrTextLayout(delta: Int)                 // cycle to next/previous text layout
+fun setSpecialLayout(l: KeyboardData)          // e.g. numeric/pinentry replacement
+fun loadLayout(layout_id: Int): KeyboardData?  // load a layout from resources
+fun loadNumpad(layout_id: Int): KeyboardData?  // load a numpad-bearing layout
+fun loadPinentry(layout_id: Int): KeyboardData?
 ```
 
 ### KeyEventHandler
 
 ```kotlin
-// Process a key activation
-fun handleKeyDown(key: KeyValue, modifiers: Int): Boolean
+// Implements Config.IKeyEventHandler (Config.kt:1112); driven by Pointers.
+override fun key_down(key: KeyValue?, isSwipe: Boolean)                        // KeyEventHandler.kt:65
+override fun key_up(key: KeyValue?, mods: Pointers.Modifiers, isKeyRepeat: Boolean)  // :89
+override fun mods_changed(mods: Pointers.Modifiers)                            // :144
 
-// Release a key
-fun handleKeyUp(key: KeyValue): Boolean
+// Lifecycle hooks called by the service
+fun started(info: EditorInfo)                                  // editing began
+fun selection_updated(oldSelStart: Int, newSelStart: Int)      // cursor moved
 
-// Check if modifier is active
-fun isModifierActive(modifier: Int): Boolean
-
-// Get current modifier state
-fun getModifierState(): Int
+// Raw key-event emission
+fun send_key_down_up(keyCode: Int)                 // applies current system metaState
+fun send_key_down_up(keyCode: Int, metaState: Int) // explicit meta state
 ```
 
-### InputConnectionManager
+Nothing here returns `Boolean` — key handling has no consumed/not-consumed contract;
+`key_down`/`key_up` are fire-and-forget from `Pointers`.
+
+### Text Editing (no wrapper class)
+
+Text editing calls go straight to the framework `InputConnection` — there is no
+`InputConnectionManager` wrapper (see the note under Architecture). The access seam is:
 
 ```kotlin
-// Commit text at cursor
-fun commitText(text: CharSequence)
+// KeyEventHandler.kt:970 — the interface KeyEventHandler edits text through
+interface IReceiver {
+    fun getCurrentInputConnection(): InputConnection?
+    // ... event routing callbacks
+}
 
-// Delete characters before cursor
-fun deleteSurroundingText(beforeLength: Int, afterLength: Int)
-
-// Move cursor
-fun moveCursor(offset: Int)
-
-// Get text around cursor
-fun getTextAroundCursor(before: Int, after: Int): CharSequence?
+// Typical call sites inside KeyEventHandler:
+val conn = recv.getCurrentInputConnection() ?: return
+conn.commitText(textToCommit, 1)
+conn.deleteSurroundingText(charsToDelete, 0)
 ```
+
+Suggestion commits flow through `SuggestionHandler` (the single commit engine), and
+swipe-decode results replay the `InputConnection`/`EditorInfo` captured at swipe time
+(`InputCoordinator`, staleness-guarded).
 
 ## Implementation Details
 
-### View Initialization Safety
+### View Initialization
 
-`Keyboard2View` uses lazy initialization for `Config` to safely handle creation in different contexts (service, preview, standalone):
+`Keyboard2View` reads the global config eagerly in its `init` block — there is no lazy
+wrapper and no `Config.defaultConfig()` fallback (no such factory exists; verified
+2026-08-21). `Config.globalConfig()` throws if the config was never initialized, so the
+view requires `Config.initGlobalConfig(...)` to have run first (the service does this in
+`onCreate`):
 
 ```kotlin
-private val config: Config by lazy {
-    Config.globalConfig() ?: Config.defaultConfig()
+// Keyboard2View.kt init block (abridged)
+_config = Config.globalConfig()
+_theme = if (_config.isRuntimeTheme()) {
+    ThemeProvider.getInstance(context).getTheme(_config.themeName)
+} else {
+    Theme(getContext(), attrs)
 }
 ```
 
 ### Modifier Key Handling
 
-Modifier state is tracked as a bitmask in `KeyEventHandler`:
+There is no custom `META_SHIFT`/`modifierState` bitmask (an earlier revision of this doc
+invented one). `KeyEventHandler` tracks two pieces of state (verified 2026-08-21):
 
 ```kotlin
-const val META_SHIFT = 0x01
-const val META_CTRL = 0x02
-const val META_ALT = 0x04
+// KeyEventHandler.kt:31,36
+private var mods: Pointers.Modifiers = Pointers.Modifiers.EMPTY  // logical modifier set
+private var metaState = 0   // Android KeyEvent.META_* flags, kept consistent with mods
+```
 
-private var modifierState: Int = 0
+`updateMetaState(newMods)` diffs the old and new modifier sets and, for each changed
+CTRL/ALT/SHIFT/META modifier, sends a synthetic `KEYCODE_{CTRL,ALT,SHIFT,META}_LEFT`
+down/up event while or-ing/clearing the matching `KeyEvent.META_*_LEFT_ON | META_*_ON`
+flags in `metaState` (`sendMetaKeyForModifier` / `sendMetaKey`, KeyEventHandler.kt:226-279).
+`key_up` brackets each key action with `updateMetaState(mods)` before and
+`updateMetaState(oldMods)` after, so system modifiers are held only for the duration of the
+key event they modify. `mods_changed` applies modifier changes with no key attached.
 
-fun handleModifier(key: KeyValue, pressed: Boolean) {
-    val mask = when (key.kind) {
-        KeyValue.Kind.Shift -> META_SHIFT
-        KeyValue.Kind.Ctrl -> META_CTRL
-        KeyValue.Kind.Alt -> META_ALT
-        else -> return
-    }
-    modifierState = if (pressed) modifierState or mask else modifierState and mask.inv()
+### Editing Keys (copy/paste/cut/select-all)
+
+Editing operations are dedicated `KeyValue.Editing` keys, handled in
+`KeyEventHandler.handleEditingKey` by sending context-menu actions directly on the
+`InputConnection` (no wrapper class):
+
+```kotlin
+// KeyEventHandler.kt (abridged from handleEditingKey / sendContextMenuAction)
+when (ev) {
+    KeyValue.Editing.COPY -> if (isSelectionNotEmpty()) sendContextMenuAction(android.R.id.copy)
+    KeyValue.Editing.PASTE -> handlePaste()   // #113: terminal-aware fallback
+    KeyValue.Editing.CUT -> if (isSelectionNotEmpty()) sendContextMenuAction(android.R.id.cut)
+    KeyValue.Editing.SELECT_ALL -> sendContextMenuAction(android.R.id.selectAll)
+    KeyValue.Editing.UNDO -> sendContextMenuAction(android.R.id.undo)
+    // ...
+}
+private fun sendContextMenuAction(id: Int) {
+    val conn = recv.getCurrentInputConnection() ?: return
+    conn.performContextMenuAction(id)
 }
 ```
 
-### Keyboard Shortcuts
-
-Ctrl+key shortcuts are processed in `KeyEventHandler`:
-
-```kotlin
-fun handleKeyDown(key: KeyValue, modifiers: Int): Boolean {
-    if (modifiers and META_CTRL != 0) {
-        when (key.char) {
-            'a' -> return inputManager.selectAll()
-            'c' -> return inputManager.copy()
-            'v' -> return inputManager.paste()
-            'x' -> return inputManager.cut()
-            'z' -> return inputManager.undo()
-        }
-    }
-    // ... normal key handling
-}
-```
+In clipboard inline-edit mode the same keys are rerouted to the clipboard edit field via
+`IReceiver` (`pasteToClipboardEdit()`, `selectAllClipboardEdit()`, ...).
 
 ### Hardware Acceleration
 

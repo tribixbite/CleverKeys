@@ -15,9 +15,24 @@ import kotlin.math.ln
  *  - [isWord] / [logFreq] — terminal flag and AOSP-scale log-frequency (`is_word` /
  *    `get_log_frequency`).
  *
- * Children are held in an insertion-ordered map so beam expansion visits them in the
- * same order the Python port does (dict-insertion order), keeping golden-trace parity
- * exact under tie conditions.
+ * Children are held in insertion order so beam expansion visits them in the same order the
+ * Python port does (dict-insertion order), keeping golden-trace parity exact under tie
+ * conditions.
+ *
+ * ## Why parallel arrays and not a `LinkedHashMap`
+ *
+ * This node type is instantiated ~231,000 times for the shipped English lexicon, so its
+ * per-node overhead IS the trie's memory cost. A `LinkedHashMap<Char, CtcTrieNode>` child
+ * map costs, per node, a map instance (~56 B) plus — for any node with children — a 16-slot
+ * table array (~80 B) plus a 32 B `LinkedHashMap.Entry` per edge. Measured against the ART
+ * object layout that is ~42 MB for the English trie, of which only ~9 MB is the nodes
+ * themselves.
+ *
+ * Two lazily-allocated parallel arrays (`char` keys + node references, appended in insertion
+ * order) reproduce the same semantics — ordered iteration, by-character lookup — for ~19 MB,
+ * a ~23 MB saving on a 256 MB-growth-limit device. Lookup is a linear scan, which is FASTER
+ * here than hashing: the trie's average branching factor is 1.44 children per internal node
+ * and the hard maximum is the alphabet size (26).
  */
 class CtcTrieNode internal constructor(
     /** Stable unique node identity (assigned at creation; only used as a dedup key). */
@@ -31,7 +46,88 @@ class CtcTrieNode internal constructor(
     /** Parent node, or `null` for the root (used to reconstruct the surface word). */
     internal val parent: CtcTrieNode?,
 ) {
-    internal val childMap = LinkedHashMap<Char, CtcTrieNode>()
+    /**
+     * Edge characters in insertion order; `null` until this node gets its first child, so a
+     * leaf (30% of nodes in the English trie) pays nothing for children it will never have.
+     */
+    private var childChars: CharArray? = null
+
+    /** Child nodes, parallel to [childChars]. Slots past [childCount] are unset. */
+    private var childNodes: Array<CtcTrieNode?>? = null
+
+    /** Number of children (`get_child_count`). */
+    var childCount: Int = 0
+        private set
+
+    /** The child reached by [ch], or `null`. Linear scan — see the class KDoc. */
+    internal fun childFor(ch: Char): CtcTrieNode? {
+        val chars = childChars ?: return null
+        val nodes = childNodes ?: return null
+        for (i in 0 until childCount) {
+            if (chars[i] == ch) return nodes[i]
+        }
+        return null
+    }
+
+    /**
+     * Appends a child edge, preserving insertion order. Callers MUST have checked
+     * [childFor] first — this does not deduplicate.
+     */
+    internal fun addChild(ch: Char, node: CtcTrieNode) {
+        var chars = childChars
+        var nodes = childNodes
+        if (chars == null || nodes == null) {
+            // Capacity 2 is free relative to capacity 1: both round to the same 24-byte
+            // allocation under ART's 8-byte alignment, and it covers the common 2-way branch.
+            chars = CharArray(INITIAL_CHILD_CAPACITY)
+            nodes = arrayOfNulls(INITIAL_CHILD_CAPACITY)
+            childChars = chars
+            childNodes = nodes
+        } else if (childCount == chars.size) {
+            // Plain doubling, deliberately UNCLAMPED. This used to be
+            // `minOf(chars.size * 2, MAX_CHILDREN)`, which saturates: the growth sequence is
+            // 2→4→8→16→26, and once `chars.size == 26` the clamp returns 26 again, so
+            // `copyOf` yields a same-size array and `chars[26]` below throws
+            // ArrayIndexOutOfBounds on the 27th distinct child.
+            //
+            // That is unreachable today — every in-app trie is built against the 26-char
+            // `CtcEngineAdapter.ALPHABET` and `insert` rejects out-of-alphabet characters — but
+            // it is a certain crash the day a wider alphabet ships, and Cyrillic (33 letters) is
+            // on the roadmap. The clamp bought ~36 wasted bytes on the few nodes with >16
+            // children; correctness is worth more. The constructor now also range-checks the
+            // alphabet, so an oversized one fails loudly at construction rather than mid-insert.
+            val grown = chars.size * 2
+            chars = chars.copyOf(grown)
+            nodes = nodes.copyOf(grown)
+            childChars = chars
+            childNodes = nodes
+        }
+        chars[childCount] = ch
+        nodes[childCount] = node
+        childCount++
+    }
+
+    /**
+     * The [index]-th child in insertion order. The beam iterates children by index to avoid
+     * allocating an iterator per node per timestep.
+     *
+     * @throws IndexOutOfBoundsException if [index] is not in `0 until childCount`.
+     */
+    fun childAt(index: Int): CtcTrieNode {
+        if (index < 0 || index >= childCount) {
+            throw IndexOutOfBoundsException("child $index of $childCount")
+        }
+        return childNodes!![index]!!
+    }
+
+    private companion object {
+        const val INITIAL_CHILD_CAPACITY = 2
+
+        // A `MAX_CHILDREN = 26` constant used to clamp the growth above. It is deliberately
+        // gone rather than merely unused: the real bound is the alphabet size, which is
+        // enforced once at `CtcLexiconTrie`'s constructor against the emission-head width, so
+        // a per-node cap could only ever disagree with it. See `addChild`.
+    }
 
     /**
      * The surface word spelled by the root→this path (`get_word`). Reconstructed by
@@ -63,11 +159,14 @@ class CtcTrieNode internal constructor(
     var logFreq: Double = 0.0
         internal set
 
-    /** Child nodes in insertion order (for deterministic beam expansion). */
-    val children: Collection<CtcTrieNode> get() = childMap.values
-
-    /** Number of children (`get_child_count`). */
-    val childCount: Int get() = childMap.size
+    /**
+     * Child nodes in insertion order (for deterministic beam expansion).
+     *
+     * Allocates a view list, so the HOT beam path uses [childAt]/[childCount] instead; this
+     * accessor exists for tests and diagnostics.
+     */
+    val children: List<CtcTrieNode>
+        get() = List(childCount) { childAt(it) }
 }
 
 /**
@@ -88,6 +187,23 @@ class CtcTrieNode internal constructor(
  */
 class CtcLexiconTrie(val alphabet: CharArray) {
 
+    init {
+        // The emission head is `[1, T, MAX_EMISSION_COLUMNS]` — one column per key slot plus
+        // CTC blank — so an alphabet larger than the model can emit is a wiring error, not a
+        // degraded mode. Fail here, at construction, rather than producing a trie whose deeper
+        // columns the decoder can never reach. Cyrillic (33) and Arabic (28) both fit; the
+        // check exists so a future script that does NOT fit says so immediately.
+        require(alphabet.isNotEmpty()) { "alphabet must not be empty" }
+        require(alphabet.size <= CtcFeaturizer.MAX_KEYS) {
+            "alphabet has ${alphabet.size} characters, but the emission head has " +
+                "${CtcFeaturizer.MAX_KEYS} non-blank columns — a wider alphabet needs a " +
+                "re-exported model"
+        }
+        require(alphabet.toSet().size == alphabet.size) {
+            "alphabet has duplicate characters; emission columns must be one-to-one"
+        }
+    }
+
     private val charToIndex: Map<Char, Int> =
         HashMap<Char, Int>(alphabet.size * 2).apply {
             for (i in alphabet.indices) put(alphabet[i], i)
@@ -102,6 +218,12 @@ class CtcLexiconTrie(val alphabet: CharArray) {
     /** Number of distinct complete words inserted. */
     var wordCount: Int = 0
         private set
+
+    /**
+     * Number of nodes allocated, including the root — the trie's real memory driver
+     * (words share prefixes, so this is 2–3× [wordCount]). Reported by the memory probe.
+     */
+    val nodeCount: Int get() = nextNodeId
 
     /** Emission-column index of [ch], or `-1` if [ch] is not in the alphabet. */
     fun charIndexOf(ch: Char): Int = charToIndex[ch] ?: -1
@@ -123,12 +245,10 @@ class CtcLexiconTrie(val alphabet: CharArray) {
             val ci = charToIndex[ch]
                 ?: throw IllegalArgumentException("char '$ch' in \"$word\" is not in the alphabet")
             val parent = node
-            node = parent.childMap.getOrPut(ch) {
-                CtcTrieNode(
-                    nextNodeId++, charIdx = ci, incomingChar = ch,
-                    depth = parent.depth + 1, parent = parent,
-                )
-            }
+            node = parent.childFor(ch) ?: CtcTrieNode(
+                nextNodeId++, charIdx = ci, incomingChar = ch,
+                depth = parent.depth + 1, parent = parent,
+            ).also { parent.addChild(ch, it) }
         }
         if (!node.isWord) {
             wordCount++
@@ -146,9 +266,26 @@ class CtcLexiconTrie(val alphabet: CharArray) {
     fun contains(word: String): Boolean {
         var node = root
         for (ch in word) {
-            node = node.childMap[ch] ?: return false
+            node = node.childFor(ch) ?: return false
         }
         return node.isWord
+    }
+
+    /**
+     * The stored `ln(freq + 1e-10)` for [word], or `null` when [word] is not a complete
+     * word in the lexicon.
+     *
+     * Exposed so the frequency POLICY (which words the beam's `lambda * logFreq` term
+     * favours) is directly assertable — in particular that an injected contraction alias
+     * carries a ~0 term while real vocabulary carries a positive one, and that injection
+     * never lowers an existing word's frequency.
+     */
+    fun logFrequencyOf(word: String): Double? {
+        var node = root
+        for (ch in word) {
+            node = node.childFor(ch) ?: return null
+        }
+        return if (node.isWord) node.logFreq else null
     }
 
     companion object {
@@ -168,6 +305,9 @@ class CtcLexiconTrie(val alphabet: CharArray) {
             val trie = CtcLexiconTrie(alphabet)
             val alphabetSet = alphabet.toHashSet()
             for ((raw, freq) in words) {
+                // Abort obsolete warm-up before allocating the next branch. Never return a
+                // partial trie, and preserve the flag for the runner's cancellation handling.
+                if (Thread.currentThread().isInterrupted) throw InterruptedException("Trie load cancelled")
                 val w = raw.lowercase()
                 if (w.isEmpty() || w.any { it !in alphabetSet }) continue
                 trie.insert(w, if (freq > 0.0) freq else 1.0)
@@ -187,6 +327,9 @@ class CtcLexiconTrie(val alphabet: CharArray) {
             val trie = CtcLexiconTrie(alphabet)
             val alphabetSet = alphabet.toHashSet()
             for ((raw, freq) in words) {
+                // Abort obsolete warm-up before allocating the next branch. Never return a
+                // partial trie, and preserve the flag for the runner's cancellation handling.
+                if (Thread.currentThread().isInterrupted) throw InterruptedException("Trie load cancelled")
                 val stripped = buildString {
                     for (ch in raw.lowercase()) if (ch in alphabetSet) append(ch)
                 }

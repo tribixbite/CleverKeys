@@ -144,8 +144,8 @@ class SettingsSearchTest {
     @Test
     fun searchAndTapResult_gatedSetting_doesNotCrash() {
         // Prediction Engine is gated by Enable Swipe Typing — tests the gated
-        // scrollToSetting path. (Was "Beam Width" until WP9 v1.1 moved the neural
-        // sliders out of the main section into the Full Neural Settings screen.)
+        // scrollToSetting path. (Was "Beam Width" until WP9 v1.1 moved the beam
+        // sliders out of the main section; those sliders no longer exist at all.)
         searchFor("prediction engine")
 
         val result = device.wait(
@@ -169,7 +169,7 @@ class SettingsSearchTest {
     // =========================================================================
 
     @Test
-    fun backspaceUndoSwipe_appearsInWordPredictionSection() {
+    fun backspaceUndoSwipe_appearsInInputBehaviorSection() {
         searchFor("backspace undo")
 
         val result = device.wait(
@@ -178,11 +178,16 @@ class SettingsSearchTest {
         )
         assertNotNull("Backspace Undo Swipe should appear in search results", result)
 
+        // The control lives in InputBehaviorSection. Use the localized section
+        // resource rather than a historical label from the old settings screen.
+        val sectionName = context.getString(R.string.settings_section_input)
+            .dropWhile { !it.isLetterOrDigit() }.trim()
+        val expectedLabel = context.getString(R.string.settings_search_in_section, sectionName)
         val sectionLabel = device.wait(
-            Until.findObject(By.text("in Word Prediction")),
+            Until.findObject(By.text(expectedLabel)),
             UI_TIMEOUT
         )
-        assertNotNull("Should show 'in Word Prediction' section label", sectionLabel)
+        assertNotNull("Should show the Input Behavior section label", sectionLabel)
     }
 
     @Test
@@ -225,13 +230,18 @@ class SettingsSearchTest {
 
     @Test
     fun search_autoIndexedAutocorrectSetting_isFindableAndDoesNotCrash() {
-        // "Fuzzy Match Algorithm" had zero search coverage before the generated index.
-        searchFor("fuzzy")
+        // Was "Fuzzy Match Algorithm", which had zero search coverage before the generated
+        // index — but that control was DELETED with the neural engine (its only consumer was
+        // OptimizedVocabulary's fuzzy rescue; see AutoCorrectionSection.kt), and this test kept
+        // asserting a nonexistent control was findable — the only red in the 2026-08-27 full
+        // run (1,418 tests). "Typo Forgiveness" is a surviving auto-indexed control from the
+        // same section with an equally distinctive query token.
+        searchFor("forgiveness")
         val result = device.wait(
-            Until.findObject(By.text("Fuzzy Match Algorithm")),
+            Until.findObject(By.text("Typo Forgiveness")),
             UI_TIMEOUT
         )
-        assertNotNull("Auto-indexed 'Fuzzy Match Algorithm' should appear for query 'fuzzy'", result)
+        assertNotNull("Auto-indexed 'Typo Forgiveness' should appear for query 'forgiveness'", result)
 
         // Tapping expands the correct section and scrolls toward the control.
         result.click()

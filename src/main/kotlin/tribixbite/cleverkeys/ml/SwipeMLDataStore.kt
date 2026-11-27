@@ -3,16 +3,14 @@ package tribixbite.cleverkeys.ml
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
-import org.json.JSONArray
 import tribixbite.cleverkeys.BuildConfig
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.File
-import java.io.FileReader
-import java.io.FileWriter
+import java.io.FileOutputStream
 import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
@@ -76,20 +74,18 @@ class SwipeMLDataStore private constructor(context: Context) :
                 val db = writableDatabase
 
                 // Check if trace_id already exists
-                val cursor = db.query(
+                val exists = db.query(
                     TABLE_SWIPES, arrayOf(COL_ID),
                     "$COL_TRACE_ID=?", arrayOf(data.traceId),
                     null, null, null
-                )
+                ).use { it.count > 0 }
 
-                if (cursor.count > 0) {
-                    cursor.close()
+                if (exists) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                         Log.w(TAG, "Trace ID already exists: ${data.traceId}")
                     }
                     return@execute
                 }
-                cursor.close()
 
                 // Store the data
                 val values = ContentValues().apply {
@@ -107,7 +103,6 @@ class SwipeMLDataStore private constructor(context: Context) :
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                         Log.d(TAG, "Stored swipe data: ${data.targetWord} (${data.collectionSource})")
                     }
-                    updateStatistics(data.collectionSource)
                 } else {
                     Log.e(TAG, "Failed to store swipe data")
                 }
@@ -118,61 +113,15 @@ class SwipeMLDataStore private constructor(context: Context) :
     }
 
     /**
-     * Store multiple swipe data entries (batch operation)
-     */
-    fun storeSwipeDataBatch(dataList: List<SwipeMLData>) {
-        _executor.execute {
-            val db = writableDatabase
-            db.beginTransaction()
-            try {
-                for (data in dataList) {
-                    if (!data.isValid()) continue
-
-                    val values = ContentValues().apply {
-                        put(COL_TRACE_ID, data.traceId)
-                        put(COL_TARGET_WORD, data.targetWord)
-                        put(COL_TIMESTAMP, data.timestampUtc)
-                        put(COL_SOURCE, data.collectionSource)
-                        put(COL_JSON_DATA, data.toJSON().toString())
-                        put(COL_IS_EXPORTED, 0)
-                    }
-
-                    db.insertWithOnConflict(TABLE_SWIPES, null, values, SQLiteDatabase.CONFLICT_IGNORE)
-                }
-                db.setTransactionSuccessful()
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                    Log.d(TAG, "Stored batch of ${dataList.size} swipe entries")
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error storing batch data", e)
-            } finally {
-                db.endTransaction()
-            }
-        }
-    }
-
-    /**
      * Load all swipe data (for export or training)
      */
     fun loadAllData(): List<SwipeMLData> {
-        val dataList = mutableListOf<SwipeMLData>()
         val db = readableDatabase
 
-        val cursor = db.query(
+        val dataList = readRecords(db.query(
             TABLE_SWIPES, arrayOf(COL_JSON_DATA),
             null, null, null, null, "$COL_TIMESTAMP ASC"
-        )
-
-        while (cursor.moveToNext()) {
-            try {
-                val jsonStr = cursor.getString(0)
-                val json = JSONObject(jsonStr)
-                dataList.add(SwipeMLData(json))
-            } catch (e: Exception) {
-                Log.e(TAG, "Error parsing stored JSON", e)
-            }
-        }
-        cursor.close()
+        ))
 
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
             Log.d(TAG, "Loaded ${dataList.size} swipe entries")
@@ -184,25 +133,13 @@ class SwipeMLDataStore private constructor(context: Context) :
      * Load data by collection source
      */
     fun loadDataBySource(source: String): List<SwipeMLData> {
-        val dataList = mutableListOf<SwipeMLData>()
         val db = readableDatabase
 
-        val cursor = db.query(
+        val dataList = readRecords(db.query(
             TABLE_SWIPES, arrayOf(COL_JSON_DATA),
             "$COL_SOURCE=?", arrayOf(source),
             null, null, "$COL_TIMESTAMP ASC"
-        )
-
-        while (cursor.moveToNext()) {
-            try {
-                val jsonStr = cursor.getString(0)
-                val json = JSONObject(jsonStr)
-                dataList.add(SwipeMLData(json))
-            } catch (e: Exception) {
-                Log.e(TAG, "Error parsing stored JSON", e)
-            }
-        }
-        cursor.close()
+        ))
 
         return dataList
     }
@@ -211,25 +148,13 @@ class SwipeMLDataStore private constructor(context: Context) :
      * Load recent data for incremental training
      */
     fun loadRecentData(limit: Int): List<SwipeMLData> {
-        val dataList = mutableListOf<SwipeMLData>()
         val db = readableDatabase
 
-        val cursor = db.query(
+        val dataList = readRecords(db.query(
             TABLE_SWIPES, arrayOf(COL_JSON_DATA),
             null, null, null, null,
             "$COL_TIMESTAMP DESC", limit.toString()
-        )
-
-        while (cursor.moveToNext()) {
-            try {
-                val jsonStr = cursor.getString(0)
-                val json = JSONObject(jsonStr)
-                dataList.add(SwipeMLData(json))
-            } catch (e: Exception) {
-                Log.e(TAG, "Error parsing stored JSON", e)
-            }
-        }
-        cursor.close()
+        ))
 
         return dataList
     }
@@ -242,26 +167,14 @@ class SwipeMLDataStore private constructor(context: Context) :
      * @return List of matching SwipeMLData
      */
     fun searchByWord(query: String, limit: Int, offset: Int): List<SwipeMLData> {
-        val dataList = mutableListOf<SwipeMLData>()
         val db = readableDatabase
 
-        val cursor = db.query(
+        val dataList = readRecords(db.query(
             TABLE_SWIPES, arrayOf(COL_JSON_DATA),
             "$COL_TARGET_WORD LIKE ?", arrayOf("%$query%"),
             null, null,
             "$COL_TIMESTAMP DESC", "$offset, $limit"
-        )
-
-        while (cursor.moveToNext()) {
-            try {
-                val jsonStr = cursor.getString(0)
-                val json = JSONObject(jsonStr)
-                dataList.add(SwipeMLData(json))
-            } catch (e: Exception) {
-                Log.e(TAG, "Error parsing stored JSON", e)
-            }
-        }
-        cursor.close()
+        ))
 
         return dataList
     }
@@ -277,74 +190,54 @@ class SwipeMLDataStore private constructor(context: Context) :
             db.rawQuery("SELECT COUNT(*) FROM $TABLE_SWIPES WHERE $COL_TARGET_WORD LIKE ?", arrayOf("%$query%"))
         }
 
-        var count = 0
-        if (cursor.moveToFirst()) {
-            count = cursor.getInt(0)
-        }
-        cursor.close()
-        return count
+        return cursor.use { if (it.moveToFirst()) it.getInt(0) else 0 }
     }
 
     /**
      * Load paginated data (no search filter)
      */
     fun loadPaginatedData(limit: Int, offset: Int): List<SwipeMLData> {
-        val dataList = mutableListOf<SwipeMLData>()
         val db = readableDatabase
 
-        val cursor = db.query(
+        val dataList = readRecords(db.query(
             TABLE_SWIPES, arrayOf(COL_JSON_DATA),
             null, null, null, null,
             "$COL_TIMESTAMP DESC", "$offset, $limit"
-        )
-
-        while (cursor.moveToNext()) {
-            try {
-                val jsonStr = cursor.getString(0)
-                val json = JSONObject(jsonStr)
-                dataList.add(SwipeMLData(json))
-            } catch (e: Exception) {
-                Log.e(TAG, "Error parsing stored JSON", e)
-            }
-        }
-        cursor.close()
+        ))
 
         return dataList
     }
 
     /**
-     * Delete a specific swipe entry from the database
+     * Relabel the row stored for [traceId] with [newWord] after the user corrected the word the
+     * swipe auto-inserted (learning-system audit 2026-09-26, Resolution, Feature B). Without this
+     * a corrected swipe stayed labelled with the WRONG word, so an on-device export could not be
+     * used as a per-user replay pool.
+     *
+     * Runs on the store's single-threaded executor, i.e. strictly after the insert queued for the
+     * same swipe. A trace id with no row (collection off, invalid trace, already deleted) is a
+     * no-op. See [relabelRow] for what changes.
      */
-    fun deleteEntry(data: SwipeMLData?) {
-        if (data == null) return
-
-        val db = writableDatabase
-
-        // Delete by matching the word and approximate timestamp
-        val word = data.targetWord
-        val timestamp = data.timestampUtc
-
-        // Allow 1 second tolerance for timestamp matching
-        val minTime = timestamp - 1000
-        val maxTime = timestamp + 1000
-
-        val deleted = db.delete(
-            TABLE_SWIPES,
-            "$COL_TARGET_WORD=? AND $COL_TIMESTAMP BETWEEN ? AND ?",
-            arrayOf(word, minTime.toString(), maxTime.toString())
-        )
-
-        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-            Log.d(TAG, "Deleted $deleted entries for word: $word")
+    fun relabelSwipe(traceId: String, newWord: String) {
+        _executor.execute {
+            try {
+                relabelRow(writableDatabase, traceId, newWord)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error relabelling swipe data", e)
+            }
         }
     }
 
     /**
-     * Export all data to JSON file
+     * Export all data to a JSON file (the Swipe Playground's Export button).
+     *
+     * I-5 (comprehensive audit 2026-09-06): delegates to the streaming
+     * [exportToJSON] OutputStream overload — the previous body materialized the whole
+     * table three times over (`loadAllData()` object list → JSONArray → `toString(2)`
+     * string), which is exactly the OOM the streaming path was written to avoid on
+     * 256 MB-heap devices. Same JSON schema (export_version/data/statistics), streamed.
      */
     fun exportToJSON(): File {
-        val allData = loadAllData()
-
         // Create export directory
         val exportDir = File(_context.getExternalFilesDir(null), "swipe_ml_export")
         if (!exportDir.exists()) {
@@ -356,68 +249,10 @@ class SwipeMLDataStore private constructor(context: Context) :
         val filename = "swipe_data_${sdf.format(Date())}.json"
         val exportFile = File(exportDir, filename)
 
-        // Build JSON array
-        val jsonArray = JSONArray()
-        for (data in allData) {
-            jsonArray.put(data.toJSON())
-        }
-
-        // Add metadata
-        val root = JSONObject().apply {
-            put("export_version", "1.0")
-            put("export_timestamp", System.currentTimeMillis())
-            put("total_samples", allData.size)
-            put("database_version", DATABASE_VERSION)
-            put("data", jsonArray)
-        }
-
-        // Add statistics
-        val prefs = _context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val stats = JSONObject().apply {
-            put("total_swipes", prefs.getInt(PREF_TOTAL_COUNT, 0))
-            put("calibration_swipes", prefs.getInt(PREF_CALIBRATION_COUNT, 0))
-            put("user_swipes", prefs.getInt(PREF_USER_COUNT, 0))
-        }
-        root.put("statistics", stats)
-
-        // Write to file
-        FileWriter(exportFile).use { writer ->
-            writer.write(root.toString(2)) // Pretty print with 2-space indent
-        }
-
-        // Mark all as exported
-        markAllAsExported()
+        val count = FileOutputStream(exportFile).use { fos -> exportToJSON(fos) }
 
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-            Log.i(TAG, "Exported ${allData.size} entries to ${exportFile.absolutePath}")
-        }
-        return exportFile
-    }
-
-    /**
-     * Export to newline-delimited JSON (NDJSON) for streaming processing
-     */
-    fun exportToNDJSON(): File {
-        val allData = loadAllData()
-
-        val exportDir = File(_context.getExternalFilesDir(null), "swipe_ml_export")
-        if (!exportDir.exists()) {
-            exportDir.mkdirs()
-        }
-
-        val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-        val filename = "swipe_data_${sdf.format(Date())}.ndjson"
-        val exportFile = File(exportDir, filename)
-
-        FileWriter(exportFile).use { writer ->
-            for (data in allData) {
-                writer.write(data.toJSON().toString())
-                writer.write("\n")
-            }
-        }
-
-        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-            Log.i(TAG, "Exported ${allData.size} entries to NDJSON: ${exportFile.absolutePath}")
+            Log.i(TAG, "Exported $count entries to ${exportFile.absolutePath}")
         }
         return exportFile
     }
@@ -459,11 +294,14 @@ class SwipeMLDataStore private constructor(context: Context) :
             writer.write("\n  ],\n")
             writer.write("  \"total_samples\": $count,\n")
 
-            val prefs = _context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            // Counted from the table, like total_samples (review 2026-11-14, low): these were
+            // lifetime counters that deleting by source, retention and relabelling never
+            // adjusted, so total_swipes disagreed with the rows exported beside it.
+            val stats = getStatistics()
             writer.write("  \"statistics\": {\n")
-            writer.write("    \"total_swipes\": ${prefs.getInt(PREF_TOTAL_COUNT, 0)},\n")
-            writer.write("    \"calibration_swipes\": ${prefs.getInt(PREF_CALIBRATION_COUNT, 0)},\n")
-            writer.write("    \"user_swipes\": ${prefs.getInt(PREF_USER_COUNT, 0)}\n")
+            writer.write("    \"total_swipes\": ${stats.totalCount},\n")
+            writer.write("    \"calibration_swipes\": ${stats.calibrationCount},\n")
+            writer.write("    \"user_swipes\": ${stats.userSelectionCount}\n")
             writer.write("  }\n")
             writer.write("}\n")
         }
@@ -476,6 +314,14 @@ class SwipeMLDataStore private constructor(context: Context) :
         }
         return count
     }
+
+    // A `exportToNDJSON(): File` sibling lived here until 2026-09-10. Its only caller in the
+    // tree was SwipeMLTrainer.exportForExternalTraining(), and SwipeMLTrainer was itself a
+    // zero-caller orphan whose "training" was Thread.sleep progress theatre — both deleted in
+    // the same sweep. That overload also carried the pre-I-5 whole-table materialisation the
+    // streaming overload below exists to avoid. Nothing needs a File-returning NDJSON path:
+    // the Settings export goes through the SAF picker's OutputStream. Pinned by
+    // DeadPlumbingDriftTest.
 
     /**
      * Export to NDJSON via OutputStream (for SAF file picker)
@@ -543,6 +389,68 @@ class SwipeMLDataStore private constructor(context: Context) :
     }
 
     /**
+     * Count rows recorded under one collection source (e.g. the Swipe Playground's
+     * `"playground"`). Cheap COUNT(*) over the indexed source column.
+     */
+    fun countBySource(source: String): Int {
+        val db = readableDatabase
+        db.rawQuery(
+            "SELECT COUNT(*) FROM $TABLE_SWIPES WHERE $COL_SOURCE=?", arrayOf(source)
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+    }
+
+    /**
+     * Delete all rows recorded under one collection source. Used by the Swipe
+     * Playground's "clear recorded traces" action so a playground wipe cannot touch
+     * traces collected by the (separately gated) global ML collection.
+     *
+     * @return number of rows deleted
+     */
+    fun deleteBySource(source: String): Int {
+        val db = writableDatabase
+        val deleted = db.delete(TABLE_SWIPES, "$COL_SOURCE=?", arrayOf(source))
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            Log.d(TAG, "Deleted $deleted entries with source=$source")
+        }
+        return deleted
+    }
+
+    /**
+     * Retention cleanup (I-2, comprehensive audit 2026-09-06): delete rows older than
+     * [cutoffUtcMs] and enforce a hard row cap of [maxRows] newest-kept rows. Runs on the
+     * store's single-threaded executor (off the caller's thread, serialized with writes).
+     *
+     * Called by `MLDataCollector` after a successful store when
+     * `PrivacyManager.shouldPerformCleanup()` says a daily-throttled cleanup is due —
+     * the wiring that makes the privacy layer's `auto_delete_enabled` (default ON,
+     * 90-day retention) an enforced promise instead of dead code.
+     */
+    fun performRetentionCleanup(cutoffUtcMs: Long, maxRows: Int) {
+        _executor.execute {
+            try {
+                val db = writableDatabase
+                val expired = db.delete(
+                    TABLE_SWIPES, "$COL_TIMESTAMP < ?", arrayOf(cutoffUtcMs.toString())
+                )
+                // Row cap as a backstop against pathological growth inside the retention
+                // window: keep only the newest maxRows rows.
+                db.execSQL(
+                    "DELETE FROM $TABLE_SWIPES WHERE $COL_ID NOT IN " +
+                        "(SELECT $COL_ID FROM $TABLE_SWIPES ORDER BY $COL_TIMESTAMP DESC LIMIT ?)",
+                    arrayOf(maxRows.toString())
+                )
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    Log.i(TAG, "Retention cleanup: deleted $expired expired rows (cutoff=$cutoffUtcMs, cap=$maxRows)")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Retention cleanup failed", e)
+            }
+        }
+    }
+
+    /**
      * Clear all data (with confirmation)
      */
     fun clearAllData() {
@@ -558,77 +466,12 @@ class SwipeMLDataStore private constructor(context: Context) :
         }
     }
 
-    /**
-     * Import swipe data from JSON file
-     * @param jsonFile File containing exported JSON data
-     * @return Number of records imported
-     */
-    fun importFromJSON(jsonFile: File): Int {
-        if (!jsonFile.exists()) {
-            throw java.io.IOException("Import file does not exist: ${jsonFile.path}")
-        }
-
-        // Read file content
-        val jsonContent = StringBuilder()
-        BufferedReader(FileReader(jsonFile)).use { reader ->
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                jsonContent.append(line)
-            }
-        }
-
-        // Parse JSON
-        val root = JSONObject(jsonContent.toString())
-        val swipes = root.getJSONArray("swipes")
-
-        var importedCount = 0
-        val db = writableDatabase
-        db.beginTransaction()
-
-        try {
-            for (i in 0 until swipes.length()) {
-                val swipe = swipes.getJSONObject(i)
-
-                // Check if trace already exists
-                val traceId = swipe.getString("trace_id")
-                val cursor = db.query(
-                    TABLE_SWIPES, arrayOf(COL_ID),
-                    "$COL_TRACE_ID=?", arrayOf(traceId),
-                    null, null, null
-                )
-
-                if (!cursor.moveToFirst()) {
-                    // Insert new record
-                    val values = ContentValues().apply {
-                        put(COL_TRACE_ID, traceId)
-                        put(COL_TARGET_WORD, swipe.getString("target_word"))
-                        put(COL_TIMESTAMP, swipe.getLong("timestamp_utc"))
-                        put(COL_SOURCE, swipe.getString("source"))
-                        put(COL_JSON_DATA, swipe.toString())
-                        put(COL_IS_EXPORTED, 1) // Mark as already exported
-                    }
-
-                    db.insert(TABLE_SWIPES, null, values)
-                    importedCount++
-                }
-                cursor.close()
-            }
-
-            db.setTransactionSuccessful()
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Imported $importedCount swipe records from ${jsonFile.name}")
-            }
-        } finally {
-            db.endTransaction()
-        }
-
-        // Update statistics
-        val prefs = _context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val total = prefs.getInt(PREF_TOTAL_COUNT, 0)
-        prefs.edit().putInt(PREF_TOTAL_COUNT, total + importedCount).apply()
-
-        return importedCount
-    }
+    // importFromJSON(File) DELETED (I-3, comprehensive audit 2026-09-06): it required a
+    // top-level "swipes" array with flat timestamp_utc/source fields — a schema NO exporter
+    // in this class ever wrote (exports carry a "data" array with those fields nested under
+    // "metadata"), so it threw JSONException on this app's own exports. It also had zero
+    // callers. If an import path is ever wanted, write it against the real export schema
+    // (SwipeMLData.toJSON) and wire an SAF handler next to the export ones.
 
     /**
      * Mark all entries as exported
@@ -639,33 +482,6 @@ class SwipeMLDataStore private constructor(context: Context) :
             put(COL_IS_EXPORTED, 1)
         }
         db.update(TABLE_SWIPES, values, null, null)
-    }
-
-    /**
-     * Update statistics
-     */
-    private fun updateStatistics(source: String) {
-        val prefs = _context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val editor = prefs.edit()
-
-        // Increment total count
-        val total = prefs.getInt(PREF_TOTAL_COUNT, 0)
-        editor.putInt(PREF_TOTAL_COUNT, total + 1)
-
-        // Increment source-specific count
-        // Note: "neural_calibration" is the source used by SwipeCalibrationActivity
-        when (source) {
-            "calibration", "neural_calibration" -> {
-                val count = prefs.getInt(PREF_CALIBRATION_COUNT, 0)
-                editor.putInt(PREF_CALIBRATION_COUNT, count + 1)
-            }
-            "user_selection" -> {
-                val count = prefs.getInt(PREF_USER_COUNT, 0)
-                editor.putInt(PREF_USER_COUNT, count + 1)
-            }
-        }
-
-        editor.apply()
     }
 
     /**
@@ -689,7 +505,64 @@ class SwipeMLDataStore private constructor(context: Context) :
     companion object {
         private const val TAG = "SwipeMLDataStore"
 
+        /**
+         * Every row of a single-column `json_data` [cursor] as [SwipeMLData], in cursor order; a row
+         * whose JSON does not parse is logged and skipped. Closes [cursor] whether or not iteration
+         * succeeds (audit L15: the five read methods closed it only after a clean loop, so an
+         * SQLiteException from `moveToNext()` leaked it).
+         */
+        internal fun readRecords(cursor: Cursor): List<SwipeMLData> = cursor.use {
+            val dataList = mutableListOf<SwipeMLData>()
+            while (it.moveToNext()) {
+                try {
+                    dataList.add(SwipeMLData(JSONObject(it.getString(0))))
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error parsing stored JSON", e)
+                }
+            }
+            dataList
+        }
+
         // Database configuration
+        // VERSION 1 deliberately unchanged by the 2026-09-03 playground enrichment
+        // (key_geometry / candidates / decode_latency_ms): the entire trace payload lives
+        // in COL_JSON_DATA, and SwipeMLData's JSON reader treats the new keys as optional,
+        // so old rows and new rows coexist in the same schema with no SQL migration.
+        /**
+         * Relabel one row in [db] (the body of [relabelSwipe]; a separate function so the SQL is
+         * testable against a mocked database).
+         *
+         * Updates BOTH the `target_word` column (search, per-word counts, deleteEntry's match)
+         * and the JSON blob via [SwipeMLData.relabelJson], which records the original label under
+         * `metadata.corrected_from`. The row's `is_exported` flag is cleared so the next export
+         * carries the corrected label. `collection_source` is unchanged — the trace was still
+         * collected by the user-selection path, and the per-source statistics must not move.
+         *
+         * @param newValues ContentValues factory — a seam for the mock-tier test, where the
+         *   android.jar stub constructor throws
+         * @return true when a row was rewritten
+         */
+        internal fun relabelRow(
+            db: SQLiteDatabase,
+            traceId: String,
+            newWord: String,
+            newValues: () -> ContentValues = { ContentValues() },
+        ): Boolean {
+            val json = db.query(
+                TABLE_SWIPES, arrayOf(COL_JSON_DATA),
+                "$COL_TRACE_ID=?", arrayOf(traceId),
+                null, null, null
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: return false
+            val relabelled = SwipeMLData.relabelJson(JSONObject(json), newWord)
+            val label = relabelled.getString("target_word")
+            val values = newValues().apply {
+                put(COL_TARGET_WORD, label)
+                put(COL_JSON_DATA, relabelled.toString())
+                put(COL_IS_EXPORTED, 0)
+            }
+            return db.update(TABLE_SWIPES, values, "$COL_TRACE_ID=?", arrayOf(traceId)) > 0
+        }
+
         private const val DATABASE_NAME = "swipe_ml_data.db"
         private const val DATABASE_VERSION = 1
 
@@ -704,10 +577,8 @@ class SwipeMLDataStore private constructor(context: Context) :
         private const val COL_IS_EXPORTED = "is_exported"
 
         // Statistics tracking
+        /** Lifetime counters older versions kept; [clearAllData] still deletes them. */
         private const val PREF_NAME = "swipe_ml_stats"
-        private const val PREF_TOTAL_COUNT = "total_swipes"
-        private const val PREF_CALIBRATION_COUNT = "calibration_swipes"
-        private const val PREF_USER_COUNT = "user_swipes"
 
         // Process-lifetime singleton holding only the applicationContext (see getInstance),
         // so it never leaks an Activity/Service. The reference lives as long as the process.

@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import tribixbite.cleverkeys.theme.ThemeSpec
+import tribixbite.cleverkeys.theme.ThemeSpecXml
 import java.io.StringReader
 
 /**
@@ -31,7 +33,48 @@ class KeyboardData private constructor(
     /** Whether the number row is included in the layout and thus another one shouldn't be added. */
     val embedded_number_row: Boolean,
     /** Whether extra keys from [method.xml] should be added to this layout. */
-    val locale_extra_keys: Boolean
+    val locale_extra_keys: Boolean,
+    /** Opt in to the Scale Numpad Height preference; independent of bottom-row insertion. */
+    val numpad_height: Boolean,
+    /**
+     * The raw `language` attribute (GH #186/#61): the layout's DEFAULT language binding, or
+     * null when absent. Unvalidated on purpose — loading stays lenient so a stored layout never
+     * disappears over its attribute; always read it through `LayoutLanguageBinding`
+     * (`effective` / `xmlLanguageProblem`), never as a language code directly.
+     */
+    val declared_language: String?,
+    /**
+     * The raw `theme` attribute: the layout's DEFAULT theme binding (a theme id such as
+     * `rosepine` or `custom_<uuid>`), or null when absent. Unvalidated and possibly naming a theme
+     * that is not on this device; always read it through `LayoutThemeBinding` (`effective` /
+     * `xmlThemeProblem`). Predefined layouts never declare it, so their theme follows the user.
+     */
+    val declared_theme: String?,
+    /**
+     * The raw key-geometry root attributes (`key_horizontal_gap`, `key_vertical_gap`,
+     * `key_border`, `key_border_radius`, `key_border_width`; attribute name → value): the
+     * layout's DEFAULT per-layout geometry overrides. Unvalidated, like [declared_theme]; always
+     * read through `LayoutKeyGeometry` (`declaredValues` / `xmlProblems`).
+     */
+    val declared_key_geometry: Map<String, String> = emptyMap(),
+    /**
+     * The layout's EMBEDDED theme (`<theme>` child of `<keyboard>`, [ThemeSpecXml]), or null.
+     * Partial: unset fields inherit from the user's global theme. Rendered when the layout has
+     * no theme binding of its own (user choice or XML `theme=` id): `LayoutThemeBinding.resolve`.
+     */
+    val embedded_theme: ThemeSpec? = null,
+    /**
+     * Invalid `<theme>`, `<row>` and `<key>` styling values that loading dropped (each as
+     * "`<element> name="value"`"). Loading stays lenient; the layout editor refuses to save
+     * while this is not empty.
+     */
+    val style_problems: List<String> = emptyList(),
+    /**
+     * The layout's own symbol pane (`<keyboard symbols="samsung_symbols_1">`: the file name of an
+     * unnamed layout under `src/main/layouts`), opened by `switch_symbols`; null = CleverKeys'
+     * number pane. A symbol page names the page its own `switch_symbols` key turns to.
+     */
+    val symbols_pane: String? = null,
 ) {
     /** Position of every keys on the layout, see [getKeys()]. */
     private var _key_pos: Map<KeyValue, KeyPos>? = null
@@ -40,6 +83,16 @@ class KeyboardData private constructor(
         val rows_ = rows.map { it.mapKeys(f) }
         return KeyboardData(this, rows_)
     }
+
+    /**
+     * Whether the layout styles its own appearance: an embedded `<theme>`, per-layout key-gap /
+     * border defaults (`key_*` root attributes) or any row / key styling ([KeyStyle]). A `theme=`
+     * binding is not styling — it only names which theme to use. Theme previews avoid styled
+     * layouts, whose colours would be mistaken for the theme's (`ThemeEditorPreview.previewLayout`).
+     */
+    fun carriesStyling(): Boolean =
+        embedded_theme != null || declared_key_geometry.isNotEmpty() ||
+            rows.any { row -> row.keys.any { it.style != null } }
 
     /** Add keys from the given iterator into the keyboard. Preferred position is
         specified via [PreferredPos]. */
@@ -179,7 +232,14 @@ class KeyboardData private constructor(
         src.name,
         src.bottom_row,
         src.embedded_number_row,
-        src.locale_extra_keys
+        src.locale_extra_keys,
+        src.numpad_height,
+        src.declared_language,
+        src.declared_theme,
+        src.declared_key_geometry,
+        src.embedded_theme,
+        src.style_problems,
+        src.symbols_pane,
     )
 
     data class Row(
@@ -228,13 +288,16 @@ class KeyboardData private constructor(
         companion object {
             @JvmStatic
             @Throws(Exception::class)
-            fun parse(parser: XmlPullParser): Row {
+            @JvmOverloads
+            fun parse(parser: XmlPullParser, problems: MutableList<String> = ArrayList()): Row {
                 val keys = ArrayList<Key>()
                 val h = attribute_float(parser, "height", 1f)
                 val shift = attribute_float(parser, "shift", 0f)
                 val scale = attribute_float(parser, "scale", 0f)
+                // Row-level key styling: the default of every key in the row (KeyStyle).
+                val rowStyle = KeyStyles.parse("row", { parser.getAttributeValue(null, it) }, problems)
                 while (expect_tag(parser, "key"))
-                    keys.add(Key.parse(parser))
+                    keys.add(Key.parse(parser, rowStyle, problems))
                 var row = Row(keys, maxOf(h, 0.5f), maxOf(shift, 0f))
                 if (scale > 0f)
                     row = row.updateWidth(scale)
@@ -259,7 +322,12 @@ class KeyboardData private constructor(
         /** Extra empty space on the left of the key. */
         val shift: Float,
         /** String printed on the keys. It has no other effect. */
-        val indication: String?
+        val indication: String?,
+        /**
+         * Per-key styling from the XML (`<key>` attributes over its `<row>`'s), or null. Drawing
+         * only: the key's cell, hit-testing and swipe key centres ignore it ([KeyStyles.frame]).
+         */
+        val style: KeyStyle? = null
     ) {
         /** Whether key at [index] as [flag]. */
         fun keyHasFlag(index: Int, flag: Int): Boolean =
@@ -267,7 +335,7 @@ class KeyboardData private constructor(
 
         /** New key with the width multiplied by 's'. */
         fun scaleWidth(s: Float): Key =
-            Key(keys, anticircle, keysflags, width * s, shift, indication)
+            Key(keys, anticircle, keysflags, width * s, shift, indication, style)
 
         fun getKeys(dst: MutableMap<KeyValue, KeyPos>, row: Int, col: Int) {
             for (i in keys.indices) {
@@ -283,11 +351,11 @@ class KeyboardData private constructor(
             val ks = keys.toMutableList()
             ks[i] = kv
             val flags = keysflags and (ALL_FLAGS shl i).inv()
-            return Key(ks, anticircle, flags, width, shift, indication)
+            return Key(ks, anticircle, flags, width, shift, indication, style)
         }
 
         fun withShift(s: Float): Key =
-            Key(keys, anticircle, keysflags, width, s, indication)
+            Key(keys, anticircle, keysflags, width, s, indication, style)
 
         fun hasValue(kv: KeyValue): Boolean {
             for (i in keys.indices) {
@@ -356,7 +424,8 @@ class KeyboardData private constructor(
 
             @JvmStatic
             @Throws(Exception::class)
-            fun parse(parser: XmlPullParser): Key {
+            @JvmOverloads
+            fun parse(parser: XmlPullParser, rowStyle: KeyStyle? = null, problems: MutableList<String> = ArrayList()): Key {
                 val ks = arrayOfNulls<KeyValue>(9)
                 var keysflags = 0
                 keysflags = keysflags or parse_key_attr(parser, get_key_attr(parser, "key0", "c"), ks, 0)
@@ -374,9 +443,12 @@ class KeyboardData private constructor(
                 val width = attribute_float(parser, "width", 1f)
                 val shift = attribute_float(parser, "shift", 0f)
                 val indication = parser.getAttributeValue(null, "indication")
+                // Per-key styling over the row's (KeyStyle precedence: key > row).
+                val own = KeyStyles.parse("key", { parser.getAttributeValue(null, it) }, problems)
+                val style = own?.over(rowStyle) ?: rowStyle
                 while (parser.next() != XmlPullParser.END_TAG)
                     continue
-                return Key(ks.toList(), anticircle, keysflags, maxOf(width, 0f), maxOf(shift, 0f), indication)
+                return Key(ks.toList(), anticircle, keysflags, maxOf(width, 0f), maxOf(shift, 0f), indication, style)
             }
         }
     }
@@ -396,7 +468,7 @@ class KeyboardData private constructor(
                 else
                     null
             }
-            return Key(ks, k.anticircle, k.keysflags, k.width, k.shift, k.indication)
+            return Key(ks, k.anticircle, k.keysflags, k.width, k.shift, k.indication, k.style)
         }
     }
 
@@ -461,6 +533,19 @@ class KeyboardData private constructor(
 
     companion object {
         private val _layoutCache = HashMap<Int, KeyboardData?>()
+
+        /**
+         * The raw resource id [kw] was loaded from by [load], or null when it was not loaded from
+         * a resource (a custom layout) or is no longer cached. Identity, not equality: two
+         * resources may parse equal. Used to name the System entry's locale layout when the user
+         * makes a modified copy of it (Short Swipe Customization).
+         */
+        @JvmStatic
+        fun cachedResourceIdOf(kw: KeyboardData): Int? =
+            _layoutCache.entries.firstOrNull { it.value === kw }?.key
+
+        /** A `symbols` pane name: a raw-resource-safe layout file name. */
+        val SYMBOLS_PANE_NAME = Regex("[a-z][a-z0-9_]{0,63}")
 
         @JvmStatic
         @Throws(Exception::class)
@@ -533,6 +618,7 @@ class KeyboardData private constructor(
             if (!expect_tag(parser, "keyboard"))
                 throw error(parser, "Expected tag <keyboard>")
             val bottom_row = attribute_bool(parser, "bottom_row", true)
+            val numpad_height = attribute_bool(parser, "numpad_height", false)
             val embedded_number_row = attribute_bool(parser, "embedded_number_row", false)
             val locale_extra_keys = attribute_bool(parser, "locale_extra_keys", true)
             val specified_kw = attribute_float(parser, "width", 0f)
@@ -545,11 +631,28 @@ class KeyboardData private constructor(
             else if (numpad_script.isEmpty())
                 throw error(parser, "'numpad_script' attribute cannot be empty")
             val name = parser.getAttributeValue(null, "name")
+            // GH #186/#61: optional default language binding, e.g. language="fa".
+            val declared_language = parser.getAttributeValue(null, "language")?.trim()
+            // Optional default theme binding, e.g. theme="rosepine" (see LayoutThemeBinding).
+            val declared_theme = parser.getAttributeValue(null, LayoutThemeBinding.XML_ATTRIBUTE)?.trim()
+            // Optional own symbol pane (switch_symbols); a resource-safe file name or nothing.
+            val symbols_pane = parser.getAttributeValue(null, "symbols")?.trim()?.takeIf { SYMBOLS_PANE_NAME.matches(it) }
+            // Optional per-layout key-geometry defaults (see LayoutKeyGeometry); kept raw.
+            val declared_key_geometry = KeyGeometryField.entries.mapNotNull { f ->
+                parser.getAttributeValue(null, f.xmlAttribute)?.let { f.xmlAttribute to it.trim() }
+            }.toMap()
             val rows = ArrayList<Row>()
             var modmap: Modmap? = null
+            val problems = ArrayList<String>()
+            var embeddedTheme: ThemeSpec? = null
             while (next_tag(parser)) {
                 when (parser.name) {
-                    "row" -> rows.add(Row.parse(parser))
+                    "row" -> rows.add(Row.parse(parser, problems))
+                    ThemeSpecXml.TAG -> {
+                        val spec = parse_theme(parser, problems)
+                        if (embeddedTheme == null) embeddedTheme = spec
+                        else problems.add("<${ThemeSpecXml.TAG}> (only the first <theme> is used)")
+                    }
                     "modmap" -> {
                         if (modmap != null)
                             throw error(parser, "Multiple '<modmap>' are not allowed")
@@ -562,8 +665,55 @@ class KeyboardData private constructor(
             var kh = 0f
             for (r in rows)
                 kh += r.height + r.shift
+            if (problems.isNotEmpty()) {
+                // Lenient: the layout loads without the dropped values (KeyStyles / ThemeSpecXml).
+                try {
+                    android.util.Log.w("KeyboardData", "Layout '${name ?: "?"}': ignored invalid styling ${problems.joinToString()}")
+                } catch (e: RuntimeException) {
+                    // android.util.Log is a stub off-device; the problems stay on the layout.
+                }
+            }
             return KeyboardData(rows, maxOf(kw, 1f), kh, modmap, script, numpad_script, name,
-                bottom_row, embedded_number_row, locale_extra_keys)
+                bottom_row, embedded_number_row, locale_extra_keys, numpad_height, declared_language,
+                declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane)
+        }
+
+        /** Attribute name → value of the current start tag. */
+        private fun attributes(parser: XmlPullParser): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            for (i in 0 until parser.attributeCount)
+                out[parser.getAttributeName(i)] = parser.getAttributeValue(i)
+            return out
+        }
+
+        /** Skip the rest of the current element (its children included). */
+        private fun skip_element(parser: XmlPullParser) {
+            var depth = 1
+            while (depth > 0) {
+                when (parser.next()) {
+                    XmlPullParser.START_TAG -> depth++
+                    XmlPullParser.END_TAG -> depth--
+                    XmlPullParser.END_DOCUMENT -> return
+                }
+            }
+        }
+
+        /**
+         * Parse a `<theme>` element (parser on its start tag) and its `<light>` / `<dark>`
+         * children into a [ThemeSpec]; unknown children and bad values go to [problems].
+         */
+        private fun parse_theme(parser: XmlPullParser, problems: MutableList<String>): ThemeSpec {
+            val themeAttrs = attributes(parser)
+            var light: Map<String, String>? = null
+            var dark: Map<String, String>? = null
+            while (next_tag(parser)) {
+                when (parser.name) {
+                    ThemeSpecXml.LIGHT_TAG -> { light = attributes(parser); skip_element(parser) }
+                    ThemeSpecXml.DARK_TAG -> { dark = attributes(parser); skip_element(parser) }
+                    else -> { problems.add("<${parser.name}> (not allowed in <theme>)"); skip_element(parser) }
+                }
+            }
+            return ThemeSpecXml.parse(themeAttrs, light, dark, problems)
         }
 
         private fun compute_max_width(rows: List<Row>): Float {

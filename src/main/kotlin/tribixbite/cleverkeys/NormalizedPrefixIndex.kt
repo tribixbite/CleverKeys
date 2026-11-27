@@ -6,7 +6,7 @@ import android.util.Log
  * Prefix index for fast dictionary lookup with accent normalization support.
  *
  * This index is built on **normalized** (accent-stripped) words, allowing the
- * neural swipe model's 26-letter output to match accented dictionary entries.
+ * a–z-only swipe decoder output to match accented dictionary entries.
  *
  * ## How It Works
  * 1. User swipes "café" → NN outputs "cafe" (26-letter vocab)
@@ -20,7 +20,27 @@ import android.util.Log
  *
  * @since v1.2.0 - Multilanguage support
  */
-class NormalizedPrefixIndex {
+class NormalizedPrefixIndex(
+    /**
+     * Language of the indexed words. Selects the Arabic-script lookup fold ([ArabicScriptFold]:
+     * `fa`, `ckb`) applied BEFORE accent stripping, on insert and on every lookup through
+     * [normalizeKey]; null (and any language without a table) = accent stripping only.
+     */
+    private val language: String? = null,
+    /**
+     * Whether [addWord] fills the prefix buckets ([getWordsWithPrefix], [wordsWithIndexedPrefix],
+     * [indexedAlphabet]). A reader that only needs [lookup] and [normalizedWords] — the
+     * Dictionary Manager's word list — passes false and skips about three set entries per word
+     * (2026-11-18: that screen ran the keyboard's process out of memory).
+     */
+    private val indexPrefixes: Boolean = true,
+) {
+
+    /**
+     * The key this index files [word] under, and the key every caller must look up with:
+     * the language's Arabic-script fold, then [AccentNormalizer.normalize].
+     */
+    fun normalizeKey(word: String): String = AccentNormalizer.normalize(ArabicScriptFold.fold(word, language))
 
     companion object {
         private const val TAG = "NormalizedPrefixIndex"
@@ -69,7 +89,7 @@ class NormalizedPrefixIndex {
      * @param frequencyRank Frequency rank 0-255 (0 = most common)
      */
     fun addWord(canonical: String, frequencyRank: Int) {
-        val normalized = AccentNormalizer.normalize(canonical)
+        val normalized = normalizeKey(canonical)
         if (normalized.isEmpty()) return
 
         // Add to canonical map
@@ -77,10 +97,12 @@ class NormalizedPrefixIndex {
         canonicalMap.getOrPut(normalized) { mutableListOf() }.add(entry)
 
         // Add to prefix index (prefixes of length 1 to PREFIX_MAX_LENGTH)
-        val maxLen = minOf(PREFIX_MAX_LENGTH, normalized.length)
-        for (len in 1..maxLen) {
-            val prefix = normalized.substring(0, len)
-            prefixIndex.getOrPut(prefix) { mutableSetOf() }.add(normalized)
+        if (indexPrefixes) {
+            val maxLen = minOf(PREFIX_MAX_LENGTH, normalized.length)
+            for (len in 1..maxLen) {
+                val prefix = normalized.substring(0, len)
+                prefixIndex.getOrPut(prefix) { mutableSetOf() }.add(normalized)
+            }
         }
 
         wordCount++
@@ -112,13 +134,49 @@ class NormalizedPrefixIndex {
     }
 
     /**
+     * Respell every canonical form through [respell] (D2: Swiss German `ß` → `ss`,
+     * [SwissSpelling.fold]). Forms that become the same word are merged, keeping the better
+     * (lower) rank, and each touched list is left sorted by rank.
+     *
+     * The normalized key and the prefix buckets are NOT touched, so [respell] must keep a word's
+     * [normalizeKey]: a form whose respelling would file under another key is left as it was.
+     * (`ß` → `ss` qualifies: [AccentNormalizer] already normalizes `ß` to `ss`.)
+     *
+     * Call it after the shipped list is loaded and BEFORE the user's words are added, so a
+     * user's own spelling is never rewritten.
+     *
+     * @return the number of canonical forms rewritten
+     */
+    fun respellCanonicals(respell: (String) -> String): Int {
+        var rewritten = 0
+        for ((normalized, entries) in canonicalMap) {
+            var touched = false
+            for (i in entries.indices) {
+                val entry = entries[i]
+                val respelled = respell(entry.canonical)
+                if (respelled == entry.canonical || normalizeKey(respelled) != normalized) continue
+                entries[i] = CanonicalEntry(respelled, entry.frequencyRank)
+                touched = true
+                rewritten++
+            }
+            if (!touched) continue
+            entries.sortBy { it.frequencyRank } // stable: equal ranks keep file order
+            val seen = HashSet<String>(entries.size * 2)
+            val before = entries.size
+            entries.retainAll { seen.add(it.canonical) } // first = best rank wins
+            wordCount -= before - entries.size
+        }
+        return rewritten
+    }
+
+    /**
      * Get all words starting with a prefix.
      *
      * @param prefix The prefix to search for (will be normalized)
      * @return List of LookupResults for matching words
      */
     fun getWordsWithPrefix(prefix: String): List<LookupResult> {
-        val normalizedPrefix = AccentNormalizer.normalize(prefix)
+        val normalizedPrefix = normalizeKey(prefix)
         if (normalizedPrefix.isEmpty()) return emptyList()
 
         // Use prefix index for O(1) lookup when prefix is short
@@ -149,6 +207,35 @@ class NormalizedPrefixIndex {
                 bestFrequencyRank = entries.first().frequencyRank
             )
         }.sortedBy { it.bestFrequencyRank }  // Sort by frequency
+    }
+
+    /** Longest prefix length the index answers directly (the implicit trie's depth). */
+    val indexedPrefixLength: Int get() = PREFIX_MAX_LENGTH
+
+    /**
+     * The normalized words indexed under [prefix] (a normalized prefix of length
+     * 1..[indexedPrefixLength]), or null when no word starts with it. A read-only view of
+     * the live bucket — the typo-tolerant typing search (`FuzzyPrefixMatcher`) walks these
+     * buckets as an implicit trie instead of scanning the dictionary.
+     */
+    fun wordsWithIndexedPrefix(prefix: String): Set<String>? = prefixIndex[prefix]
+
+    @Volatile private var alphabetCache: CharArray? = null
+    @Volatile private var alphabetForPrefixCount: Int = -1
+
+    /**
+     * Every letter occurring in an indexed prefix — the branching alphabet for the
+     * implicit-trie walk (not just first letters: a letter that never starts a word, like
+     * German `ß` or Greek final `ς`, still has to be a branch at depths 2–3). Cached per prefix-map size (it only
+     * changes when words are added or removed, which also changes the map size in practice).
+     */
+    fun indexedAlphabet(): CharArray {
+        val cached = alphabetCache
+        if (cached != null && alphabetForPrefixCount == prefixIndex.size) return cached
+        val chars = tribixbite.cleverkeys.autocorrect.FuzzyPrefixMatcher.alphabetOfKeys(prefixIndex.keys)
+        alphabetCache = chars
+        alphabetForPrefixCount = prefixIndex.size
+        return chars
     }
 
     /**
@@ -207,7 +294,7 @@ class NormalizedPrefixIndex {
      * @param canonical The canonical form to remove
      */
     fun removeWord(canonical: String) {
-        val normalized = AccentNormalizer.normalize(canonical)
+        val normalized = normalizeKey(canonical)
         val entries = canonicalMap[normalized] ?: return
 
         // Remove the specific canonical entry.
@@ -263,6 +350,9 @@ class NormalizedPrefixIndex {
      */
     fun getAllNormalizedWords(): Set<String> = canonicalMap.keys.toSet()
 
+    /** The normalized words as a read-only live view (no copy); do not add words while iterating. */
+    fun normalizedWords(): Collection<String> = java.util.Collections.unmodifiableSet(canonicalMap.keys)
+
     /**
      * Get top N normalized words by frequency rank.
      * Used to limit beam trie insertions for large dictionaries.
@@ -305,7 +395,7 @@ class NormalizedPrefixIndex {
             }
 
             // Add to prefix index if new
-            if (!prefixIndex.values.any { it.contains(normalized) }) {
+            if (indexPrefixes && !prefixIndex.values.any { it.contains(normalized) }) {
                 val maxLen = minOf(PREFIX_MAX_LENGTH, normalized.length)
                 for (len in 1..maxLen) {
                     val prefix = normalized.substring(0, len)

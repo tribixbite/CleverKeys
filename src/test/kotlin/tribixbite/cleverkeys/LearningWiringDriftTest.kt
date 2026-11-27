@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import java.io.File
 
@@ -22,16 +23,19 @@ class LearningWiringDriftTest {
 
     @Test
     fun `H1 - session boundaries clear the learn window`() {
-        // onFinishInputView → PredictionCoordinator.flushLearnedData → clearContext
+        // A NEW field start clears the window (SuggestionHandler.onInputFieldStarted, since Pixel
+        // r22 R3: onFinishInputView's flush also ran for a hide and re-show of the same field);
+        // shutdown still clears it.
         val coordinator = readSource("PredictionCoordinator.kt")
         assertThat(coordinator).contains("wordPredictor?.clearContext()")
+        val fieldStart = readSource("SuggestionHandler.kt").substringAfter("fun onInputFieldStarted(").substringBefore("\n    }\n")
+        assertThat(fieldStart).contains("predictor?.clearContext()")
 
         val service = readSource("CleverKeysService.kt")
         assertThat(service).contains("_predictionCoordinator?.flushLearnedData()")
 
-        // Every per-language predictor's window is cleared too.
-        val dictManager = readSource("DictionaryManager.kt")
-        assertThat(dictManager).contains("predictor.clearContext()")
+        // (Until ARC-079 this also checked DictionaryManager's per-language predictors. There
+        // is only one predictor in the process now, and the line above is its window clear.)
 
         // Entering a password field drops the window immediately.
         val handler = readSource("SuggestionHandler.kt")
@@ -85,12 +89,92 @@ class LearningWiringDriftTest {
     }
 
     @Test
-    fun `M2 - DictionaryManager threads the global config into its predictors`() {
+    fun `M2 - the live predictor is constructed with the real Config`() {
+        // M2's original subject was DictionaryManager's two predictor construction sites,
+        // which threaded `Config.globalConfigOrNull()` in because a predictor without a config
+        // fails its learning/read gates CLOSED. ARC-079 deleted both sites along with the
+        // cache; the invariant now applies to the single predictor that remains, which gets
+        // the coordinator's own live Config directly (no global fallback needed).
+        val coordinator = readSource("PredictionCoordinator.kt")
+        val init = coordinator.substringAfter("private fun initializeWordPredictor()")
+            .substringBefore("fun setConfig(")
+        assertThat(init).contains("wordPredictor = WordPredictor().apply {")
+        assertThat(init).contains("setConfig(config)")
+        // A config swap must reach it too, or the gates go stale after a settings change.
+        assertThat(coordinator).contains("wordPredictor?.setConfig(config)")
+    }
+
+    // ------------------------------------------- ARC-021 (audit 2026-08-28)
+
+    // ARC-021's two tests pinned the predictor-EVICTION flush inside
+    // `DictionaryManager.setLanguage` and the three release paths that cache had
+    // (eviction / flushLearnedData / cleanup). ARC-079 deleted the cache, so all three
+    // release paths and the invariant they protected are gone with it — there is nothing
+    // left in DictionaryManager that can strand unsaved learning, because it holds no
+    // predictor. The surviving release path is the coordinator's, and its "persist before
+    // release" ordering is pinned by
+    // `the coordinator flushes its own predictor and delegates learning to no one` below
+    // plus the behavioural `PredictionCoordinatorLifecycleTest`.
+
+    // ------------------------------------------- ARC-079 (audit 2026-08-29)
+
+    @Test
+    fun `DictionaryManager owns no predictor - the coordinator's is the only one`() {
+        // ARC-079: `DictionaryManager` used to keep a per-language `WordPredictor` cache that
+        // RE-loaded the very dictionary `PredictionCoordinator` had already loaded — ~5-10 MB
+        // of duplicate residency per configured language, for a cache with zero prediction
+        // consumers (its only readers were isLoading/flushLearnedData/cleanup and a
+        // zero-caller preloadLanguages). It is deleted; this pins the residency guarantee,
+        // because nothing about the class NAME stops someone re-adding a predictor to it.
         val dictManager = readSource("DictionaryManager.kt")
-        // Both construction sites (setLanguage + preloadLanguages).
-        val threaded = Regex("""Config\.globalConfigOrNull\(\)\?\.let \{ setConfig\(it\) \}""")
-            .findAll(dictManager).count()
-        assertThat(threaded).isEqualTo(2)
+
+        // Word-boundary anchored: a bare `contains("WordPredictor(")` also matches the
+        // *method* name `getWordPredictor(` that this file's own KDoc cites, which would make
+        // the pin fire on prose. `\b` requires a non-word char before the type name, so it
+        // matches construction (`= WordPredictor()`) and not `getWordPredictor(`.
+        assertWithMessage(
+            "DictionaryManager must not CONSTRUCT a WordPredictor — the process holds exactly " +
+                "one, built by PredictionCoordinator.initializeWordPredictor."
+        ).that(dictManager).doesNotContainMatch("""\bWordPredictor\(""")
+
+        for (token in listOf("WordPredictor>", "WordPredictor?")) {
+            assertWithMessage(
+                "DictionaryManager must not hold a WordPredictor-typed field. Found: $token"
+            ).that(dictManager).doesNotContain(token)
+        }
+        // The cache's own API surface must be gone with it, not left as an empty shell.
+        // `fun `-anchored for the same prose-safety reason as the regex above: the class
+        // KDoc names these members to explain why they were deleted, so only a DECLARATION
+        // may fail the pin. Predictor-driving calls (loadDictionaryAsync,
+        // startObservingDictionaryChanges, persistLearnedData) need no separate check —
+        // with no construction site and no predictor-typed field there is no receiver to
+        // call them on.
+        assertThat(dictManager).doesNotContain("fun preloadLanguages(")
+        assertThat(dictManager).doesNotContain("fun isLoading(")
+        assertThat(dictManager).doesNotContain("fun flushLearnedData(")
+        assertThat(dictManager).doesNotContain("fun cleanup(")
+    }
+
+    @Test
+    fun `the coordinator flushes its own predictor and delegates learning to no one`() {
+        // The flip side of the pin above: with the manager's cache gone, every learned-data
+        // path has to terminate on the coordinator's predictor. A leftover
+        // `dictionaryManager?.flushLearnedData()` / `?.cleanup()` would not compile, but a
+        // future re-introduction would — and would silently re-open ARC-079.
+        val coordinator = readSource("PredictionCoordinator.kt")
+
+        assertThat(coordinator).doesNotContain("dictionaryManager?.flushLearnedData()")
+        assertThat(coordinator).doesNotContain("dictionaryManager?.cleanup()")
+
+        // Teardown ordering: persist BEFORE the reference is dropped, or the flush runs
+        // against an instance nothing can reach (same invariant the deleted eviction loop had).
+        val shutdown = coordinator.substringAfter("fun shutdown()").substringBefore("fun getDebugState()")
+        val flushIdx = shutdown.indexOf("flushLearnedData()")
+        val releaseIdx = shutdown.indexOf("wordPredictor = null")
+        assertThat(flushIdx).isGreaterThan(-1)
+        assertThat(releaseIdx).isGreaterThan(-1)
+        assertThat(flushIdx).isLessThan(releaseIdx)
+        assertThat(shutdown).contains("wordPredictor?.shutdown()")
     }
 
     // ---------------------------------------------------------------- M5
@@ -106,15 +190,58 @@ class LearningWiringDriftTest {
         // The flag rides into the learn funnel …
         assertThat(handler).contains("addWordToContext(word, fieldAllowsPersonalizedLearning)")
         // … gates adaptation recording …
-        assertThat(handler).contains(
-            "LearningGate.canLearnAdaptation(config.on_device_learning_enabled) &&\n" +
-                "            fieldAllowsPersonalizedLearning"
+        assertThat(handler).containsMatch(
+            """LearningGate\.canLearnAdaptation\(config\.on_device_learning_enabled\)\s*&&\s*fieldAllowsPersonalizedLearning"""
         )
-        // … and both next-word shouldShow call sites.
-        val shouldShowWired = Regex(
-            """fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning"""
-        ).findAll(handler).count()
-        assertThat(shouldShowWired).isEqualTo(2)
+        // … and the single next-word tier decision (2026-09-26: `nextWordTiers` is the only
+        // place SuggestionHandler builds a next-word gate, so wiring the flag there covers the
+        // post-tap chain, the swipe append and the cursor park at once). The flag closes the
+        // LEARNED tier only — NextWordPredictorTest / NextWordStaticTierTest pin the behaviour.
+        val tiersFn = handler.substringAfter("private fun nextWordTiers(")
+            .substringBefore("\n    /**")
+        assertThat(tiersFn).contains("fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning")
+        assertThat(Regex("""NextWordPredictor\.decideTiers\(""").findAll(handler).count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `M5 - the add-to-dictionary prompt's known-word check honours the incognito flag`() {
+        // WordPredictor.isInDictionary(word) also admits a word through LEARNED selection
+        // history; in an IME_FLAG_NO_PERSONALIZED_LEARNING field that read must not decide
+        // whether the "Add to dictionary?" prompt appears (2026-09-26 cleanup follow-up).
+        val handler = readSource("SuggestionHandler.kt")
+        val promptCheck = handler.substringAfter("AutocorrectContextGuard.shouldOfferAddToDictionary(")
+            .substringBefore("isDisabledWord =")
+        assertThat(promptCheck).contains(
+            "isInDictionary(w, fieldAllowsPersonalizedLearning)"
+        )
+    }
+
+    @Test
+    fun `learning prefs reach the next-word tier decision but no longer guard the static tier`() {
+        // Maintainer decision 2026-09-26: the master gate and the context-aware pref decide the
+        // LEARNED tier only. They must still be wired into the one tier decision (dropping
+        // either would open the learned stores) …
+        val handler = readSource("SuggestionHandler.kt")
+        val tiersFn = handler.substringAfter("private fun nextWordTiers(")
+            .substringBefore("\n    /**")
+        assertThat(tiersFn).contains("onDeviceLearningEnabled = config.on_device_learning_enabled")
+        assertThat(tiersFn).contains("contextAwareEnabled = config.context_aware_predictions_enabled")
+        assertThat(tiersFn).contains("featureEnabled = config.next_word_prediction_enabled")
+
+        // … and the tier decision itself routes the learned tier through LearningGate's
+        // single helper rather than re-deriving it.
+        val predictor = readSource("NextWordPredictor.kt")
+        val decide = predictor.substringAfter("fun decideTiers(").substringBefore("\n    }")
+        assertThat(decide).contains("LearningGate.canUseLearnedNextWord(")
+        assertThat(decide).doesNotContain("onDeviceLearningEnabled &&")
+
+        // The cursor-park editor read is guarded by the STATIC-tier prerequisites (feature,
+        // word prediction, password/prompt/Termux) — not by the learning prefs, which would
+        // make the shipped tier dead on park with learning off.
+        val parkRead = handler.substringAfter("private fun readEditorParkContext")
+            .substringBefore("getTextBeforeCursor")
+        assertThat(parkRead).contains("nextWordTiers(editorInfo, hasContext = true).showStatic")
+        assertThat(parkRead).doesNotContain("config.on_device_learning_enabled")
     }
 
     // ---------------------------------------------------------------- M6
@@ -150,17 +277,24 @@ class LearningWiringDriftTest {
         // Replacement tracking uses onSuggestionSelected's RETURN (post final
         // autocorrect + I-word handling) so REPLACE deletion counts match the
         // editor even when the correction changed the word's length.
-        assertThat(handler).containsMatch(
-            """setLastAutoInsertedWord\(\s*committedWord \?: topPrediction\.removePrefix\("raw:"\)"""
-        )
+        // Since 2026-10-25 the exact committed text rides along (a replacing tap deletes exactly it).
+        assertThat(handler).containsMatch("""setLastAutoInsertedWord\(\s*committedWord\s*,\s*lastSelectionCommitText\s*\)""")
+        assertThat(handler).doesNotContain("committedWord ?:")
+        val rejectionIdx = handler.indexOf("if (committedWord == null)")
+        assertThat(rejectionIdx).isGreaterThan(-1)
+        assertThat(handler.indexOf("setLastAutoInsertedWord(committedWord, lastSelectionCommitText)"))
+            .isGreaterThan(rejectionIdx)
+        assertThat(handler.indexOf("mlDataCollector.collectAndStoreSwipeData("))
+            .isGreaterThan(rejectionIdx)
         // And the learn funnel records the FINAL word: the final-autocorrect
         // rewrite (processedWord = correctedWord) happens BEFORE the single
-        // updateContext(processedWord) learn call in onSuggestionSelected.
+        // updateContext(processedWord) learn call in onSuggestionSelected (it also passes the
+        // editor since 2026-11-26, so the learn can check where the word landed).
         val rewriteIdx = handler.indexOf("processedWord = correctedWord")
-        val learnIdx = handler.indexOf("updateContext(processedWord)")
+        val learnIdx = handler.indexOf("updateContext(processedWord")
         assertThat(rewriteIdx).isGreaterThan(-1)
         assertThat(learnIdx).isGreaterThan(rewriteIdx)
-        assertThat(handler.indexOf("updateContext(processedWord)", learnIdx + 1)).isEqualTo(-1)
+        assertThat(handler.indexOf("updateContext(processedWord", learnIdx + 1)).isEqualTo(-1)
     }
 
     // -------------------------------------------- L5 (resolved 2026-08-06)
@@ -174,12 +308,82 @@ class LearningWiringDriftTest {
         val handler = readSource("SuggestionHandler.kt")
         // The park path tokenizes real editor text via the pure helper …
         assertThat(handler).contains("NextWordPredictor.contextFromEditorText")
-        // … and the editor read stays behind the cheap next-word prerequisites
-        // (feature pref, master gate, per-field incognito flag) so fields that
-        // can never surface candidates are never even read.
+        // … and the editor read stays behind the cheap next-word prerequisites (the
+        // static-tier guards, 2026-09-26) so fields that can never surface a candidate —
+        // feature off, password, Termux — are never even read.
         assertThat(handler).containsMatch(
-            """(?s)fun readEditorParkContext.{0,600}next_word_prediction_enabled.{0,200}on_device_learning_enabled.{0,200}fieldAllowsPersonalizedLearning"""
+            """(?s)fun readEditorParkContext\(ic: InputConnection\?, editorInfo: EditorInfo\?\).{0,1200}nextWordTiers\(editorInfo, hasContext = true\)\.showStatic.{0,300}getTextBeforeCursor"""
         )
+        assertThat(handler).contains("readEditorParkContext(ic, editorInfo)")
+    }
+
+    // ------------------------------------------- ARC-020 (2026-08-28)
+
+    @Test
+    fun `next-word stores are read only through the tier-gated candidatesFor path`() {
+        // Maintainer decision 2026-09-26: the shipped seed carries no LearningGate check (it is
+        // not learned data) and now runs with learning OFF; the learned reads — n-gram
+        // continuations, personalization boost, learned-vocabulary allow-list — run only when
+        // the tier gate says `useLearned`. Both properties live in ONE function,
+        // NextWordPredictor.candidatesFor; SuggestionHandler must not read any of these
+        // directly, or a call site could bypass the tier split.
+        val handler = readSource("SuggestionHandler.kt")
+        for (read in listOf(
+            "predictor.getStaticNextWordSeed(",
+            "predictor.getNextWordCandidates(",
+            "predictor.getPersonalizationBoostFor(",
+        )) {
+            assertWithMessage("SuggestionHandler reads $read directly")
+                .that(handler).doesNotContain(read)
+        }
+
+        for (fn in listOf("generateNextWordCandidates", "maybeShowNextWordPredictions")) {
+            val body = handler.substringAfter("private fun $fn")
+                .substringBefore("NextWordPredictor.candidatesFor(")
+            assertWithMessage("$fn must decide the tiers before generating")
+                .that(body).contains("nextWordTiers(")
+            assertWithMessage("$fn must stop when even the static tier is closed")
+                .that(body).contains("if (!tiers.showStatic) return")
+        }
+
+        val predictorSrc = readSource("NextWordPredictor.kt")
+        val gated = predictorSrc.substringAfter("fun candidatesFor(").substringBefore("\n    }")
+        assertThat(gated).contains("if (!gate.showStatic")
+        assertThat(gated).containsMatch(
+            """(?s)if \(useLearned\) \{\s*predictor\.getNextWordCandidates\("""
+        )
+        assertThat(gated).containsMatch(
+            """(?s)if \(useLearned\) \{\s*\{ w -> predictor\.getPersonalizationBoostFor\(w\) \}"""
+        )
+        assertThat(gated).contains("(useLearned && predictor.isInUserVocabulary(w))")
+
+        // WordPredictor's accessor exists and does NOT re-derive a gate.
+        val predictor = readSource("WordPredictor.kt")
+        assertThat(predictor).contains("fun getStaticNextWordSeed(")
+        val accessor = predictor.substringAfter("fun getStaticNextWordSeed(")
+            .substringBefore("\n    }")
+        assertThat(accessor).doesNotContain("LearningGate")
+        assertThat(accessor).contains("bigramModel?.getPredictions(")
+    }
+
+    @Test
+    fun `the shipped bigram assets are actually loaded (ARC-010)`() {
+        // These six assets shipped in 2025-11 and were read by nothing until
+        // ARC-010, because the only loader referencing them had zero callers.
+        // Pin both trigger points so they cannot go dead again.
+        val predictor = readSource("WordPredictor.kt")
+        val loads = Regex("""loadStaticContinuationsAsync\(""").findAll(predictor).count()
+        assertThat(loads).isEqualTo(2) // setContext + setLanguage
+
+        val model = readSource("BigramModel.kt")
+        assertThat(model).contains("""fun assetNameFor(language: String): String = "bigrams/${'$'}{language}_bigrams.json"""")
+        // The asset must NOT reach the scoring tables: its values are curated
+        // rank scores, and interpolating them in getContextualProbability would
+        // pin getContextMultiplier at its 10x clamp for every listed pair.
+        val loader = model.substringAfter("fun loadStaticContinuations(")
+            .substringBefore("fun loadStaticContinuationsAsync")
+        assertThat(loader).doesNotContain("languageUnigramProbs")
+        assertThat(loader).contains("seedIndexes[language] = index")
     }
 
     // ------------------------------- autocorrect-undo learning rollback (2026-08-06)
@@ -192,8 +396,11 @@ class LearningWiringDriftTest {
         // ContextModel.rollbackCommit, with the field's incognito flag riding
         // along so a gate-suppressed learn is never decremented.
         val handler = readSource("SuggestionHandler.kt")
+        // Every undo path funnels through the one helper (2026-09-26), which forwards the
+        // incognito flag and also pops the rejected word off the context tracker.
+        assertThat(handler).contains("rollbackRejectedWord(correctedWord)")
         assertThat(handler).contains(
-            "rollbackCommittedWord(correctedWord, fieldAllowsPersonalizedLearning)"
+            "rollbackCommittedWord(word, fieldAllowsPersonalizedLearning)"
         )
 
         val predictor = readSource("WordPredictor.kt")
@@ -210,8 +417,16 @@ class LearningWiringDriftTest {
         assertThat(bar).containsMatch(
             """(?s)fun clearSuggestions\(\) \{.{0,400}dismissProvenancePopup\(\).{0,600}isShowingTemporaryMessage"""
         )
+        // Both message entry points (plain and the 2026-09-26 undoable confirmation) render
+        // through the one private showMessage, which dismisses the sheet.
         assertThat(bar).containsMatch(
-            """(?s)fun showTemporaryMessage\(.{0,500}dismissProvenancePopup\(\)"""
+            """(?s)fun showTemporaryMessage\(.{0,200}showMessage\("""
+        )
+        assertThat(bar).containsMatch(
+            """(?s)fun showUndoableMessage\(.{0,200}showMessage\("""
+        )
+        assertThat(bar).containsMatch(
+            """(?s)private fun showMessage\(.{0,700}dismissProvenancePopup\(\)"""
         )
     }
 
@@ -222,4 +437,63 @@ class LearningWiringDriftTest {
         assertThat(file.exists()).isTrue()
         return file.readText()
     }
+
+    /**
+     * Saga r20 F5/F6 (2026-11-26): the service routes (a) every unowned selection update through
+     * the edit-time learn check BEFORE the cursor bookkeeping, and (b) a disabled-words
+     * preference change to the predictor's disabled sets at once.
+     */
+    @Test
+    fun `the service checks edits for learned words and reloads disabled words on change`() {
+        val service = readSource("CleverKeysService.kt")
+        val selection = service.substringAfter("override fun onUpdateSelection(").substringBefore("override fun onFinishInputView")
+        val check = selection.indexOf("_suggestionHandler.onUnownedSelectionUpdate(")
+        assertThat(check).isGreaterThan(-1)
+        assertThat(selection.indexOf("onCursorMoved(")).isGreaterThan(check)
+        // onStartInput tells the handler that another editor was bound (Fable review 2026-11-27).
+        val input = service.substringAfter("override fun onStartInput(").substringBefore("override fun ")
+        assertThat(input).contains("_suggestionHandler.onInputStarted(restarting)")
+        // Only onStartInputView tells a new field from a restart (Fable review 2026-11-26).
+        val start = service.substringAfter("override fun onStartInputView(").substringBefore("override fun ")
+        assertThat(start).contains("_suggestionHandler.onInputFieldStarted(info, restarting, currentInputConnection)")
+        val listener = service.substringAfter("_preferenceUIUpdateHandler?.handlePreferenceChange(key)").substringBefore("override fun ")
+        assertThat(listener).contains("languageFromDisabledWordsKey(key)")
+        assertThat(listener).contains("reloadDisabledWords()")
+    }
+
+
+    /**
+     * Coordinator item 7 (2026-11-26): the keyboard installs the language-availability check
+     * before its first Config (only a process in which Settings had started had it).
+     */
+    @Test
+    fun `the keyboard installs the language availability check before its first Config`() {
+        val service = readSource("CleverKeysService.kt")
+        val onCreate = service.substringAfter("override fun onCreate()").substringBefore("\n    override fun ")
+        val ensure = onCreate.indexOf("Config.ensureLanguageAvailability(this)")
+        assertThat(ensure).isGreaterThan(-1)
+        assertThat(onCreate.indexOf("initGlobalConfig(")).isGreaterThan(ensure)
+    }
+
+    /** Item 8: a pack import or removal reaches the running keyboard at once. */
+    @Test
+    fun `a language pack operation makes the keyboard re-resolve its languages`() {
+        val service = readSource("CleverKeysService.kt")
+        val onCreate = service.substringAfter("override fun onCreate()").substringBefore("\n    override fun ")
+        assertThat(onCreate).contains("IntentFilter(ACTION_LANGUAGE_PACKS_CHANGED)")
+        val received = service.substringAfter("private fun onLanguagePacksChanged()").substringBefore("\n    }\n")
+        assertThat(received).contains("_configManager.refresh(resources)")
+        assertThat(received).contains("reloadWordPredictorSecondaryDictionary(")
+        // Audit B5: the primary's own pack changing reloads the primary too.
+        assertThat(received).contains("reloadWordPredictorDictionary(primary)")
+        assertThat(service.substringAfter("override fun onDestroy()").substringBefore("\n    override fun "))
+            .contains("_languagePacksReceiver")
+
+        val handlers = readSource("ui/settings/io/SettingsLanguagePackHandlers.kt")
+        val import = handlers.substringAfter("fun SettingsActivity.performLanguagePackImport(").substringBefore("\n}\n")
+        assertThat(import).contains("CleverKeysService.notifyLanguagePacksChanged(appContext)")
+        val delete = handlers.substringAfter("fun SettingsActivity.deleteLanguagePack(").substringBefore("\n}\n")
+        assertThat(delete).contains("CleverKeysService.notifyLanguagePacksChanged(appContext)")
+    }
+
 }

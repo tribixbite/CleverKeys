@@ -17,6 +17,8 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import tribixbite.cleverkeys.backup.ShortSwipeImporter
+import tribixbite.cleverkeys.backup.crypto.BackupCrypto
+import tribixbite.cleverkeys.backup.crypto.EncryptedBackupFormat
 import tribixbite.cleverkeys.customization.ShortSwipeCustomizationManager
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -54,9 +56,13 @@ class BackupRestoreArchiveLimitsTest {
     private lateinit var clipboardDb: ClipboardDatabase
     private lateinit var shortSwipeImporter: ShortSwipeImporter
     private lateinit var shortSwipeManager: ShortSwipeCustomizationManager
+    private val testRoot = File("build/test-work/backup-archive-limits")
 
     @Before
     fun setUp() {
+        testRoot.deleteRecursively()
+        File(testRoot, "files").mkdirs()
+        File(testRoot, "cache").mkdirs()
         mockkStatic(Log::class)
         every { Log.d(any(), any<String>()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
@@ -80,7 +86,8 @@ class BackupRestoreArchiveLimitsTest {
         every { context.packageManager } returns packageManager
         every { context.resources } returns resources
         every { context.contentResolver } returns contentResolver
-        every { context.filesDir } returns File(System.getProperty("java.io.tmpdir"), "ck-test-files-limits")
+        every { context.filesDir } returns File(testRoot, "files")
+        every { context.cacheDir } returns File(testRoot, "cache")
 
         val pkgInfo = mockk<PackageInfo>(relaxed = true).also {
             it.versionName = "1.4.0-test"
@@ -109,17 +116,20 @@ class BackupRestoreArchiveLimitsTest {
         mockkObject(ClipboardDatabase.Companion)
         every { ClipboardDatabase.getInstance(any()) } returns clipboardDb
         every { clipboardDb.getAllReferencedMediaPaths() } returns emptySet()
-        every { clipboardDb.importFromJSON(any()) } returns intArrayOf(0, 0, 0, 0)
+        every { clipboardDb.importFromJSON(any()) } returns intArrayOf(0, 0, 0, 0, 0)
 
         mockkObject(ShortSwipeCustomizationManager.Companion)
         every { ShortSwipeCustomizationManager.getInstance(any()) } returns shortSwipeManager
         coEvery { shortSwipeManager.loadMappings() } returns Unit
         every { shortSwipeManager.exportToJson() } returns "{}"
 
-        // No real media operations — getMediaFile writes under the (fake) tmp filesDir.
+        // Exercise the production canonical-path guard even though the expensive media helpers
+        // remain constructor-mocked. This keeps importer tests from replacing getMediaFile with
+        // the unchecked pass-through that originally left ARC-091 unpinned.
+        val realMediaManager = ClipboardMediaManager(context)
         mockkConstructor(ClipboardMediaManager::class)
         every { anyConstructed<ClipboardMediaManager>().getMediaFile(any()) } answers {
-            File(System.getProperty("java.io.tmpdir"), "ck-test-files-limits/${firstArg<String>()}")
+            realMediaManager.getMediaFile(firstArg())
         }
         every { anyConstructed<ClipboardMediaManager>().generateThumbnail(any(), any()) } returns null
         every { anyConstructed<ClipboardMediaManager>().cleanupOrphans(any()) } returns Unit
@@ -128,12 +138,15 @@ class BackupRestoreArchiveLimitsTest {
     @After
     fun tearDown() {
         unmockkAll()
+        testRoot.deleteRecursively()
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    private fun newManager(): BackupRestoreManager =
-        BackupRestoreManager(context, shortSwipeImporter)
+    private fun newManager(
+        limits: BackupRestoreManager.ImportLimits = BackupRestoreManager.ImportLimits(),
+    ): BackupRestoreManager =
+        BackupRestoreManager(context, shortSwipeImporter, importLimits = limits)
 
     private fun fakeUriForInput(bytes: ByteArray): Uri {
         val uri = mockk<Uri>(relaxed = true)
@@ -144,18 +157,69 @@ class BackupRestoreArchiveLimitsTest {
         return uri
     }
 
-    /** Build a ZIP from in-memory entries (materialized payloads). */
-    private fun buildZip(entries: List<Pair<String, ByteArray>>): ByteArray {
+    /**
+     * Build a ZIP from in-memory entries (materialized payloads). A `null` payload writes a
+     * DIRECTORY member — `ZipEntry` treats any name ending in `/` as a directory.
+     */
+    private fun buildZip(entries: List<Pair<String, ByteArray?>>): ByteArray {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zip ->
             for ((name, payload) in entries) {
                 zip.putNextEntry(ZipEntry(name))
-                zip.write(payload)
+                if (payload != null) zip.write(payload)
                 zip.closeEntry()
             }
         }
         return baos.toByteArray()
     }
+
+    /** A ZIP directory member, e.g. `dirEntry("clipboard_media/sub/")`. */
+    private fun dirEntry(name: String): Pair<String, ByteArray?> = name to null
+
+    /**
+     * Bytes of [zipBytes] up to the start of the central directory — i.e. the local-header
+     * region, which is everything [java.util.zip.ZipInputStream] ever reads.
+     *
+     * The offset is taken from the End Of Central Directory record (the last 22 bytes; the
+     * archives built here never carry a comment) rather than by scanning for the `PK\x01\x02`
+     * signature, which could appear inside compressed data.
+     */
+    private fun localEntryRegion(zipBytes: ByteArray): ByteArray {
+        val eocd = zipBytes.size - 22
+        require(eocd >= 0 && readLe32(zipBytes, eocd) == 0x06054b50L) {
+            "expected a comment-less EOCD at the end of the test archive"
+        }
+        return zipBytes.copyOf(readLe32(zipBytes, eocd + 16).toInt())
+    }
+
+    private fun readLe32(bytes: ByteArray, offset: Int): Long =
+        (bytes[offset].toLong() and 0xFF) or
+            ((bytes[offset + 1].toLong() and 0xFF) shl 8) or
+            ((bytes[offset + 2].toLong() and 0xFF) shl 16) or
+            ((bytes[offset + 3].toLong() and 0xFF) shl 24)
+
+    /**
+     * Assemble an archive that repeats a member name. `ZipOutputStream` refuses to write two
+     * members with the same name, so the local-entry regions of two archives are concatenated;
+     * `ZipInputStream` walks local headers sequentially and stops at EOF, so the importer sees
+     * exactly the duplicated members.
+     */
+    private fun buildZipWithDuplicates(
+        first: List<Pair<String, ByteArray?>>,
+        second: List<Pair<String, ByteArray?>>,
+    ): ByteArray = localEntryRegion(buildZip(first)) + localEntryRegion(buildZip(second))
+
+    private fun fullBackupManifestBytes(): ByteArray =
+        JsonObject().apply {
+            addProperty("format", "cleverkeys_full_backup")
+            addProperty("format_version", BackupRestoreManager.FULL_BACKUP_FORMAT_VERSION)
+            addProperty("app_version", "1.4.0-test")
+        }.toString().toByteArray(Charsets.UTF_8)
+
+    private fun emptyClipboardJsonBytes(): ByteArray =
+        JSONObject().apply {
+            put("total_active", 0); put("total_pinned", 0); put("total_todo", 0)
+        }.toString().toByteArray(Charsets.UTF_8)
 
     /**
      * Build a valid full-backup manifest ZIP whose named [bombEntry] decompresses to
@@ -227,7 +291,7 @@ class BackupRestoreArchiveLimitsTest {
             addProperty("app_version", "1.4.0-test")
         }
         entries.add(BackupRestoreManager.ENTRY_MANIFEST to manifest.toString().toByteArray(Charsets.UTF_8))
-        // Unknown entries are cheap (logged + skipped) — enough to cross the cap.
+        // Unknown entries are bounded/drained — enough tiny entries to cross the count cap.
         for (i in 0 until BackupRestoreManager.MAX_IMPORT_ENTRIES) {
             entries.add("misc/$i.bin" to ByteArray(1) { i.toByte() })
         }
@@ -306,9 +370,383 @@ class BackupRestoreArchiveLimitsTest {
     }
 
     @Test
+    fun importFullBackup_oversizedMediaNeverTouchesLiveMedia() {
+        val path = "clipboard_media/oversized.bin"
+        val zipBytes = buildManifestZipWithBomb(path, 256 * 1024L)
+        val limits = BackupRestoreManager.ImportLimits(
+            mediaEntryBytes = 128 * 1024L,
+            importTotalBytes = 1024 * 1024L,
+        )
+
+        val result = newManager(limits).importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertFalse(result.success)
+        assertTrue(result.errorMessage.orEmpty().contains("byte limit"))
+        assertFalse(File(testRoot, "files/$path").exists())
+        verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+    }
+
+    @Test
+    fun importFullBackup_aggregateLimitRollsBackAllStagedMedia() {
+        val manifest = JsonObject().apply {
+            addProperty("format", "cleverkeys_full_backup")
+            addProperty("format_version", BackupRestoreManager.FULL_BACKUP_FORMAT_VERSION)
+        }
+        val zipBytes = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to manifest.toString().toByteArray(),
+            "clipboard_media/one.bin" to ByteArray(80 * 1024),
+            "clipboard_media/two.bin" to ByteArray(80 * 1024),
+        ))
+        val limits = BackupRestoreManager.ImportLimits(
+            mediaEntryBytes = 128 * 1024L,
+            importTotalBytes = 140 * 1024L,
+        )
+
+        val result = newManager(limits).importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertFalse(result.success)
+        assertTrue(result.errorMessage.orEmpty().contains("aggregate limit"))
+        assertFalse(File(testRoot, "files/clipboard_media/one.bin").exists())
+        assertFalse(File(testRoot, "files/clipboard_media/two.bin").exists())
+    }
+
+    @Test
+    fun importFullBackup_unknownEntriesCannotBypassAggregateLimit() {
+        val manifest = JsonObject().apply {
+            addProperty("format", "cleverkeys_full_backup")
+            addProperty("format_version", BackupRestoreManager.FULL_BACKUP_FORMAT_VERSION)
+        }
+        val zipBytes = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to manifest.toString().toByteArray(),
+            "metadata/vendor-one.bin" to ByteArray(80 * 1024),
+            "metadata/vendor-two.bin" to ByteArray(80 * 1024),
+        ))
+        val limits = BackupRestoreManager.ImportLimits(
+            mediaEntryBytes = 128 * 1024L,
+            importTotalBytes = 140 * 1024L,
+        )
+
+        val result = newManager(limits).importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertFalse(result.success)
+        assertTrue(result.errorMessage.orEmpty().contains("aggregate limit"))
+        verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+    }
+
+    @Test
+    fun importFullBackup_missingManifestPreservesExistingMedia() {
+        val path = "clipboard_media/existing.bin"
+        val live = File(testRoot, "files/$path").apply {
+            parentFile!!.mkdirs()
+            writeText("original")
+        }
+        val zipBytes = buildZip(listOf(path to "replacement".toByteArray()))
+
+        val result = newManager().importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertFalse(result.success)
+        assertTrue(result.errorMessage.orEmpty().contains("missing manifest"))
+        // Review 2026-11-14 (low): reported as an unknown error; it is a damaged / wrong file.
+        assertEquals(IoFailureReason.INVALID_FORMAT, result.errorReason)
+        assertEquals("original", live.readText())
+    }
+
+    @Test
+    fun importClipboardHistoryZip_partialMediaCommitRestoresExistingFile() {
+        val firstPath = "clipboard_media/first.bin"
+        val secondPath = "clipboard_media/blocker/second.bin"
+        val firstLive = File(testRoot, "files/$firstPath").apply {
+            parentFile!!.mkdirs()
+            writeText("original")
+        }
+        // A regular file where the second target needs a directory forces commit failure after
+        // the first replacement, exercising the rollback journal.
+        File(testRoot, "files/clipboard_media/blocker").writeText("not-a-directory")
+        val clipboardJson = JSONObject().apply {
+            put("total_active", 0); put("total_pinned", 0); put("total_todo", 0)
+        }
+        val zipBytes = buildZip(listOf(
+            "clipboard_data.json" to clipboardJson.toString().toByteArray(),
+            firstPath to "replacement".toByteArray(),
+            secondPath to "second".toByteArray(),
+        ))
+
+        try {
+            newManager().importClipboardHistoryZip(fakeUriForInput(zipBytes))
+            fail("Expected the invalid second target to fail media commit")
+        } catch (_: Exception) {
+            assertEquals("original", firstLive.readText())
+            verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+        }
+    }
+
+    // ── Review 2026-11-14: a member must name a FILE below clipboard_media ────
+
+    @Test
+    fun importClipboardHistoryZip_dotMemberNamingTheMediaRootIsRefused_andTheRootSurvives() {
+        // `clipboard_media/.` is not a ZIP directory entry (no trailing slash), so it reached
+        // staging, resolved to the media directory itself and was committed over it: an empty
+        // root became a FILE, and every later media save failed.
+        val root = File(testRoot, "files/clipboard_media").apply { mkdirs() }
+        val zipBytes = buildZip(listOf(
+            "clipboard_data.json" to emptyClipboardJsonBytes(),
+            "clipboard_media/." to "not a directory".toByteArray(),
+        ))
+
+        try {
+            newManager().importClipboardHistoryZip(fakeUriForInput(zipBytes))
+            fail("an archive member that names the media root must be refused")
+        } catch (_: Exception) {
+            // expected
+        }
+        assertTrue("the media root must still be a directory", root.isDirectory)
+        verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+    }
+
+    @Test
+    fun importFullBackup_fileMemberNamingALivePartitionDirectoryIsRefused() {
+        val partition = File(testRoot, "files/clipboard_media/3f").apply { mkdirs() }
+        val zipBytes = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to fullBackupManifestBytes(),
+            "clipboard_media/3f" to "not a directory".toByteArray(),
+        ))
+
+        val result = runCatching { newManager().importFullBackup(fakeUriForInput(zipBytes), prefs) }
+
+        assertTrue(
+            "the import must fail: ${result.getOrNull()?.errorMessage}",
+            result.isFailure || result.getOrNull()?.success == false,
+        )
+        assertTrue("the live partition directory must survive", partition.isDirectory)
+    }
+
+    // ── ARC-091: traversal is rejected through the real importer ──────────────
+
+    @Test
+    fun importClipboardHistoryZip_parentTraversalFailsBeforeAnyWrite() {
+        val zipBytes = buildZip(listOf(
+            "clipboard_data.json" to emptyClipboardJsonBytes(),
+            "clipboard_media/../evil.txt" to "hostile".toByteArray(),
+        ))
+
+        try {
+            newManager().importClipboardHistoryZip(fakeUriForInput(zipBytes))
+            fail("Expected clipboard ZIP traversal to be rejected")
+        } catch (e: Exception) {
+            assertTrue(
+                "failure should retain the canonical-path reason",
+                e.message.orEmpty().contains("escapes clipboard_media") ||
+                    e.cause?.message.orEmpty().contains("escapes clipboard_media")
+            )
+        }
+
+        assertFalse(
+            "validation must run before a traversal member can touch live files",
+            File(testRoot, "files/evil.txt").exists()
+        )
+        verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+    }
+
+    // ── CK-150-021: ZIP directory members are not media files ─────────────────
+
+    @Test
+    fun importClipboardHistoryZip_mediaDirectoryEntryIsSkipped_andLiveDirectorySurvives() {
+        // The exact CK-150-021 shape: the archive carries an explicit directory member for a
+        // path that already exists as a live DIRECTORY. Staging it produced an empty file whose
+        // commit tried to copy over that directory — FileAlreadyExistsException for a non-empty
+        // one (import fails), or silent replacement of an empty one.
+        val keep = File(testRoot, "files/clipboard_media/sub/keep.bin").apply {
+            parentFile!!.mkdirs()
+            writeText("keep")
+        }
+        val zipBytes = buildZip(listOf(
+            "clipboard_data.json" to emptyClipboardJsonBytes(),
+            dirEntry("clipboard_media/sub/"),
+            "clipboard_media/sub/new.bin" to "new".toByteArray(),
+        ))
+        // A clipping uses the new file: since 2026-11-24 only such files count as restored.
+        every { clipboardDb.getAllReferencedMediaPaths() } returns setOf("clipboard_media/sub/new.bin")
+
+        val result = newManager().importClipboardHistoryZip(fakeUriForInput(zipBytes))
+
+        assertEquals("only the real media file is staged", 1, result.mediaFilesRestored)
+        assertTrue(
+            "live media directory must survive the import",
+            File(testRoot, "files/clipboard_media/sub").isDirectory
+        )
+        assertEquals("pre-existing sibling untouched", "keep", keep.readText())
+        assertEquals("new", File(testRoot, "files/clipboard_media/sub/new.bin").readText())
+    }
+
+    @Test
+    fun importFullBackup_mediaDirectoryEntryIsSkipped() {
+        val zipBytes = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to fullBackupManifestBytes(),
+            dirEntry("clipboard_media/nested/"),
+            "clipboard_media/nested/one.bin" to "payload".toByteArray(),
+        ))
+        // A clipping uses the file: since 2026-11-24 only such files count as restored.
+        every { clipboardDb.getAllReferencedMediaPaths() } returns setOf("clipboard_media/nested/one.bin")
+
+        val result = newManager().importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertTrue("import should succeed: err=${result.errorMessage}", result.success)
+        assertEquals("directory member must not count as media", 1, result.mediaFilesRestored)
+        assertTrue(File(testRoot, "files/clipboard_media/nested").isDirectory)
+        assertEquals("payload", File(testRoot, "files/clipboard_media/nested/one.bin").readText())
+    }
+
+    // ── CK-150-021/034: the duplicate-name guard covers every member type ─────
+
+    @Test
+    fun importFullBackup_duplicateFileEntryIsRejected() {
+        val zipBytes = buildZipWithDuplicates(
+            listOf(
+                BackupRestoreManager.ENTRY_MANIFEST to fullBackupManifestBytes(),
+                "clipboard_media/dupe.bin" to "first".toByteArray(),
+            ),
+            listOf("clipboard_media/dupe.bin" to "second".toByteArray()),
+        )
+
+        val result = newManager().importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertFalse("duplicate member must fail the import", result.success)
+        assertTrue(
+            "error should name the duplicate: ${result.errorMessage}",
+            result.errorMessage.orEmpty().contains("duplicate entry")
+        )
+        assertFalse(File(testRoot, "files/clipboard_media/dupe.bin").exists())
+    }
+
+    @Test
+    fun importFullBackup_duplicateDirectoryEntryIsRejected() {
+        // Directory members used to be exempt from the `seenEntries` guard, so an archive could
+        // repeat one without bound.
+        val zipBytes = buildZipWithDuplicates(
+            listOf(
+                BackupRestoreManager.ENTRY_MANIFEST to fullBackupManifestBytes(),
+                dirEntry("clipboard_media/sub/"),
+            ),
+            listOf(dirEntry("clipboard_media/sub/")),
+        )
+
+        val result = newManager().importFullBackup(fakeUriForInput(zipBytes), prefs)
+
+        assertFalse("duplicate directory member must fail the import", result.success)
+        assertTrue(
+            "error should name the duplicate: ${result.errorMessage}",
+            result.errorMessage.orEmpty().contains("duplicate entry")
+        )
+        verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+    }
+
+    // ── CK-150-034: the encrypted-container ceiling, through the manager ──────
+
+    @Test
+    fun importFullBackup_encryptedContainerOverCeiling_failsWithoutParsing() {
+        // `archiveContainerBytes` bounds BOTH the container and the authenticated plaintext, but
+        // only the container ceiling is reachable through an importer: the container is always
+        // header+tag LARGER than its plaintext, so it trips first for any shared limit.
+        val plaintextZip = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to fullBackupManifestBytes(),
+            BackupRestoreManager.ENTRY_CLIPBOARD_JSON to emptyClipboardJsonBytes(),
+        ))
+        val container = BackupCrypto.encrypt(
+            plaintextZip,
+            "container-limit-pw".toCharArray(),
+            EncryptedBackupFormat.FULL_BACKUP_ZIP,
+            nowMillis = 1_700_000_000_000L,
+            iterations = 2000, // iteration count is irrelevant to the ceiling; keep the KDF cheap
+        )
+        val ceiling = EncryptedBackupFormat.HEADER_LEN.toLong() + 16L
+        assertTrue("test container must exceed the ceiling", container.size > ceiling)
+
+        val mgr = newManager(BackupRestoreManager.ImportLimits(archiveContainerBytes = ceiling))
+        mgr.setImportPassphraseOverride("container-limit-pw".toCharArray())
+
+        val result = mgr.importFullBackup(fakeUriForInput(container), prefs)
+
+        assertFalse("oversized encrypted container must fail import", result.success)
+        assertTrue(
+            "error should reference the container ceiling: ${result.errorMessage}",
+            result.errorMessage.orEmpty().contains("$ceiling byte limit")
+        )
+        verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+        val leftovers = File(testRoot, "cache").listFiles().orEmpty()
+            .filter { it.name.startsWith("ck_decrypt_") || it.name.startsWith("ck_import_") }
+        assertTrue("no decrypt/staging residue: $leftovers", leftovers.isEmpty())
+    }
+
+    @Test
+    fun importFullBackup_encryptedContainerWithinCeiling_stillImports() {
+        // Control for the ceiling test: the same encrypted archive imports cleanly when the
+        // limit admits it, so the failure above is the ceiling and not the encrypted path.
+        val plaintextZip = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to fullBackupManifestBytes(),
+            BackupRestoreManager.ENTRY_CLIPBOARD_JSON to emptyClipboardJsonBytes(),
+        ))
+        val container = BackupCrypto.encrypt(
+            plaintextZip,
+            "container-limit-pw".toCharArray(),
+            EncryptedBackupFormat.FULL_BACKUP_ZIP,
+            nowMillis = 1_700_000_000_000L,
+            iterations = 2000,
+        )
+
+        val mgr = newManager(
+            BackupRestoreManager.ImportLimits(archiveContainerBytes = container.size.toLong())
+        )
+        mgr.setImportPassphraseOverride("container-limit-pw".toCharArray())
+
+        val result = mgr.importFullBackup(fakeUriForInput(container), prefs)
+
+        assertTrue("encrypted import should succeed: err=${result.errorMessage}", result.success)
+        assertEquals("1.4.0-test", result.sourceAppVersion)
+    }
+
+    @Test
     fun archiveLimitConstants_areStable() {
         // Deliberate ack: bumping these changes the DoS ceiling for every importer.
         assertEquals(32 * 1024 * 1024, BackupRestoreManager.MAX_JSON_ENTRY_BYTES)
+        assertEquals(64L * 1024 * 1024, BackupRestoreManager.MAX_MEDIA_ENTRY_BYTES)
+        assertEquals(512L * 1024 * 1024, BackupRestoreManager.MAX_IMPORT_TOTAL_BYTES)
+        assertEquals(512L * 1024 * 1024, BackupRestoreManager.MAX_ARCHIVE_CONTAINER_BYTES)
         assertEquals(10_000, BackupRestoreManager.MAX_IMPORT_ENTRIES)
+        // ARC-034: the ZIP cap above bounds how many MEMBERS an archive may hold; this one
+        // bounds how many entries each JSON ARRAY *inside* clipboard_history.json may hold —
+        // previously unbounded, so a single-member archive could still flood the DB.
+        assertEquals(10_000, ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY)
+    }
+
+    // ── ARC-034: per-array truncation is reported, not silently absorbed ────────
+
+    /**
+     * The truncation count must reach [BackupRestoreManager.ClipboardImportResult] as its OWN
+     * field. Folding it into `skippedCount` would be worse than dropping it: that field means
+     * "duplicate" at every read site, so a flooded import would look like a deduplicated one.
+     */
+    @Test
+    fun clipboardImport_surfacesTheCapTruncationCountSeparatelyFromDuplicates() {
+        // [activeAdded, pinnedAdded, todoAdded, duplicatesSkipped, truncatedByCap]
+        every { clipboardDb.importFromJSON(any()) } returns intArrayOf(4, 1, 0, 2, 7)
+
+        val json = """{"export_version":5,"export_date":"2026-08-28 00:00:00","active_entries":[]}"""
+        val result = newManager().importClipboardHistory(fakeUriForInput(json.toByteArray(Charsets.UTF_8)))
+
+        assertEquals("active + pinned + todo", 5, result.importedCount)
+        assertEquals("duplicates only", 2, result.skippedCount)
+        assertEquals("cap-dropped entries, kept distinct from duplicates", 7, result.truncatedCount)
+    }
+
+    @Test
+    fun clipboardImport_uncappedPayloadReportsZeroTruncation() {
+        // The guard must not false-positive: an ordinary import reports 0.
+        every { clipboardDb.importFromJSON(any()) } returns intArrayOf(3, 0, 0, 0, 0)
+
+        val json = """{"export_version":5,"export_date":"2026-08-28 00:00:00","active_entries":[]}"""
+        val result = newManager().importClipboardHistory(fakeUriForInput(json.toByteArray(Charsets.UTF_8)))
+
+        assertEquals(3, result.importedCount)
+        assertEquals(0, result.truncatedCount)
     }
 }

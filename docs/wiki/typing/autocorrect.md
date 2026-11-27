@@ -15,10 +15,10 @@ CleverKeys autocorrect knows that **adjacent keys are more likely typos than dis
 | What | Description |
 |------|-------------|
 | **Purpose** | Fix tap-typing mistakes using keyboard physics + dictionary frequency |
-| **Access** | Automatic while typing; toggle in Settings → Word Prediction |
+| **Access** | Automatic while typing; toggle in Settings → Auto-Correction |
 | **Undo** | Tap the original word in the prediction bar |
-| **Layouts** | Adapts automatically to AZERTY / QWERTZ / Dvorak / custom layouts |
-| **Languages** | Latin accents (é, ñ, ü, etc.) covered out of the box |
+| **Layouts** | Latin letters use a built-in QWERTY map; non-Latin boards (Hebrew, Cyrillic, Greek …) use their own key grid |
+| **Languages** | Latin accents (é, ñ, ü, etc.) covered out of the box; non-Latin letters get adjacency from your layout |
 
 ## How Autocorrect Works
 
@@ -27,7 +27,7 @@ When you finish a word (by pressing space or punctuation):
 1. **Non-prose context check** — if the token at the cursor looks like a URL, email address, or file path (it contains `. / : @ # ? & = %` or digits), autocorrect skips it entirely. Domains and pasted-then-edited links never get "corrected".
 2. **Exact alias check** — if the typed word is a known contraction base (`dont`, `im`, `cant`), it expands directly (`don't`, `I'm`, `can't`).
 3. **Dictionary hit** — if the word is in the dictionary as-is, no correction.
-4. **Elongation collapse** — a doubled letter that collapses to a real word is fixed directly: `gamees` → `games`, `embeer` → `ember`.
+4. **Elongation collapse** — a doubled letter that collapses to a real word is fixed directly: `gamees` → `games`, `embeer` → `ember`. The reverse, a **dropped double letter**, is fixed when doubling one letter gives a dictionary word that is not much rarer than the dictionary scan's own pick: `helo` → `hello`, while `bery`, `grom` and `sed` still become `very`, `from` and `see` (the margin was tuned and gated on the shipped dictionary, `docs/eval/2026-10-11-dropped-double-margin.md`).
 5. **Inflection guard** — regular inflections of dictionary words (`-s`, `-ed`, `-ing`, `-er`, `-est`, `-ly`, ...) are treated as valid even if the inflected form isn't stored, so real words don't get "corrected".
 6. **Possessive guard** — possessives of known words (`ember's`, `dogs'`) are valid and left alone. A possessive of a *typo* gets its base corrected while keeping the apostrophe: `embeer's` → `ember's`.
 7. **Length / prefix gates** — words shorter than the minimum length, or that violate the prefix rule, are skipped.
@@ -57,7 +57,9 @@ So `tge → the` (one `g↔h` substitution, score ~0.96) ranks far above `tge �
 
 ### Layout-Aware Adjacency
 
-Adjacency is computed from **your actual keyboard layout**, not a hardcoded QWERTY map. When you switch to AZERTY (where `a` and `q` swap from QWERTY positions), or use Dvorak, or load a custom layout, the proximity model updates automatically. French AZERTY users get the right adjacency for their `q↔a` typos; QWERTZ users get `y↔z` treated as adjacent.
+**Latin letters** (`a`–`z` and the accented forms below) are scored on a built-in US-QWERTY map, whatever Latin layout is active. Using the live AZERTY / QWERTZ / Dvorak / custom geometry for them is planned but not enabled yet: it has to be measured on the autocorrect replay first.
+
+**Letters the QWERTY map does not cover** — Hebrew, Cyrillic, Greek, Arabic and other non-Latin boards — are positioned from **the active layout's own key grid**, on the same key-pitch scale. A neighbour-key typo on a Hebrew board (`החא` for `הוא`, `ח` next to `ו`) earns the same credit as `tge` for `the` on QWERTY. Before 2026-10-08 these letters had no positions at all, so every substitution looked maximally distant and Hebrew neighbour typos were left alone or "corrected" to an anagram or a shorter word (`החא` → `האח`).
 
 ### Accented Letters
 
@@ -99,7 +101,9 @@ If autocorrect changes a word you didn't want changed:
 1. Look at the prediction bar immediately after correction.
 2. Your original word appears as a suggestion.
 3. Tap it to restore the original spelling.
-4. The word is automatically added to your dictionary so it won't be corrected again.
+4. The word is automatically added to your dictionary so it won't be corrected again. The
+   bar confirms with "Added “word” to dictionary" — tap that message twice to undo the add
+   (see below).
 
 ### Method 2: Backspace and Retype
 1. Press backspace to delete the corrected word.
@@ -113,6 +117,10 @@ When you type an unknown word and autocorrect doesn't fire:
 1. Type the word and press space.
 2. A prompt appears in the suggestion bar: "Add 'word' to dictionary?"
 3. Tap to add. The word will be suggested in future and protected from autocorrect.
+4. The bar confirms "Added “word” to dictionary". Changed your mind? **Tap that message
+   twice**: the first tap shows "Tap again to undo", the second removes the word from your
+   dictionary again ("Removed “word” from dictionary"). What you typed stays as it is. The
+   confirmation disappears after about 3 seconds, or as soon as you keep typing.
 
 > [!TIP]
 > Added words appear in your predictions when you start typing them.
@@ -130,7 +138,7 @@ Open Settings (gear icon on keyboard), then **Activities → Dictionary Manager*
 
 ## Autocorrect Settings
 
-All in Settings → **Word Prediction**. Most users only ever touch the top three.
+All in the Settings → **Auto-Correction** section. Most users only ever touch the top three.
 
 ### Primary Knobs
 
@@ -138,7 +146,7 @@ All in Settings → **Word Prediction**. Most users only ever touch the top thre
 |---------|---------|--------------|
 | **Autocorrect** (`autocorrect_enabled`) | on | Master toggle |
 | **Min word length** (`autocorrect_min_word_length`) | 2 | Skip autocorrect on very short words |
-| **Required prefix length** (`autocorrect_prefix_length`) | 0 | Candidate must share this many starting chars with your typed word. `0` = no prefix required (lets first-character typos like `wuestion → question` correct). `2` is the legacy stricter mode. |
+| **Starting Letter Accuracy** (`autocorrect_prefix_length`) | 0 | Letters at the start of a word that autocorrect keeps (0–4). `0` also fixes a wrong first letter (`wuestion → question`); `1` or more never does. |
 
 ### Advanced Tuning
 
@@ -152,23 +160,113 @@ All in Settings → **Word Prediction**. Most users only ever touch the top thre
 
 | Setting | Default | What it does |
 |---------|---------|--------------|
-| **Beam autocorrect** (`swipe_beam_autocorrect_enabled`) | on | Apply correction during swipe beam search |
-| **Final autocorrect** (`swipe_final_autocorrect_enabled`) | on | Apply correction on swipe completion |
-| **Neural frequency weight** (`neural_frequency_weight`) | 0.57 | How much to weight dictionary frequency vs. neural model confidence in swipe predictions. Higher = trust frequency more. |
+| **Final Autocorrect** (`swipe_final_autocorrect_enabled`) | on | Apply dictionary-based correction to a swiped word when it is committed. (The older "beam autocorrect" option left with the removed neural engine.) |
+
+### Ranking & Tuning
+
+The **Ranking & Tuning** group at the bottom of the Auto-Correction section exposes every
+weight the corrector uses. The defaults reproduce the shipped behaviour; change them only if
+you can test the result on your own typos.
+
+| Setting | Default | What it does |
+|---------|---------|--------------|
+| **Correction Ranking** | Edit cost plus frequency | How autocorrect picks between several close dictionary words. *Score band, then frequency* is the older method; only the weights of the selected method are shown. |
+| **Score Band Width** | 0.10 | (Band method) words whose scores differ by less than this count as a tie, and the more common word wins |
+| **Swapped Letters Penalty** | 0.15 | (Band method) score lost by a word reached by swapping two neighbouring letters (`teh → the`), divided by word length |
+| **Restore Missing Double Letter** | On | (Band method) correct a double letter typed once (`helo → hello`) even when another correction is more common |
+| **Double-Letter Frequency Margin** | 64 | How much rarer the double-letter word may be and still win |
+| **Same-Length Match Minimum** | 0.50 | Share of letters already in place before a same-length word is considered |
+| **Maximum Wrong Letters** | 2 | Most letters a same-length correction may replace |
+| **Length-Change Allowance** | 0.5 | Extra edit distance allowed, beyond the added or missing letters, for a correction of another length |
+| **Remove Extra Repeated Letter** | On | Correct an accidental extra copy of a letter (`gamees → games`) |
+| **Keep Unknown Word Forms** | On | Leave a known word plus `-s`, `-ed`, `-ing` alone (`immunizations`) |
+| **Minimum Known Stem** | 4 | Shortest known word, before the ending, that keeps the typed word |
+| **Distant-Key Cost** | 2.0 | (Edit-cost method) extra cost of a wrong letter far from the key you meant; 0 makes every wrong letter cost the same |
+| **Missing or Extra Letter Cost** | 1.5 | (Edit-cost method) cost of a missing or extra letter; one wrong neighbouring key costs 1 |
+| **Double-Letter Cost** | 1.0 | (Edit-cost method) cost of a missing or extra letter that repeats the letter beside it (`helo → hello`) |
+| **Swapped Letters Cost** | 1.2 | (Edit-cost method) cost of two neighbouring letters typed in the wrong order |
+| **Word Frequency Weight** | 0.005 | (Edit-cost method) how much a word's commonness offsets its edit cost |
+| **Contraction Preference** | 0.25 | (Edit-cost method) bonus for a contraction whose apostrophe-free spelling you typed (`dont → don't`) |
+| **Short-Word Deletion Cost** and its scope | 0.5, Hebrew-script words only | (Edit-cost method) extra cost of deleting onto a word of two letters or fewer |
+| **Maximum Correction Distance** | 3.0 | (Edit-cost method) no correction above this edit cost (10 = off); protects valid words the dictionary lacks |
+| **Word-Form Keep Cost** | 1.0 | (Edit-cost method) cost that keeps a known word plus an ending from being corrected (10 = always keep) |
+| **Unfinished Words** | Keep what I typed | (Edit-cost method) what space does after a word you have not finished typing: *Keep what I typed* leaves `tomorr` as typed instead of turning it into a different word (`timor`); *Off* treats it like any typo. See [Unfinished words](#unfinished-words) |
+| **Unfinished Word Cost** | 1.5 | (Edit-cost method, Keep what I typed) how likely an unfinished word must look before space keeps it; 10 = Off |
+
+Defaults are the `AUTOCORRECT_*` values in `Config.kt` at v2.0.0 and reproduce the behaviour
+that shipped before these were settings; the control's own text in Settings is the authority
+if they differ. Engineering detail: `docs/eval/2026-10-18-channel-autocorrect-ranking.md`.
 
 > [!NOTE]
-> `neural_frequency_weight` lives in the Neural Settings activity (Settings → Neural prediction). It controls the swipe pipeline; autocorrect's tap-typing path uses the absolute frequency directly via `autocorrect_confidence_min_frequency`.
+> Autocorrect's tap-typing path uses the absolute dictionary frequency directly via `autocorrect_confidence_min_frequency`. The swipe engines score candidates with their own per-language constants, which are calibrated offline and not user-tunable.
+
+### Unfinished words
+
+Space used to turn a word you had not finished into a different, complete word: `tomorr`
+became `timor`, `becau` became `beau`. With **Unfinished Words → Keep what I typed** (the
+default), a typed word that a common word starts with stays as you typed it when that is about
+as likely as the correction; the suggestion bar still offers the full word (`tomorrow`), so a
+tap finishes it. Close corrections still happen (`caf` → `car`, `resta` → `rest`).
+
+- **Keep what I typed** — the behaviour above. **Unfinished Word Cost** sets how readily a word
+  counts as unfinished.
+- **Off** — space treats an unfinished word like any typo, as before 2.0.
+
+Space never *completes* a word on its own (`tomorr` → `tomorrow`): that choice was measured and
+left out, because no setting finished enough unfinished words correctly while keeping wrong
+completions rare (`docs/eval/2026-10-18-channel-autocorrect-ranking.md`). The setting applies to
+the edit-cost ranking only. Both settings are in **Settings → Auto-Correction → Ranking &
+Tuning**; **Reset Ranking & Tuning** restores their defaults.
+
+## The Highlighted Suggestion Is What Space Commits
+
+While you tap-type a word, at most one suggestion is drawn in the highlight colour (the theme's
+**High Confidence** accent), and it is always the word pressing **space** will write:
+
+- If autocorrect will correct the word, the correction is highlighted in the **first** slot —
+  moved there if the bar already listed it, added if it did not. Typing `Helo` highlights
+  `Hello` because that is what space commits; other candidates such as `Help` stay in the
+  bar to tap.
+- If space will keep what you typed, nothing else is highlighted. A valid word you typed is
+  highlighted where the bar lists it; a completion such as `hello` for `hel` is never
+  highlighted, because space would leave `hel`.
+- I-words follow the same rule: typing `i` highlights `I`.
+
+Anything that stops autocorrect also stops the highlighted replacement: autocorrect switched
+off, terminal apps, URL/email/path tokens, and words that are already valid. Tapping any
+suggestion still commits exactly that suggestion.
+
+Before 2026-10-11 the first bar entry was always highlighted, whichever ranker put it there,
+while space used autocorrect's own pick. On 2,780 real misspellings the two disagreed 2,053
+times (`docs/eval/2026-10-11-dropped-double-autocorrect.md` §2.5).
+
+## Typo-Tolerant Suggestions
+
+While you tap-type, the suggestion bar also offers likely *intended* words when what you
+typed looks like a slip — for example `pka` or `pkay` offers `play` (the `k` sits next to
+the `l`). Neighbouring-key slips, swapped letters and accent variants count as small
+mistakes; other edits as larger ones, and the allowance grows with word length (nothing
+below 3 letters). The search uses your active layout, so AZERTY, Dvorak and custom boards
+get their own neighbour keys.
+
+These are **suggestions only** — nothing is changed until you tap one (or autocorrect
+applies its own correction when you press space). They run only when the exact matches are
+missing, few, or rare, rank below an exact match of the same shape and frequency, and take
+at most 2 bar slots. Long-press one to see "Correction of typed “pka”"; with Suggestion
+Origin Markers on it carries its own purple dot, distinct from autocorrect's red.
 
 ## Suggestion Transparency
 
 Every suggestion in the bar knows where it came from. To inspect one:
 
-- **Long-press any suggestion** — a sheet shows its source (neural swipe, geometric
-  decoder, dictionary prefix match, contraction, next-word, etc.), its score, and — for
+- **Long-press any suggestion** — a sheet shows its source (CTC swipe, geometric swipe,
+  geometric decoder, dictionary prefix match, contraction, next-word, typo correction, etc.), its score, and — for
   dictionary predictions — the full score breakdown: prefix match, adaptation, built-in
   vs. learned context boost (and which one won), personalization, and frequency factor.
 - **Suggestion Origin Markers** (Settings > Advanced, off by default) — adds a small
-  colored dot to each suggestion indicating which engine produced it.
+  colored dot to each suggestion indicating which engine produced it. With a screen reader
+  (TalkBack), a marked suggestion is announced as the word followed by its origin — e.g.
+  "play, Typo correction" — rather than the dot symbol, so the marker is never colour-only.
 
 This makes it possible to answer "why is the keyboard suggesting THAT?" — for example, a
 learned next-word candidate will show the statistics behind it, like
@@ -179,7 +277,7 @@ learned next-word candidate will show the statistics behind it, like
 - **Proper nouns:** Add names and places to prevent miscorrection. They'll then short-circuit the dictionary scan and never get autocorrected.
 - **Technical jargon:** Same as proper nouns — add to dictionary.
 - **Disabled list:** Move a word to the Disabled tab in Dictionary Manager to prevent autocorrect from EVER picking it as a candidate.
-- **Language-specific behavior:** Each language has its own dictionary AND its own contractions file. The adjacency model uses your current keyboard layout, regardless of language.
+- **Language-specific behavior:** Each language has its own dictionary AND its own contractions file. Adjacency follows the keys, not the language: Latin letters use the QWERTY map, other letters your current layout's grid.
 
 ## Common Questions
 
@@ -196,18 +294,18 @@ A: By design. Tokens containing `. / : @ # ? & = %` or digits are treated as non
 A: Add it to your dictionary via the "Add to dictionary?" prompt, or via Settings → Dictionary Manager → Custom tab. Once added, autocorrect skips it.
 
 ### Q: Does autocorrect work for languages other than English?
-A: Yes — the adjacency model is language-independent (it's about which keys you tapped). Each language has its own word dictionary and contractions file.
+A: Yes. Each language has its own word dictionary and contractions file, and adjacency is about which keys you tapped: Latin letters are scored on the QWERTY map, and the letters of a non-Latin board (Hebrew, Cyrillic, Greek …) on that board's own key grid.
 
 ### Q: Why does `well` stay as `well` instead of becoming `we'll`?
 A: `well` is a real English word, so it's on the protected list. CleverKeys won't expand it to `we'll` because that would be wrong in most contexts ("the well ran dry").
 
 ### Q: How does autocorrect interact with swipe typing?
-A: They're separate paths. Swipe typing produces candidates via the neural model + beam search, then optionally applies autocorrect on the top candidate (`swipe_beam_autocorrect_enabled`, `swipe_final_autocorrect_enabled`). Tap typing uses the dictionary scan described above.
+A: They're separate paths. Swipe typing produces candidates with the CTC or geometric decoder, then optionally applies autocorrect on the top candidate (`swipe_final_autocorrect_enabled`). Tap typing uses the dictionary scan described above.
 
 ## Related Features
 
-- [Swipe Typing](swipe-typing.md) - Neural word prediction for gesture input
-- [Next-Word Prediction](next-word-prediction.md) - Learned-phrase suggestions after each word
+- [Swipe Typing](swipe-typing.md) - Word prediction for gesture input
+- [Next-Word Prediction](next-word-prediction.md) - Next-word suggestions after each word (built-in + learned)
 - [User Dictionary](user-dictionary.md) - Add custom words
 - [Special Characters](special-characters.md) - Symbols and accents
 - [Smart Punctuation](smart-punctuation.md) - Punctuation attachment and smart auto-space around punctuation

@@ -24,11 +24,89 @@ import org.junit.Test
  * - Escape handling in strings
  * - ParseError for malformed input
  *
- * What is NOT testable (requires Android runtime):
- * - Named special keys that reference KeyEvent constants (esc, enter, tab, etc.)
- *   These call getSpecialKeyByName which uses android.view.KeyEvent.KEYCODE_* constants
+ * Named special keys (esc/escape, enter, tab, ...) ARE testable despite referencing
+ * android.view.KeyEvent: KEYCODE_* are Java `static final int` constants, inlined by the
+ * compiler, so getSpecialKeyByName never loads the KeyEvent class at runtime (see the
+ * ARC-107 alias tests in section J2).
  */
 class KeyValueParserTest {
+    @Test fun templateTokensAreNonrecursiveAndLazy() {
+        var clipboardReads = 0; var uuidReads = 0
+        val expanded = tribixbite.cleverkeys.customization.DynamicTemplate.expand(
+            "{{literal}}:{clipboard}:{clipboard}:{uuid}:{uuid}:{selection}{cursor}",
+            clipboard = { clipboardReads++; "{uuid}" }, selection = { "😀" }, uuid = { uuidReads++; "id" }
+        )
+        assertThat(expanded.text).isEqualTo("{literal}:{uuid}:{uuid}:id:id:😀")
+        assertThat(expanded.cursorOffset).isEqualTo(expanded.text.length)
+        assertThat(clipboardReads).isEqualTo(1); assertThat(uuidReads).isEqualTo(1)
+        val literal = tribixbite.cleverkeys.customization.DynamicTemplate.expand("plain", { error("unused") }, { error("unused") }, { error("unused") })
+        assertThat(literal.text).isEqualTo("plain")
+    }
+    @Test fun templateRejectsMalformedTokensAndDuplicateCursor() {
+        for (text in listOf("{unknown}", "{", "}", "{cursor}{cursor}", "{selection")) {
+            assertThat(tribixbite.cleverkeys.customization.DynamicTemplate.isValid(text)).isFalse()
+        }
+    }
+    @Test fun templateBoundsRejectWithoutTruncating() {
+        val engine = tribixbite.cleverkeys.customization.DynamicTemplate
+        assertThat(engine.expand("{clipboard}", { "x".repeat(engine.MAX_EXPANDED_LENGTH) }, { "" }).text.length).isEqualTo(engine.MAX_EXPANDED_LENGTH)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { engine.expand("x{clipboard}", { "x".repeat(engine.MAX_EXPANDED_LENGTH) }, { "" }) }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { engine.expand("{clipboard}", { null }, { "" }) }
+        assertThat(engine.isValid("x".repeat(4097))).isFalse()
+    }
+    @Test fun templateXmlRoundTripEscapesQuotesAndBackslashes() {
+        val mapping = tribixbite.cleverkeys.customization.ShortSwipeMapping("a", tribixbite.cleverkeys.customization.SwipeDirection.N, "{}", tribixbite.cleverkeys.customization.ActionType.TEMPLATE, "C:\\work\\'[{selection}]\\")
+        // The exported value carries its own label (`{}:template:'…'`, 2026-10-30).
+        val exported = tribixbite.cleverkeys.customization.XmlAttributeMapper.layoutValue(mapping)!!
+        val key = KeyValueParser.parse(exported)
+        assertThat(key.getKind()).isEqualTo(KeyValue.Kind.Template)
+        assertThat(key.getTemplateFormat().template).isEqualTo(mapping.actionValue)
+        val old = KeyValueParser.parse(":template symbol='{}':" + exported.substringAfter(":template:"))
+        assertThat(old.getTemplateFormat().template).isEqualTo(mapping.actionValue)
+        assertThat(key.withSymbol("new").getTemplateFormat().template).isEqualTo(mapping.actionValue)
+    }
+    /**
+     * Review 2026-10-07 finding 4: an invalid template payload must be a parse error, so
+     * user-string callers (Extra Keys, custom layouts, KeyModifier, command routing) degrade
+     * through getKeyByName's ParseError fallback instead of crashing on IllegalArgumentException.
+     */
+    @Test fun invalidTemplateKeydefDegradesLikeOtherInvalidKeydefs() {
+        for (name in listOf("T:template:'{x}'", ":template symbol='T':'{cursor}{cursor}'", "T:template:'}'")) {
+            org.junit.Assert.assertThrows(KeyValueParser.ParseError::class.java) { KeyValueParser.parse(name) }
+            val key = KeyValue.getKeyByName(name)
+            assertThat(key.getKind()).isEqualTo(KeyValue.Kind.String)
+            assertThat(key.getString()).isEqualTo(name)
+        }
+        // Same degradation as an existing invalid action payload.
+        assertThat(KeyValue.getKeyByName("T:keyevent:x").getKind()).isEqualTo(KeyValue.Kind.String)
+    }
+    @Test fun existingTextTokenSyntaxRemainsLiteral() {
+        val key = KeyValueParser.parse("x:'{uuid}'")
+        // A labeled literal string is represented as a single-element macro.
+        assertThat(key.getKind()).isEqualTo(KeyValue.Kind.Macro)
+        assertThat(key.getMacro()).hasLength(1)
+        assertThat(key.getMacro()[0].getKind()).isEqualTo(KeyValue.Kind.String)
+        assertThat(key.getMacro()[0].getString()).isEqualTo("{uuid}")
+    }
+
+
+    @Test fun exportedTimestampParsesQuotedPattern() {
+        val mapping = tribixbite.cleverkeys.customization.ShortSwipeMapping("a",
+            tribixbite.cleverkeys.customization.SwipeDirection.N, "date",
+            tribixbite.cleverkeys.customization.ActionType.TIMESTAMP, "yyyy-MM-dd 'stamp'")
+        val key = KeyValueParser.parse(tribixbite.cleverkeys.customization.XmlAttributeMapper.layoutValue(mapping)!!)
+        assertThat(key.getKind()).isEqualTo(KeyValue.Kind.Timestamp)
+        assertThat(key.getTimestampFormat().pattern).isEqualTo(mapping.actionValue)
+    }
+    @Test fun exportedIntentPreservesJsonQuotesAndBackslashes() {
+        val json = """{"name":"Quoted","targetType":"ACTIVITY","action":"test.action","extras":{"path":"C:\\work","label":"it's"}}"""
+        val mapping = tribixbite.cleverkeys.customization.ShortSwipeMapping("a",
+            tribixbite.cleverkeys.customization.SwipeDirection.N, "open",
+            tribixbite.cleverkeys.customization.ActionType.INTENT, json)
+        val key = KeyValueParser.parse(tribixbite.cleverkeys.customization.XmlAttributeMapper.layoutValue(mapping)!!)
+        assertThat(key.getKind()).isEqualTo(KeyValue.Kind.Macro)
+        assertThat(key.getMacro()[0].getString()).isEqualTo(tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX + json)
+    }
 
     // =========================================================================
     // A. Simple String Keys (no colon in input)
@@ -177,10 +255,10 @@ class KeyValueParserTest {
     // =========================================================================
     // E. Intent Definitions
     // =========================================================================
-    // Note: The symbol:intent:'json' syntax has a parser limitation where
-    // QUOTED_PAT doesn't consume the opening quote after the intent: token.
-    // Production intent keys are created via ShortSwipeMapping + IntentDefinition,
-    // not through KeyValueParser. We test the INTENT_PREFIX constant instead.
+    // `label:intent:'json'` parses to a string key carrying INTENT_PREFIX + json
+    // (exportedIntentPreservesJsonQuotesAndBackslashes below); KeyEventHandler starts it
+    // (KeyEventHandlerLayoutIntentTest). The old note here about QUOTED_PAT not consuming the
+    // opening quote predates parseQuotedPayload.
 
     @Test
     fun `INTENT_PREFIX constant is defined`() {
@@ -515,6 +593,33 @@ class KeyValueParserTest {
 
         assertThat(result.getKind()).isEqualTo(KeyValue.Kind.Timestamp)
         assertThat(result.getString()).isEqualTo("📅")
+    }
+
+    // =========================================================================
+    // J2. Named Special-Key Aliases (ARC-107)
+    // =========================================================================
+
+    @Test
+    fun `escape resolves as an alias of esc`() {
+        // ARC-107: layouts written with "escape" used to fall through to a literal
+        // String key ("escape" typed as text). The maintainer approved an alias:
+        // "escape" must resolve to the exact same special key as "esc".
+        val esc = KeyValue.getKeyByName("esc")
+        val escape = KeyValue.getKeyByName("escape")
+
+        assertThat(esc.getKind()).isEqualTo(KeyValue.Kind.Keyevent)
+        assertThat(escape).isEqualTo(esc)
+    }
+
+    @Test
+    fun `escape parses as a named key after a symbol prefix`() {
+        // symbol:escape must resolve the alias through the parser path too,
+        // keeping the caller-supplied symbol.
+        val result = KeyValueParser.parse("sym:escape")
+
+        assertThat(result.getKind()).isEqualTo(KeyValue.Kind.Keyevent)
+        assertThat(result.getKeyevent()).isEqualTo(KeyValue.getKeyByName("esc").getKeyevent())
+        assertThat(result.getString()).isEqualTo("sym")
     }
 
     // =========================================================================

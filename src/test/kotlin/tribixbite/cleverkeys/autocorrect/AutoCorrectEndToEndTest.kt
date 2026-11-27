@@ -1,22 +1,17 @@
 package tribixbite.cleverkeys.autocorrect
 
 import android.util.Log
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import tribixbite.cleverkeys.Config
-import tribixbite.cleverkeys.ContractionManager
+import tribixbite.cleverkeys.ShippedTapDictionary
 import tribixbite.cleverkeys.WordPredictor
-import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -34,17 +29,14 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * # Dictionary fidelity
  *
- * `en_enhanced.json` stores a half-resolution byte-compressed rank (134..255,
- * higher = more common); the device's primary path loads `en_enhanced.bin`
- * whose per-entry byte IS the full rank (BinaryDictionaryLoader V2 converts
- * `rank → frequency` via `1_000_000 - rank * 3900`). The two encodings relate
- * as `bin_rank ≈ 2 * (255 - json_byte)` (verified to ±1 against the real
- * binary; e.g. "dont" json 199 → bin rank 113). We apply that exact
- * conversion so the harness runs on the DEVICE frequency scale — the
- * FrequencyFloor fraction math and frequency tiebreaks behave exactly as
- * on-device. Contraction aliases are
- * injected with the same `dict[apo] ?: dict[bare] ?: 5000` freq rule as
- * `loadContractionKeysAsync`.
+ * The dictionary is [ShippedTapDictionary]: `en_enhanced.bin`, the file the device's tap
+ * predictor loads, parsed by the production `BinaryDictionaryParser` (V2 rank →
+ * `1_000_000 - rank * 3900`), so the FrequencyFloor fraction math, frequency tiebreaks and
+ * DD-M margin behave exactly as on-device. (Until 2026-10-12 this header claimed a
+ * `255 - byte` conversion of `en_enhanced.json` was equivalent. It was not: the JSON is the
+ * CTC swipe lexicon's compressed 134..255 scale, and 98,139 of 98,140 words differ.)
+ * Contraction aliases are injected with the same `dict[apo] ?: dict[bare] ?: 5000` rule as
+ * `loadContractionKeysIntoMaps`.
  *
  * Covers AC-4 (possessive-typo base correction) and TEST-1 leftovers
  * ("gamees" elongation, capitalized "Hadnr" alias, frequency-floor
@@ -66,49 +58,17 @@ class AutoCorrectEndToEndTest {
             every { Log.e(any(), any()) } returns 0
             every { Log.e(any(), any(), any()) } returns 0
 
-            val gson = Gson()
-            val mapType = object : TypeToken<Map<String, Double>>() {}.type
-            val stringMapType = object : TypeToken<Map<String, String>>() {}.type
-
-            // Real dictionary, converted to the V2-binary runtime freq scale.
-            val rawDict: Map<String, Double> = File(
-                "src/main/assets/dictionaries/en_enhanced.json"
-            ).reader().use { gson.fromJson(it, mapType) }
-            val dict = HashMap<String, Int>(rawDict.size * 2)
-            for ((word, byteFreq) in rawDict) {
-                val rank = 2 * (255 - byteFreq.toInt())
-                dict[word] = 1_000_000 - rank * 3900
-            }
-
-            // Real contraction aliases, mirroring loadContractionKeysAsync:
-            // skip real-word bases, skip genuine in-dict bases (data-derived
-            // protection) and inject bare junk keys at the apostrophe form's
-            // freq (or existing bare freq, or the 5000 floor). Genuine bases
-            // land in `realWordContractionKeys`, mirroring the loader.
-            val contractions: Map<String, String> = File(
-                "src/main/assets/dictionaries/contractions_en.json"
-            ).reader().use { gson.fromJson(it, stringMapType) }
-            val realWordBases = readCompanionSet("REAL_WORD_CONTRACTION_BASES")
-            val aliases = mutableMapOf<String, String>()
-            val protectedRealWords = mutableSetOf<String>()
-            for ((bareRaw, apoRaw) in contractions) {
-                val bare = bareRaw.lowercase()
-                val apo = apoRaw.lowercase()
-                if (bare in realWordBases) continue
-                if (bare !in ContractionManager.JUNK_CONTRACTION_ALIASES && bare in dict) {
-                    protectedRealWords += bare
-                    continue
-                }
-                aliases[bare] = apo
-                dict[bare] = dict[apo] ?: dict[bare] ?: 5000
-            }
+            // The device's tap dictionary (en_enhanced.bin via the production parser) plus the
+            // real contraction aliases, as loadContractionKeysIntoMaps merges them.
+            val loaded = ShippedTapDictionary.withContractionAliases()
+            val dict = loaded.dictionary
+            val aliases = loaded.aliases
 
             config = org.objenesis.ObjenesisStd().newInstance(Config::class.java)
 
             predictor = org.objenesis.ObjenesisStd().newInstance(WordPredictor::class.java)
             setField("dictionary", AtomicReference(dict))
             setField("contractionAliases", aliases)
-            setField("realWordContractionKeys", protectedRealWords)
             setField("customAndUserWords", emptySet<String>())
             setField("disabledWords", mutableSetOf<String>())
             setField("config", config)
@@ -127,46 +87,6 @@ class AutoCorrectEndToEndTest {
             field.set(predictor, value)
         }
 
-        private fun newPredictor(
-            dict: Map<String, Int>,
-            aliases: Map<String, String>,
-        ): WordPredictor {
-            // Mirror the loaders' data-derived protection: a key that exists in
-            // the dictionary AND is not curated junk is a genuine word — drop it
-            // from the aliases and mark it protected. Junk/absent keys stay
-            // rewritable aliases.
-            val effectiveAliases = HashMap<String, String>()
-            val protectedRealWords = mutableSetOf<String>()
-            for ((bare, apo) in aliases) {
-                if (bare in ContractionManager.JUNK_CONTRACTION_ALIASES || bare !in dict) {
-                    effectiveAliases[bare] = apo
-                } else {
-                    protectedRealWords += bare
-                }
-            }
-            val p = org.objenesis.ObjenesisStd().newInstance(WordPredictor::class.java)
-            setFieldOn(p, "dictionary", AtomicReference(HashMap(dict)))
-            setFieldOn(p, "contractionAliases", effectiveAliases)
-            setFieldOn(p, "realWordContractionKeys", protectedRealWords)
-            setFieldOn(p, "customAndUserWords", emptySet<String>())
-            setFieldOn(p, "disabledWords", mutableSetOf<String>())
-            setFieldOn(p, "config", config)
-            setFieldOn(p, "cachedMaxFreqForSize", -1)
-            return p
-        }
-
-        private fun setFieldOn(instance: WordPredictor, name: String, value: Any?) {
-            val field = WordPredictor::class.java.getDeclaredField(name)
-            field.isAccessible = true
-            field.set(instance, value)
-        }
-
-        @Suppress("UNCHECKED_CAST")
-        private fun readCompanionSet(name: String): Set<String> {
-            val field = WordPredictor::class.java.getDeclaredField(name)
-            field.isAccessible = true
-            return field.get(null) as Set<String>
-        }
     }
 
     @Before
@@ -179,6 +99,112 @@ class AutoCorrectEndToEndTest {
         config.autocorrect_confidence_min_frequency = FrequencyFloor.SLIDER_MIN
         config.autocorrect_prefix_length = 0
         config.swipe_debug_detailed_logging = false
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Round 6 ρ = 1.5, L = 3: an unfinished word (eval doc §16–§18, Pixel 2026-10-27)
+    // ─────────────────────────────────────────────────────────────────────
+
+    private fun withCompletionCost(rho: Float) = AutocorrectTuning.DEFAULT.copy(
+        channel = AutocorrectTuning.DEFAULT.channel.copy(completionCost = rho))
+
+    @Test
+    fun unfinishedWord_spaceKeepsTheTypedStartOfACommonWord() {
+        // timor (total 3.06) beat tomorrow's two insertions (3.51); keeping `tomorr` costs
+        // ρ + λ·rank(tomorrow) = 1.5 + 0.51. Same for `becau` (beau 2.28 vs 1.5 + 0.32).
+        assertEquals("tomorr", predictor.autoCorrect("tomorr"))
+        assertEquals("Tomorr", predictor.autoCorrect("Tomorr"))
+        assertEquals("becau", predictor.autoCorrect("becau"))
+        // With ρ off (the slider's top) the old rewrite returns.
+        assertEquals("timor", predictor.autoCorrect("tomorr", withCompletionCost(Float.POSITIVE_INFINITY)))
+    }
+
+    @Test
+    fun unfinishedWord_closeCorrectionsStillWin() {
+        // The other two report cases stay corrected at the shipped ρ (eval doc §17): car (1.68)
+        // and rest (1.97) are cheaper than believing `caf` / `resta` unfinished (1.5 + 0.68,
+        // 1.5 + 0.57). A lower ρ keeps `resta` but loses real GTC corrections (§17).
+        assertEquals("car", predictor.autoCorrect("caf"))
+        assertEquals("rest", predictor.autoCorrect("resta"))
+        assertEquals("resta", predictor.autoCorrect("resta", withCompletionCost(1.25f)))
+        // Named case: `kne` → one, although `knew` starts with it.
+        assertEquals("one", predictor.autoCorrect("kne"))
+    }
+
+    @Test
+    fun unfinishedWord_aWinnerThatFinishesTheWordIsStillCommitted() {
+        // beautify extends `beautif`: the rule never withholds a completion.
+        assertEquals("beautify", predictor.autoCorrect("beautif", withCompletionCost(0f)))
+    }
+
+    @Test
+    fun unfinishedWord_bestCompletionIsTheMostFrequentStrictExtension() {
+        val dict = ShippedTapDictionary.frequencies()
+        assertEquals(dict.getValue("tomorrow"), predictor.bestCompletionFrequency("tomorr"))
+        assertEquals(0, predictor.bestCompletionFrequency("zqxj"))
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Round 7: the "Unfinished words" choice (eval doc §19, maintainer 2026-10-29)
+    // ─────────────────────────────────────────────────────────────────────
+
+    private fun withMode(mode: UnfinishedWordMode) = AutocorrectTuning.DEFAULT.copy(
+        channel = AutocorrectTuning.DEFAULT.channel.copy(unfinishedWordMode = mode))
+
+    @Test
+    fun unfinishedWordMode_keepWhatITypedIsTheDefault() {
+        assertEquals(UnfinishedWordMode.KEEP, AutocorrectTuning.DEFAULT.channel.unfinishedWordMode)
+        assertEquals(UnfinishedWordMode.KEEP, UnfinishedWordMode.fromPref(null))
+        assertEquals(UnfinishedWordMode.KEEP, UnfinishedWordMode.fromPref("bogus"))
+        for (m in UnfinishedWordMode.OFFERED) assertEquals(m, UnfinishedWordMode.fromPref(m.prefValue))
+        // Round 7 failed DEV (eval doc §19.5): "complete" is not a selectable choice.
+        assertEquals(listOf(UnfinishedWordMode.KEEP, UnfinishedWordMode.OFF), UnfinishedWordMode.OFFERED)
+        assertEquals(UnfinishedWordMode.KEEP, UnfinishedWordMode.fromPref("complete"))
+        assertEquals(predictor.autoCorrect("tomorr", withMode(UnfinishedWordMode.KEEP)), predictor.autoCorrect("tomorr"))
+        assertEquals("tomorr", predictor.autoCorrect("tomorr"))
+    }
+
+    /** The unoffered rule-C7 seam (eval doc §19.1), as `ChannelRankingEval` replays it. */
+    @Test
+    fun unfinishedWordMode_completeSeamCommitsTheConfidentCompletion() {
+        val complete = withMode(UnfinishedWordMode.COMPLETE)
+        // The maintainer's examples (§19, named for choice 2).
+        assertEquals("tomorrow", predictor.autoCorrect("tomorr", complete))
+        assertEquals("Tomorrow", predictor.autoCorrect("Tomorr", complete))
+        assertEquals("because", predictor.autoCorrect("becau", complete))
+        // Real corrections are untouched: C7 only acts where choice 1 keeps the typed word.
+        for ((typo, want) in listOf("kne" to "one", "tfe" to "the", "devixe" to "device", "helo" to "hello",
+            "thier" to "their", "donr" to "don't", "caf" to "car", "resta" to "rest")) {
+            assertEquals(typo, want, predictor.autoCorrect(typo, complete))
+        }
+        // A dictionary word is never completed (step 1 returns it first).
+        assertEquals("rest", predictor.autoCorrect("rest", complete))
+        assertEquals("tomato", predictor.autoCorrect("tomato", complete))
+    }
+
+    @Test
+    fun unfinishedWordMode_offIsTheStackBeforeRound6() {
+        val off = withMode(UnfinishedWordMode.OFF)
+        val rhoOff = withCompletionCost(Float.POSITIVE_INFINITY)
+        for (w in listOf("tomorr", "becau", "restau", "caf", "resta", "kne", "tomo", "beautif", "devixe", "helo",
+            "shated", "questin", "thier", "authe", "contin", "simplist")) {
+            assertEquals(w, predictor.autoCorrect(w, rhoOff), predictor.autoCorrect(w, off))
+        }
+        assertEquals("timor", predictor.autoCorrect("tomorr", off))
+        // Off ignores the Unfinished Word Cost slider: ρ = 1.5 stays without effect.
+        assertEquals("timor", predictor.autoCorrect("tomorr", off.copy(channel = off.channel.copy(completionCost = 1.5f))))
+    }
+
+    @Test
+    fun completionsOf_bestAndRunnerUp() {
+        val dict = ShippedTapDictionary.frequencies()
+        val c = predictor.completionsOf("tomorr")
+        assertEquals("tomorrow", c.best)
+        assertEquals(dict.getValue("tomorrow"), c.bestFrequency)
+        assertEquals(c.bestFrequency, predictor.bestCompletionFrequency("tomorr"))
+        val runnerUp = dict.filter { (w, f) -> w.length > 6 && w.startsWith("tomorr") && w != "tomorrow" && f > 0 }.values.maxOrNull() ?: 0
+        assertEquals(runnerUp, c.secondFrequency)
+        assertEquals(WordPredictor.Completions(null, 0, 0), predictor.completionsOf("zqxj"))
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -256,6 +282,102 @@ class AutoCorrectEndToEndTest {
     }
 
     // ─────────────────────────────────────────────────────────────────────
+    // Step 1.45 DD-M: dropped doubled letter, frequency margin M = 64
+    // (docs/eval/2026-10-11-dropped-double-margin.md §5, tuned on the device
+    // dictionary). The re-inserted word D beats the sweep's word W only when D
+    // is at most 64 steps of maxFreq/255 (≈ .bin ranks) rarer.
+    // ─────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun droppedDouble_helo_correctsToHello() {
+        // Device report: "helo" committed "help" (one adjacent sub, score 0.96)
+        // while the bar showed "hello". On the device dictionary hello (rank 114)
+        // is 39 ranks rarer than help (rank 75): within the margin, so the
+        // doubled reading wins. (At the old M = 32 the phone kept "help".)
+        assertEquals("hello", predictor.autoCorrect("helo"))
+        assertEquals("Hello", predictor.autoCorrect("Helo"))
+    }
+
+    @Test
+    fun droppedDouble_longWords_fixedWhereTheSweepPickedALookalike() {
+        assertEquals("tomorrow", predictor.autoCorrect("tomorow"))   // was follow
+        assertEquals("address", predictor.autoCorrect("adress"))     // was across
+        assertEquals("success", predictor.autoCorrect("sucess"))     // was access
+        // Runs before the morphology guard, which froze this as begin + -ing.
+        assertEquals("beginning", predictor.autoCorrect("begining"))
+    }
+
+    @Test
+    fun droppedDouble_doesNotHijackSlipsOfCommonWords() {
+        // The six cases that failed the unconditional rule's G3: the doubled
+        // word is more than 64 steps rarer than the intended one (see/seed 66,
+        // very/berry 77, one/knee 81, many/nanny 88, from/groom 114, the/ghee 191).
+        val expected = linkedMapOf(
+            "bery" to "very", "grom" to "from", "ghe" to "the",
+            "sed" to "see", "kne" to "one", "nany" to "many",
+        )
+        for ((typo, want) in expected) assertEquals(typo, want, predictor.autoCorrect(typo))
+    }
+
+    /**
+     * The margin's meaning on the device dictionary, independent of the sweep: every named
+     * hijack pair's doubled word lies MORE than DROPPED_DOUBLE_MARGIN_STEPS steps below the
+     * intended word, and hello lies within it of help. If the bundled `.bin` is rebuilt and a
+     * gap crosses the margin, this fails before the behaviour silently flips.
+     */
+    @Test
+    fun droppedDouble_marginSeparatesNamedPairsOnTheDeviceDictionary() {
+        @Suppress("UNCHECKED_CAST")
+        val dict = (WordPredictor::class.java.getDeclaredField("dictionary")
+            .apply { isAccessible = true }.get(predictor) as AtomicReference<Map<String, Int>>).get()
+        val step = dict.values.max() / 255.0
+        fun gap(intended: String, doubled: String) = (dict.getValue(intended) - dict.getValue(doubled)) / step
+        val m = WordPredictor.DROPPED_DOUBLE_MARGIN_STEPS
+        for ((intended, doubled) in listOf("see" to "seed", "very" to "berry", "one" to "knee",
+            "many" to "nanny", "from" to "groom", "the" to "ghee")) {
+            val g = gap(intended, doubled)
+            org.junit.Assert.assertTrue("$intended/$doubled gap $g must exceed M=$m", g > m)
+        }
+        val helo = gap("help", "hello")
+        org.junit.Assert.assertTrue("help/hello gap $helo must be within M=$m", helo <= m)
+    }
+
+    @Test
+    fun droppedDouble_validWordsUntouched() {
+        for (w in listOf("hello", "help", "tomorrow", "berry", "seed")) {
+            assertEquals(w, predictor.autoCorrect(w))
+        }
+    }
+
+    @Test
+    fun droppedDouble_disabledTargetNeverOffered() {
+        setField("disabledWords", mutableSetOf("hello"))
+        try {
+            org.junit.Assert.assertNotEquals("hello", predictor.autoCorrect("helo"))
+        } finally {
+            setField("disabledWords", mutableSetOf<String>())
+        }
+    }
+
+    @Test
+    fun droppedDouble_customSweepWinnerOutranksTheInsertion() {
+        // A sweep winner the user added by hand is kept over the structural guess.
+        setField("customAndUserWords", setOf("help"))
+        try {
+            assertEquals("help", predictor.autoCorrect("helo"))
+        } finally {
+            setField("customAndUserWords", emptySet<String>())
+        }
+    }
+
+    @Test
+    fun droppedDouble_respectsSameLengthOnlyConfig() {
+        // autocorrect_max_length_diff = 0 forbids length-changing corrections.
+        config.autocorrect_max_length_diff = 0
+        assertEquals("help", predictor.autoCorrect("helo"))
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
     // TEST-1: capitalized contraction-alias correction
     // ─────────────────────────────────────────────────────────────────────
 
@@ -277,7 +399,7 @@ class AutoCorrectEndToEndTest {
 
     @Test
     fun frequencyFloor_rareCorrection_succeedsAtDefault_suppressedAtStrict() {
-        // "bathmat" is a rare word (json byte 140 → device freq 103,000 —
+        // "bathmat" is a rare word (json byte 140 → device freq 551,500 —
         // below MAX_STRICTNESS(0.6) × maxFreq(1M) = 600,000). "bathmst" is a
         // single adjacent-key typo (a↔s) of it.
         config.autocorrect_confidence_min_frequency = FrequencyFloor.SLIDER_MIN
@@ -310,7 +432,7 @@ class AutoCorrectEndToEndTest {
     @Test
     fun disabledTypedWord_ans_correctsToAnd() {
         // "ans" IS in the bundled dictionary (byte 172 → device freq
-        // 352,600), so pre-fix the validity short-circuit returned it
+        // 676,300), so pre-fix the validity short-circuit returned it
         // unchanged even after the user disabled it in Dictionary Manager.
         // Disabling must make it correctable like any typo: s↔d adjacent,
         // 2/3 exact positions → "and". The injected `disabledWords` field is
@@ -374,6 +496,78 @@ class AutoCorrectEndToEndTest {
         }
     }
 
+    // ─────────────────────────────────────────────────────────────────────
+    // C-5 (2026-09-06 audit): contraction guard #4 on the AUTOCORRECT path.
+    // `.claude/skills/contraction-system.md` §5 — a REPLACE-mode mapping takes
+    // the typed word's slot, so it must never fire on a word the user added by
+    // hand. SuggestionHandler.replaceModeContractionFor enforces this for the
+    // suggestion bar; autoCorrect's step 0 (and the two alias reroutes) run the
+    // SAME rewrite on commit and must honor the same guard. The user-word set
+    // here is `customAndUserWords` — the lowercase custom + platform-provider
+    // words, the predictor's own view of the personal dictionary.
+    // ─────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun realWordContractionKey_isNotRewrittenOnCommit() {
+        // Saga r16 (2026-11-25): typing `dart` + space committed `d'art`. The bare forms of
+        // these keys are the words people mean, so the tap alias (from contractions_en.json) must
+        // not rewrite them; the apostrophe form is offered on the bar as a PAIRED variant instead.
+        for (word in listOf("dart", "sharia", "shias", "shiism", "secy")) {
+            assertEquals(word, word, predictor.autoCorrect(word))
+        }
+        // Controls: keys whose contraction is the dominant reading keep the rewrite.
+        assertEquals("can't", predictor.autoCorrect("cant"))
+        assertEquals("won't", predictor.autoCorrect("wont"))
+        assertEquals("let's", predictor.autoCorrect("lets"))
+    }
+
+    @Test
+    fun userWordThatIsAnAliasKey_isNotRewrittenOnCommit() {
+        // en shape of the skill's fr example (`dangle` → `d'angle`): the user
+        // added "dont" as a personal word; committing it must keep THEIR word,
+        // not destroy it in its own slot with `don't`.
+        setField("customAndUserWords", setOf("dont"))
+        try {
+            assertEquals("dont", predictor.autoCorrect("dont"))
+            assertEquals(
+                "guard #4 is case-total: any typed casing of a claimed word is protected",
+                "Dont", predictor.autoCorrect("Dont")
+            )
+        } finally {
+            setField("customAndUserWords", emptySet<String>())
+        }
+    }
+
+    @Test
+    fun elongationCollapse_toAUserWord_doesNotRerouteThroughTheAlias() {
+        // "doont" collapses to the user's own "dont" — the collapse target is
+        // the user's word, so the alias reroute must not rewrite it.
+        setField("customAndUserWords", setOf("dont"))
+        try {
+            assertEquals("dont", predictor.autoCorrect("doont"))
+        } finally {
+            setField("customAndUserWords", emptySet<String>())
+        }
+    }
+
+    @Test
+    fun sweepWinner_thatIsAUserWord_doesNotRerouteThroughTheAlias() {
+        // "donr" sweeps to the alias key "dont" (r→t adjacent, alias privilege)
+        // — but "dont" is the user's word here, so the winner is offered as-is.
+        setField("customAndUserWords", setOf("dont"))
+        try {
+            assertEquals("dont", predictor.autoCorrect("donr"))
+        } finally {
+            setField("customAndUserWords", emptySet<String>())
+        }
+    }
+
+    @Test
+    fun aliasRewrite_stillFires_whenNobodyClaimedTheKey_regression() {
+        // The guard must not suppress contractions for everyone else.
+        assertEquals("don't", predictor.autoCorrect("dont"))
+    }
+
     @Test
     fun disabledPossessiveBase_notFrozenByPossessiveGuard() {
         // Possessive guard accepts "X's" when base X is a known word — but a
@@ -388,110 +582,63 @@ class AutoCorrectEndToEndTest {
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // Contraction real-word guard (P2 non-en tap fix): isCommonRealWord must
-    // treat active-language contraction aliases as REWRITABLE (not real words)
-    // while counting genuine dictionary words as real. Mirrors ContractionOverlay's
-    // ordinal guard so the tap path stops rewriting de "im" → "I'm" while keeping
-    // the en "dont" → "don't" replacement intact.
+    // 2026-10-18 report: `devixe` → decide, `shated` uncorrected
+    // (docs/eval/2026-10-18-channel-autocorrect-ranking.md)
     // ─────────────────────────────────────────────────────────────────────
 
+    private val band = AutocorrectTuning.DEFAULT.copy(ranking = AutocorrectRanking.BAND)
+    private val channel = AutocorrectTuning.DEFAULT.copy(ranking = AutocorrectRanking.CHANNEL)
+
     @Test
-    fun realWordGuard_enAliasesAreRewritable_notRealWords() {
-        // "im"/"dont"/"theyd" are en contraction aliases in the dict for
-        // prediction only — they must stay rewritable to their display forms.
-        assertFalse(predictor.isCommonRealWord("im"))
-        assertFalse(predictor.isCommonRealWord("dont"))
-        assertFalse(predictor.isCommonRealWord("theyd"))
+    fun bandRanking_devixe_staysDecide_documentedBaseline() {
+        // The shipped default: device (1 neighbour sub, rank 115) and decide (2 subs, rank 111)
+        // fall inside the 0.10 band, so frequency picks decide. Pinned so a change to the
+        // default ranking is a deliberate, visible decision.
+        assertEquals("decide", predictor.autoCorrect("devixe", band))
+        assertEquals("shated", predictor.autoCorrect("shated", band))
     }
 
     @Test
-    fun realWordGuard_realEnglishWordsAreReal() {
-        // Words must clear the 0.65-of-max-frequency "common" bar to count as
-        // real via the frequency path: the=1.0, about=0.805, well=0.75.
-        // ("hello" at 0.556 was a bad example — it is genuinely below the bar.)
-        assertTrue(predictor.isCommonRealWord("well"))
-        assertTrue(predictor.isCommonRealWord("about"))
-        assertTrue(predictor.isCommonRealWord("the"))
+    fun channelRanking_devixe_prefersTheSingleWrongKey() {
+        assertEquals("device", predictor.autoCorrect("devixe", channel))
     }
 
     @Test
-    fun realWordGuard_absentWordIsNotReal() {
-        assertFalse(predictor.isCommonRealWord("zzqjxvqz"))
+    fun channelRanking_alwaysKeepGuard_leavesShated() {
+        // γ = ∞ ("Always keep") keeps `shat` + -ed exactly like the band guard.
+        val alwaysKeep = channel.copy(channel = channel.channel.copy(inflectionCost = Float.POSITIVE_INFINITY))
+        assertEquals("shated", predictor.autoCorrect("shated", alwaysKeep))
     }
 
     @Test
-    fun realWordGuard_germanImKeptReal_frenchDontStillRewritable() {
-        // The P2 bug: an unguarded en alias map rewrites the 16th most common
-        // German word "im" to "I'm". With German's own aliases loaded ("im" is
-        // NOT a German contraction key — contractions_de.json only has d-est
-        // forms), the guard must report "im" as a real word → the tap path
-        // keeps it and appends "I'm" as a variant. "dont" is not a German word
-        // and not in German aliases → still rewritable to "don't".
-        val de = newPredictor(
-            linkedMapOf(
-                "im" to 900_000, "in" to 800_000, "ich" to 700_000,
-                "nicht" to 600_000, "dont" to 5_000,
-            ),
-            emptyMap(),
-        )
-        assertTrue("de 'im' is a real German word", de.isCommonRealWord("im"))
-        assertFalse("de 'dont' is not a German word", de.isCommonRealWord("dont"))
-    }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // P3 data-derived real-word protection (it "luna"): a contraction key that
-    // exists as a genuine word in the ACTIVE dictionary is protected from
-    // force-rewriting ("luna" stays "luna", "dart" stays "dart") while curated
-    // junk full-forms ("cant", "dont") remain rewritable. The rule is
-    // data-derived per active language, not a hardcoded English list.
-    // ─────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun realWordGuard_italianLunaProtected_junkAliasRewritable() {
-        // P3 regression: it "luna" (1315th most common it word) is a genuine
-        // entry in the ACTIVE Italian dictionary. The data-derived rule must
-        // keep it — "luna" is never rewritten to "l'una" — while the junk alias
-        // "cant" stays rewritable to "can't".
-        val it = newPredictor(
-            linkedMapOf("luna" to 900_000, "cant" to 5_000),
-            linkedMapOf("luna" to "l'una", "cant" to "can't"),
-        )
-        assertTrue("it 'luna' is a real Italian word", it.isCommonRealWord("luna"))
-        assertFalse("it 'cant' is junk, rewritable", it.isCommonRealWord("cant"))
-        assertEquals("luna", it.autoCorrect("luna"))
-        assertEquals("can't", it.autoCorrect("cant"))
+    fun channelRanking_shippedWeights_coverTheReportAndTheRound2Fixes() {
+        // Round-2 DEV choice (eval doc §4) as shipped in Defaults.
+        assertEquals("device", predictor.autoCorrect("devixe", channel))
+        assertEquals("shared", predictor.autoCorrect("shated", channel))
+        assertEquals("spamming", predictor.autoCorrect("spaming", channel))   // re-doubling bypass
+        assertEquals("don't", predictor.autoCorrect("donr", channel))         // alias bonus
+        assertEquals("hello", predictor.autoCorrect("helo", channel))
+        assertEquals("immunizations", predictor.autoCorrect("immunizations", channel))
     }
 
     @Test
-    fun realWordGuard_englishDartProtected_dataDerived() {
-        // Data-derived protection now extends past the curated REAL_WORD list to
-        // every genuine in-dict contraction base (en "dart" stays "dart", never
-        // "dar't"). Junk full-forms like "cant" stay rewritable.
-        val en = newPredictor(
-            linkedMapOf("hello" to 900_000, "dart" to 500_000, "cant" to 5_000),
-            linkedMapOf("dart" to "dar't", "cant" to "can't"),
-        )
-        assertTrue("en 'dart' is a real word", en.isCommonRealWord("dart"))
-        assertFalse("en 'cant' is junk, rewritable", en.isCommonRealWord("cant"))
-        assertEquals("dart", en.autoCorrect("dart"))
-        assertEquals("can't", en.autoCorrect("cant"))
+    fun channelRanking_finiteInflectionCost_correctsShated() {
+        val tuning = channel.copy(channel = channel.channel.copy(inflectionCost = 1f))
+        assertEquals("shared", predictor.autoCorrect("shated", tuning))
+        // A real unlisted inflection of a long stem is still kept at the same γ.
+        assertEquals("immunizations", predictor.autoCorrect("immunizations", tuning))
     }
 
     @Test
-    fun realWordGuard_asyncWindowStaleAlias_notRewritten() {
-        // During a language switch the alias map may still hold the previous
-        // language's aliases while the new protected set is already live. The
-        // step-0 / elongation / step-5 guards must not rewrite a genuine word
-        // even in that window.
-        val p = org.objenesis.ObjenesisStd().newInstance(WordPredictor::class.java)
-        setFieldOn(p, "dictionary", AtomicReference(linkedMapOf("luna" to 900_000)))
-        setFieldOn(p, "contractionAliases", linkedMapOf("luna" to "l'una"))
-        setFieldOn(p, "realWordContractionKeys", setOf("luna"))
-        setFieldOn(p, "customAndUserWords", emptySet<String>())
-        setFieldOn(p, "disabledWords", mutableSetOf<String>())
-        setFieldOn(p, "config", config)
-        setFieldOn(p, "cachedMaxFreqForSize", -1)
-        assertTrue(p.isCommonRealWord("luna"))
-        assertEquals("luna", p.autoCorrect("luna"))
+    fun liveTuningComesFromConfig_nullMeansDefault() {
+        // Null tuning = DEFAULT, which is the channel ranking since 2026-10-19 (eval doc §6).
+        config.autocorrect_tuning = null
+        try {
+            assertEquals("device", predictor.autoCorrect("devixe"))
+            config.autocorrect_tuning = band
+            assertEquals("decide", predictor.autoCorrect("devixe"))
+        } finally {
+            config.autocorrect_tuning = null
+        }
     }
 }

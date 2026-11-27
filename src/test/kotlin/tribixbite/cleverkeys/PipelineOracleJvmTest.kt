@@ -1,13 +1,15 @@
 package tribixbite.cleverkeys
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
 /**
  * Pure-JVM twin of the WP9 pipeline-unification characterization oracle
- * (`docs/audit/remediation-plans/wp9-pipeline-unification-oracle.md`).
+ * (`docs/history/audits/remediation-plans/wp9-pipeline-unification-oracle.md`).
  *
  * The instrumented [PipelineCharacterizationTest] is the authority — it wires the
  * real SuggestionHandler / InputCoordinator / SuggestionBar over an InputConnection.
@@ -68,10 +70,16 @@ class PipelineOracleJvmTest {
      * Mirror of SuggestionHandler.augmentPredictionsWithPossessives ARRAY behavior
      * (SuggestionHandler.kt:1474-1508). [possessiveOf] stands in for
      * ContractionManager.generatePossessive (null == not eligible). Mutates in place.
+     *
+     * The per-word language gate is NOT mirrored: it calls the PRODUCTION
+     * [SuggestionHandler.shouldAugmentPossessiveAt] (CK-150-024), so the rule itself is pinned
+     * here rather than a copy of it. [languages] null == every word eligible, exactly as
+     * production means it (the caller already applied the language-wide gate).
      */
     private fun augmentPredictionsWithPossessives(
         predictions: MutableList<String>,
         scores: MutableList<Int>,
+        languages: List<String>? = null,
         possessiveOf: (String) -> String?
     ) {
         if (predictions.isEmpty()) return
@@ -79,6 +87,7 @@ class PipelineOracleJvmTest {
         val possessivesToAdd = mutableListOf<String>()
         val possessiveScores = mutableListOf<Int>()
         for (i in 0 until limit) {
+            if (!SuggestionHandler.shouldAugmentPossessiveAt(languages, i)) continue
             val word = predictions[i]
             val possessive = possessiveOf(word) ?: continue
             val alreadyExists = predictions.any { it.equals(possessive, ignoreCase = true) }
@@ -170,17 +179,162 @@ class PipelineOracleJvmTest {
     @Test
     fun oracle_jvm_possessiveAugment_skipsWhenPossessiveAlreadyPresent() {
         // Dedup is case-insensitive against the WHOLE prediction list: "book" does NOT
-        // re-add "book's" because "Book's" already exists (ignoreCase). BUT the already-
-        // possessive "Book's" itself gets augmented to "Book's's" — generatePossessive
-        // (ContractionManager:289-311) deliberately has no ends-with-'s guard (modern
-        // "James's" style), and the top-3 loop doesn't skip possessive-shaped inputs.
-        // TODO(pipeline-unification): "Book's's" is a real-behavior quirk worth fixing
-        // AFTER unification — pinned here as today's oracle, not endorsed as correct.
+        // re-add "book's" because "Book's" already exists (ignoreCase). And the already-
+        // possessive "Book's" is NEVER re-augmented: ContractionManager.possessiveForm
+        // returns null for any input containing an apostrophe. (FIXED 2026-09: the old
+        // rule had no apostrophe guard and produced the malformed "Book's's" here —
+        // pinned in this test's previous revision as a known quirk, now endorsed-correct.)
         val words = mutableListOf("book", "Book's")
         val scores = mutableListOf(100, 50)
-        augmentPredictionsWithPossessives(words, scores) { "$it's" }
-        assertEquals(listOf("book", "Book's", "Book's's"), words)
-        assertEquals(listOf(100, 50, 40), scores)
+        augmentPredictionsWithPossessives(words, scores) { ContractionManager.possessiveForm(it) }
+        assertEquals(listOf("book", "Book's"), words)
+        assertEquals(listOf(100, 50), scores)
+    }
+
+    @Test
+    fun oracle_jvm_possessiveForm_stringRule() {
+        // The production STRING rule (ContractionManager.possessiveForm — the shared root
+        // for the tap path and any swipe-side augmentation), pinned directly:
+        //  (a) an input already containing an apostrophe is NEVER augmented;
+        //  (b) a word ending in s/S takes the bare trailing apostrophe (correct for
+        //      plurals — "parents's" was the device-confirmed malformed output — and
+        //      accepted style for s-final singulars);
+        //  (c) everything else takes "'s".
+        assertEquals("parents'", ContractionManager.possessiveForm("parents"))
+        assertEquals("dogs'", ContractionManager.possessiveForm("dogs"))
+        assertEquals("James'", ContractionManager.possessiveForm("James"))
+        assertEquals("CHIPS'", ContractionManager.possessiveForm("CHIPS")) // capital S counts
+        assertEquals("bowie's", ContractionManager.possessiveForm("bowie"))
+        assertEquals("cat's", ContractionManager.possessiveForm("cat"))
+        assertNull(ContractionManager.possessiveForm("Book's"))
+        assertNull(ContractionManager.possessiveForm("parents'"))
+        assertNull(ContractionManager.possessiveForm("don't"))
+        // Typographic apostrophe (U+2019) is an apostrophe too.
+        assertNull(ContractionManager.possessiveForm("Book’s"))
+    }
+
+    @Test
+    fun oracle_jvm_closedClassWordsNeverTakeAPossessive() {
+        // 2026-10-07: a confident swipe of `the`/`as`/`this` ended its bar with `the's`/`as'`/
+        // `this'` through the D1 augment. Closed-class words are never possessors.
+        for (w in listOf("the", "a", "and", "as", "this", "his", "its", "us", "of", "with", "is", "will", "they")) {
+            assertEquals(w, false, ContractionManager.canTakePossessive(w))
+        }
+        // Open-class words stay eligible, frequent or not, plural or not.
+        for (w in listOf("cat", "parents", "james", "team", "teams", "world", "bus", "class")) {
+            assertEquals(w, true, ContractionManager.canTakePossessive(w))
+        }
+    }
+
+    // =========================================================================
+    // n-1 (WP9 audit 2026-08-11) — the ENGLISH-ONLY possessive gate, both sides.
+    // Unlike the array-behavior mirrors above, these call the PRODUCTION helper
+    // (SuggestionHandler.shouldAugmentPossessives) so the gate itself is pinned,
+    // not a copy of it. The gate covers the swipe path too — that is deliberate:
+    // "maison's" / "дом's" were wrong on QWERTY-fr/es as well.
+    // =========================================================================
+
+    @Test
+    fun oracle_jvm_possessiveGate_englishAndNullLanguageAugment() {
+        assertTrue(
+            "English must keep possessive augmentation",
+            SuggestionHandler.shouldAugmentPossessives("en")
+        )
+        assertTrue(
+            "A null active language (no DictionaryManager yet) preserves the pre-gate " +
+                "English behavior",
+            SuggestionHandler.shouldAugmentPossessives(null)
+        )
+    }
+
+    @Test
+    fun oracle_jvm_possessiveGate_nonEnglishLanguagesDoNotAugment() {
+        for (language in listOf("fr", "es", "de", "it", "ru", "el", "pt", "nl")) {
+            assertFalse(
+                "'$language' must NOT get English \"'s\" possessives (n-1)",
+                SuggestionHandler.shouldAugmentPossessives(language)
+            )
+        }
+    }
+
+    // =========================================================================
+    // CK-150-024 — the PER-WORD language gate for a dual-language merged slate.
+    // With enable_multilang on, CtcRankMerger interleaves en and fr candidates in
+    // ONE slate; the primary-language gate above cannot answer for it, because two
+    // adjacent words need opposite answers. These call the production helper.
+    // =========================================================================
+
+    @Test
+    fun oracle_jvm_possessiveGate_perWordLanguageOverridesThePrimary() {
+        // en-primary / fr-secondary merged slate: index 0 is English, index 1 is French.
+        val languages = listOf("en", "fr")
+        assertTrue(
+            "the English entry keeps its possessive even in a mixed slate",
+            SuggestionHandler.shouldAugmentPossessiveAt(languages, 0)
+        )
+        assertFalse(
+            "the French entry must NOT get an English \"'s\" (CK-150-024)",
+            SuggestionHandler.shouldAugmentPossessiveAt(languages, 1)
+        )
+        // fr-primary / en-secondary: the English entry still qualifies — the gate reads the
+        // WORD's language, not the keyboard's primary (the other half of the defect).
+        assertTrue(
+            "an English entry under a French primary still qualifies",
+            SuggestionHandler.shouldAugmentPossessiveAt(listOf("fr", "en"), 1)
+        )
+        // Region subtags normalize; a label list shorter than the slate yields false rather
+        // than guessing English.
+        assertTrue(SuggestionHandler.shouldAugmentPossessiveAt(listOf("en-GB"), 0))
+        assertFalse(SuggestionHandler.shouldAugmentPossessiveAt(listOf("en"), 1))
+    }
+
+    @Test
+    fun oracle_jvm_possessiveGate_nullLanguagesLeavesEveryWordEligible() {
+        // The single-language contract: no per-word labels means the language-wide gate at the
+        // call site already decided, so the augment loop must not second-guess it.
+        for (i in 0 until 3) {
+            assertTrue(
+                "index $i must stay eligible when no per-word languages were supplied",
+                SuggestionHandler.shouldAugmentPossessiveAt(null, i)
+            )
+        }
+    }
+
+    @Test
+    fun oracle_jvm_possessiveAugment_mixedLanguageSlateAugmentsOnlyTheEnglishWords() {
+        // en-primary / fr-secondary merged slate. Before CK-150-024 every word here was
+        // augmented, producing "maison's" on the bar.
+        val words = mutableListOf("book", "maison", "cat")
+        val scores = mutableListOf(1000, 920, 500)
+        augmentPredictionsWithPossessives(
+            words, scores, languages = listOf("en", "fr", "en")
+        ) { "$it's" }
+
+        assertEquals(listOf("book", "maison", "cat", "book's", "cat's"), words)
+        assertEquals(listOf(1000, 920, 500, 990, 490), scores)
+        assertFalse("no French possessive may be appended", words.contains("maison's"))
+    }
+
+    @Test
+    fun oracle_jvm_possessiveAugment_nullLanguagesIsUnchangedFromBeforeTheGate() {
+        // Byte-identical to oracle_jvm_possessiveAugment_appendsUpToThreeAtEndWithScoreMinus10:
+        // a null language list must leave the pre-CK-150-024 behavior exactly as it was.
+        val words = mutableListOf("book", "cat", "dog", "fish")
+        val scores = mutableListOf(100, 90, 80, 70)
+        augmentPredictionsWithPossessives(words, scores, languages = null) { "$it's" }
+        assertEquals(listOf("book", "cat", "dog", "fish", "book's", "cat's", "dog's"), words)
+        assertEquals(listOf(100, 90, 80, 70, 90, 80, 70), scores)
+    }
+
+    @Test
+    fun oracle_jvm_possessiveAugment_frenchRankOneDoesNotCostEnglishRankTwo() {
+        // The loop CONTINUES past a skipped word rather than breaking: the top-3 window exists
+        // to limit clutter, so a French rank 1 must not suppress the English rank 2's form.
+        val words = mutableListOf("maison", "book")
+        val scores = mutableListOf(1000, 920)
+        augmentPredictionsWithPossessives(words, scores, languages = listOf("fr", "en")) { "$it's" }
+        assertEquals(listOf("maison", "book", "book's"), words)
+        assertEquals(listOf(1000, 920, 910), scores)
     }
 
     @Test

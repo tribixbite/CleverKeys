@@ -1,12 +1,11 @@
-v1.6.0 - Next-Word & On-Device Privacy Controls
+v2.0.0 - New Swipe Engine
 
-NEW:
-• Next-word prediction (opt-in) — suggests your likely next word as you type
-• "Learn from my typing" master switch — one toggle for all on-device learning
-• Learned-data manager — view, clear, and export what's learned; adjustable word limit
-• Suggestion transparency — long-press a suggestion to see why it was offered
+• 89.3% first-guess accuracy in English (was 74.6%)
+• Swipe in 13 languages on any layout, Dvorak to Greek: en/fr/de/es tested, rest beta, ru/el/uk/bg/mk/he via language packs
+• Animated themes (Aurora, Snow…), True Black, familiar looks
+• Opt-in offline voice, next-word, smarter autocorrect
+• Subkey popover, macros, minimize, TalkBack actions
+• Clipboard Clean/Merge, private copy, encrypted backup
 
-FIXES:
-• Privacy: personalized learning is now fully disable-able and stays on your device — fixed selection history being recorded even with the setting off, and excluded learned data from cloud backup
-• Swipe correction alternates no longer replaced by next-word suggestions
-• Rejected autocorrections are no longer learned
+Fixes #90 #181 #184 #188; rotation
+Requires Android 7+

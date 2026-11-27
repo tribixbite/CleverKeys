@@ -1,5 +1,34 @@
 # FUTO Decoder Eval — Notes (working doc)
 
+> ## ⚠️ STALE BASELINES — read before quoting any number here (added 2026-08-28, ARC-050)
+>
+> Every measurement below is from runs that ended **2026-07-31** and therefore predates the
+> **2026-08-06 apostrophe-lexicon fix** in `scripts/futo_decoder_eval.py:236-244` (commit
+> `f29e956b`). Before that fix the FUTO lexicon **dropped** every word containing an
+> apostrophe instead of a-z-normalizing it, so `don't / didn't / you're / i've / isn't …`
+> were unreachable by the beam — while our own a-z-aliased `en_enhanced` trie hit them.
+>
+> **Direction of the error: these numbers UNDERSTATE FUTO on the contraction rows**
+> (measured 42.9 % vs our 89.3 % on that subset at the time). They are a conservative
+> floor on FUTO, not a neutral estimate, and the understatement is concentrated in
+> apostrophe-form surface words — not spread evenly across the split.
+>
+> **CORRECTION (2026-08-29, second-pass verification):** the 2026-08-28 revision of this
+> banner claimed "the corrected re-run was never performed" — **that was false.** The
+> post-fix re-run WAS measured on 2026-08-06 (commit `3b94b2b2`, caches
+> `~/.cache/cleverkeys-test/futo_decoder_test2400_{floor,ceiling}_fixed.jsonl`), recorded
+> in `docs/eval/2026-07-24-test2400-head2head.md:144-157`: overall floor **79.25 → 79.29**
+> and ceiling **84.83 → 84.83 (unchanged)** — the contraction subset moved 42.9 → 67.9
+> (floor) / 53.6 → 85.7 (ceiling), but ~29k a-z possessive forms entering the lexicon
+> offset it almost exactly. A corrected-lexicon val leg (9,918 rows: floor 78.84 /
+> ceiling 85.52) is at `:115-135` of the same doc.
+>
+> **Consequence: the G2/G4 bars in `docs/guides/train-ctc-swipe-model.md` are
+> MEASURED-STABLE, not "approximate"** — the apostrophe fix moved the overall floor by
+> +0.04 pt. Clearing G2 means what it says. The shipped-CTC row (**89.31 / 93.79 / 94.50**
+> t1/3/5, `docs/specs/ctc-swipe-engine.md`) remains the better bar to beat, but the FUTO
+> floor is a sound gate for from-scratch runs (per-script models included).
+
 Goal: run FUTO's OWN swipe decoder on our held-out test set
 (`~/storage/shared/swipedata/test_hwsfuto.jsonl`, 2,400 rows) and measure
 top-1/3/5 word accuracy, as a third baseline vs our neural ONNX + geometric SHARK2.

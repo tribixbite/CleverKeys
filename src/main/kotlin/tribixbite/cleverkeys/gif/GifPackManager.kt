@@ -1,5 +1,7 @@
 package tribixbite.cleverkeys.gif
 
+import tribixbite.cleverkeys.IoFailureReason
+import tribixbite.cleverkeys.PackImportFailure
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -22,7 +24,10 @@ import java.util.zip.ZipInputStream
  * Pack ZIP format:
  *   manifest.json     — {pack_id, name, version, gif_count, description}
  *   pack.db           — Mini SQLite with this pack's gifs/categories/FTS rows
- *   thumbs/{part}/    — Thumbnails partitioned by id÷1000
+ *   thumbs/{part}/    — Thumbnails partitioned by id÷1000, named `{id:06d}.webp`.
+ *                       REQUIRED whenever the pack carries GIFs: the grid renders
+ *                       thumbnails, so a pack without them installs to blank tiles
+ *                       (#149). Enforced at import — see [ERROR_MISSING_THUMBNAILS].
  *
  * Follows the same pattern as LanguagePackManager for consistency.
  */
@@ -50,23 +55,42 @@ class GifPackManager private constructor(private val context: Context) {
         try {
             // Step 1: Extract ZIP to temp directory
             val inputStream = context.contentResolver.openInputStream(uri)
-                ?: return@withContext GifPackImportResult.Error("Cannot open file")
+                ?: return@withContext GifPackImportResult.Error(
+                    PackImportFailure.Io(IoFailureReason.FILE_NOT_FOUND, "Cannot open file")
+                )
 
             extractZip(inputStream, tempDir)
 
             // Step 2: Validate manifest.json
             val manifestFile = File(tempDir, MANIFEST_FILE)
             if (!manifestFile.exists()) {
-                return@withContext GifPackImportResult.Error("Missing manifest.json — not a valid GIF pack")
+                return@withContext GifPackImportResult.Error(PackImportFailure.MissingMember(MANIFEST_FILE))
             }
 
             val manifest = parseManifest(manifestFile.readText())
-                ?: return@withContext GifPackImportResult.Error("Invalid manifest.json format")
+                ?: return@withContext GifPackImportResult.Error(PackImportFailure.InvalidMember(MANIFEST_FILE))
 
             // Step 3: Validate pack.db
             val packDbFile = File(tempDir, PACK_DB_FILE)
             if (!packDbFile.exists() || packDbFile.length() == 0L) {
-                return@withContext GifPackImportResult.Error("Missing or empty pack.db")
+                return@withContext GifPackImportResult.Error(
+                    if (packDbFile.exists()) PackImportFailure.InvalidMember(PACK_DB_FILE)
+                    else PackImportFailure.MissingMember(PACK_DB_FILE)
+                )
+            }
+
+            // Step 3b: Validate thumbs/ (ARC-038 / #149).
+            // The grid renders THUMBNAILS; a pack whose DB rows have no thumbnail file behind
+            // them installs "successfully" and then shows a wall of blank tiles, with no way for
+            // the user to tell that the pack — not the app — is the problem. Checked HERE, before
+            // the duplicate check and before Step 5's replace-removal, so a rejected import never
+            // writes a DB row and never destroys an already-installed pack.
+            val thumbsDir = File(tempDir, THUMBS_DIR)
+            if (manifest.gifCount > 0 && !hasImportableThumbnails(thumbsDir)) {
+                Log.w(TAG, "Pack '${manifest.packId}' declares ${manifest.gifCount} GIFs but carries no thumbnails")
+                return@withContext GifPackImportResult.Error(
+                    PackImportFailure.GifNoThumbnails(ERROR_MISSING_THUMBNAILS)
+                )
             }
 
             // Step 4: Check for duplicate
@@ -100,11 +124,36 @@ class GifPackManager private constructor(private val context: Context) {
             )
 
             // Step 8: Copy thumbnails to app storage
-            val thumbsDir = File(tempDir, THUMBS_DIR)
-            val thumbCount = if (thumbsDir.exists()) {
+            val thumbResult = if (thumbsDir.exists()) {
                 assetManager.importThumbnails(thumbsDir)
             } else {
-                0
+                ThumbnailImportResult(0, 0)
+            }
+            val thumbCount = thumbResult.imported
+
+            // Step 8b (ARC-038 safety net): Step 3b can only act on what the manifest DECLARES,
+            // and `gif_count` is optional (`optInt(…, 0)`) — a hand-built or truncated manifest
+            // that omits it reads as an empty pack and slips through. Here the real numbers are
+            // known, so catch the same defect from the other side and UNDO the DB write rather
+            // than leave rows the grid cannot render.
+            //
+            // Audit E-11: a PARTIAL copy (disk full mid-pack) is the same defect at k% — the
+            // per-file failures used to be swallowed and only thumbCount == 0 rolled back, so
+            // a 10%-complete import returned Success with ~90% blank tiles. Any failed copy
+            // now rolls the import back too.
+            if (imported > 0 && (thumbCount == 0 || thumbResult.failed > 0)) {
+                Log.w(
+                    TAG,
+                    "Pack '${manifest.packId}' imported $imported rows with $thumbCount thumbnails " +
+                        "(${thumbResult.failed} failed copies) — rolling back"
+                )
+                val removal = database.removePack(manifest.packId)
+                assetManager.removeThumbnails(removal.orphanedThumbIds)
+                assetManager.removeFullGifs(removal.orphanedFullIds)
+                return@withContext GifPackImportResult.Error(
+                    if (thumbResult.failed > 0) PackImportFailure.GifPartialThumbnails(ERROR_PARTIAL_THUMBNAILS)
+                    else PackImportFailure.GifNoThumbnails(ERROR_MISSING_THUMBNAILS)
+                )
             }
 
             // Step 9: Copy full animated GIFs if present
@@ -123,7 +172,7 @@ class GifPackManager private constructor(private val context: Context) {
             )
         } catch (e: Exception) {
             Log.e(TAG, "Pack import failed", e)
-            GifPackImportResult.Error("Import failed: ${e.message}")
+            GifPackImportResult.Error(PackImportFailure.fromException(e))
         } finally {
             // Clean up temp directory
             tempDir.deleteRecursively()
@@ -209,38 +258,6 @@ class GifPackManager private constructor(private val context: Context) {
     // ==================== INTERNAL ====================
 
     /**
-     * Extract ZIP from InputStream to destination directory.
-     * Includes path traversal protection.
-     */
-    private fun extractZip(inputStream: java.io.InputStream, destDir: File) {
-        ZipInputStream(inputStream).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                val destFile = File(destDir, entry.name)
-
-                // Path traversal protection
-                if (!destFile.canonicalFile.path.startsWith(destDir.canonicalPath)) {
-                    Log.w(TAG, "Skipping path traversal attempt: ${entry.name}")
-                    entry = zis.nextEntry
-                    continue
-                }
-
-                if (entry.isDirectory) {
-                    destFile.mkdirs()
-                } else {
-                    destFile.parentFile?.mkdirs()
-                    FileOutputStream(destFile).use { fos ->
-                        zis.copyTo(fos)
-                    }
-                }
-
-                zis.closeEntry()
-                entry = zis.nextEntry
-            }
-        }
-    }
-
-    /**
      * Parse manifest.json into GifPackManifest.
      */
     private fun parseManifest(json: String): GifPackManifest? {
@@ -267,11 +284,101 @@ class GifPackManager private constructor(private val context: Context) {
     }
 
     companion object {
+        /** Extraction caps: ten times the ~50 MB / ~1,100-GIF packs the spec describes. */
+        internal const val MAX_PACK_BYTES = 512L * 1024 * 1024
+        internal const val MAX_PACK_ENTRIES = 20_000
+
+        /**
+         * Extract a pack ZIP into [destDir]. A user-supplied archive (review 2026-11-14): every
+         * entry must land STRICTLY inside [destDir] — the old prefix check had no trailing
+         * separator, so `../<destDir name>X/…` passed — and the archive may expand to at most
+         * [maxTotalBytes] in at most [maxEntries] entries; past either cap the import fails as
+         * TOO_LARGE instead of filling the cache.
+         */
+        internal fun extractZip(
+            inputStream: java.io.InputStream,
+            destDir: File,
+            maxTotalBytes: Long = MAX_PACK_BYTES,
+            maxEntries: Int = MAX_PACK_ENTRIES,
+        ) {
+            val base = destDir.canonicalPath + File.separator
+            var total = 0L
+            var entries = 0
+            ZipInputStream(inputStream).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (++entries > maxEntries) throw tooLarge("more than $maxEntries entries")
+                    val destFile = File(destDir, entry.name)
+                    if (!destFile.canonicalPath.startsWith(base)) {
+                        Log.w(TAG, "Skipping path traversal attempt: ${entry.name}")
+                    } else if (entry.isDirectory) {
+                        destFile.mkdirs()
+                    } else {
+                        destFile.parentFile?.mkdirs()
+                        FileOutputStream(destFile).use { fos ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = zis.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                if (total > maxTotalBytes) throw tooLarge("expands past $maxTotalBytes bytes")
+                                fos.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+        }
+
+        private fun tooLarge(what: String) = tribixbite.cleverkeys.ClassifiedIoException(
+            tribixbite.cleverkeys.IoFailureReason.TOO_LARGE, "GIF pack archive $what"
+        )
+
         private const val TAG = "GifPackManager"
         private const val MANIFEST_FILE = "manifest.json"
         private const val PACK_DB_FILE = "pack.db"
         private const val THUMBS_DIR = "thumbs"
         private const val FULL_DIR = "full"
+
+        /**
+         * ARC-038 / #149: rejection message for a pack that declares GIFs but ships no
+         * importable thumbnails. Named so the wording is pinned by test rather than
+         * duplicated at the two rejection sites.
+         */
+        /**
+         * ARC-038: does [thumbsDir] hold at least one thumbnail
+         * [GifAssetManager.importThumbnails] would actually copy?
+         *
+         * The predicate mirrors that importer EXACTLY — a `.webp` file whose base name parses
+         * as a numeric id (`thumbs/{partition}/{id:06d}.webp`, per
+         * `tools/gif_pipeline/make_pack.py`). An approximation would be worse than nothing
+         * here: "the directory exists" and "the directory is non-empty" both pass for a pack
+         * whose thumbnails are named in some other scheme, which imports zero and lands the
+         * user right back at the blank tiles this is meant to prevent.
+         *
+         * `walkTopDown().any {}` short-circuits on the first hit, so this does not enumerate a
+         * multi-thousand-file pack. In the companion (and `internal`) so the rule is testable
+         * against real directory layouts without constructing a manager.
+         */
+        @androidx.annotation.VisibleForTesting
+        internal fun hasImportableThumbnails(thumbsDir: File): Boolean =
+            thumbsDir.isDirectory && thumbsDir.walkTopDown().any {
+                it.isFile && it.extension == "webp" && it.nameWithoutExtension.toLongOrNull() != null
+            }
+
+        const val ERROR_MISSING_THUMBNAILS =
+            "Legacy pack format — this pack has no thumbnails, so its GIFs cannot be shown. " +
+                "Download a current pack."
+
+        /**
+         * Audit E-11: rejection message when thumbnail copies FAILED partway (disk full).
+         * The import is rolled back so the grid never shows a partially-blank pack.
+         */
+        const val ERROR_PARTIAL_THUMBNAILS =
+            "Import failed partway through copying thumbnails (storage full?). " +
+                "The pack was not installed — free up space and try again."
 
         const val GITHUB_RELEASES_URL =
             "https://github.com/tribixbite/CleverKeys/releases/tag/CleverKeys-GIF"
@@ -317,5 +424,8 @@ data class GifPackManifest(
 sealed class GifPackImportResult {
     data class Success(val packId: String, val name: String, val gifCount: Int) : GifPackImportResult()
     data class AlreadyInstalled(val packId: String, val name: String) : GifPackImportResult()
-    data class Error(val message: String) : GifPackImportResult()
+    /** A refused import; [failure] renders the localized reason, [message] is the English log text. */
+    data class Error(val failure: PackImportFailure) : GifPackImportResult() {
+        val message: String get() = failure.logMessage
+    }
 }

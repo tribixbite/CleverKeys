@@ -9,7 +9,8 @@
 ### Summary
 One coordinated feature wave that (1) makes the learned context language model persistent
 across restarts, (2) puts ALL typing-behavior learning behind a single master privacy gate,
-(3) adds opt-in Gboard-style next-word prediction from the learned n-gram store, (4) makes
+(3) adds Gboard-style next-word prediction (learned n-gram store + shipped static model;
+default ON and independent of the learning gate for the shipped tier since 2026-09-26), (4) makes
 every suggestion's origin and score inspectable (provenance), and (5) gives users a
 browse/delete manager over everything the keyboard has learned.
 
@@ -17,7 +18,7 @@ browse/delete manager over everything the keyboard has learned.
 The pre-existing bigram LM learned in-RAM only and forgot everything on IME restart; the
 `UserAdaptationManager` selection store had NO preference gate at all; and users had no way
 to see, control, or delete what the keyboard learned. Independent review findings are in
-`docs/audit/2026-08-06-context-lm-review-findings.md` (H1–H3, M1–M7, L1–L10 — all resolved
+`docs/history/audits/2026-08-06-context-lm-review-findings.md` (H1–H3, M1–M7, L1–L10 — all resolved
 in `f6824477`).
 
 ---
@@ -27,7 +28,8 @@ in `f6824477`).
 **File**: `src/main/kotlin/tribixbite/cleverkeys/LearningGate.kt` (pure JVM object)
 
 ### Contract
-The `on_device_learning_enabled` preference (**default ON — this is an opt-OUT**) is the
+The `on_device_learning_enabled` preference (**default OFF on fresh installs since v2.0 —
+opt-IN**; upgrades are seeded `true` by `LearningMigration`) is the
 single source of truth for "may this typing-derived signal be recorded right now?". When
 OFF, every learn path is short-circuited **at the write layer**, and the read paths that
 surface previously learned data go dark too — the learned stores become fully inert
@@ -40,10 +42,13 @@ surface previously learned data go dark too — the learned stores become fully 
 | Selection adaptation | `UserAdaptationManager` prefs | `canLearnAdaptation(master)` — call site `SuggestionHandler.onSuggestionSelected`. *Pre-existing privacy gap: this store previously had no preference gate at all.* |
 | Swipe-ML traces | `SwipeMLDataStore` | `canCollectSwipeMl(master, collectSwipeEnabled)` — via `PrivacyManager.canCollectSwipeData`, checked by `MLDataCollector` |
 
-READ gates: `canUseLearnedContext(master, contextAwareEnabled)` (dynamic context boost +
-next-word candidate source) and `canUseAdaptation(master)` (adaptation re-rank multiplier +
+READ gates: `canUseLearnedContext(master, contextAwareEnabled)` (dynamic context boost,
+swipe rescoring), `canUseLearnedNextWord(master, contextAwareEnabled, fieldAllows)` (the
+next-word LEARNED tier — continuations, personalization re-rank, learned-vocabulary
+allow-list; §3) and `canUseAdaptation(master)` (adaptation re-rank multiplier +
 add-to-dictionary prompt suppression; review H3). Personalization boost returns 0 once the
-engine is disabled.
+engine is disabled. The next-word STATIC tier (shipped model) is deliberately outside every
+learning gate — it is not learned data (maintainer decision 2026-09-26, §3).
 
 ### The learn funnel
 `LearningGate.learnCommittedWord(...)` is THE funnel for a committed word (production
@@ -60,13 +65,14 @@ mutates and nothing can be persisted.
 `LearningGate.IME_FLAG_NO_PERSONALIZED_LEARNING = 0x1000000` mirrors the platform constant
 (pinned by `LearningGateTest` against `EditorInfo`). An editor that sets this flag (e.g. a
 browser private tab) suppresses BOTH learn paths regardless of user preferences, and also
-suppresses next-word display (`fieldAllowsPersonalizedLearning` parameter throughout).
+closes the next-word LEARNED tier (`fieldAllowsPersonalizedLearning` parameter throughout).
+The shipped static next-word tier still shows there, like prefix predictions do (§3).
 
 ### Deliberate out-of-scope (review L7)
 The master gate covers AUTOMATIC recording of typing behavior. Data the user explicitly
 creates is governed by its own controls:
-- `SwipeCalibrationActivity` traces — own consent flow, recorded only during a session the user starts.
-- `NeuralPerformanceStats` — behind the separate performance-stats preference (no text content).
+- ~~`SwipeCalibrationActivity` traces~~ — that activity was deleted with the neural engine (2026-08-18, ADR-011). Swipe ML trace collection (`privacy_collect_swipe` → `ml/SwipeMLDataStore`) is no longer an exception: since Task A (2026-08-06) it is ANDed with the master gate at the write layer (`LearningGate.canCollectSwipeMl`, enforced in `PrivacyManager.canCollectSwipeData`).
+- `SwipePerformanceStats` — behind the separate performance-stats preference (no text content).
 - Backup restore — importing a backup repopulates learned stores even with the master off
   (restoring one's own exported data is an explicit act).
 
@@ -108,10 +114,10 @@ on service restart (and multiple instances clobbered each other's view). Now:
 
 | Store | Per-context cap | Overall cap | Eviction / floor |
 |-------|-----------------|-------------|------------------|
-| `BigramStore` | `MAX_BIGRAMS_PER_WORD = 20` (per previous word) | `MAX_TOTAL_BIGRAMS = 10000` per language | lowest-frequency trimmed; `DEFAULT_MIN_FREQUENCY = 2` to surface |
-| `TrigramStore` | `MAX_TRIGRAMS_PER_PREFIX = 10` (per two-word prefix) | `MAX_TOTAL_TRIGRAMS = 10000` per language | lowest-frequency trimmed; `DEFAULT_MIN_FREQUENCY = 2` to surface |
+| `BigramStore` | `MAX_BIGRAMS_PER_WORD = 20` established + 4 grace slots (`MAX_RETAINED_PER_WORD = 24`) | `MAX_TOTAL_BIGRAMS = 10000` per language, batch-pruned to 90% (sub-floor first, never the pair just recorded) | `ContinuationBudget` (W3, 2026-09-26): newcomers compete for grace slots by staleness; established entries by frequency aged with a 100-observation half-life; the entry recorded in the current call is never evicted. `DEFAULT_MIN_FREQUENCY = 2` to surface. Typo hygiene: only n-grams of `LearnableWordPolicy`-learnable words are recorded; low-frequency (≤2) n-grams with an unlearnable word are purged once after upgrade, then weekly |
+| `TrigramStore` | `MAX_TRIGRAMS_PER_PREFIX = 10` established + 3 grace slots (`MAX_RETAINED_PER_PREFIX = 13`) | `MAX_TOTAL_TRIGRAMS = 10000` per language, batch-pruned to 90% | same `ContinuationBudget` policy and typo hygiene as bigrams; `DEFAULT_MIN_FREQUENCY = 2` to surface |
 | `UserVocabulary` (personalization) | — | **user-configurable** via `personalization_max_words` (default `Defaults.PERSONALIZATION_MAX_WORDS = 5000`, slider 1000–20000, floor `MIN_VOCABULARY_CAP = 100`) | rolling least-value eviction (lowest `getPersonalizationBoost` first) on add; `enforceCap()` trims down on load and when the user lowers the cap; stale words (>90 days, or single-use >30 days) cleaned daily |
-| `UserAdaptationManager` / `SelectionHistory` | — | `MAX_TRACKED_WORDS = SelectionHistory.DEFAULT_MAX_TRACKED_WORDS = 1000` selection-count entries | over cap, least-selected words pruned down to 80% of capacity (`PRUNE_KEEP_FRACTION = 0.8`) |
+| `UserAdaptationManager` / `SelectionHistory` | — | `MAX_TRACKED_WORDS = SelectionHistory.DEFAULT_MAX_TRACKED_WORDS = 1000` selection-count entries | over cap, least-selected words pruned down to 80% of capacity (`PRUNE_KEEP_FRACTION = 0.8`); counts HALVE every 30 days (`DECAY_HALF_LIFE_MS`, W4 — replaced a 30-day wholesale wipe); debounced write-back flushed at `flushLearnedData` (W6) |
 
 The `UserVocabulary` cap is threaded in as a dynamic provider
 (`maxWords: () -> Int` reading `Config.personalization_max_words`), so the
@@ -132,35 +138,195 @@ After `.` `?` `!`, `SuggestionHandler` calls `WordPredictor.onSentenceBoundary()
 
 ---
 
-## 3. Next-Word Prediction (opt-in, default OFF)
+## 3. Next-Word Prediction (default ON since 2026-09-26)
 
-**Files**: `NextWordPredictor.kt` (pure JVM gating + generation),
-`SuggestionHandler.kt` (impure wiring: `maybeShowNextWordPredictions`,
+**Files**: `NextWordPredictor.kt` (pure JVM gating + generation + the gated read path),
+`SuggestionHandler.kt` (impure wiring: `nextWordTiers`, `maybeShowNextWordPredictions`,
 `appendNextWordToSwipeAlternates`, `generateNextWordCandidates`, `handleCursorParkPrediction`)
 
-### Gating (`NextWordPredictor.shouldShow`)
-ALL of: `next_word_prediction_enabled` (feature pref, default OFF) ∧
-`on_device_learning_enabled` (master — next-word reads the learned store, so it goes dark
-with the master off) ∧ field allows personalized learning (M5 incognito) ∧
-`word_prediction_enabled` ∧ not password mode ∧ no special prompt active
-(autocorrect-undo / add-to-dictionary) ∧ not a Termux field ∧ non-empty committed context.
+### Gating — two tiers (`NextWordPredictor.decideTiers`, maintainer decision 2026-09-26)
+
+Next-word has two sources with very different privacy weight, so it has two decisions
+(`NextWordPredictor.TierGate`):
+
+| Tier | Source | Requires |
+|---|---|---|
+| **Static** (`showStatic`) | shipped context LM / curated bigram seed — identical on every install, nothing personal | `next_word_prediction_enabled` ∧ `word_prediction_enabled` ∧ ¬password ∧ ¬special prompt (autocorrect-undo / add-to-dictionary / swipe-preference offer) ∧ ¬Termux field ∧ non-empty context |
+| **Learned** (`useLearned`) | the user's bigram/trigram stores, plus the personalization boost and learned-vocabulary allow-list that rank/filter them | static-tier conditions ∧ `LearningGate.canUseLearnedNextWord` = `on_device_learning_enabled` ∧ `context_aware_predictions_enabled` ∧ field allows personalized learning |
+
+`useLearned ⇒ showStatic` is enforced by `TierGate`'s constructor. Until 2026-09-26 one
+boolean (`shouldShow`) required the learning gates for both tiers, so next-word was dead
+for every fresh v2.0 install (learning is opt-in) even though the shipped tier holds no
+personal data.
+
+**Why the static tier ignores each learning control:**
+- *Master learning gate* — its contract is that nothing typing-derived is recorded or read.
+  The static tier records nothing and reads only the previous word, which every ordinary
+  prediction already reads.
+- *`context_aware_predictions_enabled`* — its Settings copy is "Learn from typing patterns
+  (N-gram model)": it controls the LEARNED LM (`canLearnContext` / `canUseLearnedContext`).
+  The shipped model's other consumer, the prefix-scoring static multiplier
+  (`WordPredictor.resolveScoreBreakdown` step 3a), is not gated by it either.
+- *Incognito flag* (`IME_FLAG_NO_PERSONALIZED_LEARNING`) — it forbids learning from, and
+  personalizing on, the field's text. A continuation shipped to everyone is neither; it is
+  the same class of generic suggestion as the prefix completions the field already gets.
+  The learned tier stays closed there.
+
+**The read path is one function**: `NextWordPredictor.candidatesFor(gate, context, predictor)`
+serves all call sites. With `useLearned` false it does not call
+`getNextWordCandidates`, `getPersonalizationBoostFor` or `isInUserVocabulary` at all (the
+last is ungated inside `WordPredictor` and reads the personalization tally), and filters
+the static seed by dictionary membership + Dictionary Manager disables only. Dictionary
+membership is `isInDictionary(word, TierGate.fieldAllowsPersonalizedLearning)`: that check
+can also admit a word through selection-adaptation history (master-gated, H3), and the field
+flag keeps that learned read out of incognito fields. (Until 2026-09-26 it ran under the
+master gate alone, so an incognito field with learning ON could have its static bar widened
+by selection history; pinned now by `NextWordStaticTierTest.incognitoFieldKeepsSelectionHistoryOutOfTheStaticTierFilter`.)
+Outside incognito, with the learned tier closed only by the context-aware pref, the
+master-gated adaptation widening still applies — it is selection-adaptation data, not n-gram
+learning.
+
+**Nothing is written by next-word.** Accepting a candidate is an ordinary bar selection: the
+committed word goes through `LearningGate.learnCommittedWord` and the gated adaptation
+recorder like any other commit, so with the master off (or in an incognito field) nothing
+is learned. Pinned end to end by `NextWordStaticTierTest`.
 
 ### Candidate generation (`NextWordPredictor.generate`)
-Input: probability-ranked `ContextModel.getNextWordCandidates` (trigram-preferred with
-bigram backoff), max 10. Filters:
+Input (learned tier only): probability-ranked `ContextModel.getNextWordCandidates`
+(trigram-preferred with bigram backoff), max `LEARNED_LOOKUP_LIMIT = 10`. Filters:
 
 1. **Confidence floor**: learned frequency ≥ `MIN_LEARNED_FREQUENCY = 2` AND conditional
    probability ≥ `MIN_LEARNED_PROBABILITY = 0.05` — an EMPTY next-word bar is the designed
    common case; show nothing rather than noise.
 2. **Self-repetition**: drop the just-committed word.
-3. **`isWordAllowed`**: must be in dictionary or user vocabulary AND not disabled in
-   Dictionary Manager (blocks typo'd garbage the n-gram stores may have absorbed).
+3. **`isWordAllowed`**: must be in dictionary or (learned tier open only) user vocabulary
+   AND not disabled in Dictionary Manager (blocks typo'd garbage the n-gram stores may have
+   absorbed).
 4. Dedup (first occurrence wins).
 
 Ranking score = `probability × (1 + personalizationBoost/4) × 1000` (same personalization
 conversion as `WordPredictor.calculateUnifiedScore`); personalization can reorder within
 the surfaced set. Caps: `MAX_SUGGESTIONS = 3` (whole-bar), `MAX_SWIPE_APPEND = 2`
 (appended after swipe alternates).
+
+### Cold-start tier (static seed, ARC-020 — as built 2026-08-28)
+
+Until 2026-08-28 the section above was the whole story, and it made the feature dead on a
+fresh install: the learned store yields nothing until a phrase has been typed twice at ≥5%
+conditional probability, so a user who turned next-word on saw an empty bar for days. The
+`staticSeed` argument to `NextWordPredictor.generate` closes that. It carries the shipped
+`assets/bigrams/<lang>_bigrams.json` continuations of the last context word — read through
+`WordPredictor.getStaticNextWordSeed` → `BigramModel.getPredictions`, ranked by
+`StaticBigramSeed` — and it fills ONLY the bar slots the learned tier left empty. The two
+tiers are concatenated, never merged and re-sorted: the learned list is scored and sorted
+first, then seeded entries are appended, so a curated 0.94 rank can never displace a
+learned 0.05-probability candidate. Seeded entries reuse the self-repetition, dedup, and
+`isWordAllowed` filters, skip the learned confidence floors (a shipped pair has no
+observation count to floor), take no personalization multiplier, and score inside a band
+below `STATIC_SEED_SCORE_CEILING = 49` — one below the lowest score a learned candidate can
+reach — so the debug-score column stays monotonic with the displayed order. An established
+user whose learned store fills all three slots never consults the seed at all.
+
+Gating (revised 2026-09-26): the seed is not personal data, so `getStaticNextWordSeed`
+adds no gate read of its own, and it is now read under the STATIC-tier gate only (feature
+pref + suggestion-bar guards) — with learning off, context-aware off, or in an incognito
+field it is the whole bar. It is read solely inside `NextWordPredictor.candidatesFor`,
+after `decideTiers`; `LearningWiringDriftTest` pins that no call site reads it (or any
+learned next-word source) directly.
+
+### Static context LM (en, 2026-09-26)
+
+For English the shipped static context is no longer the hand-authored tables: `assets/lm/en.cklm`
+(`StaticContextLm`, CKLM v1, built by `scripts/build_static_lm.py` from the Leipzig Corpora
+Collection web-2018 300K sample + Tatoeba at weight 0.1; 74,797 pairs, 439 KB, ~0.67 MB heap)
+loads on `BigramModel`'s seed thread and then serves BOTH static products:
+
+- **tap multiplier** — `getContextMultiplier = clamp(P(w|prev) / P(w), 0.1, 10)`, same clamp as
+  before; a word not among the previous word's top-20 continuations gets that word's backoff
+  ratio (slightly below 1). `context_source` semantics are unchanged: in the default `both`, the
+  applied multiplier is still `max(static, learned)`, so the backoff penalty never bites there
+  (with or without learned data — see "Ratio shape" below).
+- **next-word cold-start seed** — `getPredictions` returns the LM's continuations ranked by
+  conditional probability; the curated `en_bigrams.json` pairs only fill slots the LM leaves
+  empty (14 of its 319 pairs, e.g. "good morning", are outside the corpus top-20).
+
+Other languages keep the JSON seeds (and, for es/fr/de/en before load, their own hardcoded
+pairs) until they get an LM. Since 2026-09-29 German, French, Italian, Portuguese and Swedish have
+one (below).
+
+**Legacy multiplier fix (2026-09-29).** Without an LM, `hardcodedContextMultiplier` now moves the
+tap multiplier only for a LISTED `(prev, word)` pair of the language's OWN table, never below 1;
+everything else is 1.0, and the device path uses the requested language. Before, the formula read
+the handful of listed pairs as the whole conditional distribution (every unlisted table unigram →
+0.1×) and languages without tables were scored by ENGLISH's tables — `static_only` prefix-1 top-3
+on UD Spanish-GSD test went −22.65 → +0.04 pt vs no context. `both` was ≈ 0 before because
+`max(static, learned)` with an empty store is `max(static, 1)`: it discards every sub-1 static
+value — which also means an LM's backoff penalty never applies in the default mode.
+
+**Contraction keys (2026-09-29 lookup fix).** The model names contractions by display form
+(`don't`, `c'est`); the dictionaries — and so the tap candidates — hold the apostrophe-free key
+(`dont`, `cest`). `StaticContextLm.withReplaceAliases` resolves every REPLACE key to its display
+form in all lookups (multiplier, seed, previous word); `BigramModel` builds the map at load from
+`ContractionManager.loadSwipeDisplayMappings(language)`. PAIRED bases (`well`, `lune`) never
+alias. Before the fix `i → dont` scored 0.51 (backoff) against `i → don't` 27.5.
+
+**Multilingual follow-through (2026-09-27 → 2026-09-29):** runtime asset lookup already uses
+`lm/<language>.cklm`. The builder is now configured per language (`LangConfig` in
+`scripts/build_static_lm.py` `CONFIGS`: pinned Leipzig web corpus + Tatoeba detailed export +
+UD dev/test, the language's shipped lexicon — `en_enhanced.json` or the CKDT
+`<lang>_enhanced.bin` canonical words — ∪ its REPLACE + PAIRED contraction display forms,
+wordfreq artefact reference, NFC composition and train/eval-overlap exclusion). `--lang` accepts
+exactly the configured codes (en es de fr it pt sv); en rebuilds byte-identically. Weight
+selection is restricted to weights whose model fits the 512 KiB cap.
+
+**Shipped per language (2026-09-29): en, de, fr, it, then pt and sv** (retry below). The maintainer's rule is that each
+language ships on its OWN pre-registered S1 gate. After the contraction-lookup fix, one
+re-evaluation on the unchanged gates (OOD prefix-1 top-3 Δ): de +5.16, fr +6.75, it +7.48 pass
+and ship; es +4.69, pt +4.19, sv +4.59 (prefix-2 +1.92) fail and stay unshipped (es/pt/sv have no
+REPLACE contractions, so the fix could not move them). For de/fr/it the LM's continuations are
+the whole next-word seed wherever it covers the previous word; the legacy seed (hardcoded pairs
++ `bigrams/<lang>_bigrams.json`) is the fallback before load and for unknown previous words.
+English keeps its curated gap-fill. Budgets: ≤ 475 KB asset, ≤ 0.91 MB heap per language,
+3.15 MB with all four resident. Tables, before/after and S2:
+`docs/eval/2026-09-29-static-lm-multilingual.md`. The failed S3 swipe gate remains in force for
+every language: no swipe rescoring.
+
+**es/pt/sv retry (pre-registered, 2026-09-29).** Changed input: a second Leipzig corpus mixed into
+the web corpus (weights sum to 1) plus the Tatoeba weight, chosen on the OOD **dev** split by the
+gate metric itself (`StaticLmTapEvalTest` `STATIC_LM_EVAL_SPLIT=dev`), then one test evaluation per
+language on the unchanged gates and treebanks. **pt SHIPS** (Portugal web + Brazilian news 2011,
+0.5/0.5, no Tatoeba — UD Bosque is 45 % Brazilian news; prefix-1 +5.41), **sv SHIPS** (news 2023 +
+Tatoeba × 2.0; +5.98 / prefix-2 +2.95), **es FAILS again** (Wikipedia 2021 × 0.75; +4.96) and stays
+unshipped. pt/sv retire their legacy seed where the LM covers the previous word, like de/fr/it.
+Budgets now: ≤ 475 KB asset and ≤ 0.91 MB heap per language, 4.55 MB with all six resident.
+
+Contraction continuations (fixed 2026-09-29): `NextWordPredictor.candidatesFor` judges an
+apostrophe form (`don't`, `c'est`, straight or typographic apostrophe) by its apostrophe-free
+dictionary key, because every bundled dictionary stores contractions that way; a Dictionary
+Manager disable of the key blocks the display form too (`NextWordContractionAllowTest`).
+
+**Ratio shape (per language since 2026-10-25).** `BigramModel` applies
+`StaticContextLm.shippedRatioShape(language)` to `contextRatio` before the clamp: `FLOOR_ONE`
+(max(r, 1), no penalty) for de, fr, it, pt, sv and `RAW` for en and any other language. History: a
+pre-registered 2026-09-29 comparison of `RAW`, `FLOOR_ONE`, `FLOOR_HALF` (max(r, 0.5)) and
+`SQRT_BELOW_ONE` on the OOD dev splits kept `RAW` globally (`FLOOR_ONE` +0.48 pt mean prefix-1
+top-3 but English −0.15); the 2026-10-25 re-run, pre-registered with a per-language rule on fresh
+populations (UD PUD / ParlaMint + Valico and Leipzig 10K web, 118–150K positions per language),
+gave de +0.36, fr +0.52, it +0.41, pt +0.46, sv +0.71 and en −0.09 pt prefix-1 (rule: ≥ +0.10 with
+no prefix-2/3 loss beyond 0.05), so the five switched and English stayed `RAW`
+(`docs/eval/2026-10-25-static-lm-floor-one-prereg.md`). The decision is final for that evidence.
+**`context_source` semantics, confirmed:** the learned boost is always ≥ 1 (1.0 without evidence,
+else [1, 5]), so `both` = `max(static, learned)` never applies a static value below 1 — empty
+store or not. The backoff penalty exists only in `static_only` (and, since 2026-10-25, only for
+English there); `both` with nothing learned
+behaves exactly like `FLOOR_ONE`.
+
+# TODO: es needs a new stated reason before any further attempt (e.g. a larger Spanish test
+# population; GSD test is 339 sentences, ±0.7 pt); imported-pack LM support would need a
+# separate importer contract. (FLOOR_ONE: decided per language 2026-10-25, see above.)
+Evaluation:
+`docs/eval/2026-09-26-static-lm-replay.md` (tap S1 and swipe S3); provenance:
+`scripts/data/PROVENANCE.md`; attribution: `NOTICE`, Settings → Help & FAQ.
 
 ### The four call-sites (audit §4.4)
 
@@ -169,7 +335,7 @@ the surfaced set. Caps: `MAX_SUGGESTIONS = 3` (whole-bar), `MAX_SWIPE_APPEND = 2
 | 1 | Typed word completed with a **space** (`SuggestionHandler` single-char commit path, `text == " "` only) | Bar would otherwise clear → show up to 3 context-only candidates. After sentence-final punctuation the context was just cleared, so nothing shows. |
 | 2 | **Manual tap** on a suggestion (`onSuggestionSelected`, `isManualSelection` only — review H2) | Context just grew → chain another round ("want" → tap "to" → suggests "go/see/be"). The swipe AUTO-insert must NOT route here (it would replace the alternates bar and break swipe correction) — it composes via call-site 3 instead. |
 | 3 | **Swipe auto-insert** results displayed (`appendNextWordToSwipeAlternates`) | KEEP the swipe alternates (user may still correct the swipe) and APPEND ≤2 next-word candidates after them, tagged with per-suggestion `NEXT_WORD` metas so a tap APPENDS the word instead of replacing the auto-inserted swipe word. Runs on the shared `predictionTasks` executor (review L3 — first lookup lazily loads persisted n-gram blobs; inline it caused first-swipe jank). |
-| 4 | **Cursor parked** after existing text with no partial word under it (`handleCursorParkPrediction`, routed from InputCoordinator's empty-prefix cursor-sync branch) | Gboard-style tap-into-text predictions. SCOPE (review L5, accepted): candidates derive from the SESSION's committed-word context, not the editor text before the cursor — parking into text typed in an earlier session usually shows nothing (safe, not Gboard-complete; editor-scan deferred). |
+| 4 | **Cursor parked** after existing text with no partial word under it (`handleCursorParkPrediction`, routed from InputCoordinator's empty-prefix cursor-sync branch) | Gboard-style tap-into-text predictions. **L5 RESOLVED — the editor scan SHIPPED**: `SuggestionHandler.readEditorParkContext` (`:1508-1529`) does a guarded `getTextBeforeCursor(EDITOR_PARK_CONTEXT_CHARS, 0)` and tokenizes it with the pure `NextWordPredictor.contextFromEditorText` (`:182-219`, sentence-boundary aware, last `LearningGate.CONTEXT_WINDOW` tokens), so parking into an unrelated paragraph predicts from THAT paragraph — including text typed in an earlier session. The read is gated on the CHEAP static-tier prerequisites first (`nextWordTiers(editorInfo, hasContext = true).showStatic`: feature pref, word prediction, password / prompt / Termux) so a field that could never surface a candidate is never even read — since 2026-09-26 the learning prefs and incognito flag no longer block it, because the static tier needs the previous word with learning off; the words are used for that lookup and never recorded; `null` on read failure falls back to session context, while an empty list is a real "parked at a sentence start → show nothing". Pinned by `LearningWiringDriftTest` (`:189-204`, `:255`, `:260`). |
 
 ### Staleness + dismissal
 - Bar-generation guard (review M6): the async post aborts if `SuggestionBar.contentGeneration()`
@@ -182,9 +348,11 @@ the surfaced set. Caps: `MAX_SUGGESTIONS = 3` (whole-bar), `MAX_SWIPE_APPEND = 2
 
 ### Next-word UX walkthrough (what the user actually sees)
 
-Preconditions: Settings → ⌨️ Input Behavior → Word Prediction → **Next-Word Prediction ON**;
-🔒 Privacy & Data → **Learn From My Typing ON** (default); the phrases involved have been
-typed at least twice before (floor: seen ≥2×, ≥5% conditional probability).
+Preconditions: Settings → ⌨️ Input Behavior → Word Prediction → **Next-Word Prediction ON**
+(default since 2026-09-26). With 🔒 Privacy & Data → **Learn From My Typing OFF** (the v2.0
+fresh-install default) only the shipped continuations appear (e.g. after "want": `to  you  a`
+from `en.cklm`). The learned entries in the walkthrough below additionally need learning ON
+and the phrases typed at least twice before (floor: seen ≥2×, ≥5% conditional probability).
 
 **Tap-typing "I want to go home":**
 1. Type `I` + space → commit. If the LM has learned continuations of "i" (e.g. "want" seen
@@ -214,15 +382,21 @@ call-site 4 may surface continuations of the current session's last committed wo
 with earlier-session text it usually shows nothing (documented L5 scope).
 
 **Transparency during all of this:** long-press any next-word candidate → provenance sheet
-shows `Source: Next-word prediction (learned)` plus the learned statistics, e.g.
+shows `Source: Next-word prediction` plus, for a learned entry, the statistics behind it —
 `After "want to": seen 14×, 63%` (trigram context shows the last two words; bigram shows
-one). With **Suggestion Origin Markers** enabled (Advanced), next-word entries carry a
-distinct colored dot distinguishing them from swipe alternates in mixed bars.
+one). A cold-start entry from the static seed says so instead —
+`After "the": common continuation (built-in, not learned)` — because it has no observation
+count and printing `seen 0×, 0%` would read as evidence that does not exist. The origin
+label dropped its `(learned)` suffix for the same reason: the tier is a per-suggestion fact,
+not a per-origin one. With **Suggestion Origin Markers** enabled (Advanced), next-word
+entries carry a distinct colored dot distinguishing them from swipe alternates in mixed bars.
 
-**When next-word will NOT appear:** feature pref off (default); master learning gate off;
-password fields; incognito fields (`IME_FLAG_NO_PERSONALIZED_LEARNING`); Termux; while an
-autocorrect-undo or add-to-dictionary prompt is showing; empty session context; nothing
-learned above the floor; word prediction disabled.
+**When next-word will NOT appear:** feature pref explicitly off; password fields; Termux; while an
+autocorrect-undo or add-to-dictionary prompt is showing; empty session context; word
+prediction disabled; or nothing learned above the floor (or the learned tier closed —
+learning off, context-aware off, incognito field) AND no shipped continuation for the
+last word (the static seed covers de/en/es/fr/it/pt only, and only the ~100–320 previous
+words each asset lists).
 
 ---
 
@@ -231,9 +405,9 @@ learned above the floor; word prediction disabled.
 **Files**: `SuggestionProvenance.kt` (pure JVM), `SuggestionBar.kt` (display),
 `WordPredictor.kt` (breakdown production)
 
-- **`SuggestionOrigin`** enum tags every bar entry at creation: `NEURAL_BEAM`, `GEOMETRIC`,
+- **`SuggestionOrigin`** enum tags every bar entry at creation: `GEOMETRIC`, `CTC`,
   `DICTIONARY_PREFIX`, `CONTRACTION`, `POSSESSIVE`, `EXACT_ADD`, `NEXT_WORD`, `AUTOCORRECT`.
-  (Hybrid engine mode is tagged `NEURAL_BEAM` — documented approximation.)
+  (`NEURAL_BEAM` was deleted with the transformer engine on 2026-08-18 — ADR-011.)
 - **`UnifiedScore.combine(...)`** is now THE single implementation of the unified score
   formula — `WordPredictor.calculateUnifiedScore` resolves raw signals and delegates here,
   so the hot-path score and the displayed breakdown can never drift. Formula:
@@ -243,11 +417,11 @@ learned above the floor; word prediction disabled.
 - **`ScoreBreakdown`** carries every component + `ContextWinner` (STATIC/LEARNED/NONE — which
   context model actually supplied the applied signal).
 - **`SuggestionMeta(origin, breakdown?, note?)`** rides alongside the bar's parallel
-  words/scores lists; breakdown is non-null only for the dictionary-prefix path (neural
-  confidence / learned-LM probability / injections are scored elsewhere).
-- **Long-press** any suggestion → provenance popup (`ProvenanceFormatter.format`): origin
-  label, bar score, origin-specific note, full score-component list, and
-  `PersonalizationEngine.explainBoost()` text.
+  words/scores lists. `note` is a structured `ProvenanceNote`, never a rendered sentence;
+  breakdown is non-null only for the dictionary-prefix path.
+- **Long-press** any suggestion → provenance popup (`ProvenanceFormatter.format`). The Android
+  layer passes resource-resolved labels/templates plus structured personalization fields, so
+  origin labels, notes, score components, and usage details all follow the active locale.
 - **Origin markers** (opt-in, `suggestion_provenance_markers`, default OFF, Advanced
   section): colored dot per suggestion keyed by origin. Long-press inspection is always
   available regardless.
@@ -259,19 +433,34 @@ Prediction block of `InputBehaviorSection` ("Learning & Data").
 
 - **Counts**: per-language bigram pairs + trigram triples ("en: 412 pairs, 96 triples"),
   vocabulary word count + most-used word.
-- **Browse phrases**: all learned bigrams across languages, most frequent first (cap 200),
-  per-entry delete via `BigramStore.removeBigram`. Trigrams are NOT individually browsable
-  — bulk-cleared by "Forget phrases" (documented scope).
-- **Browse words**: top personalization-vocabulary words with usage counts, per-entry
-  delete via `UserVocabulary.removeWord`.
+- **Browse phrases**: all learned bigrams across languages, most frequent first,
+  per-entry delete via `BigramStore.removeBigram` (+ the ARC-004 trigram cascade). Trigrams
+  are NOT individually browsable — bulk-cleared by "Forget phrases" (documented scope).
+- **Browse words**: the whole personalization vocabulary, highest boost first, with usage
+  counts, per-entry delete via `UserVocabulary.removeWord`.
+- **Search and paging (2026-10-26)**: both browsers had a hard cap of 200 rows and no search.
+  Now (`LearnedBrowsePolicy`, pure-tested) the store is snapshotted once on IO with each row's
+  text folded by `SettingsSearchMatch.fold` (case, diacritics, ZWNJ, Arabic yeh/kaf); the
+  search filters by substring as you type (a phrase query spans both words: "of the"); the
+  list shows 100 rows and adds a page when the last visible row is within 20 of the end. A
+  count line reads "N words/phrases", or "N of M" while a query is active. Search field, count
+  and rows are one keyed lazy list (keys `w:`/`p:` + the row), so the header scrolls away in a
+  short landscape dialog instead of starving the rows. The query and the open dialog are
+  `rememberSaveable` (survive rotation). A delete removes the row from the snapshot at once
+  (scroll position kept) and calls the store on IO. The stores are in-memory maps (vocabulary
+  ≤ 20,000 words, ≤ 10,000 bigrams per language), so the paging bounds composition, not I/O.
 - **Max Learned Words slider**: sets `personalization_max_words` (default 5000,
   1000–20000 in 500-word steps) — the cap on the personalization vocabulary. Lowering
   it below the current word count evicts least-valuable words down to the new cap
   (debounced, off the main thread, via `UserVocabulary.enforceCap`).
 - **Forget phrases / Forget words**: count-bearing confirm dialogs, off-main-thread clears.
 - **Backup**: learned n-grams + vocabulary ride the standard Backup & Restore dictionary
-  payload (`learned_bigrams_by_language` / `user_vocabulary` keys in
-  `BackupRestoreManager`).
+  payload (`learned_bigrams_by_language` / `learned_trigrams_by_language` /
+  `user_vocabulary` keys in `BackupRestoreManager`). Trigrams were added by ARC-022
+  (2026-08-28) — before that the claim above was true for bigrams only, which migrated the
+  blunter half of the model. Import treats every key as optional, so a pre-ARC-022 export
+  (no `learned_trigrams_by_language`) still imports; both n-gram orders MERGE (frequencies
+  add, probabilities recompute), the vocabulary is REPLACED.
 
 ## 6. Supporting changes (review fixes, `f6824477`)
 
@@ -288,8 +477,8 @@ Prediction block of `InputBehaviorSection` ("Learning & Data").
 
 | Setting | Key | Default | Range/Values | UI location |
 |---------|-----|---------|--------------|-------------|
-| Learn From My Typing (master gate) | `on_device_learning_enabled` | `true` | bool | 🔒 Privacy & Data → On-Device Learning |
-| Next-Word Prediction | `next_word_prediction_enabled` | `false` | bool | ⌨️ Input Behavior → Word Prediction |
+| Learn From My Typing (master gate) | `on_device_learning_enabled` | `false` (`Defaults.ON_DEVICE_LEARNING_ENABLED`, Config.kt:472; upgrading installs are seeded an explicit `true` by the v4 `LearningMigration`) | bool | 🔒 Privacy & Data → On-Device Learning |
+| Next-Word Prediction | `next_word_prediction_enabled` | `true` (was `false` until 2026-09-26; an explicit stored `false` is kept) | bool — always enabled in Settings (no longer disabled while Context-Aware is off) | ⌨️ Input Behavior → Word Prediction |
 | Context Source | `context_source` | `"both"` | `both` \| `learned_only` \| `static_only` | ⌨️ Input Behavior → Word Prediction |
 | Personalization Strength | `personalization_weight` | `1.0` | 0.0–2.0 (0 = off, 2 = double) | ⌨️ Input Behavior → Word Prediction |
 | Max Learned Words | `personalization_max_words` | `5000` | 1000–20000 (500-word steps) | ⌨️ Input Behavior → Learning & Data |
@@ -309,7 +498,10 @@ Existing related prefs (unchanged keys, now composed with the master gate):
 |-------|-------|
 | `LearningGateTest` | Gate matrix, IME flag value pinned against platform |
 | `OnDeviceLearningPrivacyTest` | Funnel wired to real stores over in-memory storage — asserts nothing recorded/persisted with master off |
-| `NextWordPredictorTest` | Gating matrix, floors, self-repetition, dedup, personalization reorder |
+| `NextWordPredictorTest` | Two-tier gating matrix (exhaustive over all 2^9 inputs: static = bar guards, learned = static ∧ master ∧ context-aware ∧ field), floors, self-repetition, dedup, personalization reorder, static cold-start tier (fill-only, sub-floor scores, no faked stats) |
+| `NextWordStaticTierTest` (mock tier) | Real `SuggestionHandler` + `WordPredictor` over the shipped `lm/en.cklm`: static next-word shows with learning OFF, context-aware OFF and in an incognito field; learned tier never read (no `getNextWordCandidates` / boost / user-vocabulary call) in those states; learned entry leads when learning is on; password / Termux / explicit-off show nothing; cursor park reads the editor for the static tier; accepting a next-word with the gate off learns nothing; default ON pinned |
+| `StaticBigramSeedTest` | Shipped `assets/bigrams/*` schema against the real files, asset-wins merge, hardcoded fallback index |
+| `StaticContextLmTest`, `BigramModelStaticLmTest`, `StaticLmAssetDriftTest` | CKLM v1 loader contract, the BigramModel adapter (multiplier + seed + gap fill), drift pins for every shipped `lm/<lang>.cklm` — en/de/fr/it (sidecar sha256, vocab, caps, heap incl. the alias index, attribution, REPLACE-only aliases) |
 | `SuggestionProvenanceTest` | UnifiedScore combine + breakdown + formatter |
 | `BigramStorePersistenceTest`, `TrigramStorePersistenceTest`, `UserVocabularyPersistenceTest` | Language keying, legacy migration, debounced write-back |
 | `UserVocabularyCapTest` | Configurable `personalization_max_words` cap: default, live provider changes, least-value eviction at capacity, lower-cap trim (enforceCap/on-load/import), floor clamp |
@@ -319,17 +511,47 @@ Existing related prefs (unchanged keys, now composed with the master gate):
 
 ## Deferred / known limitations
 
-- Cursor-park next-word reads session context only, not editor text (review L5) — an
-  InputConnection editor scan per park is deferred until the (default-OFF) feature earns it.
+- ~~Cursor-park next-word reads session context only, not editor text (review L5) — an
+  InputConnection editor scan per park is deferred until the (default-OFF) feature earns
+  it.~~ **RESOLVED — shipped.** `readEditorParkContext` +
+  `NextWordPredictor.contextFromEditorText` do the per-park editor scan; see call-site 4
+  in the table above. Residual limitation: the scan reads only
+  `EDITOR_PARK_CONTEXT_CHARS` before the cursor and falls back to session context when
+  the InputConnection is unavailable.
+- ~~Next-word has no cold-start source: learned-only, so it is dead until a phrase has been
+  typed twice at ≥5% conditional probability (audit §4.2-2's static seed unadopted).~~
+  **RESOLVED 2026-08-28 (ARC-020)** — see "Cold-start tier" above. Residual limitation: the
+  seed covers six languages and only the previous words those hand-curated assets list
+  (~100–320 each), so it thins out quickly outside common openers.
 - Trigrams not individually browsable in the Learned-Data manager (bulk clear only).
 - Backup restore repopulates learned stores even with the master gate off (documented
   out-of-scope, L7).
-- Hybrid swipe mode provenance-tagged as `NEURAL_BEAM` (per-layout routing not surfaced).
+- ~~Hybrid swipe mode provenance-tagged as `NEURAL_BEAM`~~ — resolved 2026-08-18: both are deleted.
 
 ## Related Documentation
 
-- Audit that drove the design: `docs/audit/2026-08-06-context-lm-review-findings.md`
+- Audit that drove the design: `docs/history/audits/2026-08-06-context-lm-review-findings.md`
 - Recommendation doc: `dbd3843a` (`docs/audit/`, context-LM control/transparency/next-word)
 - User guide: `docs/wiki/typing/next-word-prediction.md`
 - Paired wiki spec: `docs/wiki/specs/typing/next-word-prediction-spec.md`
 - Cursor sync integration: `docs/specs/cursor-aware-predictions.md`
+
+## Verified suffix learning replacement (October 6 development)
+
+Explicit “Append 's” and “Append apostrophe” use an opaque `LearningCommit`
+from the accepted word. A replacement consumes only that commit's owned bigram,
+trigram and user-vocabulary increments, restores its prior context window, then
+records the full suffixed spelling. Undo receives a fresh handle for the restored
+word. No word-only rollback or concrete-predictor cast is used for this feature.
+
+Receipts bind predictor/store identity, mutation versions, language and privacy
+gates. Another commit, context reset, clear/import, language or learning-gate change
+expires them. Validation and mutation hold locks in bigram → trigram → vocabulary
+order; editor calls occur outside these locks. With learning disabled, replacement
+updates ephemeral context without reading or writing learned stores.
+
+This is ownership of exact increments, not a durable database transaction. Recency
+timestamps, capacity evictions and asynchronous persistence cannot be fully restored.
+Suffix editing requires exact editor readback; unsupported editors refuse the command.
+Current native and host evidence is maintained in the engineering testing strategy;
+pre-feature full-suite counts do not validate this implementation.

@@ -10,17 +10,28 @@ Quick reference for AI assistants and developers working in this codebase.
 - **Push release tags** without explicit user confirmation ("push release" or "tag and push")
 - **Reply to GitHub issues** - NEVER comment, close, or interact with issues on behalf of user
 - **Reply to GitLab MRs** - NEVER comment on F-Droid or other external MRs
-- **Make architectural changes** without consulting Gemini 3 Pro via PAL MCP first
+- **Use Gemini 3.1** for PAL consultation; use Gemini 3.8 (`gemini-3.8-flash`) only
 
 ### ALWAYS
 - **Check GitHub issues** when all tasks are done - look for new bugs or feature requests
-- **Consult Gemini 3 Pro** (via `mcp__pal__chat` or `mcp__pal__consensus`) for:
+- **Consult Gemini 3.8 (`gemini-3.8-flash`)** (via `mcp__pal__chat` or `mcp__pal__consensus`) for:
   - Architectural decisions
   - Multi-file refactors
   - Performance optimizations
   - Security-sensitive changes
+- If PAL is unavailable or fails, proceed locally with independent validation (maintainer
+  authorization, 2026-10-02); never substitute Gemini 3.1.
 - **Sync release notes** between GitHub releases and F-Droid fastlane changelogs
 - **Test on device** via `./build-on-termux.sh` before proposing release
+
+---
+
+## Current continuation
+
+Read the October 6 operational handoff in
+`docs/plans/2026-10-05-recommended-features-and-gaps.md` alongside `memory/todo.md`.
+It records completed automated validation, exact APK/run evidence, remaining device
+checks and the foreign dirty checklist that must stay uncommitted.
 
 ---
 
@@ -31,7 +42,7 @@ Quick reference for AI assistants and developers working in this codebase.
 ./build-on-termux.sh
 
 # Test compilation only
-./gradlew compileDebugKotlin
+./scripts/gradle-guard.sh compileDebugKotlin
 
 # Debug logs
 adb logcat -s "CleverKeys" "System.err" "AndroidRuntime"
@@ -68,11 +79,11 @@ adb logcat -s "CleverKeys" "System.err" "AndroidRuntime"
 | Purpose | File | Notes |
 |---------|------|-------|
 | **All settings** | `Config.kt` | Defaults + field definitions |
-| **Settings UI** | `SettingsActivity.kt` | 5000+ lines, searchable settings |
-| **Swipe prediction** | `SwipePredictorOrchestrator.kt` | Neural swipe coordinator |
+| **Settings UI** | `activities/SettingsActivity.kt` + `ui/settings/` | Compose shell, preference state/persistence and searchable section controls |
+| **Swipe prediction** | `SwipePredictorOrchestrator.kt` | Swipe coordinator |
 | **Word prediction** | `WordPredictor.kt` | Touch typing predictions |
 | **Gesture handling** | `Pointers.kt` | Short swipe, trackpoint, selection-delete |
-| **Neural beam search** | `BeamSearchEngine.kt` | ONNX decoder with trie masking |
+| **Swipe beam search** | `swipe/ctc/CtcBeamDecoder.kt` | ONNX decoder with trie masking |
 | **Vocabulary/Trie** | `OptimizedVocabulary.kt` | Dictionary + language management |
 | **Suggestions UI** | `SuggestionHandler.kt` | Prediction display logic |
 
@@ -98,22 +109,16 @@ adb logcat -s "CleverKeys" "System.err" "AndroidRuntime"
 
 ### Version
 ```groovy
-// build.gradle lines 51-53
-ext.VERSION_MAJOR = 1
-ext.VERSION_MINOR = 2
-ext.VERSION_PATCH = 11
+// Top of build.gradle; derived versionName/versionCode are not edited directly.
+ext.VERSION_MAJOR = 2
+ext.VERSION_MINOR = 0
+ext.VERSION_PATCH = 0
 ```
 
-### ADB Testing
+### Device testing
 ```bash
-# Screenshot
-adb shell screencap -p /sdcard/screenshot.png
-
-# Install APK
-adb install -r build/outputs/apk/release/CleverKeys-*.apk
-
-# Logcat filter
-adb logcat -s "CleverKeys" | grep -E "error|Exception"
+# Termux cannot run local ADB against the same device. Use the pinned ew-cli
+# workflow or GitHub emulator workflow in .claude/skills/ew-cli-testing.md.
 ```
 
 ---
@@ -160,7 +165,7 @@ SearchableSetting(
 ## Release Workflow
 
 ### Pre-Release Checklist
-1. All tests pass: `./gradlew compileDebugKotlin`
+1. All tests pass: `./scripts/gradle-guard.sh compileDebugKotlin`
 2. Device tested: `./build-on-termux.sh` + manual testing
 3. User confirms: "ready to release" or "push release"
 
@@ -172,7 +177,7 @@ ext.VERSION_MINOR = Y
 ext.VERSION_PATCH = Z
 
 # 2. Create changelog (for each ABI versionCode)
-# versionCode = MAJOR * 100000 + MINOR * 1000 + PATCH * 10 + ABI
+# split versionCode = (MAJOR * 10000 + MINOR * 100 + PATCH) * 10 + ABI
 echo "- Feature 1
 - Bug fix 2" > fastlane/metadata/android/en-US/changelogs/VERSIONCODE.txt
 
@@ -204,4 +209,4 @@ When all current tasks are complete:
 1. Check GitHub issues: `gh issue list -R tribixbite/CleverKeys`
 2. Review outstanding code TODOs in `memory/todo.md`
 3. Check F-Droid pipeline status if recent release
-4. Run `./gradlew lint` for code quality issues
+4. Run `./scripts/gradle-guard.sh lintDebug` for code quality issues

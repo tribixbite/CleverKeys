@@ -45,9 +45,11 @@ class SwipeMLDataStoreTest {
     // Helper to create valid SwipeMLData with required minimum points/keys
     private fun createTestSwipeData(
         word: String,
-        source: String = "calibration"
+        source: String = "calibration",
+        layoutName: String = "latn_qwerty_us",
+        engine: String = SwipeMLData.ENGINE_NEURAL
     ): SwipeMLData {
-        val data = SwipeMLData(word, source, 1080, 1920, 480)
+        val data = SwipeMLData(word, source, 1080, 1920, 480, layoutName, engine)
         // Add enough raw points and registered keys to pass isValid()
         val baseTime = System.currentTimeMillis()
         data.addRawPoint(100f, 200f, baseTime)
@@ -162,42 +164,6 @@ class SwipeMLDataStoreTest {
 
             val loaded = store.loadAllData()
             assertTrue("Invalid data should not be stored", loaded.isEmpty())
-        } catch (e: OutOfMemoryError) {
-            // Skip — heap pressure from previous test classes on 200MB emulator
-        }
-    }
-
-    // =========================================================================
-    // Batch store tests
-    // =========================================================================
-
-    @Test
-    fun testStoreSwipeDataBatch() {
-        val batch = listOf(
-            createTestSwipeData("alpha"),
-            createTestSwipeData("beta"),
-            createTestSwipeData("gamma")
-        )
-        store.storeSwipeDataBatch(batch)
-        Thread.sleep(asyncSettleMs)
-
-        val loaded = store.loadAllData()
-        assertEquals("Batch should store all entries", 3, loaded.size)
-    }
-
-    @Test
-    fun testStoreSwipeDataBatchSkipsInvalid() {
-        try {
-            val invalid = SwipeMLData("bad", "calibration", 1080, 1920, 480)
-            val batch = listOf(
-                createTestSwipeData("good"),
-                invalid
-            )
-            store.storeSwipeDataBatch(batch)
-            Thread.sleep(asyncSettleMs)
-
-            val loaded = store.loadAllData()
-            assertEquals("Batch should skip invalid entries", 1, loaded.size)
         } catch (e: OutOfMemoryError) {
             // Skip — heap pressure from previous test classes on 200MB emulator
         }
@@ -360,28 +326,6 @@ class SwipeMLDataStoreTest {
         assertTrue("Should contain 'Total:'", str.contains("Total:"))
     }
 
-    // =========================================================================
-    // Delete tests
-    // =========================================================================
-
-    @Test
-    fun testDeleteEntry() {
-        val data = createTestSwipeData("deleteme")
-        store.storeSwipeData(data)
-        Thread.sleep(asyncSettleMs)
-
-        assertEquals(1, store.loadAllData().size)
-
-        store.deleteEntry(data)
-        assertEquals("Entry should be deleted", 0, store.loadAllData().size)
-    }
-
-    @Test
-    fun testDeleteEntryNull() {
-        // Should not crash
-        store.deleteEntry(null)
-    }
-
     @Test
     fun testClearAllData() {
         store.storeSwipeData(createTestSwipeData("hello"))
@@ -423,11 +367,18 @@ class SwipeMLDataStoreTest {
         assertNotNull(json.getJSONObject("metadata"))
         assertNotNull(json.getJSONArray("trace_points"))
         assertNotNull(json.getJSONArray("registered_keys"))
+        // Provenance (WP9 audit n-2): exports MUST carry the layout + decoder engine so a
+        // non-QWERTY/geometric trace can be filtered out of a QWERTY training corpus.
+        val metadata = json.getJSONObject("metadata")
+        assertEquals("latn_qwerty_us", metadata.getString("layout_name"))
+        assertEquals(SwipeMLData.ENGINE_NEURAL, metadata.getString("engine"))
     }
 
     @Test
     fun testSwipeMLDataFromJSON() {
-        val original = createTestSwipeData("roundtrip")
+        val original = createTestSwipeData(
+            "roundtrip", layoutName = "cyrl_jcuken_ru", engine = SwipeMLData.ENGINE_GEOMETRIC
+        )
         val json = original.toJSON()
         val reconstructed = SwipeMLData(json)
 
@@ -437,6 +388,28 @@ class SwipeMLDataStoreTest {
         assertEquals(original.screenWidthPx, reconstructed.screenWidthPx)
         assertEquals(original.screenHeightPx, reconstructed.screenHeightPx)
         assertEquals(original.keyboardHeightPx, reconstructed.keyboardHeightPx)
+        assertEquals(original.layoutName, reconstructed.layoutName)
+        assertEquals(original.engine, reconstructed.engine)
+    }
+
+    /**
+     * WP9 audit n-2 backwards compatibility: rows stored BEFORE provenance tagging carry no
+     * `layout_name`/`engine` keys. Loading one must succeed and report "unknown" — never throw
+     * (which would make the whole export/list call drop the row).
+     */
+    @Test
+    fun testSwipeMLDataFromLegacyJSONWithoutProvenance() {
+        val json = createTestSwipeData("legacy").toJSON()
+        val metadata = json.getJSONObject("metadata")
+        metadata.remove("layout_name")
+        metadata.remove("engine")
+
+        val reconstructed = SwipeMLData(json)
+
+        assertEquals(SwipeMLData.UNKNOWN, reconstructed.layoutName)
+        assertEquals(SwipeMLData.UNKNOWN, reconstructed.engine)
+        assertEquals("legacy", reconstructed.targetWord)
+        assertEquals(3, reconstructed.getTracePoints().size)
     }
 
     @Test

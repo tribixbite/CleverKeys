@@ -2,10 +2,13 @@ package tribixbite.cleverkeys.contextaware
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 import tribixbite.cleverkeys.persist.DebouncedPersister
 import tribixbite.cleverkeys.persist.LearnedDataStorage
 import tribixbite.cleverkeys.persist.SharedPrefsLearnedStorage
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
 
@@ -48,9 +51,74 @@ class BigramStore internal constructor(
         private const val PREFS_NAME = "bigram_store"
         internal const val LEGACY_KEY_BIGRAMS = "bigrams_json"
         internal const val KEY_PREFIX = "bigrams_json_"
+
+        /**
+         * Per-language typo-purge stamp (see [ContextModel.purgeUnlearnable]). Deliberately
+         * NOT under [KEY_PREFIX], so language discovery and [clearAll] ignore it.
+         */
+        internal const val KEY_TYPO_PURGE_PREFIX = "typo_purge_ms_"
         const val DEFAULT_MIN_FREQUENCY = 2  // Ignore hapax legomena (single occurrences)
-        private const val MAX_BIGRAMS_PER_WORD = 20  // Top 20 predictions per previous word
+        private const val MAX_BIGRAMS_PER_WORD = 20  // Established continuations guaranteed per previous word
         private const val MAX_TOTAL_BIGRAMS = 10000  // Overall storage limit (per language)
+
+        /**
+         * W3 (learning-system audit 2026-09-26): extra per-word slots in which NEW
+         * continuations prove themselves (reach [DEFAULT_MIN_FREQUENCY]) without being
+         * truncated in the call that recorded them. See [ContinuationBudget].
+         */
+        private const val GRACE_SLOTS_PER_WORD = 4
+
+        /** Hard per-context bound: established cap + grace slots. */
+        internal const val MAX_RETAINED_PER_WORD = MAX_BIGRAMS_PER_WORD + GRACE_SLOTS_PER_WORD
+
+        internal val CONTINUATION_LIMITS = ContinuationBudget.Limits(
+            establishedCap = MAX_BIGRAMS_PER_WORD,
+            graceSlots = GRACE_SLOTS_PER_WORD,
+            // The COMPILE-TIME floor, not the runtime-configurable minFrequency: what counts
+            // as "proven" for retention must not shift when a caller tweaks the query floor.
+            promotionFrequency = DEFAULT_MIN_FREQUENCY,
+            halfLifeObservations = ContinuationBudget.DEFAULT_HALF_LIFE_OBSERVATIONS
+        )
+
+        /**
+         * When the language-wide cap is exceeded, prune DOWN to this fraction of it rather
+         * than to exactly the cap: pruning one entry per record meant a full O(n log n) sort
+         * on every commit once a store was full, AND the entry evicted was usually the
+         * freq-1 newcomer just recorded — W3 again, one level up.
+         */
+        private const val PRUNE_TARGET_FRACTION = 0.9
+
+        /**
+         * Persisted-blob format version (ARC-080).
+         *
+         * v1 (implicit, no marker) was a BARE JSON ARRAY of entries. It could not
+         * express [LanguageBigrams.word1Frequencies], so [loadInto] reconstructed
+         * each denominator as the sum of the SURVIVING entries — and
+         * [MAX_BIGRAMS_PER_WORD] drops continuations that the observed total still
+         * counts, so every survivor's conditional probability inflated at the next
+         * observation after a restart (a 4.95% continuation, correctly suppressed
+         * below `NextWordPredictor.MIN_LEARNED_PROBABILITY`, resurfaced at ~6%).
+         *
+         * v2 wraps the same entry array in an object and adds the true totals.
+         * Version detection is STRUCTURAL — a bare array is v1 — so blobs already
+         * on users' devices keep loading with exactly their previous behaviour.
+         * This is the ONLY versioning this file has ever had; the backup payload
+         * ([exportToJson]/[importFromJson]) is a separate, still-unversioned
+         * contract and is deliberately untouched.
+         */
+        private const val FORMAT_VERSION = 2
+        private const val KEY_VERSION = "version"
+        private const val KEY_ENTRIES = "entries"
+        private const val KEY_TOTALS = "totals"
+        private const val KEY_LAST_SEEN = "seen"
+
+        /**
+         * Language-wide recency (TODO from a36412d3, resolved 2026-09-26): the per-language
+         * commit clock at the blob root, and each entry's tick of last observation. Additive
+         * fields — older builds ignore them; blobs without them load as "fresh" ([loadInto]).
+         */
+        private const val KEY_CLOCK = "clock"
+        private const val KEY_GLOBAL_SEEN = "tick"
 
         @Volatile
         private var instance: BigramStore? = null
@@ -68,6 +136,16 @@ class BigramStore internal constructor(
             }
         }
 
+        /**
+         * Largest frequency one imported n-gram entry may carry (review 2026-11-14). Far beyond
+         * what typing produces; a backup claiming more is clamped, so a context total of many
+         * such entries stays meaningful instead of overflowing.
+         */
+        internal const val MAX_IMPORTED_FREQUENCY = 1_000_000
+
+        /** [a] + [b] clamped to `Int.MAX_VALUE`: n-gram totals never wrap negative. */
+        internal fun saturatingAdd(a: Int, b: Int): Int = (a.toLong() + b).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
         /** Normalize a language code for keying ("" → "en", case-insensitive). */
         internal fun normalizeLanguage(language: String): String {
             val trimmed = language.trim().lowercase()
@@ -75,6 +153,12 @@ class BigramStore internal constructor(
         }
 
         internal fun storageKey(language: String): String = KEY_PREFIX + normalizeLanguage(language)
+
+        /** Sentinel for an entry loaded without persisted recency. */
+        private const val UNKNOWN_LAST_SEEN = -1
+
+        /** Sentinel for an entry loaded without a persisted language-wide tick. */
+        private const val UNKNOWN_GLOBAL_SEEN = -1L
     }
 
     /** Per-language in-RAM bigram tables. */
@@ -84,12 +168,36 @@ class BigramStore internal constructor(
 
         // Word1 frequency tracking for probability calculation
         val word1Frequencies: ConcurrentHashMap<String, Int> = ConcurrentHashMap()
+
+        /**
+         * Language-wide commit clock: +1 per [recordBigram] in this language, persisted with
+         * the blob. Entries stamp it as [BigramEntry.globalSeen]; the language-wide cap ages
+         * them by it ([pruneIfNeeded]). Guarded by the store lock (`synchronized(this)`).
+         */
+        var clock: Long = 0L
     }
 
     private val languages: ConcurrentHashMap<String, LanguageBigrams> = ConcurrentHashMap()
 
-    // Languages with unflushed in-RAM changes (drained by writeDirtyLanguages()).
-    private val dirtyLanguages: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /**
+     * Serializes [forLanguage]'s table CONSTRUCTION (see the once-only note there).
+     * Deliberately NOT `this`: the build path touches only local state, `storage`
+     * and the persister, so it can never be held while waiting on the data lock —
+     * no lock-order cycle with [writeDirtyLanguages]/[clear], which hold `this`.
+     */
+    private val loadLock = Any()
+
+    /**
+     * Languages with unflushed in-RAM changes (drained by writeDirtyLanguages()).
+     *
+     * HISTORICAL API-21 NOTE: `ConcurrentHashMap.newKeySet()` is API 24 (Java 8) and
+     * was avoided while `minSdk` was 21; legal since ARC-113 raised `minSdk` to 24.
+     * [Collections.newSetFromMap] over a [ConcurrentHashMap] is API 9 and returns
+     * the same concurrent, weakly consistent Set view `newKeySet()` would — retained
+     * as-is, behavior-identical.
+     */
+    private val dirtyLanguages: MutableSet<String> =
+        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
     private val persister = DebouncedPersister(debounceMs, maxDelayMs, scheduler) {
         writeDirtyLanguages()
@@ -101,32 +209,56 @@ class BigramStore internal constructor(
     /**
      * Get (lazily loading) the table for a language. First access migrates a legacy
      * un-keyed `bigrams_json` blob into this language, then deletes the legacy key.
+     *
+     * ONCE-ONLY CONSTRUCTION: this used to be `languages.computeIfAbsent(lang) { … }`,
+     * a Java 8 default method — API 24 — replaced while `minSdk` was 21 (it threw
+     * `NoSuchMethodError` on Android 5.0–6.0; legal again since ARC-113 raised the
+     * floor to 24). Neither of the usual drop-in substitutes is safe here, so the
+     * double-checked [loadLock] reproduces `computeIfAbsent`'s once-only CONSTRUCTION
+     * guarantee instead — reasoning that stands regardless of API level:
+     * - `map[k] ?: (putIfAbsent(k, build()) ?: k)` would run [build] twice, and
+     *   [build] has SIDE EFFECTS — it deletes the legacy blob after loading it,
+     *   so the loser's discarded table takes the migrated data with it
+     *   (`BigramStorePersistenceTest` forces exactly that interleaving).
+     * - Kotlin's `getOrPut` is worse: its plain `put` REPLACES a table another
+     *   thread already holds, silently dropping everything recorded into it.
+     * Note [forLanguage] is also called from inside `synchronized(this)` blocks;
+     * nothing under [loadLock] ever waits on `this`, so there is no lock cycle.
      */
     private fun forLanguage(language: String): LanguageBigrams {
         val lang = normalizeLanguage(language)
-        return languages.computeIfAbsent(lang) { code ->
-            val data = LanguageBigrams()
-            val keyed = storage.getString(storageKey(code))
-            if (keyed != null) {
-                loadInto(data, keyed)
-            } else if (code == "en") {
-                // Legacy migration: the pre-language-keying blob was recorded when
-                // "en" was the only (implicit) language, so it belongs to "en"
-                // EXPLICITLY (L10, review 2026-08-06 — the previous
-                // first-language-to-load rule mis-keyed en pairs into whatever
-                // language a non-en-primary user loaded first).
-                val legacy = storage.getString(LEGACY_KEY_BIGRAMS)
-                if (legacy != null) {
-                    loadInto(data, legacy)
-                    storage.remove(LEGACY_KEY_BIGRAMS)
-                    // Persist under the new key so the legacy data survives even if
-                    // no new bigram is ever recorded.
-                    dirtyLanguages.add(code)
-                    persister.markDirty()
-                }
-            }
-            data
+        languages[lang]?.let { return it }
+        synchronized(loadLock) {
+            languages[lang]?.let { return it }
+            val data = build(lang)
+            languages[lang] = data
+            return data
         }
+    }
+
+    /** Construct + populate one language's table. Caller holds [loadLock]. */
+    private fun build(code: String): LanguageBigrams {
+        val data = LanguageBigrams()
+        val keyed = storage.getString(storageKey(code))
+        if (keyed != null) {
+            loadInto(data, keyed)
+        } else if (code == "en") {
+            // Legacy migration: the pre-language-keying blob was recorded when
+            // "en" was the only (implicit) language, so it belongs to "en"
+            // EXPLICITLY (L10, review 2026-08-06 — the previous
+            // first-language-to-load rule mis-keyed en pairs into whatever
+            // language a non-en-primary user loaded first).
+            val legacy = storage.getString(LEGACY_KEY_BIGRAMS)
+            if (legacy != null) {
+                loadInto(data, legacy)
+                storage.remove(LEGACY_KEY_BIGRAMS)
+                // Persist under the new key so the legacy data survives even if
+                // no new bigram is ever recorded.
+                dirtyLanguages.add(code)
+                persister.markDirty()
+            }
+        }
+        return data
     }
 
     /**
@@ -138,42 +270,87 @@ class BigramStore internal constructor(
      * @param word1 Previous word (context)
      * @param word2 Current word (prediction target)
      */
+    // Conservative process-local version: any store mutation expires outstanding receipts.
+    // Persistence flushes and reads leave it unchanged. All access holds the store monitor.
+    private var mutationVersion: Long = 0
+
+    internal class IncrementReceipt internal constructor(
+        internal val owner: BigramStore, internal val version: Long,
+        internal val language: String, internal val word1: String, internal val word2: String
+    ) {
+        internal var consumed = false
+    }
+
+    internal fun receiptVersion(): Long = synchronized(this) { mutationVersion }
+
+    internal fun isReceiptCurrent(receipt: IncrementReceipt): Boolean = synchronized(this) {
+        receipt.owner === this && !receipt.consumed && receipt.version == mutationVersion
+    }
+
+    /** Consume only this recorded increment; never search for an older matching observation. */
+    internal fun rollbackReceipt(receipt: IncrementReceipt): Boolean = synchronized(this) {
+        if (!isReceiptCurrent(receipt)) return false
+        receipt.consumed = true
+        unrecordBigram(receipt.language, receipt.word1, receipt.word2)
+    }
+
     fun recordBigram(language: String, word1: String, word2: String) {
+        recordBigramWithReceipt(language, word1, word2)
+    }
+
+    internal fun recordBigramWithReceipt(language: String, word1: String, word2: String): IncrementReceipt? {
         val normalizedWord1 = BigramEntry.normalizeWord(word1)
         val normalizedWord2 = BigramEntry.normalizeWord(word2)
 
         // Skip empty or invalid words
-        if (normalizedWord1.isEmpty() || normalizedWord2.isEmpty()) return
-        if (normalizedWord1 == normalizedWord2) return  // Skip self-references
+        if (normalizedWord1.isEmpty() || normalizedWord2.isEmpty()) return null
+        if (normalizedWord1 == normalizedWord2) return null  // Skip self-references
 
         val lang = normalizeLanguage(language)
         val data = forLanguage(lang)
 
-        synchronized(this) {
+        val receipt = synchronized(this) {
+            mutationVersion++
+            // Advance the language-wide clock: this observation's position in the language's
+            // whole history (cross-context recency for the global cap).
+            val tick = ++data.clock
+
             // Increment word1 total frequency (non-null Int values → `?: 0` == getOrDefault).
-            val word1Freq = (data.word1Frequencies[normalizedWord1] ?: 0) + 1
+            // Saturating (follow-up review 2026-11-15): a total an older import or load left at
+            // Int.MAX_VALUE must not wrap negative on the next observation.
+            val word1Freq = saturatingAdd(data.word1Frequencies[normalizedWord1] ?: 0, 1)
             data.word1Frequencies[normalizedWord1] = word1Freq
 
             // Find or create bigram entry
             val entries = data.bigramMap.getOrPut(normalizedWord1) { mutableListOf() }
             val existingEntry = entries.find { it.word2 == normalizedWord2 }
 
-            if (existingEntry != null) {
-                // Update existing entry
-                val newFreq = existingEntry.frequency + 1
+            // `lastSeen = word1Freq` stamps this observation's position in the context's
+            // history — the recency ContinuationBudget ages eviction candidates by.
+            val touched = if (existingEntry != null) {
                 entries.remove(existingEntry)
-                entries.add(existingEntry.copy(frequency = newFreq))
+                existingEntry.copy(
+                    frequency = saturatingAdd(existingEntry.frequency, 1), lastSeen = word1Freq, globalSeen = tick
+                )
             } else {
-                // Add new entry
-                entries.add(
-                    BigramEntry(
-                        word1 = normalizedWord1,
-                        word2 = normalizedWord2,
-                        frequency = 1,
-                        probability = 0f // Recomputed below with every sibling
-                    )
+                BigramEntry(
+                    word1 = normalizedWord1,
+                    word2 = normalizedWord2,
+                    frequency = 1,
+                    probability = 0f, // Recomputed below with every sibling
+                    lastSeen = word1Freq,
+                    globalSeen = tick
                 )
             }
+            entries.add(touched)
+
+            // W3: bound the context BEFORE renormalizing (eviction ignores probability),
+            // never evicting the entry this call recorded — a new continuation used to be
+            // truncated right here and could never reach the query floor.
+            ContinuationBudget.enforce(
+                entries, touched, word1Freq, CONTINUATION_LIMITS,
+                frequencyOf = { it.frequency }, lastSeenOf = { it.lastSeen }
+            )
 
             // M4 (review 2026-08-06): the denominator (word1's total) changed, so
             // EVERY sibling's conditional probability is stale — renormalize the
@@ -187,18 +364,17 @@ class BigramStore internal constructor(
             entries.clear()
             entries.addAll(renormalized)
 
-            // Sort by probability (descending) and limit size
+            // Serving order: conditional probability, descending.
             entries.sortByDescending { it.probability }
-            if (entries.size > MAX_BIGRAMS_PER_WORD) {
-                entries.subList(MAX_BIGRAMS_PER_WORD, entries.size).clear()
-            }
 
-            // Check total bigram count
-            pruneIfNeeded(data)
+            // Check total bigram count (never evicting the pair just recorded)
+            pruneIfNeeded(data, normalizedWord1, normalizedWord2)
+            IncrementReceipt(this, mutationVersion, lang, normalizedWord1, normalizedWord2)
         }
 
         dirtyLanguages.add(lang)
         persister.markDirty()
+        return receipt
     }
 
     /**
@@ -270,6 +446,40 @@ class BigramStore internal constructor(
         }
     }
 
+    /**
+     * Is this language's table already resident in RAM?
+     *
+     * A peek that must NOT load. Every other accessor routes through [forLanguage], which builds
+     * the table from persisted storage on a miss — fine on the executor, but the swipe rescoring
+     * path runs on the MAIN THREAD, where that blob load is the documented cause of first-swipe
+     * jank. Callers on that path use this to skip rather than block; the next-word append path,
+     * running on the executor moments later, performs the warm load as it always has.
+     */
+    fun isLanguageLoaded(language: String): Boolean =
+        languages.containsKey(normalizeLanguage(language))
+
+    /**
+     * The confident bigram entry for `word1 -> word2`, or null.
+     *
+     * Same floor as [getConfidentProbability] — this returns the ENTRY so a caller can also see
+     * `frequency`, which the probability alone cannot reconstruct and which the swipe rescorer
+     * needs to apply the stricter rank-1 promotion floors.
+     *
+     * Non-loading: returns null rather than building the table.
+     */
+    fun getConfidentEntry(language: String, word1: String, word2: String): BigramEntry? {
+        if (!isLanguageLoaded(language)) return null
+        val w1 = BigramEntry.normalizeWord(word1)
+        val w2 = BigramEntry.normalizeWord(word2)
+        // `minFrequency`, not DEFAULT_MIN_FREQUENCY: the field is configurable, and reading the
+        // constant here would silently diverge from getConfidentProbability the moment it is set.
+        val entries = forLanguage(language).bigramMap[w1] ?: return null
+        synchronized(this) {
+            val entry = entries.find { it.word2 == w2 } ?: return null
+            return if (entry.frequency >= minFrequency) entry else null
+        }
+    }
+
     /** Get all bigrams for a specific previous word in a language. */
     fun getAllBigrams(language: String, word1: String): List<BigramEntry> {
         val normalized = BigramEntry.normalizeWord(word1)
@@ -313,6 +523,7 @@ class BigramStore internal constructor(
         val data = forLanguage(lang)
 
         synchronized(this) {
+            mutationVersion++
             val entries = data.bigramMap[normalizedWord1] ?: return false
             val existing = entries.find { it.word2 == normalizedWord2 } ?: return false
 
@@ -358,25 +569,14 @@ class BigramStore internal constructor(
 
         var removed = false
         synchronized(this) {
+            mutationVersion++
             val entries = data.bigramMap[normalized1] ?: return false
             val entry = entries.find { it.word2 == normalized2 } ?: return false
             entries.remove(entry)
             removed = true
 
             // Rescale: removed occurrences no longer count toward word1's total.
-            val newTotal = maxOf(0, (data.word1Frequencies[normalized1] ?: 0) - entry.frequency)
-            if (newTotal <= 0 || entries.isEmpty()) {
-                if (entries.isEmpty()) data.bigramMap.remove(normalized1)
-                if (newTotal <= 0) data.word1Frequencies.remove(normalized1) else data.word1Frequencies[normalized1] = newTotal
-            } else {
-                data.word1Frequencies[normalized1] = newTotal
-                val rescaled = entries.map {
-                    it.copy(probability = BigramEntry.calculateProbability(it.frequency, newTotal))
-                }
-                entries.clear()
-                entries.addAll(rescaled)
-                entries.sortByDescending { it.probability }
-            }
+            rescaleAfterRemoval(data, normalized1, entries, entry.frequency)
         }
 
         if (removed) {
@@ -388,6 +588,78 @@ class BigramStore internal constructor(
             persister.requestFlush()
         }
         return removed
+    }
+
+    /**
+     * Typo-hygiene purge (learning-system audit 2026-09-26; policy and scheduling live in
+     * [ContextModel.purgeUnlearnable]): remove every entry of [language] matching
+     * [shouldPurge]. Removed observations leave their context's total exactly as
+     * [removeBigram] does — the learned data ends up as if the purged pair had never been
+     * recorded, which is what the write gate would have produced. Flushed promptly, like a
+     * user delete, so process death cannot resurrect the purged typos.
+     *
+     * @return number of entries removed
+     */
+    fun purgeEntries(language: String, shouldPurge: (BigramEntry) -> Boolean): Int {
+        val lang = normalizeLanguage(language)
+        val data = forLanguage(lang)
+        var removed = 0
+        synchronized(this) {
+            mutationVersion++
+            // Snapshot keys: contexts emptied by the purge are removed from the map.
+            for (word1 in data.bigramMap.keys.toList()) {
+                val entries = data.bigramMap[word1] ?: continue
+                val doomed = entries.filter(shouldPurge)
+                if (doomed.isEmpty()) continue
+                entries.removeAll(doomed.toSet())
+                removed += doomed.size
+                rescaleAfterRemoval(data, word1, entries, doomed.sumOf { it.frequency })
+            }
+        }
+        if (removed > 0) {
+            dirtyLanguages.add(lang)
+            persister.markDirty()
+            persister.requestFlush()
+        }
+        return removed
+    }
+
+    /**
+     * Shared tail of [removeBigram] / [purgeEntries]: [removedObservations] no longer count
+     * toward [word1]'s total; surviving siblings are renormalized against the reduced total,
+     * and an emptied context (or a zeroed total) is dropped. Caller holds the lock.
+     */
+    private fun rescaleAfterRemoval(
+        data: LanguageBigrams,
+        word1: String,
+        entries: MutableList<BigramEntry>,
+        removedObservations: Int
+    ) {
+        val newTotal = maxOf(0, (data.word1Frequencies[word1] ?: 0) - removedObservations)
+        if (newTotal <= 0 || entries.isEmpty()) {
+            if (entries.isEmpty()) data.bigramMap.remove(word1)
+            if (newTotal <= 0) data.word1Frequencies.remove(word1) else data.word1Frequencies[word1] = newTotal
+        } else {
+            data.word1Frequencies[word1] = newTotal
+            val rescaled = entries.map {
+                it.copy(probability = BigramEntry.calculateProbability(it.frequency, newTotal))
+            }
+            entries.clear()
+            entries.addAll(rescaled)
+            entries.sortByDescending { it.probability }
+        }
+    }
+
+    /** Last typo-purge time for [language] (ms), or null if it has never run. */
+    fun getTypoPurgeStamp(language: String): Long? =
+        storage.getString(KEY_TYPO_PURGE_PREFIX + normalizeLanguage(language))?.toLongOrNull()
+
+    /**
+     * Record a completed typo purge. Stored beside the data it describes (this store's own
+     * prefs file, never the settings backup) — a device-local maintenance marker.
+     */
+    fun setTypoPurgeStamp(language: String, nowMs: Long) {
+        storage.putString(KEY_TYPO_PURGE_PREFIX + normalizeLanguage(language), nowMs.toString())
     }
 
     /**
@@ -403,6 +675,7 @@ class BigramStore internal constructor(
         // write, or this clear completes first and the flush serializes the
         // now-empty table (which maps to a key removal, not a write).
         synchronized(this) {
+            mutationVersion++
             val data = forLanguage(lang)
             data.bigramMap.clear()
             data.word1Frequencies.clear()
@@ -416,6 +689,7 @@ class BigramStore internal constructor(
         // M1: same lock discipline as [clear] — no flush can interleave between
         // the in-RAM wipe and the persisted-blob removal.
         synchronized(this) {
+            mutationVersion++
             languages.values.forEach {
                 it.bigramMap.clear()
                 it.word1Frequencies.clear()
@@ -460,29 +734,44 @@ class BigramStore internal constructor(
     fun requestFlush() = persister.requestFlush()
 
     /**
-     * Prune low-frequency bigrams if total count exceeds limit.
-     * Keeps most probable bigrams and removes rare ones. Caller holds the lock.
+     * Language-wide cap. When exceeded, prune down to [PRUNE_TARGET_FRACTION] of
+     * [MAX_TOTAL_BIGRAMS] (batch — see the constant), evicting the entries with the lowest
+     * frequency-discounted-by-age score on the LANGUAGE-WIDE clock
+     * ([ContinuationBudget.globalVictims]: staleness = [LanguageBigrams.clock] − the entry's
+     * [BigramEntry.globalSeen], half-life [ContinuationBudget.DEFAULT_GLOBAL_HALF_LIFE_COMMITS]).
+     * The pair recorded in the current call ([keepWord1] → [keepWord2]) is never evicted. As
+     * before, evicted observations still count in their context's total (ARC-080
+     * denominators). Caller holds the lock.
+     *
+     * **Why not probability (the rule until 2026-09-26, trade-off recorded in a36412d3).**
+     * Ordering the prune by conditional probability evicted a BUSY context's continuations
+     * first — they have the lowest probabilities in the store — so a pair typed twice in
+     * "the" (servable, and recent) went before thousands of pairs idle for ~20k commits,
+     * undoing the per-context grace slots one level up. The per-context `lastSeen` could not
+     * fix it (it is not comparable across contexts); the language-wide clock can. Per-context
+     * budget semantics are unchanged: [ContinuationBudget.enforce] still runs first, per
+     * context, on its own clock.
      */
-    private fun pruneIfNeeded(data: LanguageBigrams) {
+    private fun pruneIfNeeded(data: LanguageBigrams, keepWord1: String? = null, keepWord2: String? = null) {
         val totalCount = data.bigramMap.values.sumOf { it.size }
         if (totalCount <= MAX_TOTAL_BIGRAMS) return
 
-        // Collect all bigrams with their probabilities
-        val allBigrams = data.bigramMap.values.flatten()
-        val sortedBigrams = allBigrams.sortedByDescending { it.probability }
+        val target = (MAX_TOTAL_BIGRAMS * PRUNE_TARGET_FRACTION).toInt()
+        val victims = ContinuationBudget.globalVictims(
+            entries = data.bigramMap.values.asSequence().flatten(),
+            count = totalCount - target,
+            clock = data.clock,
+            halfLifeCommits = ContinuationBudget.DEFAULT_GLOBAL_HALF_LIFE_COMMITS,
+            isKept = { it.word1 == keepWord1 && it.word2 == keepWord2 },
+            frequencyOf = { it.frequency },
+            globalSeenOf = { it.globalSeen },
+            tieBreak = { it.probability }
+        ).groupBy { it.word1 }
 
-        // Keep top MAX_TOTAL_BIGRAMS
-        val toKeep = sortedBigrams.take(MAX_TOTAL_BIGRAMS).toSet()
-
-        // Rebuild bigramMap with only kept bigrams
-        data.bigramMap.clear()
-        toKeep.forEach { entry ->
-            data.bigramMap.getOrPut(entry.word1) { mutableListOf() }.add(entry)
-        }
-
-        // Re-sort each list
-        data.bigramMap.values.forEach { list ->
-            list.sortByDescending { it.probability }
+        for ((word1, doomed) in victims) {
+            val entries = data.bigramMap[word1] ?: continue
+            entries.removeAll(doomed.toSet())
+            if (entries.isEmpty()) data.bigramMap.remove(word1)
         }
     }
 
@@ -526,46 +815,115 @@ class BigramStore internal constructor(
         failure?.let { throw it }
     }
 
-    /** Serialize a language table to the persisted JSON-array format. Caller holds the lock. */
+    /**
+     * Serialize a language table to the persisted [FORMAT_VERSION] blob.
+     * Caller holds the lock.
+     */
     private fun serialize(data: LanguageBigrams): String {
-        val json = JSONArray()
+        val entries = JSONArray()
         data.bigramMap.values.flatten().forEach { entry ->
             val obj = JSONObject().apply {
                 put("word1", entry.word1)
                 put("word2", entry.word2)
                 put("frequency", entry.frequency)
                 put("probability", entry.probability.toDouble())
+                // W3 retention recency. Additive field: older builds ignore it, and blobs
+                // written before it existed load with "fresh" recency (see loadInto).
+                put(KEY_LAST_SEEN, entry.lastSeen)
+                // Language-wide recency (additive, same compatibility story as "seen").
+                put(KEY_GLOBAL_SEEN, entry.globalSeen)
             }
-            json.put(obj)
+            entries.put(obj)
         }
-        return json.toString()
+
+        // ARC-080: the TRUE denominators, which the entry list cannot express once
+        // MAX_BIGRAMS_PER_WORD has dropped continuations. Only context words that
+        // still have entries are written: a total whose entries were all pruned
+        // away normalizes nothing, and persisting those orphans would grow the
+        // blob without bound over a long-lived install.
+        val totals = JSONObject()
+        for ((word1, total) in data.word1Frequencies) {
+            if (data.bigramMap.containsKey(word1)) totals.put(word1, total)
+        }
+
+        return JSONObject().apply {
+            put(KEY_VERSION, FORMAT_VERSION)
+            put(KEY_ENTRIES, entries)
+            put(KEY_TOTALS, totals)
+            put(KEY_CLOCK, data.clock)
+        }.toString()
     }
 
     /**
      * Load a persisted JSON blob into a language table.
      * Invalid JSON falls back to an empty table.
+     *
+     * Accepts BOTH persisted formats (ARC-080):
+     * - v2 object — entries plus the recorded [LanguageBigrams.word1Frequencies]
+     *   denominators, which are restored verbatim.
+     * - v1 bare array (everything written before ARC-080, and the legacy un-keyed
+     *   migration blob) — no totals section, so each denominator falls back to the
+     *   sum of the surviving entries, exactly as it always did.
      */
     private fun loadInto(data: LanguageBigrams, jsonString: String) {
         try {
-            val json = JSONArray(jsonString)
+            val entriesArray: JSONArray
+            val persistedTotals: JSONObject?
+            val persistedClock: Long
+            when (val root = JSONTokener(jsonString).nextValue()) {
+                is JSONArray -> {
+                    entriesArray = root
+                    persistedTotals = null
+                    persistedClock = 0L
+                }
+                is JSONObject -> {
+                    // Read leniently rather than on an exact version match so a blob
+                    // written by a future version still yields its entries.
+                    entriesArray = root.optJSONArray(KEY_ENTRIES) ?: JSONArray()
+                    persistedTotals = root.optJSONObject(KEY_TOTALS)
+                    persistedClock = root.optLong(KEY_CLOCK, 0L)
+                }
+                else -> throw JSONException("unrecognized bigram blob root: ${root?.javaClass}")
+            }
+
             data.bigramMap.clear()
             data.word1Frequencies.clear()
+            data.clock = 0L
 
-            for (i in 0 until json.length()) {
-                val obj = json.getJSONObject(i)
+            for (i in 0 until entriesArray.length()) {
+                val obj = entriesArray.getJSONObject(i)
                 val entry = BigramEntry(
                     word1 = obj.getString("word1"),
                     word2 = obj.getString("word2"),
                     frequency = obj.getInt("frequency"),
-                    probability = obj.getDouble("probability").toFloat()
+                    probability = obj.getDouble("probability").toFloat(),
+                    // -1 = no recency recorded (pre-W3 blob); resolved to "fresh" below.
+                    lastSeen = obj.optInt(KEY_LAST_SEEN, UNKNOWN_LAST_SEEN),
+                    // -1 = no language-wide tick (pre-clock blob); resolved to "fresh" below.
+                    globalSeen = obj.optLong(KEY_GLOBAL_SEEN, UNKNOWN_GLOBAL_SEEN)
                 )
 
                 data.bigramMap.getOrPut(entry.word1) { mutableListOf() }.add(entry)
 
-                // Reconstruct word1 frequencies (non-null Int values → `?: 0` == getOrDefault).
+                // Sum of survivors — the v1 denominator, and the floor for the v2 one
+                // (non-null Int values → `?: 0` == getOrDefault).
                 val currentFreq = data.word1Frequencies[entry.word1] ?: 0
-                data.word1Frequencies[entry.word1] = currentFreq + entry.frequency
+                // Saturating, like the import: a store an older import overflowed must not re-wrap
+                // on every start (follow-up review 2026-11-15).
+                data.word1Frequencies[entry.word1] = saturatingAdd(currentFreq, entry.frequency)
             }
+
+            if (persistedTotals != null) {
+                restoreTotals(data, persistedTotals)
+            }
+
+            // Pre-W3 blobs carry no recency: treat every entry as just seen (its context's
+            // total) — no information beats inventing an order.
+            for ((word1, list) in data.bigramMap) {
+                val total = data.word1Frequencies[word1] ?: 0
+                list.replaceAll { if (it.lastSeen == UNKNOWN_LAST_SEEN) it.copy(lastSeen = total) else it }
+            }
+            restoreClock(data, persistedClock)
 
             // Sort all lists by probability
             data.bigramMap.values.forEach { list ->
@@ -575,6 +933,57 @@ class BigramStore internal constructor(
             // Invalid JSON, start fresh
             data.bigramMap.clear()
             data.word1Frequencies.clear()
+            data.clock = 0L
+        }
+    }
+
+    /**
+     * Replace the sum-of-survivors denominators with the persisted ones and
+     * renormalize against them (ARC-080). Reached only from [loadInto] while the
+     * table is still under construction ([loadLock], not yet published), so no
+     * other thread can observe the intermediate state.
+     *
+     * For data this store wrote the renormalization is an identity — each entry's
+     * persisted probability was already `frequency / total`, and the float survives
+     * the JSON round-trip exactly — but recomputing unconditionally makes the loaded
+     * table self-consistent BY CONSTRUCTION, so a hand-edited blob cannot leave a
+     * probability that disagrees with its own denominator. (A v1 array carries no
+     * denominator to derive from, which is why that path keeps its stored
+     * probabilities untouched instead.)
+     */
+    private fun restoreTotals(data: LanguageBigrams, persistedTotals: JSONObject) {
+        for ((word1, entries) in data.bigramMap) {
+            val survivorSum = data.word1Frequencies[word1] ?: 0
+            // A recorded total can never legitimately be SMALLER than the entries that
+            // survived the cap, so clamp: a truncated or edited blob must not produce
+            // a conditional probability above 1.
+            val total = maxOf(persistedTotals.optInt(word1, 0), survivorSum)
+
+            data.word1Frequencies[word1] = total
+            val renormalized = entries.map {
+                it.copy(probability = BigramEntry.calculateProbability(it.frequency, total))
+            }
+            entries.clear()
+            entries.addAll(renormalized)
+        }
+    }
+
+    /**
+     * Restore the language-wide clock and resolve entries without a tick (ARC-080-style
+     * compatibility, 2026-09-26). The clock resumes at the larger of the persisted value and
+     * the newest entry tick, so it stays monotonic even if the root field was lost. An entry
+     * without a tick (every blob written before the clock existed) is stamped with that
+     * resumed clock, i.e. treated as FRESH — the same rule [loadInto] applies to a missing
+     * `lastSeen`: with no evidence of age, inventing an order would evict arbitrary pairs at
+     * the first post-upgrade prune, whereas "all fresh" leaves that prune ordered by
+     * frequency (then probability) until real ticks accumulate. Loading-only; no lock needed.
+     */
+    private fun restoreClock(data: LanguageBigrams, persistedClock: Long) {
+        val newestTick = data.bigramMap.values.asSequence().flatten().maxOfOrNull { it.globalSeen } ?: 0L
+        data.clock = maxOf(persistedClock, newestTick, 0L)
+        val now = data.clock
+        for (list in data.bigramMap.values) {
+            list.replaceAll { if (it.globalSeen == UNKNOWN_GLOBAL_SEEN) it.copy(globalSeen = now) else it }
         }
     }
 
@@ -599,56 +1008,89 @@ class BigramStore internal constructor(
      * Import bigram data for one language from a JSON string.
      * Merges with existing data via DIRECT frequency merge (O(entries), not
      * O(total frequency) replay) and recomputes conditional probabilities.
+     *
+     * Entries are validated one at a time BEFORE any mutation: a malformed entry (not an
+     * object, a missing word, a non-numeric frequency) and an entry the learn path would never
+     * produce (empty word, non-positive frequency, self-pair) are skipped individually, and
+     * every valid entry is merged, re-normalized and checkpointed. A payload that is not a
+     * JSON array at all changes nothing.
+     *
+     * @return the number of entries merged; the caller compares it with the section size to
+     *   report entries that were not restored (audit M2, 2026-10-20 — this used to return
+     *   nothing, so a corrupt section was reported as restored).
      */
-    fun importFromJson(language: String, jsonString: String) {
+    fun importFromJson(language: String, jsonString: String): Int {
         val lang = normalizeLanguage(language)
-        try {
-            val json = JSONArray(jsonString)
-            val data = forLanguage(lang)
+        val json = try {
+            JSONArray(jsonString)
+        } catch (e: JSONException) {
+            return 0
+        }
+        val accepted = ArrayList<Triple<String, String, Int>>(json.length())
+        for (i in 0 until json.length()) {
+            val obj = json.optJSONObject(i) ?: continue
+            val parsed = try {
+                Triple(
+                    BigramEntry.normalizeWord(obj.getString("word1")),
+                    BigramEntry.normalizeWord(obj.getString("word2")),
+                    obj.getInt("frequency"),
+                )
+            } catch (e: JSONException) {
+                continue
+            }
+            val (word1, word2, frequency) = parsed
+            if (word1.isEmpty() || word2.isEmpty() || frequency <= 0) continue
+            if (word1 == word2) continue
+            // Clamp a huge count (review 2026-11-14: Int.MAX_VALUE entries summed negative).
+            accepted += Triple(word1, word2, frequency.coerceAtMost(MAX_IMPORTED_FREQUENCY))
+        }
+        if (accepted.isEmpty()) return 0
+        val data = forLanguage(lang)
 
-            synchronized(this) {
-                for (i in 0 until json.length()) {
-                    val obj = json.getJSONObject(i)
-                    val word1 = BigramEntry.normalizeWord(obj.getString("word1"))
-                    val word2 = BigramEntry.normalizeWord(obj.getString("word2"))
-                    val frequency = obj.getInt("frequency")
-                    if (word1.isEmpty() || word2.isEmpty() || frequency <= 0) continue
-                    if (word1 == word2) continue
+        synchronized(this) {
+            mutationVersion++
+            for ((word1, word2, frequency) in accepted) {
+                data.word1Frequencies[word1] = saturatingAdd(data.word1Frequencies[word1] ?: 0, frequency)
 
-                    data.word1Frequencies[word1] = (data.word1Frequencies[word1] ?: 0) + frequency
-
-                    val entries = data.bigramMap.getOrPut(word1) { mutableListOf() }
-                    val existing = entries.find { it.word2 == word2 }
-                    if (existing != null) {
-                        entries.remove(existing)
-                        entries.add(existing.copy(frequency = existing.frequency + frequency))
-                    } else {
-                        entries.add(BigramEntry(word1, word2, frequency, 0f))
-                    }
+                val entries = data.bigramMap.getOrPut(word1) { mutableListOf() }
+                val existing = entries.find { it.word2 == word2 }
+                // Imported entries count as seen NOW (the merged context total, and the
+                // language clock's current tick) — the backup payload carries no recency.
+                val seen = data.word1Frequencies[word1] ?: 0
+                if (existing != null) {
+                    entries.remove(existing)
+                    entries.add(
+                        existing.copy(
+                            frequency = saturatingAdd(existing.frequency, frequency), lastSeen = seen, globalSeen = data.clock
+                        )
+                    )
+                } else {
+                    entries.add(BigramEntry(word1, word2, frequency, 0f, lastSeen = seen, globalSeen = data.clock))
                 }
-
-                // Recompute probabilities against the merged word1 totals + enforce caps.
-                for ((word1, entries) in data.bigramMap) {
-                    val total = data.word1Frequencies[word1] ?: continue
-                    val recomputed = entries.map {
-                        it.copy(probability = BigramEntry.calculateProbability(it.frequency, total))
-                    }
-                    entries.clear()
-                    entries.addAll(recomputed)
-                    entries.sortByDescending { it.probability }
-                    if (entries.size > MAX_BIGRAMS_PER_WORD) {
-                        entries.subList(MAX_BIGRAMS_PER_WORD, entries.size).clear()
-                    }
-                }
-                pruneIfNeeded(data)
             }
 
-            dirtyLanguages.add(lang)
-            persister.markDirty()
-            persister.flush()
-        } catch (e: Exception) {
-            // Invalid JSON, ignore
+            // Enforce the per-context budget, then recompute probabilities against the
+            // merged word1 totals.
+            for ((word1, entries) in data.bigramMap) {
+                val total = data.word1Frequencies[word1] ?: continue
+                ContinuationBudget.enforce(
+                    entries, null, total, CONTINUATION_LIMITS,
+                    frequencyOf = { it.frequency }, lastSeenOf = { it.lastSeen }
+                )
+                val recomputed = entries.map {
+                    it.copy(probability = BigramEntry.calculateProbability(it.frequency, total))
+                }
+                entries.clear()
+                entries.addAll(recomputed)
+                entries.sortByDescending { it.probability }
+            }
+            pruneIfNeeded(data)
         }
+
+        dirtyLanguages.add(lang)
+        persister.markDirty()
+        persister.flush()
+        return accepted.size
     }
 
     /**

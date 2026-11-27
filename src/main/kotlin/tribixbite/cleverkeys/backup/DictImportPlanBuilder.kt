@@ -2,6 +2,9 @@ package tribixbite.cleverkeys.backup
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import tribixbite.cleverkeys.ClassifiedIoException
+import tribixbite.cleverkeys.IoFailureReason
+import tribixbite.cleverkeys.SwipePriority
 
 /**
  * Pure JSON → `DictImportPlan` builder. No Android deps.
@@ -26,10 +29,24 @@ object DictImportPlanBuilder {
      */
     private const val DEFAULT_USER_WORD_FREQ = 100
 
+    /**
+     * Most custom words, and most disabled words, one language may import (review 2026-11-14,
+     * low). The read is byte-capped, but a file within that cap can still carry around a million
+     * words, which the apply step writes into one preference value. The same ceiling as a
+     * language pack's dictionary (`CkdtDictionaryReader.MAX_WORD_COUNT`); typing produces far fewer.
+     */
+    const val MAX_WORDS_PER_LANGUAGE = 100_000
+
+    /**
+     * @param currentSwipePrioritiesByLang the levels set on this device, per language, for
+     *   [DictImportPlan.newSwipePriorityCount]. Left empty, every file level for a word the
+     *   import leaves in the dictionary counts.
+     */
     fun fromJson(
         jsonString: String,
         currentCustomByLang: Map<String, Map<String, Int>>,
         currentDisabledByLang: Map<String, Set<String>>,
+        currentSwipePrioritiesByLang: Map<String, Map<String, SwipePriority>> = emptyMap(),
     ): DictImportPlan {
         val root = JsonParser.parseString(jsonString).asJsonObject
         val sourceVersion = root.getAsJsonObject("metadata")
@@ -37,6 +54,10 @@ object DictImportPlanBuilder {
 
         val mergedCustom = mergeCustomWords(root)
         val mergedDisabled = mergeDisabledWords(root)
+        for ((lang, words) in mergedCustom) requireWithinCap(lang, "custom", words.size)
+        for ((lang, words) in mergedDisabled) requireWithinCap(lang, "disabled", words.size)
+        val learnedData = parseLearnedData(root)
+        val swipePriorities = parseSwipePriorities(root)
 
         // Compute deltas: subtract current state from merged.
         val perLanguage = HashMap<String, LangChanges>()
@@ -60,12 +81,50 @@ object DictImportPlanBuilder {
             }
         }
 
+        // The levels the apply step would write with nothing left out (same rule, same words).
+        val newSwipePriorityCount = swipePriorities.entries.sumOf { (lang, levels) ->
+            val wordsAfter = (currentCustomByLang[lang]?.keys ?: emptySet()) +
+                (mergedCustom[lang]?.keys ?: emptySet())
+            DictImportApplier.prioritiesToApply(
+                levels, wordsAfter, currentSwipePrioritiesByLang[lang] ?: emptyMap(),
+            ).size
+        }
+
         return DictImportPlan(
             sourceVersion = sourceVersion,
             perLanguage = perLanguage,
             mergedCustomWordsByLang = mergedCustom,
             mergedDisabledWordsByLang = mergedDisabled,
+            learnedData = learnedData,
+            mergedSwipePrioritiesByLang = swipePriorities,
+            newSwipePriorityCount = newSwipePriorityCount,
         )
+    }
+
+    private fun requireWithinCap(lang: String, kind: String, count: Int) {
+        if (count > MAX_WORDS_PER_LANGUAGE) {
+            throw ClassifiedIoException(
+                IoFailureReason.TOO_LARGE,
+                "$count $kind words for '$lang' exceed the import limit of $MAX_WORDS_PER_LANGUAGE",
+            )
+        }
+    }
+
+    /**
+     * [SwipePriority.BACKUP_SECTION] (`swipe_priority_by_language`) → lang → (word → raised level). Each language's object is
+     * parsed by the same [SwipePriority.parseMap] the engines read the preference with, so a
+     * damaged entry degrades to NORMAL (absent) exactly as it would on the device.
+     */
+    private fun parseSwipePriorities(root: JsonObject): Map<String, Map<String, SwipePriority>> {
+        val section = root.get(SwipePriority.BACKUP_SECTION)?.takeIf { it.isJsonObject }?.asJsonObject
+            ?: return emptyMap()
+        val out = LinkedHashMap<String, Map<String, SwipePriority>>()
+        for ((lang, el) in section.entrySet()) {
+            if (!el.isJsonObject) continue
+            val levels = SwipePriority.parseMap(el.toString())
+            if (levels.isNotEmpty()) out[lang] = levels
+        }
+        return out
     }
 
     private fun mergeCustomWords(root: JsonObject): Map<String, Map<String, Int>> {
@@ -79,8 +138,9 @@ object DictImportPlanBuilder {
             if (wordsEl.isJsonObject) {
                 val map = merged.getOrPut(lang) { LinkedHashMap() }
                 wordsEl.asJsonObject.entrySet().forEach { (w, freqEl) ->
-                    // Map#putIfAbsent is API 24; `if (w !in map)` is the API 21-safe
-                    // first-writer-wins equivalent (values are non-null Int).
+                    // `if (w !in map)` is a first-writer-wins insert (values are non-null
+                    // Int). Map#putIfAbsent (API 24) is legal since minSdk 24 (ARC-113);
+                    // this pre-Java-8 spelling is retained — behavior-identical.
                     if (w !in map) map[w] = freqEl.asInt
                 }
             }
@@ -133,5 +193,38 @@ object DictImportPlanBuilder {
         }
 
         return merged
+    }
+
+    /**
+     * Count and retain only learned-data sections. The preview displays these counts and the
+     * apply step consumes [LearnedDataImportPlan.rawJson], so the URI is never reopened after
+     * confirmation and the bytes described by the preview are the bytes that are applied.
+     */
+    private fun parseLearnedData(root: JsonObject): LearnedDataImportPlan {
+        val payload = JsonObject()
+
+        fun phraseSection(name: String): Int {
+            val section = root.get(name)?.takeIf { it.isJsonObject }?.asJsonObject ?: return 0
+            val count = section.entrySet().sumOf { (_, value) ->
+                if (value.isJsonArray) value.asJsonArray.size() else 0
+            }
+            if (count > 0) payload.add(name, section.deepCopy())
+            return count
+        }
+
+        val bigrams = phraseSection("learned_bigrams_by_language")
+        val trigrams = phraseSection("learned_trigrams_by_language")
+        val vocabulary = root.get("user_vocabulary")?.takeIf { it.isJsonArray }?.asJsonArray
+        val vocabularyPresent = vocabulary != null
+        if (vocabulary != null) payload.add("user_vocabulary", vocabulary.deepCopy())
+
+        val hasEffect = bigrams > 0 || trigrams > 0 || vocabularyPresent
+        return LearnedDataImportPlan(
+            bigramEntries = bigrams,
+            trigramEntries = trigrams,
+            vocabularyWords = vocabulary?.size() ?: 0,
+            vocabularyPresent = vocabularyPresent,
+            rawJson = if (hasEffect) payload.toString() else null,
+        )
     }
 }

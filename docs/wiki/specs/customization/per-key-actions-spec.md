@@ -1,9 +1,9 @@
 ---
 title: Per-Key Actions — Technical Specification
-description: Full short-swipe customization system covering all 8 directions per key with TEXT/COMMAND/KEY_EVENT/INTENT action types and 200+ command registry
-user_guide: ../../customization/per-key-actions.md
+description: Full short-swipe customization system covering all 8 directions per key with TEXT/COMMAND/KEY_EVENT/INTENT/TIMESTAMP/TEMPLATE action types and a 241-command registry
+user_guide: /wiki/customization/per-key-actions/
 status: implemented
-version: v1.4.0
+version: development
 ---
 
 # Per-Key Actions Technical Specification
@@ -24,7 +24,7 @@ Short Swipe Customization allows users to fully customize the 8-direction swipe 
 | `src/main/kotlin/tribixbite/cleverkeys/customization/CustomShortSwipeExecutor.kt` | `CustomShortSwipeExecutor` | Executes commands via InputConnection |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/IntentDefinition.kt` | `IntentDefinition`, `IntentTargetType` | Intent data model, presets, Gson-safe parsing |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/IntentEditorDialog.kt` | `IntentEditorDialog` | UI for configuring intents (presets, manual fields, extras) |
-| `src/main/kotlin/tribixbite/cleverkeys/customization/CommandRegistry.kt` | `CommandRegistry` | 200+ searchable commands |
+| `src/main/kotlin/tribixbite/cleverkeys/customization/CommandRegistry.kt` | `CommandRegistry` | 241 searchable commands in 21 categories (2026-10-29 count) |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/XmlAttributeMapper.kt` | `XmlAttributeMapper` | XML round-trip for all action types incl. INTENT |
 | `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt` | `parseIntentKeydef()` | Parses `intent:'json'` from layout XML |
 | `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | `handleShortGesture()` | Checks custom mappings first |
@@ -86,15 +86,10 @@ enum class SwipeDirection {
 
 ### ActionType
 
-```kotlin
-enum class ActionType(val displayName: String, val description: String) {
-    TEXT("Text Input", "Insert text directly"),
-    COMMAND("Command", "Execute keyboard command (copy, paste, cursor, etc.)"),
-    KEY_EVENT("Key Event", "Send raw key event (advanced)"),
-    INTENT("Send Intent", "Send Android Intent (advanced)"),
-    TIMESTAMP("Timestamp", "Insert formatted date/time using SimpleDateFormat pattern")
-}
-```
+`ActionType` persists the stable enum names `TEXT`, `COMMAND`, `KEY_EVENT`,
+`INTENT`, and `TIMESTAMP`. Its user-visible labels and descriptions are string
+resources (`displayNameRes` and `descriptionRes`), resolved at the UI boundary.
+Literal TEXT does not interpret a timestamp pattern or a dynamic template.
 
 ### ShortSwipeMapping
 
@@ -139,17 +134,17 @@ File: `short_swipe_customizations.json`
 
 ## Available Commands
 
-CommandRegistry contains 200+ commands in 18 categories:
+CommandRegistry contains 245 commands in 21 categories (`Category` enum, `CommandRegistry.kt:56`; `ALL_COMMANDS` counted 2026-11-25):
 
 ### Core Categories
 
 | Category | Example Commands |
 |----------|------------------|
-| `CLIPBOARD` | copy, paste, cut, paste_plain, paste_pinned_1..5 |
-| `EDITING` | undo, redo, select_all |
+| `CLIPBOARD` | copy, copy_private, clear_clipboard, paste, cut, pasteAsPlainText |
+| `EDITING` | undo, redo, clear |
 | `CURSOR` | cursor_left, cursor_right, home, end |
 | `NAVIGATION` | page_up, page_down, doc_home, doc_end |
-| `SELECTION` | select_all, selection_mode |
+| `SELECTION` | selection_cursor_left, selection_cursor_right, selection_cancel |
 | `DELETE` | delete_word, forward_delete_word |
 | `MODIFIERS` | shift, ctrl, alt, meta, fn |
 | `FUNCTION_KEYS` | f1-f12 |
@@ -199,10 +194,8 @@ class ShortSwipeCustomizationManager(context: Context) {
 ### CustomShortSwipeExecutor
 
 ```kotlin
-class CustomShortSwipeExecutor(
-    private val inputConnection: InputConnection,
-    private val keyEventHandler: KeyEventHandler
-) {
+// CustomShortSwipeExecutor.kt:24 (abridged)
+class CustomShortSwipeExecutor(private val context: Context) {
     fun execute(mapping: ShortSwipeMapping, inputConnection: InputConnection?, editorInfo: EditorInfo?): Boolean {
         return when (mapping.actionType) {
             ActionType.TEXT -> executeTextInput(mapping.actionValue, inputConnection)
@@ -210,10 +203,31 @@ class CustomShortSwipeExecutor(
             ActionType.KEY_EVENT -> executeKeyEvent(mapping.getKeyEventCode(), inputConnection)
             ActionType.INTENT -> executeIntent(mapping.actionValue)
             ActionType.TIMESTAMP -> executeTimestamp(mapping.actionValue, inputConnection)
+            // Templates never reach the executor: Keyboard2View routes them through
+            // KeyEventHandler.execute_template (see "Dynamic templates" below).
+            ActionType.TEMPLATE -> false
         }
     }
 }
 ```
+
+`ActionType` has six values (`ActionType.kt`): `TEXT`, `COMMAND`, `KEY_EVENT`, `INTENT`,
+`TIMESTAMP`, `TEMPLATE`. Editing command names (`copy`, `paste`, `selectAll`, …) also return
+`false` from the executor and are routed as the equivalent key would be
+(`CommandRouting.editingValue`).
+
+### Single-apostrophe text actions
+
+For TEXT mappings whose entire value is ASCII apostrophe or U+2019, Keyboard2View
+uses the ordinary KeyEventHandler route with empty modifiers before invoking the
+custom executor. Smart Punctuation can then reclaim only a verified automatic space;
+manual whitespace and opening-quote behavior retain ordinary-key semantics. The same
+route supports inline search/edit fields and typed-text bookkeeping. Successful actions
+retain the normal custom-swipe haptic.
+
+Other text macros remain literal. A multi-character apostrophe-s macro is not a possessive
+transaction and does not provide suffix-only undo. Explicit suffix commands require
+separate verified attachment and undo state; see the October 5 feature roadmap.
 
 ### Timestamp Action Type
 
@@ -239,21 +253,20 @@ Invalid patterns are caught and result in a no-op (`false` return). Preset chips
 
 ### Terminal-Aware Paste
 
-Both the `AvailableCommand.PASTE` and `CommandRegistry` "paste" paths use `handlePaste()` which detects terminal apps and sends Ctrl+V instead of `performContextMenuAction(android.R.id.paste)`:
+Both the `AvailableCommand.PASTE` and `CommandRegistry` "paste" paths use `handlePaste()`. For terminal targets (built-in detection plus **Settings > Advanced > Custom terminal packages**) it reads the system clip and commits its text directly; other editors keep `performContextMenuAction(android.R.id.paste)`:
 
 ```kotlin
 // CustomShortSwipeExecutor.kt
 private fun handlePaste(inputConnection: InputConnection, editorInfo: EditorInfo?): Boolean {
-    return if (TerminalUtils.isTerminalApp(editorInfo)) {
-        sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_V,
-            KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+    return if (TerminalUtils.isTerminalApp(editorInfo, Config.globalConfigOrNull()?.custom_terminal_packages)) {
+        pasteFromSystemClipboard(inputConnection)
     } else {
         inputConnection.performContextMenuAction(android.R.id.paste)
     }
 }
 ```
 
-This mirrors the same logic in `KeyEventHandler.handlePaste()` for the regular paste key. Without this, paste via custom short swipe does nothing in Termux because terminal apps don't implement the Android context menu protocol.
+`pasteFromSystemClipboard` coerces the first clip item to text and calls `commitText`; a null or empty clip inserts nothing. `KeyEventHandler.handlePaste()` applies the same rule to the regular paste key. Terminals usually implement neither the context-menu paste nor a Ctrl+V key event through the IME, which is why an earlier Ctrl+V approach was replaced.
 
 ### Pinned Clipboard Commands (paste_pinned_N)
 
@@ -430,7 +443,7 @@ Dispatch by target type:
 - **SERVICE**: `context.startService(intent)`.
 - **BROADCAST**: `context.sendBroadcast(intent)`.
 
-### Intent Presets (11 built-in)
+### Intent Presets (12 built-in)
 
 | Preset | Target | Action | Use Case |
 |--------|--------|--------|----------|
@@ -444,19 +457,19 @@ Dispatch by target type:
 | Open Camera | ACTIVITY | `IMAGE_CAPTURE` | Launch camera |
 | Open Maps | ACTIVITY | `VIEW` (geo:) | Open maps with query |
 | Web Search | ACTIVITY | `WEB_SEARCH` | Web search |
-| Termux Command | SERVICE | `RUN_COMMAND` | Execute Termux CLI command |
+| Termux Command (background) | SERVICE | `com.termux.RUN_COMMAND` → `com.termux.app.RunCommandService` | Run a Termux command without showing a terminal |
+| Termux Command (visible) | SERVICE | `com.termux.RUN_COMMAND` → `com.termux.app.RunCommandService` | Run a Termux command in a visible session |
 
 ### XML Round-Trip (Layout Import/Export)
 
-Intent mappings stored in layout XML use the `__intent__:` prefix:
-
-```
-intent:'{"name":"Open Browser","action":"android.intent.action.VIEW","data":"https://google.com"}'
-```
-
-`KeyValueParser.parseIntentKeydef()` reads this format and produces a KeyValue string with the `IntentDefinition.INTENT_PREFIX` (`__intent__:`) prepended. Profile import/export strips this prefix for round-trip compatibility.
-
-`XmlAttributeMapper` handles serialization of all action types to/from XML attributes, including proper single-quote escaping for TEXT values.
+Export XML and modified layout copies write every action type with one serializer,
+`XmlAttributeMapper.layoutValue`, in the `label:action` form the layout parser reads back as the
+same action — e.g. `Open:intent:'{"name":"Open Browser",…}'`, `hell:'hello'`, `{}:template:'…'`.
+`KeyValueParser.parseIntentKeydef()` reads an intent as a string key carrying `__intent__:` + the
+JSON, and the keyboard starts that intent when the key is pressed instead of typing it. Inside the
+quotes a backslash escapes the next character (`\\`, `\'`). Files exported before 2026-10-30
+(a bare `'hello'`, `intent:'…'`) import as before: such a subkey types its quoted source until the
+layout is exported again.
 
 ### ShortSwipeMapping Factory & Accessor
 
@@ -555,3 +568,110 @@ The customization UI uses distinct colors for each direction:
 - Custom mapping lookup: < 1ms (HashMap)
 - UI response time: < 16ms (60fps)
 - JSON storage load: < 100ms
+
+## October 6 routing regressions
+
+A custom single ASCII or curly apostrophe uses ordinary key punctuation routing.
+With readable selection data, it can reclaim an owned automatic space only at a
+collapsed selection with a matching cursor stamp. Reported ranges and manual spaces
+are preserved; editors without selection data retain the existing text/ownership fallback.
+Multi-character TEXT actions remain literal. `SmartAutoSpaceTest` and
+`Keyboard2ViewCustomSwipeDispatchTest` protect these boundaries.
+
+`PointersGestureRoutingTest` loads an actual persisted custom mapping on a cold start
+with swipe typing disabled, protecting GH #145 without requiring a model load.
+Full validation is recorded in [testing strategy](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/testing-strategy.md).
+Explicit suffix transactions and dynamic templates are implemented below.
+
+## Explicit dynamic templates (October 6 development work)
+
+`ActionType.TEMPLATE` and `KeyValue.Kind.Template` hold a validated template payload.
+`DynamicTemplate` parses doubled brace escapes and the four fixed tokens in one pass.
+Provider values are memoized per invocation and never parsed recursively. Bounds are
+UTF-16 units: 4,096 input, 65,536 expanded. Existing TEXT values bypass this parser.
+
+The shared `KeyEventHandler.execute_template` guards all five inline modes and the
+editor identity/start epoch. `EditorReadback` captures a bounded prefix/suffix,
+absolute selection endpoints and exact selected text. Resolution and validation happen
+before one `commitText`, including absolute-offset overflow checks; replacement readback verifies the collapsed end and surrounding
+text. A cursor marker then uses `setSelection` with a UTF-16 offset and verifies it.
+False/throwing/partial writes and failed cursor moves return failure without retries or
+compensating deletions. Batch editing would not make the operation atomic.
+
+Only plain `ClipData.Item.text` is read, only when requested; content coercion/network
+reads are absent. Password fields fail closed. Editing invalidates old word/space/undo
+and prediction ownership through `LearningHooks.onExplicitEdit`; payload data does not
+enter the learning funnel. Failure feedback uses the suggestion bar. The custom-gesture
+path returns immediately after TEMPLATE handling, including failure, so a rejected
+payload cannot fall through as an ordinary named command or literal string.
+
+Both assignment contexts use `CommandPaletteDialog` and its template editor. JSON,
+backup and XML preserve TEMPLATE. `KeyValueParser` supports both quoted template
+syntaxes; prefixed template, timestamp and intent payloads share quote parsing that
+preserves escaped apostrophes and backslashes.
+Coverage lives in `KeyValueParserTest` and native `DynamicTemplateTest`. Final run
+counts belong to the [testing strategy source](https://github.com/tribixbite/CleverKeys/blob/main/docs/specs/testing-strategy.md).
+
+## Verified suffix transactions and learning
+
+`append_possessive` / `append_apostrophe` map to Editing keys and are included in the
+command/Extra Keys catalogs, labels and accessibility descriptions. The shared key
+handler guards inline priority and invokes SuggestionHandler. Custom gestures route
+these commands directly with success-only feedback rather than executing raw TEXT.
+
+SuggestionHandler captures WordEditReceipt after a successful candidate commit or
+verified typed-word boundary: editor identity/session, Config generation/language,
+exact VerifiedSuffixEdit and the latest opaque LearningCommit. At invocation it
+revalidates collapsed editor readback and full word+owned separator.
+
+A space the user types immediately after completing a word is recorded as that word's
+attachable separator (`James` + typed space + Append 's → `James's `). The command is an
+explicit request to edit the word just completed, and that space is the boundary that
+completed it; the receipt holds the caret and guard text of that exact moment. A space
+typed anywhere else is never attachable: any later edit, caret move or field change
+expires the receipt first. This does not change smart punctuation, which still preserves
+typed spaces for punctuation keys. VerifiedSuffixEdit
+requires acknowledged composition completion and unchanged readback before selecting
+only the owned tail, writing the exact suffix/space, and reading back. A false or
+throwing result is reconciled only when the desired edit is observed exactly, without
+retry. Suffix-only undo precedes legacy word undo and consumes an attempted failed undo.
+
+Predictor's typed receipt API validates instance/commit/epoch, prior context, immutable
+learning gates, language and store mutation versions. ContextModel aggregates receipts
+from actual writes; disabled/no-op sinks produce none. Replacement validates under
+bigram→trigram→vocabulary locks (never held across InputConnection), consumes the old
+identity, reverses owned increments, restores prior context and records the full new
+word with a fresh handle. Config/field permission/language away-and-back and store
+reset/import/cleanup expire handles permanently. Timestamps/cap evictions are not rewound;
+persistence is not an atomic storage transaction. The existing word-based rollback
+API remains separate; suffix replacement never uses its spelling fallback.
+
+### Editor callback limitation
+
+Android selection callbacks contain no operation ID and arrive asynchronously; API 24–27
+TextView/WebView/Compose editors and Chrome can report them several main-loop turns late
+(Saga, Android 14, Chrome: before the fix, the Backspace after "Append apostrophe" deleted
+two characters instead of undoing the suffix). Suffix writes and continuous separators
+accept their own expected original-caret/tail-selection/final-caret callbacks through an
+`OwnedSelectionLedger` of at most three entries that expires by consumption, by a later
+operation, or after a 2-second monotonic bound — not on the next loop turn. Each accepted
+callback also requires the same session and an exact readback of the operation's final
+state. A word receipt additionally accepts the two carets just before its word (left by a
+separate separator or partial-deletion write in the same commit), again only on exact
+readback, so typing "I" then swiping "want" keeps "Append 's" available. Real ranged
+selections, unmatched or expired callbacks invalidate ownership.
+
+Cost: the receipt is one editor readback (three InputConnection reads; the whole-word
+check reuses its guard text), and the final callback after each plain word reads nothing,
+because every command re-verifies the receipt in full. Deferring the commit-time readback
+was rejected: its caret is what proves the cursor never left the word. The shared selection gate keeps UI
+notifications unconditional, while consumed owned events bypass continuous cancellation
+and manual cursor synchronization; otherwise stale coordinates would erase the new
+auto-space stamp. An identical manual away/back sequence
+inside that window (up to 2 seconds) can be indistinguishable from delayed owned callbacks.
+This limitation requires cross-editor device testing; it is not an absolute guarantee
+that every cursor excursion can be identified.
+
+Template execution finishes composition and verifies the same editor/selection before
+its single text write. Refusal to finish composition aborts before insertion. A partial
+write or rejected caret move is reported without repeating or compensating the text.

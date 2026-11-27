@@ -39,6 +39,71 @@ class UserVocabularyPersistenceTest {
         assertTrue("condition not met within ${timeoutMs}ms", condition())
     }
 
+    // Review 2026-11-14 M5: Backup & Restore hands the user_vocabulary section through verbatim,
+    // and Gson builds a row without "word" with word == null. The import cleared the table first,
+    // threw on that row, and the next flush saved the emptied table over the user's vocabulary.
+
+    @Test
+    fun `an import skips malformed rows and keeps the valid ones`() {
+        val vocab = newVocab(InMemoryLearnedStorage())
+        val json = """[{"word":"kotlin","usageCount":3,"lastUsed":1000},
+            {"usageCount":2,"lastUsed":1000},
+            {"word":"   ","usageCount":2,"lastUsed":1000},
+            {"word":"gradle","usageCount":0,"lastUsed":1000},
+            {"word":"termux","usageCount":4,"lastUsed":-5}]"""
+
+        assertEquals(1, vocab.importFromJson(json))
+        assertEquals(listOf("kotlin"), vocab.getAllWords().map { it.word })
+    }
+
+    @Test
+    fun `an import with no valid row leaves the vocabulary untouched`() {
+        val vocab = newVocab(InMemoryLearnedStorage())
+        requireNotNull(vocab.recordWordUsageWithReceipt("kotlin", 3000))
+
+        assertEquals(0, vocab.importFromJson("""[{"usageCount":2,"lastUsed":1000}]"""))
+        assertEquals(listOf("kotlin"), vocab.getAllWords().map { it.word })
+    }
+
+    @Test
+    fun `receipt reverses only its normalized increment once`() {
+        val vocab = newVocab(InMemoryLearnedStorage())
+        vocab.recordWordUsage("kotlin", 1000)
+        val receipt = requireNotNull(vocab.recordWordUsageWithReceipt(" Kotlin ", 2000))
+        assertTrue(vocab.rollbackReceipt(receipt))
+        assertFalse(vocab.rollbackReceipt(receipt))
+        assertEquals(1, vocab.getWordUsage("kotlin")?.usageCount)
+        assertEquals(null, vocab.recordWordUsageWithReceipt("a", 3000))
+        // Counts are reversed; timestamp history is deliberately not reconstructed.
+        assertEquals(2000L, vocab.getWordUsage("kotlin")?.lastUsed)
+    }
+
+    @Test
+    fun `receipt cannot touch recreated vocabulary after forget or import`() {
+        val vocab = newVocab(InMemoryLearnedStorage())
+        val forgotten = requireNotNull(vocab.recordWordUsageWithReceipt("kotlin", 1000))
+        vocab.clearAll()
+        vocab.recordWordUsage("kotlin", 2000)
+        assertFalse(vocab.rollbackReceipt(forgotten))
+        val imported = requireNotNull(vocab.recordWordUsageWithReceipt("kotlin", 3000))
+        vocab.importFromJson(vocab.exportToJson())
+        assertFalse(vocab.rollbackReceipt(imported))
+        assertEquals(2, vocab.getWordUsage("kotlin")?.usageCount)
+    }
+
+    @Test
+    fun `receipt rejects another store and an intervening vocabulary mutation`() {
+        val first = newVocab(InMemoryLearnedStorage())
+        val second = newVocab(InMemoryLearnedStorage())
+        val receipt = requireNotNull(first.recordWordUsageWithReceipt("kotlin", 1000))
+        second.recordWordUsage("kotlin", 1000)
+        assertFalse(second.rollbackReceipt(receipt))
+        first.recordWordUsage("other", 2000)
+        assertFalse(first.rollbackReceipt(receipt))
+        assertEquals(1, first.getWordUsage("kotlin")?.usageCount)
+        assertEquals(1, second.getWordUsage("kotlin")?.usageCount)
+    }
+
     @Test
     fun `record then flush survives process restart`() {
         val storage = InMemoryLearnedStorage()
@@ -110,7 +175,22 @@ class UserVocabularyPersistenceTest {
         assertTrue(vocab.removeWord("deleteme"))
         assertFalse(vocab.removeWord("deleteme")) // already gone
         assertFalse(vocab.removeWord("neverexisted"))
-        assertTrue(vocab.isDirty())
+
+        // NOT `assertTrue(vocab.isDirty())`. That was racy and it was the source of an
+        // intermittent failure that only appeared under combined-run load: removeWord calls
+        // persister.requestFlush(), which is `scheduler.execute { flush() }` — an ASYNCHRONOUS
+        // flush that clears the dirty flag. The assertion was therefore racing the scheduler
+        // thread, and lost whenever the machine was busy enough to schedule it first.
+        //
+        // The production behaviour is correct and deliberate (audit L4: a user-initiated delete
+        // flushes promptly so process death inside the debounce window cannot resurrect the
+        // word), so the test was wrong, not the code. Assert THAT contract instead — the delete
+        // reaches storage on its own, with no explicit flush — which is both deterministic and
+        // a stronger statement than "a transient flag was briefly set".
+        waitUntil {
+            storage.keys().none { key -> storage.getString(key)?.contains("deleteme") == true }
+        }
+
         vocab.flush()
 
         val revived = newVocab(storage)

@@ -1,9 +1,13 @@
 package tribixbite.cleverkeys.a11y
 
 import android.content.Context
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.UiAutomation
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,14 +15,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.ComposeKeyData
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.Keyboard2View
 import tribixbite.cleverkeys.KeyValue
+import tribixbite.cleverkeys.KeyboardData
 import tribixbite.cleverkeys.Pointers
+import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.customization.ShortSwipeCustomizationManager
+import tribixbite.cleverkeys.customization.ShortSwipeMapping
+import tribixbite.cleverkeys.customization.SwipeDirection
 import tribixbite.cleverkeys.prefs.LayoutsPreference
 
 /**
@@ -146,9 +157,31 @@ class KeyboardAccessibilityInstrumentedTest {
             val r = android.graphics.Rect()
             node.getBoundsInScreen(r)
             assertTrue("bounds must be non-empty for '${node.contentDescription}'", !r.isEmpty)
+            // Offset-independent (screen origin varies with attachment), so this is a safe
+            // sanity bound: no single key may be bigger than the whole keyboard.
+            assertTrue(
+                "key '${node.contentDescription}' is ${r.width()}×${r.height()}, larger than " +
+                    "the laid-out ${view.width}×${view.height} view — the geometry projection " +
+                    "is wrong and touch exploration would land on the wrong key",
+                r.width() <= view.width && r.height() <= view.height
+            )
             assertTrue("every key node must advertise ACTION_CLICK",
                 (node.actions and AccessibilityNodeInfo.ACTION_CLICK) != 0)
         }
+
+        // The tree must cover the WHOLE alphabet, not merely "several" keys: a projection
+        // that dropped a row would still leave 20+ nodes. `KeyLabels.describe` echoes the
+        // payload symbol for an ordinary letter, so each a–z key announces as its own
+        // single character (unshifted → lowercase, which `shiftClickedTwiceTogglesLatchOnThenOff`
+        // depends on).
+        val singleCharLabels = nodes
+            .map { it.contentDescription.toString() }
+            .filter { it.length == 1 }
+        val letters = singleCharLabels.filter { it[0] in 'a'..'z' }.map { it[0] }.sorted()
+        assertEquals(
+            "every a–z key of latn_qwerty_us must be announced exactly once. Got: $letters",
+            ('a'..'z').toList(), letters
+        )
     }
 
     // ── ACTION_CLICK routes a real tap through Pointers → handler ──────────────
@@ -196,9 +229,64 @@ class KeyboardAccessibilityInstrumentedTest {
     // ── hover routing ─────────────────────────────────────────────────────────
 
     @Test
+    fun touchExplorationOnConsumesHoverButDoesNotSwallowOrdinaryHardwareKeys() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.getUiAutomation(
+            UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        )
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
+            as AccessibilityManager
+        val info = automation.serviceInfo
+        val originalFlags = info.flags
+        try {
+            info.flags = originalFlags or AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE
+            automation.serviceInfo = info
+            val deadline = android.os.SystemClock.uptimeMillis() + 5_000L
+            while (!manager.isTouchExplorationEnabled &&
+                android.os.SystemClock.uptimeMillis() < deadline
+            ) {
+                Thread.sleep(50L)
+            }
+            assumeTrue(
+                "emulator image rejected UiAutomation touch-exploration mode",
+                manager.isTouchExplorationEnabled
+            )
+
+            val id = findKeyId('q')
+            val node = provider().createAccessibilityNodeInfo(id)!!
+            val bounds = android.graphics.Rect()
+            node.getBoundsInScreen(bounds)
+            val downsBefore = recorder.downs.size
+            val upsBefore = recorder.ups.size
+            var hoverConsumed = false
+            var keyConsumed = true
+            instrumentation.runOnMainSync {
+                val hover = MotionEvent.obtain(
+                    0L, 0L, MotionEvent.ACTION_HOVER_ENTER,
+                    bounds.exactCenterX(), bounds.exactCenterY(), 0
+                )
+                hoverConsumed = view.dispatchHoverEvent(hover)
+                hover.recycle()
+                keyConsumed = view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A))
+            }
+
+            assertTrue("touch exploration must route hover through the virtual-key helper", hoverConsumed)
+            assertFalse("ordinary hardware letter events must not be swallowed", keyConsumed)
+            assertEquals("hover must not type", downsBefore, recorder.downs.size)
+            assertEquals("hover must not emit key-up", upsBefore, recorder.ups.size)
+        } finally {
+            info.flags = originalFlags
+            automation.serviceInfo = info
+        }
+    }
+
+    @Test
     fun hoverEventIsNotConsumedWhenTouchExplorationOff() {
         // On CI emulators touch-exploration is off, so dispatchHoverEvent must NOT
         // consume the event (the fast path stays intact).
+        val downsBefore = recorder.downs.size
+        val upsBefore = recorder.ups.size
+        val modsBefore = recorder.modsChanged
         var consumed = true
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val e = MotionEvent.obtain(0, 0, MotionEvent.ACTION_HOVER_ENTER, 100f, 100f, 0)
@@ -206,6 +294,11 @@ class KeyboardAccessibilityInstrumentedTest {
             e.recycle()
         }
         assertFalse("hover must not be consumed while touch-exploration is off", consumed)
+        // And it must be inert: hovering is not typing. Deltas rather than absolute
+        // emptiness, so a future setup step that emits a key cannot make this vacuous.
+        assertEquals("a hover must not emit key_down", downsBefore, recorder.downs.size)
+        assertEquals("a hover must not emit key_up", upsBefore, recorder.ups.size)
+        assertEquals("a hover must not change modifiers", modsBefore, recorder.modsChanged)
     }
 
     // ── swipe still fires with the a11y tree present ──────────────────────────
@@ -233,9 +326,104 @@ class KeyboardAccessibilityInstrumentedTest {
             send(MotionEvent.ACTION_DOWN, cx, cy, downTime)
             send(MotionEvent.ACTION_UP, cx, cy, downTime + 40)
         }
-        // The real onTouch tap produced a key_up for 'a' (down may be deferred for
+        // The real onTouch tap produced a key event for 'a' (down may be deferred for
         // swipe detection, but the up path always emits the tapped key).
-        assertTrue("real onTouch tap should still emit a key event",
-            recorder.ups.isNotEmpty() || recorder.downs.isNotEmpty())
+        val emitted = recorder.downs + recorder.ups
+        assertTrue("real onTouch tap should still emit a key event", emitted.isNotEmpty())
+        // WHICH key, not merely "some key": an a11y helper that swallowed onTouch and let
+        // the virtual tree re-dispatch could emit a *different* key and still be non-empty.
+        val expected = KeyValue.makeCharKey('a')
+        assertEquals(
+            "every key event from a stationary tap on 'a' must BE 'a'. Got: $emitted",
+            List(emitted.size) { expected }, emitted
+        )
+    }
+
+    // ── short swipes as TalkBack custom actions (maintainer report 2026-10-26) ──
+    // Explore-by-touch consumes swipes, so the clipboard pane (Ctrl south-west) was unreachable.
+
+    /** Re-lay the view out with the bottom row (Ctrl, Fn, Space …) the IME's LayoutModifier adds. */
+    private fun useLayoutWithBottomRow() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val base = LayoutsPreference.layoutOfString(context.resources, "latn_qwerty_us")!!
+            val bottom = KeyboardData.load_row(context.resources, R.xml.bottom_row)
+            view.setKeyboard(base.insert_row(bottom, base.rows.size))
+            measureAndLayout(view, 1080, 800)
+        }
+    }
+
+    private fun idByDescription(description: String): Int =
+        virtualIds().firstOrNull { nodeDescription(it) == description } ?: -1
+
+    private fun customAction(id: Int, label: String): AccessibilityNodeInfo.AccessibilityAction? =
+        provider().createAccessibilityNodeInfo(id)!!.actionList.firstOrNull { it.label?.toString() == label }
+
+    private fun actionLabel(what: String, direction: SwipeDirection): String =
+        context.getString(R.string.a11y_short_swipe_action, what, context.getString(direction.displayNameRes))
+
+    @Test
+    fun ctrlKeyOffersTheClipboardPaneAsACustomActionAndRunsIt() {
+        useLayoutWithBottomRow()
+        val ctrlId = idByDescription(context.getString(R.string.key_descr_ctrl))
+        assertTrue("the bottom row's Ctrl key must be in the virtual tree", ctrlId >= 0)
+
+        val label = actionLabel(context.getString(R.string.key_descr_clipboard), SwipeDirection.SW)
+        val action = customAction(ctrlId, label)
+        assertNotNull(
+            "Ctrl must list \"$label\"; got ${provider().createAccessibilityNodeInfo(ctrlId)!!.actionList.map { it.label }}",
+            action
+        )
+
+        recorder.downs.clear(); recorder.ups.clear()
+        var handled = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            handled = provider().performAction(ctrlId, action!!.id, null)
+        }
+        assertTrue("the clipboard action must be handled", handled)
+        // The same key events a real Ctrl south-west swipe sends; KeyEventHandler's key_up on
+        // SWITCH_CLIPBOARD is what opens the pane in the IME.
+        val clip = KeyValue.getKeyByName("switch_clipboard")
+        assertEquals(listOf<KeyValue?>(clip), recorder.downs)
+        assertEquals(listOf<KeyValue?>(clip), recorder.ups)
+    }
+
+    @Test
+    fun customShortSwipeMappingReplacesTheDefaultAction() {
+        val manager = ShortSwipeCustomizationManager.getInstance(context)
+        val previous = manager.getMapping("q", SwipeDirection.SE)
+        runBlocking { manager.setMapping(ShortSwipeMapping.textInput("q", SwipeDirection.SE, "€", "€")) }
+        try {
+            val qId = findKeyId('q')
+            val action = customAction(qId, actionLabel("€", SwipeDirection.SE))
+            assertNotNull("q must list the custom € action", action)
+
+            recorder.downs.clear(); recorder.ups.clear()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                assertTrue(provider().performAction(qId, action!!.id, null))
+            }
+            // A single-character TEXT mapping is typed through the key pipeline, as a swipe does.
+            assertEquals(listOf<KeyValue?>(KeyValue.makeCharKey('€')), recorder.ups)
+        } finally {
+            runBlocking {
+                if (previous != null) manager.setMapping(previous) else manager.removeMapping("q", SwipeDirection.SE)
+            }
+        }
+    }
+
+    @Test
+    fun shortGesturesOffOffersNoSwipeActions() {
+        useLayoutWithBottomRow()
+        val prefs = context.getSharedPreferences("cleverkeys_a11y_test_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("short_gestures_enabled", false).commit()
+        try {
+            Config.globalConfig().refresh(context.resources, null)
+            val ctrlId = idByDescription(context.getString(R.string.key_descr_ctrl))
+            val custom = provider().createAccessibilityNodeInfo(ctrlId)!!.actionList
+                .filter { ShortSwipeAccessibilityActions.directionOf(it.id) != null }
+            assertTrue("short gestures off: no swipe actions, got ${custom.map { it.label }}", custom.isEmpty())
+        } finally {
+            prefs.edit().putBoolean("short_gestures_enabled", true).commit()
+            Config.globalConfig().refresh(context.resources, null)
+        }
     }
 }

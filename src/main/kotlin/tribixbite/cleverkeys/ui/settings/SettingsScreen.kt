@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,9 +35,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +51,7 @@ import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.ui.settings.sections.AccessibilitySection
 import tribixbite.cleverkeys.ui.settings.sections.ActivitiesSection
 import tribixbite.cleverkeys.ui.settings.sections.AdvancedSection
+import tribixbite.cleverkeys.ui.settings.sections.VoiceInputSection
 import tribixbite.cleverkeys.ui.settings.sections.AppearanceSection
 import tribixbite.cleverkeys.ui.settings.sections.AutoCorrectionSection
 import tribixbite.cleverkeys.ui.settings.sections.BackupRestoreSection
@@ -57,7 +61,7 @@ import tribixbite.cleverkeys.ui.settings.sections.GifPanelSection
 import tribixbite.cleverkeys.ui.settings.sections.HelpSection
 import tribixbite.cleverkeys.ui.settings.sections.InputBehaviorSection
 import tribixbite.cleverkeys.ui.settings.sections.MultiLanguageSection
-import tribixbite.cleverkeys.ui.settings.sections.NeuralPredictionSection
+import tribixbite.cleverkeys.ui.settings.sections.SwipeTypingSection
 import tribixbite.cleverkeys.ui.settings.sections.PrivacySection
 import tribixbite.cleverkeys.ui.settings.sections.SwipeTrailSection
 import tribixbite.cleverkeys.ui.settings.sections.TestKeyboardSection
@@ -67,10 +71,20 @@ import tribixbite.cleverkeys.ui.settings.sections.VersionActionsSection
 @Composable
 internal fun SettingsActivity.SettingsScreen() {
         val scrollState = rememberScrollState()
-        // Store references for scroll-to-setting functionality
-        // composeScope has MonotonicFrameClock needed for animateScrollTo
-        mainScrollState = scrollState
-        composeScope = rememberCoroutineScope()
+        // Store references for scroll-to-setting functionality.
+        // composeScope has MonotonicFrameClock needed for animateScrollTo.
+        //
+        // Published from SideEffect, not from the composition body (ARC-048): a body write
+        // also runs for compositions that are later ABANDONED, and the scope from an
+        // abandoned composition is cancelled — so the Activity kept a dead CoroutineScope
+        // and every later scrollToSetting() silently no-opped. SideEffect runs only after a
+        // composition is successfully applied, and still before this frame's layout pass, so
+        // the onGloballyPositioned readers in SettingsControls see the same values as before.
+        val scope = rememberCoroutineScope()
+        SideEffect {
+            mainScrollState = scrollState
+            composeScope = scope
+        }
 
         // Collected Data Viewer Dialog
         if (showCollectedDataViewer) {
@@ -96,6 +110,9 @@ internal fun SettingsActivity.SettingsScreen() {
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(16.dp)
+                // The viewport's top in root space: positions recorded for search scrolling are
+                // made relative to it (contentYOf), or every scroll overshoots by this offset.
+                .onGloballyPositioned { scrollViewportTop = it.positionInRoot().y }
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -139,7 +156,7 @@ internal fun SettingsActivity.SettingsScreen() {
                         }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear"
+                                contentDescription = stringResource(R.string.common_clear)
                             )
                         }
                     }
@@ -185,7 +202,7 @@ internal fun SettingsActivity.SettingsScreen() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.KeyboardArrowRight,
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
@@ -198,7 +215,7 @@ internal fun SettingsActivity.SettingsScreen() {
                                         fontSize = 14.sp
                                     )
                                     Text(
-                                        text = "in ${setting.sectionName}",
+                                        text = stringResource(R.string.settings_search_in_section, setting.sectionName),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -215,8 +232,8 @@ internal fun SettingsActivity.SettingsScreen() {
             // Activities Section (Special Feature Managers) - at top for quick access
             ActivitiesSection()
 
-            // Neural Prediction Section (Collapsible, default expanded)
-            NeuralPredictionSection()
+            // Swipe Typing Section (Collapsible, default expanded)
+            SwipeTypingSection()
 
             // Appearance Section (Collapsible) - height/visual settings
             AppearanceSection()
@@ -241,6 +258,9 @@ internal fun SettingsActivity.SettingsScreen() {
 
             // GIF Panel Section (Collapsible) — opt-in, off by default
             GifPanelSection()
+
+            // Voice Input Section (Collapsible) — opt-in, off by default (docs/specs/voice-input.md)
+            VoiceInputSection()
 
             // Backup & Restore Section (Collapsible)
             BackupRestoreSection()

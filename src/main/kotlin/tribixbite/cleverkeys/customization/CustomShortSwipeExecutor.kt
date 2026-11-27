@@ -12,9 +12,11 @@ import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import tribixbite.cleverkeys.BuildConfig
 import tribixbite.cleverkeys.ClipboardDatabase
 import tribixbite.cleverkeys.KeyValue
-import tribixbite.cleverkeys.TerminalUtils
+import tribixbite.cleverkeys.LargeTextCommit
+import tribixbite.cleverkeys.R
 
 /**
  * Executes custom short swipe actions.
@@ -46,6 +48,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
             ActionType.KEY_EVENT -> executeKeyEvent(mapping.getKeyEventCode(), inputConnection)
             ActionType.INTENT -> executeIntent(mapping.actionValue)
             ActionType.TIMESTAMP -> executeTimestamp(mapping.actionValue, inputConnection)
+            // Templates require the shared router’s current session and inline-mode guard, so
+            // Keyboard2View.onCustomShortSwipe runs them (execute_template) before it ever calls
+            // this method. The branch is unreachable from that caller but stays: the `when` is
+            // exhaustive, and a direct caller must get a refusal, never the payload typed raw.
+            ActionType.TEMPLATE -> false
         }
     }
 
@@ -67,7 +74,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             val formatter = SimpleDateFormat(pattern, Locale.getDefault())
             val formatted = formatter.format(Date())
             val committed = ic.commitText(formatted, 1)
-            Log.d(TAG, "Executed TIMESTAMP action: pattern='$pattern' -> '$formatted' (committed=$committed)")
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed TIMESTAMP action: pattern='$pattern' -> '$formatted' (committed=$committed)")
             committed
         } catch (e: IllegalArgumentException) {
             Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
@@ -87,6 +94,15 @@ class CustomShortSwipeExecutor(private val context: Context) {
         inputConnection: InputConnection,
         editorInfo: EditorInfo?
     ): Boolean {
+        // Editing commands (copy, paste, undo, clear, textAssist, copy_private …) are not run
+        // here: their one implementation is KeyEventHandler.handleEditingKey, which
+        // Keyboard2View.onCustomShortSwipe reaches before this executor (todo 12, 2026-10-12).
+        // A direct caller gets false — "needs keyboard-level handling" — never a second copy.
+        if (CommandRouting.editingValue(commandName) != null) {
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Editing command $commandName - requires key handler")
+            return false
+        }
+
         // First try the legacy AvailableCommand enum
         val legacyCommand = AvailableCommand.fromString(commandName)
         if (legacyCommand != null) {
@@ -104,9 +120,10 @@ class CustomShortSwipeExecutor(private val context: Context) {
     }
 
     /**
-     * Execute an intent action.
+     * Execute an intent action: a custom short swipe's, or a layout key's (`label:intent:'json'`,
+     * run by `KeyEventHandler`). Failures are toasted and return false.
      */
-    private fun executeIntent(intentJson: String): Boolean {
+    fun executeIntent(intentJson: String): Boolean {
         return try {
             val intentDef = IntentDefinition.parseFromGson(intentJson)
             if (intentDef == null) {
@@ -118,7 +135,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             val validationError = validateIntent(intentDef)
             if (validationError != null) {
                 Log.w(TAG, "Intent validation failed: $validationError")
-                showToast("Intent failed: $validationError")
+                showToast(context.getString(R.string.short_swipe_intent_failed, validationError))
                 return false
             }
 
@@ -157,7 +174,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
                     // Check if activity can be resolved before starting
                     if (intent.resolveActivity(context.packageManager) == null && intentDef.className.isNullOrBlank()) {
                         Log.w(TAG, "No activity found to handle intent: ${intentDef.name}")
-                        showToast("No app found for: ${intentDef.name}")
+                        showToast(context.getString(R.string.short_swipe_intent_no_app, intentDef.name))
                         return false
                     }
                     context.startActivity(intent)
@@ -166,31 +183,36 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 IntentTargetType.BROADCAST -> context.sendBroadcast(intent)
             }
 
-            Log.d(TAG, "Executed INTENT action: ${intentDef.name}")
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed INTENT action: ${intentDef.name}")
             true
         } catch (e: android.content.ActivityNotFoundException) {
             Log.e(TAG, "Activity not found for intent", e)
-            showToast("App not found for intent")
+            showToast(context.getString(R.string.short_swipe_intent_app_not_found))
             false
         } catch (e: SecurityException) {
             Log.e(TAG, "Permission denied for intent", e)
-            showToast("Permission denied for intent")
+            showToast(context.getString(R.string.short_swipe_intent_permission_denied))
             false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute INTENT action", e)
-            showToast("Intent failed: ${e.message?.take(40)}")
+            showToast(
+                context.getString(
+                    R.string.short_swipe_intent_failed,
+                    e.message?.take(40) ?: context.getString(R.string.common_unknown_error)
+                )
+            )
             false
         }
     }
 
     /**
      * Validate an IntentDefinition before execution.
-     * @return Error message if invalid, null if valid.
+     * @return Localized, user-visible error message if invalid (shown in a toast), null if valid.
      */
     private fun validateIntent(intentDef: IntentDefinition): String? {
         // Must have either action or package+class
         if (intentDef.action.isNullOrBlank() && intentDef.packageName.isNullOrBlank()) {
-            return "Intent must have either an action or a package name"
+            return context.getString(R.string.short_swipe_intent_missing_target)
         }
 
         // If package specified, check it exists (for all target types)
@@ -198,7 +220,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             try {
                 context.packageManager.getPackageInfo(intentDef.packageName, 0)
             } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
-                return "Package not installed: ${intentDef.packageName}"
+                return context.getString(R.string.short_swipe_intent_package_missing, intentDef.packageName)
             }
         }
 
@@ -207,7 +229,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
         if (!intentDef.data.isNullOrBlank()) {
             val uri = android.net.Uri.parse(intentDef.data)
             if (uri.scheme.isNullOrBlank()) {
-                return "Invalid URI (missing scheme): ${intentDef.data}"
+                return context.getString(R.string.short_swipe_intent_uri_no_scheme, intentDef.data)
             }
         }
 
@@ -226,9 +248,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
     /**
      * Execute a command from the CommandRegistry.
      */
-    // android.R.id.undo/redo are int constants (added API 23) inlined at compile time.
-    // On API 21-22 performContextMenuAction() with an unknown id is a safe no-op, so
-    // undo/redo simply degrade gracefully rather than crash.
+    // android.R.id.undo/redo are int constants (added API 23, below minSdk 24) inlined at
+    // compile time; every supported device interprets them natively. The InlinedApi
+    // suppression dates from the minSdk-21 era, when API 21-22 fell back to a safe no-op.
     @SuppressLint("InlinedApi")
     private fun executeRegistryCommand(
         command: CommandRegistry.Command,
@@ -238,23 +260,15 @@ class CustomShortSwipeExecutor(private val context: Context) {
         return try {
             // Map CommandRegistry commands to actions
             val success = when (command.name) {
-                // Clipboard operations
-                "copy" -> inputConnection.performContextMenuAction(android.R.id.copy)
-                "paste" -> handlePaste(inputConnection, editorInfo)
-                "cut" -> inputConnection.performContextMenuAction(android.R.id.cut)
-                "selectAll" -> inputConnection.performContextMenuAction(android.R.id.selectAll)
-                "pasteAsPlainText" -> inputConnection.performContextMenuAction(android.R.id.paste)
-                "shareText" -> inputConnection.performContextMenuAction(android.R.id.copy) // Copy first, then share handled elsewhere
+                // Editing commands (copy, paste, cut, selectAll, pasteAsPlainText, shareText, undo,
+                // redo, delete_word, doc_home/doc_end, clear …) never reach this `when`: see the
+                // CommandRouting.editingValue guard in executeCommandByName.
 
                 // Pinned clipboard entry insertion
                 "paste_pinned_1", "paste_pinned_2", "paste_pinned_3",
                 "paste_pinned_4", "paste_pinned_5" -> {
                     executePastePinned(command.name, inputConnection)
                 }
-
-                // Edit operations
-                "undo" -> inputConnection.performContextMenuAction(android.R.id.undo)
-                "redo" -> inputConnection.performContextMenuAction(android.R.id.redo)
 
                 // Cursor movement - character
                 "left" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_LEFT)
@@ -266,9 +280,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 "home" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MOVE_HOME)
                 "end" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MOVE_END)
 
-                // Cursor movement - word
-                "word_left" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_CTRL_ON)
-                "word_right" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_CTRL_ON)
+                // word_left / word_right are editing keys since 2026-10-17 (handleEditingKey).
 
                 // Page navigation
                 "page_up" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_PAGE_UP)
@@ -277,7 +289,6 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 // Delete operations
                 "backspace" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DEL)
                 "delete" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_FORWARD_DEL)
-                "delete_word" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON)
                 "delete_line" -> {
                     // Select to beginning of line, then delete
                     sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_SHIFT_ON)
@@ -313,10 +324,6 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 "selectWordRight" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
                 "selectToLineStart" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_SHIFT_ON)
                 "selectToLineEnd" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_END, KeyEvent.META_SHIFT_ON)
-
-                // Document navigation
-                "doc_home" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_CTRL_ON)
-                "doc_end" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_END, KeyEvent.META_CTRL_ON)
 
                 // Media controls
                 "media_play_pause" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
@@ -362,13 +369,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 "switch_back_emoji", "switch_clipboard", "switch_back_clipboard",
                 "switch_forward", "switch_backward", "switch_greekmath",
                 "change_method", "change_method_prev", "action", "capslock",
-                "voice_typing", "voice_typing_chooser",
-                // Text action commands
-                "textAssist", "replaceText", "showTextMenu",
-                // #156: Private copy is an Editing-kind KeyValue — route through the
-                // keyboard service (Keyboard2View.executeEditingCommand → executePrivateCopy)
-                // so it reaches the same COPY_PRIVATE handling as pressing the copy_private key.
-                "copy_private",
+                "voice_typing", "voice_typing_chooser", "voice_input",
+                // Text action command (textAssist/replaceText are editing keys, routed above)
+                "showTextMenu",
                 // Timestamp commands
                 "timestamp_date", "timestamp_time", "timestamp_datetime",
                 "timestamp_time_seconds", "timestamp_date_short", "timestamp_date_long",
@@ -377,7 +380,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
                     // Return the KeyValue result which will be processed by Keyboard2View
                     val keyValue = KeyValue.getKeyByName(command.name)
                     if (keyValue != null) {
-                        Log.d(TAG, "Command ${command.name} -> KeyValue routing")
+                        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Command ${command.name} -> KeyValue routing")
                         // Signal that this needs keyboard-level handling
                         // The actual execution happens in Keyboard2View.executeCustomShortSwipeMapping()
                         false // Return false to indicate keyboard-level handling needed
@@ -413,7 +416,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
                     }
                 }
             }
-            Log.d(TAG, "Executed registry command: ${command.name} -> $success")
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed registry command: ${command.name} -> $success")
             success
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute registry command: ${command.name}", e)
@@ -427,7 +430,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
     private fun executeTextInput(text: String, inputConnection: InputConnection): Boolean {
         return try {
             inputConnection.commitText(text, 1)
-            Log.d(TAG, "Executed TEXT action: $text")
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed TEXT action: $text")
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute TEXT action", e)
@@ -438,9 +441,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
     /**
      * Execute a command action.
      */
-    // android.R.id.undo/redo are int constants (added API 23) inlined at compile time.
-    // On API 21-22 performContextMenuAction() with an unknown id is a safe no-op, so
-    // undo/redo simply degrade gracefully rather than crash.
+    // android.R.id.undo/redo are int constants (added API 23, below minSdk 24) inlined at
+    // compile time; every supported device interprets them natively. The InlinedApi
+    // suppression dates from the minSdk-21 era, when API 21-22 fell back to a safe no-op.
     @SuppressLint("InlinedApi")
     private fun executeCommand(
         command: AvailableCommand?,
@@ -454,37 +457,15 @@ class CustomShortSwipeExecutor(private val context: Context) {
 
         return try {
             val success = when (command) {
-                // Clipboard operations
-                AvailableCommand.COPY -> {
-                    inputConnection.performContextMenuAction(android.R.id.copy)
-                }
-                // #156: Private copy needs keyboard-service handling (stores the selection into
-                // CleverKeys' private clipboard, never the OS clipboard). Return false so
-                // Keyboard2View.onCustomShortSwipe falls back to the copy_private KeyValue and
-                // routes to executeEditingCommand(COPY_PRIVATE) → executePrivateCopy.
-                AvailableCommand.PRIVATE_COPY -> {
-                    Log.d(TAG, "PRIVATE_COPY command - requires keyboard service handling")
-                    false
-                }
-                AvailableCommand.PASTE -> {
-                    // #113: Terminal apps don't implement context menu protocol.
-                    // Send Ctrl+V instead, which terminal emulators handle as paste.
-                    handlePaste(inputConnection, editorInfo)
-                }
-                AvailableCommand.CUT -> {
-                    inputConnection.performContextMenuAction(android.R.id.cut)
-                }
-                AvailableCommand.SELECT_ALL -> {
-                    inputConnection.performContextMenuAction(android.R.id.selectAll)
-                }
-
-                // Undo/Redo
-                AvailableCommand.UNDO -> {
-                    inputConnection.performContextMenuAction(android.R.id.undo)
-                }
-                AvailableCommand.REDO -> {
-                    inputConnection.performContextMenuAction(android.R.id.redo)
-                }
+                // Editing commands: one implementation, KeyEventHandler.handleEditingKey, reached
+                // through Keyboard2View.onCustomShortSwipe (CommandRouting.editingValue). Unreachable
+                // via executeCommandByName's guard; false here keeps a direct caller off a copy.
+                AvailableCommand.COPY, AvailableCommand.PRIVATE_COPY, AvailableCommand.PASTE,
+                AvailableCommand.CUT, AvailableCommand.SELECT_ALL, AvailableCommand.UNDO,
+                AvailableCommand.REDO, AvailableCommand.CURSOR_DOC_START,
+                AvailableCommand.CURSOR_DOC_END, AvailableCommand.DELETE_WORD,
+                AvailableCommand.TEXT_ASSIST, AvailableCommand.REPLACE_TEXT,
+                AvailableCommand.WORD_LEFT, AvailableCommand.WORD_RIGHT -> false
 
                 // Cursor movement - character
                 AvailableCommand.CURSOR_LEFT -> {
@@ -508,93 +489,44 @@ class CustomShortSwipeExecutor(private val context: Context) {
                     sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MOVE_END)
                 }
 
-                // Cursor movement - document (Ctrl+Home/End)
-                AvailableCommand.CURSOR_DOC_START -> {
-                    sendKeyEventWithModifier(
-                        inputConnection,
-                        KeyEvent.KEYCODE_MOVE_HOME,
-                        KeyEvent.META_CTRL_ON
-                    )
-                }
-                AvailableCommand.CURSOR_DOC_END -> {
-                    sendKeyEventWithModifier(
-                        inputConnection,
-                        KeyEvent.KEYCODE_MOVE_END,
-                        KeyEvent.META_CTRL_ON
-                    )
-                }
-
-                // Cursor movement - word (Ctrl+Arrow)
-                AvailableCommand.WORD_LEFT -> {
-                    sendKeyEventWithModifier(
-                        inputConnection,
-                        KeyEvent.KEYCODE_DPAD_LEFT,
-                        KeyEvent.META_CTRL_ON
-                    )
-                }
-                AvailableCommand.WORD_RIGHT -> {
-                    sendKeyEventWithModifier(
-                        inputConnection,
-                        KeyEvent.KEYCODE_DPAD_RIGHT,
-                        KeyEvent.META_CTRL_ON
-                    )
-                }
-
-                // Delete operations
-                AvailableCommand.DELETE_WORD -> {
-                    sendKeyEventWithModifier(
-                        inputConnection,
-                        KeyEvent.KEYCODE_DEL,
-                        KeyEvent.META_CTRL_ON
-                    )
-                }
-
                 // System commands - these return KeyValue for special handling
                 AvailableCommand.SWITCH_IME -> {
                     // This needs to be handled at a higher level (KeyEventHandler)
-                    Log.d(TAG, "SWITCH_IME command - requires IME service handling")
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "SWITCH_IME command - requires IME service handling")
                     false
                 }
                 AvailableCommand.VOICE_INPUT -> {
-                    Log.d(TAG, "VOICE_INPUT command - requires IME service handling")
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "VOICE_INPUT command - requires IME service handling")
                     false
                 }
 
                 // Layout switching commands - require keyboard service handling
                 AvailableCommand.SWITCH_FORWARD -> {
-                    Log.d(TAG, "SWITCH_FORWARD command - requires keyboard service handling")
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "SWITCH_FORWARD command - requires keyboard service handling")
                     false
                 }
                 AvailableCommand.SWITCH_BACKWARD -> {
-                    Log.d(TAG, "SWITCH_BACKWARD command - requires keyboard service handling")
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "SWITCH_BACKWARD command - requires keyboard service handling")
                     false
                 }
 
                 // Text processing commands - require keyboard view handling
-                AvailableCommand.TEXT_ASSIST -> {
-                    Log.d(TAG, "TEXT_ASSIST command - requires keyboard view handling")
-                    false
-                }
-                AvailableCommand.REPLACE_TEXT -> {
-                    Log.d(TAG, "REPLACE_TEXT command - requires keyboard view handling")
-                    false
-                }
                 AvailableCommand.SHOW_TEXT_MENU -> {
-                    Log.d(TAG, "SHOW_TEXT_MENU command - selecting word to show toolbar")
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "SHOW_TEXT_MENU command - selecting word to show toolbar")
                     false
                 }
 
                 // Language switching commands - require keyboard service handling
                 AvailableCommand.PRIMARY_LANG_TOGGLE -> {
-                    Log.d(TAG, "PRIMARY_LANG_TOGGLE command - requires keyboard service handling")
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "PRIMARY_LANG_TOGGLE command - requires keyboard service handling")
                     false
                 }
                 AvailableCommand.SECONDARY_LANG_TOGGLE -> {
-                    Log.d(TAG, "SECONDARY_LANG_TOGGLE command - requires keyboard service handling")
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "SECONDARY_LANG_TOGGLE command - requires keyboard service handling")
                     false
                 }
             }
-            Log.d(TAG, "Executed COMMAND action: ${command.name} -> $success")
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed COMMAND action: ${command.name} -> $success")
             success
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute COMMAND action: ${command.name}", e)
@@ -613,54 +545,10 @@ class CustomShortSwipeExecutor(private val context: Context) {
 
         return try {
             sendKeyEvent(inputConnection, keyCode)
-            Log.d(TAG, "Executed KEY_EVENT action: $keyCode")
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed KEY_EVENT action: $keyCode")
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute KEY_EVENT action", e)
-            false
-        }
-    }
-
-    /**
-     * #113: Terminal-aware paste. Terminal emulators (Termux, ConnectBot, etc.)
-     * don't implement performContextMenuAction, and Ctrl+V via sendKeyEvent()
-     * isn't intercepted by their input layer. Instead, read the system clipboard
-     * directly and commit the text via InputConnection — the same approach the
-     * clipboard popup uses (KeyEventHandler.paste_from_clipboard_pane).
-     */
-    private fun handlePaste(inputConnection: InputConnection, editorInfo: EditorInfo?): Boolean {
-        return if (TerminalUtils.isTerminalApp(editorInfo)) {
-            pasteFromSystemClipboard(inputConnection)
-        } else {
-            inputConnection.performContextMenuAction(android.R.id.paste)
-        }
-    }
-
-    /**
-     * Read system clipboard and commit text directly via InputConnection.
-     * Works in terminal emulators where performContextMenuAction and Ctrl+V
-     * key events are not handled.
-     */
-    private fun pasteFromSystemClipboard(inputConnection: InputConnection): Boolean {
-        return try {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                as android.content.ClipboardManager
-            val clip = clipboard.primaryClip
-            if (clip != null && clip.itemCount > 0) {
-                val text = clip.getItemAt(0).coerceToText(context).toString()
-                if (text.isNotEmpty()) {
-                    inputConnection.commitText(text, 1)
-                    true
-                } else {
-                    Log.d(TAG, "Clipboard is empty")
-                    false
-                }
-            } else {
-                Log.d(TAG, "No clipboard data available")
-                false
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to paste from system clipboard", e)
             false
         }
     }
@@ -726,18 +614,31 @@ class CustomShortSwipeExecutor(private val context: Context) {
             val pinnedEntries = db.getPinnedEntries()
 
             if (index > pinnedEntries.size) {
-                showToast("Pinned entry #$index not found (${pinnedEntries.size} pinned)")
+                showToast(
+                    context.resources.getQuantityString(
+                        R.plurals.short_swipe_pinned_entry_missing,
+                        pinnedEntries.size,
+                        index,
+                        pinnedEntries.size
+                    )
+                )
                 Log.w(TAG, "paste_pinned_$index: only ${pinnedEntries.size} pinned entries exist")
                 return false
             }
 
             val entry = pinnedEntries[index - 1] // Convert to 0-based
-            inputConnection.commitText(entry.content, 1)
-            Log.d(TAG, "Pasted pinned entry #$index: ${entry.content.take(30)}...")
+            // Chunked like every clipboard-entry commit: one commitText of a large entry
+            // exceeds the binder limit and is dropped (Saga 2026-10-25).
+            if (!LargeTextCommit.commit(inputConnection, entry.content)) {
+                Log.w(TAG, "paste_pinned_$index: the editor connection refused part of the entry")
+                showToast(context.getString(R.string.clipboard_paste_incomplete))
+                return false
+            }
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Pasted pinned entry #$index: ${entry.content.take(30)}...")
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to paste pinned entry #$index", e)
-            showToast("Failed to read pinned entry")
+            showToast(context.getString(R.string.short_swipe_pinned_read_failed))
             false
         }
     }

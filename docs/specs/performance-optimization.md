@@ -1,5 +1,10 @@
 # Performance Optimization
 
+> **Status (2026-10-23):** targets and strategies only. There is no `PerformanceMonitor` class;
+> `PerformanceProfiler` (an `object` over `android.os.Trace`, statistics off by default) has no
+> production call sites at HEAD. Cleanup is `CleanupHandler`, not a hand-written `onDestroy`.
+> Measured evidence lives in `docs/eval/` and `docs/audit/2026-09-10-memory-oom-root-cause.md`.
+
 ## Overview
 
 Performance optimization system covering rendering, prediction latency, memory management, and monitoring. Target metrics: 60fps rendering, <100ms prediction latency, <150MB RAM.
@@ -10,7 +15,7 @@ Performance optimization system covering rendering, prediction latency, memory m
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt` | `onCreate()`, `onDestroy()` | Lifecycle and cleanup |
 | `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `onDraw()` | Rendering |
-| `src/main/kotlin/tribixbite/cleverkeys/OnnxSwipePredictorImpl.kt` | Neural inference | ONNX performance |
+| `src/main/kotlin/tribixbite/cleverkeys/swipe/CtcEngineAdapter.kt` | Swipe decoding | ONNX performance |
 | `AndroidManifest.xml` | `hardwareAccelerated` | GPU rendering |
 
 ## Performance Budget
@@ -37,50 +42,34 @@ Enabled in AndroidManifest.xml:
 </manifest>
 ```
 
-### Performance Monitoring System
+### Performance monitoring (as built)
+
+- `PerformanceProfiler` (`PerformanceProfiler.kt`, `object`): wraps `android.os.Trace` sections
+  so Perfetto / Android Studio Profiler can see them; the legacy statistics path is gated by an
+  `ENABLE_STATISTICS` flag that is off by default. **No production code calls it at HEAD**
+  (`rg PerformanceProfiler src/main` finds only the file), so it is a developer utility, not a
+  monitoring system. There is no `PerformanceMonitor`, `TimingToken` or `PerformanceReport`.
+- Swipe decode timing is recorded by `SwipePerformanceStats` (singleton) for the debug
+  activity; heap-pressure work is documented in `docs/audit/2026-09-10-memory-oom-root-cause.md`.
+
+### Resource cleanup (as built: `CleanupHandler`)
+
+`CleverKeysService.onDestroy` unregisters its receivers and then delegates the manager
+teardown (`CleverKeysService.kt:535-544`, extracted in v1.32.404):
 
 ```kotlin
-class PerformanceMonitor {
-    // Frame timing
-    fun startFrameTiming()
-    fun recordFrame(durationMs: Long)
-
-    // Operation timing
-    fun startOperation(name: String): TimingToken
-    fun endOperation(token: TimingToken)
-
-    // Memory tracking
-    fun recordMemorySnapshot()
-
-    // Reporting
-    fun getPerformanceReport(): PerformanceReport
-}
+CleanupHandler.create(
+    this, _configManager, _clipboardManager, _predictionCoordinator, _debugLoggingManager,
+    if (::_inputCoordinator.isInitialized) _inputCoordinator else null,
+    if (::_suggestionHandler.isInitialized) _suggestionHandler else null
+).cleanup()
+DirectBootManager.getInstance(this).cleanup()
 ```
 
-### Resource Cleanup (CleverKeysService.onDestroy)
-
-90+ components cleaned up in proper order:
-
-```kotlin
-override fun onDestroy() {
-    // Cancel all coroutines
-    serviceScope.cancel()
-
-    // Stop performance monitoring
-    performanceProfiler?.cleanup()
-
-    // Unregister listeners
-    prefs.unregisterOnSharedPreferenceChangeListener(this)
-
-    // Clear view references
-    inputView = null
-
-    // Release neural resources
-    neuralEngine?.release()
-
-    super.onDestroy()
-}
-```
+`CleanupHandler.kt` owns the order (config listener, clipboard, prediction coordinator and its
+engines, debug logging, coordinator/handler scopes). `performanceProfiler?.cleanup()`,
+`serviceScope.cancel()` and `ctcAdapter?.release()` as written in the old sketch do not exist
+in the service.
 
 ### Memory Optimization Strategies
 
@@ -89,8 +78,7 @@ override fun onDestroy() {
 | Object pooling | Reuse Paint, Path, Rect in hot paths |
 | Bitmap caching | Cache key background bitmaps |
 | WeakReference | Large objects not critical to hold |
-| LRU cache | Prediction results |
-| Tensor pooling | Pre-allocated buffers for ONNX |
+| LRU cache | Prediction results; geometric template indices (`swipe/geometric/TemplateCache.kt`) |
 
 ### Rendering Optimization
 
@@ -101,17 +89,14 @@ override fun onDestroy() {
 
 ### ONNX Inference Optimization
 
-```kotlin
-// OptimizedTensorPool prevents allocation during inference
-class OptimizedTensorPool {
-    private val featureBuffer = FloatArray(150 * 6)
-    private val keyBuffer = LongArray(150)
-
-    fun getFeatureTensor(): OnnxTensor {
-        return OnnxTensor.createTensor(env, featureBuffer, shape)
-    }
-}
-```
+`OptimizedTensorPool` (pre-allocated tensor buffers for the transformer) was deleted with
+the neural engine on 2026-08-18 (ADR-011). The CTC path does not pool tensors: the single
+encoder call per swipe wraps freshly-built feature arrays
+(`OnnxTensor.createTensor(env, FloatBuffer.wrap(features), ...)` in
+`swipe/OnnxCtcEmissionModel.kt`), and the whole decode runs off-main on
+`PredictionTaskRunner`'s single decode thread, so per-swipe allocation is not on a hot
+render path. Session-level tuning (XNNPACK-first providers, `onnx_xnnpack_threads`) lives
+in `onnx/ModelLoader.kt`.
 
 ### Metrics to Track
 

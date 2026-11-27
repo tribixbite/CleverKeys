@@ -27,7 +27,7 @@ import tribixbite.cleverkeys.PredictionResult
  * `(layout, dictionary)` produce identical output (NFR-4).
  *
  * **Scores are engine-relative** (fixed-temperature softmax posterior × 1000) — never
- * comparable to neural-score thresholds; a WP9 router must not cross-compare them.
+ * comparable to the CTC decoder's log-probabilities; the router must not cross-compare them.
  *
  * Purity (NFR-3): `kotlin.*` + the pure [PredictionResult] only.
  */
@@ -88,15 +88,18 @@ class GeometricSwipeEngine(
         val topK = TopKScored(config.maxResults)
         for (ordinal in survivors) {
             val template = cached.template(ordinal) ?: continue // untypeable guard (never proposed)
-            val s = scorer.score(gesture, template, layout, ordinal)
+            // User swipe priority (GeometricDictionary.swipeBonus): added only to pruner
+            // survivors, so it re-ranks words the trace already reached; 0 for base words.
+            val s = scorer.score(gesture, template, layout, ordinal) + dictionary.swipeBonus(ordinal)
             // Only the finite scores contribute; the loop-primary rule + clamps make
             // non-finite impossible, but stay defensive so no NaN escapes the ranker.
             if (!s.isFinite()) continue
             topK.offer(ordinal, dictionary.word(ordinal), s)
         }
 
-        // ── Rank → PredictionResult (§7). ─────────────────────────────────────────
-        return ranker.rank(topK.toList())
+        // ── Rank → PredictionResult (§7). The reversal count feeds the OQ-11
+        //    confidence temperature only (never ranking — see CandidateRanker.rank). ─
+        return ranker.rank(topK.toList(), gesture.reversalCount)
     }
 
     override fun warmUp(layout: LayoutGeometry, dictionary: GeometricDictionary): WarmUpResult =
@@ -116,15 +119,34 @@ class GeometricSwipeEngine(
      * tied at the current worst-admitted score (so a tie never silently drops a word
      * the ranker would have preferred by ordinal). Capacity is a soft floor: ties at
      * the boundary can transiently exceed it; the ranker re-caps to `maxResults`.
+     *
+     * Case variants share ONE slot (review 2026-11-14): the ranker folds `to`/`To`/`TO` into
+     * one word by lowercase, so letting each take its own slot here returned a slate shorter
+     * than `maxResults` while other scored words had been dropped for lack of room. The
+     * collector keeps only the variant the ranker would keep — higher score, then lower
+     * ordinal — using the ranker's own fold ([String.lowercase]).
      */
     private class TopKScored(private val capacity: Int) {
         private val items = ArrayList<CandidateRanker.Scored>(capacity + 4)
+        // Lowercase fold of items[i].word, kept index-aligned with [items].
+        private val keys = ArrayList<String>(capacity + 4)
         // The K-th best score once we are at/over capacity; below it we never admit.
         private var worstAdmitted = Float.NEGATIVE_INFINITY
 
         fun offer(ordinal: Int, word: String, score: Float) {
             if (items.size >= capacity && score < worstAdmitted) return // fail-fast reject
+            val key = word.lowercase()
+            val held = keys.indexOf(key)
+            if (held >= 0) {
+                val existing = items[held]
+                val keepExisting = existing.score > score ||
+                    (existing.score == score && existing.ordinal < ordinal)
+                if (keepExisting) return
+                // The newcomer wins the slot; the add below restores the size at once.
+                items.removeAt(held); keys.removeAt(held)
+            }
             items.add(CandidateRanker.Scored(ordinal, word, score))
+            keys.add(key)
             // Recompute the worst-admitted threshold as the K-th largest score. This
             // sorts a fresh copy — O(size·log size) per admitted offer — but only runs
             // when we are at/over capacity, and `size` is bounded by capacity + the
@@ -150,10 +172,10 @@ class GeometricSwipeEngine(
             var w = 0
             for (r in items.indices) {
                 if (items[r].score >= threshold) {
-                    items[w] = items[r]; w++
+                    items[w] = items[r]; keys[w] = keys[r]; w++
                 }
             }
-            while (items.size > w) items.removeAt(items.size - 1)
+            while (items.size > w) { items.removeAt(items.size - 1); keys.removeAt(keys.size - 1) }
         }
 
         fun toList(): List<CandidateRanker.Scored> = items

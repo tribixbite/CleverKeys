@@ -8,9 +8,10 @@ import tribixbite.cleverkeys.contextaware.ContextContinuation
 
 /**
  * Pure-JVM tests for [NextWordPredictor] (audit 2026-08-06 §4): candidate
- * generation, filters/floors, dedup, and the show-gate that inherits the
- * existing suggestion-bar guards — including the MASTER on-device-learning
- * gate (Task A) and trigram-sourced continuations (Task C).
+ * generation, filters/floors, dedup, the two-tier gate (static tier = the
+ * suggestion-bar guards; learned tier additionally = the MASTER on-device-learning
+ * gate, context-aware pref and incognito flag — maintainer decision 2026-09-26),
+ * and trigram-sourced continuations (Task C).
  */
 class NextWordPredictorTest {
 
@@ -21,60 +22,108 @@ class NextWordPredictorTest {
     private val noBoost: (String) -> Float = { 0f }
 
     // ------------------------------------------------------------------ gating
+    //
+    // Maintainer decision 2026-09-26: two decisions, not one. STATIC tier = feature pref ∧
+    // word prediction ∧ ¬password ∧ ¬special prompt ∧ ¬Termux ∧ context. LEARNED tier =
+    // static tier ∧ master learning ∧ context-aware ∧ field allows personalized learning.
+
+    private fun tiers(
+        feature: Boolean = true,
+        wordPrediction: Boolean = true,
+        password: Boolean = false,
+        prompt: Boolean = false,
+        termux: Boolean = false,
+        context: Boolean = true,
+        master: Boolean = true,
+        contextAware: Boolean = true,
+        fieldAllows: Boolean = true
+    ) = NextWordPredictor.decideTiers(
+        featureEnabled = feature,
+        wordPredictionEnabled = wordPrediction,
+        isPasswordMode = password,
+        specialPromptActive = prompt,
+        inTermuxApp = termux,
+        hasContext = context,
+        onDeviceLearningEnabled = master,
+        contextAwareEnabled = contextAware,
+        fieldAllowsPersonalizedLearning = fieldAllows
+    )
 
     @Test
-    fun `disabled feature never shows - the opt-in default`() {
-        assertFalse(
-            NextWordPredictor.shouldShow(
-                featureEnabled = false, onDeviceLearningEnabled = true,
-                wordPredictionEnabled = true,
-                isPasswordMode = false, specialPromptActive = false,
-                inTermuxApp = false, hasContext = true
-            )
+    fun `all guards open - both tiers run`() {
+        assertEquals(NextWordPredictor.TierGate(showStatic = true, useLearned = true, fieldAllowsPersonalizedLearning = true), tiers())
+    }
+
+    @Test
+    fun `disabled feature closes both tiers`() {
+        assertEquals(NextWordPredictor.TierGate.CLOSED, tiers(feature = false))
+    }
+
+    @Test
+    fun `master learning gate off closes ONLY the learned tier`() {
+        // The shipped model is not learned data: with learning off (the v2.0 fresh-install
+        // default) next-word still works from it, and the learned stores stay unread.
+        assertEquals(
+            NextWordPredictor.TierGate(showStatic = true, useLearned = false, fieldAllowsPersonalizedLearning = true),
+            tiers(master = false)
         )
     }
 
     @Test
-    fun `master on-device-learning gate blocks next-word surfacing`() {
-        // Task A: next-word reads the learned store, so the master privacy gate
-        // must make it go dark even when the feature itself is enabled.
-        assertFalse(
-            NextWordPredictor.shouldShow(
-                featureEnabled = true, onDeviceLearningEnabled = false,
-                wordPredictionEnabled = true,
-                isPasswordMode = false, specialPromptActive = false,
-                inTermuxApp = false, hasContext = true
-            )
+    fun `context-aware pref off closes ONLY the learned tier`() {
+        // `context_aware_predictions_enabled` is "Learn from typing patterns (N-gram model)" —
+        // the learned LM. The shipped model's prefix-scoring use is not gated by it either.
+        assertEquals(
+            NextWordPredictor.TierGate(showStatic = true, useLearned = false, fieldAllowsPersonalizedLearning = true),
+            tiers(contextAware = false)
         )
     }
 
     @Test
-    fun `guards block password, special prompt, termux, and empty context`() {
-        fun show(
-            password: Boolean = false,
-            prompt: Boolean = false,
-            termux: Boolean = false,
-            context: Boolean = true,
-            wordPrediction: Boolean = true,
-            master: Boolean = true,
-            fieldAllows: Boolean = true
-        ) = NextWordPredictor.shouldShow(
-            featureEnabled = true, onDeviceLearningEnabled = master,
-            wordPredictionEnabled = wordPrediction,
-            isPasswordMode = password, specialPromptActive = prompt,
-            inTermuxApp = termux, hasContext = context,
-            fieldAllowsPersonalizedLearning = fieldAllows
+    fun `incognito field closes ONLY the learned tier`() {
+        // M5 as refined 2026-09-26: IME_FLAG_NO_PERSONALIZED_LEARNING forbids learning and
+        // personalization; a generic shipped continuation is neither.
+        assertEquals(
+            NextWordPredictor.TierGate(showStatic = true, useLearned = false, fieldAllowsPersonalizedLearning = false),
+            tiers(fieldAllows = false)
         )
+    }
 
-        assertTrue(show())
-        assertFalse(show(password = true))
-        assertFalse(show(prompt = true))
-        assertFalse(show(termux = true))
-        assertFalse(show(context = false))
-        assertFalse(show(wordPrediction = false))
-        assertFalse(show(master = false))
-        // M5 (review 2026-08-06): incognito fields suppress next-word surfacing.
-        assertFalse(show(fieldAllows = false))
+    @Test
+    fun `suggestion-bar guards close both tiers regardless of learning`() {
+        for (master in listOf(true, false)) {
+            assertEquals(NextWordPredictor.TierGate.CLOSED, tiers(password = true, master = master))
+            assertEquals(NextWordPredictor.TierGate.CLOSED, tiers(prompt = true, master = master))
+            assertEquals(NextWordPredictor.TierGate.CLOSED, tiers(termux = true, master = master))
+            assertEquals(NextWordPredictor.TierGate.CLOSED, tiers(context = false, master = master))
+            assertEquals(NextWordPredictor.TierGate.CLOSED, tiers(wordPrediction = false, master = master))
+        }
+    }
+
+    @Test
+    fun `the learned tier never opens without the static-tier guards`() {
+        // Exhaustive over all 2^9 inputs: useLearned ⇒ showStatic, and useLearned is exactly
+        // showStatic ∧ master ∧ contextAware ∧ fieldAllows.
+        for (bits in 0 until (1 shl 9)) {
+            fun b(i: Int) = (bits shr i) and 1 == 1
+            val g = tiers(b(0), b(1), b(2), b(3), b(4), b(5), b(6), b(7), b(8))
+            val expectStatic = b(0) && b(1) && !b(2) && !b(3) && !b(4) && b(5)
+            assertEquals("static bits=$bits", expectStatic, g.showStatic)
+            assertEquals("learned bits=$bits", expectStatic && b(6) && b(7) && b(8), g.useLearned)
+            // The field flag rides along whenever next-word may run, so the static tier's
+            // dictionary filter can keep learned selection history out of incognito fields.
+            assertEquals("field bits=$bits", expectStatic && b(8), g.fieldAllowsPersonalizedLearning)
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a learned gate in an incognito field cannot be constructed`() {
+        NextWordPredictor.TierGate(showStatic = true, useLearned = true, fieldAllowsPersonalizedLearning = false)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a learned-without-static gate cannot be constructed`() {
+        NextWordPredictor.TierGate(showStatic = false, useLearned = true, fieldAllowsPersonalizedLearning = true)
     }
 
     // ------------------------------------------------------------- generation
@@ -167,6 +216,130 @@ class NextWordPredictorTest {
         assertEquals("phone", out[1].word)
     }
 
+    // --------------------------------------------- static cold-start seed (ARC-020)
+
+    private fun seed(vararg pairs: Pair<String, Float>) =
+        pairs.map { StaticBigramSeed.Continuation(it.first, it.second) }
+
+    @Test
+    fun `cold store falls back to the shipped seed - the day-one case`() {
+        // Before ARC-020 this returned an empty list until the user typed a
+        // phrase twice at >=5% conditional probability, so a freshly enabled
+        // next-word feature was dead for days.
+        val out = NextWordPredictor.generate(
+            learned = emptyList(),
+            lastCommittedWord = "the",
+            personalizationBoost = noBoost,
+            isWordAllowed = allowAll,
+            staticSeed = seed("same" to 0.85f, "best" to 0.83f, "first" to 0.82f)
+        )
+        assertEquals(listOf("same", "best", "first"), out.map { it.word })
+        assertTrue(out.all { it.fromStaticSeed })
+        // No fabricated learned statistics ride along.
+        assertTrue(out.all { it.frequency == 0 && it.probability == 0f && !it.fromTrigram })
+    }
+
+    @Test
+    fun `learned evidence outranks the seed and the seed only fills what is left`() {
+        val learned = listOf(entry("cat", 9, 0.60f))
+        val out = NextWordPredictor.generate(
+            learned = learned,
+            lastCommittedWord = null,
+            personalizationBoost = noBoost,
+            isWordAllowed = allowAll,
+            staticSeed = seed("same" to 0.85f, "best" to 0.83f)
+        )
+        assertEquals(listOf("cat", "same", "best"), out.map { it.word })
+        assertFalse(out[0].fromStaticSeed)
+        assertTrue(out[1].fromStaticSeed && out[2].fromStaticSeed)
+        // Every seeded score sits below the learned floor, so the debug-score
+        // column reads monotonically with the displayed order.
+        assertTrue(out[0].score > out[1].score)
+        assertTrue(out[1].score <= NextWordPredictor.STATIC_SEED_SCORE_CEILING)
+        assertTrue(out[2].score >= 1)
+    }
+
+    @Test
+    fun `a seed rank never beats a weak learned candidate`() {
+        // The seed's top rank (0.94) is numerically larger than the weakest
+        // learned probability (0.05), so the tiers MUST be concatenated rather
+        // than merged and re-sorted.
+        val out = NextWordPredictor.generate(
+            learned = listOf(entry("weak", 2, 0.05f)),
+            lastCommittedWord = null,
+            personalizationBoost = noBoost,
+            isWordAllowed = allowAll,
+            staticSeed = seed("strong" to 0.94f)
+        )
+        assertEquals(listOf("weak", "strong"), out.map { it.word })
+        assertTrue(out[0].score > out[1].score)
+    }
+
+    @Test
+    fun `a full learned slate never consults the seed`() {
+        val learned = (1..3).map { entry("c$it", 5, 0.5f) }
+        val out = NextWordPredictor.generate(
+            learned = learned,
+            lastCommittedWord = null,
+            personalizationBoost = noBoost,
+            isWordAllowed = allowAll,
+            staticSeed = seed("unused" to 0.9f)
+        )
+        assertEquals(listOf("c1", "c2", "c3"), out.map { it.word })
+        assertFalse(out.any { it.fromStaticSeed })
+    }
+
+    @Test
+    fun `the seed inherits dedup, self-repetition, and the allow filter`() {
+        val out = NextWordPredictor.generate(
+            learned = listOf(entry("best", 9, 0.6f)),
+            lastCommittedWord = "same",
+            personalizationBoost = noBoost,
+            isWordAllowed = { it != "garbage" },
+            staticSeed = seed(
+                "best" to 0.83f,     // already surfaced by the learned tier
+                "same" to 0.85f,     // self-repetition of the committed word
+                "garbage" to 0.80f,  // not allowed (disabled / non-dictionary)
+                "first" to 0.78f
+            )
+        )
+        assertEquals(listOf("best", "first"), out.map { it.word })
+        assertFalse(out[0].fromStaticSeed)
+        assertTrue(out[1].fromStaticSeed)
+    }
+
+    @Test
+    fun `personalization does not reorder the shipped seed`() {
+        // Personalization is a learned signal; letting it reorder shipped
+        // content would blur the two tiers the provenance sheet distinguishes.
+        val boost: (String) -> Float = { if (it == "second") 6f else 0f }
+        val out = NextWordPredictor.generate(
+            learned = emptyList(),
+            lastCommittedWord = null,
+            personalizationBoost = boost,
+            isWordAllowed = allowAll,
+            staticSeed = seed("first" to 0.90f, "second" to 0.80f)
+        )
+        assertEquals(listOf("first", "second"), out.map { it.word })
+    }
+
+    @Test
+    fun `no learned data and no seed still yields nothing`() {
+        assertTrue(
+            NextWordPredictor.generate(emptyList(), null, noBoost, allowAll, emptyList()).isEmpty()
+        )
+        assertTrue(
+            NextWordPredictor.generate(
+                learned = emptyList(),
+                lastCommittedWord = null,
+                personalizationBoost = noBoost,
+                isWordAllowed = allowAll,
+                staticSeed = seed("x" to 0.9f),
+                maxSuggestions = 0
+            ).isEmpty()
+        )
+    }
+
     // -------------------------------------------------- trigram continuations
 
     @Test
@@ -238,6 +411,22 @@ class NextWordPredictorTest {
     }
 
     @Test
+    fun `a typographic apostrophe stays inside the word and keys like the ASCII one`() {
+        // Review 2026-11-14 M12: the typing tracker, LearnableWordPolicy and the contraction
+        // chooser treat ’ as word-internal; the editor reader split `don’t` into don + t, so a
+        // parked cursor after "I don’t " predicted from "t". The stores key the ASCII form.
+        assertEquals(
+            listOf("i", "don't"),
+            NextWordPredictor.contextFromEditorText("I don’t ")
+        )
+        // ‘quoted’ with typographic quotes trims like 'quoted'.
+        assertEquals(
+            listOf("say", "hello"),
+            NextWordPredictor.contextFromEditorText("say ‘hello’ ")
+        )
+    }
+
+    @Test
     fun `editor context normalizes case and keeps word-internal apostrophes and hyphens`() {
         assertEquals(
             listOf("can't", "stop"),
@@ -283,15 +472,30 @@ class NextWordPredictorTest {
             NextWordPredictor.Candidate("to", 700, 14, 0.63f, fromTrigram = false),
             listOf("i", "want")
         )
-        assertTrue(bigramNote.contains("want"))
-        assertFalse(bigramNote.contains("i want"))
-        assertTrue(bigramNote.contains("14×"))
-        assertTrue(bigramNote.contains("63%"))
+        assertEquals("want", bigramNote.context)
+        assertEquals(14, bigramNote.frequency)
+        assertEquals(63, bigramNote.percent)
+        assertFalse(bigramNote.fromStaticSeed)
 
         val trigramNote = NextWordPredictor.provenanceNote(
             NextWordPredictor.Candidate("go", 700, 5, 0.5f, fromTrigram = true),
             listOf("i", "want", "to")
         )
-        assertTrue(trigramNote.contains("want to"))
+        assertEquals("want to", trigramNote.context)
+    }
+
+    @Test
+    fun `a seeded candidate says built-in instead of faking learned stats`() {
+        val note = NextWordPredictor.provenanceNote(
+            NextWordPredictor.Candidate(
+                "best", 42, frequency = 0, probability = 0f,
+                fromTrigram = false, fromStaticSeed = true
+            ),
+            listOf("i", "want", "the")
+        )
+        assertEquals("the", note.context)
+        assertTrue(note.fromStaticSeed)
+        assertEquals(0, note.frequency)
+        assertEquals(0, note.percent)
     }
 }

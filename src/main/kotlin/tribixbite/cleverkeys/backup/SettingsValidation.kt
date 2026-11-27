@@ -1,5 +1,13 @@
 package tribixbite.cleverkeys.backup
 
+import tribixbite.cleverkeys.swipe.SwipeEngineRouter
+import tribixbite.cleverkeys.MarginPrefKeys
+import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.ClipboardHistoryLimits
+import tribixbite.cleverkeys.TerminalUtils
+import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
+import tribixbite.cleverkeys.autocorrect.FrequencyFloor
+
 /**
  * Single source of truth for SharedPreferences-backup validation rules.
  *
@@ -13,6 +21,16 @@ package tribixbite.cleverkeys.backup
  * BackupRestoreManager.kt as of v1.4.0.
  */
 object SettingsValidation {
+
+    // Autocorrect "Ranking & Tuning" keys (2026-10-18), by type. Their ranges and allowed values
+    // come from AutocorrectTuning.Keys — the definition the runtime reader clamps with and the
+    // settings sliders use — so the import validator cannot drift from either.
+    private val TUNING_FLOATS: Map<String, AutocorrectTuning.FloatKey> =
+        AutocorrectTuning.Keys.FLOATS.associateBy { it.key }
+    private val TUNING_INTS: Map<String, AutocorrectTuning.IntKey> =
+        AutocorrectTuning.Keys.INTS.associateBy { it.key }
+    private val TUNING_STRINGS: Map<String, AutocorrectTuning.StringKey> =
+        AutocorrectTuning.Keys.STRINGS.associateBy { it.key }
 
     /**
      * Service-managed state that should never be imported or exported.
@@ -35,9 +53,12 @@ object SettingsValidation {
         "need_migration",                   // DirectBoot prefs-migration tracker
         "lang_pref_migration_version",      // Language-prefs migration version
         "vibrate_custom_migration_v1",      // One-time #154 vibrate_custom cleanup marker
+        "selection_history_reset_pending",  // v4 learning-consent migration: one-time selection-history wipe request (device-bound, consumed by UserAdaptationManager)
         "voice_ime_known",                  // Runtime voice-IME state (per device)
         "voice_ime_last_used",              // Runtime voice-IME state (per device)
-        "ime_prompt_shown_this_session",    // Per-session UI flag (not portable)
+        "ime_prompt_shown_this_session",    // Legacy pre-I-7 prompt flag (retired 2026-09-08; never portable)
+        "ime_prompt_last_boot_ms",          // I-7: boot instant of the last default-IME prompt (device-bound)
+        "ime_prompt_last_boot_count",       // Its replacement (review 2026-11-14): THIS device's Settings.Global.BOOT_COUNT at that prompt
         // Backup-encryption state (Stage B). NEVER exported: exporting the
         // wrapped passphrase inside the settings backup it protects would be
         // circular, and the intent-passphrase toggle / rate-limit timestamp are
@@ -46,6 +67,25 @@ object SettingsValidation {
         "backup_passphrase_iv",             // GCM IV for the wrapped passphrase (base64)
         "backup_allow_intent_passphrase",   // Opt-in: accept --es passphrase on headless IMPORT
         "backup_last_headless_action_ms",   // In-prefs rate-limit timestamp for headless actions
+        // CTC imported-language-pack eligibility verdicts (2026-08-29). A DERIVED cache keyed by
+        // the length+mtime of files in THIS device's filesDir — exporting it would restore one
+        // device's measurement of one device's packs onto another, where the fingerprints cannot
+        // match and the entries are at best dead weight. Recomputed on demand; see
+        // swipe.CtcInstalledPacks.PREF_KEY.
+        "ctc_langpack_verdicts",
+        // Dictionary Manager: which old-default-frequency (100) custom words the user dismissed
+        // the raise offer for (2026-10-10, tribixbite.cleverkeys.LegacyCustomWordFrequency).
+        // Per-device UI state: NOT exported, so a restore elsewhere re-offers imported legacy
+        // entries instead of inheriting another device's "not now".
+        "legacy_custom_freq_offer_dismissed",
+        // Voice input (2026-10-29, docs/specs/voice-input.md). Both are DEVICE-BOUND consent
+        // state: the switch is the user's opt-in to the microphone on THIS device, and restoring
+        // it elsewhere would turn voice input on (and so ask for the microphone) without that
+        // device's user ever opting in — the maintainer rule is "no microphone request until the
+        // user turns voice input on". The "don't ask again" flag mirrors this device's
+        // permission state. The voice pack itself is files, not prefs, and is not backed up.
+        "voice_input_enabled",
+        "voice_mic_permission_blocked",
     )
 
     fun isInternalPreference(key: String): Boolean = key in INTERNAL_KEYS
@@ -75,6 +115,7 @@ object SettingsValidation {
         "autocorrect_min_frequency",      // Config reads `autocorrect_confidence_min_frequency`
         "keyboard_height_percent",        // Superseded by `keyboard_height`
         "extra_key_switch_greekmath",     // Never read; legacy
+        "clipboard_pinned_rows",          // Reader (ClipboardPinView) deleted, D-9 2026-09-07
         // Removed with first-class TalkBack support (dead accessibility toggles):
         // sticky-keys duplicated shipped modifier latching; voice-guidance was
         // superseded by the ExploreByTouchHelper virtual-view tree. No runtime
@@ -87,9 +128,105 @@ object SettingsValidation {
         // pipeline, removed together with the legacy InputCoordinator-only path — the
         // SuggestionHandler pipeline is the only one. v1.5.x backups may still carry it.
         "unified_swipe_pipeline",
+        // 2026-10-07: the "Terminal Mode" switch ("Show Ctrl, Meta, PageUp/Down keys for
+        // terminal apps"). Its last reader (the tap trailing-space suppression) went with the
+        // unified pipeline in WP9 step 6, and it showed no keys; terminal handling is
+        // automatic (TerminalUtils + custom_terminal_packages). v1.x/v2.0-dev backups carry it.
+        "termux_mode_enabled",
+        // ARC-085 (2026-08-29): the "Correction Style" dropdown (Strict/Balanced/Lenient)
+        // wrote this on every selection and NOTHING ever read it — not Config, not a
+        // predictor, not an engine adapter — so the control responded to touch and changed
+        // nothing. It shipped in SETTINGS_DEFAULTS, which means every export from every
+        // released version carries it; without this tombstone those backups would surface a
+        // meaningless import-preview row and write the dead key straight back into prefs.
+        "swipe_correction_preset",
+        // Neural swipe engine removal (2026-08-18). Every key below was READ ONLY by the
+        // transformer decoder, its vocabulary or its settings screen, all deleted. They are
+        // MOVED here rather than copied: SettingsDefaultsDriftTest asserts the four
+        // classification buckets are disjoint, so leaving a stale SETTINGS_DEFAULTS entry
+        // behind fails the build. Backups from v1.5.x and earlier still carry them, and
+        // without this list the import preview would show ~20 meaningless rows and then
+        // write dead keys into prefs.
+        "neural_beam_width",
+        "neural_max_length",
+        "neural_confidence_threshold",
+        "neural_batch_beams",
+        "neural_greedy_search",
+        "neural_beam_alpha",
+        "neural_beam_prune_confidence",
+        "neural_beam_score_gap",
+        "neural_adaptive_width_step",
+        "neural_score_gap_step",
+        "neural_temperature",
+        "neural_frequency_weight",
+        "neural_prefix_boost_multiplier",
+        "neural_prefix_boost_max",
+        "neural_max_cumulative_boost",
+        "neural_strict_start_char",
+        "neural_resampling_mode",
+        "neural_user_max_seq_length",
+        "neural_preset",
+        // ── Word-scoring knobs orphaned by the same removal (2026-08-19) ──────────────
+        // These do not carry the `neural_` prefix, so the removal sweep missed them: their
+        // only consumer was `OptimizedVocabulary`'s ranking and fuzzy-rescue code, which went
+        // with the engine. They kept rendering as live sliders in Auto-Correction and kept
+        // persisting, while driving nothing. The controls are gone; the keys are deprecated
+        // here so an old backup cannot resurrect them as import-preview noise.
+        // NOTE the autocorrect_* sliders are NOT in this list and must not be added — those
+        // are tap-path (WordPredictor), unaffected by the engine removal, and still live.
+        "swipe_prediction_source",
+        "swipe_common_words_boost",
+        "swipe_top5000_boost",
+        "swipe_rare_words_penalty",
+        "swipe_fuzzy_match_mode",
+        "autocorrect_max_beam_candidates",
+        // Beam-search-only autocorrect and the two raw-beam debug toggles: all three named
+        // stages of the deleted decoder.
+        "swipe_beam_autocorrect_enabled",
+        "swipe_debug_show_raw_output",
+        "swipe_show_raw_beam_predictions",
+        // F-7 (2026-09-06): CGR calibration knobs. Their SwipeCalibrationActivity died with
+        // the neural engine (2026-08-18) leaving NO reader or writer, but they stayed in
+        // SETTINGS_DEFAULTS under a comment claiming live read sites — so every export
+        // seeded them and every import wrote them back (the ARC-051/085 class).
+        "cgr_beta",
+        "cgr_e_sigma",
+        "cgr_kappa",
+        "cgr_lambda",
+        "cgr_length_filter",
+        // F-6 (2026-09-06): the Pin Entry Layout switch wrote this while its only runtime
+        // reader was Config.migrate's ONE-TIME seeding of number_entry_layout (which runs
+        // before Settings can ever open) — a no-op control on every install. The switch
+        // now reads/writes number_entry_layout directly; migrate still consults this key
+        // for legacy first-launch seeding, but it must not round-trip through backups.
+        "pin_entry_enabled",
+        // 2026-10-26: the band ranking's "Neighbour-Key Tiebreak" dropdown (off / n1 / na,
+        // default off, failed its DEV gate — docs/eval/2026-10-12-neighbour-substitution-
+        // tiebreak.md). Deleted with its rule; the default channel ranking makes it unnecessary.
+        // 2.0-dev backups (settings since 2026-10-18) may carry it.
+        "autocorrect_neighbour_tiebreak",
+        // Restore campaign 2026-11-24: the maintainer's 2.0 test-build backups wrote this back into
+        // prefs (an unknown key imports as an ADDED row). It shipped in the public dev build
+        // dev-c091598 and was renamed `look_backdrop_motion` the same day (2026-11-10) with no
+        // migration. Keys that only builds before v1.0.0 (2025-12-12, the first public release)
+        // wrote get no tombstone: those configs need no import handling (maintainer, 2026-11-24).
+        "look_aurora_motion",
     )
 
-    fun isDeprecatedPreference(key: String): Boolean = key in DEPRECATED_KEYS
+    /**
+     * Deprecated keys whose name carries a language suffix (`neural_prefix_boost_max_fr`).
+     * [DEPRECATED_KEYS] is an exact-match set, so the per-language variants — which the
+     * Multi-Language settings screen wrote one-per-language — need prefix matching or they
+     * would slip through the filter and surface as import-preview noise for every language
+     * the user ever selected.
+     */
+    private val DEPRECATED_KEY_PREFIXES = listOf(
+        "neural_prefix_boost_multiplier_",
+        "neural_prefix_boost_max_",
+    )
+
+    fun isDeprecatedPreference(key: String): Boolean =
+        key in DEPRECATED_KEYS || DEPRECATED_KEY_PREFIXES.any { key.startsWith(it) }
 
     /**
      * Per-language dictionary words and disabled-words lists. These are
@@ -98,10 +235,12 @@ object SettingsValidation {
      * these out so they don't appear as "(unset) → {huge JSON blob}" rows
      * that the user can't act on usefully.
      *
-     * Keys: `custom_words_<lang>` and `disabled_words_<lang>` where `<lang>`
+     * Keys: `custom_words_<lang>`, `disabled_words_<lang>` and (2026-10-08)
+     * `swipe_priority_<lang>` — the per-word swipe priority of personal-dictionary
+     * words, which travels with them in the dictionaries payload — where `<lang>`
      * is any 2+ letter language code.
      */
-    private val DICTIONARY_KEY_PREFIXES = listOf("custom_words_", "disabled_words_")
+    private val DICTIONARY_KEY_PREFIXES = listOf("custom_words_", "disabled_words_", "swipe_priority_")
 
     fun isDictionaryPreference(key: String): Boolean =
         DICTIONARY_KEY_PREFIXES.any { key.startsWith(it) }
@@ -115,8 +254,6 @@ object SettingsValidation {
      * prefix patterns.
      */
     fun isFloatPreference(key: String): Boolean {
-        if (key.startsWith("neural_prefix_boost_multiplier_") ||
-            key.startsWith("neural_prefix_boost_max_")) return true
         return when (key) {
             // Character and UI sizing
             "character_size", "secondary_label_size_scale", "key_vertical_margin", "key_horizontal_margin", "custom_border_line_width",
@@ -124,25 +261,49 @@ object SettingsValidation {
             "prediction_context_boost", "prediction_frequency_scale",
             // Auto-correction threshold
             "autocorrect_char_match_threshold",
-            // Neural confidence threshold
-            "neural_confidence_threshold",
             // Swipe typing boost parameters (SlideBarPreference floats)
             "swipe_rare_words_penalty", "swipe_common_words_boost", "swipe_top5000_boost",
             // Advanced gesture tuning floats
             "slider_speed_smoothing", "slider_speed_max",
             "swipe_min_distance", "swipe_min_key_distance", "swipe_noise_threshold",
             "swipe_high_velocity_threshold",
-            // Neural beam search floats
-            "neural_beam_score_gap", "neural_beam_prune_confidence", "neural_beam_alpha",
-            "neural_temperature", "neural_frequency_weight",
             // Language detection
             "pref_language_detection_sensitivity",
             // Swipe trail appearance
             "swipe_trail_width", "swipe_trail_glow_radius",
-            // Global prefix boost defaults (fallback)
-            "neural_prefix_boost_multiplier", "neural_prefix_boost_max" -> true
-            else -> false
+            -> true
+            // Autocorrect tuning floats: a JSON `10` for the inflection cost must stay a Float.
+            in TUNING_FLOATS -> true
+            // Every key whose declared default is a Float (the hand list above missed five
+            // added later, e.g. personalization_weight; review 2026-11-14 H4).
+            else -> lookupDefault(key) is PrefValue.FloatV
         }
+    }
+
+    /**
+     * Returns an error when [value] — the CANONICAL form that will be written — has a different
+     * storage type than [key]'s declared default, else null. Config reads most keys with raw
+     * getBoolean/getInt, so an Int stored under a Boolean key throws ClassCastException in the
+     * IME's onCreate on every bind: a crash loop until the app's data is cleared (review
+     * 2026-11-14 H4). Unknown keys stay version-tolerant. Call it after canonicalisation: the
+     * string-but-numeric keys arrive as JSON numbers and are stored as Strings.
+     */
+    fun storageTypeError(key: String, value: PrefValue): String? {
+        val declared = lookupStorageType(key)?.let(::storageFamily) ?: return null
+        val proposed = storageFamily(value) ?: return null
+        return if (declared == proposed) null else "expected $declared, got $proposed"
+    }
+
+    /**
+     * The storage family of a value: what `SharedPreferences.get*` reads it with. A JSON blob is
+     * a String on disk, so the two share one family.
+     */
+    private fun storageFamily(value: PrefValue): String? = when (value) {
+        is PrefValue.Bool -> "Boolean"
+        is PrefValue.IntV -> "Int"
+        is PrefValue.FloatV -> "Float"
+        is PrefValue.Str, is PrefValue.JsonBlob -> "String"
+        is PrefValue.Unset -> null
     }
 
     /**
@@ -160,6 +321,9 @@ object SettingsValidation {
      * to the wrong validator for the JSON shape — this port is stricter.
      */
     fun validate(key: String, value: PrefValue): String? {
+        if (key == "custom_terminal_packages" && value !is PrefValue.Str) {
+            return "expected String"
+        }
         return when (value) {
             is PrefValue.Bool -> validateBool(key, value.v)
             is PrefValue.IntV -> validateInt(key, value.v)
@@ -183,83 +347,150 @@ object SettingsValidation {
     }
 
     /**
-     * Verbatim port of BackupRestoreManager.validateIntPreference (lines 750-806).
+     * Accepted value range for every int-validated preference key.
+     *
+     * Port of BackupRestoreManager.validateIntPreference (lines 750-806), held as
+     * DATA rather than as an inline `when` block so the same bounds serve two
+     * callers instead of one:
+     *
+     *   1. [validateInt] — reject an out-of-range value with a visible skip row.
+     *   2. [intRangeFor] — let `SettingsImportPlanBuilder` clamp a value it is
+     *      already migrating out of a legacy representation (ARC-093), so the
+     *      migrated number lands inside the same bounds the validator enforces
+     *      instead of being rewritten silently at Config read time.
+     *
+     * A key absent from this table is version-tolerant: unknown integer prefs are
+     * accepted unchanged, matching the legacy validator's `else -> true`.
+     */
+    private val INT_RANGES: Map<String, IntRange> = buildMap {
+        // Ranges come from SettingsRanges — the same constant the slider and the Config read
+        // clamp use (audit M8, 2026-10-20). A key whose import range is deliberately WIDER than
+        // its slider reads SettingsRanges.ImportEnvelope instead, which says why.
+
+        // CTC beam width — the same bounds CtcEngineAdapter and Config clamp to, so a hostile
+        // or hand-edited backup cannot smuggle a value the engine would silently clamp anyway:
+        // the import preview rejects it visibly instead. This key previously fell through to
+        // `else -> true` while the DELETED engine's neural_beam_width was still the one named
+        // in this file.
+        put("ctc_beam_width", SettingsRanges.CTC_BEAM_WIDTH)
+
+        // ONNX Runtime threads (M8: was accepted unvalidated, then clamped at read).
+        put("onnx_xnnpack_threads", SettingsRanges.ONNX_XNNPACK_THREADS)
+
+        // Finger-occlusion offset: SIGNED percent of one key row, 0 = off.
+        put("finger_occlusion_offset", SettingsRanges.FINGER_OCCLUSION_OFFSET)
+
+        // Opacity values (0-100)
+        for (k in listOf(
+            "label_brightness", "keyboard_opacity", "key_opacity",
+            "key_activated_opacity", "key_border_opacity", "suggestion_bar_opacity",
+        )) put(k, SettingsRanges.OPACITY_PERCENT)
+
+        // Moving backdrops: the sliders' ranges.
+        put("look_motion_speed", SettingsRanges.LOOK_MOTION_SPEED)
+        put("look_motion_intensity", SettingsRanges.LOOK_MOTION_INTENSITY)
+        put("look_motion_twinkle", SettingsRanges.LOOK_MOTION_TWINKLE)
+        put("look_motion_resume_ms", SettingsRanges.LOOK_MOTION_RESUME_MS)
+        put("look_motion_idle_s", SettingsRanges.LOOK_MOTION_IDLE_S)
+        put("look_motion_fps", SettingsRanges.LOOK_MOTION_FPS)
+
+        // Keyboard height percentages
+        // One range for all four heights: the sliders' (SettingsRanges.KEYBOARD_HEIGHT).
+        for (k in tribixbite.cleverkeys.KeyboardHeightPrefs.ALL_KEYS) put(k, tribixbite.cleverkeys.SettingsRanges.KEYBOARD_HEIGHT)
+
+        // Bottom margins (0-30% of screen height)
+        for (k in MarginPrefKeys.BOTTOM_KEYS) put(k, SettingsRanges.MARGIN_BOTTOM_PERCENT)
+
+        // Left/right margins (0-45% of screen width each; the 90% total cap is the sliders')
+        for (k in MarginPrefKeys.SIDE_KEYS) put(k, SettingsRanges.MARGIN_SIDE_PERCENT)
+
+        // Legacy horizontal_margin (kept for backward compatibility, 0-200 dp)
+        for (k in listOf(
+            "horizontal_margin_portrait", "horizontal_margin_landscape",
+            "horizontal_margin_portrait_unfolded", "horizontal_margin_landscape_unfolded",
+        )) put(k, 0..200)
+
+        // Border radius, percent of key width. Import envelope 0-100 (the pre-2025-12 slider);
+        // today's slider offers 0-20 (audit M9).
+        put("custom_border_radius", SettingsRanges.ImportEnvelope.CUSTOM_BORDER_RADIUS)
+
+        // Timing values (milliseconds). Import envelopes, wider than the sliders (audit M9).
+        put("vibrate_duration", SettingsRanges.ImportEnvelope.VIBRATE_DURATION)
+        put("longpress_timeout", SettingsRanges.ImportEnvelope.LONGPRESS_TIMEOUT)
+        // F-4: shared with the slider + Config clamp (was 5..100 while the UI
+        // offered 25..200 — a user's own exported 150 came back "out of range").
+        put("longpress_interval", SettingsRanges.LONGPRESS_INTERVAL)
+
+        // Short gesture distance: min accepts the pre-2025-12 slider's 10-95% (audit M9),
+        // max is the slider's 50-200%.
+        put("short_gesture_min_distance", SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE)
+        put("short_gesture_max_distance", SettingsRanges.SHORT_GESTURE_MAX_DISTANCE)
+
+        // Gesture resampling window
+        put("swipe_smoothing_window", SettingsRanges.SWIPE_SMOOTHING_WINDOW)
+
+        // Clipboard pane height and GIF grid columns (M8: both were accepted unvalidated).
+        put("clipboard_pane_height_percent", SettingsRanges.CLIPBOARD_PANE_HEIGHT_PERCENT)
+        put("gif_thumbnail_columns", SettingsRanges.GIF_THUMBNAIL_COLUMNS)
+
+        // Auto-correction parameters
+        put("autocorrect_min_word_length", SettingsRanges.AUTOCORRECT_MIN_WORD_LENGTH)
+        // The domain FrequencyFloor maps the slider over (AC-1: values above it clamp away).
+        put(
+            "autocorrect_confidence_min_frequency",
+            FrequencyFloor.SLIDER_MIN..FrequencyFloor.SLIDER_MAX,
+        )
+
+        // Clipboard history limit (0 = unlimited). Shared with the slider,
+        // validateString's canonical string form (G-5) and the Config clamp.
+        put("clipboard_history_limit", SettingsRanges.CLIPBOARD_HISTORY_LIMIT)
+        // The other two clipboard limits (Fable review 2026-11-26: a non-numeric import of either
+        // was accepted, stored as that String and silently read as the default).
+        put("clipboard_size_limit_mb", SettingsRanges.CLIPBOARD_SIZE_LIMIT_MB)
+        put("clipboard_max_item_size_kb", SettingsRanges.CLIPBOARD_MAX_ITEM_SIZE_KB)
+
+        // Clipboard media size cap in MB — F-8: shared with the new slider and
+        // the Config read-site clamp (historic coerceIn 1..50).
+        put("clipboard_max_media_size_mb", SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB)
+
+        // Circle sensitivity
+        put("circle_sensitivity", SettingsRanges.CIRCLE_SENSITIVITY)
+
+        // Autocorrect tuning ints (max substitutions, dropped-double margin, minimum stem).
+        for (k in TUNING_INTS.values) put(k.key, k.range)
+
+        // GH #190: follow-finger backspace selection step (dp). Shared with slider + Config clamp.
+        put("selection_delete_step_dp", SettingsRanges.SELECTION_DELETE_STEP_DP)
+    }
+
+    /**
+     * The validated range for [key], or `null` when the key has no int range
+     * (unknown / not int-validated). See [INT_RANGES] for why this is public.
+     */
+    fun intRangeFor(key: String): IntRange? = INT_RANGES[key]
+
+    /**
+     * Port of BackupRestoreManager.validateIntPreference (lines 750-806) — the
+     * bounds now live in [INT_RANGES]; the accept/reject decision and its message
+     * are unchanged.
      */
     private fun validateInt(key: String, value: Int): String? {
         if (isFloatPreference(key)) return "expected Float, got Int"
-        val ok = when (key) {
-            // Opacity values (0-100)
-            "label_brightness", "keyboard_opacity", "key_opacity",
-            "key_activated_opacity", "suggestion_bar_opacity" -> value in 0..100
-
-            // Keyboard height percentages
-            "keyboard_height", "keyboard_height_unfolded" -> value in 10..100
-            "keyboard_height_landscape", "keyboard_height_landscape_unfolded" -> value in 20..65
-
-            // Bottom margins (0-30% of screen height)
-            "margin_bottom_portrait", "margin_bottom_landscape",
-            "margin_bottom_portrait_unfolded", "margin_bottom_landscape_unfolded" -> value in 0..30
-
-            // Left/right margins (0-45% of screen width each, capped at 90% total)
-            "margin_left_portrait", "margin_left_landscape",
-            "margin_left_portrait_unfolded", "margin_left_landscape_unfolded",
-            "margin_right_portrait", "margin_right_landscape",
-            "margin_right_portrait_unfolded", "margin_right_landscape_unfolded" -> value in 0..45
-
-            // Legacy horizontal_margin (kept for backward compatibility, 0-200 dp)
-            "horizontal_margin_portrait", "horizontal_margin_landscape",
-            "horizontal_margin_portrait_unfolded", "horizontal_margin_landscape_unfolded" -> value in 0..200
-
-            // Border radius (0-100%)
-            "custom_border_radius" -> value in 0..100
-
-            // Timing values (milliseconds)
-            "vibrate_duration" -> value in 0..100
-            "longpress_timeout" -> value in 50..2000
-            "longpress_interval" -> value in 5..100
-
-            // Short gesture distance (10-95% min, 50-200% max)
-            "short_gesture_min_distance" -> value in 10..95
-            "short_gesture_max_distance" -> value in 50..200
-
-            // Neural network parameters
-            "neural_beam_width" -> value in 1..32
-            "neural_max_length" -> value in 10..100
-            "neural_user_max_seq_length" -> value in 0..500
-            "neural_adaptive_width_step" -> value in 3..20
-            "neural_score_gap_step" -> value in 3..20
-            "swipe_smoothing_window" -> value in 1..7
-
-            // Auto-correction parameters
-            "autocorrect_min_word_length" -> value in 2..5
-            "autocorrect_confidence_min_frequency" -> value in 100..2000
-
-            // Clipboard history limit (0 = unlimited)
-            "clipboard_history_limit" -> value in 0..500
-
-            // Circle sensitivity
-            "circle_sensitivity" -> value in 1..5
-
-            // Unknown integer preference - allow it (version-tolerant)
-            else -> true
-        }
-        return if (ok) null else "out of range, got $value"
+        // Unknown integer preference - allow it (version-tolerant)
+        val range = INT_RANGES[key] ?: return null
+        return if (value in range) null else "out of range, got $value"
     }
 
     /**
      * Verbatim port of BackupRestoreManager.validateFloatPreference (lines 812-858).
      */
     private fun validateFloat(key: String, value: Float): String? {
-        if (key.startsWith("neural_prefix_boost_multiplier_")) {
-            return if (value in 0.0f..3.0f) null else "out of range, got $value"
-        }
-        if (key.startsWith("neural_prefix_boost_max_")) {
-            return if (value in 0.0f..10.0f) null else "out of range, got $value"
-        }
-
         val ok = when (key) {
-            // Character size (0.75-1.5)
-            "character_size" -> value in 0.75f..1.5f
+            // Autocorrect tuning weights: the key's own range (NaN is never in range).
+            in TUNING_FLOATS -> value in TUNING_FLOATS.getValue(key).range
+
+            // Character size — F-4: shared with the slider (0.5-2.0; was 0.75-1.5)
+            "character_size" -> value in SettingsRanges.CHARACTER_SIZE
 
             // #133: Secondary (flick) label size multiplier (0.5-2.0)
             "secondary_label_size_scale" -> value in 0.5f..2.0f
@@ -267,8 +498,8 @@ object SettingsValidation {
             // Margins (0-5%)
             "key_vertical_margin", "key_horizontal_margin" -> value in 0f..5f
 
-            // Border line width (0-5 dp)
-            "custom_border_line_width" -> value in 0f..5f
+            // Border line width — F-4: shared with the slider (0-10 dp; was 0-5)
+            "custom_border_line_width" -> value in SettingsRanges.CUSTOM_BORDER_LINE_WIDTH
 
             // Prediction weights
             "prediction_context_boost" -> value in 0.5f..5.0f
@@ -277,22 +508,8 @@ object SettingsValidation {
             // Auto-correction threshold
             "autocorrect_char_match_threshold" -> value in 0.5f..0.9f
 
-            // Neural confidence threshold
-            "neural_confidence_threshold" -> value in 0.0f..1.0f
-
-            // Neural beam search parameters
-            "neural_beam_score_gap" -> value in 0.0f..150.0f
-            "neural_beam_prune_confidence" -> value in 0.0f..1.0f
-            "neural_beam_alpha" -> value in 0.0f..10.0f
-            "neural_temperature" -> value in 0.1f..3.0f
-            "neural_frequency_weight" -> value in 0.0f..2.0f
-
             // Swipe typing boost parameters (0.0-2.0 range)
             "swipe_rare_words_penalty", "swipe_common_words_boost", "swipe_top5000_boost" -> value in 0.0f..2.0f
-
-            // Global prefix boost defaults
-            "neural_prefix_boost_multiplier" -> value in 0.0f..3.0f
-            "neural_prefix_boost_max" -> value in 0.0f..10.0f
 
             // Unknown float preference - allow it (version-tolerant)
             else -> true
@@ -313,7 +530,17 @@ object SettingsValidation {
         if (isIntKey(key)) return "expected Int, got String"
         if (isFloatPreference(key)) return "expected Float, got String"
 
+        if (key == "custom_terminal_packages") {
+            return when (val result = TerminalUtils.parseCustomPackages(value)) {
+                is TerminalUtils.PackageListResult.Valid -> null
+                is TerminalUtils.PackageListResult.Invalid -> result.reason.name
+            }
+        }
+
         val ok = when (key) {
+            // Autocorrect ranking / short-deletion scope: one of the key's stored values exactly.
+            in TUNING_STRINGS -> value in TUNING_STRINGS.getValue(key).values
+
             // Theme values - relaxed validation for forward compatibility
             "theme" -> value.isNotEmpty()
 
@@ -335,8 +562,27 @@ object SettingsValidation {
             // Slider sensitivity (string representation)
             "slider_sensitivity" -> value.matches(Regex("[0-9]+"))
 
+            // G-5: the clipboard limits are EXPORTED in their text form (see
+            // [EXPORTED_AS_TEXT_NUMERIC]), which used to fall through to `else -> true`,
+            // bypassing the bounds entirely ("9999"/"abc"/"-5" imported cleanly and applied).
+            // Parse (trimmed, as the import applier does before it stores the Int) and enforce
+            // the same shared range the IntV form checks. Non-numeric text is rejected: a
+            // visible skip row, not a String the readers silently replace with their default.
+            in EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD ->
+                value.trim().toIntOrNull()?.let { it in INT_RANGES.getValue(key) } == true
+
             // Swipe distance (string representation)
             "swipe_dist" -> value.matches(Regex("[0-9]+(\\.[0-9]+)?"))
+
+            // Swipe engine mode. Deliberately NOT strict: SwipeEngineRouter.fromPref maps any
+            // unrecognised value (including the removed "neural"/"hybrid") onto the ctc default
+            // rather than crashing, so rejecting an old value here would block importing an
+            // otherwise-valid v1.5.x backup. Assert only that it is non-empty — an empty string
+            // is a corrupt write rather than a legacy value.
+            SwipeEngineRouter.Mode.PREF_KEY -> value.isNotEmpty()
+
+            // GH #190: backspace swipe+hold selection mode
+            "selection_delete_mode" -> value.matches(Regex("speed|follow"))
 
             // Unknown string preference - allow it (version-tolerant)
             else -> true
@@ -345,35 +591,28 @@ object SettingsValidation {
     }
 
     /**
-     * Helper: `true` if the key is in the int-validated allowlist (used for
-     * type-mismatch detection when a Bool is passed for an int-allowlisted key).
+     * The clipboard limits: STORED as Int (the sliders, Reset All, `SettingsImportApplier`'s
+     * STORED_AS_INT; b20be6218) but EXPORTED in the text form of `SETTINGS_DEFAULTS`
+     * (`Defaults.CLIPBOARD_HISTORY_LIMIT = "0"`), so a real backup carries a String for each.
      */
-    private fun isIntKey(key: String): Boolean = when (key) {
-        "label_brightness", "keyboard_opacity", "key_opacity",
-        "key_activated_opacity", "suggestion_bar_opacity",
-        "keyboard_height", "keyboard_height_unfolded",
-        "keyboard_height_landscape", "keyboard_height_landscape_unfolded",
-        "margin_bottom_portrait", "margin_bottom_landscape",
-        "margin_bottom_portrait_unfolded", "margin_bottom_landscape_unfolded",
-        "margin_left_portrait", "margin_left_landscape",
-        "margin_left_portrait_unfolded", "margin_left_landscape_unfolded",
-        "margin_right_portrait", "margin_right_landscape",
-        "margin_right_portrait_unfolded", "margin_right_landscape_unfolded",
-        "horizontal_margin_portrait", "horizontal_margin_landscape",
-        "horizontal_margin_portrait_unfolded", "horizontal_margin_landscape_unfolded",
-        "custom_border_radius",
-        "vibrate_duration", "longpress_timeout", "longpress_interval",
-        "short_gesture_min_distance", "short_gesture_max_distance",
-        "neural_beam_width", "neural_max_length", "neural_user_max_seq_length",
-        "neural_adaptive_width_step", "neural_score_gap_step", "swipe_smoothing_window",
-        "autocorrect_min_word_length", "autocorrect_confidence_min_frequency" -> true
-        // `clipboard_history_limit` and `circle_sensitivity` were here, but
-        // both are stored as String (`Defaults.CIRCLE_SENSITIVITY = "2"`,
-        // `Defaults.CLIPBOARD_HISTORY_LIMIT = "50"`) — the read sites use
-        // `safeGetString(...)`. Listing them as Int caused `validateString`
-        // to reject their import values as "expected Int, got String".
-        else -> false
-    }
+    private val EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD: Set<String> =
+        ClipboardHistoryLimits.NUMERIC_KEYS.toSet()
+
+    /**
+     * Keys with an [INT_RANGES] bound whose import carries a String: the clipboard limits above
+     * and `circle_sensitivity` (stored as a String, `Defaults.CIRCLE_SENSITIVITY = "2"`).
+     * [validateString] range-checks that form; treating them as Int keys would reject every
+     * real export as "expected Int, got String". The Int form is range-checked by [validateInt].
+     */
+    private val EXPORTED_AS_TEXT_NUMERIC: Set<String> = EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD + "circle_sensitivity"
+
+    /**
+     * `true` if the key is stored as an Int — used for type-mismatch detection when a Bool or a
+     * String arrives for it. Derived from [INT_RANGES] (audit M11, 2026-10-20): the hand-copied
+     * key list this replaced had already lost `ctc_beam_width` and `finger_occlusion_offset`,
+     * so a Bool or String import for either passed type checking.
+     */
+    private fun isIntKey(key: String): Boolean = key in INT_RANGES && key !in EXPORTED_AS_TEXT_NUMERIC
 
     /**
      * Helper: `true` if the key is in the string-validated allowlist (used for
@@ -382,7 +621,10 @@ object SettingsValidation {
     private fun isStringValidatedKey(key: String): Boolean = when (key) {
         "theme", "number_row", "show_numpad", "numpad_layout",
         "number_entry_layout", "circle_sensitivity", "slider_sensitivity",
-        "swipe_dist" -> true
+        "swipe_dist", "custom_terminal_packages",
+        "selection_delete_mode" -> true
+        in EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD -> true
+        in TUNING_STRINGS -> true
         else -> false
     }
 }

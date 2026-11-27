@@ -1,9 +1,11 @@
 package tribixbite.cleverkeys
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -180,6 +182,46 @@ class PrivateCopyProcessTextActivityTest {
         assertTrue(hasEntry("readonly sel"))
     }
 
+    /**
+     * ARC-037: the confirmation toast became suppressible. This locks the part that MATTERS —
+     * suppressing the acknowledgement must not suppress the work. A gate placed one line too
+     * early would turn "don't tell me" into "don't copy", and the user would have no way to
+     * notice, because the whole feature's premise is that nothing reaches the OS clipboard
+     * where they could otherwise check.
+     *
+     * The toast's absence itself is not asserted: toasts are not readable from instrumentation
+     * on API 30+ (same limitation already recorded on the OVER_CAP test below).
+     */
+    @Test
+    fun toastSuppressed_stillStoresTheEntry() {
+        val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+        prefs.edit().putBoolean(PrivateCopyProcessTextActivity.PREF_TOAST_ENABLED, false).commit()
+        try {
+            ActivityScenario.launch<PrivateCopyProcessTextActivity>(
+                processTextIntent("quiet note", readonly = false)
+            ).use { }
+            assertTrue("suppressing the toast must not suppress the copy", hasEntry("quiet note"))
+        } finally {
+            // Restore the opt-out default for every other test in the class.
+            prefs.edit().remove(PrivateCopyProcessTextActivity.PREF_TOAST_ENABLED).commit()
+        }
+    }
+
+    /** And the default (pref unset) path still stores — the gate defaults to SHOWING the toast. */
+    @Test
+    fun toastPrefUnset_defaultsToEnabled_andStillStores() {
+        val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+        prefs.edit().remove(PrivateCopyProcessTextActivity.PREF_TOAST_ENABLED).commit()
+        assertTrue(
+            "unset must read as true (opt-out), matching SettingsDefaults",
+            prefs.getBoolean(PrivateCopyProcessTextActivity.PREF_TOAST_ENABLED, true)
+        )
+        ActivityScenario.launch<PrivateCopyProcessTextActivity>(
+            processTextIntent("loud note", readonly = false)
+        ).use { }
+        assertTrue(hasEntry("loud note"))
+    }
+
     // ── Hostile / empty intents ───────────────────────────────────────────────
 
     @Test
@@ -210,21 +252,49 @@ class PrivateCopyProcessTextActivityTest {
     @Test
     fun overCapText_noRow_noCrash() {
         // A payload just over the 512 KB-class default cap can't cross startActivity's Binder
-        // transaction (UTF-16 doubles it past the ~1 MB limit → "Failure from system"). Lower the
-        // cap so a small string is still over-cap, exercising the same OVER_CAP reject path via a
-        // legal Intent. clipboard_max_item_size_kb is the exact field the activity reads.
-        val cfg = Config.globalConfig()
-        val originalCap = cfg.clipboard_max_item_size_kb
-        cfg.clipboard_max_item_size_kb = 1
+        // transaction (UTF-16 doubles it past the ~1 MB limit → "Failure from system"). Store the
+        // lowest cap the reader allows (64 KB, SettingsRanges' floor) so a 65 KB string is over it,
+        // exercising the same OVER_CAP reject path via a legal Intent. The activity reads the
+        // STORED cap (ClipboardHistoryLimits.fromSettings), never the in-memory Config (2.1 item,
+        // 2026-11-26), so the cap goes through the settings store and is restored synchronously.
+        val key = "clipboard_max_item_size_kb"
+        val settings = DirectBootAwarePreferences.get_shared_preferences(context)
+        val original: Any? = settings.all[key]
+        settings.edit().putInt(key, 64).commit()
         try {
-            val oversized = "a".repeat(2 * 1024)   // 2 KB > 1 KB cap, tiny for Binder
+            val oversized = "a".repeat(65 * 1024)   // 65 KB > 64 KB cap, small for Binder
             ActivityScenario.launch<PrivateCopyProcessTextActivity>(
                 processTextIntent(oversized, readonly = false)
             ).use { }
             assertEquals("oversized selection must not be stored", 0, db.getActiveClipboardEntries().size)
         } finally {
-            cfg.clipboard_max_item_size_kb = originalCap
+            settings.edit().apply {
+                when (original) {
+                    null -> remove(key)
+                    is Int -> putInt(key, original)
+                    else -> putString(key, original.toString())
+                }
+            }.commit()
         }
+    }
+
+    @Test
+    fun hostileUriAttachments_areIgnored_andOnlyProcessTextIsStored() {
+        val hostileUri = Uri.parse("content://hostile.example/private/secret")
+        val intent = processTextIntent("safe selected text", readonly = false).apply {
+            clipData = ClipData.newUri(context.contentResolver, "hostile", hostileUri)
+            putExtra(Intent.EXTRA_STREAM, hostileUri)
+        }
+
+        ActivityScenario.launchActivityForResult<PrivateCopyProcessTextActivity>(intent).use { scenario ->
+            assertEquals(android.app.Activity.RESULT_CANCELED, scenario.result.resultCode)
+            assertNull(scenario.result.resultData)
+        }
+
+        val entries = db.getActiveClipboardEntries()
+        assertEquals("URI-bearing extras must not create additional rows", 1, entries.size)
+        assertEquals("only EXTRA_PROCESS_TEXT is accepted", "safe selected text", entries.single().content)
+        assertTrue(entries.single().isPrivate)
     }
 
     // ── Component gating ──────────────────────────────────────────────────────
