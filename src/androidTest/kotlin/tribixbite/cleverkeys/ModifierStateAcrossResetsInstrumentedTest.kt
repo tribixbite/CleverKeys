@@ -154,9 +154,12 @@ class ModifierStateAcrossResetsInstrumentedTest {
         heldModifiersSurviveARotation(ImeFieldKeepWindowTestActivity::class.java)
 
     private fun <A : Activity> heldModifiersSurviveARotation(activity: Class<A>) {
-        rotation.requirePortrait()
         ActivityScenario.launch(activity).use {
             waitFor("the keyboard") { shown() && onLetters() }
+            // Read the orientation only once the keyboard service exists: before the field is
+            // focused there may be no service yet, which reads as ORIENTATION_UNDEFINED and
+            // skipped both cases under the orchestrator (Note10+ r28 A2, 2026-11-28).
+            rotation.requirePortrait()
             instrumentation.runOnMainSync { service()!!.triggerKeyboardEvent(KeyValue.Event.CAPS_LOCK) }
             latchCtrlLikeAUser()
             waitFor("Ctrl latched and caps lock on before the rotation", 5_000L) {

@@ -53,9 +53,10 @@ class LearningThroughTheServiceInstrumentedTest {
         aWordDeletedAfterARotationIsUnlearned(ImeFieldKeepWindowTestActivity::class.java)
 
     private fun <A : Activity> aWordDeletedAfterARotationIsUnlearned(activity: Class<A>) {
-        rotation.requirePortrait()
         ActivityScenario.launch(activity).use {
             live.waitFor("the keyboard") { live.shown() }
+            // The orientation is the keyboard service's: read it once the service exists.
+            rotation.requirePortrait()
             val baseline = live.bigram("fix", "toy")
             live.type("fix toy ")
             live.waitFor("fix → toy learned (baseline $baseline)", 5_000L) { live.bigram("fix", "toy") == baseline + 1 }

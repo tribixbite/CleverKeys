@@ -79,6 +79,9 @@ class NightModeKeyboardHeightInstrumentedTest {
         val navBarTopOnScreen: Int,
         /** False when the navigation bar is hidden (API 30+; below that it reads as shown). */
         val navBarVisible: Boolean,
+        /** The keyboard view's bottom edge on screen, and the display's height. */
+        val viewBottomOnScreen: Int,
+        val displayHeight: Int,
         val detail: String,
     ) {
         /**
@@ -87,8 +90,14 @@ class NightModeKeyboardHeightInstrumentedTest {
          * reserves it, but the window's bottom then lies below the screen, so the keys end at the
          * screen edge, inside the home-gesture zone. That is a known 2.0 issue (CHANGELOG; the
          * TODO at WindowLayoutUtils.readSystemBarInsets), not what this test measures.
+         *
+         * The Note10+ (One UI 4.1, API 31, "sec_gestural_no_hint") reports the bar VISIBLE in
+         * that state (r28 A2, 2026-11-28: navVisible=true, inset 126, view 1658..2406 on a
+         * 2280 px display), so the bar's visibility alone misses it. The other mark of the case
+         * is the one described above: the view, inset included, extends below the display.
          */
-        val hiddenBarWithInset: Boolean get() = !navBarVisible && insetsBottom > 0
+        val hiddenBarWithInset: Boolean
+            get() = insetsBottom > 0 && (!navBarVisible || viewBottomOnScreen > displayHeight)
     }
 
     private fun observe(label: String): Observation {
@@ -120,7 +129,7 @@ class NightModeKeyboardHeightInstrumentedTest {
                 "theme=${Config.globalConfig().themeName} light=${Config.isSystemLight(service.resources)}"
             Log.i(TAG, detail)
             o = Observation(rowHeight, kb.height, insetsBottom, Config.globalConfig().screenHeightPixels,
-                keysBottom, displayHeight - navBottom, navVisible, detail)
+                keysBottom, displayHeight - navBottom, navVisible, origin[1] + kb.height, displayHeight, detail)
         }
         return requireNotNull(o)
     }
@@ -158,9 +167,10 @@ class NightModeKeyboardHeightInstrumentedTest {
                 Thread.sleep(1_500L)
                 val before = observe("before")
                 assumeFalse(
-                    "navigation bar hidden while the IME is given its inset (known issue M1, e.g. " +
-                        "Samsung gesture navigation without the hint): the keys cannot be checked " +
-                        "against a bar that is not shown. ${before.detail}",
+                    "navigation bar hidden, or the IME window extending below the display, while " +
+                        "the IME is given its inset (known issue M1, e.g. Samsung gesture navigation " +
+                        "without the hint): the keys cannot be checked against a bar that is not " +
+                        "shown. ${before.detail}",
                     before.hiddenBarWithInset,
                 )
                 assertTrue("keys end above the nav bar before any switch: ${before.detail}",
