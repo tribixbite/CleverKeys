@@ -70,7 +70,11 @@ the other by a margin and a ratio) was tried on 2026-11-28 and failed its pre-re
 (`docs/eval/2026-11-28-auto-detect-comparative.md`): it passed every cell for English + Spanish,
 German and French (median 6–9 words to switch, at most 0.10 false switches per 1,000 words), but
 not for Spanish + Portuguese (still slow) or English + Swedish (wrong-way switches on mixed
-text), so production keeps the absolute rule.
+text). A second registration that left those two pairs on the absolute rule
+(`docs/eval/2026-11-28-auto-detect-comparative-scoped.md`) failed on the unseen half by a little
+(English + Portuguese 3.17 wrong-way switches per 1,000 mixed words against 3.0; French + Spanish
+a median of 12 words against 10) while English + Spanish, German and French passed, so production
+keeps the absolute rule.
 
 ## Implementation Details
 

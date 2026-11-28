@@ -1555,9 +1555,11 @@ class WordPredictor : Predictor {
         // gate on the DEV half (docs/eval/2026-11-28-auto-detect-comparative.md): it met every
         // cell in en+es, en+de and en+fr (median 6–9 words, at most 0.10 false switches per
         // 1,000), but es+pt stayed slow (the detector cannot tell them apart) and en+sv switched
-        // the wrong way on mixed text too often. So this stays the absolute rule. Next step
-        // (needs its own registration; the TEST half is unused): the same rule for the pairs
-        // that passed, or a better score for close pairs.
+        // the wrong way on mixed text too often. A second registration that left those two pairs
+        // on the absolute rule (…-comparative-scoped.md) failed on TEST by a little: en+pt 3.17
+        // wrong-way switches per 1,000 mixed words (cap 3.0), fr+es a median of 12 words (limit
+        // 10); en+es, en+de and en+fr passed. So this stays the absolute rule. A next attempt
+        // needs new held-out text (both halves are used) or a better score for close pairs.
         val confident = result.confidence >= sensitivity
         val onSecondary = dictionaryLanguageOrNull != null && currentLanguage != dictionaryLanguage
         // Back to the primary needs no threshold, but [WEAK_RETURN_RUNS] windows of NEW words

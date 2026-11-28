@@ -477,7 +477,11 @@ class LanguageDetectionEvalTest {
             "de" to "fr", "fr" to "es", "es" to "pt", "de" to "sv")
         val data = pairs.map { (p, s) -> PairData(p, s, half!!) }
         val s0 = 0.6f
-        say("AUTO-DETECT COMPARATIVE  half=$half  (pre-registered 2026-11-28)")
+        // The second registration (…-comparative-scoped.md): the excluded pairs run the baseline.
+        val scoped = System.getenv("AUTO_DETECT_EVAL_SCOPED") == "1"
+        fun ruleFor(d: PairData, rule: CmpRule): CmpRule? =
+            if (!scoped || LanguageDetector.comparativeApplies(d.pair)) rule else null
+        say("AUTO-DETECT COMPARATIVE  half=$half  scoped=$scoped  (pre-registered 2026-11-28)")
         val base = data.map { it.cells(null, s0) }
         for ((k, d) in data.withIndex()) say(line("  baseline ${d.p}+${d.s}:", base[k]))
         say("  baseline named failures: ${namedFailures(null)}")
@@ -495,9 +499,14 @@ class LanguageDetectionEvalTest {
         }
         data class Scored(val rule: CmpRule, val cells: List<CmpCells>, val fails: List<String>)
         val scored = candidates.map { rule ->
-            val cells = data.map { it.cells(rule, s0) }
+            val cells = data.map { it.cells(ruleFor(it, rule), s0) }
             val fails = ArrayList<String>()
             for ((k, d) in data.withIndex()) {
+                if (ruleFor(d, rule) == null) {
+                    // E1: an excluded pair behaves as the baseline, cell for cell.
+                    if (cells[k] != base[k]) fails += "E1 ${d.p}+${d.s}"
+                    continue
+                }
                 gateFailures(d.p, cells[k], base[k], d.p == "en" && d.s == "es").forEach { fails += "$it ${d.p}+${d.s}" }
             }
             fails += namedFailures(rule)
@@ -522,7 +531,7 @@ class LanguageDetectionEvalTest {
             var violations = 0
             var detections = 0
             for (d in data.take(3)) {
-                d.cells(sc.rule, s0) { r, n ->
+                d.cells(ruleFor(d, sc.rule), s0) { r, n ->
                     detections++
                     var seenTrue = false
                     // From the highest step down: once confident, every lower step must be too.
@@ -535,7 +544,10 @@ class LanguageDetectionEvalTest {
             }
             say("  G5: $violations violations in $detections detections (en+es, en+de, en+fr)")
             for (st in listOf(0.40f, 0.50f, 0.60f, 0.70f, 0.80f, 0.90f)) {
-                val row = data.map { it.cells(sc.rule, st) }
+                val row = data.map { it.cells(ruleFor(it, sc.rule), st) }
+                for ((k, d) in data.withIndex()) {
+                    if (ruleFor(d, sc.rule) == null && row[k] != d.cells(null, st)) say("  E1 FAIL ${d.p}+${d.s} at s=$st")
+                }
                 say("  s=%.2f: ".format(st) + data.indices.joinToString("  ") {
                     "%s+%s FS %.2f med %d".format(data[it].p, data[it].s, row[it].fs, row[it].median)
                 })

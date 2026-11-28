@@ -35,6 +35,19 @@ class LanguageDetector {
             return distinct.size >= 2 && SCORED_LANGUAGES.containsAll(distinct)
         }
 
+        /**
+         * Pairs that keep the absolute rule (docs/eval/2026-11-28-auto-detect-comparative-scoped.md):
+         * Spanish + Portuguese score too alike for a lead to mean much, and English + Swedish
+         * switched the wrong way too often on mixed text.
+         */
+        private val ABSOLUTE_ONLY_PAIRS: Set<Set<String>> = setOf(setOf("es", "pt"), setOf("en", "sv"))
+
+        /**
+         * Whether the comparative rule ([leadsClearly]) applies to the chosen [pair].
+         * TODO(2.1): not used by production; the scoped rule failed its gate on TEST.
+         */
+        fun comparativeApplies(pair: Set<String>): Boolean = pair !in ABSOLUTE_ONLY_PAIRS
+
         /** The sensitivity the comparative bounds of [leadsClearly] are stated at (the default). */
         private const val REFERENCE_SENSITIVITY = 0.6f
 
@@ -47,7 +60,7 @@ class LanguageDetector {
          * `top − other ≥ lead0 · s / 0.6` and `top ≥ (1 + (ratio0 − 1) · s / 0.6) · other`.
          *
          * TODO(2.1): not used by production. The rule failed its gate on 2026-11-28 (es+pt and
-         * en+sv); it is kept, with `LanguageDetectionEvalTest.comparativeRule`, so the next
+         * en+sv on DEV; scoped without them, en+pt and fr+es on TEST); it is kept, with `LanguageDetectionEvalTest.comparativeRule`, so the next
          * registered attempt measures with the same arithmetic.
          */
         fun leadsClearly(

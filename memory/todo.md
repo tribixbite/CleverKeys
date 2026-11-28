@@ -589,8 +589,12 @@ languages leading by a margin and a ratio) was pre-registered and FAILED on DEV
 (`docs/eval/2026-11-28-auto-detect-comparative.md`): every cell passes for en+es, en+de, en+fr,
 en+pt, de+fr, fr+es and de+sv (median 6–10 words to switch, FS ≤ 0.55 per 1,000), but es+pt stays
 slow and en+sv exceeds the mixed-text cap. Production unchanged (absolute 0.6); TEST half unused.
-Maintainer decision for a next registration: ship the rule for a pair scope fixed in advance, or
-improve the score for close pairs first. Suites at this commit: 4,276 pure / 2,739 mock, 0 failed.
+Second registration (es+pt and en+sv on the absolute rule, C(0.06, 1.25, 6), TEST run once,
+`docs/eval/2026-11-28-auto-detect-comparative-scoped.md`): FAILED narrowly — en+pt mix-wrong 3.17
+(cap 3.0), fr+es median 12 (limit 10); en+es (median 7, FS 0.05), en+de (7, 0.10), en+fr (9, 0.05),
+de+fr and de+sv pass. Production still unchanged; both halves are used up. Maintainer decision:
+register the three-pair scope (or the caps) against new text (`ood_test_<lang>.txt`), or improve
+the score for close pairs first.
 
 **Status 2026-11-28 (agent).** Maintainer: "run instrumented suite on a test phone over adb and then
 do final fable audit", "on the pixel and saga as well", "opus sub agent to audit test suite for gaps".

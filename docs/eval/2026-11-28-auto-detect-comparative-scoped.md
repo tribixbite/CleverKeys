@@ -72,4 +72,68 @@ GRADLE_GUARD_XMX=1536m GRADLE_GUARD_METASPACE=384m \
 
 ## Result
 
-(appended after the run)
+### TEST (2026-11-28, `8c2ffcbf8` plus the scope hook; run once)
+
+**The scoped rule fails its gate: G4 in en+pt and G2 in fr+es. Production keeps the absolute
+rule.** Log in the session scratchpad (`test.txt`); reproducible with the command above.
+
+| pair | rule | FS /1,000 | away | median | never | back20 | back median | S-flap | mix-wrong | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|
+| en+es | baseline | 0.00 | 0.00% | > 40 | 71.7% | 93.0% | 10 | 0.17 | 1.33 | |
+| en+es | C | 0.05 | 0.05% | 7 | 0.7% | 93.7% | 8 | 0.17 | 2.67 | pass |
+| en+de | baseline | 0.00 | 0.00% | > 40 | 73.7% | 97.3% | 10 | 0.33 | 0.50 | |
+| en+de | C | 0.10 | 0.18% | 7 | 0.3% | 97.7% | 7 | 0.33 | 1.33 | pass |
+| en+fr | baseline | 0.00 | 0.00% | > 40 | 77.0% | 96.0% | 10 | 0.25 | 0.67 | |
+| en+fr | C | 0.05 | 0.05% | 9 | 1.7% | 96.0% | 8 | 0.25 | 1.33 | pass |
+| en+pt | baseline | 0.00 | 0.00% | > 40 | 64.7% | 95.0% | 10 | 0.25 | 0.17 | |
+| en+pt | C | 0.20 | 0.16% | 7 | 0.0% | 96.0% | 7 | 0.25 | **3.17** | **G4 fails** (cap 3.0) |
+| de+fr | baseline | 0.00 | 0.00% | > 40 | 77.0% | 95.0% | 10 | 0.25 | 0.50 | |
+| de+fr | C | 0.05 | 0.10% | 7 | 0.0% | 95.3% | 10 | 0.25 | 1.33 | pass |
+| fr+es | baseline | 0.15 | 0.15% | > 40 | 71.7% | 86.0% | 11 | 1.75 | 1.33 | |
+| fr+es | C | 0.55 | 0.65% | **12** | 8.0% | 86.0% | 10 | 2.08 | 1.67 | **G2 fails** (median ≤ 10) |
+| de+sv | baseline | 0.00 | 0.00% | > 40 | 79.0% | 95.3% | 10 | 0.08 | 0.33 | |
+| de+sv | C | 0.00 | 0.00% | 6 | 0.0% | 96.3% | 8 | 0.08 | 1.00 | pass |
+| es+pt | both | 0.10 | 0.23% | > 40 | 64.7% | 91.3% | 11 | 3.58 | 1.17 | E1 pass (identical) |
+| en+sv | both | 0.00 | 0.00% | > 40 | 79.0% | 96.7% | 10 | 0.58 | 0.83 | E1 pass (identical) |
+
+- G5: 0 violations in 66,034 detections. Slider, TEST (FS per 1,000 / median) at 0.40, 0.50,
+  0.60, 0.70, 0.80, 0.90: en+es 8.65 / 6, 1.95 / 6, 0.05 / 7, 0.00 / 7, 0.00 / 8, 0.00 / 9; en+de
+  4.60 / 6, 0.60 / 7, 0.10 / 7, 0.10 / 8, 0.05 / 10, 0.05 / 12; en+fr 2.85 / 6, 0.45 / 7, 0.05 / 9,
+  0.00 / 10, 0.00 / 13, 0.00 / 18.
+- N1–N3 hold for the candidate (the baseline fails N1 and N3, as on the device).
+- E1: both excluded pairs equal the baseline in every cell, at 0.6 and at each slider value.
+
+### What this means
+
+- Five of the seven in-scope pairs pass every gate on text the rule had never seen, including the
+  three the maintainer named: en+es (median 7 words against 72% of runs never switching, 0.05
+  false switches per 1,000 words), en+de (7 words, 0.10) and en+fr (9 words, 0.05).
+- The two failures are narrow and are in pairs that passed on DEV: en+pt has 3.17 wrong-way
+  switches per 1,000 words of mixed text against a cap of 3.0 (19 switches in 6,000 words, where
+  18 would pass; 1.50 on DEV), and fr+es takes a median of 12 words against a limit of 10 (10 on
+  DEV). Both are what a fit to DEV looks like on new text: the scope was drawn around the pairs
+  that failed DEV, and two borderline pairs moved across their lines.
+- The gate was all-or-nothing by registration, so nothing ships. The TEST half is now used up for
+  this rule and scope: a third scope (say, without en+pt and fr+es) would be chosen after seeing
+  TEST and could not be confirmed by it.
+
+### Disclosure found during the run
+
+`LanguageDetectionEvalTest.measureAutoDetect` (the baseline's absolute rule at 0.6, first 20,000
+tokens of each file, both halves together) runs with every `-PgeoFull=true` run of the class, so
+it ran beside the DEV run and this one, and on 2026-11-26. "No run has read TEST" above is
+therefore true of every candidate, scope and gate cell, but not of that baseline measurement; its
+output was not read before the registrations and names no candidate.
+
+### What a next attempt needs
+
+- New held-out text (the `ood_test_<lang>.txt` files beside the held-out ones have not been used
+  for Auto-Detect), or typed messages rather than edited prose.
+- A decision the data cannot make: whether the mixed-text cap of 3.0 per 1,000 words (set by
+  analogy with the false-switch cap, not from a measured cost) and the median ≤ 10 limit for
+  non-English pairs are the right bars. With the maintainer's minimum scope (en+es, en+de, en+fr
+  only) both halves pass every gate; that scope would have to be registered against new text.
+- Or a better score, which would help the close pairs (es+pt, fr+es) that a lead cannot.
+
+Kept in the code, unused by production: `LanguageDetector.comparativeApplies`, `leadsClearly`,
+`DetectionResult.otherConfidence`, and the harness's `AUTO_DETECT_EVAL_SCOPED` mode.

@@ -126,6 +126,10 @@ class AutoDetectChosenLanguagesTest {
                 if (now) passed = true
             }
         }
+        assertWithMessage("the scope of the second registration: es+pt and en+sv keep the absolute rule")
+            .that(listOf(setOf("es", "pt"), setOf("pt", "es"), setOf("en", "sv"), setOf("en", "es"), setOf("de", "sv"))
+                .map { LanguageDetector.comparativeApplies(it) })
+            .containsExactly(false, false, false, true, true).inOrder()
         assertWithMessage("too few words").that(LanguageDetector.leadsClearly(0.31f, 0.13f, 5, 0.6f, 0.06f, 1.25f, 6)).isFalse()
         assertWithMessage("the device sentence's scores").that(LanguageDetector.leadsClearly(0.31f, 0.13f, 7, 0.6f, 0.06f, 1.25f, 6)).isTrue()
     }
