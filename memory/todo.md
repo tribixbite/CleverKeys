@@ -584,6 +584,31 @@ arm64 `8115e576…`) is being run on all three.
   words' usage counts rose across the r22–r24 runs (only a vocabulary import restores them;
   maintainer to decide).
 
+**Status 2026-11-28 (agent).** Maintainer: "run instrumented suite on a test phone over adb and then
+do final fable audit", "on the pixel and saga as well", "opus sub agent to audit test suite for gaps".
+- **A2 on phones** (emulator.wtf out of credits; maintainer approved `verifier_verify_adb_installs 0`
+  for the runs, restored): Note10+ API 31 full 1,682/1,702 at `b9eb1a0f4` then 51 changed classes
+  809/819 at `0950648f3`; Saga API 34 full 1,686/1,710 at `0950648f3`; Pixel API 37 full 1,694/1,701
+  at `b9eb1a0f4` (History 5,614/65/48 and learned data identical to the before-exports). No product
+  bug in the remaining failures: Samsung no-hint gesture nav takes bottom-row touches
+  (`ModifierStateAcrossResets`, known issue M1, 2.1 TODO), Saga bar-message timing in
+  `ProcessTextResultInstrumentedTest`, landscape-during-run flakes. Stale tests fixed `66a051f31`,
+  `175909b7a`, `3caac51b4`, `cc36a4ff4`, `47ba25232` (WebView page in its own process, 3/3).
+- **Real bugs found by these runs:** French attested-frequency parser churned ~550 MB native on ART
+  (Kotlin Regex per match; `a471782fd`, `CtcAttestedFrequencyNativeMemoryTest`); test-gap audit found
+  a possessive's learning never rolled back, an apostrophe closing the window, and a skipped copy
+  after Save (`a58e68c98`, `4aec26706`).
+- **Final Fable audit:** no code blocker; fixed: CHANGELOG folded into 2.0.0 (`0950648f3`), oversized
+  imported clipboard rows (`4816f46ac`), TooLarge edit message, UrlSanitizer single Matcher, pack
+  stamp after a primary switch, stale bar after a restart, per-word regex fast paths, positive test
+  controls, known issues (Samsung gesture nav, removed primary pack).
+- Clipboard "loss" on the Saga was the test cleanup (History de-dup re-dates a re-copied row);
+  rule saved in memory: debug IME as default during runs, never delete History rows by timestamp.
+- r28 = `0950648f3` (release arm64 `2dd0012f…`) on the Saga and Note10+; CI green at `0950648f3`;
+  pushed to `47ba25232`. Before the tag: maintainer M1, M2 (new agent strings
+  `clipboard_edit_too_large`, `clipboard_backup_skipped_too_large`), M4; Auto-Detect comparative rule
+  (2.0 or 2.1) and the Pixel word counts are the maintainer's calls.
+
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
 (`fda0160ae`, arm64 `6315d2b8…`) is on the Saga `.1.130` and the Note10+; the Pixel runs r17.
