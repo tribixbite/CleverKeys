@@ -138,4 +138,80 @@ AUTO_DETECT_EVAL_HALF=test AUTO_DETECT_EVAL_CANDIDATE=<D0>,<R0>,<N> …same…
 
 ## Result
 
-(appended after the runs)
+### DEV (2026-11-28, `c6c31cab8` plus the harness; the 84 candidates and the baseline, s = 0.6)
+
+**No candidate is eligible, so the rule fails; TEST was not run (it is still unused) and
+production keeps the absolute rule.** Run time 5 min; full log in the session scratchpad
+(`dev.txt`), reproducible with the command above.
+
+Baseline (production), DEV:
+
+| pair | FS /1,000 | median | never | back20 | back median | S-flap | mix-wrong | N1 |
+|---|---|---|---|---|---|---|---|---|
+| en+es | 0.00 | > 40 | 64.3% | 91.3% | 10 | 0.08 | 0.67 | fails (English after `muy`) |
+| en+de | 0.00 | > 40 | 71.7% | 95.0% | 10 | 0.67 | 0.50 | |
+| en+fr | 0.00 | > 40 | 82.3% | 97.0% | 10 | 0.33 | 0.33 | |
+| en+pt | 0.00 | > 40 | 63.3% | 93.7% | 10 | 0.25 | 0.17 | |
+| en+sv | 0.00 | > 40 | 76.3% | 95.7% | 10 | 0.25 | 0.17 | |
+| de+fr | 0.00 | > 40 | 82.3% | 92.0% | 10 | 0.17 | 0.17 | |
+| fr+es | 0.10 | > 40 | 64.3% | 80.7% | 11 | 1.00 | 1.50 | |
+| es+pt | 0.20 | > 40 | 63.7% | 92.3% | 11 | 3.75 | 1.00 | |
+| de+sv | 0.00 | > 40 | 76.3% | 94.3% | 10 | 0.08 | 0.67 | |
+
+The grid, by region (failures counted over G1–G4 in nine pairs plus N1–N3):
+
+| candidates | outcome |
+|---|---|
+| R0 = 1.0, D0 ≤ 0.06 (no ratio, small margin) | fast (en+es median 5–7) but FS up to 22 per 1,000 summed, G1 fails in en+es and fr+es, G4 in up to seven pairs |
+| R0 = 1.25, D0 ≤ 0.08 | the best region: 3 failures each — **G4 en+sv, G2 es+pt, G4 es+pt** (C(0.04, 1.25, 6), C(0.04, 1.25, 7), C(0.06, 1.25, 6), C(0.06, 1.25, 7), C(0.08, 1.25, 5), C(0.08, 1.25, 6)); N1–N3 hold |
+| D0 = 0.10 | 5–7 failures: latency (G2) fails in en+fr, en+de, fr+es, es+pt |
+| R0 ≥ 1.5, or D0 ≥ 0.12 | too slow: G2 fails in eight or nine pairs (en+es median 10–41); D0 = 0.20 also fails N1 |
+
+The nearest candidate, C(0.06, 1.25, 6) (C(0.04, 1.25, 6) differs by at most 0.5 in any cell):
+
+| pair | FS /1,000 | away | median | never | back20 | back median | S-flap | mix-wrong | failed |
+|---|---|---|---|---|---|---|---|---|---|
+| en+es | 0.10 | 0.08% | 6 | 0.0% | 92.3% | 8 | 0.08 | 0.83 | |
+| en+de | 0.00 | 0.00% | 9 | 2.3% | 96.0% | 6 | 0.75 | 2.00 | |
+| en+fr | 0.00 | 0.00% | 9 | 0.7% | 97.0% | 8 | 0.50 | 1.00 | |
+| en+pt | 0.05 | 0.03% | 6 | 0.0% | 94.7% | 7 | 0.25 | 1.50 | |
+| en+sv | 0.15 | 0.11% | 7 | 0.7% | 96.0% | 8 | 0.25 | **4.50** | G4 (cap 3.0) |
+| de+fr | 0.05 | 0.17% | 7 | 0.7% | 92.0% | 10 | 0.17 | 1.17 | |
+| fr+es | 0.55 | 0.85% | 10 | 6.3% | 83.0% | 11 | 1.08 | 3.00 | |
+| es+pt | 0.20 | 0.17% | **29** | **38.0%** | 92.3% | 10 | **4.08** | 1.00 | G2, G4 (cap 3.75, the baseline's) |
+| de+sv | 0.05 | 0.07% | 7 | 0.3% | 94.3% | 8 | 0.08 | 1.50 | |
+
+G5 for it: 0 violations in 66,005 detections. The slider, DEV (FS per 1,000 / median): en+es
+8.70 / 6 at 0.40, 2.40 / 6 at 0.50, 0.10 / 6 at 0.60, 0.00 / 7 at 0.70, 0.00 / 8 at 0.80,
+0.00 / 9 at 0.90; en+de 4.70 / 6, 0.70 / 8, 0.00 / 9, 0.00 / 10, 0.00 / 12, 0.00 / 15; en+fr
+3.15 / 6, 0.45 / 8, 0.00 / 9, 0.00 / 11, 0.00 / 13, 0.00 / 18.
+
+### What this means
+
+- The comparative rule does what it was meant to where the two languages differ. In the three
+  pairs the task named (en+es, en+de, en+fr), and in en+pt, de+fr, fr+es and de+sv, the nearest
+  candidates meet every DEV cell: the switch comes at a median of 6–10 words instead of never,
+  false switches stay at or under 0.55 per 1,000 words, and the return to the primary is as fast
+  or faster (median 6–11 words against 10–11). The device sentence switches at `muy` and the
+  short English sentences bring it back.
+- It fails on two pairs the registration required. **es+pt**: the two profiles are too alike, so
+  a 1.25× lead is rare (median 29 words, 38% of runs never switch), and the weak return already
+  flaps there under the baseline (3.75 per 1,000); a lower ratio brings the false switches back.
+  **en+sv**: 4.3–4.7 wrong-way switches per 1,000 words of alternating 30-word segments, over the
+  3.0 cap (one in about 220 words; the baseline has 0.17 because it almost never switches).
+- Requiring all nine pairs was this document's choice; the maintainer asked for at least en+es,
+  en+de and en+fr. The rule was not shipped for a subset, because the gate was written for nine
+  and a subset chosen after seeing DEV is a new hypothesis.
+
+### Not done, and what a next attempt needs
+
+- TEST (odd line ids) has not been read by any run.
+- A next registration could test (a) the same rule with a pair scope fixed in advance (the pairs
+  whose profiles differ enough, es+pt keeping the absolute rule), with a mixed-text cap argued
+  from what a wrong-way switch costs, or (b) a better score for close pairs (the Spanish
+  common-word list lacks `los`, `las`, `un`, `del`; Portuguese shares `de`, `que`, `a`, `se`, `por`,
+  `para`, `no` with it). Either needs its own DEV selection and one TEST run.
+
+Kept in the code, unused by production: `LanguageDetector.DetectionResult.otherConfidence`,
+`LanguageDetector.leadsClearly`, and `LanguageDetectionEvalTest.comparativeRule` (the state
+machine with the weak return, the cells and the gates above).

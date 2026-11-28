@@ -1550,10 +1550,14 @@ class WordPredictor : Predictor {
         // the window: `el perro de la casa es muy` scores es 0.31 / en 0.13, and 18 clearly
         // Spanish words reach only 0.48, below the default 0.6. r22 switched at `muy` only because
         // the field reset did not see a new Chrome tab and the window still held earlier Spanish.
-        // A relative rule (the secondary leading the primary by a ratio once the window has
-        // DETECTION_MIN_WORDS words) would switch on short text; it needs tuning against
-        // LanguageDetectionEvalTest (-PgeoFull=true: false switches per 1,000 primary words)
-        // before it changes what users get.
+        // A relative rule (the top language leading the other by a margin and a ratio,
+        // LanguageDetector.leadsClearly) was measured on 2026-11-28 and FAILED its pre-registered
+        // gate on the DEV half (docs/eval/2026-11-28-auto-detect-comparative.md): it met every
+        // cell in en+es, en+de and en+fr (median 6–9 words, at most 0.10 false switches per
+        // 1,000), but es+pt stayed slow (the detector cannot tell them apart) and en+sv switched
+        // the wrong way on mixed text too often. So this stays the absolute rule. Next step
+        // (needs its own registration; the TEST half is unused): the same rule for the pairs
+        // that passed, or a better score for close pairs.
         val confident = result.confidence >= sensitivity
         val onSecondary = dictionaryLanguageOrNull != null && currentLanguage != dictionaryLanguage
         // Back to the primary needs no threshold, but [WEAK_RETURN_RUNS] windows of NEW words

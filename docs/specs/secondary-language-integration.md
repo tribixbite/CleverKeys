@@ -65,7 +65,12 @@ Both detection branches switch through `WordPredictor.setLanguage` (2026-11-26),
 switch loads the new language's static next-word model and disabled words. The 0.6 default was
 swept on held-out text (`docs/eval/2026-11-26-auto-detect-threshold.md`): no value in 0.40–0.60
 both switches within ~20 words and keeps false switches under 3 per 1,000, so it stays; the
-detector score needs a redesign (2.1).
+detector score needs a redesign (2.1). A comparative rule (the better of the two languages leading
+the other by a margin and a ratio) was tried on 2026-11-28 and failed its pre-registered gate
+(`docs/eval/2026-11-28-auto-detect-comparative.md`): it passed every cell for English + Spanish,
+German and French (median 6–9 words to switch, at most 0.10 false switches per 1,000 words), but
+not for Spanish + Portuguese (still slow) or English + Swedish (wrong-way switches on mixed
+text), so production keeps the absolute rule.
 
 ## Implementation Details
 

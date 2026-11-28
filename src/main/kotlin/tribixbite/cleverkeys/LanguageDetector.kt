@@ -34,6 +34,35 @@ class LanguageDetector {
             val distinct = languages.toSet()
             return distinct.size >= 2 && SCORED_LANGUAGES.containsAll(distinct)
         }
+
+        /** The sensitivity the comparative bounds of [leadsClearly] are stated at (the default). */
+        private const val REFERENCE_SENSITIVITY = 0.6f
+
+        /**
+         * The comparative half of Auto-Detect's switch rule
+         * (docs/eval/2026-11-28-auto-detect-comparative.md): with [words] words in the window, the
+         * higher-scoring language of the chosen pair ([top]) leads the other ([other]) by a margin
+         * and a ratio. Both bounds are stated at sensitivity 0.6 ([lead0], [ratio0]) and grow in
+         * proportion to [sensitivity], so a higher slider value never switches more easily:
+         * `top − other ≥ lead0 · s / 0.6` and `top ≥ (1 + (ratio0 − 1) · s / 0.6) · other`.
+         *
+         * TODO(2.1): not used by production. The rule failed its gate on 2026-11-28 (es+pt and
+         * en+sv); it is kept, with `LanguageDetectionEvalTest.comparativeRule`, so the next
+         * registered attempt measures with the same arithmetic.
+         */
+        fun leadsClearly(
+            top: Float,
+            other: Float,
+            words: Int,
+            sensitivity: Float,
+            lead0: Float,
+            ratio0: Float,
+            minWords: Int,
+        ): Boolean {
+            if (words < minWords) return false
+            val scale = sensitivity / REFERENCE_SENSITIVITY
+            return top - other >= lead0 * scale && top >= (1f + (ratio0 - 1f) * scale) * other
+        }
     }
 
     /**
@@ -41,7 +70,12 @@ class LanguageDetector {
      */
     data class DetectionResult(
         val language: String,
-        val confidence: Float
+        val confidence: Float,
+        /**
+         * The score of the other language when exactly two were scored (the chosen pair of
+         * Auto-Detect), else null: what a comparative rule ([leadsClearly]) needs.
+         */
+        val otherConfidence: Float? = null
     )
 
     // Language-specific character patterns
@@ -301,7 +335,8 @@ class LanguageDetector {
             ?: return null
 
         // Return result even if below threshold (caller can decide)
-        return DetectionResult(bestLanguage, bestScore)
+        val other = if (languageScores.size == 2) languageScores.entries.first { it.key != bestLanguage }.value else null
+        return DetectionResult(bestLanguage, bestScore, other)
     }
 
     /**
