@@ -505,12 +505,22 @@ class ClipboardMediaDatabaseTest {
     /**
      * Pre-tag review 2026-11-25 (S1): a newest clipping larger than the whole limit deleted every
      * History row, itself included. It stays; the older rows go.
+     *
+     * The row is 1,200 KB: over the 1 MB limit but inside the readers' row budget
+     * ([tribixbite.cleverkeys.ClipboardSizePolicy.MAX_READ_ROW_BYTES], 4816f46ac). A row over that
+     * budget is left out of every read on purpose (ClipboardDatabaseTest's oversized-row cases),
+     * so the 2 MiB row this test used before could no longer be read back (Saga, 2026-11-28).
      */
     @Test
     fun testApplySizeLimitBytesKeepsANewestClippingLargerThanTheLimit() {
+        val newest = "new_${"H".repeat(1200 * 1024)}"
+        assertTrue(
+            "the newest row must be readable",
+            newest.toByteArray(Charsets.UTF_8).size <= ClipboardSizePolicy.MAX_READ_ROW_BYTES
+        )
         db.addClipboardEntry("old_small", futureExpiry)
         Thread.sleep(10)
-        db.addClipboardEntry("new_${"H".repeat(2 * 1024 * 1024)}", futureExpiry)
+        db.addClipboardEntry(newest, futureExpiry)
 
         val (removed, _) = db.applySizeLimitBytes(1)
         assertEquals(1, removed)
