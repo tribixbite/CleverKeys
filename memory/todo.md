@@ -614,8 +614,10 @@ do final fable audit", "on the pixel and saga as well", "opus sub agent to audit
   rule saved in memory: debug IME as default during runs, never delete History rows by timestamp.
 - r28 = `0950648f3` (release arm64 `2dd0012f…`) on the Saga and Note10+; CI green at `0950648f3`;
   pushed to `47ba25232`. Before the tag: maintainer M1, M2 (new agent strings
-  `clipboard_edit_too_large`, `clipboard_backup_skipped_too_large`), M4; Auto-Detect comparative rule
-  (2.0 or 2.1) and the Pixel word counts are the maintainer's calls.
+  `clipboard_edit_too_large`, `clipboard_backup_skipped_too_large`), M4. Auto-Detect comparative
+  rule: maintainer asked for it (2026-11-28); first gate failed on DEV (`61447098d`), a scoped second
+  registration is running. Pixel word counts: maintainer, 2026-11-28: "leave pixel word counts as
+  they are" (closed).
 
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
