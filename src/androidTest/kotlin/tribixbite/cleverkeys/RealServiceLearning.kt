@@ -192,12 +192,16 @@ internal class RealServiceLearning {
             .get(model) as BigramStore
     }
 
-    /** Learned frequency of (w1 → w2) in the primary language, any letter case; 0 when absent. */
+    /**
+     * Learned frequency of (w1 → w2) in the primary language, any letter case; 0 when absent.
+     * One lookup: [BigramStore.getAllBigrams] lowercases its key, so asking for `now` and `Now`
+     * returned the same entry twice and a pair learned once read as 2, which no `baseline + 1`
+     * wait ever matched (Saga A2, 2026-11-28: every positive control timed out with the pair
+     * in the store).
+     */
     fun bigram(w1: String, w2: String, language: String = primaryLanguage()): Int {
         return onMain {
-            val store = bigramStore()
-            listOf(w1, w1.replaceFirstChar { it.uppercase() }).distinct()
-                .flatMap { store.getAllBigrams(language, it) }
+            bigramStore().getAllBigrams(language, w1)
                 .filter { it.word2.equals(w2, ignoreCase = true) }
                 .sumOf { it.frequency }
         }

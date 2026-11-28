@@ -63,6 +63,14 @@ class LearningThroughTheServiceInstrumentedTest {
             rotation.toLandscape { live.state() }
             live.waitFor("the keyboard back after the rotation") { live.shown() }
             live.waitFor("the field's text back after the rotation") { live.editorText().endsWith("toy ", ignoreCase = true) }
+            // Saga A2 2026-11-28: in the app that keeps its window, Backspace sent ~100 ms after
+            // the rotation reached the app before its window had focus again and was dropped
+            // ("Dropping event (no window focus): KEYCODE_DEL"); a finger is not that quick.
+            live.waitFor("the app's window focused after the rotation") {
+                var focused = false
+                it.onActivity { activity -> focused = activity.hasWindowFocus() }
+                focused
+            }
             live.backspace(4)
             live.waitFor("the word deleted") { live.editorText().trimEnd().endsWith("fix", ignoreCase = true) }
 
