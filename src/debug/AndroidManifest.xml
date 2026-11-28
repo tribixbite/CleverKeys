@@ -16,9 +16,12 @@
             android:name="tribixbite.cleverkeys.ImeFieldKeepWindowTestActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false" />
-        <!-- Test-only WebView with two textareas (learn window across WebView fields). Debug APK only. -->
+        <!-- Test-only WebView with two textareas (learn window across WebView fields). Debug APK only.
+             Its own process, like a real app: in the keyboard's process every InputConnection call
+             into the WebView waited for the main thread the keyboard held and timed out. -->
         <activity
             android:name="tribixbite.cleverkeys.WebViewTextareaTestActivity"
+            android:process=":webviewtest"
             android:exported="false" />
     </application>
 </manifest>
