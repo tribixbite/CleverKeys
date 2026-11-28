@@ -1558,8 +1558,11 @@ class WordPredictor : Predictor {
         // the wrong way on mixed text too often. A second registration that left those two pairs
         // on the absolute rule (…-comparative-scoped.md) failed on TEST by a little: en+pt 3.17
         // wrong-way switches per 1,000 mixed words (cap 3.0), fr+es a median of 12 words (limit
-        // 10); en+es, en+de and en+fr passed. So this stays the absolute rule. A next attempt
-        // needs new held-out text (both halves are used) or a better score for close pairs.
+        // 10); en+es, en+de and en+fr passed. A third, for English + es / de / fr only, on other
+        // text (…-comparative-english.md) failed one cell: en+de 3.33 wrong-way switches per 1,000
+        // mixed words (cap 3.0), with switches at a median of 7–9 words and at most 0.39 false
+        // switches per 1,000. So this stays the absolute rule for 2.0 (no further try). TODO(2.1):
+        // set the mixed-text cap from a measured cost, then confirm on new text.
         val confident = result.confidence >= sensitivity
         val onSecondary = dictionaryLanguageOrNull != null && currentLanguage != dictionaryLanguage
         // Back to the primary needs no threshold, but [WEAK_RETURN_RUNS] windows of NEW words

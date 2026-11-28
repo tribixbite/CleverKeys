@@ -595,6 +595,14 @@ Second registration (es+pt and en+sv on the absolute rule, C(0.06, 1.25, 6), TES
 de+fr and de+sv pass. Production still unchanged; both halves are used up. Maintainer decision:
 register the three-pair scope (or the caps) against new text (`ood_test_<lang>.txt`), or improve
 the score for close pairs first.
+Third and last registration for 2.0 (English + es / de / fr only, either primary, on
+`ood_test_<lang>.txt`, `docs/eval/2026-11-28-auto-detect-comparative-english.md`): FAILED on one
+cell — en+de mix-wrong 3.33 per 1,000 (cap 3.0; 20 switches in 6,000 words, 18 would pass). The
+rest passes: median 7 / 9 / 8 words to switch (baseline: 55–70% of runs never), FS 0.39 / 0.33 /
+0.00 per 1,000, return faster, es+en / de+en / fr+en FS ≤ 0.17, other pairs identical to the
+baseline. Production unchanged; closed for 2.0 (maintainer: no fourth try). 2.1: set the
+mixed-text cap from a measured cost (it failed a different pair on each of three texts), then
+confirm on new text.
 
 **Status 2026-11-28 (agent).** Maintainer: "run instrumented suite on a test phone over adb and then
 do final fable audit", "on the pixel and saga as well", "opus sub agent to audit test suite for gaps".

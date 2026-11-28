@@ -326,6 +326,8 @@ class LanguageDetectionEvalTest {
     private data class CmpCells(
         val fs: Double, val away: Double, val median: Int, val never: Double,
         val back20: Double, val backMedian: Int, val sFlap: Double, val mixWrong: Double, val mixRight: Double,
+        /** Sizes: P tokens (FS), S tokens (S-flap), reaction runs, return runs. */
+        val nP: Int = 0, val nS: Int = 0, val runs: Int = 0, val backRuns: Int = 0,
     )
 
     /** The three streams of one pair on one half, with their memoised scorers. */
@@ -415,13 +417,29 @@ class LanguageDetectionEvalTest {
                 back20 = backs.count { it <= 20 }.toDouble() / backs.size, backMedian = backs[backs.size / 2],
                 sFlap = 1000.0 * flap / sScorer.stream.size,
                 mixWrong = 1000.0 * wrong / mixScorer.stream.size, mixRight = right.toDouble() / mixScorer.stream.size,
+                nP = nP, nS = sScorer.stream.size, runs = reactions.size, backRuns = backs.size,
             )
         }
     }
 
-    /** Tokens of one half: DEV = even line ids, TEST = odd line ids. */
-    private fun cmpWords(lang: String, half: String, maxWords: Int): List<String> =
-        halfWords(lang, if (half == "test") "confirm" else "dev", maxWords)
+    /**
+     * Tokens of one half of the held-out file (DEV = even line ids, TEST = odd line ids), or
+     * (`ood`, the third registration) of every line of `ood_test_<lang>.txt`.
+     */
+    private fun cmpWords(lang: String, half: String, maxWords: Int): List<String> {
+        if (half != "ood") return halfWords(lang, if (half == "test") "confirm" else "dev", maxWords)
+        val f = File(evalDir, "ood_test_$lang.txt")
+        Assume.assumeTrue("no ${f.path}", f.isFile)
+        val out = ArrayList<String>(maxWords)
+        val token = Regex("[\\p{L}']+")
+        f.useLines { lines ->
+            for (line in lines) for (m in token.findAll(line.lowercase())) {
+                out += m.value
+                if (out.size >= maxWords) return out
+            }
+        }
+        return out
+    }
 
     /** Types [words] as a new field starting on [start]; the language after each word. */
     private fun typeNamed(p: String, s: String, rule: CmpRule?, start: String, words: List<String>): List<String> {
@@ -463,18 +481,21 @@ class LanguageDetectionEvalTest {
     }
 
     private fun line(tag: String, c: CmpCells) =
-        "%s FS %.2f away %.2f%% | median %d never %.1f%% | back20 %.1f%% backMedian %d | S-flap %.2f | mix-wrong %.2f right %.1f%%"
-            .format(tag, c.fs, 100 * c.away, c.median, 100 * c.never, 100 * c.back20, c.backMedian, c.sFlap, c.mixWrong, 100 * c.mixRight)
+        "%s FS %.2f away %.2f%% | median %d never %.1f%% | back20 %.1f%% backMedian %d | S-flap %.2f | mix-wrong %.2f right %.1f%% | nP %d nS %d runs %d backRuns %d"
+            .format(tag, c.fs, 100 * c.away, c.median, 100 * c.never, 100 * c.back20, c.backMedian, c.sFlap, c.mixWrong, 100 * c.mixRight,
+                c.nP, c.nS, c.runs, c.backRuns)
 
     @Test
     fun comparativeRule() {
         Assume.assumeTrue("opt-in: -PgeoFull=true", System.getProperty("geoFull") == "true")
         val half = System.getenv("AUTO_DETECT_EVAL_HALF")
-        Assume.assumeTrue("set AUTO_DETECT_EVAL_HALF=dev|test", half == "dev" || half == "test")
+        Assume.assumeTrue("set AUTO_DETECT_EVAL_HALF=dev|test|ood", half == "dev" || half == "test" || half == "ood")
         val out = StringBuilder()
         fun say(s: String) { println(s); out.appendLine(s) }
         val pairs = listOf("en" to "es", "en" to "de", "en" to "fr", "en" to "pt", "en" to "sv",
-            "de" to "fr", "fr" to "es", "es" to "pt", "de" to "sv")
+            "de" to "fr", "fr" to "es", "es" to "pt", "de" to "sv") +
+            // The third registration's scope covers either primary (R1).
+            (if (half == "ood") listOf("es" to "en", "de" to "en", "fr" to "en") else emptyList())
         val data = pairs.map { (p, s) -> PairData(p, s, half!!) }
         val s0 = 0.6f
         // The second registration (…-comparative-scoped.md): the excluded pairs run the baseline.
@@ -506,6 +527,19 @@ class LanguageDetectionEvalTest {
                     // E1: an excluded pair behaves as the baseline, cell for cell.
                     if (cells[k] != base[k]) fails += "E1 ${d.p}+${d.s}"
                     continue
+                }
+                if (half == "ood") {
+                    val c = cells[k]
+                    if (d.p != "en") {
+                        // R1: the other primary; FS only, where there is enough text.
+                        if (c.nP >= 4_000 && c.fs > 3.0) fails += "R1 ${d.p}+${d.s}"
+                        continue
+                    }
+                    // Minimum sizes: a gated cell under its minimum fails its gate.
+                    if (c.nP < 10_000) fails += "G1(min ${c.nP}) ${d.p}+${d.s}"
+                    if (c.runs < 100) fails += "G2(min ${c.runs}) ${d.p}+${d.s}"
+                    if (c.backRuns < 100) fails += "G3(min ${c.backRuns}) ${d.p}+${d.s}"
+                    if (c.nS < 4_000) fails += "G4(min ${c.nS}) ${d.p}+${d.s}"
                 }
                 gateFailures(d.p, cells[k], base[k], d.p == "en" && d.s == "es").forEach { fails += "$it ${d.p}+${d.s}" }
             }

@@ -73,8 +73,12 @@ not for Spanish + Portuguese (still slow) or English + Swedish (wrong-way switch
 text). A second registration that left those two pairs on the absolute rule
 (`docs/eval/2026-11-28-auto-detect-comparative-scoped.md`) failed on the unseen half by a little
 (English + Portuguese 3.17 wrong-way switches per 1,000 mixed words against 3.0; French + Spanish
-a median of 12 words against 10) while English + Spanish, German and French passed, so production
-keeps the absolute rule.
+a median of 12 words against 10) while English + Spanish, German and French passed. A third, for
+English plus Spanish, German or French only, on text from another source
+(`docs/eval/2026-11-28-auto-detect-comparative-english.md`) switched at a median of 7–9 words with
+at most 0.39 false switches per 1,000 English words, and failed one cell (English + German: 3.33
+wrong-way switches per 1,000 words of mixed text against 3.0). Production keeps the absolute rule
+for 2.0; the mixed-text cap needs a measured basis before another attempt (2.1).
 
 ## Implementation Details
 
