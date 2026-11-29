@@ -146,6 +146,17 @@ class BigramStore internal constructor(
         /** [a] + [b] clamped to `Int.MAX_VALUE`: n-gram totals never wrap negative. */
         internal fun saturatingAdd(a: Int, b: Int): Int = (a.toLong() + b).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
+        /**
+         * The context total after an import-wins replacement of one entry's count [oldCount] by
+         * [newCount] (both n-gram stores' [importFromJson]): the total moves by the difference,
+         * saturating, and never drops below the entry it now holds (a total that lost track of
+         * an entry, e.g. an older store, must still cover it).
+         */
+        internal fun importWinsTotal(total: Int, oldCount: Int, newCount: Int): Int =
+            (total.toLong() - oldCount + newCount)
+                .coerceIn(newCount.toLong(), Int.MAX_VALUE.toLong())
+                .toInt()
+
         /** Normalize a language code for keying ("" → "en", case-insensitive). */
         internal fun normalizeLanguage(language: String): String {
             val trimmed = language.trim().lowercase()
@@ -1009,8 +1020,15 @@ class BigramStore internal constructor(
 
     /**
      * Import bigram data for one language from a JSON string.
-     * Merges with existing data via DIRECT frequency merge (O(entries), not
-     * O(total frequency) replay) and recomputes conditional probabilities.
+     *
+     * IMPORT WINS (Saga r32, 2026-11-29; the documented rule for backup merge imports): a pair the
+     * payload carries takes the payload's count, a pair only this store knows is kept as it is, and
+     * conditional probabilities are recomputed against the adjusted context totals. Importing the
+     * same backup again therefore changes nothing. This used to ADD the payload's counts, so Export
+     * Full Backup followed by Import Full Backup of that file doubled every learned pair
+     * (`moved → to` 22 → 44). Entries of the payload that normalize to the same pair are summed
+     * first (they are one pair the store would have counted together). An entry already in the
+     * store keeps its own recency (the payload carries none); a new one counts as seen now.
      *
      * Entries are validated one at a time BEFORE any mutation: a malformed entry (not an
      * object, a missing word, a non-numeric frequency) and an entry the learn path would never
@@ -1048,26 +1066,31 @@ class BigramStore internal constructor(
             accepted += Triple(word1, word2, frequency.coerceAtMost(MAX_IMPORTED_FREQUENCY))
         }
         if (accepted.isEmpty()) return 0
+        // One count per pair: payload rows that normalize to the same pair are summed.
+        val imported = LinkedHashMap<Pair<String, String>, Int>(accepted.size)
+        for ((word1, word2, frequency) in accepted) {
+            val key = word1 to word2
+            imported[key] = saturatingAdd(imported[key] ?: 0, frequency).coerceAtMost(MAX_IMPORTED_FREQUENCY)
+        }
         val data = forLanguage(lang)
 
         synchronized(this) {
             mutationVersion++
-            for ((word1, word2, frequency) in accepted) {
-                data.word1Frequencies[word1] = saturatingAdd(data.word1Frequencies[word1] ?: 0, frequency)
-
+            for ((pair, frequency) in imported) {
+                val (word1, word2) = pair
                 val entries = data.bigramMap.getOrPut(word1) { mutableListOf() }
                 val existing = entries.find { it.word2 == word2 }
-                // Imported entries count as seen NOW (the merged context total, and the
-                // language clock's current tick) — the backup payload carries no recency.
-                val seen = data.word1Frequencies[word1] ?: 0
+                // Import wins: the context total moves by the difference to the stored count.
+                data.word1Frequencies[word1] = importWinsTotal(
+                    data.word1Frequencies[word1] ?: 0, existing?.frequency ?: 0, frequency
+                )
                 if (existing != null) {
                     entries.remove(existing)
-                    entries.add(
-                        existing.copy(
-                            frequency = saturatingAdd(existing.frequency, frequency), lastSeen = seen, globalSeen = data.clock
-                        )
-                    )
+                    entries.add(existing.copy(frequency = frequency))
                 } else {
+                    // A new entry counts as seen NOW (the context total, and the language
+                    // clock's current tick) — the backup payload carries no recency.
+                    val seen = data.word1Frequencies[word1] ?: 0
                     entries.add(BigramEntry(word1, word2, frequency, 0f, lastSeen = seen, globalSeen = data.clock))
                 }
             }

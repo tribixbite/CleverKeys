@@ -1340,8 +1340,10 @@ open class BackupRestoreManager(
      * Import the learned-data sections of a dictionaries payload
      * (`learned_bigrams_by_language` + `learned_trigrams_by_language` +
      * `user_vocabulary`, exported by [buildDictionariesJson]). Both n-gram stores
-     * merge into the existing data (frequencies add); the user vocabulary is
-     * REPLACED (the documented semantics of `UserVocabulary.importFromJson`).
+     * merge import-wins (a pair or triple the backup carries takes its count, one only the
+     * device knows stays); the user vocabulary is REPLACED with its rows as backed up (the
+     * documented semantics of `UserVocabulary.importFromJson`). Importing the same backup
+     * again therefore changes nothing (Saga r32 2026-11-29: counts used to add and doubled).
      *
      * Absent keys (older backups, which carry no `learned_trigrams_by_language`) are a
      * silent no-op — that is the backward-compatibility contract for ARC-022. Each section

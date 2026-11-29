@@ -299,18 +299,49 @@ class BigramStorePersistenceTest {
         assertEquals(5, revived.getAllBigrams("en", "i").first { it.word2 == "am" }.frequency)
     }
 
+    /**
+     * Saga r32 (2026-11-29): Export Full Backup then Import Full Backup of the same file doubled
+     * every learned pair (`moved → to` 22 → 44), because the import ADDED the backup's counts to
+     * the store's. Backup merge imports are import-wins (CHANGELOG 2.0.0): a pair the backup
+     * carries takes the backup's count; a pair only the device knows stays as it is.
+     */
     @Test
-    fun `import merges frequencies with existing data`() {
+    fun `import wins - a pair in the backup takes the backup's count, a local-only pair stays`() {
         val storage = InMemoryLearnedStorage()
         val store = newStore(storage)
         repeat(2) { store.recordBigram("en", "i", "am") }
+        store.recordBigram("en", "i", "was")
 
         store.importFromJson(
             "en",
             """[{"word1":"i","word2":"am","frequency":3,"probability":1.0}]"""
         )
-        assertEquals(5, store.getAllBigrams("en", "i").first().frequency)
-        assertEquals(1.0f, store.getProbability("en", "i", "am"), 1e-6f)
+        val byWord2 = store.getAllBigrams("en", "i").associate { it.word2 to it.frequency }
+        assertEquals(mapOf("am" to 3, "was" to 1), byWord2)
+        // The context total follows: P(am|i) = 3 / (3 + 1).
+        assertEquals(0.75f, store.getProbability("en", "i", "am"), 1e-6f)
+        assertEquals(0.25f, store.getProbability("en", "i", "was"), 1e-6f)
+    }
+
+    @Test
+    fun `importing a backup of the same store is idempotent`() {
+        val storage = InMemoryLearnedStorage()
+        val store = newStore(storage)
+        repeat(22) { store.recordBigram("en", "moved", "to") }
+        repeat(3) { store.recordBigram("en", "moved", "on") }
+        repeat(5) { store.recordBigram("en", "i", "am") }
+        val backup = store.exportToJson("en")
+
+        store.importFromJson("en", backup)
+        store.importFromJson("en", backup)
+
+        val moved = store.getAllBigrams("en", "moved").associate { it.word2 to it.frequency }
+        assertEquals(mapOf("to" to 22, "on" to 3), moved)
+        assertEquals(5, store.getAllBigrams("en", "i").single().frequency)
+        assertEquals(22f / 25f, store.getProbability("en", "moved", "to"), 1e-6f)
+        // And it is what a restart reads back.
+        val revived = newStore(storage)
+        assertEquals(22, revived.getAllBigrams("en", "moved").first { it.word2 == "to" }.frequency)
     }
 
     /**

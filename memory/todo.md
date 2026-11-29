@@ -724,6 +724,15 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,
   test counts), wiki short-swipes Ctrl/Shift, per-key spec count, release-readiness "Status
   2026-11-29". `ReleaseRecordDriftTest` OK (6 tests) at `856786f70` + these docs, 2026-11-29.
+- **Full-backup import doubled learned data** (Saga r32 at `a9e4a6c14`,
+  `build/nov29-r32-saga83-features/` `logcat-import-doubling.txt`, `learned-diff-final.txt`;
+  `fix(backup)` commit): Export Full Backup then Import Full Backup of that file doubled all 114
+  pairs and 114 triples (`moved → to` 22 → 44) and set all 86 words' `lastUsed` to the import time.
+  Both n-gram imports are import-wins now (a pair/triple in the backup takes its count, local-only
+  ones stay); the vocabulary keeps each row as backed up and the stale cleanup counts from the
+  restore (`vocabulary_restored_at`), as the 2026-11-28 audit wanted. Every import path (full,
+  dictionaries, encrypted or not) goes through these stores. `BigramStorePersistenceTest`,
+  `TrigramStorePersistenceTest`, `UserVocabularyPersistenceTest`. Not yet re-run on a device.
 - **Found, needs the maintainer: the F-Droid 2.0.0 build will fail its scanner** if the bot copies the
   1.5.0 `scanignore`: `scripts/langpack-sv.zip` and `src/main/assets/prefix_boosts/*.bin` no longer
   exist, and fdroidserver counts a missing/unused scanignore path as an error. Needs an fdroiddata

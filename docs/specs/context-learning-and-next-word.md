@@ -459,8 +459,13 @@ Prediction block of `InputBehaviorSection` ("Learning & Data").
   `user_vocabulary` keys in `BackupRestoreManager`). Trigrams were added by ARC-022
   (2026-08-28) — before that the claim above was true for bigrams only, which migrated the
   blunter half of the model. Import treats every key as optional, so a pre-ARC-022 export
-  (no `learned_trigrams_by_language`) still imports; both n-gram orders MERGE (frequencies
-  add, probabilities recompute), the vocabulary is REPLACED.
+  (no `learned_trigrams_by_language`) still imports; both n-gram orders MERGE IMPORT-WINS (a
+  pair/triple the backup carries takes the backup's count, one only the device knows stays,
+  probabilities recompute), the vocabulary is REPLACED with every row as backed up (`lastUsed`
+  included). Importing the same backup again changes nothing (Saga r32 2026-11-29: the import
+  used to ADD counts, so exporting then importing doubled every pair, and it raised every
+  `lastUsed` to the import time). The daily stale-word cleanup counts from the last restore at
+  the earliest (`vocabulary_restored_at`), so an old backup is not swept on arrival.
 
 ## 6. Supporting changes (review fixes, `f6824477`)
 

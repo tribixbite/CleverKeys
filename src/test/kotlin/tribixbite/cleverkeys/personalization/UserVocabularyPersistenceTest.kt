@@ -96,6 +96,47 @@ class UserVocabularyPersistenceTest {
         assertEquals(importTime + 5_000, vocab.getWordUsage("kotlin")?.lastUsed)
     }
 
+    /**
+     * Saga r32 (2026-11-29): re-importing a fresh backup gave all 86 learned words
+     * `lastUsed = import time`, flattening the recency the personalization boost ranks by. A
+     * restore keeps every row exactly as backed up; the protection against the daily cleanup
+     * (above) counts staleness from the import instead of rewriting the rows.
+     */
+    @Test
+    fun `an import keeps each word's backed-up lastUsed and re-importing changes nothing`() {
+        val vocab = newVocab(InMemoryLearnedStorage())
+        val day = 86_400_000L
+        val importTime = 1_000 * day
+        val json = """[{"word":"kotlin","usageCount":5,"lastUsed":${importTime - 2 * day},"firstUsed":${importTime - 9 * day}},
+            {"word":"termux","usageCount":2,"lastUsed":${importTime - 20 * day},"firstUsed":${importTime - 30 * day}}]"""
+        assertEquals(2, vocab.importFromJson(json, importTime))
+        val first = vocab.getAllWords().associateBy { it.word }
+        assertEquals(importTime - 2 * day, first.getValue("kotlin").lastUsed)
+        assertEquals(importTime - 20 * day, first.getValue("termux").lastUsed)
+
+        // The same backup again, an hour later: identical rows.
+        assertEquals(2, vocab.importFromJson(vocab.exportToJson(), importTime + 3_600_000L))
+        assertEquals(first, vocab.getAllWords().associateBy { it.word })
+    }
+
+    /** The import-time grace is stored with the vocabulary, so a restart keeps it. */
+    @Test
+    fun `a restored old vocabulary survives the cleanup after a restart`() {
+        val storage = InMemoryLearnedStorage()
+        val day = 86_400_000L
+        val importTime = 1_000 * day
+        val json = """[{"word":"kotlin","usageCount":5,"lastUsed":${importTime - 120 * day},"firstUsed":${importTime - 400 * day}},
+            {"word":"termux","usageCount":1,"lastUsed":${importTime - 40 * day},"firstUsed":${importTime - 40 * day}}]"""
+        assertEquals(2, newVocab(storage).importFromJson(json, importTime))
+
+        val revived = newVocab(storage)
+        assertEquals(0, revived.cleanupStaleWords(importTime + 25 * 3_600_000L))
+        assertEquals(setOf("kotlin", "termux"), revived.getAllWords().map { it.word }.toSet())
+        // Staleness still counts from the import: 91 days on, the 120-day-old row goes, and the
+        // one-use row went 31 days on.
+        assertEquals(2, revived.cleanupStaleWords(importTime + 91 * day))
+    }
+
     private fun lastCleanupOf(vocab: UserVocabulary): Long =
         UserVocabulary::class.java.getDeclaredField("lastCleanup").let { it.isAccessible = true; it.getLong(vocab) }
 
