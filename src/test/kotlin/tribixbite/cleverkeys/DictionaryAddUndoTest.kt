@@ -28,7 +28,7 @@ import org.objenesis.ObjenesisStd
  *
  * Pinned here, through the REAL [SuggestionHandler.onSuggestionSelected] entry the bar calls:
  *  - the confirmation is undoable only when the add actually INSERTED
- *    ([DictionaryManager.addUserWord] = true) — undo must never delete a word the user had;
+ *    ([DictionaryManager.addUserWordOutcome] = ADDED) — undo must never delete a word the user had;
  *  - the undo removes the word and refreshes the predictors (so the swipe lexicon memo, keyed on
  *    `custom_words_<lang>` content, follows), and touches no text;
  *  - an undo after the dictionary language changed does nothing (the store is per language);
@@ -70,8 +70,11 @@ class DictionaryAddUndoTest {
         every { Config.globalConfig() } returns config
 
         dictionary = mockk(relaxed = true)
+        // The outcome API (pre-tag audit 2026-11-28 follow-up): a relaxed enum default is not
+        // "already stored", so both overloads are stubbed explicitly.
+        every { dictionary.addUserWordOutcome(any(), any()) } returns DictionaryManager.UserWordAdd.NOT_NEW
         every { dictionary.getCurrentLanguage() } returns "en"
-        every { dictionary.addUserWord(any()) } returns true
+        every { dictionary.addUserWordOutcome(any()) } returns DictionaryManager.UserWordAdd.ADDED
         predictor = mockk(relaxed = true)
         every { predictor.autoDetectedSecondaryLanguage() } returns null
         coordinator = mockk(relaxed = true)
@@ -94,6 +97,7 @@ class DictionaryAddUndoTest {
                 R.string.suggestion_added_to_dictionary -> "added:$word"
                 R.string.suggestion_removed_from_dictionary -> "removed:$word"
                 R.string.suggestion_prefer_when_swiping_added -> "prefers:$word"
+                R.string.dict_error_add_word -> "failed:$word"
                 else -> "string:$id"
             }
         }
@@ -155,7 +159,7 @@ class DictionaryAddUndoTest {
     fun anAddThatInsertedNothingIsNotUndoable() {
         // The user already had the word (another casing check passed the prompt, or another
         // writer stored it meanwhile): an undo would delete THEIR word.
-        every { dictionary.addUserWord("zebrafish") } returns false
+        every { dictionary.addUserWordOutcome("zebrafish") } returns DictionaryManager.UserWordAdd.NOT_NEW
 
         handler().tap(Suggestion.AddToDictionary("zebrafish").wire)
 
@@ -200,7 +204,7 @@ class DictionaryAddUndoTest {
         every { contextTracker.getLastAutoInsertedWord() } returns "the"
 
         handler().tap("teh")
-        verify(exactly = 1) { dictionary.addUserWord("teh") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("teh") }
         assertThat(shownMessage.captured).isEqualTo("added:teh")
 
         undo.captured.invoke()
@@ -234,8 +238,8 @@ class DictionaryAddUndoTest {
 
         handler().tapIn(Suggestion.AddToDictionary("Grüezi").wire, capField())
 
-        verify(exactly = 1) { dictionary.addUserWord("grüezi") }
-        verify(exactly = 0) { dictionary.addUserWord("Grüezi") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("grüezi") }
+        verify(exactly = 0) { dictionary.addUserWordOutcome("Grüezi") }
         // The confirmation names what was stored, and its undo removes exactly that.
         assertThat(shownMessage.captured).isEqualTo("added:grüezi")
         undo.captured.invoke()
@@ -249,7 +253,7 @@ class DictionaryAddUndoTest {
 
         handler().tapIn(Suggestion.AddToDictionary("Grüezi").wire, capField())
 
-        verify(exactly = 1) { dictionary.addUserWord("grüezi") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("grüezi") }
     }
 
     @Test
@@ -260,7 +264,7 @@ class DictionaryAddUndoTest {
 
         handler().tapIn(Suggestion.AddToDictionary("Grüezi").wire, capField())
 
-        verify(exactly = 1) { dictionary.addUserWord("Grüezi") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("Grüezi") }
         assertThat(shownMessage.captured).isEqualTo("added:Grüezi")
     }
 
@@ -271,7 +275,7 @@ class DictionaryAddUndoTest {
 
         handler().tapIn(Suggestion.AddToDictionary("Grüezi").wire, capField())
 
-        verify(exactly = 1) { dictionary.addUserWord("Grüezi") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("Grüezi") }
     }
 
     @Test
@@ -281,7 +285,7 @@ class DictionaryAddUndoTest {
 
         handler().tapIn(Suggestion.AddToDictionary("Grüezi").wire, capField(flags = 0))
 
-        verify(exactly = 1) { dictionary.addUserWord("Grüezi") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("Grüezi") }
     }
 
     /**
@@ -299,7 +303,7 @@ class DictionaryAddUndoTest {
             capField(flags = android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
         )
 
-        verify(exactly = 1) { dictionary.addUserWord("Muster") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("Muster") }
     }
 
     /**
@@ -320,8 +324,8 @@ class DictionaryAddUndoTest {
             capField(flags = name or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS))
 
-        verify(exactly = 2) { dictionary.addUserWord("Kowalski") }
-        verify(exactly = 0) { dictionary.addUserWord("kowalski") }
+        verify(exactly = 2) { dictionary.addUserWordOutcome("Kowalski") }
+        verify(exactly = 0) { dictionary.addUserWordOutcome("kowalski") }
     }
 
     @Test
@@ -334,8 +338,8 @@ class DictionaryAddUndoTest {
         editorShows("NASA ")
         handler.tapIn(Suggestion.AddToDictionary("NASA").wire, capField())
 
-        verify(exactly = 1) { dictionary.addUserWord("McDonald") }
-        verify(exactly = 1) { dictionary.addUserWord("NASA") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("McDonald") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("NASA") }
     }
 
     @Test
@@ -351,7 +355,7 @@ class DictionaryAddUndoTest {
         handler().tapIn("Parcero", capField())
 
         verify(exactly = 1) { ic.commitText("Parcero ", 1) }
-        verify(exactly = 1) { dictionary.addUserWord("parcero") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("parcero") }
         assertThat(shownMessage.captured).isEqualTo("added:parcero")
         undo.captured.invoke()
         verify(exactly = 1) { dictionary.removeUserWord("parcero") }
@@ -367,7 +371,7 @@ class DictionaryAddUndoTest {
 
         // The field keeps the capital the user saw; only the stored form is folded.
         verify(exactly = 1) { ic.commitText("Kotlin ", 1) }
-        verify(exactly = 1) { dictionary.addUserWord("kotlin") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("kotlin") }
     }
 
     @Test
@@ -378,7 +382,7 @@ class DictionaryAddUndoTest {
 
         handler().tapIn(Suggestion.AddToDictionary("Grüezi").wire, capField())
 
-        verify(exactly = 1) { dictionary.addUserWord("Grüezi") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("Grüezi") }
     }
 
     @Test
@@ -468,12 +472,12 @@ class DictionaryAddUndoTest {
     @Test
     fun aBarAddWhileAutoDetectHasSwitchedToTheSecondaryGoesToItsList() {
         every { predictor.autoDetectedSecondaryLanguage() } returns "es"
-        every { dictionary.addUserWord("parcero", "es") } returns true
+        every { dictionary.addUserWordOutcome("parcero", "es") } returns DictionaryManager.UserWordAdd.ADDED
 
         handler().tap(Suggestion.AddToDictionary("parcero").wire)
 
-        verify(exactly = 1) { dictionary.addUserWord("parcero", "es") }
-        verify(exactly = 0) { dictionary.addUserWord("parcero") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("parcero", "es") }
+        verify(exactly = 0) { dictionary.addUserWordOutcome("parcero") }
         // The undo takes it out of the list it went to, even once detection has switched back.
         every { predictor.autoDetectedSecondaryLanguage() } returns null
         undo.captured.invoke()
@@ -485,15 +489,15 @@ class DictionaryAddUndoTest {
     @Test
     fun theAutocorrectUndoAddGoesToTheDetectedSecondaryList() {
         every { predictor.autoDetectedSecondaryLanguage() } returns "es"
-        every { dictionary.addUserWord("parce", "es") } returns true
+        every { dictionary.addUserWordOutcome("parce", "es") } returns DictionaryManager.UserWordAdd.ADDED
         every { contextTracker.getLastCommitSource() } returns PredictionSource.AUTOCORRECT
         every { contextTracker.getLastAutocorrectOriginalWord() } returns "parce"
         every { contextTracker.getLastAutoInsertedWord() } returns "parte"
 
         handler().tap("parce")
 
-        verify(exactly = 1) { dictionary.addUserWord("parce", "es") }
-        verify(exactly = 0) { dictionary.addUserWord("parce") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("parce", "es") }
+        verify(exactly = 0) { dictionary.addUserWordOutcome("parce") }
         undo.captured.invoke()
         verify(exactly = 1) { dictionary.removeUserWord("parce", "es") }
     }
@@ -501,13 +505,13 @@ class DictionaryAddUndoTest {
     @Test
     fun theExactAddChipGoesToTheDetectedSecondaryList() {
         every { predictor.autoDetectedSecondaryLanguage() } returns "es"
-        every { dictionary.addUserWord("parcero", "es") } returns true
+        every { dictionary.addUserWordOutcome("parcero", "es") } returns DictionaryManager.UserWordAdd.ADDED
         every { contextTracker.getCurrentWord() } returns "parc"
 
         handler().tap(Suggestion.ExactAdd("parcero").wire)
 
-        verify(exactly = 1) { dictionary.addUserWord("parcero", "es") }
-        verify(exactly = 0) { dictionary.addUserWord("parcero") }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("parcero", "es") }
+        verify(exactly = 0) { dictionary.addUserWordOutcome("parcero") }
         undo.captured.invoke()
         verify(exactly = 1) { dictionary.removeUserWord("parcero", "es") }
     }
@@ -518,8 +522,8 @@ class DictionaryAddUndoTest {
 
         handler().tap(Suggestion.AddToDictionary("parcero").wire)
 
-        verify(exactly = 1) { dictionary.addUserWord("parcero") }
-        verify(exactly = 0) { dictionary.addUserWord(any(), any()) }
+        verify(exactly = 1) { dictionary.addUserWordOutcome("parcero") }
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any(), any()) }
     }
 
     /** The real store: a language-addressed add writes that list only, and leaves the active set. */
@@ -575,5 +579,43 @@ class DictionaryAddUndoTest {
             cls = cls.superclass
         }
         throw AssertionError("field '$name' not found on ${javaClass.simpleName}")
+    }
+
+    // ------------------------------- refused add (pre-tag audit 2026-11-28 follow-up)
+    //
+    // DictionaryManager refuses an add into an unparsable stored list (it would have overwritten
+    // it). The bar said "Added …" for that refusal; it now says the add failed, with no undo.
+
+    @Test
+    fun aRefusedBarAddSaysItFailedAndOffersNoUndo() {
+        every { dictionary.addUserWordOutcome("zebrafish") } returns DictionaryManager.UserWordAdd.REFUSED_UNREADABLE_LIST
+
+        handler().tap(Suggestion.AddToDictionary("zebrafish").wire)
+
+        verify(exactly = 0) { bar.showUndoableMessage(any(), any(), any()) }
+        verify(exactly = 1) { bar.showTemporaryMessage("failed:zebrafish", any(), clearAfter = true) }
+    }
+
+    @Test
+    fun aRefusedExactAddSaysItFailed() {
+        every { contextTracker.getCurrentWord() } returns "kotl"
+        every { dictionary.addUserWordOutcome("kotlin") } returns DictionaryManager.UserWordAdd.REFUSED_UNREADABLE_LIST
+
+        handler().tap(Suggestion.ExactAdd("kotlin").wire)
+
+        verify(exactly = 0) { bar.showUndoableMessage(any(), any(), any()) }
+        verify(exactly = 1) { bar.showTemporaryMessage("failed:kotlin", any(), clearAfter = true) }
+    }
+
+    @Test
+    fun aRefusedAddIntoTheDetectedSecondaryListSaysItFailed() {
+        every { predictor.autoDetectedSecondaryLanguage() } returns "es"
+        every { dictionary.addUserWordOutcome("parcero", "es") } returns
+            DictionaryManager.UserWordAdd.REFUSED_UNREADABLE_LIST
+
+        handler().tap(Suggestion.AddToDictionary("parcero").wire)
+
+        verify(exactly = 0) { bar.showUndoableMessage(any(), any(), any()) }
+        verify(exactly = 1) { bar.showTemporaryMessage("failed:parcero", any(), clearAfter = true) }
     }
 }

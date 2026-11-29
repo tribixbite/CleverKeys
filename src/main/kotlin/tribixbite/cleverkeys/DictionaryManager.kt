@@ -176,6 +176,9 @@ class DictionaryManager(private val context: Context) {
      */
     fun addUserWord(word: String?): Boolean = addUserWord(word, currentLanguage)
 
+    /** [addUserWordOutcome] into the active language's list. */
+    fun addUserWordOutcome(word: String?): UserWordAdd = addUserWordOutcome(word, currentLanguage)
+
     /**
      * [addUserWord] into [language]'s `custom_words_<language>` list, which need not be the
      * active one: in multi-language mode a word added while Auto-Detect has switched to the
@@ -204,11 +207,10 @@ class DictionaryManager(private val context: Context) {
     /**
      * [addUserWord] that tells a refused add ([UserWordAdd.REFUSED_UNREADABLE_LIST]) apart from a
      * word that was already stored, so a caller can say the add failed.
-     * TODO: the suggestion bar's add chip (SuggestionHandler.addWordFromBar and the swipe
-     *  "Prefer" add) still reports a refused add like an already-stored word ("Added …", no
-     *  undo); it should show R.string.dict_error_add_word instead (outside this change's fence).
+     * The suggestion bar's add paths (SuggestionHandler.addWordFromBar, the swipe "Prefer" add)
+     * show R.string.dict_error_add_word for a refusal.
      */
-    fun addUserWordOutcome(word: String?, language: String = currentLanguage): UserWordAdd {
+    fun addUserWordOutcome(word: String?, language: String): UserWordAdd {
         if (word.isNullOrEmpty()) return UserWordAdd.NOT_NEW
         val inserted = persistUserWords(language, added = setOf(word))
             ?: return UserWordAdd.REFUSED_UNREADABLE_LIST

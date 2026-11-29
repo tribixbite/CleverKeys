@@ -2973,11 +2973,11 @@ class SuggestionHandler(
         specialPromptActive = false
 
         // Tappable confirmation (bar clears after it instead of restoring the prompt)
-        confirmDictionaryAdd(add.stored, add.inserted, R.string.suggestion_added_to_dictionary, add.list)
+        confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
     }
 
     /** What a bar add stored, whether it was new, and the non-active list it went to (if any). */
-    private data class BarAdd(val stored: String, val inserted: Boolean, val list: String?)
+    private data class BarAdd(val stored: String, val outcome: DictionaryManager.UserWordAdd, val list: String?)
 
     /**
      * THE personal-dictionary write of every bar add (the "Add to dictionary?" prompt, the
@@ -2999,13 +2999,13 @@ class SuggestionHandler(
             ?.takeIf { it.isNotBlank() }
         val stored = userWordStorageForm(word, ic, editorInfo, secondary)
         val dictionary = predictionCoordinator.getDictionaryManager()
-        val inserted = if (secondary != null) {
-            dictionary?.addUserWord(stored, secondary) ?: false
+        val outcome = if (secondary != null) {
+            dictionary?.addUserWordOutcome(stored, secondary)
         } else {
-            dictionary?.addUserWord(stored) ?: false
-        }
+            dictionary?.addUserWordOutcome(stored)
+        } ?: DictionaryManager.UserWordAdd.NOT_NEW
         predictionCoordinator.refreshCustomWords()
-        return BarAdd(stored, inserted, secondary)
+        return BarAdd(stored, outcome, secondary)
     }
 
     /**
@@ -3065,12 +3065,19 @@ class SuggestionHandler(
      */
     private fun confirmDictionaryAdd(
         word: String,
-        inserted: Boolean,
+        outcome: DictionaryManager.UserWordAdd,
         messageRes: Int,
         list: String? = null,
     ) {
+        // Pre-tag audit 2026-11-28 follow-up: the store refused the add (its stored list is
+        // unreadable and was kept): say it failed, with nothing to undo.
+        if (outcome == DictionaryManager.UserWordAdd.REFUSED_UNREADABLE_LIST) {
+            val failed = context.getString(R.string.dict_error_add_word, word)
+            suggestionBar?.showTemporaryMessage(failed, UndoableBarMessage.MESSAGE_DURATION_MS, clearAfter = true)
+            return
+        }
         val message = context.getString(messageRes, word)
-        if (!inserted) {
+        if (outcome != DictionaryManager.UserWordAdd.ADDED) {
             suggestionBar?.showTemporaryMessage(message, UndoableBarMessage.MESSAGE_DURATION_MS, clearAfter = true)
             return
         }
@@ -3343,7 +3350,8 @@ class SuggestionHandler(
         }
         vlog { "SWIPE PREFER: adding '$word' to the personal dictionary" }
         val stored = userWordStorageForm(word, ic, editorInfo)
-        val inserted = predictionCoordinator.getDictionaryManager()?.addUserWord(stored) ?: false
+        val outcome = predictionCoordinator.getDictionaryManager()?.addUserWordOutcome(stored)
+            ?: DictionaryManager.UserWordAdd.NOT_NEW
         predictionCoordinator.refreshCustomWords()
         try {
             correctionStore()?.forgetWord(activeLanguageCode(), word)
@@ -3354,7 +3362,7 @@ class SuggestionHandler(
         // stays as accept left it — counts at 0 (forgotten above) and NOT declined. So it can be
         // offered again, but only after a fresh [SwipeCorrectionPolicy.OFFER_MIN_CORRECTIONS]
         // corrections: an undo says "not now", and re-offering on the very next slip would nag.
-        confirmDictionaryAdd(stored, inserted, R.string.suggestion_prefer_when_swiping_added)
+        confirmDictionaryAdd(stored, outcome, R.string.suggestion_prefer_when_swiping_added)
     }
 
     /**
@@ -3465,7 +3473,7 @@ class SuggestionHandler(
         suggestionBar?.clearSuggestions()
 
         // Tappable confirmation; its undo takes the word out of the dictionary, not the field.
-        confirmDictionaryAdd(add.stored, add.inserted, R.string.suggestion_added_to_dictionary, add.list)
+        confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
     }
 
     /**
@@ -3536,7 +3544,7 @@ class SuggestionHandler(
             // Tappable confirmation (bar clears after it instead of restoring the prompt). Its undo
             // only takes the word back out of the dictionary: the field keeps the original the
             // user tapped — the text revert was the point of the tap.
-            confirmDictionaryAdd(add.stored, add.inserted, R.string.suggestion_added_to_dictionary, add.list)
+            confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
 
             // Clear suggestions after brief delay (message will auto-clear)
         }
