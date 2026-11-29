@@ -663,6 +663,87 @@ class ModifierLongPressLockTest {
         assertLockedByTheUser(shift)
     }
 
+    // ------------------------------------------------------------------ auto-capitalisation and chords
+
+    // Pixel r32 2026-11-29: with Ctrl LOCKED, Ctrl+A at a field start made auto-capitalisation latch
+    // Shift, and Shift went out with the chord: the next Backspace arrived as Ctrl+Shift+Backspace
+    // (page key log `["aC","ShiftCS","BackspaceCS"]`) and Chrome opened "Delete browsing data".
+    // Auto-capitalisation's Shift is for letters; it must never latch beside, or join, a chord.
+
+    private val backspace = KeyValue.getKeyByName("backspace")
+    private val backspaceKey = keyFor(backspace)
+
+    @Test
+    fun autoCapitalisationDoesNotLatchShiftWhileCtrlIsLocked() {
+        pointers.lockModifier(ctrlKey, ctrl)
+        autocapLatchesShift()
+        assertWithMessage("no auto-capital Shift beside a locked Ctrl").that(pointersFor(shift)).isEmpty()
+        tap(backspaceKey)
+        val mods = modsOfUp(backspace)
+        assertWithMessage("Backspace after Ctrl+A at a field start").that(mods.has(KeyValue.Modifier.CTRL)).isTrue()
+        assertWithMessage("…without Shift (Ctrl+Shift+Backspace opens Chrome's Delete browsing data)")
+            .that(mods.has(KeyValue.Modifier.SHIFT)).isFalse()
+    }
+
+    @Test
+    fun autoCapitalisationDoesNotLatchShiftBesideAnyLatchedNonShiftModifier() {
+        for (name in listOf("ctrl", "alt", "meta", "fn")) {
+            ptrs.clear()
+            val kv = KeyValue.getKeyByName(name)
+            tap(keyFor(kv))
+            autocapLatchesShift()
+            assertWithMessage("no auto-capital Shift beside a latched $name").that(pointersFor(shift)).isEmpty()
+            assertThat(pointers.getModifiers().has(KeyValue.Modifier.SHIFT)).isFalse()
+        }
+    }
+
+    @Test
+    fun aModifierLatchedOverAutoCapitalisationsShiftTypesWithoutIt() {
+        autocapLatchesShift()
+        tap(ctrlKey)
+        assertWithMessage("auto-capitalisation's Shift gives way to the user's Ctrl").that(pointersFor(shift)).isEmpty()
+        tap(letterA)
+        val mods = modsOfUp(letterA.keys[0]!!)
+        assertThat(mods.has(KeyValue.Modifier.CTRL)).isTrue()
+        assertWithMessage("Ctrl+A, not Ctrl+Shift+A").that(mods.has(KeyValue.Modifier.SHIFT)).isFalse()
+    }
+
+    @Test
+    fun ctrlLockedOverAutoCapitalisationsShiftDropsIt() {
+        autocapLatchesShift()
+        pointers.lockModifier(ctrlKey, ctrl)
+        assertThat(pointersFor(shift)).isEmpty()
+        assertThat(pointers.getModifiers().has(KeyValue.Modifier.SHIFT)).isFalse()
+    }
+
+    @Test
+    fun aHeldCtrlChordLeavesAutoCapitalisationsShiftOut() {
+        autocapLatchesShift()
+        pressWith(FINGER, ctrlKey)
+        tapWith(OTHER_FINGER, letterA)
+        val mods = modsOfUp(letterA.keys[0]!!)
+        assertThat(mods.has(KeyValue.Modifier.CTRL)).isTrue()
+        assertWithMessage("a held Ctrl chord without auto-capitalisation's Shift").that(mods.has(KeyValue.Modifier.SHIFT)).isFalse()
+    }
+
+    @Test
+    fun theUsersOwnShiftStillJoinsCtrl() {
+        tap(shiftKey)
+        tap(ctrlKey)
+        tap(letterA)
+        val mods = modsOfUp(letterA.keys[0]!!)
+        assertWithMessage("Shift the user latched is part of the chord (Ctrl+Shift+A)").that(mods.has(KeyValue.Modifier.SHIFT)).isTrue()
+        assertThat(mods.has(KeyValue.Modifier.CTRL)).isTrue()
+    }
+
+    @Test
+    fun capsLockStaysWithCtrlLocked() {
+        pointers.set_fake_pointer_state(shiftKey, shift, latched = true, lock = true) // the caps_lock key
+        pointers.lockModifier(ctrlKey, ctrl)
+        assertThat(pointersFor(shift)).hasSize(1)
+        assertThat(pointers.getModifiers().has(KeyValue.Modifier.SHIFT)).isTrue()
+    }
+
     // ------------------------------------------------------------------ harness
 
     /** compose_data.bin for the Compose key, loaded as [CtrlShiftLabelTest] does. */

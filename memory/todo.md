@@ -700,6 +700,12 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   paired them. Every acknowledged `onSuggestionSelected` commit (swipe, continuous phrase word, bar
   tap) now ends the record, a paste ends both #110 records, and Backspace sees the record only while
   the autocorrect is the last commit. `LearningFunnelBookkeepingTest` (+8). Not yet re-run on a device.
+- **Auto-capitalisation's Shift kept out of shortcuts** (Pixel r32, `build/nov29-r32-pixel/`
+  `73-now-s.png`; `fix(modifiers)` commit): with Ctrl locked, Ctrl+A at a field start latched Shift and
+  the next Backspace went out as Ctrl+Shift+Backspace (Chrome's "Delete browsing data"). Auto-cap
+  Shift no longer latches beside a latched/locked Ctrl, Alt, Meta or Fn, gives way when one is latched
+  or locked, and never joins a chord (caps lock and the user's Shift still do). `ModifierLongPressLockTest`
+  (+7). Not yet seen on a device.
 - **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
   terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
   41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,

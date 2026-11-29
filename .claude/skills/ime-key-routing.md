@@ -41,6 +41,15 @@ Backspace after a later commit" (real KeyEventHandler + KeyboardReceiver over th
 An emoji or punctuation after the word leaves the records: the readback refuses while it stands,
 and once Backspace has removed it the corrected word is again last before the caret (kept as is).
 
+**Auto-capitalisation's Shift and shortcuts (2026-11-29):** auto-capitalisation's Shift (a FAKE,
+unlocked Shift pointer) never latches while Ctrl, Alt, Meta or Fn is latched or locked
+(`Pointers.set_fake_pointer_state`, `holdsChordModifier`), is removed when the user latches or locks
+one of them (`dropAutocapShift`), and `Pointers.getModifiers` leaves it out of any set that holds
+one (a finger-held Ctrl too). Caps lock and a Shift the user latched still join a chord. Found on
+the Pixel r32: Ctrl locked, Ctrl+A at a field start re-latched Shift and the next Backspace went
+out as Ctrl+Shift+Backspace, which opened Chrome's "Delete browsing data". Tests:
+`ModifierLongPressLockTest` "auto-capitalisation and chords".
+
 ## File Responsibilities
 
 | Layer | File | Role |
