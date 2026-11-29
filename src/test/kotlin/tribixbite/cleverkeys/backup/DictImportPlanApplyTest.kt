@@ -220,4 +220,26 @@ class DictImportPlanApplyTest {
         DictImportApplier.apply(plan, emptySet(), emptySet(), prefs)
         assertThat(writes.keys).containsExactly("custom_words_en")
     }
+
+    /**
+     * Pre-tag audit 2026-11-28 (LOW): an unparsable stored custom-word list was read as empty and
+     * the merged import written over it, deleting every stored word. It is now kept: the import
+     * refuses and writes nothing.
+     */
+    @Test
+    fun apply_anUnparsableStoredListIsNeverOverwritten() {
+        every { prefs.getString("custom_words_en", any()) } returns "{not json"
+        val plan = DictImportPlan(
+            sourceVersion = "1.4.0",
+            perLanguage = mapOf("en" to LangChanges(mapOf("foo" to 10), emptyList())),
+            mergedCustomWordsByLang = mapOf("en" to mapOf("foo" to 10)),
+            mergedDisabledWordsByLang = emptyMap(),
+        )
+
+        val thrown = runCatching { DictImportApplier.apply(plan, emptySet(), emptySet(), prefs) }.exceptionOrNull()
+
+        assertThat(thrown).isNotNull()
+        verify(exactly = 0) { editor.putString("custom_words_en", any()) }
+        verify(exactly = 0) { editor.commit() }
+    }
 }
