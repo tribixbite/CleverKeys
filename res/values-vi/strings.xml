@@ -1438,6 +1438,12 @@
     <string name="backup_result_full_custom_words">• Từ tùy chỉnh: %1$d</string>
     <string name="backup_result_full_disabled_words">• Từ bị tắt: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Dữ liệu ngôn ngữ đã học: một số mục không đọc được nên đã bị bỏ qua</string>
+    <string name="backup_result_sections_missing">• Không có trong bản sao lưu này, không đọc được: %1$s</string>
+    <string name="backup_section_label_clipboard">lịch sử bảng nhớ tạm</string>
+    <string name="backup_section_label_clipboard_media">tệp đa phương tiện của bảng nhớ tạm</string>
+    <string name="backup_section_label_learned_data">dữ liệu ngôn ngữ đã học</string>
+    <string name="backup_result_oversized_excluded">• Mục bảng nhớ tạm quá lớn để đọc, không có trong bản sao lưu này: %1$d</string>
+    <string name="backup_result_source_oversized">• Mục bảng nhớ tạm mà bản sao lưu này bỏ qua vì quá lớn để đọc: %1$d</string>
     <string name="backup_headless_private_target_refused">Đã từ chối: vị trí đó nằm trong bộ nhớ riêng của CleverKeys. Hãy dùng thư mục dùng chung như /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Bộ nhớ tạm đã nhập: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Bộ nhớ tạm đã bỏ qua: %1$d (trùng lặp)</string>

@@ -1435,6 +1435,12 @@
     <string name="backup_result_full_custom_words">• Mga custom na salita: %1$d</string>
     <string name="backup_result_full_disabled_words">• Mga disabled na salita: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Natutunang datos ng wika: may mga entry na hindi nabasa at nilaktawan</string>
+    <string name="backup_result_sections_missing">• Wala sa backup na ito, hindi mabasa: %1$s</string>
+    <string name="backup_section_label_clipboard">kasaysayan ng clipboard</string>
+    <string name="backup_section_label_clipboard_media">mga media file ng clipboard</string>
+    <string name="backup_section_label_learned_data">natutunang datos ng wika</string>
+    <string name="backup_result_oversized_excluded">• Mga entry sa clipboard na masyadong malaki para basahin, wala sa backup na ito: %1$d</string>
+    <string name="backup_result_source_oversized">• Mga entry sa clipboard na iniwan ng backup na ito dahil masyadong malaki para basahin: %1$d</string>
     <string name="backup_headless_private_target_refused">Tinanggihan: ang lokasyong iyan ay nasa pribadong storage ng CleverKeys. Gumamit ng shared na folder gaya ng /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Na-import na clipboard: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Nilaktawang clipboard: %1$d (duplicate)</string>

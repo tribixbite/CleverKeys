@@ -1461,6 +1461,12 @@
     <string name="backup_result_full_custom_words">• واژه‌های سفارشی: %1$d</string>
     <string name="backup_result_full_disabled_words">• واژه‌های غیرفعال: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• داده‌های زبانی آموخته‌شده: برخی موارد خوانده نشدند و نادیده گرفته شدند</string>
+    <string name="backup_result_sections_missing">• در این پشتیبان نیست، خوانده نشد: %1$s</string>
+    <string name="backup_section_label_clipboard">تاریخچهٔ کلیپ‌بورد</string>
+    <string name="backup_section_label_clipboard_media">فایل‌های رسانه‌ای کلیپ‌بورد</string>
+    <string name="backup_section_label_learned_data">داده‌های زبانی آموخته‌شده</string>
+    <string name="backup_result_oversized_excluded">• موارد کلیپ‌بورد که برای خواندن بیش از حد بزرگ‌اند، در این پشتیبان نیستند: %1$d</string>
+    <string name="backup_result_source_oversized">• موارد کلیپ‌بورد که این پشتیبان به‌دلیل بزرگی بیش از حد کنار گذاشته است: %1$d</string>
     <string name="backup_headless_private_target_refused">رد شد: این مکان درون فضای ذخیره‌سازی خصوصی CleverKeys است. از یک پوشهٔ مشترک مانند /sdcard/Download استفاده کنید.</string>
     <string name="backup_result_full_clipboard_imported">• موارد بریده‌دانِ واردشده: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• موارد بریده‌دانِ ردشده: %1$d (تکراری)</string>

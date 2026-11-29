@@ -1434,6 +1434,12 @@
     <string name="backup_result_full_custom_words">• Özel kelimeler: %1$d</string>
     <string name="backup_result_full_disabled_words">• Devre dışı kelimeler: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Öğrenilen dil verileri: bazı girdiler okunamadı ve atlandı</string>
+    <string name="backup_result_sections_missing">• Bu yedekte yok, okunamadı: %1$s</string>
+    <string name="backup_section_label_clipboard">pano geçmişi</string>
+    <string name="backup_section_label_clipboard_media">pano medya dosyaları</string>
+    <string name="backup_section_label_learned_data">öğrenilmiş dil verileri</string>
+    <string name="backup_result_oversized_excluded">• Okunamayacak kadar büyük pano girdileri, bu yedekte yok: %1$d</string>
+    <string name="backup_result_source_oversized">• Bu yedeğin okunamayacak kadar büyük olduğu için dışarıda bıraktığı pano girdileri: %1$d</string>
     <string name="backup_headless_private_target_refused">Reddedildi: bu konum CleverKeys özel depolama alanının içinde. /sdcard/Download gibi paylaşılan bir klasör kullanın.</string>
     <string name="backup_result_full_clipboard_imported">• İçe aktarılan pano kaydı: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Atlanan pano kaydı: %1$d (yinelenen)</string>

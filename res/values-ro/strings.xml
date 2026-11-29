@@ -1463,6 +1463,12 @@
     <string name="backup_result_full_custom_words">• Cuvinte personalizate: %1$d</string>
     <string name="backup_result_full_disabled_words">• Cuvinte dezactivate: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Date lingvistice învățate: unele intrări nu au putut fi citite și au fost omise</string>
+    <string name="backup_result_sections_missing">• Nu este în această copie, nu a putut fi citit: %1$s</string>
+    <string name="backup_section_label_clipboard">istoricul clipboardului</string>
+    <string name="backup_section_label_clipboard_media">fișierele media din clipboard</string>
+    <string name="backup_section_label_learned_data">datele lingvistice învățate</string>
+    <string name="backup_result_oversized_excluded">• Intrări din clipboard prea mari pentru a fi citite, nu sunt în această copie: %1$d</string>
+    <string name="backup_result_source_oversized">• Intrări din clipboard omise de această copie ca prea mari pentru a fi citite: %1$d</string>
     <string name="backup_headless_private_target_refused">Refuzat: acea locație se află în spațiul de stocare privat al CleverKeys. Folosește un dosar partajat, de exemplu /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Clipboard importat: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Clipboard omis: %1$d (duplicate)</string>

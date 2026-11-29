@@ -1476,6 +1476,12 @@
     <string name="backup_result_full_custom_words">• Parole personalizzate: %1$d</string>
     <string name="backup_result_full_disabled_words">• Parole disabilitate: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Dati linguistici appresi: alcune voci non erano leggibili e sono state ignorate</string>
+    <string name="backup_result_sections_missing">• Non presente in questo backup, illeggibile: %1$s</string>
+    <string name="backup_section_label_clipboard">cronologia degli appunti</string>
+    <string name="backup_section_label_clipboard_media">file multimediali degli appunti</string>
+    <string name="backup_section_label_learned_data">dati linguistici appresi</string>
+    <string name="backup_result_oversized_excluded">• Voci degli appunti troppo grandi da leggere, non presenti in questo backup: %1$d</string>
+    <string name="backup_result_source_oversized">• Voci degli appunti che questo backup ha escluso perché troppo grandi da leggere: %1$d</string>
     <string name="backup_headless_private_target_refused">Rifiutato: quella posizione è nella memoria privata di CleverKeys. Usa una cartella condivisa come /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Appunti importati: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Appunti saltati: %1$d (duplicati)</string>

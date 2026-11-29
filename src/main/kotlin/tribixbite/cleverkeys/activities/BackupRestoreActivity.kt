@@ -548,11 +548,15 @@ class BackupRestoreActivity : ComponentActivity() {
                 val summary = withContext(Dispatchers.IO) {
                     backupRestoreManager.exportDictionaries(uri)
                 }
+                // Pre-tag audit 2026-11-28: a learned store that could not be read is named.
+                val gaps = buildExportGapLines(summary.failedSections, 0, ResourcesResultText(resources))
                 headlessToast(
-                    getString(
-                        R.string.backup_headless_dict_exported,
-                        summary.customWordsCount, summary.disabledWordsCount,
-                    )
+                    (listOf(
+                        getString(
+                            R.string.backup_headless_dict_exported,
+                            summary.customWordsCount, summary.disabledWordsCount,
+                        )
+                    ) + gaps).joinToString("\n")
                 )
                 android.util.Log.i(
                     TAG,
@@ -603,10 +607,12 @@ class BackupRestoreActivity : ComponentActivity() {
     private fun performExportClipboard(uri: Uri) {
         lifecycleScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     backupRestoreManager.exportClipboardHistory(uri)
                 }
-                headlessToast(getString(R.string.backup_headless_clipboard_exported))
+                // Pre-tag audit 2026-11-28: rows too large to read are left out, and said so.
+                val gaps = buildExportGapLines(emptySet(), result.oversizedSkipped, ResourcesResultText(resources))
+                headlessToast((listOf(getString(R.string.backup_headless_clipboard_exported)) + gaps).joinToString("\n"))
                 android.util.Log.i(TAG, "Clipboard export successful: $uri")
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "Clipboard export failed", e)

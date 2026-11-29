@@ -1454,6 +1454,12 @@
     <string name="backup_result_full_custom_words">• Palabras personalizadas: %1$d</string>
     <string name="backup_result_full_disabled_words">• Palabras desactivadas: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Datos de idioma aprendidos: algunas entradas no se pudieron leer y se omitieron</string>
+    <string name="backup_result_sections_missing">• No está en esta copia, no se pudo leer: %1$s</string>
+    <string name="backup_section_label_clipboard">historial del portapapeles</string>
+    <string name="backup_section_label_clipboard_media">archivos multimedia del portapapeles</string>
+    <string name="backup_section_label_learned_data">datos de idioma aprendidos</string>
+    <string name="backup_result_oversized_excluded">• Entradas del portapapeles demasiado grandes para leerse, no están en esta copia: %1$d</string>
+    <string name="backup_result_source_oversized">• Entradas del portapapeles que esta copia omitió por ser demasiado grandes para leerse: %1$d</string>
     <string name="backup_headless_private_target_refused">Rechazado: esa ubicación está dentro del almacenamiento privado de CleverKeys. Usa una carpeta compartida como /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Portapapeles importado: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Portapapeles omitido: %1$d (duplicados)</string>

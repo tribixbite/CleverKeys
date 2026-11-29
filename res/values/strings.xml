@@ -1842,6 +1842,12 @@
     <string name="backup_result_full_custom_words">• Custom words: %1$d</string>
     <string name="backup_result_full_disabled_words">• Disabled words: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Learned language data: some entries could not be read and were skipped</string>
+    <string name="backup_result_sections_missing">• Not in this backup, could not be read: %1$s</string>
+    <string name="backup_section_label_clipboard">clipboard history</string>
+    <string name="backup_section_label_clipboard_media">clipboard media files</string>
+    <string name="backup_section_label_learned_data">learned language data</string>
+    <string name="backup_result_oversized_excluded">• Clipboard entries too large to read, not in this backup: %1$d</string>
+    <string name="backup_result_source_oversized">• Clipboard entries this backup left out as too large to read: %1$d</string>
     <string name="backup_headless_private_target_refused">Refused: that location is inside the private storage of CleverKeys. Use a shared folder such as /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Clipboard imported: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Clipboard skipped: %1$d (duplicates)</string>

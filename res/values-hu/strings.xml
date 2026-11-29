@@ -1429,6 +1429,12 @@
     <string name="backup_result_full_custom_words">• Egyéni szavak: %1$d</string>
     <string name="backup_result_full_disabled_words">• Letiltott szavak: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Megtanult nyelvi adatok: néhány bejegyzés nem volt olvasható, ezért kimaradt</string>
+    <string name="backup_result_sections_missing">• Nincs ebben a mentésben, nem olvasható: %1$s</string>
+    <string name="backup_section_label_clipboard">vágólap-előzmények</string>
+    <string name="backup_section_label_clipboard_media">vágólap médiafájljai</string>
+    <string name="backup_section_label_learned_data">tanult nyelvi adatok</string>
+    <string name="backup_result_oversized_excluded">• Túl nagy, nem olvasható vágólap-bejegyzések, nincsenek ebben a mentésben: %1$d</string>
+    <string name="backup_result_source_oversized">• Vágólap-bejegyzések, amelyeket ez a mentés túl nagyként kihagyott: %1$d</string>
     <string name="backup_headless_private_target_refused">Elutasítva: ez a hely a CleverKeys privát tárhelyén belül van. Használj egy megosztott mappát, például: /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Importált vágólap-bejegyzések: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Kihagyott vágólap-bejegyzések: %1$d (duplikátumok)</string>

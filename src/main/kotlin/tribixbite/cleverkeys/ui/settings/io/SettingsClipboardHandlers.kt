@@ -187,6 +187,12 @@ internal fun SettingsActivity.performClipboardExport(uri: Uri, plaintextOptOut: 
                             )
                         )
                     }
+                    // Pre-tag audit 2026-11-28: rows too large to read are left out, and said so.
+                    addAll(
+                        tribixbite.cleverkeys.buildExportGapLines(
+                            emptySet(), result.oversizedSkipped, tribixbite.cleverkeys.ResourcesResultText(resources),
+                        )
+                    )
                 }
                 showIoResult(
                     getString(R.string.clipboard_backup_export_success_title),
@@ -284,6 +290,10 @@ internal fun SettingsActivity.performClipboardZipExport(uri: Uri, plaintextOptOu
                             )
                         )
                     }
+                    // Pre-tag audit 2026-11-28: rows too large to read are left out, and said so.
+                    tribixbite.cleverkeys.buildExportGapLines(
+                        emptySet(), result.oversizedSkipped, tribixbite.cleverkeys.ResourcesResultText(resources),
+                    ).forEach { appendLine(); appendLine(it) }
                     appendLine()
                     append(getString(R.string.clipboard_backup_zip_restore_hint))
                 }

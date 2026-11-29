@@ -1446,6 +1446,12 @@
     <string name="backup_result_full_custom_words">• Mots personnalisés : %1$d</string>
     <string name="backup_result_full_disabled_words">• Mots désactivés : %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Données linguistiques apprises : certaines entrées n\'ont pas pu être lues et ont été ignorées</string>
+    <string name="backup_result_sections_missing">• Absent de cette sauvegarde, illisible : %1$s</string>
+    <string name="backup_section_label_clipboard">historique du presse-papiers</string>
+    <string name="backup_section_label_clipboard_media">fichiers multimédias du presse-papiers</string>
+    <string name="backup_section_label_learned_data">données linguistiques apprises</string>
+    <string name="backup_result_oversized_excluded">• Entrées du presse-papiers trop volumineuses pour être lues, absentes de cette sauvegarde : %1$d</string>
+    <string name="backup_result_source_oversized">• Entrées du presse-papiers que cette sauvegarde a omises car trop volumineuses pour être lues : %1$d</string>
     <string name="backup_headless_private_target_refused">Refusé : cet emplacement se trouve dans le stockage privé de CleverKeys. Utilisez un dossier partagé comme /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Presse-papiers importé : %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Presse-papiers ignoré : %1$d (doublons)</string>

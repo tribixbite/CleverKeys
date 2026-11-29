@@ -1410,6 +1410,12 @@
     <string name="backup_result_full_custom_words">• 사용자 지정 단어: %1$d</string>
     <string name="backup_result_full_disabled_words">• 비활성화된 단어: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• 학습된 언어 데이터: 일부 항목을 읽을 수 없어 건너뛰었습니다</string>
+    <string name="backup_result_sections_missing">• 읽을 수 없어 이 백업에 포함되지 않음: %1$s</string>
+    <string name="backup_section_label_clipboard">클립보드 기록</string>
+    <string name="backup_section_label_clipboard_media">클립보드 미디어 파일</string>
+    <string name="backup_section_label_learned_data">학습된 언어 데이터</string>
+    <string name="backup_result_oversized_excluded">• 너무 커서 읽을 수 없어 이 백업에 포함되지 않은 클립보드 항목: %1$d</string>
+    <string name="backup_result_source_oversized">• 이 백업이 너무 커서 읽을 수 없다며 제외한 클립보드 항목: %1$d</string>
     <string name="backup_headless_private_target_refused">거부됨: 해당 위치는 CleverKeys의 비공개 저장소 안에 있습니다. /sdcard/Download 같은 공유 폴더를 사용하세요.</string>
     <string name="backup_result_full_clipboard_imported">• 가져온 클립보드 항목: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• 건너뛴 클립보드 항목: %1$d(중복)</string>

@@ -121,6 +121,9 @@ internal fun buildFullBackupResultMessage(
             )
         )
     }
+    if (result.clipboardSourceOversized > 0) {
+        appendLine(text.string(R.string.backup_result_source_oversized, result.clipboardSourceOversized))
+    }
     appendLine(text.string(R.string.backup_result_media_restored, result.mediaFilesRestored))
     result.sourceAppVersion?.let {
         appendLine(text.string(R.string.backup_result_source_version, it))
@@ -172,6 +175,10 @@ internal fun buildClipboardImportResultMessage(
     if (result.tooLargeCount > 0) {
         appendLine(text.plural(R.plurals.clipboard_backup_skipped_too_large, result.tooLargeCount, result.tooLargeCount))
     }
+    // Pre-tag audit 2026-11-28: rows the file's own export left out (its `oversized_skipped`).
+    if (result.sourceOversizedSkipped > 0) {
+        appendLine(text.string(R.string.backup_result_source_oversized, result.sourceOversizedSkipped))
+    }
     if (withMedia) {
         appendLine(text.string(R.string.backup_result_media_restored, result.mediaFilesRestored))
     }
@@ -186,4 +193,25 @@ internal fun buildClipboardImportResultMessage(
             else R.string.clipboard_backup_import_merge_note
         )
     )
+}
+
+/**
+ * The lines an export result adds for what it could not include (pre-tag Fable audit 2026-11-28,
+ * LOW: a full backup reported success with its clipboard or learned data missing): the sections
+ * left out because they could not be read, in [BackupSection] order, and the clipboard rows left
+ * out as too large to read. Empty for a complete export. Shared by the Settings result dialogs
+ * and the headless toasts.
+ */
+internal fun buildExportGapLines(
+    failedSections: Set<tribixbite.cleverkeys.backup.BackupSection>,
+    oversizedSkipped: Int,
+    text: ResultText,
+): List<String> = buildList {
+    if (failedSections.isNotEmpty()) {
+        val names = tribixbite.cleverkeys.backup.BackupSection.entries
+            .filter { it in failedSections }
+            .joinToString(", ") { text.string(it.labelRes) }
+        add(text.string(R.string.backup_result_sections_missing, names))
+    }
+    if (oversizedSkipped > 0) add(text.string(R.string.backup_result_oversized_excluded, oversizedSkipped))
 }

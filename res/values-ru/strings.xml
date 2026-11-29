@@ -1454,6 +1454,12 @@
     <string name="backup_result_full_custom_words">• Пользовательских слов: %1$d</string>
     <string name="backup_result_full_disabled_words">• Отключённых слов: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Выученные языковые данные: некоторые записи не удалось прочитать, они пропущены</string>
+    <string name="backup_result_sections_missing">• Нет в этой копии, не удалось прочитать: %1$s</string>
+    <string name="backup_section_label_clipboard">история буфера обмена</string>
+    <string name="backup_section_label_clipboard_media">медиафайлы буфера обмена</string>
+    <string name="backup_section_label_learned_data">изученные языковые данные</string>
+    <string name="backup_result_oversized_excluded">• Записи буфера обмена, слишком большие для чтения, нет в этой копии: %1$d</string>
+    <string name="backup_result_source_oversized">• Записи буфера обмена, пропущенные этой копией как слишком большие для чтения: %1$d</string>
     <string name="backup_headless_private_target_refused">Отклонено: это расположение находится в личном хранилище CleverKeys. Используйте общую папку, например /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Импортировано записей буфера обмена: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Пропущено записей буфера обмена: %1$d (дубликаты)</string>

@@ -394,6 +394,14 @@ private fun SettingsActivity.showFullBackupExportResult(fileName: String, result
                 )
             )
         }
+        // Pre-tag audit 2026-11-28: what the backup could not include is said, not only logged.
+        val gaps = tribixbite.cleverkeys.buildExportGapLines(
+            result.failedSections, result.oversizedSkipped, ResourcesResultText(resources),
+        )
+        if (gaps.isNotEmpty()) {
+            appendLine()
+            gaps.forEach { appendLine(it) }
+        }
         appendLine()
         append(getString(R.string.backup_result_full_restore_hint))
     }
