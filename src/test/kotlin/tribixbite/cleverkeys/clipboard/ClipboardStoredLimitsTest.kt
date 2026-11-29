@@ -165,6 +165,70 @@ class ClipboardStoredLimitsTest {
         verify(exactly = 0) { database.addClipboardEntry(any(), any(), any(), any()) }
     }
 
+    // ── A text clip handed over as a content:// URI (Note10+ r29, 2026-11-28) ─────────────────
+    //
+    // Samsung's clipboard passes a large text clip as a `content://` text URI. readTextFromUri
+    // logged "truncating" and returned the first maxSizeBytes/2 characters, and addClip stored
+    // them: a 1.2 MB clip became a 262,144-character row, with no size message. An over-cap URI
+    // text is now refused like an over-cap plain clip, and only cap + 1 bytes are read to decide.
+
+    /** A stream of [size] ASCII bytes that counts what was read from it. */
+    private class CountingStream(private val size: Int) : java.io.InputStream() {
+        var read = 0
+            private set
+        override fun read(): Int = if (read < size) { read++; 'x'.code } else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (read >= size) return -1
+            val n = minOf(len, size - read)
+            java.util.Arrays.fill(b, off, off + n, 'x'.code.toByte())
+            read += n
+            return n
+        }
+    }
+
+    /** Run the private processClipUri over a text URI whose content is [stream]. */
+    private fun captureTextUri(stream: java.io.InputStream): Context {
+        passThroughSanitizer()
+        service.setField("serviceScope", kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        settings.values["clipboard_history_enabled"] = true
+        val uri = mockk<android.net.Uri>(relaxed = true)
+        val resolver = mockk<android.content.ContentResolver>(relaxed = true)
+        every { resolver.getType(uri) } returns "text/plain"
+        every { resolver.openInputStream(uri) } returns stream
+        val context = mockk<Context>(relaxed = true)
+        every { context.contentResolver } returns resolver
+        every { context.getString(any(), *anyVararg()) } returns "too large"
+        service.setField("_context", context)
+        ClipboardHistoryService::class.java.getDeclaredMethod("processClipUri", android.net.Uri::class.java)
+            .apply { isAccessible = true }
+            .invoke(service, uri)
+        return context
+    }
+
+    @Test
+    fun anOverCapTextUriIsRefusedWithTheSizeMessageAndNotTruncated() {
+        settings.values["clipboard_max_item_size_kb"] = 512
+        val stream = CountingStream(1_200_000)
+
+        val context = captureTextUri(stream)
+
+        verify(exactly = 0) { database.addClipboardEntry(any(), any(), any(), any()) }
+        verify(exactly = 1) { context.getString(tribixbite.cleverkeys.R.string.private_copy_too_large, *anyVararg()) }
+        assertWithMessage("only cap + 1 bytes are read to decide")
+            .that(stream.read).isAtMost(512 * 1024 + 1)
+    }
+
+    @Test
+    fun aTextUriAtTheCapIsStoredWhole() {
+        settings.values["clipboard_max_item_size_kb"] = 512
+        val stored = slot<String>()
+        every { database.addClipboardEntry(capture(stored), any(), any(), any()) } returns true
+
+        captureTextUri(CountingStream(512 * 1024))
+
+        assertThat(stored.captured.length).isEqualTo(512 * 1024)
+    }
+
     @Test
     fun aNewClippingExpiresByTheStoredDuration() {
         settings.values[ClipboardHistoryService.PREF_HISTORY_DURATION] = "60"

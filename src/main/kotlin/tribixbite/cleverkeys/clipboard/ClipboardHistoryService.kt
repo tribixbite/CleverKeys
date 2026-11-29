@@ -29,7 +29,6 @@ import tribixbite.cleverkeys.clipboard.ClipboardThumbnailRepair
 import tribixbite.cleverkeys.clipboard.EditedClipFollow
 import tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfig
 import tribixbite.cleverkeys.clipboard.sanitize.systemClipboardRewrite
-import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 
 class ClipboardHistoryService private constructor(ctx: Context) {
@@ -1203,9 +1202,16 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
             if (mimeType.startsWith("text/")) {
                 // Text content via URI — stream directly (bypasses Binder ~1MB limit)
-                val text = readTextFromUri(uri)
-                if (text != null) {
-                    addClip(text)
+                when (val read = readTextFromUri(uri)) {
+                    is UriText.Text -> addClip(read.text)
+                    // Refused exactly like an over-cap plain clip ([storeClip]): the size message,
+                    // nothing stored (Note10+ r29: the reader used to keep a truncated prefix).
+                    is UriText.TooLarge -> {
+                        android.util.Log.w("ClipboardHistory",
+                            "Text URI clip too large: over ${read.limitKb} KB, not stored")
+                        showTooLargeToast(read.sizeKb, read.limitKb)
+                    }
+                    UriText.Unreadable -> Unit
                 }
             } else {
                 // Media content (image, video, PDF, etc.) — skip in text-only or media-disabled mode
@@ -1232,39 +1238,64 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         }
     }
 
+    /** What [readTextFromUri] found behind a text URI. */
+    private sealed interface UriText {
+        data class Text(val text: String) : UriText
+
+        /** Over the per-item limit: [sizeKb] is the reported size, or a lower bound of it. */
+        data class TooLarge(val sizeKb: Int, val limitKb: Int) : UriText
+
+        /** The stream could not be opened or read, or held only whitespace. */
+        data object Unreadable : UriText
+    }
+
     /**
-     * Stream text content from a content:// URI.
-     * Respects clipboard_max_item_size_kb limit. Returns null if stream fails or exceeds limit.
+     * Read the text behind a content:// URI under the stored `clipboard_max_item_size_kb`.
+     *
+     * Over the limit is [UriText.TooLarge], never a prefix (Note10+ r29, 2026-11-28: Samsung's
+     * clipboard hands a large text clip over as a text URI, and the old reader returned the first
+     * maxSizeBytes/2 characters, which were stored as if they were the clip). The limit is in
+     * UTF-8 bytes, as for a plain clip ([ClipboardSizePolicy.utf8Bytes]); at most limit + 1 bytes
+     * are read to decide, never the whole stream. The reported size is the provider's
+     * OpenableColumns.SIZE when it gives one, else the limit + 1 bytes seen.
      */
-    private fun readTextFromUri(uri: Uri): String? {
+    private fun readTextFromUri(uri: Uri): UriText {
         val maxSizeKb = storedLimits().maxItemSizeKb
-        val maxSizeBytes = if (maxSizeKb > 0) maxSizeKb * 1024 else Int.MAX_VALUE
+        val limitBytes = if (maxSizeKb > 0) maxSizeKb * 1024L else Long.MAX_VALUE
 
         return try {
-            val inputStream = _context.contentResolver.openInputStream(uri) ?: return null
-            inputStream.use { stream ->
-                val reader = InputStreamReader(stream, StandardCharsets.UTF_8)
-                val sb = StringBuilder()
-                val buffer = CharArray(4096)
-                var charsRead = reader.read(buffer)
-                while (charsRead != -1) {
-                    sb.append(buffer, 0, charsRead)
-                    // Approximate byte check (UTF-8 can be 1-4 bytes per char)
-                    if (sb.length * 2 > maxSizeBytes) {
-                        android.util.Log.w("ClipboardHistory",
-                            "Text URI content too large (>${maxSizeKb}KB), truncating")
-                        return sb.substring(0, maxSizeBytes / 2).toString()
-                    }
-                    charsRead = reader.read(buffer)
+            val inputStream = _context.contentResolver.openInputStream(uri) ?: return UriText.Unreadable
+            val bytes = inputStream.use { stream ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (total <= limitBytes) {
+                    // Never ask for more than one byte past the limit.
+                    val want = minOf(buffer.size.toLong(), limitBytes + 1 - total).toInt()
+                    val n = stream.read(buffer, 0, want)
+                    if (n == -1) break
+                    out.write(buffer, 0, n)
+                    total += n
                 }
-                val result = sb.toString().trim()
-                if (result.isEmpty()) null else result
+                if (total > limitBytes) {
+                    val reported = providerSizeBytes(uri)?.takeIf { it > limitBytes } ?: total
+                    return UriText.TooLarge((reported / 1024).toInt(), maxSizeKb)
+                }
+                out.toByteArray()
             }
+            val result = String(bytes, StandardCharsets.UTF_8).trim()
+            if (result.isEmpty()) UriText.Unreadable else UriText.Text(result)
         } catch (e: Exception) {
             android.util.Log.w("ClipboardHistory", "Failed to read text from URI: ${e.message}")
-            null
+            UriText.Unreadable
         }
     }
+
+    /** The provider's OpenableColumns.SIZE for [uri], when it reports one. */
+    private fun providerSizeBytes(uri: Uri): Long? = runCatching {
+        _context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+    }.getOrNull()
 
     /**
      * Add a media clipboard entry (image, video, PDF, etc.) to the database.

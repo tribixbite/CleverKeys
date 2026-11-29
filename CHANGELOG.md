@@ -624,6 +624,9 @@ editor that used to be listed here already ship in 2.0.)
   the app's own settings or clipboard files, which wiped them. Exports and restores that name a
   location inside the app's own storage are now refused. /sdcard/Download and the app's folder
   under Android/data still work.
+- A large text copy that the phone's clipboard passes on as a file (Samsung does this) was stored
+  cut to its first part, with no message. It is now refused like any other copy over the
+  maximum item size, and the size message says so.
 - A database read error when the keyboard started could delete every image saved in clipboard
   history. Now, if the clipboard database cannot be read, no media file is deleted.
 - A full backup said it succeeded even when the clipboard history or learned data could not be
