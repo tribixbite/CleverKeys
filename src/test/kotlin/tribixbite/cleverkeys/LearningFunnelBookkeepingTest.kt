@@ -852,9 +852,9 @@ open class LearningFunnelBookkeepingTest {
         type("hunter", field)
         tap("secrets", field) // a bar selection (selection adaptation + the learn funnel)
         type("logout", field)
-        // Leaving the field: onFinishInputView flushes the pending word, then the next field starts.
-        editor.setLength(0)
-        hideAndShowKeyboard(textField(), newInput = true)
+        // Leaving the field: onFinishInputView flushes the pending word (the old field still shows
+        // it, which the flush now checks), then the next, empty field starts.
+        hideAndShowKeyboard(textField(), newInput = true, nextEditorText = "")
         type("hello ")
     }
 
@@ -2767,6 +2767,8 @@ open class LearningFunnelBookkeepingTest {
      */
     private fun hideAndShowKeyboard(
         field: EditorInfo = textField(), restarting: Boolean = false, newInput: Boolean = false,
+        /** The next field's text, set after the old field was left (null: the same text). */
+        nextEditorText: String? = null,
     ) {
         val coordinator = realCoordinator()
         // onFinishInputView
@@ -2776,6 +2778,8 @@ open class LearningFunnelBookkeepingTest {
         handler.flushTypedWordOnFinishInput(ic)
         tracker.clearAll()
         coordinator.flushLearnedData()
+        // The flush read the old field; the next one shows its own text (the fake has one editor).
+        nextEditorText?.let { editor.setLength(0); editor.append(it); cursorAt = null }
         // onStartInput: another editor was bound (a new tab, another field, a recreated window), or
         // the IME's own configuration change restarted the input (a rotation). Back + a tap on the
         // same field has none.

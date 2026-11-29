@@ -4191,6 +4191,22 @@ class SuggestionHandler(
      * connection, terminal emulators, providers that return null/empty) cannot contradict the
      * inference and is trusted — the pre-W7 path learned without asking the editor at all.
      */
+    /**
+     * [editorEndsWithWholeToken] for a flush ([flushPendingTypedWord]): an editor that answers
+     * with NO text before the caret has no word there (a field the app emptied), where the
+     * stem check reads an empty answer as "unreadable". Null (no connection, a provider that
+     * refuses) is still no evidence either way.
+     */
+    private fun editorShowsTokenAtCaret(ic: InputConnection?, token: String, suffix: String): Boolean {
+        val before = try {
+            ic?.getTextBeforeCursor(1, 0)
+        } catch (e: Exception) {
+            null
+        }
+        if (before != null && before.isEmpty()) return (token + suffix).isEmpty()
+        return editorEndsWithWholeToken(ic, token, suffix)
+    }
+
     private fun editorEndsWithWholeToken(ic: InputConnection?, token: String, suffix: String): Boolean {
         val expected = token + suffix
         // A few characters beyond the one before the token: an Indic mark there is judged by the
@@ -4243,7 +4259,11 @@ class SuggestionHandler(
             stem != null && current.isEmpty() -> stem
             else -> return false
         }
-        if (stem != null && !editorEndsWithWholeToken(ic, rawToken, editorSuffix)) return false
+        // The editor must still show the word at the caret: an app that cleared the field (its
+        // Clear button, setText("")) or put other text in removed the unfinished word, and it is
+        // not learned (Pixel r32, 2026-11-29: `AbcdEfCdabC` learned after Settings search's X).
+        // An editor that cannot be read gives no evidence against it (editorShowsTokenAtCaret).
+        if (!editorShowsTokenAtCaret(ic, rawToken, editorSuffix)) return false
         val word = trimJoiners(rawToken)
         if (word.isEmpty()) return false
 

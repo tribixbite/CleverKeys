@@ -57,6 +57,13 @@ back at the press point puts the caret back (it used to end 10 characters off: t
 only on the way back, and every move was multiplied by the speed of the moment). Tests:
 `SpaceBarSliderReversalTest`.
 
+**Unfinished word flush needs the editor (2026-11-29):** `SuggestionHandler.flushPendingTypedWord`
+(Enter / the IME action, leaving the field, a swipe after typing) learns the typed word only while
+the editor still shows it at the caret (`editorShowsTokenAtCaret`: an EMPTY read means the app
+cleared the field; null, an unreadable editor, is no evidence). Pixel r32: `AbcdEfCdabC` in Settings
+search, then the app's Clear (X), was learned on leaving. Tests: `LearningFunnelBookkeepingTest`
+`aTypedWordTheApp…`.
+
 ## File Responsibilities
 
 | Layer | File | Role |

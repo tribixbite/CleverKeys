@@ -710,6 +710,11 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   `fix(slider)` commit): the slider follows finger position (lead-in dead zone both ways, speed gain on
   new ground only, `SliderTravelMap`). `SpaceBarSliderReversalTest` (7). Not yet seen on a device;
   the clipboard editor uses the same slider events.
+- **A typed word the app cleared is not learned** (Pixel r32, `AbcdEfCdabC` + Settings search's X;
+  `fix(learning)` commit): the Enter / field-exit / swipe flush learns only while the editor shows the
+  word at the caret (empty read = cleared; unreadable = no evidence). Three fail-first tests in
+  `LearningFunnelBookkeepingTest` (they landed in `5fb9fcf17`, swept into that commit from the shared
+  tree; red there until this fix). Not yet seen on a device.
 - **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
   terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
   41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,
