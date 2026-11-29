@@ -45,7 +45,8 @@ import tribixbite.cleverkeys.ui.settings.io.exportSwipeDataNDJSON
 import tribixbite.cleverkeys.ui.settings.io.viewCollectedData
 import tribixbite.cleverkeys.ui.settings.io.viewPerfStats
 import tribixbite.cleverkeys.ui.settings.saveSetting
-import tribixbite.cleverkeys.ui.settings.scrollToSetting
+import tribixbite.cleverkeys.ui.settings.expandAndScrollTo
+import tribixbite.cleverkeys.ui.settings.searchTarget
 
 /**
  * Live totals for the three stores the master learning gate can erase. Summed
@@ -235,7 +236,7 @@ internal fun SettingsActivity.PrivacySection() {
                 Text(
                     text = stringResource(R.string.privacy_learned_data_header),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).then(searchTarget("privacy_learned_data"))
                 )
                 Text(
                     text = stringResource(R.string.privacy_learned_data_desc),
@@ -302,13 +303,15 @@ internal fun SettingsActivity.PrivacySection() {
                 ) {
                     OutlinedButton(
                         onClick = {
-                            // Open the panel that owns the three source toggles. The
-                            // scroll only lands once the target has been composed (it
-                            // registers its position then); expanding is the part that
-                            // always works, so the control is reachable either way.
-                            inputSectionExpanded = true
-                            wordPredictionAdvancedExpanded = true
-                            scrollToSetting("context_aware_predictions")
+                            // Open the panel that owns the three source toggles and land on
+                            // the first, like a search result. It scrolled to
+                            // "context_aware_predictions", an id no row registers since the
+                            // 2026-09-30 move to title-resource ids, so it never scrolled; with
+                            // word prediction off it lands on that switch instead (2026-11-29).
+                            expandAndScrollTo("input_context_aware_title", listOf("input_enable_predictions_title")) {
+                                inputSectionExpanded = true
+                                wordPredictionAdvancedExpanded = true
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text(stringResource(R.string.privacy_learned_manage)) }
@@ -383,7 +386,7 @@ internal fun SettingsActivity.PrivacySection() {
                 Text(
                     text = stringResource(R.string.privacy_collected_data_header),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).then(searchTarget("privacy_collected_data"))
                 )
 
                 // Show stats. Keyed on a refresh counter: a keyless remember{} froze
@@ -468,7 +471,7 @@ internal fun SettingsActivity.PrivacySection() {
                 Text(
                     text = stringResource(R.string.privacy_performance_header),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).then(searchTarget("privacy_performance_metrics"))
                 )
 
                 val perfStats = remember {

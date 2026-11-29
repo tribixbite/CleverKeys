@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -13,11 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.layout.onGloballyPositioned
 import tribixbite.cleverkeys.TerminalUtils
 import tribixbite.cleverkeys.Config
-import tribixbite.cleverkeys.ui.settings.contentYOf
-import tribixbite.cleverkeys.ui.settings.recordSettingPosition
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
@@ -40,7 +38,8 @@ internal fun SettingsActivity.AdvancedSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_advanced),
                 expanded = advancedSectionExpanded,
-                onExpandChange = { advancedSectionExpanded = it }
+                onExpandChange = { advancedSectionExpanded = it },
+                sectionId = "section_advanced"
             ) {
                 // Terminal apps are detected automatically (TerminalUtils); this adds exact
                 // package IDs to that detection. (The old "Terminal Mode" switch was removed
@@ -136,9 +135,7 @@ private fun SettingsActivity.CustomTerminalPackagesSetting() {
         Text(stringResource(R.string.advanced_custom_terminal_desc))
         Button(
             onClick = { draft = customTerminalPackages; showDialog = true },
-            modifier = Modifier.fillMaxWidth().onGloballyPositioned {
-                recordSettingPosition("custom_terminal_packages", contentYOf(it))
-            }
+            modifier = Modifier.fillMaxWidth().then(searchTarget("custom_terminal_packages"))
         ) { Text(title) }
         Text(stringResource(R.string.advanced_custom_terminal_count,
             (stored as? TerminalUtils.PackageListResult.Valid)?.packages?.size ?: 0))

@@ -61,7 +61,8 @@ internal fun SettingsActivity.SwipeTypingSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_swipe_typing),
                 expanded = swipeTypingSectionExpanded,
-                onExpandChange = { swipeTypingSectionExpanded = it }
+                onExpandChange = { swipeTypingSectionExpanded = it },
+                sectionId = "section_swipe_typing"
             ) {
                 // Master switch for swipe typing. GH #147/#87: "short swipes only" (Gesture
                 // Tuning; effective only with short gestures on, as in Config.refresh) turns

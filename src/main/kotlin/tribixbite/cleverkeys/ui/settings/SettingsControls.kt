@@ -70,9 +70,12 @@ internal fun SettingsActivity.CollapsibleSettingsSection(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // A search result for the section itself lands on this header: mark it like a row
+            // (searchHighlight), or the user sees the section open with nothing pointing at it.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (sectionId != null) searchHighlight(sectionId) else Modifier)
                     .clickable { onExpandChange(!expanded) },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -111,6 +114,45 @@ internal fun SettingsActivity.CollapsibleSettingsSection(
         }
     }
 }
+
+/**
+ * The search highlight of the row registered as [settingId]: a pulsing primary border and tint
+ * while a search result for it is shown ([highlightedSettingId], cleared after two seconds by
+ * [expandAndScrollTo]); nothing otherwise. Shared by [searchTarget] and section headers.
+ */
+@Composable
+internal fun SettingsActivity.searchHighlight(settingId: String): Modifier {
+    if (highlightedSettingId != settingId) return Modifier
+    val pulse by rememberInfiniteTransition(label = "searchPulse").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(400), repeatMode = RepeatMode.Reverse),
+        label = "searchPulseAlpha"
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    return Modifier
+        .background(primary.copy(alpha = pulse * 0.3f), RoundedCornerShape(8.dp))
+        .border(2.dp, primary.copy(alpha = 0.5f + pulse * 0.5f), RoundedCornerShape(8.dp))
+}
+
+/**
+ * Makes the row this modifier is on the landing target of the hand-written search entry
+ * [settingId] (`SettingsActivity.searchableSettings`): records its scroll position and highlights
+ * it while that result is shown. For rows the generator does not index (buttons, link texts,
+ * group headers, raw switches); SettingsSwitch / Slider / Dropdown register themselves.
+ *
+ * A bare `recordSettingPosition` scrolled to such rows with nothing marking them (Language Packs,
+ * Saga 2026-11-29); `SettingsSearchRowCoverageTest` requires every in-page entry to land here,
+ * on a section header, a switch `highlightId` or a FAQ item.
+ */
+@Composable
+internal fun SettingsActivity.searchTarget(settingId: String): Modifier =
+    Modifier
+        .onGloballyPositioned { coords ->
+            // Read the scroll offset inside the layout lambda only (issue #79).
+            recordSettingPosition(settingId, contentYOf(coords))
+        }
+        .then(searchHighlight(settingId))
 
 // Non-collapsible version for simple sections
 @Composable

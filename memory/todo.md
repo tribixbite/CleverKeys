@@ -779,6 +779,16 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   words the user added in 1.x). New strings: 9, plus 2 reworded (`input_next_word_desc`,
   `input_personalized_learning_desc`), agent translations in 21 locales, unreviewed (M2). Not yet
   seen on a device.
+- **Settings search reaches every row** (Saga r32; `fix(search)` commit): the licenses screen, "Follow
+  finger" (a Selection Movement option, GH #190), the swipe playground and the macron/ring-below
+  accents were unfindable and "language packs" landed on an unmarked header. Dropdown options are
+  search terms now (generated `optionRes`, 9 dropdowns), each of the 125 extra keys is an entry opening
+  Extra Keys filtered to its outlined row, and hand entries went 25 → 71 (every section header,
+  buttons, link texts, the raw automation-password switch, CTC/Geometric sliders, licenses,
+  playground), each landing on a highlighted `searchTarget`. `SettingsSearchRowCoverageTest` fails
+  on any new row, section or subscreen without an entry or a listed reason. No new strings. Also: Privacy's "Learning Sources"
+  scrolled to an id nothing registered; it lands on Context-Aware Predictions now. Not yet seen on a
+  device.
 - **Found, needs the maintainer: the F-Droid 2.0.0 build will fail its scanner** if the bot copies the
   1.5.0 `scanignore`: `scripts/langpack-sv.zip` and `src/main/assets/prefix_boosts/*.bin` no longer
   exist, and fdroidserver counts a missing/unused scanignore path as an error. Needs an fdroiddata

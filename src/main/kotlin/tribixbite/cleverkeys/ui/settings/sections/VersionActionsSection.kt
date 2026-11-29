@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -21,7 +22,8 @@ internal fun SettingsActivity.VersionActionsSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_info),
                 expanded = infoSectionExpanded,
-                onExpandChange = { infoSectionExpanded = it }
+                onExpandChange = { infoSectionExpanded = it },
+                sectionId = "section_info"
             ) {
                 VersionInfoCard()
 
@@ -31,7 +33,7 @@ internal fun SettingsActivity.VersionActionsSection() {
                 // Reset settings button
                 Button(
                     onClick = { resetAllSettings() },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(searchTarget("reset_all_settings")),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         // The default content colour is onPrimary: dark blue on dark grey here.

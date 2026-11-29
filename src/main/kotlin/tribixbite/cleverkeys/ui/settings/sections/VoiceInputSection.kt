@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import android.content.Intent
 import android.net.Uri
 import android.text.format.Formatter
@@ -104,6 +105,7 @@ internal fun SettingsActivity.VoiceInputSection() {
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
+                .then(searchTarget("voice_get_packs"))
                 .clickable {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SettingsActivity.LANGUAGE_PACKS_URL)))
@@ -122,7 +124,7 @@ internal fun SettingsActivity.VoiceInputSection() {
                     android.widget.Toast.makeText(this@VoiceInputSection, getString(R.string.gif_toast_no_file_picker), android.widget.Toast.LENGTH_SHORT).show()
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(searchTarget("voice_import_pack")),
             enabled = !voiceImportInProgress,
         ) {
             if (voiceImportInProgress) {

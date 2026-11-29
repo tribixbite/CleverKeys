@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +39,8 @@ internal fun SettingsActivity.InputBehaviorSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_input),
                 expanded = inputSectionExpanded,
-                onExpandChange = { inputSectionExpanded = it }
+                onExpandChange = { inputSectionExpanded = it },
+                sectionId = "section_input"
             ) {
                 // Keyboard Layouts Manager button
                 Button(
@@ -137,6 +139,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(searchTarget("advanced_prediction"))
                             .clickable { wordPredictionAdvancedExpanded = !wordPredictionAdvancedExpanded }
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,

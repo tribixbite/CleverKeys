@@ -59,6 +59,7 @@ internal fun SettingsActivity.VersionInfoCard() {
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .then(searchTarget("settings_version"))
             .semantics { contentDescription = copyVersionDesc }
             .combinedClickable(
                 onClick = {},
@@ -106,6 +107,7 @@ internal fun SettingsActivity.GitHubInfoCard() {
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .then(searchTarget("github_repository"))
             .clickable { openGitHubReleases() },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)

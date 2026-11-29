@@ -95,9 +95,11 @@ if (featureEnabled) {
 4. [ ] Optional: Add setter method in Config (Config.kt ~line 798)
 5. [ ] Add `mutableStateOf` in SettingsActivity (~line 163)
 6. [ ] Add to `collapseAllSections()` if new section (~line 399)
-7. [ ] Search: **nothing to do** — the control's search entry is auto-generated from its
-   title at build time. (Only add a manual `SearchableSetting` for NON-control entries such
-   as activity navigation or FAQ links.) See "Search Coverage" below.
+7. [ ] Search: **nothing to do for a SettingsSwitch / Slider / Dropdown** — the entry is
+   auto-generated from its title (and a dropdown's resource options) at build time. Any OTHER row
+   (button, link text, raw `Switch`, clickable card, group header, new section or subscreen) needs
+   a hand `searchEntry` landing on `searchTarget("id")`, or a justified exclusion in
+   `SettingsSearchRowCoverageTest`, which fails otherwise. See "Search Coverage" below.
 8. [ ] Add preference change handler (~line 755)
 9. [ ] Add UI in `SettingsScreen()` composable
 10. [ ] Init preference-backed state in SettingsPersistence.kt
@@ -154,6 +156,29 @@ identical. To add a cross-vocabulary synonym (e.g. "haptic" → "Vibration Feedb
 `SettingsSearchCoverageTest` (pure JVM, in `runPureTests`) independently re-scans the source
 and fails the build if any control lacks a generated entry, any entry has empty keywords, or
 any control title-word is uncovered — catching generator gaps.
+
+**Everything that is not one of the three controls (2026-11-29, Saga r32: the licenses screen,
+"Follow finger", the swipe playground, macron/ring below and a Language Packs landing nothing
+marked were all unfindable):**
+- Dropdown OPTIONS are search terms: the generator emits `optionRes` (the
+  `options = listOf(stringResource(...))` labels), matched in the UI language and English.
+  Runtime-built options (language names) add nothing.
+- Every hand `searchEntry` for an in-page row lands on `Modifier.then(searchTarget("id"))`
+  (SettingsControls.kt: registers the scroll position AND pulses a highlight). A bare
+  `recordSettingPosition` scrolls to a row nothing marks; don't use it for search targets.
+  Every `CollapsibleSettingsSection` has a `sectionId` and an entry (its header highlights).
+- A hand entry hidden behind a switch passes `gateIds` (the result lands on the first one on
+  screen, as generated entries do); a row behind another section's switch uses `gatedBy`.
+- Every extra key is an entry (`ExtraKeysPreference.extraKeys.map { extraKeySearchEntry(it) }`)
+  opening Extra Keys with `ExtraKeySearch.EXTRA_FOCUS_KEY`: the screen starts filtered to that id
+  and outlines its row. Subscreens otherwise open directly (CTC, Geometric, licenses, playground).
+- `SettingsSearchRowCoverageTest` scans the section files for buttons, raw switches and
+  `.clickable` rows outside dialogs, every section and every `*Activity::class.java` Settings
+  opens: each needs an entry titled with the row's label, a `coveredBy` mapping to the entry that
+  lands on it, or an `excluded` reason (per-item rows in lists and dialogs, the test field's
+  Clear, rows shown only in an error state). Both tables fail when a key goes stale.
+- Entry titles reuse the rows' own string resources, so no new strings (and no translation
+  work) are needed; keywords stay English like the generated ones.
 
 ## Autocorrect Knobs (v1.4.0 + KeyAdjacency)
 

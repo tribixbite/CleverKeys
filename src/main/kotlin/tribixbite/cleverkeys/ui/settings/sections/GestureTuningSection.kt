@@ -35,7 +35,8 @@ internal fun SettingsActivity.GestureTuningSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_gesture_tuning),
                 expanded = gestureTuningSectionExpanded,
-                onExpandChange = { gestureTuningSectionExpanded = it }
+                onExpandChange = { gestureTuningSectionExpanded = it },
+                sectionId = "section_gesture_tuning"
             ) {
                 Text(
                     text = stringResource(R.string.gesture_section_intro),

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import tribixbite.cleverkeys.LanguageDetector
 import tribixbite.cleverkeys.LanguagePrefs
 import tribixbite.cleverkeys.R
@@ -13,7 +14,6 @@ import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.SettingsDropdown
 import tribixbite.cleverkeys.ui.settings.SettingsSlider
 import tribixbite.cleverkeys.ui.settings.SettingsSwitch
-import tribixbite.cleverkeys.ui.settings.contentYOf
 import tribixbite.cleverkeys.ui.settings.io.LanguagePackImportStatus
 import tribixbite.cleverkeys.ui.settings.io.deleteLanguagePack
 import tribixbite.cleverkeys.ui.settings.io.getLanguageDisplayName
@@ -21,7 +21,6 @@ import tribixbite.cleverkeys.ui.settings.io.importLanguagePack
 import tribixbite.cleverkeys.ui.settings.io.loadLanguagePackNotice
 import tribixbite.cleverkeys.ui.settings.io.rescanContractionCollisions
 import tribixbite.cleverkeys.ui.settings.openExternalUrl
-import tribixbite.cleverkeys.ui.settings.recordSettingPosition
 import tribixbite.cleverkeys.ui.settings.saveSetting
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -59,7 +58,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -118,7 +116,8 @@ internal fun SettingsActivity.MultiLanguageSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_multilang),
                 expanded = multiLangSectionExpanded,
-                onExpandChange = { multiLangSectionExpanded = it }
+                onExpandChange = { multiLangSectionExpanded = it },
+                sectionId = "section_multilang"
             ) {
                 SettingsSwitch(
                     title = stringResource(R.string.multilang_enable_title),
@@ -349,10 +348,10 @@ internal fun SettingsActivity.MultiLanguageSection() {
                         text = stringResource(R.string.multilang_packs_header),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
-                        // Scroll target of the "Language Packs" search entry (SettingsActivity).
-                        modifier = Modifier.padding(bottom = 4.dp).onGloballyPositioned {
-                            recordSettingPosition("language_packs", contentYOf(it))
-                        }
+                        // Landing row of the "Language Packs" search entry: scrolled to AND
+                        // highlighted (Saga 2026-11-29: a bare position registration left the
+                        // result on a header nothing marked).
+                        modifier = Modifier.padding(bottom = 4.dp).then(searchTarget("language_packs"))
                     )
                     Text(
                         text = stringResource(R.string.multilang_packs_desc),

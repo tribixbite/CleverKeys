@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,7 +44,7 @@ internal fun SettingsActivity.GifPanelSection() {
                 expanded = gifSectionExpanded,
                 onExpandChange = { gifSectionExpanded = it },
                 // The "Import GIF pack" search entry lands on the section header.
-                sectionId = "gif_import"
+                sectionId = "section_gif"
             ) {
                 Text(
                     text = stringResource(R.string.gif_section_intro),
@@ -81,7 +82,7 @@ internal fun SettingsActivity.GifPanelSection() {
                                 android.widget.Toast.makeText(this@GifPanelSection, getString(R.string.gif_toast_no_browser), android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().then(searchTarget("gif_get_packs"))
                     ) {
                         Text(stringResource(R.string.gif_get_packs))
                     }
@@ -97,7 +98,7 @@ internal fun SettingsActivity.GifPanelSection() {
                                 android.widget.Toast.makeText(this@GifPanelSection, getString(R.string.gif_toast_no_file_picker), android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().then(searchTarget("gif_import")),
                         enabled = !gifImportInProgress
                     ) {
                         if (gifImportInProgress) {
@@ -196,7 +197,7 @@ internal fun SettingsActivity.GifPanelSection() {
                         Spacer(modifier = Modifier.height(8.dp))
                         androidx.compose.material3.OutlinedButton(
                             onClick = { showGifRemoveAllDialog = true },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().then(searchTarget("gif_remove_all")),
                             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             )
