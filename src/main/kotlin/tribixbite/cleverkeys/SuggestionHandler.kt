@@ -3027,8 +3027,8 @@ class SuggestionHandler(
     private data class BarAdd(val stored: String, val outcome: DictionaryManager.UserWordAdd, val list: String?)
 
     /**
-     * THE personal-dictionary write of every bar add (the "Add to dictionary?" prompt, the
-     * "+word" chip, the autocorrect-undo add). Multi-language (2026-11-26): while Auto-Detect has
+     * THE personal-dictionary write of every bar add (the "Add to dictionary?" prompt, also
+     * offered after an autocorrect undo, and the "+word" chip). Multi-language (2026-11-26): while Auto-Detect has
      * freshly switched the next-word language to the secondary
      * ([Predictor.autoDetectedSecondaryLanguage]) the word goes to the secondary's list;
      * otherwise to the primary's.
@@ -3524,8 +3524,14 @@ class SuggestionHandler(
     }
 
     /**
-     * Handle autocorrect undo: replace the autocorrected word with the original.
-     * Also adds the original word to dictionary so it won't be autocorrected again.
+     * Handle autocorrect undo: replace the autocorrected word with the original, then OFFER the
+     * "Add “x” to dictionary?" prompt for it (learning-toggle audit G2, maintainer decision
+     * 2026-11-29). The undo never adds by itself: the tap asked to restore a word, not to keep it
+     * forever, every app and every backup included. Tapping the prompt is the add
+     * ([handleAddToDictionary], with its stored-casing, secondary-list and undo rules). The
+     * prompt follows the typed-word prompt's field rules: never in a password, terminal or blind
+     * remote field; shown in an incognito field like that prompt, since the add stays an explicit
+     * tap.
      *
      * @param tappedWord The word the user tapped (original word before autocorrect)
      * @param originalWord The original word that was autocorrected (for logging)
@@ -3576,24 +3582,27 @@ class SuggestionHandler(
             // Update context with the original word
             updateContext(tappedWord, inputConnection)
 
-            // Add to user dictionary so it won't be autocorrected again (the list Auto-Detect's
-            // fresh verdict names, else the primary's — [addWordFromBar])
-            val add = addWordFromBar(tappedWord, inputConnection, editorInfo)
-            vlog { "AUTOCORRECT UNDO: Added '${add.stored}' to user dictionary" }
-
             // Clear autocorrect tracking
             contextTracker.clearAutocorrectTracking()
             contextTracker.clearLastAutoInsertedWord()
             contextTracker.setLastCommitSource(PredictionSource.CANDIDATE_SELECTION)
-            // v1.2.6: Clear special prompt flag
-            specialPromptActive = false
 
-            // Tappable confirmation (bar clears after it instead of restoring the prompt). Its undo
-            // only takes the word back out of the dictionary: the field keeps the original the
-            // user tapped — the text revert was the point of the tap.
-            confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
-
-            // Clear suggestions after brief delay (message will auto-clear)
+            // Offer the add instead of making it (G2). The prompt's tap goes through
+            // SelectionRoute.AddToDictionary → handleAddToDictionary, which stores the word in the
+            // list Auto-Detect's fresh verdict names (else the primary's) and confirms with undo.
+            val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
+            if (!inTermuxApp && !passwordField) {
+                predictionTasks.cancelCurrent()
+                specialPromptActive = true
+                suggestionBar?.setSuggestionsWithScores(
+                    listOf(Suggestion.AddToDictionary(tappedWord).wire),
+                    listOf(0)
+                )
+                vlog { "AUTOCORRECT UNDO: offering to add '$tappedWord' to the dictionary" }
+            } else {
+                specialPromptActive = false
+                suggestionBar?.clearSuggestions()
+            }
         }
     }
 

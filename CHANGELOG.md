@@ -377,7 +377,7 @@ editor that used to be listed here already ship in 2.0.)
   apostrophe or hyphen (`she'd`, `co-op`) is then shown in that form when its letters are swiped;
   the plain word stays one slot behind when it is a real word.
 - **Undoable dictionary adds**: every "Added … to dictionary" confirmation (the add prompt, the
-  `+word` chip, the autocorrect undo, the Prefer offer) is tappable — tap again within 3 s to
+  `+word` chip, the Prefer offer) is tappable — tap again within 3 s to
   remove the word again. Only a genuinely new word is undoable; the text in the field is never
   touched.
 - **Swipe priority for your own words**: in Dictionary Manager → Custom, each word has a Swipe
@@ -466,6 +466,9 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Changed
 
+- Undoing an autocorrection by tapping the word you typed puts it back and offers "Add … to
+  dictionary?" instead of adding it: the word is stored only if you tap the offer. Not offered
+  in password fields, terminals or remote-desktop fields.
 - Phone-number fields use the same compact grid as the 123+ layout.
 - Shift's North subkey is Caps Lock and Ctrl's is Ctrl lock; 123+ moved to Ctrl's South-East.
 - Words typed in remote-desktop fields (such as RustDesk) and terminals are no longer learned:

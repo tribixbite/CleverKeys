@@ -197,13 +197,40 @@ class DictionaryAddUndoTest {
 
     // ------------------------------------------------------------- autocorrect undo
 
+    /**
+     * Learning-toggle audit G2 (maintainer decision 2026-11-29): tapping the original word to undo
+     * an autocorrect restores it and OFFERS the add; it never adds by itself. The tap was an undo,
+     * not a "save this word" — a surname undone in a private tab became a permanent dictionary
+     * entry offered in every app and carried by every backup.
+     */
+    @Test
+    fun theAutocorrectUndoOffersTheAddInsteadOfAddingIt() {
+        every { contextTracker.getLastCommitSource() } returns PredictionSource.AUTOCORRECT
+        every { contextTracker.getLastAutocorrectOriginalWord() } returns "teh"
+        every { contextTracker.getLastAutoInsertedWord() } returns "the"
+
+        handler().tap("teh")
+
+        verify(exactly = 1) { ic.commitText("teh ", 1) }
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any()) }
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any(), any()) }
+        verify(exactly = 0) { bar.showUndoableMessage(any(), any(), any()) }
+        verify(exactly = 1) {
+            bar.setSuggestionsWithScores(listOf(Suggestion.AddToDictionary("teh").wire), listOf(0), any(), any(), any())
+        }
+    }
+
     @Test
     fun theAutocorrectUndoAddIsUndoableToo() {
         every { contextTracker.getLastCommitSource() } returns PredictionSource.AUTOCORRECT
         every { contextTracker.getLastAutocorrectOriginalWord() } returns "teh"
         every { contextTracker.getLastAutoInsertedWord() } returns "the"
 
-        handler().tap("teh")
+        val handler = handler()
+        handler.tap("teh")
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any()) }
+        // The add happens only on the offered prompt's tap.
+        handler.tap(Suggestion.AddToDictionary("teh").wire)
         verify(exactly = 1) { dictionary.addUserWordOutcome("teh") }
         assertThat(shownMessage.captured).isEqualTo("added:teh")
 
@@ -352,9 +379,12 @@ class DictionaryAddUndoTest {
         every { contextTracker.getLastAutoInsertedWord() } returns "Parcel"
         editorShows("Parcero ")
 
-        handler().tapIn("Parcero", capField())
-
+        val handler = handler()
+        handler.tapIn("Parcero", capField())
         verify(exactly = 1) { ic.commitText("Parcero ", 1) }
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any()) }
+        handler.tapIn(Suggestion.AddToDictionary("Parcero").wire, capField())
+
         verify(exactly = 1) { dictionary.addUserWordOutcome("parcero") }
         assertThat(shownMessage.captured).isEqualTo("added:parcero")
         undo.captured.invoke()
@@ -494,7 +524,10 @@ class DictionaryAddUndoTest {
         every { contextTracker.getLastAutocorrectOriginalWord() } returns "parce"
         every { contextTracker.getLastAutoInsertedWord() } returns "parte"
 
-        handler().tap("parce")
+        val handler = handler()
+        handler.tap("parce")
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any(), any()) }
+        handler.tap(Suggestion.AddToDictionary("parce").wire)
 
         verify(exactly = 1) { dictionary.addUserWordOutcome("parce", "es") }
         verify(exactly = 0) { dictionary.addUserWordOutcome("parce") }
