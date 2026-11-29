@@ -767,11 +767,11 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   G5 `5fd07e000` (no dictionary sample / saved-setting values in release logs), G1 `660832ef2`
   (an upgrade with both 1.x learning switches off is not seeded on), G2 `dce228e73` (an
   autocorrect undo OFFERS "Add … to dictionary?" instead of adding; shown where the typed-word
-  prompt is: not in password/terminal/remote fields, yes in incognito), G3 (four "Use Learned
+  prompt is: not in password/terminal/remote fields, yes in incognito), G3 `b7da2ecd3` (four "Use Learned
   Data" switches in Privacy & Data; the learning master and the per-model learn switches now gate
   WRITES only; next-word / completions read switches default ON, their private-field switches
   default OFF, a password field never reads; `LearnedDataReadTogglesTest`), G4 (emoji recents
-  and GIF usage documented as UI recents outside the gate). For the maintainer: the private-field
+  and GIF usage documented as UI recents outside the gate, spec §1 out-of-scope). For the maintainer: the private-field
   defaults (OFF) were the agent's choice; the private-field switch ADDS to its main switch (needs
   it on); Context-Aware Predictions / Personalized Learning no longer close reads (their reads
   moved to the new switches; Personalized Learning's summary reworded). Automatic

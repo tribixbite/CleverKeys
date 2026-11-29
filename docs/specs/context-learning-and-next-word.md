@@ -91,6 +91,14 @@ The master gate covers AUTOMATIC recording of typing behavior. Data the user exp
 creates is governed by its own controls:
 - ~~`SwipeCalibrationActivity` traces~~ — that activity was deleted with the neural engine (2026-08-18, ADR-011). Swipe ML trace collection (`privacy_collect_swipe` → `ml/SwipeMLDataStore`) is no longer an exception: since Task A (2026-08-06) it is ANDed with the master gate at the write layer (`LearningGate.canCollectSwipeMl`, enforced in `PrivacyManager.canCollectSwipeData`).
 - `SwipePerformanceStats` — behind the separate performance-stats preference (no text content).
+- **Emoji recents and GIF usage counts are UI recents, not learning** (learning-toggle audit
+  G4, maintainer decision 2026-11-29: leave as is). `emoji/EmojiGridView` keeps the
+  `emoji_last_use` preferences (the Recent emoji row) and `gif/GifDatabase` the `gif_usage`
+  table (most-used GIF ordering). They record which emoji or GIF the user PICKED from a panel,
+  never typed text; they are kept whatever "Learn From My Typing" says and in every field
+  (private and password fields included, since the pick happens in the panel), and neither the
+  turn-off "Also forget learned data?" dialog nor "Forget learned data" clears them
+  (`PrivacySection.clearLearnedLanguageData` names the five learned stores only).
 - Backup restore — importing a backup repopulates learned stores even with the master off
   (restoring one's own exported data is an explicit act).
 
