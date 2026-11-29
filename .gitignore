@@ -247,5 +247,9 @@ src/androidTest/assets/ctc_bench/*.onnx
 # Decoded at deploy/dev time from ctc_vocab.bin.b64 (F-Droid scanner cleanliness)
 web_demo/demo/models/ctc_vocab.bin
 
+# onnxruntime-web 1.18.0 wasm: F-Droid's scanner rejects .wasm by name, so it is
+# fetched (sha256-pinned) by web_demo/tools/fetch_ort_wasm.sh at deploy/dev time
+web_demo/demo/vendor/ort/ort-wasm-simd.wasm
+
 # Voice input androidTest assets (2026-10-29): the Moonshine pack + a LibriSpeech sample, never committed
 src/androidTest/assets/voicepack/

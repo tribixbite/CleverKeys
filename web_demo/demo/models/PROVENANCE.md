@@ -73,8 +73,13 @@ python3 web_demo/tools/build_ctc_vocab.py \
 
 `../vendor/ort/` holds onnxruntime-web **1.18.0** (`ort.wasm.min.js` +
 `ort-wasm-simd.wasm`, MIT). The demo previously pulled these from jsdelivr; they
-are vendored so the demo has no CDN dependency and runs from a bare static
-server. Only the SIMD, single-threaded WASM binary is vendored — the threaded
+are served locally so the demo has no CDN dependency and runs from a bare static
+server. Only `ort.wasm.min.js` (sha256 `90533a3f…6614`) is committed. The wasm
+(sha256 `f533b5f21790563d7556c611c3835ac65848ee326da2689aac54ed7d9cc8c6a4`,
+10,595,041 bytes, `dist/ort-wasm-simd.wasm` of the npm package) left the tree on
+2026-11-29 because F-Droid's source scanner rejects `.wasm` files by name;
+`../../tools/fetch_ort_wasm.sh` places it at deploy time and for `serve.py`,
+and refuses any other hash. Only the SIMD, single-threaded WASM binary is vendored — the threaded
 build additionally needs cross-origin isolation headers that a plain static host
 does not send, and the non-SIMD fallback is dead weight for any browser from the
 last five years.

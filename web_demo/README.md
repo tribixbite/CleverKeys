@@ -21,10 +21,19 @@ The two "accurate/fast" entries are the earlier from-scratch experimental
 encoders, kept for comparison.
 
 Every model, lexicon, runtime and stylesheet is served from the repo — the
-demo has **no CDN dependency at all**. onnxruntime-web 1.18.0 is vendored under
-`demo/vendor/ort/`, and the Tailwind Play runtime (v3.4.17) under
+demo has **no CDN dependency at all**. onnxruntime-web 1.18.0 is served from
+`demo/vendor/ort/`, and the Tailwind Play runtime (v3.4.17) from
 `demo/vendor/tailwind/` (vendored 2026-09-01, ARC-046 — it was the last
 external request).
+
+`demo/vendor/ort/ort-wasm-simd.wasm` is **not tracked in git** (since
+2026-11-29): F-Droid's source scanner rejects any `.wasm` file by name, which
+would fail the app's F-Droid build. `web_demo/tools/fetch_ort_wasm.sh` places it
+from `web_demo/tests/node_modules/onnxruntime-web` when that is installed, or
+else from the npm registry tarball, and fails unless its sha256 equals the pin
+(`f533b5f2…c6a4`) and the committed `ort.wasm.min.js` is the same 1.18.0
+release. The deploy workflow runs it, and `serve.py` runs it on startup when
+the file is missing.
 
 ## Run it
 
@@ -245,9 +254,10 @@ web_demo/
 │   ├── index.html              the demo (engine dropdown, capture, all decode paths)
 │   ├── ctc-engine.js           featurizer + CSR trie (+ from-map builder) + FUTO Viterbi beam
 │   ├── models/                 experimental CTC ONNX, en_qwerty.json, ctc_vocab.bin, PROVENANCE.md
-│   └── vendor/ort/             onnxruntime-web 1.18.0 (MIT)
+│   └── vendor/ort/             onnxruntime-web 1.18.0 (MIT); the .wasm is fetched, not tracked
 ├── ctc_swipe_encoder.onnx      shipped app CTC encoder (== APK asset, sha256 84718e6e…)
 ├── tools/build_ctc_vocab.py    wordlist -> ctc_vocab.bin (with --verify)
+├── tools/fetch_ort_wasm.sh     places the sha256-pinned ort-wasm-simd.wasm (deploy + serve.py)
 ├── tests/                      reference + browser harnesses, app-engine parity/smoke, results
 ├── serve.py                    local server mirroring the deploy layout
 └── *.onnx, en_enhanced.json…   transformer + app-CTC assets, flattened into /demo/ at deploy
