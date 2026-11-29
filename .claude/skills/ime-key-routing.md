@@ -50,6 +50,13 @@ the Pixel r32: Ctrl locked, Ctrl+A at a field start re-latched Shift and the nex
 out as Ctrl+Shift+Backspace, which opened Chrome's "Delete browsing data". Tests:
 `ModifierLongPressLockTest` "auto-capitalisation and chords".
 
+**Space-bar caret slider (2026-11-29):** `Pointers.Sliding` maps finger POSITION to caret steps:
+travel from the press point, with the lead-in before the slider took over (`swipe_dist_px`) a dead
+zone both ways, through a `SliderTravelMap` whose speed gain applies only to new ground. A finger
+back at the press point puts the caret back (it used to end 10 characters off: the lead-in counted
+only on the way back, and every move was multiplied by the speed of the moment). Tests:
+`SpaceBarSliderReversalTest`.
+
 ## File Responsibilities
 
 | Layer | File | Role |

@@ -706,6 +706,10 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   Shift no longer latches beside a latched/locked Ctrl, Alt, Meta or Fn, gives way when one is latched
   or locked, and never joins a chord (caps lock and the user's Shift still do). `ModifierLongPressLockTest`
   (+7). Not yet seen on a device.
+- **Space-bar caret slider returns with the finger** (Pixel r32, caret 40 → left and back → 50;
+  `fix(slider)` commit): the slider follows finger position (lead-in dead zone both ways, speed gain on
+  new ground only, `SliderTravelMap`). `SpaceBarSliderReversalTest` (7). Not yet seen on a device;
+  the clipboard editor uses the same slider events.
 - **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
   terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
   41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,

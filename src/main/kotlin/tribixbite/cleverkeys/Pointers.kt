@@ -25,6 +25,7 @@ import tribixbite.cleverkeys.swipe.KeyLetter
 import java.util.NoSuchElementException
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -2262,7 +2263,7 @@ class Pointers(
         val diry = if (dy < 0) -r else r
         stopLongPress(ptr)
         ptr.flags = ptr.flags or FLAG_P_SLIDING
-        ptr.sliding = Sliding(x, y, dirx, diry, kv.getSlider(), ptr.snap)
+        ptr.sliding = Sliding(x, y, dirx, diry, kv.getSlider(), ptr.snap, ptr.downX, ptr.downY)
     }
 
     /**
@@ -2462,20 +2463,44 @@ class Pointers(
         }
     }
 
+    /**
+     * One slide of a [KeyValue.Kind.Slider] key (the space bar's caret slider). The slider's value
+     * follows where the finger is: travel from the press point along the slide, less the lead-in
+     * the finger covered before the slider took over ([leadIn], `swipe_dist_px`), mapped through a
+     * [SliderTravelMap] that speeds up with the finger on new ground only. A finger that comes
+     * back to the point it pressed brings the caret back to where it was (Pixel 8 Pro r32,
+     * 2026-11-29: caret at 40, slide left 160 px and back → 50; right and back from 20 → 10: the
+     * lead-in was not counted on the way out but was on the way back, and every move was
+     * multiplied by the speed of the moment).
+     */
     inner class Sliding(
         x: Float,
         y: Float,
         /** Direction of the initial movement, positive if sliding to the right and
-         * negative if sliding to the left. */
+         * negative if sliding to the left. Its magnitude is the slider's repeat. */
         val direction_x: Int,
         val direction_y: Int,
         /** The property which is being slided. */
         val slider: KeyValue.Slider,
         /** The owning pointer's captured configuration — a slide is one gesture. */
-        val snap: ConfigSnapshot
+        val snap: ConfigSnapshot,
+        /** Where the finger pressed: the slide's zero. */
+        private val originX: Float,
+        private val originY: Float,
     ) {
-        /** Accumulated distance since last event. */
-        var d = 0f
+        /** The slider's repeat (slider steps per slide step). */
+        private val repeat = abs(direction_x)
+        private val signX = if (direction_x < 0) -1f else 1f
+        private val signY = if (direction_y < 0) -1f else 1f
+
+        /** Finger travel from [originX]/[originY] to where the slider took over (≥ 0). */
+        private val leadIn = progressAt(x, y)
+
+        /** Slider travel as a function of finger travel, for this slide. */
+        private val travel = SliderTravelMap()
+
+        /** Slider steps already sent, signed (positive in the slide's first direction). */
+        private var sent = 0
 
         /** The slider speed changes depending on the pointer speed. */
         var speed = 1.0f  // Start at full speed for responsive cursor movement
@@ -2485,10 +2510,21 @@ class Pointers(
         var last_y = y
 
         /**
-         * [System.currentTimeMillis()] at the time of the last move. Equals to
-         * [-1] when the sliding hasn't started yet.
+         * [now] at the time of the last move. Equals to [-1] when the sliding hasn't started yet.
          */
         var last_move_ms: Long = -1
+
+        /** Travel along the slide from the press point, vertical moves counting [SLIDING_SPEED_VERTICAL_MULT]. */
+        private fun progressAt(x: Float, y: Float): Float =
+            (x - originX) * signX + (y - originY) * SLIDING_SPEED_VERTICAL_MULT * signY
+
+        /**
+         * Travel the slider counts: none between the press point and [leadIn] (the finger was
+         * still choosing the gesture there, on the way out and on the way back), all of it on the
+         * far side of the press point.
+         */
+        private fun countedTravel(progress: Float): Float =
+            if (progress >= 0f) max(0f, progress - leadIn) else progress
 
         internal fun onTouchMove(ptr: Pointer, x: Float, y: Float) {
             // Start sliding after minimal travel distance for responsive cursor control.
@@ -2499,17 +2535,15 @@ class Pointers(
                 if (travelled < snap.slide_step_px) {
                     return
                 }
-                last_move_ms = System.currentTimeMillis()
+                last_move_ms = now()
             }
-            d += ((x - last_x) * speed * direction_x +
-                (y - last_y) * speed * SLIDING_SPEED_VERTICAL_MULT * direction_y) /
-                snap.slide_step_px
+            val position = travel.moveTo(countedTravel(progressAt(x, y)), speed)
+            // Send an event when the slider's position is a whole step or more from what was sent.
+            val steps = (position * repeat / snap.slide_step_px - sent).toInt()
             update_speed(travelled, x, y)
-            // Send an event when [abs(d)] exceeds [1].
-            val d_ = d.toInt()
-            if (d_ != 0) {
-                d -= d_
-                _handler.onPointerHold(KeyValue.sliderKey(slider, d_), ptr.modifiers)
+            if (steps != 0) {
+                sent += steps
+                _handler.onPointerHold(KeyValue.sliderKey(slider, steps), ptr.modifiers)
             }
         }
 
@@ -2526,12 +2560,16 @@ class Pointers(
         /**
          * [speed] is computed from the elapsed time and distance traveled
          * between two move events. Exponential smoothing is used to smooth out
-         * the noise. Sets [last_move_ms] and [last_pos].
+         * the noise. Sets [last_move_ms] and [last_pos]. A move in the same
+         * millisecond as the last one (the move that starts the slide) leaves the
+         * speed alone: no time has passed to measure it over.
          */
         private fun update_speed(travelled: Float, x: Float, y: Float) {
-            val now = System.currentTimeMillis()
-            val instant_speed = min(snap.slider_speed_max, travelled / (now - last_move_ms) + 1f)
-            speed = speed + (instant_speed - speed) * snap.slider_speed_smoothing
+            val now = now()
+            if (now > last_move_ms) {
+                val instant_speed = min(snap.slider_speed_max, travelled / (now - last_move_ms) + 1f)
+                speed = speed + (instant_speed - speed) * snap.slider_speed_smoothing
+            }
             last_move_ms = now
             last_x = x
             last_y = y
