@@ -1278,7 +1278,11 @@ class ClipboardHistoryService private constructor(ctx: Context) {
                     total += n
                 }
                 if (total > limitBytes) {
-                    val reported = providerSizeBytes(uri)?.takeIf { it > limitBytes } ?: total
+                    // The message names the clip's size. A provider that reports none (Chrome on
+                    // the Note10+, r30) is counted to its end without keeping a byte, up to
+                    // URI_SIZE_COUNT_CEILING, so the toast does not show the limit as the size.
+                    val reported = providerSizeBytes(uri)?.takeIf { it > limitBytes }
+                        ?: countRemaining(stream, buffer, total, URI_SIZE_COUNT_CEILING)
                     return UriText.TooLarge((reported / 1024).toInt(), maxSizeKb)
                 }
                 out.toByteArray()
@@ -1289,6 +1293,21 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             android.util.Log.w("ClipboardHistory", "Failed to read text from URI: ${e.message}")
             UriText.Unreadable
         }
+    }
+
+    /**
+     * Count the bytes left in [stream] after [already] were read, discarding them into [buffer],
+     * and stop at [ceiling] total. Used only to name an over-limit clip's size; nothing is kept,
+     * so memory stays at one buffer whatever the clip's size.
+     */
+    private fun countRemaining(stream: java.io.InputStream, buffer: ByteArray, already: Long, ceiling: Long): Long {
+        var total = already
+        while (total < ceiling) {
+            val n = stream.read(buffer, 0, minOf(buffer.size.toLong(), ceiling - total).toInt())
+            if (n == -1) break
+            total += n
+        }
+        return total
     }
 
     /** The provider's OpenableColumns.SIZE for [uri], when it reports one. */
@@ -1385,6 +1404,12 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     companion object {
+        /**
+         * How far an over-limit text URI is counted to name its size in the refusal message
+         * (64 MiB). Past it the message gives this ceiling as a lower bound.
+         */
+        private const val URI_SIZE_COUNT_CEILING = 64L * 1024 * 1024
+
         /**
          * The platform level the capture and catch-up branch on (API 24–25: no clip set time;
          * 29+: default-IME access; 33+: the sensitive flag). A seam because host tests cannot

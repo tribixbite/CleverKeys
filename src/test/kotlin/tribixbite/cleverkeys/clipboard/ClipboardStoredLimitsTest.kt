@@ -213,9 +213,14 @@ class ClipboardStoredLimitsTest {
         val context = captureTextUri(stream)
 
         verify(exactly = 0) { database.addClipboardEntry(any(), any(), any(), any()) }
-        verify(exactly = 1) { context.getString(tribixbite.cleverkeys.R.string.private_copy_too_large, *anyVararg()) }
-        assertWithMessage("only cap + 1 bytes are read to decide")
-            .that(stream.read).isAtMost(512 * 1024 + 1)
+        // The message names the clip's real size, not the limit (Note10+ r30: Chrome's provider
+        // reports no size, and the toast read "too large (512 KB). Limit is 512 KB."). The bytes
+        // past the cap are only counted, never kept.
+        verify(exactly = 1) {
+            context.getString(tribixbite.cleverkeys.R.string.private_copy_too_large, 1_200_000 / 1024, 512)
+        }
+        assertWithMessage("the size count stops at its ceiling")
+            .that(stream.read).isAtMost(1_200_000)
     }
 
     @Test
