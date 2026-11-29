@@ -70,6 +70,8 @@ class ClipboardTabsAndPaneCloseTest {
         listView = mockk(relaxed = true)
         every { listView.isEditing() } returns false
         every { listView.hasActiveFilters() } returns false
+        every { listView.suspendEdit() } returns null
+        every { listView.resultSummary() } returns (0 to 0L)
     }
 
     @After
@@ -90,6 +92,7 @@ class ClipboardTabsAndPaneCloseTest {
         mgr.setField("clipboardHistoryView", listView)
         mgr.setField("currentTab", startTab)
         mgr.setField("tagMode", false)
+        mgr.setField("selectionHolder", ClipboardSelectionHolder())
         return mgr
     }
 
@@ -322,6 +325,92 @@ class ClipboardTabsAndPaneCloseTest {
         assertThat(holder.selection).isNull()
     }
 
+    // ------------------------------------- persistent inline edits (2026-11-29)
+
+    /** A suspended To-dos edit, as ClipboardHistoryView.suspendEdit hands it over. */
+    private fun todoDraft() = ClipboardEditDraft(
+        tab = ClipboardTab.TODOS, rowId = 7, originalContent = "buy milk", isPrivate = false,
+        fieldText = "buy oat milk", selectionStart = 7, selectionEnd = 7,
+    )
+
+    @Test
+    fun hidingThePaneSuspendsAnEditInsteadOfCancellingIt() {
+        // Maintainer 2026-11-29: "it should stay active/in edit mode (including edits) until the
+        // user presses x or check" — pane close, another pane opening, keyboard hide and the
+        // rotation's input restart all reach resetSearchOnHide.
+        val mgr = manager(startTab = ClipboardTab.TODOS)
+        every { listView.suspendEdit() } returns todoDraft()
+
+        mgr.resetSearchOnHide()
+
+        verify(exactly = 0) { listView.cancelEdit() }
+        verify(exactly = 1) { listView.suspendEdit() }
+    }
+
+    @Test
+    fun reopeningThePaneResumesTheSuspendedEditOnItsTab() {
+        val mgr = manager(startTab = ClipboardTab.TODOS)
+        mgr.setField("config", config(todosEnabled = true))
+        val draft = todoDraft()
+        every { listView.suspendEdit() } returns draft
+        mgr.resetSearchOnHide()
+
+        mgr.resetSearchOnShow()
+
+        verify(exactly = 1) { listView.setTab(ClipboardTab.TODOS) }
+        verify(exactly = 1) { listView.resumeEdit(draft) }
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.TODOS)
+    }
+
+    @Test
+    fun aThemeRebuildSuspendsTheEditForTheNewPane() {
+        // cleanup() runs for a theme change (the pane is re-inflated) and at keyboard shutdown.
+        val mgr = manager(startTab = ClipboardTab.TODOS)
+        mgr.setField("config", config(todosEnabled = true))
+        val draft = todoDraft()
+        every { listView.suspendEdit() } returns draft
+
+        mgr.cleanup()
+        val fresh = mockk<ClipboardHistoryView>(relaxed = true)
+        every { fresh.suspendEdit() } returns null
+        every { fresh.isEditing() } returns false
+        mgr.setField("clipboardHistoryView", fresh)
+        mgr.resetSearchOnShow()
+
+        verify(exactly = 0) { listView.cancelEdit() }
+        verify(exactly = 1) { fresh.resumeEdit(draft) }
+    }
+
+    @Test
+    fun anEditOnATabDisabledMeanwhileIsDroppedOnReopen() {
+        val mgr = manager(startTab = ClipboardTab.TODOS)
+        mgr.setField("config", config(todosEnabled = false))
+        every { listView.suspendEdit() } returns todoDraft()
+        mgr.resetSearchOnHide()
+
+        mgr.resetSearchOnShow()
+
+        verify(exactly = 1) { listView.setTab(ClipboardTab.HISTORY) }
+        verify(exactly = 0) { listView.resumeEdit(any()) }
+    }
+
+    @Test
+    fun anEndedEditIsNotResumed() {
+        // Save / Cancel (or the row going) report through onEditDraftEnded; the next opening
+        // is a plain one on History.
+        val mgr = manager(startTab = ClipboardTab.TODOS)
+        mgr.setField("config", config(todosEnabled = true))
+        every { listView.suspendEdit() } returns todoDraft()
+        mgr.resetSearchOnHide()
+        val keeper = mgr.getField("editDraftKeeperField") as ClipboardEditDraftKeeper
+        keeper.discard()
+
+        mgr.resetSearchOnShow()
+
+        verify(exactly = 1) { listView.setTab(ClipboardTab.HISTORY) }
+        verify(exactly = 0) { listView.resumeEdit(any()) }
+    }
+
     private fun config(todosEnabled: Boolean) = mockk<tribixbite.cleverkeys.Config>(relaxed = true).apply {
         clipboard_pinned_enabled = true
         clipboard_todo_enabled = todosEnabled
@@ -437,6 +526,9 @@ class ClipboardTabsAndPaneCloseTest {
         every { pane.findViewById<EmojiGroupButtonsBar>(R.id.emoji_group_buttons) } returns mockk(relaxed = true)
         return pane
     }
+
+    private fun Any.getField(name: String): Any? =
+        javaClass.declaredFields.first { it.name == name }.apply { isAccessible = true }.get(this)
 
     private fun Any.setField(name: String, value: Any?) {
         val field = javaClass.declaredFields.firstOrNull { it.name == name }

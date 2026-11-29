@@ -29,6 +29,8 @@ import android.widget.RadioButton
 import android.widget.Switch
 import android.widget.TextView
 import tribixbite.cleverkeys.clipboard.ClipboardBulkPlans
+import tribixbite.cleverkeys.clipboard.ClipboardEditDraftKeeper
+import tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore
 import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
 import tribixbite.cleverkeys.clipboard.ClipboardReorderPolicy
 import tribixbite.cleverkeys.clipboard.ClipboardSelection
@@ -181,6 +183,15 @@ class ClipboardManager(
     // inflated ClipboardHistoryView attaches to it. The views below only render it: the live
     // count, and the select/deselect-all-matching, clear, more-actions, delete and exit actions.
     private val selectionHolder = ClipboardSelectionHolder()
+    // Persistent inline edits (maintainer 2026-11-29): an edit in progress when the pane goes
+    // away is suspended into a draft kept HERE, service-scoped like the selection, and resumed
+    // when the pane reopens; only Save / Cancel (or the row going) end it. Non-private drafts
+    // also go to noBackupFilesDir so they survive the keyboard process being killed
+    // (ClipboardEditDraftStore). Created on first use: Objenesis-built test managers and a
+    // keyboard that never edits allocate nothing and touch no storage.
+    private var editDraftKeeperField: ClipboardEditDraftKeeper? = null
+    private val editDraftKeeper: ClipboardEditDraftKeeper
+        get() = editDraftKeeperField ?: ClipboardEditDraftKeeper(editDraftStore()).also { editDraftKeeperField = it }
     // Swipe to delete (GH #175 part 2, 2026-10-21). The one row a swipe (or TalkBack's "Delete"
     // action) has hidden but not yet deleted lives HERE, service-scoped like the selection, never
     // on a view (views are rebuilt on theme change). Created on first use: Objenesis-built test
@@ -401,6 +412,8 @@ class ClipboardManager(
                 setEditModeLockUI(false)
                 updateResultSummary()
             }
+            // Save, Cancel, a delete, or a resumed draft whose row is gone: the draft is over.
+            clipboardHistoryView?.onEditDraftEnded = { editDraftKeeper.discard() }
 
             // Tag panel: ClipboardHistoryView requests tag panel via callback
             clipboardHistoryView?.onTagPanelRequested = { entry, tab ->
@@ -597,13 +610,21 @@ class ClipboardManager(
         // Reopen on History — or, while a selection exists, on its tab, so the checkboxes, count
         // and selection bar come back (it survives pane close, rotation and keyboard hide). A
         // selection whose tab has since been disabled in Settings cannot be shown and ends.
+        // A suspended edit comes first (edit and selection never coexist; the draft's tab
+        // wins): the pane opens on its tab and the view resumes it once that tab's rows load.
+        var draft = editDraftKeeper.current()
+        if (draft != null && !isTabEnabled(draft.tab)) {
+            editDraftKeeper.discard()
+            draft = null
+        }
         val selectionTab = selectionHolder.tab
         if (selectionTab != null && !isTabEnabled(selectionTab)) selectionHolder.end()
-        val tab = selectionHolder.tab ?: ClipboardTab.HISTORY
+        val tab = draft?.tab ?: selectionHolder.tab ?: ClipboardTab.HISTORY
         currentTab = tab
         clipboardHistoryView?.setTab(tab)
         updateTabHighlighting()
         updateFilterIconTint()
+        if (draft != null) clipboardHistoryView?.resumeEdit(draft)
     }
 
     /**
@@ -629,8 +650,9 @@ class ClipboardManager(
             hint = context.getString(R.string.clipboard_search_hint_tap)
         }
         updateSearchClearVisibility("")
-        // Also exit edit mode and tag panel when hiding clipboard pane
-        exitEditMode()
+        // An edit in progress is SUSPENDED, not cancelled (maintainer 2026-11-29): it comes back
+        // when the pane reopens and only ✓ / ✕ end it. Typing goes to the app meanwhile.
+        suspendEditMode()
         if (tagMode) hideTagPanel()
     }
 
@@ -870,6 +892,25 @@ class ClipboardManager(
     /** Exit inline edit mode, discarding unsaved changes */
     fun exitEditMode() {
         clipboardHistoryView?.cancelEdit()
+    }
+
+    /**
+     * Suspend an inline edit in progress into the service-scoped draft (no-op when none): the
+     * pane is going away but the edit is not over. The view leaves edit mode, so typing goes to
+     * the app; [resetSearchOnShow] resumes it.
+     */
+    fun suspendEditMode() {
+        clipboardHistoryView?.suspendEdit()?.let { editDraftKeeper.keep(it) }
+    }
+
+    /** The draft's disk copy in noBackupFilesDir, or null when storage is unavailable. */
+    private fun editDraftStore(): ClipboardEditDraftStore? = try {
+        // `context` is null on an Objenesis-built test manager.
+        (context as Context?)?.noBackupFilesDir?.let { java.io.File(it, ClipboardEditDraftStore.FILE_NAME) }
+            ?.let { ClipboardEditDraftStore(it) }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "edit drafts stay in memory: ${e.message}")
+        null
     }
 
     /** Paste system clipboard content into the editing entry's EditText */
@@ -1728,7 +1769,8 @@ class ClipboardManager(
     private fun invalidatePane() {
         // Before the views go: the commit's change notification still reaches this pane's list.
         commitPendingDeletion(ClipboardPendingDeletion.CommitReason.PANE_INVALIDATED)
-        exitEditMode()
+        // The rebuilt pane resumes the edit, like the selection (service-scoped draft).
+        suspendEditMode()
         hideTagPanelSilent()
         // The pane is rebuilt under the new theme; the selection (service-scoped) is kept.
         dismissPendingDialog()
@@ -1803,7 +1845,9 @@ class ClipboardManager(
     fun cleanup() {
         // Theme change and keyboard shutdown: delete a swiped row now, while views still exist.
         commitPendingDeletion(ClipboardPendingDeletion.CommitReason.PANE_INVALIDATED)
-        exitEditMode()
+        // Theme rebuild and keyboard shutdown: the edit is suspended (and, unless private,
+        // written to disk), so the next pane — or the next keyboard process — resumes it.
+        suspendEditMode()
         hideTagPanelSilent()
         clipboardPane = null
         clipboardSearchBox = null

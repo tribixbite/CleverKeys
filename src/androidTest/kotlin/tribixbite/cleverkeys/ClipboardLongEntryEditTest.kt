@@ -229,6 +229,62 @@ class ClipboardLongEntryEditTest {
     fun aTapOnDeleteInTheEditorReachesTheButtonForALongEntry() =
         assertEditButtonEndsEditMode(R.id.clipboard_entry_delete, longEntry)
 
+    /**
+     * Persistent edits (maintainer 2026-11-29): an edit suspended when the pane went away
+     * (rotation and theme rebuilds recreate the view) comes back in a NEW view with its text,
+     * its selection range and focus, so typing goes into the field again. The pure/mock tiers
+     * cover the state (ClipboardEditDraftViewTest); this checks the real widget: the one-shot
+     * selection lands on the attached field and the caret is drawn (focused).
+     */
+    @Test
+    fun aSuspendedEditResumesInARecreatedViewWithItsSelectionAndFocus() {
+        val entry = ClipboardEntry(content = "persistent draft entry", timestamp = 1_700_000_000_000L, rowId = 41)
+        val instr = InstrumentationRegistry.getInstrumentation()
+        lateinit var draft: tribixbite.cleverkeys.clipboard.ClipboardEditDraft
+        val first = host(listOf(entry), ClipboardTab.PINNED)
+        try {
+            instr.runOnMainSync { first.chv.edit_entry(0) }
+            settle()
+            instr.runOnMainSync {
+                first.chv.insertEditText("!")
+                editField(first.chv).setSelection(2, 5)
+            }
+            settle()
+            instr.runOnMainSync {
+                draft = first.chv.suspendEdit()!!
+                assertFalse("suspended: typing goes to the app", first.chv.isEditing())
+            }
+        } finally {
+            first.scenario.close()
+        }
+
+        val second = host(emptyList(), ClipboardTab.PINNED)
+        try {
+            instr.runOnMainSync {
+                second.chv.resumeEdit(draft)
+                second.chv.acceptLoadedHistory(listOf(entry), ClipboardTab.PINNED)
+            }
+            settle()
+            lateinit var et: EditText
+            var editing = false
+            instr.runOnMainSync {
+                editing = second.chv.isEditing()
+                et = editField(second.chv)
+            }
+            assertTrue("the recreated view is editing again", editing)
+            assertEquals("persistent draft entry!", et.text.toString())
+            assertEquals("selection start", 2, et.selectionStart)
+            assertEquals("selection end", 5, et.selectionEnd)
+            assertTrue("the field holds focus, so keys and the caret are live", et.isFocused)
+            // Typing replaces the restored selection, as in any editor.
+            instr.runOnMainSync { second.chv.insertEditText("Z") }
+            settle()
+            instr.runOnMainSync { assertEquals("peZstent draft entry!", et.text.toString()) }
+        } finally {
+            second.scenario.close()
+        }
+    }
+
     private companion object {
         /** A short pane, as on a phone with the keyboard below it (~7 editor lines). */
         const val PANE_HEIGHT_PX = 500

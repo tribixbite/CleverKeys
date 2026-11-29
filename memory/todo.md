@@ -668,6 +668,15 @@ do final fable audit", "on the pixel and saga as well", "opus sub agent to audit
 **Status 2026-11-29 (agent).** HEAD `856786f70`, 5 commits ahead of `origin/main` (not pushed);
 CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on the 11-29 commits
 (each ran its own fail-first classes; counts in their messages).
+- **Persistent clipboard edits** (maintainer 2026-11-29; `feat(clipboard)` commit): an inline edit
+  (History, Pinned, To-dos, paged too) is suspended, not cancelled, when the pane goes (close, another
+  pane, keyboard hide, app switch, rotation, theme rebuild) and resumes on the next opening on its tab,
+  row, text, caret/selection and page; only ✓ / ✕ / the row going end it. Typing goes to the app
+  while it sleeps. Non-private drafts also go to `noBackupFilesDir` (survive a killed keyboard process;
+  never in a backup); private ones stay in memory. Skill: clipboard-panel-architecture.md "Persistent
+  edits". `ClipboardEditDraftTest` (pure), `ClipboardEditDraftViewTest` + `ClipboardTabsAndPaneCloseTest`
+  (mock); instrumented `ClipboardLongEntryEditTest.aSuspendedEditResumesInARecreatedViewWithItsSelectionAndFocus`
+  not run. Not yet seen on a device.
 - **Phone pad on the 123+ grid** (`fe3c51583`, maintainer, Samsung Contacts phone field): `pin.xml` is
   `numeric.xml`'s seven-column grid, digits in the 123+ digit cells, `* # + ( ) , ;` in the side
   columns, every old key and subkey kept (`NumpadKeySizeTest`, `PinLayoutKeysTest`). Not yet seen

@@ -123,6 +123,28 @@ object ClipboardEditPages {
         /** The current page of the working copy (what the field is given). */
         fun pageText(): String = working.substring(startOf(pageIndex), endOf(pageIndex))
 
+        /** Offset of the current page in [working] (a page offset plus this is a full-text offset). */
+        val pageStart: Int get() = startOf(pageIndex)
+
+        /**
+         * Rebuild this session from a persisted draft (ClipboardEditDraftStore): [text] becomes
+         * the working copy, split afresh, and the page holding [caret] (an offset in [text]) is
+         * current. Returns the caret's offset within that page. A draft read back after the
+         * keyboard process was killed has only the full text and caret, not the old page
+         * boundaries, so a whole re-split is the only consistent choice; the in-process draft
+         * keeps the live session instead and never comes here.
+         */
+        fun restore(text: String, caret: Int): Int {
+            working = text
+            starts = pageStarts(text, 0, text.length, maxChars, maxLines)
+            val at = caret.coerceIn(0, text.length)
+            var idx = 0
+            while (idx + 1 < starts.size && starts[idx + 1] <= at) idx++
+            pageIndex = idx
+            othersBlank = computeOthersBlank()
+            return at - starts[idx]
+        }
+
         /** The full text Save writes: [working] with the current page replaced by [editedPage]. */
         fun fullText(editedPage: String): String {
             val s = startOf(pageIndex)

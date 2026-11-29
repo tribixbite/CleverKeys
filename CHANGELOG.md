@@ -126,6 +126,13 @@ editor that used to be listed here already ship in 2.0.)
   If the entry was changed or removed after you started editing, Save says so and writes
   nothing. On a Saga, typing in a 520,000-character entry costs about as much as typing in a
   short one (20–70 ms of keyboard CPU per key).
+- **A clipboard entry you are editing stays in edit mode until you tap ✓ or ✕.** Closing the
+  clipboard, opening emoji or GIFs, hiding the keyboard, switching apps or rotating no longer
+  throws the edit away: the next time the clipboard opens it is on the same entry, with your text,
+  caret and page (History, Pinned and To-dos). Meanwhile the keyboard types into the app as
+  usual. Edits of entries that are not private also survive the keyboard being restarted; they
+  are never part of a backup. If the entry was deleted meanwhile the edit is dropped; if it was
+  changed, Save says so and writes nothing.
 - **Search in the learned words and phrases browsers** (Settings → Input Behavior → Learning &
   Data). Browse words and Browse phrases used to show only the top 200 entries; they now list
   everything learned, load more rows as you scroll, and filter as you type (capitals, accents

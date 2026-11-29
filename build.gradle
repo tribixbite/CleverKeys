@@ -635,6 +635,9 @@ tasks.register('runPureTests', JavaExec) {
   description = 'Run pure JVM tests via JUnitCore (works on ARM64)'
 
   def pureTestClasses = [
+    // 2026-11-29: a clipboard edit in progress survives the pane closing (draft row identity, its
+    // noBackupFilesDir copy, private drafts memory-only, one disk read per process).
+    'tribixbite.cleverkeys.clipboard.ClipboardEditDraftTest',
     // 2026-11-26: a History edit into another row's text merges into it (decision, markers).
     'tribixbite.cleverkeys.clipboard.ClipboardEditMergePolicyTest',
     // 2026-11-26: a tap at the end of a line that wraps inside a word goes after its last character.
@@ -1501,6 +1504,9 @@ tasks.register('runMockTests', JavaExec) {
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
   def mockTestClasses = [
+    // 2026-11-29: an inline clipboard edit is suspended when the pane goes and resumed (row, text,
+    // caret, page, filters, list page) when it reopens; only Save / Cancel / the row going end it.
+    'tribixbite.cleverkeys.clipboard.ClipboardEditDraftViewTest',
     // 2026-11-26: the maintainer's rustdesk → tribixbite edit merges and the paste gives it.
     'tribixbite.cleverkeys.clipboard.ClipboardEditMergeTest',
     // 2026-11-26: an edit after the editor's own cut of the clip being edited still reaches the paste.
