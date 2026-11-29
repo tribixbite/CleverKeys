@@ -1003,11 +1003,41 @@ object LearningMigration {
     /** The migration step that introduced both halves. */
     private const val INTRODUCED_IN_VERSION = 4
 
+    /**
+     * Seed the master gate ON for this install?
+     *
+     * Only for an upgrade from before v4 with no stored master choice, and only when the user
+     * still had at least one of the two 1.x learning switches on ("Context-Aware Predictions",
+     * "Personalized Learning"; each counts at its stored value, else its 1.x default of on).
+     * A user who had turned BOTH off chose no learning (learning-toggle audit G1, 2026-11-29):
+     * seeding them on started the two master-only stores (selection history, swipe corrections)
+     * and showed "Learn From My Typing" on. They get nothing written, so the 2.0 default (off)
+     * applies.
+     *
+     * @param anyLegacyLearningSwitchOn see [legacyLearningSwitchOn]
+     */
     fun seedsMasterGateOn(
         isFreshInstall: Boolean,
         savedVersion: Int,
         hasExplicitChoice: Boolean,
-    ): Boolean = !isFreshInstall && savedVersion < INTRODUCED_IN_VERSION && !hasExplicitChoice
+        anyLegacyLearningSwitchOn: Boolean,
+    ): Boolean = !isFreshInstall && savedVersion < INTRODUCED_IN_VERSION && !hasExplicitChoice &&
+        anyLegacyLearningSwitchOn
+
+    /** The 1.x learning switches [seedsMasterGateOn] reads. */
+    val LEGACY_LEARNING_SWITCHES: List<Pair<String, Boolean>> = listOf(
+        "context_aware_predictions_enabled" to Defaults.CONTEXT_AWARE_PREDICTIONS_ENABLED,
+        "personalized_learning_enabled" to Defaults.PERSONALIZED_LEARNING_ENABLED,
+    )
+
+    /**
+     * Was at least one 1.x learning switch on in [prefs]? An absent key counts at its default
+     * (both were on in 1.x); a stored value is read through [Config.safeGetBoolean].
+     */
+    fun legacyLearningSwitchOn(prefs: android.content.SharedPreferences): Boolean =
+        LEGACY_LEARNING_SWITCHES.any { (key, default) ->
+            if (prefs.contains(key)) Config.safeGetBoolean(prefs, key, default) else default
+        }
 
     fun requestsSelectionHistoryReset(
         isFreshInstall: Boolean,
@@ -2526,7 +2556,8 @@ class Config private constructor(
             // v4 (2026-09-24): learning-consent step — rules in [LearningMigration].
             if (LearningMigration.seedsMasterGateOn(
                     isFreshInstall, saved_version,
-                    hasExplicitChoice = prefs.contains("on_device_learning_enabled")
+                    hasExplicitChoice = prefs.contains("on_device_learning_enabled"),
+                    anyLegacyLearningSwitchOn = LearningMigration.legacyLearningSwitchOn(prefs),
                 )
             ) {
                 e.putBoolean("on_device_learning_enabled", true)
