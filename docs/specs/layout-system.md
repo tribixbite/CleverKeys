@@ -226,6 +226,14 @@ to `false` when absent. The built-in `numeric.xml` and `pin.xml` opt in explicit
 a custom numeric layout can opt in using the same attribute. With the preference off,
 even opted-in layouts use the normal row unit.
 
+The phone pad (`pin.xml`, Input Behavior → PIN Entry Layout, opened by phone, number and date
+fields) uses the 123+ pane's (`numeric.xml`) grid key for key since 2026-11-29: seven columns,
+6.0 units wide, row heights 1/1/1/0.95, so both are equally tall and their keys equally large.
+Its digits sit in the 123+ digit cells, 1-2-3 on top as on a phone (`modify_pinentry` never
+applies Inverse Numpad); the phone extras (pause `,`, wait `;`, `(` `)` `*` `#` `+` `-`, paste,
+`/`, Backspace, ABC, Enter) fill the cells where 123+ has its symbols. Pinned by
+`NumpadKeySizeTest` (`phonePad_*`) and `PinLayoutKeysTest`.
+
 `Theme.Computed` divides the configured height by `keysHeight` only when both the
 preference and the XML flag are true; otherwise it divides by the normal 3.95 units.
 Row `height` and `shift` remain proportional, and the height of the rows is capped at

@@ -465,6 +465,7 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Changed
 
+- Phone-number fields use the same compact grid as the 123+ layout.
 - Words typed in remote-desktop fields (such as RustDesk) and terminals are no longer learned:
   not into your learned words, word pairs, suggestion choices or swipe corrections. Typing,
   suggestions and corrections there work as before.

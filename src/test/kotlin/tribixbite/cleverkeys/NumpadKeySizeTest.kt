@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
 import java.io.StringReader
 import org.kxml2.io.KXmlParser
@@ -24,8 +25,10 @@ import org.w3c.dom.Element
  *    20% (#58)"* deleted `width="6.0"` from `pin.xml`, which made the keyboard 5.0 units wide:
  *    four keys plus the `shift="1.0"` each row's first key still carried. That shift was a
  *    one-unit gap on the LEFT, so the keyboard's left fifth stayed empty (seen on the Pixel
- *    2026-11-09; fixed 2026-11-18 by removing it). The pad is now 4.0 units: keys 1.5× the
- *    pre-#58 width, which keeps the announced "20% larger" and fills the keyboard.
+ *    2026-11-09; fixed 2026-11-18 by removing it). The pad was then 4.0 units: keys 1.5× the
+ *    pre-#58 width. Since 2026-11-29 (maintainer: "Same grid as 123+, phone keys kept") the pad
+ *    is the 123+ pane's 6.0-unit grid with every cell a key: its digits are the 123+ digit keys,
+ *    which supersedes the #58 enlargement ([phonePad_digitsSitInThe123PlusDigitCells]).
  * 2. **Height.** `Theme.Computed` divides by `layout.keysHeight` instead of the usual 3.95
  *    when `config.scale_numpad_height && layout.numpad_height`, so a numeric keyboard fills the
  *    configured keyboard height instead of overflowing it. That branch is only reachable if
@@ -46,8 +49,12 @@ class NumpadKeySizeTest {
         /** The explicit width `pin.xml` carried before the #58 fix. */
         const val WIDTH_BEFORE_FIX = 6.0f
 
-        /** The auto-computed width now: four unit-width keys, no left gap. */
-        const val WIDTH_AFTER_FIX = 4.0f
+        /**
+         * The width now (maintainer 2026-11-29, "Same grid as 123+, phone keys kept"): the phone
+         * pad is the 123+ pane's seven-column grid, six units wide, so its digit keys are the
+         * 123+ digit keys and the phone extras sit in the 123+ side columns.
+         */
+        const val WIDTH_123_PLUS_GRID = 6.0f
     }
 
     /** `<keyboard width=…>`, or 0 when absent — mirrors `attribute_float(parser, "width", 0f)`. */
@@ -88,21 +95,78 @@ class NumpadKeySizeTest {
         // A non-zero `width` attribute wins over compute_max_width and would re-introduce the
         // dead right-hand column the #58 fix removed.
         assertThat(declaredWidth(PIN)).isEqualTo(0f)
-        assertThat(computedWidth(PIN)).isEqualTo(WIDTH_AFTER_FIX)
+        assertThat(computedWidth(PIN)).isEqualTo(WIDTH_123_PLUS_GRID)
     }
 
     /**
-     * Name kept for `docs/RELEASE_RECORD.md`'s v1.2.6/v1.2.8 anchors: the keys are now 50%
-     * larger than before #58 (the left gap went too, 2026-11-18), which still keeps that
-     * release's "20% larger" promise.
+     * Name kept for `docs/RELEASE_RECORD.md`'s v1.2.6/v1.2.8 anchors. The #58 promise ("20% larger
+     * PIN keys") is SUPERSEDED by the maintainer's 2026-11-29 decision that the phone pad uses the
+     * 123+ grid: its keys are the 123+ keys now, so no row is wider than the 123+ pane's (a wider
+     * row would shrink every key) and the pad has no dead column (the #58 bug). Before #58 the pad
+     * was four keys in a six-unit keyboard; now all six units are keys. The superseding row is in
+     * the record's 2.0.0 section ("the phone pad uses the 123+ grid").
      */
     @Test
     fun pinLayout_keysAreExactlyTwentyPercentLargerThanBeforeTheFix() {
-        // Key width scales as screenWidth / keyboardUnits, so the enlargement factor is the
-        // ratio of the old declared width to the new computed one: 6.0 / 4.0 = 1.5.
-        val enlargement = WIDTH_BEFORE_FIX / computedWidth(PIN)
-        assertThat(enlargement).isAtLeast(1.20f)
-        assertThat(enlargement).isWithin(1e-6f).of(1.5f)
+        // Key width scales as screenWidth / keyboardUnits: the same units as 123+ give its key size.
+        assertThat(computedWidth(PIN)).isEqualTo(computedWidth(NUMERIC))
+        assertThat(computedWidth(PIN)).isEqualTo(WIDTH_BEFORE_FIX)
+    }
+
+    /** Every cell of the 123+ grid the pad's digits use: (row, left edge, width, row height). */
+    private data class Cell(val row: Int, val x: Float, val width: Float, val height: Float)
+
+    /** Each key's grid cell, by its centre value's name as the layout file writes it. */
+    private fun cells(layout: KeyboardData): Map<KeyValue, Cell> {
+        val out = LinkedHashMap<KeyValue, Cell>()
+        layout.rows.forEachIndexed { r, row ->
+            var x = row.shift
+            for (key in row.keys) {
+                x += key.shift
+                key.getKeyValue(0)?.let { out[it] = Cell(r, x, key.width, row.height) }
+                x += key.width
+            }
+        }
+        return out
+    }
+
+    /**
+     * Maintainer 2026-11-29: "use the 123+ key size and columns; digits 1–9 and 0 sit in exactly
+     * the same places as on 123+, with the same widths and heights". The pad's digits run 1-2-3
+     * from the top like a phone's, which is how 123+ shows them with Inverse Numpad ("Low First",
+     * the maintainer's setting); `numeric.xml` itself writes 7-8-9 on top (the "High First"
+     * default), so the comparison maps its digits the way that setting does.
+     */
+    @Test
+    fun phonePad_digitsSitInThe123PlusDigitCells() {
+        val pad = cells(parseLayout(PIN.readText()))
+        val numeric = cells(parseLayout(NUMERIC.readText()))
+        val lowFirst = mapOf('7' to '1', '8' to '2', '9' to '3', '1' to '7', '2' to '8', '3' to '9')
+        for (d in '0'..'9') {
+            val shownAs = lowFirst[d] ?: d
+            assertWithMessage("phone pad digit $d").that(pad[KeyValue.makeCharKey(d)])
+                .isEqualTo(numeric[KeyValue.makeCharKey(shownAs)])
+        }
+    }
+
+    /** Same rows, same row heights, same height scaling: the pad is exactly as tall as 123+. */
+    @Test
+    fun phonePad_isAsTallAsThe123PlusPane() {
+        val pad = parseLayout(PIN.readText())
+        val numeric = parseLayout(NUMERIC.readText())
+        assertThat(pad.rows.map { it.height }).containsExactlyElementsIn(numeric.rows.map { it.height }).inOrder()
+        assertThat(pad.keysHeight).isEqualTo(numeric.keysHeight)
+        assertThat(pad.numpad_height).isEqualTo(numeric.numpad_height)
+    }
+
+    /** Every 123+ cell holds a key on the pad: the same columns, nothing left empty. */
+    @Test
+    fun phonePad_fillsEvery123PlusColumn() {
+        val pad = parseLayout(PIN.readText())
+        val numeric = parseLayout(NUMERIC.readText())
+        assertThat(pad.rows.map { row -> row.keys.map { it.width } })
+            .isEqualTo(numeric.rows.map { row -> row.keys.map { it.width } })
+        assertThat(pad.rows.flatMap { it.keys }.filter { it.getKeyValue(0) == null }).isEmpty()
     }
 
     /** No key or row is shifted: a shift is empty keyboard width beside the pad. */
@@ -116,7 +180,7 @@ class NumpadKeySizeTest {
     }
 
     @Test
-    fun pinLayout_everyRowIsTheSameFourUnitsWide() {
+    fun pinLayout_everyRowIsAsWideAsThe123PlusRows() {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(PIN)
         val rows = doc.getElementsByTagName("row")
         assertThat(rows.length).isEqualTo(4)
@@ -131,7 +195,7 @@ class NumpadKeySizeTest {
                 sum += (key.getAttribute("width").toFloatOrNull() ?: 1f) +
                     (key.getAttribute("shift").toFloatOrNull() ?: 0f)
             }
-            assertThat(sum).isEqualTo(WIDTH_AFTER_FIX)
+            assertThat(sum).isEqualTo(WIDTH_123_PLUS_GRID)
         }
     }
 

@@ -104,9 +104,11 @@ class PinLayoutActionKeyTest {
     @Test
     fun thePadNeverInvertsItsDigits() {
         setModifierConfig(configWith(actionLabel = "Next", swap = true, inverseNumpad = true))
+        // The first row's digits: the 123+ grid has symbol keys beside them (2026-11-29).
         val firstRow = LayoutModifier.modify_pinentry(pin, letters).rows.first().keys.map { it.keys[0] }
+            .filter { it != null && it.getKind() == KeyValue.Kind.Char && it.getChar().isDigit() }
 
-        assertThat(firstRow.take(3)).containsExactly(
+        assertThat(firstRow).containsExactly(
             KeyValue.makeCharKey('1'), KeyValue.makeCharKey('2'), KeyValue.makeCharKey('3'),
         ).inOrder()
     }
