@@ -245,6 +245,9 @@ class KeyboardReceiver(
         // Clear GIF search state so isGifPaneOpen() returns false
         gifSearchActive = false
         gifSearchInput = null
+        // With every flag above reset no inline field owns typing: drop a slate a swipe into one
+        // of them left on the suggestion bar (Saga r32 2026-11-29).
+        keyboard2.onInlineFieldsClosed()
     }
 
     /**

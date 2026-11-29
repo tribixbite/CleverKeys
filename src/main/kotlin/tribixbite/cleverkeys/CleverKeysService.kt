@@ -1926,6 +1926,14 @@ class CleverKeysService : InputMethodService(),
      * @param durationMs How long to show the message (default 1500ms)
      * @since v1.2.0
      */
+    /**
+     * KeyboardReceiver: the content pane's inline fields (clipboard search/editor/tags, emoji and
+     * GIF search) went away. Clears suggestions a swipe into one of them left on the bar.
+     */
+    fun onInlineFieldsClosed() {
+        if (::_suggestionHandler.isInitialized) _suggestionHandler.onInlineFieldsClosed()
+    }
+
     fun showSuggestionBarMessage(message: String, durationMs: Long = 1500L) {
         _suggestionBar?.showTemporaryMessage(message, durationMs)
     }

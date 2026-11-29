@@ -51,6 +51,8 @@ class InlineSwipeRoutingTest {
     private lateinit var editorInfo: EditorInfo
 
     private var barWords: List<String> = emptyList()
+    /** The bar's content generation (SuggestionBar.contentGeneration), bumped on every change. */
+    private var barGeneration = 0
 
     /** The clipboard entry editor as the swipe pipeline sees it (caret-aware). */
     private class FakeEditor(var text: String, var caret: Int = text.length, var session: Long = 7L) : InlineTextTarget {
@@ -100,9 +102,13 @@ class InlineSwipeRoutingTest {
         barWords = emptyList()
         bar = mockk(relaxed = true)
         every { bar.getMetaForSuggestion(any()) } returns null
+        barGeneration = 0
         every { bar.setSuggestionsWithScores(any(), any(), any(), any()) } answers {
             barWords = firstArg<List<String>>().toList()
+            barGeneration++
         }
+        every { bar.clearSuggestions() } answers { barWords = emptyList(); barGeneration++ }
+        every { bar.contentGeneration() } answers { barGeneration }
         every { bar.getTopSuggestion() } answers { barWords.firstOrNull() }
 
         inputCoordinator = mockk(relaxed = true)
@@ -235,6 +241,67 @@ class InlineSwipeRoutingTest {
 
         assertEquals("abc", editor.text)
         assertAppUntouched()
+    }
+
+    // ── the slate an inline swipe left on the bar (Saga r32, 2026-11-29) ─────────────
+    //
+    // Swipe `charlie` into the clipboard search, close the pane: the main bar kept
+    // `charlie | charlotte | charles`, and a tap typed it into the app behind the keyboard.
+
+    @Test
+    fun closingThePaneClearsTheSlateTheInlineSwipeLeftOnTheBar() {
+        inlineTarget = FakeEditor("")
+        val handler = handler()
+        handler.swipe("charlie", "charlotte", "charles")
+        assertEquals(listOf("charlie", "charlotte", "charles"), barWords)
+
+        inlineTarget = null // the pane closed: no inline field owns typing
+        handler.onInlineFieldsClosed()
+
+        verify(exactly = 1) { bar.clearSuggestions() }
+        assertTrue(barWords.isEmpty())
+        assertAppUntouched()
+    }
+
+    @Test
+    fun aStaleInlineSlateTappedAfterTheFieldWentAwayNeverTypesIntoTheApp() {
+        inlineTarget = FakeEditor("")
+        val handler = handler()
+        handler.swipe("charlie", "charlotte", "charles")
+
+        inlineTarget = null // closed by a path that did not report it
+        assertNull(handler.tap("charlotte"))
+
+        assertAppUntouched()
+        verify(exactly = 1) { bar.clearSuggestions() }
+    }
+
+    @Test
+    fun closingThePaneLeavesABarTheAppHasRefilledSince() {
+        inlineTarget = FakeEditor("")
+        val handler = handler()
+        handler.swipe("charlie")
+        inlineTarget = null
+        bar.setSuggestionsWithScores(listOf("hello"), null, emptyList(), null) // the app's own content
+
+        handler.onInlineFieldsClosed()
+
+        verify(exactly = 0) { bar.clearSuggestions() }
+        assertEquals(listOf("hello"), barWords)
+    }
+
+    @Test
+    fun theSlateStaysWhileTheInlineFieldIsStillOpen() {
+        val editor = FakeEditor("")
+        inlineTarget = editor
+        val handler = handler()
+        handler.swipe("noon", "moon")
+
+        handler.onInlineFieldsClosed() // e.g. a nested field closed; the editor still owns typing
+
+        verify(exactly = 0) { bar.clearSuggestions() }
+        assertEquals("moon", handler.tap("moon"))
+        assertEquals("moon", editor.text)
     }
 
     // ── backspace undo ──────────────────────────────────────────────────────────

@@ -749,6 +749,11 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   layout against the primary's alphabet; it now judges each in its bound language (else the
   primary), as the swipe path routes it, from the stored bindings. `SwipeEngineFallbackBoundLayoutTest`
   (mock, shipped boards). No new strings. Not yet seen on a device.
+- **Stale bar after the clipboard pane closed** (Saga r32; `fix(clipboard)` commit): a word swiped
+  into the clipboard search stayed on the main bar and a tap typed it into the app. Every pane close
+  clears the slate an inline swipe left (bar generation check), and a tap on such a slate with its
+  field gone is refused. `InlineSwipeRoutingTest` (+4), `KeyboardReceiverPaneHostTest` (+1). Not yet
+  seen on a device.
 - **Found, needs the maintainer: the F-Droid 2.0.0 build will fail its scanner** if the bot copies the
   1.5.0 `scanignore`: `scripts/langpack-sv.zip` and `src/main/assets/prefix_boosts/*.bin` no longer
   exist, and fdroidserver counts a missing/unused scanignore path as an error. Needs an fdroiddata

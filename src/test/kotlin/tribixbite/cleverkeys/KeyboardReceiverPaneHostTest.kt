@@ -219,6 +219,26 @@ class KeyboardReceiverPaneHostTest {
         }
     }
 
+    /**
+     * Saga r32 (2026-11-29): a word swiped into the clipboard search stayed on the main bar after
+     * the pane closed, and a tap typed it into the app. Every pane close (the close/back event,
+     * the hide's reset, a pane-to-pane switch) tells the service its inline fields went away.
+     */
+    @Test
+    fun everyPaneCloseTellsTheServiceItsInlineFieldsWentAway() {
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+        io.mockk.clearMocks(keyboard2, answers = false, recordedCalls = true, childMocks = false)
+
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
+        verify(atLeast = 1) { keyboard2.onInlineFieldsClosed() }
+
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+        io.mockk.clearMocks(keyboard2, answers = false, recordedCalls = true, childMocks = false)
+        receiver.resetContentPaneState()
+        verify(atLeast = 1) { keyboard2.onInlineFieldsClosed() }
+    }
+
     // ── 1b. Side insets (display cutout): pane controls must stay touchable ───────
     //
     // Saga 2026-10-26, landscape: the clipboard editor's cancel and delete buttons sat under

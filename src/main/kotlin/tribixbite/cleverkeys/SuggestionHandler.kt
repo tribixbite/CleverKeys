@@ -564,6 +564,39 @@ class SuggestionHandler(
         inlineTargetProvider = provider
     }
 
+    /**
+     * The bar content generation ([SuggestionBar.contentGeneration]) right after an inline swipe
+     * put its slate on the bar, or null when the bar shows no inline slate. While the bar is still
+     * at that generation the words on it belong to the inline field, not to the app.
+     */
+    private var inlineSlateGeneration: Int? = null
+
+    /**
+     * An inline field went away (the content pane closed, KeyboardReceiver's pane routing reset):
+     * clears the bar if it still shows the slate a swipe into that field left (Saga r32
+     * 2026-11-29: swipe `charlie` into the clipboard search, close the pane, and the main bar kept
+     * `charlie | charlotte | charles`; a tap typed it into the app). Nothing changes while an
+     * inline field still owns typing, or when the bar has shown other content since.
+     */
+    fun onInlineFieldsClosed() {
+        if (inlineTargetProvider?.invoke() != null) return
+        dropInlineSlate()
+    }
+
+    /**
+     * Forget the inline slate and clear the bar if it still shows it. @return true when the bar
+     * was showing the slate.
+     */
+    private fun dropInlineSlate(): Boolean {
+        val generation = inlineSlateGeneration ?: return false
+        inlineSlateGeneration = null
+        inlineSwipe.clear()
+        val bar = suggestionBar ?: return false
+        if (bar.contentGeneration() != generation) return false
+        bar.clearSuggestions()
+        return true
+    }
+
     /** True while one of the IME's inline fields owns typing (see [inlineTargetProvider]). */
     fun hasActiveInlineField(): Boolean = inlineTargetProvider?.invoke() != null
 
@@ -1437,7 +1470,11 @@ class SuggestionHandler(
         val bar = suggestionBar
         bar?.setShowDebugScores(config.swipe_show_debug_scores)
         bar?.setShowOriginMarkers(config.suggestion_provenance_markers)
+        val generationBefore = bar?.contentGeneration()
         bar?.setSuggestionsWithScores(words, scores?.takeIf { it.size == words.size }, metas)
+        // These words belong to the field: dropped when it goes away (onInlineFieldsClosed). A bar
+        // that refused the update (password mode, a temporary message) still shows other content.
+        inlineSlateGeneration = bar?.contentGeneration()?.takeIf { it != generationBefore }
         // The engine's top word, not the bar's: the bar refuses updates in some states (an app
         // password field, a temporary message) and would answer with stale content.
         val top = words.first().takeIf { it.isNotEmpty() } ?: return
@@ -1626,6 +1663,9 @@ class SuggestionHandler(
         // the app behind the panel (the swipe auto-insert reaches the field before this method).
         if (isManualSelection) {
             inlineTargetProvider?.invoke()?.let { target -> return commitInlineSuggestionTap(target, word) }
+            // The field the bar's words were swiped into is gone (a close path that did not report
+            // it): those words were never the app's, so the tap is refused and the bar cleared.
+            if (dropInlineSlate()) return null
         }
 
         // Next-word tap (audit §4.4): a whole-bar next-word display OR (call-site

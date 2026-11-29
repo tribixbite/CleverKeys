@@ -618,6 +618,16 @@ backspace → key_up: inline field active && LearningHooks.undoInlineSwipe() →
   fields (tag, clipboard/emoji/GIF search) always append at their end, like their tap typing.
   The field is resolved when the decode RESULT arrives: a swipe whose result lands after the
   editor closed goes to the app.
+- **The slate an inline swipe leaves on the bar** (Saga r32, 2026-11-29): swipe `charlie` into
+  the clipboard search, close the pane, and the main bar kept `charlie | charlotte | charles`; a
+  tap typed it into the app. `SuggestionHandler` records the bar's `contentGeneration()` after
+  the inline slate; `KeyboardReceiver.closeCurrentPaneRoutingState` (every pane close, the hide's
+  reset and pane-to-pane switches) calls `CleverKeysService.onInlineFieldsClosed` →
+  `SuggestionHandler.onInlineFieldsClosed`, which clears the bar while it is still at that
+  generation and no inline field owns typing. A bar tap that finds the slate with its field gone
+  (a close path that did not report it) is refused and clears the bar. Content the bar showed
+  since (the app's own) is left alone. Pinned by `InlineSwipeRoutingTest` (4) and
+  `KeyboardReceiverPaneHostTest.everyPaneCloseTellsTheServiceItsInlineFieldsWentAway`.
 
 ## Word characters: the Persian half-space (2026-10-23)
 
