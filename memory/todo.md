@@ -719,6 +719,17 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   leaves every layout with `gif_enabled` off (as the voice keys do), and a SWITCH_GIF from a custom
   short swipe or the palette says "GIF panel is off. Turn it on in Settings → GIF Panel." New string
   `gif_key_panel_off`, agent translations in 21 locales, unreviewed (M2). Not yet seen on a device.
+- **Continuous swipe: the spacebar transits are not part of the words** (Saga r32 at `a9e4a6c14`,
+  `build/nov29-r32-saga83-features/`; `fix(continuous)` commit): `go to the park` → `Gon bron vtec
+  bark`; the finger's path from the last letter down to the spacebar and back up to the next first
+  letter was decoded with the words (`ContinuousSwipe.sample` kept every non-space sample). Each
+  segment now ends at its last corner before the spacebar and starts at its first corner after it
+  (`SpacebarTransit`, RDP at 0.3 key widths), only when that transit was sampled; a one-key word
+  keeps half a key around its corner. Continuous-mode code only (the segmenter + one view argument).
+  `ContinuousSwipeTransitReplayTest` (both engines, 4 phrases × 3 dwell points: CTC and geometric
+  decode every word as their no-transit control), `ContinuousSwipePureTest` (+4). Limit: a word
+  whose first/last stroke is collinear with the transit (`bye` straight up from the spacebar)
+  loses that letter. Not yet re-run on a device.
 - **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
   terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
   41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,

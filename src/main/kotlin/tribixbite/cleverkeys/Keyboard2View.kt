@@ -1000,7 +1000,9 @@ class Keyboard2View @JvmOverloads constructor(
                 } else {
                     recognizer.confirmContinuousSwipe(); queue.enqueue(segment)
                 }
-            }, overflow = ::abort
+            }, overflow = ::abort,
+            // Scales the spacebar-transit trim (SpacebarTransit): samples are view px, as is this.
+            keyWidthPx = _keyWidth,
         )
         continuousSegmenter?.sample(x, y, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis(), key.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, false)
     }

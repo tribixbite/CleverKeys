@@ -73,7 +73,7 @@ class Keyboard2ViewContinuousLifecycleTest {
 
     /** A segmenter mid-gesture: letters seen, optionally one deliberate space boundary. */
     private fun segmenter(boundary: Boolean): ContinuousSwipe<KeyboardData.Key> {
-        val swipe = ContinuousSwipe<KeyboardData.Key>({}, {})
+        val swipe = ContinuousSwipe<KeyboardData.Key>({}) {}
         swipe.sample(1f, 1f, 1001, 1, key, false)
         if (boundary) {
             swipe.sample(5f, 5f, 1002, 2, null, true)

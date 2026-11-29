@@ -1359,6 +1359,9 @@ tasks.register('runPureTests', JavaExec) {
     // the golden geometry through the shipped encoder + beam, with forced-decode diagnostics.
     // Self-contained (no local corpus); skips only when the ORT natives are absent.
     'tribixbite.cleverkeys.swipe.CtcDecodeReplayTest',
+    // Continuous multiword swipe end to end (Saga 2026-11-29): a phrase gesture with its
+    // spacebar transits through the real segmenter, then the CTC encoder and geometric engine.
+    'tribixbite.cleverkeys.swipe.ContinuousSwipeTransitReplayTest',
     // Wave U2 custom-word calibration replay: measures + pins the merge-time mapping of
     // stored custom frequencies onto the base lexicon's byte scale (the "custom words are
     // harder to swipe than they should be" fix). Skips only when the ORT natives are absent.

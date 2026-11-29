@@ -30,3 +30,13 @@ Search case-insensitively and in every spelling before saying a corpus lacks a w
   greedy CTC string; scoring on it made the base, shipped and candidate arms of the English
   contraction gate look identical. The harness reads `en_enhanced.json` relative to its own copy, so
   an arm is a copied tree with an edited lexicon.
+
+## Continuous-swipe phrases end to end (2026-11-29)
+
+`ContinuousSwipeTransitReplayTest` draws a whole phrase gesture (word → transit → 280 ms dwell
+→ transit → next word) on `latn_qwerty_us` + bottom row (1000×500 px), feeds the REAL
+`ContinuousSwipe` segmenter as `Keyboard2View` does, then decodes each segment with
+`CtcReplayEngine` (letter-box normalized) and the geometric engine (raw px). Hold each engine to
+its own no-transit control: straight-line synthetic `hello` decodes `help` on both even without
+transit. A trace that jumps to the spacebar has no transit to trim; draw transits at the word's
+own speed or the trim is not exercised.
