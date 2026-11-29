@@ -56,6 +56,12 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      */
     private var _lastSeenClip: ClipboardCatchUp.ClipFingerprint? = null
 
+    /**
+     * The last set event a capture went past the observed-check with, for
+     * [ClipboardCatchUp.isRepeatedSet]. In memory only: the window is half a second. Main thread.
+     */
+    private var _lastCapturedSet: ClipboardCatchUp.CapturedSet? = null
+
     /** Whether [_lastSeenClip] has been read from [LAST_SEEN_PREFS] in this process. */
     private var _lastSeenLoaded = false
 
@@ -1126,27 +1132,40 @@ class ClipboardHistoryService private constructor(ctx: Context) {
                 }
             }
 
-            if (catchUp) {
-                // Cheap pre-check (API 26+): the set timestamp is the whole identity and lives
-                // in the DESCRIPTION, so an already-observed clip is rejected without fetching
-                // its content over Binder (which can be up to the ~1 MB transaction limit).
-                val setAt = clipSetTime(runCatching { _cm.primaryClipDescription }.getOrNull())
-                if (setAt > 0 && !ClipboardCatchUp.shouldRecord(
-                        historyEnabled = true,
-                        current = ClipboardCatchUp.fingerprint(setAt, emptyList()),
-                        lastSeen = lastSeenClip,
-                    )
-                ) {
-                    return
-                }
+            // Cheap pre-check (API 26+): the set timestamp is the whole identity and lives in the
+            // DESCRIPTION, so an already-observed set event is rejected without fetching its
+            // content over Binder (which can be up to the ~1 MB transaction limit). It applies
+            // to the LISTENER too (Pixel r31, 2026-11-29): a copy made as the keyboard came up
+            // was recorded by the keyboard-shown catch-up and then again by the listener's
+            // callback for the same set event, so an over-limit clip was refused twice.
+            val describedSetAt = clipSetTime(runCatching { _cm.primaryClipDescription }.getOrNull())
+            if (describedSetAt > 0 && !ClipboardCatchUp.shouldRecord(
+                    historyEnabled = true,
+                    current = ClipboardCatchUp.fingerprint(describedSetAt, emptyList()),
+                    lastSeen = lastSeenClip,
+                )
+            ) {
+                return
             }
 
             val clip = _cm.primaryClip ?: return
-            val seen = ClipboardCatchUp.fingerprint(clipSetTime(clip.description), clipItemKeys(clip))
-            if (catchUp && !ClipboardCatchUp.shouldRecord(historyEnabled = true, current = seen, lastSeen = lastSeenClip)) {
+            val itemKeys = clipItemKeys(clip)
+            val seen = ClipboardCatchUp.fingerprint(clipSetTime(clip.description), itemKeys)
+            // An observed set event is skipped by both paths when it has a set time; without one
+            // (API 24-25) only the catch-up skips it, since every listener callback there is a
+            // new set event even when the text is the same.
+            if (!ClipboardCatchUp.shouldRecord(historyEnabled = true, current = seen, lastSeen = lastSeenClip) &&
+                (catchUp || seen.setAtMillis > 0)
+            ) {
                 return
             }
             lastSeenClip = seen
+            // The same content set again within REPEAT_WINDOW_MS is one copy (Pixel r31: Chrome's
+            // Ctrl+C arrived as two set events 36 ms apart). Marked observed above either way.
+            val previous = _lastCapturedSet
+            val current = ClipboardCatchUp.CapturedSet(seen.setAtMillis, itemKeys.hashCode())
+            _lastCapturedSet = current
+            if (ClipboardCatchUp.isRepeatedSet(previous, current)) return
 
             // #86: Android 13+ (API 33): Respect IS_SENSITIVE flag set by password managers
             // This is a more robust detection than package blocklisting

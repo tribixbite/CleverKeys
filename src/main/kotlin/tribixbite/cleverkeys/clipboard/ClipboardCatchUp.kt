@@ -43,6 +43,27 @@ object ClipboardCatchUp {
     data class ClipFingerprint(val setAtMillis: Long, val contentHash: Int)
 
     /**
+     * Two set events of the SAME content this close together (by their set times) are one copy
+     * (Pixel r31, 2026-11-29: a Ctrl+C in Chrome reached the listener as two set events 36 ms
+     * apart, so the copy was captured twice and an over-limit one was refused twice). A person
+     * cannot copy the same text twice in half a second; an app writing it twice can.
+     */
+    const val REPEAT_WINDOW_MS = 500L
+
+    /** One captured set event: its set time (0 without one) and the hash of its item keys. */
+    data class CapturedSet(val setAtMillis: Long, val contentHash: Int)
+
+    /**
+     * Whether [current] repeats [previous]: the same content set again less than
+     * [REPEAT_WINDOW_MS] later, by set time. Without set times (API 24-25) nothing is a repeat.
+     */
+    fun isRepeatedSet(previous: CapturedSet?, current: CapturedSet): Boolean {
+        if (previous == null || previous.setAtMillis <= 0 || current.setAtMillis <= 0) return false
+        val gap = current.setAtMillis - previous.setAtMillis
+        return current.contentHash == previous.contentHash && gap in 0 until REPEAT_WINDOW_MS
+    }
+
+    /**
      * Fingerprint from the clip's set time, or — when there is none — each item's text (URI
      * string when the item has no text; null for neither). [items] is ignored when
      * [setAtMillis] is positive.

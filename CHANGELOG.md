@@ -624,6 +624,8 @@ editor that used to be listed here already ship in 2.0.)
 - The English dictionary no longer offers dropped-letter forms such as 'youl' and 'wel'.
 - A copy too large for clipboard history is now reported in the suggestion bar while the keyboard
   is showing. The message was a Toast only, which Android hides when CleverKeys' notifications are off.
+- A copy is captured once. A copy made as the keyboard opened, or a Ctrl+C in Chrome, was handled
+  twice, so an over-limit copy was refused twice and a normal one was stored and then moved to top.
 - A backup tool or script that called CleverKeys' backup screen could make it save the export over
   the app's own settings or clipboard files, which wiped them. Exports and restores that name a
   location inside the app's own storage are now refused. /sdcard/Download and the app's folder
