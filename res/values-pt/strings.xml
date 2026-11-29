@@ -578,7 +578,7 @@
     <string name="input_context_aware_title">Previsões contextuais</string>
     <string name="input_context_aware_desc">Aprender com padrões de digitação (modelo N-gram)</string>
     <string name="input_personalized_learning_title">Aprendizado personalizado</string>
-    <string name="input_personalized_learning_desc">Impulsionar previsões para palavras digitadas com frequência</string>
+    <string name="input_personalized_learning_desc">Aprender que palavras digita com frequência</string>
     <string name="input_learning_aggression_title">Agressividade do aprendizado</string>
     <string name="input_learning_aggression_desc">Quanto os hábitos influenciam as previsões</string>
     <string name="input_context_boost_title">Multiplicador de impulso de contexto</string>
@@ -680,7 +680,7 @@
     <string name="advanced_provenance_markers_title">Marcadores de origem das sugestões</string>
     <string name="advanced_provenance_markers_desc">Mostrar em cada sugestão um ponto colorido indicando qual motor a produziu (toque longo numa sugestão para ver todos os detalhes)</string>
     <string name="input_next_word_title">Previsão da próxima palavra</string>
-    <string name="input_next_word_desc">Sugerir a próxima palavra antes de digitar uma letra. Usa frases comuns; acrescenta as frases aprendidas quando o aprendizado no dispositivo está ativado</string>
+    <string name="input_next_word_desc">Sugerir a próxima palavra antes de digitar uma letra. Usa frases comuns e também as suas frases aprendidas, salvo se desligado em Privacidade e dados</string>
     <string name="input_context_source_title">Fonte de contexto</string>
     <string name="input_context_source_desc">Qual modelo de frases reforça as previsões: o integrado, os padrões aprendidos ou ambos</string>
     <string name="input_personalization_weight_title">Intensidade da personalização</string>
@@ -689,6 +689,15 @@
     <string name="input_personalization_max_words_desc">Limite do vocabulário aprendido; as palavras menos valiosas são removidas primeiro (padrão 5000)</string>
     <string name="privacy_on_device_learning_title">Aprender com a minha digitação</string>
     <string name="privacy_on_device_learning_desc">Criar no dispositivo modelos privados de frases e de uso de palavras a partir do que você digita. Desative para interromper todo o registo automático do comportamento de digitação — nada de novo é armazenado enquanto estiver desativado. Os dados que você cria explicitamente são separados: as estatísticas de desempenho das previsões e os dados aprendidos restaurados de uma cópia de segurança.</string>
+    <string name="privacy_use_learned_header">Usar dados aprendidos</string>
+    <string name="privacy_use_learned_desc">Aprender com a minha digitação decide o que é registrado. Estes interruptores decidem onde os dados já aprendidos são usados, mesmo com a aprendizagem desligada. Os campos de senha nunca os usam e nada é aprendido em campos privados (anônimos).</string>
+    <string name="privacy_next_word_use_learned_title">Sugestões aprendidas da próxima palavra</string>
+    <string name="privacy_next_word_use_learned_desc">Sugerir as suas frases aprendidas antes de digitar uma letra. Desligado: apenas as frases comuns incorporadas.</string>
+    <string name="privacy_completions_use_learned_title">Conclusão de palavras aprendida</string>
+    <string name="privacy_completions_use_learned_desc">Ordenar conclusões e correções pelas suas frases aprendidas, palavras digitadas com frequência e sugestões escolhidas. Desligado: apenas a ordem do dicionário.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Próxima palavra aprendida em campos privados</string>
+    <string name="privacy_completions_use_learned_incognito_title">Conclusão aprendida em campos privados</string>
+    <string name="privacy_use_learned_incognito_desc">Também em campos privados (anônimos), como a aba privada de um navegador. Desligado: as palavras aprendidas não aparecem em uma tela que outros possam ver.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Adicionada, mas demasiado longa para deslizar</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passo. A digitação por deslize não a oferecerá.</item><item quantity="many">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item><item quantity="other">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item></plurals>

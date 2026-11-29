@@ -591,7 +591,7 @@
     <string name="input_context_aware_title">Przewidywania kontekstowe</string>
     <string name="input_context_aware_desc">Ucz się wzorców pisania (model N-gramowy)</string>
     <string name="input_personalized_learning_title">Spersonalizowane uczenie</string>
-    <string name="input_personalized_learning_desc">Wzmacniaj podpowiedzi dla często pisanych słów</string>
+    <string name="input_personalized_learning_desc">Ucz się, które słowa często piszesz</string>
     <string name="input_learning_aggression_title">Agresywność uczenia</string>
     <string name="input_learning_aggression_desc">Jak silnie nawyki wpływają na podpowiedzi</string>
     <string name="input_context_boost_title">Mnożnik wzmocnienia kontekstu</string>
@@ -692,7 +692,7 @@
     <string name="advanced_provenance_markers_title">Znaczniki pochodzenia podpowiedzi</string>
     <string name="advanced_provenance_markers_desc">Pokazuje przy każdej podpowiedzi kolorową kropkę wskazującą silnik, który ją utworzył (przytrzymaj podpowiedź, aby zobaczyć pełne szczegóły)</string>
     <string name="input_next_word_title">Przewidywanie następnego słowa</string>
-    <string name="input_next_word_desc">Podpowiada następne słowo, zanim wpiszesz literę. Korzysta z popularnych zwrotów; przy włączonym uczeniu na urządzeniu także z wyuczonych</string>
+    <string name="input_next_word_desc">Podpowiadaj następne słowo, zanim wpiszesz literę. Używa popularnych fraz, a także wyuczonych fraz, chyba że wyłączysz to w Prywatność &amp; dane</string>
     <string name="input_context_source_title">Źródło kontekstu</string>
     <string name="input_context_source_desc">Który model zwrotów wzmacnia przewidywania: wbudowany, wyuczone wzorce lub oba</string>
     <string name="input_personalization_weight_title">Siła personalizacji</string>
@@ -701,6 +701,15 @@
     <string name="input_personalization_max_words_desc">Limit wyuczonego słownika; najmniej wartościowe słowa są usuwane jako pierwsze (domyślnie 5000)</string>
     <string name="privacy_on_device_learning_title">Ucz się z mojego pisania</string>
     <string name="privacy_on_device_learning_desc">Buduje bezpośrednio na urządzeniu prywatne modele zwrotów i użycia słów na podstawie wpisywanego tekstu. Wyłączenie zatrzymuje całe automatyczne rejestrowanie zachowań podczas pisania — gdy opcja jest wyłączona, nic nowego nie jest zapisywane. Dane tworzone celowo są osobne: statystyki skuteczności przewidywań oraz dane wyuczone przywrócone z kopii zapasowej.</string>
+    <string name="privacy_use_learned_header">Używaj wyuczonych danych</string>
+    <string name="privacy_use_learned_desc">Ucz się z mojego pisania decyduje, co jest zapisywane. Te przełączniki decydują, gdzie używane są już wyuczone dane, także gdy nauka jest wyłączona. Pola haseł nigdy ich nie używają, a w polach prywatnych (incognito) nic nie jest nauczane.</string>
+    <string name="privacy_next_word_use_learned_title">Wyuczone podpowiedzi następnego słowa</string>
+    <string name="privacy_next_word_use_learned_desc">Podpowiadaj wyuczone frazy, zanim wpiszesz literę. Wyłączone: tylko wbudowane popularne frazy.</string>
+    <string name="privacy_completions_use_learned_title">Wyuczone uzupełnianie słów</string>
+    <string name="privacy_completions_use_learned_desc">Układaj uzupełnienia i poprawki według wyuczonych fraz, często pisanych słów i wybranych podpowiedzi. Wyłączone: tylko kolejność słownika.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Wyuczone następne słowo w polach prywatnych</string>
+    <string name="privacy_completions_use_learned_incognito_title">Wyuczone uzupełnianie w polach prywatnych</string>
+    <string name="privacy_use_learned_incognito_desc">Także w polach prywatnych (incognito), np. w prywatnej karcie przeglądarki. Wyłączone: wyuczone słowa nie pojawiają się na ekranie, który mogą widzieć inni.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Dodano, ale słowo jest za długie do gestu</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d krok. Pisanie gestem go nie zaproponuje.</item><item quantity="few">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroki. Pisanie gestem go nie zaproponuje.</item><item quantity="many">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroków. Pisanie gestem go nie zaproponuje.</item><item quantity="other">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroków. Pisanie gestem go nie zaproponuje.</item></plurals>

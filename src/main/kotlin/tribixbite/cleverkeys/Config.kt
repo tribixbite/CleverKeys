@@ -549,6 +549,18 @@ object Defaults {
     // what the keyboard does. Learning remains on-device only and clearable.
     const val ON_DEVICE_LEARNING_ENABLED = false
 
+    // Use of ALREADY-learned data (learning-toggle audit G3, maintainer decision 2026-11-29).
+    // "Learn From My Typing" and the per-model learn switches decide what is WRITTEN; these four
+    // decide what is READ, independently of them, so a user who learned, then turned learning
+    // off, keeps the benefit. Next-word = the learned next-word tier; completions = prefix
+    // completions, autocorrect and swipe rescoring. In a private (incognito) field the
+    // *_INCOGNITO switch must be on as well (default OFF: nothing personal on a possibly shared
+    // screen). Password fields never read learned data. See [LearningGate.canReadLearned].
+    const val NEXT_WORD_USE_LEARNED = true
+    const val COMPLETIONS_USE_LEARNED = true
+    const val NEXT_WORD_USE_LEARNED_INCOGNITO = false
+    const val COMPLETIONS_USE_LEARNED_INCOGNITO = false
+
     // Accessibility
     const val STICKY_KEYS_ENABLED = false
     const val STICKY_KEYS_TIMEOUT = 5000
@@ -1307,6 +1319,11 @@ class Config private constructor(
     @JvmField var context_aware_predictions_enabled = Defaults.CONTEXT_AWARE_PREDICTIONS_ENABLED // Phase 7.1: Dynamic N-gram learning
     @JvmField var personalized_learning_enabled = Defaults.PERSONALIZED_LEARNING_ENABLED // Phase 7.2: Personalized word frequency learning
     @JvmField var on_device_learning_enabled = Defaults.ON_DEVICE_LEARNING_ENABLED // MASTER privacy gate over ALL typing-behavior learning (Task A 2026-08-06; opt-in on fresh installs since v2.0, upgrades seeded ON by the v4 migration)
+    // G3 read switches (2026-11-29): which learned data is USED, independent of the learn switches.
+    @JvmField var next_word_use_learned = Defaults.NEXT_WORD_USE_LEARNED
+    @JvmField var completions_use_learned = Defaults.COMPLETIONS_USE_LEARNED
+    @JvmField var next_word_use_learned_incognito = Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO
+    @JvmField var completions_use_learned_incognito = Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO
     @JvmField var next_word_prediction_enabled = Defaults.NEXT_WORD_PREDICTION_ENABLED // Gboard-style next-word: shipped LM, plus learned context when learning is on
     @JvmField var context_source = Defaults.CONTEXT_SOURCE // which context LM feeds scoring: both | learned_only | static_only
     @JvmField var personalization_weight = Defaults.PERSONALIZATION_WEIGHT // continuous personalization strength (0=off … 2=double)
@@ -1693,6 +1710,10 @@ class Config private constructor(
         personalized_learning_enabled = safeGetBoolean(_prefs, "personalized_learning_enabled", Defaults.PERSONALIZED_LEARNING_ENABLED)
         on_device_learning_enabled = safeGetBoolean(_prefs, "on_device_learning_enabled", Defaults.ON_DEVICE_LEARNING_ENABLED)
         next_word_prediction_enabled = safeGetBoolean(_prefs, "next_word_prediction_enabled", Defaults.NEXT_WORD_PREDICTION_ENABLED)
+        next_word_use_learned = safeGetBoolean(_prefs, "next_word_use_learned", Defaults.NEXT_WORD_USE_LEARNED)
+        completions_use_learned = safeGetBoolean(_prefs, "completions_use_learned", Defaults.COMPLETIONS_USE_LEARNED)
+        next_word_use_learned_incognito = safeGetBoolean(_prefs, "next_word_use_learned_incognito", Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO)
+        completions_use_learned_incognito = safeGetBoolean(_prefs, "completions_use_learned_incognito", Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
         context_source = safeGetString(_prefs, "context_source", Defaults.CONTEXT_SOURCE)
         personalization_weight = safeGetFloat(_prefs, "personalization_weight", Defaults.PERSONALIZATION_WEIGHT)
         personalization_max_words = safeGetInt(_prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS)

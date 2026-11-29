@@ -1191,13 +1191,15 @@ class CoreImeHygieneDriftTest {
         val accessor = predictor.substringAfter("fun getSwipeContextEvidence(")
             .substringBefore("\n    fun ")
         assertWithMessage(
-            "getSwipeContextEvidence must apply LearningGate.canUseLearnedContext itself — it is " +
+            "getSwipeContextEvidence must apply the completions read gate itself — it is " +
                 "the documented owner of the M2 fail-closed check, and the only gate a future " +
                 "caller bypassing the seam would still hit"
-        ).that(accessor).contains("canUseLearnedContext")
+        ).that(accessor).contains("canReadLearnedForCompletions()")
+        val gate = predictor.substringAfter("private fun canReadLearnedForCompletions(")
+            .substringBefore("\n    }")
         assertWithMessage(
-            "the master gate must fail CLOSED on a null config (M2): `?: false`, never `?: true`"
-        ).that(accessor).contains("?: false")
+            "the read gate must fail CLOSED on a null config (M2)"
+        ).that(gate).contains("val cfg = config ?: return false")
     }
 
     /**

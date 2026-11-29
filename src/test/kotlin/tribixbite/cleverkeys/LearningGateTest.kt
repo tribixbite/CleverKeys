@@ -35,12 +35,21 @@ class LearningGateTest {
         assertFalse(LearningGate.canLearnAdaptation(false))
     }
 
+    /**
+     * Learning-toggle audit G3 (maintainer decisions 2026-11-29): reads of learned data have
+     * their own switch and a private-field switch on top of it; the master is not involved; a
+     * password field never reads.
+     */
     @Test
-    fun `adaptation READS are gated too - master off makes selection history inert`() {
-        // H3 (review 2026-08-06): the multiplier read re-ranks predictions and
-        // suppresses add-to-dictionary prompts — it must go dark with master off.
-        assertTrue(LearningGate.canUseAdaptation(true))
-        assertFalse(LearningGate.canUseAdaptation(false))
+    fun `learned reads need the feature switch, the private-field switch in a private field, never a password field`() {
+        for (use in listOf(true, false)) for (inPrivate in listOf(true, false))
+            for (field in listOf(true, false)) for (password in listOf(true, false)) {
+                assertEquals(
+                    "use=$use inPrivate=$inPrivate fieldAllows=$field password=$password",
+                    !password && use && (field || inPrivate),
+                    LearningGate.canReadLearned(use, inPrivate, field, password)
+                )
+            }
     }
 
     @Test
@@ -66,21 +75,15 @@ class LearningGateTest {
     }
 
     @Test
-    fun `learned-context reads are gated too - master off makes the store inert`() {
-        assertTrue(LearningGate.canUseLearnedContext(true, true))
-        assertFalse(LearningGate.canUseLearnedContext(false, true))
-        assertFalse(LearningGate.canUseLearnedContext(true, false))
-    }
-
-    @Test
-    fun `learned next-word tier needs master AND context-aware AND a field that allows learning`() {
-        // Maintainer decision 2026-09-26: the next-word STATIC tier is outside this gate; the
-        // LEARNED tier is canUseLearnedContext plus the per-field incognito flag.
-        for (master in listOf(true, false)) for (ctx in listOf(true, false)) for (field in listOf(true, false)) {
+    fun `learned next-word tier needs its switch, and in a private field its private-field switch too`() {
+        // Maintainer decision 2026-09-26: the next-word STATIC tier is outside this gate. G3
+        // (2026-11-29): the LEARNED tier is next_word_use_learned, plus
+        // next_word_use_learned_incognito in a private field; the master is not involved.
+        for (use in listOf(true, false)) for (inPrivate in listOf(true, false)) for (field in listOf(true, false)) {
             assertEquals(
-                "master=$master ctx=$ctx field=$field",
-                master && ctx && field,
-                LearningGate.canUseLearnedNextWord(master, ctx, field)
+                "use=$use inPrivate=$inPrivate field=$field",
+                use && (field || inPrivate),
+                LearningGate.canUseLearnedNextWord(use, inPrivate, field)
             )
         }
     }

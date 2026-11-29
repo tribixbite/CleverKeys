@@ -21,15 +21,20 @@ package tribixbite.cleverkeys
  * Per FIELD, every write path above also needs [fieldAllowsLearning]: the incognito bit and an
  * ordinary editor (terminals and blind remote fields learn nothing, 2026-11-28).
  *
- * READ paths that surface previously learned data are gated too, so turning the
- * master off makes the learned stores fully inert (neither written nor read):
+ * READ paths that surface previously learned data have their OWN switches since 2026-11-29
+ * (learning-toggle audit G3, maintainer decision): the master and the per-model learn switches
+ * gate WRITES only, so a user who learned, then turned learning off, can keep using what was
+ * learned. Every read goes through [canReadLearned]:
  *
- * | Read path | Source | Gated via |
+ * | Read path | Source | Switch (+ private-field switch) |
  * |---|---|---|
- * | Dynamic context boost (prefix scoring), swipe rescoring evidence | `ContextModel` | [canUseLearnedContext] |
- * | Next-word LEARNED tier (n-gram continuations, personalization re-rank, learned-vocabulary allow-list) | `ContextModel`, `UserVocabulary` | [canUseLearnedNextWord] (call site: `NextWordPredictor.decideTiers` → `candidatesFor`) |
+ * | Completions: dynamic context boost, personalization boost, selection-history multiplier (prefix scoring, autocorrect's typed-word check, the add-prompt check), swipe rescoring evidence, the provenance sheet | `ContextModel`, `PersonalizationEngine`, `UserAdaptationManager` | `completions_use_learned` (+ `completions_use_learned_incognito`), in `WordPredictor` |
+ * | Next-word LEARNED tier (n-gram continuations, personalization re-rank, learned-vocabulary allow-list) | `ContextModel`, `UserVocabulary` | `next_word_use_learned` (+ `next_word_use_learned_incognito`): [canUseLearnedNextWord] (call site: `NextWordPredictor.decideTiers` → `candidatesFor`) |
  * | Next-word STATIC tier (shipped context LM / curated bigram seed) | `BigramModel` asset — NOT learned | none of the learning gates, by design (maintainer decision 2026-09-26): feature pref + ordinary suggestion-bar guards only, see `NextWordPredictor.decideTiers` |
- * | Personalization boost | `PersonalizationEngine` | returns 0 once the engine is disabled |
+ *
+ * A password field never reads learned data; a private (incognito) field reads it only with the
+ * private-field switch on as well (both default off). A private field never WRITES learned data,
+ * whatever the switches ([fieldAllowsLearning]).
  *
  * Accepting a next-word candidate is an ordinary bar selection: the committed word reaches
  * [learnCommittedWord] and `UserAdaptationManager` through the same gates as any other
@@ -131,15 +136,6 @@ object LearningGate {
     fun canLearnAdaptation(onDeviceLearningEnabled: Boolean): Boolean = onDeviceLearningEnabled
 
     /**
-     * May previously learned SELECTION history be READ (H3, review 2026-08-06)?
-     * The adaptation multiplier re-ranks predictions and suppresses
-     * add-to-dictionary prompts from persisted selection counts — with the
-     * master off that history must be inert, not just frozen (same contract as
-     * [canUseLearnedContext] for the context LM).
-     */
-    fun canUseAdaptation(onDeviceLearningEnabled: Boolean): Boolean = onDeviceLearningEnabled
-
-    /**
      * May swipe corrections (a swipe auto-insert the user replaced or undid, and the word they
      * wanted) be recorded, and may the recorded counts drive the "Prefer “Y” when swiping?"
      * offer (learning-system audit 2026-09-26, Resolution)? Master gate only: the store feeds an
@@ -154,29 +150,41 @@ object LearningGate {
         onDeviceLearningEnabled && collectSwipeEnabled
 
     /**
-     * May previously learned context data be READ (dynamic context boost, swipe
-     * rescoring, next-word LEARNED-tier candidates — the latter via [canUseLearnedNextWord])? Master off ⇒ the learned store is fully
-     * inert, not just frozen.
+     * THE learned-data READ gate (learning-toggle audit G3, maintainer decisions 2026-11-29).
+     * Independent of the master and the per-model learn switches, which gate writes only.
+     *
+     * @param useLearned the feature's switch (`next_word_use_learned` / `completions_use_learned`,
+     *   default on)
+     * @param useLearnedInIncognito its private-field switch (`*_incognito`, default off), which
+     *   applies on top of [useLearned], never instead of it
+     * @param fieldAllowsPersonalizedLearning false in a private (incognito) field
+     *   ([fieldAllowsPersonalizedLearning] of its `imeOptions`)
+     * @param passwordField a password field reads nothing learned, whatever the switches
      */
-    fun canUseLearnedContext(onDeviceLearningEnabled: Boolean, contextAwareEnabled: Boolean): Boolean =
-        onDeviceLearningEnabled && contextAwareEnabled
+    fun canReadLearned(
+        useLearned: Boolean,
+        useLearnedInIncognito: Boolean,
+        fieldAllowsPersonalizedLearning: Boolean,
+        passwordField: Boolean,
+    ): Boolean = !passwordField && useLearned && (fieldAllowsPersonalizedLearning || useLearnedInIncognito)
 
     /**
      * May next-word read its LEARNED tier (the user's n-gram continuations, the personalization
-     * boost that re-ranks them, and the learned-vocabulary allow-list)? [canUseLearnedContext]
-     * plus the per-field incognito flag: an `IME_FLAG_NO_PERSONALIZED_LEARNING` field must not
-     * be shown suggestions derived from what the user typed elsewhere.
+     * boost that re-ranks them, and the learned-vocabulary allow-list)? [canReadLearned] with the
+     * next-word switches. Next-word never runs in a password field (`decideTiers`), so that
+     * argument is false here.
      *
      * The static (shipped) tier is deliberately NOT behind this gate — see
-     * `NextWordPredictor.decideTiers` for why neither the master gate, the context-aware pref
-     * nor the incognito flag applies to it.
+     * `NextWordPredictor.decideTiers` for why no learning switch nor the incognito flag applies
+     * to it.
      */
     fun canUseLearnedNextWord(
-        onDeviceLearningEnabled: Boolean,
-        contextAwareEnabled: Boolean,
+        nextWordUseLearned: Boolean,
+        nextWordUseLearnedInIncognito: Boolean,
         fieldAllowsPersonalizedLearning: Boolean
-    ): Boolean =
-        canUseLearnedContext(onDeviceLearningEnabled, contextAwareEnabled) && fieldAllowsPersonalizedLearning
+    ): Boolean = canReadLearned(
+        nextWordUseLearned, nextWordUseLearnedInIncognito, fieldAllowsPersonalizedLearning, passwordField = false
+    )
 
     /**
      * THE learn funnel for a committed word (production caller:

@@ -268,12 +268,18 @@ editor that used to be listed here already ship in 2.0.)
   never acts in password fields, for other languages, or over a word you added yourself.
 - **"Learn From My Typing" master switch** (Privacy & Data): a single
   toggle that gates every on-device learning path — learned phrases, personalization
-  vocabulary, selection adaptation and swipe-gesture capture — plus the read paths that
-  consume them. Turning it off offers a one-tap "forget everything learned". Off by
+  vocabulary, selection adaptation and swipe-gesture capture. Turning it off offers a one-tap "forget everything learned". Off by
   default on new installs; upgrading devices keep learning enabled when one of the 1.x
   learning switches (Context-Aware Predictions, Personalized Learning) was on, and stay off
   when both were off. Selection history — the one store a pre-2.0 bug kept writing
   even with learning off — is reset once on upgrade.
+- **Use Learned Data switches** (Privacy & Data, below "Learn From My Typing"): "Learned
+  Next-Word Suggestions" and "Learned Word Completions" (both on by default) decide where what
+  was already learned is used, also while learning is off, so turning learning off no longer
+  throws away what it learned. "Learned Next-Word in Private Fields" and "Learned Completions
+  in Private Fields" use it in private (incognito) fields too (both off by default: nothing
+  learned shows on a screen others may see). Password fields never use learned data, and
+  private fields never add to it.
 - **Learned data now persists** across restarts and is kept per language. Previously the
   phrase model lived only in RAM and was lost every time the keyboard process restarted.
 - **Learned-data manager** (Settings → 📝 Input Behavior → Learning & Data): per-language
@@ -285,9 +291,9 @@ editor that used to be listed here already ship in 2.0.)
   Italian, Portuguese and Swedish, each shipped only after passing its own held-out gate;
   Spanish keeps the older curated phrase list). This works when "Learn from my
   typing" is off (the v2.0 default), when Context-Aware Predictions is off, and in incognito
-  fields. Your own learned phrases are added only when on-device learning and Context-Aware
-  Predictions are on and the field allows learning; with learning off they are neither read
-  nor updated, and accepting a next-word suggestion records nothing. If you had turned
+  fields. Your own learned phrases are added while "Learned Next-Word Suggestions" is on (in a
+  private field only with its private-field switch on too); with learning off they are not
+  updated, and accepting a next-word suggestion records nothing. If you had turned
   next-word off, it stays off. With Context Source set to "Built-in Only", the German,
   French, Italian, Portuguese and Swedish models only raise likely words and no longer push
   others down (English keeps both); measured on fresh text, pre-registered (2026-10-25).

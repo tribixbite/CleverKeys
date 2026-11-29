@@ -51,6 +51,8 @@ class NextWordDetectedLanguageDisabledTest {
         config = mockk(relaxed = true)
         config.on_device_learning_enabled = true
         config.context_aware_predictions_enabled = true
+        // The learned next-word read switch (G3, 2026-11-29; default on).
+        config.next_word_use_learned = Defaults.NEXT_WORD_USE_LEARNED
         config.primary_language = "en"
         config.active_secondary_language = "de"
         config.auto_detect_language = true

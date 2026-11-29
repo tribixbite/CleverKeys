@@ -592,7 +592,7 @@
     <string name="input_context_aware_title">Контекстні передбачення</string>
     <string name="input_context_aware_desc">Навчання на основі патернів набору (N-грамна модель)</string>
     <string name="input_personalized_learning_title">Персоналізоване навчання</string>
-    <string name="input_personalized_learning_desc">Підсилювати передбачення для часто набираних слів</string>
+    <string name="input_personalized_learning_desc">Запам’ятовувати, які слова ви часто набираєте</string>
     <string name="input_learning_aggression_title">Агресивність навчання</string>
     <string name="input_learning_aggression_desc">Наскільки сильно звички впливають на передбачення</string>
     <string name="input_context_boost_title">Множник контекстного підсилення</string>
@@ -693,7 +693,7 @@
     <string name="advanced_provenance_markers_title">Позначки джерела підказок</string>
     <string name="advanced_provenance_markers_desc">Показувати біля кожної підказки кольорову точку, яка вказує рушій, що її створив (довге натискання на підказку — усі подробиці)</string>
     <string name="input_next_word_title">Передбачення наступного слова</string>
-    <string name="input_next_word_desc">Пропонувати наступне слово ще до введення першої літери. Використовує поширені сполучення; за увімкненого навчання на пристрої — і вивчені</string>
+    <string name="input_next_word_desc">Пропонувати наступне слово до введення літери. Використовує поширені фрази, а також ваші вивчені фрази, якщо це не вимкнено в розділі «Конфіденційність і дані»</string>
     <string name="input_context_source_title">Джерело контексту</string>
     <string name="input_context_source_desc">Яка модель сполучень підсилює передбачення: вбудована, вивчені закономірності чи обидві</string>
     <string name="input_personalization_weight_title">Сила персоналізації</string>
@@ -702,6 +702,15 @@
     <string name="input_personalization_max_words_desc">Обмеження вивченого словника; найменш цінні слова вилучаються першими (типово 5000)</string>
     <string name="privacy_on_device_learning_title">Навчатися з мого набору</string>
     <string name="privacy_on_device_learning_desc">Будувати безпосередньо на пристрої приватні моделі сполучень і слововживання на основі набраного тексту. Вимкнення зупиняє весь автоматичний запис поведінки під час набору — доки опція вимкнена, нічого нового не зберігається. Дані, які ви створюєте явно, зберігаються окремо: статистика якості передбачень і вивчені дані, відновлені з резервної копії.</string>
+    <string name="privacy_use_learned_header">Використовувати вивчені дані</string>
+    <string name="privacy_use_learned_desc">«Навчатися з мого набору» визначає, що записується. Ці перемикачі визначають, де використовуються вже вивчені дані, навіть коли навчання вимкнене. Поля паролів ніколи їх не використовують, а в приватних полях (інкогніто) нічого не вивчається.</string>
+    <string name="privacy_next_word_use_learned_title">Вивчені підказки наступного слова</string>
+    <string name="privacy_next_word_use_learned_desc">Пропонувати ваші вивчені фрази до введення літери. Вимк.: лише вбудовані поширені фрази.</string>
+    <string name="privacy_completions_use_learned_title">Вивчене доповнення слів</string>
+    <string name="privacy_completions_use_learned_desc">Упорядковувати доповнення й виправлення за вашими вивченими фразами, часто набраними словами й вибраними підказками. Вимк.: лише порядок словника.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Вивчене наступне слово в приватних полях</string>
+    <string name="privacy_completions_use_learned_incognito_title">Вивчене доповнення в приватних полях</string>
+    <string name="privacy_use_learned_incognito_desc">Також у приватних полях (інкогніто), як-от у приватній вкладці браузера. Вимк.: вивчені слова не з’являться на екрані, який можуть бачити інші.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Додано, але слово задовге для свайпу</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">«%1$s» додано для звичайного введення, але потрібна кількість кроків CTC — %2$d, а декодувати можна лише %3$d крок. Свайп не пропонуватиме його.</item><item quantity="few">«%1$s» додано для звичайного введення, але потрібна кількість кроків CTC — %2$d, а декодувати можна лише %3$d кроки. Свайп не пропонуватиме його.</item><item quantity="many">«%1$s» додано для звичайного введення, але потрібна кількість кроків CTC — %2$d, а декодувати можна лише %3$d кроків. Свайп не пропонуватиме його.</item><item quantity="other">«%1$s» додано для звичайного введення, але потрібна кількість кроків CTC — %2$d, а декодувати можна лише %3$d кроку. Свайп не пропонуватиме його.</item></plurals>

@@ -575,7 +575,7 @@
     <string name="input_context_aware_title">문맥 인식 예측</string>
     <string name="input_context_aware_desc">입력 패턴에서 학습합니다（N-gram 모델）</string>
     <string name="input_personalized_learning_title">개인화 학습</string>
-    <string name="input_personalized_learning_desc">자주 입력하는 단어의 예측을 강화합니다</string>
+    <string name="input_personalized_learning_desc">자주 입력하는 단어를 학습합니다</string>
     <string name="input_learning_aggression_title">학습 적극성</string>
     <string name="input_learning_aggression_desc">습관이 예측에 영향을 미치는 강도</string>
     <string name="input_context_boost_title">문맥 부스트 배율</string>
@@ -676,7 +676,7 @@
     <string name="advanced_provenance_markers_title">추천 출처 표시</string>
     <string name="advanced_provenance_markers_desc">각 추천 단어에 이를 생성한 엔진을 나타내는 색상 점을 표시합니다(추천을 길게 누르면 전체 정보가 표시됩니다)</string>
     <string name="input_next_word_title">다음 단어 예측</string>
-    <string name="input_next_word_desc">글자를 입력하기 전에 다음 단어를 제안합니다. 일반적인 표현을 사용하며, 기기 내 학습이 켜져 있으면 학습한 표현도 추가합니다</string>
+    <string name="input_next_word_desc">글자를 입력하기 전에 다음 단어를 제안합니다. 일반 구문을 사용하며, 개인정보 및 데이터에서 끄지 않으면 학습한 구문도 사용합니다</string>
     <string name="input_context_source_title">문맥 소스</string>
     <string name="input_context_source_desc">예측을 강화할 표현 모델: 기본 제공, 학습된 패턴 또는 둘 다</string>
     <string name="input_personalization_weight_title">개인화 강도</string>
@@ -685,6 +685,15 @@
     <string name="input_personalization_max_words_desc">학습된 어휘의 상한입니다. 가치가 가장 낮은 단어부터 삭제됩니다(기본값 5000)</string>
     <string name="privacy_on_device_learning_title">내 입력에서 학습</string>
     <string name="privacy_on_device_learning_desc">입력한 내용을 바탕으로 표현과 단어 사용에 대한 비공개 모델을 기기 내에서 만듭니다. 끄면 입력 습관의 자동 기록이 모두 중지되며, 꺼져 있는 동안에는 새로운 데이터가 저장되지 않습니다. 직접 만든 데이터는 별개입니다: 예측 성능 통계, 백업에서 복원한 학습 데이터.</string>
+    <string name="privacy_use_learned_header">학습한 데이터 사용</string>
+    <string name="privacy_use_learned_desc">내 입력에서 학습은 무엇을 기록할지 정합니다. 이 스위치들은 이미 학습한 데이터를 어디에 쓸지 정하며, 학습이 꺼져 있어도 적용됩니다. 비밀번호 입력란에서는 절대 쓰지 않으며, 비공개(시크릿) 입력란에서는 아무것도 학습하지 않습니다.</string>
+    <string name="privacy_next_word_use_learned_title">학습한 다음 단어 제안</string>
+    <string name="privacy_next_word_use_learned_desc">글자를 입력하기 전에 학습한 구문을 제안합니다. 끄면: 기본 제공 일반 구문만.</string>
+    <string name="privacy_completions_use_learned_title">학습한 단어 완성</string>
+    <string name="privacy_completions_use_learned_desc">학습한 구문, 자주 입력하는 단어, 선택한 제안으로 완성과 교정 순서를 정합니다. 끄면: 사전 순위만.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">비공개 입력란의 학습한 다음 단어</string>
+    <string name="privacy_completions_use_learned_incognito_title">비공개 입력란의 학습한 단어 완성</string>
+    <string name="privacy_use_learned_incognito_desc">브라우저의 시크릿 탭 같은 비공개(시크릿) 입력란에서도 사용합니다. 끄면 다른 사람이 볼 수 있는 화면에 학습한 단어가 표시되지 않습니다.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">추가되었지만 스와이프하기에 너무 깁니다</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s”이(가) 탭 입력용으로 추가되었지만 CTC에는 %2$d단계가 필요하며 최대 %3$d단계만 디코딩할 수 있습니다. 스와이프 입력에서는 이 단어가 제공되지 않습니다.</item></plurals>

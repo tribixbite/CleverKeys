@@ -233,4 +233,15 @@ interface Predictor {
 
     /** Personalization breakdown for the inspection sheet; null when unavailable. */
     fun explainPersonalization(word: String): BoostExplanation?
+
+    // ---- Active field (learned-data reads) --------------------------------------------
+
+    /**
+     * The active field's facts the learned-data READ gate needs (learning-toggle audit G3,
+     * 2026-11-29; [LearningGate.canReadLearned]): whether it allows personalized learning (false =
+     * a private / incognito field) and whether it is a password field. Pushed by
+     * `SuggestionHandler` at every field start. Until the first push the field counts as an
+     * ordinary one. Default: ignored (a predictor without learned stores).
+     */
+    fun setLearnedReadField(fieldAllowsPersonalizedLearning: Boolean, passwordField: Boolean) {}
 }

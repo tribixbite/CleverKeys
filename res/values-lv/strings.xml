@@ -590,7 +590,7 @@
     <string name="input_context_aware_title">Kontekstuālas prognozes</string>
     <string name="input_context_aware_desc">Mācīties no rakstīšanas modeļiem (N-gramu modelis)</string>
     <string name="input_personalized_learning_title">Personalizēta mācīšanās</string>
-    <string name="input_personalized_learning_desc">Pastiprināt prognozes bieži rakstītiem vārdiem</string>
+    <string name="input_personalized_learning_desc">Apgūt, kurus vārdus rakstāt bieži</string>
     <string name="input_learning_aggression_title">Mācīšanās agresivitāte</string>
     <string name="input_learning_aggression_desc">Cik stipri ieradumi ietekmē prognozes</string>
     <string name="input_context_boost_title">Konteksta pastiprinājuma reizinātājs</string>
@@ -691,7 +691,7 @@
     <string name="advanced_provenance_markers_title">Ieteikumu izcelsmes atzīmes</string>
     <string name="advanced_provenance_markers_desc">Rāda pie katra ieteikuma krāsainu punktu, kas norāda, kurš dzinis to izveidoja (ilgi nospiediet ieteikumu, lai redzētu visas detaļas)</string>
     <string name="input_next_word_title">Nākamā vārda prognoze</string>
-    <string name="input_next_word_desc">Iesaka nākamo vārdu, pirms tiek ierakstīts kāds burts. Izmanto izplatītas frāzes; ja ieslēgta mācīšanās ierīcē, arī apgūtās frāzes</string>
+    <string name="input_next_word_desc">Ieteikt nākamo vārdu, pirms ierakstāt burtu. Izmanto izplatītas frāzes un arī jūsu apgūtās frāzes, ja vien tas nav izslēgts sadaļā Privātums un dati</string>
     <string name="input_context_source_title">Konteksta avots</string>
     <string name="input_context_source_desc">Kurš frāžu modelis pastiprina prognozes: iebūvētais, apgūtie paradumi vai abi</string>
     <string name="input_personalization_weight_title">Personalizācijas stiprums</string>
@@ -700,6 +700,15 @@
     <string name="input_personalization_max_words_desc">Apgūtās vārdnīcas ierobežojums; vismazāk vērtīgie vārdi tiek dzēsti pirmie (noklusējums 5000)</string>
     <string name="privacy_on_device_learning_title">Mācīties no manas rakstīšanas</string>
     <string name="privacy_on_device_learning_desc">Veido ierīcē privātus frāžu un vārdu lietojuma modeļus no ierakstītā teksta. Izslēdzot tiek pārtraukta visa automātiskā rakstīšanas uzvedības reģistrēšana — kamēr tas ir izslēgts, nekas jauns netiek saglabāts. Dati, ko izveidojat tieši paši, ir atsevišķi: prognožu veiktspējas statistika un no dublējuma atjaunotie apgūtie dati.</string>
+    <string name="privacy_use_learned_header">Izmantot apgūtos datus</string>
+    <string name="privacy_use_learned_desc">Mācīties no manas rakstīšanas nosaka, ko ieraksta. Šie slēdži nosaka, kur izmanto jau apgūtos datus, arī tad, ja mācīšanās ir izslēgta. Paroļu laukos tos neizmanto nekad, un privātajos (inkognito) laukos neko neapgūst.</string>
+    <string name="privacy_next_word_use_learned_title">Apgūtie nākamā vārda ieteikumi</string>
+    <string name="privacy_next_word_use_learned_desc">Ieteikt jūsu apgūtās frāzes, pirms ierakstāt burtu. Izslēgts: tikai iebūvētās izplatītās frāzes.</string>
+    <string name="privacy_completions_use_learned_title">Apgūtā vārdu pabeigšana</string>
+    <string name="privacy_completions_use_learned_desc">Kārtot pabeigšanas un labojumus pēc apgūtajām frāzēm, bieži rakstītajiem vārdiem un izvēlētajiem ieteikumiem. Izslēgts: tikai vārdnīcas secība.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Apgūtais nākamais vārds privātajos laukos</string>
+    <string name="privacy_completions_use_learned_incognito_title">Apgūtā pabeigšana privātajos laukos</string>
+    <string name="privacy_use_learned_incognito_desc">Arī privātajos (inkognito) laukos, piemēram, pārlūka privātajā cilnē. Izslēgts: apgūtie vārdi neparādās ekrānā, ko var redzēt citi.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Pievienots, bet pārāk garš vilkšanai</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soli. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="zero">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļu. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="other">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļus. Rakstot ar vilkšanu, tas netiks piedāvāts.</item></plurals>

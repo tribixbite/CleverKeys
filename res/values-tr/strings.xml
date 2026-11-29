@@ -585,7 +585,7 @@
     <string name="input_context_aware_title">Bağlama Duyarlı Tahminler</string>
     <string name="input_context_aware_desc">Yazma düzenlerinden öğren (N-gram modeli)</string>
     <string name="input_personalized_learning_title">Kişiselleştirilmiş Öğrenme</string>
-    <string name="input_personalized_learning_desc">Sık yazılan sözcükler için tahminleri artır</string>
+    <string name="input_personalized_learning_desc">Sık yazdığınız kelimeleri öğrenir</string>
     <string name="input_learning_aggression_title">Öğrenme Agresifliği</string>
     <string name="input_learning_aggression_desc">Alışkanlıkların tahminleri ne kadar güçlü etkilediği</string>
     <string name="input_context_boost_title">Bağlam Artırım Çarpanı</string>
@@ -686,7 +686,7 @@
     <string name="advanced_provenance_markers_title">Öneri kaynağı işaretleri</string>
     <string name="advanced_provenance_markers_desc">Her öneride, onu üreten motoru gösteren renkli bir nokta gösterir (tüm ayrıntılar için bir öneriye uzun basın)</string>
     <string name="input_next_word_title">Sonraki kelime tahmini</string>
-    <string name="input_next_word_desc">Bir harf yazmadan önce sonraki kelimeyi önerir. Yaygın ifadeleri kullanır; cihaz üzerinde öğrenme açıkken öğrenilen ifadeleri de ekler</string>
+    <string name="input_next_word_desc">Bir harf yazmadan önce sonraki kelimeyi önerir. Yaygın ifadeleri kullanır, Gizlilik &amp; Veri bölümünde kapatılmadıkça öğrenilen ifadelerinizi de kullanır</string>
     <string name="input_context_source_title">Bağlam kaynağı</string>
     <string name="input_context_source_desc">Tahminleri hangi ifade modelinin güçlendireceği: yerleşik model, öğrenilen kalıplar veya her ikisi</string>
     <string name="input_personalization_weight_title">Kişiselleştirme gücü</string>
@@ -695,6 +695,15 @@
     <string name="input_personalization_max_words_desc">Öğrenilen kelime dağarcığının üst sınırı; en az değerli kelimeler önce silinir (varsayılan 5000)</string>
     <string name="privacy_on_device_learning_title">Yazdıklarımdan öğren</string>
     <string name="privacy_on_device_learning_desc">Yazdıklarınızdan cihazda özel ifade ve kelime kullanım modelleri oluşturur. Kapatmak, yazma davranışının tüm otomatik kaydını durdurur — kapalıyken yeni hiçbir şey saklanmaz. Açıkça oluşturduğunuz veriler ayrıdır: tahmin performansı istatistikleri ve bir yedekten geri yüklenen öğrenilmiş veriler.</string>
+    <string name="privacy_use_learned_header">Öğrenilen verileri kullan</string>
+    <string name="privacy_use_learned_desc">Yazdıklarımdan öğren neyin kaydedileceğini belirler. Bu anahtarlar, öğrenme kapalıyken bile önceden öğrenilen verilerin nerede kullanılacağını belirler. Şifre alanları bunları asla kullanmaz ve gizli (gizli sekme) alanlarda hiçbir şey öğrenilmez.</string>
+    <string name="privacy_next_word_use_learned_title">Öğrenilen sonraki kelime önerileri</string>
+    <string name="privacy_next_word_use_learned_desc">Bir harf yazmadan önce öğrenilen ifadelerinizi önerir. Kapalı: yalnızca yerleşik yaygın ifadeler.</string>
+    <string name="privacy_completions_use_learned_title">Öğrenilen kelime tamamlama</string>
+    <string name="privacy_completions_use_learned_desc">Tamamlamaları ve düzeltmeleri öğrenilen ifadelerinize, sık yazdığınız kelimelere ve seçtiğiniz önerilere göre sıralar. Kapalı: yalnızca sözlük sırası.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Gizli alanlarda öğrenilen sonraki kelime</string>
+    <string name="privacy_completions_use_learned_incognito_title">Gizli alanlarda öğrenilen tamamlama</string>
+    <string name="privacy_use_learned_incognito_desc">Tarayıcının gizli sekmesi gibi gizli alanlarda da. Kapalı: öğrenilen kelimeler başkalarının görebileceği bir ekranda gösterilmez.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Eklendi, ancak kaydırma için çok uzun</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” dokunarak yazma için eklendi, ancak CTC %2$d adım gerektiriyor ve yalnızca %3$d adımı çözebiliyor. Kaydırarak yazarken bu kelime önerilmeyecek.</item><item quantity="other">“%1$s” dokunarak yazma için eklendi, ancak CTC %2$d adım gerektiriyor ve yalnızca %3$d adımı çözebiliyor. Kaydırarak yazarken bu kelime önerilmeyecek.</item></plurals>

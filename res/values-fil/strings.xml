@@ -586,7 +586,7 @@
     <string name="input_context_aware_title">Context-Aware na Prediction</string>
     <string name="input_context_aware_desc">Matuto mula sa mga pattern ng pagtatype (N-gram model)</string>
     <string name="input_personalized_learning_title">Personalized na Pagkatuto</string>
-    <string name="input_personalized_learning_desc">Palakasin ang mga prediction para sa mga madalas na na-type na salita</string>
+    <string name="input_personalized_learning_desc">Alamin kung aling mga salita ang madalas mong i-type</string>
     <string name="input_learning_aggression_title">Pagka-agresibo ng Pagkatuto</string>
     <string name="input_learning_aggression_desc">Gaano kalakas ang mga gawi na nakakaapekto sa mga prediction</string>
     <string name="input_context_boost_title">Multiplier ng Context Boost</string>
@@ -687,7 +687,7 @@
     <string name="advanced_provenance_markers_title">Mga marka ng pinagmulan ng mungkahi</string>
     <string name="advanced_provenance_markers_desc">Nagpapakita sa bawat mungkahi ng may kulay na tuldok na nagsasaad kung aling makina ang gumawa nito (pindutin nang matagal ang isang mungkahi para sa buong detalye)</string>
     <string name="input_next_word_title">Hula sa susunod na salita</string>
-    <string name="input_next_word_desc">Nagmumungkahi ng susunod na salita bago ka mag-type ng letra. Gumagamit ng mga karaniwang parirala; idinaragdag ang mga natutunang parirala kapag naka-on ang pagkatuto sa device</string>
+    <string name="input_next_word_desc">Imungkahi ang susunod na salita bago ka mag-type ng titik. Gumagamit ng karaniwang parirala, pati ng iyong natutunang parirala maliban kung naka-off sa Privacy at Data</string>
     <string name="input_context_source_title">Pinagmulan ng konteksto</string>
     <string name="input_context_source_desc">Aling modelo ng parirala ang nagpapalakas sa mga hula: ang built-in, ang mga natutunang pattern, o pareho</string>
     <string name="input_personalization_weight_title">Lakas ng personalisasyon</string>
@@ -696,6 +696,15 @@
     <string name="input_personalization_max_words_desc">Hangganan ng natutunang bokabularyo; ang mga salitang pinakamababa ang halaga ang unang tinatanggal (default na 5000)</string>
     <string name="privacy_on_device_learning_title">Matuto mula sa aking pag-type</string>
     <string name="privacy_on_device_learning_desc">Bumubuo sa mismong device ng pribadong modelo ng mga parirala at paggamit ng salita mula sa tino-type mo. I-off para itigil ang lahat ng awtomatikong pagtatala ng gawi sa pag-type — habang naka-off, walang bagong iniimbak. Hiwalay ang datos na sadya mong ginagawa: ang istatistika ng performance ng hula at ang natutunang datos na ibinalik mula sa backup.</string>
+    <string name="privacy_use_learned_header">Gamitin ang natutunang data</string>
+    <string name="privacy_use_learned_desc">Ang Matuto mula sa aking pag-type ang nagpapasya kung ano ang itinatala. Ang mga switch na ito ang nagpapasya kung saan ginagamit ang natutunan na, kahit naka-off ang pag-aaral. Hindi ito ginagamit kailanman sa mga password field, at walang natututunan sa mga private (incognito) field.</string>
+    <string name="privacy_next_word_use_learned_title">Natutunang mungkahi sa susunod na salita</string>
+    <string name="privacy_next_word_use_learned_desc">Imungkahi ang iyong natutunang parirala bago ka mag-type ng titik. Naka-off: ang mga built-in na karaniwang parirala lang.</string>
+    <string name="privacy_completions_use_learned_title">Natutunang pagkumpleto ng salita</string>
+    <string name="privacy_completions_use_learned_desc">Iayos ang mga pagkumpleto at pagwawasto ayon sa iyong natutunang parirala, madalas i-type na salita at piniling mungkahi. Naka-off: ayos ng diksiyonaryo lang.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Natutunang susunod na salita sa private field</string>
+    <string name="privacy_completions_use_learned_incognito_title">Natutunang pagkumpleto sa private field</string>
+    <string name="privacy_use_learned_incognito_desc">Pati sa mga private (incognito) field, gaya ng private tab ng browser. Naka-off: hindi lalabas ang mga natutunang salita sa screen na maaaring makita ng iba.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Naidagdag, ngunit masyadong mahaba para i-swipe</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">Naidagdag ang “%1$s” para sa pag-tap, ngunit kailangan ng CTC ng %2$d hakbang at %3$d hakbang lang ang kaya nitong i-decode. Hindi ito iaalok sa pag-swipe.</item><item quantity="other">Naidagdag ang “%1$s” para sa pag-tap, ngunit kailangan ng CTC ng %2$d hakbang at %3$d hakbang lang ang kaya nitong i-decode. Hindi ito iaalok sa pag-swipe.</item></plurals>

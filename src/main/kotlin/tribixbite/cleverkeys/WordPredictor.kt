@@ -1004,6 +1004,9 @@ class WordPredictor : Predictor {
                     config.personalized_learning_enabled
                 )
             )
+            // G3 (2026-11-29): the boost is a READ, under the two "use learned data" switches;
+            // each call site applies its own switch and the field on top.
+            engine.setBoostEnabled(config.next_word_use_learned || config.completions_use_learned)
 
             // Parse learning aggression from config
             val aggression = try {
@@ -1025,17 +1028,62 @@ class WordPredictor : Predictor {
     }
 
     /**
-     * H3 (review 2026-08-06): may the learned selection-adaptation history be
-     * read right now? Master off (or config not yet supplied — fail CLOSED)
-     * makes the store inert, not just frozen.
+     * The active field's facts for the learned-data READ gate, pushed by `SuggestionHandler` at
+     * each field start ([setLearnedReadField]). Null = no push yet (an ordinary field), which is
+     * also the Objenesis-built test state.
      */
-    private fun canUseAdaptation(): Boolean =
-        LearningGate.canUseAdaptation(config?.on_device_learning_enabled ?: false)
+    private data class LearnedReadField(val fieldAllowsPersonalizedLearning: Boolean, val passwordField: Boolean)
 
-    /** Mirror the master gate into the adaptation store's own enabled flag. */
+    @Volatile
+    private var learnedReadField: LearnedReadField? = null
+
+    override fun setLearnedReadField(fieldAllowsPersonalizedLearning: Boolean, passwordField: Boolean) {
+        learnedReadField = LearnedReadField(fieldAllowsPersonalizedLearning, passwordField)
+    }
+
+    /**
+     * May the COMPLETION paths read learned data right now (learning-toggle audit G3,
+     * 2026-11-29)? `completions_use_learned` (+ its private-field switch in an incognito field),
+     * never in a password field: [LearningGate.canReadLearned]. Covers the learned context boost,
+     * the personalization boost, the selection-history multiplier (prefix scoring, autocorrect's
+     * typed-word check, the add-prompt check), the swipe rescoring evidence and the provenance
+     * sheet. The learning master and the per-model learn switches gate WRITES only. A missing
+     * config fails CLOSED (M2).
+     */
+    private fun canReadLearnedForCompletions(): Boolean {
+        val cfg = config ?: return false
+        val field = learnedReadField
+        return LearningGate.canReadLearned(
+            cfg.completions_use_learned, cfg.completions_use_learned_incognito,
+            field?.fieldAllowsPersonalizedLearning ?: true, field?.passwordField ?: false,
+        )
+    }
+
+    /** Same for the next-word learned tier's reads (`next_word_use_learned` + its private-field switch). */
+    private fun canReadLearnedForNextWord(): Boolean {
+        val cfg = config ?: return false
+        val field = learnedReadField
+        return LearningGate.canReadLearned(
+            cfg.next_word_use_learned, cfg.next_word_use_learned_incognito,
+            field?.fieldAllowsPersonalizedLearning ?: true, field?.passwordField ?: false,
+        )
+    }
+
+    /**
+     * H3 (review 2026-08-06), re-scoped by G3 (2026-11-29): may the learned selection history be
+     * read right now? It is a completion signal, so [canReadLearnedForCompletions] decides.
+     */
+    private fun canUseAdaptation(): Boolean = canReadLearnedForCompletions()
+
+    /**
+     * The adaptation store's own enabled flag (belt-and-braces): on while it may be written
+     * (the master) or read (the completions switch), so with both off the store is inert.
+     */
     private fun syncAdaptationEnabled() {
         config?.let { cfg ->
-            adaptationManager?.setEnabled(LearningGate.canUseAdaptation(cfg.on_device_learning_enabled))
+            adaptationManager?.setEnabled(
+                LearningGate.canLearnAdaptation(cfg.on_device_learning_enabled) || cfg.completions_use_learned
+            )
         }
     }
 
@@ -1773,13 +1821,9 @@ class WordPredictor : Predictor {
     ): List<SwipeContextRescorer.Evidence>? {
         if (words.isEmpty() || contextWords.isEmpty()) return null
 
-        // Null config fails CLOSED (M2) — same gate as getNextWordCandidates and
-        // calculateUnifiedScore's boost read.
-        val canUse = LearningGate.canUseLearnedContext(
-            config?.on_device_learning_enabled ?: false,
-            config?.context_aware_predictions_enabled ?: false
-        )
-        if (!canUse) return null
+        // A completion read (G3, 2026-11-29): the completions switch, the field; null config
+        // fails CLOSED (M2).
+        if (!canReadLearnedForCompletions()) return null
 
         val model = contextModel ?: return null
         if (!model.isLoadedInMemory()) return null
@@ -1801,14 +1845,9 @@ class WordPredictor : Predictor {
         contextWords: List<String>,
         maxResults: Int
     ): List<tribixbite.cleverkeys.contextaware.ContextContinuation> {
-        // Task A: the master gate makes the learned store inert for READS too —
-        // next-word candidates come exclusively from learned data. Null config
-        // fails CLOSED (M2).
-        val canUse = LearningGate.canUseLearnedContext(
-            config?.on_device_learning_enabled ?: false,
-            config?.context_aware_predictions_enabled ?: false
-        )
-        if (!canUse) return emptyList()
+        // G3 (2026-11-29): the next-word switch (and in a private field its own switch) decides
+        // this read, not the learning master. Null config fails CLOSED (M2).
+        if (!canReadLearnedForNextWord()) return emptyList()
         val candidates = contextModel?.getNextWordCandidates(contextWords, maxResults) ?: return emptyList()
         val disabled = detectedNextWordDisabled() ?: return candidates
         return candidates.filterNot { isDisabledIn(disabled, it.word) }
@@ -1891,17 +1930,13 @@ class WordPredictor : Predictor {
     }
 
     /**
-     * Personalization boost (0..6) for a word — 0 when personalization or the
-     * master on-device-learning gate is off, or the word is unknown. Used by
-     * next-word re-ranking.
+     * Personalization boost (0..6) for a word — 0 when the next-word "use learned data" switch
+     * is off for this field (G3, 2026-11-29), or the word is unknown. Used by next-word
+     * re-ranking only.
      */
     override fun getPersonalizationBoostFor(word: String): Float {
         // Null config fails CLOSED (M2).
-        val canUse = LearningGate.canLearnPersonalization(
-            config?.on_device_learning_enabled ?: false,
-            config?.personalized_learning_enabled ?: false
-        )
-        if (!canUse) return 0f
+        if (!canReadLearnedForNextWord()) return 0f
         return personalizationEngine?.getPersonalizationBoost(word) ?: 0f
     }
 
@@ -1965,7 +2000,8 @@ class WordPredictor : Predictor {
     private fun canPurgeLearnedTypos(): Boolean {
         if (closed) return false
         val cfg = config ?: return false
-        if (!LearningGate.canUseLearnedContext(cfg.on_device_learning_enabled, cfg.context_aware_predictions_enabled)) return false
+        // The purge deletes from the store, a write: the learn gates decide (G3 moved reads off them).
+        if (!LearningGate.canLearnContext(cfg.on_device_learning_enabled, cfg.context_aware_predictions_enabled)) return false
         return contextModel != null
     }
 
@@ -3478,8 +3514,8 @@ class WordPredictor : Predictor {
         val prefixScore = prefixScoreOverride ?: calculatePrefixScore(word, keySequence)
         if (prefixScore == 0) return null // Should not happen if caller does prefix check
 
-        // H3: the selection-adaptation multiplier is a READ of learned data —
-        // inert (1.0) when the master gate is off or config is absent.
+        // H3/G3: the selection-adaptation multiplier is a READ of learned data — inert (1.0)
+        // when the completions switch is closed for this field or config is absent.
         val adaptationMultiplier = if (canUseAdaptation()) {
             adaptationManager?.getAdaptationMultiplier(word) ?: 1.0f
         } else {
@@ -3492,23 +3528,16 @@ class WordPredictor : Predictor {
             1.0f
         }
 
-        // Null config fails CLOSED (M2).
-        val canUseLearned = LearningGate.canUseLearnedContext(
-            config?.on_device_learning_enabled ?: false,
-            config?.context_aware_predictions_enabled ?: false
-        )
+        // G3 (2026-11-29): one completions read gate for the learned boosts below; null config
+        // fails CLOSED (M2).
+        val canUseLearned = canReadLearnedForCompletions()
         val dynamicContextBoost = if (canUseLearned && contextModel != null && context.isNotEmpty()) {
             contextModel?.getContextBoost(word, context) ?: 1.0f
         } else {
             1.0f
         }
 
-        // Personalization boost read: master AND feature gate, fail closed (M2).
-        val personalizationEnabled = LearningGate.canLearnPersonalization(
-            config?.on_device_learning_enabled ?: false,
-            config?.personalized_learning_enabled ?: false
-        )
-        val personalizationBoost = if (personalizationEnabled && personalizationEngine != null) {
+        val personalizationBoost = if (canUseLearned && personalizationEngine != null) {
             personalizationEngine?.getPersonalizationBoost(word) ?: 0.0f
         } else {
             0.0f
@@ -3544,6 +3573,8 @@ class WordPredictor : Predictor {
      * `PersonalizationEngine.explainBoost()` into the provenance sheet.
      */
     override fun explainPersonalization(word: String): tribixbite.cleverkeys.personalization.BoostExplanation? {
+        // The sheet shows learned data: the completions read gate (G3, 2026-11-29).
+        if (!canReadLearnedForCompletions()) return null
         return personalizationEngine?.explainBoost(word.lowercase())
     }
 

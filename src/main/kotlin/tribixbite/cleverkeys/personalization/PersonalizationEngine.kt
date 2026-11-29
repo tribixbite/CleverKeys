@@ -65,6 +65,16 @@ class PersonalizationEngine(private val context: Context) {
     // Settings
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private var enabled: Boolean = prefs.getBoolean(PREF_ENABLED, true)
+
+    /**
+     * May the BOOST be read (learning-toggle audit G3, 2026-11-29)? Separate from [enabled], which
+     * since then gates RECORDING only: a user who turned learning off can keep the boost from
+     * what was learned. Synced by `WordPredictor.setConfig` (either "use learned data" switch on);
+     * each call site also applies its own switch and the field. False until that first sync, so
+     * an engine nobody configured boosts nothing.
+     */
+    @Volatile
+    private var boostEnabled: Boolean = false
     private var aggression: LearningAggression = storedAggression()
 
     /**
@@ -88,7 +98,8 @@ class PersonalizationEngine(private val context: Context) {
     /**
      * Enable or disable personalization.
      *
-     * When disabled, no learning occurs and getPersonalizationBoost() returns 0.0.
+     * When disabled, no learning occurs. The boost is read under its own flag since 2026-11-29
+     * ([setBoostEnabled]).
      *
      * SESSION-ONLY (L8, review 2026-08-06): the caller passes the master-ANDed
      * result of the real preferences (`WordPredictor.setConfig` →
@@ -101,6 +112,11 @@ class PersonalizationEngine(private val context: Context) {
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         Log.d(TAG, "Personalization enabled=$enabled (session-only)")
+    }
+
+    /** Session-only read gate for [getPersonalizationBoost] / [explainBoost]; see [boostEnabled]. */
+    fun setBoostEnabled(enabled: Boolean) {
+        boostEnabled = enabled
     }
 
     /**
@@ -204,7 +220,7 @@ class PersonalizationEngine(private val context: Context) {
         word: String,
         currentTime: Long = System.currentTimeMillis()
     ): Float {
-        if (!enabled) {
+        if (!boostEnabled) {
             return 0.0f
         }
 
@@ -313,7 +329,7 @@ class PersonalizationEngine(private val context: Context) {
      * Get detailed explanation of boost calculation for a word (for debugging).
      */
     fun explainBoost(word: String, currentTime: Long = System.currentTimeMillis()): BoostExplanation {
-        if (!enabled) {
+        if (!boostEnabled) {
             return BoostExplanation(
                 word = word,
                 enabled = false,

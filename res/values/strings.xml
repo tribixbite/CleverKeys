@@ -816,7 +816,7 @@
     <string name="input_context_aware_title">Context-Aware Predictions</string>
     <string name="input_context_aware_desc">Learn from typing patterns (N-gram model)</string>
     <string name="input_next_word_title">Next-Word Prediction</string>
-    <string name="input_next_word_desc">Suggest the next word before you type a letter. Uses common phrases; adds your learned phrases when on-device learning is on</string>
+    <string name="input_next_word_desc">Suggest the next word before you type a letter. Uses common phrases, plus your learned phrases unless turned off in Privacy &amp; Data</string>
     <string name="input_context_source_title">Context Source</string>
     <string name="input_context_source_desc">Which phrase model boosts predictions: built-in, your learned patterns, or both</string>
     <string name="input_personalization_weight_title">Personalization Strength</string>
@@ -824,7 +824,7 @@
     <string name="input_personalization_max_words_title">Max Learned Words</string>
     <string name="input_personalization_max_words_desc">Cap on the learned-word vocabulary; least-valuable words are evicted first (default 5000)</string>
     <string name="input_personalized_learning_title">Personalized Learning</string>
-    <string name="input_personalized_learning_desc">Boost predictions for frequently typed words</string>
+    <string name="input_personalized_learning_desc">Learn which words you type often</string>
     <string name="input_learning_aggression_title">Learning Aggression</string>
     <string name="input_learning_aggression_desc">How strongly habits affect predictions</string>
     <string name="input_context_boost_title">Context Boost Multiplier</string>
@@ -907,6 +907,15 @@
          the user data was collected outside the off switch when it is not.
          Translation debt: the 21 localized copies still carry the stale exception. -->
     <string name="privacy_on_device_learning_desc">Build private on-device phrase and word-usage models from what you type. Turn off to stop all automatic recording of typing behavior — nothing new is stored while off. Data you explicitly create is separate: prediction performance statistics and learned data restored from a backup.</string>
+    <string name="privacy_use_learned_header">Use Learned Data</string>
+    <string name="privacy_use_learned_desc">Learn From My Typing decides what is recorded. These switches decide where data already learned is used, even while learning is off. Password fields never use it, and nothing is learned in private (incognito) fields.</string>
+    <string name="privacy_next_word_use_learned_title">Learned Next-Word Suggestions</string>
+    <string name="privacy_next_word_use_learned_desc">Suggest your learned phrases before you type a letter. Off: built-in common phrases only.</string>
+    <string name="privacy_completions_use_learned_title">Learned Word Completions</string>
+    <string name="privacy_completions_use_learned_desc">Rank completions and corrections by your learned phrases, often-typed words and picked suggestions. Off: dictionary ranking only.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Learned Next-Word in Private Fields</string>
+    <string name="privacy_completions_use_learned_incognito_title">Learned Completions in Private Fields</string>
+    <string name="privacy_use_learned_incognito_desc">Also in private (incognito) fields, such as a browser’s private tab. Off keeps learned words off a screen others may see.</string>
     <string name="privacy_swipe_pattern_title">Swipe Pattern Data</string>
     <string name="privacy_swipe_pattern_desc">Store swipe trajectories locally for on-device learning</string>
     <string name="privacy_performance_metrics_title">Performance Metrics</string>

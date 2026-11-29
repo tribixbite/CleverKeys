@@ -586,7 +586,7 @@
     <string name="input_context_aware_title">Prediksi Kontekstual</string>
     <string name="input_context_aware_desc">Belajar dari pola mengetik (model N-gram)</string>
     <string name="input_personalized_learning_title">Pembelajaran Personal</string>
-    <string name="input_personalized_learning_desc">Tingkatkan prediksi untuk kata yang sering diketik</string>
+    <string name="input_personalized_learning_desc">Pelajari kata yang sering Anda ketik</string>
     <string name="input_learning_aggression_title">Agresivitas Pembelajaran</string>
     <string name="input_learning_aggression_desc">Seberapa kuat kebiasaan memengaruhi prediksi</string>
     <string name="input_context_boost_title">Pengganda Dorongan Konteks</string>
@@ -687,7 +687,7 @@
     <string name="advanced_provenance_markers_title">Penanda asal saran</string>
     <string name="advanced_provenance_markers_desc">Menampilkan titik berwarna pada setiap saran yang menunjukkan mesin pembuatnya (tekan lama sebuah saran untuk detail lengkap)</string>
     <string name="input_next_word_title">Prediksi kata berikutnya</string>
-    <string name="input_next_word_desc">Menyarankan kata berikutnya sebelum Anda mengetik satu huruf. Menggunakan frasa umum; menambahkan frasa yang telah dipelajari saat pembelajaran di perangkat aktif</string>
+    <string name="input_next_word_desc">Sarankan kata berikutnya sebelum Anda mengetik huruf. Memakai frasa umum, ditambah frasa Anda yang dipelajari kecuali dinonaktifkan di Privasi &amp; Data</string>
     <string name="input_context_source_title">Sumber konteks</string>
     <string name="input_context_source_desc">Model frasa mana yang memperkuat prediksi: bawaan, pola yang dipelajari, atau keduanya</string>
     <string name="input_personalization_weight_title">Kekuatan personalisasi</string>
@@ -696,6 +696,15 @@
     <string name="input_personalization_max_words_desc">Batas kosakata yang dipelajari; kata yang paling tidak berharga dihapus lebih dulu (bawaan 5000)</string>
     <string name="privacy_on_device_learning_title">Belajar dari ketikan saya</string>
     <string name="privacy_on_device_learning_desc">Membangun model frasa dan penggunaan kata yang privat di perangkat dari apa yang Anda ketik. Matikan untuk menghentikan semua perekaman otomatis perilaku mengetik — selama mati, tidak ada yang baru disimpan. Data yang Anda buat secara eksplisit terpisah: statistik performa prediksi dan data pembelajaran yang dipulihkan dari cadangan.</string>
+    <string name="privacy_use_learned_header">Gunakan data yang dipelajari</string>
+    <string name="privacy_use_learned_desc">Belajar dari ketikan saya menentukan apa yang direkam. Sakelar ini menentukan di mana data yang sudah dipelajari dipakai, bahkan saat pembelajaran nonaktif. Kolom sandi tidak pernah memakainya, dan tidak ada yang dipelajari di kolom pribadi (penyamaran).</string>
+    <string name="privacy_next_word_use_learned_title">Saran kata berikutnya yang dipelajari</string>
+    <string name="privacy_next_word_use_learned_desc">Sarankan frasa Anda yang dipelajari sebelum Anda mengetik huruf. Nonaktif: hanya frasa umum bawaan.</string>
+    <string name="privacy_completions_use_learned_title">Pelengkapan kata yang dipelajari</string>
+    <string name="privacy_completions_use_learned_desc">Urutkan pelengkapan dan koreksi menurut frasa yang dipelajari, kata yang sering diketik, dan saran yang dipilih. Nonaktif: hanya urutan kamus.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Kata berikutnya yang dipelajari di kolom pribadi</string>
+    <string name="privacy_completions_use_learned_incognito_title">Pelengkapan yang dipelajari di kolom pribadi</string>
+    <string name="privacy_use_learned_incognito_desc">Juga di kolom pribadi (penyamaran), seperti tab pribadi browser. Nonaktif: kata yang dipelajari tidak tampil di layar yang mungkin dilihat orang lain.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Ditambahkan, tetapi terlalu panjang untuk digeser</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s” ditambahkan untuk pengetikan ketuk, tetapi CTC memerlukan %2$d langkah dan hanya dapat mendekode %3$d langkah. Kata ini tidak akan ditawarkan saat menggeser.</item></plurals>

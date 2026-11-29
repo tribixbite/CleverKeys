@@ -573,7 +573,7 @@
     <string name="input_context_aware_title">上下文感知预测</string>
     <string name="input_context_aware_desc">从输入习惯中学习（N-gram 模型）。</string>
     <string name="input_personalized_learning_title">个性化学习</string>
-    <string name="input_personalized_learning_desc">增强对常用词汇的预测。</string>
+    <string name="input_personalized_learning_desc">学习你经常输入的词</string>
     <string name="input_learning_aggression_title">学习强度</string>
     <string name="input_learning_aggression_desc">习惯对预测影响的强度。</string>
     <string name="input_context_boost_title">上下文提升倍率</string>
@@ -674,7 +674,7 @@
     <string name="advanced_provenance_markers_title">候选来源标记</string>
     <string name="advanced_provenance_markers_desc">在每个候选词上显示彩色圆点，指示生成它的引擎（长按候选词可查看完整详情）。</string>
     <string name="input_next_word_title">下一个词预测</string>
-    <string name="input_next_word_desc">在你输入字母之前建议下一个词。使用常用短语；开启设备端学习时，还会加入已学习的短语。</string>
+    <string name="input_next_word_desc">在你输入字母前建议下一个词。使用常用短语，并在未于“隐私与数据”中关闭时加入你学习的短语</string>
     <string name="input_context_source_title">上下文来源</string>
     <string name="input_context_source_desc">用于增强预测的短语模型：内置模型、你学习到的规律，或两者。</string>
     <string name="input_personalization_weight_title">个性化强度</string>
@@ -683,6 +683,15 @@
     <string name="input_personalization_max_words_desc">已学习词汇量的上限；价值最低的词会被优先移除（默认 5000）。</string>
     <string name="privacy_on_device_learning_title">从我的输入中学习</string>
     <string name="privacy_on_device_learning_desc">根据你输入的内容，在设备本地构建私密的短语和用词模型。关闭后将停止一切对输入行为的自动记录——关闭期间不会存储任何新数据。你主动创建的数据不在此列：预测性能统计，以及从备份恢复的学习数据。</string>
+    <string name="privacy_use_learned_header">使用已学习的数据</string>
+    <string name="privacy_use_learned_desc">“从我的输入中学习”决定记录哪些内容。这些开关决定已学习的数据在哪里使用，即使学习已关闭也有效。密码框从不使用，私密（无痕）输入框中不会学习任何内容。</string>
+    <string name="privacy_next_word_use_learned_title">已学习的下一个词建议</string>
+    <string name="privacy_next_word_use_learned_desc">在你输入字母前建议已学习的短语。关闭：仅使用内置的常用短语。</string>
+    <string name="privacy_completions_use_learned_title">已学习的单词补全</string>
+    <string name="privacy_completions_use_learned_desc">按已学习的短语、常输入的词和选过的建议排序补全和纠正。关闭：仅按词典排序。</string>
+    <string name="privacy_next_word_use_learned_incognito_title">私密输入框中的已学习下一个词</string>
+    <string name="privacy_completions_use_learned_incognito_title">私密输入框中的已学习补全</string>
+    <string name="privacy_use_learned_incognito_desc">在私密（无痕）输入框中也使用，例如浏览器的无痕标签页。关闭：已学习的词不会显示在他人可能看到的屏幕上。</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">已添加，但太长而无法滑动输入</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s”已添加，可用于点按输入；但 CTC 需要 %2$d 步，最多只能解码 %3$d 步。滑动输入不会提供该词。</item></plurals>

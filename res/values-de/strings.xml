@@ -596,7 +596,7 @@
     <string name="input_context_aware_title">Kontextbewusste Vorhersagen</string>
     <string name="input_context_aware_desc">Aus Tippmustern lernen (N-Gramm-Modell)</string>
     <string name="input_personalized_learning_title">Personalisiertes Lernen</string>
-    <string name="input_personalized_learning_desc">Vorhersagen für häufig getippte Wörter verbessern</string>
+    <string name="input_personalized_learning_desc">Lernen, welche Wörter Sie oft tippen</string>
     <string name="input_learning_aggression_title">Lernaggressivität</string>
     <string name="input_learning_aggression_desc">Wie stark Gewohnheiten die Vorhersagen beeinflussen</string>
     <string name="input_context_boost_title">Kontext-Boost-Multiplikator</string>
@@ -698,7 +698,7 @@
     <string name="advanced_provenance_markers_title">Herkunftsmarkierungen für Vorschläge</string>
     <string name="advanced_provenance_markers_desc">Einen farbigen Punkt an jedem Vorschlag anzeigen, der die erzeugende Engine angibt (für alle Details lange auf einen Vorschlag drücken)</string>
     <string name="input_next_word_title">Nächstes-Wort-Vorhersage</string>
-    <string name="input_next_word_desc">Das nächste Wort vorschlagen, bevor ein Buchstabe getippt wird. Nutzt gängige Wendungen; bei aktiviertem Lernen auf dem Gerät auch Ihre gelernten Wendungen</string>
+    <string name="input_next_word_desc">Das nächste Wort vorschlagen, bevor ein Buchstabe getippt wird. Nutzt gängige Wendungen und Ihre gelernten Wendungen, sofern nicht unter Datenschutz &amp; Daten ausgeschaltet</string>
     <string name="input_context_source_title">Kontextquelle</string>
     <string name="input_context_source_desc">Welches Wendungsmodell die Vorhersagen verstärkt: integriert, die gelernten Muster oder beides</string>
     <string name="input_personalization_weight_title">Stärke der Personalisierung</string>
@@ -707,6 +707,15 @@
     <string name="input_personalization_max_words_desc">Obergrenze für den gelernten Wortschatz; die am wenigsten wertvollen Wörter werden zuerst entfernt (Standard 5000)</string>
     <string name="privacy_on_device_learning_title">Aus meinen Eingaben lernen</string>
     <string name="privacy_on_device_learning_desc">Private Modelle für Wendungen und Wortnutzung direkt auf dem Gerät aus den eigenen Eingaben aufbauen. Ausschalten stoppt jede automatische Aufzeichnung des Tippverhaltens — im ausgeschalteten Zustand wird nichts Neues gespeichert. Ausdrücklich selbst erzeugte Daten sind davon getrennt: Statistiken zur Vorhersageleistung und aus einer Sicherung wiederhergestellte Lerndaten.</string>
+    <string name="privacy_use_learned_header">Gelernte Daten verwenden</string>
+    <string name="privacy_use_learned_desc">„Aus meinen Eingaben lernen“ bestimmt, was aufgezeichnet wird. Diese Schalter bestimmen, wo bereits Gelerntes verwendet wird, auch wenn das Lernen aus ist. Passwortfelder verwenden es nie, und in privaten (Inkognito-)Feldern wird nichts gelernt.</string>
+    <string name="privacy_next_word_use_learned_title">Gelernte Nächstes-Wort-Vorschläge</string>
+    <string name="privacy_next_word_use_learned_desc">Ihre gelernten Wendungen vorschlagen, bevor Sie einen Buchstaben tippen. Aus: nur die eingebauten gängigen Wendungen.</string>
+    <string name="privacy_completions_use_learned_title">Gelernte Wortvervollständigung</string>
+    <string name="privacy_completions_use_learned_desc">Vervollständigungen und Korrekturen nach Ihren gelernten Wendungen, oft getippten Wörtern und gewählten Vorschlägen ordnen. Aus: nur nach Wörterbuch.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Gelerntes nächstes Wort in privaten Feldern</string>
+    <string name="privacy_completions_use_learned_incognito_title">Gelernte Vervollständigung in privaten Feldern</string>
+    <string name="privacy_use_learned_incognito_desc">Auch in privaten (Inkognito-)Feldern, etwa im privaten Tab eines Browsers. Aus: Gelernte Wörter erscheinen nicht auf einem Bildschirm, den andere sehen könnten.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Hinzugefügt — aber zu lang zum Wischen</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" wurde für Tippeingaben hinzugefügt, aber CTC benötigt %2$d Schritte und kann nur %3$d Schritt dekodieren. Beim Wischen wird es nicht angeboten.</item><item quantity="other">\"%1$s\" wurde für Tippeingaben hinzugefügt, aber CTC benötigt %2$d Schritte und kann nur %3$d Schritte dekodieren. Beim Wischen wird es nicht angeboten.</item></plurals>

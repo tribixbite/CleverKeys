@@ -30,7 +30,8 @@ import kotlin.math.min
  *   stands on its own.
  * - **Read gating** (H3): [multiplierFor] is inert (1.0) while [enabled] is
  *   false, mirroring the write-side no-op — the production wrapper keeps
- *   [enabled] synced to the master `on_device_learning_enabled` gate.
+ *   [enabled] on while the store may be written (master) or read (the completions
+ *   "use learned data" switch, 2026-11-29).
  */
 class SelectionHistory(
     private val maxTrackedWords: Int = DEFAULT_MAX_TRACKED_WORDS,

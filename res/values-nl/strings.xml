@@ -577,7 +577,7 @@
     <string name="input_context_aware_title">Contextbewuste voorspellingen</string>
     <string name="input_context_aware_desc">Leren van typpatronen (N-gram model)</string>
     <string name="input_personalized_learning_title">Gepersonaliseerd leren</string>
-    <string name="input_personalized_learning_desc">Voorspellingen verbeteren voor veel getypte woorden</string>
+    <string name="input_personalized_learning_desc">Leren welke woorden je vaak typt</string>
     <string name="input_learning_aggression_title">Leeragressiviteit</string>
     <string name="input_learning_aggression_desc">Hoe sterk gewoonten voorspellingen beïnvloeden</string>
     <string name="input_context_boost_title">Contextversterkingsvermenigvuldiger</string>
@@ -678,7 +678,7 @@
     <string name="advanced_provenance_markers_title">Herkomstmarkeringen voor suggesties</string>
     <string name="advanced_provenance_markers_desc">Toont bij elke suggestie een gekleurde stip die aangeeft welke engine haar heeft gemaakt (houd een suggestie ingedrukt voor alle details)</string>
     <string name="input_next_word_title">Voorspelling van volgend woord</string>
-    <string name="input_next_word_desc">Stelt het volgende woord voor voordat er een letter wordt getypt. Gebruikt veelvoorkomende uitdrukkingen; voegt geleerde uitdrukkingen toe als leren op het apparaat aan staat</string>
+    <string name="input_next_word_desc">Het volgende woord voorstellen voordat je een letter typt. Gebruikt veelgebruikte zinsdelen, plus je geleerde zinsdelen tenzij uitgeschakeld in Privacy &amp; gegevens</string>
     <string name="input_context_source_title">Contextbron</string>
     <string name="input_context_source_desc">Welk uitdrukkingsmodel de voorspellingen versterkt: ingebouwd, de geleerde patronen of beide</string>
     <string name="input_personalization_weight_title">Sterkte van personalisatie</string>
@@ -687,6 +687,15 @@
     <string name="input_personalization_max_words_desc">Limiet voor de geleerde woordenschat; de minst waardevolle woorden worden als eerste verwijderd (standaard 5000)</string>
     <string name="privacy_on_device_learning_title">Leren van mijn typen</string>
     <string name="privacy_on_device_learning_desc">Bouwt op het apparaat privémodellen van uitdrukkingen en woordgebruik op basis van wat er wordt getypt. Uitschakelen stopt elke automatische registratie van typgedrag — zolang het uit staat wordt er niets nieuws opgeslagen. Gegevens die je zelf uitdrukkelijk maakt staan hier los van: statistieken over de voorspellingsprestaties en geleerde gegevens die uit een back-up zijn hersteld.</string>
+    <string name="privacy_use_learned_header">Geleerde gegevens gebruiken</string>
+    <string name="privacy_use_learned_desc">Leren van mijn typen bepaalt wat wordt vastgelegd. Deze schakelaars bepalen waar al geleerde gegevens worden gebruikt, ook als leren uit staat. Wachtwoordvelden gebruiken ze nooit, en in privévelden (incognito) wordt niets geleerd.</string>
+    <string name="privacy_next_word_use_learned_title">Geleerde suggesties voor het volgende woord</string>
+    <string name="privacy_next_word_use_learned_desc">Je geleerde zinsdelen voorstellen voordat je een letter typt. Uit: alleen de ingebouwde veelgebruikte zinsdelen.</string>
+    <string name="privacy_completions_use_learned_title">Geleerde woordaanvulling</string>
+    <string name="privacy_completions_use_learned_desc">Aanvullingen en correcties ordenen op je geleerde zinsdelen, vaak getypte woorden en gekozen suggesties. Uit: alleen woordenboekvolgorde.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Geleerd volgend woord in privévelden</string>
+    <string name="privacy_completions_use_learned_incognito_title">Geleerde aanvulling in privévelden</string>
+    <string name="privacy_use_learned_incognito_desc">Ook in privévelden (incognito), zoals een privétabblad van een browser. Uit: geleerde woorden verschijnen niet op een scherm dat anderen kunnen zien.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Toegevoegd, maar te lang om te vegen</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" is toegevoegd voor tiktypen, maar CTC heeft %2$d stappen nodig en kan slechts %3$d stap decoderen. Bij vegen wordt het niet aangeboden.</item><item quantity="other">\"%1$s\" is toegevoegd voor tiktypen, maar CTC heeft %2$d stappen nodig en kan slechts %3$d stappen decoderen. Bij vegen wordt het niet aangeboden.</item></plurals>

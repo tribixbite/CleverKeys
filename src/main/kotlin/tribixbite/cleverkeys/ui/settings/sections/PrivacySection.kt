@@ -144,6 +144,68 @@ internal fun SettingsActivity.PrivacySection() {
                     )
                 }
 
+                // ── Use of already-learned data (G3, maintainer decisions 2026-11-29) ────
+                // "Learn From My Typing" above decides what is RECORDED; these four decide where
+                // what is already learned is READ, and work with learning off too (someone who
+                // learned, then stopped learning, keeps the benefit). Each private-field switch
+                // adds to its main switch (disabled while that is off). Password fields never read
+                // learned data and private fields never record it, whatever these say
+                // (LearningGate.canReadLearned / fieldAllowsLearning). The keyboard reads the
+                // live Config, so each change is written to it as well as to the preference.
+                Text(
+                    text = stringResource(R.string.privacy_use_learned_header),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                )
+                Text(
+                    text = stringResource(R.string.privacy_use_learned_desc),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_next_word_use_learned_title),
+                    description = stringResource(R.string.privacy_next_word_use_learned_desc),
+                    checked = nextWordUseLearned,
+                    onCheckedChange = {
+                        nextWordUseLearned = it
+                        saveSetting("next_word_use_learned", it)
+                        Config.globalConfig()?.next_word_use_learned = it
+                    }
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_next_word_use_learned_incognito_title),
+                    description = stringResource(R.string.privacy_use_learned_incognito_desc),
+                    checked = nextWordUseLearnedIncognito,
+                    enabled = nextWordUseLearned,
+                    onCheckedChange = {
+                        nextWordUseLearnedIncognito = it
+                        saveSetting("next_word_use_learned_incognito", it)
+                        Config.globalConfig()?.next_word_use_learned_incognito = it
+                    }
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_completions_use_learned_title),
+                    description = stringResource(R.string.privacy_completions_use_learned_desc),
+                    checked = completionsUseLearned,
+                    onCheckedChange = {
+                        completionsUseLearned = it
+                        saveSetting("completions_use_learned", it)
+                        Config.globalConfig()?.completions_use_learned = it
+                    }
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_completions_use_learned_incognito_title),
+                    description = stringResource(R.string.privacy_use_learned_incognito_desc),
+                    checked = completionsUseLearnedIncognito,
+                    enabled = completionsUseLearned,
+                    onCheckedChange = {
+                        completionsUseLearnedIncognito = it
+                        saveSetting("completions_use_learned_incognito", it)
+                        Config.globalConfig()?.completions_use_learned_incognito = it
+                    }
+                )
+
                 // ── Learned language data (context LM + personalization) ────
                 // The master gate above can already ERASE these stores, but until
                 // 2026-09-09 the section never SHOWED them: the largest body of

@@ -717,6 +717,20 @@ class SuggestionHandler(
     fun setFieldPersonalizedLearningAllowed(allowed: Boolean) {
         fieldAllowsPersonalizedLearning = allowed
         if (!allowed) vlog { "Field requests no personalized learning (incognito)" }
+        pushLearnedReadField()
+    }
+
+    /**
+     * Tell the predictor the field facts its learned-data READ gate needs (G3, 2026-11-29;
+     * [LearningGate.canReadLearned]): incognito and password. Called on both setters, which the
+     * service runs at every field start (password first), so the predictor always holds the
+     * live field's facts. [isPasswordMode] is set from `SuggestionBar.isPasswordField` there.
+     */
+    private fun pushLearnedReadField() {
+        predictionCoordinator.getWordPredictor()?.setLearnedReadField(
+            fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning,
+            passwordField = isPasswordMode,
+        )
     }
 
     /**
@@ -993,6 +1007,7 @@ class SuggestionHandler(
             swipeCorrectionTracker?.clear()
         }
         vlog { "Password mode ${if (enabled) "enabled" else "disabled"}" }
+        pushLearnedReadField()
     }
 
     /**
@@ -1574,8 +1589,9 @@ class SuggestionHandler(
     /**
      * The next-word tier decision for the live editor state (maintainer decision 2026-09-26):
      * the STATIC tier needs only the feature pref and the ordinary suggestion-bar guards; the
-     * LEARNED tier additionally needs the master learning gate, the context-aware pref and a
-     * field that allows personalized learning. See [NextWordPredictor.decideTiers].
+     * LEARNED tier additionally needs the next-word "use learned data" switch, and in a private
+     * (incognito) field its private-field switch too (G3, 2026-11-29; not the learning master,
+     * which gates writes). See [NextWordPredictor.decideTiers].
      */
     private fun nextWordTiers(editorInfo: EditorInfo?, hasContext: Boolean): NextWordPredictor.TierGate =
         NextWordPredictor.decideTiers(
@@ -1585,8 +1601,8 @@ class SuggestionHandler(
             specialPromptActive = specialPromptActive,
             inTermuxApp = isTerminalEditor(editorInfo),
             hasContext = hasContext,
-            onDeviceLearningEnabled = config.on_device_learning_enabled,
-            contextAwareEnabled = config.context_aware_predictions_enabled,
+            nextWordUseLearned = config.next_word_use_learned,
+            nextWordUseLearnedInIncognito = config.next_word_use_learned_incognito,
             fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning // M5
         )
 

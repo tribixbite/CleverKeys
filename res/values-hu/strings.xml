@@ -582,7 +582,7 @@
     <string name="input_context_aware_title">Kontextusérzékeny előrejelzések</string>
     <string name="input_context_aware_desc">Tanulás gépelési mintákból (N-gram modell)</string>
     <string name="input_personalized_learning_title">Személyre szabott tanulás</string>
-    <string name="input_personalized_learning_desc">Előrejelzések erősítése a gyakran gépelt szavakhoz</string>
+    <string name="input_personalized_learning_desc">Megtanulja, mely szavakat gépeli gyakran</string>
     <string name="input_learning_aggression_title">Tanulási agresszivitás</string>
     <string name="input_learning_aggression_desc">Mennyire erősen befolyásolják a szokások az előrejelzéseket</string>
     <string name="input_context_boost_title">Kontextuserősítő szorzó</string>
@@ -683,7 +683,7 @@
     <string name="advanced_provenance_markers_title">Javaslatok eredetjelölői</string>
     <string name="advanced_provenance_markers_desc">Színes pont megjelenítése minden javaslatnál, amely jelzi az azt előállító motort (a teljes részletekhez tartsa nyomva a javaslatot)</string>
     <string name="input_next_word_title">Következő szó előrejelzése</string>
-    <string name="input_next_word_desc">A következő szó javaslata, még mielőtt betűt gépelne. Gyakori kifejezéseket használ; bekapcsolt eszközön belüli tanulásnál a megtanult kifejezéseket is</string>
+    <string name="input_next_word_desc">A következő szó javaslata, mielőtt betűt gépelne. Gyakori kifejezéseket használ, és a tanult kifejezéseit is, hacsak ki nem kapcsolja az Adatvédelem &amp; Adatok alatt</string>
     <string name="input_context_source_title">Kontextusforrás</string>
     <string name="input_context_source_desc">Melyik kifejezésmodell erősíti az előrejelzéseket: a beépített, a megtanult minták, vagy mindkettő</string>
     <string name="input_personalization_weight_title">Személyre szabás erőssége</string>
@@ -692,6 +692,15 @@
     <string name="input_personalization_max_words_desc">A megtanult szókincs felső korlátja; a legkevésbé értékes szavak törlődnek először (alapértelmezés 5000)</string>
     <string name="privacy_on_device_learning_title">Tanulás a gépelésemből</string>
     <string name="privacy_on_device_learning_desc">Privát kifejezés- és szóhasználati modellek építése az eszközön a begépelt szövegből. Kikapcsolva minden automatikus gépelési rögzítés leáll — amíg ki van kapcsolva, semmi új nem tárolódik. A kifejezetten Ön által létrehozott adatok külön kezelendők: az előrejelzési teljesítmény statisztikái és a biztonsági mentésből visszaállított tanult adatok.</string>
+    <string name="privacy_use_learned_header">Tanult adatok használata</string>
+    <string name="privacy_use_learned_desc">A Tanulás a gépelésemből dönti el, mi kerül rögzítésre. Ezek a kapcsolók döntik el, hol használja a billentyűzet a már tanult adatokat, akkor is, ha a tanulás ki van kapcsolva. Jelszómezők soha nem használják, és privát (inkognitó) mezőkben semmit sem tanul.</string>
+    <string name="privacy_next_word_use_learned_title">Tanult következőszó-javaslatok</string>
+    <string name="privacy_next_word_use_learned_desc">A tanult kifejezések javaslata, mielőtt betűt gépelne. Ki: csak a beépített gyakori kifejezések.</string>
+    <string name="privacy_completions_use_learned_title">Tanult szókiegészítés</string>
+    <string name="privacy_completions_use_learned_desc">A kiegészítések és javítások sorrendje a tanult kifejezések, a gyakran gépelt szavak és a választott javaslatok alapján. Ki: csak a szótár sorrendje.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Tanult következő szó privát mezőkben</string>
+    <string name="privacy_completions_use_learned_incognito_title">Tanult kiegészítés privát mezőkben</string>
+    <string name="privacy_use_learned_incognito_desc">Privát (inkognitó) mezőkben is, például a böngésző privát lapján. Ki: a tanult szavak nem jelennek meg olyan képernyőn, amelyet mások is láthatnak.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Hozzáadva, de csúsztatáshoz túl hosszú</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">A(z) „%1$s” hozzáadva a koppintásos gépeléshez, de a CTC %2$d lépést igényel, és csak %3$d lépést tud dekódolni. Csúsztatáskor nem lesz felajánlva.</item><item quantity="other">A(z) „%1$s” hozzáadva a koppintásos gépeléshez, de a CTC %2$d lépést igényel, és csak %3$d lépést tud dekódolni. Csúsztatáskor nem lesz felajánlva.</item></plurals>

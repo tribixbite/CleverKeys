@@ -556,6 +556,11 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     // MASTER on-device learning gate (Task A 2026-08-06): opt-out for ALL
     // typing-behavior learning (context LM, personalization, adaptation, swipe-ML)
     internal var onDeviceLearningEnabled by mutableStateOf(Defaults.ON_DEVICE_LEARNING_ENABLED)
+    // Use of ALREADY-learned data (G3, 2026-11-29): reads, independent of the learn switches.
+    internal var nextWordUseLearned by mutableStateOf(Defaults.NEXT_WORD_USE_LEARNED)
+    internal var completionsUseLearned by mutableStateOf(Defaults.COMPLETIONS_USE_LEARNED)
+    internal var nextWordUseLearnedIncognito by mutableStateOf(Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO)
+    internal var completionsUseLearnedIncognito by mutableStateOf(Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
     internal var privacyCollectSwipe by mutableStateOf(Defaults.PRIVACY_COLLECT_SWIPE)
     internal var privacyCollectPerformance by mutableStateOf(Defaults.PRIVACY_COLLECT_PERFORMANCE)
 

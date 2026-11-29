@@ -31,9 +31,10 @@ in `f6824477`).
 The `on_device_learning_enabled` preference (**default OFF on fresh installs since v2.0 —
 opt-IN**; upgrades are seeded `true` by `LearningMigration`) is the
 single source of truth for "may this typing-derived signal be recorded right now?". When
-OFF, every learn path is short-circuited **at the write layer**, and the read paths that
-surface previously learned data go dark too — the learned stores become fully inert
-(neither written nor read), not merely frozen.
+OFF, every learn path is short-circuited **at the write layer**. Since 2026-11-29 (learning-
+toggle audit G3, maintainer decision) it gates WRITES only: what was learned before is still
+READ while the "Use Learned Data" switches below allow it, so turning learning off does not
+throw the learned data's benefit away. "Forget learned data" is the way to remove it.
 
 | Path | Store | Gate function |
 |------|-------|---------------|
@@ -42,13 +43,30 @@ surface previously learned data go dark too — the learned stores become fully 
 | Selection adaptation | `UserAdaptationManager` prefs | `canLearnAdaptation(master)` — call site `SuggestionHandler.onSuggestionSelected`. *Pre-existing privacy gap: this store previously had no preference gate at all.* |
 | Swipe-ML traces | `SwipeMLDataStore` | `canCollectSwipeMl(master, collectSwipeEnabled)` — via `PrivacyManager.canCollectSwipeData`, checked by `MLDataCollector` |
 
-READ gates: `canUseLearnedContext(master, contextAwareEnabled)` (dynamic context boost,
-swipe rescoring), `canUseLearnedNextWord(master, contextAwareEnabled, fieldAllows)` (the
-next-word LEARNED tier — continuations, personalization re-rank, learned-vocabulary
-allow-list; §3) and `canUseAdaptation(master)` (adaptation re-rank multiplier +
-add-to-dictionary prompt suppression; review H3). Personalization boost returns 0 once the
-engine is disabled. The next-word STATIC tier (shipped model) is deliberately outside every
-learning gate — it is not learned data (maintainer decision 2026-09-26, §3).
+### Reads of learned data (G3, maintainer decisions 2026-11-29)
+One pure gate, `LearningGate.canReadLearned(useLearned, useLearnedInIncognito,
+fieldAllowsPersonalizedLearning, passwordField)` = ¬password ∧ useLearned ∧ (ordinary field ∨
+useLearnedInIncognito). Neither the master nor the per-model learn switches
+(`context_aware_predictions_enabled`, `personalized_learning_enabled`) take part: those gate
+what is RECORDED. Four Boolean preferences, Settings → Privacy & Data → "Use Learned Data":
+
+| Key | Default | Reads it opens |
+|---|---|---|
+| `next_word_use_learned` ("Learned Next-Word Suggestions") | on | the next-word LEARNED tier (continuations, personalization re-rank, learned-vocabulary allow-list; `canUseLearnedNextWord`, §3) |
+| `completions_use_learned` ("Learned Word Completions") | on | prefix completions: learned context boost, personalization boost, selection-history multiplier (also autocorrect's typed-word check and the add-prompt check), swipe rescoring evidence, the provenance sheet (`WordPredictor.canReadLearnedForCompletions`) |
+| `next_word_use_learned_incognito` ("Learned Next-Word in Private Fields") | off | the same as its main switch, in a private (incognito) field; adds to the main switch, never replaces it |
+| `completions_use_learned_incognito` ("Learned Completions in Private Fields") | off | likewise for completions |
+
+The private-field defaults are OFF so nothing learned shows on a possibly shared screen
+(maintainer: "incognito should also have the two settings too"; the default is the agent's
+choice, open to the maintainer). A password field never reads learned data; a private field
+never WRITES it, whatever these say (`fieldAllowsLearning`). The field facts reach
+`WordPredictor` through `Predictor.setLearnedReadField`, pushed by both `SuggestionHandler`
+field setters at every field start. Belt-and-braces flags: `UserAdaptationManager.setEnabled`
+is on while selection history may be written (master) or read (completions switch);
+`PersonalizationEngine.setBoostEnabled` while either read switch is on (recording keeps its own
+`setEnabled`). The next-word STATIC tier (shipped model) is outside every learning gate — it is
+not learned data (maintainer decision 2026-09-26, §3).
 
 ### The learn funnel
 `LearningGate.learnCommittedWord(...)` is THE funnel for a committed word (production
@@ -152,7 +170,7 @@ Next-word has two sources with very different privacy weight, so it has two deci
 | Tier | Source | Requires |
 |---|---|---|
 | **Static** (`showStatic`) | shipped context LM / curated bigram seed — identical on every install, nothing personal | `next_word_prediction_enabled` ∧ `word_prediction_enabled` ∧ ¬password ∧ ¬special prompt (autocorrect-undo / add-to-dictionary / swipe-preference offer) ∧ ¬Termux field ∧ non-empty context |
-| **Learned** (`useLearned`) | the user's bigram/trigram stores, plus the personalization boost and learned-vocabulary allow-list that rank/filter them | static-tier conditions ∧ `LearningGate.canUseLearnedNextWord` = `on_device_learning_enabled` ∧ `context_aware_predictions_enabled` ∧ field allows personalized learning |
+| **Learned** (`useLearned`) | the user's bigram/trigram stores, plus the personalization boost and learned-vocabulary allow-list that rank/filter them | static-tier conditions ∧ `LearningGate.canUseLearnedNextWord` = `next_word_use_learned` ∧ (field allows personalized learning ∨ `next_word_use_learned_incognito`) (since 2026-11-29; before, the master ∧ `context_aware_predictions_enabled` ∧ the field) |
 
 `useLearned ⇒ showStatic` is enforced by `TierGate`'s constructor. Until 2026-09-26 one
 boolean (`shouldShow`) required the learning gates for both tiers, so next-word was dead
@@ -164,7 +182,7 @@ personal data.
   The static tier records nothing and reads only the previous word, which every ordinary
   prediction already reads.
 - *`context_aware_predictions_enabled`* — its Settings copy is "Learn from typing patterns
-  (N-gram model)": it controls the LEARNED LM (`canLearnContext` / `canUseLearnedContext`).
+  (N-gram model)": it controls recording into the LEARNED LM (`canLearnContext`).
   The shipped model's other consumer, the prefix-scoring static multiplier
   (`WordPredictor.resolveScoreBreakdown` step 3a), is not gated by it either.
 - *Incognito flag* (`IME_FLAG_NO_PERSONALIZED_LEARNING`) — it forbids learning from, and

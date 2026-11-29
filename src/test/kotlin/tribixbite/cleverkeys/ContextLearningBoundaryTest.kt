@@ -188,7 +188,7 @@ class ContextLearningBoundaryTest {
         val gate = NextWordPredictor.decideTiers(
             featureEnabled = true, wordPredictionEnabled = true, isPasswordMode = false,
             specialPromptActive = false, inTermuxApp = false, hasContext = true,
-            onDeviceLearningEnabled = true, contextAwareEnabled = true,
+            nextWordUseLearned = true, nextWordUseLearnedInIncognito = false,
             fieldAllowsPersonalizedLearning = false
         )
         assertTrue(gate.showStatic)

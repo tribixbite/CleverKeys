@@ -61,10 +61,9 @@ class LearningWiringDriftTest {
     @Test
     fun `H3 - adaptation multiplier reads are gated`() {
         val predictor = readSource("WordPredictor.kt")
-        // The gate helper exists and is fail-closed on null config.
-        assertThat(predictor).contains(
-            "LearningGate.canUseAdaptation(config?.on_device_learning_enabled ?: false)"
-        )
+        // The gate helper exists; since G3 (2026-11-29) it is the completions read gate, which
+        // fails closed on a null config.
+        assertThat(predictor).contains("private fun canUseAdaptation(): Boolean = canReadLearnedForCompletions()")
         // Every getAdaptationMultiplier READ site is inside a canUseAdaptation()
         // guard (the helper's own definition is the single ungated reference).
         val readSites = Regex("""adaptationManager\?\.getAdaptationMultiplier""").findAll(predictor).count()
@@ -82,10 +81,29 @@ class LearningWiringDriftTest {
         for (pref in listOf(
             "on_device_learning_enabled",
             "context_aware_predictions_enabled",
-            "personalized_learning_enabled"
+            "personalized_learning_enabled",
+            "next_word_use_learned",
+            "completions_use_learned",
+            "next_word_use_learned_incognito",
+            "completions_use_learned_incognito",
         )) {
             assertThat(predictor).doesNotContain("$pref ?: true")
         }
+    }
+
+    /**
+     * G3 (2026-11-29): the predictor's read gate needs the live field's incognito and password
+     * facts, so both field setters push them; a password field with a stale "ordinary field"
+     * would read learned data.
+     */
+    @Test
+    fun `G3 - both field setters push the learned-read field facts to the predictor`() {
+        val handler = readSource("SuggestionHandler.kt")
+        val incognito = handler.substringAfter("fun setFieldPersonalizedLearningAllowed(").substringBefore("\n    }")
+        val password = handler.substringAfter("fun setPasswordMode(enabled: Boolean) {").substringBefore("\n    }")
+        assertThat(incognito).contains("pushLearnedReadField()")
+        assertThat(password).contains("pushLearnedReadField()")
+        assertThat(handler).contains("passwordField = isPasswordMode,")
     }
 
     @Test
@@ -224,8 +242,10 @@ class LearningWiringDriftTest {
         val handler = readSource("SuggestionHandler.kt")
         val tiersFn = handler.substringAfter("private fun nextWordTiers(")
             .substringBefore("\n    /**")
-        assertThat(tiersFn).contains("onDeviceLearningEnabled = config.on_device_learning_enabled")
-        assertThat(tiersFn).contains("contextAwareEnabled = config.context_aware_predictions_enabled")
+        // G3 (2026-11-29): the learned tier follows its own read switches, not the learn switches.
+        assertThat(tiersFn).contains("nextWordUseLearned = config.next_word_use_learned")
+        assertThat(tiersFn).contains("nextWordUseLearnedInIncognito = config.next_word_use_learned_incognito")
+        assertThat(tiersFn).doesNotContain("on_device_learning_enabled")
         assertThat(tiersFn).contains("featureEnabled = config.next_word_prediction_enabled")
 
         // … and the tier decision itself routes the learned tier through LearningGate's
@@ -233,7 +253,7 @@ class LearningWiringDriftTest {
         val predictor = readSource("NextWordPredictor.kt")
         val decide = predictor.substringAfter("fun decideTiers(").substringBefore("\n    }")
         assertThat(decide).contains("LearningGate.canUseLearnedNextWord(")
-        assertThat(decide).doesNotContain("onDeviceLearningEnabled &&")
+        assertThat(decide).doesNotContain("nextWordUseLearned &&")
 
         // The cursor-park editor read is guarded by the STATIC-tier prerequisites (feature,
         // word prediction, password/prompt/Termux) — not by the learning prefs, which would

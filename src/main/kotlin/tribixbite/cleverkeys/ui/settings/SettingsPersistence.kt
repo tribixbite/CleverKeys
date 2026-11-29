@@ -520,6 +520,10 @@ internal fun SettingsActivity.loadCurrentSettings() {
         // Privacy settings - collection OFF by default (CleverKeys is fully offline);
         // the MASTER on-device learning gate defaults ON (it is the opt-OUT)
         onDeviceLearningEnabled = prefs.getSafeBoolean("on_device_learning_enabled", Defaults.ON_DEVICE_LEARNING_ENABLED)
+        nextWordUseLearned = prefs.getSafeBoolean("next_word_use_learned", Defaults.NEXT_WORD_USE_LEARNED)
+        completionsUseLearned = prefs.getSafeBoolean("completions_use_learned", Defaults.COMPLETIONS_USE_LEARNED)
+        nextWordUseLearnedIncognito = prefs.getSafeBoolean("next_word_use_learned_incognito", Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO)
+        completionsUseLearnedIncognito = prefs.getSafeBoolean("completions_use_learned_incognito", Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
         privacyCollectSwipe = prefs.getSafeBoolean("privacy_collect_swipe", Defaults.PRIVACY_COLLECT_SWIPE)
         privacyCollectPerformance = prefs.getSafeBoolean("privacy_collect_performance", Defaults.PRIVACY_COLLECT_PERFORMANCE)
 

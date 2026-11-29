@@ -32,8 +32,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Next-word's two tiers, end to end (maintainer decision 2026-09-26): the STATIC tier — the
- * shipped English context LM — must work with on-device learning OFF; the LEARNED tier still
- * needs the master gate, the context-aware pref and a field that allows personalized learning.
+ * shipped English context LM — must work with on-device learning OFF; the LEARNED tier needs
+ * its own read switch (`next_word_use_learned`, G3 2026-11-29: not the learning master, which
+ * gates writes) and a field that allows personalized learning (or, there, its private-field switch).
  *
  * # Harness (same shape as [LearningFunnelBookkeepingTest])
  *
@@ -93,6 +94,10 @@ class NextWordStaticTierTest {
         config.context_aware_predictions_enabled = true
         config.personalized_learning_enabled = true
         config.next_word_prediction_enabled = Defaults.NEXT_WORD_PREDICTION_ENABLED
+        // The learned-data READ switches (G3) are off unless a test turns them on, so the
+        // baseline is the static tier alone.
+        config.next_word_use_learned = false
+        config.completions_use_learned = false
         config.word_prediction_enabled = true
         config.auto_space_after_suggestion = true
         config.auto_space_before_suggestion = true
@@ -269,8 +274,26 @@ class NextWordStaticTierTest {
         learnedReadsNeverRan()
     }
 
+    /**
+     * G3 (maintainer decision 2026-11-29): the learning master gates what is RECORDED. With it
+     * off and next-word's "use learned data" switch on (its default), what was learned earlier
+     * still leads the bar.
+     */
     @Test
-    fun learnedTierIsNotReadWithLearningOffEvenWhenItHoldsData() {
+    fun learnedTierIsReadWithLearningOffWhileItsSwitchIsOn() {
+        config.on_device_learning_enabled = false
+        config.next_word_use_learned = true
+        seedLearnedPizza()
+
+        tap("want")
+
+        assertWithMessage("learned continuation with learning off and its switch on")
+            .that(barWords.firstOrNull()).isEqualTo("pizza")
+    }
+
+    @Test
+    fun learnedTierIsNotReadWithItsSwitchOffEvenWhenItHoldsData() {
+        config.next_word_use_learned = false
         seedLearnedPizza()
 
         tap("want")
@@ -284,6 +307,7 @@ class NextWordStaticTierTest {
     @Test
     fun learnedTierLeadsWhenLearningIsOn() {
         config.on_device_learning_enabled = true
+        config.next_word_use_learned = true
         seedLearnedPizza()
 
         tap("want")
@@ -296,16 +320,16 @@ class NextWordStaticTierTest {
     }
 
     @Test
-    fun contextAwareOffClosesOnlyTheLearnedTier() {
-        // `context_aware_predictions_enabled` is the LEARNED n-gram pref ("Learn from typing
-        // patterns"); it must not take the shipped tier with it.
+    fun theNextWordLearnedDataSwitchClosesOnlyTheLearnedTier() {
+        // `next_word_use_learned` (G3) reads the learned n-gram store; it must not take the
+        // shipped tier with it. (`context_aware_predictions_enabled` gates RECORDING only now.)
         config.on_device_learning_enabled = true
-        config.context_aware_predictions_enabled = false
+        config.next_word_use_learned = false
         seedLearnedPizza()
 
         tap("want")
 
-        assertWithMessage("static tier with context-aware off")
+        assertWithMessage("static tier with the learned-data switch off")
             .that(barWords).containsExactlyElementsIn(shippedContinuations("want")).inOrder()
         learnedReadsNeverRan()
     }
@@ -317,6 +341,7 @@ class NextWordStaticTierTest {
         // Decision: IME_FLAG_NO_PERSONALIZED_LEARNING forbids learning and personalization,
         // not generic suggestions. The shipped tier shows; the learned tier is not even read.
         config.on_device_learning_enabled = true
+        config.next_word_use_learned = true
         handler.setField("fieldAllowsPersonalizedLearning", false)
         seedLearnedPizza()
 
@@ -359,6 +384,8 @@ class NextWordStaticTierTest {
         // under the master gate alone, so with learning ON an incognito field's next-word bar
         // was widened by learned data. The field flag must close that read too.
         config.on_device_learning_enabled = true
+        config.next_word_use_learned = true
+        config.completions_use_learned = true
         handler.setField("fieldAllowsPersonalizedLearning", false)
         val (learnedOnly, selections) = admitFirstContinuationOnlyThroughSelectionHistory()
 
@@ -377,8 +404,10 @@ class NextWordStaticTierTest {
         // Control: the fix is scoped to the field flag. With learning ON in an ordinary field
         // (learned n-gram tier closed only by the context-aware pref), the master-gated
         // selection history keeps admitting the word, as before.
+        // Selection history is a completions read (G3): its switch on, next-word's learned tier off.
         config.on_device_learning_enabled = true
-        config.context_aware_predictions_enabled = false
+        config.completions_use_learned = true
+        config.next_word_use_learned = false
         val (learnedOnly, _) = admitFirstContinuationOnlyThroughSelectionHistory()
 
         tap("want")

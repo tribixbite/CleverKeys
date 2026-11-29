@@ -1580,6 +1580,8 @@ tasks.register('runMockTests', JavaExec) {
     // upgrades are seeded ON; selection history (the one store whose pre-2.0 writes
     // ignored the gate) is reset once on upgrade via a pending flag.
     'tribixbite.cleverkeys.LearningMigrationTest',
+    // 2026-11-29 (G3): learned data is read by its own switches, not the learning master.
+    'tribixbite.cleverkeys.LearnedDataReadTogglesTest',
     // Subkey popover (2026-09-30): v5 migration seeds it OFF for upgrades (mocked prefs), and
     // Pointers routes hold / release / dwell through it (Unsafe-built Pointers, real manager).
     'tribixbite.cleverkeys.SubkeyPopoverMigrationTest',

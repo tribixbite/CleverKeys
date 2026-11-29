@@ -139,10 +139,11 @@ without special-casing.
 The rescorer is invoked from `handleSwipePredictionResults` **only when ALL of these
 pass**, evaluated at the call site exactly as the read-path precedents do:
 
-1. `LearningGate.canUseLearnedContext(config.on_device_learning_enabled,
-   config.context_aware_predictions_enabled)` (`LearningGate.kt:96-97`) — the same
-   master+feature read gate `WordPredictor.calculateUnifiedScore` applies before touching
-   `getContextBoost` (`WordPredictor.kt:1967-1975`), fail-closed on null config (M2).
+1. The completions read gate (`WordPredictor.canReadLearnedForCompletions` →
+   `LearningGate.canReadLearned`, since 2026-11-29: `completions_use_learned`, its
+   private-field switch in an incognito field, never a password field; before, the master ∧
+   context-aware) — the same gate `resolveScoreBreakdown` applies before touching
+   `getContextBoost`, fail-closed on null config (M2).
 2. `fieldAllowsPersonalizedLearning` — the M5 incognito-field flag SuggestionHandler
    already tracks and feeds to `NextWordPredictor.shouldShow`
    (`SuggestionHandler.kt:691`, `LearningGate.kt:59-60`). An

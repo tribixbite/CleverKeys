@@ -574,7 +574,7 @@
     <string name="input_context_aware_title">コンテキスト対応予測</string>
     <string name="input_context_aware_desc">入力パターンから学習します（N-gramモデル）</string>
     <string name="input_personalized_learning_title">パーソナライズド学習</string>
-    <string name="input_personalized_learning_desc">よく入力する単語の予測を強化します</string>
+    <string name="input_personalized_learning_desc">よく入力する単語を学習します</string>
     <string name="input_learning_aggression_title">学習の積極性</string>
     <string name="input_learning_aggression_desc">習慣が予測に影響する強さ</string>
     <string name="input_context_boost_title">コンテキストブースト倍率</string>
@@ -675,7 +675,7 @@
     <string name="advanced_provenance_markers_title">候補の生成元マーカー</string>
     <string name="advanced_provenance_markers_desc">各候補に、それを生成したエンジンを示す色付きの点を表示します（候補を長押しすると詳細が表示されます）</string>
     <string name="input_next_word_title">次単語予測</string>
-    <string name="input_next_word_desc">文字を入力する前に次の単語を提案します。一般的なフレーズを使用し、端末上の学習がオンのときは学習したフレーズも加えます</string>
+    <string name="input_next_word_desc">文字を入力する前に次の単語を提案します。一般的なフレーズに加え、プライバシーとデータでオフにしない限り学習したフレーズも使います</string>
     <string name="input_context_source_title">コンテキストの取得元</string>
     <string name="input_context_source_desc">予測を強化するフレーズモデル: 内蔵、学習したパターン、またはその両方</string>
     <string name="input_personalization_weight_title">パーソナライズの強さ</string>
@@ -684,6 +684,15 @@
     <string name="input_personalization_max_words_desc">学習した語彙の上限。価値の低い単語から先に削除されます（既定値 5000）</string>
     <string name="privacy_on_device_learning_title">入力内容から学習する</string>
     <string name="privacy_on_device_learning_desc">入力した内容から、フレーズと単語使用のプライベートなモデルを端末内で構築します。オフにすると入力動作の自動記録がすべて停止し、オフの間は新しいデータは保存されません。明示的に作成したデータは別扱いです: 予測性能の統計、バックアップから復元した学習データ。</string>
+    <string name="privacy_use_learned_header">学習データの使用</string>
+    <string name="privacy_use_learned_desc">「入力内容から学習する」は記録する内容を決めます。これらのスイッチは、学習済みのデータをどこで使うかを決め、学習がオフでも有効です。パスワード欄では決して使わず、プライベート（シークレット）欄では何も学習しません。</string>
+    <string name="privacy_next_word_use_learned_title">学習した次の単語の候補</string>
+    <string name="privacy_next_word_use_learned_desc">文字を入力する前に学習したフレーズを提案します。オフ：組み込みの一般的なフレーズのみ。</string>
+    <string name="privacy_completions_use_learned_title">学習した単語の補完</string>
+    <string name="privacy_completions_use_learned_desc">学習したフレーズ、よく入力する単語、選んだ候補で補完と修正を並べ替えます。オフ：辞書の順位のみ。</string>
+    <string name="privacy_next_word_use_learned_incognito_title">プライベート欄での学習した次の単語</string>
+    <string name="privacy_completions_use_learned_incognito_title">プライベート欄での学習した補完</string>
+    <string name="privacy_use_learned_incognito_desc">ブラウザのシークレットタブなど、プライベート（シークレット）欄でも使います。オフにすると、他の人に見られる画面に学習した単語を表示しません。</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">追加済みですが、スワイプには長すぎます</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">「%1$s」はタップ入力用に追加されましたが、CTC には %2$d ステップ必要で、デコードできる上限は %3$d ステップです。スワイプ入力では候補に表示されません。</item></plurals>
