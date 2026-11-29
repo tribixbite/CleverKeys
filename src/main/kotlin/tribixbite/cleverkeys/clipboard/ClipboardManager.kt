@@ -624,7 +624,25 @@ class ClipboardManager(
         clipboardHistoryView?.setTab(tab)
         updateTabHighlighting()
         updateFilterIconTint()
-        if (draft != null) clipboardHistoryView?.resumeEdit(draft)
+        if (draft != null) {
+            clipboardHistoryView?.resumeEdit(draft)
+        } else {
+            showNewestRow()
+        }
+    }
+
+    /**
+     * Puts the entry list back at its top, the newest row (Note10+ r33, 2026-11-29: after new
+     * copies the History pane reopened scrolled past the newest two rows, portrait and
+     * landscape). The pane's ScrollView kept its scroll offset from the last time it was open,
+     * and a focused view inside it (a tapped row button) is one ScrollView keeps on screen when
+     * the rows above it grow; nothing on the open path reset either. Not for a resumed draft,
+     * whose row the view scrolls to itself.
+     */
+    private fun showNewestRow() {
+        val scroll = contentScroll as? android.widget.ScrollView ?: return
+        scroll.findFocus()?.clearFocus()
+        scroll.scrollTo(0, 0)
     }
 
     /**

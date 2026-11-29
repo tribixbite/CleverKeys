@@ -325,6 +325,42 @@ class ClipboardTabsAndPaneCloseTest {
         assertThat(holder.selection).isNull()
     }
 
+    /**
+     * Note10+ r33 (screenshots 161c/183c/184c): after new copies the History pane reopened
+     * scrolled PAST the newest rows. The pane's ScrollView kept its old scroll offset (and a
+     * focused row inside it, which ScrollView keeps on screen when the list grows above it): no
+     * open path reset either. A reopen without a draft starts at the top (newest row).
+     */
+    @Test
+    fun reopeningThePaneWithoutADraftShowsTheNewestRow() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val scroll = mockk<android.widget.ScrollView>(relaxed = true)
+        val focused = mockk<android.view.View>(relaxed = true)
+        every { scroll.findFocus() } returns focused
+        mgr.setField("contentScroll", scroll)
+
+        mgr.resetSearchOnShow()
+
+        verify { scroll.scrollTo(0, 0) }
+        verify { focused.clearFocus() }
+    }
+
+    /** With a draft the view scrolls to the edited row itself: the top reset must not fight it. */
+    @Test
+    fun reopeningThePaneWithADraftLeavesTheScrollToTheResumedRow() {
+        val mgr = manager(startTab = ClipboardTab.TODOS)
+        mgr.setField("config", config(todosEnabled = true))
+        every { listView.suspendEdit() } returns todoDraft()
+        mgr.resetSearchOnHide()
+        val scroll = mockk<android.widget.ScrollView>(relaxed = true)
+        mgr.setField("contentScroll", scroll)
+
+        mgr.resetSearchOnShow()
+
+        verify(exactly = 0) { scroll.scrollTo(any(), any()) }
+    }
+
     // ------------------------------------- persistent inline edits (2026-11-29)
 
     /** A suspended To-dos edit, as ClipboardHistoryView.suspendEdit hands it over. */

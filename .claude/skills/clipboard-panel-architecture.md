@@ -115,6 +115,7 @@ The clipboard pane has four mutually exclusive modes. Only one can be active at 
 - **State**: `editingOriginalContent: String?` (non-null = active)
 - **Enter**: Tap edit button → `edit_entry(pos)`
 - **Exit**: Save/cancel → `cancelEdit()` / `save_edit()` — the ONLY ends of a session, plus its row going (below). Pane close etc. SUSPEND it.
+- **Reopen at the top (Note10+ r33, 2026-11-29)**: `resetSearchOnShow` without a draft calls `showNewestRow()`: clears focus inside `clipboard_content_scroll` and `scrollTo(0, 0)`. The ScrollView kept its old offset, and a focused row view is kept on screen when rows are inserted above it, so after new copies the pane opened past the newest rows. With a draft the view scrolls to the edited row itself. Tests: `ClipboardTabsAndPaneCloseTest.reopeningThePane…ShowsTheNewestRow` / `…LeavesTheScrollToTheResumedRow`.
 - **UI lock**: `onEditModeEntered` callback dims tabs, search, pagination. Other rows' edit pencils are disabled while `isEditing()` (an edit or a resumed draft): `isEnabled`/`isClickable` false, alpha `EDIT_LOCKED_ALPHA` (0.3, the tabs' dim), contentDescription untouched; set in `getView` AFTER `setOnClickListener` (which makes a view clickable again). Saga r33 2026-11-29: they looked enabled and a tap did nothing. Test: `ClipboardEditDraftViewTest.otherRowsEditPencilsAreDisabledWhileAnEditIsActive`.
 - **Key routing**: `isClipboardEditMode() → insertToClipboardEdit()` (tab-agnostic — same chain for history, pinned, todos)
 - Search mode cleared on enter. Tab switching blocked.
