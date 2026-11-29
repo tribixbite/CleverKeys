@@ -390,6 +390,22 @@ class SettingsSearchRowCoverageTest {
         assertThat(ExtraKeySearch.filter(titles.keys, " ", titleOf) { null }).hasSize(titles.size)
     }
 
+    /**
+     * Note10+ r33: "reset all" and "wiki" scrolled to the right row, which stayed under the soft
+     * keyboard the search field had opened. Tapping a result releases the field's focus and
+     * hides the keyboard before the result acts, for every result alike.
+     */
+    @Test
+    fun aSearchResultHidesTheKeyboardBeforeItLands() {
+        val screen = File(settingsDir, "SettingsScreen.kt").readText()
+        val click = Regex("""\.clickable\s*\{([^}]*executeSearchAction\(setting\)[^}]*)\}""").find(screen)
+        assertWithMessage("the result row's click").that(click).isNotNull()
+        val body = click!!.groupValues[1]
+        val act = body.indexOf("executeSearchAction(setting)")
+        assertWithMessage("focus released first").that(body.indexOf("focusManager.clearFocus()")).isIn(0 until act)
+        assertWithMessage("keyboard hidden first").that(body.indexOf("keyboardController?.hide()")).isIn(0 until act)
+    }
+
     @Test
     fun theDeviceFindingsAreFindable() {
         fun entry(activity: String) = handEntries.single { it.activityClass == activity }

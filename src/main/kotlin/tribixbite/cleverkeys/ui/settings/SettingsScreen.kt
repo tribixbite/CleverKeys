@@ -6,6 +6,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +73,9 @@ import tribixbite.cleverkeys.ui.settings.sections.VersionActionsSection
 @Composable
 internal fun SettingsActivity.SettingsScreen() {
         val scrollState = rememberScrollState()
+        // A search result's landing row must not sit under the keyboard the search field opened.
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
         // Store references for scroll-to-setting functionality.
         // composeScope has MonotonicFrameClock needed for animateScrollTo.
         //
@@ -195,6 +200,15 @@ internal fun SettingsActivity.SettingsScreen() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
+                                        // Every result, in-page or a screen: the search field
+                                        // lets go of focus and the keyboard goes BEFORE the
+                                        // landing scroll, so the row ends up visible. Note10+
+                                        // r33: "reset all" and "wiki" scrolled to their row
+                                        // under the still-open keyboard (seen only after Back);
+                                        // results that open a screen hid it only because the
+                                        // new activity took the window.
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
                                         executeSearchAction(setting)
                                         settingsSearchQuery = ""
                                     }
