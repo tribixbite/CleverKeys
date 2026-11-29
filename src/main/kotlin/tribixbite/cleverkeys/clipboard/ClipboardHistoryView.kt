@@ -643,6 +643,12 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         const val ITEMS_PER_PAGE = 100
 
         /**
+         * Alpha of another row's edit pencil while an edit (or a resumed draft) is active: the
+         * dim `ClipboardManager.setEditModeLockUI` gives the tabs and the search box.
+         */
+        const val EDIT_LOCKED_ALPHA = 0.3f
+
+        /**
          * Keeps a vertical drag inside a scrollable edit field away from the pane's ScrollView.
          * The paged field is capped to the pane ([fitEditFieldHeight]); without this the pane
          * intercepted the drag, scrolled the pager and Save / Cancel out of sight and the field's
@@ -2944,6 +2950,17 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             editButton.setOnClickListener {
                 if (!isEditing()) edit_entry(pos)
             }
+            // One edit at a time: while another row is being edited (or a draft was resumed) this
+            // pencil is dimmed like the locked tabs and does not take taps, which the listener
+            // above ignores anyway (Saga r33, 2026-11-29: it looked enabled and silently did
+            // nothing). Disabled, not hidden: the row keeps its layout and TalkBack still names
+            // it (its contentDescription is untouched) and reads it as disabled. Rows rebind on
+            // every edit start / end (notifyDataSetChanged), so the state follows the session.
+            // setOnClickListener makes a view clickable again: this has to come after it.
+            val editLocked = isEditing()
+            editButton.isEnabled = !editLocked
+            editButton.isClickable = !editLocked
+            editButton.alpha = if (editLocked) EDIT_LOCKED_ALPHA else 1.0f
 
             // ── Secondary buttons: VISIBLE when expanded, GONE otherwise ──
             secondaryButtons.visibility = if (isExpanded && !isEditingThis) VISIBLE else GONE

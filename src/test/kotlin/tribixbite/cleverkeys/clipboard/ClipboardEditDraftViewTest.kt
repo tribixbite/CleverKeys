@@ -267,6 +267,42 @@ class ClipboardEditDraftViewTest {
         assertThat(ended).isEqualTo(1)
     }
 
+    /**
+     * Saga r33 (release 3b072b373): while one row is being edited (or a resumed draft is), a
+     * second row's edit pencil looked enabled and a tap on it silently did nothing (the listener
+     * ignores it while editing). It is dimmed and not clickable, as the edit lock dims the tabs;
+     * its contentDescription is untouched. Save / Cancel give it back.
+     */
+    @Test
+    fun otherRowsEditPencilsAreDisabledWhileAnEditIsActive() {
+        val rows = listOf(entry("first clip", 1), entry("second clip", 2))
+        buildView(rows)
+        val pencil = widgets.getValue(R.id.clipboard_entry_edit)
+
+        render(1)
+        verify { pencil.isEnabled = true }
+        verify { pencil.alpha = 1.0f }
+
+        view.edit_entry(0)
+        render(1)
+        verify { pencil.isEnabled = false }
+        verify { pencil.isClickable = false }
+        verify { pencil.alpha = 0.3f } // the edit lock's dim of the tabs and search box
+        verify(exactly = 0) { pencil.contentDescription = any() }
+
+        view.cancelEdit()
+        render(1)
+        verify(atLeast = 2) { pencil.isEnabled = true }
+        verify(atLeast = 2) { pencil.alpha = 1.0f }
+
+        // A resumed draft locks them the same way.
+        val draft = suspendedEdit(rows, pos = 0, typed = "first clip!", caret = 3)
+        buildView(rows)
+        view.resumeEdit(draft)
+        render(1)
+        verify(atLeast = 2) { pencil.isEnabled = false }
+    }
+
     @Test
     fun aRowDeletedMeanwhileEndsTheDraft() {
         val rows = listOf(entry("keep", 1), entry("gone", 2))

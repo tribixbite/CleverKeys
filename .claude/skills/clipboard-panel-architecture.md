@@ -115,7 +115,7 @@ The clipboard pane has four mutually exclusive modes. Only one can be active at 
 - **State**: `editingOriginalContent: String?` (non-null = active)
 - **Enter**: Tap edit button → `edit_entry(pos)`
 - **Exit**: Save/cancel → `cancelEdit()` / `save_edit()` — the ONLY ends of a session, plus its row going (below). Pane close etc. SUSPEND it.
-- **UI lock**: `onEditModeEntered` callback dims tabs, search, pagination
+- **UI lock**: `onEditModeEntered` callback dims tabs, search, pagination. Other rows' edit pencils are disabled while `isEditing()` (an edit or a resumed draft): `isEnabled`/`isClickable` false, alpha `EDIT_LOCKED_ALPHA` (0.3, the tabs' dim), contentDescription untouched; set in `getView` AFTER `setOnClickListener` (which makes a view clickable again). Saga r33 2026-11-29: they looked enabled and a tap did nothing. Test: `ClipboardEditDraftViewTest.otherRowsEditPencilsAreDisabledWhileAnEditIsActive`.
 - **Key routing**: `isClipboardEditMode() → insertToClipboardEdit()` (tab-agnostic — same chain for history, pinned, todos)
 - Search mode cleared on enter. Tab switching blocked.
 - **Text manipulation**: All methods use `activeEditingEditText` (dynamic property with visibility + windowToken validation + child view fallback) — see `ime-key-routing.md` "ListView Scrap View Architecture"
