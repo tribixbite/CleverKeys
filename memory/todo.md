@@ -706,10 +706,10 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   Shift no longer latches beside a latched/locked Ctrl, Alt, Meta or Fn, gives way when one is latched
   or locked, and never joins a chord (caps lock and the user's Shift still do). `ModifierLongPressLockTest`
   (+7). Not yet seen on a device.
-- **Space-bar caret slider returns with the finger** (Pixel r32, caret 40 → left and back → 50;
-  `fix(slider)` commit): the slider follows finger position (lead-in dead zone both ways, speed gain on
-  new ground only, `SliderTravelMap`). `SpaceBarSliderReversalTest` (7). Not yet seen on a device;
-  the clipboard editor uses the same slider events.
+- **Space-bar caret slider: NOT changed for 2.0** (maintainer 2026-11-29: "do not fix the space slider
+  system, it is/was perfect"). Pixel r32 measured a reversal offset (caret 40 → left and back → 50). The
+  fix `f83795649` was reverted. 2.1 investigation only: the lead-in dead zone counted on one leg and the
+  per-move speed scaling in `Pointers.Sliding.onTouchMove`; any change must keep today's feel.
 - **A typed word the app cleared is not learned** (Pixel r32, `AbcdEfCdabC` + Settings search's X;
   `fix(learning)` commit): the Enter / field-exit / swipe flush learns only while the editor shows the
   word at the caret (empty read = cleared; unreadable = no evidence). Three fail-first tests in

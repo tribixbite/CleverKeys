@@ -2007,8 +2007,6 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-11-23: a long press on a latched Shift (auto-capitalisation's at a sentence start, or
     // a tapped one) or Ctrl locks it instead of releasing it.
     'tribixbite.cleverkeys.ModifierLongPressLockTest',
-    // 2026-11-29: the space-bar caret slider returns the caret when the finger returns.
-    'tribixbite.cleverkeys.SpaceBarSliderReversalTest',
     // 2026-11-23: Ctrl/Alt/Meta with Shift or caps lock show capital letters (key code unchanged).
     'tribixbite.cleverkeys.CtrlShiftLabelTest',
     // 2026-11-23: a modifier's UP carries the meta state after release (RustDesk, Flutter).

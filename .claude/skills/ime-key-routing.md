@@ -50,12 +50,12 @@ the Pixel r32: Ctrl locked, Ctrl+A at a field start re-latched Shift and the nex
 out as Ctrl+Shift+Backspace, which opened Chrome's "Delete browsing data". Tests:
 `ModifierLongPressLockTest` "auto-capitalisation and chords".
 
-**Space-bar caret slider (2026-11-29):** `Pointers.Sliding` maps finger POSITION to caret steps:
-travel from the press point, with the lead-in before the slider took over (`swipe_dist_px`) a dead
-zone both ways, through a `SliderTravelMap` whose speed gain applies only to new ground. A finger
-back at the press point puts the caret back (it used to end 10 characters off: the lead-in counted
-only on the way back, and every move was multiplied by the speed of the moment). Tests:
-`SpaceBarSliderReversalTest`.
+**Space-bar caret slider: left as it was (2026-11-29).** The Pixel r32 round measured a reversal
+offset (caret 40, slide 160 px left and back to the press point → 50; right and back from 20 → 10;
+one-direction slides symmetric). A fix (`f83795649`, position mapping) was reverted at the maintainer's
+request: the slider's feel is the reference and must not change for 2.0. The likely cause, for a
+future look only: the lead-in before the slider takes over (`swipe_dist_px`) counts on one leg, and
+each move is scaled by the speed of the moment in `Pointers.Sliding.onTouchMove`.
 
 **Unfinished word flush needs the editor (2026-11-29):** `SuggestionHandler.flushPendingTypedWord`
 (Enter / the IME action, leaving the field, a swipe after typing) learns the typed word only while
