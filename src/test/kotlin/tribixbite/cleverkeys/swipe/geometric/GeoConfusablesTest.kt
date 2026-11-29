@@ -63,7 +63,7 @@ class GeoConfusablesTest {
             val votes = HashMap<String, Int>()
             var wordDecodes = 0
             for (s in 0 until seeds) {
-                val seed = 0x9E37_00L xor (sw.ordinal.toLong() shl 8) xor s.toLong()
+                val seed = 0x9E37_00L xor (sw.seedOrdinal.toLong() shl 8) xor s.toLong()
                 val trace = synth.synthesize(
                     sw.word, qwerty, GeoIdealTrace.WIDTH_PX, GeoIdealTrace.HEIGHT_PX,
                     GeoTraceSynthesizer.Tier.TYPICAL, GeoTraceSynthesizer.DoubleLetterMode.NONE, seed,

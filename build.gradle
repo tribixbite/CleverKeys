@@ -1440,6 +1440,9 @@ tasks.register('runPureTests', JavaExec) {
   // tests read System.getProperty("geoFull") — this line bridges `-PgeoFull=true`
   // into that system property (default "false"). See spec Phase-6 item m27.
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
+  // GeoAccuracyHarness frozen samples: `-PgeoFreezeSamples=true` writes a missing fixture
+  // (src/test/resources/geo/samples/) instead of failing — see the harness class docs.
+  systemProperty 'geoFreezeSamples', (project.findProperty('geoFreezeSamples') ?: 'false')
   // Wave-G OQ sweep instrument (GeoOqSweepTest) — same bridge pattern; double-heavy
   // measurement runs stay opt-in and skip in milliseconds otherwise.
   systemProperty 'geoSweep', (project.findProperty('geoSweep') ?: 'false')

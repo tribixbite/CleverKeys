@@ -92,7 +92,7 @@ class GeoAblationTest {
         var decodes = 0; var t1 = 0
         for (sw in sample) {
             for (s in 0 until 3) {
-                val seed = 0xAB1A_00L xor (sw.ordinal.toLong() shl 8) xor s.toLong()
+                val seed = 0xAB1A_00L xor (sw.seedOrdinal.toLong() shl 8) xor s.toLong()
                 val trace = synth.synthesize(
                     sw.word, qwerty, GeoIdealTrace.WIDTH_PX, GeoIdealTrace.HEIGHT_PX,
                     tier, GeoTraceSynthesizer.DoubleLetterMode.NONE, seed,
