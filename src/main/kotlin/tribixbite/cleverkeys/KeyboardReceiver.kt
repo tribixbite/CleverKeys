@@ -1145,8 +1145,9 @@ class KeyboardReceiver(
         inputCoordinator.resetSwipeData()
     }
 
-    // #110: Backspace undo autocorrect — expose autocorrect state to KeyEventHandler
-    override fun getLastAutocorrectOriginalWord(): String? = contextTracker.getLastAutocorrectOriginalWord()
+    // #110: Backspace undo autocorrect — expose autocorrect state to KeyEventHandler, and only
+    // while the autocorrect is still the last commit (Note10+ r32, 2026-11-29).
+    override fun getLastAutocorrectOriginalWord(): String? = contextTracker.backspaceAutocorrectUndoOriginal()
     override fun clearAutocorrectUndoState() {
         contextTracker.clearAutocorrectTracking()
         contextTracker.clearLastAutoInsertedWord()

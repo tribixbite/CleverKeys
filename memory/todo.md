@@ -693,6 +693,13 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   `RotationModifierCarryTest` (+9), `RotationUserInputWiringTest` (+1). Not yet seen on a device.
 - **Size message** (`bbf6f5266`): an over-limit text clip whose provider reports no size (Chrome)
   names its real size, not the limit.
+- **Backspace after a swipe restored an earlier autocorrect's typo** (Note10+ r32 at `a9e4a6c14`,
+  `build/nov29-r32-note10/`; `fix(backspace)` commit after it): `teh ` → `the`, swipe `world`,
+  Backspace gave `the teh ` and learned `teh`, both swipe-undo settings. The swipe commit kept the
+  autocorrect's undo record and recorded itself as the last auto-insert, so the autocorrect undo
+  paired them. Every acknowledged `onSuggestionSelected` commit (swipe, continuous phrase word, bar
+  tap) now ends the record, a paste ends both #110 records, and Backspace sees the record only while
+  the autocorrect is the last commit. `LearningFunnelBookkeepingTest` (+8). Not yet re-run on a device.
 - **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
   terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
   41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,

@@ -580,6 +580,17 @@ class PredictionContextTracker {
     }
 
     /**
+     * The original word Backspace's #110 autocorrect undo may restore: [lastAutocorrectOriginalWord]
+     * only while the autocorrect is still the LAST commit ([lastCommitSource] AUTOCORRECT), the
+     * same condition the bar-tap undo ([SuggestionHandler.onSuggestionSelected]) checks. The
+     * record also carries the add-to-dictionary prompt's word, and any later commit that records
+     * itself as the last auto-insert would otherwise be "undone" into the old typo (Note10+ r32,
+     * 2026-11-29: `teh` → `the`, swipe `world`, Backspace → `the teh`).
+     */
+    fun backspaceAutocorrectUndoOriginal(): String? =
+        lastAutocorrectOriginalWord?.takeIf { lastCommitSource == PredictionSource.AUTOCORRECT }
+
+    /**
      * Clears autocorrect tracking.
      * Called when autocorrect undo is performed or new word is started.
      */

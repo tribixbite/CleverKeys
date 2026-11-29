@@ -1274,6 +1274,200 @@ open class LearningFunnelBookkeepingTest {
         assertWithMessage("teh not learned while still being typed").that(bigram("fix", "teh")).isEqualTo(0)
     }
 
+    // ------------------------------------------------- #110 Backspace after a later commit (Note10+ r32)
+
+    /**
+     * A [KeyEventHandler] over this harness's real tracker and handler. Its receiver's #110
+     * surface (`getLastAutocorrectOriginalWord`, `getLastAutoInsertedWord`, the two clears) is a
+     * real Objenesis-allocated [KeyboardReceiver] over the same tracker, so the receiver's own
+     * logic is what the key handler reads; `handle_backspace` reaches [SuggestionHandler] as the
+     * service does. The editor's DEL key event (android.jar's KeyEvent constructor is a stub)
+     * deletes the character before the caret, as an editor would.
+     */
+    private fun keyHandler(field: EditorInfo = textField()): KeyEventHandler {
+        val receiver = objenesis.newInstance(KeyboardReceiver::class.java)
+        receiver.setField("contextTracker", tracker)
+        receiver.setField("inputCoordinator", inputCoordinator)
+        val recv = mockk<KeyEventHandler.IReceiver>(relaxed = true)
+        every { recv.getHandler() } returns mockk(relaxed = true)
+        every { recv.isClipboardTagMode() } returns false
+        every { recv.isClipboardEditMode() } returns false
+        every { recv.isClipboardSearchMode() } returns false
+        every { recv.isEmojiPaneOpen() } returns false
+        every { recv.isGifPaneOpen() } returns false
+        every { recv.getCurrentInputConnection() } returns ic
+        every { recv.getCurrentEditorInfo() } returns field
+        every { recv.getLastAutocorrectOriginalWord() } answers { receiver.getLastAutocorrectOriginalWord() }
+        every { recv.getLastAutoInsertedWord() } answers { receiver.getLastAutoInsertedWord() }
+        every { recv.clearAutocorrectUndoState() } answers { receiver.clearAutocorrectUndoState() }
+        every { recv.clearSwipeUndoState() } answers { receiver.clearSwipeUndoState() }
+        every { recv.handle_backspace() } answers { handler.handleBackspace(ic, field) }
+        val keys = spyk(KeyEventHandler(recv))
+        every { keys.send_key_down_up(any(), any()) } answers {
+            if (firstArg<Int>() == android.view.KeyEvent.KEYCODE_DEL && cursor() > 0) {
+                editor.deleteCharAt(cursor() - 1)
+                cursorAt = cursorAt?.minus(1)
+            }
+        }
+        keys.learningHooks = handler
+        return keys
+    }
+
+    /** One Backspace key press through the real key routing (#110 undos first). */
+    private fun pressBackspace() =
+        keyHandler().key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY, false)
+
+    /** Autocorrect `teh` → `the` (and `wer` → `we`), every other word left alone. */
+    private fun autocorrectTehAndWer() {
+        config.autocorrect_enabled = true
+        every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrect("teh") } returns "the"
+        every { predictor.autoCorrect("wer") } returns "we"
+    }
+
+    /** Neither the stale typo nor a pair ending in it was learned (the r32 side effect). */
+    private fun assertTypoNotLearned(before: String, typo: String) {
+        assertWithMessage("$before→$typo learned").that(bigram(before, typo)).isEqualTo(0)
+        verify(exactly = 0) { personalization.recordWordTyped(typo, any()) }
+        assertWithMessage("learn window").that(learnWindow()).doesNotContain(typo)
+    }
+
+    /**
+     * Note10+ r32 (reproduced 5×): `the `, `teh ` (autocorrected to `the`), swipe `world`,
+     * Backspace. The swipe recorded itself as the last auto-insert but left the autocorrect's
+     * undo record (`teh`), so Backspace's autocorrect undo paired the old typo with the NEW word:
+     * it replaced `world ` with `teh ` and learned `teh` (and `the → teh`).
+     * With "Backspace undoes swipe" ON the swiped word goes and nothing else changes.
+     */
+    @Test
+    fun backspaceAfterASwipeThatFollowsAnAutocorrectUndoesTheSwipeNotTheAutocorrect() {
+        autocorrectTehAndWer()
+        config.backspace_undo_swipe = true
+        type("the ")
+        type("teh ")
+        assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("the the ")
+        swipe("world", "would")
+        assertWithMessage("swipe committed").that(editor.toString()).isEqualTo("the the world ")
+        assertWithMessage("the→world learned by the swipe").that(bigram("the", "world")).isEqualTo(1)
+        val correctionLearned = bigram("the", "the")
+
+        pressBackspace()
+
+        assertWithMessage("Backspace undid the swipe only").that(editor.toString()).isEqualTo("the the ")
+        assertWithMessage("the→world rolled back").that(bigram("the", "world")).isEqualTo(0)
+        assertWithMessage("the autocorrect's learn untouched").that(bigram("the", "the")).isEqualTo(correctionLearned)
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** Same sequence with "Backspace undoes swipe" OFF: an ordinary Backspace (the space). */
+    @Test
+    fun backspaceAfterASwipeThatFollowsAnAutocorrectWithSwipeUndoOffDeletesOneCharacter() {
+        autocorrectTehAndWer()
+        config.backspace_undo_swipe = false
+        type("the ")
+        type("teh ")
+        swipe("world", "would")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the world")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** The r32 variant: `wer ` → `we`, swipe `hello` → `help`, Backspace (`The we wer ` seen). */
+    @Test
+    fun theWerVariantNeitherRestoresNorLearnsTheTypo() {
+        autocorrectTehAndWer()
+        for (swipeUndo in listOf(true, false)) {
+            editor.setLength(0)
+            handler.updateContext("the")
+            config.backspace_undo_swipe = swipeUndo
+            editor.append("the ")
+            type("wer ")
+            assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("the we ")
+            swipe("help", "hello")
+
+            pressBackspace()
+
+            assertWithMessage("swipe undo=$swipeUndo")
+                .that(editor.toString()).isEqualTo(if (swipeUndo) "the we " else "the we help")
+            assertTypoNotLearned("we", "wer")
+        }
+    }
+
+    /** Control (passed on the phone): a typed word after the autocorrect; Backspace = its space. */
+    @Test
+    fun backspaceAfterATypedWordThatFollowsAnAutocorrectDeletesOnlyTheSpace() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+        type("world ")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the world")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** Control: the autocorrect undo itself still works right after the correction. */
+    @Test
+    fun backspaceRightAfterTheAutocorrectStillRestoresTheTypedWord() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        pressBackspace()
+
+        assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
+    }
+
+    /** A bar tap after the autocorrect is a new commit: the old undo record goes with it. */
+    @Test
+    fun aBarTapAfterAnAutocorrectEndsItsUndo() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+        tap("world")
+        assertWithMessage("undo record dropped by the commit")
+            .that(tracker.getLastAutocorrectOriginalWord()).isNull()
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the world")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /**
+     * A clipboard paste after the autocorrect is not the corrected word, even when the pasted
+     * text ends with it: Backspace must not "restore" the typo into the pasted text.
+     */
+    @Test
+    fun aClipboardPasteAfterAnAutocorrectEndsItsUndo() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+        keyHandler().paste_from_clipboard_pane("so the ")
+        assertWithMessage("pasted").that(editor.toString()).isEqualTo("the the so the ")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the so the")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** Same for the swipe undo: a paste ending with the swiped word is not the swiped word. */
+    @Test
+    fun aClipboardPasteAfterASwipeEndsItsUndo() {
+        type("the ")
+        swipe("world", "would")
+        keyHandler().paste_from_clipboard_pane("hello world ")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace")
+            .that(editor.toString()).isEqualTo("the world hello world")
+    }
+
     // ================================================================ W5 (Enter / action / field switch)
 
     @Test
@@ -1311,6 +1505,46 @@ open class LearningFunnelBookkeepingTest {
         handler.flushTypedWordOnFinishInput(ic)
 
         assertWithMessage("see→later").that(bigram("see", "later")).isEqualTo(1)
+        verify(exactly = 1) { personalization.recordWordTyped("later", any()) }
+    }
+
+    /**
+     * Pixel r32 (2026-11-29): `AbcdEfCdabC` typed in Android Settings search, no space, then the
+     * app's Clear (X) emptied the field; leaving it learned the word. The flush learned whatever
+     * the tracker still held without asking the editor; only a joiner stem was checked.
+     */
+    @Test
+    fun aTypedWordTheAppClearedIsNotLearnedWhenTheFieldIsLeft() {
+        type("AbcdEfCdabC")
+        editor.setLength(0) // the app's Clear button: setText("")
+
+        handler.flushTypedWordOnFinishInput(ic)
+
+        verify(exactly = 0) { personalization.recordWordTyped(any(), any()) }
+        assertWithMessage("nothing entered the learn window").that(learnWindow()).isEmpty()
+    }
+
+    @Test
+    fun aTypedWordTheAppReplacedIsNotLearnedAtEnter() {
+        editor.append("see ")
+        handler.updateContext("see")
+        type("unfinishd")
+        editor.setLength(0)
+        editor.append("see suggestion ") // the app put its own text in
+
+        handler.onEditorWordBoundary(ic)
+
+        verify(exactly = 0) { personalization.recordWordTyped("unfinishd", any()) }
+        assertWithMessage("no see→unfinishd").that(bigram("see", "unfinishd")).isEqualTo(0)
+    }
+
+    @Test
+    fun aTypedWordStillInAFieldThatCannotBeReadIsLearned() {
+        type("later")
+        every { ic.getTextBeforeCursor(any(), any()) } returns null // the connection gives no answer
+
+        handler.flushTypedWordOnFinishInput(ic)
+
         verify(exactly = 1) { personalization.recordWordTyped("later", any()) }
     }
 

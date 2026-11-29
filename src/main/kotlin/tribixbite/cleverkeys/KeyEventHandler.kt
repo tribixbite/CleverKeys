@@ -742,6 +742,12 @@ class KeyEventHandler(
      * connection refuses a chunk the paste is incomplete, and the user is told in the bar.
      */
     private fun commitClipboardText(conn: InputConnection, text: CharSequence) {
+        // The pasted text is now the last thing before the caret, so neither #110 undo record
+        // describes it any more, even when the paste ends with the recorded word: Backspace
+        // after pasting `so the ` over an autocorrected `the ` restored the typo into the paste,
+        // and after a swipe it deleted the paste's last word as the swiped one (2026-11-29).
+        recv.clearSwipeUndoState()
+        recv.clearAutocorrectUndoState()
         if (!LargeTextCommit.commit(conn, text)) {
             Log.w(TAG, "Clipboard paste refused by the editor connection after part of ${text.length} chars")
             showFeedback(R.string.clipboard_paste_incomplete)

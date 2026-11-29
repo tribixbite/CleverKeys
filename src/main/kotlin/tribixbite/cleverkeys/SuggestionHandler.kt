@@ -2163,6 +2163,13 @@ class SuggestionHandler(
                 // typed partial's capitalization, rather than the offered candidate.
                 processedWord = capitalizedWord
                 lastSelectionCommitText = textToInsert
+                // This word is now the last commit, so an earlier autocorrect's undo record is
+                // stale. The swipe auto-insert below records ITSELF as the last auto-insert, and
+                // Backspace's #110 autocorrect undo paired that word with the old typo: `teh` →
+                // `the`, swipe `world`, Backspace gave `the teh` and learned `teh` (Note10+ r32,
+                // 2026-11-29). Every commit of this engine (swipe, continuous phrase word, bar
+                // tap) ends the previous word's undo here.
+                contextTracker.clearAutocorrectTracking()
 
                 if (endsWithoutSpace && preCommitCursorPos >= 0) {
                     contextTracker.markWordEnd(preCommitCursorPos + textToInsert.length)

@@ -26,6 +26,21 @@ Backspace follows the **same priority chain** in `key_up()` for `KEYCODE_DEL` (t
 `KeyValue.Kind.Keyevent` branch, `KeyEventHandler.kt:89` — note it is NOT `key_down()`;
 `key_down()` only handles autocap stop and sliders).
 
+**#110 Backspace undos (app editor, after the inline/modal branches):** suffix undo, then
+`handleBackspaceUndoSwipe` (deletes `getLastAutoInsertedWord()` + its space; it defers whenever an
+autocorrect undo is armed), then `handleBackspaceUndoAutocorrect` (replaces the
+`getLastAutoInsertedWord()` text with `getLastAutocorrectOriginalWord()`). Both read records that
+describe ONLY the last commit, so every other commit must end them: `onSuggestionSelected`
+clears the autocorrect record on each acknowledged commit (swipe, continuous phrase word, bar
+tap), `KeyEventHandler.commitClipboardText` clears both before a paste, a typed first letter
+clears both, and `KeyboardReceiver.getLastAutocorrectOriginalWord` answers only while the last
+commit source is AUTOCORRECT (`PredictionContextTracker.backspaceAutocorrectUndoOriginal`). The
+record survived a swipe before 2026-11-29: `teh ` → `the`, swipe `world`, Backspace gave
+`the teh ` and learned `teh` (Note10+ r32). Tests: `LearningFunnelBookkeepingTest` "#110
+Backspace after a later commit" (real KeyEventHandler + KeyboardReceiver over the harness).
+An emoji or punctuation after the word leaves the records: the readback refuses while it stands,
+and once Backspace has removed it the corrected word is again last before the caret (kept as is).
+
 ## File Responsibilities
 
 | Layer | File | Role |
