@@ -671,7 +671,9 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
 - **Phone pad on the 123+ grid** (`fe3c51583`, maintainer, Samsung Contacts phone field): `pin.xml` is
   `numeric.xml`'s seven-column grid, digits in the 123+ digit cells, `* # + ( ) , ;` in the side
   columns, every old key and subkey kept (`NumpadKeySizeTest`, `PinLayoutKeysTest`). Not yet seen
-  on a device (checklist item added).
+  on a device (checklist item added). Digit order stays 1-2-3 on top (phone-dialer order, ITU E.161)
+  even with Inverse Numpad on; that setting follows the calculator/PC numpad and applies to 123+ only
+  (decided 2026-11-29, maintainer delegated the choice).
 - **Shift / Ctrl subkeys** (`68d977a14`, maintainer): Caps Lock on Shift's North on all 78 bundled
   Shift keys (ungated; the `loc capslock` corner moved there); new `ctrl_lock` (Ctrl's North, a tap
   releases it); 123+ back to Ctrl SE on the shared bottom row, Persian PC, Kurdish-Persian and Neo 2
