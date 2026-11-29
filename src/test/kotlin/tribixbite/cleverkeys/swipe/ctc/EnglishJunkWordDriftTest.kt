@@ -12,8 +12,10 @@ import tribixbite.cleverkeys.swipe.geometric.CkdtDictionaryReader
 import java.io.File
 
 /**
- * Junk English words stay out of every shipped English lexicon (maintainer request 2026-11-29:
- * remove `youl`).
+ * Junk English words stay out of every shipped English lexicon (maintainer requests 2026-11-29:
+ * remove `youl`, then `wel`/`hel`/`shel`/`wer` and a deeper pass over typo and dropped-letter
+ * forms, [REMOVED]; the review and the borderline words kept are in
+ * `docs/audit/2026-11-29-english-junk-words.md`).
  *
  * `youl` is not a word. wordfreq gives it zipf 1.93 (web text that dropped one `l` of `you'll`),
  * and the AOSP word list accepts it, so `build_wordlist.py` kept it in band 2. It then sat in the
@@ -42,6 +44,24 @@ class EnglishJunkWordDriftTest {
         const val BLOCKLIST = "scripts/dictionaries/en/en_blocklist.txt"
         const val LM = "src/main/assets/lm/en.cklm"
         val AZ = ('a'..'z').toList().toCharArray()
+
+        /**
+         * Every word the 2026-11-29 passes removed (98,140 → 98,099 with `youl`). Each is rejected by
+         * hunspell en_US and aspell en_US/en_GB/en_CA/en_AU in every case form; none is a contraction
+         * key, an allowlist word or a next-word model word.
+         */
+        val REMOVED = listOf(
+            // Dropped letters of a contraction (you'll, he'll, she'll, we'll, we're, haven't).
+            "youl", "hel", "shel", "wel", "wer", "havnt",
+            // Misspellings whose correction is far more frequent.
+            "accomodate", "accomodation", "adminstration", "anser", "ballance", "belive", "carful",
+            "definetly", "embarassed", "embarassing", "equiped", "fransisco", "inadvertantly",
+            "incidently", "occured", "occuring", "orignal", "pallette", "pannel", "prefered",
+            "slighty", "sory", "stoping", "tommorow", "transfered", "tripple", "ukranian", "untill",
+            "wierd",
+            // Dropped- or swapped-letter fragments of frequent words.
+            "coul", "fcat", "mazing", "nable", "stong", "wno",
+        )
 
         /** The shipped CTC lexicon (`en_enhanced.json`), word → byte frequency. */
         lateinit var json: LinkedHashMap<String, Double>
@@ -137,6 +157,39 @@ class EnglishJunkWordDriftTest {
         assertWithMessage("the CTC trie after alias injection").that(trie.contains("youl")).isFalse()
         assertWithMessage("en.cklm (next-word model)")
             .that(StaticContextLm.parse(File(LM).readBytes()).contains("youl")).isFalse()
+    }
+
+    @Test
+    fun `every removed word is blocklisted and absent from both lexicons, the CTC trie and the model`() {
+        val lm = StaticContextLm.parse(File(LM).readBytes())
+        assertWithMessage("removed words missing from en_blocklist.txt").that(REMOVED.filter { it !in blocked }).isEmpty()
+        assertWithMessage("removed words still in en_enhanced.bin").that(REMOVED.filter { it in bin }).isEmpty()
+        assertWithMessage("removed words still in en_enhanced.json").that(REMOVED.filter { it in json }).isEmpty()
+        assertWithMessage("removed words in the CTC trie after alias injection")
+            .that(REMOVED.filter { trie.contains(it) }).isEmpty()
+        assertWithMessage("removed words named by en.cklm").that(REMOVED.filter { lm.contains(it) }).isEmpty()
+        assertWithMessage("a removed word is a contraction key")
+            .that(REMOVED.filter { it in nonPaired || it in pairings }).isEmpty()
+    }
+
+    @Test
+    fun `the corrections of the removed words stay`() {
+        val kept = listOf(
+            "you'll" to "youll", "he'll" to "hell", "she'll" to "shell", "we'll" to "well", "we're" to "were",
+            "haven't" to "havent",
+        )
+        for ((_, key) in kept) assertWithMessage("alias key $key").that(bin).contains(key)
+        assertWithMessage("real words next to the removed forms").that(
+            listOf("accommodate", "believe", "definitely", "occurred", "until", "weird", "could", "strong", "fact")
+                .filter { it !in bin },
+        ).isEmpty()
+    }
+
+    @Test
+    fun `a single-l swipe of we'll no longer decodes wel`() {
+        val slate = decode(spell("wel"))
+        assertWithMessage("decoded slate for w-e-l").that(slate).doesNotContain("wel")
+        assertWithMessage("decoded slate for w-e-l").that(slate).contains("well")
     }
 
     @Test

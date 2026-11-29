@@ -272,13 +272,15 @@ class SpaceCommitPreviewTest {
 
     @Test
     fun incompletePrefix_highlightsNoCompletion() {
-        // "hel" is not corrected; the bar still lists completions, none highlighted.
-        val commit = resolve("hel")
+        // "beg" (on the way to "begin") is a word, so it is not corrected; the bar still lists
+        // completions, none highlighted. This used "hel" until 2026-11-29, when that junk form
+        // (he'll without its apostrophe and one l) left the dictionary and became correctable.
+        val commit = resolve("beg")
         assertFalse(commit.replaces)
-        val plan = planFor("hel", commit)
+        val plan = planFor("beg", commit)
         assertTrue("completions still listed", plan.words.isNotEmpty())
         assertNull("no completion may be highlighted (got ${plan.highlighted()})",
-            plan.highlightIndex?.takeIf { plan.words[it] != "hel" })
+            plan.highlightIndex?.takeIf { plan.words[it] != "beg" })
     }
 
     @Test
@@ -318,7 +320,7 @@ class SpaceCommitPreviewTest {
             typed, true, false, false, ::capitalizeI, { reads++; false }, { predictor.autoCorrect(it) },
         )
         run("hello")
-        run("hel")
+        run("beg") // was "hel", a dictionary word until 2026-11-29
         assertEquals("no editor read for a word that would not be corrected", 0, reads)
         run("helo")
         assertEquals(1, reads)

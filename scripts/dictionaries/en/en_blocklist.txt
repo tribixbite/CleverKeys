@@ -26,6 +26,53 @@ ain
 ## Truncated contraction artifacts: web text that dropped a letter of a contraction. Not words;
 ## the real alias key (youll -> you'll) stays a contraction key (2026-11-29, maintainer request)
 youl
+hel
+shel
+wel
+wer
+havnt
+
+## Misspellings that leaked from the frequency list (2026-11-29 deeper pass,
+## docs/audit/2026-11-29-english-junk-words.md). Each is rejected by hunspell en_US and
+## aspell en_US/en_GB/en_CA/en_AU in lower, Capitalised and UPPER case, and its correction
+## is at least 1.5 zipf more frequent. Names, variants, archaic and dialect forms were kept.
+accomodate
+accomodation
+adminstration
+anser
+ballance
+belive
+carful
+definetly
+embarassed
+embarassing
+equiped
+fransisco
+inadvertantly
+incidently
+occured
+occuring
+orignal
+pallette
+pannel
+prefered
+slighty
+sory
+stoping
+tommorow
+transfered
+tripple
+ukranian
+untill
+wierd
+
+## Dropped- or swapped-letter fragments of frequent words (same oracle check)
+coul
+fcat
+mazing
+nable
+stong
+wno
 
 ## Injected-only contraction alias keys: reachable through CtcContractionKeys trie injection and
 ## the REPLACE overlay, never lexicon words (BundledContractionDataTest pins `etoo` absent).
