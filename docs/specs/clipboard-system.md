@@ -1079,3 +1079,31 @@ paste gives it, and the entry's Save leaves it there. Tests: `ClipboardEditCutFo
 the fragment is the clip and the row above the edited entry after Save, for Cut, Copy and the
 toolbar's Cut), `EditedClipFollowTest`, and
 `EditedClipPasteInstrumentedTest.aFragmentCutInTheEditorIsWhatThePasteGivesAfterSave`.
+
+## Oversized rows, text-URI clips, media sweep and backup gaps (2026-11-28)
+
+Pre-tag Fable audits and the Note10+ r29 run. Existing text above is unchanged; where it differs
+(the ">1MB text/* content-URI" test case under Testing), this section is current.
+- **Import cap** (`4816f46ac`): an imported entry whose text is over
+  `ClipboardSizePolicy.MAX_STORED_ITEM_BYTES` (1,024 KB UTF-8, the top of the capture cap) or whose
+  tags JSON is over `MAX_STORED_TAGS_BYTES` (256 KB) is skipped and counted; the JSON, ZIP and
+  full-backup restores say "N entries skipped: too large" (`clipboard_backup_skipped_too_large`).
+- **Reader skip** (`4816f46ac`): a row over Android's 2 MiB CursorWindow threw on read and every
+  reader returned the rows read so far (History emptied, `exportToJSON` null). The History, Pinned,
+  To-do, tag-list and export queries select their large columns through `CASE WHEN <row fits>`
+  plus a fits flag (`MAX_READ_ROW_BYTES` = 1,344 KB for content + tags + thumbnail): an oversized
+  row comes back NULL, is left out and logged, and export counts it in `oversized_skipped`.
+- **Text-URI clip** (`30f02f3fe`): Samsung passes a large text copy as a `content://` text URI.
+  `readTextFromUri` returns Text / TooLarge / Unreadable, reads at most limit + 1 raw bytes (the
+  per-item limit in UTF-8 bytes, as the plain path) and never a prefix; TooLarge is refused like an
+  over-cap plain clip (`showTooLargeToast`, nothing stored). It used to store the first
+  maxSizeBytes/2 characters with no message. An over-cap media URI is refused without a size
+  message (2.1 TODO). Test: `ClipboardStoredLimitsTest`.
+- **Media sweep** (`7aeb58d0d`): `getReferencedMediaPaths` returns null on any error (a partial
+  read included); the startup sweep and both post-import sweeps skip `cleanupOrphans` on null, so a
+  database read error no longer deletes every clipboard media file.
+- **Backup gaps** (`90c55787f`): a full backup that leaves out the clipboard, its media or learned
+  data names each missing `BackupSection` in its result, with the `oversized_skipped` count;
+  restores read the file's `oversized_skipped`. An `OutOfMemoryError` building the clipboard JSON is
+  caught: clipboard-only exports fail TOO_LARGE, a full backup lists the clipboard as missing.
+  Streaming the export is a 2.1 TODO (`clipboardJsonInMemory`).

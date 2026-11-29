@@ -631,6 +631,39 @@ do final fable audit", "on the pixel and saga as well", "opus sub agent to audit
   registration is running. Pixel word counts: maintainer, 2026-11-28: "leave pixel word counts as
   they are" (closed).
 
+**Status 2026-11-28, evening (agent).**
+- **Auto-Detect comparative rule:** three pre-registered gates, all FAILED
+  (`docs/eval/2026-11-28-auto-detect-comparative.md`, `…-comparative-scoped.md`,
+  `…-comparative-english.md`; `c6c31cab8`..`bc899c063`). Production unchanged (absolute 0.6);
+  closed for 2.0. 2.1 plan in the third doc (mixed-text cap from a measured cost, then new text).
+- **Pixel word counts:** maintainer: leave them (closed).
+- **Second full Fable audit:** no blocker. Fixed: no learning in blind/terminal fields (maintainer
+  decision, `fb16f042d`); a restored vocabulary survives stale cleanup (`4544b9329`); bigram
+  migration writes before it removes (`ffbea12dc`); release logs carry no typed words (`56fe22311`);
+  headless export/restore refused into private storage (`0ab644195`); media sweep skipped on a DB
+  read error (`7aeb58d0d`); release body's min SDK from build.gradle (`4c7f556d0`); missing backup
+  sections reported, clipboard-JSON OOM caught (`90c55787f`); settings import all or nothing
+  (`4ac005801`); unreadable custom-word lists never overwritten (`7dc6d7765`, `b1f6b6029`,
+  `46762093a`). Found on the Note10+: a Samsung `content://` text clip stored truncated instead of
+  refused (`30f02f3fe`).
+- **r29 device runs:** Saga full suite 1,706/1,710, no product bug (`build/nov28-r29-saga/`);
+  Note10+ 45 classes 632/651, every failure a Samsung popup or one stale test (fixed `feee9531a`);
+  release checks on the Note10+: Termux learns nothing, an ordinary field learns every pair,
+  headless refusals work (`build/nov28-r29-note10/`).
+- **r30 = `30f02f3fe`:** release arm64 sha256 `a4159adc…`.
+- **Before the tag:** maintainer M1, M2, M4. M2 now also covers the agent translations added
+  2026-11-28 (21 locales each, unreviewed): `backup_result_sections_missing`,
+  `backup_section_label_clipboard`, `backup_section_label_clipboard_media`,
+  `backup_section_label_learned_data`, `backup_result_oversized_excluded`,
+  `backup_result_source_oversized`, `backup_headless_private_target_refused`, plus
+  `clipboard_edit_too_large` and `clipboard_backup_skipped_too_large`.
+- **2.1 (agent):** confirmation before a shared/opened ZIP imports as a GIF pack (CHANGELOG known
+  issue); CTC replay tests skip on x86 CI; Samsung no-hint gesture nav padding (M1 known issue);
+  geometric engine's disabled paired keys; hardware-keyboard learning (TODO
+  `CleverKeysService.onKeyDown`); swipe undo across a restart; pairs filed in the old language
+  during the Auto-Detect lag; deleting a whole sentence un-learns only its last two words; a size
+  message for an oversized media clip; streaming the clipboard export (TODO `clipboardJsonInMemory`).
+
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
 (`fda0160ae`, arm64 `6315d2b8…`) is on the Saga `.1.130` and the Note10+; the Pixel runs r17.

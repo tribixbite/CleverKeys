@@ -489,3 +489,14 @@ never read back between chunks; retry a refused chunk in place and report an inc
 Paste time is Chrome's, not IPC (2026-10-26): every `\n` becomes its own edit (13,100 lines ≈
 340 s at any chunk size) and each commit re-lays out the field, so fewer chunks help only
 newline-free text. Time pastes by `input` events over CDP, never by eye.
+
+## Size guards on read, import and URI capture (2026-11-28)
+
+Spec: `docs/specs/clipboard-system.md` "Oversized rows, text-URI clips, media sweep and backup gaps".
+- Every reader selects large columns through `CASE WHEN <row fits>` (`MAX_READ_ROW_BYTES`): an
+  oversized row is NULL and left out, never a thrown CursorWindow read that cuts the list. A new
+  query over clipboard content must use the same guard.
+- Imports skip entries over `MAX_STORED_ITEM_BYTES` / `MAX_STORED_TAGS_BYTES` and count them.
+- A `content://` text clip over the item cap is refused with the size message, never truncated
+  (`readTextFromUri` → `UriText.TooLarge`).
+- `getReferencedMediaPaths` null = read failed: never run an orphan sweep on it.

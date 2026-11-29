@@ -165,3 +165,30 @@ layouts and export like any other.
 - **File Access**: Uses Android Storage Access Framework (SAF) - no broad storage permissions
 - **Validation**: XML parsed and validated before application
 - **No Network**: All operations are local
+
+## Backup & Restore safeguards (2026-11-28)
+
+From the second pre-tag Fable audit; code in `backup/` and `BackupRestoreManager`.
+- **Headless target guard** (`0ab644195`): the exported `BackupRestoreActivity` checks
+  `intent.data` for every action, before the passphrase gate, with `HeadlessTargetGuard` (pure,
+  canonical path, compared by whole components). Refused: a `file:` path inside dataDir, the
+  device-protected dataDir, filesDir, cacheDir, noBackupFilesDir, codeCacheDir or the databases dir
+  (an unresolvable path fails closed), and a `content:` URI of the app's own providers. The toast is
+  `backup_headless_private_target_refused`. `/sdcard/Download` and
+  `/sdcard/Android/data/<pkg>/files` stay allowed. Residual: a symlink swapped in after the check.
+  Test: `HeadlessTargetGuardTest`.
+- **Missing sections reported** (`90c55787f`): `FullBackupResult` / `DictionaryExportSummary`
+  carry `failedSections` (`BackupSection`: CLIPBOARD, CLIPBOARD_MEDIA, LEARNED_DATA) and the
+  clipboard's `oversizedSkipped`; `buildExportGapLines` renders them in every export dialog and the
+  headless toasts. Restores show the file's `oversized_skipped`. An OOM building the clipboard JSON
+  is caught. Test: `BackupExportCompletenessTest`, `BackupRestoreResultMessagesTest`.
+- **Settings import is all or nothing** (`4ac005801`): `SettingsImportApplier` imports the short
+  swipes (snapshotted) before the settings commit; any later failure puts back DIY themes, short
+  swipes and the 1.x dictionary keys, then rethrows. Test: `SettingsImportPlanApplyTest`.
+- **Unreadable custom-word list** (`7dc6d7765`, `b1f6b6029`, `46762093a`): a stored
+  `custom_words_<lang>` that does not parse is never overwritten. `DictImportApplier` throws
+  READ_WRITE before committing; Dictionary Manager writes throw (its error dialog);
+  `DictionaryManager.persistUserWords` refuses and `addUserWordOutcome` returns
+  REFUSED_UNREADABLE_LIST, which the suggestion bar shows as `dict_error_add_word` with no undo.
+- **Clipboard rows** (`4816f46ac`): over-cap imported entries are skipped and counted; see
+  `docs/specs/clipboard-system.md` "Oversized rows, text-URI clips, media sweep and backup gaps".

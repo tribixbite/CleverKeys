@@ -634,8 +634,9 @@ editor that used to be listed here already ship in 2.0.)
   entries were too large to read. Restoring a file says how many entries its backup left out.
 - A settings import that failed partway could leave the settings applied without the short swipes,
   or the reverse. It now applies everything or nothing.
-- A saved custom-word list that could not be read was treated as empty, and the next import or
-  word edit overwrote it. It is now kept, and the import or edit reports an error.
+- A saved custom-word list that could not be read was treated as empty, and the next import, word
+  edit or word added from the suggestion bar overwrote it. It is now kept, and the import, edit or
+  add reports an error (the bar says "Failed to add word", with nothing to undo).
 - Learned words restored from an older backup are no longer deleted about a day later. Their age
   now counts from the restore; how often you used each word is kept.
 - Word pairs learned on 1.5 are no longer lost when the keyboard is closed within seconds of its
@@ -668,8 +669,6 @@ editor that used to be listed here already ship in 2.0.)
   many ("2 entries skipped: too large"). A row that size already stored is left out of History,
   Pinned, To-do and exports instead of hiding the rows after it, and a full backup no longer leaves
   the whole clipboard out because of it.
-- A clipping over the size limit that arrives as a text file is no longer stored when its "too
-  large" notice cannot be shown.
 - Clipboard History in By Size mode shows every kept entry: it showed only as many as the hidden
   entry count, while the rest still counted against the size budget and went into backups. The
   Entry Duration note and "Never expire" no longer use that hidden count either.
@@ -1424,6 +1423,8 @@ editor that used to be listed here already ship in 2.0.)
 - With Samsung gesture navigation and the gesture hint turned off, the bottom key row sits at
   the screen edge, inside the home-gesture area: the system still gives the keyboard the
   hidden bar's height. A fix is planned for 2.1.
+- Sharing a ZIP file to CleverKeys, or opening one with it, imports it as a GIF pack straight
+  away, without asking first. A confirmation is planned for 2.1.
 
 ---
 

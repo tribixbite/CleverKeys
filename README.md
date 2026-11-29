@@ -542,7 +542,7 @@ Our projects have since diverged significantly (~900 commits apart):
 - Offline GIF panel with FTS4 search
 - Multi-language simultaneous prediction with per-language dictionary management
 - Autocorrect with contraction support
-- About 8,700 automated tests: 4,276 pure JVM and 2,736 MockK tests at `4816f46a`, plus 1,702 instrumented tests, run 2026-11-28 on a Note10+ (API 31) and a Saga (API 34)
+- About 8,800 automated tests: 4,303 pure JVM and 2,787 MockK tests at `30f02f3f`, plus 1,710 instrumented tests, run 2026-11-28 on a Saga (API 34) at `46762093`
 
 If you want a lightweight keyboard without gesture typing, we recommend the original Unexpected Keyboard.
 
