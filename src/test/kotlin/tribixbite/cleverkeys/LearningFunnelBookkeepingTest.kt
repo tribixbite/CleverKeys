@@ -1456,8 +1456,31 @@ open class LearningFunnelBookkeepingTest {
         keyHandler(passwordField()).key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY, false)
 
         assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
-        assertWithMessage("no add prompt in a password field")
-            .that(barWords).doesNotContain(Suggestion.AddToDictionary("teh").wire)
+        assertWithMessage("no add prompt in a password field, and no stale slate either")
+            .that(barWords).isEmpty()
+    }
+
+    /**
+     * Note10+ r33: after the Backspace undo the bar still held the autocorrect's `Zorpf | Corps`
+     * slate, and tapping `Zorpf` on it committed the word a second time (`Zorpf Zorpf `). The bar
+     * now holds only the add prompt; tapping it adds the word and types nothing.
+     */
+    @Test
+    fun theBarAfterABackspaceUndoNeverRetypesTheRestoredWord() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        pressBackspace()
+
+        assertWithMessage("no slate entry that would commit the word again").that(barWords).doesNotContain("teh")
+        assertWithMessage("nor the rejected correction").that(barWords).doesNotContain("the")
+        // The add's "Added …" confirmation reads its text from the context (null in this harness).
+        handler.setField("context", mockk<android.content.Context>(relaxed = true))
+        tap(barWords.single())
+        assertWithMessage("the prompt's tap types nothing").that(editor.toString()).isEqualTo("the teh ")
+        val dictionary = coordinator.getDictionaryManager()!!
+        verify(atLeast = 1) { dictionary.addUserWordOutcome(match { it.equals("teh", ignoreCase = true) }) }
     }
 
     /** A bar tap after the autocorrect is a new commit: the old undo record goes with it. */
