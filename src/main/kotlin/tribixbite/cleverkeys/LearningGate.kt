@@ -18,8 +18,10 @@ package tribixbite.cleverkeys
  * | Swipe-ML traces | `SwipeMLDataStore` | [canCollectSwipeMl] (call site: `PrivacyManager.canCollectSwipeData`, checked by `MLDataCollector` before storing) |
  * | Swipe corrections (the "Prefer “Y” when swiping?" offer + ML-row relabel) | `SwipeCorrectionStore` | [canLearnSwipeCorrections] + incognito + password (call site: `SuggestionHandler.swipeCorrectionsAllowed`) |
  *
- * Per FIELD, every write path above also needs [fieldAllowsLearning]: the incognito bit and an
- * ordinary editor (terminals and blind remote fields learn nothing, 2026-11-28).
+ * Per FIELD, every write path above also needs [fieldAllowsLearning]: the incognito bit, an
+ * ordinary editor (terminals and blind remote fields learn nothing, 2026-11-28) and an input
+ * type whose content is language (URI and e-mail address fields learn nothing, 2026-11-29:
+ * [inputTypeAllowsLearning]).
  *
  * READ paths that surface previously learned data have their OWN switches since 2026-11-29
  * (learning-toggle audit G3, maintainer decision): the master and the per-model learn switches
@@ -116,8 +118,39 @@ object LearningGate {
      * the learn funnel, selection adaptation, swipe corrections and swipe-ML capture. A false
      * value also keeps the word out of the learn window, so no pair forms across it.
      */
-    fun fieldAllowsLearning(fieldAllowsPersonalizedLearning: Boolean, editorKind: TerminalUtils.EditorKind): Boolean =
-        fieldAllowsPersonalizedLearning && editorKindAllowsLearning(editorKind)
+    fun fieldAllowsLearning(
+        fieldAllowsPersonalizedLearning: Boolean,
+        editorKind: TerminalUtils.EditorKind,
+        inputTypeAllowsLearning: Boolean = true,
+    ): Boolean =
+        fieldAllowsPersonalizedLearning && editorKindAllowsLearning(editorKind) && inputTypeAllowsLearning
+
+    /** Mirrors of `android.text.InputType` bits ([LearningGateTest] pins them to the platform). */
+    const val TYPE_MASK_CLASS = 0x0000000f
+    const val TYPE_CLASS_TEXT = 0x00000001
+    const val TYPE_MASK_VARIATION = 0x00000ff0
+    const val TYPE_TEXT_VARIATION_URI = 0x00000010
+    const val TYPE_TEXT_VARIATION_EMAIL_ADDRESS = 0x00000020
+    const val TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS = 0x000000d0
+
+    /**
+     * May what is typed in a field of [inputType] be learned (Pixel r33, 2026-11-29)? Not in a
+     * text field whose variation says its content is an IDENTIFIER rather than language: a URI
+     * (Chrome's address bar: URLs, host names and the fragments of them typed on the way, `xhi`
+     * was learned there) or an e-mail address (`TYPE_TEXT_VARIATION_EMAIL_ADDRESS`, `…_WEB_EMAIL_ADDRESS`).
+     * Their words are not the user's vocabulary, and an address is personal data. Every other
+     * field learns as before, including search boxes (`…_FILTER`, a web search field's plain
+     * text) and fields that set `TYPE_TEXT_FLAG_NO_SUGGESTIONS` (many ordinary web inputs do). A
+     * password field never learns either way. Writes only: typing, prediction and autocorrect in
+     * these fields are unchanged.
+     */
+    fun inputTypeAllowsLearning(inputType: Int): Boolean {
+        if ((inputType and TYPE_MASK_CLASS) != TYPE_CLASS_TEXT) return true
+        return when (inputType and TYPE_MASK_VARIATION) {
+            TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> false
+            else -> true
+        }
+    }
 
     /** May the context LM (bigram/trigram stores) record new sequences? */
     fun canLearnContext(onDeviceLearningEnabled: Boolean, contextAwareEnabled: Boolean): Boolean =

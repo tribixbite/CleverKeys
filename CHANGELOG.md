@@ -487,6 +487,8 @@ editor that used to be listed here already ship in 2.0.)
 - Words typed in remote-desktop fields (such as RustDesk) and terminals are no longer learned:
   not into your learned words, word pairs, suggestion choices or swipe corrections. Typing,
   suggestions and corrections there work as before.
+- Web address fields (a browser's address bar) and e-mail address fields are not learned from
+  either: URLs, host names and addresses are not your vocabulary.
 - **A new default look: CleverKeys.** Rounded keys with a fine outline and even gaps (the same
   space between rows as between keys), function keys
   (Shift, Delete, 123, Enter) in their own tone, the Go / Search / Send key highlighted with an

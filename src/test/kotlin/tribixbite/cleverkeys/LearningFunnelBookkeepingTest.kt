@@ -892,6 +892,32 @@ open class LearningFunnelBookkeepingTest {
         assertBlindFieldLearnedNothing("TYPE_NULL")
     }
 
+    /**
+     * Pixel r33 (2026-11-29): `xhi`, typed into Chrome's address bar, was learned as a word. The
+     * omnibox is a TYPE_TEXT_VARIATION_URI field: its text is URLs, host names and search
+     * fragments, not the user's prose. URI and e-mail address fields (identifiers) learn nothing;
+     * typing, prediction and autocorrect there are unchanged.
+     */
+    @Test
+    fun theChromeAddressBarLearnsNothing() {
+        typeThroughEveryLearnPath(objenesis.newInstance(EditorInfo::class.java).apply {
+            packageName = "com.android.chrome"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        })
+        assertBlindFieldLearnedNothing("Chrome omnibox")
+    }
+
+    @Test
+    fun anEmailAddressFieldLearnsNothing() {
+        // (TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS too: LearningGateTest.)
+        typeThroughEveryLearnPath(objenesis.newInstance(EditorInfo::class.java).apply {
+            packageName = "com.example.mail"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        })
+        assertBlindFieldLearnedNothing("e-mail address")
+    }
+
     /** Control: the same sequence in an ordinary field learns every word on every path. */
     @Test
     fun anOrdinaryFieldLearnsOnSpaceEnterTapAndLeavingIt() {

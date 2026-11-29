@@ -669,8 +669,18 @@ class SuggestionHandler(
      */
     private val fieldAllowsLearning: Boolean
         get() = LearningGate.fieldAllowsLearning(
-            fieldAllowsPersonalizedLearning, fieldEditorKind ?: TerminalUtils.EditorKind.TEXT
+            fieldAllowsPersonalizedLearning, fieldEditorKind ?: TerminalUtils.EditorKind.TEXT,
+            inputTypeAllowsLearning = !fieldInputTypeForbidsLearning,
         )
+
+    /**
+     * The negation of the active field's [LearningGate.inputTypeAllowsLearning] (Pixel r33,
+     * 2026-11-29: Chrome's address bar, a URI field, taught `xhi`): true in URI and e-mail address
+     * fields. Set at field start ([onInputFieldStarted]); false until a field starts. Stored
+     * negated so its zero value is the default, as for an Objenesis-built test instance.
+     */
+    @Volatile
+    private var fieldInputTypeForbidsLearning = false
 
     // W5 (learning-system audit 2026-09-26): the tap-typed word that has NOT been through the
     // learn funnel yet. Space/punctuation completion learns it in handleRegularTyping; Enter,
@@ -2509,6 +2519,7 @@ class SuggestionHandler(
             runCatching { TerminalUtils.editorKind(it, config.custom_terminal_packages) }
                 .getOrDefault(TerminalUtils.EditorKind.REMOTE)
         }
+        fieldInputTypeForbidsLearning = info?.let { !LearningGate.inputTypeAllowsLearning(it.inputType) } ?: false
         val boundAnotherEditor = inputStartedSinceView
         val restartedInput = restarting || inputRestartedSinceView
         inputStartedSinceView = false

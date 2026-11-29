@@ -177,6 +177,39 @@ class LearningGateTest {
         assertFalse(LearningGate.editorKindAllowsLearning(TerminalUtils.EditorKind.REMOTE))
     }
 
+    /** Pixel r33 (2026-11-29): Chrome's address bar (a URI field) taught `xhi`. */
+    @Test
+    fun `uri and email address fields learn nothing, other text fields do`() {
+        val text = android.text.InputType.TYPE_CLASS_TEXT
+        for (v in listOf(
+            android.text.InputType.TYPE_TEXT_VARIATION_URI,
+            android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+        )) {
+            assertFalse("variation $v", LearningGate.inputTypeAllowsLearning(text or v))
+            assertFalse("variation $v + no suggestions",
+                LearningGate.inputTypeAllowsLearning(text or v or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        }
+        for (v in listOf(
+            android.text.InputType.TYPE_TEXT_VARIATION_NORMAL,
+            android.text.InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+            android.text.InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
+            android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT,
+            android.text.InputType.TYPE_TEXT_VARIATION_FILTER,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+        )) assertTrue("variation $v", LearningGate.inputTypeAllowsLearning(text or v))
+        assertTrue("no suggestions alone", LearningGate.inputTypeAllowsLearning(text or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        // URI's bit pattern in another class (a number field's variation) is not a URI field.
+        assertTrue(LearningGate.inputTypeAllowsLearning(android.text.InputType.TYPE_CLASS_NUMBER or 0x10))
+        // The mirrors match the platform.
+        assertEquals(android.text.InputType.TYPE_MASK_CLASS, LearningGate.TYPE_MASK_CLASS)
+        assertEquals(android.text.InputType.TYPE_MASK_VARIATION, LearningGate.TYPE_MASK_VARIATION)
+        assertEquals(android.text.InputType.TYPE_TEXT_VARIATION_URI, LearningGate.TYPE_TEXT_VARIATION_URI)
+        assertEquals(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, LearningGate.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        assertEquals(android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, LearningGate.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
+        assertFalse(LearningGate.fieldAllowsLearning(true, TerminalUtils.EditorKind.TEXT, inputTypeAllowsLearning = false))
+    }
+
     @Test
     fun `the field learning gate needs both the incognito bit and an ordinary editor`() {
         val text = TerminalUtils.EditorKind.TEXT
