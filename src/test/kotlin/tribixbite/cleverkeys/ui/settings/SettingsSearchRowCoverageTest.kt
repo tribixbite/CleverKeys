@@ -352,6 +352,44 @@ class SettingsSearchRowCoverageTest {
         assertThat(screen).contains("ExtraKeySearch.EXTRA_FOCUS_KEY")
     }
 
+    /**
+     * Saga r33 (release 3b072b373): a result opened Extra Keys with the key's INTERNAL id in the
+     * search box (`accent_macron`, `f12_placeholder`). The box starts with the title the row
+     * shows (UI language), and the row stays highlighted while the box holds that title.
+     */
+    @Test
+    fun extraKeysOpenFromSearchWithTheRowsTitleNotItsId() {
+        val screen = File("src/main/kotlin/tribixbite/cleverkeys/activities/ExtraKeysConfigActivity.kt").readText()
+        assertWithMessage("the search box is not seeded with the key id")
+            .that(screen).doesNotContain("mutableStateOf(focusKey.orEmpty())")
+        assertWithMessage("the highlight does not compare the box with the key id")
+            .that(screen).doesNotContain("searchQuery == focusKey")
+        assertThat(screen).contains("ExtraKeySearch.initialQuery(focusKey, titleOf)")
+        assertThat(screen).contains("ExtraKeySearch.isFocusRow(keyName, focusKey, searchQuery, titleOf)")
+
+        // The rows' titles as the screen shows them (ExtraKeysPreference.keyTitle, English).
+        val titles = mapOf(
+            "accent_macron" to "ˉ Macron", "f12_placeholder" to "F12", "f1" to "F1",
+            "accent_macron_below" to "ˍ Macron below", "copy" to "Copy",
+        )
+        val titleOf = { key: String -> titles.getValue(key) }
+        for ((key, title) in titles) {
+            val query = ExtraKeySearch.initialQuery(key, titleOf)
+            assertWithMessage("$key opens with its title").that(query).isEqualTo(title)
+            assertWithMessage("$key's row stays in the list")
+                .that(ExtraKeySearch.filter(titles.keys, query, titleOf) { null }).contains(key)
+            assertWithMessage("$key's row is outlined").that(ExtraKeySearch.isFocusRow(key, key, query, titleOf)).isTrue()
+        }
+        assertThat(ExtraKeySearch.initialQuery(null, titleOf)).isEmpty()
+        assertWithMessage("an edited box drops the outline")
+            .that(ExtraKeySearch.isFocusRow("f12_placeholder", "f12_placeholder", "F1", titleOf)).isFalse()
+        assertWithMessage("only the result's row is outlined")
+            .that(ExtraKeySearch.isFocusRow("accent_macron_below", "accent_macron", "ˉ Macron", titleOf)).isFalse()
+        assertWithMessage("the id still finds its row when typed")
+            .that(ExtraKeySearch.filter(titles.keys, "placeholder", titleOf) { null }).containsExactly("f12_placeholder")
+        assertThat(ExtraKeySearch.filter(titles.keys, " ", titleOf) { null }).hasSize(titles.size)
+    }
+
     @Test
     fun theDeviceFindingsAreFindable() {
         fun entry(activity: String) = handEntries.single { it.activityClass == activity }

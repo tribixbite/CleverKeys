@@ -62,9 +62,9 @@ class ExtraKeysConfigActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 /**
- * @param focusKey an extra key id from a Settings search result: the search field starts with it
- *   (the list then shows that row, and the few whose ids contain it), and its row is highlighted
- *   while the field still holds it.
+ * @param focusKey an extra key id from a Settings search result: the search field starts with
+ *   its row's displayed title (the list then shows that row, and the few whose ids, titles or
+ *   descriptions contain it), and its row is highlighted while the field still holds that title.
  */
 fun ExtraKeysConfigScreen(onBack: () -> Unit, focusKey: String? = null) {
     val context = LocalContext.current
@@ -81,21 +81,17 @@ fun ExtraKeysConfigScreen(onBack: () -> Unit, focusKey: String? = null) {
         }
     }
 
-    // Search query
-    var searchQuery by rememberSaveable { mutableStateOf(focusKey.orEmpty()) }
+    // The row's displayed title, in the UI language (the search box and the highlight use it).
+    val titleOf: (String) -> String = { ExtraKeysPreference.keyTitle(context.resources, it) }
+
+    // Search query: a Settings result opens with its key's title, never its internal id
+    // (ExtraKeySearch.initialQuery; Saga r33 2026-11-29).
+    var searchQuery by rememberSaveable { mutableStateOf(ExtraKeySearch.initialQuery(focusKey, titleOf)) }
 
     // Filter keys by search
     val filteredKeys = remember(searchQuery) {
-        if (searchQuery.isBlank()) {
-            ExtraKeysPreference.extraKeys.toList()
-        } else {
-            ExtraKeysPreference.extraKeys.filter { keyName ->
-                keyName.contains(searchQuery, ignoreCase = true) ||
-                ExtraKeysPreference.keyTitle(context.resources, keyName)
-                    .contains(searchQuery, ignoreCase = true) ||
-                ExtraKeysPreference.keyDescription(context.resources, keyName)
-                    ?.contains(searchQuery, ignoreCase = true) == true
-            }
+        ExtraKeySearch.filter(ExtraKeysPreference.extraKeys, searchQuery, titleOf) {
+            ExtraKeysPreference.keyDescription(context.resources, it)
         }
     }
 
@@ -256,7 +252,7 @@ fun ExtraKeysConfigScreen(onBack: () -> Unit, focusKey: String? = null) {
                 items(keys, key = { it }) { keyName ->
                     ExtraKeyItem(
                         keyName = keyName,
-                        highlighted = focusKey != null && keyName == focusKey && searchQuery == focusKey,
+                        highlighted = ExtraKeySearch.isFocusRow(keyName, focusKey, searchQuery, titleOf),
                         isEnabled = enabledKeys[keyName] ?: false,
                         onToggle = { enabled ->
                             enabledKeys[keyName] = enabled
