@@ -617,6 +617,19 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- A backup tool or script that called CleverKeys' backup screen could make it save the export over
+  the app's own settings or clipboard files, which wiped them. Exports and restores that name a
+  location inside the app's own storage are now refused. /sdcard/Download and the app's folder
+  under Android/data still work.
+- A database read error when the keyboard started could delete every image saved in clipboard
+  history. Now, if the clipboard database cannot be read, no media file is deleted.
+- A full backup said it succeeded even when the clipboard history or learned data could not be
+  read and was left out. The result now names every part that is missing, and how many clipboard
+  entries were too large to read. Restoring a file says how many entries its backup left out.
+- A settings import that failed partway could leave the settings applied without the short swipes,
+  or the reverse. It now applies everything or nothing.
+- A saved custom-word list that could not be read was treated as empty, and the next import or
+  word edit overwrote it. It is now kept, and the import or edit reports an error.
 - Editing a History clipping into the text of another History clipping now saves: the two become
   one clipping at the top, and if you had the edited one on Android's clipboard, a paste gives the
   saved text. It was refused as a duplicate, and because the message never reached the screen the
