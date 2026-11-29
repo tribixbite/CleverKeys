@@ -194,7 +194,7 @@ See `docs/specs/english-dictionary-pipeline.md` "Misspelling Detection Pipeline"
 ## Supported Languages
 
 ### Bundled in App
-en (98,140), es (50k), fr/de/it/pt/sv (40k each) — dictionaries only (prefix
+en (98,139 since 2026-11-29; was 98,140), es (50k), fr/de/it/pt/sv (40k each) — dictionaries only (prefix
 boosts are dead; see Pitfalls). Note: 98,140 is the dictionary record count
 (all distinct, verified); the CTC a–z trie holds 98,122 distinct SURFACES
 after the strip-policy dedupe (`CtcBundledLexiconEmitBudgetTest`) — different
@@ -255,7 +255,12 @@ add-to-dictionary offers:
 2. **`build_langpack.py` requires `--input` or `--dict`** — it cannot generate words from nothing.
 3. **`contractions_en.json` and `contractions_non_paired.json` are NOT mirrors** (119 vs 120 keys, 2026-10-23). `en.json` keeps the tap alias `lets` on purpose (`contraction-system.md` §6c.7); `non_paired` carries `etoo` and `high-falutin`. Both load; "sync them" would re-break `lets`.
 4. **Prefix boosts are DEAD — do not regenerate them.** Their only consumer (the neural beam search) was deleted with the neural engine on 2026-08-18 (ADR-011); `src/main/assets/prefix_boosts/` no longer exists, and every `boost` flag in `build_all_languages.py` is `False` (2026-09-03) so a bulk rebuild cannot resurrect the tree. `LanguagePackManager` still ACCEPTS a pack-side `prefix_boost.bin` and copies it on import (so old packs install cleanly) but nothing reads it back.
-5. **`build_all_languages.py` refuses to regenerate en in bulk runs** — the English dict is frozen at 98,140 words; rebuild it only deliberately via `build_wordlist.py --lang en --write`.
+5. **`build_all_languages.py` refuses to regenerate en in bulk runs** — the English dict is frozen at 98,139 words; rebuild it only deliberately via `build_wordlist.py --lang en --write`.
+6. **Removing an English word = `en_blocklist.txt` + `build_wordlist.py --lang en --write`** (2026-11-29, `youl`).
+   The build reproduces HEAD exactly except that it re-adds `etoo` (a contraction key, force-kept as `func`),
+   which is an injected-only alias by design, so `etoo` is blocklisted too. Diff the json (one line) and the
+   CKDT canonical list before committing; copy `en_enhanced.json` to `web_demo/` (byte copy).
+   Pinned by `EnglishJunkWordDriftTest` (every blocklisted word absent from bin + json).
 
 ## Accent misspellings: audit every accented Latin lexicon after a rebuild (2026-11-19/20)
 

@@ -1177,6 +1177,9 @@ tasks.register('runPureTests', JavaExec) {
     // F6: contraction ranking through the REAL beam on the REAL fr assets — proves a
     // floor-injected alias key can actually SURFACE, and that it never displaces a real word.
     'tribixbite.cleverkeys.swipe.ctc.CtcContractionRankingTest',
+    // 2026-11-29: junk `youl` out of the en tap/CTC lexicons and LM via en_blocklist.txt;
+    // `you'll` (alias key `youll`) still decodes and displays for its swipe.
+    'tribixbite.cleverkeys.swipe.ctc.EnglishJunkWordDriftTest',
     // Per-language CTC enablement (fr/de/es, 2026-08-16): the λ-by-lexicon-scale preset
     // table (docs/eval/2026-08-15-ctc-per-language-lambda.md) + the CKDT→a-z projection
     // and accent-display map, verified against the REAL bundled dictionaries.

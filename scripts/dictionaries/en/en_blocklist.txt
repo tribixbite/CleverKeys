@@ -23,6 +23,15 @@ aren
 shan
 ain
 
+## Truncated contraction artifacts: web text that dropped a letter of a contraction. Not words;
+## the real alias key (youll -> you'll) stays a contraction key (2026-11-29, maintainer request)
+youl
+
+## Injected-only contraction alias keys: reachable through CtcContractionKeys trie injection and
+## the REPLACE overlay, never lexicon words (BundledContractionDataTest pins `etoo` absent).
+## Without this the contraction-key force-keep added it on the first rebuild after 2026-09-26.
+etoo
+
 ## Corpus-noise typo fragments (user-disabled in the wild; removed from dict 2026-06-17)
 teh
 wich

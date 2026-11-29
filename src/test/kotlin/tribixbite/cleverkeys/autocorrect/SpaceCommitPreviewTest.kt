@@ -237,6 +237,29 @@ class SpaceCommitPreviewTest {
         assertNull(plan.highlightIndex?.takeIf { plan.words[it] != "tomorr" })
     }
 
+    // ── junk `youl` removed from the dictionary (2026-11-29) ──────────────
+
+    @Test
+    fun youl_isNoLongerADictionaryWord_andTheBarOffersYoull() {
+        // `youl` (a web artifact of "you'll") was a band-2 dictionary word: the bar showed it
+        // and space kept it. It is blocklisted now (EnglishJunkWordDriftTest pins the assets).
+        assertFalse("youl must not be a tap dictionary word", predictor.isInDictionary("youl"))
+        // The predictor's bar lists alias KEYS; SuggestionHandler's contraction display turns
+        // `youll` into `you'll` (ContractionManager, contractions_en.json).
+        val bar = barOf("youl").first
+        assertFalse("bar for 'youl' still lists youl: $bar", "youl" in bar)
+        assertTrue("bar for 'youl' must offer the you'll key youll: $bar", "youll" in bar)
+        assertNotEquals("space must not keep youl as a valid word",
+            SpaceCommit(SpaceCommit.Kind.KEEP, "youl"), resolve("youl"))
+    }
+
+    @Test
+    fun youll_stillTypesYoull() {
+        // The contraction key is untouched: typed `youll` leads the bar and space commits `you'll`.
+        assertEquals("youll", barOf("youll").first.first())
+        assertEquals(SpaceCommit(SpaceCommit.Kind.AUTOCORRECT, "you'll"), resolve("youll"))
+    }
+
     // ── no correction → no replacement highlighted ────────────────────────
 
     @Test

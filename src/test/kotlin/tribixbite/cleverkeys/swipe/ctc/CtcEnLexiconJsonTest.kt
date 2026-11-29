@@ -37,8 +37,9 @@ class CtcEnLexiconJsonTest {
 
         val pairs = asset.inputStream().use { CtcEnLexiconJson.readPairs(it) }
 
-        assertWithMessage("the shipped asset's key count (98,140 when the plan was written)")
-            .that(pairs.size).isEqualTo(98_140)
+        assertWithMessage("the shipped asset's key count (98,140 when the plan was written; " +
+            "98,139 since the junk `youl` was blocklisted, 2026-11-29)")
+            .that(pairs.size).isEqualTo(98_139)
         // A duplicate key would make the streamed list longer than the tree's key set, and the
         // merge keeps a duplicate's FIRST value where JSONObject kept its last: pin its absence.
         assertWithMessage("the asset has no duplicate key")
