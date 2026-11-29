@@ -4910,7 +4910,50 @@ class SuggestionHandler(
         pendingJoinerStem = pendingJoinerStem?.takeIf { synced.startsWith(it) }
         // The editor was re-read: recompute the correction rather than trust an older memo.
         autocorrectMemo.clear()
+        // The caret is on a word the bar's prompt is not about: the user moved it there (tapped
+        // back into an earlier word to fix it), so the bar follows the caret (maintainer report
+        // 2026-11-29, release 2.0.0). Since WP9 step 5 (63ebf231, 2026-07-20) cursor sync shares
+        // the typing pipeline and its specialPromptActive guard, and that guard dropped every
+        // cursor-sync result while an autocorrect undo, add-to-dictionary or prefer-when-swiping
+        // prompt was up — from the first autocorrection until the next typed letter.
+        if (specialPromptActive && !syncedWordIsThePromptsWord(synced)) endPromptForCaretMove()
         updatePredictionsForCurrentWord(ic, editorInfo)
+    }
+
+    /**
+     * Whether the word cursor sync read at the caret is the one the bar's prompt is about: the
+     * autocorrected or unknown word as typed (`wrold`), its correction (`world`) or the offered
+     * swipe word, with the caret at its end. This is the R-7 race of WP9 step 5: a sync that read
+     * the editor before the keyboard's own commit landed still shows that word, and must not
+     * replace the prompt the commit raised. (The commit's own callbacks after the space read an
+     * empty prefix and take the park path, which keeps the prompt by itself.)
+     */
+    private fun syncedWordIsThePromptsWord(synced: String): Boolean {
+        if (contextTracker.getCurrentWordSuffixLength() != 0) return false
+        val promptWords = listOfNotNull(
+            contextTracker.getLastAutocorrectOriginalWord(),
+            contextTracker.getLastAutoInsertedWord()
+                ?.takeIf { contextTracker.getLastCommitSource() == PredictionSource.AUTOCORRECT },
+            swipePreferenceOffer,
+        )
+        return promptWords.any { it.equals(synced, ignoreCase = true) }
+    }
+
+    /**
+     * Ends the bar's prompt because the user put the caret on another word. Its undo target goes
+     * too, so a later tap replaces the word at the caret instead of reverting the old correction;
+     * a prefer-when-swiping offer waits for the next idle bar ([deferSwipeOffer]).
+     */
+    private fun endPromptForCaretMove() {
+        specialPromptActive = false
+        swipePreferenceOffer?.let { deferSwipeOffer(it) }
+        swipePreferenceOffer = null
+        if (contextTracker.getLastCommitSource() == PredictionSource.AUTOCORRECT) {
+            contextTracker.clearLastAutoInsertedWord()
+            contextTracker.setLastCommitSource(PredictionSource.UNKNOWN)
+        }
+        contextTracker.clearAutocorrectTracking()
+        vlog { "Prompt ended: the caret moved to another word" }
     }
 
     /**

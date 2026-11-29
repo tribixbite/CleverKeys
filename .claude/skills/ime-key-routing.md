@@ -655,6 +655,16 @@ cancel = ClearComposing only). `onStartInputView`/`onFinishInputView`/`onWindowH
 Dictation does not learn (it never enters `sendText`). Spec: `docs/specs/voice-input.md`.
 
 <!-- moved verbatim from CLAUDE.md on 2026-11-14 -->
+## Bar prompts must not outlive a caret the user moved (2026-11-29)
+
+`specialPromptActive` (autocorrect undo, add-to-dictionary, prefer-when-swiping) blocks every
+prediction post. Since WP9 step 5 (`63ebf231`) cursor sync shares that pipeline, so from the first
+autocorrection until the next typed letter a tap back into an earlier word showed nothing (2.0.0
+report). `SuggestionHandler.handleCursorSyncPrediction` now ends the prompt when the synced word is
+not the prompt's own word at the caret end; a sync ON that word (an editor read racing the
+keyboard's own commit, R-7) keeps it. Any new bar prompt that sets the flag must name its word in
+`syncedWordIsThePromptsWord`. `CursorSyncManualMoveTest` drives the service's selection route.
+
 ## Multi-step IME edits and selection callbacks (2026-11-09)
 
 A delete followed by a commit makes the editor report a selection callback for EACH step, after

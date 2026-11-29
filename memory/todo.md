@@ -706,6 +706,15 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   Shift no longer latches beside a latched/locked Ctrl, Alt, Meta or Fn, gives way when one is latched
   or locked, and never joins a chord (caps lock and the user's Shift still do). `ModifierLongPressLockTest`
   (+7). Not yet seen on a device.
+- **Cursor-move resync after a bar prompt** (maintainer, daily phone on release 2.0.0 `357ebd37`,
+  installed 11-23 17:17; `fix(cursor-sync)` commit): after an autocorrection (or an add-to-dictionary
+  or prefer-when-swiping prompt) a tap back into an earlier word showed no candidates for it and a bar
+  tap could not replace it, until the next typed letter. Introduced by `63ebf231` (2026-07-20, WP9
+  step 5, after v1.5.0): cursor sync moved onto the typing pipeline, whose `specialPromptActive` guard
+  dropped every sync result while a prompt was up; bisected with a probe test (green at `5f482fce`,
+  red at `63ebf231`). A caret on another word now ends the prompt; a sync on the prompt's own word
+  (R-7) keeps it. `CursorSyncManualMoveTest` (7), instrumented R-7 oracle rewritten (not run on
+  ew-cli). Not yet seen on a device.
 - **Space-bar caret slider: NOT changed for 2.0** (maintainer 2026-11-29: "do not fix the space slider
   system, it is/was perfect"). Pixel r32 measured a reversal offset (caret 40 → left and back → 50). The
   fix `f83795649` was reverted. 2.1 investigation only: the lead-in dead zone counted on one leg and the
