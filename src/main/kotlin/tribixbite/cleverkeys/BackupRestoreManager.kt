@@ -1557,7 +1557,12 @@ open class BackupRestoreManager(
                     // private rows, mirroring exportToJSON's row filter — otherwise a private media
                     // row's raw bytes would land in the unencrypted ZIP even though the manifest
                     // dropped its entry (leak reachable via sticky-dedup flipping is_private on media).
+                    // A failed reference read (null) fails the export: a clipboard ZIP without its
+                    // media would restore rows that point at nothing (pre-tag audit 2026-11-28).
                     val mediaPaths = clipboardDb.getReferencedMediaPaths(includePrivate = enc.willEncrypt)
+                        ?: throw ClassifiedIoException(
+                            IoFailureReason.READ_WRITE, "Clipboard media references could not be read",
+                        )
                     for (mediaPath in mediaPaths) {
                         val file = exportableMediaFile(mediaManager, mediaPath) ?: continue
                         // mediaPath already contains "clipboard_media/" prefix from DB
@@ -1685,12 +1690,14 @@ open class BackupRestoreManager(
                     mediaCommit = null
                     stagingDir = null
 
-                    // Regenerate thumbnails for imported media entries
+                    // Regenerate thumbnails for imported media entries. A failed reference read
+                    // (null, pre-tag audit 2026-11-28) skips the thumbnails AND the orphan sweep:
+                    // the sweep would delete every file outside an empty set.
                     val referencedPaths = clipboardDb.getAllReferencedMediaPaths()
                     val mediaFilesRestored = restoredMediaCount(addedMedia, referencedPaths)
                     var thumbnailsRegenerated = 0
                     try {
-                        for (path in referencedPaths) {
+                        for (path in referencedPaths.orEmpty()) {
                             val file = mediaManager.getMediaFile(path)
                             if (!file.exists()) continue
                             val ext = file.extension.lowercase()
@@ -1709,7 +1716,7 @@ open class BackupRestoreManager(
                                 thumbnailsRegenerated++
                             }
                         }
-                        mediaManager.cleanupOrphans(referencedPaths)
+                        cleanupOrphansIfListed(mediaManager, referencedPaths)
                     } catch (e: Exception) {
                         // Import is already committed. Thumbnail/orphan housekeeping is repairable
                         // and must not turn a successful transactional import into a false failure.
@@ -2021,8 +2028,10 @@ open class BackupRestoreManager(
                     // #156 F6: in a PLAINTEXT full backup exclude files referenced ONLY by private
                     // rows, mirroring the clipboard-manifest row filter — else private media bytes
                     // leak into the unencrypted ZIP while the manifest pretends they were excluded.
+                    // A failed reference read (null) leaves the media out (pre-tag audit 2026-11-28).
                     val mediaPaths = clipboardDb.getReferencedMediaPaths(includePrivate = enc.willEncrypt)
-                    for (mediaPath in mediaPaths) {
+                    if (mediaPaths == null) Log.w(TAG, "Full backup: media references unreadable; media left out")
+                    for (mediaPath in mediaPaths.orEmpty()) {
                         val file = exportableMediaFile(mediaManager, mediaPath) ?: continue
                         zipOut.putNextEntry(java.util.zip.ZipEntry(mediaPath))
                         val streamed = file.inputStream().use { it.copyTo(zipOut) }
@@ -2348,7 +2357,7 @@ open class BackupRestoreManager(
                 val referencedPaths = clipboardDb.getAllReferencedMediaPaths()
                 mediaFilesRestored = restoredMediaCount(addedMedia, referencedPaths)
                 try {
-                    for (path in referencedPaths) {
+                    for (path in referencedPaths.orEmpty()) {
                         val file = mediaManager.getMediaFile(path)
                         if (!file.exists()) continue
                         val ext = file.extension.lowercase()
@@ -2366,7 +2375,7 @@ open class BackupRestoreManager(
                             updateThumbnailForMediaPath(clipboardDb, path, thumbnail)
                         }
                     }
-                    mediaManager.cleanupOrphans(referencedPaths)
+                    cleanupOrphansIfListed(mediaManager, referencedPaths)
                 } catch (e: Exception) {
                     Log.w(TAG, "Post-import media housekeeping failed: ${e.message}")
                 }
@@ -2617,8 +2626,26 @@ open class BackupRestoreManager(
      * restored: 25" for a ZIP whose rows were nearly all on the phone already: their files were
      * there, and the files of rows that were not imported are swept as orphans (Pixel, 2026-11-24).
      */
-    private fun restoredMediaCount(added: List<String>, referenced: Set<String>): Int =
-        added.count { it in referenced }
+    /**
+     * The media files this restore added that an imported row uses. When the references could
+     * not be read ([referenced] null) every added file is counted: the rows that needed them were
+     * just written.
+     */
+    private fun restoredMediaCount(added: List<String>, referenced: Set<String>?): Int =
+        if (referenced == null) added.size else added.count { it in referenced }
+
+    /**
+     * Run the media orphan sweep only on a complete reference list (pre-tag audit 2026-11-28):
+     * [ClipboardMediaManager.cleanupOrphans] deletes every file outside the set, so a failed read
+     * (null) must leave the files alone.
+     */
+    private fun cleanupOrphansIfListed(mediaManager: ClipboardMediaManager, referenced: Set<String>?) {
+        if (referenced == null) {
+            Log.w(TAG, "Post-import orphan sweep skipped: media references could not be read")
+            return
+        }
+        mediaManager.cleanupOrphans(referenced)
+    }
 
     private fun createImportStagingDir(): File {
         val dir = File(

@@ -1635,7 +1635,7 @@ class ClipboardDatabase private constructor(context: Context) :
      * For plaintext EXPORT packing, use [getReferencedMediaPaths] with
      * `includePrivate = false` so private media bytes never land in an unencrypted ZIP.
      */
-    fun getAllReferencedMediaPaths(): Set<String> = getReferencedMediaPaths(includePrivate = true)
+    fun getAllReferencedMediaPaths(): Set<String>? = getReferencedMediaPaths(includePrivate = true)
 
     /**
      * #156 option B (media): media_path values referenced by any table, optionally
@@ -1653,11 +1653,14 @@ class ClipboardDatabase private constructor(context: Context) :
      *
      * @param includePrivate `true` (default via [getAllReferencedMediaPaths]) for orphan
      *   cleanup / thumbnail regen / encrypted export; `false` for plaintext export packing.
+     * @return the paths, or null when ANY read failed (pre-tag audit 2026-11-28). The orphan
+     *   sweep deletes every media file outside this set, so a partial or empty set returned on an
+     *   error deleted every clipboard image the read had missed; null tells callers to skip it.
      */
-    fun getReferencedMediaPaths(includePrivate: Boolean): Set<String> {
+    fun getReferencedMediaPaths(includePrivate: Boolean): Set<String>? {
         val paths = mutableSetOf<String>()
         val privacyFilter = if (includePrivate) "" else " AND $COLUMN_IS_PRIVATE = 0"
-        try {
+        return try {
             val db = readableDatabase
             for (table in listOf(TABLE_CLIPBOARD, TABLE_PINNED, TABLE_TODO)) {
                 db.rawQuery(
@@ -1670,10 +1673,11 @@ class ClipboardDatabase private constructor(context: Context) :
                     }
                 }
             }
+            paths
         } catch (e: Exception) {
             Log.e(TAG, "Error collecting referenced media paths (includePrivate=$includePrivate): ${e.message}")
+            null
         }
-        return paths
     }
 
     /**

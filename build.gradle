@@ -1719,6 +1719,9 @@ tasks.register('runMockTests', JavaExec) {
     // Saga 2026-10-25: applying the custom-theme section (order, Merge/Replace, fallback).
     'tribixbite.cleverkeys.backup.CustomThemeImportApplyTest',
     'tribixbite.cleverkeys.backup.DictImportPlanApplyTest',
+    // Pre-tag audit 2026-11-28: a failed media-reference read deletes no clipboard media.
+    'tribixbite.cleverkeys.clipboard.ClipboardReferencedMediaReadTest',
+    'tribixbite.cleverkeys.clipboard.ClipboardOrphanSweepTest',
     'tribixbite.cleverkeys.backup.BackupRestoreManagerHeadlessTest',
     'tribixbite.cleverkeys.BackupRestoreFullBackupTest',
     'tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfigBuildTest',

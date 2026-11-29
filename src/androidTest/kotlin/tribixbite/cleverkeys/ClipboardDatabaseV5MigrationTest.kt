@@ -218,19 +218,19 @@ class ClipboardDatabaseV5MigrationTest {
             arrayOf("clipboard_media/00/secret.png")
         )
 
-        val plaintextPack = db.getReferencedMediaPaths(includePrivate = false)
+        val plaintextPack = requireNotNull(db.getReferencedMediaPaths(includePrivate = false)) { "media references unreadable" }
         assertTrue("public file must be packed in plaintext export",
             plaintextPack.contains("clipboard_media/00/public.png"))
         assertFalse("PRIVATE media file must NOT be packed in a plaintext export",
             plaintextPack.contains("clipboard_media/00/secret.png"))
 
-        val fullPack = db.getReferencedMediaPaths(includePrivate = true)
+        val fullPack = requireNotNull(db.getReferencedMediaPaths(includePrivate = true)) { "media references unreadable" }
         assertTrue("encrypted/orphan scan includes public", fullPack.contains("clipboard_media/00/public.png"))
         assertTrue("encrypted/orphan scan includes private", fullPack.contains("clipboard_media/00/secret.png"))
 
         // getAllReferencedMediaPaths (orphan cleanup) must keep BOTH — deleting a private media file
         // referenced by a live row would corrupt it.
-        val orphanSafe = db.getAllReferencedMediaPaths()
+        val orphanSafe = requireNotNull(db.getAllReferencedMediaPaths()) { "media references unreadable" }
         assertTrue(orphanSafe.contains("clipboard_media/00/public.png"))
         assertTrue(orphanSafe.contains("clipboard_media/00/secret.png"))
     }
@@ -255,7 +255,7 @@ class ClipboardDatabaseV5MigrationTest {
             arrayOf("shared-b.png", "shared-b", 1L, 1L, 1.0, "image/png", sharedPath)
         )
 
-        val plaintextPack = db.getReferencedMediaPaths(includePrivate = false)
+        val plaintextPack = requireNotNull(db.getReferencedMediaPaths(includePrivate = false)) { "media references unreadable" }
         assertTrue("shared file referenced by a non-private row must still be packed",
             plaintextPack.contains(sharedPath))
     }

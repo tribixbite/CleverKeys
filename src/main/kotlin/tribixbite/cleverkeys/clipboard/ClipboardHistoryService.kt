@@ -159,13 +159,27 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
         // Reconcile media files with DB on startup — delete orphan files not in any table
         serviceScope.launch(Dispatchers.IO) {
-            val referencedPaths = _database.getAllReferencedMediaPaths()
-            _mediaManager.cleanupOrphans(referencedPaths)
+            sweepOrphanMedia()
             repairMissingThumbnails()
         }
 
         // Note: Listener registration is deferred to attemptToRegisterListener()
         // which will be called from on_startup() and can be retried when keyboard gains focus
+    }
+
+    /**
+     * Delete the media files no clipboard row references, but only when the database read every
+     * table (pre-tag audit 2026-11-28): [ClipboardMediaManager.cleanupOrphans] deletes everything
+     * outside the set it is given, so a read error that came back as an empty set deleted every
+     * clipboard image at startup. A failed read leaves the files for the next start.
+     */
+    internal fun sweepOrphanMedia() {
+        val referencedPaths = _database.getAllReferencedMediaPaths()
+        if (referencedPaths == null) {
+            android.util.Log.w("ClipboardHistory", "Media orphan sweep skipped: the database could not list its media references")
+            return
+        }
+        _mediaManager.cleanupOrphans(referencedPaths)
     }
 
     /**
