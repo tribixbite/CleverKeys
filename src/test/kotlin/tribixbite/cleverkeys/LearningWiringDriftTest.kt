@@ -521,6 +521,37 @@ class LearningWiringDriftTest {
         }
     }
 
+    /**
+     * Pixel r33 (2026-11-29) saw `Added “zorpf” to dictionary` and the added word in logcat. Those
+     * lines are verbose-only (`BuildConfig.ENABLE_VERBOSE_LOGGING`, which the test phones' builds
+     * enable through `LOCAL_BUILD=true`); a release build without it logs neither. This pins that
+     * for the typing, bar and dictionary paths: a log line that interpolates a word, the editor's
+     * text or a bar message is gated on its own line or within the two lines above it (an
+     * `if (BuildConfig.ENABLE_VERBOSE_LOGGING) {` block), or goes through `vlog`. Lengths and
+     * sizes (`${text.length}`) are not words.
+     */
+    @Test
+    fun `typing bar and dictionary logs carry no words in release builds`() {
+        val wordValue = Regex("""\$\{?(word|text|message|original\w*|tapped\w*|stored|corrected\w*|typed\w*|prefix|suggestion\w*|debug\w+|completed\w*|lower\w*)\b(?!\.(length|size))""", RegexOption.IGNORE_CASE)
+        val files = listOf(
+            "SuggestionHandler.kt", "SuggestionBar.kt", "DictionaryManager.kt", "WordPredictor.kt",
+            "PredictionContextTracker.kt", "InputCoordinator.kt", "KeyEventHandler.kt",
+        )
+        val ungated = files.flatMap { name ->
+            val lines = readSource(name).lines()
+            lines.indices.filter { i ->
+                Regex("""\bLog\.[diwev]\(""").containsMatchIn(lines[i]) && wordValue.containsMatchIn(lines[i]) &&
+                    (maxOf(0, i - 2)..i).none { "BuildConfig.ENABLE_VERBOSE_LOGGING" in lines[it] }
+            }.map { "$name:${it + 1}: ${lines[it].trim()}" }
+        }
+        assertWithMessage("release-level logs that print a word or the editor's text").that(ungated).isEmpty()
+        // The two lines the Pixel round saw stay verbose-only.
+        assertThat(readSource("SuggestionBar.kt"))
+            .contains("if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, \"showTemporaryMessage: '\$message'")
+        assertThat(readSource("DictionaryManager.kt"))
+            .contains("if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, \"Added '\$word' to custom words")
+    }
+
     private fun readSource(filename: String): String {
         val projectDir = System.getProperty("user.dir") ?: "."
         val file = File(projectDir, "src/main/kotlin/tribixbite/cleverkeys/$filename")
