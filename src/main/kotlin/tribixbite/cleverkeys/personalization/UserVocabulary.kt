@@ -419,9 +419,17 @@ class UserVocabulary internal constructor(
      * vocabulary. A row needs a non-blank word, a usage count ≥ 1 and non-negative timestamps;
      * other rows are skipped. A payload with no valid row leaves the vocabulary untouched.
      *
+     * Staleness counts from the import (final pre-tag audit 2026-11-28): a row's `lastUsed` older
+     * than [importTime] is raised to it. Keeping the backup's own timestamps made an old backup
+     * stale on arrival — the daily [cleanupStaleWords] (fired by the first typed word once the
+     * process is 24 h old) deleted every word last used over 90 days before the backup and every
+     * one-use word over 30. Restoring is the user taking those words back. Usage counts and
+     * `firstUsed` are kept; a `lastUsed` after [importTime] is never moved backwards.
+     *
+     * @param importTime the time of the import (injectable for tests)
      * @return number of words imported (0 on parse failure or when no row is valid)
      */
-    fun importFromJson(json: String): Int {
+    fun importFromJson(json: String, importTime: Long = System.currentTimeMillis()): Int {
         return try {
             val type = object : TypeToken<List<UserWordUsage?>>() {}.type
             val imported: List<UserWordUsage?> = gson.fromJson(json, type) ?: emptyList()
@@ -441,7 +449,8 @@ class UserVocabulary internal constructor(
                 val cap = currentCap()
                 valid.forEach { usage ->
                     if (vocabulary.size < cap) {
-                        vocabulary[usage.word] = usage
+                        vocabulary[usage.word] =
+                            if (usage.lastUsed < importTime) usage.copy(lastUsed = importTime) else usage
                     }
                 }
             }

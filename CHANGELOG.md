@@ -633,6 +633,8 @@ editor that used to be listed here already ship in 2.0.)
   or the reverse. It now applies everything or nothing.
 - A saved custom-word list that could not be read was treated as empty, and the next import or
   word edit overwrote it. It is now kept, and the import or edit reports an error.
+- Learned words restored from an older backup are no longer deleted about a day later. Their age
+  now counts from the restore; how often you used each word is kept.
 - Editing a History clipping into the text of another History clipping now saves: the two become
   one clipping at the top, and if you had the edited one on Android's clipboard, a paste gives the
   saved text. It was refused as a duplicate, and because the message never reached the screen the
