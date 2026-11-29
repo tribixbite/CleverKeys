@@ -503,7 +503,9 @@ class PipelineCharacterizationTest {
     fun oracle_swipe_possessivesPresentInBar() {
         val h = harness(initialText = "")
         val possessive = h.contractionManager.generatePossessive("book")
-        org.junit.Assume.assumeNotNull("'book' must be possessive-eligible", possessive)
+        // An assertion, not an assumption (final pre-tag audit 2026-11-28): a possessive generator that
+        // stopped answering for "book" skipped this test instead of failing it.
+        assertNotNull("'book' must be possessive-eligible", possessive)
         swipeResults(h, listOf("book", "cook"), listOf(300, 200), textEditor())
         drainMainThread()
 
@@ -647,7 +649,9 @@ class PipelineCharacterizationTest {
     fun oracle_tap_possessiveAugmentationExistsAndProducesForms() {
         val h = harness(initialText = "")
         val possessive = h.contractionManager.generatePossessive("book")
-        org.junit.Assume.assumeNotNull("'book' must be possessive-eligible", possessive)
+        // An assertion, not an assumption (final pre-tag audit 2026-11-28): a possessive generator that
+        // stopped answering for "book" skipped this test instead of failing it.
+        assertNotNull("'book' must be possessive-eligible", possessive)
 
         // CK-150-024 added the per-word `languages` parameter (null == every word eligible, which
         // is what the language-wide gate at the call site already decided).
