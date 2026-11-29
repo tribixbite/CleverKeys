@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-11-17. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-11-29. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -38,7 +38,8 @@ then the tag sequence (M4) with the full suites and an instrumented run at the t
 2.1 (not started): toolbar row above the keys and card-grid clipboard
 (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §4.4, §4.5), the pack library (§3.2,
 item 33: choose the dictionary / voice pack per language), item 20's unowned roadmap,
-the RTX items 17–19, and CHANGELOG `[Unreleased]`.
+the RTX items 17–19, and CHANGELOG `[Unreleased]`. (Superseded by the consolidated 2.1 list in
+"Status 2026-11-29".)
 
 **Status 2026-11-17 (agent).** A2 DONE: pure 3,890 / mock 1,842 / instrumented 1,653 (API 34–37,
 after two stale tests were fixed) green on the current code (`a20209c8`). Before the tag: only the
@@ -628,8 +629,8 @@ do final fable audit", "on the pixel and saga as well", "opus sub agent to audit
   pushed to `47ba25232`. Before the tag: maintainer M1, M2 (new agent strings
   `clipboard_edit_too_large`, `clipboard_backup_skipped_too_large`), M4. Auto-Detect comparative
   rule: maintainer asked for it (2026-11-28); first gate failed on DEV (`61447098d`), a scoped second
-  registration is running. Pixel word counts: maintainer, 2026-11-28: "leave pixel word counts as
-  they are" (closed).
+  registration is running (DONE: it and a third one failed; closed for 2.0, see the evening block).
+  Pixel word counts: maintainer, 2026-11-28: "leave pixel word counts as they are" (closed).
 
 **Status 2026-11-28, evening (agent).**
 - **Auto-Detect comparative rule:** three pre-registered gates, all FAILED
@@ -657,12 +658,75 @@ do final fable audit", "on the pixel and saga as well", "opus sub agent to audit
   `backup_section_label_learned_data`, `backup_result_oversized_excluded`,
   `backup_result_source_oversized`, `backup_headless_private_target_refused`, plus
   `clipboard_edit_too_large` and `clipboard_backup_skipped_too_large`.
-- **2.1 (agent):** confirmation before a shared/opened ZIP imports as a GIF pack (CHANGELOG known
+- **2.1 (agent; merged into the consolidated list in "Status 2026-11-29"):** confirmation before a shared/opened ZIP imports as a GIF pack (CHANGELOG known
   issue); CTC replay tests skip on x86 CI; Samsung no-hint gesture nav padding (M1 known issue);
   geometric engine's disabled paired keys; hardware-keyboard learning (TODO
   `CleverKeysService.onKeyDown`); swipe undo across a restart; pairs filed in the old language
   during the Auto-Detect lag; deleting a whole sentence un-learns only its last two words; a size
   message for an oversized media clip; streaming the clipboard export (TODO `clipboardJsonInMemory`).
+
+**Status 2026-11-29 (agent).** HEAD `856786f70`, 5 commits ahead of `origin/main` (not pushed);
+CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on the 11-29 commits
+(each ran its own fail-first classes; counts in their messages).
+- **Phone pad on the 123+ grid** (`fe3c51583`, maintainer, Samsung Contacts phone field): `pin.xml` is
+  `numeric.xml`'s seven-column grid, digits in the 123+ digit cells, `* # + ( ) , ;` in the side
+  columns, every old key and subkey kept (`NumpadKeySizeTest`, `PinLayoutKeysTest`). Not yet seen
+  on a device (checklist item added).
+- **Shift / Ctrl subkeys** (`68d977a14`, maintainer): Caps Lock on Shift's North on all 78 bundled
+  Shift keys (ungated; the `loc capslock` corner moved there); new `ctrl_lock` (Ctrl's North, a tap
+  releases it); 123+ back to Ctrl SE on the shared bottom row, Persian PC, Kurdish-Persian and Neo 2
+  (item 41 superseded). Commands 245 → 246 (`ModifierLockSubkeyLayoutTest`). Not yet seen on a
+  device (checklist item added).
+- **English junk words** (`d31112085` `youl`, `856786f70` 40 more): 41 dropped-letter and misspelled
+  forms blocklisted, 98,140 → 98,099 words, `EnglishJunkWordDriftTest`
+  ([note](../docs/audit/2026-11-29-english-junk-words.md)).
+- **Geo harness samples frozen** (`80ad2f691`): `GeoAccuracyHarness` reads fixed TSV samples under
+  `src/test/resources/geo/samples/`, so a dictionary tail change no longer reshuffles the accuracy
+  numbers (test-only, text files, no F-Droid scanignore needed).
+- **Size message** (`bbf6f5266`): an over-limit text clip whose provider reports no size (Chrome)
+  names its real size, not the limit.
+- **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
+  terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
+  41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,
+  test counts), wiki short-swipes Ctrl/Shift, per-key spec count, release-readiness "Status
+  2026-11-29". `ReleaseRecordDriftTest` OK (6 tests) at `856786f70` + these docs, 2026-11-29.
+- **Found, needs the maintainer: the F-Droid 2.0.0 build will fail its scanner** if the bot copies the
+  1.5.0 `scanignore`: `scripts/langpack-sv.zip` and `src/main/assets/prefix_boosts/*.bin` no longer
+  exist, and fdroidserver counts a missing/unused scanignore path as an error. Needs an fdroiddata
+  change (a GitLab MR) dropping both lines from the 2.0.0 blocks. Details: release-readiness audit
+  "Status 2026-11-29".
+- **Before the tag:** maintainer M1 (now also the two new checklist items: Shift/Ctrl locks, phone
+  pad), M2, M4, and the fdroiddata scanignore fix. M2 now also covers the `ctrl_lock` strings of
+  `68d977a14`, agent translations in 21 locales, unreviewed: `key_descr_ctrl_lock` ("Ctrl lock"),
+  `cmd_ctrl_lock` ("Ctrl Lock"), `cmd_ctrl_lock_desc` ("Lock Ctrl until it is tapped again"); with
+  the nine of 2026-11-28 listed in the evening block.
+- **2.1 roadmap (consolidated 2026-11-29; supersedes the scattered 2.1 lines above, nothing dropped):**
+  1. Features: toolbar row above the keys and card-grid clipboard (recommended-features plan §4.4,
+     §4.5; #175(3)/#80(3)); pack library, several dictionary/voice packs per language (§3.2, item
+     33); item 20's unowned roadmap (at-rest clipboard encryption, dwell picker, spline trail,
+     floating quick-action button); CHANGELOG `[Unreleased]` (50k dictionaries for 20 languages,
+     model quantization, Spanish `es.cklm`).
+  2. RTX: items 17 (short-word CTC fine-tune) and 19 (Bangla dictionary + geometry).
+  3. Known issues of 2.0: Samsung no-hint gesture nav padding; a confirmation before a shared or
+     opened ZIP imports as a GIF pack; removing the primary language's pack leaves it selected with
+     no dictionary.
+  4. Auto-Detect: a better scorer for close pairs (Spanish rarely reaches 0.6 without function
+     words); set the mixed-text cap from a measured cost, then confirm the comparative rule on new
+     text (`docs/eval/2026-11-28-auto-detect-comparative-english.md`); pairs typed during the
+     detection lag are filed in the old language.
+  5. Learning: a forward Delete of part of a word; a rollback's evicted entries; fixing an older
+     word (two commits back) keeps its pairs; deleting a whole sentence un-learns only its last two
+     words (agent: correct as is, maintainer to confirm); swipe undo across a restart that finishes
+     the input view (TODO `onFinishInputView`); hardware-keyboard typing learns nothing (TODO
+     `CleverKeysService.onKeyDown`); a deleted custom word gets no "+word" chip again.
+  6. Swipe: the geometric engine drops a disabled paired key with its contraction (TODO); a swipe
+     started within ~0.3 s of an app switch loses its first points (Pixel, Saga).
+  7. Clipboard: a size message for an oversized media clip; stream the clipboard export (TODO
+     `clipboardJsonInMemory`).
+  8. CI: the CTC replay tests skip on x86 CI.
+  9. Maintainer questions carried: a name typed as the first word of a message is stored lowercase
+     (by design); a single-row delete of the current clip empties Android's clipboard while a bulk
+     "Delete results" does not; targetSdk bump after 2.0 (item 12).
 
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
@@ -1037,7 +1101,8 @@ Gboard default), Seeker `10.105.217.200` (was 192.168.0.170; drops Wi-Fi when id
     consonant (`ক্ক`); the model is blocked on a layout decision (centre keys cover 17–31 % of
     words); Bangla questions follow WM Keyboard. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-19)
 20. [ ] unowned roadmap: 1.3 at-rest clipboard encryption, 2.3 dwell picker (measure first),
-    4.2 spline swipe trail (benchmark first), #187 below-accents, #175(3)/#80(3) toolbar,
+    4.2 spline swipe trail (benchmark first), #175(3)/#80(3) toolbar (#187 below-accents shipped
+    in 2.0, `30f205d9`),
     4.3 opt-in floating quick-action button (future release; overlay permission requested only
     on opt-in; maintainer 2026-10-22).
     (4.1 live theme preview shipped 2026-10-08, `70b94c11`.)
@@ -1166,7 +1231,8 @@ Gboard default), Seeker `10.105.217.200` (was 192.168.0.170; drops Wi-Fi when id
     Black PASS 2026-11-25 (Saga `.1.130`, r8): look latched Shift = filled arrow on the function fill,
     locked = lavender with the caps bar, Ctrl latched/locked two lavender fills; Black latched blue,
     locked green, black glyphs; all readable.
-41. [x] agent: 123+ on Ctrl's swipe-up edge (maintainer 2026-11-22: "for any letter layout,
+41. [x] agent: 123+ on Ctrl's swipe-up edge (SUPERSEDED 2026-11-29 by `68d977a14`: Ctrl's North is
+    Ctrl lock and 123+ is back at Ctrl SE; see "Status 2026-11-29") (maintainer 2026-11-22: "for any letter layout,
     shouldnt the '123+' numpad toggle display for the North subkey of Ctrl instead of 'ABC'?").
     `switch_numeric` moves from Ctrl SE to N on `res/xml/bottom_row.xml` and the three layouts
     with their own bottom row (arab_pc_ir, arab_pc_ckb_fa, latn_neo2); `switch_back_clipboard`
