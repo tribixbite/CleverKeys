@@ -3603,23 +3603,42 @@ class SuggestionHandler(
             contextTracker.clearLastAutoInsertedWord()
             contextTracker.setLastCommitSource(PredictionSource.CANDIDATE_SELECTION)
 
-            // Offer the add instead of making it (G2). The prompt's tap goes through
-            // SelectionRoute.AddToDictionary → handleAddToDictionary, which stores the word in the
-            // list Auto-Detect's fresh verdict names (else the primary's) and confirms with undo.
-            val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
-            if (!inTermuxApp && !passwordField) {
-                predictionTasks.cancelCurrent()
-                specialPromptActive = true
-                suggestionBar?.setSuggestionsWithScores(
-                    listOf(Suggestion.AddToDictionary(tappedWord).wire),
-                    listOf(0)
-                )
-                vlog { "AUTOCORRECT UNDO: offering to add '$tappedWord' to the dictionary" }
-            } else {
-                specialPromptActive = false
-                suggestionBar?.clearSuggestions()
-            }
+            // Offer the add instead of making it (G2).
+            offerAddAfterAutocorrectUndo(tappedWord, editorInfo)
         }
+    }
+
+    /**
+     * THE bar offer after an autocorrect undo, on every undo route (the bar tap of the original
+     * word, [handleAutocorrectUndo]; Backspace's #110 undo, [onAutocorrectUndone]): "Add “[word]”
+     * to dictionary?", never the add itself (learning-toggle audit G2; maintainer, Saga r33
+     * 2026-11-29: "the add X to dictionary prompt in the bar for all cases"). The prompt's tap goes
+     * through SelectionRoute.AddToDictionary → [handleAddToDictionary], which stores the word in
+     * the list Auto-Detect's fresh verdict names (else the primary's) and confirms with undo.
+     *
+     * Field rules are the typed-word prompt's: never in a password, terminal or blind remote field
+     * ([isTerminalEditor] covers both); shown in an incognito field, since the add stays an
+     * explicit tap. Like that prompt, [word] is recorded as the last autocorrect original with the
+     * commit source left as the caller set it (not AUTOCORRECT, so neither undo can fire again):
+     * InputCoordinator's parked-caret sync keeps a bar that has one, and a sync that reads [word]
+     * at the caret keeps the prompt ([syncedWordIsThePromptsWord]).
+     */
+    private fun offerAddAfterAutocorrectUndo(word: String, editorInfo: EditorInfo?) {
+        val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
+        if (isTerminalEditor(editorInfo) || passwordField) {
+            specialPromptActive = false
+            suggestionBar?.clearSuggestions()
+            return
+        }
+        predictionTasks.cancelCurrent()
+        specialPromptActive = true
+        nextWordSuggestionsActive = false
+        contextTracker.setLastAutocorrectOriginalWord(word)
+        suggestionBar?.setSuggestionsWithScores(
+            listOf(Suggestion.AddToDictionary(word).wire),
+            listOf(0)
+        )
+        vlog { "AUTOCORRECT UNDO: offering to add '$word' to the dictionary" }
     }
 
     /**
@@ -4391,10 +4410,14 @@ class SuggestionHandler(
      * out, then learn the original through the normal funnel — but only when the undo restored
      * a COMPLETED word ([originalCompleted], i.e. with its trailing space). Without the space
      * the user is still inside the word, and the typing path will learn it when it completes.
-     * Unlike the bar-tap undo this does NOT add the word to the dictionary (#110 semantics).
+     * Like the bar-tap undo it then OFFERS "Add “x” to dictionary?" and adds nothing by itself
+     * ([offerAddAfterAutocorrectUndo]; Saga r33 2026-11-29: Backspace left the bar on the old
+     * `original | correction` pair). KeyEventHandler calls `handle_backspace` right after this;
+     * with no word in the tracker that leaves the bar alone.
      */
     override fun onAutocorrectUndone(
-        correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection?
+        correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection?,
+        editorInfo: EditorInfo?
     ) {
         rollbackRejectedWord(correctedWord)
         if (originalCompleted && !isPasswordMode) {
@@ -4404,6 +4427,9 @@ class SuggestionHandler(
             // context entry).
             updateContext(originalWord, ic)
         }
+        // The restored word is the user's typed word again, as the typed-word prompt records it.
+        contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
+        offerAddAfterAutocorrectUndo(originalWord, editorInfo)
     }
 
     /**

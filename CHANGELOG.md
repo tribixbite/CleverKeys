@@ -479,9 +479,9 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Changed
 
-- Undoing an autocorrection by tapping the word you typed puts it back and offers "Add … to
-  dictionary?" instead of adding it: the word is stored only if you tap the offer. Not offered
-  in password fields, terminals or remote-desktop fields.
+- Undoing an autocorrection by tapping the word you typed, or with Backspace right after it, puts
+  it back and offers "Add … to dictionary?" instead of adding it: the word is stored only if you
+  tap the offer. Not offered in password fields, terminals or remote-desktop fields.
 - Phone-number fields use the same compact grid as the 123+ layout.
 - Shift's North subkey is Caps Lock and Ctrl's is Ctrl lock; 123+ moved to Ctrl's South-East.
 - Words typed in remote-desktop fields (such as RustDesk) and terminals are no longer learned:

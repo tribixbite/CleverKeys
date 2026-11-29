@@ -40,6 +40,16 @@ record survived a swipe before 2026-11-29: `teh ` → `the`, swipe `world`, Back
 Backspace after a later commit" (real KeyEventHandler + KeyboardReceiver over the harness).
 An emoji or punctuation after the word leaves the records: the readback refuses while it stands,
 and once Backspace has removed it the corrected word is again last before the caret (kept as is).
+**Every autocorrect undo offers the add (Saga r33, 2026-11-29):** the bar-tap undo
+(`handleAutocorrectUndo`) and Backspace's (`LearningHooks.onAutocorrectUndone`, which now gets the
+field's EditorInfo) both end in `SuggestionHandler.offerAddAfterAutocorrectUndo`: "Add “x” to
+dictionary?" in the bar, never the add itself, never in a password / terminal / remote field, shown
+in incognito. It records the word as the last autocorrect original with a non-AUTOCORRECT commit
+source (as the typed-word prompt does), so neither undo fires again and the parked-caret sync keeps
+the bar. Before, Backspace restored the word and left the bar on the autocorrect's
+`original | correction` pair. Swipe undo is not an autocorrect
+undo and offers nothing. Tests: `LearningFunnelBookkeepingTest`
+`backspaceUndoOfAnAutocorrectOffersToAddTheRestoredWord` / `…OffersNothingInAPasswordField`.
 
 **Auto-capitalisation's Shift and shortcuts (2026-11-29):** auto-capitalisation's Shift (a FAKE,
 unlocked Shift pointer) never latches while Ctrl, Alt, Meta or Fn is latched or locked

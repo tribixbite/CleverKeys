@@ -906,7 +906,8 @@ class KeyEventHandler(
     /**
      * #110: If backspace_undo_autocorrect is enabled and an autocorrect just happened,
      * revert to the original word on immediate backspace (GBoard-style).
-     * Does NOT add the original word to dictionary — that's the suggestion bar undo's role.
+     * Never adds the original word to the dictionary: like the bar-tap undo, it OFFERS the add
+     * ([LearningHooks.onAutocorrectUndone] shows the bar prompt; the tap is the add).
      */
     private fun handleBackspaceUndoAutocorrect(): Boolean {
         val config = Config.globalConfig() ?: return false
@@ -944,7 +945,8 @@ class KeyEventHandler(
         // (trailing space kept) — learn the original instead, as the bar-tap undo does.
         // The editor rides along: the restored word's learn records where it sits (Note10+ F4).
         learningHooks?.onAutocorrectUndone(
-            correctedWord, originalWord, originalCompleted = charsToDelete > correctedWord.length, ic = conn
+            correctedWord, originalWord, originalCompleted = charsToDelete > correctedWord.length, ic = conn,
+            editorInfo = recv.getCurrentEditorInfo()
         )
         recv.handle_backspace()
         return true
@@ -1890,10 +1892,13 @@ class KeyEventHandler(
          * Backspace reverted [correctedWord] to [originalWord] (#110 autocorrect undo).
          * [originalCompleted] is true when the restored word kept its trailing space. [ic] is the
          * editor AFTER the restore (null when there is none): the restored word's learn records
-         * where it sits, so deleting it by hand later takes that learning back too.
+         * where it sits, so deleting it by hand later takes that learning back too. [editorInfo]
+         * is the field's: the "Add “x” to dictionary?" offer that follows every autocorrect undo
+         * applies its field rules (Saga r33, 2026-11-29).
          */
         fun onAutocorrectUndone(
-            correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection? = null
+            correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection? = null,
+            editorInfo: EditorInfo? = null
         )
     }
 

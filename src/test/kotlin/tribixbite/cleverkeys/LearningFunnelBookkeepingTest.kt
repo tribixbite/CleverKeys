@@ -1421,6 +1421,45 @@ open class LearningFunnelBookkeepingTest {
         assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
     }
 
+    /**
+     * Saga r33 (release 3b072b373, maintainer: "the add X to dictionary prompt in the bar for all
+     * cases"): the bar-tap undo offered "Add “teh” to dictionary?" since dce228e73, but the
+     * Backspace undo left the bar on the autocorrect's `teh | the` pair. Every autocorrect undo
+     * route offers the same prompt, and the parked cursor sync after it keeps it (the word is
+     * stored only when the prompt is tapped).
+     */
+    @Test
+    fun backspaceUndoOfAnAutocorrectOffersToAddTheRestoredWord() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        pressBackspace()
+
+        assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
+        val offer = listOf(Suggestion.AddToDictionary("teh").wire)
+        assertWithMessage("the add prompt after Backspace").that(barWords).isEqualTo(offer)
+        inputCoordinatorSync()
+        assertWithMessage("the parked cursor sync keeps the prompt").that(barWords).isEqualTo(offer)
+        val dictionary = coordinator.getDictionaryManager()!!
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any()) }
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any(), any()) }
+    }
+
+    /** The prompt's field rules hold on the Backspace route too: never in a password field. */
+    @Test
+    fun backspaceUndoOfAnAutocorrectOffersNothingInAPasswordField() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        keyHandler(passwordField()).key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY, false)
+
+        assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
+        assertWithMessage("no add prompt in a password field")
+            .that(barWords).doesNotContain(Suggestion.AddToDictionary("teh").wire)
+    }
+
     /** A bar tap after the autocorrect is a new commit: the old undo record goes with it. */
     @Test
     fun aBarTapAfterAnAutocorrectEndsItsUndo() {
