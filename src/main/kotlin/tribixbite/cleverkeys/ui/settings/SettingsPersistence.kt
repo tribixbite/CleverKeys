@@ -582,10 +582,14 @@ internal fun SettingsActivity.saveSetting(key: String, value: Any) {
                         .sendBroadcast(Intent("tribixbite.cleverkeys.LANGUAGE_CHANGED"))
                 }
 
-                android.util.Log.d(SettingsActivity.TAG, "Setting saved: $key = $value")
+                // The value only in verbose builds (learning-toggle audit G5, 2026-11-29): values
+                // include custom terminal package names and other user-entered text.
+                if (tribixbite.cleverkeys.BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    android.util.Log.d(SettingsActivity.TAG, "Setting saved: $key = $value")
+                }
 
             } catch (e: Exception) {
-                android.util.Log.e(SettingsActivity.TAG, "Error saving setting: $key = $value", e)
+                android.util.Log.e(SettingsActivity.TAG, "Error saving setting: $key", e)
                 Toast.makeText(_self,
                     _self.getString(R.string.settings_toast_error_saving, e.message ?: ""),
                     Toast.LENGTH_SHORT).show()

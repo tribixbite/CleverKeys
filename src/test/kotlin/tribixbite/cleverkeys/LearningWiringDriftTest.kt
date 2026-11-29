@@ -478,6 +478,29 @@ class LearningWiringDriftTest {
         }
     }
 
+    /**
+     * Learning-toggle audit G5 (2026-11-29): two more release-log lines. The primary-dictionary
+     * load logged a five-key sample of a map that also holds custom and user-dictionary words, so
+     * a personal word could land in logcat; Settings logged every saved value (custom terminal
+     * package names among them). The load logs counts only; a saved or failed value is
+     * verbose-only, the key alone is logged otherwise.
+     */
+    @Test
+    fun `the dictionary load and settings saves log no words or values in release builds`() {
+        val predictor = readSource("WordPredictor.kt")
+        assertWithMessage("no dictionary key sample in the load log")
+            .that(predictor).doesNotContain("dictionary.get().keys.take(")
+        val persistence = readSource("ui/settings/SettingsPersistence.kt")
+        // A value log is gated on its own line or by the `if` on the line above it.
+        val lines = persistence.lines()
+        val valueLogs = lines.indices.filter { "Log." in lines[it] && "\$value" in lines[it] }
+        assertWithMessage("Settings logs a saved value somewhere").that(valueLogs).isNotEmpty()
+        for (i in valueLogs) {
+            val gate = lines[i] + lines.getOrElse(i - 1) { "" }
+            assertWithMessage(lines[i]).that(gate).contains("BuildConfig.ENABLE_VERBOSE_LOGGING")
+        }
+    }
+
     private fun readSource(filename: String): String {
         val projectDir = System.getProperty("user.dir") ?: "."
         val file = File(projectDir, "src/main/kotlin/tribixbite/cleverkeys/$filename")

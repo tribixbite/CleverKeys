@@ -2298,10 +2298,10 @@ class WordPredictor : Predictor {
                 scheduleLearnedTypoPurge(language)
 
                 isLoadingState = false
-                // v1.2.0: Enhanced logging for debugging language toggle issues
-                val sampleWords = this@WordPredictor.dictionary.get().keys.take(5).joinToString(", ")
+                // Counts only (learning-toggle audit G5, 2026-11-29): the map also holds custom and
+                // user-dictionary words, so a sample of its keys could put a personal word in logcat.
                 Log.i(TAG, "Async dictionary load complete for '$language': ${this@WordPredictor.dictionary.get().size} words, " +
-                    "${this@WordPredictor.prefixIndex.get().size} prefixes (sample: $sampleWords)")
+                    "${this@WordPredictor.prefixIndex.get().size} prefixes")
                 MemoryProbe.mark("primary.dictionary", settle = true) {
                     val idx = this@WordPredictor.prefixIndex.get()
                     "lang=$language words=${this@WordPredictor.dictionary.get().size} " +
