@@ -261,7 +261,16 @@ class ClipboardLongEntryEditTest {
         val second = host(emptyList(), ClipboardTab.PINNED)
         try {
             instr.runOnMainSync {
+                // The production order (ClipboardManager.resetSearchOnShow): setTab first, which
+                // starts the tab's load and marks the rows not ready, then resumeEdit, then the
+                // rows land. Saga r33: without setTab the view's attach-time load of the empty
+                // Pinned table had already finished, the draft resumed at once against no rows,
+                // missed row 41 and ended (NPE on the absent edit field). The real load started
+                // here reads the empty table; it is cancelled so that the rows below stand for it.
+                second.chv.setTab(ClipboardTab.PINNED)
+                getField<kotlinx.coroutines.Job>(second.chv, "loadJob")?.cancel()
                 second.chv.resumeEdit(draft)
+                assertFalse("the draft waits for the tab's rows", second.chv.isEditing())
                 second.chv.acceptLoadedHistory(listOf(entry), ClipboardTab.PINNED)
             }
             settle()
