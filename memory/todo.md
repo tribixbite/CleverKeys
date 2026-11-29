@@ -683,6 +683,12 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
 - **Geo harness samples frozen** (`80ad2f691`): `GeoAccuracyHarness` reads fixed TSV samples under
   `src/test/resources/geo/samples/`, so a dictionary tail change no longer reshuffles the accuracy
   numbers (test-only, text files, no F-Droid scanignore needed).
+- **Latch kept across Chrome's rotation hide** (Pixel 8 Pro, r31 at `856786f70`; maintainer: it must
+  survive): Chrome keeps its window and hides the keyboard on rotation, the user taps the field
+  later, and `RotationModifierCarry`'s 3 s carry had expired. A non-user hide inside the 3 s now
+  keeps the carried modifiers for 60 s until the keyboard is next shown in the same field (then 3 s
+  for that show's resets); the user's hide, a hardware key, another field/app or the 60 s end it.
+  `RotationModifierCarryTest` (+9), `RotationUserInputWiringTest` (+1). Not yet seen on a device.
 - **Size message** (`bbf6f5266`): an over-limit text clip whose provider reports no size (Chrome)
   names its real size, not the limit.
 - **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in

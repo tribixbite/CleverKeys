@@ -92,6 +92,24 @@ class RotationUserInputWiringTest {
     }
 
     /**
+     * The modifier carry hears every hide and show (Chrome hides the keyboard at the rotation and
+     * the user shows it again later, Pixel 8 Pro 2026-11-29), with whose hide it was, and a
+     * hardware key typed meanwhile ends it.
+     */
+    @Test
+    fun theModifierCarryHearsHidesShowsAndHardwareKeys() {
+        val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
+        assertWithMessage("onWindowHidden tells the carry whether the user hid the keyboard")
+            .that(hidden).containsMatch("""(?<![\w.])_rotationModifiers\.onWindowHidden\s*\(\s*_tileShow\.dismissedByUser\s*,""")
+        val shown = body(Regex("""\boverride\s+fun\s+onWindowShown\s*\("""))
+        assertWithMessage("onWindowShown tells the carry which field is shown")
+            .that(shown).containsMatch("""(?<![\w.])_rotationModifiers\.onWindowShown\s*\(\s*_viewEditor\s*,""")
+        val keyDown = body(Regex("""\boverride\s+fun\s+onKeyDown\s*\("""))
+        assertWithMessage("onKeyDown ends the carry (typed on a hardware keyboard meanwhile)")
+            .that(calls(keyDown, "_rotationModifiers.onUserInput")).isTrue()
+    }
+
+    /**
      * The pane restore tells the system's close (the hide finishing the input view) from the
      * user's own: it must see the open pane BEFORE `resetContentPaneState` closes it.
      */

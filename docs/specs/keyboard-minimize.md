@@ -170,6 +170,7 @@ pane comes back with it. `RotationShowGuard` (pure) decides; the service drives 
 | Same, a pane open at the rotation (the keyboard was taller than the new screen) | 1 request; a second hide stands | Pixel at the S25U's 1080x2340/420 dpi: old build 7/10 closed, new build 0/50 left closed; maintainer retest PASS 2026-11-20 (build `0b453fbe`) |
 | User hide (Back, `hide_keyboard`, the tile), a hardware key, a submit (Enter to the app or the action key), input in another app, the TYPE_NULL fallback of a screen without an editor, or a hide later than 2 s | nothing shown | `RotationShowGuardTest` |
 | Typing on the soft keys while the phone rotates (no submit) in an app that recreates its window | hide undone, as without typing | `RotationShowGuardTest.typingWhileRotatingStillGetsTheKeyboardBack` (2026-11-25; S3 had made any key touch disarm) |
+| A latched/locked Shift or Ctrl at a rotation the app answers by hiding the keyboard (Chrome keeps its window); the user taps the field again later | the modifier is back when the keyboard is shown in the same field within 60 s; the user's hide, a hardware key, another field or app, or 60 s drop it | `RotationModifierCarryTest`, `RotationUserInputWiringTest` (Pixel 8 Pro r31 report, 2026-11-29) |
 
 Not possible: shrinking the keyboard before the app measures the new screen. The IME learns of
 the rotation at the same moment as the app (stowing the pane during the rotation: still 9/10

@@ -140,6 +140,18 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   `wm density` (then `reset`); Discord's layout follows dp width. Measure 10+ rotations per case
   with an old-build control: hide rates swung 0–9/10 between sessions. Stowing the pane during the
   rotation did NOT help (9/10 still hidden) — the IME learns of the rotation with the app.
+- **Held modifiers across a rotation the app hides (2026-11-29).** `RotationModifierCarry`
+  (pure, `RotationModifierCarryTest`; service `_rotationModifiers`) puts latched/locked Shift,
+  Ctrl … back after each reset for the same field within `WINDOW_MS` (3 s). Chrome keeps its
+  window and hides the keyboard at the rotation, so `_rotationGuard` leaves the hide alone and the
+  user taps the field later (Pixel 8 Pro, r31: latch lost). Now `onWindowHidden` tells the carry
+  (`_tileShow.dismissedByUser`): the first non-user hide inside the 3 s keeps it for
+  `HIDDEN_WINDOW_MS` (60 s) until the next show; `onStartInputView` restores it, `onWindowShown`
+  (`_viewEditor`) starts a fresh 3 s for that show's resets, or ends it over another field. User
+  hide, a non-system hardware key (`onKeyDown`), another app's input or a touch end it; a
+  configuration change while hidden leaves it alone. Wiring pinned by `RotationUserInputWiringTest`.
+  Limit: Chrome's web fields share one `fieldId`, so another field on the same page counts as the
+  same field.
 
 ## Traps
 

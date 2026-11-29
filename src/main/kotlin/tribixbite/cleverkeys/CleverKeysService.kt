@@ -1392,6 +1392,10 @@ class CleverKeysService : InputMethodService(),
         if (requested) _minimizer.expand()
         // Back after a rotation: reopen the pane the new window's input start closed.
         reopenRotationPane()
+        // Shown again after the app hid it at a rotation (Chrome): the carried modifiers were put
+        // back by this show's input view start; its later resets get them for the short window,
+        // and a show over another field ends the carry.
+        _rotationModifiers.onWindowShown(_viewEditor, android.os.SystemClock.uptimeMillis())
     }
 
     override fun onWindowHidden() {
@@ -1401,6 +1405,9 @@ class CleverKeysService : InputMethodService(),
         val now = android.os.SystemClock.uptimeMillis()
         _tileShow.onWindowHidden(_viewEditor, now)
         tileLog { "onWindowHidden: editor=$_viewEditor byUser=${_tileShow.dismissedByUser}" }
+        // A hide the user did not make right after a rotation (Chrome hides the keyboard then)
+        // keeps the carried modifiers until the keyboard is next shown; the user's hide ends them.
+        _rotationModifiers.onWindowHidden(_tileShow.dismissedByUser, now)
         // A hide right after a rotation that the user did not make: the app's relaunch.
         val guarded = _rotationGuard.isArmed
         val restore = _rotationGuard.onWindowHidden(_tileShow.dismissedByUser, now)
@@ -1413,7 +1420,8 @@ class CleverKeysService : InputMethodService(),
 
     /**
      * Back while the keyboard shows is the user dismissing it (marked for the tile); any
-     * hardware key while a deferred show is armed means the user is typing: drop the show.
+     * hardware key while a deferred show is armed means the user is typing: drop the show, the
+     * rotation guards, and (for a key that types) the carried modifiers.
      */
     // TODO(Saga r25, 2026-11-27): words typed on a hardware keyboard go straight to the app; the
     // keyboard sees only selection updates, so they are never learned (no commit reaches the learn
@@ -1424,6 +1432,10 @@ class CleverKeysService : InputMethodService(),
         _tileShow.onUserInput()
         _rotationGuard.onUserInput(RotationShowGuard.UserInput.HARDWARE_KEY)
         _rotationPane.onUserInput()
+        // Typing on a hardware keyboard (while the soft one is hidden after a rotation, say) ends
+        // the carried modifiers. System keys (volume, Back, media) are not typing: Back while the
+        // keyboard shows is the user's hide, which onWindowHidden reports.
+        if (event?.isSystem != true) _rotationModifiers.onUserInput()
         return super.onKeyDown(keyCode, event)
     }
 
