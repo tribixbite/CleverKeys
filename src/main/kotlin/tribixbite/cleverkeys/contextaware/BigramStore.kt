@@ -251,11 +251,14 @@ class BigramStore internal constructor(
             val legacy = storage.getString(LEGACY_KEY_BIGRAMS)
             if (legacy != null) {
                 loadInto(data, legacy)
+                // Write the new key FIRST and synchronously, then remove the legacy one (final
+                // pre-tag audit 2026-11-28): leaving the new key to the debounced write (5–30 s)
+                // after the removal lost the 1.5 blob for good when the process died in between.
+                // [data] is not published yet (only this thread, under [loadLock], can see it), so
+                // serializing it needs no store lock — and taking `this` here could deadlock
+                // against a caller that holds `this` and waits on [loadLock].
+                if (data.bigramMap.isNotEmpty()) storage.putString(storageKey(code), serialize(data))
                 storage.remove(LEGACY_KEY_BIGRAMS)
-                // Persist under the new key so the legacy data survives even if
-                // no new bigram is ever recorded.
-                dirtyLanguages.add(code)
-                persister.markDirty()
             }
         }
         return data

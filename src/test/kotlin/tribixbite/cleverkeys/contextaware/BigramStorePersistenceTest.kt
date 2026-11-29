@@ -176,6 +176,32 @@ class BigramStorePersistenceTest {
         assertEquals(0, revived.getTotalBigramCount("fr"))
     }
 
+    /**
+     * Final pre-tag audit (2026-11-28, low): the migration removed the legacy key at once but left
+     * the new key to the debounced write (5–30 s later). A process that died in that window (the
+     * keyboard killed right after its first start on 2.0) lost the user's 1.5 bigrams for good.
+     * The new key must be on storage before the legacy one goes, with no flush in between.
+     */
+    @Test
+    fun `legacy migration survives a process death before the debounced write`() {
+        val storage = InMemoryLearnedStorage()
+        storage.seed(
+            "bigrams_json",
+            """[{"word1":"i","word2":"am","frequency":7,"probability":1.0}]"""
+        )
+
+        val store = newStore(storage) // debounce far in the future, never fires
+        assertEquals(7, store.getAllBigrams("en", "i").first().frequency)
+        assertNull("legacy blob is removed after migration", storage.getString("bigrams_json"))
+
+        // Process death: no flush. A fresh store over the same storage still has the pair.
+        val revived = newStore(storage)
+        assertEquals(
+            "the migrated pair must already be on storage under the new key",
+            7, revived.getAllBigrams("en", "i").firstOrNull()?.frequency ?: 0
+        )
+    }
+
     // ---------------------------------------------------------------- corruption fallback
 
     @Test
