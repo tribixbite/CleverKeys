@@ -1454,6 +1454,7 @@
     <string name="backup_result_full_custom_words">• Пользовательских слов: %1$d</string>
     <string name="backup_result_full_disabled_words">• Отключённых слов: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Выученные языковые данные: некоторые записи не удалось прочитать, они пропущены</string>
+    <string name="backup_headless_private_target_refused">Отклонено: это расположение находится в личном хранилище CleverKeys. Используйте общую папку, например /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Импортировано записей буфера обмена: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Пропущено записей буфера обмена: %1$d (дубликаты)</string>
     <string name="backup_result_media_restored">• Восстановлено медиафайлов: %1$d</string>

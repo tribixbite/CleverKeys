@@ -1460,6 +1460,7 @@
     <string name="backup_result_full_custom_words">• Власних слів: %1$d</string>
     <string name="backup_result_full_disabled_words">• Вимкнених слів: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Вивчені мовні дані: деякі записи не вдалося прочитати, їх пропущено</string>
+    <string name="backup_headless_private_target_refused">Відхилено: це розташування в приватному сховищі CleverKeys. Використайте спільну теку, наприклад /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Імпортовано записів буфера обміну: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Пропущено записів буфера обміну: %1$d (дублікати)</string>
     <string name="backup_result_media_restored">• Відновлено медіафайлів: %1$d</string>

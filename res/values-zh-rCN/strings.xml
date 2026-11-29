@@ -1408,6 +1408,7 @@
     <string name="backup_result_full_custom_words">• 自定义词：%1$d</string>
     <string name="backup_result_full_disabled_words">• 禁用词：%1$d</string>
     <string name="backup_result_learned_data_incomplete">• 已学习的语言数据：部分条目无法读取，已跳过</string>
+    <string name="backup_headless_private_target_refused">已拒绝：该位置位于 CleverKeys 的私有存储中。请使用共享文件夹，例如 /sdcard/Download。</string>
     <string name="backup_result_full_clipboard_imported">• 已导入剪贴板：%1$d</string>
     <string name="backup_result_full_clipboard_skipped">• 已跳过剪贴板：%1$d（重复）</string>
     <string name="backup_result_media_restored">• 已恢复媒体文件：%1$d</string>

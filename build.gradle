@@ -874,6 +874,8 @@ tasks.register('runPureTests', JavaExec) {
     // ARC-033 (2026-08-28): the json_base64 inline-payload size ceilings. Pure because the
     // caps are ~64 MB — exercising them through the Activity would OOM the test process.
     'tribixbite.cleverkeys.backup.HeadlessPayloadLimitsTest',
+    // Pre-tag audit 2026-11-28: headless targets inside the app's private storage are refused.
+    'tribixbite.cleverkeys.backup.HeadlessTargetGuardTest',
     'tribixbite.cleverkeys.backup.ShortSwipeDiffTest',
     // Saga 2026-10-25: custom (DIY) themes in the backup — section rules and the import preview.
     'tribixbite.cleverkeys.backup.CustomThemeBackupTest',

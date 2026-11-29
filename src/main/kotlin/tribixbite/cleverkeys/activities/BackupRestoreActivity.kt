@@ -155,6 +155,25 @@ class BackupRestoreActivity : ComponentActivity() {
         // recorded only the action, which is unattributable on an exported component.
         val caller = if (isKnownBackupAction) callerIdentity() else ""
 
+        // Pre-tag audit 2026-11-28 (MEDIUM): a caller-supplied target inside the app's own
+        // storage is refused before anything else runs — an export there replaced settings or
+        // the clipboard database with ciphertext, an import read the app's own files. Only
+        // `intent.data` is checked: the json_base64 scratch file is ours and lives in cacheDir.
+        if (isKnownBackupAction) {
+            val target = intent.data
+            if (target != null) {
+                val verdict = tribixbite.cleverkeys.backup.HeadlessTargetGuard.check(
+                    target.scheme, target.path, target.authority, privateStorageRoots(), ownProviderAuthorities(),
+                )
+                if (verdict != tribixbite.cleverkeys.backup.HeadlessTargetGuard.Verdict.ALLOWED) {
+                    android.util.Log.w(TAG, "Headless $action rejected: target refused ($verdict) [$caller]")
+                    Toast.makeText(this, R.string.backup_headless_private_target_refused, Toast.LENGTH_LONG).show()
+                    finish()
+                    return
+                }
+            }
+        }
+
         if (isKnownBackupAction) {
             // Design §4.3: on the exported-activity path, encryption is MANDATORY.
             // No stored passphrase → fail closed (nothing written, nothing applied).
@@ -249,6 +268,35 @@ class BackupRestoreActivity : ComponentActivity() {
             })
             finish()
         }
+    }
+
+    /**
+     * The app's private directories a headless target may not be inside
+     * ([tribixbite.cleverkeys.backup.HeadlessTargetGuard]): the credential- and
+     * device-protected data dirs and the standard dirs below them (listed too, in case a
+     * device places one elsewhere). External storage (`/sdcard/Android/data/<pkg>`) is not
+     * private and stays a valid target.
+     */
+    private fun privateStorageRoots(): List<java.io.File> {
+        val de = runCatching { createDeviceProtectedStorageContext() }.getOrNull()
+        return listOfNotNull(
+            runCatching { dataDir }.getOrNull(),
+            de?.let { runCatching { it.dataDir }.getOrNull() },
+            filesDir, cacheDir, noBackupFilesDir, codeCacheDir,
+            runCatching { getDatabasePath("x").parentFile }.getOrNull(),
+            de?.let { runCatching { it.filesDir }.getOrNull() },
+        )
+    }
+
+    /** Authorities of this app's own content providers (its FileProvider serves private files). */
+    private fun ownProviderAuthorities(): Set<String> {
+        val declared = runCatching {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_PROVIDERS)
+                .providers.orEmpty().flatMap { it.authority.orEmpty().split(';') }
+        }.getOrDefault(emptyList())
+        // The manifest's FileProvider authority, also when the package query fails.
+        return (declared + "$packageName.fileprovider").filter { it.isNotBlank() }.toSet()
     }
 
     /**
