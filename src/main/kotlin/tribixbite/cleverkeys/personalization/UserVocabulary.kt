@@ -82,8 +82,10 @@ class UserVocabulary internal constructor(
                             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     ),
                     log = { msg, e ->
+                        // The store's messages are counts and states, never words; the routine
+                        // ones are still verbose-only so a release build stays quiet.
                         if (e != null) android.util.Log.e(TAG, msg, e)
-                        else android.util.Log.d(TAG, msg)
+                        else if (tribixbite.cleverkeys.BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, msg)
                     },
                     // Dynamic provider: the singleton picks up preference changes without
                     // reconstruction. It reads the STORED cap, not the in-memory Config: only the
@@ -379,10 +381,10 @@ class UserVocabulary internal constructor(
         vocabulary.values
             .sortedBy { it.getPersonalizationBoost(currentTime) }
             .take(count)
-            .forEach { usage ->
-                vocabulary.remove(usage.word)
-                log("Removed low-value word: ${usage.word}", null)
-            }
+            .forEach { usage -> vocabulary.remove(usage.word) }
+        // A count only: the evicted word is learned content and logcat is readable by every
+        // logging tool (final pre-tag audit 2026-11-28 — this used to name each word).
+        log("Removed $count low-value word(s)", null)
     }
 
     /**

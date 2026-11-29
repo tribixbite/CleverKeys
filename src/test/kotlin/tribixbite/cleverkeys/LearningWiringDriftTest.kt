@@ -465,6 +465,19 @@ class LearningWiringDriftTest {
         assertThat(handler).contains("isInDictionary(w, fieldAllowsPersonalizedLearning)")
     }
 
+    /**
+     * Final pre-tag audit (2026-11-28, low): release logs carried user words — every bar message
+     * (`Added "<word>" to dictionary`) and the emoji search status. Both are verbose-only now.
+     */
+    @Test
+    fun `the suggestion bar logs its messages only in verbose builds`() {
+        val bar = readSource("SuggestionBar.kt")
+        for (marker in listOf("\"showTemporaryMessage: ", "\"showEmojiSearchStatus: ")) {
+            val line = bar.lineSequence().first { marker in it }
+            assertWithMessage(line).that(line).contains("BuildConfig.ENABLE_VERBOSE_LOGGING")
+        }
+    }
+
     private fun readSource(filename: String): String {
         val projectDir = System.getProperty("user.dir") ?: "."
         val file = File(projectDir, "src/main/kotlin/tribixbite/cleverkeys/$filename")

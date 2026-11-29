@@ -98,6 +98,31 @@ class UserVocabularyCapTest {
         assertTrue("high-value word105 must survive", vocab.hasWord("word105"))
     }
 
+    /**
+     * Final pre-tag audit (2026-11-28, low): every evicted word went to logcat through the
+     * singleton's ungated `Log.d` ("Removed low-value word: <word>"), in release builds too. The
+     * store's log carries counts only; no learned word reaches it.
+     */
+    @Test
+    fun `eviction and enforceCap never log a learned word`() {
+        capValue = 105
+        val messages = ArrayList<String>()
+        val vocab = UserVocabulary(
+            InMemoryLearnedStorage(), 60_000, 120_000, scheduler,
+            log = { msg, _ -> synchronized(messages) { messages.add(msg) } },
+            maxWords = { capValue }
+        )
+        val now = System.currentTimeMillis()
+        for (i in 1..105) record(vocab, "secretword$i", i + 1, now)
+        vocab.recordWordUsage("freshsecret", timestamp = now) // evicts one at capacity
+        capValue = 100
+        vocab.enforceCap(now) // evicts five more
+
+        val logged = synchronized(messages) { messages.toList() }
+        assertTrue("something was logged", logged.isNotEmpty())
+        assertFalse("no learned word in the log: $logged", logged.any { "secret" in it })
+    }
+
     @Test
     fun `lowering cap evicts down to new cap keeping highest-value words`() {
         capValue = 200
