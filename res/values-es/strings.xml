@@ -575,6 +575,7 @@
     <string name="gesture_max_speed_multiplier_desc">Aceleración máxima del deslizador. Mayor permite un deslizamiento más rápido.</string>
     <string name="gif_enable_title">Activar panel de GIF</string>
     <string name="gif_enable_desc">Muestra la tecla GIF en el teclado y activa el selector de reacciones</string>
+    <string name="gif_key_panel_off">El panel de GIF está desactivado. Actívalo en Ajustes → Panel de GIF.</string>
     <string name="gif_grid_columns_title">Columnas de cuadrícula</string>
     <string name="gif_grid_columns_desc">Número de columnas en la cuadrícula del selector de GIF</string>
     <string name="gif_remove_pack_confirm">¿Eliminar %1$s?</string>

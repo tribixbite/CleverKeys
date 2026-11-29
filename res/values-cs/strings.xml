@@ -560,6 +560,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximální zrychlení posuvníku. Vyšší umožňuje rychlejší posouvání.</string>
     <string name="gif_enable_title">Povolit panel GIF</string>
     <string name="gif_enable_desc">Zobrazit tlačítko GIF na klávesnici a povolit výběr reakcí</string>
+    <string name="gif_key_panel_off">Panel GIF je vypnutý. Zapněte ho v Nastavení → Panel GIF.</string>
     <string name="gif_grid_columns_title">Sloupce mřížky</string>
     <string name="gif_grid_columns_desc">Počet sloupců v mřížce výběru GIF</string>
     <string name="gif_remove_pack_confirm">Odebrat %1$s?</string>

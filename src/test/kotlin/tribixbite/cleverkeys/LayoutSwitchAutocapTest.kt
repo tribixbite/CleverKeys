@@ -117,6 +117,8 @@ class LayoutSwitchAutocapTest {
         config.gif_enabled = false
         mockkObject(Config.Companion)
         every { Config.globalConfig() } returns config
+        // The refusal also names the setting in the bar (2026-11-29), which reads the string.
+        receiver.setField("context", mockk<android.content.Context>(relaxed = true))
         receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
         verify(exactly = 1) { service.restoreAutoCapitalisation() }
     }

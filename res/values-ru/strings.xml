@@ -560,6 +560,7 @@
     <string name="gesture_max_speed_multiplier_desc">Максимальное ускорение слайдера. Выше = быстрее скольжение.</string>
     <string name="gif_enable_title">Включить панель GIF</string>
     <string name="gif_enable_desc">Показывать клавишу GIF и включить выбор реакций</string>
+    <string name="gif_key_panel_off">Панель GIF выключена. Включите её в Настройках → Панель GIF.</string>
     <string name="gif_grid_columns_title">Столбцы сетки</string>
     <string name="gif_grid_columns_desc">Количество столбцов в сетке выбора GIF</string>
     <string name="gif_remove_pack_confirm">Удалить %1$s?</string>

@@ -565,6 +565,7 @@
     <string name="gesture_max_speed_multiplier_desc">Akselerasi slider maksimum. Lebih tinggi memungkinkan sliding lebih cepat.</string>
     <string name="gif_enable_title">Aktifkan Panel GIF</string>
     <string name="gif_enable_desc">Tampilkan tombol GIF di keyboard dan aktifkan pemilih reaksi</string>
+    <string name="gif_key_panel_off">Panel GIF nonaktif. Aktifkan di Setelan → Panel GIF.</string>
     <string name="gif_grid_columns_title">Kolom Grid</string>
     <string name="gif_grid_columns_desc">Jumlah kolom dalam grid pemilih GIF</string>
     <string name="gif_remove_pack_confirm">Hapus %1$s?</string>

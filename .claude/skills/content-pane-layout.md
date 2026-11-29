@@ -188,6 +188,15 @@ showing the old keyboard until the IME process restarted. The bar is themed too,
 **Cause**: the container built around the OLD keyboard view was reused after `onThemeChanged`
 **Solution**: rebuild the hierarchy when the container does not hold the current view
 
+### GIF Key Did Nothing With The Panel Off
+**Fixed**: 2026-11-29 (Pixel / Note10+ r32)
+**Cause**: the Fn key's GIF (bottom row N) stayed on the layout with `gif_enabled` off, and
+`SWITCH_GIF` returned silently
+**Solution**: `LayoutModifier.modify_key` drops `switch_gif` while the panel is off (as the voice
+keys go when nothing offers voice typing; `gif_enabled` is in the layout cache key), and a
+`SWITCH_GIF` that still arrives (a custom short swipe, the command palette) shows
+`gif_key_panel_off` in the bar. Tests: `LayoutModifierCacheKeyTest`, `KeyboardReceiverPaneHostTest`
+
 ## Related Documentation
 - Spec: `docs/specs/suggestion-bar-content-pane.md`
 - Wiki: `docs/wiki/clipboard/clipboard-history.md`

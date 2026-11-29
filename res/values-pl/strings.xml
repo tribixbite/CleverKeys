@@ -570,6 +570,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maksymalne przyspieszenie suwaka. Wyższy umożliwia szybsze przesuwanie.</string>
     <string name="gif_enable_title">Włącz panel GIF</string>
     <string name="gif_enable_desc">Pokaż klawisz GIF na klawiaturze i włącz wybierak reakcji</string>
+    <string name="gif_key_panel_off">Panel GIF jest wyłączony. Włącz go w Ustawieniach → Panel GIF.</string>
     <string name="gif_grid_columns_title">Kolumny siatki</string>
     <string name="gif_grid_columns_desc">Liczba kolumn w siatce wyboru GIF</string>
     <string name="gif_remove_pack_confirm">Usunąć %1$s?</string>

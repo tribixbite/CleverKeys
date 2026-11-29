@@ -443,6 +443,10 @@ class KeyboardReceiver(
                 // 2026-11-25).
                 if (!Config.globalConfig().gif_enabled) {
                     keyboard2.restoreAutoCapitalisation()
+                    // The layout has no GIF key then (LayoutModifier), but a custom short swipe or
+                    // the command palette can still send this: say where the panel is turned on
+                    // instead of doing nothing (Note10+ r32, 2026-11-29).
+                    keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_key_panel_off), GIF_OFF_MESSAGE_MS)
                     return
                 }
 
@@ -1159,6 +1163,9 @@ class KeyboardReceiver(
 
         /** A clipboard refusal stays as long as a long Toast would (Toast.LENGTH_LONG, 3.5 s). */
         private const val CLIPBOARD_BAR_MESSAGE_MS = 3500L
+
+        /** The GIF-panel-off message is read in full: a long Toast's 3.5 s, as the clipboard refusal. */
+        private const val GIF_OFF_MESSAGE_MS = 3500L
 
         /**
          * Seam for the pane-sizing LayoutParams the three openers assign. Constructed here

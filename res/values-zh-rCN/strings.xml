@@ -552,6 +552,7 @@
     <string name="gesture_max_speed_multiplier_desc">滑块的最大加速度。值越高，允许越快的滑动。</string>
     <string name="gif_enable_title">启用 GIF 面板</string>
     <string name="gif_enable_desc">在键盘上显示 GIF 键并启用反应选择器。</string>
+    <string name="gif_key_panel_off">GIF 面板已关闭。请在设置 → GIF 面板中开启。</string>
     <string name="gif_grid_columns_title">网格列数</string>
     <string name="gif_grid_columns_desc">GIF 选择器网格的列数。</string>
     <string name="gif_remove_pack_confirm">删除 %1$s？</string>

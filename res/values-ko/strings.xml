@@ -554,6 +554,7 @@
     <string name="gesture_max_speed_multiplier_desc">최대 슬라이더 가속. 높을수록 더 빠른 슬라이딩이 가능합니다.</string>
     <string name="gif_enable_title">GIF 패널 활성화</string>
     <string name="gif_enable_desc">키보드에 GIF 키를 표시하고 반응 선택기를 활성화합니다</string>
+    <string name="gif_key_panel_off">GIF 패널이 꺼져 있습니다. 설정 → GIF 패널에서 켜세요.</string>
     <string name="gif_grid_columns_title">그리드 열 수</string>
     <string name="gif_grid_columns_desc">GIF 선택기 그리드의 열 수</string>
     <string name="gif_remove_pack_confirm">%1$s을(를) 삭제하시겠습니까?</string>

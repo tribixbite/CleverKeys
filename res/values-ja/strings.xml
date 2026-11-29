@@ -553,6 +553,7 @@
     <string name="gesture_max_speed_multiplier_desc">スライダーの最大加速度。高いほど速いスライドが可能です。</string>
     <string name="gif_enable_title">GIFパネルを有効にする</string>
     <string name="gif_enable_desc">キーボードにGIFキーを表示し、リアクションピッカーを有効にします</string>
+    <string name="gif_key_panel_off">GIFパネルはオフです。設定 → GIFパネルでオンにしてください。</string>
     <string name="gif_grid_columns_title">グリッドの列数</string>
     <string name="gif_grid_columns_desc">GIFピッカーグリッドの列数</string>
     <string name="gif_remove_pack_confirm">%1$s を削除しますか？</string>

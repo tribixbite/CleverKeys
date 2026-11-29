@@ -596,6 +596,7 @@
     <string name="gesture_max_speed_multiplier_desc">Accelerazione massima del cursore. Valori più alti consentono scorrimenti più veloci.</string>
     <string name="gif_enable_title">Abilita pannello GIF</string>
     <string name="gif_enable_desc">Mostra il tasto GIF sulla tastiera e abilita il selettore di reazioni</string>
+    <string name="gif_key_panel_off">Il pannello GIF è disattivato. Attivalo in Impostazioni → Pannello GIF.</string>
     <string name="gif_grid_columns_title">Colonne griglia</string>
     <string name="gif_grid_columns_desc">Numero di colonne nella griglia di selezione GIF</string>
     <string name="gif_remove_pack_confirm">Rimuovere %1$s?</string>

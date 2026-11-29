@@ -564,6 +564,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maksimum kaydırıcı ivmesi. Yüksek değer daha hızlı kaymaya izin verir.</string>
     <string name="gif_enable_title">GIF Panelini Etkinleştir</string>
     <string name="gif_enable_desc">Klavyede GIF tuşunu göster ve tepki seçiciyi etkinleştir</string>
+    <string name="gif_key_panel_off">GIF paneli kapalı. Ayarlar → GIF Paneli bölümünden açın.</string>
     <string name="gif_grid_columns_title">Izgara Sütunları</string>
     <string name="gif_grid_columns_desc">GIF seçici ızgarasındaki sütun sayısı</string>
     <string name="gif_remove_pack_confirm">%1$s kaldırılsın mı?</string>

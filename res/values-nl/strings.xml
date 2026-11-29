@@ -556,6 +556,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximale schuifversnelling. Hoger maakt sneller schuiven mogelijk.</string>
     <string name="gif_enable_title">GIF-paneel inschakelen</string>
     <string name="gif_enable_desc">GIF-toets op toetsenbord tonen en reactiekiezer inschakelen</string>
+    <string name="gif_key_panel_off">Het GIF-paneel staat uit. Zet het aan via Instellingen → GIF-paneel.</string>
     <string name="gif_grid_columns_title">Rasterkolommen</string>
     <string name="gif_grid_columns_desc">Aantal kolommen in het GIF-selectieraster</string>
     <string name="gif_remove_pack_confirm">%1$s verwijderen?</string>

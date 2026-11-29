@@ -715,6 +715,10 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   word at the caret (empty read = cleared; unreadable = no evidence). Three fail-first tests in
   `LearningFunnelBookkeepingTest` (they landed in `5fb9fcf17`, swept into that commit from the shared
   tree; red there until this fix). Not yet seen on a device.
+- **GIF key hidden while the GIF panel is off** (Pixel + Note10+ r32; `fix(gif)` commit): `switch_gif`
+  leaves every layout with `gif_enabled` off (as the voice keys do), and a SWITCH_GIF from a custom
+  short swipe or the palette says "GIF panel is off. Turn it on in Settings → GIF Panel." New string
+  `gif_key_panel_off`, agent translations in 21 locales, unreviewed (M2). Not yet seen on a device.
 - **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
   terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
   41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,

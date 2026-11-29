@@ -565,6 +565,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximum na acceleration ng slider. Ang mas mataas ay nagpapahintulot ng mas mabilis na pag-slide.</string>
     <string name="gif_enable_title">I-enable ang Panel ng GIF</string>
     <string name="gif_enable_desc">Ipakita ang GIF key sa keyboard at i-enable ang reaction picker</string>
+    <string name="gif_key_panel_off">Naka-off ang Panel ng GIF. I-on ito sa Mga Setting → Panel ng GIF.</string>
     <string name="gif_grid_columns_title">Mga Kolum ng Grid</string>
     <string name="gif_grid_columns_desc">Bilang ng mga kolum sa grid ng GIF picker</string>
     <string name="gif_remove_pack_confirm">Tanggalin ang %1$s?</string>

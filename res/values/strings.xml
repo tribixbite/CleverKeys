@@ -792,6 +792,7 @@
     <!-- GifPanelSection -->
     <string name="gif_enable_title">Enable GIF Panel</string>
     <string name="gif_enable_desc">Show GIF key on keyboard and enable reaction picker</string>
+    <string name="gif_key_panel_off">GIF panel is off. Turn it on in Settings → GIF Panel.</string>
     <string name="gif_grid_columns_title">Grid Columns</string>
     <string name="gif_grid_columns_desc">Number of columns in GIF picker grid</string>
     <!-- %1$s = the GIF pack name being removed -->

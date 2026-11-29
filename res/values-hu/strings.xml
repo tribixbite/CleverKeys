@@ -561,6 +561,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximális csúszkaagyorsítás. A magasabb érték gyorsabb csúszást tesz lehetővé.</string>
     <string name="gif_enable_title">GIF panel engedélyezése</string>
     <string name="gif_enable_desc">GIF billentyű megjelenítése a billentyűzeten és reakcióválasztó engedélyezése</string>
+    <string name="gif_key_panel_off">A GIF panel ki van kapcsolva. Bekapcsolás: Beállítások → GIF panel.</string>
     <string name="gif_grid_columns_title">Rács oszlopai</string>
     <string name="gif_grid_columns_desc">Oszlopok száma a GIF-választó rácsban</string>
     <string name="gif_remove_pack_confirm">Eltávolítja a következőt: %1$s?</string>

@@ -591,6 +591,7 @@
     <string name="gesture_max_speed_multiplier_desc">حداکثر شتاب اسلایدر. بالاتر اجازه می‌دهد سریع‌تر اسلاید شود.</string>
     <string name="gif_enable_title">فعال‌سازی پنل گیف</string>
     <string name="gif_enable_desc">کلید گیف را روی صفحه‌کلید نشان دهید و انتخابگر واکنش را فعال کنید</string>
+    <string name="gif_key_panel_off">پنل گیف خاموش است. آن را در تنظیمات ← پنل گیف روشن کنید.</string>
     <string name="gif_grid_columns_title">ستون‌های شبکه</string>
     <string name="gif_grid_columns_desc">تعداد ستون‌ها در شبکه انتخابگر گیف</string>
     <string name="gif_remove_pack_confirm">حذف %1$s؟</string>

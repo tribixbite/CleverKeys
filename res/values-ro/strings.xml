@@ -580,6 +580,7 @@
     <string name="gesture_max_speed_multiplier_desc">Accelerarea maximă a cursorului. Mai mare permite glisare mai rapidă.</string>
     <string name="gif_enable_title">Activează panoul GIF</string>
     <string name="gif_enable_desc">Afișează tasta GIF pe tastatură și activează selectorul de reacții</string>
+    <string name="gif_key_panel_off">Panoul GIF este dezactivat. Activează-l în Setări → Panou GIF.</string>
     <string name="gif_grid_columns_title">Coloane grilă</string>
     <string name="gif_grid_columns_desc">Numărul de coloane în grila de selectare GIF</string>
     <string name="gif_remove_pack_confirm">Eliminați %1$s?</string>

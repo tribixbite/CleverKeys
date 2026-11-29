@@ -569,6 +569,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maksimālā slīdņa paātrinājums. Augstāk ļauj ātrāku slīdēšanu.</string>
     <string name="gif_enable_title">Iespējot GIF paneli</string>
     <string name="gif_enable_desc">Rādīt GIF taustiņu uz tastatūras un iespējot reakciju atlasītāju</string>
+    <string name="gif_key_panel_off">GIF panelis ir izslēgts. Ieslēdziet to sadaļā Iestatījumi → GIF panelis.</string>
     <string name="gif_grid_columns_title">Režģa kolonnas</string>
     <string name="gif_grid_columns_desc">Kolonnu skaits GIF atlasītāja režģī</string>
     <string name="gif_remove_pack_confirm">Noņemt %1$s?</string>

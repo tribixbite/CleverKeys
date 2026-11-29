@@ -50,11 +50,13 @@ class LayoutModifierCacheKeyTest {
     private fun layoutOf(name: String?, c: Char): KeyboardData = layoutOf(name, KeyValue.makeCharKey(c))
 
     /** A minimal one-key layout whose only key is [value]. */
-    private fun layoutOf(name: String?, value: KeyValue): KeyboardData {
-        val key = KeyboardData.Key(
-            listOf(value, null, null, null, null, null, null, null, null),
-            null, 0, 1f, 0f, null
-        )
+    private fun layoutOf(name: String?, value: KeyValue): KeyboardData = layoutOf(
+        name,
+        KeyboardData.Key(listOf(value, null, null, null, null, null, null, null, null), null, 0, 1f, 0f, null),
+    )
+
+    /** A minimal one-key layout whose only key is [key]. */
+    private fun layoutOf(name: String?, key: KeyboardData.Key): KeyboardData {
         val row = KeyboardData.Row(listOf(key), 1f, 0f)
         val ctor = KeyboardData::class.java.declaredConstructors
             .first { it.parameterCount == 17 } // primary constructor, incl. embedded_theme / style_problems / symbols_pane
@@ -173,6 +175,40 @@ class LayoutModifierCacheKeyTest {
         assertWithMessage("a field that does not swap must get the newline Enter key back")
             .that(next).contains(KeyValue.getKeyByName("enter"))
         assertThat(next).doesNotContain(KeyValue.makeActionKey("Send"))
+    }
+
+    // ------------------------------------------------------------------ the GIF key
+
+    // Pixel and Note10+ r32 (2026-11-29): with the GIF panel off in Settings the Fn key still
+    // showed GIF at North, and pressing it did nothing and said nothing. The panel's own switch
+    // takes the key away, as voice typing's keys go when nothing offers voice typing.
+
+    private val gif = KeyValue.getKeyByName("switch_gif")
+
+    /** The bundled bottom row's Fn key: Fn in the centre, GIF at North (bottom_row.xml key7). */
+    private val fnKey = KeyboardData.Key(
+        listOf(KeyValue.getKeyByName("fn"), null, null, null, null, null, null, gif, null),
+        null, 0, 1f, 0f, null
+    )
+
+    @Test
+    fun theGifKeyIsGoneWhileTheGifPanelIsOff() {
+        setModifierConfig(configWith().apply { gif_enabled = false })
+        val keys = LayoutModifier.modify_layout(layoutOf(name = null, key = fnKey)).getKeys().keys
+        assertWithMessage("GIF on Fn with the panel off").that(keys).doesNotContain(gif)
+        assertThat(keys).contains(KeyValue.getKeyByName("fn"))
+    }
+
+    @Test
+    fun theGifKeyComesBackWhenThePanelIsTurnedOn() {
+        val kw = layoutOf(name = null, key = fnKey)
+        val config = configWith().apply { gif_enabled = false }
+        setModifierConfig(config)
+        assertThat(LayoutModifier.modify_layout(kw).getKeys().keys).doesNotContain(gif)
+
+        // Even before the preference listener's refresh bumps the version.
+        config.gif_enabled = true
+        assertWithMessage("GIF on Fn with the panel on").that(LayoutModifier.modify_layout(kw).getKeys().keys).contains(gif)
     }
 
     // ------------------------------------------------------------------ caching still works

@@ -563,6 +563,7 @@
     <string name="gesture_max_speed_multiplier_desc">Accélération maximale du curseur. Plus élevé permet un glissement plus rapide.</string>
     <string name="gif_enable_title">Activer le panneau GIF</string>
     <string name="gif_enable_desc">Afficher la touche GIF sur le clavier et activer le sélecteur de réactions</string>
+    <string name="gif_key_panel_off">Le panneau GIF est désactivé. Activez-le dans Paramètres → Panneau GIF.</string>
     <string name="gif_grid_columns_title">Colonnes de grille</string>
     <string name="gif_grid_columns_desc">Nombre de colonnes dans la grille du sélecteur GIF</string>
     <string name="gif_remove_pack_confirm">Supprimer %1$s ?</string>

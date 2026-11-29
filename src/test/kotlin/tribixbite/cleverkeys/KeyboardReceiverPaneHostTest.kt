@@ -176,6 +176,25 @@ class KeyboardReceiverPaneHostTest {
         verify(exactly = 0) { keyboard2.setInputView(any()) }
     }
 
+    /**
+     * Pixel and Note10+ r32 (2026-11-29): with the GIF panel off in Settings the Fn key still
+     * showed GIF, and the key (or a GIF short swipe) did nothing and said nothing. The key is
+     * gone from the layout now ([LayoutModifierCacheKeyTest]); whatever still sends SWITCH_GIF
+     * (a custom short swipe, the command palette) says where to turn the panel on.
+     */
+    @Test
+    fun theGifKeyWithThePanelOffSaysSoAndOpensNothing() {
+        val (_, container, _) = wireContainer()
+        Config.globalConfig().gif_enabled = false
+        every { context.getString(R.string.gif_key_panel_off) } returns "GIF panel is off"
+
+        receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
+
+        verify(exactly = 0) { container.addView(any()) }
+        verify(exactly = 1) { keyboard2.showSuggestionBarMessage("GIF panel is off", any()) }
+        verify(exactly = 1) { keyboard2.restoreAutoCapitalisation() }
+    }
+
     @Test
     fun emojiPaneIsHostedInTheContentPaneContainer() {
         val (_, container, _) = wireContainer()

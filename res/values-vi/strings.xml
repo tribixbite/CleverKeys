@@ -582,6 +582,7 @@
     <string name="gesture_max_speed_multiplier_desc">Gia tốc thanh trượt tối đa. Cao hơn cho phép trượt nhanh hơn.</string>
     <string name="gif_enable_title">Bật bảng GIF</string>
     <string name="gif_enable_desc">Hiển thị phím GIF trên bàn phím và bật bộ chọn phản ứng</string>
+    <string name="gif_key_panel_off">Bảng GIF đang tắt. Bật trong Cài đặt → Bảng GIF.</string>
     <string name="gif_grid_columns_title">Cột lưới</string>
     <string name="gif_grid_columns_desc">Số cột trong lưới bộ chọn GIF</string>
     <string name="gif_remove_pack_confirm">Xóa %1$s?</string>

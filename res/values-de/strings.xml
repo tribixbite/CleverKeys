@@ -575,6 +575,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximale Schieberbeschleunigung. Höher ermöglicht schnelleres Gleiten.</string>
     <string name="gif_enable_title">GIF-Panel aktivieren</string>
     <string name="gif_enable_desc">GIF-Taste auf der Tastatur anzeigen und Reaktionsauswahl aktivieren</string>
+    <string name="gif_key_panel_off">Das GIF-Panel ist aus. Schalten Sie es unter Einstellungen → GIF-Panel ein.</string>
     <string name="gif_grid_columns_title">Rasterspalten</string>
     <string name="gif_grid_columns_desc">Anzahl der Spalten im GIF-Auswahlraster</string>
     <string name="gif_remove_pack_confirm">%1$s entfernen?</string>
