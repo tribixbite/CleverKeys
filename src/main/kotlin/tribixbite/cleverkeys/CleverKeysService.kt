@@ -1918,5 +1918,17 @@ class CleverKeysService : InputMethodService(),
         _suggestionBar?.showTemporaryMessage(message, durationMs)
     }
 
+    /**
+     * [showSuggestionBarMessage] only while the keyboard is on screen and has a bar. False when
+     * the message was not shown, so a caller outside the keyboard's own input (the clipboard
+     * service's size refusal, Pixel r31 2026-11-29) can fall back to a Toast. Main thread.
+     */
+    fun showSuggestionBarMessageIfShown(message: String, durationMs: Long): Boolean {
+        if (!isInputViewShown) return false
+        val bar = _suggestionBar ?: return false
+        bar.showTemporaryMessage(message, durationMs)
+        return true
+    }
+
     // v1.32.341: loadContractionMappings() method removed - functionality moved to ContractionManager class
 }

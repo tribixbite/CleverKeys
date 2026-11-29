@@ -231,6 +231,9 @@ class KeyEventHandler(
         updateMetaState(mods)
     }
 
+    /** The clipboard service's messages go to the bar while the keyboard is shown (Pixel r31). */
+    override fun showClipboardMessage(message: String): Boolean = recv.showClipboardBarMessage(message)
+
     override fun paste_from_clipboard_pane(content: String) {
         // Exit clipboard search mode before pasting to target field
         // Otherwise send_text routes to search box instead of target
@@ -1982,6 +1985,11 @@ class KeyEventHandler(
         fun clearAutocorrectUndoState() {}
         // #156: private-copy feedback via the suggestion bar (Toasts are IME-suppressed on 13+).
         fun showPrivateCopyFeedback(message: String) {}
+        /**
+         * A clipboard message (the size refusal) in the suggestion bar, only while the keyboard
+         * is on screen; false when it was not shown, and the caller uses a Toast instead.
+         */
+        fun showClipboardBarMessage(message: String): Boolean = false
     }
 
     private inner class AutocapitalisationCallback : Autocapitalisation.Callback {

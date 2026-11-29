@@ -960,6 +960,9 @@ class KeyboardReceiver(
         keyboard2.showSuggestionBarMessage(message)
     }
 
+    override fun showClipboardBarMessage(message: String): Boolean =
+        keyboard2.showSuggestionBarMessageIfShown(message, CLIPBOARD_BAR_MESSAGE_MS)
+
     override fun getHandler(): Handler {
         return handler
     }
@@ -1152,6 +1155,9 @@ class KeyboardReceiver(
 
     companion object {
         private const val TAG = "KeyboardReceiver"
+
+        /** A clipboard refusal stays as long as a long Toast would (Toast.LENGTH_LONG, 3.5 s). */
+        private const val CLIPBOARD_BAR_MESSAGE_MS = 3500L
 
         /**
          * Seam for the pane-sizing LayoutParams the three openers assign. Constructed here

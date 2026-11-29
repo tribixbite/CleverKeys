@@ -1580,6 +1580,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.UserAdaptationManagerPersistenceTest',
     'tribixbite.cleverkeys.clipboard.ClipboardLockedStartupTest',
     'tribixbite.cleverkeys.clipboard.ClipboardCatchUpTest',
+    'tribixbite.cleverkeys.clipboard.ClipboardTooLargeMessageTest',
     'tribixbite.cleverkeys.clipboard.ClipboardCaptureExclusionTest',
     'tribixbite.cleverkeys.SuggestionTapAddAndIWordTest',
     // Learning-system audit 2026-09-26 (W1/W2/W5/W7/W8): learn-funnel bookkeeping — only

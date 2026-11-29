@@ -474,7 +474,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             val maxSizeBytes = maxSizeKb * 1024L
             if (sizeBytes > maxSizeBytes) {
                 android.util.Log.w("ClipboardHistory", "Clipboard item too large: $sizeBytes bytes (limit: $maxSizeBytes bytes)")
-                showTooLargeToast((sizeBytes / 1024).toInt(), maxSizeKb)
+                showTooLargeMessage((sizeBytes / 1024).toInt(), maxSizeKb)
                 return // Don't add to clipboard history
             }
         }
@@ -518,12 +518,23 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      * `Dispatchers.Main.immediate`: at once on main, posted from IO). Shares the string resource
      * with the PROCESS_TEXT entry point (Finding 10) so both surfaces show identical wording. A
      * failure to show it is logged; the refusal has already been decided by the caller.
+     *
+     * While the keyboard is on screen the message is the suggestion bar's temporary message
+     * ([ClipboardPasteCallback.showClipboardMessage]); otherwise, or when the bar is gone or
+     * fails, a Toast. Pixel r31 (2026-11-29): with CleverKeys' notifications off Android
+     * suppresses its Toasts ("Suppressing toast ... by user request"), so the refusal was silent.
      */
-    private fun showTooLargeToast(sizeKb: Int, limitKb: Int) {
+    private fun showTooLargeMessage(sizeKb: Int, limitKb: Int) {
         serviceScope.launch {
             try {
                 val message = _context.getString(R.string.private_copy_too_large, sizeKb, limitKb)
-                Toast.makeText(_context, message, Toast.LENGTH_LONG).show()
+                val inBar = try {
+                    _pasteCallback?.showClipboardMessage(message) == true
+                } catch (e: Exception) {
+                    android.util.Log.w("ClipboardHistory", "Size-limit bar message not shown: " + e.message)
+                    false
+                }
+                if (!inBar) Toast.makeText(_context, message, Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
                 android.util.Log.w("ClipboardHistory", "Size-limit toast not shown: " + e.message)
             }
@@ -1209,7 +1220,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
                     is UriText.TooLarge -> {
                         android.util.Log.w("ClipboardHistory",
                             "Text URI clip too large: over ${read.limitKb} KB, not stored")
-                        showTooLargeToast(read.sizeKb, read.limitKb)
+                        showTooLargeMessage(read.sizeKb, read.limitKb)
                     }
                     UriText.Unreadable -> Unit
                 }
@@ -1388,6 +1399,14 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
     interface ClipboardPasteCallback {
         fun paste_from_clipboard_pane(content: String)
+
+        /**
+         * Show [message] as the suggestion bar's temporary message when the keyboard is on
+         * screen; false when it is not (or there is no bar), and the caller falls back to a
+         * Toast. Toasts from CleverKeys are suppressed while its notifications are off (Pixel
+         * r31, 2026-11-29), so the bar is preferred whenever the user can see it. Main thread.
+         */
+        fun showClipboardMessage(message: String): Boolean = false
         /**
          * Paste media content via commitContent (API 25+). Returns true if successful.
          *
