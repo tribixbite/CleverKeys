@@ -160,7 +160,6 @@ class SettingsSearchRowCoverageTest {
         "BackupPasswordBlock.kt/backup_password_remove" to "backup_password",
         // The raw Switch row's label is the Text beside it.
         "BackupPasswordBlock.kt/backup_password_allow_intent_title" to "backup_allow_intent_password",
-        "PrivacySection.kt/privacy_learned_manage" to "privacy_learned_data",
         "PrivacySection.kt/privacy_learned_forget" to "privacy_learned_data",
         "PrivacySection.kt/privacy_export_json" to "privacy_collected_data",
         "PrivacySection.kt/privacy_export_ndjson" to "privacy_collected_data",
@@ -360,5 +359,31 @@ class SettingsSearchRowCoverageTest {
         assertThat(entry("SwipeDebugActivity").keywords).contains("playground")
         val packs = handEntries.single { it.settingId == "language_packs" }
         assertThat(packs.keywords).containsAtLeast("language", "pack", "packs")
+    }
+
+    /**
+     * Saga r33 (release 3b072b373): "swipe playground" found nothing ("playground" alone did) and
+     * "Learning Sources", a Privacy button, found nothing. The match took the whole query as ONE
+     * substring of one field, so a phrase whose words sit in different keywords (or in the title
+     * and a keyword) never matched; the button was only "covered" by the block entry, titled
+     * "Learned Language Data".
+     */
+    @Test
+    fun naturalPhrasesFindTheSwipePlaygroundAndLearningSources() {
+        val english = englishStrings()
+        fun finds(query: String, e: HandEntry): Boolean {
+            val title = english.getValue(e.titleRes)
+            return SettingsSearchMatch.matches(query, title, title, e.keywords)
+        }
+        val playground = handEntries.single { it.activityClass == "SwipeDebugActivity" }
+        for (q in listOf("playground", "swipe playground", "Swipe Playground", "swipe test", "swipe debug", "debug log")) {
+            assertWithMessage("'$q' finds the swipe playground").that(finds(q, playground)).isTrue()
+        }
+        assertWithMessage("every word must match").that(finds("swipe banana", playground)).isFalse()
+
+        val sources = handEntries.singleOrNull { it.titleRes == "privacy_learned_manage" }
+        assertWithMessage("the Learning Sources button has an entry of its own").that(sources).isNotNull()
+        assertWithMessage("'learning sources'").that(finds("learning sources", sources!!)).isTrue()
+        assertWithMessage("it lands on the button").that(sources.settingId).isEqualTo("privacy_learning_sources")
     }
 }

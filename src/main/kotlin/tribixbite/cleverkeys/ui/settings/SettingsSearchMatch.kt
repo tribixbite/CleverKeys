@@ -34,12 +34,24 @@ internal object SettingsSearchMatch {
             .replace('\u0643', '\u06A9') // ARABIC KAF -> KEHEH
             .trim()
 
-    /** True when [query] occurs in the localized [title], the [englishTitle] or a [keywords] entry. */
+    /** Whitespace between the words of a query. */
+    private val WORD_GAP = Regex("\\s+")
+
+    /**
+     * True when [query] occurs in the localized [title], the [englishTitle] or a [keywords] entry,
+     * or, for a query of several words, when EVERY word occurs in one of them (not necessarily the
+     * same one). Saga r33, 2026-11-29: "swipe playground" found nothing although "swipe" and
+     * "playground" are both keywords of the playground's entry, and "learning sources" missed the
+     * entry whose keywords are "learning" and "sources": the whole query had to be a substring of
+     * one field.
+     */
     fun matches(query: String, title: String, englishTitle: String, keywords: List<String>): Boolean {
         val q = fold(query)
         if (q.isEmpty()) return false
-        return fold(title).contains(q) || fold(englishTitle).contains(q) ||
-            keywords.any { fold(it).contains(q) }
+        val fields = listOf(fold(title), fold(englishTitle)) + keywords.map { fold(it) }
+        if (fields.any { it.contains(q) }) return true
+        val words = q.split(WORD_GAP).filter { it.isNotEmpty() }
+        return words.size > 1 && words.all { word -> fields.any { it.contains(word) } }
     }
 
     /**

@@ -313,7 +313,8 @@ internal fun SettingsActivity.PrivacySection() {
                                 wordPredictionAdvancedExpanded = true
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        // A search result for "Learning Sources" lands on this button.
+                        modifier = Modifier.weight(1f).then(searchTarget("privacy_learning_sources"))
                     ) { Text(stringResource(R.string.privacy_learned_manage)) }
                     OutlinedButton(
                         onClick = { showForgetLearnedDataDialog = true },

@@ -853,10 +853,13 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             searchEntry(R.string.backup_section_plaintext_offer, listOf("backup", "export", "unencrypted", "plaintext", "password"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_plaintext_export", gateIds = listOf("backup_password")),
             // Privacy & Data: the learned-data, collected-data and performance blocks.
             searchEntry(R.string.privacy_learned_data_header, listOf("learned", "learning", "sources", "forget", "data", "privacy"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_learned_data"),
+            // Its "Learning Sources" button (opens the panel with the three source switches).
+            searchEntry(R.string.privacy_learned_manage, listOf("learning", "sources", "learned", "context", "personalization", "privacy"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_learning_sources"),
             searchEntry(R.string.privacy_collected_data_header, listOf("collected", "swipe data", "export", "json", "ndjson", "view", "delete"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_collected_data"),
             searchEntry(R.string.privacy_performance_header, listOf("performance", "metrics", "stats", "statistics", "export", "view"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_performance_metrics"),
-            // The swipe playground is behind the Swipe Debug Log switch; a search opens it directly.
-            searchEntry(R.string.advanced_open_debug_log, listOf("playground", "swipe", "debug", "trace", "ranking", "candidates", "log"), "advanced", SwipeDebugActivity::class.java),
+            // The swipe playground (screen title "Swipe Debug Log", session banner "Swipe Playground")
+            // is behind the Swipe Debug Log switch; a search opens it directly. "swipe test" too.
+            searchEntry(R.string.advanced_open_debug_log, listOf("playground", "swipe", "debug", "trace", "ranking", "candidates", "log", "test", "tester", "try"), "advanced", SwipeDebugActivity::class.java),
             searchEntry(R.string.settings_version_title, listOf("version", "build", "copy", "about"), "info", expandSection = { infoSectionExpanded = true }, settingId = "settings_version"),
             searchEntry(R.string.settings_github_repo_title, listOf("github", "repository", "source", "code", "releases"), "info", expandSection = { infoSectionExpanded = true }, settingId = "github_repository"),
             searchEntry(R.string.settings_reset_button, listOf("reset", "defaults", "restore", "factory"), "info", expandSection = { infoSectionExpanded = true }, settingId = "reset_all_settings"),
