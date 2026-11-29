@@ -426,6 +426,7 @@ class ClipboardPagedEditViewTest {
         verify(exactly = 0) { still.requestDisallowInterceptTouchEvent(true) }
     }
 
+    /** Not laid out in a pane yet (no viewport to fit): the XML line cap; the next bind fits it. */
     @Test
     fun aSinglePageFieldKeepsItsLineCap() {
         buildView(listOf(entry("short clip")))
@@ -435,6 +436,37 @@ class ClipboardPagedEditViewTest {
 
         verify { (widgets.getValue(R.id.clipboard_entry_edit_field) as EditText).maxLines = 50 }
         verify(exactly = 0) { (widgets.getValue(R.id.clipboard_entry_edit_field) as EditText).maxHeight = any() }
+    }
+
+    /**
+     * Note10+ r33: a ~7,900-character row (below the paging threshold) opened in a field capped
+     * only at 50 lines, taller than the pane. The caret scroll put the row's top, where ✓ / ✕ /
+     * the trash sit, above the viewport, and drags inside the scrollable field never scrolled the
+     * pane back: the user needed Ctrl+A, Backspace to see ✕ again. A single-page field in a pane
+     * is capped to the pane like a paged one (no pager row), so the row's top stays on screen and
+     * the field scrolls its own text to the caret.
+     */
+    @Test
+    fun aLongSinglePageFieldIsCappedToThePaneSoItsButtonsStayReachable() {
+        val long = "word ".repeat(1_580)  // 7,900 chars, under PAGE_MAX_CHARS
+        assertThat(ClipboardEditPages.needsPaging(long)).isFalse()
+        buildView(listOf(entry(long)))
+        val pane = mockk<android.widget.ScrollView>(relaxed = true)
+        every { pane.height } returns 1_000
+        every { pane.paddingTop } returns 10
+        every { pane.paddingBottom } returns 10
+        every { pane.parent } returns null
+        every { view.parent } returns pane
+        val metrics = objenesis.newInstance(android.util.DisplayMetrics::class.java).apply { density = 2f }
+        val res = mockk<android.content.res.Resources>(relaxed = true)
+        every { res.displayMetrics } returns metrics
+        every { view.resources } returns res
+
+        view.edit_entry(0)
+        render()
+
+        // 1,000 − 20 padding − 14 dp × 2 (the field's top margin); no pager row.
+        verify { (widgets.getValue(R.id.clipboard_entry_edit_field) as EditText).maxHeight = 952 }
     }
 
     @Test

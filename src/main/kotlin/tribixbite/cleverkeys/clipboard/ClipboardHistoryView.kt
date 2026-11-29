@@ -1388,18 +1388,28 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      * 2026-10-26). On focus the ScrollView aligns a field that fits with the viewport's BOTTOM,
      * so the space above it must hold the pager row AND the field's own top margin: subtracting
      * only the pager row cut the pager by about half its height (Saga 144 landscape,
-     * 2026-10-27, todo 22). Single-page edits keep the XML line cap ([EDIT_FIELD_MAX_LINES]);
-     * recycled rows are reset to it.
+     * 2026-10-27, todo 22).
+     *
+     * Single-page edits are capped the same way, without the pager row (Note10+ r33,
+     * 2026-11-29): a ~7,900-character entry under the paging threshold filled a field of the
+     * XML's [EDIT_FIELD_MAX_LINES] lines, taller than the pane; the caret scroll took the row's
+     * top — ✓ / ✕ / the trash, in the button column there — above the viewport, and drags inside
+     * the scrollable field ([EditFieldScrollTouch]) never scrolled the pane back. A field that
+     * fits is aligned with the viewport's bottom on focus, so its row's top stays visible, and
+     * the focused field scrolls its own text to the caret ("Focus and long entries"). Before the
+     * pane is laid out (no viewport) a single-page field gets the line cap; the next bind fits it.
      */
     private fun fitEditFieldHeight(editField: EditText) {
-        if (editingPages == null) {
-            editField.maxLines = EDIT_FIELD_MAX_LINES
+        val paged = editingPages != null
+        val viewport = contentViewportHeight()
+        if (viewport <= 0) {
+            // Not laid out yet; the next bind fits it. maxLines and maxHeight replace each other
+            // in TextView, so a recycled field is reset to the line cap here.
+            if (!paged) editField.maxLines = EDIT_FIELD_MAX_LINES
             return
         }
-        val viewport = contentViewportHeight()
-        if (viewport <= 0) return  // not laid out yet; the next bind fits it
         val density = resources.displayMetrics.density
-        val pagerRow = (PAGER_ROW_DP * density).toInt()
+        val pagerRow = if (paged) (PAGER_ROW_DP * density).toInt() else 0
         val fieldTopMargin = (editField.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin
             ?: (EDIT_FIELD_TOP_MARGIN_DP * density).toInt()
         editField.maxHeight = (viewport - pagerRow - fieldTopMargin).coerceAtLeast(editField.lineHeight * 2)
