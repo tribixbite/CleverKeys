@@ -100,6 +100,21 @@ input code was read. Users add other apps through the custom terminal list, whic
 Tests: `BlindFieldPolicyTest` (RustDesk length-diff model; asserts what the remote
 receives), `TerminalUtilsTest`.
 
+### Terminal and blind fields learn nothing (maintainer decision, 2026-11-28)
+
+Nothing typed in a `TERMINAL` or `REMOTE` field is learned: what goes to a remote machine is
+often a login password there, and what goes to a terminal is shell commands. At field start
+(`SuggestionHandler.onInputFieldStarted`) the handler records the field's `editorKind`; every
+learn WRITE takes `LearningGate.fieldAllowsLearning` (the incognito bit AND kind `TEXT`): the
+learn funnel (`addWordToContext`: vocabulary, bigrams, trigrams) on space/punctuation, Enter and
+leaving the field; selection adaptation on a bar tap; the swipe-correction tracker; swipe-ML
+capture (both swipe paths); and the commit-replace/rollback receipts. A false value also keeps
+the word out of the learn window (`WordPredictor` drops it, as for incognito), so no pair forms
+across it or with the next field. READ paths (next-word tiers, swipe rescoring, the dictionary
+check) keep the incognito bit alone, so typing, prediction and autocorrect there are unchanged.
+Pinned by `LearningFunnelBookkeepingTest` (Termux, RustDesk, TYPE_NULL and an ordinary-field
+control), `LearningGateTest` and `LearningWiringDriftTest`.
+
 ### Terminal Detection and Custom Packages
 
 `SuggestionHandler.isTerminalEditor` passes its Config snapshot to
@@ -280,3 +295,4 @@ its own device check; package detection alone cannot prove editor behavior.
 | Typed-word autocorrect | Setting | Never |
 | Word ends on non-text key | Via selection re-sync | Enter/Tab/Esc/arrows/Ctrl chords reset it |
 | Swipe space | Normal | Enabled (exception) |
+| Learning (vocabulary, n-grams, adaptation, swipe corrections, swipe-ML) | Per the learning settings | Never (2026-11-28) |

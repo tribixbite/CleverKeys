@@ -188,10 +188,10 @@ class LearningWiringDriftTest {
 
         val handler = readSource("SuggestionHandler.kt")
         // The flag rides into the learn funnel …
-        assertThat(handler).contains("addWordToContext(word, fieldAllowsPersonalizedLearning)")
+        assertThat(handler).contains("addWordToContext(word, fieldAllowsLearning)")
         // … gates adaptation recording …
         assertThat(handler).containsMatch(
-            """LearningGate\.canLearnAdaptation\(config\.on_device_learning_enabled\)\s*&&\s*fieldAllowsPersonalizedLearning"""
+            """LearningGate\.canLearnAdaptation\(config\.on_device_learning_enabled\)\s*&&\s*fieldAllowsLearning"""
         )
         // … and the single next-word tier decision (2026-09-26: `nextWordTiers` is the only
         // place SuggestionHandler builds a next-word gate, so wiring the flag there covers the
@@ -400,7 +400,7 @@ class LearningWiringDriftTest {
         // incognito flag and also pops the rejected word off the context tracker.
         assertThat(handler).contains("rollbackRejectedWord(correctedWord)")
         assertThat(handler).contains(
-            "rollbackCommittedWord(word, fieldAllowsPersonalizedLearning)"
+            "rollbackCommittedWord(word, fieldAllowsLearning)"
         )
 
         val predictor = readSource("WordPredictor.kt")
@@ -431,6 +431,40 @@ class LearningWiringDriftTest {
     }
 
     /** Read a source file from the main source tree */
+    // ------------------------------------------------- blind and terminal fields (2026-11-28)
+
+    /**
+     * Maintainer decision (final pre-tag audit): terminals and blind remote fields learn nothing.
+     * Behaviour is pinned by `LearningFunnelBookkeepingTest` (space, Enter, a tap, leaving the
+     * field); this pins that EVERY write site takes the combined gate and every read site keeps
+     * the incognito bit alone, so prediction in those fields is unchanged.
+     */
+    @Test
+    fun `every learn write takes the field gate that excludes terminals and blind fields`() {
+        val handler = readSource("SuggestionHandler.kt")
+        assertThat(handler).contains("LearningGate.fieldAllowsLearning(")
+        val fieldStart = handler.substringAfter("fun onInputFieldStarted(").substringBefore("\n    /**")
+        assertWithMessage("the editor kind is read at field start, the way incognito is")
+            .that(fieldStart).contains("fieldEditorKind = info?.let")
+        assertThat(fieldStart).contains("TerminalUtils.editorKind(it, config.custom_terminal_packages)")
+        for (write in listOf(
+            "addWordToContext(word, fieldAllowsLearning)",
+            "rollbackCommittedWord(word, fieldAllowsLearning)",
+            "rollbackLearningCommit(placed.commit, fieldAllowsLearning)",
+            "canReplaceLearningCommit(receipt.learning, fieldAllowsLearning)",
+            "replaceLearningCommit(it, newWord, fieldAllowsLearning)",
+        )) assertWithMessage("write site uses the combined gate").that(handler).contains(write)
+        val corrections = handler.substringAfter("private fun swipeCorrectionsAllowed(").substringBefore("\n    /**")
+        assertWithMessage("swipe corrections").that(corrections).contains("fieldAllowsLearning")
+        val mlCapture = handler.substringAfter("var storedTraceId: String? = null").substringBefore("collectAndStoreSwipeData(")
+        assertWithMessage("swipe-ML capture on the auto-insert").that(mlCapture).contains("fieldAllowsLearning")
+        assertWithMessage("SuggestionBridge's swipe-ML capture asks the combined gate")
+            .that(handler).contains("fun allowsPersonalizedLearning(): Boolean = fieldAllowsLearning")
+        // Reads keep the incognito bit alone: prediction in a terminal is not changed.
+        assertThat(handler).contains("fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning // M5")
+        assertThat(handler).contains("isInDictionary(w, fieldAllowsPersonalizedLearning)")
+    }
+
     private fun readSource(filename: String): String {
         val projectDir = System.getProperty("user.dir") ?: "."
         val file = File(projectDir, "src/main/kotlin/tribixbite/cleverkeys/$filename")

@@ -818,6 +818,92 @@ open class LearningFunnelBookkeepingTest {
         unmockkAll()
     }
 
+    // ------------------------------- blind and terminal fields learn nothing (pre-tag audit 2026-11-28)
+
+    /** Termux: a known terminal package (TerminalUtils.EditorKind.TERMINAL). */
+    private fun terminalField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
+        packageName = "com.termux"
+        inputType = InputType.TYPE_CLASS_TEXT
+    }
+
+    /** RustDesk's remote view: a known blind remote-input package (EditorKind.REMOTE). */
+    private fun rustDeskField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
+        packageName = "com.carriez.flutter_hbb"
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+    }
+
+    /** Any TYPE_NULL editor that is not a known terminal (EditorKind.REMOTE). */
+    private fun typeNullField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
+        packageName = "com.example.vnc"
+        inputType = InputType.TYPE_NULL
+    }
+
+    /**
+     * Types three words into [field] and ends each through one of the three learn paths — space,
+     * Enter (the IME's word boundary) and leaving the field — then taps a bar word, and moves on
+     * to an ordinary field where one word is typed. Returns nothing; the callers assert.
+     */
+    private fun typeThroughEveryLearnPath(field: EditorInfo) {
+        editor.setLength(0)
+        hideAndShowKeyboard(field, newInput = true)
+        type("remote ", field) // space / punctuation completion
+        type("login", field)
+        handler.onEditorWordBoundary(ic) // Enter / the IME action
+        type("hunter", field)
+        tap("secrets", field) // a bar selection (selection adaptation + the learn funnel)
+        type("logout", field)
+        // Leaving the field: onFinishInputView flushes the pending word, then the next field starts.
+        editor.setLength(0)
+        hideAndShowKeyboard(textField(), newInput = true)
+        type("hello ")
+    }
+
+    private fun assertBlindFieldLearnedNothing(kind: String) {
+        for (word in listOf("remote", "login", "hunter", "secrets", "logout")) {
+            verify(exactly = 0) { personalization.recordWordTyped(word, any()) }
+            assertWithMessage("$kind: no bigram ends with '$word'")
+                .that(listOf("remote", "login", "hunter", "secrets", "logout").sumOf { bigram(it, word) })
+                .isEqualTo(0)
+            assertWithMessage("$kind: '$word' formed no pair with the next field's word")
+                .that(bigram(word, "hello")).isEqualTo(0)
+        }
+        verify(exactly = 0) { adaptation.recordSelection(any()) }
+        assertWithMessage("$kind: only the ordinary field's word is in the learn window")
+            .that(learnWindow()).containsExactly("hello")
+        // The ordinary field after it still learns (the gate is per field, not sticky).
+        verify(exactly = 1) { personalization.recordWordTyped("hello", any()) }
+    }
+
+    @Test
+    fun aTerminalFieldLearnsNothingOnSpaceEnterTapOrLeavingIt() {
+        typeThroughEveryLearnPath(terminalField())
+        assertBlindFieldLearnedNothing("Termux")
+    }
+
+    @Test
+    fun aRustDeskRemoteFieldLearnsNothingOnSpaceEnterTapOrLeavingIt() {
+        typeThroughEveryLearnPath(rustDeskField())
+        assertBlindFieldLearnedNothing("RustDesk")
+    }
+
+    @Test
+    fun aTypeNullBlindFieldLearnsNothingOnSpaceEnterTapOrLeavingIt() {
+        typeThroughEveryLearnPath(typeNullField())
+        assertBlindFieldLearnedNothing("TYPE_NULL")
+    }
+
+    /** Control: the same sequence in an ordinary field learns every word on every path. */
+    @Test
+    fun anOrdinaryFieldLearnsOnSpaceEnterTapAndLeavingIt() {
+        typeThroughEveryLearnPath(textField())
+        for (word in listOf("remote", "login", "secrets", "logout", "hello")) {
+            verify(atLeast = 1) { personalization.recordWordTyped(word, any()) }
+        }
+        verify(exactly = 1) { adaptation.recordSelection("secrets") }
+        assertWithMessage("the context LM learned pairs in the ordinary field")
+            .that(bigramStore.getTotalBigramCount("en")).isGreaterThan(0)
+    }
+
     // ------------------------------------------------------------------ fixtures
 
     private fun textField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {

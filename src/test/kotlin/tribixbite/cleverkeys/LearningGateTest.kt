@@ -161,4 +161,26 @@ class LearningGateTest {
         assertTrue(personalOnly.sequences.isEmpty())
         assertEquals(listOf("b"), personalOnly.words)
     }
+
+    /**
+     * Maintainer decision (final pre-tag audit, 2026-11-28): nothing typed in a terminal or a blind
+     * REMOTE field (RustDesk, any TYPE_NULL editor) is learned — a remote login password, a shell
+     * command. Only an ordinary text editor may learn; the per-field gate combines both bits.
+     */
+    @Test
+    fun `only an ordinary text editor kind may learn`() {
+        assertTrue(LearningGate.editorKindAllowsLearning(TerminalUtils.EditorKind.TEXT))
+        assertFalse(LearningGate.editorKindAllowsLearning(TerminalUtils.EditorKind.TERMINAL))
+        assertFalse(LearningGate.editorKindAllowsLearning(TerminalUtils.EditorKind.REMOTE))
+    }
+
+    @Test
+    fun `the field learning gate needs both the incognito bit and an ordinary editor`() {
+        val text = TerminalUtils.EditorKind.TEXT
+        val terminal = TerminalUtils.EditorKind.TERMINAL
+        assertTrue(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = true, editorKind = text))
+        assertFalse(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = false, editorKind = text))
+        assertFalse(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = true, editorKind = terminal))
+        assertFalse(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = false, editorKind = terminal))
+    }
 }

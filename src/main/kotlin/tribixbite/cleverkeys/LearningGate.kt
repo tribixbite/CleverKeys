@@ -18,6 +18,9 @@ package tribixbite.cleverkeys
  * | Swipe-ML traces | `SwipeMLDataStore` | [canCollectSwipeMl] (call site: `PrivacyManager.canCollectSwipeData`, checked by `MLDataCollector` before storing) |
  * | Swipe corrections (the "Prefer “Y” when swiping?" offer + ML-row relabel) | `SwipeCorrectionStore` | [canLearnSwipeCorrections] + incognito + password (call site: `SuggestionHandler.swipeCorrectionsAllowed`) |
  *
+ * Per FIELD, every write path above also needs [fieldAllowsLearning]: the incognito bit and an
+ * ordinary editor (terminals and blind remote fields learn nothing, 2026-11-28).
+ *
  * READ paths that surface previously learned data are gated too, so turning the
  * master off makes the learned stores fully inert (neither written nor read):
  *
@@ -86,6 +89,30 @@ object LearningGate {
      */
     fun fieldAllowsPersonalizedLearning(imeOptions: Int): Boolean =
         (imeOptions and IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+
+    /**
+     * Blind and terminal fields learn nothing (maintainer decision, final pre-tag audit
+     * 2026-11-28). What is typed into a REMOTE field (RustDesk, any `TYPE_NULL` editor) goes to
+     * another machine and is often a login password there; what is typed into a TERMINAL is shell
+     * commands, paths and arguments. Neither is the user's prose, so neither may reach any learned
+     * store. Typing, prediction and autocorrect in those fields are unchanged (their READ paths
+     * keep the incognito bit alone): this gates WRITES only.
+     *
+     * @param editorKind [TerminalUtils.editorKind] of the active field
+     * @return true only for an ordinary text editor
+     */
+    fun editorKindAllowsLearning(editorKind: TerminalUtils.EditorKind): Boolean =
+        editorKind == TerminalUtils.EditorKind.TEXT
+
+    /**
+     * May anything typed in the active field be learned (the per-field WRITE gate)? The incognito
+     * bit ([fieldAllowsPersonalizedLearning]) AND an ordinary editor kind
+     * ([editorKindAllowsLearning]). Every learn path in `SuggestionHandler` takes this one value:
+     * the learn funnel, selection adaptation, swipe corrections and swipe-ML capture. A false
+     * value also keeps the word out of the learn window, so no pair forms across it.
+     */
+    fun fieldAllowsLearning(fieldAllowsPersonalizedLearning: Boolean, editorKind: TerminalUtils.EditorKind): Boolean =
+        fieldAllowsPersonalizedLearning && editorKindAllowsLearning(editorKind)
 
     /** May the context LM (bigram/trigram stores) record new sequences? */
     fun canLearnContext(onDeviceLearningEnabled: Boolean, contextAwareEnabled: Boolean): Boolean =

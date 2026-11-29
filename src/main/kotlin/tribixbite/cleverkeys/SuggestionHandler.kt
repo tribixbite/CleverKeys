@@ -616,6 +616,29 @@ class SuggestionHandler(
     @Volatile
     private var fieldAllowsPersonalizedLearning = true
 
+    /**
+     * The active field's [TerminalUtils.EditorKind], set at field start ([onInputFieldStarted]);
+     * null (an ordinary editor) until a field starts, so an Objenesis-built test instance is in
+     * its correct default state.
+     */
+    @Volatile
+    private var fieldEditorKind: TerminalUtils.EditorKind? = null
+
+    /**
+     * The per-field WRITE gate ([LearningGate.fieldAllowsLearning]): the incognito bit AND an
+     * ordinary editor. Terminals and blind REMOTE fields (RustDesk, any TYPE_NULL editor) learn
+     * nothing (maintainer decision, final pre-tag audit 2026-11-28): a remote login password or
+     * a shell command never reaches the vocabulary, the n-gram stores, selection adaptation, the
+     * swipe-correction tracker or swipe-ML capture, and never enters the learn window
+     * ([WordPredictor.addWordToContext] drops the window on a false value, as for incognito).
+     * READ paths (next-word tiers, rescoring, the dictionary check) keep the incognito bit alone,
+     * so typing, prediction and autocorrect in those fields are unchanged.
+     */
+    private val fieldAllowsLearning: Boolean
+        get() = LearningGate.fieldAllowsLearning(
+            fieldAllowsPersonalizedLearning, fieldEditorKind ?: TerminalUtils.EditorKind.TEXT
+        )
+
     // W5 (learning-system audit 2026-09-26): the tap-typed word that has NOT been through the
     // learn funnel yet. Space/punctuation completion learns it in handleRegularTyping; Enter,
     // the IME action and leaving the field do not pass through that path, so they flush it via
@@ -663,8 +686,12 @@ class SuggestionHandler(
         if (!allowed) vlog { "Field requests no personalized learning (incognito)" }
     }
 
-    /** Whether the current field allows personalized learning (see [setFieldPersonalizedLearningAllowed]). */
-    fun allowsPersonalizedLearning(): Boolean = fieldAllowsPersonalizedLearning
+    /**
+     * Whether anything typed in the current field may be learned: the incognito flag (see
+     * [setFieldPersonalizedLearningAllowed]) and an ordinary editor ([fieldAllowsLearning]).
+     * Its caller is the swipe-ML capture in `SuggestionBridge`, a write path.
+     */
+    fun allowsPersonalizedLearning(): Boolean = fieldAllowsLearning
 
     /**
      * Updates configuration.
@@ -1292,11 +1319,12 @@ class SuggestionHandler(
                 // Feature B (swipe-correction resolution): keep the stored row's trace id so a
                 // later correction of this swipe relabels exactly that row.
                 // Review 2026-11-14 H2: nor in a field that asks for no personalized learning
-                // (IME_FLAG_NO_PERSONALIZED_LEARNING: private tabs), like every learning path.
+                // (IME_FLAG_NO_PERSONALIZED_LEARNING: private tabs), like every learning path,
+                // nor in a terminal or blind remote field (2026-11-28, [fieldAllowsLearning]).
                 var storedTraceId: String? = null
                 val storedGlobally =
                     if (wasSwipeAutoInsert && swipeData != null && !passwordField &&
-                        fieldAllowsPersonalizedLearning
+                        fieldAllowsLearning
                     ) {
                         mlDataCollector.collectAndStoreSwipeData(
                             committedWord,
@@ -2191,7 +2219,7 @@ class SuggestionHandler(
             // updateContext below) is kept, and rolled back if the user replaces or undoes it.
             if (isManualSelection && !inPasswordField &&
                 LearningGate.canLearnAdaptation(config.on_device_learning_enabled) &&
-                fieldAllowsPersonalizedLearning
+                fieldAllowsLearning
             ) {
                 predictionCoordinator.getAdaptationManager()?.recordSelection(processedWord.trim())
             }
@@ -2411,6 +2439,13 @@ class SuggestionHandler(
         // pending word. Safe (nothing wrong is learned); flushing here would need the old field's
         // text, which the new connection no longer shows.
         val identity = info?.let { FieldIdentity.of(it) }
+        // The learning write gate's editor kind (2026-11-28): terminals and blind fields learn
+        // nothing. A hostile EditorInfo that throws is treated as blind (fail closed); typing
+        // behaviour asks isTerminalEditor separately and is unaffected.
+        fieldEditorKind = info?.let {
+            runCatching { TerminalUtils.editorKind(it, config.custom_terminal_packages) }
+                .getOrDefault(TerminalUtils.EditorKind.REMOTE)
+        }
         val boundAnotherEditor = inputStartedSinceView
         val restartedInput = restarting || inputRestartedSinceView
         inputStartedSinceView = false
@@ -2704,7 +2739,7 @@ class SuggestionHandler(
         val receipt = currentWordReceipt() ?: return false
         if (receipt.edit.suffix.isNotEmpty()) return false
         val predictor = predictionCoordinator.getWordPredictor()
-        if (receipt.learning != null && predictor?.canReplaceLearningCommit(receipt.learning, fieldAllowsPersonalizedLearning) != true) {
+        if (receipt.learning != null && predictor?.canReplaceLearningCommit(receipt.learning, fieldAllowsLearning) != true) {
             wordEditReceipt = null; suffixOperation = null; return false
         }
         val operation = startSuffixOperation(receipt)
@@ -2732,7 +2767,7 @@ class SuggestionHandler(
         val oldWord = old.edit.baseWord + old.edit.suffix
         val newWord = edit.baseWord + edit.suffix
         val predictor = predictionCoordinator.getWordPredictor()
-        val replacement = old.learning?.let { predictor?.replaceLearningCommit(it, newWord, fieldAllowsPersonalizedLearning) }
+        val replacement = old.learning?.let { predictor?.replaceLearningCommit(it, newWord, fieldAllowsLearning) }
         val fresh = (replacement as? LearningCommitReplacement.Applied)?.commit
         if (old.learning != null && fresh == null) predictor?.clearContext()
         contextTracker.rollbackLastWord(oldWord)
@@ -3076,12 +3111,12 @@ class SuggestionHandler(
 
     /**
      * May swipe corrections be observed and recorded right now? The master learning gate
-     * ([LearningGate.canLearnSwipeCorrections]), a field that allows personalized learning (M5),
-     * and never a password field (tracked mode or the live editor, as W8 does elsewhere).
+     * ([LearningGate.canLearnSwipeCorrections]), a field that allows learning ([fieldAllowsLearning]:
+     * not incognito, M5, nor a terminal or blind remote field), and never a password field (tracked mode or the live editor, as W8 does elsewhere).
      */
     private fun swipeCorrectionsAllowed(editorInfo: EditorInfo?): Boolean =
         LearningGate.canLearnSwipeCorrections(config.on_device_learning_enabled) &&
-            fieldAllowsPersonalizedLearning &&
+            fieldAllowsLearning &&
             !isPasswordMode &&
             !SuggestionBar.isPasswordField(editorInfo)
 
@@ -3532,10 +3567,11 @@ class SuggestionHandler(
         contextTracker.commitWord(word, source, false)
 
         // Add word to WordPredictor for language detection + the gated learn
-        // funnel. M5: the per-field incognito flag rides along so nothing typed
-        // in an IME_FLAG_NO_PERSONALIZED_LEARNING field is learned.
+        // funnel. The per-field write gate rides along so nothing typed in an
+        // IME_FLAG_NO_PERSONALIZED_LEARNING field (M5), a terminal or a blind remote
+        // field (2026-11-28) is learned, nor enters the learn window.
         predictionCoordinator.getWordPredictor()
-            ?.addWordToContext(word, fieldAllowsPersonalizedLearning)
+            ?.addWordToContext(word, fieldAllowsLearning)
         lastLearningCommit = predictionCoordinator.getWordPredictor()?.latestLearningCommit()
         val placed = read?.let { placementOf(word, lastLearningCommit, it) }
         // The word before this one, while the learn window still ends with it: a removed prior
@@ -3751,7 +3787,7 @@ class SuggestionHandler(
      */
     private fun applyProvenRemoval(placed: LearnedPlacement) {
         val predictor = predictionCoordinator.getWordPredictor() ?: return
-        if (!predictor.rollbackLearningCommit(placed.commit, fieldAllowsPersonalizedLearning)) {
+        if (!predictor.rollbackLearningCommit(placed.commit, fieldAllowsLearning)) {
             // Taken from the live window (the word before an undone one, whose receipt the newer
             // commit replaced), the window is left as the editor's text before it and stays open,
             // so retyping it relearns its pair (Fable #5: `a fix toy`, delete to `a fi`, `x `).
@@ -4120,7 +4156,7 @@ class SuggestionHandler(
     private fun rollbackRejectedWord(word: String) {
         if (word.isBlank()) return
         predictionCoordinator.getWordPredictor()
-            ?.rollbackCommittedWord(word, fieldAllowsPersonalizedLearning)
+            ?.rollbackCommittedWord(word, fieldAllowsLearning)
         contextTracker.rollbackLastWord(word)
         // Its learning is reversed already: its placement must not prove a "removal" again, which
         // would find the receipt gone and close the learn window the replacement learns with. The

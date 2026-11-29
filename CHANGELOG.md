@@ -465,6 +465,9 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Changed
 
+- Words typed in remote-desktop fields (such as RustDesk) and terminals are no longer learned:
+  not into your learned words, word pairs, suggestion choices or swipe corrections. Typing,
+  suggestions and corrections there work as before.
 - **A new default look: CleverKeys.** Rounded keys with a fine outline and even gaps (the same
   space between rows as between keys), function keys
   (Shift, Delete, 123, Enter) in their own tone, the Go / Search / Send key highlighted with an

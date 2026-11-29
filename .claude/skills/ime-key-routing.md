@@ -384,6 +384,15 @@ cursor sync and the #78 editor scan never read the field (RustDesk's hidden fiel
 A new editor-writing feature must ask `isTerminalApp` before any in-place rewrite;
 `BlindFieldPolicyTest` models RustDesk and asserts what the remote receives.
 
+**No learning there (maintainer decision 2026-11-28).** TERMINAL and REMOTE fields learn
+nothing. `onInputFieldStarted` stores the field's `editorKind`; the handler's `fieldAllowsLearning`
+(`LearningGate.fieldAllowsLearning`: incognito bit AND kind TEXT) is what every learn WRITE
+passes: `addWordToContext`, adaptation `recordSelection`, `swipeCorrectionsAllowed`, swipe-ML
+capture (incl. `SuggestionBridge` via `allowsPersonalizedLearning()`), and the receipt
+replace/rollback calls. READS (next-word tiers, rescoring, `isInDictionary`) keep
+`fieldAllowsPersonalizedLearning` alone so prediction is unchanged. A new learn path must take
+`fieldAllowsLearning`; `LearningWiringDriftTest` lists the write sites.
+
 ## Terminal and blind fields: suggestion taps append, never delete (2026-10-15/17)
 
 `TerminalSuggestionPolicy` (pure) filters the bar for `TERMINAL`/`REMOTE` editors: only words
