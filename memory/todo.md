@@ -733,6 +733,11 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   restore (`vocabulary_restored_at`), as the 2026-11-28 audit wanted. Every import path (full,
   dictionaries, encrypted or not) goes through these stores. `BigramStorePersistenceTest`,
   `TrigramStorePersistenceTest`, `UserVocabularyPersistenceTest`. Not yet re-run on a device.
+- **Swipe-engine card on a layout bound to Russian** (Saga r32; `fix(swipe)` commit): "On ЙЦУКЕН
+  (Русский), CTC needs primary keys for a, b, c …" while CTC served it. The card measured every
+  layout against the primary's alphabet; it now judges each in its bound language (else the
+  primary), as the swipe path routes it, from the stored bindings. `SwipeEngineFallbackBoundLayoutTest`
+  (mock, shipped boards). No new strings. Not yet seen on a device.
 - **Found, needs the maintainer: the F-Droid 2.0.0 build will fail its scanner** if the bot copies the
   1.5.0 `scanignore`: `scripts/langpack-sv.zip` and `src/main/assets/prefix_boosts/*.bin` no longer
   exist, and fdroidserver counts a missing/unused scanignore path as an error. Needs an fdroiddata

@@ -880,6 +880,16 @@ wrong-artifact swap survives every eyeball check and only a hash catches it.
   `Dispatchers.IO`, keyed on the primary language: selection time is where the user made the
   choice and the only place a refusal can be explained. The three new strings are English-only
   (translation debt tracked in `memory/HANDOFF.md`).
+- **Bound layouts** (Saga r32, 2026-11-29): the card judges each configured layout in the
+  language it is typed in — its Layout Manager binding, else the primary — exactly as the swipe
+  path does (`InputCoordinator.performCtcSwipeTyping` reads the dictionary's current language,
+  which a binding sets). `SwipeEngineFallback.diagnoseBoards` takes the layouts with their
+  bindings read from the STORED preference (`LayoutsPreference.loadLayoutsWithBindings`, re-read
+  when the bindings change on resume). It used to measure every board against the primary's
+  alphabet, so a ЙЦУКЕН board bound to Russian under an English primary read "CTC needs primary
+  keys for a, b, c …" while CTC served it. A layout bound to a language CTC does not serve gets
+  the language line for that language; the primary's line shows only while some layout follows
+  the primary. Pinned by `SwipeEngineFallbackBoundLayoutTest` (mock tier, shipped boards).
 - Settings search: "CTC Settings" entry (keywords ctc/futo/swipe engine/beam/trie) is
   deliberately UNGATED by the current engine mode — gating made "ctc" unfindable exactly
   when the user is setting swipe up (`SettingsActivity.kt`).
