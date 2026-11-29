@@ -259,6 +259,13 @@ android {
     additionalParameters "--no-auto-version",
       "--compile-sdk-version-code", "34",
       "--compile-sdk-version-name", "14"
+    // F-DROID SCANIGNORE PLACEHOLDERS (2026-11-29): src/main/assets/prefix_boosts/placeholder.bin
+    // exists only so the scanignore line F-Droid's checkupdates copies from the 1.5.0 recipe
+    // blocks still matches a flagged file ("Non-exist"/"Unused scanignore path" each fail the
+    // build). Keep it out of the APK: this is AGP's default pattern plus `!prefix_boosts`.
+    // Remove both (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
+    // TODO: delete after the fdroiddata recipe no longer lists prefix_boosts / langpack-sv.zip.
+    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!prefix_boosts"
   }
 
   packaging {
