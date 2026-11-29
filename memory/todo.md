@@ -668,6 +668,23 @@ do final fable audit", "on the pixel and saga as well", "opus sub agent to audit
 **Status 2026-11-29 (agent).** HEAD `856786f70`, 5 commits ahead of `origin/main` (not pushed);
 CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on the 11-29 commits
 (each ran its own fail-first classes; counts in their messages).
+- **r33 device findings (Saga, Note10+, Pixel at `3b072b373`), fixed 2026-11-29 (agent), one commit
+  each, none yet seen on a device:** Backspace autocorrect undo offers "Add “x” to dictionary?" like
+  the tap undo, so no stale `Zorpf | Corps` slate is left to retype the word (`635144163`,
+  `9c3ad18b7`); Settings search matches multi-word queries word by word ("swipe playground", "swipe
+  test", "learning sources"; Learning Sources has its own entry) (`4e3c95f0e`); other rows' edit
+  pencils are disabled during an edit/draft (`6ca7cc517`); Extra Keys opened from search shows the
+  row's title, not its id (`07f5606bb`); the clipboard pane reopens on the newest row (`0b99cc3a6`;
+  older than r33: the ScrollView offset was never reset); a long unpaged edit field is capped to the
+  pane so ✓ / ✕ / trash stay reachable (`1a2060bc2`); a search result hides the keyboard before it
+  lands (`f9e3473d6`); URI and e-mail address fields learn nothing (Chrome's omnibox taught `xhi`,
+  `7ab34c9e9`). `ClipboardLongEntryEditTest.aSuspendedEdit…` fixed to the production order
+  (`a2869e94d`, compiles; **instrumented run pending (device)**). Logs: the Pixel's "Added “zorpf”"
+  lines are verbose-only (LOCAL_BUILD builds); pinned by a drift test (`68387601d`). Export Clip's
+  24-row gap = the 24 media rows a text-only JSON export skips by design (the result dialog says
+  media are not included, without the count). Full suites after these commits: pure 4,361 OK, mock
+  2,929 (2 harness failures from `1a2060bc2`, fixed by `test(clipboard): two view harnesses…`, those
+  classes re-run green). Device re-checks wanted: all of the above.
 - **Persistent clipboard edits** (maintainer 2026-11-29; `feat(clipboard)` commit): an inline edit
   (History, Pinned, To-dos, paged too) is suspended, not cancelled, when the pane goes (close, another
   pane, keyboard hide, app switch, rotation, theme rebuild) and resumes on the next opening on its tab,

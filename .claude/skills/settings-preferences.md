@@ -170,8 +170,21 @@ marked were all unfindable):**
 - A hand entry hidden behind a switch passes `gateIds` (the result lands on the first one on
   screen, as generated entries do); a row behind another section's switch uses `gatedBy`.
 - Every extra key is an entry (`ExtraKeysPreference.extraKeys.map { extraKeySearchEntry(it) }`)
-  opening Extra Keys with `ExtraKeySearch.EXTRA_FOCUS_KEY`: the screen starts filtered to that id
-  and outlines its row. Subscreens otherwise open directly (CTC, Geometric, licenses, playground).
+  opening Extra Keys with `ExtraKeySearch.EXTRA_FOCUS_KEY`: the screen's search box starts with
+  the row's DISPLAYED title (`ExtraKeySearch.initialQuery`, never the id: Saga r33 saw
+  `accent_macron`, `f12_placeholder` there) and outlines the row while the box holds it
+  (`isFocusRow`). Subscreens otherwise open directly (CTC, Geometric, licenses, playground).
+- **A result hides the keyboard first (Note10+ r33, 2026-11-29)**: the result row's click in
+  `SettingsScreen` calls `focusManager.clearFocus()` and `keyboardController?.hide()` before
+  `executeSearchAction`, for every result; "reset all" and "wiki" had landed under the open IME
+  (screen results only looked right because the new activity took the window). Test:
+  `SettingsSearchRowCoverageTest.aSearchResultHidesTheKeyboardBeforeItLands` (source scan).
+- **Multi-word queries (Saga r33, 2026-11-29)**: `SettingsSearchMatch.matches` tries the whole
+  query as one substring of the title / English title / a keyword, then, for several words,
+  requires EVERY word in one of those fields (any field each). Before, "swipe playground" and
+  "learning sources" found nothing although each word was a keyword. A phrase of two keywords is
+  therefore enough; don't add phrase keywords for it. The playground entry is titled "Open Debug
+  Log" (the screen's title is "Swipe Debug Log", its banner "Swipe Playground").
 - `SettingsSearchRowCoverageTest` scans the section files for buttons, raw switches and
   `.clickable` rows outside dialogs, every section and every `*Activity::class.java` Settings
   opens: each needs an entry titled with the row's label, a `coveredBy` mapping to the entry that
