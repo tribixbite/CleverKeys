@@ -13,6 +13,7 @@
     <string name="key_action_search">Поиск</string>
     <string name="key_action_send">Отправить</string>
     <string name="key_descr_capslock">CapsLock</string>
+    <string name="key_descr_ctrl_lock">Фиксация Ctrl</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Греческие и математические символы</string>
     <string name="key_descr_switch_forward">Переключить на следующую раскладку клавиатуры</string>
@@ -2218,6 +2219,8 @@
     <string name="cmd_action_desc">Действие редактора (Перейти/Поиск/Отправить)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Включить или выключить Caps Lock</string>
+    <string name="cmd_ctrl_lock">Фиксация Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Зафиксировать Ctrl до следующего нажатия</string>
     <string name="cmd_voice_typing">Голосовой ввод</string>
     <string name="cmd_voice_typing_desc">Запустить голосовой ввод</string>
     <string name="cmd_voice_typing_chooser">Выбор голосового ввода</string>

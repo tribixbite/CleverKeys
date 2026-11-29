@@ -22,6 +22,7 @@
     <string name="key_action_search">Ara</string>
     <string name="key_action_send">Gönder</string>
     <string name="key_descr_capslock">CapsLock</string>
+    <string name="key_descr_ctrl_lock">Ctrl kilidi</string>
     <string name="key_descr_compose">Oluştur</string>
     <string name="key_descr_switch_greekmath">Greek &amp; math sembolleri</string>
     <string name="key_descr_switch_forward">Sonraki klavye düzenine geç</string>
@@ -2132,6 +2133,8 @@
     <string name="cmd_action_desc">Düzenleyici eylemi (Git/Ara/Gönder)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Büyük harf kilidini aç/kapat</string>
+    <string name="cmd_ctrl_lock">Ctrl Kilidi</string>
+    <string name="cmd_ctrl_lock_desc">Ctrl\'yi tekrar dokunulana kadar kilitle</string>
     <string name="cmd_voice_typing">Sesle Yazma</string>
     <string name="cmd_voice_typing_desc">Sesle girişi başlat</string>
     <string name="cmd_voice_typing_chooser">Sesle Yazma Seçici</string>

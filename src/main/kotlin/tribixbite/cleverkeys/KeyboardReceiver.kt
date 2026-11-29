@@ -643,6 +643,9 @@ class KeyboardReceiver(
                 set_shift_state(true, true)
             }
 
+            // Ctrl's North subkey (2026-11-29): Ctrl stays on until its key is tapped again.
+            KeyValue.Event.CTRL_LOCK -> keyboardView.lockModifier(KeyValue.getKeyByName("ctrl"))
+
             // The mic key and its long press: the built-in voice input when it is ready, else a
             // system voice IME, else the built-in path's Settings message (VoiceKeyRouting).
             KeyValue.Event.SWITCH_VOICE_TYPING -> VoiceImeSwitcher.onVoiceTypingKey(

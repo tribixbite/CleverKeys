@@ -114,8 +114,8 @@
 	-->
 	<row>
 		<!--left side-->
-		<key width="1.5" key0="shift" ne="loc capslock"
-		              se="\#"/>
+		<key width="1.5" key0="shift"
+		              se="\#" n="capslock"/>
 		<key key0="f" se="$"/>
 		<key key0="v" se="|"/>
 		<key key0="ü" se="~"/>

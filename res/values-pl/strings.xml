@@ -22,6 +22,7 @@
     <string name="key_action_search">Szukaj</string>
     <string name="key_action_send">Wyślij</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Blokada Ctrl</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Symbole greckie i matematyczne</string>
     <string name="key_descr_switch_forward">Przełącz na następny układ klawiatury</string>
@@ -2223,6 +2224,8 @@
     <string name="cmd_action_desc">Akcja edytora (Przejdź/Szukaj/Wyślij)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Włącz lub wyłącz Caps Lock</string>
+    <string name="cmd_ctrl_lock">Blokada Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Zablokuj Ctrl do ponownego dotknięcia</string>
     <string name="cmd_voice_typing">Pisanie głosowe</string>
     <string name="cmd_voice_typing_desc">Uruchom pisanie głosowe</string>
     <string name="cmd_voice_typing_chooser">Wybór pisania głosowego</string>

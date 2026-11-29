@@ -1982,6 +1982,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.PersianHalfSpaceKeyTest',
     // 2026-11-22: swipe up on Ctrl opens the number pane (123+) on every letter layout; no "ABC".
     'tribixbite.cleverkeys.CtrlNumericSwitchLayoutTest',
+    // 2026-11-29: Shift's North subkey is Caps Lock, Ctrl's is Ctrl lock; 123+ at Ctrl's SE.
+    'tribixbite.cleverkeys.ModifierLockSubkeyLayoutTest',
     // 2026-11-22: held modifiers carried onto a new layout's keys (rotation), and auto-
     // capitalisation's Shift shown again after a letter layout switch (todo item 42).
     'tribixbite.cleverkeys.HeldModifierCarryTest',

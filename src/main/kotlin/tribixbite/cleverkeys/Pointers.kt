@@ -223,6 +223,21 @@ class Pointers(
     }
 
     /**
+     * Locks the modifier [kv] on [key] (the Ctrl lock key, 2026-11-29): a latch already on the key,
+     * the user's or auto-capitalisation's, becomes the lock, so no second pointer sits beside it;
+     * otherwise a locked pointer is added, as caps lock does for Shift. A tap on the key releases
+     * it ([onTouchUp], "already latched").
+     */
+    fun lockModifier(key: KeyboardData.Key, kv: KeyValue) {
+        val latched = getLatched(key, kv)
+        when {
+            latched == null -> add_fake_pointer(key, kv, locked = true)
+            (latched.flags and FLAG_P_LOCKED) == 0 -> lockPointer(latched)
+            else -> {} // Already locked.
+        }
+    }
+
+    /**
      * Set whether a key is latched or locked by adding a "fake" pointer, a
      * pointer that is not due to user interaction.
      * This is used by auto-capitalisation.

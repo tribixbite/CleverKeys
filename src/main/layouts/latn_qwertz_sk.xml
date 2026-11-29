@@ -25,7 +25,7 @@
     <key key0="backspace" key1="delete_last_word" key3="delete"/>
   </row>
   <row>
-    <key key0="shift" key2="loc capslock"/>
+    <key key0="shift" key7="capslock"/>
     <key key0="y" key1="$" key3="ý"/>
     <key key0="x" key1="loc †"/>
     <key key0="c" key4="č"/>

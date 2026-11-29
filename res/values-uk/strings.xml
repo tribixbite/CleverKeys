@@ -22,6 +22,7 @@
     <string name="key_action_search">Пошук</string>
     <string name="key_action_send">Надіслати</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Фіксація Ctrl</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Грецькі та математичні символи</string>
     <string name="key_descr_switch_forward">Перейти до наступного макета клавіатури</string>
@@ -2224,6 +2225,8 @@
     <string name="cmd_action_desc">Дія редактора (Перейти/Пошук/Надіслати)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Увімкнути або вимкнути Caps Lock</string>
+    <string name="cmd_ctrl_lock">Фіксація Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Зафіксувати Ctrl до наступного дотику</string>
     <string name="cmd_voice_typing">Голосове введення</string>
     <string name="cmd_voice_typing_desc">Запустити голосове введення</string>
     <string name="cmd_voice_typing_chooser">Вибір голосового введення</string>

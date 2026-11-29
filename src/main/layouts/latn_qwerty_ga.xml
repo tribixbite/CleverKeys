@@ -25,7 +25,7 @@
     <key key0="accent_aigu" key2="accent_dot_above" key3="€" key4="£"/>
   </row>
   <row>
-    <key width="1.5" key0="shift" key2="loc capslock"/>
+    <key width="1.5" key0="shift" key7="capslock"/>
     <key key0="z"/>
     <key key0="x" key2="loc †"/>
     <key key0="c" key2="&lt;" key3="."/>

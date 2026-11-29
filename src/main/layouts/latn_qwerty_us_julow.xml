@@ -62,7 +62,7 @@ Useful links.
     <key c="l" ne="|" sw="\\"/>
   </row>
   <row>
-    <key width="1.5" c="shift" ne="loc capslock"/>
+    <key width="1.5" c="shift" n="capslock"/>
     <key c="z"/>
     <key c="x" ne="loc †"/>
     <key c="c" ne="&lt;" sw="."/>

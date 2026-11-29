@@ -23,6 +23,7 @@
     <string name="key_action_search">検索</string>
     <string name="key_action_send">送信</string>
     <string name="key_descr_capslock">Caps Lock</string>
+    <string name="key_descr_ctrl_lock">Ctrl ロック</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">ギリシャ文字と数学記号</string>
     <string name="key_descr_switch_forward">次のキーボードレイアウトに切替</string>
@@ -2074,6 +2075,8 @@
     <string name="cmd_action_desc">エディタのアクション(移動/検索/送信)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Caps Lock のオン/オフを切り替え</string>
+    <string name="cmd_ctrl_lock">Ctrl ロック</string>
+    <string name="cmd_ctrl_lock_desc">もう一度タップするまで Ctrl を固定</string>
     <string name="cmd_voice_typing">音声入力</string>
     <string name="cmd_voice_typing_desc">音声入力を開始</string>
     <string name="cmd_voice_typing_chooser">音声入力の選択</string>

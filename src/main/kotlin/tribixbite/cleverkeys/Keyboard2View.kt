@@ -729,6 +729,18 @@ class Keyboard2View @JvmOverloads constructor(
         _pointers.set_fake_pointer_state(key, kv, latched, lock)
     }
 
+    /**
+     * Locks the modifier [kv] (Ctrl lock) on the key the shown layout has it on, as a double tap
+     * does; a tap on that key releases it. Nothing when the layout has no such key: a lock the user
+     * cannot see could not be released.
+     */
+    fun lockModifier(kv: KeyValue) {
+        val key = _keyboard?.findKeyWithValue(kv) ?: return
+        _pointers.lockModifier(key, kv)
+        _mods = _pointers.getModifiers()
+        invalidate()
+    }
+
     /** Called by auto-capitalisation. */
     fun set_shift_state(latched: Boolean, lock: Boolean) {
         val shiftKv = _shift_kv

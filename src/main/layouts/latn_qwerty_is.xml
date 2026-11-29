@@ -28,7 +28,7 @@
     <key c="ö" nw="ø"/>
   </row>
   <row>
-    <key c="shift" ne="loc capslock"/>
+    <key c="shift" n="capslock"/>
     <key c="z"/>
     <key c="x" ne="loc †"/>
     <key c="c" ne="&lt;" sw="."/>

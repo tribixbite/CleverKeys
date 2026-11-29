@@ -142,7 +142,9 @@ ordinary word instead. See the [FAQ](../FAQ.md).
 ### Double Tap to Lock Shift, Ctrl and Fn
 
 On by default. Tap Shift twice quickly for caps lock. Ctrl, Fn, Alt and Meta work the same way:
-tap one twice quickly and it stays on for every key you type until you tap it again. The second
+tap one twice quickly and it stays on for every key you type until you tap it again. A swipe up
+on Shift is Caps Lock and a swipe up on Ctrl locks Ctrl, the same lock in one gesture (the 123+
+switch that was on Ctrl's swipe-up edge is on its bottom-right corner). The second
 tap has to start within 400 ms of the first one's release; a slower second tap turns the key off,
 as one tap on a key that is on always does. With this setting off, the second tap releases the key
 at any speed.

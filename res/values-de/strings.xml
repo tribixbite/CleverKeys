@@ -23,6 +23,7 @@
     <string name="key_action_search">Suchen</string>
     <string name="key_action_send">Senden</string>
     <string name="key_descr_capslock">Feststelltaste</string>
+    <string name="key_descr_ctrl_lock">Strg-Feststellung</string>
     <string name="key_descr_compose">Compose-Taste</string>
     <string name="key_descr_switch_greekmath">Griechische &amp; mathematische Symbole</string>
     <string name="key_descr_switch_forward">Zur nächsten Tastaturbelegung wechseln</string>
@@ -2141,6 +2142,8 @@
     <string name="cmd_action_desc">Editoraktion (Los/Suchen/Senden)</string>
     <string name="cmd_capslock">Feststelltaste</string>
     <string name="cmd_capslock_desc">Feststelltaste ein-/ausschalten</string>
+    <string name="cmd_ctrl_lock">Strg feststellen</string>
+    <string name="cmd_ctrl_lock_desc">Strg feststellen, bis es erneut angetippt wird</string>
     <string name="cmd_voice_typing">Spracheingabe</string>
     <string name="cmd_voice_typing_desc">Spracheingabe aktivieren</string>
     <string name="cmd_voice_typing_chooser">Spracheingabe-Auswahl</string>

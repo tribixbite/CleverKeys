@@ -22,6 +22,7 @@
     <string name="key_action_search">Zoek</string>
     <string name="key_action_send">Stuur</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Ctrl-vergrendeling</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Griekse &amp; math. symbolen</string>
     <string name="key_descr_switch_forward">Naar volgende toetsenbordindeling wisselen</string>
@@ -2121,6 +2122,8 @@
     <string name="cmd_action_desc">Editoractie (Ga/Zoeken/Verzenden)</string>
     <string name="cmd_capslock">Caps lock</string>
     <string name="cmd_capslock_desc">Caps lock aan/uit zetten</string>
+    <string name="cmd_ctrl_lock">Ctrl-vergrendeling</string>
+    <string name="cmd_ctrl_lock_desc">Ctrl vastzetten tot je er opnieuw op tikt</string>
     <string name="cmd_voice_typing">Spraakgestuurd typen</string>
     <string name="cmd_voice_typing_desc">Spraakinvoer activeren</string>
     <string name="cmd_voice_typing_chooser">Spraakinvoer kiezen</string>

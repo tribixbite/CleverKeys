@@ -52,6 +52,7 @@
     <!-- <string name="launcher_tryhere">After enabling, you can try the keyboard here:</string> -->
     <!-- <string name="launcher_tryhere_hint">Try here</string> -->
     <string name="key_descr_capslock">Khóa chữ hoa</string>
+    <string name="key_descr_ctrl_lock">Khóa Ctrl</string>
     <string name="key_descr_compose">Soạn thảo (Compose)</string>
     <string name="key_descr_switch_greekmath">Ký hiệu Hy Lạp &amp; toán học</string>
     <string name="key_descr_switch_forward">Chuyển sang bố cục bàn phím tiếp theo</string>
@@ -2103,6 +2104,8 @@
     <string name="cmd_action_desc">Hành động của trình soạn thảo (Đi/Tìm/Gửi)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Bật/tắt khóa chữ hoa</string>
+    <string name="cmd_ctrl_lock">Khóa Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Khóa Ctrl cho đến khi chạm lại</string>
     <string name="cmd_voice_typing">Nhập bằng giọng nói</string>
     <string name="cmd_voice_typing_desc">Bật nhập bằng giọng nói</string>
     <string name="cmd_voice_typing_chooser">Chọn nhập giọng nói</string>

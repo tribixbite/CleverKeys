@@ -22,6 +22,7 @@
     <string name="key_action_search">Hledat</string>
     <string name="key_action_send">Odeslat</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Zámek Ctrl</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Řecké a matematické symboly</string>
     <string name="key_descr_switch_forward">Přepnout na další rozložení klávesnice</string>
@@ -2213,6 +2214,8 @@
     <string name="cmd_action_desc">Akce editoru (Přejít/Hledat/Odeslat)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Zapnout nebo vypnout Caps Lock</string>
+    <string name="cmd_ctrl_lock">Zámek Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Zamknout Ctrl do dalšího klepnutí</string>
     <string name="cmd_voice_typing">Hlasové zadávání</string>
     <string name="cmd_voice_typing_desc">Spustit hlasové zadávání</string>
     <string name="cmd_voice_typing_chooser">Výběr hlasového zadávání</string>

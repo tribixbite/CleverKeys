@@ -58,6 +58,9 @@ class KeyValue private constructor(
         TOGGLE_SCENE_MOTION,
         // 2026-11-12: turn True Black Scenes (`look_scene_true_black`) on or off. Appended (ordinal).
         TOGGLE_TRUE_BLACK,
+        // 2026-11-29: lock Ctrl on its key, as CAPS_LOCK locks Shift (Ctrl's North subkey on the
+        // bundled layouts; maintainer). Appended (ordinal).
+        CTRL_LOCK,
     }
 
     /**
@@ -682,6 +685,9 @@ class KeyValue private constructor(
             "change_method_prev" -> eventKey(0xE009, Event.CHANGE_METHOD_AUTO, FLAG_SMALLER_FONT)
             "action" -> eventKey("Action", Event.ACTION, FLAG_SMALLER_FONT) // Will always be replaced
             "capslock" -> eventKey(0xE012, Event.CAPS_LOCK, 0)
+            // Ctrl's North subkey (2026-11-29): "Lock" reads as "lock this key" on the modifier it
+            // sits on; the special font has no lock glyph and fontforge cannot run on this box.
+            "ctrl_lock" -> eventKey("Lock", Event.CTRL_LOCK, FLAG_SMALLER_FONT)
             "voice_typing" -> eventKey(0xE015, Event.SWITCH_VOICE_TYPING, FLAG_SMALLER_FONT)
             "voice_typing_chooser" -> eventKey(0xE015, Event.SWITCH_VOICE_TYPING_CHOOSER, FLAG_SMALLER_FONT)
             // On-device dictation with an imported voice pack (same microphone glyph).

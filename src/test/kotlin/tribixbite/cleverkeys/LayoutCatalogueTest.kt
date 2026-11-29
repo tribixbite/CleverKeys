@@ -203,8 +203,11 @@ class LayoutCatalogueTest {
         assertThat(subSymbols(keys.getValue("q"))).containsEntry("sw", "`")
         assertThat(subSymbols(keys.getValue("p"))).containsEntry("se", "|")
         assertThat(subSymbols(keys.getValue("shift"))).containsAtLeastEntriesIn(
-            mapOf("nw" to "home", "ne" to "end", "se" to "loc tab", "sw" to "loc capslock")
+            mapOf("nw" to "home", "ne" to "end", "se" to "loc tab")
         )
+        // 2026-11-29 (maintainer): Caps Lock moved from `sw` (`loc capslock`) to Shift's North edge,
+        // shown by default ([ModifierLockSubkeyLayoutTest]).
+        assertThat(subSymbols(keys.getValue("shift"))).containsEntry("n", "capslock")
     }
 
     @Test
