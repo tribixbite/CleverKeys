@@ -866,9 +866,24 @@ class SuggestionHandler(
             stemUnmerged = stemUnmerged,
             resumed = resumed,
             capitalizeI = ::capitalizeIWord,
+            isKnownContraction = ::isTypedKnownContraction,
             isNonProse = isNonProse,
             autoCorrect = { w -> memoizedAutoCorrect(predictor, w) },
         )
+    }
+
+    /**
+     * [word] is a contraction or elision of an active language typed in full, apostrophe and all
+     * (`don't`, `c'est`, `qu'il`, `l'acqua`, `geht's`; the typographic `’` read as `'`): a word, not
+     * a typo, whichever of the user's languages it belongs to (r37, Note10+ en+fr). Every
+     * dictionary stores these apostrophe-free, and with English active `cest` and `jai` are English
+     * list entries, so the autocorrect sweep committed `cest`; French as the primary only survived
+     * through its alias re-route. The typing mappings hold all three sources (primary, secondary,
+     * English base), the same set the swipe commit's "known contraction" skip reads.
+     */
+    private fun isTypedKnownContraction(word: String): Boolean {
+        val normalized = word.replace('’', '\'')
+        return '\'' in normalized && contractionManager.isKnownContraction(normalized)
     }
 
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
@@ -4871,7 +4886,9 @@ class SuggestionHandler(
                                 // keeps learned selection history (which can also admit a
                                 // word) out of this decision in an incognito field (M5).
                                 (wordPredictor?.isInDictionary(w, fieldAllowsPersonalizedLearning) ?: true) ||
-                                    (dictionaryManager?.isUserWord(w) ?: false)
+                                    (dictionaryManager?.isUserWord(w) ?: false) ||
+                                    // `c'est`, `don't`: a word of an active language (r37).
+                                    isTypedKnownContraction(w)
                             },
                             isDisabledWord = { w -> wordPredictor?.isWordDisabled(w) ?: false }
                         )
@@ -5292,6 +5309,14 @@ class SuggestionHandler(
                     if (contractionWords.any { it == surface }) return
                     contractionWords.add(surface)
                     contractionScores.add(score)
+                }
+
+                // A contraction / elision typed in full (`c'est`) is itself the word: listed first,
+                // where space commits it, as its apostrophe-free key would show it with that
+                // language as the only one (r37: with English active `cest` is an English word, so
+                // the bar showed `cest` and an add chip for `c'est`).
+                if (isTypedKnownContraction(partial)) {
+                    injectContraction(capitalizeIWord(partial), prediction.scores.firstOrNull()?.plus(1000) ?: 10000)
                 }
 
                 // Check if the exact partial is a non-paired contraction key (e.g., dont → don't)

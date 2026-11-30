@@ -592,3 +592,30 @@ isotonic fit moved `we'd` behind `wed` (8 red display tests). A swipe replay sco
 and cannot see the display layer: run `CtcContractionDisplayTest` and `PairingBaseFrequenciesTest` too.
 Name a new asset `contraction_*`: `generateBinaryDictionaries` turns every other dictionaries/*.json
 into a stray `.bin`.
+
+## A contraction typed in full, apostrophe and all (2026-11-30, r37)
+
+Typing `c'est`, `j'ai`, `qu'il`, `l'acqua`, `geht's`, `don't` letter by letter (the apostrophe
+key included) is a word of the user's language, not a typo. Three tap-path decisions read it, and
+all three now ask `SuggestionHandler.isTypedKnownContraction` (`ContractionManager.isKnownContraction`
+over the TYPING mappings, which hold primary + secondary + English base; `’` read as `'`):
+
+| Decision | Where | Rule |
+|---|---|---|
+| space commit (and the bar highlight, the same call) | `SpaceCommitResolver.resolve(isKnownContraction = …)` | kept, never handed to `WordPredictor.autoCorrect`; the I-words still get their capital first |
+| bar | `updatePredictionsForCurrentWord` injection block | the typed form is listed first, so the highlight is on it and no `exact_add` chip appears |
+| add-to-dictionary prompt after the space | `shouldOfferAddToDictionary(isKnownWord = …)` | known, no prompt |
+
+Why it broke (Note10+ en + fr secondary): `WordPredictor.autoCorrect` checks the typed word against
+the dictionaries, which store the elision apostrophe-free, so `c'est` went to the sweep, whose best
+candidate was the English list entry `cest` (the en list holds `cest`, `jai`; collisions_fr.json).
+With French as the PRIMARY the sweep's alias re-route (`finalizeCorrection`: `cest` → `c'est`) hid
+it; the secondary has no alias map (its keys only, `addSecondaryContractionKey`). The French primary
+still offered "Add c'est to dictionary?" after the space (`isInDictionary("c'est")` is false for
+every language), as did en + it for `l'acqua`. The swipe/selection commit path has skipped
+autocorrect for a known contraction since v1.1.87 (`KNOWN CONTRACTION` in `onSuggestionSelected`).
+`LearnableWordPolicy` already counted `c'est` through its key, so the word is learned as `c'est`.
+A typed form that is not a shipped contraction (`c'esst`, `d'ont`) gets no protection. Spanish,
+Portuguese and the others ship no contraction file (§7), so nothing changes there. Pinned by
+`TypedContractionKeptTest` (mock, real typing mappings and dictionaries, cursor-sync harness:
+the device re-reads `c'est` as one word after the apostrophe, `synchronizeWithCursor`).

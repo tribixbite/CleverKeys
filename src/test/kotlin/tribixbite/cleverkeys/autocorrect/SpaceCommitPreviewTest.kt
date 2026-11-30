@@ -129,6 +129,7 @@ class SpaceCommitPreviewTest {
         stemUnmerged: Boolean = false,
         nonProse: Boolean = false,
         resumed: Boolean = false,
+        knownContractions: Set<String> = emptySet(),
     ): SpaceCommit = SpaceCommitResolver.resolve(
         typed = typed,
         autocorrectEnabled = config.autocorrect_enabled,
@@ -136,6 +137,7 @@ class SpaceCommitPreviewTest {
         stemUnmerged = stemUnmerged,
         resumed = resumed,
         capitalizeI = ::capitalizeI,
+        isKnownContraction = { it.lowercase() in knownContractions },
         isNonProse = { nonProse },
         autoCorrect = { predictor.autoCorrect(it) },
     )
@@ -331,7 +333,7 @@ class SpaceCommitPreviewTest {
     fun nonProseRead_onlyWhenACorrectionWouldFire() {
         var reads = 0
         fun run(typed: String) = SpaceCommitResolver.resolve(
-            typed, true, false, false, false, ::capitalizeI, { reads++; false }, { predictor.autoCorrect(it) },
+            typed, true, false, false, false, ::capitalizeI, { false }, { reads++; false }, { predictor.autoCorrect(it) },
         )
         run("hello")
         run("beg") // was "hel", a dictionary word until 2026-11-29
@@ -353,6 +355,19 @@ class SpaceCommitPreviewTest {
         assertEquals(listOf("I", "in", "is"), plan.words)
         assertEquals(listOf(1, 3, 2), plan.scores)
         assertEquals(0, plan.highlightIndex)
+    }
+
+    /**
+     * r37: a contraction / elision of an active language typed in full is kept, never handed to
+     * the sweep (en+fr `c'est` became the English entry `cest`); the I-words keep their capital.
+     */
+    @Test
+    fun aKnownContractionTypedInFull_isKept() {
+        val known = setOf("c'est", "don't", "i'm")
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "c'est"), resolve("c'est", knownContractions = known))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "C'est"), resolve("C'est", knownContractions = known))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.CAPITALIZE_I, "I'm"), resolve("i'm", knownContractions = known))
+        assertEquals("a typo is still corrected", "the", resolve("teh", knownContractions = known).commit)
     }
 
     @Test
