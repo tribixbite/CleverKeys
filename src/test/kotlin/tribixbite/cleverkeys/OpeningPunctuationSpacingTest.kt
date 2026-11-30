@@ -268,4 +268,35 @@ class OpeningPunctuationSpacingTest {
         assertWithMessage("the same position again is a move (the transit is owed once)")
             .that(tracker.lastSpaceWasAutoInserted).isFalse()
     }
+
+    /**
+     * r35 finding 4 (Pixel/Saga, release dda17669d): `zorpf ` → autocorrected → Backspace undo →
+     * `zorpf ` → `.` gave `zorpf .`. Smart punctuation swallows only the AUTOMATIC space (stamped by
+     * a suggestion or swipe commit; SmartAutoSpace.isSwallowEligible): a space the user typed stays.
+     * The space after a typed word is the user's even when autocorrect rewrote the word in front of
+     * it (it replaces "word + space" with "correction + space" and marks nothing automatic), so the
+     * undo gives exactly what typing `zorpf`, space, `.` gives without any correction: `zorpf .`.
+     * Consistent, kept as it is; this pins all three.
+     */
+    @Test
+    fun aFullStopAfterAnAutocorrectUndoKeepsTheSpaceAsTypingWithoutACorrectionDoes() {
+        text.setLength(0)
+        type("zorpf .")
+        assertText("zorpf .", "the control: the space the user typed is not swallowed")
+
+        text.setLength(0)
+        text.append("world ")  // autocorrect's rewrite of `zorpf ` (the user's space, nothing stamped)
+        type(".")
+        assertText("world .", "after the kept correction the space is still the user's")
+
+        text.setLength(0)
+        text.append("world ")
+        cfg.backspace_undo_autocorrect = true
+        every { recv.getLastAutocorrectOriginalWord() } returns "zorpf"
+        every { recv.getLastAutoInsertedWord() } returns "world"
+        handler.key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY, false)
+        assertText("zorpf ", "the #110 undo restores the typed word and its space")
+        type(".")
+        assertText("zorpf .", "the same as typing it without a correction")
+    }
 }
