@@ -323,6 +323,9 @@ class KeyboardReceiverPaneHostTest {
         verify(exactly = 1) {
             ic.commitText("https://media.giphy.com/media/CdMYfhPEanE9CkV6Ys/giphy.gif", 1)
         }
+        // D4 (2026-11-29): a GIF written to the editor ends a dismissable bar prompt, through the
+        // receiver's non-text entry (SuggestionHandler.handleNonTextInput → dismissBarPrompt).
+        verify(exactly = 1) { keyboard2.handleNonTextInput() }
     }
 
     @Test

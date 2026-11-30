@@ -91,6 +91,8 @@ class KeyEventHandler(
      * [keyUp] event. */
     override fun key_down(key: KeyValue?, isSwipe: Boolean) {
         if (key == null) return
+        // D4: the space-bar slider moves the caret on key down, before any key up.
+        if (key.getKind() == KeyValue.Kind.Slider) learningHooks?.dismissBarPrompt()
 
         // Stop auto capitalisation when pressing some keys
         when (key.getKind()) {
@@ -118,6 +120,11 @@ class KeyEventHandler(
 
         val oldMods = this.mods
         updateMetaState(mods)
+
+        // D4: any key that types, deletes, moves the caret, edits or submits ends a dismissable bar
+        // prompt before it acts. Modifiers, compose and layout/pane events (Kind.Event other than
+        // the IME action) change no text, so they leave it.
+        if (endsBarPrompt(key)) learningHooks?.dismissBarPrompt()
 
         when (key.getKind()) {
             KeyValue.Kind.Char -> sendText(key.getChar().toString(), isKeyRepeat)
@@ -227,6 +234,15 @@ class KeyEventHandler(
         updateMetaState(oldMods)
     }
 
+    /** Whether releasing [key] ends a dismissable bar prompt (see [key_up]). */
+    private fun endsBarPrompt(key: KeyValue): Boolean = when (key.getKind()) {
+        KeyValue.Kind.Modifier, KeyValue.Kind.Compose_pending -> false
+        KeyValue.Kind.Event -> key.getEvent() == KeyValue.Event.ACTION
+        KeyValue.Kind.Char, KeyValue.Kind.String, KeyValue.Kind.Keyevent, KeyValue.Kind.Editing,
+        KeyValue.Kind.Slider, KeyValue.Kind.Macro, KeyValue.Kind.Template, KeyValue.Kind.Timestamp -> true
+        else -> false
+    }
+
     override fun mods_changed(mods: Pointers.Modifiers) {
         updateMetaState(mods)
     }
@@ -235,6 +251,7 @@ class KeyEventHandler(
     override fun showClipboardMessage(message: String): Boolean = recv.showClipboardBarMessage(message)
 
     override fun paste_from_clipboard_pane(content: String) {
+        learningHooks?.dismissBarPrompt()
         // Exit clipboard search mode before pasting to target field
         // Otherwise send_text routes to search box instead of target
         if (recv.isClipboardSearchMode()) {
@@ -256,6 +273,7 @@ class KeyEventHandler(
         mediaPath: String,
         isPrivate: Boolean,
     ): Boolean {
+        learningHooks?.dismissBarPrompt()
         if (recv.isClipboardSearchMode()) {
             recv.exitClipboardSearchMode()
         }
@@ -1878,6 +1896,12 @@ class KeyEventHandler(
          * proven deleted; an app clearing its field never calls this).
          */
         fun onImeDeletion() {}
+        /**
+         * The keyboard is about to write to or move in the editor (a key, a paste from the
+         * clipboard pane, a media commit): a dismissable bar prompt ("Add “x” to dictionary?",
+         * "Prefer “x” when swiping?") ends (maintainer decision D4, 2026-11-29). True when one did.
+         */
+        fun dismissBarPrompt(): Boolean = false
         /** Enter or the IME action is about to be sent; [ic] still ends with the typed word. */
         fun onEditorWordBoundary(ic: InputConnection?)
 

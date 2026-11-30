@@ -485,6 +485,11 @@ editor that used to be listed here already ship in 2.0.)
 - No "Add … to dictionary?" prompt, "+word" chip or offer after an autocorrect undo in web
   address and e-mail address fields (a browser's address bar): what is typed there is an address,
   not a word.
+- The "Add … to dictionary?" and "Prefer … when swiping?" prompts leave the bar at the next thing
+  you do in the field: typing a letter, space or punctuation, Backspace, deleting a word, moving the
+  cursor or selecting, pasting (also with the app's own Paste), Enter or Send, an emoji or GIF, a
+  swipe, switching fields or hiding the keyboard. Only tapping the prompt acts on it. In Chrome's
+  address bar the prompt stayed after the text was deleted.
 - Phone-number fields use the same compact grid as the 123+ layout.
 - Shift's North subkey is Caps Lock and Ctrl's is Ctrl lock; 123+ moved to Ctrl's South-East.
 - Words typed in remote-desktop fields (such as RustDesk) and terminals are no longer learned:

@@ -132,6 +132,51 @@ class KeyEventHandlerLearningHooksTest {
     private fun release(name: String) =
         handler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY, false)
 
+    // ================================================================ D4
+
+    /**
+     * D4 (maintainer, 2026-11-29): every key that types, deletes, moves the caret, edits or
+     * submits ends a dismissable bar prompt BEFORE it acts, and so do pastes and media commits
+     * from the clipboard pane. The connection is null so no android.view.KeyEvent is built.
+     */
+    @Test
+    fun everyWritingOrMovingKeyDismissesTheBarPromptFirst() {
+        every { recv.getCurrentInputConnection() } returns null
+        val keys = listOf(
+            KeyValue.makeStringKey("a"), KeyValue.makeStringKey("\uD83D\uDE00"), KeyValue.makeStringKey(" "),
+            KeyValue.makeStringKey(","), KeyValue.getKeyByName("backspace"), KeyValue.getKeyByName("enter"),
+            KeyValue.getKeyByName("left"), KeyValue.getKeyByName("action"), KeyValue.getKeyByName("paste"),
+            KeyValue.getKeyByName("delete_last_word"), KeyValue.getKeyByName("cursor_left"),
+        )
+        for (key in keys) {
+            io.mockk.clearMocks(hooks, answers = false)
+            runCatching { handler.key_up(key, Pointers.Modifiers.EMPTY, false) }
+            verify(atLeast = 1) { hooks.dismissBarPrompt() }
+        }
+        io.mockk.clearMocks(hooks, answers = false)
+        handler.key_down(KeyValue.getKeyByName("cursor_left"), false)
+        verify(atLeast = 1) { hooks.dismissBarPrompt() }
+    }
+
+    @Test
+    fun aClipboardPanePasteDismissesTheBarPrompt() {
+        every { recv.getCurrentInputConnection() } returns null
+        handler.paste_from_clipboard_pane("pasted")
+        verify(exactly = 1) { hooks.dismissBarPrompt() }
+        io.mockk.clearMocks(hooks, answers = false)
+        handler.paste_media_from_clipboard_pane("image/png", "media/x.png", isPrivate = false)
+        verify(exactly = 1) { hooks.dismissBarPrompt() }
+    }
+
+    @Test
+    fun modifiersAndLayoutEventsKeepTheBarPrompt() {
+        every { recv.getCurrentInputConnection() } returns null
+        for (name in listOf("shift", "switch_numeric", "switch_emoji", "config")) {
+            runCatching { handler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY, false) }
+        }
+        verify(exactly = 0) { hooks.dismissBarPrompt() }
+    }
+
     // ================================================================ W5
 
     @Test

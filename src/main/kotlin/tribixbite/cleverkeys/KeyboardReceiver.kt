@@ -737,6 +737,12 @@ class KeyboardReceiver(
             "GifPanel",
             "onGifSelected: action=$action media=$hasLocalMedia editorWebp=$editorAcceptsWebp url=${url != null}"
         )
+        // D4 (2026-11-29): a GIF is written to the editor (media or URL text). commitContent may
+        // change no text the selection callback could see, so a dismissable bar prompt
+        // ("Add “x” to dictionary?") is ended here, through the receiver's non-text entry.
+        if (action == GifInsertPolicy.Action.COMMIT_MEDIA || action == GifInsertPolicy.Action.COMMIT_URL_TEXT) {
+            keyboard2.handleNonTextInput()
+        }
         when (action) {
             GifInsertPolicy.Action.COMMIT_MEDIA -> {
                 if (!commitGifMedia(fullFile, gif, ic!!)) {

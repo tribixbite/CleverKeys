@@ -111,6 +111,12 @@ class SuggestionHandler(
         private const val EDITOR_PARK_CONTEXT_CHARS = 96
 
         /**
+         * Characters on each side of the caret a dismissable bar prompt's anchor holds (D4). Wide
+         * enough that a caret placed elsewhere in real text never shows the same surroundings.
+         */
+        private const val PROMPT_ANCHOR_CHARS = 48
+
+        /**
          * Characters read before a word being added to the personal dictionary, beyond the word
          * itself, to find the sentence boundary in front of it ([userWordStorageForm]): room for
          * the separator typed after the word, the previous sentence's end and its spacing.
@@ -621,9 +627,44 @@ class SuggestionHandler(
     private val mlDataCollector = MLDataCollector(context)
 
     // v1.2.6: Flag to prevent async prediction task from overwriting special prompts
-    // (autocorrect undo, add-to-dictionary)
+    // (autocorrect undo, add-to-dictionary). Every path that ends a prompt sets it false, and that
+    // also forgets the dismissable prompt's anchor ([promptAnchor]), so the two never disagree.
     @Volatile
     private var specialPromptActive = false
+        set(value) {
+            field = value
+            if (!value) promptAnchor = null
+        }
+
+    /**
+     * The editor state a DISMISSABLE bar prompt was raised over (maintainer decision D4,
+     * 2026-11-29): "Add “x” to dictionary?" (after a typed word or an autocorrect undo) and
+     * "Prefer “x” when swiping?". Non-null exactly while one of them is on the bar. Any text or
+     * selection event ends it ([dismissBarPrompt]); only a tap on the prompt acts on it. The
+     * autocorrect undo pair (`wrold | world`) is not one of them: Backspace is its own undo key,
+     * and a caret move already ends it ([endPromptForCaretMove]).
+     *
+     * @property ic the connection the prompt was raised in; a read of another one proves nothing
+     * @property before / after up to [PROMPT_ANCHOR_CHARS] characters around the collapsed caret
+     *   right after the write that raised it; null when the editor could not be read (then only
+     *   the keyboard's own events and a non-empty selection end the prompt)
+     * @property staleBefore [before] as an editor still answering from just before that write
+     *   shows it (the typed-word prompt's word without its space): the R-7 race of WP9 step 5,
+     *   a callback answered from that view must not end the prompt the write raised
+     */
+    private class PromptAnchor(
+        val ic: InputConnection?, val before: String?, val after: String?, val staleBefore: String?,
+    ) {
+        /**
+         * Raised by Backspace's own #110 autocorrect undo: KeyEventHandler reports that same key to
+         * [handleBackspace] right after [onAutocorrectUndone], and that report must not end the
+         * offer the key just raised. Consumed by it.
+         */
+        var raisedByThisBackspace = false
+    }
+
+    @Volatile
+    private var promptAnchor: PromptAnchor? = null
 
     // Password mode tracking
     private var isPasswordMode = false
@@ -1328,11 +1369,9 @@ class SuggestionHandler(
                     contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
                 }
 
-                // A new swipe supersedes a swipe-correction offer the bar was showing.
-                if (swipePreferenceOffer != null) {
-                    swipePreferenceOffer = null
-                    specialPromptActive = false
-                }
+                // A new swipe ends a dismissable prompt the bar was showing (D4): a swipe-correction
+                // offer or an add-to-dictionary prompt.
+                dismissBarPrompt()
 
                 // Clear tracking BEFORE the commit so consecutive swipes APPEND (the replace branch
                 // in onSuggestionSelected must not fire on an auto-insert).
@@ -2336,7 +2375,7 @@ class SuggestionHandler(
                     )
                 }
                 (recordSwipeCorrection(correction, editorInfo) ?: takeDeferredSwipeOffer(editorInfo))
-                    ?.let { showSwipePreferenceOffer(it) }
+                    ?.let { showSwipePreferenceOffer(it, inputConnection) }
             }
 
             // Next-word prediction call-site 2 (audit §4.4): after a MANUAL tap
@@ -2517,6 +2556,8 @@ class SuggestionHandler(
      * so Spanish needed five new words to come back).
      */
     fun onInputFieldStarted(info: EditorInfo?, restarting: Boolean, ic: InputConnection? = null) {
+        // D4: another field (or the same one restarted) never keeps the old field's prompt.
+        dismissBarPrompt()
         // TODO(Note10+ r23, kept): a word still being typed when an app moves to another of its
         // fields with an input restart (two textareas on one page) is not learned, so its pair
         // (`word → is`) is lost. A restart has no onFinishInputView, so
@@ -2659,6 +2700,8 @@ class SuggestionHandler(
      * by deleting `got` and typing `git` learned got→git.
      */
     fun onEditorSessionChanged() {
+        // D4: a hidden keyboard, a restarted input or a dictation (voice) write ends the prompt.
+        dismissBarPrompt()
         wordEditSession++; wordEditReceipt = null; suffixOperation = null; lastLearningCommit = null
     }
 
@@ -2801,6 +2844,10 @@ class SuggestionHandler(
      * receives every callback independently of this gate.
      */
     fun onEditorSelectionChanged(start: Int, end: Int, onUnownedSelection: () -> Unit) {
+        // D4: before anything else reads the bar's state — an app-side edit (its own paste, a
+        // cleared field, a caret the user placed) ends the prompt even though the keyboard sent
+        // nothing. Owned callbacks included: the editor then still shows the prompt's own state.
+        promptAnchor?.let { anchor -> if (!editorStillShows(anchor, start, end)) dismissBarPrompt() }
         if (!validateWordReceiptSelection(start, end)) onUnownedSelection()
     }
 
@@ -3002,7 +3049,7 @@ class SuggestionHandler(
         // The bar is idle with nothing at the cursor — the moment for an offer deferred from
         // Enter / a field exit / a settled re-swipe (it replaces the next-word candidates).
         takeDeferredSwipeOffer(editorInfo)?.let {
-            showSwipePreferenceOffer(it)
+            showSwipePreferenceOffer(it, ic)
             return
         }
         maybeShowNextWordPredictions(editorInfo, readEditorParkContext(ic, editorInfo))
@@ -3351,11 +3398,12 @@ class SuggestionHandler(
      * prediction or next-word pass cannot overwrite it. It stays until the user taps it, types, or
      * swipes.
      */
-    private fun showSwipePreferenceOffer(word: String) {
+    private fun showSwipePreferenceOffer(word: String, ic: InputConnection?) {
         predictionTasks.cancelCurrent()
         specialPromptActive = true
         nextWordSuggestionsActive = false
         swipePreferenceOffer = word
+        anchorBarPrompt(ic)
         vlog { "SWIPE CORRECTION: offering to prefer the corrected word" }
         suggestionBar?.setSuggestionsWithScores(
             listOf(Suggestion.PreferSwipeWord(word).wire, Suggestion.DeclineSwipePreference(word).wire),
@@ -3627,7 +3675,7 @@ class SuggestionHandler(
             contextTracker.setLastCommitSource(PredictionSource.CANDIDATE_SELECTION)
 
             // Offer the add instead of making it (G2).
-            offerAddAfterAutocorrectUndo(tappedWord, editorInfo)
+            offerAddAfterAutocorrectUndo(tappedWord, editorInfo, inputConnection)
         }
     }
 
@@ -3646,7 +3694,7 @@ class SuggestionHandler(
      * InputCoordinator's parked-caret sync keeps a bar that has one, and a sync that reads [word]
      * at the caret keeps the prompt ([syncedWordIsThePromptsWord]).
      */
-    private fun offerAddAfterAutocorrectUndo(word: String, editorInfo: EditorInfo?) {
+    private fun offerAddAfterAutocorrectUndo(word: String, editorInfo: EditorInfo?, ic: InputConnection?) {
         // (D3: nor in a URI or e-mail address field, [fieldOffersDictionaryAdds].)
         val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
         if (isTerminalEditor(editorInfo) || passwordField || !fieldOffersDictionaryAdds(editorInfo)) {
@@ -3658,6 +3706,7 @@ class SuggestionHandler(
         specialPromptActive = true
         nextWordSuggestionsActive = false
         contextTracker.setLastAutocorrectOriginalWord(word)
+        anchorBarPrompt(ic)
         suggestionBar?.setSuggestionsWithScores(
             listOf(Suggestion.AddToDictionary(word).wire),
             listOf(0)
@@ -4468,7 +4517,9 @@ class SuggestionHandler(
         }
         // The restored word is the user's typed word again, as the typed-word prompt records it.
         contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
-        offerAddAfterAutocorrectUndo(originalWord, editorInfo)
+        offerAddAfterAutocorrectUndo(originalWord, editorInfo, ic)
+        // The Backspace that undid it reaches handleBackspace next; the offer survives it (D4).
+        promptAnchor?.raisedByThisBackspace = true
     }
 
     /**
@@ -4480,6 +4531,10 @@ class SuggestionHandler(
      * @param editorInfo Editor info for app detection
      */
     fun handleRegularTyping(text: String, ic: InputConnection?, editorInfo: EditorInfo?) {
+        // D4: every typed text ends a dismissable prompt first — a letter, space, punctuation, an
+        // emoji, a pasted or macro string. A space that completes an unknown word raises a new
+        // one further down.
+        dismissBarPrompt()
         wordEditReceipt = null
         imeDeletionPending = false
         // Any typing dismisses an undoable "Added …" confirmation — BEFORE the prediction update
@@ -4796,6 +4851,9 @@ class SuggestionHandler(
                             // Store word for add-to-dictionary handling
                             contextTracker.setLastAutocorrectOriginalWord(completedWord)
                             contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
+                            // D4: the prompt holds while the editor shows `word |`; the space
+                            // it raised on is the write a stale editor may not show yet.
+                            anchorBarPrompt(ic, writtenTail = text)
 
                             // Show "Add to dictionary?" prompt. The wire string is
                             // produced by the shared typed model (single source of
@@ -4847,7 +4905,7 @@ class SuggestionHandler(
                         null
                     }
                 if (offerNow != null) {
-                    showSwipePreferenceOffer(offerNow)
+                    showSwipePreferenceOffer(offerNow, ic)
                 } else if (text == " ") {
                     maybeShowNextWordPredictions(editorInfo)
                 }
@@ -4870,6 +4928,10 @@ class SuggestionHandler(
      * Updates predictions as user deletes characters.
      */
     fun handleBackspace(ic: InputConnection? = null, editorInfo: EditorInfo? = null) {
+        // D4: Backspace (and its repeat) ends a dismissable prompt — except the offer this very
+        // Backspace raised through its #110 autocorrect undo ([onAutocorrectUndone] runs first).
+        val anchor = promptAnchor
+        if (anchor?.raisedByThisBackspace == true) anchor.raisedByThisBackspace = false else dismissBarPrompt()
         wordEditReceipt = null
         // The keyboard's own deletion: its selection update may prove a first word gone (A3).
         imeDeletionPending = true
@@ -4923,6 +4985,9 @@ class SuggestionHandler(
      * callback that follows the key re-syncs the tracker from their real text.
      */
     fun handleNonTextInput(editorInfo: EditorInfo?) {
+        // D4: Enter, the IME action, arrows, the cursor slider, editing commands (paste, cut,
+        // undo, select all, case cycle…) and committed media all end a dismissable prompt.
+        dismissBarPrompt()
         if (!isTerminalEditor(editorInfo)) return
         endTerminalTypedWord()
     }
@@ -4941,6 +5006,66 @@ class SuggestionHandler(
         nextWordSuggestionsActive = false
         specialPromptActive = false
         suggestionBar?.clearSuggestions()
+    }
+
+    /**
+     * THE dismissal of a dismissable bar prompt ([promptAnchor]: "Add “x” to dictionary?",
+     * "Prefer “x” when swiping?"), maintainer decision D4 (2026-11-29: "the add-to-dict prompt
+     * goes away on ANY typing/text event including cursor movement, backspace, paste, newline,
+     * emoji"). Called by every keyboard route that writes or moves ([KeyEventHandler] reports its
+     * keys, pastes and media commits through [KeyEventHandler.LearningHooks.dismissBarPrompt]), by
+     * the typing, Backspace, word-delete, non-text, swipe, field-start and session-end entries here,
+     * and by [onEditorSelectionChanged] when the editor no longer shows the state the prompt was
+     * raised over. Only a tap on the prompt itself acts on it.
+     *
+     * Ends the prompt's state with it: the word recorded for it (as the last autocorrect original,
+     * which InputCoordinator's parked-caret sync would otherwise keep the bar for) and a swipe
+     * offer. The bar is cleared; the event that ended the prompt fills it again. A no-op without a
+     * dismissable prompt, so the autocorrect undo pair and ordinary candidates are untouched.
+     *
+     * @return true when a prompt was dismissed
+     */
+    override fun dismissBarPrompt(): Boolean {
+        if (promptAnchor == null) return false
+        specialPromptActive = false
+        swipePreferenceOffer = null
+        contextTracker.clearAutocorrectTracking()
+        predictionTasks.cancelCurrent()
+        suggestionBar?.clearSuggestions()
+        vlog { "Bar prompt dismissed" }
+        return true
+    }
+
+    /**
+     * Records the editor state the prompt just raised describes ([PromptAnchor]). [writtenTail] is
+     * the text whose write raised it, when the editor might still answer without it.
+     */
+    private fun anchorBarPrompt(ic: InputConnection?, writtenTail: String? = null) {
+        val before = editorTextBeforeCursor(ic, PROMPT_ANCHOR_CHARS)
+        val after = editorTextAfterCursor(ic, PROMPT_ANCHOR_CHARS)
+        val readable = before != null && after != null
+        val stale = if (readable && !writtenTail.isNullOrEmpty() && before!!.endsWith(writtenTail)) {
+            before.dropLast(writtenTail.length)
+        } else {
+            null
+        }
+        promptAnchor = PromptAnchor(ic, before?.takeIf { readable }, after?.takeIf { readable }, stale)
+    }
+
+    /**
+     * Does the editor still show the state [anchor] was raised over, for a selection callback at
+     * ([start], [end])? A selection (non-empty range) never does. An anchor or a read that could
+     * not see the editor cannot prove a change, so it keeps the prompt (the keyboard's own events
+     * still end it). The text around the caret must equal the anchor's, or show the state just
+     * before the prompt's own write with the same text after the caret (a lagging editor).
+     */
+    private fun editorStillShows(anchor: PromptAnchor, start: Int, end: Int): Boolean {
+        if (start != end) return false
+        val anchoredBefore = anchor.before ?: return true
+        val before = editorTextBeforeCursor(anchor.ic, PROMPT_ANCHOR_CHARS) ?: return true
+        val after = editorTextAfterCursor(anchor.ic, PROMPT_ANCHOR_CHARS) ?: return true
+        if (after != anchor.after) return false
+        return before == anchoredBefore || before == anchor.staleBefore
     }
 
     /**
@@ -5306,6 +5431,7 @@ class SuggestionHandler(
      * @param editorInfo Editor info for app detection
      */
     fun handleDeleteLastWord(ic: InputConnection?, editorInfo: EditorInfo?) {
+        dismissBarPrompt()
         suggestionBar?.dismissUndoableMessage()
         if (ic == null) return
 

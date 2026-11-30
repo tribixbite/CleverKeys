@@ -43,6 +43,9 @@ class AddToDictionaryPromptTest {
     private val editor = StringBuilder()
     private var caret = 0
 
+    /** An editor still answering from before the keyboard's last write: (text, caret); null = current. */
+    private var staleView: Pair<String, Int>? = null
+
     /** The caret the editor last reported (onUpdateSelection's old position). */
     private var reportedCaret = 0
     private val pendingTasks = ArrayList<Runnable>()
@@ -115,11 +118,14 @@ class AddToDictionaryPromptTest {
         caret = 0
         reportedCaret = 0
         ic = mockk(relaxed = true)
+        staleView = null
         every { ic.getTextBeforeCursor(any(), any()) } answers {
-            editor.substring(maxOf(0, caret - firstArg<Int>()), caret)
+            val (text, at) = staleView ?: (editor.toString() to caret)
+            text.substring(maxOf(0, at - firstArg<Int>()), at)
         }
         every { ic.getTextAfterCursor(any(), any()) } answers {
-            editor.substring(caret, minOf(editor.length, caret + firstArg<Int>()))
+            val (text, at) = staleView ?: (editor.toString() to caret)
+            text.substring(at, minOf(text.length, at + firstArg<Int>()))
         }
         every { ic.getSelectedText(any()) } returns null
         every { ic.finishComposingText() } returns true
@@ -294,6 +300,223 @@ class AddToDictionaryPromptTest {
         // KeyEventHandler's #110 undo restores the word, then reports it (the real route's callback).
         handler.onAutocorrectUndone("world", "wrold", originalCompleted = true, ic = ic, editorInfo = info)
         assertWithMessage("no add offer after the Backspace undo").that(barWords).doesNotContain(addPrompt("wrold"))
+    }
+
+
+    // ------------------------------------------------------------------ D4: every event dismisses
+
+    /** `hello zorp ` raised "Add “zorp” to dictionary?" in an ordinary field. */
+    private fun raisePrompt(): EditorInfo {
+        val info = start(field())
+        type("hello zorp ", info)
+        assertWithMessage("precondition: the add prompt").that(barWords).containsExactly(addPrompt("zorp"))
+        return info
+    }
+
+    private fun assertDismissed(event: String) {
+        assertWithMessage("$event: the prompt left the bar").that(barWords).doesNotContain(addPrompt("zorp"))
+        assertWithMessage("$event: the prompt state ended").that(handler.getField("specialPromptActive")).isEqualTo(false)
+        assertWithMessage("$event: its word is no longer the bar's").that(tracker.getLastAutocorrectOriginalWord()).isNull()
+    }
+
+    /** A selection the editor reports (start != end), as onUpdateSelection would. */
+    private fun selectionRange(start: Int, end: Int, info: EditorInfo) {
+        reportedCaret = end
+        caret = end
+        handler.onEditorSelectionChanged(start, end) {
+            handler.onUnownedSelectionUpdate(start, end, start, end, ic)
+        }
+        runPredictions()
+    }
+
+    @Test
+    fun theKeyboardsOwnCallbacksKeepThePrompt() {
+        val info = raisePrompt()
+        // The space's own selection callback arrives again (late, coalesced): the editor still shows `zorp |`.
+        selectionUpdate(info)
+        assertWithMessage("own callback").that(barWords).containsExactly(addPrompt("zorp"))
+        // R-7: a callback answered by an editor that does not show the space yet.
+        staleView = "hello zorp" to "hello zorp".length
+        handler.onEditorSelectionChanged(caret, caret) {}
+        staleView = null
+        assertWithMessage("stale callback").that(barWords).containsExactly(addPrompt("zorp"))
+        assertWithMessage("still the prompt's state").that(handler.getField("specialPromptActive")).isEqualTo(true)
+    }
+
+    @Test
+    fun typingALetterDismissesThePrompt() {
+        val info = raisePrompt()
+        type("a", info)
+        assertDismissed("a letter")
+    }
+
+    @Test
+    fun aSpaceOrPunctuationDismissesThePrompt() {
+        var info = raisePrompt()
+        type(" ", info)
+        assertDismissed("a second space")
+        setup(); info = raisePrompt()
+        type(",", info)
+        assertDismissed("a comma")
+    }
+
+    @Test
+    fun anEmojiDismissesThePrompt() {
+        val info = raisePrompt()
+        val emoji = "😀"
+        editor.insert(caret, emoji); caret += emoji.length
+        handler.handleRegularTyping(emoji, ic, info)
+        runPredictions(); selectionUpdate(info)
+        assertDismissed("an emoji")
+    }
+
+    @Test
+    fun backspaceDismissesThePrompt() {
+        val info = raisePrompt()
+        // KeyEventHandler: the key event deletes one character, then handle_backspace.
+        editor.deleteCharAt(caret - 1); caret--
+        handler.handleBackspace(ic, info)
+        assertDismissed("Backspace")
+        selectionUpdate(info)
+        assertWithMessage("Backspace: the caret's word, not the prompt").that(barWords).doesNotContain(addPrompt("zorp"))
+    }
+
+    /** Backspace's #110 autocorrect undo raises the add offer; that same Backspace keeps it, the next ends it. */
+    @Test
+    fun theOfferABackspaceUndoRaisedSurvivesThatBackspaceOnly() {
+        val info = start(field())
+        type("hello wrold ", info)
+        // KeyEventHandler.handleBackspaceUndoAutocorrect: restore, report, then handle_backspace.
+        editor.setLength(0); editor.append("hello wrold "); caret = editor.length
+        handler.onAutocorrectUndone("world", "wrold", originalCompleted = true, ic = ic, editorInfo = info)
+        handler.handleBackspace(ic, info)
+        assertWithMessage("the undo's own Backspace keeps its offer").that(barWords).containsExactly(addPrompt("wrold"))
+        editor.deleteCharAt(caret - 1); caret--
+        handler.handleBackspace(ic, info)
+        assertWithMessage("the next Backspace ends it").that(barWords).doesNotContain(addPrompt("wrold"))
+    }
+
+    @Test
+    fun wordDeleteDismissesThePrompt() {
+        val info = raisePrompt()
+        handler.handleDeleteLastWord(ic, info)
+        assertDismissed("delete word")
+    }
+
+    @Test
+    fun enterArrowsTheActionAndEditingCommandsDismissThePrompt() {
+        // KeyEventHandler reports each of them through handle_non_text_input.
+        val info = raisePrompt()
+        handler.handleNonTextInput(info)
+        assertDismissed("a non-text key")
+    }
+
+    @Test
+    fun aCaretMoveDismissesThePromptEvenOntoItsOwnWord() {
+        var info = raisePrompt()
+        moveCaretTo("hel".length, info)
+        assertDismissed("a caret moved into another word")
+        assertWithMessage("the bar follows the caret").that(barWords).containsAtLeast("help", "hello", "held")
+
+        setup(); info = raisePrompt()
+        moveCaretTo("hello zorp".length, info)
+        assertDismissed("a caret moved to the end of the prompt's word")
+    }
+
+    @Test
+    fun aSelectionDismissesThePrompt() {
+        val info = raisePrompt()
+        selectionRange(0, "hello".length, info)
+        assertDismissed("a selection made in the app")
+    }
+
+    @Test
+    fun anAppSidePasteDismissesThePrompt() {
+        // The app's own Paste (toolbar, long press): only its selection update reaches the keyboard.
+        val info = raisePrompt()
+        val pasted = "and more "
+        editor.insert(caret, pasted); caret += pasted.length
+        selectionUpdate(info)
+        assertDismissed("an app-side paste")
+    }
+
+    @Test
+    fun anAppClearingTheFieldDismissesThePrompt() {
+        // Chrome's address bar: the text was deleted and the prompt stayed (maintainer report).
+        val info = raisePrompt()
+        editor.setLength(0); caret = 0
+        selectionUpdate(info)
+        assertDismissed("the field cleared by the app")
+    }
+
+    @Test
+    fun aSwipeDismissesThePrompt() {
+        val info = raisePrompt()
+        tracker.setWasLastInputSwipe(true)
+        val coordinator = mockk<InputCoordinator>(relaxed = true).also { every { it.getCurrentSwipeData() } returns null }
+        handler.handleSwipePredictionResults(
+            listOf("world", "would"), listOf(100, 99), ic, info, mockk<Resources>(relaxed = true), false, false, coordinator
+        )
+        runPredictions()
+        assertDismissed("a swipe")
+    }
+
+    @Test
+    fun aFieldSwitchOrHidingTheKeyboardDismissesThePrompt() {
+        var info = raisePrompt()
+        handler.onInputFieldStarted(field(), restarting = false, ic = ic)
+        assertDismissed("another field")
+        setup(); info = raisePrompt()
+        // onFinishInputView, an input restart and a dictation write end the editor session.
+        handler.onEditorSessionChanged()
+        assertDismissed("keyboard hidden / voice write")
+    }
+
+    @Test
+    fun theOfferAfterAnAutocorrectUndoIsDismissedToo() {
+        val info = start(field())
+        type("hello wrold ", info)
+        tap("wrold", info)
+        assertWithMessage("precondition: the offer").that(barWords).containsExactly(addPrompt("wrold"))
+        editor.deleteCharAt(caret - 1); caret--
+        handler.handleBackspace(ic, info)
+        assertWithMessage("Backspace ended the offer").that(barWords).doesNotContain(addPrompt("wrold"))
+        assertWithMessage("its state too").that(handler.getField("specialPromptActive")).isEqualTo(false)
+    }
+
+    @Test
+    fun thePreferWhenSwipingOfferIsDismissedByBackspaceAndACaretMove() {
+        val info = start(field())
+        type("hello ", info)
+        val show = SuggestionHandler::class.java.getDeclaredMethod(
+            "showSwipePreferenceOffer", String::class.java, InputConnection::class.java
+        ).apply { isAccessible = true }
+        show.invoke(handler, "git", ic)
+        val offer = Suggestion.PreferSwipeWord("git").wire
+        assertWithMessage("precondition: the offer").that(barWords).contains(offer)
+        editor.deleteCharAt(caret - 1); caret--
+        handler.handleBackspace(ic, info)
+        assertWithMessage("Backspace ended the offer").that(barWords).doesNotContain(offer)
+        assertWithMessage("no offer kept").that(handler.getField("swipePreferenceOffer")).isNull()
+
+        show.invoke(handler, "git", ic)
+        moveCaretTo(0, info)
+        assertWithMessage("a caret move ended the offer").that(barWords).doesNotContain(offer)
+    }
+
+    /** The user taps into the text: only the editor knows; it reports the new caret. */
+    private fun moveCaretTo(position: Int, info: EditorInfo) {
+        caret = position
+        selectionUpdate(info)
+    }
+
+    private fun Any.getField(name: String): Any? {
+        var cls: Class<*>? = javaClass
+        while (cls != null) {
+            cls.declaredFields.firstOrNull { it.name == name }?.let { it.isAccessible = true; return it.get(this) }
+            cls = cls.superclass
+        }
+        error("no field $name on ${javaClass.name}")
     }
 
     private fun Any.setField(name: String, value: Any?) {

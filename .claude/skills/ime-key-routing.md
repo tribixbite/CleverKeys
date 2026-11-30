@@ -51,6 +51,26 @@ the bar. Before, Backspace restored the word and left the bar on the autocorrect
 undo and offers nothing. Tests: `LearningFunnelBookkeepingTest`
 `backspaceUndoOfAnAutocorrectOffersToAddTheRestoredWord` / `…OffersNothingInAPasswordField`.
 
+**Bar prompts end at ANY text or selection event (D4, maintainer 2026-11-29):** "Add “x” to
+dictionary?" (typed word, after an autocorrect undo) and "Prefer “x” when swiping?" carry a
+`SuggestionHandler.PromptAnchor` (text around the caret right after the write that raised them);
+`dismissBarPrompt()` is THE end of them (clears `specialPromptActive`, the word recorded as last
+autocorrect original, the swipe offer, the bar). Called by: `KeyEventHandler.key_up` for every
+Char/String/Keyevent/Editing/Slider/Macro/Template/Timestamp key and the IME action, `key_down` of a
+slider, clipboard-pane text and media pastes (`LearningHooks.dismissBarPrompt`); SuggestionHandler's
+`handleRegularTyping`, `handleBackspace`, `handleDeleteLastWord`, `handleNonTextInput` (Enter,
+arrows, editing commands, a GIF via `KeyboardReceiver.insertGif`), swipe results,
+`onInputFieldStarted`, `onEditorSessionChanged` (hide, restart, dictation write); and
+`onEditorSelectionChanged` when the editor no longer shows the anchor (an app-side paste, a field
+the app cleared, a caret the user placed, any non-empty selection). The R-7 race stays fixed by the
+anchor itself: the prompt's own callbacks read the anchor's text, and a lagging editor that does
+not show the raising space yet (`staleBefore`) keeps it too. An unreadable editor keeps the prompt
+until one of the keyboard's own events. The autocorrect undo pair (`wrold | world`) is NOT anchored
+(Backspace is its undo key). Tests: `AddToDictionaryPromptTest` (one per event class, real handler
+routes), `KeyEventHandlerLearningHooksTest.everyWritingOrMovingKeyDismissesTheBarPromptFirst`,
+`KeyboardReceiverPaneHostTest.gifTapWithMarkedIdCommitsTheCasePreservedUrl`. No prompt, chip or
+undo offer in URI / e-mail fields at all (D3, `fieldOffersDictionaryAdds`).
+
 **Auto-capitalisation's Shift and shortcuts (2026-11-29):** auto-capitalisation's Shift (a FAKE,
 unlocked Shift pointer) never latches while Ctrl, Alt, Meta or Fn is latched or locked
 (`Pointers.set_fake_pointer_state`, `holdsChordModifier`), is removed when the user latches or locks
