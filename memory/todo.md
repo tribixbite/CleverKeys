@@ -903,6 +903,19 @@ on a device. Suites at the final HEAD: pure 4,378 (1 failure: a blank line at th
   pasted word until the user types, none for a piece of a token with digits or `./:@#?&=%~\`.
   Device: paste `r35pastetext` and `hello zorpf` (paste key, pane, Ctrl+V); type `x` after
   the second: the `+zorpfx` chip appears; type `r35zorp` by hand: no `+zorp`.
+- **Pasted word autocorrected at the space** (Pixel r36, `build/nov30-r36-pixel/logcat-R3-zorpf-repro.txt`:
+  paste `hello zorpf` + space → `hello corps `, `hello teh` → `hello the `): a resumed word (pasted, or
+  picked up at the caret after a move / tap / input restart) is never replaced by autocorrect or
+  I-casing; a typed or deleted letter makes it the user's (maintainer rule; LatinIME `isResumed`).
+  One signal, `pendingTypedWord == null`; Backspace now adopts the word, so learning agrees (a pasted
+  word completed by space is not learned; one edited with Backspace is, like one typed onto).
+  Device: Chrome textarea, paste `hello zorpf` / `hello teh` / `so i` by the paste key, the pane and
+  Ctrl+V, then space, `.`, `,`: all kept; paste `hello wrol` + `d ` → `hello world `; paste
+  `hello wroldx` + Backspace + space → `hello world `; with `wrold here` already in the field (pasted),
+  tap right after `wrold`, space → kept; tap after `wrol` of a pasted `wrol here`, type `d ` →
+  corrected; typed `teh ` → `the ` and both undos (Backspace, bar tap) with their add prompt as
+  before; swipe and `dont`/`kids'` as before. Ctrl+V from the keyboard now reports the paste too.
+  Suites with the change: pure 4,378 / mock 3,009 OK, `compileDebugAndroidTestKotlin` OK.
 - **`zorpf .` after an autocorrect undo**: consistent with typing without a correction (a space
   the user typed is never swallowed; only the suggestion/swipe auto-space is), kept; pinned
   (`1dd111a0a`). Maintainer: say if a typed space before `.` should be swallowed too.

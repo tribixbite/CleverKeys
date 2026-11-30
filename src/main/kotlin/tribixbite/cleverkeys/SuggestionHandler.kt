@@ -741,6 +741,13 @@ class SuggestionHandler(
     // [flushPendingTypedWord]. Non-null only while the tracker's current word is the word the
     // user is typing right now — any commit/selection/cursor move elsewhere clears it, which is
     // what makes a flush unable to double-learn or learn a word the cursor merely parked in.
+    // It is also THE "typed in this word" signal for autocorrect (r36, 2026-11-30): a word at
+    // the caret with no pending typed word is RESUMED — pasted ([onTextPasted]) or read from the
+    // editor by cursor sync after a caret move, a tap or an input restart — and space or a mark
+    // after it never replaces it ([resolveSpaceCommit]); a letter typed or deleted in it makes it
+    // the user's again (the letter branch of [handleRegularTyping], [handleBackspace]). AOSP
+    // LatinIME's `WordComposer.isResumed()` / `Suggest` "never auto-correct when suggestions are
+    // resumed" is the same rule.
     // Nullable (not a default-initialized collection) so an Objenesis-built test instance is
     // in its correct empty state.
     private var pendingTypedWord: String? = null
@@ -848,6 +855,7 @@ class SuggestionHandler(
         word: String,
         inTerminal: Boolean,
         stemUnmerged: Boolean,
+        resumed: Boolean,
         isNonProse: () -> Boolean,
     ): SpaceCommit {
         val predictor = predictionCoordinator.getWordPredictor()
@@ -856,6 +864,7 @@ class SuggestionHandler(
             autocorrectEnabled = config.autocorrect_enabled && predictor != null,
             inTerminal = inTerminal,
             stemUnmerged = stemUnmerged,
+            resumed = resumed,
             capitalizeI = ::capitalizeIWord,
             isNonProse = isNonProse,
             autoCorrect = { w -> memoizedAutoCorrect(predictor, w) },
@@ -4717,7 +4726,11 @@ class SuggestionHandler(
                     // off); autocorrect is skipped in terminals, non-prose tokens and joiner
                     // fragments. Only a space triggers either.
                     val spaceCommit = if (text == " ") {
-                        resolveSpaceCommit(completedWord, inTermuxApp, stemUnmerged) { inNonProseToken }
+                        // r36: a resumed word (pasted, or picked up at the caret) is the user's
+                        // only once they typed or deleted a letter in it; until then it stays.
+                        resolveSpaceCommit(completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession) {
+                            inNonProseToken
+                        }
                     } else {
                         SpaceCommit(SpaceCommit.Kind.KEEP, completedWord)
                     }
@@ -4974,10 +4987,11 @@ class SuggestionHandler(
 
         if (contextTracker.getCurrentWordLength() > 0) {
             contextTracker.deleteLastChar()
-            // W5: the pending typed word shrinks with the tracker (and is gone once empty).
-            if (pendingTypedWord != null) {
-                pendingTypedWord = contextTracker.getCurrentWord().ifEmpty { null }
-            }
+            // W5: the pending typed word shrinks with the tracker (and is gone once empty). A
+            // resumed word (pasted, or read at the caret) the user deletes a letter of becomes
+            // theirs, as typing a letter onto it does: autocorrect and learning treat it as typed
+            // from here (r36, 2026-11-30).
+            pendingTypedWord = contextTracker.getCurrentWord().ifEmpty { null }
             if (contextTracker.getCurrentWordLength() > 0) {
                 updatePredictionsForCurrentWord(ic, editorInfo)
             } else {
@@ -5055,6 +5069,14 @@ class SuggestionHandler(
      */
     override fun onTextPasted() {
         pastedTextAtCaret = true
+        // The word the paste leaves at the caret was not typed: it is RESUMED (see
+        // [pendingTypedWord]) — never autocorrected at the next space or mark, nor learned as typed
+        // usage, until the user types or deletes a letter in it (Pixel r36: a pasted `zorpf` + space
+        // became `corps`). Cursor sync usually drops the old typed word at the paste's selection
+        // update already; this holds also when no sync follows (and when the paste happens to end
+        // with the typed word, which the sync would keep).
+        pendingTypedWord = null
+        pendingJoinerStem = null
     }
 
     override fun dismissBarPrompt(): Boolean {
@@ -5434,7 +5456,11 @@ class SuggestionHandler(
                         // The highlighted entry is exactly what space would commit now: same
                         // resolver, same guards, memo already warm. The non-prose read happens
                         // only when a correction would fire.
-                        val spaceCommit = resolveSpaceCommit(partial, inTerminal, isStemUnmerged(partial)) {
+                        // A resumed word (no pending typed word) keeps its spelling at the space,
+                        // so nothing is highlighted as its replacement either (r36).
+                        val spaceCommit = resolveSpaceCommit(
+                            partial, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
+                        ) {
                             AutocorrectContextGuard.isNonProseContext(editorTextBeforeCursor(ic, 72))
                         }
                         val plan = BarHighlightPlanner.plan(barRows.words, barRows.scores, barRows.metas, partial, spaceCommit)

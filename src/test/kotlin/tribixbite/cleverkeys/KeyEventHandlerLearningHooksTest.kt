@@ -168,6 +168,36 @@ class KeyEventHandlerLearningHooksTest {
         verify(exactly = 1) { hooks.dismissBarPrompt() }
     }
 
+    /**
+     * Every keyboard paste reports itself before the text lands (r35 chip, r36 autocorrect): the
+     * paste key, a clipboard-pane entry, and Ctrl+V / Ctrl+Shift+V sent to the app as a key event.
+     * Ctrl+C and a plain `v` do not.
+     */
+    @Test
+    fun everyKeyboardPasteReportsItself() {
+        val ctrl = Pointers.Modifiers.ofArray(arrayOf<KeyValue?>(KeyValue.getKeyByName("ctrl")), 1)
+        val ctrlV = KeyValue.keyeventKey("v", android.view.KeyEvent.KEYCODE_V, 0)
+        val ctrlC = KeyValue.keyeventKey("c", android.view.KeyEvent.KEYCODE_C, 0)
+
+        release("paste")
+        verify(exactly = 1) { hooks.onTextPasted() }
+        verify(exactly = 1) { conn.performContextMenuAction(android.R.id.paste) }
+        io.mockk.clearMocks(hooks, answers = false)
+        handler.paste_from_clipboard_pane("pasted")
+        verify(exactly = 1) { hooks.onTextPasted() }
+
+        // The chords go out as key events; with no connection no android.view.KeyEvent is built.
+        every { recv.getCurrentInputConnection() } returns null
+        io.mockk.clearMocks(hooks, answers = false)
+        runCatching { handler.key_up(ctrlV, ctrl, false) }
+        verify(exactly = 1) { hooks.onTextPasted() }
+
+        io.mockk.clearMocks(hooks, answers = false)
+        runCatching { handler.key_up(ctrlC, ctrl, false) }
+        runCatching { handler.key_up(ctrlV, Pointers.Modifiers.EMPTY, false) }
+        verify(exactly = 0) { hooks.onTextPasted() }
+    }
+
     @Test
     fun modifiersAndLayoutEventsKeepTheBarPrompt() {
         every { recv.getCurrentInputConnection() } returns null

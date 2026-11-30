@@ -84,6 +84,26 @@ space after a typed word is the user's even when autocorrect rewrote the word be
 `KeyboardReceiverPaneHostTest.gifTapWithMarkedIdCommitsTheCasePreservedUrl`. No prompt, chip or
 undo offer in URI / e-mail fields at all (D3, `fieldOffersDictionaryAdds`).
 
+**Resumed words are never autocorrected (r36, 2026-11-30, maintainer rule).** Pixel r36: paste
+`hello zorpf` + space gave `hello corps `, `hello teh` + space `hello the ` (AnySoftKeyboard and
+LatinIME leave pasted text alone). A word CleverKeys did not see the user type in this word is
+RESUMED, and space (or a mark: only space ever corrected) commits it as it stands, I-casing included;
+bar suggestions still show and a tapped one still replaces it. ONE signal for paste and caret:
+`SuggestionHandler.pendingTypedWord == null` (the W5 learn-funnel field: set by the letter / ZWNJ /
+ZWJ / spelling-mark branches of `handleRegularTyping`, dropped by cursor sync onto any other word,
+by `onTextPasted` (paste key, pane, terminal, and since r36 the app-editor Ctrl+V / Ctrl+Shift+V
+key event in `KeyEventHandler.key_up`, before the send), field start, commits). `handleBackspace` now
+ADOPTS the word at the caret (a deleted letter makes a resumed word the user's, as a typed letter
+already did), so autocorrect and learning agree: a resumed word is neither replaced nor learned as
+typed until the user edits it. The space path and the bar highlight both pass it to
+`SpaceCommitResolver.resolve(resumed = …)`, so nothing is highlighted as a replacement either.
+`pastedTextAtCaret` stays separate: it only hides the `+word` chip / add prompt for a pasted
+word (a caret-resumed unknown word still offers them). Mirrors AOSP LatinIME `Suggest`
+(`|| wordComposer.isResumed()`). Tests: `AddToDictionaryPromptTest` "r36: resumed words…" (paste +
+space / punctuation / `i`, paste + letter, paste + Backspace, caret after a word, typed-left-and-back,
+caret + letter, typed control), `SpaceCommitPreviewTest.resumedWord_isNeverReplaced`,
+`KeyEventHandlerLearningHooksTest.everyKeyboardPasteReportsItself`.
+
 **Auto-capitalisation's Shift and shortcuts (2026-11-29):** auto-capitalisation's Shift (a FAKE,
 unlocked Shift pointer) never latches while Ctrl, Alt, Meta or Fn is latched or locked
 (`Pointers.set_fake_pointer_state`, `holdsChordModifier`), is removed when the user latches or locks

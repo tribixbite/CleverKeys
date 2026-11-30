@@ -218,6 +218,12 @@ so the unoffered `complete` eval seam can be reached neither from a backup nor a
 (round 7, eval doc §19.5). Default ranking is `channel` (edit cost + λ·rank); weights and
 evidence: `docs/wiki/specs/typing/autocorrect-spec.md` "Channel Ranking".
 
+Not a knob, a rule (r36, 2026-11-30): autocorrect (and I-casing) only replaces a word the user
+TYPED in this word. A resumed word (pasted, or read at the caret after a move / tap / input
+restart) is kept at the space; a typed or deleted letter makes it the user's. The gate is
+`SpaceCommitResolver.resolve(resumed = …)` fed by `SuggestionHandler.pendingTypedWord == null`
+(details: `ime-key-routing.md` "Resumed words").
+
 ## Backup/Restore + Spec Site Integration
 
 For settings that need backup/restore + a live-site spec page, BOTH

@@ -206,6 +206,12 @@ class KeyEventHandler(
                         // rotation show guard stays armed (Fable audit 2026-11-26).
                         if (EditorInfoHelper.enterPerformsEditorAction(recv.getCurrentEditorInfo())) recv.onEditorSubmit()
                     }
+                    // Ctrl+V / Ctrl+Shift+V reach the app as a key event and the app pastes: the
+                    // word that leaves at the caret is not typed, like the paste key's (r35 chip,
+                    // r36: never autocorrected or learned until the user edits it).
+                    if (key.getKeyevent() == KeyEvent.KEYCODE_V && (metaState and KeyEvent.META_CTRL_ON) != 0) {
+                        learningHooks?.onTextPasted()
+                    }
                     send_key_down_up(key.getKeyevent())
                     // Handle backspace for word prediction
                     if (key.getKeyevent() == KeyEvent.KEYCODE_DEL) {
@@ -1910,7 +1916,8 @@ class KeyEventHandler(
         /**
          * The keyboard is about to paste into the editor (the paste key, Ctrl+V, the clipboard
          * pane). The word the paste leaves at the caret is not one the user typed, so no
-         * dictionary offer may name it until the user types (Saga r35, 2026-11-30).
+         * dictionary offer may name it until the user types (Saga r35, 2026-11-30), and it is
+         * RESUMED: never autocorrected nor learned as typed until the user edits it (Pixel r36).
          */
         fun onTextPasted() {}
         /** Enter or the IME action is about to be sent; [ic] still ends with the typed word. */

@@ -128,11 +128,13 @@ class SpaceCommitPreviewTest {
         inTerminal: Boolean = false,
         stemUnmerged: Boolean = false,
         nonProse: Boolean = false,
+        resumed: Boolean = false,
     ): SpaceCommit = SpaceCommitResolver.resolve(
         typed = typed,
         autocorrectEnabled = config.autocorrect_enabled,
         inTerminal = inTerminal,
         stemUnmerged = stemUnmerged,
+        resumed = resumed,
         capitalizeI = ::capitalizeI,
         isNonProse = { nonProse },
         autoCorrect = { predictor.autoCorrect(it) },
@@ -313,11 +315,23 @@ class SpaceCommitPreviewTest {
         assertFalse(resolve("i", stemUnmerged = true).replaces)
     }
 
+    /**
+     * A resumed word (pasted, or read at the caret after a move; Pixel r36 `zorpf` → `corps`) is
+     * committed as it stands: no correction, no I-casing, nothing highlighted as a replacement.
+     */
+    @Test
+    fun resumedWord_isNeverReplaced() {
+        assertTrue("precondition: a typed `helo` is corrected", resolve("helo").replaces)
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "helo"), resolve("helo", resumed = true))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "i"), resolve("i", resumed = true))
+        assertNull(planFor("helo", resolve("helo", resumed = true)).highlightIndex)
+    }
+
     @Test
     fun nonProseRead_onlyWhenACorrectionWouldFire() {
         var reads = 0
         fun run(typed: String) = SpaceCommitResolver.resolve(
-            typed, true, false, false, ::capitalizeI, { reads++; false }, { predictor.autoCorrect(it) },
+            typed, true, false, false, false, ::capitalizeI, { reads++; false }, { predictor.autoCorrect(it) },
         )
         run("hello")
         run("beg") // was "hel", a dictionary word until 2026-11-29

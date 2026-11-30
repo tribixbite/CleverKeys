@@ -360,6 +360,119 @@ class AddToDictionaryPromptTest {
         assertWithMessage("no chip for the caret in `zor|35`").that(chips()).isEmpty()
     }
 
+    // ------------------------------------------------------------------ r36: resumed words keep their spelling
+
+    /** The keyboard's Backspace on a collapsed caret: the editor drops a char, the handler sees it, the caret is reported. */
+    private fun backspace(info: EditorInfo) {
+        editor.deleteCharAt(caret - 1); caret--
+        handler.handleBackspace(ic, info)
+        runPredictions()
+        selectionUpdate(info)
+    }
+
+    /** The user taps the caret to [position] (a manual move: the editor reports it, cursor sync reads the word there). */
+    private fun caretTo(position: Int, info: EditorInfo) {
+        caret = position
+        selectionUpdate(info)
+    }
+
+    /**
+     * Pixel r36: paste `hello zorpf`, type a space, and the field read `hello corps `; `hello teh`
+     * gave `hello the `. A word CleverKeys did not see typed is never replaced at a space or mark
+     * (maintainer rule 2026-11-30; AOSP LatinIME `Suggest`: no auto-correction while
+     * `WordComposer.isResumed()`).
+     */
+    @Test
+    fun aPastedWordIsNotAutocorrectedBySpace() {
+        val info = start(field())
+        paste("hello wrold", info)
+        type(" ", info)
+        assertWithMessage("a space after a pasted word keeps it").that(editor.toString()).isEqualTo("hello wrold ")
+        assertWithMessage("no autocorrect undo pair on the bar").that(barWords).doesNotContain("world")
+        // Nor is it learned as typed usage: only words the user typed reach the learn funnel.
+        io.mockk.verify(exactly = 0) { predictor.addWordToContext("wrold", any()) }
+        io.mockk.verify(exactly = 0) { predictor.addWordToContext("world", any()) }
+    }
+
+    @Test
+    fun aPastedWordIsNotAutocorrectedByPunctuation() {
+        for (mark in listOf(".", ",", "?")) {
+            setup()
+            val info = start(field())
+            paste("hello wrold", info)
+            type(mark, info)
+            assertWithMessage("`$mark` after a pasted word keeps it").that(editor.toString()).isEqualTo("hello wrold$mark")
+        }
+    }
+
+    /** I-word casing is a replacement too: a pasted `i` stays as it was pasted. */
+    @Test
+    fun aPastedIIsNotRecased() {
+        val info = start(field())
+        paste("so i", info)
+        type(" ", info)
+        assertWithMessage("a pasted `i` keeps its case").that(editor.toString()).isEqualTo("so i ")
+    }
+
+    /** Typing onto the pasted word makes it the user's: autocorrect applies as to any typed word. */
+    @Test
+    fun typingALetterOntoAPastedWordMakesItTheUsersAndAutocorrectApplies() {
+        val info = start(field())
+        paste("hello wrol", info)
+        type("d ", info)
+        assertWithMessage("typed onto it: corrected at the space").that(editor.toString()).isEqualTo("hello world ")
+        assertWithMessage("the undo pair is offered").that(barWords).containsExactly("wrold", "world").inOrder()
+    }
+
+    /** Deleting a letter of the pasted word makes it the user's too. */
+    @Test
+    fun deletingALetterOfAPastedWordMakesItTheUsersAndAutocorrectApplies() {
+        val info = start(field())
+        paste("hello wroldx", info)
+        backspace(info)
+        type(" ", info)
+        assertWithMessage("edited with Backspace: corrected at the space").that(editor.toString()).isEqualTo("hello world ")
+    }
+
+    /** The caret placed after a word already in the field (a tap, an input restart): the word is resumed. */
+    @Test
+    fun aWordTheCaretWasPutAfterIsNotAutocorrectedBySpace() {
+        val info = start(field())
+        editor.append("wrold here")
+        caretTo(5, info)
+        type(" ", info)
+        assertWithMessage("a space after a word the caret was moved to keeps it").that(editor.toString()).isEqualTo("wrold  here")
+    }
+
+    /** Typed, left (caret moved away), come back to: resumed, as LatinIME restarts suggestions there. */
+    @Test
+    fun aTypedWordTheCaretLeftAndCameBackToIsNotAutocorrectedBySpace() {
+        val info = start(field())
+        type("hello wrold", info)
+        caretTo(2, info)
+        caretTo(editor.length, info)
+        type(" ", info)
+        assertWithMessage("resumed: kept").that(editor.toString()).isEqualTo("hello wrold ")
+    }
+
+    /** The control for the caret case: a letter typed onto the resumed word makes it the user's. */
+    @Test
+    fun typingALetterOntoAWordTheCaretWasPutAfterMakesItTheUsers() {
+        val info = start(field())
+        editor.append("wrol here")
+        caretTo(4, info)
+        type("d ", info)
+        assertWithMessage("typed onto it: corrected").that(editor.toString()).isEqualTo("world  here")
+    }
+
+    /** The control: a word typed whole is still corrected at the space. */
+    @Test
+    fun aTypedWordIsStillAutocorrectedBySpace() {
+        val info = start(field())
+        type("hello wrold ", info)
+        assertWithMessage("typed: corrected").that(editor.toString()).isEqualTo("hello world ")
+    }
+
     // ------------------------------------------------------------------ D4: every event dismisses
 
     /** `hello zorp ` raised "Add “zorp” to dictionary?" in an ordinary field. */
