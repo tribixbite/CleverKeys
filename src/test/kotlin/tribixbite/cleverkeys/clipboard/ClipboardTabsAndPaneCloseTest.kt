@@ -447,6 +447,134 @@ class ClipboardTabsAndPaneCloseTest {
         verify(exactly = 0) { listView.resumeEdit(any()) }
     }
 
+    // ------------------------------------- the pane's search across a rotation (r34)
+
+    /** A settable `Configuration` behind the manager's context, for the orientation it reads. */
+    private fun ClipboardManager.inOrientation(orientation: Int): android.content.res.Configuration {
+        val cfg = objenesis.newInstance(android.content.res.Configuration::class.java)
+        cfg.orientation = orientation
+        val res = mockk<android.content.res.Resources>(relaxed = true)
+        every { res.configuration } returns cfg
+        val ctx = mockk<android.content.Context>(relaxed = true)
+        every { ctx.resources } returns res
+        setField("context", ctx)
+        return cfg
+    }
+
+    /** A search box whose text is readable back, the way the manager writes it. */
+    private class Box(val view: TextView) {
+        var text: CharSequence = ""
+    }
+
+    private fun ClipboardManager.withSearchBox(): Box {
+        val tv = mockk<TextView>(relaxed = true)
+        val box = Box(tv)
+        every { tv.text } answers { box.text }
+        every { tv.setText(any<CharSequence>()) } answers { box.text = firstArg() }
+        setField("clipboardSearchBox", tv)
+        return box
+    }
+
+    private val plannedOnly = ClipboardListFilters(
+        dateEnabled = false, dateBefore = false, dateTimestamp = 0L, tags = setOf("work"),
+        tagsMatchAll = false, statusActive = false, statusPlanned = true, statusCompleted = false,
+        privateOnly = false, sizeMinimum = 0L, sizeMaximum = null,
+    )
+
+    /**
+     * Pixel r34 (`build/nov29-r34-pixel/103`→`104`): a To-dos search for `fill` was gone after a
+     * rotation (the pane reopened with "Tap to search…", Results 39), while the edit beside it, a
+     * suspended draft, came back. The rotation closes the pane (the rotated app's input restart)
+     * and reopens it; the reopen now puts the tab, the search box and the filters back.
+     */
+    @Test
+    fun aRotationKeepsThePanesTabSearchAndFilters() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        mgr.resetSearchOnShow()  // opened in portrait
+        mgr.switchTo(ClipboardTab.TODOS)
+        box.text = "fill"
+        every { listView.isRegexMode() } returns false
+        every { listView.filterState() } returns plannedOnly
+
+        cfg.orientation = LANDSCAPE
+        mgr.resetSearchOnHide()  // the rotation's input restart
+        mgr.resetSearchOnShow()  // RotationPaneRestore reopens it
+
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.TODOS)
+        verify { listView.setTab(ClipboardTab.TODOS) }
+        verify { listView.restoreFilters(plannedOnly) }
+        verify { listView.setSearchFilter("fill") }
+        assertThat(box.text.toString()).isEqualTo("fill")
+    }
+
+    /** The screenshot's case: the search comes back beside the resumed draft on its tab. */
+    @Test
+    fun aRotationKeepsTheSearchBesideAResumedEdit() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        mgr.resetSearchOnShow()
+        mgr.switchTo(ClipboardTab.TODOS)
+        box.text = "fill"
+        every { listView.filterState() } returns plannedOnly
+        val draft = todoDraft()
+        every { listView.suspendEdit() } returns draft
+
+        cfg.orientation = LANDSCAPE
+        mgr.resetSearchOnHide()
+        mgr.resetSearchOnShow()
+
+        verify { listView.resumeEdit(draft) }
+        verify { listView.setSearchFilter("fill") }
+        assertThat(box.text.toString()).isEqualTo("fill")
+    }
+
+    /** History and Pinned searches come back the same way. */
+    @Test
+    fun aRotationKeepsAHistoryOrPinnedSearch() {
+        for (tab in listOf(ClipboardTab.HISTORY, ClipboardTab.PINNED)) {
+            val mgr = manager(startTab = ClipboardTab.HISTORY)
+            mgr.setField("config", config(todosEnabled = true))
+            val cfg = mgr.inOrientation(LANDSCAPE)
+            val box = mgr.withSearchBox()
+            mgr.resetSearchOnShow()
+            if (tab != ClipboardTab.HISTORY) mgr.switchTo(tab)
+            box.text = "r34"
+            every { listView.filterState() } returns plannedOnly
+
+            cfg.orientation = PORTRAIT
+            mgr.resetSearchOnHide()
+            mgr.resetSearchOnShow()
+
+            assertWithMessage("$tab").that(mgr.getCurrentTab()).isEqualTo(tab)
+            assertWithMessage("$tab").that(box.text.toString()).isEqualTo("r34")
+        }
+    }
+
+    /** Any other close and reopen still starts fresh: empty search box, History. */
+    @Test
+    fun aCloseAndReopenInOneOrientationStillStartFresh() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        mgr.resetSearchOnShow()
+        mgr.switchTo(ClipboardTab.TODOS)
+        box.text = "fill"
+        every { listView.filterState() } returns plannedOnly
+
+        mgr.resetSearchOnHide()
+        mgr.resetSearchOnShow()
+
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.HISTORY)
+        assertThat(box.text.toString()).isEmpty()
+        verify(exactly = 0) { listView.restoreFilters(any()) }
+    }
+
     private fun config(todosEnabled: Boolean) = mockk<tribixbite.cleverkeys.Config>(relaxed = true).apply {
         clipboard_pinned_enabled = true
         clipboard_todo_enabled = todosEnabled
@@ -574,5 +702,11 @@ class ClipboardTabsAndPaneCloseTest {
         ).that(field).isNotNull()
         field!!.isAccessible = true
         field.set(this, value)
+    }
+
+    private companion object {
+        /** `Configuration.ORIENTATION_PORTRAIT` / `_LANDSCAPE`. */
+        const val PORTRAIT = 1
+        const val LANDSCAPE = 2
     }
 }

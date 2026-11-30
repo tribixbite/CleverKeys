@@ -2097,6 +2097,38 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         applyFilter()
     }
 
+    /**
+     * The filter settings, for the manager to carry across a rotation's close and reopen
+     * ([tribixbite.cleverkeys.clipboard.ClipboardRotationCarry]); [restoreFilters] puts them back.
+     */
+    internal fun filterState(): tribixbite.cleverkeys.clipboard.ClipboardListFilters =
+        tribixbite.cleverkeys.clipboard.ClipboardListFilters(
+            dateEnabled = dateFilterEnabled, dateBefore = dateFilterBefore, dateTimestamp = dateFilterTimestamp,
+            tags = tagFilterSelected, tagsMatchAll = tagFilterMatchAll,
+            statusActive = statusFilterActive, statusPlanned = statusFilterPlanned,
+            statusCompleted = statusFilterCompleted,
+            privateOnly = privateOnlyFilter, sizeMinimum = sizeMinimum, sizeMaximum = sizeMaximum,
+        )
+
+    /**
+     * Puts back [filters] from [filterState] (all of them, then one re-filter). Called after
+     * [setTab], which resets the tag and status filters even when the tab is unchanged.
+     */
+    internal fun restoreFilters(filters: tribixbite.cleverkeys.clipboard.ClipboardListFilters) {
+        dateFilterEnabled = filters.dateEnabled
+        dateFilterBefore = filters.dateBefore
+        dateFilterTimestamp = filters.dateTimestamp
+        tagFilterSelected = filters.tags
+        tagFilterMatchAll = filters.tagsMatchAll
+        statusFilterActive = filters.statusActive
+        statusFilterPlanned = filters.statusPlanned
+        statusFilterCompleted = filters.statusCompleted
+        privateOnlyFilter = filters.privateOnly
+        sizeMinimum = filters.sizeMinimum
+        sizeMaximum = filters.sizeMaximum
+        applyFilter()
+    }
+
     /** Whether any filter is active (non-default state) — used for filter icon tinting */
     fun hasActiveFilters(): Boolean {
         if (sizeMinimum > 0 || sizeMaximum != null) return true

@@ -31,7 +31,9 @@ import android.widget.TextView
 import tribixbite.cleverkeys.clipboard.ClipboardBulkPlans
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraftKeeper
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore
+import tribixbite.cleverkeys.clipboard.ClipboardPaneViewState
 import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
+import tribixbite.cleverkeys.clipboard.ClipboardRotationCarry
 import tribixbite.cleverkeys.clipboard.ClipboardReorderPolicy
 import tribixbite.cleverkeys.clipboard.ClipboardSelection
 import tribixbite.cleverkeys.clipboard.ClipboardSelectionAction
@@ -246,6 +248,13 @@ class ClipboardManager(
 
     // Search state
     private var searchMode = false
+    // The tab, search box and filters across the close and reopen a rotation causes (Pixel r34,
+    // 2026-11-29: a To-dos search for `fill` was gone after a rotation). Created on first use,
+    // like the draft keeper: Objenesis-built test managers skip field initializers.
+    private var rotationCarryField: ClipboardRotationCarry<ClipboardPaneViewState>? = null
+    private val rotationCarry: ClipboardRotationCarry<ClipboardPaneViewState>
+        get() = rotationCarryField
+            ?: ClipboardRotationCarry<ClipboardPaneViewState>(RotationShowGuard.WINDOW_MS).also { rotationCarryField = it }
     // Original search box text color — saved at init to restore after regex error tint
     private var searchBoxDefaultTextColor: Int = 0
 
@@ -593,9 +602,14 @@ class ClipboardManager(
 
     /**
      * Resets search state and tab when showing clipboard pane.
-     * Clears any previous search, exits search mode, and returns to History tab.
+     * Clears any previous search, exits search mode, and returns to History tab — except for the
+     * reopen that follows a rotation's close, which gets the tab, search box and filters back
+     * ([rotationCarry]; Pixel r34, 2026-11-29).
      */
     fun resetSearchOnShow() {
+        // Taken before anything else reads or clears the pane state; once, null unless this is
+        // the reopen right after a rotation's close.
+        val carried = rotationCarry.take(monotonicMs())
         searchMode = false
         clipboardSearchBox?.apply {
             text = ""
@@ -619,11 +633,17 @@ class ClipboardManager(
         }
         val selectionTab = selectionHolder.tab
         if (selectionTab != null && !isTabEnabled(selectionTab)) selectionHolder.end()
-        val tab = draft?.tab ?: selectionHolder.tab ?: ClipboardTab.HISTORY
+        // A rotation's state goes back on its own tab: under a draft or a selection only when it
+        // is theirs (always, since neither lets the tab change), on a tab still enabled.
+        val rotated = carried?.takeIf { isTabEnabled(it.tab) }
+            ?.takeIf { c -> (draft?.tab ?: selectionHolder.tab)?.let { it == c.tab } ?: true }
+        val tab = draft?.tab ?: selectionHolder.tab ?: rotated?.tab ?: ClipboardTab.HISTORY
         currentTab = tab
         clipboardHistoryView?.setTab(tab)
         updateTabHighlighting()
+        if (rotated != null) restoreRotatedViewState(rotated, resumingEdit = draft != null)
         updateFilterIconTint()
+        rotationCarry.onShown(currentOrientation())
         if (draft != null) {
             clipboardHistoryView?.resumeEdit(draft)
         } else {
@@ -650,6 +670,9 @@ class ClipboardManager(
      * Exits search mode and clears search text.
      */
     fun resetSearchOnHide() {
+        // First, while the search box still holds the query: a close in another orientation than
+        // the pane opened in is a rotation's, and its reopen puts this state back.
+        rotationCarry.onHidden(currentOrientation(), monotonicMs()) { currentViewState() }
         // Pane close, pane switch, keyboard hide and the input restart rotation causes
         // (onFinishInputView) all land here. The SELECTION survives (it is restored when the pane
         // reopens); only a pending dialog goes, since an IME-attached window cannot outlive the
@@ -673,6 +696,39 @@ class ClipboardManager(
         suspendEditMode()
         if (tagMode) hideTagPanel()
     }
+
+    /** The tab, search box and filters the pane shows now ([rotationCarry]). */
+    private fun currentViewState(): ClipboardPaneViewState = ClipboardPaneViewState(
+        tab = currentTab,
+        searchText = clipboardSearchBox?.text?.toString().orEmpty(),
+        searchMode = searchMode,
+        regexMode = clipboardHistoryView?.isRegexMode() == true,
+        filters = clipboardHistoryView?.filterState(),
+    )
+
+    /**
+     * Puts a rotation's [state] back on the reopened pane, after [ClipboardHistoryView.setTab]
+     * (which resets the tag and status filters). Search mode returns only without an edit to
+     * resume: the edit owns typing then, as when it was suspended.
+     */
+    private fun restoreRotatedViewState(state: ClipboardPaneViewState, resumingEdit: Boolean) {
+        val historyView = clipboardHistoryView ?: return
+        state.filters?.let { historyView.restoreFilters(it) }
+        historyView.setRegexMode(state.regexMode)
+        updateRegexToggleVisual(state.regexMode)
+        setSearchText(state.searchText)
+        if (state.searchMode && !resumingEdit) {
+            searchMode = true
+            clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
+        }
+    }
+
+    /** The orientation of the keyboard's resources now; unknown on an Objenesis-built test manager. */
+    private fun currentOrientation(): Int =
+        (context as Context?)?.resources?.configuration?.orientation ?: ClipboardRotationCarry.UNKNOWN_ORIENTATION
+
+    /** Monotonic milliseconds (System.nanoTime: no android.jar stub in the mock tier). */
+    private fun monotonicMs(): Long = System.nanoTime() / 1_000_000L
 
     // ─── Regex toggle visual helpers ───
 
