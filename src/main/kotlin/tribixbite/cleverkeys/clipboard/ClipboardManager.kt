@@ -29,6 +29,7 @@ import android.widget.RadioButton
 import android.widget.Switch
 import android.widget.TextView
 import tribixbite.cleverkeys.clipboard.ClipboardBulkPlans
+import tribixbite.cleverkeys.clipboard.ClipboardPaneFilters
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraftKeeper
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore
 import tribixbite.cleverkeys.clipboard.ClipboardPaneViewState
@@ -246,6 +247,10 @@ class ClipboardManager(
     // Close callback (set by CleverKeysService to hide clipboard pane)
     private var onCloseCallback: (() -> Unit)? = null
 
+    // Every list filter across a rebuilt pane (theme change, [cleanup]): a filter stays until the
+    // user clears it (maintainer 2026-11-30). In memory, as the size filter always was.
+    private var keptFilters: ClipboardPaneFilters? = null
+
     // The search box or an entry edit took typing over (set by KeyboardReceiver): the app's
     // auto-capitalisation Shift is dropped for it (r37).
     private var onInlineFieldOpened: (() -> Unit)? = null
@@ -294,6 +299,9 @@ class ClipboardManager(
             clipboardHistoryView = clipboardPane?.findViewById(R.id.clipboard_history_view)
             // A re-inflated pane (theme change) resumes the selection the user built.
             clipboardHistoryView?.attachSelectionHolder(selectionHolder)
+            // …and the filters the user set ([cleanup] kept them).
+            keptFilters?.let { kept -> clipboardHistoryView?.restorePaneFilters(kept) }
+            keptFilters = null
             // Swipe-to-delete hides rows through the service-scoped pending deletion.
             clipboardHistoryView?.attachPendingDeletion(pendingDeletion)
 
@@ -1860,6 +1868,8 @@ class ClipboardManager(
         // The rebuilt pane resumes the edit, like the selection (service-scoped draft).
         suspendEditMode()
         hideTagPanelSilent()
+        // So do the filters the user set (until they clear them).
+        clipboardHistoryView?.paneFilters()?.let { keptFilters = it }
         // The pane is rebuilt under the new theme; the selection (service-scoped) is kept.
         dismissPendingDialog()
         selectButton = null
@@ -1937,6 +1947,8 @@ class ClipboardManager(
         // written to disk), so the next pane — or the next keyboard process — resumes it.
         suspendEditMode()
         hideTagPanelSilent()
+        // The next pane (theme rebuild) gets the filters back; the user clears them, not a rebuild.
+        clipboardHistoryView?.paneFilters()?.let { keptFilters = it }
         clipboardPane = null
         clipboardSearchBox = null
         clipboardSearchClear = null

@@ -6,7 +6,7 @@ import tribixbite.cleverkeys.ClipboardTab
  * The entry list's filter settings, as the filter dialog sets them: date, tags, To-do status,
  * private-only and payload size. Taken from and put back on a `ClipboardHistoryView`
  * (`filterState` / `restoreFilters`) when a rotation closes and reopens the pane; the view itself
- * may be rebuilt in between, and `setTab` resets the tag and status filters even on the same tab.
+ * may be rebuilt in between. Since 2026-11-30 `setTab` keeps every filter (tags per tab).
  */
 internal data class ClipboardListFilters(
     val dateEnabled: Boolean,
@@ -20,6 +20,17 @@ internal data class ClipboardListFilters(
     val privateOnly: Boolean,
     val sizeMinimum: Long,
     val sizeMaximum: Long?,
+)
+
+/**
+ * Every clipboard pane filter, for a rebuilt view (theme change): [current] is the shown tab's
+ * [ClipboardListFilters], [tagsByTab] each tab's own tag set and AND mode. In memory only, like
+ * the size filter has always been: a filter lasts until the user clears it or the keyboard
+ * process ends.
+ */
+internal data class ClipboardPaneFilters(
+    val current: ClipboardListFilters,
+    val tagsByTab: Map<ClipboardTab, Pair<Set<String>, Boolean>>,
 )
 
 /**

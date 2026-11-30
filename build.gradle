@@ -1640,6 +1640,8 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-09-26: every dictionary add's bar confirmation is undoable (only a true insert).
     'tribixbite.cleverkeys.DictionaryAddUndoTest',
     'tribixbite.cleverkeys.clipboard.ClipboardTabsAndPaneCloseTest',
+    // 2026-11-30 (maintainer): every pane filter keeps its value until the user clears it.
+    'tribixbite.cleverkeys.clipboard.ClipboardFiltersPersistTest',
     // Maintainer-reported (2026-09-06, no GH issue): media clipboard rows had no UI path to
     // deletion (delete was edit-mode-only; media rows can't edit). Affordance test drives the
     // real getView; cleanup test pins that the store deletes the on-disk media file iff no

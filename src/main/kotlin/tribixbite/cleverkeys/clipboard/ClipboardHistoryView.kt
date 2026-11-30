@@ -32,6 +32,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.clipboard.ClipboardBulkPlans
+import tribixbite.cleverkeys.clipboard.ClipboardPaneFilters
 import tribixbite.cleverkeys.clipboard.ClipboardCleanResult
 import tribixbite.cleverkeys.clipboard.ClipboardCopyResult
 import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
@@ -153,6 +154,16 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     // Tag filter — entry must have at least one (OR) or all (AND) selected tags. Empty = show all.
     private var tagFilterSelected: Set<String> = emptySet()
     private var tagFilterMatchAll = false  // false=OR (any tag), true=AND (all tags)
+
+    /**
+     * Each tab's own tag filter (selected tags, AND mode), kept when the user leaves the tab and
+     * given back when they return (maintainer 2026-11-30: a filter stays until the user clears
+     * it). The tab shown now holds its live value in [tagFilterSelected] / [tagFilterMatchAll].
+     * Created on first use: Objenesis-built test views skip field initializers.
+     */
+    private var tagFiltersByTabField: MutableMap<ClipboardTab, Pair<Set<String>, Boolean>>? = null
+    private val tagFiltersByTab: MutableMap<ClipboardTab, Pair<Set<String>, Boolean>>
+        get() = tagFiltersByTabField ?: HashMap<ClipboardTab, Pair<Set<String>, Boolean>>().also { tagFiltersByTabField = it }
 
     // Todo status filter — entry status must be in enabled set. Defaults: active only.
     private var statusFilterActive = true
@@ -802,17 +813,20 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         // A selection names one table's rows: switching to ANOTHER tab ends it; re-targeting the
         // selection's own tab (pane reopen) keeps it.
         if (selection != null && selection?.tab != tab) endSelection()
-        currentTab = tab
         expandedStates.clear()
         thumbnailCache.evictAll()
         animatedCache.clear()  // D-6: same lifecycle as the thumbnail cache
-        // Reset tag/status filters on tab switch — tags are tab-specific
-        // NOTE: searchFilter, regexMode, dateFilter* are NOT reset — they persist across tabs
-        tagFilterSelected = emptySet()
-        tagFilterMatchAll = false
-        statusFilterActive = true
-        statusFilterPlanned = false
-        statusFilterCompleted = false
+        // Filters stay until the user clears them (maintainer 2026-11-30; r36/r37 the To-dos status
+        // went back to Active on a tab switch and on the pane reopen, which re-targets the list
+        // here). Tags are per tab: the tab left keeps its set, the tab entered gets its own back.
+        // The status filter applies to To-dos only and is kept as it is. Search text, regex,
+        // date, size and private-only are pane-wide, as before.
+        val leaving = currentTab as ClipboardTab?
+        if (leaving != null) tagFiltersByTab[leaving] = (tagFilterSelected as Set<String>? ?: emptySet()) to tagFilterMatchAll
+        currentTab = tab
+        val entered = tagFiltersByTab[tab]
+        tagFilterSelected = entered?.first ?: emptySet()
+        tagFilterMatchAll = entered?.second ?: false
         loadDataAsync()
     }
 
@@ -2094,7 +2108,28 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         statusFilterActive = true
         statusFilterPlanned = false
         statusFilterCompleted = false
+        // Every tab's tags: Clear filters clears what the user set anywhere in the pane.
+        tagFiltersByTabField?.clear()
         applyFilter()
+    }
+
+    /**
+     * Every filter the pane holds (the shown tab's [filterState] plus the other tabs' tags), for the
+     * manager to give a rebuilt view (theme change, [ClipboardManager.cleanup]): a filter stays
+     * until the user clears it.
+     */
+    internal fun paneFilters(): ClipboardPaneFilters {
+        val byTab = HashMap(tagFiltersByTabField ?: emptyMap<ClipboardTab, Pair<Set<String>, Boolean>>())
+        byTab[currentTab] = tagFilterSelected to tagFilterMatchAll
+        return ClipboardPaneFilters(filterState(), byTab)
+    }
+
+    /** Puts back [saved] from [paneFilters] on this (new) view, for the tab it shows. */
+    internal fun restorePaneFilters(saved: ClipboardPaneFilters) {
+        tagFiltersByTab.clear()
+        tagFiltersByTab.putAll(saved.tagsByTab)
+        val own = saved.tagsByTab[currentTab]
+        restoreFilters(saved.current.copy(tags = own?.first ?: emptySet(), tagsMatchAll = own?.second ?: false))
     }
 
     /**
@@ -2111,8 +2146,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         )
 
     /**
-     * Puts back [filters] from [filterState] (all of them, then one re-filter). Called after
-     * [setTab], which resets the tag and status filters even when the tab is unchanged.
+     * Puts back [filters] from [filterState] (all of them, then one re-filter): a rotation's
+     * reopen (on a view that may have been rebuilt) and [restorePaneFilters].
      */
     internal fun restoreFilters(filters: tribixbite.cleverkeys.clipboard.ClipboardListFilters) {
         dateFilterEnabled = filters.dateEnabled

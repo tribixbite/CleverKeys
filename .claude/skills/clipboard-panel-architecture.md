@@ -524,3 +524,15 @@ started or resumed (`onEditModeEntered`): auto-capitalisation's Shift, computed 
 is dropped there. The service also calls it after `reopenRotationPane`. Without it, every rotation
 with the search or edit field active typed a capital (`clip` + `x` → `clipX`; Saga .83, Note10+).
 Pinned by `InlineFieldAutocapShiftTest`; see `keyboard-tile-and-minimize.md` for the carry half.
+
+## Filters persist until the user clears them (2026-11-30, maintainer decision)
+
+`ClipboardHistoryView.setTab` (a tab switch, and the pane reopen, which re-targets the list at its
+tab) keeps every filter. Scopes as before: size, date and private-only are pane-wide; tags are per
+tab (`tagFiltersByTab`: the tab left keeps its set, the tab entered gets its own back); the status
+filter applies to To-dos only and is simply never reset. `clearAllFilters` (the dialog's Clear)
+clears every tab. A rebuilt pane (theme change: `invalidatePane`, `cleanup`) gets them back through
+`ClipboardManager.keptFilters` (`paneFilters` / `restorePaneFilters`, `ClipboardPaneFilters`). In
+memory only, like the size filter always was: not across a process restart. The search TEXT still
+clears on a manual close. `resetSearchOnShow` tints the filter icon for the reopened tab. Pinned by
+`ClipboardFiltersPersistTest`.
