@@ -18,9 +18,10 @@ internal object ExtraKeySearch {
     const val EXTRA_FOCUS_KEY = "tribixbite.cleverkeys.extra_keys.FOCUS_KEY"
 
     /**
-     * English search terms of the extra key [keyName] besides its titles: the id itself (shown on
-     * every row, e.g. `accent_macron_below`) and the id read as words ("accent macron below"), so a
-     * search for an accent's name finds it whatever glyph its title starts with.
+     * English search terms of the extra key [keyName] besides its titles: the id itself (e.g.
+     * `accent_macron_below`, the name layouts and custom extra keys use; rows no longer show it,
+     * Saga r34) and the id read as words ("accent macron below"), so a search for an accent's name
+     * finds it whatever glyph its title starts with.
      */
     fun keywords(keyName: String): List<String> =
         listOf(keyName, keyName.replace('_', ' ').trim()).distinct()

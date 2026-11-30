@@ -275,8 +275,10 @@ fun ExtraKeyItem(
     highlighted: Boolean = false,
 ) {
     val context = LocalContext.current
-    val title = ExtraKeysPreference.keyTitle(context.resources, keyName)
-    val description = ExtraKeysPreference.keyDescription(context.resources, keyName)
+    // Title, then the description when the key has one; never the internal key id (Saga r34).
+    val lines = ExtraKeysPreference.rowLines(context.resources, keyName)
+    val title = lines.first()
+    val description = lines.getOrNull(1)
 
     Card(
         modifier = Modifier.fillMaxWidth().then(
@@ -323,13 +325,6 @@ fun ExtraKeyItem(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                // Show key name for debugging/clarity
-                Text(
-                    text = keyName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
             }
         }
     }

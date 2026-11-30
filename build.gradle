@@ -1699,6 +1699,8 @@ tasks.register('runMockTests', JavaExec) {
     // unticking their extra-key checkboxes removed nothing. Mock-tier: loads
     // ExtraKeysPreference (androidx.preference supertype) and mocks SharedPreferences.
     'tribixbite.cleverkeys.prefs.ExtraKeysSwitchRemovalTest',
+    // Saga r34 2026-11-29: no Extra Keys row shows a raw key id (F12 read `f12_placeholder`).
+    'tribixbite.cleverkeys.prefs.ExtraKeyRowTextTest',
     // #77 (2026-09-05): the numeric pane's Greek/Math toggle was baked non-loc into
     // numeric.xml and modify_numpad never stripped loc keys, so the Extra Keys checkbox
     // (and the v1.2.8 release claim) controlled only the Fn rewrite. Mock-tier: loads
