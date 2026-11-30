@@ -685,6 +685,26 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   media are not included, without the count). Full suites after these commits: pure 4,361 OK, mock
   2,929 (2 harness failures from `1a2060bc2`, fixed by `test(clipboard): two view harnesses…`, those
   classes re-run green). Device re-checks wanted: all of the above.
+- **r34 findings + maintainer decisions D1–D5 (2026-11-29, agent; none yet seen on a device):**
+  D1 the completions switch is "Learned Completion Ranking" (+ private-field twin), it only reorders
+  dictionary completions (`36c5fcbe2`; 21 locales agent-made, unreviewed). D2/D5 one live
+  combined-dictionary predicate (`Predictor.isInCombinedDictionary`, `LearnableWordPolicy`): learning
+  records only words of the bundled + custom + Android user dictionaries of the active languages
+  (minus disabled), and every reader of learned data (completions' boosts, autocorrect, the add
+  prompt, next-word word and context, swipe rescoring) uses it only for such words; stored data is
+  never pruned (the weekly typo purge is removed; Browse/export/backup unchanged), so a removed and
+  re-added custom dictionary keeps its learning (`4ff2bfa10`; matrix `CombinedDictionaryGateMatrixTest`
+  over the shipped assets). Changed: no "typed 3 times ⇒ learnable"; "Prefer “x” when swiping?" only
+  for dictionary words; selection history no longer marks a word known. D3 no add prompt, `+word`
+  chip or undo offer in URI / e-mail fields (`015f0e1a1`). D4 the add / Prefer prompts end at any
+  text or selection event (keys, paste incl. the app's, caret/selection moves, Enter, emoji, GIF,
+  swipe, field switch, hide), the R-7 race kept by an editor anchor (`d5474d901`). r34: F6 a run of
+  one long word (`homeless ` ×10) lost uses to false "left the editor" rollbacks (`38f7b7b44`); F3
+  Extra Keys rows show no raw id (`7ad13dadc`); F4 a reopened draft shows ✓ / ✕ in full
+  (`b152d36bd`); F5 rotation keeps clipboard search/tab/filters (`de380ee3a`); F1/F2 instrumented
+  tests rewritten for the capped field / private-copy rows (`598369237`, `9db7fc874`; compile only,
+  **instrumented run pending**). Device re-checks wanted: Chrome omnibox (no prompt; prompt ends on
+  delete elsewhere), the D4 event list, `homeless` ×10 → 10 uses, a learned-only word never on a slate.
 - **Persistent clipboard edits** (maintainer 2026-11-29; `feat(clipboard)` commit): an inline edit
   (History, Pinned, To-dos, paged too) is suspended, not cancelled, when the pane goes (close, another
   pane, keyboard hide, app switch, rotation, theme rebuild) and resumes on the next opening on its tab,

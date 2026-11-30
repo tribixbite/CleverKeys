@@ -657,6 +657,8 @@ editor that used to be listed here already ship in 2.0.)
 ### Fixed
 
 - The English dictionary no longer offers dropped-letter forms such as 'youl' and 'wel'.
+- A long word typed several times in a row (`homeless homeless …`) counts every use; from the
+  eighth on, each one was taken back as if the previous word had been deleted.
 - A copy too large for clipboard history is now reported in the suggestion bar while the keyboard
   is showing. The message was a Toast only, which Android hides when CleverKeys' notifications are off.
 - A copy is captured once. A copy made as the keyboard opened, or a Ctrl+C in Chrome, was handled
