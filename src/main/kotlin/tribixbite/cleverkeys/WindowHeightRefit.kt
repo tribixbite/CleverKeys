@@ -52,6 +52,10 @@ class WindowHeightRefit {
     /** The window's layout height is set to an exact value ([heightToSetBeforeShow]) until released. */
     private var heightSet = false
 
+    /** The window's height at its last layout while shown, in px; 0 before the first one. */
+    var lastShownWindowHeight = 0
+        private set
+
     /** True while the layouts after the last configuration change are being checked. */
     val isArmed: Boolean get() = armed
 
@@ -94,6 +98,22 @@ class WindowHeightRefit {
         heightSet = false
         return true
     }
+
+    /**
+     * One layout of the IME window: while it is shown ([windowVisible]), its [windowHeight] is the
+     * height a later hidden-window check reports as the old one ([oldHeightForLog]).
+     */
+    fun onWindowLayout(windowVisible: Boolean, windowHeight: Int) {
+        if (windowVisible && windowHeight > 0) lastShownWindowHeight = windowHeight
+    }
+
+    /**
+     * The window's height before [heightToSetBeforeShow] changes it, for the log: [windowHeightNow],
+     * or, when the hidden window reads 0 (Note10+ r37 logged "Window 0 px from before a
+     * configuration change"), the height of its last shown layout; 0 when there was none.
+     */
+    fun oldHeightForLog(windowHeightNow: Int): Int =
+        if (windowHeightNow > 0) windowHeightNow else lastShownWindowHeight
 
     /** The window was hidden: true when its height was still set and must go back to `WRAP_CONTENT`. */
     fun releaseHeightOnHide(): Boolean {

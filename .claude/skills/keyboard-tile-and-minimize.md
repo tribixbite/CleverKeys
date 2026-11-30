@@ -194,8 +194,10 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   (AOSP `InputMethodService.showWindowInner`, lineage-22.2), and `setWindowHeightBeforeShow` measures
   the input column at the display width and sets the window's layout height to exactly that
   (`WindowHeightRefit.heightToSetBeforeShow`); the first shown layout (posted) and a hide give it back
-  `WRAP_CONTENT` (`releaseHeightAfterLayout`, `releaseHeightOnHide`). Logs `Window N px from before a
-  configuration change made while hidden: setting M px before it is shown`. Not in fullscreen mode
+  `WRAP_CONTENT` (`releaseHeightAfterLayout`, `releaseHeightOnHide`). Logs `Window N px (now K px) from
+  before a configuration change made while hidden: setting M px before it is shown`; N is the window's
+  last SHOWN height (`WindowHeightRefit.oldHeightForLog`) when the hidden decor reads 0, as it does on
+  the Note10+ (r37 logged `Window 0 px`; the decision still uses the current K). Not in fullscreen mode
   or for the minimized key. Instrumented (compiles; device run pending):
   `KeyboardHeightAfterHiddenRotationInstrumentedTest.theWindowHoldsTheKeyboardWhenAnotherWindowShowsIt…`
   (a second activity shows it; checks the fit and that window's IME inset).

@@ -165,4 +165,19 @@ class WindowHeightRefitTest {
         assertThat(refit.releaseHeightOnHide()).isFalse()
         assertThat(refit.releaseHeightAfterLayout(windowVisible = true)).isFalse()
     }
+
+    /**
+     * Note10+ r37: the hidden window read 0, so the log said "Window 0 px from before a configuration
+     * change". The old height reported is the window's height now, else that of its last shown layout.
+     */
+    @Test
+    fun theOldHeightLoggedIsTheLastShownOneWhenTheHiddenWindowReadsZero() {
+        val refit = WindowHeightRefit()
+        assertThat(refit.oldHeightForLog(0)).isEqualTo(0)
+        refit.onWindowLayout(windowVisible = true, windowHeight = stale)
+        refit.onWindowLayout(windowVisible = false, windowHeight = 0) // hidden layouts do not count
+        assertThat(refit.lastShownWindowHeight).isEqualTo(stale)
+        assertThat(refit.oldHeightForLog(0)).isEqualTo(stale)
+        assertThat(refit.oldHeightForLog(wanted)).isEqualTo(wanted)
+    }
 }

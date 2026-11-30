@@ -1168,6 +1168,8 @@ class CleverKeysService : InputMethodService(),
      * again; the new layout measures against the display and resizes the window.
      */
     private fun checkWindowHeight() {
+        // The shown window's height, for the old height a later hidden-window check logs.
+        _windowRefit.onWindowLayout(isTileWindowVisible(), _windowRefitDecor?.height ?: 0)
         val view = _shownInputView ?: return
         if (!view.isAttachedToWindow) return
         if (_windowRefit.onLayout(isTileWindowVisible(), wantedHeight(view), heightInWindow(view))) {
@@ -1199,8 +1201,10 @@ class CleverKeysService : InputMethodService(),
         )
         val wanted = wantedHeight(view)
         val height = _windowRefit.heightToSetBeforeShow(wanted, window.decorView.height) ?: return
-        Log.i("CleverKeysService", "Window ${window.decorView.height} px from before a configuration " +
-            "change made while hidden: setting $height px before it is shown")
+        // A hidden window can read 0 (Note10+ r37); the old height is then its last shown one.
+        Log.i("CleverKeysService", "Window ${_windowRefit.oldHeightForLog(window.decorView.height)} px " +
+            "(now ${window.decorView.height} px) from before a configuration change made while hidden: " +
+            "setting $height px before it is shown")
         WindowLayoutUtils.updateLayoutHeightOf(window, height)
     }
 
