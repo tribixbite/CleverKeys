@@ -69,4 +69,31 @@ class WindowHeightRefitWiringTest {
         assertWithMessage("a window shorter than its content gets a new layout of the shown view")
             .that(check).containsMatch("""view\.requestLayout\s*\(""")
     }
+
+    /**
+     * Saga r35: a configuration change made while hidden gets the window's height set before the
+     * window is shown. `onWindowShown` runs before the platform's `mWindow.show()`
+     * (InputMethodService.showWindowInner), so the height goes there; the change records whether
+     * the keyboard was shown; the first shown layout and a hide give WRAP_CONTENT back.
+     */
+    @Test
+    fun aChangeWhileHiddenSetsTheWindowHeightBeforeTheShow() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        assertWithMessage("the change tells the check whether the keyboard was shown")
+            .that(changed).containsMatch("""_windowRefit\.onConfigurationChanged\s*\(\s*isTileWindowVisible\s*\(\s*\)\s*\)""")
+        val shown = body(Regex("""\boverride\s+fun\s+onWindowShown\s*\("""))
+        assertWithMessage("onWindowShown sets the height before the window is shown")
+            .that(calls(shown, "setWindowHeightBeforeShow")).isTrue()
+        val set = body(Regex("""\bprivate\s+fun\s+setWindowHeightBeforeShow\s*\("""))
+        assertWithMessage("the height comes from the policy, asked with the measured content and the window's height")
+            .that(set).containsMatch("""_windowRefit\.heightToSetBeforeShow\s*\(\s*wanted\s*,\s*window\.decorView\.height\s*\)""")
+        assertWithMessage("and is set on the IME window")
+            .that(calls(set, "WindowLayoutUtils.updateLayoutHeightOf")).isTrue()
+        val check = body(Regex("""\bprivate\s+fun\s+checkWindowHeight\s*\("""))
+        assertWithMessage("the first shown layout releases it")
+            .that(check).containsMatch("""_windowRefit\.releaseHeightAfterLayout\s*\(\s*isTileWindowVisible\s*\(\s*\)\s*\)""")
+        val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
+        assertWithMessage("a hide releases it")
+            .that(hidden).containsMatch("""_windowRefit\.releaseHeightOnHide\s*\(\s*\)\s*\)\s*wrapWindowHeight\s*\(""")
+    }
 }

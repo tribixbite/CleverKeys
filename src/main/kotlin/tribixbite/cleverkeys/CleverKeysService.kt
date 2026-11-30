@@ -1175,6 +1175,39 @@ class CleverKeysService : InputMethodService(),
                 "content after a configuration change: laying it out again")
             view.requestLayout()
         }
+        // The first shown layout at the height set before the show: back to WRAP_CONTENT, so panes
+        // and the strip size the window again. Posted: not from inside the layout pass.
+        if (_windowRefit.releaseHeightAfterLayout(isTileWindowVisible())) _handler.post { wrapWindowHeight() }
+    }
+
+    /**
+     * Saga r35: after a configuration change made while the keyboard was hidden, gives the window
+     * the height of its content for the new configuration BEFORE it is shown ([WindowHeightRefit]).
+     * Called from [onWindowShown], which the platform runs before `mWindow.show()`. The input view
+     * is measured here at the display's width (the IME's resources already carry the new
+     * configuration; the view still has the old layout's width). Not for fullscreen mode, whose
+     * input area fills the window, nor for a view other than the input column (the minimized key).
+     */
+    private fun setWindowHeightBeforeShow() {
+        val view = _shownInputView as? LinearLayout ?: return
+        if (view.orientation != LinearLayout.VERTICAL || isFullscreenMode) return
+        val window = window?.window ?: return
+        val metrics = resources.displayMetrics
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST),
+        )
+        val wanted = wantedHeight(view)
+        val height = _windowRefit.heightToSetBeforeShow(wanted, window.decorView.height) ?: return
+        Log.i("CleverKeysService", "Window ${window.decorView.height} px from before a configuration " +
+            "change made while hidden: setting $height px before it is shown")
+        WindowLayoutUtils.updateLayoutHeightOf(window, height)
+    }
+
+    /** The IME window's usual `WRAP_CONTENT` height, after [setWindowHeightBeforeShow] held it exactly. */
+    private fun wrapWindowHeight() {
+        val window = window?.window ?: return
+        WindowLayoutUtils.updateLayoutHeightOf(window, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     /**
@@ -1451,6 +1484,9 @@ class CleverKeysService : InputMethodService(),
 
     override fun onWindowShown() {
         super.onWindowShown()
+        // Before anything else and before the platform shows the window (it calls this first):
+        // a configuration change made while hidden must not reach the screen at the old height.
+        setWindowHeightBeforeShow()
         _windowVisible = true
         _handler.removeCallbacks(_tileShowTick)
         val requested = _tileShow.onWindowShown()
@@ -1469,6 +1505,7 @@ class CleverKeysService : InputMethodService(),
         super.onWindowHidden()
         _voiceInput?.cancel()
         _windowVisible = false
+        if (_windowRefit.releaseHeightOnHide()) wrapWindowHeight()
         val now = android.os.SystemClock.uptimeMillis()
         _tileShow.onWindowHidden(_viewEditor, now)
         tileLog { "onWindowHidden: editor=$_viewEditor byUser=${_tileShow.dismissedByUser}" }
@@ -1562,7 +1599,7 @@ class CleverKeysService : InputMethodService(),
         val changedAtMs = android.os.SystemClock.uptimeMillis()
         // Shown or hidden: the window's height comes from its last layout, so the next shown
         // layouts check it holds the content measured for this configuration (Saga r34).
-        _windowRefit.onConfigurationChanged()
+        _windowRefit.onConfigurationChanged(isTileWindowVisible())
         // Taken before super, for every configuration change: its restart resets the view
         // (Keyboard2View.reset), and the app may be recreated by it, for a rotation and as much for
         // the system's dark mode, a font size or a resize (maintainer, 2026-11-23).

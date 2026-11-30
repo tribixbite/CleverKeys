@@ -21,6 +21,21 @@ package tribixbite.cleverkeys
  * the window's height was stale. A new layout request measures against the display size again
  * and resizes the window to the content.
  *
+ * Saga r35 (6 of 31 trials, 2026-11-30): the same rotation while hidden, then the keyboard shown
+ * in ANOTHER app (Settings search). The layout fix above ran (its line is logged in good and bad
+ * trials alike) and the window and its buffer ended right (886 px, frame top 1514), yet the
+ * keyboard was drawn 126 px low: SurfaceFlinger had the `insets_animation` leash at y = 1640 =
+ * 2400 − 760. The system starts the IME's show animation from the frame the window has when it
+ * first draws (the stale 760 px one); the new layout came a frame later, while that animation (and
+ * the app's control of the IME leash) was already running, and the leash kept the old position.
+ * So for a configuration change made while the keyboard was hidden, the window's height is now set
+ * BEFORE the window is shown ([heightToSetBeforeShow], from the service's `onWindowShown`, which
+ * runs before `mWindow.show()`): the content is measured for the new configuration and the window's
+ * layout height is set to exactly that, so the first frame, and the show animation started from it,
+ * already have the right height. The window goes back to `WRAP_CONTENT` after its first shown
+ * layout ([releaseHeightAfterLayout]) or a hide ([releaseHeightOnHide]), so later content changes
+ * (a pane, the suggestion strip) size it as before.
+ *
  * Armed by every configuration change; the first layout of the shown window that holds its
  * content ends it. A window that stays short (the system will not make it taller: split screen, a
  * content pane taller than the screen) is asked at most [MAX_ATTEMPTS] times, so this can never
@@ -31,13 +46,60 @@ class WindowHeightRefit {
     private var armed = false
     private var attempts = 0
 
+    /** A configuration change came while the keyboard was hidden, and it has not been shown since. */
+    private var changedWhileHidden = false
+
+    /** The window's layout height is set to an exact value ([heightToSetBeforeShow]) until released. */
+    private var heightSet = false
+
     /** True while the layouts after the last configuration change are being checked. */
     val isArmed: Boolean get() = armed
 
-    /** Any configuration change (a rotation above all), shown or hidden: check the next show. */
-    fun onConfigurationChanged() {
+    /** True while the window's height is held at the value [heightToSetBeforeShow] returned. */
+    val isHeightSet: Boolean get() = heightSet
+
+    /**
+     * Any configuration change (a rotation above all), shown or hidden: check the next show.
+     * [windowVisible] false: the keyboard was hidden, so its next show also gets its height set
+     * before the window is shown ([heightToSetBeforeShow]).
+     */
+    fun onConfigurationChanged(windowVisible: Boolean = true) {
         armed = true
         attempts = 0
+        if (!windowVisible) changedWhileHidden = true
+    }
+
+    /**
+     * The keyboard is about to be shown (before its window is). After a configuration change made
+     * while it was hidden, returns the exact height to give the window now: [wantedHeight], the
+     * content measured for the new configuration, when the window's height from its last layout
+     * ([windowHeight]) differs from it. Null otherwise (nothing changed while hidden, nothing
+     * measured, or the window already fits). Asked once per such change.
+     */
+    fun heightToSetBeforeShow(wantedHeight: Int, windowHeight: Int): Int? {
+        if (!changedWhileHidden) return null
+        changedWhileHidden = false
+        if (!armed || wantedHeight <= 0 || windowHeight == wantedHeight) return null
+        heightSet = true
+        return wantedHeight
+    }
+
+    /**
+     * After a layout of the IME window: true when the caller must give the window back its
+     * `WRAP_CONTENT` height, which is once the shown window has had its first layout at the height
+     * set before the show.
+     */
+    fun releaseHeightAfterLayout(windowVisible: Boolean): Boolean {
+        if (!heightSet || !windowVisible) return false
+        heightSet = false
+        return true
+    }
+
+    /** The window was hidden: true when its height was still set and must go back to `WRAP_CONTENT`. */
+    fun releaseHeightOnHide(): Boolean {
+        if (!heightSet) return false
+        heightSet = false
+        return true
     }
 
     /**

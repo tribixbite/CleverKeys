@@ -95,4 +95,74 @@ class WindowHeightRefitTest {
         assertThat(WindowHeightRefit.columnHeight(paddingTop = 4, paddingBottom = 6, listOf(100))).isEqualTo(110)
         assertThat(WindowHeightRefit.columnHeight(paddingTop = 0, paddingBottom = 0, emptyList())).isEqualTo(0)
     }
+
+    // ── Saga r35: the height is set before the window is shown ────────────────────────────────
+
+    /**
+     * Rotated while hidden, shown in another app: the window gets the content's height before it
+     * is shown, so the system's show animation starts from the right frame; after its first shown
+     * layout it goes back to WRAP_CONTENT.
+     */
+    @Test
+    fun aChangeWhileHiddenSetsTheHeightBeforeTheShowAndReleasesItAfterTheFirstLayout() {
+        val refit = WindowHeightRefit()
+        refit.onConfigurationChanged(windowVisible = false)
+        assertThat(refit.heightToSetBeforeShow(wantedHeight = wanted, windowHeight = stale)).isEqualTo(wanted)
+        assertThat(refit.isHeightSet).isTrue()
+        // Hidden layouts do not release it; the first shown one does, once.
+        assertThat(refit.releaseHeightAfterLayout(windowVisible = false)).isFalse()
+        assertThat(refit.onLayout(windowVisible = true, wantedHeight = wanted, actualHeight = wanted)).isFalse()
+        assertThat(refit.releaseHeightAfterLayout(windowVisible = true)).isTrue()
+        assertThat(refit.releaseHeightAfterLayout(windowVisible = true)).isFalse()
+        assertThat(refit.isHeightSet).isFalse()
+    }
+
+    /** A change made while the keyboard was shown keeps the old path: no height set at the next show. */
+    @Test
+    fun aChangeWhileShownSetsNoHeightBeforeTheNextShow() {
+        val refit = WindowHeightRefit()
+        refit.onConfigurationChanged(windowVisible = true)
+        assertThat(refit.heightToSetBeforeShow(wanted, stale)).isNull()
+        assertThat(refit.isHeightSet).isFalse()
+        // The layout fix still runs for it.
+        assertThat(refit.onLayout(true, wanted, stale)).isTrue()
+    }
+
+    /** The Saga sequence: rotated while shown (Chrome hides it), rotated back while hidden. */
+    @Test
+    fun aChangeWhileHiddenAfterOneWhileShownSetsTheHeight() {
+        val refit = WindowHeightRefit()
+        refit.onConfigurationChanged(windowVisible = true)
+        refit.onConfigurationChanged(windowVisible = false)
+        assertThat(refit.heightToSetBeforeShow(wanted, stale)).isEqualTo(wanted)
+    }
+
+    /** Asked once per change; a window already at the content's height, or nothing measured, sets nothing. */
+    @Test
+    fun theHeightIsSetOnlyWhenItDiffersAndOnlyOnce() {
+        val refit = WindowHeightRefit()
+        refit.onConfigurationChanged(windowVisible = false)
+        assertThat(refit.heightToSetBeforeShow(wanted, wanted)).isNull()
+        assertThat(refit.heightToSetBeforeShow(wanted, stale)).isNull()  // already asked for this change
+
+        val unmeasured = WindowHeightRefit()
+        unmeasured.onConfigurationChanged(windowVisible = false)
+        assertThat(unmeasured.heightToSetBeforeShow(0, stale)).isNull()
+
+        // Landscape content shown in a window left at the portrait height: set too (exact, both ways).
+        val toLandscape = WindowHeightRefit()
+        toLandscape.onConfigurationChanged(windowVisible = false)
+        assertThat(toLandscape.heightToSetBeforeShow(wantedHeight = 544, windowHeight = 886)).isEqualTo(544)
+    }
+
+    /** A hide before the first shown layout gives the window its WRAP_CONTENT height back. */
+    @Test
+    fun aHideReleasesASetHeight() {
+        val refit = WindowHeightRefit()
+        refit.onConfigurationChanged(windowVisible = false)
+        refit.heightToSetBeforeShow(wanted, stale)
+        assertThat(refit.releaseHeightOnHide()).isTrue()
+        assertThat(refit.releaseHeightOnHide()).isFalse()
+        assertThat(refit.releaseHeightAfterLayout(windowVisible = true)).isFalse()
+    }
 }

@@ -173,6 +173,72 @@ class KeyboardHeightAfterHiddenRotationInstrumentedTest {
         }
     }
 
+    /**
+     * Saga r35 (6 of 31 trials): the same rotation while hidden, then the keyboard shown in ANOTHER
+     * app's window (Settings search). The IME window and its buffer were right (886 px) but the
+     * system's show animation, started while the window still had the landscape height, left the
+     * keyboard drawn 126 px low (the insets animation leash at 2400 − 760). [WindowHeightRefit] now
+     * sets the window's height before the window is shown, so the show starts at the right one.
+     * Here the second window is [ImeFieldTestActivity], launched after the rotation; besides the
+     * fit, the IME inset that window is given must be the keyboard window's height (an inset taken
+     * from the stale height is the 760 px one).
+     */
+    @Test
+    fun theWindowHoldsTheKeyboardWhenAnotherWindowShowsItAfterARotationWhileHidden() {
+        var portrait = Fit(0, 0)
+        ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use { scenario ->
+            waitFor("the keyboard") { shown() }
+            rotation.requirePortrait()
+            Thread.sleep(SETTLE_MS)
+            portrait = fit()
+            assertTrue("the window holds the keyboard before any rotation: $portrait ${state()}", portrait.holdsContent)
+
+            rotation.toLandscape { state() }
+            scenario.onActivity { activity ->
+                activity.getSystemService(InputMethodManager::class.java).showSoftInput(activity.field, 0)
+            }
+            waitFor("the keyboard in landscape") { shown() && orientation() == Configuration.ORIENTATION_LANDSCAPE }
+            Thread.sleep(SETTLE_MS)
+
+            instrumentation.runOnMainSync { service()!!.requestHideSelf(0) }
+            waitFor("the keyboard hidden") { service()?.isInputViewShown != true }
+            Thread.sleep(SETTLE_MS)
+            rotation.restore()
+            waitFor("portrait again") { orientation() == Configuration.ORIENTATION_PORTRAIT }
+            Thread.sleep(SETTLE_MS)
+        }
+        // Another activity, another window: its field asks for the keyboard (SOFT_INPUT_STATE_ALWAYS_VISIBLE).
+        ActivityScenario.launch(ImeFieldTestActivity::class.java).use { other ->
+            waitFor("the keyboard shown in the other window") { shown() }
+            Thread.sleep(SETTLE_MS)
+            val after = fit()
+            var imeInset = -1
+            var navInset = 0
+            other.onActivity { activity ->
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    val insets = activity.window.decorView.rootWindowInsets
+                    imeInset = insets?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: -1
+                    navInset = insets?.getInsets(android.view.WindowInsets.Type.navigationBars())?.bottom ?: 0
+                }
+            }
+            Log.i(TAG, "other window after: $after imeInset=$imeInset ${state()}")
+            assertTrue("the window holds the keyboard in the other window: $after; ${state()}", after.holdsContent)
+            assertTrue(
+                "the window is as tall as before the rotation: $after vs $portrait; ${state()}",
+                after.windowHeight == portrait.windowHeight,
+            )
+            if (imeInset >= 0) {
+                // Within the navigation bar's height: how much of the IME frame an app window's
+                // inset counts depends on the app window's own bounds.
+                assertTrue(
+                    "the other window's IME inset follows the keyboard window's height (not the " +
+                        "landscape one): inset $imeInset, nav $navInset, window ${after.windowHeight}; ${state()}",
+                    kotlin.math.abs(imeInset - after.windowHeight) <= navInset,
+                )
+            }
+        }
+    }
+
     private companion object {
         const val TAG = "HiddenRotationHeight"
         const val SETTLE_MS = 1_500L
