@@ -152,6 +152,20 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   configuration change while hidden leaves it alone. Wiring pinned by `RotationUserInputWiringTest`.
   Limit: Chrome's web fields share one `fieldId`, so another field on the same page counts as the
   same field.
+- **Only the USER's modifiers rotate (2026-11-30, r37).** The carry takes
+  `Keyboard2View.userHeldModifiers()` (`Pointers.userHeldModifiers`: `heldModifiers` minus
+  auto-capitalisation's Shift, a FAKE unlocked Shift pointer). Caps lock and the Ctrl lock key
+  (FAKE + LOCKED) and a Shift the user latched still rotate. Auto-capitalisation's Shift belongs to
+  the caret it was computed for; the field's restart asks the editor again. Carried, it landed in
+  the clipboard pane's restored search after every rotation (Saga .83, Note10+: `clip` + `x` typed
+  `clipX`; logcat `modifiers=true`, `put back 1 held modifier(s)`). The other half of that bug was
+  auto-capitalisation itself: the restart ran it for the APP's caret (Chrome at a sentence start)
+  before the pane came back. While an inline field owns typing `KeyEventHandler`'s auto-cap callback
+  never latches Shift and drops its own latch, and `onInlineFieldOpened` (pane reopen after a
+  rotation, search tap, rotated search restore, edit start/resume) drops one already there; a
+  user's Shift or caps lock stays (`set_fake_pointer_state` removes only a fake unlocked latch).
+  Config refreshes (`resetKeepingHeldModifiers`) still keep auto-cap's Shift: same field, same caret.
+  Pinned by `InlineFieldAutocapShiftTest` and `HeldModifierCarryTest`.
 - **Window height after a rotation while hidden (2026-11-29, Saga r34).** Rotated to landscape
   (Chrome hides the keyboard), back to portrait while hidden, shown again: the window came up at the
   landscape height (760 px) around 886 px of portrait content, the bottom row off screen. The Config

@@ -757,6 +757,9 @@ class Keyboard2View @JvmOverloads constructor(
      */
     fun heldModifiers(): List<Pointers.HeldModifier> = _pointers.heldModifiers()
 
+    /** [heldModifiers] without auto-capitalisation's Shift, for a rotation ([Pointers.userHeldModifiers]). */
+    fun userHeldModifiers(): List<Pointers.HeldModifier> = _pointers.userHeldModifiers()
+
     /**
      * Puts [held] back after a [reset] dropped it (a rotation's restarts, a refresh, a rebuilt
      * view), on the keys of the layout shown now; a modifier this layout has no key for is

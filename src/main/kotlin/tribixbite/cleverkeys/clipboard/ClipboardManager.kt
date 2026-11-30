@@ -246,6 +246,10 @@ class ClipboardManager(
     // Close callback (set by CleverKeysService to hide clipboard pane)
     private var onCloseCallback: (() -> Unit)? = null
 
+    // The search box or an entry edit took typing over (set by KeyboardReceiver): the app's
+    // auto-capitalisation Shift is dropped for it (r37).
+    private var onInlineFieldOpened: (() -> Unit)? = null
+
     // Search state
     private var searchMode = false
     // The tab, search box and filters across the close and reopen a rotation causes (Pixel r34,
@@ -300,6 +304,7 @@ class ClipboardManager(
                 searchMode = true
                 clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
                 clipboardSearchBox?.requestFocus()
+                onInlineFieldOpened?.invoke()
             }
 
             // Set up search clear button (X)
@@ -416,6 +421,7 @@ class ClipboardManager(
                 if (tagMode) hideTagPanel()
                 setEditModeLockUI(true)
                 updateResultSummary()
+                onInlineFieldOpened?.invoke()
             }
             clipboardHistoryView?.onEditModeExited = {
                 setEditModeLockUI(false)
@@ -451,6 +457,11 @@ class ClipboardManager(
      */
     fun setOnCloseCallback(callback: () -> Unit) {
         onCloseCallback = callback
+    }
+
+    /** [callback] runs whenever the search box or an entry edit starts owning typing. */
+    fun setOnInlineFieldOpened(callback: () -> Unit) {
+        onInlineFieldOpened = callback
     }
 
     /**
@@ -722,6 +733,7 @@ class ClipboardManager(
         if (state.searchMode && !resumingEdit) {
             searchMode = true
             clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
+            onInlineFieldOpened?.invoke()
         }
     }
 

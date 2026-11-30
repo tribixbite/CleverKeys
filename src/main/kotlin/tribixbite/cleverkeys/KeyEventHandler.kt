@@ -82,6 +82,18 @@ class KeyEventHandler(
         autocap.refresh()
     }
 
+    /**
+     * One of the IME's own inline fields (clipboard search, entry edit, tag entry, emoji / GIF
+     * search) took typing over without a key press spending auto-capitalisation's Shift: a pane
+     * reopened after a rotation with its search or edit restored, a tap on the search box, an
+     * edit started from a row. That Shift was computed for the APP's caret (a sentence start in
+     * Chrome) and is dropped; a Shift or caps lock the user set stays ([Pointers.set_fake_pointer_state]
+     * removes only a fake, unlocked latch). r37, Saga .83 and Note10+.
+     */
+    fun onInlineFieldOpened() {
+        if (isInlineFieldActive()) recv.set_shift_state(false, false)
+    }
+
     /** Selection has been updated. */
     fun selection_updated(oldSelStart: Int, newSelStart: Int) {
         autocap.selection_updated(oldSelStart, newSelStart)
@@ -2048,6 +2060,11 @@ class KeyEventHandler(
     private inner class AutocapitalisationCallback : Autocapitalisation.Callback {
         override fun update_shift_state(shouldEnable: Boolean, shouldDisable: Boolean) {
             when {
+                // Auto-capitalisation reads the APP's caret; while an inline field owns typing
+                // (the clipboard search after a rotation restarted the field: r37 `clipX`) its
+                // Shift is not that field's, so it is never latched there, and one already
+                // latched goes ([onInlineFieldOpened]).
+                isInlineFieldActive() -> if (shouldEnable || shouldDisable) recv.set_shift_state(false, false)
                 shouldEnable -> recv.set_shift_state(true, false)
                 shouldDisable -> recv.set_shift_state(false, false)
             }

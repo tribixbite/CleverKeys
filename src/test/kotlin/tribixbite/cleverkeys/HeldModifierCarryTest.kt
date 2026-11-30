@@ -185,6 +185,32 @@ class HeldModifierCarryTest {
         assertThat(shifts.single().flags and (FLAG_P_FAKE or FLAG_P_LOCKED)).isEqualTo(FLAG_P_LOCKED)
     }
 
+    /**
+     * r37 (Saga .83, Note10+): a rotation carries what the USER latched or locked, never
+     * auto-capitalisation's Shift, which the field's restart asks for again and which, carried,
+     * reached the clipboard search (`clip` + `x` typed `clipX`). A user's Shift latch in Chrome still
+     * rotates with the keyboard (`b` → `B`); caps lock and the Ctrl lock key's fake LOCKED pointer too.
+     */
+    @Test
+    fun aRotationCarriesTheUsersModifiersButNotAutocapitalisationsShift() {
+        pointers.add_fake_pointer(shiftBefore, shift, locked = false)
+        userLatched(ctrlBefore, ctrl)
+        assertWithMessage("auto-capitalisation's Shift is held now").that(pointers.heldModifiers().map { it.value })
+            .containsExactly(shift, ctrl)
+        assertWithMessage("but not the user's").that(pointers.userHeldModifiers().map { it.value }).containsExactly(ctrl)
+
+        ptrs.clear()
+        userLatched(shiftBefore, shift)
+        assertWithMessage("the user's own Shift latch rotates").that(pointers.userHeldModifiers().map { it.value })
+            .containsExactly(shift)
+
+        ptrs.clear()
+        pointers.add_fake_pointer(shiftBefore, shift, locked = true) // caps lock (CAPS_LOCK event)
+        pointers.add_fake_pointer(ctrlBefore, ctrl, locked = true) // the Ctrl lock key
+        assertWithMessage("caps lock and the Ctrl lock rotate").that(pointers.userHeldModifiers().map { it.value })
+            .containsExactly(shift, ctrl)
+    }
+
     @Test
     fun aModifierStillHeldIsNotDoubled() {
         userLatched(ctrlBefore, ctrl)

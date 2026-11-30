@@ -1287,6 +1287,9 @@ class CleverKeysService : InputMethodService(),
             if (!isTileWindowVisible()) return@post
             val pane = _rotationPane.paneToReopen(_rotationGuard.isArmed, _receiver?.openPaneEvent()) ?: return@post
             _receiver?.handle_event_key(pane)
+            // The field's restart asked auto-capitalisation for the APP's caret before the pane came
+            // back; a search the pane restored owns typing now (r37: `clip` + `x` gave `clipX`).
+            onInlineFieldOpened()
             tileLog { "rotation: reopened pane $pane" }
         }
     }
@@ -1605,9 +1608,11 @@ class CleverKeysService : InputMethodService(),
         _windowRefit.onConfigurationChanged(isTileWindowVisible())
         // Taken before super, for every configuration change: its restart resets the view
         // (Keyboard2View.reset), and the app may be recreated by it, for a rotation and as much for
-        // the system's dark mode, a font size or a resize (maintainer, 2026-11-23).
+        // the system's dark mode, a font size or a resize (maintainer, 2026-11-23). Only what the
+        // user latched or locked: auto-capitalisation's Shift is asked again for the field shown
+        // after the change, and a carried one landed in the clipboard pane's search (r37).
         _rotationModifiers.onConfigurationChanged(
-            currentEditorRef(), _keyboardView.heldModifiers().ifEmpty { null }, changedAtMs
+            currentEditorRef(), _keyboardView.userHeldModifiers().ifEmpty { null }, changedAtMs
         )
         // Before super: its RESET_NEW_CONFIGURATION re-show comes next, and the guard needs the
         // window and editor as they were before the rotation.
@@ -2042,6 +2047,15 @@ class CleverKeysService : InputMethodService(),
      */
     fun onInlineFieldsClosed() {
         if (::_suggestionHandler.isInitialized) _suggestionHandler.onInlineFieldsClosed()
+    }
+
+    /**
+     * KeyboardReceiver: a clipboard search or entry edit took typing over without a key press
+     * (a tap on the search box, an edit started or resumed, a rotation's search restored):
+     * auto-capitalisation's Shift for the app's caret goes ([KeyEventHandler.onInlineFieldOpened]).
+     */
+    fun onInlineFieldOpened() {
+        if (::_keyeventhandler.isInitialized) _keyeventhandler.onInlineFieldOpened()
     }
 
     fun showSuggestionBarMessage(message: String, durationMs: Long = 1500L) {

@@ -265,9 +265,13 @@ class Pointers(
     /** Auto-capitalisation's Shift: a latch [set_fake_pointer_state] added, not a lock (caps lock). */
     private fun isAutocapShift(p: Pointer): Boolean {
         val v = p.value ?: return false
-        return (p.flags and (FLAG_P_FAKE or FLAG_P_LOCKED)) == FLAG_P_FAKE &&
-            v.getKind() == KeyValue.Kind.Modifier && v.getModifier() == KeyValue.Modifier.SHIFT
+        return isAutocapShiftState(v, p.flags)
     }
+
+    /** [isAutocapShift] for a modifier [value] with pointer [flags] (a live pointer or a [HeldModifier]). */
+    private fun isAutocapShiftState(value: KeyValue, flags: Int): Boolean =
+        (flags and (FLAG_P_FAKE or FLAG_P_LOCKED)) == FLAG_P_FAKE &&
+            value.getKind() == KeyValue.Kind.Modifier && value.getModifier() == KeyValue.Modifier.SHIFT
 
     /** Takes auto-capitalisation's Shift away when the user latches or locks a [CHORD_MODIFIERS] key. */
     private fun dropAutocapShift() {
@@ -343,6 +347,16 @@ class Pointers(
             null
         }
     }
+
+    /**
+     * [heldModifiers] without auto-capitalisation's Shift: what the USER latched or locked (a
+     * Shift, caps lock, Ctrl, Alt, Fn, the Ctrl lock key). A rotation carries only these
+     * ([RotationModifierCarry]): auto-capitalisation's Shift belongs to the caret it was computed
+     * for, and the field's restart after the rotation asks the editor again. Carried, it was put
+     * back into the clipboard pane's search or edit field, whose text has nothing to do with the
+     * app's sentence start (r37, Saga .83 and Note10+: `clip` + `x` typed `clipX` after a rotation).
+     */
+    fun userHeldModifiers(): List<HeldModifier> = heldModifiers().filterNot { isAutocapShiftState(it.value, it.flags) }
 
     /**
      * Puts [held] back after a reset ([clear]) dropped it, each on the key [keyFor] finds for its

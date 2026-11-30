@@ -728,6 +728,16 @@ not the prompt's own word at the caret end; a sync ON that word (an editor read 
 keyboard's own commit, R-7) keeps it. Any new bar prompt that sets the flag must name its word in
 `syncedWordIsThePromptsWord`. `CursorSyncManualMoveTest` drives the service's selection route.
 
+## Inline fields and auto-capitalisation (2026-11-30, r37)
+
+Auto-capitalisation (`Autocapitalisation`, fed by `KeyEventHandler.started` / `onKeyboardReset`)
+reads the APP's caret (`InputConnection.getCursorCapsMode`). While an inline field owns typing
+(`isInlineFieldActive`: clipboard search/edit/tag, emoji/GIF search) its Shift is never latched,
+and one already latched is dropped (`AutocapitalisationCallback`, `onInlineFieldOpened`). Normally a
+pane key press spends it; the trap is a pane that comes back WITHOUT a key press (rotation reopen
+with the search restored, a tap on the search box, an edit resumed when its tab's rows load):
+`clip` + `x` typed `clipX`. No inline field computes caps from its own text (none ever did).
+
 ## Multi-step IME edits and selection callbacks (2026-11-09)
 
 A delete followed by a commit makes the editor report a selection callback for EACH step, after

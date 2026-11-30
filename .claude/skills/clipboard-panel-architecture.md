@@ -514,3 +514,13 @@ Spec: `docs/specs/clipboard-system.md` "Oversized rows, text-URI clips, media sw
 - A `content://` text clip over the item cap is refused with the size message, never truncated
   (`readTextFromUri` → `UriText.TooLarge`).
 - `getReferencedMediaPaths` null = read failed: never run an orphan sweep on it.
+
+## The search box and the editor take typing: no app auto-capitalisation (2026-11-30, r37)
+
+`ClipboardManager.setOnInlineFieldOpened` (wired by `KeyboardReceiver` to
+`CleverKeysService.onInlineFieldOpened` → `KeyEventHandler.onInlineFieldOpened`) runs when the search
+box is tapped, when a rotation's search is restored (`restoreRotatedViewState`) and when an edit is
+started or resumed (`onEditModeEntered`): auto-capitalisation's Shift, computed for the app's caret,
+is dropped there. The service also calls it after `reopenRotationPane`. Without it, every rotation
+with the search or edit field active typed a capital (`clip` + `x` → `clipX`; Saga .83, Note10+).
+Pinned by `InlineFieldAutocapShiftTest`; see `keyboard-tile-and-minimize.md` for the carry half.

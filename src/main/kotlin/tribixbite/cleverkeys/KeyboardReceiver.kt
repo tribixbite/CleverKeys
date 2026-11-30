@@ -138,6 +138,9 @@ class KeyboardReceiver(
         clipboardManager.setOnCloseCallback {
             handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
         }
+        // The search box or an entry edit now owns typing: not with the app's auto-capitalisation
+        // Shift (r37, Saga .83 / Note10+: `clip` + `x` typed `clipX` after a rotation).
+        clipboardManager.setOnInlineFieldOpened { keyboard2.onInlineFieldOpened() }
     }
 
     /**
