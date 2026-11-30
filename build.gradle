@@ -1857,6 +1857,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.CrossLanguageContractionAliasTest',
     'tribixbite.cleverkeys.PairLanguageMembershipTest',
     'tribixbite.cleverkeys.TypedElisionTest',
+    // Audit A.5: the word-identity matrix (~60 inputs x 7 setups, four invariants).
+    'tribixbite.cleverkeys.WordIdentityMatrixTest',
     // r37 (2026-11-30): auto-capitalisation's Shift for the app's caret never reaches an inline
     // field (clipboard search/edit after a rotation typed `clipX`); a rotation carries only the
     // user's modifiers.

@@ -72,6 +72,30 @@ class SuggestionHandler(
             return contractions.isKnownContraction(normalized) || predictor?.isKnownElision(word) == true
         }
 
+        /**
+         * Is [word] known for the dictionary OFFERS — the "Add … to dictionary?" prompt after a
+         * space and the bar's exact-add chip (audit A.5 invariants 1 and 2, 2026-11-30)? The
+         * dictionary ([Predictor.isInDictionary], field flag for learned history), the exact-case
+         * user word, a typed contraction or elision ([typedFormIsKnownContraction]), and the
+         * learning gate ([Predictor.isInCombinedDictionary]): before the gate was asked, a word
+         * the keyboard learns as known was still offered as unknown (`well-known` prompted and
+         * chipped, `kids'` chipped, because the dictionary check has no compound or possessive
+         * rule). No predictor yet → known (never offer), as before.
+         */
+        internal fun isKnownForDictionaryOffers(
+            word: String,
+            predictor: Predictor?,
+            isUserWord: (String) -> Boolean,
+            contractions: ContractionManager,
+            fieldAllowsPersonalizedLearning: Boolean = true,
+        ): Boolean {
+            if (predictor == null) return true
+            return predictor.isInDictionary(word, fieldAllowsPersonalizedLearning) ||
+                isUserWord(word) ||
+                typedFormIsKnownContraction(word, contractions, predictor) ||
+                predictor.isInCombinedDictionary(word)
+        }
+
         /** Apostrophes a word can carry (`cat's`, `cat’s`), for [wordStandsAtEnd]'s word run. */
         private val WORD_APOSTROPHES = charArrayOf('\'', '\u2019')
         private const val TAG = "SuggestionHandler"
@@ -4893,15 +4917,14 @@ class SuggestionHandler(
                              * view. A differently cased stored word may still offer an additive
                              * prompt; folding would change prompt timing, not protect any data.
                              */
+                            // Predictor not ready → known (never prompt). The field flag keeps
+                            // learned selection history out of this decision in an incognito
+                            // field (M5). One rule with the exact-add chip (audit A.5).
                             isKnownWord = { w ->
-                                // Predictor not ready → treat as known (never prompt),
-                                // preserving the original `?: true` behavior. The field flag
-                                // keeps learned selection history (which can also admit a
-                                // word) out of this decision in an incognito field (M5).
-                                (wordPredictor?.isInDictionary(w, fieldAllowsPersonalizedLearning) ?: true) ||
-                                    (dictionaryManager?.isUserWord(w) ?: false) ||
-                                    // `c'est`, `don't`: a word of an active language (r37).
-                                    isTypedKnownContraction(w)
+                                isKnownForDictionaryOffers(
+                                    w, wordPredictor, { dictionaryManager?.isUserWord(it) ?: false },
+                                    contractionManager, fieldAllowsPersonalizedLearning,
+                                )
                             },
                             isDisabledWord = { w -> wordPredictor?.isWordDisabled(w) ?: false }
                         )
@@ -5427,10 +5450,15 @@ class SuggestionHandler(
                      * additive and reversible; case-folding here would silently change when this
                      * explicit UI choice appears, rather than fixing a destructive collision.
                      */
-                    val isUserWord = predictionCoordinator.getDictionaryManager()?.isUserWord(exactTyped) ?: false
-                    val isInDictionary = predictionCoordinator.getWordPredictor()?.isInDictionary(exactTyped) ?: true
+                    val dictionaryManager = predictionCoordinator.getDictionaryManager()
+                    // The prompt's rule (audit A.5): dictionary, exact-case user word, typed
+                    // contraction, or the learning gate (`well-known`, `kids'` are no chip).
+                    val isKnown = isKnownForDictionaryOffers(
+                        exactTyped, predictionCoordinator.getWordPredictor(),
+                        { dictionaryManager?.isUserWord(it) ?: false }, contractionManager,
+                    )
 
-                    if (!alreadyInPredictions && !isUserWord && !isInDictionary) {
+                    if (!alreadyInPredictions && !isKnown) {
                         // Add exact typed word at the end as an ExactAdd suggestion.
                         // Wire string from the shared typed model (single source of
                         // truth for the exact_add: protocol). End position so it

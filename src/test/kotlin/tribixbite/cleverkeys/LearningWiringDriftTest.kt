@@ -229,11 +229,15 @@ class LearningWiringDriftTest {
         // history; in an IME_FLAG_NO_PERSONALIZED_LEARNING field that read must not decide
         // whether the "Add to dictionary?" prompt appears (2026-09-26 cleanup follow-up).
         val handler = readSource("SuggestionHandler.kt")
+        // Since audit A.5 (2026-11-30) the prompt and the exact-add chip share
+        // SuggestionHandler.isKnownForDictionaryOffers: the prompt hands it the field flag, and the
+        // helper passes it to isInDictionary.
         val promptCheck = handler.substringAfter("AutocorrectContextGuard.shouldOfferAddToDictionary(")
             .substringBefore("isDisabledWord =")
-        assertThat(promptCheck).contains(
-            "isInDictionary(w, fieldAllowsPersonalizedLearning)"
-        )
+        assertThat(promptCheck).contains("isKnownForDictionaryOffers(")
+        assertThat(promptCheck).contains("contractionManager, fieldAllowsPersonalizedLearning,")
+        val offers = handler.substringAfter("internal fun isKnownForDictionaryOffers(").substringBefore("\n        }\n")
+        assertThat(offers).contains("predictor.isInDictionary(word, fieldAllowsPersonalizedLearning)")
     }
 
     @Test
@@ -485,7 +489,7 @@ class LearningWiringDriftTest {
             .that(handler).contains("fun allowsPersonalizedLearning(): Boolean = fieldAllowsLearning")
         // Reads keep the incognito bit alone: prediction in a terminal is not changed.
         assertThat(handler).contains("fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning // M5")
-        assertThat(handler).contains("isInDictionary(w, fieldAllowsPersonalizedLearning)")
+        assertThat(handler).contains("isInDictionary(word, fieldAllowsPersonalizedLearning)")
     }
 
     /**
