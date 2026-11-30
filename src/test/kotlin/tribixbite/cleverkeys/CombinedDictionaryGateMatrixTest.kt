@@ -148,9 +148,21 @@ class CombinedDictionaryGateMatrixTest {
         aliases
     }
 
+    /**
+     * [language]'s SECONDARY index as `WordPredictor.buildSecondaryDictionary` publishes it: the
+     * shipped list, then its contraction / elision keys by the production rule
+     * (`addSecondaryContractionKey`: a key whose accent-free group is new, at the rank floor). The
+     * keys are read with Gson here (ContractionJsonReader's android.util.JsonReader is a stub on the
+     * host). Custom and user-dictionary words are pinned through the real loader in
+     * [aSecondaryLanguagesUserDictionaryWordsAreInTheCombinedDictionary].
+     */
     private fun secondaryIndex(language: String): NormalizedPrefixIndex = secondaryCache.getOrPut(language) {
-        NormalizedPrefixIndex(language).also {
-            check(BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(asset(language), it)) { "loading $language" }
+        NormalizedPrefixIndex(language).also { index ->
+            check(BinaryDictionaryLoader.loadIntoNormalizedIndexFromFile(asset(language), index)) { "loading $language" }
+            for (key in aliasesOf(language).keys) {
+                val normalized = index.normalizeKey(key)
+                if (normalized.isNotEmpty() && !index.contains(normalized)) index.addWord(key, 254)
+            }
         }
     }
 
@@ -280,6 +292,76 @@ class CombinedDictionaryGateMatrixTest {
         predictor.set("secondaryLanguageCode", "es")
         assertWithMessage("pack back: offered again").that(nextWords("the")).contains("gracias")
         assertWithMessage("pack back: same counts").that(usage("gracias")).isEqualTo(3)
+    }
+
+    /**
+     * Coordinator follow-up 2026-11-30: a SECONDARY language gets the primary's treatment — case,
+     * the curly apostrophe, its own contraction / elision keys, the same spelling rule (a spelling
+     * counts when its list holds it) — so each word's verdict as the secondary equals its verdict
+     * with that language as the primary (or the English primary's own), and both gates follow it.
+     */
+    private fun assertSecondaryMatchesPrimary(language: String, primaryContext: String, words: List<String>, mustKnow: Set<String>) {
+        for (word in words) {
+            lab(language)
+            val asPrimary = predictor.isInCombinedDictionary(word)
+            assertWithMessage("$language as the primary: context `$primaryContext`")
+                .that(predictor.isInCombinedDictionary(primaryContext)).isTrue()
+            if (word in mustKnow) assertWithMessage("$language as the primary must know `$word`").that(asPrimary).isTrue()
+            // The English primary may hold the spelling itself (`chateau`, `manana` are English list entries).
+            lab("en")
+            val inEnglish = predictor.isInCombinedDictionary(word)
+            lab("en", secondary = language)
+            assertGates("$language as the secondary: `$word`", "the", word, known = asPrimary || inEnglish)
+        }
+    }
+
+    @Test
+    fun frenchAsTheSecondaryLanguageIsTreatedAsThePrimaryWouldBe() {
+        assertSecondaryMatchesPrimary(
+            "fr", "et",
+            listOf("c'est", "c’est", "l'homme", "aujourd'hui", "Bonjour", "FRANÇAIS", "français", "francais", "Château", "chateau"),
+            mustKnow = setOf("c'est", "c’est", "l'homme", "aujourd'hui", "Bonjour", "FRANÇAIS", "français", "Château"),
+        )
+    }
+
+    @Test
+    fun italianAndSpanishAsTheSecondaryLanguageAreTreatedAsThePrimaryWouldBe() {
+        assertSecondaryMatchesPrimary(
+            "it", "con", listOf("l'acqua", "dell'acqua", "Perché", "perche"), mustKnow = setOf("l'acqua", "dell'acqua", "Perché"),
+        )
+        assertSecondaryMatchesPrimary(
+            "es", "de", listOf("mañana", "manana", "Gracias", "MAÑANA", "árbol", "arbol"), mustKnow = setOf("mañana", "Gracias", "MAÑANA", "árbol"),
+        )
+    }
+
+    /**
+     * The secondary language's Android user-dictionary words count, as the primary's do: the real
+     * `buildSecondaryDictionary` over the shipped Spanish list, with the platform reads mocked.
+     */
+    @Test
+    fun aSecondaryLanguagesUserDictionaryWordsAreInTheCombinedDictionary() {
+        lab("en")
+        io.mockk.mockkObject(tribixbite.cleverkeys.langpack.LanguagePackManager.Companion)
+        val packs = mockk<tribixbite.cleverkeys.langpack.LanguagePackManager>(relaxed = true)
+        every { tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(any()) } returns packs
+        every { packs.getDictionaryPath("es") } returns asset("es")
+        every { packs.getContractionsPath(any()) } returns null
+        val prefs = mockk<android.content.SharedPreferences>(relaxed = true)
+        every { prefs.getString(any(), any()) } returns "{}"
+        mockkStatic(DirectBootAwarePreferences::get_shared_preferences)
+        every { DirectBootAwarePreferences.get_shared_preferences(any()) } returns prefs
+        io.mockk.mockkObject(UserDictionaryWords)
+        every { UserDictionaryWords.read(any(), "es") } returns listOf("Zlatanería" to 200)
+        val context = mockk<android.content.Context>(relaxed = true)
+        every { context.assets.open(any()) } throws java.io.IOException("no asset on the host")
+        predictor.set("context", context)
+        val build = WordPredictor::class.java.getDeclaredMethod("buildSecondaryDictionary", String::class.java)
+            .apply { isAccessible = true }
+        val index = build.invoke(predictor, "es") as NormalizedPrefixIndex
+        predictor.set("secondaryIndex", index)
+        predictor.set("secondaryLanguageCode", "es")
+        assertWithMessage("a shipped Spanish word").that(predictor.isInCombinedDictionary("gracias")).isTrue()
+        assertGates("es secondary user-dictionary word", "the", "zlatanería", known = true)
     }
 
     // ------------------------------------------------------------------ 2. contractions and elisions

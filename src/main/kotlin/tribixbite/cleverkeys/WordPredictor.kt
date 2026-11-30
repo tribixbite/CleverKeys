@@ -53,6 +53,40 @@ class WordPredictor : Predictor {
         private const val CONTRACTION_ALIAS_RANK = 254
 
         /**
+         * One custom or Android user-dictionary word of the SECONDARY language into its index.
+         * [frequency] is on the 1..255 user scale (UserWordFrequency); the index wants a RANK
+         * (0 = most common), so 255 − stored maps the add-word default (255) to rank 0 (Wave U2:
+         * the old `255 − freq/4000` assumed a ~1M scale and sent every value to rank ~255).
+         */
+        internal fun addSecondaryUserWord(index: NormalizedPrefixIndex, word: String, frequency: Int) {
+            index.addWord(word, max(0, min(255, 255 - frequency.coerceIn(1, 255))))
+        }
+
+        /**
+         * One apostrophe-free contraction / elision key (`cest`, `lacqua`) of the SECONDARY
+         * language into its index, so prefix search reaches it and the combined dictionary knows
+         * `c'est` through it (the primary's keys go into its map, `loadContractionKeysIntoMaps`).
+         * Two rules, both load-bearing since the 2026-08-17 restore took the French/Italian files
+         * from ~100 curated aliases to 18k/21k: SKIP a key the index already holds (every English
+         * alias `dont`, `cant` is itself a dictionary entry: its real frequency stays, no
+         * duplicate canonical), and add a NEW key at the RANK FLOOR, never as a common word (they
+         * are mostly productive elisions; at the old rank 50 all 21k of them scored above nearly
+         * every real word). Findable, never preferred, as [CtcContractionKeys] does on the swipe side.
+         *
+         * TODO(2026-11-30): "holds" is by accent-free group, so a key whose accent-free form already
+         * names another spelling (an elision colliding with an accented twin) is not added, and the
+         * combined dictionary does not know that one elision in the secondary. Not seen in the
+         * shipped fr/it files' rows the matrix test samples; an exact-canonical check would add a
+         * rank-floor twin to the slate.
+         */
+        internal fun addSecondaryContractionKey(index: NormalizedPrefixIndex, withoutApostrophe: String) {
+            val normalized = index.normalizeKey(withoutApostrophe)
+            if (normalized.isNotEmpty() && !index.contains(normalized)) {
+                index.addWord(withoutApostrophe, CONTRACTION_ALIAS_RANK)
+            }
+        }
+
+        /**
          * Autocorrect step 1's secondary-word margin, in byte-rank steps: a word of the secondary
          * language is kept as typed unless the primary correction is more than this many steps
          * more common ([secondaryWordYields]). [Int.MAX_VALUE] = always kept (the behaviour since
@@ -2393,7 +2427,14 @@ class WordPredictor : Predictor {
                 }
 
                 // v1.1.94: Also load custom words for secondary language
-                val customWordsAdded = loadSecondaryCustomWords(ctx, index, language)
+                val customWordsAdded = loadSecondaryCustomWords(ctx, index, language) +
+                    // The Android user dictionary's words of that locale too, as the primary
+                    // merges them (2026-11-30: the secondary is a full member of the combined
+                    // dictionary, D2/D5). A failed read is empty, as for the primary.
+                    (UserDictionaryWords.read(ctx, language).orEmpty().onEach { (word, frequency) ->
+                        checkDictionaryLoadInterrupted()
+                        addSecondaryUserWord(index, word, frequency)
+                    }.size)
 
                 // v1.2.6: Also add contraction keys (apostrophe-free forms) for secondary language
                 // This allows typing "dont" to find "don't" in secondary English dictionary
@@ -2453,8 +2494,7 @@ class WordPredictor : Predictor {
                     // (0 = most common). 255 − stored maps the add-word default
                     // (255) to rank 0; the old `255 − freq/4000` assumed a ~1M
                     // scale and sent every stored value to rank ~255 (worst).
-                    val rank = max(0, min(255, 255 - frequency.coerceIn(1, 255)))
-                    index.addWord(word, rank)
+                    addSecondaryUserWord(index, word, frequency)
                     count++
                 }
 
@@ -2672,23 +2712,8 @@ class WordPredictor : Predictor {
             // this is the exact call that ran out of heap on a 256 MB device.
             count = ContractionJsonReader.forEachKey(inputStream) { withoutApostrophe ->
                 checkDictionaryLoadInterrupted()
-                // Add the apostrophe-free form as an alias so prefix search can reach the
-                // contraction. Two rules, both load-bearing since the 2026-08-17 restore took
-                // the French/Italian files from ~100 curated aliases to 18k/21k:
-                //
-                //  1. SKIP a key the index already holds. Every English alias (`dont`,
-                //     `cant`, …) is itself a dictionary entry, so this preserves its real
-                //     frequency instead of overwriting it — and avoids a duplicate canonical.
-                //  2. Add a NEW key at the RANK FLOOR, never as a common word. These are
-                //     mostly productive elisions (`allabbaiare`, `dabaissement`); at the old
-                //     hard-coded rank 50 all 21k of them scored ≈821k — above nearly every
-                //     real word — and would have buried genuine Italian suggestions under
-                //     pseudo-words. Findable, never preferred: the same call the swipe side
-                //     makes in [CtcContractionKeys].
-                val normalized = index.normalizeKey(withoutApostrophe)
-                if (normalized.isNotEmpty() && !index.contains(normalized)) {
-                    index.addWord(withoutApostrophe, CONTRACTION_ALIAS_RANK)
-                }
+                // The apostrophe-free form as an alias (its two rules: [addSecondaryContractionKey]).
+                addSecondaryContractionKey(index, withoutApostrophe)
             }
 
             if (count > 0) {

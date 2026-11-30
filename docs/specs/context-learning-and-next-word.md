@@ -83,7 +83,10 @@ evaluated live on every call.
 **The combined dictionary** = the primary language's lexicon map (bundled dictionary + custom words
 `custom_words_<lang>` + Android UserDictionary merged in, with the contraction alias keys such as
 `dont`, `cest`), the tracked custom/user-word set, and the loaded secondary (bilingual) lexicon by
-its exact spellings — minus words disabled in that language (a custom or user-dictionary word
+its exact spellings, treated as the primary is: case, `’`, its own contraction / elision keys and
+custom words in its index, and since 2026-11-30 its locale's Android user-dictionary words too
+(`buildSecondaryDictionary`); a secondary key whose accent-free group already names another
+spelling is not added (TODO in `addSecondaryContractionKey`) — minus words disabled in that language (a custom or user-dictionary word
 overrides a disable of the same word). Token rules: case folds (`Hello`, `HELLO`); `’` is `'`; an
 apostrophe form is known through itself, its apostrophe-free alias key (`don't` → `dont`,
 `l'homme` → `lhomme`) or, for a possessive, its base (`git's` → `git`); a hyphenated compound when
