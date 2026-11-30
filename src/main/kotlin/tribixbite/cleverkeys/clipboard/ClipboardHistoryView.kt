@@ -1416,30 +1416,48 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     }
 
     /**
-     * Scrolls the pane back up when the paged editor's pager row ("Page N of M", prev / next)
-     * is above its visible top, so the row is fully in view (todo 22). On the Saga in landscape
-     * the pane's viewport (~204 px) is smaller than the pager row + the field's top margin + the
-     * field's two-line minimum, so [fitEditFieldHeight] cannot make everything fit, and the
-     * ScrollView's focus scroll (field bottom at the viewport bottom) cut the pager in half.
-     * Showing the pager first costs only the field's lower edge, and the field scrolls its own
-     * text. Positions are summed up the parent chain (`top` of each view up to the ScrollView's
-     * child); none of those views scrolls itself, the list being a [NonScrollListView].
+     * Scrolls the pane back up when the editor's controls are above its visible top, so they are
+     * fully in view: the pager row ("Page N of M", prev / next) of a paged edit (todo 22) and the
+     * ✓ / ✕ buttons of every edit, whichever starts higher.
+     *
+     * Paged: on the Saga in landscape the pane's viewport (~204 px) is smaller than the pager
+     * row + the field's top margin + the field's two-line minimum, so [fitEditFieldHeight] cannot
+     * make everything fit, and the ScrollView's focus scroll (field bottom at the viewport bottom)
+     * cut the pager in half. Showing the pager first costs only the field's lower edge, and the
+     * field scrolls its own text.
+     *
+     * Every edit (r34, 2026-11-29, Pixel / Saga: reopening the pane on a suspended draft): the
+     * focus scroll brings only the FIELD into view, and the button column starts above it (its
+     * 7 dp top margin against the field's 14 dp), so ✓ / ✕ sat partly under the pane's header.
+     * [fitEditFieldHeight] caps the field to the viewport minus that top margin, so with the
+     * buttons' top at the viewport's top the whole field, and the caret it scrolls to, still fits.
+     *
+     * Positions are summed up the parent chain (`top` of each view up to the ScrollView's child);
+     * none of those views scrolls itself, the list being a [NonScrollListView]. A control not in
+     * the pane (a detached scrap row) is skipped.
      */
-    internal fun revealEditPager(row: View) {
-        val pager = row.findViewById<View?>(R.id.clipboard_entry_edit_pager) ?: return
-        if (pager.visibility != VISIBLE) return
+    internal fun revealEditControls(row: View) {
         val scroll = reorderScrollParent() ?: return
-        var top = 0
-        var v: View = pager
-        while (true) {
-            top += v.top
-            val p = v.parent
-            if (p === scroll) break
-            v = p as? View ?: return  // not inside the pane (a detached scrap row)
-        }
+        val tops = listOfNotNull(
+            row.findViewById<View?>(R.id.clipboard_entry_edit_pager)?.takeIf { it.visibility == VISIBLE },
+            row.findViewById<View?>(R.id.clipboard_entry_edit_buttons),
+        ).mapNotNull { offsetInScrollContent(it, scroll) }
+        val top = tops.minOrNull() ?: return
         // The visible content starts paddingTop below scrollY (the ScrollView clips to padding).
         val target = top - scroll.paddingTop
         if (target < scroll.scrollY) scroll.scrollTo(scroll.scrollX, target.coerceAtLeast(0))
+    }
+
+    /** [view]'s top within [scroll]'s content, or null when [view] is not inside it. */
+    private fun offsetInScrollContent(view: View, scroll: android.widget.ScrollView): Int? {
+        var top = 0
+        var v: View = view
+        while (true) {
+            top += v.top
+            val p = v.parent
+            if (p === scroll) return top
+            v = p as? View ?: return null
+        }
     }
 
     /** Inner height of the pane's ScrollView holding this list, or 0 when there is none. */
@@ -2817,10 +2835,11 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                     if (editField === activeEditingEditText) applyPendingEditSelection(editField)
                     if (editField === activeEditingEditText && !editField.isFocused) {
                         editField.requestFocus()
-                        // Paged edit (todo 22): the focus scroll aligns the field's bottom with
-                        // the pane's; a pane too small for pager + field then hides the pager.
-                        // Posted again so it runs after any layout the focus scroll waits for.
-                        if (editingPages != null) editField.post { revealEditPager(view) }
+                        // The focus scroll brings the field into view, not the controls above it:
+                        // the pager of a paged edit (todo 22) and ✓ / ✕, which a reopened draft
+                        // left partly under the pane's header (r34). Posted again so it runs
+                        // after any layout the focus scroll waits for.
+                        editField.post { revealEditControls(view) }
                     }
                 }
 

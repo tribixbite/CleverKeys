@@ -370,9 +370,47 @@ class ClipboardPagedEditViewTest {
 
         view.edit_entry(0)
         render()
-        view.revealEditPager(rowView)
+        view.revealEditControls(rowView)
 
         verify { pane.scrollTo(0, 250) }
+    }
+
+    /**
+     * r34 (Pixel / Saga, 2026-11-29): reopening the pane on a suspended draft scrolled to the
+     * edited row, but its ✓ / ✕ sat partly under the pane's header. The field's focus scroll
+     * brings only the FIELD into view, and the button column starts above it (7 dp top margin
+     * against the field's 14 dp). After focusing, every edit (not only a paged one) scrolls the
+     * pane back up so the ✓ / ✕ row is in view. Driven through the bind's posted focus block,
+     * the path a resumed draft takes.
+     */
+    @Test
+    fun afterFocusThePaneIsScrolledBackSoSaveAndCancelAreVisible() {
+        buildView(listOf(entry("short entry")))
+        val pane = mockk<android.widget.ScrollView>(relaxed = true)
+        every { pane.parent } returns null
+        every { pane.scrollX } returns 0
+        every { pane.scrollY } returns 300
+        every { view.parent } returns pane
+        // ✓ / ✕ start 261 px into the pane's content (buttons 0 in their column, column 21 =
+        // 7 dp × 3 in the row, row 200 in the list, list 40 in the pane): 39 px above the top.
+        val row = placeEditButtons(widgets.getValue(R.id.clipboard_entry_edit_buttons))
+        val field = widgets.getValue(R.id.clipboard_entry_edit_field) as EditText
+        // The field sits in the row in this list (the view's live-editor check walks up to it;
+        // a relaxed mock's parent chain never ends).
+        every { field.parent } returns row
+        val posted = mutableListOf<Runnable>()
+        every { field.post(capture(posted)) } returns true
+
+        view.edit_entry(0)
+        render()
+        // Run the bind's posted work, and whatever it posts in turn (bounded: a self-reposting
+        // runnable would otherwise never end).
+        var i = 0
+        while (i < posted.size && i < MAX_POSTED_RUNS) posted[i++].run()
+        assertWithMessage("posted runnables (bounded run)").that(posted.size).isAtMost(MAX_POSTED_RUNS)
+
+        verify { field.requestFocus() }
+        verify { pane.scrollTo(0, 261) }
     }
 
     @Test
@@ -388,7 +426,7 @@ class ClipboardPagedEditViewTest {
 
         view.edit_entry(0)
         render()
-        view.revealEditPager(rowView)
+        view.revealEditControls(rowView)
 
         verify(exactly = 0) { pane.scrollTo(any(), any()) }
     }
@@ -481,6 +519,20 @@ class ClipboardPagedEditViewTest {
     // ---------------------------------------------------------------- helpers
 
     /** Pager 10 px into its row, the row 200 px into the list, the list 40 px into the pane. */
+    /** Places the ✓ / ✕ row 261 px into the pane's content; returns the entry row. */
+    private fun placeEditButtons(buttons: View): LinearLayout {
+        val column = mockk<LinearLayout>(relaxed = true)
+        val row = mockk<LinearLayout>(relaxed = true)
+        every { buttons.top } returns 0
+        every { buttons.parent } returns column
+        every { column.top } returns 21
+        every { column.parent } returns row
+        every { row.top } returns 200
+        every { row.parent } returns view
+        every { view.top } returns 40
+        return row
+    }
+
     private fun placePager(pager: View) {
         val row = mockk<LinearLayout>(relaxed = true)
         every { pager.top } returns 10
@@ -508,4 +560,9 @@ class ClipboardPagedEditViewTest {
     private fun Any.setField(name: String, value: Any?) = findField(name).set(this, value)
 
     private fun Any.getField(name: String): Any? = findField(name).get(this)
+
+    private companion object {
+        /** Upper bound on posted runnables a bind test runs. */
+        const val MAX_POSTED_RUNS = 20
+    }
 }
