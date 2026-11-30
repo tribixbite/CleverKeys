@@ -303,6 +303,63 @@ class AddToDictionaryPromptTest {
     }
 
 
+    // ------------------------------------------------------------------ r35: pastes and glued words
+
+    /**
+     * A paste the way the paste key, Ctrl+V and the clipboard pane do it: KeyEventHandler reports
+     * it ([KeyEventHandler.LearningHooks.onTextPasted]), the app writes the text, its selection
+     * update follows.
+     */
+    private fun paste(text: String, info: EditorInfo) {
+        handler.onTextPasted()
+        editor.insert(caret, text); caret += text.length
+        selectionUpdate(info)
+    }
+
+    private fun chips() = barWords.filter { it.startsWith(Suggestion.EXACT_ADD_PREFIX) }
+
+    /** Saga r35: pasting `r35pastetext` left a `+pastetext` chip on the bar. */
+    @Test
+    fun aPasteOffersNoChipOrPromptForThePastedWord() {
+        val info = start(field())
+        paste("hello zor", info)
+        assertWithMessage("no +word chip for the word a paste left at the caret").that(chips()).isEmpty()
+
+        setup()
+        val again = start(field())
+        paste("hello zorp", again)
+        type(" ", again)
+        assertWithMessage("no add prompt for a pasted word").that(barWords).doesNotContain(addPrompt("zorp"))
+    }
+
+    /** Typing onto the pasted word makes it the user's: the chip is back (the control). */
+    @Test
+    fun typingAfterAPasteOffersTheChipAgain() {
+        val info = start(field())
+        paste("hello zo", info)
+        type("r", info)
+        assertWithMessage("the user typed onto it").that(chips()).containsExactly(Suggestion.ExactAdd("zor").wire)
+    }
+
+    /**
+     * `r35pastetext`: the tracker splits words at digits (prediction keeps `pastetext`), but no
+     * offer may name a split piece of an alphanumeric token, pasted or typed — the same rule the
+     * add prompt follows for a token with digits (AutocorrectContextGuard.isNonProseContext).
+     */
+    @Test
+    fun aWordGluedToDigitsIsNeverOffered() {
+        val info = start(field())
+        type("r35zor", info)
+        assertWithMessage("no +zor chip inside `r35zor`").that(chips()).isEmpty()
+        type("p ", info)
+        assertWithMessage("no add prompt for `zorp` of `r35zorp`").that(barWords).doesNotContain(addPrompt("zorp"))
+
+        setup()
+        val caretInside = start(field())
+        editor.append("zor35"); caret = 3; selectionUpdate(caretInside)
+        assertWithMessage("no chip for the caret in `zor|35`").that(chips()).isEmpty()
+    }
+
     // ------------------------------------------------------------------ D4: every event dismisses
 
     /** `hello zorp ` raised "Add “zorp” to dictionary?" in an ordinary field. */

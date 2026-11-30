@@ -760,6 +760,8 @@ class KeyEventHandler(
      * connection refuses a chunk the paste is incomplete, and the user is told in the bar.
      */
     private fun commitClipboardText(conn: InputConnection, text: CharSequence) {
+        // The word this leaves at the caret is pasted, not typed: no dictionary offer for it (r35).
+        learningHooks?.onTextPasted()
         // The pasted text is now the last thing before the caret, so neither #110 undo record
         // describes it any more, even when the paste ends with the recorded word: Backspace
         // after pasting `so the ` over an autocorrected `the ` restored the typo into the paste,
@@ -978,6 +980,9 @@ class KeyEventHandler(
      * clipboard popup uses (paste_from_clipboard_pane → sendText → commitText).
      */
     private fun handlePaste(menuId: Int = android.R.id.paste) {
+        // The app pastes (or the clip is committed below): the word it leaves at the caret is not
+        // the user's typing, so no dictionary offer names it until they type (Saga r35).
+        learningHooks?.onTextPasted()
         // Terminal-style editors include BLIND remote fields (2026-10-13). A Ctrl+V key event
         // would paste the REMOTE clipboard, and a TYPE_NULL field's dummy connection ignores the
         // paste id, so those get the clip text committed. RustDesk is the exception: its Flutter
@@ -1902,6 +1907,12 @@ class KeyEventHandler(
          * "Prefer “x” when swiping?") ends (maintainer decision D4, 2026-11-29). True when one did.
          */
         fun dismissBarPrompt(): Boolean = false
+        /**
+         * The keyboard is about to paste into the editor (the paste key, Ctrl+V, the clipboard
+         * pane). The word the paste leaves at the caret is not one the user typed, so no
+         * dictionary offer may name it until the user types (Saga r35, 2026-11-30).
+         */
+        fun onTextPasted() {}
         /** Enter or the IME action is about to be sent; [ic] still ends with the typed word. */
         fun onEditorWordBoundary(ic: InputConnection?)
 

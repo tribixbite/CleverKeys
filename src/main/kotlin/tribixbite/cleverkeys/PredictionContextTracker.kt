@@ -757,6 +757,9 @@ class PredictionContextTracker {
         val beforeText = ic.getTextBeforeCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
         val afterText = ic.getTextAfterCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
 
+        caretInNonProseToken = tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard
+            .isCaretInNonProseToken(beforeText, afterText)
+
         // Check if we're in CJK text based on surrounding chars
         if (containsCJKCharacters(beforeText) || containsCJKCharacters(afterText)) {
             clearCurrentWord()
@@ -792,6 +795,27 @@ class PredictionContextTracker {
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
             android.util.Log.d(TAG, "synchronizeWithCursor: prefix='$normalizedPrefix', suffix='$normalizedSuffix', " +
                 "rawPrefix='$rawPrefix', rawSuffix='$rawSuffix'")
+        }
+    }
+
+    /**
+     * The word at the caret is a piece of a non-prose token (digits or URL/path marks glued to it,
+     * [AutocorrectContextGuard.isCaretInNonProseToken]): `pastetext` of `r35pastetext`. No
+     * dictionary offer may name it (Saga r35, 2026-11-30). Read from the editor by
+     * [synchronizeWithCursor]; kept up by [noteTypedText] between syncs.
+     */
+    var caretInNonProseToken: Boolean = false
+        private set
+
+    /**
+     * [text] was just typed at the caret: a whitespace ends the token (the next starts clean), a
+     * digit or URL/path mark after it makes the token non-prose; letters leave it as it is.
+     */
+    fun noteTypedText(text: CharSequence) {
+        val lastSpace = text.indexOfLast { it.isWhitespace() }
+        if (lastSpace >= 0) caretInNonProseToken = false
+        if (tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard.hasNonProseChar(text.subSequence(lastSpace + 1, text.length))) {
+            caretInNonProseToken = true
         }
     }
 

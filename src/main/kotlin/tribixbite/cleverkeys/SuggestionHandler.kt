@@ -2418,6 +2418,13 @@ class SuggestionHandler(
         var expected: EditorReadback? = null,
     )
     private var wordEditReceipt: WordEditReceipt? = null
+
+    /**
+     * The keyboard just pasted ([onTextPasted]) and the user has typed nothing since: the word at
+     * the caret came from the paste, so the `+word` chip and the add prompt do not offer it.
+     * Cleared by the next typed text, a Backspace and a field start.
+     */
+    private var pastedTextAtCaret = false
     private var suffixOperation: SuffixOperation? = null
     private var suffixOperationId = 0L
     private var wordEditSession = 0L
@@ -2561,6 +2568,7 @@ class SuggestionHandler(
     fun onInputFieldStarted(info: EditorInfo?, restarting: Boolean, ic: InputConnection? = null) {
         // D4: another field (or the same one restarted) never keeps the old field's prompt.
         dismissBarPrompt()
+        pastedTextAtCaret = false
         // TODO(Note10+ r23, kept): a word still being typed when an app moves to another of its
         // fields with an input restart (two textareas on one page) is not learned, so its pair
         // (`word → is`) is lost. A restart has no onFinishInputView, so
@@ -4541,6 +4549,12 @@ class SuggestionHandler(
         // emoji, a pasted or macro string. A space that completes an unknown word raises a new
         // one further down.
         dismissBarPrompt()
+        // r35: the word a paste left at the caret is offered to the dictionary only once the user
+        // types onto it; a space or mark after it completes it unoffered (read below as
+        // [completesPastedWord]), and the next word is the user's.
+        val completesPastedWord = pastedTextAtCaret
+        pastedTextAtCaret = false
+        contextTracker.noteTypedText(text)
         wordEditReceipt = null
         imeDeletionPending = false
         // Any typing dismisses an undoable "Added …" confirmation — BEFORE the prediction update
@@ -4826,7 +4840,7 @@ class SuggestionHandler(
                     // (see the exact-add guard in updatePredictionsForCurrentWord).
                     // Nor in a URI or e-mail address field (D3): [fieldOffersDictionaryAdds].
                     if (text == " " && !stemUnmerged && swipeOffer == null && !isTerminalEditor(editorInfo) &&
-                        fieldOffersDictionaryAdds(editorInfo)
+                        fieldOffersDictionaryAdds(editorInfo) && !completesPastedWord
                     ) {
                         val wordPredictor = predictionCoordinator.getWordPredictor()
                         val dictionaryManager = predictionCoordinator.getDictionaryManager()
@@ -4939,6 +4953,7 @@ class SuggestionHandler(
         val anchor = promptAnchor
         if (anchor?.raisedByThisBackspace == true) anchor.raisedByThisBackspace = false else dismissBarPrompt()
         wordEditReceipt = null
+        pastedTextAtCaret = false
         // The keyboard's own deletion: its selection update may prove a first word gone (A3).
         imeDeletionPending = true
         suggestionBar?.dismissUndoableMessage()
@@ -5031,6 +5046,17 @@ class SuggestionHandler(
      *
      * @return true when a prompt was dismissed
      */
+    /**
+     * The keyboard is pasting (the paste key, Ctrl+V, the clipboard pane): the word the paste
+     * leaves at the caret is not the user's typing, so neither the `+word` chip nor the
+     * add-to-dictionary prompt may name it ([pastedTextAtCaret]; Saga r35, 2026-11-30: pasting
+     * `r35pastetext` left `+pastetext` on the bar). The prompt family itself is dismissed by the
+     * same routes (D4).
+     */
+    override fun onTextPasted() {
+        pastedTextAtCaret = true
+    }
+
     override fun dismissBarPrompt(): Boolean {
         if (promptAnchor == null) return false
         specialPromptActive = false
@@ -5189,6 +5215,9 @@ class SuggestionHandler(
             val inTerminal = isTerminalEditor(editorInfo)
             // The `+word` chip is a dictionary offer too: never in a URI / e-mail field (D3).
             val offersAdds = fieldOffersDictionaryAdds(editorInfo)
+            // Nor for a word a paste left at the caret, nor for a piece of a token with digits or
+            // URL marks (`pastetext` of `r35pastetext`; Saga r35). Read here, on the main thread.
+            val offersChipForCaretWord = !pastedTextAtCaret && !contextTracker.caretInNonProseToken
 
             // Check if first letter is uppercase (user typed with Shift, or cursor-synced from a
             // capitalized token). Mirrors the legacy IC cursor-sync rawPrefix capitalization check.
@@ -5322,7 +5351,7 @@ class SuggestionHandler(
                 // A terminal / blind field's tracked word cannot be verified (Termux toolbar keys,
                 // shell completion and ^C change the line unseen — Saga 2026-10-17 offered
                 // `+foocbar`), so it is never offered for the dictionary there.
-                if (config.show_exact_typed_word && partial.length >= 2 && !inTerminal && offersAdds) {
+                if (config.show_exact_typed_word && partial.length >= 2 && !inTerminal && offersAdds && offersChipForCaretWord) {
                     // Check if the exact partial (with capitalization) is already in predictions
                     val exactTyped = if (shouldCapitalize) {
                         partial.replaceFirstChar {

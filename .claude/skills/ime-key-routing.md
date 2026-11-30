@@ -66,8 +66,21 @@ the app cleared, a caret the user placed, any non-empty selection). The R-7 race
 anchor itself: the prompt's own callbacks read the anchor's text, and a lagging editor that does
 not show the raising space yet (`staleBefore`) keeps it too. An unreadable editor keeps the prompt
 until one of the keyboard's own events. The autocorrect undo pair (`wrold | world`) is NOT anchored
-(Backspace is its undo key). Tests: `AddToDictionaryPromptTest` (one per event class, real handler
-routes), `KeyEventHandlerLearningHooksTest.everyWritingOrMovingKeyDismissesTheBarPromptFirst`,
+(Backspace is its undo key). **Pastes and glued words (r35, 2026-11-30):** the paste key, Ctrl+V
+and pane/terminal pastes report `LearningHooks.onTextPasted` (`KeyEventHandler.handlePaste`,
+`commitClipboardText`); until the user types (`handleRegularTyping` reads and clears
+`pastedTextAtCaret`; Backspace and a field start clear it) neither the `+word` chip nor the space's
+add prompt names the word the paste left at the caret. The tracker splits words at digits and
+`./:@#?&=%~\\`, so `pastetext` of `r35pastetext` looked like a word: `PredictionContextTracker.
+caretInNonProseToken` (sync: `AutocorrectContextGuard.isCaretInNonProseToken` over the whitespace
+token around the caret; typing: `noteTypedText`) keeps the chip off any piece of such a token, as
+the add prompt already was (`isNonProseContext`). Smart punctuation (r35 finding 4, kept): only the
+AUTOMATIC space (a suggestion/swipe commit's, `markAutoSpacePending`) is swallowed before `.`; the
+space after a typed word is the user's even when autocorrect rewrote the word before it, so
+`zorpf ` + `.` is `zorpf .` with or without a correction and its Backspace undo
+(`OpeningPunctuationSpacingTest.aFullStopAfterAnAutocorrectUndoKeepsTheSpace…`). Tests:
+`AddToDictionaryPromptTest` (one per event class, real handler routes; `aPasteOffersNoChip…`,
+`aWordGluedToDigitsIsNeverOffered`), `KeyEventHandlerLearningHooksTest.everyWritingOrMovingKeyDismissesTheBarPromptFirst`,
 `KeyboardReceiverPaneHostTest.gifTapWithMarkedIdCommitsTheCasePreservedUrl`. No prompt, chip or
 undo offer in URI / e-mail fields at all (D3, `fieldOffersDictionaryAdds`).
 
