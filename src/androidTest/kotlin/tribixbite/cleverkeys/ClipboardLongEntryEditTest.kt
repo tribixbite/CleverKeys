@@ -116,17 +116,60 @@ class ClipboardLongEntryEditTest {
         instr.waitForIdleSync()
     }
 
-    /** True when the caret's whole line lies inside the pane's visible viewport. */
-    private fun caretLineOnScreen(et: EditText, pane: ScrollView): Boolean {
-        val layout = et.layout ?: return false
-        val line = layout.getLineForOffset(et.selectionEnd.coerceAtLeast(0))
-        val etLoc = IntArray(2).also { et.getLocationInWindow(it) }
-        val paneLoc = IntArray(2).also { pane.getLocationInWindow(it) }
-        val top = etLoc[1] + et.totalPaddingTop - et.scrollY + layout.getLineTop(line)
-        val bottom = etLoc[1] + et.totalPaddingTop - et.scrollY + layout.getLineBottom(line)
-        return top >= paneLoc[1] && bottom <= paneLoc[1] + pane.height
+    /** A view's top and bottom in window coordinates. */
+    private fun windowSpan(v: android.view.View): IntRange {
+        val loc = IntArray(2).also { v.getLocationInWindow(it) }
+        return loc[1]..(loc[1] + v.height)
     }
 
+    /**
+     * True when the caret's whole line lies inside the field's own text viewport (the field
+     * scrolls its text, 1a2060bc2) AND inside the pane's visible viewport.
+     */
+    private fun caretLineVisible(et: EditText, pane: ScrollView): Boolean {
+        val layout = et.layout ?: return false
+        val line = layout.getLineForOffset(et.selectionEnd.coerceAtLeast(0))
+        val field = windowSpan(et)
+        val paneSpan = windowSpan(pane)
+        val textTop = field.first + et.totalPaddingTop
+        val textBottom = field.last - et.totalPaddingBottom
+        val top = textTop - et.scrollY + layout.getLineTop(line)
+        val bottom = textTop - et.scrollY + layout.getLineBottom(line)
+        return top >= textTop && bottom <= textBottom && top >= paneSpan.first && bottom <= paneSpan.last
+    }
+
+    /** True when the row's [id] button is shown and lies wholly inside the pane's viewport. */
+    private fun buttonInPane(chv: ClipboardHistoryView, id: Int, pane: ScrollView): Boolean {
+        val button = chv.getChildAt(0)?.findViewById<android.view.View>(id) ?: return false
+        if (!button.isShown) return false
+        val b = windowSpan(button)
+        val p = windowSpan(pane)
+        return b.first >= p.first && b.last <= p.last
+    }
+
+    /** The checks after each keystroke: ✓ / ✕ in the pane, the caret line in field and pane, focus. */
+    private fun assertEditorUsable(hosted: Hosted, et: EditText, step: String) {
+        val instr = InstrumentationRegistry.getInstrumentation()
+        var saveShown = false
+        var cancelShown = false
+        var caretShown = false
+        instr.runOnMainSync {
+            saveShown = buttonInPane(hosted.chv, R.id.clipboard_entry_save, hosted.pane)
+            cancelShown = buttonInPane(hosted.chv, R.id.clipboard_entry_cancel, hosted.pane)
+            caretShown = caretLineVisible(et, hosted.pane)
+        }
+        assertTrue("$step: ✓ (save) lies within the pane", saveShown)
+        assertTrue("$step: ✕ (cancel) lies within the pane", cancelShown)
+        assertTrue("$step: the caret line (where the typed text went) is visible in the field and the pane", caretShown)
+        assertTrue("$step: the editor holds focus, so its caret is drawn", et.isFocused)
+    }
+
+    /**
+     * The editor of an entry taller than the pane (1a2060bc2, Note10+ r33): the FIELD is capped to
+     * the pane and scrolls its own text, so the row's ✓ / ✕ stay reachable; the caret line follows
+     * typing inside the field. Until r34 this asserted the opposite precondition (the editor row
+     * taller than the pane), which the cap removed on purpose.
+     */
     private fun assertCaretFollowsTyping(tab: ClipboardTab, status: String?) {
         val entry = ClipboardEntry(content = longEntry, timestamp = 1_700_000_000_000L, todoStatus = status)
         val hosted = host(listOf(entry), tab)
@@ -134,17 +177,39 @@ class ClipboardLongEntryEditTest {
         try {
             instr.runOnMainSync { hosted.chv.edit_entry(0) }
             settle()
-            instr.runOnMainSync { hosted.chv.insertEditText("Z") }
-            settle()
-
             lateinit var et: EditText
             instr.runOnMainSync { et = editField(hosted.chv) }
-            assertTrue("precondition: the editor row is taller than the pane", et.height > hosted.pane.height)
+            var contentHeight = 0
+            var textViewport = 0
+            instr.runOnMainSync {
+                contentHeight = et.layout.height
+                textViewport = et.height - et.totalPaddingTop - et.totalPaddingBottom
+            }
+            assertTrue(
+                "precondition: the entry's text ($contentHeight px) is taller than the field ($textViewport px), so the field scrolls",
+                contentHeight > textViewport
+            )
+            assertTrue("the field is capped to the pane", et.height <= hosted.pane.height)
+
+            // Typing at the end, where the caret starts.
+            instr.runOnMainSync { hosted.chv.insertEditText("Z") }
+            settle()
             assertEquals("typed text lands at the end, where the caret starts", longEntry + "Z", et.text.toString())
-            var onScreen = false
-            instr.runOnMainSync { onScreen = caretLineOnScreen(et, hosted.pane) }
-            assertTrue("the caret line (where the typed Z went) must be scrolled into the pane", onScreen)
-            assertTrue("the editor holds focus, so its caret is drawn", et.isFocused)
+            assertEditorUsable(hosted, et, "typing at the end")
+
+            // Typing in the middle: the caret moves up into text the field has scrolled past.
+            val middle = longEntry.indexOf("line 20 ")
+            instr.runOnMainSync { et.setSelection(middle) }
+            settle()
+            instr.runOnMainSync { hosted.chv.insertEditText("M") }
+            settle()
+            assertEquals(
+                "typed text lands at the moved caret",
+                longEntry.substring(0, middle) + "M" + longEntry.substring(middle) + "Z",
+                et.text.toString()
+            )
+            assertEquals("the caret follows the typed character", middle + 1, et.selectionEnd)
+            assertEditorUsable(hosted, et, "typing in the middle")
         } finally {
             hosted.scenario.close()
         }
