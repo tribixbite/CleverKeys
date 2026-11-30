@@ -95,6 +95,48 @@ class WordPredictor : Predictor {
         internal const val SECONDARY_BYPASS_MARGIN_STEPS = Int.MAX_VALUE
 
         /**
+         * Autocorrect step 1.1's bound (multilingual lookup audit A.2, 2026-11-30), in byte-rank
+         * steps, for a primary correction ONE edit from the typed word (a substitution, insertion,
+         * deletion or adjacent swap: `thes`/`the`, `spe`/`sep`, `hor`/`for`): the secondary
+         * language's accent twin yields when that correction is more common than the twin by more
+         * than this ([secondaryWordYields]). 0 = the twin must be at least as common. Unbounded
+         * (the step's first version, 90fe2306d) it rewrote any accent-free spelling of a rare
+         * secondary word one edit from a common English one: en+fr `thes` → `thés`, `spe` →
+         * `spé`, en+de `hor` → `hör`, en+it `ando` → `andò` (7,845 such keys for en+fr, 280 of
+         * them one edit from an English word of rank ≤ 110). The r35 twins lead widely: `très` fr
+         * 59 vs `trees` en 115, `también` es 60 vs `ambien` en 189.
+         */
+        internal const val SECONDARY_ACCENT_TWIN_MARGIN_STEPS = 0
+
+        /**
+         * Step 1.1's bound for a primary correction further than one edit away: it must outrank
+         * the twin by more than this. en+fr `fenetre` → `centre` (two edits, en rank 105 vs
+         * `fenêtre` fr 120) is no reason to drop `fenêtre`; 64 = a quarter of the scale, the gap
+         * the cross-language overlap measurement uses to call a shared word one language's.
+         */
+        internal const val SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS = 64
+
+        /**
+         * [a] and [b] differ by exactly one edit: one substitution, one insertion or deletion, or
+         * one swap of two adjacent letters (Damerau; `spe`/`sep`). Equal strings are not one edit.
+         */
+        internal fun isOneEditApart(a: String, b: String): Boolean {
+            if (a == b) return false
+            val la = a.length
+            val lb = b.length
+            if (la == lb) {
+                val diffs = a.indices.filter { a[it] != b[it] }
+                return diffs.size == 1 ||
+                    (diffs.size == 2 && diffs[1] == diffs[0] + 1 && a[diffs[0]] == b[diffs[1]] && a[diffs[1]] == b[diffs[0]])
+            }
+            if (kotlin.math.abs(la - lb) != 1) return false
+            val (short, long) = if (la < lb) a to b else b to a
+            var i = 0
+            while (i < short.length && short[i] == long[i]) i++
+            return short.substring(i) == long.substring(i + 1)
+        }
+
+        /**
          * [disabled] (one language's `disabled_words_<lang>` set) lowercased, less the words of
          * that language's `custom_words_<lang>` JSON: a word added back as a custom word wins, as
          * [isWordDisabled] lets the primary language's do. Unreadable JSON leaves every disabled
@@ -3992,21 +4034,30 @@ class WordPredictor : Predictor {
         // cheapest edit (FuzzyPrefixMatcher.ACCENT_VARIANT_COST; KeyAdjacency puts é on e), so es
         // primary corrects `tambien` to `también`; the secondary lexicon reached only the exact
         // bypass above. Its accent twin is now the secondary's word for this input, under the same
-        // rule as the bypass: kept unless the primary correction is more common by
-        // [secondaryBypassMargin] (always kept at the production [Int.MAX_VALUE]). Same length gate
-        // as the sweep (step 4). The typed word is not a primary word (step 1 returned for those).
+        // rule shape as the bypass, with its own bound (audit A.2): the twin is kept unless the
+        // primary-only correction (the sweep with no secondary step) is more common — by more than
+        // [SECONDARY_ACCENT_TWIN_MARGIN_STEPS] when it is one edit away, by more than
+        // [SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS] otherwise — so en+fr `thes` is `the`, not `thés`.
+        // Same length gate as the sweep (step 4). The typed word is not a primary word (step 1
+        // returned for those). [Int.MIN_VALUE] (the eval's "no secondary step") skips it.
         if (secondaryBypassMargin != Int.MIN_VALUE &&
             lowerTypedWord.length >= (config?.autocorrect_min_word_length ?: Defaults.AUTOCORRECT_MIN_WORD_LENGTH)
         ) {
             secondaryAccentTwin(lowerTypedWord)?.let { twin ->
                 val corrected = preserveCapitalization(typedWord, twin)
-                if (secondaryBypassMargin == Int.MAX_VALUE) {
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (secondary accent): '$typedWord' → '$corrected'")
-                    return corrected
-                }
                 val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, probe)
-                if (primaryCorrection.equals(typedWord, ignoreCase = true)) return corrected
-                return if (secondaryWordYields(twin, primaryCorrection, secondaryBypassMargin)) primaryCorrection else corrected
+                val margin = if (isOneEditApart(lowerTypedWord, primaryCorrection.lowercase())) {
+                    SECONDARY_ACCENT_TWIN_MARGIN_STEPS
+                } else {
+                    SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS
+                }
+                val result = if (!primaryCorrection.equals(typedWord, ignoreCase = true) &&
+                    secondaryWordYields(twin, primaryCorrection, margin)
+                ) primaryCorrection else corrected
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    Log.d(TAG, "AUTO-CORRECT (secondary accent): '$typedWord' twin '$corrected', primary '$primaryCorrection' → '$result'")
+                }
+                return result
             }
         }
 

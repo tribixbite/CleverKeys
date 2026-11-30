@@ -25,6 +25,8 @@ class SecondaryAccentAutocorrectTest {
         private lateinit var enFr: WordPredictor
         private lateinit var esEn: WordPredictor
         private lateinit var frEn: WordPredictor
+        private lateinit var enDe: WordPredictor
+        private lateinit var enIt: WordPredictor
 
         @JvmStatic
         @BeforeClass
@@ -38,6 +40,10 @@ class SecondaryAccentAutocorrectTest {
             esEn = SecondaryBypassEval.predictor("es", es, esPrefix, emptyMap(), "en")
             val (fr, frPrefix) = SecondaryBypassEval.primaryDictionary("fr")
             frEn = SecondaryBypassEval.predictor("fr", fr, frPrefix, emptyMap(), "en")
+            val en3 = ShippedTapDictionary.withContractionAliases()
+            enDe = SecondaryBypassEval.predictor("en", en3.dictionary, en3.prefixIndex, en3.aliases, "de")
+            val en4 = ShippedTapDictionary.withContractionAliases()
+            enIt = SecondaryBypassEval.predictor("en", en4.dictionary, en4.prefixIndex, en4.aliases, "it")
         }
 
         @JvmStatic
@@ -73,5 +79,50 @@ class SecondaryAccentAutocorrectTest {
         assertWithMessage("en+es: teh").that(enEs.autoCorrect("teh", tuning)).isEqualTo("the")
         assertWithMessage("en+fr: teh").that(enFr.autoCorrect("teh", tuning)).isEqualTo("the")
         assertWithMessage("en+es: an English word is never accented").that(enEs.autoCorrect("the", tuning)).isEqualTo("the")
+    }
+
+    /**
+     * Audit A.2 / D14 (2026-11-30): step 1.1 used to rewrite ANY input that is the accent-free form
+     * of a secondary word, however rare the twin and however common the English word one edit
+     * away: en+fr `thes` became `thés`, en+de `hor` became `hör`. The twin now yields to a primary
+     * correction that outranks it by more than [WordPredictor.SECONDARY_ACCENT_TWIN_MARGIN_STEPS].
+     */
+    @Test
+    fun aRareAccentTwinYieldsToAMuchMoreCommonPrimaryCorrection() {
+        for ((p, label, typed, twin) in listOf(
+            Quad(enFr, "en+fr", "thes", "thés"),
+            Quad(enFr, "en+fr", "spe", "spé"),
+            Quad(enFr, "en+fr", "ote", "ôte"),
+            Quad(enFr, "en+fr", "tse", "tsé"),
+            Quad(enDe, "en+de", "hor", "hör"),
+            Quad(enDe, "en+de", "ubt", "übt"),
+            Quad(enIt, "en+it", "ando", "andò"),
+        )) {
+            val out = p.autoCorrect(typed, tuning)
+            assertWithMessage("$label: `$typed` is not rewritten to the rare twin `$twin` (got `$out`)")
+                .that(out.lowercase()).isNotEqualTo(twin)
+        }
+    }
+
+    /** The r35 rows stay: a common twin still beats a rare or absent primary correction. */
+    @Test
+    fun aCommonAccentTwinStillWins() {
+        assertWithMessage("en+es: tambien").that(enEs.autoCorrect("tambien", tuning)).isEqualTo("también")
+        assertWithMessage("en+fr: tres").that(enFr.autoCorrect("tres", tuning)).isEqualTo("très")
+        assertWithMessage("en+fr: fenetre").that(enFr.autoCorrect("fenetre", tuning)).isEqualTo("fenêtre")
+        assertWithMessage("en+fr: teh").that(enFr.autoCorrect("teh", tuning)).isEqualTo("the")
+    }
+
+    private data class Quad(val p: WordPredictor, val label: String, val typed: String, val twin: String)
+
+    /** Step 1.1's distance test: one substitution, insertion, deletion or adjacent swap. */
+    @Test
+    fun oneEditApartCountsSwapsAsOneEdit() {
+        for ((a, b) in listOf("thes" to "the", "spe" to "sep", "hor" to "for", "ando" to "and", "ote" to "note", "tres" to "trees")) {
+            assertWithMessage("$a / $b").that(WordPredictor.isOneEditApart(a, b)).isTrue()
+        }
+        for ((a, b) in listOf("fenetre" to "centre", "the" to "the", "abc" to "cba", "ab" to "abcd")) {
+            assertWithMessage("$a / $b").that(WordPredictor.isOneEditApart(a, b)).isFalse()
+        }
     }
 }
