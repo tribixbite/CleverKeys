@@ -215,7 +215,9 @@ class KeyboardReceiver(
 
         // Always reset pane type to prevent toggle issues
         currentPaneType = PaneType.NONE
-        closeCurrentPaneRoutingState()
+        // The system's close (input view finished: a hide, an app switch, a rotation's restart),
+        // which a rotation's clipboard state outlives (ClipboardRotationCarry).
+        closeCurrentPaneRoutingState(byUser = false)
     }
 
     /**
@@ -236,10 +238,14 @@ class KeyboardReceiver(
      * EditText, and the GIF key toggle-inverted (a stale `gifSearchActive` made it close
      * everything instead of opening GIF). Callers: the three SWITCH_* openers (after their
      * toggle/guard checks, before hosting the new pane) and SWITCH_BACK_*.
+     *
+     * [byUser]: false only for [resetContentPaneState], the system's close; the openers and
+     * SWITCH_BACK_* act for the user (an opener reopening a rotation's pane clears a pane that is
+     * already closed, which the clipboard's rotation carry ignores).
      */
-    private fun closeCurrentPaneRoutingState() {
+    private fun closeCurrentPaneRoutingState(byUser: Boolean = true) {
         // Exit clipboard search mode
-        clipboardManager.resetSearchOnHide()
+        clipboardManager.resetSearchOnHide(byUser)
         // #41 v4: notify emoji search manager its pane is going away (clears searchActive)
         emojiSearchManager?.onPaneClosed()
         // Clear GIF search state so isGifPaneOpen() returns false

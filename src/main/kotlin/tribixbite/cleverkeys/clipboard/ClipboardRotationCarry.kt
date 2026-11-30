@@ -44,29 +44,37 @@ internal data class ClipboardPaneViewState(
  *
  * The pane has no rotation signal of its own, so a close counts as the rotation's when the
  * orientation then differs from the one the pane was opened in (the platform updates the
- * resources before the input restart). The reopen gets the state back only within [windowMs] of
- * that close: the service reopens a rotation's pane only inside its show guard's window
- * (`RotationShowGuard.WINDOW_MS`), so a later opening is the user's own and starts fresh, as does
- * every close and reopen in one orientation. A pane that stayed open through a rotation and was
- * then closed by the user within the window also gets its search back on a quick reopen; that is
- * the same pane session continuing, not lost state.
+ * resources before the input restart). That close starts the rotation's window ([windowMs]; the
+ * service reopens a rotation's pane only inside its show guard's window,
+ * `RotationShowGuard.WINDOW_MS`). Within it (Pixel / Note10+ r35, 2026-11-30):
+ * - every reopen gets the state back, and every further SYSTEM close of the reopened pane takes
+ *   the state it shows then (the carried one, or what the user changed it to). Chrome closes and
+ *   reopens the pane more than once per rotation: the rotation's reset, Chrome hiding the
+ *   keyboard, the show guard bringing it back;
+ * - a close of a pane that is not open is nothing: the clipboard opener clears every pane's
+ *   routing state (`KeyboardReceiver.closeCurrentPaneRoutingState`) right before it shows the
+ *   pane, and that dropped the carry before the reopen could take it (the r35 bug);
+ * - the user's own close ([onHidden] `byUser`: the close button, the clipboard key, another pane)
+ *   ends it, so their next opening starts fresh.
+ * After the window, and for every close and reopen in one orientation outside one, the pane starts
+ * fresh as before.
  *
  * Not carried: two rotations back to the opening orientation within one close (the orientations
  * then match). Pure and main-thread confined, like the manager that drives it.
  *
  * @param S the carried state; the manager uses [ClipboardPaneViewState].
- * @param windowMs how long after the rotation's close its reopen may come.
+ * @param windowMs how long after the rotation's close its reopens may come.
  */
 internal class ClipboardRotationCarry<S : Any>(private val windowMs: Long) {
 
     /** The orientation the pane was opened in, while it is open; null while closed. */
     private var openedInOrientation: Int? = null
 
-    /** The state taken at a rotation's close, until the next reopen. */
+    /** The state taken at a rotation's (system) close, until the next reopen. */
     private var carried: S? = null
 
-    /** When [carried] was taken (monotonic milliseconds). */
-    private var closedAtMs = 0L
+    /** When the rotation's window started (monotonic milliseconds), while one is running; else null. */
+    private var rotationClosedAtMs: Long? = null
 
     /** The pane opened in [orientation] (`Configuration.orientation`). */
     fun onShown(orientation: Int) {
@@ -74,22 +82,44 @@ internal class ClipboardRotationCarry<S : Any>(private val windowMs: Long) {
     }
 
     /**
-     * The pane closed at [nowMs] in [orientation]. A close in another orientation than the
-     * opening one is a rotation's, and [state] is taken now (before the close clears the box);
-     * any other close drops what an earlier one kept.
+     * The pane closed at [nowMs] in [orientation]; [byUser] is true for the user's own close.
+     * [state] is asked now (before the close clears the box) when this close is a rotation's: in
+     * another orientation than the opening one, or a system close inside a running rotation's
+     * window. A close of a pane that is not open changes nothing (see the class comment); the
+     * user's close, or any other, drops what an earlier one kept.
      */
-    fun onHidden(orientation: Int, nowMs: Long, state: () -> S?) {
-        val opened = openedInOrientation
+    fun onHidden(orientation: Int, nowMs: Long, byUser: Boolean = false, state: () -> S?) {
+        val opened = openedInOrientation ?: return
         openedInOrientation = null
-        carried = if (opened != null && orientation != UNKNOWN_ORIENTATION && orientation != opened) state() else null
-        closedAtMs = nowMs
+        val rotated = !byUser && orientation != UNKNOWN_ORIENTATION && orientation != opened
+        val inWindow = !byUser && rotationClosedAtMs?.let { nowMs - it in 0..windowMs } == true
+        when {
+            rotated -> {
+                rotationClosedAtMs = nowMs
+                carried = state()
+            }
+            inWindow -> carried = state()
+            else -> {
+                rotationClosedAtMs = null
+                carried = null
+            }
+        }
     }
 
-    /** The pane reopens at [nowMs]: the carried state when this is the rotation's reopen, else null. Once. */
+    /**
+     * The pane reopens at [nowMs]: the carried state when this is a reopen within the rotation's
+     * window, else null. Each carried state is returned once; a later system close in the window
+     * takes the pane's state again.
+     */
     fun take(nowMs: Long): S? {
         val state = carried ?: return null
         carried = null
-        return state.takeIf { nowMs - closedAtMs in 0..windowMs }
+        val start = rotationClosedAtMs ?: return null
+        if (nowMs - start !in 0..windowMs) {
+            rotationClosedAtMs = null
+            return null
+        }
+        return state
     }
 
     companion object {

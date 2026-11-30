@@ -555,6 +555,61 @@ class ClipboardTabsAndPaneCloseTest {
         }
     }
 
+    /**
+     * Pixel / Note10+ r35 (logcat-n9-rot-t1.txt): in Chrome the pane stays open through the
+     * rotation's reset, Chrome then hides the keyboard (the system close, in the new orientation),
+     * the show guard brings it back and RotationPaneRestore reopens the pane through the clipboard
+     * opener, whose routing-state clear calls [ClipboardManager.resetSearchOnHide] on the already
+     * closed pane before [ClipboardManager.resetSearchOnShow]. Repeated once more for an app that
+     * hides the keyboard twice. The tab, search and filters survive every reopen.
+     */
+    @Test
+    fun aRotationsStateSurvivesTheOpenersCloseAndEveryReopenInItsWindow() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        mgr.resetSearchOnShow()  // opened in portrait
+        mgr.switchTo(ClipboardTab.TODOS)
+        box.text = "alpha"
+        every { listView.isRegexMode() } returns false
+        every { listView.filterState() } returns plannedOnly
+
+        cfg.orientation = LANDSCAPE
+        repeat(2) { round ->
+            mgr.resetSearchOnHide()               // the app hides the keyboard: onFinishInputView
+            mgr.resetSearchOnHide(byUser = true)  // the opener's routing clear, pane already closed
+            mgr.resetSearchOnShow()               // the rotation's pane reopened
+
+            assertWithMessage("reopen ${round + 1}").that(mgr.getCurrentTab()).isEqualTo(ClipboardTab.TODOS)
+            assertWithMessage("reopen ${round + 1}").that(box.text.toString()).isEqualTo("alpha")
+        }
+        verify(exactly = 2) { listView.restoreFilters(plannedOnly) }
+    }
+
+    /** The user's own close of the reopened pane ends the carry: the next opening starts fresh. */
+    @Test
+    fun theUsersCloseAfterARotationsReopenStartsTheNextOpeningFresh() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        mgr.resetSearchOnShow()
+        mgr.switchTo(ClipboardTab.TODOS)
+        box.text = "alpha"
+        every { listView.filterState() } returns plannedOnly
+
+        cfg.orientation = LANDSCAPE
+        mgr.resetSearchOnHide()
+        mgr.resetSearchOnShow()
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.TODOS)
+
+        mgr.resetSearchOnHide(byUser = true)  // the close button / clipboard key
+        mgr.resetSearchOnShow()
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.HISTORY)
+        assertThat(box.text.toString()).isEmpty()
+    }
+
     /** Any other close and reopen still starts fresh: empty search box, History. */
     @Test
     fun aCloseAndReopenInOneOrientationStillStartFresh() {

@@ -425,7 +425,30 @@ class KeyboardReceiverPaneHostTest {
         io.mockk.clearMocks(clipboardManager, answers = false)
 
         receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
-        verify(exactly = 1) { clipboardManager.resetSearchOnHide() }
+        // The user moved to another pane: their close (ClipboardRotationCarry ends a rotation's carry).
+        verify(exactly = 1) { clipboardManager.resetSearchOnHide(byUser = true) }
+    }
+
+    /**
+     * r35 (Pixel, Note10+): the system's close (onFinishInputView → resetContentPaneState) is
+     * told apart from the user's, so a rotation's clipboard state survives the app hiding the
+     * keyboard and the show guard's reopen.
+     */
+    @Test
+    fun theInputViewsFinishClosesTheClipboardPaneAsTheSystem() {
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+        io.mockk.clearMocks(clipboardManager, answers = false)
+
+        receiver.resetContentPaneState()
+        verify(exactly = 1) { clipboardManager.resetSearchOnHide(byUser = false) }
+        verify(exactly = 0) { clipboardManager.resetSearchOnHide(byUser = true) }
+
+        // The close button / clipboard key is the user's.
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+        io.mockk.clearMocks(clipboardManager, answers = false)
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
+        verify(exactly = 1) { clipboardManager.resetSearchOnHide(byUser = true) }
     }
 
     // ── 4. Pane close in the hosted path restores suggestion-bar mode ────────────

@@ -667,12 +667,14 @@ class ClipboardManager(
 
     /**
      * Resets search state when hiding clipboard pane.
-     * Exits search mode and clears search text.
+     * Exits search mode and clears search text. [byUser] is false for the system's close
+     * (`KeyboardReceiver.resetContentPaneState`: the input view finished).
      */
-    fun resetSearchOnHide() {
+    fun resetSearchOnHide(byUser: Boolean = false) {
         // First, while the search box still holds the query: a close in another orientation than
-        // the pane opened in is a rotation's, and its reopen puts this state back.
-        rotationCarry.onHidden(currentOrientation(), monotonicMs()) { currentViewState() }
+        // the pane opened in is a rotation's, and its reopens put this state back; [byUser] (the
+        // close button, the clipboard key, another pane) ends that ([rotationCarry]).
+        rotationCarry.onHidden(currentOrientation(), monotonicMs(), byUser) { currentViewState() }
         // Pane close, pane switch, keyboard hide and the input restart rotation causes
         // (onFinishInputView) all land here. The SELECTION survives (it is restored when the pane
         // reopens); only a pending dialog goes, since an IME-attached window cannot outlive the
