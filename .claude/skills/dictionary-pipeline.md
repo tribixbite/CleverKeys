@@ -369,3 +369,30 @@ read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (20
   candidates, context boosts, evidence), so French pairs are offered after a French word while
   English is active; rollbacks undo the store the record chose. Tests:
   `ContextModelLanguageTest` (pure), `WordPredictorSecondaryLexiconTest.learnedNgramsAreFiled…`.
+
+## Cross-language overlap of the bundled lists (measured 2026-11-30, r37; no data changed)
+
+The Latin lists hold each other's function words: fr ranks `the` 88, `of` 95, `and` 102, `you` 114
+(0 = most common … 255); es ranks them 89–119; en ranks `cest` 199, `jai` 165, `très` 204, `bien`
+175, `que` 147, `para` 146, `mañana` 209. Of en's 100 most frequent words 75 are in the fr list and
+77 in the es list (2 of them in the other list's common band, rank ≤ 64); of fr's top 100, 64 are
+in en. Shared words with a rank gap ≥ 64 steps: en/fr 249 clearly English (`the to and of in is
+that for you it with this`) and 837 clearly French (`de la le et les est en des un que pas il`);
+en/es 212 / 518; en/de 192 / 504; fr/es 110 / 111. Computed by reading the shipped CKDT bins
+(format: § Inspect a Binary Dictionary), lowercased, best rank per surface.
+
+Where they come from: `build_wordlist.py` keeps band 1 (rank < `--band`) unless a NEGATIVE fires,
+and the foreign-dominance negative only looks at `at_risk` words: length ≥ 3, the TARGET language's
+wordfreq zipf < 3.5 and no positive oracle. Web/subtitle text code-switches, so `the`, `and`, `you`
+have zipf ≥ 3.5 in French and are never tested; two-letter words (`of`, `to`, `is`) are exempt by
+length. Elision keys enter en through English web text (`cest`, `jai`).
+
+Where it bites: `ContextModel.languageFor` (e86bf25cb) treats ANY presence as membership, so `the`
+counts as French and `the → fenêtre` is filed `fr`, `también → the` `es`. Options, none applied
+(maintainer's call): (a) rank-aware membership at filing time: a word belongs to the language that
+ranks it ≥ N steps better (N = 64 sorts the lists above as a reader would), no data change;
+(b) extend the build's foreign filter to high-zipf foreign function words (compare zipf in the
+foreign language against the target's, without the `zc < 3.5` gate, length ≥ 2) and regenerate fr/es/
+de/it/pt with an eval (the tap/swipe gates and next-word); (c) both. (a) is local and reversible;
+(b) also helps the slates (a French user never needs `the` offered as French) but is a full
+dictionary regeneration with eval cost.

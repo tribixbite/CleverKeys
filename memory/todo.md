@@ -932,6 +932,53 @@ on a device. Suites at the final HEAD: pure 4,378 (1 failure: a blank line at th
 - **Stale instrumented tests** (`cd0e35b58`): ExtraKeysConfigActivityComposeTest finds rows by
   title/description, LayoutThemeSaveAsCustomComposeTest waits for its nodes. Run them (device).
 
+**Status 2026-11-30, r37 (agent).** r37 device round (release `2ccf4fd8d`; Pixel, Sagas .83/.144,
+Note10+; evidence `build/nov30-r37-{pixel,note10,saga83,saga144}/`), one commit each, none yet seen
+on a device. Suites at `1f52afacf` + these docs: pure 4,379 OK, mock 3,023 OK, `compileDebugAndroidTestKotlin` OK;
+instrumented not run (no phones this round).
+- **Elision typed in full autocorrected away** (Note10+ en+fr, also r35: `c'est` → `cest`, `j'ai` →
+  `jai`, `qu'il` → `quill`, then "Add 'C'est'?"): the dictionaries store elisions apostrophe-free and
+  the English list holds `cest`/`jai`; French as the primary survived only through the sweep's alias
+  re-route, and still offered "Add c'est" after the space (en+it `l'acqua` too). A shipped contraction
+  typed in full (`ContractionManager.isKnownContraction`, primary + secondary + English base) is now
+  kept at the space, listed and highlighted first, and never prompted (`38b695f51`). Device: en+fr type
+  `so c'est `, `j'ai `, `qu'il `, `l'homme `, `aujourd'hui `, `C'est `: kept, no chip, no add prompt,
+  Browse words shows `c'est`; same with fr primary and fr+en; en+it `l'acqua `, en+de `geht's `;
+  controls `teh ` → `the `, `i'm ` → `I'm `, a misspelled `c'esst ` not protected.
+- **Shift latched in the clipboard pane after a rotation** (Saga .83, Note10+: `clipX`, `Todo`):
+  Chrome's input restart latched auto-capitalisation's Shift for the app's sentence start before the
+  pane came back with its search, and the rotation carry then carried it. Rotations now carry only the
+  user's modifiers, and an inline field never gets the app's auto-cap Shift (`d47adbb6a`). Device:
+  Chrome textarea empty (sentence start), clipboard pane, History search `clip`, rotate both ways 5+
+  times, type `x` → `clipx`; same on Pinned and To-dos and in an entry's edit field; tap the search box
+  at a sentence start → lowercase; controls: latch Shift in Chrome, rotate, `b` → `B`; caps lock and
+  Ctrl lock survive a rotation; at a sentence start in Chrome without a pane the first letter is still
+  a capital after a rotation.
+- **Instrumented orientation leaks** (Saga .144 flat): ExtraKeysConfigActivityComposeTest,
+  LayoutManagerLandscapeAddLayoutTest and LauncherRotationTest put the screen back in the orientation
+  they found (`5da7c5110`, compile only). Device/ew-cli: run those three then
+  ExtraKeysConfigActivityComposeTest and ModifierStateAcrossResetsInstrumentedTest on a flat Saga with
+  auto-rotate on: no landscape failures, no `requirePortrait` skips.
+- **Refit log `Window 0 px`** (Note10+): the old height is the last shown one when the hidden decor reads
+  0 (`05973ef16`). Device: rotate while hidden on the Note10+, logcat `Window N px (now 0 px) …` with N > 0.
+- **Cross-language words in the lists (report only, no data changed):** fr ranks `the` 88, `and` 102,
+  `you` 114; en ranks `cest` 199, `jai` 165, `très` 204; 75 of en's top 100 are in fr, 77 in es. This
+  makes `ContextModel.languageFor` file `the → fenêtre` as `fr`. Source: `build_wordlist.py`'s
+  foreign filter only tests words with target zipf < 3.5 and length ≥ 3. Options (maintainer): rank-
+  aware filing (a word belongs to the language that ranks it ≥ 64 steps better) and/or a rebuilt fr/es/
+  de/it/pt with a wider foreign filter; numbers in `.claude/skills/dictionary-pipeline.md` "Cross-
+  language overlap".
+- **Clipboard filters persist until cleared** (maintainer decision; r36/r37: the To-dos status went back
+  to Active on a tab switch, Pixel `m-tabswitch.png`, and after a manual close, Note10+): `setTab` (tab
+  switch and the pane reopen) no longer resets tags or status; tags stay per tab, status To-dos only,
+  size/date/private-only pane-wide as before; Clear filters clears every tab; a theme rebuild keeps them;
+  in memory only (not across a process restart, as the size filter always was); the search TEXT still
+  clears on a manual close; the filter icon is tinted on reopen (`updateFilterIconTint` in
+  `resetSearchOnShow`; `1f52afacf`). Device: To-dos status Planned → History → To-dos: Planned kept;
+  close the pane by its button and reopen, go to To-dos: Planned kept, icon tinted; Pinned tag `x` →
+  To-dos (no tag filter) → Pinned (`x` back); rotate with filters set; hide/show the keyboard; Clear
+  filters → all tabs default; change theme with a filter set: kept.
+
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
 (`fda0160ae`, arm64 `6315d2b8…`) is on the Saga `.1.130` and the Note10+; the Pixel runs r17.
