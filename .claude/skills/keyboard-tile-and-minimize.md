@@ -167,6 +167,31 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   Logs `CleverKeysService: Window N px for M px of content after a configuration change`. Tell a
   stale window from a stale config by `dumpsys window` `Requested h=` vs the row height in a
   screenshot. Instrumented: `KeyboardHeightAfterHiddenRotationInstrumentedTest`.
+- **Shown in ANOTHER app after that rotation (2026-11-30, Saga r35, 6/31).** Same rotation while
+  hidden, then the keyboard shown in Settings search: `dumpsys window` had the IME window right
+  (`Requested h=886`, frame `[0,1514]`, buffer 1080x886) and the refit line was logged in good and bad
+  trials alike, yet the keyboard was drawn 126 px low: SurfaceFlinger's `animation-leash of
+  insets_animation` sat at y = 1640 = 2400 − 760. The system starts the IME show animation from the
+  frame of the window's first draw (still 760 px); the refit's layout came a frame later, after the
+  app had taken control of the IME leash (`InsetsController show(ime(), fromIme=true)` 11 ms after the
+  refit line), and the leash kept the old position until the next hide/show. Fix: a configuration
+  change made while HIDDEN (`_windowRefit.onConfigurationChanged(isTileWindowVisible())`) gets the
+  window's height set before the window is shown: `onWindowShown` runs before `mWindow.show()`
+  (AOSP `InputMethodService.showWindowInner`, lineage-22.2), and `setWindowHeightBeforeShow` measures
+  the input column at the display width and sets the window's layout height to exactly that
+  (`WindowHeightRefit.heightToSetBeforeShow`); the first shown layout (posted) and a hide give it back
+  `WRAP_CONTENT` (`releaseHeightAfterLayout`, `releaseHeightOnHide`). Logs `Window N px from before a
+  configuration change made while hidden: setting M px before it is shown`. Not in fullscreen mode
+  or for the minimized key. Instrumented (compiles; device run pending):
+  `KeyboardHeightAfterHiddenRotationInstrumentedTest.theWindowHoldsTheKeyboardWhenAnotherWindowShowsIt…`
+  (a second activity shows it; checks the fit and that window's IME inset).
+- **Chrome without a pane (Note10+ r35, 6/6): `restore=true` and no re-show is by design.** Chrome
+  keeps its window on a rotation (no fresh `onStartInput`) and hides the keyboard itself, so the
+  guard's check WAITs for a window recreation that never comes and gives up at `WINDOW_MS`: the
+  app's own hide stands (the Discord rule above). `restore=true` in `rotation: hidden … ms after it`
+  only means the check loop started; the loop's end line now says whether the app kept its window.
+  With a pane open (`paneOpen`) the one kept-window request applies, which is why the pane case
+  re-shows.
 
 ## Traps
 

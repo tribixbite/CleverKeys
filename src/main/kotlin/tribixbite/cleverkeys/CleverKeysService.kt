@@ -1364,7 +1364,10 @@ class CleverKeysService : InputMethodService(),
                 }
                 RotationShowGuard.Check.WAIT -> _handler.postDelayed(this, RotationShowGuard.RETRY_INTERVAL_MS)
                 RotationShowGuard.Check.DONE ->
-                    tileLog { "rotation: loop done (visible=$visible armed=${_rotationGuard.isArmed})" }
+                    tileLog {
+                        "rotation: loop done (visible=$visible armed=${_rotationGuard.isArmed}" +
+                            (if (_rotationGuard.lastHideWasTheAppsOwn) "; the app kept its window and hid the keyboard itself: its hide stands" else "") + ")"
+                    }
             }
         }
     }

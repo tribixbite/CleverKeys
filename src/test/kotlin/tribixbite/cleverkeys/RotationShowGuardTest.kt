@@ -221,4 +221,31 @@ class RotationShowGuardTest {
             }.check(580, windowVisible = false, current = EditorRef("com.discord", fieldId = 0, typeNull = true)))
             .isEqualTo(Check.WAIT)
     }
+
+    /**
+     * Note10+ r35 (6/6): in a Chrome textarea without a pane the log said `restore=true` and the
+     * keyboard never came back. By design: Chrome keeps its window (no fresh input start) and hides
+     * the keyboard itself, and that hide stands; the guard now says so when it gives up. With a pane
+     * open, or after a window recreation, it is not the app's own hide.
+     */
+    @Test
+    fun aKeptWindowsOwnHideStandsAndIsReportedAsSuch() {
+        val chrome = EditorRef("com.android.chrome", fieldId = -1, typeNull = false)
+        val guard = armed(chrome)
+        assertThat(guard.onWindowHidden(byUser = false, nowMs = 150)).isTrue()
+        assertThat(guard.check(250, windowVisible = false, current = chrome)).isEqualTo(Check.WAIT)
+        assertThat(guard.lastHideWasTheAppsOwn).isFalse()
+        assertWithMessage("no show at the deadline").that(guard.check(RotationShowGuard.WINDOW_MS + 1, false, chrome))
+            .isEqualTo(Check.DONE)
+        assertThat(guard.lastHideWasTheAppsOwn).isTrue()
+
+        // The next rotation starts clean; with a pane open the one kept-window request is made.
+        val withPane = RotationShowGuard().apply {
+            onOrientationChanged(windowVisible = true, editor = chrome, nowMs = 0, paneOpen = true)
+        }
+        withPane.onWindowHidden(byUser = false, nowMs = 150)
+        assertThat(withPane.check(250, windowVisible = false, current = chrome)).isEqualTo(Check.REQUEST_SHOW)
+        assertThat(withPane.check(RotationShowGuard.WINDOW_MS + 1, true, chrome)).isEqualTo(Check.DONE)
+        assertThat(withPane.lastHideWasTheAppsOwn).isFalse()
+    }
 }

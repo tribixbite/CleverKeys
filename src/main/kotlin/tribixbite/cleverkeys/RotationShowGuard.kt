@@ -69,12 +69,22 @@ class RotationShowGuard {
     val isArmed: Boolean get() = armed != null
 
     /**
+     * The last guard ended at its deadline with the keyboard still hidden by an app that kept its
+     * window (no fresh input start) with no pane open: the app's own hide, which stands by design
+     * (Chrome hides the keyboard on every rotation, Note10+ r35 6/6; the class comment). For the
+     * service's log, so `restore=true` followed by no show reads as the decision it is.
+     */
+    var lastHideWasTheAppsOwn: Boolean = false
+        private set
+
+    /**
      * The orientation changed at [nowMs]. Arms the guard when the keyboard was on screen
      * ([windowVisible]) over [editor]; otherwise any earlier guard is dropped, so a rotation
      * with the keyboard hidden never brings it up. [paneOpen] is true when a content pane was
      * open on the keyboard.
      */
     fun onOrientationChanged(windowVisible: Boolean, editor: EditorRef?, nowMs: Long, paneOpen: Boolean = false) {
+        lastHideWasTheAppsOwn = false
         armed = if (windowVisible && editor != null) {
             Armed(editor, nowMs + WINDOW_MS, MAX_RESTORES, paneOpen)
         } else {
@@ -117,6 +127,7 @@ class RotationShowGuard {
     fun check(nowMs: Long, windowVisible: Boolean, current: EditorRef?): Check {
         val a = armed ?: return Check.DONE
         if (nowMs > a.deadlineMs) {
+            lastHideWasTheAppsOwn = !windowVisible && !a.windowRecreated && !a.paneOpen
             armed = null
             return Check.DONE
         }
