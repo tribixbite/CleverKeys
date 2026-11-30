@@ -360,3 +360,13 @@ read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (20
   (the group's most common, not disabled) is the correction, under the bypass's margin rule
   (always at the production `SECONDARY_BYPASS_MARGIN_STEPS` = MAX). Same length gate as the sweep.
   Pinned over the shipped en/es/fr `.bin` by `autocorrect/SecondaryAccentAutocorrectTest` (mock).
+- **Learned n-grams are filed by the dictionary that holds their words**
+  (`ContextModel.languageFor`, set as `ContextModel.ngramLanguage` = `WordPredictor.ngramLanguageOf`):
+  a pair with a secondary-only word and no primary-only word goes to the secondary store (`c'est →
+  merci` was `en`), the mirror case to the primary (also fixes pairs typed during Auto-Detect's lag),
+  anything else (all words in both or neither, a MIXED pair such as `the → château`) to the active
+  next-word language as before. Reads use the same rule over the context words (next-word
+  candidates, context boosts, evidence), so French pairs are offered after a French word while
+  English is active; rollbacks undo the store the record chose. Tests:
+  `ContextModelLanguageTest` (pure), `WordPredictorSecondaryLexiconTest.learnedNgramsAreFiled…`.
+

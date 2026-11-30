@@ -716,7 +716,7 @@ class WordPredictor : Predictor {
         // Phase 7.1: Initialize ContextModel for dynamic N-gram predictions
         // (language-keyed view over the singleton BigramStore — 2026-08-06 persistence fix)
         if (contextModel == null) {
-            contextModel = ContextModel(context, currentLanguage)
+            contextModel = ContextModel(context, currentLanguage).also { it.ngramLanguage = ::ngramLanguageOf }
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "ContextModel initialized for dynamic N-gram predictions (lang=$currentLanguage)")
         }
 
@@ -1238,6 +1238,20 @@ class WordPredictor : Predictor {
      * @param fieldAllowsPersonalizedLearning false when the active editor set
      *   `IME_FLAG_NO_PERSONALIZED_LEARNING` (see [LearningGate.fieldAllowsPersonalizedLearning])
      */
+    /**
+     * The store language of the learned n-gram (or next-word context) [words]: the language whose
+     * dictionary holds them ([ContextModel.languageFor]; Note10+ r35, French pairs with English
+     * primary were filed as `en`). Null without a secondary language, or when the words do not
+     * decide, and the context model then uses the active next-word language.
+     */
+    internal fun ngramLanguageOf(words: List<String>): String? = ContextModel.languageFor(
+        words,
+        primary = dictionaryLanguage,
+        secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" },
+        inPrimary = { w -> lookupKey(w).let { dictionary.get().containsKey(it) || sharpSDictionaryKey(it) != null } },
+        inSecondary = ::isInSecondaryLexiconExactly,
+    )
+
     /** [word] is one of the secondary lexicon's spellings (case-insensitive, fa/ckb folded). */
     private fun isInSecondaryLexiconExactly(word: String): Boolean {
         val index = secondaryIndex ?: return false
@@ -1717,6 +1731,9 @@ class WordPredictor : Predictor {
                 // stay in the old language's store. Re-filing them exactly needs a receipt per
                 // commit in the detection window (only the newest commit holds one), so it is not
                 // done; the old store's counts for those pairs are what is left over.
+                // Since r35 (2026-11-30) that is only pairs whose words both dictionaries hold, or
+                // mixed pairs: an n-gram one dictionary alone holds goes to that language's store
+                // whatever the detector says ([ngramLanguageOf], ContextModel.languageFor).
                 switchNextWordLanguage(detectedLanguage)
             }
             noteDetectionVerdict(detectedLanguage)

@@ -153,4 +153,67 @@ class ContextModelLanguageTest {
         assertEquals(1.0f, other.getProbability("see", "you"), 1e-6f)
         assertEquals(3, otherStore.getAllBigrams("en", "see").first().frequency)
     }
+
+    // ── Note10+ r35: an n-gram goes to the store of the language whose dictionary holds it ─────
+
+    private val english = setOf("the", "cat", "see", "you", "merci")  // `merci` is an English list entry too
+    private val french = setOf("c'est", "merci", "très", "bien", "château")
+
+    private fun bilingual(model: ContextModel) {
+        model.ngramLanguage = { words ->
+            ContextModel.languageFor(words, "en", "fr", { it in english }, { it in french })
+        }
+    }
+
+    @Test
+    fun `the chooser files an n-gram by the dictionary that holds it`() {
+        fun choose(vararg w: String, secondary: String? = "fr") =
+            ContextModel.languageFor(w.toList(), "en", secondary, { it in english }, { it in french })
+        assertEquals("only the secondary holds très", "fr", choose("c'est", "très"))
+        assertEquals("merci is in both: c'est decides", "fr", choose("c'est", "merci"))
+        assertEquals("only the primary holds see / you", "en", choose("see", "you"))
+        assertEquals("a mixed pair is the active language's", null, choose("the", "château"))
+        assertEquals("both dictionaries", null, choose("merci", "merci"))
+        assertEquals("neither", null, choose("zorp", "blorv"))
+        assertEquals("no secondary language", null, choose("c'est", "très", secondary = null))
+    }
+
+    @Test
+    fun `a French pair typed with English active is learned and read as French`() {
+        val model = ContextModel(store, "en")
+        bilingual(model)
+        repeat(2) { model.recordCommit(listOf("c'est", "très")) }
+
+        assertEquals("filed under fr", 1, store.getAllBigrams("fr", "c'est").size)
+        assertTrue("not under en", store.getAllBigrams("en", "c'est").isEmpty())
+        // Read back with English still the active language: the context word decides the store.
+        assertEquals(listOf("très"), model.getNextWordCandidates(listOf("c'est")).map { it.word })
+        assertTrue(model.getContextBoost("très", listOf("c'est")) > 1.0f)
+        assertTrue(model.hasContextFor("c'est"))
+        // English pairs stay English.
+        repeat(2) { model.recordCommit(listOf("see", "you")) }
+        assertEquals(1, store.getAllBigrams("en", "see").size)
+    }
+
+    @Test
+    fun `an English pair typed while the active language is French goes to English`() {
+        val model = ContextModel(store, "fr")
+        bilingual(model)
+        model.recordCommit(listOf("see", "you"))
+        assertEquals(1, store.getAllBigrams("en", "see").size)
+        assertTrue(store.getAllBigrams("fr", "see").isEmpty())
+    }
+
+    @Test
+    fun `a mixed pair stays with the active language and a rollback undoes the store it went to`() {
+        val model = ContextModel(store, "en")
+        bilingual(model)
+        model.recordCommit(listOf("the", "château"))
+        assertEquals(1, store.getAllBigrams("en", "the").size)
+
+        model.recordCommit(listOf("c'est", "bien"))
+        assertEquals(1, store.getAllBigrams("fr", "c'est").size)
+        model.rollbackCommit(listOf("c'est", "bien"))
+        assertTrue("rolled back in fr", store.getAllBigrams("fr", "c'est").isEmpty())
+    }
 }

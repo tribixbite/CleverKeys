@@ -82,4 +82,18 @@ class WordPredictorSecondaryLexiconTest {
         predictor.setField("secondaryIndex", null)
         assertFalse(predictor.isInDictionary("días", fieldAllowsPersonalizedLearning = false))
     }
+
+    /**
+     * Note10+ r35: learned pairs between two French words were tagged `en`. The predictor files an
+     * n-gram by the dictionary that holds its words ([WordPredictor.ngramLanguageOf]).
+     */
+    @Test
+    fun learnedNgramsAreFiledByTheDictionaryThatHoldsTheirWords() {
+        val predictor = bilingualPredictor()
+        org.junit.Assert.assertEquals("es", predictor.ngramLanguageOf(listOf("buenos", "días")))
+        org.junit.Assert.assertEquals("en", predictor.ngramLanguageOf(listOf("hello", "good")))
+        org.junit.Assert.assertNull("mixed: the active language", predictor.ngramLanguageOf(listOf("hello", "días")))
+        predictor.setField("secondaryIndex", null)
+        org.junit.Assert.assertNull("no secondary: the active language", predictor.ngramLanguageOf(listOf("buenos", "días")))
+    }
 }
