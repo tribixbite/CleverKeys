@@ -535,7 +535,10 @@ class ClipboardHistoryViewStateGuardsTest {
         every { editField.isFocused } returns false
 
         rowAdapter().getView(0, row, mockk(relaxed = true))
-        posted.forEach { it.run() }
+        // Run the posted work and what it posts in turn: the focus block posts the scroll that
+        // reveals ✓ / ✕ (revealEditControls, b152d36bd), so the list grows while it runs.
+        var i = 0
+        while (i < posted.size && i < 20) posted[i++].run()
 
         verify(exactly = 1) { editField.requestFocus() }
         verify { editField.showSoftInputOnFocus = false }
