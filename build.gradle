@@ -1844,6 +1844,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.TypedBarHighlightHandlerTest',
     // 2026-11-29: a caret moved into another word ends a bar prompt; the bar follows the caret.
     'tribixbite.cleverkeys.CursorSyncManualMoveTest',
+    // 2026-11-29 (D3/D4): the bar's dictionary prompts — the fields they may show in, and every
+    // text or selection event that dismisses them.
+    'tribixbite.cleverkeys.AddToDictionaryPromptTest',
     // gh #151 residual (2026-09-05): composing-less editors drop the TRAILING space of the
     // committed "word " app-side. Pins the trailing-space watch (arm at commit, resolve on
     // the stamp−1 cursor signature, owed-space repair on the next alphanumeric keystroke).

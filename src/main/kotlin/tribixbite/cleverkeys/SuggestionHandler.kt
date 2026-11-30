@@ -682,6 +682,18 @@ class SuggestionHandler(
     @Volatile
     private var fieldInputTypeForbidsLearning = false
 
+    /**
+     * May the bar offer to add a word to the dictionary in this field (maintainer decision D3,
+     * 2026-11-29: the "Add “x” to dictionary?" prompt stayed on Chrome's address bar)? Not in a URI
+     * or e-mail address field: the SAME rule that keeps those fields from learning
+     * ([LearningGate.inputTypeAllowsLearning], 7ab34c9e9), since what is typed there is an
+     * identifier, not vocabulary. Covers the typed-word prompt, the `+word` chip and the offer after
+     * an autocorrect undo; the "Prefer “x” when swiping?" offer already needs [fieldAllowsLearning],
+     * which carries the same rule. [editorInfo] when the caller has it, else the field-start state.
+     */
+    private fun fieldOffersDictionaryAdds(editorInfo: EditorInfo?): Boolean =
+        editorInfo?.let { LearningGate.inputTypeAllowsLearning(it.inputType) } ?: !fieldInputTypeForbidsLearning
+
     // W5 (learning-system audit 2026-09-26): the tap-typed word that has NOT been through the
     // learn funnel yet. Space/punctuation completion learns it in handleRegularTyping; Enter,
     // the IME action and leaving the field do not pass through that path, so they flush it via
@@ -3635,8 +3647,9 @@ class SuggestionHandler(
      * at the caret keeps the prompt ([syncedWordIsThePromptsWord]).
      */
     private fun offerAddAfterAutocorrectUndo(word: String, editorInfo: EditorInfo?) {
+        // (D3: nor in a URI or e-mail address field, [fieldOffersDictionaryAdds].)
         val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
-        if (isTerminalEditor(editorInfo) || passwordField) {
+        if (isTerminalEditor(editorInfo) || passwordField || !fieldOffersDictionaryAdds(editorInfo)) {
             specialPromptActive = false
             suggestionBar?.clearSuggestions()
             return
@@ -4750,7 +4763,10 @@ class SuggestionHandler(
                     // W7: never offer a post-joiner fragment ("roll" of "rock-n-roll") to the dictionary.
                     // Never in a terminal / blind field: the tracked word there is unverifiable
                     // (see the exact-add guard in updatePredictionsForCurrentWord).
-                    if (text == " " && !stemUnmerged && swipeOffer == null && !isTerminalEditor(editorInfo)) {
+                    // Nor in a URI or e-mail address field (D3): [fieldOffersDictionaryAdds].
+                    if (text == " " && !stemUnmerged && swipeOffer == null && !isTerminalEditor(editorInfo) &&
+                        fieldOffersDictionaryAdds(editorInfo)
+                    ) {
                         val wordPredictor = predictionCoordinator.getWordPredictor()
                         val dictionaryManager = predictionCoordinator.getDictionaryManager()
                         val shouldPrompt = AutocorrectContextGuard.shouldOfferAddToDictionary(
@@ -5040,6 +5056,8 @@ class SuggestionHandler(
             val partial = contextTracker.getCurrentWord()
             // Bar highlight == space commit (2026-10-11): read on the main thread, which owns them.
             val inTerminal = isTerminalEditor(editorInfo)
+            // The `+word` chip is a dictionary offer too: never in a URI / e-mail field (D3).
+            val offersAdds = fieldOffersDictionaryAdds(editorInfo)
 
             // Check if first letter is uppercase (user typed with Shift, or cursor-synced from a
             // capitalized token). Mirrors the legacy IC cursor-sync rawPrefix capitalization check.
@@ -5173,7 +5191,7 @@ class SuggestionHandler(
                 // A terminal / blind field's tracked word cannot be verified (Termux toolbar keys,
                 // shell completion and ^C change the line unseen — Saga 2026-10-17 offered
                 // `+foocbar`), so it is never offered for the dictionary there.
-                if (config.show_exact_typed_word && partial.length >= 2 && !inTerminal) {
+                if (config.show_exact_typed_word && partial.length >= 2 && !inTerminal && offersAdds) {
                     // Check if the exact partial (with capitalization) is already in predictions
                     val exactTyped = if (shouldCapitalize) {
                         partial.replaceFirstChar {
