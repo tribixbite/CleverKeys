@@ -185,6 +185,13 @@ interface Predictor {
      */
     fun setContractionDemotions(demotions: ContractionDemotions?) {}
 
+    /**
+     * [word] is a French / Italian elision of an active language exactly as typed (`qu'à`,
+     * `l'œil`, `dell'anno`): its clitic is in the language's closed set and the rest is a word of
+     * that language ([ElisionRule], audit A.4). False for a predictor without that knowledge.
+     */
+    fun isKnownElision(word: String): Boolean = false
+
     /** A new input session started (a new field, or the app restarted its input). */
     fun onInputSessionChanged() {}
 

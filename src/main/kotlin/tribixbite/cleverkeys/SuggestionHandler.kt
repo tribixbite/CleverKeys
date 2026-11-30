@@ -60,6 +60,18 @@ class SuggestionHandler(
     private val keyeventhandler: KeyEventHandler
 ) : KeyEventHandler.LearningHooks {
     companion object {
+        /**
+         * THE "typed contraction or elision of an active language" predicate (r37, extended by
+         * audit A.4): the space commit, the bar injection and the add prompt all read it through
+         * [isTypedKnownContraction]. A shipped contraction display form ([contractions], `’` read
+         * as `'`), or an elision by rule ([Predictor.isKnownElision]).
+         */
+        internal fun typedFormIsKnownContraction(word: String, contractions: ContractionManager, predictor: Predictor?): Boolean {
+            val normalized = word.replace('’', '\'')
+            if ('\'' !in normalized) return false
+            return contractions.isKnownContraction(normalized) || predictor?.isKnownElision(word) == true
+        }
+
         /** Apostrophes a word can carry (`cat's`, `cat’s`), for [wordStandsAtEnd]'s word run. */
         private val WORD_APOSTROPHES = charArrayOf('\'', '\u2019')
         private const val TAG = "SuggestionHandler"
@@ -879,12 +891,13 @@ class SuggestionHandler(
      * dictionary stores these apostrophe-free, and with English active `cest` and `jai` are English
      * list entries, so the autocorrect sweep committed `cest`; French as the primary only survived
      * through its alias re-route. The typing mappings hold all three sources (primary, secondary,
-     * English base), the same set the swipe commit's "known contraction" skip reads.
+     * English base), the same set the swipe commit's "known contraction" skip reads. Since audit
+     * A.4 (2026-11-30) a French / Italian elision outside those tables counts too when its clitic
+     * is in the language's closed set and the rest is a word of that language (`qu'à`, `l'œil`;
+     * [Predictor.isKnownElision]); [typedFormIsKnownContraction] is the rule.
      */
-    private fun isTypedKnownContraction(word: String): Boolean {
-        val normalized = word.replace('’', '\'')
-        return '\'' in normalized && contractionManager.isKnownContraction(normalized)
-    }
+    private fun isTypedKnownContraction(word: String): Boolean =
+        typedFormIsKnownContraction(word, contractionManager, predictionCoordinator.getWordPredictor())
 
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
     private fun memoizedAutoCorrect(predictor: Predictor?, word: String): String =

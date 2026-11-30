@@ -17,6 +17,7 @@ import tribixbite.cleverkeys.autocorrect.UnfinishedWordMode
 import tribixbite.cleverkeys.autocorrect.KeyAdjacency
 import tribixbite.cleverkeys.autocorrect.Morphology
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
+import tribixbite.cleverkeys.swipe.SwipeContractionPolicy
 import tribixbite.cleverkeys.contextaware.ContextModel
 import tribixbite.cleverkeys.langpack.LanguagePackManager
 import tribixbite.cleverkeys.personalization.PersonalizationEngine
@@ -1323,6 +1324,71 @@ class WordPredictor : Predictor {
         inPrimary = { w -> lookupKey(w).let { dictionary.get().containsKey(it) || sharpSDictionaryKey(it) != null } },
         inSecondary = ::isInSecondaryLexiconExactly,
     )
+
+    /**
+     * [word] read as an elision of an ACTIVE language ([ElisionRule], audit A.4): [word] itself
+     * when its clitic belongs to that language and the remainder is one of its words (`qu'à`,
+     * `l'œil`, `s'y`, `dell'anno`), the accented spelling when the remainder is only the
+     * accent-free form of one (`l'ecole` → `l'école`, `c'etait` → `c'était`), else null. The
+     * clitic, the typed apostrophe (`'` or `’`) and the remainder's capitalisation are kept.
+     *
+     * Primary language first: its remainder is a word of the primary map (custom and user words
+     * included, disabled words not) other than an apostrophe-free alias key, and its accent twin is
+     * the display form the primary's own contraction table gives the whole key (`lecole` →
+     * `l'école`; the primary map has no accent index). Secondary language: an exact spelling of
+     * its index, and [secondaryAccentTwin] for the twin.
+     *
+     * TODO(2.1, WordIdentity): the secondary index also holds its contraction keys at the rank
+     * floor ([addSecondaryContractionKey]), so a remainder that happens to spell one (an Italian
+     * key `unaltra` after `l'`) reads as a word; no such typed form was seen in the matrix rows.
+     */
+    internal fun elisionReading(word: String): String? = elisionMatch(word)?.second
+
+    /**
+     * [elisionReading] with the language (base subtag) whose rule read [word]: (language,
+     * reading). The pair-language filing uses the language of a word typed exactly ([ngramLanguageOf]).
+     */
+    private fun elisionMatch(word: String): Pair<String, String>? {
+        val primaryLanguage = SwipeContractionPolicy.baseSubtag(dictionaryLanguage)
+        ElisionRule.split(word, primaryLanguage)?.let { parts ->
+            val remainder = lookupKey(parts.remainder)
+            val dict = dictionary.get()
+            val isWord = ElisionRule.isOneLetterWord(remainder, primaryLanguage) ||
+                ((dict.containsKey(remainder) || remainder in liveUserWords()) &&
+                    remainder !in contractionAliases &&
+                    !(disabledWords.isNotEmpty() && isWordDisabled(remainder)))
+            if (isWord) return primaryLanguage to word
+            primaryElisionTwin(parts)?.let { return primaryLanguage to it }
+        }
+        val secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" } ?: return null
+        val secondaryLanguage = SwipeContractionPolicy.baseSubtag(secondary)
+        val parts = ElisionRule.split(word, secondaryLanguage) ?: return null
+        val remainder = parts.remainder.lowercase()
+        if (ElisionRule.isOneLetterWord(remainder, secondaryLanguage) ||
+            (isInSecondaryLexiconExactly(remainder) && !isSecondaryWordDisabled(remainder))
+        ) return secondaryLanguage to word
+        val twin = secondaryAccentTwin(remainder) ?: return null
+        return secondaryLanguage to parts.prefix + preserveCapitalization(parts.remainder, twin)
+    }
+
+    /**
+     * The primary contraction table's display form for [parts]' whole apostrophe-free key when it
+     * is the same clitic with an accented spelling of the same remainder (`l` + `ecole` → key
+     * `lecole` → `l'école`), rebuilt on the typed prefix; null otherwise. Reads the raw alias map:
+     * a cross-language demotion concerns the bare KEY typed as a word (`detre`), not the elision.
+     */
+    private fun primaryElisionTwin(parts: ElisionRule.Parts): String? {
+        val display = contractionAliases[parts.clitic + AccentNormalizer.normalize(parts.remainder)] ?: return null
+        val at = display.indexOf('\'')
+        if (at < 0 || display.substring(0, at) != parts.clitic) return null
+        val twin = display.substring(at + 1)
+        if (twin == parts.remainder.lowercase()) return null
+        if (AccentNormalizer.normalize(twin) != AccentNormalizer.normalize(parts.remainder)) return null
+        return parts.prefix + preserveCapitalization(parts.remainder, twin)
+    }
+
+    /** [word] is an elision of an active language exactly as typed (audit A.4; [elisionReading]). */
+    override fun isKnownElision(word: String): Boolean = elisionReading(word) == word
 
     /** [word] is one of the secondary lexicon's spellings (case-insensitive, fa/ckb folded). */
     private fun isInSecondaryLexiconExactly(word: String): Boolean {
@@ -3982,6 +4048,19 @@ class WordPredictor : Predictor {
             }
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (contraction): '$typedWord' → '$corrected'")
             return corrected
+        }
+
+        // 0.5. A French / Italian elision (audit A.4): kept when its remainder is a word of the
+        // clitic's language, put back to its accented spelling when only the accent was left out
+        // (`l'ecole` → `l'école`). Before this the sweep read `l'ecole` as a typo and committed
+        // the bare `ecole`, and `qu'à` (outside the tables) became `qua`.
+        if (typedWord.any { it == '\'' || it == '’' }) {
+            elisionReading(typedWord)?.let { reading ->
+                if (reading != typedWord && BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    Log.d(TAG, "AUTO-CORRECT (elision accent): '$typedWord' → '$reading'")
+                }
+                return reading
+            }
         }
 
         // 1. Do not correct words already in dictionary or user's vocabulary.

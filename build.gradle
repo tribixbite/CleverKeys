@@ -1230,6 +1230,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.persist.DebouncedPersisterTest',
     'tribixbite.cleverkeys.contextaware.BigramStorePersistenceTest',
     'tribixbite.cleverkeys.contextaware.ContextModelLanguageTest',
+    // Audit A.4 (2026-11-30): the French / Italian elision rule's parse.
+    'tribixbite.cleverkeys.ElisionRuleTest',
     'tribixbite.cleverkeys.personalization.UserVocabularyPersistenceTest',
     // User-configurable learned-vocabulary cap (personalization_max_words, 2026-08-08)
     'tribixbite.cleverkeys.personalization.UserVocabularyCapTest',
@@ -1853,6 +1855,7 @@ tasks.register('runMockTests', JavaExec) {
     // Multilingual lookup audit A.1-A.4 (2026-11-30): one contraction authority (fr+en `my` is not
     // `m'y`), the bounded secondary accent twin, rank-aware pair language, the elision rule.
     'tribixbite.cleverkeys.CrossLanguageContractionAliasTest',
+    'tribixbite.cleverkeys.TypedElisionTest',
     // r37 (2026-11-30): auto-capitalisation's Shift for the app's caret never reaches an inline
     // field (clipboard search/edit after a rotation typed `clipX`); a rotation carries only the
     // user's modifiers.

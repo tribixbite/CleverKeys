@@ -152,6 +152,7 @@ class TypedContractionKeptTest {
         every { predictor.isInDictionary(any()) } answers { real.isInDictionary(firstArg<String>()) }
         every { predictor.isInDictionary(any(), any()) } answers { real.isInDictionary(firstArg<String>()) }
         every { predictor.isInCombinedDictionary(any()) } answers { real.isInCombinedDictionary(firstArg<String>()) }
+        every { predictor.isKnownElision(any()) } answers { real.isKnownElision(firstArg<String>()) }
         every { predictor.isWordDisabled(any()) } returns false
         every { predictor.applyUserWordCaseToList(any()) } answers { firstArg() }
         val coordinator = mockk<PredictionCoordinator>(relaxed = true)
@@ -316,6 +317,26 @@ class TypedContractionKeptTest {
         // Spanish ships no contraction file (empty on purpose): an English contraction still is one.
         lab(enEs, "en", "es")
         assertKept("en+es", "don't")
+    }
+
+    /**
+     * Audit A.4 / D5 (2026-11-30): an elision outside the shipped tables is a word too when its
+     * clitic is in the language's closed set and the rest is a word of that language (`qu'à`: the
+     * pairs file holds `qu'a` only; `l'œil`: the table spells `l'oeil`), typographic `’` included.
+     */
+    @Test
+    fun elisionsOutsideTheTablesAreKept() {
+        lab(enFr, "en", "fr")
+        for (w in listOf("qu'à", "l'œil", "l’œil", "s'y", "n'y")) assertKept("en+fr", w)
+        lab(frOnly, "fr", null)
+        for (w in listOf("qu'à", "l'œil")) assertKept("fr", w)
+    }
+
+    /** Audit A.4 / D4: the accent left out of an elision is put back at the space, not prompted for. */
+    @Test
+    fun anUnaccentedElisionIsCorrectedAtTheSpace() {
+        lab(enFr, "en", "fr")
+        assertWithMessage("en+fr: l'ecole + space").that(typeThenSpace("l'ecole").first).isEqualTo("l'école ")
     }
 
     /** Typos are still corrected: the rule is the shipped contraction forms, nothing looser. */
