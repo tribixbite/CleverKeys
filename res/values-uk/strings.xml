@@ -706,10 +706,10 @@
     <string name="privacy_use_learned_desc">«Навчатися з мого набору» визначає, що записується. Ці перемикачі визначають, де використовуються вже вивчені дані, навіть коли навчання вимкнене. Поля паролів ніколи їх не використовують, а в приватних полях (інкогніто) нічого не вивчається.</string>
     <string name="privacy_next_word_use_learned_title">Вивчені підказки наступного слова</string>
     <string name="privacy_next_word_use_learned_desc">Пропонувати ваші вивчені фрази до введення літери. Вимк.: лише вбудовані поширені фрази.</string>
-    <string name="privacy_completions_use_learned_title">Вивчене доповнення слів</string>
-    <string name="privacy_completions_use_learned_desc">Упорядковувати доповнення й виправлення за вашими вивченими фразами, часто набраними словами й вибраними підказками. Вимк.: лише порядок словника.</string>
+    <string name="privacy_completions_use_learned_title">Вивчений порядок доповнень</string>
+    <string name="privacy_completions_use_learned_desc">Переупорядковувати доповнення й виправлення зі словника за вашими вивченими фразами, часто набраними словами й вибраними підказками. Слова завжди беруться зі словника; вивчене змінює лише їхній порядок. Вимк.: лише порядок словника.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Вивчене наступне слово в приватних полях</string>
-    <string name="privacy_completions_use_learned_incognito_title">Вивчене доповнення в приватних полях</string>
+    <string name="privacy_completions_use_learned_incognito_title">Вивчений порядок доповнень у приватних полях</string>
     <string name="privacy_use_learned_incognito_desc">Також у приватних полях (інкогніто), як-от у приватній вкладці браузера. Вимк.: вивчені слова не з’являться на екрані, який можуть бачити інші.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Додано, але слово задовге для свайпу</string>

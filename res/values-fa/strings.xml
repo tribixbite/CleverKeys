@@ -726,10 +726,10 @@
     <string name="privacy_use_learned_desc">«یادگیری از تایپ من» تعیین می‌کند چه چیزی ثبت شود. این کلیدها تعیین می‌کنند داده‌های آموخته‌شده کجا به کار بروند، حتی وقتی یادگیری خاموش است. فیلدهای رمز هرگز از آن‌ها استفاده نمی‌کنند و در فیلدهای خصوصی (ناشناس) چیزی یاد گرفته نمی‌شود.</string>
     <string name="privacy_next_word_use_learned_title">پیشنهاد آموختهٔ واژهٔ بعدی</string>
     <string name="privacy_next_word_use_learned_desc">عبارت‌های آموختهٔ شما را پیش از تایپ حرفی پیشنهاد می‌دهد. خاموش: فقط عبارت‌های رایج داخلی.</string>
-    <string name="privacy_completions_use_learned_title">تکمیل آموختهٔ واژه</string>
-    <string name="privacy_completions_use_learned_desc">تکمیل‌ها و اصلاح‌ها را بر پایهٔ عبارت‌های آموخته، واژه‌هایی که زیاد تایپ می‌کنید و پیشنهادهای انتخاب‌شده مرتب می‌کند. خاموش: فقط ترتیب واژه‌نامه.</string>
+    <string name="privacy_completions_use_learned_title">ترتیب آموختهٔ تکمیل‌ها</string>
+    <string name="privacy_completions_use_learned_desc">تکمیل‌ها و اصلاح‌های واژه‌نامه را بر پایهٔ عبارت‌های آموخته، واژه‌هایی که زیاد تایپ می‌کنید و پیشنهادهای انتخاب‌شده دوباره مرتب می‌کند. واژه‌ها همیشه از واژه‌نامه می‌آیند؛ دادهٔ آموخته فقط ترتیبشان را تغییر می‌دهد. خاموش: فقط ترتیب واژه‌نامه.</string>
     <string name="privacy_next_word_use_learned_incognito_title">واژهٔ بعدی آموخته در فیلدهای خصوصی</string>
-    <string name="privacy_completions_use_learned_incognito_title">تکمیل آموخته در فیلدهای خصوصی</string>
+    <string name="privacy_completions_use_learned_incognito_title">ترتیب آموختهٔ تکمیل‌ها در فیلدهای خصوصی</string>
     <string name="privacy_use_learned_incognito_desc">در فیلدهای خصوصی (ناشناس) هم، مانند زبانهٔ خصوصی مرورگر. خاموش: واژه‌های آموخته روی صفحه‌ای که دیگران ممکن است ببینند نمایش داده نمی‌شوند.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">افزوده شد، اما برای کشیدن بیش از حد بلند است</string>

@@ -691,10 +691,10 @@
     <string name="privacy_use_learned_desc">Leren van mijn typen bepaalt wat wordt vastgelegd. Deze schakelaars bepalen waar al geleerde gegevens worden gebruikt, ook als leren uit staat. Wachtwoordvelden gebruiken ze nooit, en in privévelden (incognito) wordt niets geleerd.</string>
     <string name="privacy_next_word_use_learned_title">Geleerde suggesties voor het volgende woord</string>
     <string name="privacy_next_word_use_learned_desc">Je geleerde zinsdelen voorstellen voordat je een letter typt. Uit: alleen de ingebouwde veelgebruikte zinsdelen.</string>
-    <string name="privacy_completions_use_learned_title">Geleerde woordaanvulling</string>
-    <string name="privacy_completions_use_learned_desc">Aanvullingen en correcties ordenen op je geleerde zinsdelen, vaak getypte woorden en gekozen suggesties. Uit: alleen woordenboekvolgorde.</string>
+    <string name="privacy_completions_use_learned_title">Geleerde volgorde van aanvullingen</string>
+    <string name="privacy_completions_use_learned_desc">Aanvullingen en correcties uit het woordenboek herordenen op je geleerde zinsdelen, vaak getypte woorden en gekozen suggesties. De woorden komen altijd uit het woordenboek; het geleerde verandert alleen hun volgorde. Uit: alleen woordenboekvolgorde.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Geleerd volgend woord in privévelden</string>
-    <string name="privacy_completions_use_learned_incognito_title">Geleerde aanvulling in privévelden</string>
+    <string name="privacy_completions_use_learned_incognito_title">Geleerde volgorde van aanvullingen in privévelden</string>
     <string name="privacy_use_learned_incognito_desc">Ook in privévelden (incognito), zoals een privétabblad van een browser. Uit: geleerde woorden verschijnen niet op een scherm dat anderen kunnen zien.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Toegevoegd, maar te lang om te vegen</string>

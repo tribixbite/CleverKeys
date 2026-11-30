@@ -74,8 +74,8 @@ benefit.
 |--------|---------|-----------------------|
 | **Learned Next-Word Suggestions** | On | Your learned phrases in next-word suggestions (off: built-in phrases only) |
 | **Learned Next-Word in Private Fields** | Off | The same in private (incognito) fields; needs the switch above on |
-| **Learned Word Completions** | On | Ranking completions and corrections by your phrases, often-typed words and picked suggestions (off: dictionary ranking only) |
-| **Learned Completions in Private Fields** | Off | The same in private (incognito) fields; needs the switch above on |
+| **Learned Completion Ranking** | On | Reordering dictionary completions and corrections by your phrases, often-typed words and picked suggestions. The words always come from the dictionary; learned use only changes their order (off: dictionary order only) |
+| **Learned Completion Ranking in Private Fields** | Off | The same in private (incognito) fields; needs the switch above on |
 
 Password fields never use learned data. Private fields are off by default so nothing learned
 shows on a screen others may see.

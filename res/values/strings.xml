@@ -911,10 +911,10 @@
     <string name="privacy_use_learned_desc">Learn From My Typing decides what is recorded. These switches decide where data already learned is used, even while learning is off. Password fields never use it, and nothing is learned in private (incognito) fields.</string>
     <string name="privacy_next_word_use_learned_title">Learned Next-Word Suggestions</string>
     <string name="privacy_next_word_use_learned_desc">Suggest your learned phrases before you type a letter. Off: built-in common phrases only.</string>
-    <string name="privacy_completions_use_learned_title">Learned Word Completions</string>
-    <string name="privacy_completions_use_learned_desc">Rank completions and corrections by your learned phrases, often-typed words and picked suggestions. Off: dictionary ranking only.</string>
+    <string name="privacy_completions_use_learned_title">Learned Completion Ranking</string>
+    <string name="privacy_completions_use_learned_desc">Reorder dictionary completions and corrections by your learned phrases, often-typed words and picked suggestions. Words always come from the dictionary; learned use only changes their order. Off: dictionary order only.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Learned Next-Word in Private Fields</string>
-    <string name="privacy_completions_use_learned_incognito_title">Learned Completions in Private Fields</string>
+    <string name="privacy_completions_use_learned_incognito_title">Learned Completion Ranking in Private Fields</string>
     <string name="privacy_use_learned_incognito_desc">Also in private (incognito) fields, such as a browser’s private tab. Off keeps learned words off a screen others may see.</string>
     <string name="privacy_swipe_pattern_title">Swipe Pattern Data</string>
     <string name="privacy_swipe_pattern_desc">Store swipe trajectories locally for on-device learning</string>

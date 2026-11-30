@@ -693,10 +693,10 @@
     <string name="privacy_use_learned_desc">Aprender com a minha digitação decide o que é registrado. Estes interruptores decidem onde os dados já aprendidos são usados, mesmo com a aprendizagem desligada. Os campos de senha nunca os usam e nada é aprendido em campos privados (anônimos).</string>
     <string name="privacy_next_word_use_learned_title">Sugestões aprendidas da próxima palavra</string>
     <string name="privacy_next_word_use_learned_desc">Sugerir as suas frases aprendidas antes de digitar uma letra. Desligado: apenas as frases comuns incorporadas.</string>
-    <string name="privacy_completions_use_learned_title">Conclusão de palavras aprendida</string>
-    <string name="privacy_completions_use_learned_desc">Ordenar conclusões e correções pelas suas frases aprendidas, palavras digitadas com frequência e sugestões escolhidas. Desligado: apenas a ordem do dicionário.</string>
+    <string name="privacy_completions_use_learned_title">Ordem aprendida das conclusões</string>
+    <string name="privacy_completions_use_learned_desc">Reordenar as conclusões e correções do dicionário pelas suas frases aprendidas, palavras digitadas com frequência e sugestões escolhidas. As palavras sempre vêm do dicionário; o aprendizado só muda a ordem delas. Desligado: apenas a ordem do dicionário.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Próxima palavra aprendida em campos privados</string>
-    <string name="privacy_completions_use_learned_incognito_title">Conclusão aprendida em campos privados</string>
+    <string name="privacy_completions_use_learned_incognito_title">Ordem aprendida das conclusões em campos privados</string>
     <string name="privacy_use_learned_incognito_desc">Também em campos privados (anônimos), como a aba privada de um navegador. Desligado: as palavras aprendidas não aparecem em uma tela que outros possam ver.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Adicionada, mas demasiado longa para deslizar</string>

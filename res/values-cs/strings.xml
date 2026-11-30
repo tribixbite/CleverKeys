@@ -695,10 +695,10 @@
     <string name="privacy_use_learned_desc">Učit se z mého psaní určuje, co se zaznamenává. Tyto přepínače určují, kde se už naučená data používají, i když je učení vypnuté. Pole pro hesla je nepoužívají nikdy a v soukromých (anonymních) polích se nic neučí.</string>
     <string name="privacy_next_word_use_learned_title">Naučené návrhy dalšího slova</string>
     <string name="privacy_next_word_use_learned_desc">Navrhovat vaše naučené fráze dříve, než napíšete písmeno. Vypnuto: jen vestavěné běžné fráze.</string>
-    <string name="privacy_completions_use_learned_title">Naučené doplňování slov</string>
-    <string name="privacy_completions_use_learned_desc">Řadit doplnění a opravy podle vašich naučených frází, často psaných slov a vybraných návrhů. Vypnuto: jen řazení podle slovníku.</string>
+    <string name="privacy_completions_use_learned_title">Naučené řazení doplňování</string>
+    <string name="privacy_completions_use_learned_desc">Přeřadit doplnění a opravy ze slovníku podle vašich naučených frází, často psaných slov a vybraných návrhů. Slova vždy pocházejí ze slovníku; naučené údaje mění jen jejich pořadí. Vypnuto: jen řazení podle slovníku.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Naučené další slovo v soukromých polích</string>
-    <string name="privacy_completions_use_learned_incognito_title">Naučené doplňování v soukromých polích</string>
+    <string name="privacy_completions_use_learned_incognito_title">Naučené řazení doplňování v soukromých polích</string>
     <string name="privacy_use_learned_incognito_desc">Také v soukromých (anonymních) polích, například v anonymní kartě prohlížeče. Vypnuto: naučená slova se neukážou na obrazovce, kterou mohou vidět ostatní.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Přidáno, ale pro tah je slovo příliš dlouhé</string>

@@ -700,10 +700,10 @@
     <string name="privacy_use_learned_desc">Belajar dari ketikan saya menentukan apa yang direkam. Sakelar ini menentukan di mana data yang sudah dipelajari dipakai, bahkan saat pembelajaran nonaktif. Kolom sandi tidak pernah memakainya, dan tidak ada yang dipelajari di kolom pribadi (penyamaran).</string>
     <string name="privacy_next_word_use_learned_title">Saran kata berikutnya yang dipelajari</string>
     <string name="privacy_next_word_use_learned_desc">Sarankan frasa Anda yang dipelajari sebelum Anda mengetik huruf. Nonaktif: hanya frasa umum bawaan.</string>
-    <string name="privacy_completions_use_learned_title">Pelengkapan kata yang dipelajari</string>
-    <string name="privacy_completions_use_learned_desc">Urutkan pelengkapan dan koreksi menurut frasa yang dipelajari, kata yang sering diketik, dan saran yang dipilih. Nonaktif: hanya urutan kamus.</string>
+    <string name="privacy_completions_use_learned_title">Urutan pelengkapan yang dipelajari</string>
+    <string name="privacy_completions_use_learned_desc">Urutkan ulang pelengkapan dan koreksi dari kamus menurut frasa yang dipelajari, kata yang sering diketik, dan saran yang dipilih. Kata selalu berasal dari kamus; hasil belajar hanya mengubah urutannya. Nonaktif: hanya urutan kamus.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Kata berikutnya yang dipelajari di kolom pribadi</string>
-    <string name="privacy_completions_use_learned_incognito_title">Pelengkapan yang dipelajari di kolom pribadi</string>
+    <string name="privacy_completions_use_learned_incognito_title">Urutan pelengkapan yang dipelajari di kolom pribadi</string>
     <string name="privacy_use_learned_incognito_desc">Juga di kolom pribadi (penyamaran), seperti tab pribadi browser. Nonaktif: kata yang dipelajari tidak tampil di layar yang mungkin dilihat orang lain.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Ditambahkan, tetapi terlalu panjang untuk digeser</string>

@@ -699,10 +699,10 @@
     <string name="privacy_use_learned_desc">Apprendre de ma frappe décide de ce qui est enregistré. Ces interrupteurs décident où les données déjà apprises sont utilisées, même quand l’apprentissage est désactivé. Les champs de mot de passe ne les utilisent jamais, et rien n’est appris dans les champs privés (navigation privée).</string>
     <string name="privacy_next_word_use_learned_title">Suggestions apprises du mot suivant</string>
     <string name="privacy_next_word_use_learned_desc">Proposer vos expressions apprises avant que vous tapiez une lettre. Désactivé : uniquement les expressions courantes intégrées.</string>
-    <string name="privacy_completions_use_learned_title">Complétion apprise des mots</string>
-    <string name="privacy_completions_use_learned_desc">Classer complétions et corrections selon vos expressions apprises, vos mots fréquents et les suggestions choisies. Désactivé : classement du dictionnaire uniquement.</string>
+    <string name="privacy_completions_use_learned_title">Classement appris des complétions</string>
+    <string name="privacy_completions_use_learned_desc">Réordonner les complétions et corrections du dictionnaire selon vos expressions apprises, vos mots fréquents et les suggestions choisies. Les mots viennent toujours du dictionnaire ; l’apprentissage ne change que leur ordre. Désactivé : ordre du dictionnaire uniquement.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Mot suivant appris dans les champs privés</string>
-    <string name="privacy_completions_use_learned_incognito_title">Complétion apprise dans les champs privés</string>
+    <string name="privacy_completions_use_learned_incognito_title">Classement appris des complétions dans les champs privés</string>
     <string name="privacy_use_learned_incognito_desc">Aussi dans les champs privés (navigation privée), comme l’onglet privé d’un navigateur. Désactivé : les mots appris n’apparaissent pas sur un écran que d’autres pourraient voir.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Ajouté, mais trop long pour le glissé</string>

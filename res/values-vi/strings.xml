@@ -717,10 +717,10 @@
     <string name="privacy_use_learned_desc">Học từ cách tôi gõ quyết định những gì được ghi lại. Các công tắc này quyết định dữ liệu đã học được dùng ở đâu, kể cả khi tắt học. Ô mật khẩu không bao giờ dùng, và không học gì trong ô riêng tư (ẩn danh).</string>
     <string name="privacy_next_word_use_learned_title">Gợi ý từ tiếp theo đã học</string>
     <string name="privacy_next_word_use_learned_desc">Gợi ý các cụm từ bạn đã học trước khi gõ chữ. Tắt: chỉ các cụm từ phổ biến có sẵn.</string>
-    <string name="privacy_completions_use_learned_title">Hoàn thành từ đã học</string>
-    <string name="privacy_completions_use_learned_desc">Xếp hạng hoàn thành và sửa lỗi theo cụm từ đã học, từ hay gõ và gợi ý đã chọn. Tắt: chỉ theo thứ tự từ điển.</string>
+    <string name="privacy_completions_use_learned_title">Thứ tự hoàn thành đã học</string>
+    <string name="privacy_completions_use_learned_desc">Sắp xếp lại các từ hoàn thành và sửa lỗi từ từ điển theo cụm từ đã học, từ hay gõ và gợi ý đã chọn. Từ luôn lấy từ từ điển; dữ liệu đã học chỉ thay đổi thứ tự. Tắt: chỉ theo thứ tự từ điển.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Từ tiếp theo đã học trong ô riêng tư</string>
-    <string name="privacy_completions_use_learned_incognito_title">Hoàn thành đã học trong ô riêng tư</string>
+    <string name="privacy_completions_use_learned_incognito_title">Thứ tự hoàn thành đã học trong ô riêng tư</string>
     <string name="privacy_use_learned_incognito_desc">Cả trong ô riêng tư (ẩn danh), như thẻ riêng tư của trình duyệt. Tắt: từ đã học không hiện trên màn hình người khác có thể thấy.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Đã thêm nhưng quá dài để vuốt</string>

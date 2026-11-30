@@ -704,10 +704,10 @@
     <string name="privacy_use_learned_desc">Mācīties no manas rakstīšanas nosaka, ko ieraksta. Šie slēdži nosaka, kur izmanto jau apgūtos datus, arī tad, ja mācīšanās ir izslēgta. Paroļu laukos tos neizmanto nekad, un privātajos (inkognito) laukos neko neapgūst.</string>
     <string name="privacy_next_word_use_learned_title">Apgūtie nākamā vārda ieteikumi</string>
     <string name="privacy_next_word_use_learned_desc">Ieteikt jūsu apgūtās frāzes, pirms ierakstāt burtu. Izslēgts: tikai iebūvētās izplatītās frāzes.</string>
-    <string name="privacy_completions_use_learned_title">Apgūtā vārdu pabeigšana</string>
-    <string name="privacy_completions_use_learned_desc">Kārtot pabeigšanas un labojumus pēc apgūtajām frāzēm, bieži rakstītajiem vārdiem un izvēlētajiem ieteikumiem. Izslēgts: tikai vārdnīcas secība.</string>
+    <string name="privacy_completions_use_learned_title">Apgūtā pabeigšanas secība</string>
+    <string name="privacy_completions_use_learned_desc">Pārkārtot vārdnīcas pabeigšanas un labojumus pēc apgūtajām frāzēm, bieži rakstītajiem vārdiem un izvēlētajiem ieteikumiem. Vārdi vienmēr nāk no vārdnīcas; apgūtais maina tikai to secību. Izslēgts: tikai vārdnīcas secība.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Apgūtais nākamais vārds privātajos laukos</string>
-    <string name="privacy_completions_use_learned_incognito_title">Apgūtā pabeigšana privātajos laukos</string>
+    <string name="privacy_completions_use_learned_incognito_title">Apgūtā pabeigšanas secība privātajos laukos</string>
     <string name="privacy_use_learned_incognito_desc">Arī privātajos (inkognito) laukos, piemēram, pārlūka privātajā cilnē. Izslēgts: apgūtie vārdi neparādās ekrānā, ko var redzēt citi.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Pievienots, bet pārāk garš vilkšanai</string>

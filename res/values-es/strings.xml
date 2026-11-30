@@ -711,10 +711,10 @@
     <string name="privacy_use_learned_desc">Aprender de mi escritura decide qué se registra. Estos interruptores deciden dónde se usan los datos ya aprendidos, incluso con el aprendizaje desactivado. Los campos de contraseña nunca los usan y en los campos privados (incógnito) no se aprende nada.</string>
     <string name="privacy_next_word_use_learned_title">Sugerencias aprendidas de la siguiente palabra</string>
     <string name="privacy_next_word_use_learned_desc">Sugerir tus frases aprendidas antes de escribir una letra. Desactivado: solo las frases comunes integradas.</string>
-    <string name="privacy_completions_use_learned_title">Completado de palabras aprendido</string>
-    <string name="privacy_completions_use_learned_desc">Ordenar las sugerencias y correcciones por tus frases aprendidas, las palabras que escribes a menudo y las sugerencias elegidas. Desactivado: solo el orden del diccionario.</string>
+    <string name="privacy_completions_use_learned_title">Orden aprendido del completado</string>
+    <string name="privacy_completions_use_learned_desc">Reordenar el completado y las correcciones del diccionario según tus frases aprendidas, las palabras que escribes a menudo y las sugerencias elegidas. Las palabras siempre vienen del diccionario; lo aprendido solo cambia su orden. Desactivado: solo el orden del diccionario.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Siguiente palabra aprendida en campos privados</string>
-    <string name="privacy_completions_use_learned_incognito_title">Completado aprendido en campos privados</string>
+    <string name="privacy_completions_use_learned_incognito_title">Orden aprendido del completado en campos privados</string>
     <string name="privacy_use_learned_incognito_desc">También en campos privados (incógnito), como la pestaña privada de un navegador. Desactivado: las palabras aprendidas no aparecen en una pantalla que otros puedan ver.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Añadida, pero demasiado larga para deslizar</string>

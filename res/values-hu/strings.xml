@@ -696,10 +696,10 @@
     <string name="privacy_use_learned_desc">A Tanulás a gépelésemből dönti el, mi kerül rögzítésre. Ezek a kapcsolók döntik el, hol használja a billentyűzet a már tanult adatokat, akkor is, ha a tanulás ki van kapcsolva. Jelszómezők soha nem használják, és privát (inkognitó) mezőkben semmit sem tanul.</string>
     <string name="privacy_next_word_use_learned_title">Tanult következőszó-javaslatok</string>
     <string name="privacy_next_word_use_learned_desc">A tanult kifejezések javaslata, mielőtt betűt gépelne. Ki: csak a beépített gyakori kifejezések.</string>
-    <string name="privacy_completions_use_learned_title">Tanult szókiegészítés</string>
-    <string name="privacy_completions_use_learned_desc">A kiegészítések és javítások sorrendje a tanult kifejezések, a gyakran gépelt szavak és a választott javaslatok alapján. Ki: csak a szótár sorrendje.</string>
+    <string name="privacy_completions_use_learned_title">Tanult kiegészítési sorrend</string>
+    <string name="privacy_completions_use_learned_desc">A szótárból származó kiegészítések és javítások átrendezése a tanult kifejezések, a gyakran gépelt szavak és a választott javaslatok alapján. A szavak mindig a szótárból jönnek; a tanultak csak a sorrendjüket változtatják. Ki: csak a szótár sorrendje.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Tanult következő szó privát mezőkben</string>
-    <string name="privacy_completions_use_learned_incognito_title">Tanult kiegészítés privát mezőkben</string>
+    <string name="privacy_completions_use_learned_incognito_title">Tanult kiegészítési sorrend privát mezőkben</string>
     <string name="privacy_use_learned_incognito_desc">Privát (inkognitó) mezőkben is, például a böngésző privát lapján. Ki: a tanult szavak nem jelennek meg olyan képernyőn, amelyet mások is láthatnak.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Hozzáadva, de csúsztatáshoz túl hosszú</string>

@@ -688,10 +688,10 @@
     <string name="privacy_use_learned_desc">「入力内容から学習する」は記録する内容を決めます。これらのスイッチは、学習済みのデータをどこで使うかを決め、学習がオフでも有効です。パスワード欄では決して使わず、プライベート（シークレット）欄では何も学習しません。</string>
     <string name="privacy_next_word_use_learned_title">学習した次の単語の候補</string>
     <string name="privacy_next_word_use_learned_desc">文字を入力する前に学習したフレーズを提案します。オフ：組み込みの一般的なフレーズのみ。</string>
-    <string name="privacy_completions_use_learned_title">学習した単語の補完</string>
-    <string name="privacy_completions_use_learned_desc">学習したフレーズ、よく入力する単語、選んだ候補で補完と修正を並べ替えます。オフ：辞書の順位のみ。</string>
+    <string name="privacy_completions_use_learned_title">学習した補完の並び順</string>
+    <string name="privacy_completions_use_learned_desc">辞書の補完と修正を、学習したフレーズ、よく入力する単語、選んだ候補で並べ替えます。単語は常に辞書から出し、学習データは順序だけを変えます。オフ：辞書の順位のみ。</string>
     <string name="privacy_next_word_use_learned_incognito_title">プライベート欄での学習した次の単語</string>
-    <string name="privacy_completions_use_learned_incognito_title">プライベート欄での学習した補完</string>
+    <string name="privacy_completions_use_learned_incognito_title">プライベート欄での学習した補完の並び順</string>
     <string name="privacy_use_learned_incognito_desc">ブラウザのシークレットタブなど、プライベート（シークレット）欄でも使います。オフにすると、他の人に見られる画面に学習した単語を表示しません。</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">追加済みですが、スワイプには長すぎます</string>

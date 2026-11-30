@@ -699,10 +699,10 @@
     <string name="privacy_use_learned_desc">Yazdıklarımdan öğren neyin kaydedileceğini belirler. Bu anahtarlar, öğrenme kapalıyken bile önceden öğrenilen verilerin nerede kullanılacağını belirler. Şifre alanları bunları asla kullanmaz ve gizli (gizli sekme) alanlarda hiçbir şey öğrenilmez.</string>
     <string name="privacy_next_word_use_learned_title">Öğrenilen sonraki kelime önerileri</string>
     <string name="privacy_next_word_use_learned_desc">Bir harf yazmadan önce öğrenilen ifadelerinizi önerir. Kapalı: yalnızca yerleşik yaygın ifadeler.</string>
-    <string name="privacy_completions_use_learned_title">Öğrenilen kelime tamamlama</string>
-    <string name="privacy_completions_use_learned_desc">Tamamlamaları ve düzeltmeleri öğrenilen ifadelerinize, sık yazdığınız kelimelere ve seçtiğiniz önerilere göre sıralar. Kapalı: yalnızca sözlük sırası.</string>
+    <string name="privacy_completions_use_learned_title">Öğrenilen tamamlama sıralaması</string>
+    <string name="privacy_completions_use_learned_desc">Sözlükten gelen tamamlamaları ve düzeltmeleri öğrenilen ifadelerinize, sık yazdığınız kelimelere ve seçtiğiniz önerilere göre yeniden sıralar. Kelimeler her zaman sözlükten gelir; öğrenilenler yalnızca sıralarını değiştirir. Kapalı: yalnızca sözlük sırası.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Gizli alanlarda öğrenilen sonraki kelime</string>
-    <string name="privacy_completions_use_learned_incognito_title">Gizli alanlarda öğrenilen tamamlama</string>
+    <string name="privacy_completions_use_learned_incognito_title">Gizli alanlarda öğrenilen tamamlama sıralaması</string>
     <string name="privacy_use_learned_incognito_desc">Tarayıcının gizli sekmesi gibi gizli alanlarda da. Kapalı: öğrenilen kelimeler başkalarının görebileceği bir ekranda gösterilmez.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Eklendi, ancak kaydırma için çok uzun</string>

@@ -689,10 +689,10 @@
     <string name="privacy_use_learned_desc">내 입력에서 학습은 무엇을 기록할지 정합니다. 이 스위치들은 이미 학습한 데이터를 어디에 쓸지 정하며, 학습이 꺼져 있어도 적용됩니다. 비밀번호 입력란에서는 절대 쓰지 않으며, 비공개(시크릿) 입력란에서는 아무것도 학습하지 않습니다.</string>
     <string name="privacy_next_word_use_learned_title">학습한 다음 단어 제안</string>
     <string name="privacy_next_word_use_learned_desc">글자를 입력하기 전에 학습한 구문을 제안합니다. 끄면: 기본 제공 일반 구문만.</string>
-    <string name="privacy_completions_use_learned_title">학습한 단어 완성</string>
-    <string name="privacy_completions_use_learned_desc">학습한 구문, 자주 입력하는 단어, 선택한 제안으로 완성과 교정 순서를 정합니다. 끄면: 사전 순위만.</string>
+    <string name="privacy_completions_use_learned_title">학습한 완성 순위</string>
+    <string name="privacy_completions_use_learned_desc">사전의 완성과 교정을 학습한 구문, 자주 입력하는 단어, 선택한 제안에 따라 다시 정렬합니다. 단어는 항상 사전에서 나오며 학습한 데이터는 순서만 바꿉니다. 끄면: 사전 순위만.</string>
     <string name="privacy_next_word_use_learned_incognito_title">비공개 입력란의 학습한 다음 단어</string>
-    <string name="privacy_completions_use_learned_incognito_title">비공개 입력란의 학습한 단어 완성</string>
+    <string name="privacy_completions_use_learned_incognito_title">비공개 입력란의 학습한 완성 순위</string>
     <string name="privacy_use_learned_incognito_desc">브라우저의 시크릿 탭 같은 비공개(시크릿) 입력란에서도 사용합니다. 끄면 다른 사람이 볼 수 있는 화면에 학습한 단어가 표시되지 않습니다.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">추가되었지만 스와이프하기에 너무 깁니다</string>

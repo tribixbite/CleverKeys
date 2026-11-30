@@ -687,10 +687,10 @@
     <string name="privacy_use_learned_desc">“从我的输入中学习”决定记录哪些内容。这些开关决定已学习的数据在哪里使用，即使学习已关闭也有效。密码框从不使用，私密（无痕）输入框中不会学习任何内容。</string>
     <string name="privacy_next_word_use_learned_title">已学习的下一个词建议</string>
     <string name="privacy_next_word_use_learned_desc">在你输入字母前建议已学习的短语。关闭：仅使用内置的常用短语。</string>
-    <string name="privacy_completions_use_learned_title">已学习的单词补全</string>
-    <string name="privacy_completions_use_learned_desc">按已学习的短语、常输入的词和选过的建议排序补全和纠正。关闭：仅按词典排序。</string>
+    <string name="privacy_completions_use_learned_title">已学习的补全排序</string>
+    <string name="privacy_completions_use_learned_desc">按已学习的短语、常输入的词和选过的建议重新排序词典的补全和纠正。词语始终来自词典；学习数据只改变它们的顺序。关闭：仅按词典排序。</string>
     <string name="privacy_next_word_use_learned_incognito_title">私密输入框中的已学习下一个词</string>
-    <string name="privacy_completions_use_learned_incognito_title">私密输入框中的已学习补全</string>
+    <string name="privacy_completions_use_learned_incognito_title">私密输入框中的已学习补全排序</string>
     <string name="privacy_use_learned_incognito_desc">在私密（无痕）输入框中也使用，例如浏览器的无痕标签页。关闭：已学习的词不会显示在他人可能看到的屏幕上。</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">已添加，但太长而无法滑动输入</string>

@@ -695,10 +695,10 @@
     <string name="privacy_use_learned_desc">«Учиться на моём наборе» определяет, что записывается. Эти переключатели определяют, где используются уже выученные данные, даже когда обучение выключено. Поля паролей никогда их не используют, а в приватных полях (инкогнито) ничего не запоминается.</string>
     <string name="privacy_next_word_use_learned_title">Выученные подсказки следующего слова</string>
     <string name="privacy_next_word_use_learned_desc">Предлагать ваши выученные фразы до ввода буквы. Выкл.: только встроенные частые фразы.</string>
-    <string name="privacy_completions_use_learned_title">Выученное дополнение слов</string>
-    <string name="privacy_completions_use_learned_desc">Упорядочивать дополнения и исправления по вашим выученным фразам, часто набираемым словам и выбранным подсказкам. Выкл.: только порядок словаря.</string>
+    <string name="privacy_completions_use_learned_title">Выученный порядок дополнений</string>
+    <string name="privacy_completions_use_learned_desc">Переупорядочивать дополнения и исправления из словаря по вашим выученным фразам, часто набираемым словам и выбранным подсказкам. Слова всегда берутся из словаря; выученное меняет только их порядок. Выкл.: только порядок словаря.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Выученное следующее слово в приватных полях</string>
-    <string name="privacy_completions_use_learned_incognito_title">Выученное дополнение в приватных полях</string>
+    <string name="privacy_completions_use_learned_incognito_title">Выученный порядок дополнений в приватных полях</string>
     <string name="privacy_use_learned_incognito_desc">Также в приватных полях (инкогнито), например во вкладке инкогнито браузера. Выкл.: выученные слова не появятся на экране, который могут видеть другие.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Добавлено, но слово слишком длинное для свайпа</string>

@@ -711,10 +711,10 @@
     <string name="privacy_use_learned_desc">„Aus meinen Eingaben lernen“ bestimmt, was aufgezeichnet wird. Diese Schalter bestimmen, wo bereits Gelerntes verwendet wird, auch wenn das Lernen aus ist. Passwortfelder verwenden es nie, und in privaten (Inkognito-)Feldern wird nichts gelernt.</string>
     <string name="privacy_next_word_use_learned_title">Gelernte Nächstes-Wort-Vorschläge</string>
     <string name="privacy_next_word_use_learned_desc">Ihre gelernten Wendungen vorschlagen, bevor Sie einen Buchstaben tippen. Aus: nur die eingebauten gängigen Wendungen.</string>
-    <string name="privacy_completions_use_learned_title">Gelernte Wortvervollständigung</string>
-    <string name="privacy_completions_use_learned_desc">Vervollständigungen und Korrekturen nach Ihren gelernten Wendungen, oft getippten Wörtern und gewählten Vorschlägen ordnen. Aus: nur nach Wörterbuch.</string>
+    <string name="privacy_completions_use_learned_title">Gelernte Vervollständigungsreihenfolge</string>
+    <string name="privacy_completions_use_learned_desc">Vervollständigungen und Korrekturen aus dem Wörterbuch nach Ihren gelernten Wendungen, oft getippten Wörtern und gewählten Vorschlägen umordnen. Die Wörter kommen immer aus dem Wörterbuch; Gelerntes ändert nur ihre Reihenfolge. Aus: nur Wörterbuchreihenfolge.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Gelerntes nächstes Wort in privaten Feldern</string>
-    <string name="privacy_completions_use_learned_incognito_title">Gelernte Vervollständigung in privaten Feldern</string>
+    <string name="privacy_completions_use_learned_incognito_title">Gelernte Vervollständigungsreihenfolge in privaten Feldern</string>
     <string name="privacy_use_learned_incognito_desc">Auch in privaten (Inkognito-)Feldern, etwa im privaten Tab eines Browsers. Aus: Gelernte Wörter erscheinen nicht auf einem Bildschirm, den andere sehen könnten.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Hinzugefügt — aber zu lang zum Wischen</string>

@@ -700,10 +700,10 @@
     <string name="privacy_use_learned_desc">Ang Matuto mula sa aking pag-type ang nagpapasya kung ano ang itinatala. Ang mga switch na ito ang nagpapasya kung saan ginagamit ang natutunan na, kahit naka-off ang pag-aaral. Hindi ito ginagamit kailanman sa mga password field, at walang natututunan sa mga private (incognito) field.</string>
     <string name="privacy_next_word_use_learned_title">Natutunang mungkahi sa susunod na salita</string>
     <string name="privacy_next_word_use_learned_desc">Imungkahi ang iyong natutunang parirala bago ka mag-type ng titik. Naka-off: ang mga built-in na karaniwang parirala lang.</string>
-    <string name="privacy_completions_use_learned_title">Natutunang pagkumpleto ng salita</string>
-    <string name="privacy_completions_use_learned_desc">Iayos ang mga pagkumpleto at pagwawasto ayon sa iyong natutunang parirala, madalas i-type na salita at piniling mungkahi. Naka-off: ayos ng diksiyonaryo lang.</string>
+    <string name="privacy_completions_use_learned_title">Natutunang pagkakasunod ng pagkumpleto</string>
+    <string name="privacy_completions_use_learned_desc">Isaayos muli ang mga pagkumpleto at pagwawasto mula sa diksiyonaryo ayon sa iyong natutunang parirala, madalas i-type na salita at piniling mungkahi. Laging galing sa diksiyonaryo ang mga salita; pagkakasunod lang ang binabago ng natutunan. Naka-off: ayos ng diksiyonaryo lang.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Natutunang susunod na salita sa private field</string>
-    <string name="privacy_completions_use_learned_incognito_title">Natutunang pagkumpleto sa private field</string>
+    <string name="privacy_completions_use_learned_incognito_title">Natutunang pagkakasunod ng pagkumpleto sa private field</string>
     <string name="privacy_use_learned_incognito_desc">Pati sa mga private (incognito) field, gaya ng private tab ng browser. Naka-off: hindi lalabas ang mga natutunang salita sa screen na maaaring makita ng iba.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Naidagdag, ngunit masyadong mahaba para i-swipe</string>

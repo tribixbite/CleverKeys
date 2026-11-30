@@ -732,10 +732,10 @@
     <string name="privacy_use_learned_desc">Impara dalla mia digitazione decide cosa viene registrato. Questi interruttori decidono dove si usano i dati già appresi, anche con l’apprendimento disattivato. I campi password non li usano mai e nei campi privati (in incognito) non si impara nulla.</string>
     <string name="privacy_next_word_use_learned_title">Suggerimenti appresi della parola successiva</string>
     <string name="privacy_next_word_use_learned_desc">Suggerisce le frasi apprese prima di digitare una lettera. Disattivato: solo le frasi comuni integrate.</string>
-    <string name="privacy_completions_use_learned_title">Completamento appreso delle parole</string>
-    <string name="privacy_completions_use_learned_desc">Ordina completamenti e correzioni in base a frasi apprese, parole digitate spesso e suggerimenti scelti. Disattivato: solo l’ordine del dizionario.</string>
+    <string name="privacy_completions_use_learned_title">Ordine appreso dei completamenti</string>
+    <string name="privacy_completions_use_learned_desc">Riordina completamenti e correzioni del dizionario in base a frasi apprese, parole digitate spesso e suggerimenti scelti. Le parole vengono sempre dal dizionario; ciò che è appreso ne cambia solo l’ordine. Disattivato: solo l’ordine del dizionario.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Parola successiva appresa nei campi privati</string>
-    <string name="privacy_completions_use_learned_incognito_title">Completamento appreso nei campi privati</string>
+    <string name="privacy_completions_use_learned_incognito_title">Ordine appreso dei completamenti nei campi privati</string>
     <string name="privacy_use_learned_incognito_desc">Anche nei campi privati (in incognito), come la scheda privata di un browser. Disattivato: le parole apprese non compaiono su uno schermo che altri potrebbero vedere.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Aggiunta, ma troppo lunga per lo scorrimento</string>

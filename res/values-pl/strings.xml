@@ -705,10 +705,10 @@
     <string name="privacy_use_learned_desc">Ucz się z mojego pisania decyduje, co jest zapisywane. Te przełączniki decydują, gdzie używane są już wyuczone dane, także gdy nauka jest wyłączona. Pola haseł nigdy ich nie używają, a w polach prywatnych (incognito) nic nie jest nauczane.</string>
     <string name="privacy_next_word_use_learned_title">Wyuczone podpowiedzi następnego słowa</string>
     <string name="privacy_next_word_use_learned_desc">Podpowiadaj wyuczone frazy, zanim wpiszesz literę. Wyłączone: tylko wbudowane popularne frazy.</string>
-    <string name="privacy_completions_use_learned_title">Wyuczone uzupełnianie słów</string>
-    <string name="privacy_completions_use_learned_desc">Układaj uzupełnienia i poprawki według wyuczonych fraz, często pisanych słów i wybranych podpowiedzi. Wyłączone: tylko kolejność słownika.</string>
+    <string name="privacy_completions_use_learned_title">Wyuczona kolejność uzupełnień</string>
+    <string name="privacy_completions_use_learned_desc">Zmieniaj kolejność uzupełnień i poprawek ze słownika według wyuczonych fraz, często pisanych słów i wybranych podpowiedzi. Słowa zawsze pochodzą ze słownika; wyuczone dane zmieniają tylko ich kolejność. Wyłączone: tylko kolejność słownika.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Wyuczone następne słowo w polach prywatnych</string>
-    <string name="privacy_completions_use_learned_incognito_title">Wyuczone uzupełnianie w polach prywatnych</string>
+    <string name="privacy_completions_use_learned_incognito_title">Wyuczona kolejność uzupełnień w polach prywatnych</string>
     <string name="privacy_use_learned_incognito_desc">Także w polach prywatnych (incognito), np. w prywatnej karcie przeglądarki. Wyłączone: wyuczone słowa nie pojawiają się na ekranie, który mogą widzieć inni.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Dodano, ale słowo jest za długie do gestu</string>

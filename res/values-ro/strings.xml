@@ -716,10 +716,10 @@
     <string name="privacy_use_learned_desc">Învață din felul în care scriu decide ce se înregistrează. Aceste comutatoare decid unde se folosesc datele deja învățate, chiar și cu învățarea oprită. Câmpurile de parolă nu le folosesc niciodată, iar în câmpurile private (incognito) nu se învață nimic.</string>
     <string name="privacy_next_word_use_learned_title">Sugestii învățate pentru cuvântul următor</string>
     <string name="privacy_next_word_use_learned_desc">Sugerează expresiile învățate înainte să tastați o literă. Oprit: doar expresiile comune integrate.</string>
-    <string name="privacy_completions_use_learned_title">Completare învățată a cuvintelor</string>
-    <string name="privacy_completions_use_learned_desc">Ordonează completările și corecturile după expresiile învățate, cuvintele tastate des și sugestiile alese. Oprit: doar ordinea din dicționar.</string>
+    <string name="privacy_completions_use_learned_title">Ordine învățată a completărilor</string>
+    <string name="privacy_completions_use_learned_desc">Reordonează completările și corecturile din dicționar după expresiile învățate, cuvintele tastate des și sugestiile alese. Cuvintele vin mereu din dicționar; ce s-a învățat schimbă doar ordinea lor. Oprit: doar ordinea din dicționar.</string>
     <string name="privacy_next_word_use_learned_incognito_title">Cuvântul următor învățat în câmpuri private</string>
-    <string name="privacy_completions_use_learned_incognito_title">Completare învățată în câmpuri private</string>
+    <string name="privacy_completions_use_learned_incognito_title">Ordine învățată a completărilor în câmpuri private</string>
     <string name="privacy_use_learned_incognito_desc">Și în câmpurile private (incognito), cum ar fi fila privată a unui browser. Oprit: cuvintele învățate nu apar pe un ecran pe care îl pot vedea alții.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Adăugat, dar prea lung pentru glisare</string>
