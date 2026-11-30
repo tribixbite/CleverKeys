@@ -129,6 +129,21 @@ class ExtraKeysConfigActivityComposeTest {
         val prefs = DirectBootAwarePreferences.get_shared_preferences(composeTestRule.activity)
         val key = ExtraKeysPreference.prefKeyOfKeyName("autofill")
         val initiallyEnabled = prefs.getBoolean(key, ExtraKeysPreference.defaultChecked("autofill"))
+        val startOrientation = composeTestRule.activityRule.scenario.currentOrientation()
+        try {
+            landscapeSearchSurvivesRecreation(prefs, key, initiallyEnabled)
+        } finally {
+            // Later tests start in the orientation this one found (r37: a Saga lying flat stayed
+            // in landscape for the rest of the run).
+            composeTestRule.activityRule.scenario.restoreOrientation(startOrientation, "ExtraKeysConfigTest")
+        }
+    }
+
+    private fun landscapeSearchSurvivesRecreation(
+        prefs: android.content.SharedPreferences,
+        key: String,
+        initiallyEnabled: Boolean,
+    ) {
         composeTestRule.activityRule.scenario.onActivity {
             it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         }

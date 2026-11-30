@@ -46,6 +46,7 @@ class LayoutManagerLandscapeAddLayoutTest {
         val names = res.getStringArray(R.array.pref_layout_values).toList()
         val labels = res.getStringArray(R.array.pref_layout_entries).toList()
         val predefined = names.indices.filter { names[it] != "system" && names[it] != "custom" }.map { labels[it] }
+        val startOrientation = compose.activityRule.scenario.currentOrientation()
         compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         try {
             compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
@@ -66,7 +67,9 @@ class LayoutManagerLandscapeAddLayoutTest {
             assertTrue("the last predefined layout '${predefined.last()}' is reachable by swiping ($swipes swipes)",
                 displayed(predefined.last()))
         } finally {
-            compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+            // Back to the orientation the test found, not only UNSPECIFIED: a phone lying flat
+            // stays where it was turned, and every later test ran in landscape (Saga r37).
+            compose.activityRule.scenario.restoreOrientation(startOrientation, "LayoutManagerLandscapeTest")
         }
     }
 }
