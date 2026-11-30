@@ -882,6 +882,18 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   7. Clipboard: a size message for an oversized media clip; stream the clipboard export (TODO
      `clipboardJsonInMemory`).
   8. CI: the CTC replay tests skip on x86 CI.
+  10. Word identity (multilingual lookup audit §4.B, 8–12 days): one `WordIdentity`/`Lexicon`
+     service (canonical form, kind, per-language ranks, disabled/user/accent-twin) and one `TokenKey`
+     replacing the ~31 normalising functions; migrate P1–P8, the three possessive copies, autocorrect
+     steps 0/1/1.1/1.6, the add prompt and chip, `ngramLanguageOf`, the swipe commit checks (P4 has
+     no curly fold, D6), learned-store keys folded on `’` (D7), pack override dropping PAIRED forms
+     (D10), fr+it display collisions (D9), secondary display forms for typed keys (D3), D13 (English
+     list blocks French accent twins); `WordIdentityMatrixTest` is the safety net, one consumer per commit.
+  11. Autocorrect at punctuation (audit §6): phase 1 at `,` `;` `!` `?` `)` `”` (separator in the
+     commit and the undo record, both undos restore `original + separator`, strip it before the
+     non-prose guard, I-casing; add prompt stays space-only; ~2–3 days with test twins); phase 2 `.`
+     and `:` decided at the NEXT character (space, Enter, end of field), so `github.com`, `i.e.`,
+     `3.14` are excluded by construction (~2 days). The wiki says space only until then.
   9. Maintainer questions carried: a name typed as the first word of a message is stored lowercase
      (by design); a single-row delete of the current clip empties Android's clipboard while a bulk
      "Delete results" does not; targetSdk bump after 2.0 (item 12).
@@ -978,6 +990,48 @@ instrumented not run (no phones this round).
   close the pane by its button and reopen, go to To-dos: Planned kept, icon tinted; Pinned tag `x` →
   To-dos (no tag filter) → Pinned (`x` back); rotate with filters set; hide/show the keyboard; Clear
   filters → all tabs default; change theme with a filter set: kept.
+
+**Status 2026-11-30, multilingual lookup audit A.1–A.5 DONE (agent).** Audit (read-only, by
+reading the code): `scratchpad/audit-multilingual-lookup.md` of the r37 session; every bug it claimed
+reproduced fail-first on the shipped assets. Suites at `924d67d41`: pure 4,383 (3 own failures fixed
+before the docs commit: an EOF blank line, two source pins on the refactored prompt check; those
+classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet seen on a device (list below).
+- **A.1 one contraction authority** (`693e70552`): the tap autocorrect's alias map obeys the typing
+  mappings' cross-language demotion (`ContractionDemotions`, `WordPredictor.replaceAliasFor`). fr+en
+  `my love day men ten lost`, fr+es `los del`, fr+de `das den`, en+de `im`, en+fr `dont` kept.
+  **Maintainer decision wanted:** the sidecars list `im` for de, fr, es, it, pt, sv (fr 148, es 150,
+  it 140, de 24), so en+fr/es/it `im` + space now stays `im` (`I'm` on the bar), and fr+en `cest`/`jai`
+  stay as typed. A rank gate (demote only when the other language does not rank the key 64+ steps
+  rarer than the primary) would restore en+fr/es/it `im` → `I'm` and fr+en `cest` → `c'est` but keeps
+  en+fr `dont` within 5 steps of the margin; not applied.
+- **A.2 bounded step 1.1** (`f971cbf64`): the accent twin yields to a primary correction one edit
+  away that is more common, or further away and 64+ steps more common: en+fr `thes` → `the`, `spe` →
+  `sep`, en+de `hor` → `for`, `ubt` → `but`, en+it `ando` → `and`; `tres`, `tambien`, `fenetre`, `teh`
+  unchanged. `SecondaryBypassEval` measures step 1 only and cannot move (its inputs return before 1.1).
+- **A.4 elision rule** (`0d2fd207b`): `ElisionRule` + `WordPredictor.elisionReading`, hooked into the
+  r37 predicate (`SuggestionHandler.typedFormIsKnownContraction`) and autocorrect step 0.5: `qu'à`,
+  `l'œil`, `s'y`, `n'y`, curly `’` kept; `l'ecole` → `l'école`, `c'etait` → `c'était`. The fr/it lists
+  hold no one-letter word (`à`, `a`, `y`, `è` named in the rule).
+- **A.3 pair language** (`6be561c59`): rank-aware membership (64 steps), apostrophe forms through their
+  key, an exact elision votes for its rule's language: en+fr `c'est → très`, `merci → beaucoup` → fr;
+  `the → fenêtre` mixed (active language).
+- **A.5 word-identity matrix** (`924d67d41`): `WordIdentityMatrixTest`, 63 inputs × 7 setups, table at
+  `build/eval/word-identity-matrix.tsv`; its invariants found `well-known` prompted/chipped and `kids'`
+  chipped though the gate learns them: prompt and chip now share `isKnownForDictionaryOffers` (gate
+  included). Columns it cannot see in the mock tier: I-word capital, the bar slate, user/disabled words,
+  packs, swipe.
+- Docs: wiki autocorrect page (space only; punctuation planned for 2.1), contraction + dictionary
+  skills, CHANGELOG 2.0.0 Fixed.
+- Seen in the matrix, not changed (2.1): fr alone `love` → `l'ove`, `day` → `d'ay` (REPLACE rows of
+  `contractions_fr.json` that only a French-only user meets; data review), `deja` → `dea`, `spe` → `se`; en alone `s'y` → `sy`
+  and `l'ecole` → `ecole` (no French active); en+it reads `c'est` as an Italian elision (the it list
+  holds `est`, rank 103).
+- **Device repro (r39):** en+fr: `my love ` kept; `thes ` → `the `; `tres ` → `très `; `l'ecole ` →
+  `l'école `; `qu'à `, `l'œil `, `s'y ` kept, no chip/prompt; `well-known ` no prompt. fr+en: `my `,
+  `love `, `day `, `men ` kept; `c'est ` kept; `cest ` kept (bar `c'est`). fr alone: `my ` → `m'y `,
+  `cest ` → `c'est `. en+de: `im ` kept, `hor ` → `for `, `geht's ` kept. en+es: `tambien ` →
+  `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
+  three times, then `c'est ` → next-word bar offers `très` with English active.
 
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19

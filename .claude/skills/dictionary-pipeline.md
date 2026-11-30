@@ -357,15 +357,36 @@ read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (20
   exact-spelling bypass, so en+es `tambien` became `ambien` and en+fr `tres` became `trees`.
   `WordPredictor.autoCorrect` step 1.1 (`secondaryAccentTwin`): when the typed word is not a primary
   word and the secondary index files a different spelling under its accent-free key, that spelling
-  (the group's most common, not disabled) is the correction, under the bypass's margin rule
-  (always at the production `SECONDARY_BYPASS_MARGIN_STEPS` = MAX). Same length gate as the sweep.
-  Pinned over the shipped en/es/fr `.bin` by `autocorrect/SecondaryAccentAutocorrectTest` (mock).
+  (the group's most common, not disabled) is the correction. Same length gate as the sweep.
+  **Bounded since audit A.2 (2026-11-30):** the twin yields to the primary-only correction (the
+  sweep run with `secondaryBypassMargin = Int.MIN_VALUE`) when that is ONE edit from the typed
+  word (substitution, insertion, deletion, adjacent swap: `WordPredictor.isOneEditApart`) and MORE
+  common (`SECONDARY_ACCENT_TWIN_MARGIN_STEPS` = 0, `secondaryWordYields`; at 64 en+fr `spe` still
+  became `spé`, rank 173, over `sep`, en rank 143), or further away and more common by more than
+  `SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS` = 64 (en+fr `fenetre`'s sweep pick `centre`, en 105,
+  two edits, must not beat `fenêtre`, fr 120). The r35 twins lead widely:
+  `très` fr 59 vs `trees` en 115, `también` es 60 vs `ambien` en 189. Unbounded (first version, `90fe2306d`), any accent-free spelling of a
+  rare secondary word was rewritten: en+fr `thes` → `thés`, `spe` → `spé`, `ote` → `ôte`, en+de
+  `hor` → `hör`, `ubt` → `übt`, en+it `ando` → `andò` (7,845 such keys for en+fr, 280 one edit from
+  an English word of rank ≤ 110). Kept: `tambien` → `también`, `tres` → `très`, `fenetre` →
+  `fenêtre`. Step 1.1 has its own constant: `SecondaryBypassEval` measures step 1 only (its inputs
+  are exact secondary words, which step 1 returns before 1.1), so its numbers do not move.
+  Pinned over the shipped en/es/fr/de/it `.bin` by `autocorrect/SecondaryAccentAutocorrectTest` (mock).
+  Still open (2.1): the reverse gap D13 — a third of common French accent words are not corrected
+  for en+fr because the English list holds the bare form (`meme`, `deja`, `apres`), and step 1
+  returns first.
 - **Learned n-grams are filed by the dictionary that holds their words**
   (`ContextModel.languageFor`, set as `ContextModel.ngramLanguage` = `WordPredictor.ngramLanguageOf`):
   a pair with a secondary-only word and no primary-only word goes to the secondary store (`c'est →
   merci` was `en`), the mirror case to the primary (also fixes pairs typed during Auto-Detect's lag),
   anything else (all words in both or neither, a MIXED pair such as `the → château`) to the active
-  next-word language as before. Reads use the same rule over the context words (next-word
+  next-word language as before. **Membership is rank-aware since audit A.3 (2026-11-30)**
+  (`ContextModel.rankedMembership`, `WordPredictor.PAIR_LANGUAGE_MARGIN_STEPS` = 64): a word both
+  lists hold belongs only to the one ranking it 64+ byte steps more common, else to neither; an
+  apostrophe form is looked up through its apostrophe-free key (`c'est` → `cest`, en 199 vs fr 135),
+  `’` read as `'`. So `c'est → très` is French and `merci → beaucoup` too (both were undecided:
+  the English list holds `très`, `merci`, `beaucoup`), and `the → fenêtre` is mixed, i.e. the active
+  language (`the`: fr rank 88). Pinned by `PairLanguageMembershipTest` (mock). Reads use the same rule over the context words (next-word
   candidates, context boosts, evidence), so French pairs are offered after a French word while
   English is active; rollbacks undo the store the record chose. Tests:
   `ContextModelLanguageTest` (pure), `WordPredictorSecondaryLexiconTest.learnedNgramsAreFiled…`.
@@ -387,7 +408,7 @@ wordfreq zipf < 3.5 and no positive oracle. Web/subtitle text code-switches, so 
 have zipf ≥ 3.5 in French and are never tested; two-letter words (`of`, `to`, `is`) are exempt by
 length. Elision keys enter en through English web text (`cest`, `jai`).
 
-Where it bites: `ContextModel.languageFor` (e86bf25cb) treats ANY presence as membership, so `the`
+Where it bit (option (a) below APPLIED 2026-11-30, audit A.3, see § Secondary language): `ContextModel.languageFor` (e86bf25cb) treated ANY presence as membership, so `the`
 counts as French and `the → fenêtre` is filed `fr`, `también → the` `es`. Options, none applied
 (maintainer's call): (a) rank-aware membership at filing time: a word belongs to the language that
 ranks it ≥ N steps better (N = 64 sorts the lists above as a reader would), no data change;

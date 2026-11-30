@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 50k dictionary assets for 20 languages
 - Performance optimization (model quantization)
 - Spanish next-word model (`es.cklm`) and a better Auto-Detect Language score
+- Autocorrect at punctuation: first at `,` `;` `!` `?` `)`, then at `.` and `:` decided when the
+  next character is a space
 
 (The emoji picker with categories and search, the hold-for-subkeys popover and the DIY theme
 editor that used to be listed here already ship in 2.0.)
@@ -656,6 +658,24 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- With two languages, a contraction shortcut no longer rewrites a word of the other language:
+  French + English `my`, `love`, `day`, `men` stay as typed (they became `m'y`, `l'ove`, `d'ay`,
+  `m'en`), English + German `im` and English + French `dont` stay as typed. The contraction is still
+  on the suggestion bar. With English and another language whose dictionary lists `im` (German,
+  French, Spanish, Italian), `im` + space now stays `im`; tap `I'm` on the bar.
+- A second-language word typed without its accents is corrected only when it is at least as common
+  as the first language's correction: English + French `thes` becomes `the`, not `thés`, and
+  English + German `hor` becomes `for`, not `hör`; `tres` → `très` and `tambien` → `también` stay.
+- French and Italian elisions are recognised by rule as well as from the built-in lists: `qu'à`,
+  `l'œil`, `s'y`, `n'y` are kept at the space instead of being corrected away (`qu'à` became
+  `qua`), and an elision typed without its accent gets it back (`l'ecole` → `l'école`,
+  `c'etait` → `c'était`).
+- Learned word pairs go to the language that clearly owns their words: `c'est très` and `merci
+  beaucoup` are French with English as the first language (the English list also holds `très`,
+  `merci`, `beaucoup`), and `the` no longer counts as French.
+- Hyphenated words and possessives of known words (`well-known`, `kids'`) no longer get the
+  "Add to dictionary" prompt or chip.
+- The help page said autocorrect runs at space or punctuation; it runs at the space only.
 - The English dictionary no longer offers dropped-letter forms such as 'youl' and 'wel'.
 - A long word typed several times in a row (`homeless homeless …`) counts every use; from the
   eighth on, each one was taken back as if the previous word had been deleted.
