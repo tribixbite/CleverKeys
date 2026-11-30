@@ -348,3 +348,15 @@ The tap predictor (autocorrect, suggestion bar) loads `en_enhanced.bin` (rank 0.
 spread); the CTC swipe lexicon uses `en_enhanced.json` (compressed 134..255). They are NOT
 `byte = 255 − rank`: 98,139/98,140 words differ (help 180 vs 218). Autocorrect harnesses that
 read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (2026-10-12).
+
+## Secondary language: accents and learned pairs (r35, 2026-11-30)
+
+- **Accent-free secondary words autocorrect like the primary's.** The primary's sweep reads an accent
+  variant as its cheapest edit (`FuzzyPrefixMatcher.ACCENT_VARIANT_COST`, KeyAdjacency puts é on e),
+  so es primary corrects `tambien` → `también`; the secondary lexicon reached only step 1's
+  exact-spelling bypass, so en+es `tambien` became `ambien` and en+fr `tres` became `trees`.
+  `WordPredictor.autoCorrect` step 1.1 (`secondaryAccentTwin`): when the typed word is not a primary
+  word and the secondary index files a different spelling under its accent-free key, that spelling
+  (the group's most common, not disabled) is the correction, under the bypass's margin rule
+  (always at the production `SECONDARY_BYPASS_MARGIN_STEPS` = MAX). Same length gate as the sweep.
+  Pinned over the shipped en/es/fr `.bin` by `autocorrect/SecondaryAccentAutocorrectTest` (mock).

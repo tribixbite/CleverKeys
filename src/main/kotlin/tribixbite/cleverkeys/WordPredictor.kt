@@ -1248,6 +1248,21 @@ class WordPredictor : Predictor {
     }
 
     /**
+     * The secondary lexicon's most common spelling that differs from [lowerTypedWord] only in its
+     * accents (`tambien` → `también`, `fenetre` → `fenêtre`), or null when there is none or the
+     * typed spelling is itself one of the group's (the exact bypass covers that). Disabled words
+     * are skipped. The group's canonicals come sorted by frequency (NormalizedPrefixIndex).
+     */
+    private fun secondaryAccentTwin(lowerTypedWord: String): String? {
+        val index = secondaryIndex ?: return null
+        val language = secondaryLanguageCode
+        val wanted = ArabicScriptFold.fold(lowerTypedWord, language)
+        val canonicals = index.lookup(index.normalizeKey(lowerTypedWord))?.canonicals ?: return null
+        if (canonicals.any { ArabicScriptFold.fold(it.lowercase(), language) == wanted }) return null
+        return canonicals.firstOrNull { !isSecondaryWordDisabled(it) }?.lowercase()
+    }
+
+    /**
      * The secondary index's 0–255 frequency rank (0 = most common) of the accent-free group that
      * holds [word]'s exact spelling, or null when [word] is not one of its spellings (same match as
      * [isInSecondaryLexiconExactly]). The index exposes the group's best rank only, so a rarer
@@ -3919,6 +3934,30 @@ class WordPredictor : Predictor {
                 primaryCorrection
             } else {
                 typedWord
+            }
+        }
+
+        // 1.1. A word of the user's other language typed without its accents (r35, 2026-11-30:
+        // en+es `tambien` became `ambien`, en+fr `tres` became `trees`, and `también` / `très` were
+        // never offered). In the PRIMARY language the sweep below reads an accent variant as the
+        // cheapest edit (FuzzyPrefixMatcher.ACCENT_VARIANT_COST; KeyAdjacency puts é on e), so es
+        // primary corrects `tambien` to `también`; the secondary lexicon reached only the exact
+        // bypass above. Its accent twin is now the secondary's word for this input, under the same
+        // rule as the bypass: kept unless the primary correction is more common by
+        // [secondaryBypassMargin] (always kept at the production [Int.MAX_VALUE]). Same length gate
+        // as the sweep (step 4). The typed word is not a primary word (step 1 returned for those).
+        if (secondaryBypassMargin != Int.MIN_VALUE &&
+            lowerTypedWord.length >= (config?.autocorrect_min_word_length ?: Defaults.AUTOCORRECT_MIN_WORD_LENGTH)
+        ) {
+            secondaryAccentTwin(lowerTypedWord)?.let { twin ->
+                val corrected = preserveCapitalization(typedWord, twin)
+                if (secondaryBypassMargin == Int.MAX_VALUE) {
+                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (secondary accent): '$typedWord' → '$corrected'")
+                    return corrected
+                }
+                val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, probe)
+                if (primaryCorrection.equals(typedWord, ignoreCase = true)) return corrected
+                return if (secondaryWordYields(twin, primaryCorrection, secondaryBypassMargin)) primaryCorrection else corrected
             }
         }
 

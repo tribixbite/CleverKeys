@@ -1821,6 +1821,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.NextWordDetectedLanguageDisabledTest',
     // 2026-11-26: the secondary-word autocorrect bypass stays (margin rule failed its gate).
     'tribixbite.cleverkeys.autocorrect.SecondaryBypassMarginTest',
+    // r35 2026-11-30: a secondary-language word typed without its accents comes back accented, as
+    // the primary's does (en+es tambien -> también, en+fr tres -> très, fenetre -> fenêtre).
+    'tribixbite.cleverkeys.autocorrect.SecondaryAccentAutocorrectTest',
     // Sentence-start autocap on swipe commits (2026-09-03): when no shift state was latched
     // at swipe start, the commit consults the same getCursorCapsMode decision tap typing uses.
     'tribixbite.cleverkeys.SwipeAutocapCommitTest',
