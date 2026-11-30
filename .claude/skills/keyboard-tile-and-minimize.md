@@ -152,6 +152,21 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   configuration change while hidden leaves it alone. Wiring pinned by `RotationUserInputWiringTest`.
   Limit: Chrome's web fields share one `fieldId`, so another field on the same page counts as the
   same field.
+- **Window height after a rotation while hidden (2026-11-29, Saga r34).** Rotated to landscape
+  (Chrome hides the keyboard), back to portrait while hidden, shown again: the window came up at the
+  landscape height (760 px) around 886 px of portrait content, the bottom row off screen. The Config
+  and the keyboard view were already portrait (164 px rows); only the WINDOW was stale. The IME
+  window is `WRAP_CONTENT` (`WindowLayoutUtils.updateSoftInputWindowLayoutParams`; upstream Unexpected
+  Keyboard and LatinIME use MATCH_PARENT, CleverKeys changed it for a white-bar artefact), so its
+  height is its last laid-out one; ViewRootImpl's post-relayout measure (`getRootMeasureSpec(mHeight,
+  …)`) clipped the content to it and nothing requested another layout until a hide/show.
+  `WindowHeightRefit` (pure, `WindowHeightRefitTest`; service `_windowRefit`, a global-layout listener
+  on the IME decor, wiring pinned by `WindowHeightRefitWiringTest`) is armed by every
+  `onConfigurationChanged` and, on a shown layout whose window is shorter than the content (a
+  vertical container: sum of its children), calls `requestLayout()`, at most `MAX_ATTEMPTS` = 2.
+  Logs `CleverKeysService: Window N px for M px of content after a configuration change`. Tell a
+  stale window from a stale config by `dumpsys window` `Requested h=` vs the row height in a
+  screenshot. Instrumented: `KeyboardHeightAfterHiddenRotationInstrumentedTest`.
 
 ## Traps
 

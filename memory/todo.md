@@ -717,6 +717,19 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   keeps the carried modifiers for 60 s until the keyboard is next shown in the same field (then 3 s
   for that show's resets); the user's hide, a hardware key, another field/app or the 60 s end it.
   `RotationModifierCarryTest` (+9), `RotationUserInputWiringTest` (+1). Not yet seen on a device.
+- **Landscape-height window after a rotation while hidden** (Saga .83 r34 `6ba6612e0`, same on r32;
+  `build/nov29-r34-saga83/`; `fix(ime)` commit): keyboard up in Chrome, rotate to landscape (Chrome
+  hides it), back to portrait while hidden, show it: the window was 760 px (`dumpsys window`
+  Requested h=760, landscape) around 886 px of portrait content (164 px portrait rows), bottom row
+  off screen, a Ctrl flick sent Menu. 4/4. The configuration was current; the IME window is
+  WRAP_CONTENT and kept its last laid-out (landscape) height, the platform's post-relayout measure
+  clipped the content to it, and nothing laid it out again. `WindowHeightRefit` (armed by every
+  configuration change) lays the shown window out again, at most twice, when it is shorter than its
+  content. `WindowHeightRefitTest` (8), `WindowHeightRefitWiringTest` (2, fail-first red), instrumented
+  `KeyboardHeightAfterHiddenRotationInstrumentedTest` (compiles; **run pending**). The mechanism is
+  inferred from AOSP + the dumpsys, not traced on the phone. **Device re-check wanted:** the r34 steps
+  on the Saga, 4+ trials, Chrome and Settings search; logcat `CleverKeysService: Window 760 px for 886
+  px of content…` should appear once per bad show and the window come up 886.
 - **Size message** (`bbf6f5266`): an over-limit text clip whose provider reports no size (Chrome)
   names its real size, not the limit.
 - **Backspace after a swipe restored an earlier autocorrect's typo** (Note10+ r32 at `a9e4a6c14`,

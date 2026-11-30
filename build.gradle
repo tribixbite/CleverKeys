@@ -1307,6 +1307,10 @@ tasks.register('runPureTests', JavaExec) {
     // user closed after a rotation stays closed (pure class + service wiring source pin).
     'tribixbite.cleverkeys.RotationPaneRestoreTest',
     'tribixbite.cleverkeys.RotationUserInputWiringTest',
+    // Saga r34 (2026-11-29): rotated while hidden, the keyboard came back in the landscape-height
+    // window; a configuration change re-lays out a window shorter than its content.
+    'tribixbite.cleverkeys.WindowHeightRefitTest',
+    'tribixbite.cleverkeys.WindowHeightRefitWiringTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.
     'tribixbite.cleverkeys.clipboard.EditedClipFollowTest',
     // Subkey popover assign request <-> intent extras round trip (audit 2026-10-08).

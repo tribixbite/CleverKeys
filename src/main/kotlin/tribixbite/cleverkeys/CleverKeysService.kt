@@ -1129,8 +1129,75 @@ class CleverKeysService : InputMethodService(),
             parent.removeView(shown)
         }
         super.setInputView(shown)
+        _shownInputView = shown
+        installWindowRefit()
         updateSoftInputWindowLayoutParams()
         shown.requestApplyInsets()
+    }
+
+    // =========================================================================
+    // Window height after a configuration change ([WindowHeightRefit], Saga r34 2026-11-29).
+    // =========================================================================
+
+    /** Lays the window out again when a configuration change left it shorter than its content. */
+    private val _windowRefit = WindowHeightRefit()
+
+    /** The view last handed to the platform's setInputView: the container, a pane, or the minimized view. */
+    private var _shownInputView: View? = null
+
+    /** The IME window's decor view [_windowRefitListener] was added to. */
+    private var _windowRefitDecor: View? = null
+
+    private val _windowRefitListener = android.view.ViewTreeObserver.OnGlobalLayoutListener { checkWindowHeight() }
+
+    /**
+     * Hears every layout of the IME window, once per window. The decor view lives as long as the
+     * IME window (the platform's initViews replaces only its content), so this runs once in practice.
+     */
+    private fun installWindowRefit() {
+        val decor = window?.window?.decorView ?: return
+        if (_windowRefitDecor === decor) return
+        _windowRefitDecor?.viewTreeObserver?.removeOnGlobalLayoutListener(_windowRefitListener)
+        decor.viewTreeObserver.addOnGlobalLayoutListener(_windowRefitListener)
+        _windowRefitDecor = decor
+    }
+
+    /**
+     * After a layout of the IME window: if a configuration change left the shown window shorter
+     * than its content (rotated while hidden, the window kept the landscape height), lay it out
+     * again; the new layout measures against the display and resizes the window.
+     */
+    private fun checkWindowHeight() {
+        val view = _shownInputView ?: return
+        if (!view.isAttachedToWindow) return
+        if (_windowRefit.onLayout(isTileWindowVisible(), wantedHeight(view), heightInWindow(view))) {
+            Log.i("CleverKeysService", "Window ${heightInWindow(view)} px for ${wantedHeight(view)} px of " +
+                "content after a configuration change: laying it out again")
+            view.requestLayout()
+        }
+    }
+
+    /**
+     * The height [view]'s content needs. A vertical column (the input view container) clips its
+     * own height to a short window but its children keep theirs; any other view's measured height
+     * is what it asked for (Keyboard2View sizes itself from the configuration, whatever the spec).
+     */
+    private fun wantedHeight(view: View): Int {
+        if (view !is LinearLayout || view.orientation != LinearLayout.VERTICAL) return view.measuredHeight
+        val heights = (0 until view.childCount).mapNotNull { i ->
+            val child = view.getChildAt(i)
+            if (child == null || child.visibility == View.GONE) return@mapNotNull null
+            val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
+            child.measuredHeight + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
+        }
+        return WindowHeightRefit.columnHeight(view.paddingTop, view.paddingBottom, heights)
+    }
+
+    /** The part of [view]'s height inside the IME window (a child laid out past the window's bottom is cut). */
+    private fun heightInWindow(view: View): Int {
+        val windowHeight = view.rootView.height
+        val at = IntArray(2).also { view.getLocationInWindow(it) }
+        return minOf(view.height, windowHeight - at[1]).coerceAtLeast(0)
     }
 
     /** gh #175: collapse the keyboard to [style] until it is tapped or hidden. */
@@ -1493,6 +1560,9 @@ class CleverKeysService : InputMethodService(),
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         val changedAtMs = android.os.SystemClock.uptimeMillis()
+        // Shown or hidden: the window's height comes from its last layout, so the next shown
+        // layouts check it holds the content measured for this configuration (Saga r34).
+        _windowRefit.onConfigurationChanged()
         // Taken before super, for every configuration change: its restart resets the view
         // (Keyboard2View.reset), and the app may be recreated by it, for a rotation and as much for
         // the system's dark mode, a font size or a resize (maintainer, 2026-11-23).
