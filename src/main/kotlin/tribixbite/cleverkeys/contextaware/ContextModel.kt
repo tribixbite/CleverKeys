@@ -89,6 +89,26 @@ class ContextModel internal constructor(
          * dictionaries or in neither, a MIXED n-gram (one word only in each, `the → château`: it
          * goes with the language being typed now, the one next-word reads use), or no secondary.
          */
+        /**
+         * Rank-aware membership of one word in the [primary] and secondary lists (multilingual
+         * lookup audit A.3, 2026-11-30) for [languageFor]: [primaryByte] / [secondaryByte] are the
+         * word's 0..255 byte frequency in each list (255 = most common), null when the list lacks
+         * it. A word in both belongs only to the list that ranks it [marginSteps] or more steps
+         * more common, and to neither otherwise (`the` is in the French list at rank 88, but it is
+         * English; `que` is undecided). The bundled lists share 12% of the English and 30% of the
+         * French surfaces, so presence alone made most function words vote both ways.
+         *
+         * @return (in primary, in secondary) as [languageFor]'s predicates read them.
+         */
+        @JvmStatic
+        fun rankedMembership(primaryByte: Int?, secondaryByte: Int?, marginSteps: Int): Pair<Boolean, Boolean> = when {
+            primaryByte == null -> false to (secondaryByte != null)
+            secondaryByte == null -> true to false
+            primaryByte - secondaryByte >= marginSteps -> true to false
+            secondaryByte - primaryByte >= marginSteps -> false to true
+            else -> false to false
+        }
+
         @JvmStatic
         fun languageFor(
             words: List<String>,

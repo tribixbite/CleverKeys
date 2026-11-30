@@ -138,6 +138,13 @@ class WordPredictor : Predictor {
         }
 
         /**
+         * [ngramLanguageOf]'s rank margin (audit A.3): a word both lists hold belongs to the one
+         * that ranks it this many byte steps more common ([ContextModel.rankedMembership]). With
+         * 64 the shared en/fr surfaces sort into 249 English, 837 French and 10,769 undecided.
+         */
+        internal const val PAIR_LANGUAGE_MARGIN_STEPS = 64
+
+        /**
          * [disabled] (one language's `disabled_words_<lang>` set) lowercased, less the words of
          * that language's `custom_words_<lang>` JSON: a word added back as a custom word wins, as
          * [isWordDisabled] lets the primary language's do. Unreadable JSON leaves every disabled
@@ -1317,13 +1324,51 @@ class WordPredictor : Predictor {
      * primary were filed as `en`). Null without a secondary language, or when the words do not
      * decide, and the context model then uses the active next-word language.
      */
-    internal fun ngramLanguageOf(words: List<String>): String? = ContextModel.languageFor(
-        words,
-        primary = dictionaryLanguage,
-        secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" },
-        inPrimary = { w -> lookupKey(w).let { dictionary.get().containsKey(it) || sharpSDictionaryKey(it) != null } },
-        inSecondary = ::isInSecondaryLexiconExactly,
-    )
+    internal fun ngramLanguageOf(words: List<String>): String? {
+        val secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" } ?: return null
+        // Audit A.3: membership by rank, an apostrophe form through its key (one pass per word).
+        val primaryLanguage = SwipeContractionPolicy.baseSubtag(dictionaryLanguage)
+        val membership = words.associateWith { w ->
+            // An elision typed exactly belongs to the language whose rule reads it (`c'est`: the
+            // clitic is French and `est` a French word), whatever the lists' junk says (the English
+            // list holds `cest` at rank 199, right at the margin from French's 135).
+            val elision = elisionMatch(w)?.takeIf { it.second == w }?.first
+            when {
+                elision != null -> (elision == primaryLanguage) to (elision != primaryLanguage)
+                else -> ContextModel.rankedMembership(primaryByteOf(w), secondaryByteOf(w), PAIR_LANGUAGE_MARGIN_STEPS)
+            }
+        }
+        return ContextModel.languageFor(
+            words,
+            primary = dictionaryLanguage,
+            secondary = secondary,
+            inPrimary = { membership.getValue(it).first },
+            inSecondary = { membership.getValue(it).second },
+        )
+    }
+
+    /**
+     * The lookup spellings of [word] for a list membership test, in order: the word itself, then
+     * (an apostrophe form, `’` read as `'`) its apostrophe-free key, as every bundled list stores
+     * contractions and elisions (`c'est` → `cest`) — the rule [LearnableWordPolicy] applies.
+     */
+    private fun membershipSpellings(word: String): List<String> {
+        val w = LearnableWordPolicy.normalize(word)
+        return if ('\'' in w) listOf(w, w.replace("'", "")) else listOf(w)
+    }
+
+    /** [word]'s 0..255 byte frequency in the primary map (`freq · 255 / max`), or null when absent. */
+    private fun primaryByteOf(word: String): Int? {
+        val dict = dictionary.get()
+        val maxFreq = dictMaxFrequency(dict)
+        if (maxFreq <= 0) return null
+        for (spelling in membershipSpellings(word)) {
+            val key = lookupKey(spelling)
+            val freq = dict[key] ?: sharpSDictionaryKey(key)?.let { dict[it] } ?: continue
+            return (freq.toLong() * 255 / maxFreq).toInt()
+        }
+        return null
+    }
 
     /**
      * [word] read as an elision of an ACTIVE language ([ElisionRule], audit A.4): [word] itself
@@ -1389,6 +1434,14 @@ class WordPredictor : Predictor {
 
     /** [word] is an elision of an active language exactly as typed (audit A.4; [elisionReading]). */
     override fun isKnownElision(word: String): Boolean = elisionReading(word) == word
+
+    /** [word]'s 0..255 byte frequency (`255 − rank`) in the secondary index, or null when absent. */
+    private fun secondaryByteOf(word: String): Int? {
+        for (spelling in membershipSpellings(word)) {
+            secondaryExactRank(spelling)?.let { return 255 - it }
+        }
+        return null
+    }
 
     /** [word] is one of the secondary lexicon's spellings (case-insensitive, fa/ckb folded). */
     private fun isInSecondaryLexiconExactly(word: String): Boolean {

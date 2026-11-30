@@ -216,4 +216,16 @@ class ContextModelLanguageTest {
         model.rollbackCommit(listOf("c'est", "bien"))
         assertTrue("rolled back in fr", store.getAllBigrams("fr", "c'est").isEmpty())
     }
+
+    /** Audit A.3: a word both lists hold belongs to the one ranking it the margin or more steps better. */
+    @Test
+    fun `ranked membership needs the margin and gives an undecided word to neither list`() {
+        assertEquals(true to false, ContextModel.rankedMembership(250, 167, 64)) // the: en 250, fr 167
+        assertEquals(false to true, ContextModel.rankedMembership(56, 120, 64))  // cest: en 56, fr 120
+        assertEquals(true to false, ContextModel.rankedMembership(200, 136, 64)) // gap exactly the margin
+        assertEquals(false to false, ContextModel.rankedMembership(200, 137, 64)) // one step short
+        assertEquals(true to false, ContextModel.rankedMembership(3, null, 64))  // primary only
+        assertEquals(false to true, ContextModel.rankedMembership(null, 3, 64))  // secondary only
+        assertEquals(false to false, ContextModel.rankedMembership(null, null, 64))
+    }
 }
