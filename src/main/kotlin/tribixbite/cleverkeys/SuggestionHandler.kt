@@ -4076,8 +4076,18 @@ class SuggestionHandler(
     }
 
     /** The read [updateContext] shares between the reconcile and the placement of [word]. */
+    /**
+     * The read covers the anchor window, [word] and, when a learned word is watched, that word
+     * too: [oldWordMayStillPrecede] needs the watched word's whole anchor in front of BOTH words.
+     * One word's worth was too short for a run of one long word (Pixel r34, 2026-11-29: ten
+     * `homeless ` counted seven uses, each extra one rolled back as "left the editor").
+     */
     private fun readAroundCaret(ic: InputConnection, word: String): CaretRead = CaretRead(
-        editorTextBeforeCursor(ic, SwipeCorrectionTracker.ANCHOR_WINDOW + word.length + SwipeCorrectionTracker.RESOLUTION_SLACK),
+        editorTextBeforeCursor(
+            ic,
+            SwipeCorrectionTracker.ANCHOR_WINDOW + word.length + SwipeCorrectionTracker.RESOLUTION_SLACK +
+                (learnedPlacement?.word?.length?.plus(SwipeCorrectionTracker.RESOLUTION_SLACK) ?: 0),
+        ),
         editorTextAfterCursor(ic, SwipeCorrectionTracker.ANCHOR_WINDOW),
     )
 
@@ -4240,7 +4250,12 @@ class SuggestionHandler(
         if (!endsAtWordBoundary(beforeOld, oldWord)) return false
         val expected = anchor.trimEnd()
         val before = beforeOld.trimEnd()
-        return if (anchor.length < SwipeCorrectionTracker.ANCHOR_WINDOW) before == expected else before.endsWith(expected)
+        if (anchor.length < SwipeCorrectionTracker.ANCHOR_WINDOW) return before == expected
+        // A read too short to hold the whole anchor in front of the old word cannot prove it left:
+        // whatever it shows is consistent with the old word still standing there (never a false
+        // rollback; the read is sized for this, see [readAroundCaret]).
+        if (before.length < expected.length) return expected.endsWith(before)
+        return before.endsWith(expected)
     }
 
     /** True when the text [before] a word does not glue onto it ("fix" + "got" is not "fixgot"). */

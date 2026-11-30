@@ -3939,6 +3939,25 @@ open class LearningFunnelBookkeepingTest {
         predictor.setField("learnableWordPolicyCache", null)
     }
 
+    /**
+     * F6 (Pixel r34, 2026-11-29): `homeless ` typed ten times in a row in one field counted 7 uses,
+     * and a bar pick after them counted nothing. In a run of one word, the removal proof
+     * (reconcileLearnWithEditor) must see that the previous `homeless` still stands before the new
+     * one; the editor read was the anchor window plus ONE word, so with two words of 8+ letters the
+     * text before the older word was shorter than its 48-character anchor and the comparison
+     * failed, reading as "the previous word left the editor" and rolling its learn back.
+     */
+    @Test
+    fun aRunOfOneLongWordLearnsEveryCommit() {
+        val vocabulary = useReceiptVocabulary()
+        repeat(10) { type("homeless ") }
+        assertWithMessage("ten typed commits, ten uses").that(vocabulary.getWordUsage("homeless")?.usageCount).isEqualTo(10)
+        type("hom")
+        tap("homeless")
+        assertWithMessage("a bar pick after the run adds one").that(vocabulary.getWordUsage("homeless")?.usageCount).isEqualTo(11)
+        // (The self-pair `homeless → homeless` is never learned: the stores skip self-references.)
+    }
+
     private fun Any.getField(name: String): Any? {
         var cls: Class<*>? = javaClass
         while (cls != null) {
