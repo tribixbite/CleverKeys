@@ -40,6 +40,10 @@ class PredictionCoordinator(
     private var dictionaryManager: DictionaryManager? = null
     private var wordPredictor: Predictor? = null
 
+    /** Set before or after the predictor exists ([setContractionDemotions]); applied to each new one. */
+    @Volatile
+    private var contractionDemotions: ContractionDemotions? = null
+
     /**
      * The secondary language last asked of [wordPredictor], or null for none: the language whose
      * custom and disabled words [onUserWordsChanged] reloads.
@@ -141,6 +145,7 @@ class PredictionCoordinator(
             // measure before reordering.
             setContext(context) // Enable disabled words filtering
             setConfig(config)
+            setContractionDemotions(contractionDemotions)
             adaptationManager?.let { setUserAdaptationManager(it) }
 
             // FIX: Load dictionary asynchronously to prevent Main Thread blocking during startup
@@ -296,6 +301,16 @@ class PredictionCoordinator(
      *
      * @return WordPredictor for typing predictions, or null if not initialized
      */
+    /**
+     * Audit A.1: the typing [ContractionManager] is the one contraction authority, so the tap
+     * autocorrect's alias rewrite obeys its cross-language demotions. Kept here because the
+     * predictor is built only after the first unlock ([initializePiiComponents]).
+     */
+    fun setContractionDemotions(demotions: ContractionDemotions?) {
+        contractionDemotions = demotions
+        wordPredictor?.setContractionDemotions(demotions)
+    }
+
     fun getWordPredictor(): Predictor? {
         return wordPredictor
     }

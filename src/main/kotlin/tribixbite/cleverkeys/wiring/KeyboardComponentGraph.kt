@@ -114,6 +114,9 @@ class KeyboardComponentGraph(
 
         // Prediction coordinator (v1.32.346)
         val predictionCoordinator = PredictionCoordinator(service, config)
+        // Audit A.1: one contraction authority — the predictor's alias rewrite obeys the typing
+        // mappings' cross-language demotions (fr + en `my` is not `m'y`).
+        predictionCoordinator.setContractionDemotions(contractionManager)
         // v1.1.90: CRITICAL - Must call initialize() to load the dictionary
         predictionCoordinator.initialize()
         MemoryProbe.mark("init.predictionCoordinator", settle = true)

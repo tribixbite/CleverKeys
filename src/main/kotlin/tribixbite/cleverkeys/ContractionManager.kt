@@ -23,7 +23,7 @@ import java.io.InputStreamReader
  * This class is extracted from CleverKeysService.java for better separation of concerns
  * and testability (v1.32.341).
  */
-class ContractionManager(private val context: Context) {
+class ContractionManager(private val context: Context) : ContractionDemotions {
     // Non-paired contractions: apostrophe-free form -> contraction with apostrophe
     // Example: "dont" -> "don't", "wholl" -> "who'll"
     private val nonPairedContractions: MutableMap<String, String> = mutableMapOf()
@@ -48,6 +48,14 @@ class ContractionManager(private val context: Context) {
     // Set of all known contractions (both non-paired and paired) for quick lookup
     // Used to identify contractions in predictions and prevent unwanted autocorrect
     private val knownContractions: MutableSet<String> = mutableSetOf()
+
+    /**
+     * The REPLACE keys [loadTypingMappings] demoted to PAIRED because they are words of another
+     * ACTIVE language ([ContractionCollisionDemotion]). Published as one immutable set per load:
+     * the tap autocorrect reads it from the prediction worker ([isDemoted]).
+     */
+    @Volatile
+    private var crossLanguageDemotedKeys: Set<String> = emptySet()
 
     private val assetManager: AssetManager = context.assets
 
@@ -244,12 +252,15 @@ class ContractionManager(private val context: Context) {
             secondary?.let { add(SwipeContractionPolicy.baseSubtag(it)) }
             if (wantsEnglish) add(SwipeContractionPolicy.ENGLISH)
         }
+        val demotedKeys = HashSet<String>()
         val demoted = ContractionCollisionDemotion.demote(
             nonPaired = nonPairedContractions,
             paired = pairedContractions,
             collisionsByKey = loadCollisionTables(activeLanguages),
             activeLanguages = activeLanguages,
+            demotedOut = demotedKeys,
         )
+        crossLanguageDemotedKeys = demotedKeys
 
         Log.d(
             TAG,
@@ -544,6 +555,16 @@ class ContractionManager(private val context: Context) {
     fun isKnownContraction(word: String): Boolean {
         return knownContractions.contains(word.lowercase())
     }
+
+    /**
+     * Whether the typing mappings demoted [aliasKey] from REPLACE to PAIRED for the active
+     * languages (`my` for fr + en, `im` for en + de). The tap autocorrect's alias rewrite asks
+     * this ([ContractionDemotions]); a monolingual setup demotes nothing.
+     */
+    // Null-tolerant: an Objenesis-allocated test double never ran the field initializer.
+    @Suppress("UNNECESSARY_SAFE_CALL")
+    override fun isDemoted(aliasKey: String): Boolean =
+        crossLanguageDemotedKeys?.contains(aliasKey.lowercase()) == true
 
     /**
      * Checks if a word is a contraction key (apostrophe-free form that maps to contraction).

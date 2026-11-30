@@ -179,6 +179,12 @@ interface Predictor {
      */
     fun autoDetectedSecondaryLanguage(): String? = null
 
+    /**
+     * The typing mappings' cross-language contraction demotions (audit A.1): the alias rewrite of
+     * autocorrect obeys them. No-op for a predictor without contraction aliases.
+     */
+    fun setContractionDemotions(demotions: ContractionDemotions?) {}
+
     /** A new input session started (a new field, or the app restarted its input). */
     fun onInputSessionChanged() {}
 

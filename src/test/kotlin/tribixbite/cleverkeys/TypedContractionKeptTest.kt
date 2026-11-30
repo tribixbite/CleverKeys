@@ -8,8 +8,6 @@ import android.util.Log
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import com.google.common.truth.Truth.assertWithMessage
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -50,7 +48,6 @@ import java.io.FileInputStream
 class TypedContractionKeptTest {
 
     companion object {
-        private const val DICT = "src/main/assets/dictionaries"
         private lateinit var enFr: WordPredictor
         private lateinit var frOnly: WordPredictor
         private lateinit var frEn: WordPredictor
@@ -58,42 +55,9 @@ class TypedContractionKeptTest {
         private lateinit var enDe: WordPredictor
         private lateinit var enEs: WordPredictor
 
-        /** The shipped `contractions_<lang>.json` (apostrophe-free key → display form), lowercased. */
-        private fun aliases(language: String): Map<String, String> {
-            val file = File("$DICT/contractions_$language.json")
-            if (!file.isFile) return emptyMap()
-            val type = object : TypeToken<Map<String, String>>() {}.type
-            val raw: Map<String, String> = file.reader(Charsets.UTF_8).use { Gson().fromJson(it, type) }
-            return raw.entries.associate { it.key.lowercase() to it.value.lowercase() }
-        }
-
-        /** [language]'s primary map with its contraction keys merged as loadContractionKeysIntoMaps does. */
-        private fun primaryWithAliases(language: String): Triple<HashMap<String, Int>, HashMap<String, MutableSet<String>>, Map<String, String>> {
-            if (language == "en") {
-                val en = ShippedTapDictionary.withContractionAliases()
-                return Triple(en.dictionary, en.prefixIndex, en.aliases)
-            }
-            val (dict, prefix) = SecondaryBypassEval.primaryDictionary(language)
-            val realWordBases = ShippedTapDictionary.realWordContractionBases()
-            val kept = LinkedHashMap<String, String>()
-            for ((bare, apo) in aliases(language)) {
-                if (bare in realWordBases) continue
-                kept[bare] = apo
-                dict[bare] = dict[apo] ?: dict[bare] ?: 5000
-                for (len in 1..minOf(3, bare.length)) prefix.getOrPut(bare.substring(0, len)) { HashSet() }.add(bare)
-            }
-            return Triple(dict, prefix, kept)
-        }
-
-        /** A predictor as PredictionCoordinator loads it: [primary] with aliases, [secondary]'s index with its keys. */
-        private fun predictor(primary: String, secondary: String): WordPredictor {
-            val (dict, prefix, primaryAliases) = primaryWithAliases(primary)
-            val p = SecondaryBypassEval.predictor(primary, dict, prefix, primaryAliases, secondary)
-            val f = WordPredictor::class.java.getDeclaredField("secondaryIndex").apply { isAccessible = true }
-            val index = f.get(p) as NormalizedPrefixIndex
-            for (key in aliases(secondary).keys) WordPredictor.addSecondaryContractionKey(index, key)
-            return p
-        }
+        /** A predictor as PredictionCoordinator loads it ([MultilingualTypingFixture.predictor]). */
+        private fun predictor(primary: String, secondary: String?): WordPredictor =
+            MultilingualTypingFixture.predictor(primary, secondary)
 
         @JvmStatic
         @BeforeClass
@@ -101,10 +65,7 @@ class TypedContractionKeptTest {
             SecondaryBypassEval.setUpClass()
             enFr = predictor("en", "fr")
             frEn = predictor("fr", "en")
-            frOnly = predictor("fr", "en").also { p ->
-                WordPredictor::class.java.getDeclaredField("secondaryIndex").apply { isAccessible = true }.set(p, null)
-                WordPredictor::class.java.getDeclaredField("secondaryLanguageCode").apply { isAccessible = true }.set(p, "none")
-            }
+            frOnly = predictor("fr", null)
             enIt = predictor("en", "it")
             enDe = predictor("en", "de")
             enEs = predictor("en", "es")
@@ -177,6 +138,8 @@ class TypedContractionKeptTest {
         every { LanguagePackManager.getInstance(any()) } returns packs
         val contractions = ContractionManager(context)
         contractions.loadTypingMappings(primary, secondary)
+        // As KeyboardComponentGraph wires them (audit A.1): one contraction authority.
+        real.setContractionDemotions(contractions)
 
         // The bar's prefix ranking as the device logged it; autocorrect and the dictionary are real.
         val predictor = mockk<WordPredictor>(relaxed = true)

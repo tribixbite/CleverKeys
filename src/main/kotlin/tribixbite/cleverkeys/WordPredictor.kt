@@ -623,6 +623,36 @@ class WordPredictor : Predictor {
     @Volatile
     private var contractionAliases: Map<String, String> = emptyMap()
 
+    /**
+     * The typing mappings' cross-language demotions ([ContractionManager], audit A.1). Null until
+     * the composition root wires it, and in harnesses that build a predictor alone: every alias
+     * of [contractionAliases] then stays REPLACE, as before.
+     */
+    @Volatile
+    private var contractionDemotions: ContractionDemotions? = null
+
+    /**
+     * Let the typing mappings veto alias rewrites that collide with another active language: with
+     * French primary and English secondary `my` is not `m'y` ([ContractionDemotions]). The ONE
+     * contraction authority is [ContractionManager.loadTypingMappings]; this predictor's alias map
+     * only supplies the display form of a key that authority still calls REPLACE.
+     */
+    override fun setContractionDemotions(demotions: ContractionDemotions?) {
+        contractionDemotions = demotions
+    }
+
+    /**
+     * The REPLACE display form for the alias key [key] (`dont` → `don't`), or null when [key] is
+     * no alias or the typing mappings demoted it for the active languages (`im` with German
+     * active, `my` with English active beside French). Steps 0 and 5 and the sweep's alias flag
+     * all read this, so none of them can disagree with the bar.
+     */
+    private fun replaceAliasFor(key: String): String? {
+        val target = contractionAliases[key] ?: return null
+        @Suppress("UNNECESSARY_SAFE_CALL")
+        return if (contractionDemotions?.isDemoted(key) == true) null else target
+    }
+
     // v1.1.93: Secondary language dictionary for bilingual touch typing.
     // Async loads build on the shared worker and publish on main. The blocking loader can
     // still publish off-main; predictions read these fields across threads, so both remain
@@ -3898,7 +3928,9 @@ class WordPredictor : Predictor {
         // customAndUserWords is the predictor's lowercase view of the personal dictionary
         // (custom prefs + platform provider), so the containment check is case-total. A
         // guarded word falls through to step 1's in-dictionary short-circuit and survives.
-        val contractionTarget = contractionAliases[lowerTypedWord]
+        // Audit A.1: a key the typing mappings demoted for the active languages is a word of the
+        // other language (fr + en `my`, en + de `im`) and falls through to step 1 like one.
+        val contractionTarget = replaceAliasFor(lowerTypedWord)
         if (contractionTarget != null && lowerTypedWord !in customAndUserWords) {
             // Capitalize I-contractions (im → I'm, ill → I'll, id → I'd)
             val corrected = if (contractionTarget.startsWith("i'")) {
@@ -4401,7 +4433,7 @@ class WordPredictor : Predictor {
             if (score >= charMatchThreshold) {
                 gated += AutocorrectCandidate(
                     dictWord, score, candidateFrequency,
-                    dictWord in contractionAliases, isTransposition, isMultiSub
+                    replaceAliasFor(dictWord) != null, isTransposition, isMultiSub
                 )
             }
         }
@@ -4665,7 +4697,7 @@ class WordPredictor : Predictor {
      * capitalisation is preserved. Shared by steps 1.4, 1.45 and 5.
      */
     private fun finalizeCorrection(typedWord: String, word: String): String {
-        val aliasTarget = if (word in customAndUserWords) null else contractionAliases[word]
+        val aliasTarget = if (word in customAndUserWords) null else replaceAliasFor(word)
         return if (aliasTarget != null && aliasTarget.startsWith("i'")) {
             aliasTarget.replaceFirstChar { it.uppercase() }
         } else {
