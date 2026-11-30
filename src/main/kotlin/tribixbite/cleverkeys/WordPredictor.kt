@@ -19,13 +19,11 @@ import tribixbite.cleverkeys.autocorrect.Morphology
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
 import tribixbite.cleverkeys.contextaware.ContextModel
 import tribixbite.cleverkeys.langpack.LanguagePackManager
-import tribixbite.cleverkeys.persist.DebouncedPersister
 import tribixbite.cleverkeys.personalization.PersonalizationEngine
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ln1p
 import kotlin.math.max
@@ -610,25 +608,48 @@ class WordPredictor : Predictor {
     private var secondaryDisabledWords: Set<String> = emptySet()
 
     /**
-     * Typo hygiene (learning-system audit 2026-09-26): the ONE "may this word be learned?"
-     * predicate, over the LIVE lexicon — see [LearnableWordPolicy] for the rules and the
-     * table of consumers. The repeat tally is the personalization vocabulary's usage count.
+     * THE combined-dictionary predicate (D2/D5, 2026-11-29) over the LIVE lexicons — see
+     * [LearnableWordPolicy] for the definition, the token rules and the table of consumers.
      */
     private val learnableWordPolicy: LearnableWordPolicy
         // Built on first use rather than in an initializer: test doubles that allocate a
         // predictor without running its constructor (Objenesis-backed mocks/spies) would
-        // otherwise see a null field. The lambdas read live state, so one instance suffices.
-        get() = learnableWordPolicyCache ?: LearnableWordPolicy(
-            lexiconReady = { liveLexicon().isNotEmpty() },
-            // Folded like every other lookup: fa/ckb lexicons are keyed through
-            // ArabicScriptFold, so the Arabic-keyboard spelling of a real word was "unknown"
-            // here (review 2026-11-14 M11). The secondary index normalizes its own keys.
-            isKnownWord = { w ->
-                isInLexicon(lookupKey(w), liveLexicon(), liveUserWords(), null) ||
-                    secondaryIndex?.let { it.contains(it.normalizeKey(w)) } == true
-            },
-            observationCount = { w -> personalizationEngine?.getWordUsage(w)?.usageCount ?: 0 }
-        ).also { learnableWordPolicyCache = it }
+        // otherwise see a null field. The lambda reads live state, so one instance suffices.
+        get() = learnableWordPolicyCache ?: LearnableWordPolicy(isKnownWord = ::isCombinedDictionaryToken)
+            .also { learnableWordPolicyCache = it }
+
+    /**
+     * One lowercase token of the combined dictionary ([LearnableWordPolicy] applies the apostrophe
+     * and hyphen rules around it): the primary lexicon under the existing lookup fold (fa/ckb
+     * ArabicScriptFold, review 2026-11-14 M11; `groß` for a list spelling `gross`) or the tracked
+     * custom/user-word set, unless disabled in the primary; or one of the secondary lexicon's exact
+     * spellings, unless disabled there.
+     */
+    private fun isCombinedDictionaryToken(w: String): Boolean {
+        val key = lookupKey(w)
+        val lexicon = liveLexicon()
+        val inPrimary = lexicon.containsKey(key) || key in liveUserWords() ||
+            ('ß' in key && !lexicon.containsKey(key) && lexicon.containsKey(key.replace("ß", "ss")))
+        if (inPrimary && !(disabledWordsOrEmpty().isNotEmpty() && isWordDisabled(key))) return true
+        return isInSecondaryLexiconExactly(w) && !isSecondaryWordDisabled(w)
+    }
+
+    /**
+     * Is [word] in the combined dictionary right now (D2/D5)? The ONE predicate every learn path
+     * (write gate) and every reader of learned data (use gate) asks; see [LearnableWordPolicy].
+     */
+    override fun isInCombinedDictionary(word: String): Boolean = learnableWordPolicy.isKnown(word)
+
+    /**
+     * [context] trimmed to its longest tail of combined-dictionary words: the words a learned
+     * pair or triple may be keyed on (D2 use gate, next-word and completions). An out-of-dictionary
+     * word in the middle cuts the context there, so no learned n-gram through it is read.
+     */
+    private fun learnedContextOf(context: List<String>): List<String> {
+        var start = context.size
+        while (start > 0 && isInCombinedDictionary(context[start - 1])) start--
+        return if (start == 0) context else context.subList(start, context.size)
+    }
 
     @Volatile
     private var learnableWordPolicyCache: LearnableWordPolicy? = null
@@ -641,6 +662,9 @@ class WordPredictor : Predictor {
 
     @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
     private fun liveUserWords(): Set<String> = customAndUserWords ?: emptySet()
+
+    @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
+    private fun disabledWordsOrEmpty(): Set<String> = disabledWords ?: emptySet()
 
     /**
      * Set context for accessing disabled words from SharedPreferences
@@ -1244,13 +1268,11 @@ class WordPredictor : Predictor {
         if (isInSecondaryLexiconExactly(word)) {
             return true
         }
-        // Check if user has typed it frequently (adaptation manager) — gated
-        // (H3): with the master off, learned selection history must not
-        // suppress add-to-dictionary prompts; nor may it widen anything in an
-        // incognito field.
-        if (!canUseAdaptation() || !fieldAllowsPersonalizedLearning) return false
-        val adaptationMultiplier = adaptationManager?.getAdaptationMultiplier(lowerWord) ?: 0f
-        return adaptationMultiplier > 1.0f
+        // D2 (2026-11-29): learned data never makes a word "in the dictionary". Selection history
+        // used to admit any word chosen from the bar once (SelectionHistory's multiplier), which
+        // hid the add prompt and let that word through the next-word filter: a learned-only word
+        // gets the add prompt every time instead.
+        return false
     }
 
     /**
@@ -1329,7 +1351,11 @@ class WordPredictor : Predictor {
         // Supersede the previous identity BEFORE any sink can throw or be interrupted.
         exactLearningCommit = null
         val contextOwner = contextModel.takeIf { gates.master && gates.context && fieldAllowed }
-        val vocabularyOwner = personalizationEngine.takeIf { gates.master && gates.vocabulary && fieldAllowed }
+        // D5 (2026-11-29): a word outside the combined dictionary gets no usage count. It still
+        // joins the learn window, so no pair forms across it (its own pairs fail the n-gram gate).
+        val vocabularyOwner = personalizationEngine.takeIf {
+            gates.master && gates.vocabulary && fieldAllowed && learnableWordPolicy.isLearnable(normalizedWord)
+        }
         var contextReceipt: ContextModel.CommitReceipt? = null
         var vocabularyReceipt: tribixbite.cleverkeys.personalization.UserVocabulary.IncrementReceipt? = null
         LearningGate.learnCommittedWord(
@@ -1750,7 +1776,10 @@ class WordPredictor : Predictor {
             contextModel?.rollbackCommit(window, learnableWordPolicy::isLearnable, storeLanguage)
         }
         val personalized = config?.personalized_learning_enabled ?: false
-        if (LearningGate.canLearnPersonalization(master, personalized)) {
+        // Only a commit the write gate let record (D5): an out-of-dictionary word's stored count
+        // (from before 2026-11-29, or from while its custom dictionary was present) is not this
+        // commit's, and is never touched.
+        if (LearningGate.canLearnPersonalization(master, personalized) && learnableWordPolicy.isLearnable(normalized)) {
             personalizationEngine?.unrecordWordTyped(normalized)
         }
         if (inWindow) recentWords.removeAt(recentWords.size - 1)
@@ -1828,8 +1857,12 @@ class WordPredictor : Predictor {
         val model = contextModel ?: return null
         if (!model.isLoadedInMemory()) return null
 
+        // D2 use gate: learned pairs count only between combined-dictionary words.
+        val learnedContext = learnedContextOf(contextWords)
+        if (learnedContext.isEmpty()) return words.map { SwipeContextRescorer.Evidence.NONE }
         return words.map { word ->
-            val continuation = model.getContextEvidence(word.lowercase(), contextWords)
+            if (!isInCombinedDictionary(word)) return@map SwipeContextRescorer.Evidence.NONE
+            val continuation = model.getContextEvidence(word.lowercase(), learnedContext)
                 ?: return@map SwipeContextRescorer.Evidence.NONE
             SwipeContextRescorer.Evidence(
                 // The REAL boost function, not a local copy of `(1 + p)^2`: the formula, its
@@ -1848,7 +1881,13 @@ class WordPredictor : Predictor {
         // G3 (2026-11-29): the next-word switch (and in a private field its own switch) decides
         // this read, not the learning master. Null config fails CLOSED (M2).
         if (!canReadLearnedForNextWord()) return emptyList()
-        val candidates = contextModel?.getNextWordCandidates(contextWords, maxResults) ?: return emptyList()
+        // D2 use gate (2026-11-29): a learned pair/triple is read only through context words of
+        // the combined dictionary, and offers only words of it (NextWordPredictor filters the
+        // candidates by [isInDictionary] too). Evaluated live: nothing stored is removed.
+        val learnedContext = learnedContextOf(contextWords)
+        if (learnedContext.isEmpty()) return emptyList()
+        val candidates = contextModel?.getNextWordCandidates(learnedContext, maxResults)
+            ?.filter { isInCombinedDictionary(it.word) } ?: return emptyList()
         val disabled = detectedNextWordDisabled() ?: return candidates
         return candidates.filterNot { isDisabledIn(disabled, it.word) }
     }
@@ -1937,145 +1976,10 @@ class WordPredictor : Predictor {
     override fun getPersonalizationBoostFor(word: String): Float {
         // Null config fails CLOSED (M2).
         if (!canReadLearnedForNextWord()) return 0f
+        // D2 use gate: an out-of-dictionary word's usage is no evidence.
+        if (!isInCombinedDictionary(word)) return 0f
         return personalizationEngine?.getPersonalizationBoost(word) ?: 0f
     }
-
-    /**
-     * @return true if the word is in the user's learned personal vocabulary.
-     * Next-word filter: membership here OR in the dictionary is required so
-     * typo'd garbage absorbed by the bigram store never surfaces.
-     *
-     * Typo hygiene (2026-09-26): bare vocabulary membership is NOT enough — the vocabulary
-     * tallies every committed word, a once-typed typo included, which made this filter a
-     * no-op for exactly the words it exists to stop. A word counts as the user's once it
-     * has been committed [LearnableWordPolicy.REPEAT_OBSERVATIONS_TO_LEARN] times.
-     */
-    override fun isInUserVocabulary(word: String): Boolean {
-        return learnableWordPolicy.isRepeatedlyObserved(word)
-    }
-
-    /**
-     * Lexicon membership for [LearnableWordPolicy]: the primary dictionary map (which also
-     * carries custom/user-dictionary words and the contraction alias keys), the tracked
-     * user-word set, and the secondary bilingual lexicon (matched accent-insensitively, the
-     * way that index is keyed). Parameters rather than fields so the purge can judge
-     * against the snapshot it was scheduled with.
-     */
-    private fun isInLexicon(
-        word: String,
-        lexicon: Map<String, Int>,
-        userWords: Set<String>,
-        secondary: NormalizedPrefixIndex?
-    ): Boolean =
-        lexicon.containsKey(word) || word in userWords ||
-            (secondary?.let { it.contains(it.normalizeKey(word)) } == true)
-
-    /**
-     * Typo-hygiene purge trigger (see [ContextModel.purgeUnlearnable]): called when a
-     * language's PRIMARY dictionary has just been published. Only when the learned context
-     * LM is usable (master learning gate + context-aware feature on; M2: a missing config
-     * fails closed). WHEN it may actually run — every configured lexicon source published —
-     * and the frozen lexicon copy it judges against are [LearnedTypoPurgeScheduler]'s job;
-     * the purge body runs on the learned-data persistence thread, never the main thread, and
-     * is a no-op unless due (first run after upgrade, then weekly).
-     */
-    private fun scheduleLearnedTypoPurge(language: String) {
-        publishedLexiconLanguage = language
-        if (!canPurgeLearnedTypos()) return
-        typoPurgeScheduler().onPrimaryPublished(lexiconState(language))
-    }
-
-    /**
-     * The secondary (bilingual) lexicon was published, replaced or unloaded. A purge the
-     * primary publication deferred because this source was still pending runs now (review of
-     * 59bd4159: the purge used to judge a bilingual user's store before the secondary
-     * lexicon existed, deleting their second language's n-grams).
-     */
-    private fun notifySecondaryLexiconChanged() {
-        val language = publishedLexiconLanguage ?: return
-        if (!canPurgeLearnedTypos()) return
-        typoPurgeScheduler().onSecondaryChanged(lexiconState(language))
-    }
-
-    private fun canPurgeLearnedTypos(): Boolean {
-        if (closed) return false
-        val cfg = config ?: return false
-        // The purge deletes from the store, a write: the learn gates decide (G3 moved reads off them).
-        if (!LearningGate.canLearnContext(cfg.on_device_learning_enabled, cfg.context_aware_predictions_enabled)) return false
-        return contextModel != null
-    }
-
-    /**
-     * Every lexicon source the purge's "known" test needs, as published right now. The
-     * scheduler copies the mutable parts (the primary map, the user-word set) when — and only
-     * when — it actually queues a purge. The secondary index is kept by reference: it is built
-     * privately and never mutated after publication (a switch publishes a NEW index).
-     */
-    private fun lexiconState(language: String): LearnedTypoPurgeScheduler.LexiconState {
-        val secondary = secondaryIndex
-        val engine = personalizationEngine
-        return LearnedTypoPurgeScheduler.LexiconState(
-            language = language,
-            lexicon = dictionary.get(),
-            userWords = customAndUserWords,
-            configuredSecondary = configuredSecondaryLanguage(language),
-            publishedSecondary = if (secondary != null) secondaryLanguageCode else null,
-            secondaryContains = secondary?.let { idx -> { w: String -> idx.contains(idx.normalizeKey(w)) } },
-            observationCount = { w -> engine?.getWordUsage(w)?.usageCount ?: 0 }
-        )
-    }
-
-    /**
-     * The secondary language the user has CONFIGURED (multilang on + a language chosen), read
-     * from the same prefs `PredictionCoordinator` loads it from — or null when monolingual.
-     * Compared against the published index to tell "not bilingual" from "bilingual, secondary
-     * lexicon still loading (or failed to load)"; the latter defers the purge.
-     */
-    private fun configuredSecondaryLanguage(language: String): String? {
-        // On a bound layout this is the CONFIGURED secondary when [language] is the user's
-        // primary store, which holds bilingual learning ([Config.purgeSecondaryFor]).
-        config?.let { return it.purgeSecondaryFor(language) }
-        // No config yet: fall back to the preferences the active value is resolved from.
-        val ctx = context ?: return null
-        return try {
-            LanguagePrefs.userLanguages(DirectBootAwarePreferences.get_shared_preferences(ctx)).secondary
-        } catch (e: Exception) {
-            // Unreadable prefs: cannot rule out a secondary language — report one so the
-            // scheduler defers rather than judging a possibly-bilingual store monolingually.
-            "unknown"
-        }
-    }
-
-    /** Built on first use (Objenesis-allocated test doubles never run field initializers). */
-    private fun typoPurgeScheduler(): LearnedTypoPurgeScheduler =
-        typoPurgeSchedulerCache ?: synchronized(this) {
-            typoPurgeSchedulerCache ?: LearnedTypoPurgeScheduler(
-                executor = { task ->
-                    try {
-                        DebouncedPersister.sharedScheduler().execute(task)
-                    } catch (e: RejectedExecutionException) {
-                        // Shared scheduler already shut down (process teardown) — the next load retries.
-                    }
-                },
-                isDue = { lang -> contextModel?.isTypoPurgeDue(lang) ?: false },
-                runPurge = { lang, learnable ->
-                    try {
-                        contextModel?.purgeUnlearnable(lang, learnable)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Typo purge failed for '$lang'", e)
-                        null
-                    }
-                },
-                log = { msg -> Log.i(TAG, msg) }
-            ).also { typoPurgeSchedulerCache = it }
-        }
-
-    @Volatile
-    private var typoPurgeSchedulerCache: LearnedTypoPurgeScheduler? = null
-
-    /** Language of the primary lexicon currently published in [dictionary] (null before the first). */
-    @Volatile
-    private var publishedLexiconLanguage: String? = null
 
     /**
      * D2: whether the PUBLISHED primary lexicon was loaded with Swiss German spelling
@@ -2229,9 +2133,6 @@ class WordPredictor : Predictor {
 
         // Set the N-gram model language to match the dictionary
         setLanguage(language)
-
-        // Typo hygiene: the lexicon is now complete — purge learned typos if due.
-        scheduleLearnedTypoPurge(language)
     }
 
     /**
@@ -2330,9 +2231,6 @@ class WordPredictor : Predictor {
                 // Set the N-gram model language
                 setLanguage(language)
 
-                // Typo hygiene: the lexicon is now published — purge learned typos if due.
-                scheduleLearnedTypoPurge(language)
-
                 isLoadingState = false
                 // Counts only (learning-toggle audit G5, 2026-11-29): the map also holds custom and
                 // user-dictionary words, so a sample of its keys could put a personal word in logcat.
@@ -2406,7 +2304,6 @@ class WordPredictor : Predictor {
             Runnable {
                 if (index != null) {
                     publishSecondary(index, language, readSecondaryDisabledWords(language))
-                    notifySecondaryLexiconChanged()
                 }
                 callback?.run()
             }
@@ -2461,7 +2358,6 @@ class WordPredictor : Predictor {
         asyncLoader.cancelSecondary()
         val index = buildSecondaryDictionary(language) ?: return false
         publishSecondary(index, language, readSecondaryDisabledWords(language))
-        notifySecondaryLexiconChanged()
         return true
     }
 
@@ -2527,7 +2423,6 @@ class WordPredictor : Predictor {
         asyncLoader.cancelSecondary()
         publishSecondary(null, "none", emptySet())
         Log.i(TAG, "Unloaded secondary dictionary for touch typing")
-        notifySecondaryLexiconChanged()
     }
 
     /**
@@ -3516,7 +3411,10 @@ class WordPredictor : Predictor {
 
         // H3/G3: the selection-adaptation multiplier is a READ of learned data — inert (1.0)
         // when the completions switch is closed for this field or config is absent.
-        val adaptationMultiplier = if (canUseAdaptation()) {
+        // D2 use gate (2026-11-29): learned data counts for a candidate only while it is a word
+        // of the combined dictionary, and a learned pair only through such context words.
+        val knownWord = isInCombinedDictionary(word)
+        val adaptationMultiplier = if (knownWord && canUseAdaptation()) {
             adaptationManager?.getAdaptationMultiplier(word) ?: 1.0f
         } else {
             1.0f
@@ -3530,9 +3428,10 @@ class WordPredictor : Predictor {
 
         // G3 (2026-11-29): one completions read gate for the learned boosts below; null config
         // fails CLOSED (M2).
-        val canUseLearned = canReadLearnedForCompletions()
-        val dynamicContextBoost = if (canUseLearned && contextModel != null && context.isNotEmpty()) {
-            contextModel?.getContextBoost(word, context) ?: 1.0f
+        val canUseLearned = canReadLearnedForCompletions() && knownWord
+        val learnedContext = if (canUseLearned && context.isNotEmpty()) learnedContextOf(context) else emptyList()
+        val dynamicContextBoost = if (canUseLearned && contextModel != null && learnedContext.isNotEmpty()) {
+            contextModel?.getContextBoost(word, learnedContext) ?: 1.0f
         } else {
             1.0f
         }
@@ -3967,10 +3866,11 @@ class WordPredictor : Predictor {
         val sharpSKey = sharpSDictionaryKey(lowerTypedWord)
         val typedWordDisabled = disabledWords.isNotEmpty() &&
             (isWordDisabled(lowerTypedWord) || (sharpSKey != null && isWordDisabled(sharpSKey)))
+        // D2 (2026-11-29): learned selection history is no evidence that a typed word is known; a
+        // word the user chose from the bar but never added is corrected like any other, and the
+        // add prompt is how it becomes a word.
         if (!typedWordDisabled &&
-            (dictionary.get().containsKey(lowerTypedWord) || sharpSKey != null ||
-                (canUseAdaptation() &&
-                    (adaptationManager?.getAdaptationMultiplier(lowerTypedWord) ?: 0f) > 1.0f))
+            (dictionary.get().containsKey(lowerTypedWord) || sharpSKey != null)
         ) {
             return typedWord
         }

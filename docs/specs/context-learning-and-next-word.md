@@ -53,7 +53,7 @@ what is RECORDED. Four Boolean preferences, Settings → Privacy & Data → "Use
 | Key | Default | Reads it opens |
 |---|---|---|
 | `next_word_use_learned` ("Learned Next-Word Suggestions") | on | the next-word LEARNED tier (continuations, personalization re-rank, learned-vocabulary allow-list; `canUseLearnedNextWord`, §3) |
-| `completions_use_learned` ("Learned Word Completions") | on | prefix completions: learned context boost, personalization boost, selection-history multiplier (also autocorrect's typed-word check and the add-prompt check), swipe rescoring evidence, the provenance sheet (`WordPredictor.canReadLearnedForCompletions`) |
+| `completions_use_learned` ("Learned Completion Ranking", renamed 2026-11-29) | on | prefix completions: learned context boost, personalization boost, selection-history multiplier, swipe rescoring evidence, the provenance sheet (`WordPredictor.canReadLearnedForCompletions`). It only reorders dictionary completions; since D2 selection history no longer counts in autocorrect's typed-word check or the add-prompt check |
 | `next_word_use_learned_incognito` ("Learned Next-Word in Private Fields") | off | the same as its main switch, in a private (incognito) field; adds to the main switch, never replaces it |
 | `completions_use_learned_incognito` ("Learned Completions in Private Fields") | off | likewise for completions |
 
@@ -67,6 +67,51 @@ is on while selection history may be written (master) or read (completions switc
 `PersonalizationEngine.setBoostEnabled` while either read switch is on (recording keeps its own
 `setEnabled`). The next-word STATIC tier (shipped model) is outside every learning gate — it is
 not learned data (maintainer decision 2026-09-26, §3).
+
+### The combined-dictionary gate (D2/D5, maintainer decisions 2026-11-29)
+
+"Completions should never include words not in combined dictionary — the user gets asked every
+time if they want to add it … DO NOT learn any word usage or word pairings that include words not
+found in the combined dictionary." Clarified the same day: never delete stored learning for this
+reason ("if the user … temporarily removes a large custom dictionary all related learning would be
+lost … browsing learned data should never hide anything"), and the live gate applies to every
+reader of learned data.
+
+ONE predicate, `LearnableWordPolicy.isKnown`, exposed as `Predictor.isInCombinedDictionary` and
+evaluated live on every call.
+
+**The combined dictionary** = the primary language's lexicon map (bundled dictionary + custom words
+`custom_words_<lang>` + Android UserDictionary merged in, with the contraction alias keys such as
+`dont`, `cest`), the tracked custom/user-word set, and the loaded secondary (bilingual) lexicon by
+its exact spellings — minus words disabled in that language (a custom or user-dictionary word
+overrides a disable of the same word). Token rules: case folds (`Hello`, `HELLO`); `’` is `'`; an
+apostrophe form is known through itself, its apostrophe-free alias key (`don't` → `dont`,
+`l'homme` → `lhomme`) or, for a possessive, its base (`git's` → `git`); a hyphenated compound when
+the whole or every part is known; the primary lookup fold applies (fa/ckb `ArabicScriptFold`, a
+typed `groß` against a list spelling `gross`). Not known: numbers, an unaccented spelling the
+dictionary does not hold (`francais` beside `français`), a word of no active language, a junk key
+removed from a dictionary (`youl`, `wel`, `hel`). While no lexicon is loaded nothing is known
+(fail closed). Pinned over the shipped assets by `CombinedDictionaryGateMatrixTest`.
+
+| Gate | Where | Rule |
+|---|---|---|
+| WRITE (learn time) | vocabulary usage (`WordPredictor.recordContextCommit`), context LM n-grams (`ContextModel.recordCommit`, its rollback), selection adaptation (`SuggestionHandler` → `UserAdaptationManager`), swipe corrections (`recordSwipeCorrection` plausibility) | record only a known word; an n-gram only when every word in it is known. The word still joins the learn window, so no pair forms across it. Adding the word later starts learning from then (no backfill). |
+| USE (suggestion time) | completions' learned boosts (selection multiplier, dynamic context boost, personalization boost: `resolveScoreBreakdown`), autocorrect's typed-word check, the add-prompt check (`isInDictionary` no longer admits by selection history), next-word (predicted word AND the context words of the pair/triple, `learnedContextOf`), the personalization re-rank, swipe rescoring evidence | learned data counts only for known words, read only through known context words. Slates come from the dictionaries; a learned-only word gets the add prompt every time. |
+
+**Stored data is never pruned.** The weekly typo purge (`ContextModel.purgeUnlearnable`,
+`LearnedTypoPurgeScheduler`) is deleted; vocabulary eviction by cap and its stale cleanup are
+unchanged; Browse learned words / phrases, exports and backups show everything stored. A custom
+dictionary removed and added back finds its learning intact and in use at once
+(`CombinedDictionaryGateMatrixTest.learningForCustomWordsSurvivesRemovingAndReAddingTheCustomDictionary`).
+
+What changed for features that relied on learning unknown words: (1) the "typed 3 times ⇒
+learnable" rule (`REPEAT_OBSERVATIONS_TO_LEARN`) and the next-word allow-list of such words
+(`isInUserVocabulary`) are gone — an unknown word gets the add prompt instead; (2) a swipe
+correction toward a word outside the dictionary is not recorded, so "Prefer “x” when swiping?" is
+offered only for dictionary words (raising or adding a dictionary word); the typed word gets the add
+prompt; (3) a bar pick of an unknown word (the `+word` chip, the autocorrect undo's original) is not
+recorded as a selection, and selection history no longer marks a word "known" for autocorrect or the
+add prompt.
 
 ### The learn funnel
 `LearningGate.learnCommittedWord(...)` is THE funnel for a committed word (production
@@ -140,8 +185,8 @@ on service restart (and multiple instances clobbered each other's view). Now:
 
 | Store | Per-context cap | Overall cap | Eviction / floor |
 |-------|-----------------|-------------|------------------|
-| `BigramStore` | `MAX_BIGRAMS_PER_WORD = 20` established + 4 grace slots (`MAX_RETAINED_PER_WORD = 24`) | `MAX_TOTAL_BIGRAMS = 10000` per language, batch-pruned to 90% (sub-floor first, never the pair just recorded) | `ContinuationBudget` (W3, 2026-09-26): newcomers compete for grace slots by staleness; established entries by frequency aged with a 100-observation half-life; the entry recorded in the current call is never evicted. `DEFAULT_MIN_FREQUENCY = 2` to surface. Typo hygiene: only n-grams of `LearnableWordPolicy`-learnable words are recorded; low-frequency (≤2) n-grams with an unlearnable word are purged once after upgrade, then weekly |
-| `TrigramStore` | `MAX_TRIGRAMS_PER_PREFIX = 10` established + 3 grace slots (`MAX_RETAINED_PER_PREFIX = 13`) | `MAX_TOTAL_TRIGRAMS = 10000` per language, batch-pruned to 90% | same `ContinuationBudget` policy and typo hygiene as bigrams; `DEFAULT_MIN_FREQUENCY = 2` to surface |
+| `BigramStore` | `MAX_BIGRAMS_PER_WORD = 20` established + 4 grace slots (`MAX_RETAINED_PER_WORD = 24`) | `MAX_TOTAL_BIGRAMS = 10000` per language, batch-pruned to 90% (sub-floor first, never the pair just recorded) | `ContinuationBudget` (W3, 2026-09-26): newcomers compete for grace slots by staleness; established entries by frequency aged with a 100-observation half-life; the entry recorded in the current call is never evicted. `DEFAULT_MIN_FREQUENCY = 2` to surface. Combined-dictionary write gate: only n-grams of combined-dictionary words are recorded (D5); nothing stored is purged for its words (the weekly typo purge was removed 2026-11-29) |
+| `TrigramStore` | `MAX_TRIGRAMS_PER_PREFIX = 10` established + 3 grace slots (`MAX_RETAINED_PER_PREFIX = 13`) | `MAX_TOTAL_TRIGRAMS = 10000` per language, batch-pruned to 90% | same `ContinuationBudget` policy and write gate as bigrams; `DEFAULT_MIN_FREQUENCY = 2` to surface |
 | `UserVocabulary` (personalization) | — | **user-configurable** via `personalization_max_words` (default `Defaults.PERSONALIZATION_MAX_WORDS = 5000`, slider 1000–20000, floor `MIN_VOCABULARY_CAP = 100`) | rolling least-value eviction (lowest `getPersonalizationBoost` first) on add; `enforceCap()` trims down on load and when the user lowers the cap; stale words (>90 days, or single-use >30 days) cleaned daily |
 | `UserAdaptationManager` / `SelectionHistory` | — | `MAX_TRACKED_WORDS = SelectionHistory.DEFAULT_MAX_TRACKED_WORDS = 1000` selection-count entries | over cap, least-selected words pruned down to 80% of capacity (`PRUNE_KEEP_FRACTION = 0.8`); counts HALVE every 30 days (`DECAY_HALF_LIFE_MS`, W4 — replaced a 30-day wholesale wipe); debounced write-back flushed at `flushLearnedData` (W6) |
 
@@ -200,8 +245,7 @@ personal data.
 
 **The read path is one function**: `NextWordPredictor.candidatesFor(gate, context, predictor)`
 serves all call sites. With `useLearned` false it does not call
-`getNextWordCandidates`, `getPersonalizationBoostFor` or `isInUserVocabulary` at all (the
-last is ungated inside `WordPredictor` and reads the personalization tally), and filters
+`getNextWordCandidates` or `getPersonalizationBoostFor` at all, and filters
 the static seed by dictionary membership + Dictionary Manager disables only. Dictionary
 membership is `isInDictionary(word, TierGate.fieldAllowsPersonalizedLearning)`: that check
 can also admit a word through selection-adaptation history (master-gated, H3), and the field
@@ -225,9 +269,9 @@ Input (learned tier only): probability-ranked `ContextModel.getNextWordCandidate
    probability ≥ `MIN_LEARNED_PROBABILITY = 0.05` — an EMPTY next-word bar is the designed
    common case; show nothing rather than noise.
 2. **Self-repetition**: drop the just-committed word.
-3. **`isWordAllowed`**: must be in dictionary or (learned tier open only) user vocabulary
-   AND not disabled in Dictionary Manager (blocks typo'd garbage the n-gram stores may have
-   absorbed).
+3. **`isWordAllowed`**: must be in the dictionary AND not disabled in Dictionary Manager (D2,
+   2026-11-29: the learned-vocabulary allow-list is gone; learned pairs keyed on an
+   out-of-dictionary context word are not read at all, `WordPredictor.learnedContextOf`).
 4. Dedup (first occurrence wins).
 
 Ranking score = `probability × (1 + personalizationBoost/4) × 1000` (same personalization

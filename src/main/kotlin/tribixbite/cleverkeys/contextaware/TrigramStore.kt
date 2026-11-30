@@ -484,53 +484,6 @@ class TrigramStore internal constructor(
         return removed
     }
 
-    /**
-     * Typo-hygiene purge — mirror of [BigramStore.purgeEntries] (scheduling and policy in
-     * [ContextModel.purgeUnlearnable]). Removed observations leave their prefix's total the
-     * same way [removeContinuationsOf] does, then the store is flushed promptly.
-     *
-     * @return number of entries removed
-     */
-    fun purgeEntries(language: String, shouldPurge: (TrigramEntry) -> Boolean): Int {
-        val lang = BigramStore.normalizeLanguage(language)
-        val data = forLanguage(lang)
-        var removed = 0
-        synchronized(this) {
-            mutationVersion++
-            for (key in data.trigramMap.keys.toList()) {
-                val entries = data.trigramMap[key] ?: continue
-                val doomed = entries.filter(shouldPurge)
-                if (doomed.isEmpty()) continue
-                entries.removeAll(doomed.toSet())
-                removed += doomed.size
-
-                val newTotal = maxOf(0, (data.prefixFrequencies[key] ?: 0) - doomed.sumOf { it.frequency })
-                if (newTotal <= 0 || entries.isEmpty()) {
-                    if (entries.isEmpty()) data.trigramMap.remove(key)
-                    if (newTotal <= 0) {
-                        data.prefixFrequencies.remove(key)
-                    } else {
-                        data.prefixFrequencies[key] = newTotal
-                    }
-                } else {
-                    data.prefixFrequencies[key] = newTotal
-                    val renormalized = entries.map {
-                        it.copy(probability = TrigramEntry.calculateProbability(it.frequency, newTotal))
-                    }
-                    entries.clear()
-                    entries.addAll(renormalized)
-                    entries.sortByDescending { it.probability }
-                }
-            }
-        }
-        if (removed > 0) {
-            dirtyLanguages.add(lang)
-            persister.markDirty()
-            persister.requestFlush()
-        }
-        return removed
-    }
-
     /** Total number of unique trigrams stored for a language. */
     fun getTotalTrigramCount(language: String): Int {
         synchronized(this) {

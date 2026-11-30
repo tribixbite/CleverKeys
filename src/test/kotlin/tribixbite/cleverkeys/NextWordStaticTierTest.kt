@@ -132,7 +132,7 @@ class NextWordStaticTierTest {
         every { predictor.isInDictionary(any()) } returns true
         every { predictor.isInDictionary(any(), any()) } returns true
         every { predictor.isWordDisabled(any()) } returns false
-        every { predictor.isInUserVocabulary(any()) } returns true
+        every { predictor.isInCombinedDictionary(any()) } returns true
         every { predictor.reset() } just runs
 
         adaptation = mockk(relaxed = true)
@@ -234,7 +234,6 @@ class NextWordStaticTierTest {
     private fun learnedReadsNeverRan() {
         verify(exactly = 0) { predictor.getNextWordCandidates(any(), any()) }
         verify(exactly = 0) { predictor.getPersonalizationBoostFor(any()) }
-        verify(exactly = 0) { predictor.isInUserVocabulary(any()) }
     }
 
     /** Teach the learned store "want → pizza" well past the confidence floors. */
@@ -400,11 +399,10 @@ class NextWordStaticTierTest {
     }
 
     @Test
-    fun outsideIncognitoSelectionHistoryStillWidensTheStaticTierFilter() {
-        // Control: the fix is scoped to the field flag. With learning ON in an ordinary field
-        // (learned n-gram tier closed only by the context-aware pref), the master-gated
-        // selection history keeps admitting the word, as before.
-        // Selection history is a completions read (G3): its switch on, next-word's learned tier off.
+    fun outsideIncognitoSelectionHistoryNoLongerWidensTheStaticTierFilter() {
+        // D2 (maintainer, 2026-11-29): learned data never admits a word to a slate. Until then, in
+        // an ordinary field with the completions switch on, a shipped continuation that is no
+        // dictionary word was admitted by its selection history alone.
         config.on_device_learning_enabled = true
         config.completions_use_learned = true
         config.next_word_use_learned = false
@@ -412,8 +410,9 @@ class NextWordStaticTierTest {
 
         tap("want")
 
-        assertWithMessage("ordinary field: selection history admits the shipped word")
-            .that(barWords).contains(learnedOnly)
+        assertWithMessage("ordinary field: selection history admits nothing")
+            .that(barWords).doesNotContain(learnedOnly)
+        assertWithMessage("the dictionary-backed shipped continuations still show").that(barWords).isNotEmpty()
     }
 
     // ============================================================ exclusions

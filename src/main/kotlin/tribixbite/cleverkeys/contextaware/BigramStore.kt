@@ -52,11 +52,6 @@ class BigramStore internal constructor(
         internal const val LEGACY_KEY_BIGRAMS = "bigrams_json"
         internal const val KEY_PREFIX = "bigrams_json_"
 
-        /**
-         * Per-language typo-purge stamp (see [ContextModel.purgeUnlearnable]). Deliberately
-         * NOT under [KEY_PREFIX], so language discovery and [clearAll] ignore it.
-         */
-        internal const val KEY_TYPO_PURGE_PREFIX = "typo_purge_ms_"
         const val DEFAULT_MIN_FREQUENCY = 2  // Ignore hapax legomena (single occurrences)
         private const val MAX_BIGRAMS_PER_WORD = 20  // Established continuations guaranteed per previous word
         private const val MAX_TOTAL_BIGRAMS = 10000  // Overall storage limit (per language)
@@ -605,41 +600,7 @@ class BigramStore internal constructor(
     }
 
     /**
-     * Typo-hygiene purge (learning-system audit 2026-09-26; policy and scheduling live in
-     * [ContextModel.purgeUnlearnable]): remove every entry of [language] matching
-     * [shouldPurge]. Removed observations leave their context's total exactly as
-     * [removeBigram] does — the learned data ends up as if the purged pair had never been
-     * recorded, which is what the write gate would have produced. Flushed promptly, like a
-     * user delete, so process death cannot resurrect the purged typos.
-     *
-     * @return number of entries removed
-     */
-    fun purgeEntries(language: String, shouldPurge: (BigramEntry) -> Boolean): Int {
-        val lang = normalizeLanguage(language)
-        val data = forLanguage(lang)
-        var removed = 0
-        synchronized(this) {
-            mutationVersion++
-            // Snapshot keys: contexts emptied by the purge are removed from the map.
-            for (word1 in data.bigramMap.keys.toList()) {
-                val entries = data.bigramMap[word1] ?: continue
-                val doomed = entries.filter(shouldPurge)
-                if (doomed.isEmpty()) continue
-                entries.removeAll(doomed.toSet())
-                removed += doomed.size
-                rescaleAfterRemoval(data, word1, entries, doomed.sumOf { it.frequency })
-            }
-        }
-        if (removed > 0) {
-            dirtyLanguages.add(lang)
-            persister.markDirty()
-            persister.requestFlush()
-        }
-        return removed
-    }
-
-    /**
-     * Shared tail of [removeBigram] / [purgeEntries]: [removedObservations] no longer count
+     * Tail of [removeBigram]: [removedObservations] no longer count
      * toward [word1]'s total; surviving siblings are renormalized against the reduced total,
      * and an emptied context (or a zeroed total) is dropped. Caller holds the lock.
      */
@@ -662,18 +623,6 @@ class BigramStore internal constructor(
             entries.addAll(rescaled)
             entries.sortByDescending { it.probability }
         }
-    }
-
-    /** Last typo-purge time for [language] (ms), or null if it has never run. */
-    fun getTypoPurgeStamp(language: String): Long? =
-        storage.getString(KEY_TYPO_PURGE_PREFIX + normalizeLanguage(language))?.toLongOrNull()
-
-    /**
-     * Record a completed typo purge. Stored beside the data it describes (this store's own
-     * prefs file, never the settings backup) — a device-local maintenance marker.
-     */
-    fun setTypoPurgeStamp(language: String, nowMs: Long) {
-        storage.putString(KEY_TYPO_PURGE_PREFIX + normalizeLanguage(language), nowMs.toString())
     }
 
     /**

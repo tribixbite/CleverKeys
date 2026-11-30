@@ -199,9 +199,8 @@ object NextWordPredictor {
      *
      * With [TierGate.useLearned] false, NONE of the learned read paths is touched — not
      * [Predictor.getNextWordCandidates] (learned n-grams), not
-     * [Predictor.getPersonalizationBoostFor] (boost), not [Predictor.isInUserVocabulary]
-     * (learned-vocabulary allow-list; ungated inside WordPredictor, it reads the
-     * personalization tally directly). The static seed is then filtered by the dictionary
+     * [Predictor.getPersonalizationBoostFor] (boost). (The learned-vocabulary allow-list went
+     * with D2, 2026-11-29: every candidate must be a dictionary word.) The static seed is then filtered by the dictionary
      * and the user's explicit Dictionary Manager disables only. Keeping these reads here,
      * behind one decision, is what lets a test assert "learning off ⇒ zero learned reads"
      * for all three call sites at once.
@@ -242,11 +241,13 @@ object NextWordPredictor {
                 // that way (contraction-system skill §1), so asking about the display form
                 // alone dropped every one of them. A Dictionary Manager disable of the key
                 // blocks the display form as well.
+                // D2 (2026-11-29): a next-word candidate, learned or shipped, is always a word of
+                // the dictionaries; learned use alone no longer admits one (the vocabulary allow-list
+                // of words committed three times is gone with the write gate that made it needed).
                 val key = apostropheFreeKey(w)
                 !predictor.isWordDisabled(w) && (key == null || !predictor.isWordDisabled(key)) &&
                     (predictor.isInDictionary(w, gate.fieldAllowsPersonalizedLearning) ||
-                        (key != null && predictor.isInDictionary(key, gate.fieldAllowsPersonalizedLearning)) ||
-                        (useLearned && predictor.isInUserVocabulary(w)))
+                        (key != null && predictor.isInDictionary(key, gate.fieldAllowsPersonalizedLearning)))
             },
             // Shipped continuations fill only the slots the learned tier could not (ARC-020);
             // with the learned tier closed they are the whole bar.

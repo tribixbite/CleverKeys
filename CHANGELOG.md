@@ -281,10 +281,10 @@ editor that used to be listed here already ship in 2.0.)
   when both were off. Selection history — the one store a pre-2.0 bug kept writing
   even with learning off — is reset once on upgrade.
 - **Use Learned Data switches** (Privacy & Data, below "Learn From My Typing"): "Learned
-  Next-Word Suggestions" and "Learned Word Completions" (both on by default) decide where what
+  Next-Word Suggestions" and "Learned Completion Ranking" (both on by default) decide where what
   was already learned is used, also while learning is off, so turning learning off no longer
-  throws away what it learned. "Learned Next-Word in Private Fields" and "Learned Completions
-  in Private Fields" use it in private (incognito) fields too (both off by default: nothing
+  throws away what it learned. "Learned Next-Word in Private Fields" and "Learned Completion
+  Ranking in Private Fields" use it in private (incognito) fields too (both off by default: nothing
   learned shows on a screen others may see). Password fields never use learned data, and
   private fields never add to it.
 - **Learned data now persists** across restarts and is kept per language. Previously the
@@ -497,6 +497,14 @@ editor that used to be listed here already ship in 2.0.)
   suggestions and corrections there work as before.
 - Web address fields (a browser's address bar) and e-mail address fields are not learned from
   either: URLs, host names and addresses are not your vocabulary.
+- **Learning only records words of your dictionaries**: the bundled dictionary, your custom words
+  and Android's personal dictionary, in any active language. A word in none of them is never
+  learned and pairs with nothing, however often you type it; you are asked to add it instead (the
+  "Add … to dictionary?" prompt), and learning starts once you do. Suggestions, corrections,
+  next-word predictions and swipe ranking never use learned data for such a word, so a word that
+  is not in a dictionary is never suggested. Nothing already learned is deleted for this: if a
+  custom dictionary is removed and added back, what was learned for its words works again at once,
+  and Browse learned words / phrases, exports and backups still show everything.
 - **A new default look: CleverKeys.** Rounded keys with a fine outline and even gaps (the same
   space between rows as between keys), function keys
   (Shift, Delete, 123, Enter) in their own tone, the Go / Search / Send key highlighted with an

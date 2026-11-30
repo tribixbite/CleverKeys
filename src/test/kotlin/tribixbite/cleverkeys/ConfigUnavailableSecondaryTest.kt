@@ -99,16 +99,6 @@ class ConfigUnavailableSecondaryTest {
         assertThat(config.active_secondary_language).isEqualTo("ru")
     }
 
-    @Test
-    fun aBoundLayoutsPurgeDoesNotWaitForAnUnavailableSecondary() {
-        Config.languageAvailability = { it != "ru" }
-        val config = config(MockSharedPreferences(), bindings = listOf("fa", null))
-        config.set_current_layout(0)
-
-        assertWithMessage("the primary's store would wait for a lexicon that cannot load")
-            .that(config.purgeSecondaryFor("de")).isNull()
-    }
-
     /**
      * Coordinator item 9 (2026-11-26): [LanguagePrefs.userLanguages], which Dictionary Manager,
      * the Swiss-spelling seed and WordPredictor read, agrees with Config: a stored secondary with

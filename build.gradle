@@ -1273,13 +1273,11 @@ tasks.register('runPureTests', JavaExec) {
     // continuations — grace slots + recency-aged eviction instead of truncating the newcomer
     'tribixbite.cleverkeys.contextaware.NgramContinuationLearnabilityTest',
     'tribixbite.cleverkeys.contextaware.ContinuationBudgetTest',
-    // Typo hygiene (2026-09-26): LearnableWordPolicy write gate + low-frequency purge
+    // Combined-dictionary gate (D2/D5 2026-11-29; typo hygiene 2026-09-26): LearnableWordPolicy
+    // write gate; nothing stored is ever purged for not being in a dictionary
     'tribixbite.cleverkeys.LearnedTypoHygieneTest',
     // Rejected-word rollback reaches the vocabulary tally and the context tracker too
     'tribixbite.cleverkeys.RejectedWordRollbackTest',
-    // Review of 59bd4159: the typo purge waits for every configured lexicon source (bilingual
-    // secondary) and judges a frozen copy of the lexicon, not the live map
-    'tribixbite.cleverkeys.LearnedTypoPurgeSchedulerTest',
     // ARC-080 (2026-08-29): the persisted n-gram DENOMINATOR. The per-context caps
     // drop continuations that the observed total still counts, so reconstructing the
     // denominator as the sum of survivors inflated every survivor after a restart.
@@ -1867,14 +1865,17 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.BackupRestoreManagerEncryptionTest',
     'tribixbite.cleverkeys.backup.ShortSwipeImporterSnapshotTest',
     'tribixbite.cleverkeys.WordPredictorReloadFoldTest',
-    // Review 2026-11-14 lows: the next-word read filter counts the secondary lexicon, and the
-    // typo purge waits for the configured secondary on a language-bound layout.
+    // Review 2026-11-14 low: the next-word read filter counts the secondary lexicon.
     'tribixbite.cleverkeys.WordPredictorSecondaryLexiconTest',
+    // D2/D5 (2026-11-29): the combined-dictionary gate over the shipped dictionaries (languages,
+    // contractions, accents, ß, Persian, custom/disabled words, remove and re-add), and every
+    // reader of learned data against it.
+    'tribixbite.cleverkeys.CombinedDictionaryGateMatrixTest',
+    'tribixbite.cleverkeys.LearnedDataUseGateTest',
     // 2026-11-24: the secondary language's disabled words filter its candidates; its custom and
     // disabled words reload its dictionary when they change.
     'tribixbite.cleverkeys.WordPredictorSecondaryUserWordsTest',
     'tribixbite.cleverkeys.PredictionCoordinatorSecondaryWordsTest',
-    'tribixbite.cleverkeys.TypoPurgeBoundLayoutTest',
     'tribixbite.cleverkeys.ImeDialogDismissTest',
     'tribixbite.cleverkeys.BinaryDictionaryCorruptBodyTest',
     // Private copy/paste (#156)

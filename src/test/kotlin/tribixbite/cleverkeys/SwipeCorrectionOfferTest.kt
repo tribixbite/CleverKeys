@@ -119,7 +119,10 @@ class SwipeCorrectionOfferTest {
         predictor = spyk(real)
         every { predictor.isInDictionary(any()) } returns true
         every { predictor.isInDictionary(any(), any()) } returns true
-        every { predictor.isInUserVocabulary(any()) } returns false
+        // The combined dictionary of this fixture: what isInDictionary says, minus disabled words.
+        every { predictor.isInCombinedDictionary(any()) } answers {
+            predictor.isInDictionary(firstArg<String>()) && !predictor.isWordDisabled(firstArg())
+        }
         every { predictor.isWordDisabled(any()) } returns false
         every { predictor.reset() } just runs
 
@@ -321,6 +324,24 @@ class SwipeCorrectionOfferTest {
         tap("gxt")
 
         assertThat(store.correctionCount("en", "gxt")).isEqualTo(0)
+    }
+
+    /**
+     * D5 (2026-11-29): a correction toward a word outside the combined dictionary is not learned,
+     * however often it is typed (learned use used to qualify it as "a real word"). Its typed
+     * word gets the add-to-dictionary prompt instead.
+     */
+    @Test
+    fun aCorrectionTowardAnOutOfDictionaryWordIsNeverRecorded() {
+        every { predictor.isInDictionary("gxt") } returns false
+        repeat(3) {
+            editor.append("fix ")
+            swipe("got", "gxt")
+            tap("gxt")
+            type("now ")
+        }
+        assertThat(store.correctionCount("en", "gxt")).isEqualTo(0)
+        assertWithMessage("no Prefer offer").that(barWords).doesNotContain(Suggestion.PreferSwipeWord("gxt").wire)
     }
 
     @Test

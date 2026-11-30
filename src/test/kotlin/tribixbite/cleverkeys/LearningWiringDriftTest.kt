@@ -68,8 +68,10 @@ class LearningWiringDriftTest {
         // guard (the helper's own definition is the single ungated reference).
         val readSites = Regex("""adaptationManager\?\.getAdaptationMultiplier""").findAll(predictor).count()
         val guards = Regex("""canUseAdaptation\(\)""").findAll(predictor).count()
-        assertThat(readSites).isEqualTo(3) // isInDictionary, resolveScoreBreakdown, autoCorrect
-        assertThat(guards).isAtLeast(3)
+        // resolveScoreBreakdown only: since D2 (2026-11-29) selection history no longer admits a
+        // word in isInDictionary nor makes a typed word "known" in autoCorrect.
+        assertThat(readSites).isEqualTo(1)
+        assertThat(guards).isAtLeast(1)
         // Belt-and-braces: the store's own enabled flag is synced from config.
         assertThat(predictor).contains("syncAdaptationEnabled()")
     }
@@ -375,7 +377,8 @@ class LearningWiringDriftTest {
         assertThat(gated).containsMatch(
             """(?s)if \(useLearned\) \{\s*\{ w -> predictor\.getPersonalizationBoostFor\(w\) \}"""
         )
-        assertThat(gated).contains("(useLearned && predictor.isInUserVocabulary(w))")
+        // D2 (2026-11-29): learned use admits no next-word candidate; the dictionary does.
+        assertThat(gated).doesNotContain("isInUserVocabulary")
 
         // WordPredictor's accessor exists and does NOT re-derive a gate.
         val predictor = readSource("WordPredictor.kt")

@@ -2341,9 +2341,12 @@ class SuggestionHandler(
             // every mis-swipe as if the user had chosen it, and a corrective tap then only tied
             // the score. The auto-inserted word's other learning (context LM + vocabulary via
             // updateContext below) is kept, and rolled back if the user replaces or undoes it.
+            // D5 (2026-11-29): only a word of the combined dictionary — a tap on the typed word
+            // chip of an unknown word (or the autocorrect undo's original) records nothing.
             if (isManualSelection && !inPasswordField &&
                 LearningGate.canLearnAdaptation(config.on_device_learning_enabled) &&
-                fieldAllowsLearning
+                fieldAllowsLearning &&
+                predictionCoordinator.getWordPredictor()?.isInCombinedDictionary(processedWord.trim()) == true
             ) {
                 predictionCoordinator.getAdaptationManager()?.recordSelection(processedWord.trim())
             }
@@ -3343,10 +3346,13 @@ class SuggestionHandler(
         val predictor = predictionCoordinator.getWordPredictor() ?: return null
         // A contraction display form (`she'd`) is a real word although every dictionary stores
         // it only apostrophe-free (`shed`) — the joiner case of SwipeCorrectionPolicy rule 3.
+        // D5 (2026-11-29): the chosen word must be a word of the combined dictionary (or a shipped
+        // contraction display form). A correction toward any other word is not learned; its typed
+        // word gets the add-to-dictionary prompt instead (learned use alone used to qualify it,
+        // and the "Prefer" offer then added it after repeated corrections).
         val rejected = SwipeCorrectionPolicy.plausibleRejections(correction) { w ->
             !predictor.isWordDisabled(w) &&
-                (predictor.isInDictionary(w) || predictor.isInUserVocabulary(w) ||
-                    contractionManager.isKnownContraction(w))
+                (predictor.isInCombinedDictionary(w) || contractionManager.isKnownContraction(w))
         }
         if (rejected.isEmpty()) {
             vlog { "SWIPE CORRECTION: dropped as implausible (${correction.rejected.size} rejected)" }

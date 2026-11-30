@@ -213,6 +213,10 @@ open class LearningFunnelBookkeepingTest {
         every { predictor.isInDictionary(any(), any()) } returns true
         every { predictor.isWordDisabled(any()) } returns false
         every { predictor.reset() } just runs
+        // These tests pin WHICH commits reach the learn funnel, over a predictor with no lexicon:
+        // every word counts as a dictionary word here. The combined-dictionary gate itself (D5,
+        // 2026-11-29) is pinned by CombinedDictionaryGateMatrixTest and by [seedLexicon] tests.
+        predictor.setField("learnableWordPolicyCache", LearnableWordPolicy(isKnownWord = { true }))
 
         adaptation = mockk(relaxed = true)
         val dictionary = mockk<DictionaryManager>(relaxed = true)
@@ -3922,9 +3926,9 @@ open class LearningFunnelBookkeepingTest {
 
     /**
      * Give the predictor a real, NON-EMPTY lexicon so its [LearnableWordPolicy] judges words.
-     * Without this the Objenesis-allocated predictor has no dictionary, and the production
-     * policy fails OPEN (learns everything) — right for the tests that pin WHICH commits reach
-     * the funnel, but vacuous for a test about which words the funnel accepts. Seeds the
+     * Without this the Objenesis-allocated predictor has no dictionary, and [setup] makes every
+     * word a dictionary word — right for the tests that pin WHICH commits reach the funnel, but
+     * vacuous for a test about which words the funnel accepts. Seeds the
      * spy's own fields (spyk copies the delegate's state at creation) and drops the lazily
      * built policy so it is rebuilt over this lexicon.
      */
@@ -3937,6 +3941,32 @@ open class LearningFunnelBookkeepingTest {
         )
         predictor.setField("customAndUserWords", emptySet<String>())
         predictor.setField("learnableWordPolicyCache", null)
+    }
+
+    /**
+     * D5 (maintainer, 2026-11-29): "DO NOT learn any word usage or word pairings that include words
+     * not found in the combined dictionary". Every writer, through the real learn funnel: the
+     * vocabulary count, the n-gram pairs either side, and selection adaptation for a bar pick of
+     * the typed word. A dictionary word beside it learns as before.
+     */
+    @Test
+    fun anOutOfDictionaryWordIsNeverLearnedNorPairedByAnyWriter() {
+        val vocabulary = useReceiptVocabulary()
+        seedLexicon("fix", "the", "bug", "now")
+        repeat(3) { type("fix zorpf now ") }
+        assertWithMessage("no usage count").that(vocabulary.getWordUsage("zorpf")).isNull()
+        assertWithMessage("no pair into it").that(bigram("fix", "zorpf")).isEqualTo(0)
+        assertWithMessage("no pair out of it").that(bigram("zorpf", "now")).isEqualTo(0)
+        assertWithMessage("and no pair across it").that(bigram("fix", "now")).isEqualTo(0)
+        assertWithMessage("dictionary words still count").that(vocabulary.getWordUsage("fix")?.usageCount).isEqualTo(3)
+
+        type("the ")
+        tap("zorpf")
+        io.mockk.verify(exactly = 0) { adaptation.recordSelection("zorpf") }
+        type("fix ")
+        tap("bug")
+        io.mockk.verify(exactly = 1) { adaptation.recordSelection("bug") }
+        assertWithMessage("the pair of two dictionary words").that(bigram("fix", "bug")).isEqualTo(1)
     }
 
     /**

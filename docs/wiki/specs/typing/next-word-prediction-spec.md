@@ -88,11 +88,10 @@ master gate's contract is about typing-derived data; `context_aware_predictions_
 generic suggestions — prefix completions there already use the same static model).
 
 `NextWordPredictor.candidatesFor` is the single read path for every call-site. With
-`useLearned` false it never calls `getNextWordCandidates`, `getPersonalizationBoostFor` or
-`isInUserVocabulary`. `TierGate` also carries `fieldAllowsPersonalizedLearning`, passed to
-`Predictor.isInDictionary(word, fieldAllowsPersonalizedLearning)` so the master-gated
-selection-adaptation history cannot widen the static tier's dictionary filter in an
-incognito field (fixed 2026-09-26). Next-word writes nothing: accepting a candidate is an
+`useLearned` false it never calls `getNextWordCandidates` or `getPersonalizationBoostFor`.
+Every candidate, learned or shipped, must be a dictionary word (`Predictor.isInDictionary`);
+since 2026-11-29 no learned data admits a word, and a learned pair is read only through context
+words of the dictionary (the combined-dictionary gate, `Predictor.isInCombinedDictionary`). Next-word writes nothing: accepting a candidate is an
 ordinary bar selection that goes through the normal, gated learn funnel.
 
 ## The four call-sites (SuggestionHandler)

@@ -80,7 +80,9 @@ class LearnedDataReadTogglesTest {
         predictor = objenesis.newInstance(WordPredictor::class.java)
         predictor.setField("config", config)
         predictor.setField("currentLanguage", "en")
-        predictor.setField("dictionary", AtomicReference(mutableMapOf("home" to 120)))
+        // `going` is a dictionary word too: learned pairs are read only through combined-dictionary
+        // context words (D2, 2026-11-29).
+        predictor.setField("dictionary", AtomicReference(mutableMapOf("home" to 120, "going" to 110)))
         predictor.setField("contextModel", model)
         predictor.setField("personalizationEngine", engine)
         predictor.setField("adaptationManager", adaptation)

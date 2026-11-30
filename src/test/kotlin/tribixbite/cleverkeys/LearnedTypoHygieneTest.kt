@@ -3,7 +3,6 @@ package tribixbite.cleverkeys
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tribixbite.cleverkeys.contextaware.BigramStore
@@ -17,7 +16,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Typo hygiene for the learned stores (learning-system audit 2026-09-26; user report:
- * "I've noticed typos in the learned bigrams").
+ * "I've noticed typos in the learned bigrams"), and since D5 (2026-11-29) the combined-dictionary
+ * write gate: no out-of-dictionary word is learned however often it is typed, and nothing stored
+ * is ever purged for not being in a dictionary.
  *
  * Before: every committed word fed the context LM, and the next-word allow-list accepted any
  * word present in the personalization vocabulary — which tallies every committed word — so a
@@ -39,12 +40,7 @@ class LearnedTypoHygieneTest {
         "the", "cat", "sat", "on", "mat", "i", "use", "git", "every", "day", "dont",
         "well", "known", "co", "op", "rock", "n", "roll", "a"
     )
-    private var lexiconLoaded = true
-    private val policy = LearnableWordPolicy(
-        lexiconReady = { lexiconLoaded },
-        isKnownWord = { it in lexicon },
-        observationCount = { vocabulary.getWordUsage(it)?.usageCount ?: 0 }
-    )
+    private val policy = LearnableWordPolicy(isKnownWord = { it in lexicon })
 
     @After
     fun tearDown() {
@@ -75,7 +71,7 @@ class LearnedTypoHygieneTest {
     // ------------------------------------------------------------- the predicate
 
     @Test
-    fun `known words are learnable and a one-off unknown word is not`() {
+    fun `known words are learnable and an unknown word is not`() {
         assertTrue(policy.isLearnable("Cat"))
         assertFalse(policy.isLearnable("teh"))
         assertFalse(policy.isLearnable(""))
@@ -114,19 +110,17 @@ class LearnedTypoHygieneTest {
         assertEquals(1, bigramStore.getAllBigrams("en", "well-known").single { it.word2 == "cat" }.frequency)
     }
 
+    /** D5: a repeat tally no longer makes a word learnable (it used to on the third commit). */
     @Test
-    fun `an unknown word becomes learnable on its third commit`() {
-        repeat(2) { vocabulary.recordWordUsage("kubectl") }
+    fun `an unknown word is never learnable however often it is typed`() {
+        repeat(10) { vocabulary.recordWordUsage("kubectl") }
         assertFalse(policy.isLearnable("kubectl"))
-        vocabulary.recordWordUsage("kubectl")
-        assertTrue(policy.isLearnable("kubectl"))
-        assertEquals(3, LearnableWordPolicy.REPEAT_OBSERVATIONS_TO_LEARN)
     }
 
     @Test
-    fun `nothing is judged while the lexicon is not loaded`() {
-        lexiconLoaded = false
-        assertTrue(policy.isLearnable("teh"))
+    fun `nothing is learnable while no lexicon is loaded`() {
+        val unloaded = LearnableWordPolicy(isKnownWord = { false })
+        assertFalse("fail closed", unloaded.isLearnable("the"))
     }
 
     // ------------------------------------------------------------ the write gate
@@ -143,13 +137,15 @@ class LearnedTypoHygieneTest {
     }
 
     @Test
-    fun `a genuinely new word the user keeps typing still becomes learnable and servable`() {
+    fun `a new word the user keeps typing is not learned until it is in the dictionary`() {
         repeat(4) { type("i", "use", "kubectl") }
+        assertTrue("no pair with an unknown word", bigramStore.getAllBigrams("en", "use").none { it.word2 == "kubectl" })
 
-        val entry = bigramStore.getAllBigrams("en", "use").single { it.word2 == "kubectl" }
-        // Commits 3 and 4 were learned (the tally ran first each time); 1 and 2 were not.
-        assertEquals(2, entry.frequency)
-        assertTrue("kubectl" in bigramStore.getPredictions("en", "use").map { it.word2 })
+        // The user adds it: learning starts from the next commit, with no backfill.
+        val added = LearnableWordPolicy(isKnownWord = { it in lexicon || it == "kubectl" })
+        val window = listOf("i", "use", "kubectl")
+        contextModel.recordCommit(window, added::isLearnable)
+        assertEquals(1, bigramStore.getAllBigrams("en", "use").single { it.word2 == "kubectl" }.frequency)
     }
 
     @Test
@@ -163,58 +159,18 @@ class LearnedTypoHygieneTest {
         assertEquals(2, bigramStore.getAllBigrams("en", "the").single { it.word2 == "cat" }.frequency)
     }
 
-    // ------------------------------------------------------------------ the purge
-
-    @Test
-    fun `purge removes low-frequency typo n-grams and keeps frequent jargon`() {
-        // Pre-gate history: typos and one frequently typed out-of-lexicon phrase.
-        bigramStore.recordBigram("en", "the", "teh")
-        repeat(2) { bigramStore.recordBigram("en", "teh", "cat") }
-        repeat(5) { bigramStore.recordBigram("en", "the", "cat") }
-        repeat(7) { bigramStore.recordBigram("en", "use", "kubectl") }
-        repeat(2) { trigramStore.recordTrigram("en", "the", "teh", "cat") }
-        repeat(3) { trigramStore.recordTrigram("en", "the", "cat", "sat") }
-
-        val removed = contextModel.purgeUnlearnable("en", policy::isLearnable, nowMs = 1_000L)
-
-        assertEquals(3, removed) // the->teh, teh->cat, (the teh)->cat
-        assertFalse("teh" in allBigramWords())
-        assertTrue("frequent jargon must survive", "kubectl" in bigramStore.getAllBigrams("en", "use").map { it.word2 })
-        // Denominator lost the purged observation: P(cat | the) is now 5/5.
-        assertEquals(1.0f, bigramStore.getProbability("en", "the", "cat"), 1e-6f)
-        assertEquals(1, trigramStore.getTotalTrigramCount("en"))
-    }
-
-    @Test
-    fun `purge runs once, then only after the interval`() {
-        bigramStore.recordBigram("en", "the", "teh")
-        assertEquals(1, contextModel.purgeUnlearnable("en", policy::isLearnable, nowMs = 1_000L))
-
-        bigramStore.recordBigram("en", "the", "teh") // e.g. restored from a backup
-        assertNull("not due again within the interval",
-            contextModel.purgeUnlearnable("en", policy::isLearnable, nowMs = 2_000L))
-        assertEquals(1, contextModel.purgeUnlearnable(
-            "en", policy::isLearnable, nowMs = 1_000L + LearnableWordPolicy.PURGE_INTERVAL_MS
-        ))
-    }
-
-    @Test
-    fun `purge schedule decision`() {
-        assertTrue(LearnableWordPolicy.isPurgeDue(null, 5L))
-        assertFalse(LearnableWordPolicy.isPurgeDue(5L, 6L))
-        assertTrue(LearnableWordPolicy.isPurgeDue(5L, 5L + LearnableWordPolicy.PURGE_INTERVAL_MS))
-        assertTrue("clock moved backwards", LearnableWordPolicy.isPurgeDue(10L, 5L))
-    }
-
     // ------------------------------------------------------ production wiring (drift)
 
     @Test
-    fun `WordPredictor wires the one policy into every consumer`() {
+    fun `WordPredictor wires the one policy into every consumer and purges nothing`() {
         val src = File("src/main/kotlin/tribixbite/cleverkeys/WordPredictor.kt").readText()
         assertTrue(src.contains("contextOwner?.recordCommitWithReceipt(sequence, learnableWordPolicy::isLearnable)"))
-        assertTrue(src.contains("learnableWordPolicy::isLearnable)"))
-        assertTrue(src.contains("return learnableWordPolicy.isRepeatedlyObserved(word)"))
-        // The purge is triggered from BOTH dictionary publication paths.
-        assertEquals(2, Regex("""\n\s+scheduleLearnedTypoPurge\(language\)""").findAll(src).count())
+        assertTrue("the vocabulary write gate",
+            src.contains("gates.master && gates.vocabulary && fieldAllowed && learnableWordPolicy.isLearnable(normalizedWord)"))
+        assertTrue(src.contains("override fun isInCombinedDictionary(word: String): Boolean = learnableWordPolicy.isKnown(word)"))
+        // Maintainer 2026-11-29: stored learning is never deleted for a word not in a dictionary.
+        assertFalse(Regex("""purge""", RegexOption.IGNORE_CASE).containsMatchIn(src))
+        val model = File("src/main/kotlin/tribixbite/cleverkeys/contextaware/ContextModel.kt").readText()
+        assertFalse(Regex("""fun purge""").containsMatchIn(model))
     }
 }

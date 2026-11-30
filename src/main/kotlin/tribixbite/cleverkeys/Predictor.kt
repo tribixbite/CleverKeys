@@ -108,14 +108,20 @@ interface Predictor {
     fun isInDictionary(word: String): Boolean
 
     /**
-     * [isInDictionary] that also honours the active field's incognito flag: with
-     * [fieldAllowsPersonalizedLearning] false, no learned signal (selection-adaptation history)
-     * may admit a word — only the loaded dictionaries. Used by the next-word read path.
+     * [isInDictionary] for a caller that knows the active field's incognito flag. Since D2
+     * (2026-11-29) no learned signal admits a word, so the flag no longer changes the answer; the
+     * overload stays for its callers.
      */
     fun isInDictionary(word: String, fieldAllowsPersonalizedLearning: Boolean): Boolean
 
-    /** @return true if [word] is in the user's learned personal vocabulary. */
-    fun isInUserVocabulary(word: String): Boolean
+    /**
+     * THE combined-dictionary predicate (D2/D5, 2026-11-29; [LearnableWordPolicy]): [word] is a
+     * word of the active dictionaries right now — bundled, custom and Android user-dictionary
+     * words of the primary and the loaded secondary language, minus disabled words, with the
+     * apostrophe and hyphen rules. Every learn path records only such words, and learned data
+     * about a word is used only while this holds.
+     */
+    fun isInCombinedDictionary(word: String): Boolean
 
     /** @return true if the user has explicitly disabled [word] from suggestions. */
     fun isWordDisabled(word: String): Boolean

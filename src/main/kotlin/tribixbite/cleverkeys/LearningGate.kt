@@ -232,11 +232,13 @@ object LearningGate {
      * previous full-window replay re-recorded earlier pairs on every commit,
      * so a single typing inflated frequencies past the "seen ≥2×" floor).
      *
-     * Typo hygiene (learning-system audit 2026-09-26): the production context sink applies
-     * [tribixbite.cleverkeys.LearnableWordPolicy] per n-gram, so an out-of-lexicon word
-     * reaches the context LM only once the user has committed it repeatedly (or added it to
-     * their dictionary). The personalization sink still receives every committed word: it IS
-     * the repeat tally the policy reads, and its read paths apply the same policy.
+     * Combined-dictionary write gate (D5, 2026-11-29; typo hygiene before it): both production
+     * sinks apply [tribixbite.cleverkeys.LearnableWordPolicy]. The context sink records an n-gram
+     * only when every word in it is in the combined dictionary; the personalization sink
+     * (`WordPredictor.recordContextCommit`) records a usage only for such a word. An
+     * out-of-dictionary word is learned by nothing, however often it is typed, until the user
+     * adds it (the add-to-dictionary prompt asks each time); learning then starts from that
+     * commit, with no backfill. Nothing already stored is ever removed for this reason.
      *
      * @param recentWords rolling committed-word window, most recent last,
      *   INCLUDING [committedWord]
@@ -259,9 +261,8 @@ object LearningGate {
     ) {
         // M5: an incognito field's no-learning request outranks every user pref.
         val master = onDeviceLearningEnabled && fieldAllowsPersonalizedLearning
-        // ORDER MATTERS (typo hygiene, 2026-09-26): the vocabulary tally runs FIRST so the
-        // context sink's LearnableWordPolicy sees this commit in the word's observation
-        // count — "committed 3 times" then means the third commit learns, not the fourth.
+        // The vocabulary sink runs first, as it always has (it was once the repeat tally the
+        // context sink read; since D5 neither depends on the other).
         if (canLearnPersonalization(master, personalizedLearningEnabled)) {
             recordWordUsage(committedWord)
         }

@@ -100,7 +100,7 @@ class NgramRollbackTest {
     }
 
     @Test
-    fun `receipt survives flush and reads but expires on import purge or deletion`() {
+    fun `receipt survives flush and reads but expires on import or deletion`() {
         val store = newBigramStore()
         val receipt = requireNotNull(store.recordBigramWithReceipt("en", "the", "cat"))
         store.flush()
@@ -109,10 +109,6 @@ class NgramRollbackTest {
         store.removeBigram("en", "the", "cat")
         store.recordBigram("en", "the", "cat")
         assertFalse(store.rollbackReceipt(receipt))
-        val afterDelete = requireNotNull(store.recordBigramWithReceipt("en", "the", "cat"))
-        store.purgeEntries("en") { it.word2 == "cat" }
-        store.recordBigram("en", "the", "cat")
-        assertFalse(store.rollbackReceipt(afterDelete))
         val beforeImport = requireNotNull(store.recordBigramWithReceipt("en", "the", "cat"))
         store.importFromJson("en", store.exportToJson("en"))
         assertFalse(store.rollbackReceipt(beforeImport))

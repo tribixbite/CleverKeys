@@ -1,7 +1,6 @@
 package tribixbite.cleverkeys.contextaware
 
 import android.content.Context
-import tribixbite.cleverkeys.LearnableWordPolicy
 
 /**
  * A learned next-word continuation with the raw statistics needed for
@@ -163,12 +162,12 @@ class ContextModel internal constructor(
      * [recordSequence] remains for bulk paths (import replay, tests) where the
      * whole sequence is genuinely new.
      *
-     * TYPO HYGIENE (learning-system audit 2026-09-26): an n-gram is recorded only when
-     * EVERY word in it passes [isLearnable] (production: `LearnableWordPolicy.isLearnable`
-     * — in the lexicon, in the user dictionary, or committed repeatedly). A typo therefore
-     * never enters either store, as the context word or as the continuation, while the
-     * n-grams around it that ARE clean still learn (a typo in trigram position 1 blocks
-     * only the trigram, not the bigram after it).
+     * COMBINED-DICTIONARY WRITE GATE (D5, 2026-11-29; typo hygiene since 2026-09-26): an n-gram
+     * is recorded only when EVERY word in it passes [isLearnable] (production:
+     * `LearnableWordPolicy.isLearnable` — a word of the combined dictionary right now). A typo or
+     * any other out-of-dictionary word therefore never enters either store, as the context word
+     * or as the continuation, while the n-grams around it that ARE clean still learn (an unknown
+     * word in trigram position 1 blocks only the trigram, not the bigram after it).
      *
      * @param words rolling committed-word window, most recent last (only the
      *   trailing 3 words are consulted)
@@ -267,60 +266,6 @@ class ContextModel internal constructor(
         if (trigramStore != null && n >= 3 && isLearnable(words[n - 3])) {
             trigramStore.unrecordTrigram(lang, words[n - 3], prev, last)
         }
-    }
-
-    /**
-     * TYPO-HYGIENE PURGE (learning-system audit 2026-09-26): delete learned bigrams and
-     * trigrams of [language] that contain a word failing [isLearnable] AND were observed at
-     * most `LearnableWordPolicy.PURGE_MAX_FREQUENCY` times — typos learned before the write
-     * gate existed (or that slipped in while the lexicon was still loading) go, while a
-     * frequently typed phrase survives even if one of its words is not in any dictionary.
-     *
-     * Scheduling is migration-style: the store keeps a per-language stamp of the last run.
-     * No stamp (every install upgrading into this code) ⇒ the purge runs at the first
-     * opportunity — the one-time cleanup; afterwards it re-runs once
-     * `LearnableWordPolicy.PURGE_INTERVAL_MS` has elapsed. The caller runs this OFF the main
-     * thread (it may load the language's tables) and only when the master learning gate and
-     * the context-aware gate are on — with learning off the stores are inert, neither read
-     * nor rewritten.
-     *
-     * @param language the language whose lexicon [isLearnable] reflects — passed explicitly
-     *   rather than read from [language] so a concurrent language switch cannot pair one
-     *   language's lexicon with another language's store
-     * @param force run even if not due (tests / an explicit maintenance request)
-     * @return entries removed across both stores, or null when the purge was not due
-     */
-    /**
-     * Is [purgeUnlearnable] due for [language]? A cheap stamp read, so a caller can skip
-     * building the purge's lexicon snapshot on the (weekly-idle) common path.
-     */
-    fun isTypoPurgeDue(language: String, nowMs: Long = System.currentTimeMillis()): Boolean =
-        LearnableWordPolicy.isPurgeDue(bigramStore.getTypoPurgeStamp(BigramStore.normalizeLanguage(language)), nowMs)
-
-    fun purgeUnlearnable(
-        language: String,
-        isLearnable: (String) -> Boolean,
-        nowMs: Long = System.currentTimeMillis(),
-        force: Boolean = false
-    ): Int? {
-        val lang = BigramStore.normalizeLanguage(language)
-        if (!force && !LearnableWordPolicy.isPurgeDue(bigramStore.getTypoPurgeStamp(lang), nowMs)) {
-            return null
-        }
-        // Memoize: the same few thousand words recur across tens of thousands of entries.
-        val memo = HashMap<String, Boolean>()
-        val learnable: (String) -> Boolean = { w -> memo.getOrPut(w) { isLearnable(w) } }
-
-        var removed = bigramStore.purgeEntries(lang) {
-            LearnableWordPolicy.shouldPurge(it.frequency, listOf(it.word1, it.word2), learnable)
-        }
-        if (trigramStore != null) {
-            removed += trigramStore.purgeEntries(lang) {
-                LearnableWordPolicy.shouldPurge(it.frequency, listOf(it.word1, it.word2, it.word3), learnable)
-            }
-        }
-        bigramStore.setTypoPurgeStamp(lang, nowMs)
-        return removed
     }
 
     /**

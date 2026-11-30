@@ -83,7 +83,7 @@ class PredictionCoordinatorLifecycleTest {
         override fun isInDictionary(word: String): Boolean = unsupported("isInDictionary")
         override fun isInDictionary(word: String, fieldAllowsPersonalizedLearning: Boolean): Boolean =
             unsupported("isInDictionary")
-        override fun isInUserVocabulary(word: String): Boolean = unsupported("isInUserVocabulary")
+        override fun isInCombinedDictionary(word: String): Boolean = unsupported("isInCombinedDictionary")
         override fun isWordDisabled(word: String): Boolean = unsupported("isWordDisabled")
         override fun applyUserWordCaseToList(words: List<String>): List<String> =
             unsupported("applyUserWordCaseToList")

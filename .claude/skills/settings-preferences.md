@@ -349,6 +349,17 @@ Learning gate what is RECORDED only. What is READ has its own four Boolean prefs
 read path must go through `WordPredictor.canReadLearnedForCompletions` / `…ForNextWord`, never
 the master. Spec: `docs/specs/context-learning-and-next-word.md` §1.
 
+### The combined-dictionary gate under every learned store (D2/D5, 2026-11-29)
+
+Learning records only words of the combined dictionary (bundled + custom + Android user dictionary,
+primary and loaded secondary, minus disabled; `Predictor.isInCombinedDictionary`, one predicate in
+`LearnableWordPolicy`), and every reader of learned data uses it only for such words, live. NEVER
+delete, prune or rewrite stored learning because a word is not in a dictionary right now (save,
+load, compaction, import, migration, cap eviction unchanged); the Browse learned words / phrases
+screens, exports and backups show everything stored. "Learned Completion Ranking" (the renamed
+`completions_use_learned`) reorders dictionary completions; it never adds a word. Spec §1 "The
+combined-dictionary gate"; matrix `CombinedDictionaryGateMatrixTest`, readers `LearnedDataUseGateTest`.
+
 ## Autocorrect constants that are not prefs
 
 - `DROPPED_DOUBLE_MARGIN_STEPS = 64` (DD-M, `WordPredictor`): DEV-tuned and TEST-gated on the
