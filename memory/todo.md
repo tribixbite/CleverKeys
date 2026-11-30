@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-11-29. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-11-30. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -885,6 +885,39 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   9. Maintainer questions carried: a name typed as the first word of a message is stored lowercase
      (by design); a single-row delete of the current clip empties Android's clipboard while a bulk
      "Delete results" does not; targetSdk bump after 2.0 (item 12).
+
+**Status 2026-11-30 (agent).** r35 device round (release `dda17669d`; Pixel, Sagas .83/.144,
+Note10+; evidence `build/nov30-r35-{pixel,saga83,saga144,note10}/`), one commit each, none yet seen
+on a device. Suites at the final HEAD: pure 4,378 (1 failure: a blank line at the end of `dictionary-pipeline.md`, fixed in the docs commit, `SourceTextHygieneTest` re-run green), mock 2,998 OK, `compileDebugAndroidTestKotlin` OK; instrumented not run (no phones this round).
+- **Keyboard drawn 126 px low** after rotate-while-hidden, shown in another app (Saga 6/31):
+  the IME show animation started from the stale 760 px frame (leash at 2400 − 760); the window's
+  height is now set before the window is shown (`c79e3520f`). Device: Chrome keyboard up → rotate
+  landscape → rotate back → Settings search, 20+ trials, plus the Chrome-only re-show
+  (`b841565cc`, must stay 17/17); logcat `Window N px from before a configuration change made while
+  hidden`. Instrumented `KeyboardHeightAfterHiddenRotationInstrumentedTest` (2 tests) to run.
+- **Clipboard pane search/tab lost on rotation in Chrome** (Pixel reliable, Saga 1/6, Note10+ 1/5):
+  the opener's routing clear dropped the carry before the reopen (`1e3463b83`). Device: Chrome,
+  pane on To-dos with a search and a filter, rotate both ways 5+ times each; also History and
+  Pinned; then close the pane by hand within 2 s and reopen: fresh.
+- **`+pastetext` chip after pasting `r35pastetext`** (`f970ae698`): no chip / add prompt for a
+  pasted word until the user types, none for a piece of a token with digits or `./:@#?&=%~\`.
+  Device: paste `r35pastetext` and `hello zorpf` (paste key, pane, Ctrl+V); type `x` after
+  the second: the `+zorpfx` chip appears; type `r35zorp` by hand: no `+zorp`.
+- **`zorpf .` after an autocorrect undo**: consistent with typing without a correction (a space
+  the user typed is never swallowed; only the suggestion/swipe auto-space is), kept; pinned
+  (`1dd111a0a`). Maintainer: say if a typed space before `.` should be swallowed too.
+- **Secondary accents** (en+es `tambien` → `ambien`, en+fr `tres` → `trees`, `fenetre`): step 1.1
+  corrects to the secondary's accented spelling as the primary's sweep does (`90fe2306d`). Device:
+  en+es type `tambien `, en+fr `tres ` / `fenetre `, and English controls `the `, `cafe `.
+- **French pairs tagged `en`** (Note10+): an n-gram goes to the store of the language whose
+  dictionary holds its words; mixed pairs stay with the active language; reads follow (`e86bf25cb`).
+  Device: en+fr, type `c'est très bien` twice, Browse phrases shows `fr`; next-word after `c'est`
+  offers `très` with English active. Old pairs already filed under `en` stay there.
+- **Chrome textarea without a pane: no re-show after rotation** (Note10+ 6/6): by design (Chrome
+  keeps its window and hides the keyboard itself; only a pane open at the rotation gets the
+  kept-window request); the log now says so (`2345e38e7`).
+- **Stale instrumented tests** (`cd0e35b58`): ExtraKeysConfigActivityComposeTest finds rows by
+  title/description, LayoutThemeSaveAsCustomComposeTest waits for its nodes. Run them (device).
 
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19

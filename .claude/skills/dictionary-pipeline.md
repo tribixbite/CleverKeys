@@ -369,4 +369,3 @@ read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (20
   candidates, context boosts, evidence), so French pairs are offered after a French word while
   English is active; rollbacks undo the store the record chose. Tests:
   `ContextModelLanguageTest` (pure), `WordPredictorSecondaryLexiconTest.learnedNgramsAreFiled…`.
-
