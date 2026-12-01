@@ -1365,6 +1365,15 @@ class CleverKeysService : InputMethodService(),
             val current = currentEditorRef()
             when (_rotationGuard.check(android.os.SystemClock.uptimeMillis(), visible, current)) {
                 RotationShowGuard.Check.REQUEST_SHOW -> {
+                    // TODO(r40 N1, Saga .83 3/3, build/nov30-r40-saga83/logcat-t2c.txt): Chrome
+                    //  textarea + open clipboard pane, rotate to landscape: Chrome's compositor
+                    //  logs "invalid surface size 2282x0" (our portrait-height pane over the
+                    //  landscape screen at the rotation instant), Chrome hides the keyboard and its
+                    //  page loses focus (document.hasFocus() false) while its ContentView stays the
+                    //  served view. This show then brings the keyboard back on a connection that
+                    //  answers reads (cursorCapsMode 8192) but whose page drops every edit; the bar
+                    //  still shows the composing word. Not fixed: unverified on a device which part
+                    //  is Chrome's. See memory/todo.md "Status 2026-11-30, r40 (agent)" N1.
                     requestShowSelfCompat()
                     tileLog { "rotation: requestShowSelf sent (editor=$current)" }
                     _handler.postDelayed(this, RotationShowGuard.SHOW_SETTLE_MS)

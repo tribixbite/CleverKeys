@@ -662,7 +662,11 @@ editor that used to be listed here already ship in 2.0.)
   brings back the keyboard during rotations, not only the first time in a session.
 - The clipboard pane's filter icon is tinted while a filter is set, under every theme (it showed the
   plain label colour under the looks and decorative themes such as CleverKeys Aurora, Cyberpunk and
-  Electric Blue).
+  Electric Blue), in a colour that stands out from the plain icon as it is drawn: under CleverKeys
+  Dark, Aurora and Electric Blue the first tint was barely visible.
+- Rotating the phone while a clipboard entry's tag panel is open brings the panel back, with the tag
+  you were typing. It came back as a search for "Tags: …" with no results, and the next letter went
+  to the app, capitalised.
 - Opening a clipboard entry's edit field or the tag field no longer keeps the app's automatic capital:
   at the start of a sentence in Chrome, editing `one` and typing `x` gave `oneX` (also after a rotation).
 - With two languages, a contraction shortcut no longer rewrites a word of the other language:

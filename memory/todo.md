@@ -1033,6 +1033,60 @@ classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet se
   `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
   three times, then `c'est ` → next-word bar offers `très` with English active.
 
+**Status 2026-11-30, r40 (agent).** r40 device round (Pixel `build/nov30-r40-pixel/`, Saga .83
+`build/nov30-r40-saga83/`, Note10+ data points relayed). Two fixes (`efd2b4b58`, `6374c643d`), none
+yet seen on a device. Suites at `6374c643d`: pure 4,393 OK, mock 3,050 OK; instrumented not run.
+- **Tag panel lost at a rotation; its header came back as a query** (`efd2b4b58`; Pixel 3/3, `c3-tr1-L-s.png`,
+  `c3-tr1-Lw-s.png`, `logcat-c3-tag-rotation.txt`): `showTagPanel` clears the search and writes its
+  header ("Tags: <entry>") into the search box; the rotation's close carried the box TEXT
+  (`currentViewState`), so the reopen filtered by `Tags: https://imgur.com…` (0 results, clear-X), no
+  panel, typing to Chrome with auto-cap's Shift (`W`). The tag panel is the only mode that writes the
+  box (edit leaves the query, filter dialog / selection dialogs never touch it). Now the carry holds
+  `ClipboardTagPanelState` (entry content + typed tag) and an empty box; the reopen looks the entry up
+  again (`ClipboardHistoryService.findTaggableEntry`, current tags) and reopens the panel with the
+  typed tag, which reports the inline field (drops auto-cap's Shift); a deleted row reopens the plain
+  list with an empty box. Pagination stays hidden over the panel.
+  Device (r41): Chrome empty textarea, pane → Pinned, expand a row, tag button, type `wo`, rotate L,
+  P, L: the panel is back each time on the same entry with `wo` in its field, the search box shows
+  the "Tags:" header with no clear-X; type `rk` → `work` lowercase in the tag field, nothing in Chrome;
+  Add → chip `work`; close the panel → list with an empty search box. Control: close the panel before
+  rotating → the list comes back, empty box. Same on To-dos.
+- **Filter tint barely visible** (`6374c643d`; Saga .83 `c2-dark-icons.png`: CleverKeys Dark (132,125,143) →
+  (156,149,167); Aurora 29 steps; Note10+ Electric Blue (0,137,173) → (31,102,173), Aurora
+  (132,162,162) → (92,151,151)): `ic_menu_sort_by_size` is a partly transparent PNG (~0.54-0.6 alpha,
+  SRC_IN keeps it), so an accent 40+ steps from the label opaque was 24-35 on screen. The policy now
+  blends both at `FILTER_ICON_ALPHA` 0.54 over the bar and wants `MIN_DRAWN_STEP` 48: Aurora and
+  CleverKeys Dark → #3399FF, Electric Blue → amber #FFB300 (was #3399FF). Device: those three themes,
+  set a filter → clearly different icon colour; clear → label colour.
+- **Not changed (maintainer decision): To-dos default "Active only" tints the icon.** That is audit
+  D-3 (`docs/audit/2026-09-06-comprehensive-audit.md`, `clipboard-todo-system.md`): the default hides
+  planned/completed rows, and a status-cycled to-do vanishing with an untinted icon looked like a
+  deletion. Options: keep; tint only for a non-default filter (accepting D-3's vanishing case); or
+  make the default show all statuses (then the default is no filter).
+- **Open (N1, Saga .83 3/3, `t2b-bar.png`, `logcat-t2c.txt`): typing goes nowhere after a rotation
+  with the pane open in Chrome.** Steps: empty Chrome textarea, pane open, rotate L (Chrome hides the
+  keyboard, `RotationShowGuard` re-shows it), rotate P, close the pane, type: the bar shows `Xyz`, the
+  field stays empty; `document.hasFocus()` false from the landscape step. Log at the rotation:
+  Chrome's compositor `Ignoring invalid surface size 2282x0` (11 ms after our onStartInputView, while
+  the IME window still had the portrait pane height: 720 px top pane over a 1080 px landscape screen),
+  then `getCursorCapsMode`/`sendKeyEvent on inactive InputConnection` (our auto-cap read and a key
+  event against the connection Chrome had just deactivated), Chrome's hide, our `requestShowSelf`,
+  and a new `onStartInputView` whose reads work (`cursorCapsMode=8192`). Reading: Chrome blurred the
+  page when its viewport went to 0 px; its ContentView stays the served view, so the system does not
+  hide us (unlike the shade case, `HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR`), and the page drops
+  every edit while the IME keeps its own composing word. Our part is likely the transient window
+  height at the rotation (compare CLAUDE.md "Keyboard hidden on rotation": Discord hid it when a
+  content pane made the keyboard taller than the new screen); Chrome's part is keeping an active IC
+  for a blurred page. Not fixed (needs device evidence; `# TODO` in `CleverKeysService`
+  `_rotationShowTick`). Next device checks: `dumpsys input_method` right after the landscape step
+  (`mServedView` focus flag: in `ime-dump1/3` the served `eg6` view was NOT focused, `.F` missing, with
+  `mInputShown=true`); the same steps with a short pane (landscape pane height setting) and with
+  Gboard + its clipboard; `getTextBeforeCursor` after one typed letter (does Chrome's cached text
+  include it?). Candidate fixes, in order: shrink/close the pane before the rotated layout reaches
+  the app; skip the guard's re-show when the restart's editor is a blurred web view (if detectable);
+  last resort, finish composing and stop showing a composing word when a read-back after a commit
+  does not see it.
+
 **Status 2026-11-30, r39 (agent).** r39 device round (release `37f2ee4d9` era; Sagas .83/.144,
 Note10+, Pixel; evidence `build/nov30-r39-{saga83,note10,pixel,saga144}/`). Three fixes, one commit each,
 none yet seen on a device. Suites at `432170a99`: pure 4,392 OK, mock 3,047 OK; instrumented not run
