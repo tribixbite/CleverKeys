@@ -92,6 +92,9 @@ class KeyboardReceiver(
     // Track if content pane is showing (to reset on keyboard hide)
     private var isContentPaneShowing: Boolean = false
 
+    /** The open pane's container is out of layout for a rotation ([suspendOpenPaneLayout]). */
+    private var paneLayoutSuspended: Boolean = false
+
     // Track which pane is currently visible for toggle behavior
     private var currentPaneType: PaneType = PaneType.NONE
 
@@ -176,6 +179,28 @@ class KeyboardReceiver(
     }
 
     /**
+     * A rotation's clamped layout (N1 residual, r42 2026-12-01): the window still holds the old
+     * orientation's views, and laying the open pane out again at the new width was the slow part
+     * of that layout for the emoji grid (Saga .83: its clamped draws reached 40-48 ms, the
+     * clipboard's 16-30 ms; the two slowest were two of its three blurred pages). The container
+     * leaves the layout (GONE, so neither measured nor drawn) until [resumeOpenPaneLayout]; the
+     * pane stays open and keeps its state.
+     */
+    fun suspendOpenPaneLayout() {
+        if (!isContentPaneShowing) return
+        val content = contentPaneContainer ?: return
+        content.visibility = View.GONE
+        paneLayoutSuspended = true
+    }
+
+    /** Puts a pane [suspendOpenPaneLayout] took out back in the layout; a no-op otherwise. */
+    fun resumeOpenPaneLayout() {
+        if (!paneLayoutSuspended) return
+        paneLayoutSuspended = false
+        contentPaneContainer?.visibility = View.VISIBLE
+    }
+
+    /**
      * Give the open pane (every child of [contentPaneContainer], each sized with an explicit
      * height by its opener) and [topPane] the new [height].
      */
@@ -198,6 +223,8 @@ class KeyboardReceiver(
         val content = contentPaneContainer ?: return
         val scroll = scrollView ?: return
 
+        // A pane opened while a rotation had the container out of layout is shown, not hidden.
+        resumeOpenPaneLayout()
         SuggestionBarPane.switchToContentPaneMode(top, content, scroll, effectivePaneHeight())
         isContentPaneShowing = true
     }

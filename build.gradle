@@ -1316,6 +1316,8 @@ tasks.register('runPureTests', JavaExec) {
     // N1 (r41 2026-11-30): a rotation's first layout fits the new screen before the restart runs;
     // an open pane leaves the app room; a show request drops a typed word the editor lacks (N-f).
     'tribixbite.cleverkeys.RotationHeightClampTest',
+    // N1 residual (r42 2026-12-01): the clamp lasts through the restart until the pane is capped.
+    'tribixbite.cleverkeys.RotationClampHoldTest',
     'tribixbite.cleverkeys.RotationHeightClampWiringTest',
     'tribixbite.cleverkeys.TypedWordReconcileTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.

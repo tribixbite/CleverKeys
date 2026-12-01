@@ -667,6 +667,8 @@ class CleverKeysService : InputMethodService(),
             _handler.removeCallbacks(_rotationShowTick)
             // A rotation's restart still posted (onConfigurationChanged) must not run on a dead service.
             _pendingConfigChange?.let { _handler.removeCallbacks(it) }
+            // And the clamp hold's timeout (RotationClampHold.MAX_HOLD_MS).
+            _handler.removeCallbacks(_rotationClampExpiry)
         }
         _pendingConfigChange = null
         ProcessTextReturn.onResultReady = null
@@ -1173,9 +1175,22 @@ class CleverKeysService : InputMethodService(),
     private fun checkWindowHeight() {
         // The shown window's height, for the old height a later hidden-window check logs.
         _windowRefit.onWindowLayout(isTileWindowVisible(), _windowRefitDecor?.height ?: 0)
-        // The rotation's clamped layout (clampWindowForRotation) is short on purpose and still
-        // holds the old orientation's views: no refit attempt and no pane cap from it.
-        if (_rotationClampSet) return
+        // The rotation's clamped window (clampWindowForRotation) is short on purpose: no refit
+        // attempt while it holds. Before the restart its layouts hold the old orientation's views;
+        // the first shown layout after it measured the new keyboard, so the pane is capped for it
+        // and the window released after that (posted behind the cap; RotationClampHold).
+        if (_rotationClampHold.isHeld) {
+            val shown = _shownInputView
+            if (shown != null && shown.isAttachedToWindow && isTileWindowVisible() &&
+                _rotationClampHold.onShownLayout() == RotationClampHold.Action.CAP_THEN_RELEASE
+            ) {
+                updatePaneHeightCap()
+                _handler.post {
+                    if (_rotationClampHold.phase == RotationClampHold.Phase.RELEASING) releaseRotationClamp()
+                }
+            }
+            return
+        }
         val view = _shownInputView ?: return
         if (!view.isAttachedToWindow) return
         updatePaneHeightCap()
@@ -1219,8 +1234,20 @@ class CleverKeysService : InputMethodService(),
     // The keyboard's height against the screen ([RotationHeightClamp], N1 r40/r41 2026-11-30).
     // =========================================================================
 
-    /** True while [clampWindowForRotation]'s exact height is on the window, until [releaseRotationClamp]. */
-    private var _rotationClampSet = false
+    /**
+     * How long [clampWindowForRotation]'s exact height stays on the window: through the input
+     * restart (which resets it) until the new keyboard's first layout capped the pane, or a hide,
+     * or [RotationClampHold.MAX_HOLD_MS] ([_rotationClampExpiry]).
+     */
+    private val _rotationClampHold = RotationClampHold()
+
+    /** The exact height [clampWindowForRotation] set, put back after the restart reset it. */
+    private var _rotationClampHeight = 0
+
+    /** Ends a hold no shown layout ended ([RotationClampHold.MAX_HOLD_MS]); removed in onDestroy. */
+    private val _rotationClampExpiry = Runnable {
+        if (_rotationClampHold.onHiddenOrExpired() == RotationClampHold.Action.RELEASE) releaseRotationClamp()
+    }
 
     /** The input restart + refresh a clamped rotation posted (onConfigurationChanged); removed in onDestroy. */
     private var _pendingConfigChange: Runnable? = null
@@ -1279,15 +1306,26 @@ class CleverKeysService : InputMethodService(),
             ?: return false
         Log.i("CleverKeysService", "Rotation to ${newConfig.orientation}: window ${window.decorView.height} px " +
             "over a screen allowing $maxIme px: clamping it before the restart")
-        _rotationClampSet = true
+        _rotationClampHold.onClamped()
+        _rotationClampHeight = height
+        // The clamped layout re-lays the old views out at the new width; an open pane (the emoji
+        // grid above all) is the slow part of it and is not shown at this height anyway. Back
+        // after the restart (onConfigurationChanged) or at any release.
+        _receiver?.suspendOpenPaneLayout()
         WindowLayoutUtils.updateLayoutHeightOf(window, height)
+        _handler.removeCallbacks(_rotationClampExpiry)
+        _handler.postDelayed(_rotationClampExpiry, RotationClampHold.MAX_HOLD_MS)
         return true
     }
 
-    /** After the rotation's restart: the window goes back to `WRAP_CONTENT` (its content now fits, the pane capped). */
+    /**
+     * The end of a rotation clamp ([_rotationClampHold] decided it): the window goes back to
+     * `WRAP_CONTENT` (keyboard + capped pane) and a pane taken out of the layout comes back.
+     */
     private fun releaseRotationClamp() {
-        if (!_rotationClampSet) return
-        _rotationClampSet = false
+        _handler.removeCallbacks(_rotationClampExpiry)
+        _rotationClampHold.onReleased()
+        _receiver?.resumeOpenPaneLayout()
         wrapWindowHeight()
     }
 
@@ -1640,6 +1678,9 @@ class CleverKeysService : InputMethodService(),
         _voiceInput?.cancel()
         _windowVisible = false
         if (_windowRefit.releaseHeightOnHide()) wrapWindowHeight()
+        // A rotation clamp still held: nothing left to protect, and a stale exact height must not
+        // reach the next show.
+        if (_rotationClampHold.onHiddenOrExpired() == RotationClampHold.Action.RELEASE) releaseRotationClamp()
         val now = android.os.SystemClock.uptimeMillis()
         _tileShow.onWindowHidden(_viewEditor, now)
         tileLog { "onWindowHidden: editor=$_viewEditor byUser=${_tileShow.dismissedByUser}" }
@@ -1772,9 +1813,20 @@ class CleverKeysService : InputMethodService(),
             // Without this, landscape margins are never applied because Config.orientation_landscape
             // isn't updated when the device rotates
             refresh_config()
-            // The restart laid out the new orientation's views (the pane at its capped height):
-            // the window sizes itself to them again.
-            releaseRotationClamp()
+            if (clamped) {
+                // The pane is back in the layout for the new views. The restart's window show
+                // reset the height to WRAP_CONTENT (onConfigureWindow / updateFullscreenMode) while
+                // its input view start reopened the pane uncapped (Saga r42: keyboard 565 + pane
+                // 324 = 889 px over 859 px of Chrome's page): the clamped height goes back until
+                // the new keyboard's first layout has capped the pane (checkWindowHeight).
+                _receiver?.resumeOpenPaneLayout()
+                when (_rotationClampHold.onRestartDone(isTileWindowVisible())) {
+                    RotationClampHold.Action.REASSERT ->
+                        window?.window?.let { WindowLayoutUtils.updateLayoutHeightOf(it, _rotationClampHeight) }
+                    RotationClampHold.Action.RELEASE -> releaseRotationClamp()
+                    else -> Unit
+                }
+            }
             // The refresh keeps what the view holds (ConfigPropagator.resetKeyboardView; a theme rebuild
             // in it hands that to the new view). Once more for the field shown now, in case super's
             // restart showed it without them (a no-op when it put them back), and auto-capitalisation

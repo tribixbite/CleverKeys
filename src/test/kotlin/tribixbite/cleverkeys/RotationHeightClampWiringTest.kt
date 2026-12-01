@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import java.io.File
@@ -101,5 +102,49 @@ class RotationHeightClampWiringTest {
             .that(requested).containsMatch("""\bisInputViewShown\b""")
         assertWithMessage("a dropped word asks auto-capitalisation again")
             .that(at(requested, """(?<![\w.])restoreAutoCapitalisation\s*\(""")).isGreaterThan(reconcile)
+    }
+
+    // N1 residual (r42 2026-12-01, Saga .83 / Note10+ build/nov30-r42-*).
+
+    @Test
+    fun theRestartsResetOfTheHeightIsUndoneUntilTheNewKeyboardHasCappedThePane() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
+        val restartDone = at(changed, """_rotationClampHold\.onRestartDone\s*\(""")
+        assertWithMessage("after the restart (its window show reset the height) the hold decides")
+            .that(restartDone).isGreaterThan(superCall)
+        val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
+        assertWithMessage("the clamp starts the hold").that(clampFun).containsMatch("""_rotationClampHold\.onClamped\s*\(""")
+        val check = body(Regex("""\bprivate\s+fun\s+checkWindowHeight\s*\("""))
+        val layout = at(check, """_rotationClampHold\.onShownLayout\s*\(""")
+        assertWithMessage("a shown layout of the new keyboard ends the hold").that(layout).isAtLeast(0)
+        assertWithMessage("before any refit of the held window")
+            .that(layout).isLessThan(at(check, """_windowRefit\.onLayout\s*\("""))
+        val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
+        assertWithMessage("a hide releases a held height")
+            .that(hidden).containsMatch("""_rotationClampHold\.onHiddenOrExpired\s*\(""")
+        val destroy = body(Regex("""\boverride\s+fun\s+onDestroy\s*\("""))
+        assertWithMessage("the hold's timeout dies with the service")
+            .that(destroy).containsMatch("""_handler\.removeCallbacks\s*\(\s*_rotationClampExpiry\s*\)""")
+    }
+
+    @Test
+    fun theOpenPaneIsNotLaidOutWhileTheClampedWindowHoldsTheOldViews() {
+        // Saga r42: emoji pane 3/13 blurred, its two slowest clamped draws (40, 48 ms against 14-36 ms)
+        // among them; the clamped traversal re-laid the portrait emoji grid out at the new width.
+        val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
+        assertWithMessage("the clamp takes the open pane out of its layout")
+            .that(clampFun).containsMatch("""_receiver\?\.suspendOpenPaneLayout\s*\(""")
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        assertWithMessage("the restart brings it back")
+            .that(at(changed, """_receiver\?\.resumeOpenPaneLayout\s*\(""")).isGreaterThan(at(changed, """\bsuper\.onConfigurationChanged\s*\("""))
+        val release = body(Regex("""\bprivate\s+fun\s+releaseRotationClamp\s*\("""))
+        assertWithMessage("and every release of the clamp")
+            .that(release).containsMatch("""_receiver\?\.resumeOpenPaneLayout\s*\(""")
+        val suspend = body(Regex("""\bfun\s+suspendOpenPaneLayout\s*\("""), receiver)
+        assertThat(suspend).containsMatch("""View\.GONE""")
+        val show = body(Regex("""\bprivate\s+fun\s+showContentPane\s*\("""), receiver)
+        assertWithMessage("a pane opened while suspended is laid out")
+            .that(show).containsMatch("""resumeOpenPaneLayout\s*\(""")
     }
 }
