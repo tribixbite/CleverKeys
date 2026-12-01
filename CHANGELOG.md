@@ -676,6 +676,10 @@ editor that used to be listed here already ship in 2.0.)
 - Rotating the phone while a clipboard entry's tag panel is open brings the panel back, with the tag
   you were typing. It came back as a search for "Tags: …" with no results, and the next letter went
   to the app, capitalised.
+- While a clipboard entry's tag panel is open, the search box no longer shows the clear (X) and regex
+  buttons over its "Tags: …" title: the X cleared the title while the panel stayed open. In landscape
+  the tag field and its Add button are at the top of the panel, where the short pane shows them (the
+  field was cut off below the title).
 - Opening a clipboard entry's edit field or the tag field no longer keeps the app's automatic capital:
   at the start of a sentence in Chrome, editing `one` and typing `x` gave `oneX` (also after a rotation).
 - With two languages, a contraction shortcut no longer rewrites a word of the other language:

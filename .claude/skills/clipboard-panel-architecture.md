@@ -167,7 +167,14 @@ The clipboard pane has four mutually exclusive modes. Only one can be active at 
 - **State**: `tagMode: Boolean` + `tagEditText: EditText?`
 - **Enter**: Tap tags button → `showTagPanel(entry, tab)`
 - **Exit**: Tap close → `hideTagPanel()`
-- **UI**: Content scroll GONE, tag panel VISIBLE
+- **UI**: Content scroll GONE, tag panel VISIBLE (opened scrolled to its top)
+- **Search row while open (r43)**: the box holds the panel's header, not a query: the clear (X) and
+  regex toggle stay hidden (`updateSearchClearVisibility` checks `tagMode`) and taps on the box, the X
+  and the toggle are ignored (`onSearchBoxTapped` / `onSearchClearTapped` / `onRegexToggleTapped`).
+- **Panel order (r43, landscape)**: input row first (field + Add + close, `INPUT_ROW_MIN_DP` 48dp),
+  then the error line, the entry preview and the chips: the 252-324 px landscape pane showed only the
+  first row. Tests: `ClipboardTabsAndPaneCloseTest.theTagPanelsHeaderShowsNoClearOrRegexButtonAndIsNoQuery`,
+  `theTagPanelPutsItsInputRowFirstForTheShortLandscapePane`.
 - **Key routing**: `isClipboardTagMode() → insertToClipboardTag()`
 - Highest priority in key routing chain (before edit and search).
 

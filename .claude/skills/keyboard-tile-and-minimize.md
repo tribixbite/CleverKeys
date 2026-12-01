@@ -232,11 +232,15 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   hide / 1 s). The clamp also takes the open pane out of the layout (`suspendOpenPaneLayout`): the
   clamped traversal re-lays the OLD views out at the new width, and the emoji grid made it slow enough
   to lose the race (Saga 40-48 ms draws). Detection: `probeRotationConnection` reads one character after
-  the restart and at the app's hide while a rotation is guarded; a null answer from a non-terminal
-  editor (`RotationShowGuard.readSaysConnectionLost`: an inactive IC answers null, an empty field "")
-  marks `onConnectionLost`, the guard WAITs instead of re-showing (the app's hide stands), the word in
-  progress is dropped (`SuggestionHandler.dropTrackedWord`); a fresh `onStartInput` (relaunch) clears
-  it. Inactive reads were seen in 7/9 blurred rotations, 0/~54 clean. Residual: a blur whose IC stays
+  the restart and at the app's hide, only inside the guard's 2 s window (`isGuarding(now)`; `isArmed`
+  stays true until something ends the guard, and r43 probed ordinary hides 16-28 s later); a null
+  answer from a non-terminal editor (`RotationShowGuard.readSaysConnectionLost`: an inactive IC
+  answers null, an empty field "") marks `onConnectionLost(now)`, the guard WAITs instead of
+  re-showing (the app's hide stands); a fresh `onStartInput` (relaunch) clears it. The word in
+  progress is dropped (`SuggestionHandler.dropTrackedWord`, tracking only: letters are committed as
+  typed, so no editor text can go) only when the loop ends with the connection still lost
+  (`lastHideWasForALostConnection`), never at the probe: a relaunching app (Settings, Google app)
+  answers inactive from its OLD window while the new one keeps the text (r43 D: `te` → `tex`). Inactive reads were seen in 7/9 blurred rotations, 0/~54 clean. Residual: a blur whose IC stays
   active (Saga emo-17) is caught only if Chrome answers null there too (`# TODO(N1 residual, r42)`).
   The window manager's layout at the rotation instant (the IME's last requested frame and insets) can
   only be shortened, not prevented, from the IME.

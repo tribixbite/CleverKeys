@@ -1033,6 +1033,53 @@ classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet se
   `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
   three times, then `c'est ` → next-word bar offers `très` with English active.
 
+**Status 2026-12-01, r43 (agent).** r43 device round on `18cd9b577` + `4cb3fb9ad` (Pixel
+`build/dec01-r43-pixel/`, Saga .83 `build/dec01-r43-saga83/`, Note10+ `build/dec01-r43-note10/`,
+Saga .144 `build/dec01-r43-saga144/`): Pixel R1-R8 PASS, N controls 0 blurs; Saga .83 N 36 trials,
+1 blur, caught by the connection check and handled, R PASS; Note10+ N 0 blurs in 45 trials + 30
+clipboard-search rotations, R PASS. Saga .144 full instrumented run at `3bc1f5856`: 1,714 run, 1,712
+passed, 0 failed, 2 skipped (the same 2 as r42, the same set of tests as r42), no IME watcher running,
+the debug APK's dex checked for the r43 classes; rotation, clipboard and typing classes all pass. Note:
+the release IME stayed the default throughout, so the run's test clips probably landed in the release
+app's History on that phone (not checked). Three fixes from the round, suites at the fixes: pure 4,421
+OK, mock 3,057 OK; instrumented not run (no androidTest change).
+- **Probe outside the rotation (1).** Saga .83 and Note10+ logged `Rotation (hide): … answered as
+  inactive` with `rotation: hidden 28404 ms after it` / `16391 ms` (`logcat-stream.txt`): hides the test
+  made long after a rotation. `RotationShowGuard` stays armed until a hide, a loop step or input ends it,
+  and the probe and the hide's log asked `isArmed`. Now both ask `isGuarding(now)` (the 2 s
+  `WINDOW_MS`), and `onConnectionLost(now)` ignores a late read. **D (relaunching apps):** Settings'
+  search (Saga D-1..3, Pixel) answered inactive from its OLD window and logged `the word in progress
+  dropped`, yet the field kept `tex`: the drop only forgets the IME's tracking (letters are committed as
+  typed, no composing span), so no editor text could go, but it made the IME forget a word the new
+  window still holds. The drop moved from the probe to the guard's end with the connection still lost
+  (`lastHideWasForALostConnection`, i.e. no recreated window replaced it); the log line is now
+  `Rotation: the guard ended with the editor's connection still lost; the word in progress dropped`.
+  A relaunch keeps the word (pre-r42 behaviour, D PASS then).
+- **Tag panel clear-X (2).** `setTagModeLockUI(true)` hid the X and `.*`, then called
+  `updateSearchClearVisibility(<header>)`, which showed them again for the non-empty header. Now the
+  visibility checks `tagMode`, and taps on the box, the X and the toggle are ignored while the panel
+  owns the box (`onSearchBoxTapped` / `onSearchClearTapped` / `onRegexToggleTapped`).
+- **Landscape tag field (3).** The panel was header, chips, divider, suggestions, divider, input row:
+  the 252-324 px pane showed only the header. Now input row first (field + Add + close, 48 dp), the error
+  line, the entry preview, then the chips; the trailing divider went; the panel opens scrolled to its
+  top; panel padding 4 dp top.
+- **Device (r44), release build at HEAD, verbose logging:**
+  A. Saga .83 / Note10+: rotate with the keyboard up in Chrome, wait 20 s, hide with Back, and with
+  `adb shell input keyevent 111`: no `Rotation (hide): … answered as inactive` line and no
+  `rotation: hidden N ms after it` for N > 2000.
+  B. Settings search (Saga .83, Pixel): type `te`, rotate L, wait 1 s, type `x` → `tex`, the bar offers
+  completions of `tex` (not `x`); logcat may show `Rotation (restart): … answered as inactive` but NO
+  `word in progress dropped`. Google app search box: 5 rotations, keyboard back each time.
+  C. Chrome blur (any blurred rotation from the r43 N recipe): `loop done (… connection was lost …)`
+  followed by `the guard ended with the editor's connection still lost; the word in progress dropped`
+  when a word was in progress; tap the field, type `Xyz` → field shows `Xyz`.
+  D. Tag panel, all three phones: Pinned, a row's tag button: the search box shows `Tags: …` with NO
+  clear-X and NO `.*`; tapping the box does nothing; type `wo` → it goes to the tag field; close the
+  panel (its X): the box shows "Tap to search…", tap it, type `ab` → the X and `.*` appear.
+  E. Landscape tag panel (Note10+ 324 px, Saga 252 px): open the tag panel in landscape and rotate into
+  landscape with it open: the tag field, Add and the close X are visible at the top; type `wo` → visible
+  in the field; Add adds it (chip below, scroll to see).
+
 **Status 2026-12-01, r42 (agent).** r42 device round on `af034b5fd` + `0508bfa38` (Note10+
 `build/nov30-r42-note10/`, Saga .83 `build/nov30-r42-saga83/`, Pixel `build/nov30-r42-pixel/`): the
 clamp cut N1 sharply, not to zero. Note10+ 0/24 N trials (r41 control reinstalled: 4/4 blurred), 2 blurs
