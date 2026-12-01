@@ -1033,6 +1033,28 @@ classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet se
   `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
   three times, then `c'est ` → next-word bar offers `très` with English active.
 
+**Status 2026-12-01, r44 (device round, all PASS).** Release `26c02ec67` (sha `2c6158bb…`) on the Pixel,
+Note10+ and Saga .83; evidence `build/dec01-r44-{pixel,note10,saga83}/`. Saga .144 not run (no
+androidTest change; r43 there: 1,714 run, 0 failed).
+- **Late hide** (`b33f94c16`): Back 20 s after a rotation logs only `onWindowHidden … byUser=true` on all
+  three phones; no `answered as inactive`, no `hidden N ms after it` with N > 2000 (max 410 ms). A word in
+  progress survives (`hel` → `Help`). `input keyevent 111` does not hide the keyboard in Chrome (Chrome
+  consumes Escape), so only Back exercised the late hide.
+- **Settings / Google app:** `te` + rotate + `x` → `tex` (Pixel 3/3, Note10+ 5/5, Saga 3/3), no `word in
+  progress dropped`; Google app search keeps the keyboard (7/7, 10/10, 6/6).
+- **N (pane + rotation in Chrome):** 0 blurs in 35 trials (Note10+ 16, Saga 19), so the new
+  guard-end word drop never ran on a device; it is covered by `RotationShowGuardTest` only. Open:
+  verify it the next time a blur shows up in a round (r43 Saga p30-7 was the last one).
+- **Tag panel** (`022fc76be`): no clear-X / `.*` beside the header, box taps ignored, `wo` goes to the tag
+  field, search X and `.*` back after closing; landscape (Note10+ 324 px, Saga 252 px pane) shows field,
+  Add and close at the top, chips reachable by scrolling; portrait unchanged.
+- **Short regression:** Google app keeps the keyboard, History search carry over 4–6 rotations, latched
+  Shift across a rotation, `helo wrold ` → `Hello world `: PASS on all three.
+- **Polish (open, agent):** the tag panel's "Tag already exists" message stays visible while a different
+  tag is typed (Note10+ `e-L-mont2.png`); it should clear on the next edit.
+- **Still the maintainer's decision:** To-dos default "Active only" tints the filter icon (options in the
+  r40 block).
+
 **Status 2026-12-01, r43 (agent).** r43 device round on `18cd9b577` + `4cb3fb9ad` (Pixel
 `build/dec01-r43-pixel/`, Saga .83 `build/dec01-r43-saga83/`, Note10+ `build/dec01-r43-note10/`,
 Saga .144 `build/dec01-r43-saga144/`): Pixel R1-R8 PASS, N controls 0 blurs; Saga .83 N 36 trials,
