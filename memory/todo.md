@@ -127,29 +127,25 @@ Before the tag: only these three.
   `docs/RELEASE_RECORD.md` has no row for anything after "Additions 2026-11-29 (2)"; list in the
   2026-12-01 docs-pass report.
 
-### Maintainer decisions pending
+### Maintainer decisions (answered 2026-12-01 evening; work in progress)
 
-- **D1** `im`/`cest` with two languages: go or no-go on blocklisting the leaked entries (`im` in
-  fr/es/it, also pt/sv per the review above; `cest`/`jai` in en) instead of a rank gate. Agent
-  recommends the blocklist; about a day, en first. Until then en+fr/es/it `im` + space stays `im`.
-  [A.1](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-30-multilingual-audit),
-  [recommendation](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-after-r44)
-- **D2** cross-language words in the bundled lists (fr ranks `the` 88; 75 of en's top 100 are in
-  fr): rank-aware filing (a word belongs to the language ranking it 64+ steps better) and/or
-  rebuilt fr/es/de/it/pt lists with a wider foreign filter. No data changed yet; the leak-filter
-  agent's strategy is pending. [r37](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-30-r37),
-  numbers in `.claude/skills/dictionary-pipeline.md` "Cross-language overlap"
-- **D3** `zorpf .` after an autocorrect undo: a space the user typed is never swallowed before
-  `.` (only the suggestion/swipe auto-space is); pinned by `1dd111a0a`. Say if a typed space
-  should be swallowed too. [r35](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-30-r35)
-- **D4** targetSdk timing (item 12): decided 2026-10-25 to stay at 34 for 2.0; which later
-  release takes the bump (prerequisites for 35/36/37 listed in the item).
-- **D5** single-row clip delete: deleting the row of the current clip empties Android's clipboard,
-  a bulk "Delete results" does not (the spec covers only the bulk case). Which is wanted?
-  [11-26 evening](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-26-evening)
-- **D6** sentence un-learning: deleting a whole sentence takes back only its last two words; the
-  earlier pairs and counts stay. Agent: correct as is (a deletion is a rewording, not a rejection);
-  maintainer to confirm. [11-26 evening](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-26-evening)
+- **D1 blocklist: GO, English first, then `im`.** Also drop `nt` (de/es/fr/it/pt/sv) and fr `ive`;
+  `ques` (en) and `whats` (pt) only after a web check. Maintainer conditions: no word people may
+  actually want to swipe is removed; swipe accuracy must not drop for any language (measure it);
+  removing English words from other languages may help swiping; audit 1- and 2-letter junk and
+  confirm one-letter words are never swipe targets. → agent.
+- **D2 leak filter: R1 (other languages' apostrophe-free contraction keys, English source) +
+  `ForeignLeakDriftTest`**, with the frequency of every dropped word reviewed and sanity-tested by
+  the agent. R2 not approved. **Junk queue `scripts/list_audit.py`: build now** (Hunspell AND
+  kaikki.org Wiktionary). → agent.
+- **D3 keep** a typed space before `.` (never swallow what the user typed).
+- **D4 targetSdk:** raise it right after the 2.0 tag (first thing in 2.1, full instrumented run).
+- **D5 clip delete:** NEITHER a single-row delete nor a bulk delete empties Android's clipboard
+  (the Clear Clipboard key does that). → agent.
+- **D6 sentence un-learning:** correct as is.
+- **D7 Home/End in the clipboard entry editor:** the visual line, like Android fields (Shift
+  selects to it); the nav key's Document Start/End corners (`doc_home`/`doc_end`, Ctrl+Home/End)
+  go to the whole entry's start/end there and select with Shift. → agent.
 
 Decided, listed so they are not asked again: the To-dos default "Active only" filter keeps the
 tinted icon (2026-12-01); the space-bar caret slider is not changed for 2.0 (2026-11-29); the
