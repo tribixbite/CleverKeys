@@ -35,13 +35,37 @@ tag waits on the maintainer only (gates below). Last full results: pure 4,421 / 
 r43 fixes; instrumented 1,714 run, 0 failed, 2 skipped on Saga .144 at `3bc1f5856`; r44 device
 round all PASS on the Pixel, Note10+ and Saga .83 at `26c02ec67`
 ([r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)).
-Five Fable agents were launched today; their results are PENDING and the lead folds them in here:
-1. leak-filter strategy (cross-language words in the bundled lists; decisions D1 and D2 below);
-2. test-coverage audit;
-3. the Samsung no-hint gesture-nav fix (2.1 roadmap 3);
-4. the start-handle fix (text selection in the clipboard edit field; the end handle was
-   `31476ed8f`);
-5. this docs pass (F-Droid scanner docs corrected, this file split).
+Fable agents, 2026-12-01 afternoon (results):
+1. **Leak filter (D1/D2):** blocklist first; then R1 (reject other languages' apostrophe-free
+   contraction keys, English source only: 3–9 words per list) + a `ForeignLeakDriftTest` (~1 day);
+   then R2 (English function words with no native evidence: 40–83 per list, needs review; loans
+   such as `love`/`best` caught) one language first with the eval (2–3 days). All-source rules
+   drop real words (sv `den`/`ny`, en `de`/`von` name parts), so English-source only. Junk sources:
+   a `scripts/list_audit.py` review queue = rejected by Hunspell (lower and Cap) AND absent from
+   kaikki.org Wiktionary for the language (top 5k: 1–4% flagged, about half real junk). Dry-run
+   files: session scratchpad `fable-filter/run/`.
+2. **Coverage audit (47 fix/feat commits since 11-29):** ~30 solid. Gaps, riskiest first:
+   `31476ed8f` handle glue untested on a device; `4804f299e` instrumented only (chip half added,
+   `ecf216b87`); the Chrome rotation chain (`af034b5fd`, `18cd9b577`, `4cb3fb9ad`, `b33f94c16`)
+   pinned by source text only (add `RotationClampInstrumentedTest`, two methods); `f9e3473d6`
+   source pin only; `c79e3520f` never seen red; `0b99cc3a6`/`b152d36bd` verify `scrollTo` on a
+   mock; `07f5606bb` no instrumented launch with `EXTRA_FOCUS_KEY`. → agent, open.
+3. **Samsung no-hint gesture nav: FIXED `4cedf342e`.** Cause: the first show after the keyboard
+   process starts sizes the window before the 126 px bar inset arrives; an inset change now arms
+   `WindowHeightRefit`. Pure tests fail with the fix neutralised. Device check pending (r45 S,
+   checklist "Keyboard window").
+4. **Start handle: no change** (`6def213d0`, tests pin it): dropping it at the next line's start
+   already begins after the wrapped line's last character; mirroring the end-handle correction
+   would remove the only way to start a selection WITH that character. Review of `31476ed8f`:
+   suspected defect — after the end handle is corrected to the line end, a leftward move without
+   lifting may stick, then jump to a word start or forward to a token's end (r45 W2 checks it).
+5. **Docs:** scanner docs corrected (`9e68c4229`), this file split (`43f24b700`), CHANGELOG +
+   release body + RELEASE_RECORD 2026-12-01 (1)–(5) (`2237ead46`, `98395c5b5`), stale refs
+   (`99c175592`).
+
+r45 = `6def213d0` (sha256 `620069985b18652f…`), device round running: brief
+`device-brief-r45.md` in the session scratchpad (Samsung first show, wrapped-line handles incl.
+W2, tag refusal; instrumented classes on Saga .144).
 
 A Fable review of the `im`/`cest` blocklist (decision D1) found:
 - the rank gate cannot separate junk from genuine words (`gabs` 74 vs `cest` 64);
@@ -208,8 +232,8 @@ linked block before starting one.
    floating quick-action button); CHANGELOG `[Unreleased]` (50k dictionaries for 20 languages,
    model quantization, Spanish `es.cklm`).
 2. RTX: items 17 and 19.
-3. Known issues of 2.0: Samsung no-hint gesture-nav padding (a Fable agent is on it, status
-   above); a confirmation before a shared or opened ZIP imports as a GIF pack; removing the
+3. Known issues of 2.0: (Samsung no-hint gesture-nav padding fixed `4cedf342e`, device check
+   pending); a confirmation before a shared or opened ZIP imports as a GIF pack; removing the
    primary language's pack leaves it selected with no dictionary.
 4. Auto-Detect: a better scorer for close pairs (Spanish rarely reaches 0.6 without function
    words); set the mixed-text cap from a measured cost, then confirm the comparative rule on new
