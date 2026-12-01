@@ -161,7 +161,21 @@ class RotationHeightClampWiringTest {
         assertThat(probeFun).containsMatch("""getTextBeforeCursor\s*\(""")
         assertThat(probeFun).containsMatch("""RotationShowGuard\.readSaysConnectionLost\s*\(""")
         assertThat(probeFun).containsMatch("""_rotationGuard\.onConnectionLost\s*\(""")
-        assertWithMessage("a word typed for the lost page is dropped")
-            .that(probeFun).containsMatch("""_suggestionHandler\.dropTrackedWord\s*\(""")
+        // r43 (Saga .83 / Note10+): a hide 16-28 s after a rotation still ran the probe. Only the
+        // guard's own window counts, and the guard's own clock decides it.
+        assertWithMessage("the probe runs only inside the guard's window")
+            .that(probeFun).containsMatch("""_rotationGuard\.isGuarding\s*\(""")
+        assertThat(probeFun).doesNotContainMatch("""_rotationGuard\.isArmed\b""")
+        assertWithMessage("the hide's log line is the rotation's only inside the window")
+            .that(hidden).containsMatch("""val\s+guarded\s*=\s*_rotationGuard\.isGuarding\s*\(""")
+        // r43 D (Pixel / Saga .83): Settings' relaunch answered inactive from its OLD window and
+        // its new window kept `te`; dropping the word there made the IME forget what the field
+        // still holds. The probe only marks; the word goes when the guard ends with the connection
+        // still lost (no recreated window replaced it).
+        assertWithMessage("the probe itself drops nothing")
+            .that(probeFun).doesNotContainMatch("""dropTrackedWord\s*\(""")
+        val tick = body(Regex("""\bprivate\s+val\s+_rotationShowTick\s*="""))
+        assertWithMessage("a word typed for the lost page is dropped when the guard ends on it")
+            .that(tick).containsMatch("""lastHideWasForALostConnection[\s\S]{0,400}_suggestionHandler\.dropTrackedWord\s*\(""")
     }
 }

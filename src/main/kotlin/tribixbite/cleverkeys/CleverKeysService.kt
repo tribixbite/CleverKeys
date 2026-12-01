@@ -1336,12 +1336,19 @@ class CleverKeysService : InputMethodService(),
      * the reads made then (7 of 9 blurred rotations, none of ~54 clean ones; Saga .83 / Note10+
      * build/nov30-r42-*). A null answer from an ordinary editor ([RotationShowGuard.readSaysConnectionLost])
      * marks the connection lost: the guard lets the app's hide stand instead of showing the
-     * keyboard over a page that drops every edit, and the word in progress, typed for that page,
-     * is dropped. Terminals and blind remote fields are not judged (they may answer null while
-     * working). One bounded IPC read, only while a rotation is guarded.
+     * keyboard over a page that drops every edit. Terminals and blind remote fields are not judged
+     * (they may answer null while working). One bounded IPC read, only inside the guard's own
+     * window ([RotationShowGuard.isGuarding]): r43 (Saga .83 / Note10+) ran it at ordinary hides
+     * 16 s and 28 s after a rotation, because the guard stays set until something ends it.
+     *
+     * The probe drops nothing. A relaunching app (Settings' search, the Google app, r43 D) answers
+     * inactive from its OLD window and its recreated window keeps the text (`te`, then `tex`), so
+     * the word in progress is dropped only when the guard ends with the connection still lost
+     * ([_rotationShowTick]). The drop forgets the IME's tracking of the word, never editor text
+     * (letters are committed as typed, no composing span).
      */
     private fun probeRotationConnection(stage: String) {
-        if (!_rotationGuard.isArmed) return
+        if (!_rotationGuard.isGuarding(android.os.SystemClock.uptimeMillis())) return
         val ic = currentInputConnection ?: return
         val blind = TerminalUtils.isTerminalApp(currentInputEditorInfo, _config?.custom_terminal_packages)
         val before = try {
@@ -1351,10 +1358,9 @@ class CleverKeysService : InputMethodService(),
             return
         }
         if (!RotationShowGuard.readSaysConnectionLost(blind, before)) return
-        _rotationGuard.onConnectionLost()
-        val dropped = ::_suggestionHandler.isInitialized && _suggestionHandler.dropTrackedWord()
+        _rotationGuard.onConnectionLost(android.os.SystemClock.uptimeMillis())
         Log.i("CleverKeysService", "Rotation ($stage): the editor's connection answered as inactive; " +
-            "no show over it unless a recreated window starts input${if (dropped) "; the word in progress dropped" else ""}")
+            "no show over it unless a recreated window starts input")
     }
 
     /**
@@ -1543,12 +1549,23 @@ class CleverKeysService : InputMethodService(),
                 }
                 RotationShowGuard.Check.WAIT -> _handler.postDelayed(this, RotationShowGuard.RETRY_INTERVAL_MS)
                 RotationShowGuard.Check.DONE -> {
-                    // The pane waiting for the re-show will not come back over a lost editor.
-                    if (_rotationGuard.lastHideWasForALostConnection) _rotationPane.cancel()
+                    // The connection is still lost at the guard's end (no recreated window
+                    // replaced it): the pane waiting for the re-show will not come back over it,
+                    // and the word in progress, typed for that page, is dropped (the IME's
+                    // tracking only; the editor's text is untouched).
+                    val lost = _rotationGuard.lastHideWasForALostConnection
+                    var dropped = false
+                    if (lost) {
+                        _rotationPane.cancel()
+                        dropped = ::_suggestionHandler.isInitialized && _suggestionHandler.dropTrackedWord()
+                        if (dropped) Log.i("CleverKeysService", "Rotation: the guard ended with the editor's " +
+                            "connection still lost; the word in progress dropped")
+                    }
                     tileLog {
                         "rotation: loop done (visible=$visible armed=${_rotationGuard.isArmed}" +
                             (if (_rotationGuard.lastHideWasTheAppsOwn) "; the app kept its window and hid the keyboard itself: its hide stands" else "") +
-                            (if (_rotationGuard.lastHideWasForALostConnection) "; the editor's connection was lost at the rotation: the app's hide stands" else "") + ")"
+                            (if (lost) "; the editor's connection was lost at the rotation: the app's hide stands" else "") +
+                            (if (dropped) "; the word in progress dropped" else "") + ")"
                     }
                 }
             }
@@ -1723,7 +1740,8 @@ class CleverKeysService : InputMethodService(),
         // A hide right after a rotation that the user did not make: the app's relaunch, or Chrome's
         // hide of a page it blurred (N1). Read the editor first: a lost connection lets the hide stand.
         if (!_tileShow.dismissedByUser) probeRotationConnection("hide")
-        val guarded = _rotationGuard.isArmed
+        // Only a hide inside the guard's window is the rotation's (and logged as such).
+        val guarded = _rotationGuard.isGuarding(now)
         val restore = _rotationGuard.onWindowHidden(_tileShow.dismissedByUser, now)
         if (guarded) tileLog { "rotation: hidden ${now - _rotationAtMs} ms after it, restore=$restore" }
         if (restore) {

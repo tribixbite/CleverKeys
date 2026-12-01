@@ -28,8 +28,8 @@ package tribixbite.cleverkeys
  *   none of 20 without one, none of 5 with the pane closed just before; maintainer report
  *   2026-11-20). The IME learns of the rotation with the app, too late to be shorter, so that
  *   hide is undone like a relaunch's.
- * - [onConnectionLost] records that a read found the editor's connection gone (N1, r42): the
- *   app's hide then stands unless a recreated window starts input afresh.
+ * - [onConnectionLost] records that a read inside the window found the editor's connection gone
+ *   (N1, r42): the app's hide then stands unless a recreated window starts input afresh.
  * - [check] then runs every [RETRY_INTERVAL_MS] ([SHOW_SETTLE_MS] after a request) until it
  *   returns [Check.DONE]: it waits until the same app has an editor bound again and asks for a
  *   show at most [MAX_RESTORES] times.
@@ -73,8 +73,20 @@ class RotationShowGuard {
 
     private var armed: Armed? = null
 
-    /** Whether a rotation is being guarded. */
+    /**
+     * Whether a rotation is set: true from [onOrientationChanged] until a hide, a loop step or an
+     * input event ends it, which may be long after [WINDOW_MS] when nothing hid the keyboard.
+     * Whether a moment is still the rotation's is [isGuarding].
+     */
     val isArmed: Boolean get() = armed != null
+
+    /**
+     * Whether [nowMs] is inside the guarded rotation's window ([WINDOW_MS] from the rotation), the
+     * bound for anything judged as the rotation's. r43 (Saga .83 / Note10+, build/dec01-r43-*): a
+     * hide 16 s and 28 s after a rotation found the guard still set (nothing had ended it) and
+     * ran the connection probe as if it were the rotation's.
+     */
+    fun isGuarding(nowMs: Long): Boolean = armed?.let { nowMs <= it.deadlineMs } == true
 
     /**
      * The last guard ended at its deadline with the keyboard still hidden by an app that kept its
@@ -147,10 +159,11 @@ class RotationShowGuard {
      * rotation and its connection answered `… on inactive InputConnection` to the restart's reads
      * in 7 of 9 blurred rotations (Saga .83 emo-4/5, Note10+ r4h/r4t/ctl41-2/4/5) and in none of
      * ~54 clean ones; the show then put the keyboard over a page that drops every edit. Ignored
-     * when no rotation is guarded.
+     * outside the guarded rotation's window ([isGuarding] at [nowMs]): a later read is about an
+     * ordinary hide, not the rotation.
      */
-    fun onConnectionLost() {
-        armed?.connectionLost = true
+    fun onConnectionLost(nowMs: Long) {
+        if (isGuarding(nowMs)) armed?.connectionLost = true
     }
 
     /**

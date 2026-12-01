@@ -263,7 +263,7 @@ class RotationShowGuardTest {
     @Test
     fun aConnectionLostAtTheRotationLetsTheAppsHideStand() {
         val guard = armedWithPane()
-        guard.onConnectionLost()
+        guard.onConnectionLost(nowMs = 40)
         assertThat(guard.onWindowHidden(byUser = false, nowMs = 90)).isTrue()
         assertWithMessage("no show over the dead connection; a relaunch may still start input")
             .that(guard.check(190, windowVisible = false, current = chrome)).isEqualTo(Check.WAIT)
@@ -279,7 +279,7 @@ class RotationShowGuardTest {
         // Settings' search (Saga r42 R7): the old window's connection is inactive at the restart,
         // then the relaunched window starts input with a new one.
         val guard = armed()
-        guard.onConnectionLost()
+        guard.onConnectionLost(nowMs = 40)
         guard.onWindowHidden(byUser = false, nowMs = 120)
         guard.onStartInput(search.packageName, restarting = false)
         assertThat(guard.check(220, windowVisible = false, current = search)).isEqualTo(Check.REQUEST_SHOW)
@@ -289,11 +289,39 @@ class RotationShowGuardTest {
     @Test
     fun aLostConnectionOnlyCountsForTheRotationItWasSeenIn() {
         val guard = RotationShowGuard()
-        guard.onConnectionLost()
+        guard.onConnectionLost(nowMs = -100)
         guard.onOrientationChanged(windowVisible = true, editor = chrome, nowMs = 0, paneOpen = true)
         guard.onWindowHidden(byUser = false, nowMs = 90)
         assertWithMessage("a mark from before this rotation is not carried into it")
             .that(guard.check(190, windowVisible = false, current = chrome)).isEqualTo(Check.REQUEST_SHOW)
+    }
+
+    @Test
+    fun aReadLongAfterTheRotationIsNotTheRotations() {
+        // Saga .83 / Note10+ r43 (build/dec01-r43-*): a hide the test made 28 s and 16 s after a
+        // rotation still ran the probe (`rotation: hidden 16391 ms after it`), because the guard
+        // stays set until a hide or a loop step ends it. Only the guard's own window counts.
+        val guard = armed()
+        assertWithMessage("inside the window the rotation is guarded")
+            .that(guard.isGuarding(RotationShowGuard.WINDOW_MS)).isTrue()
+        assertWithMessage("16 s later it is not, although no hide ended the guard yet")
+            .that(guard.isGuarding(16_391)).isFalse()
+        guard.onConnectionLost(nowMs = 16_391)
+        guard.onOrientationChanged(windowVisible = true, editor = search, nowMs = 20_000)
+        guard.onWindowHidden(byUser = false, nowMs = 20_120)
+        guard.onStartInput(search.packageName, restarting = false)
+        assertThat(guard.check(20_220, windowVisible = false, current = search)).isEqualTo(Check.REQUEST_SHOW)
+    }
+
+    @Test
+    fun aLostConnectionReportedAfterTheWindowMarksNothing() {
+        val guard = armedWithPane()
+        guard.onConnectionLost(nowMs = RotationShowGuard.WINDOW_MS + 1)
+        assertWithMessage("a late read never decides the rotation's show")
+            .that(guard.onWindowHidden(byUser = false, nowMs = RotationShowGuard.WINDOW_MS + 1)).isFalse()
+        assertThat(guard.check(RotationShowGuard.WINDOW_MS + 2, windowVisible = false, current = chrome))
+            .isEqualTo(Check.DONE)
+        assertThat(guard.lastHideWasForALostConnection).isFalse()
     }
 
     @Test
