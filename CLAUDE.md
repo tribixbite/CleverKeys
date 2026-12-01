@@ -202,6 +202,11 @@ window, compare the `mCurrentFocus` `Window{hash}` before and after: the Activit
 the same across a relaunch. Real rotation in instrumented tests: `settings put system
 accelerometer_rotation 0` then `user_rotation 1` rotates the emulator.wtf Pixel7 images (restore both).
 
+At a rotation the window manager lays the app out under the IME window's LAST REQUESTED (old
+orientation) height until the IME's first rotated draw; a window taller than the landscape screen gave
+Chrome a 0 px page that it blurred for good (N1, r41). Clamp the window for the new screen and post the
+restart so that layout goes first (`RotationHeightClamp`); grep Chrome's `invalid surface size …x0`.
+
 ## Modifier key events and Flutter apps (2026-11-23)
 
 A modifier's own UP key event must carry the meta state AFTER release (a hardware keyboard's does).

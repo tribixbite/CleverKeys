@@ -658,6 +658,13 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- Rotating the phone with the keyboard up in Chrome (most often with the clipboard or emoji pane
+  open) no longer leaves typing going nowhere: for a moment the keyboard covered the whole rotated
+  screen, Chrome shrank its page to nothing and stopped accepting text while the keyboard came back.
+  The keyboard now fits the new screen at once, and an open pane leaves the app at least a quarter
+  of the screen.
+- After an app drops what was typed (as Chrome did above), tapping the field no longer continues the
+  lost word: the bar no longer offers it and the next letter is capitalised for the empty field.
 - The clipboard pane keeps its search, tab and filters every time an app such as Chrome hides and
   brings back the keyboard during rotations, not only the first time in a session.
 - The clipboard pane's filter icon is tinted while a filter is set, under every theme (it showed the

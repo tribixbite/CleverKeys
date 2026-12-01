@@ -1033,6 +1033,47 @@ classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet se
   `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
   three times, then `c'est ` → next-word bar offers `très` with English active.
 
+**Status 2026-11-30, r41 (agent).** N1 cause found from the r41 runs (Note10+
+`build/nov30-r41-note10/`, Saga .83 `build/nov30-r41-saga83/`) and addressed in two commits, neither
+yet seen on a device. Suites at `0508bfa38`: pure 4,407 OK, mock 3,055 OK; instrumented not run (no
+androidTest change; the window manager's rotation layout cannot be modelled there).
+- **N1 cause.** At a rotation the window manager lays the screen out with the IME window at the height
+  it last ASKED for, the portrait one (Note10+ 1,432 px with a 30 % pane = 684 + 748; Saga ~1,350 px),
+  clipped to the landscape screen (Note10+ `Resizing … frame=[0,63][2280,1080]`, all 1,017 px below the
+  status bar), and keeps it until our first rotated layout and draw. Our draw waited for the whole
+  configuration message (super's input restart + `refresh_config`, ~50-80 ms on the Note10+: config
+  21:52:42.287, relayout .404). When Chrome laid out first (Saga: our draw 67-74 ms in the 10 blurred
+  runs, 26 ms in the clean ones), its page was 0 px tall (`Ignoring invalid surface size 2195x0` /
+  `2282x0` in every blurred run, none of the clean ones), Chrome blurred it 2-5 ms later and
+  deactivated its InputConnection while its ContentView stayed the served view; `RotationShowGuard`
+  re-showed the keyboard over that page (without a pane Chrome's own hide stands). Pane height alone is
+  not the switch: Saga 30 % 4/8, 10 % 2/5, emoji pane 3/5, no pane 0/4, no pane + portrait keyboard 40 %
+  1/4; Note10+ 30 % 7/10, 10 % 0/3 (its 10 % portrait window, 976 px, still fits 1,017). The first
+  rotated layout was also 126 px too tall (889 then 763 px: the portrait nav-bar bottom inset until the
+  new insets arrive), and the landscape pane itself is computed right (324 px).
+- **Fix 1** (`af034b5fd`): `RotationHeightClamp` (pure): the app keeps max(96 dp, 25 %) of the usable
+  height, the IME at most the rest (Note10+ landscape: 763 px, its clean-run height). A rotation while
+  shown sets the window's exact clamped height first and POSTS super's restart and the refresh; the
+  clamp's traversal (its sync barrier) runs before them, so the short window reaches the window manager
+  at once; the restart releases it to `WRAP_CONTENT`. Log `Rotation to N: window A px over a screen
+  allowing B px: clamping it before the restart`. After every shown layout an open pane is capped to
+  what the keyboard leaves (floor 96 dp; `KeyboardReceiver.setPaneHeightCap`), dropped at each rotation.
+  The clamp cannot shrink the window manager's own layout made at the rotation instant (it uses the old
+  request before any IME callback); it shortens how long that lasts.
+- **Fix 2, N-f** (`0508bfa38`): `onShowInputRequested` for an already-shown view (Chrome's tap after the
+  blur sends nothing else) reads before the caret and drops a tracked word the editor does not end with
+  (`TypedWordReconcile`, `SuggestionHandler.reconcileTypedWordWithEditor`), then asks auto-cap again.
+- **Not done:** no detection of a blurred page before the guard's re-show (`# TODO(N1 residual)` at
+  `_rotationShowTick`; Saga candidate: the served view without focus at the input start after the
+  rotation); letters typed INTO a blurred page still show in the bar until the next show request.
+- **Device (r42), Note10+ and Saga .83, release build, verbose logging:** Chrome, fresh empty textarea;
+  clipboard pane open; Settings pane height 30 %; rotate to landscape, back to portrait, close the pane,
+  type `Xyz`: the field shows `Xyz`; logcat has `clamping it before the restart` at the rotation and
+  NO `invalid surface size …x0`; `document.hasFocus()` true. 10 trials each at 30 % and at 10 %, plus 5
+  with the emoji pane and 4 with no pane + keyboard height 40 %. Check the landscape pane is not shorter
+  than before on the Note10+ (324 px, Chrome content 254 px). N-f: if a blur still happens, type `Xyz`,
+  tap the field, type `q`: the field shows `Q`, the bar offers no `Xyzq`.
+
 **Status 2026-11-30, r40 (agent).** r40 device round (Pixel `build/nov30-r40-pixel/`, Saga .83
 `build/nov30-r40-saga83/`, Note10+ data points relayed). Two fixes (`efd2b4b58`, `6374c643d`), none
 yet seen on a device. Suites at `6374c643d`: pure 4,393 OK, mock 3,050 OK; instrumented not run.
@@ -1063,7 +1104,7 @@ yet seen on a device. Suites at `6374c643d`: pure 4,393 OK, mock 3,050 OK; instr
   planned/completed rows, and a status-cycled to-do vanishing with an untinted icon looked like a
   deletion. Options: keep; tint only for a non-default filter (accepting D-3's vanishing case); or
   make the default show all statuses (then the default is no filter).
-- **Open (N1, Saga .83 3/3, `t2b-bar.png`, `logcat-t2c.txt`): typing goes nowhere after a rotation
+- **Open → addressed in r41 (`af034b5fd`, `0508bfa38`; see "Status 2026-11-30, r41 (agent)") (N1, Saga .83 3/3, `t2b-bar.png`, `logcat-t2c.txt`): typing goes nowhere after a rotation
   with the pane open in Chrome.** Steps: empty Chrome textarea, pane open, rotate L (Chrome hides the
   keyboard, `RotationShowGuard` re-shows it), rotate P, close the pane, type: the bar shows `Xyz`, the
   field stays empty; `document.hasFocus()` false from the landscape step. Log at the rotation:

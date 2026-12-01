@@ -209,6 +209,23 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   With a pane open (`paneOpen`) the one kept-window request applies, which is why the pane case
   re-shows.
 
+- **N1: Chrome's page blurred at a rotation (r40-r41, 2026-11-30; `af034b5fd`, `0508bfa38`).** The
+  window manager lays the rotated screen out with the IME window at its last REQUESTED height (the
+  portrait one, clipped to the landscape screen: Note10+ 1,432 → 1,017 px, all of it) before any IME
+  callback, and keeps it until the IME's first rotated draw, which waited for the whole configuration
+  message (super's restart + `refresh_config`, 50-80 ms). If Chrome laid out first, its page was 0 px
+  (`chromium … Ignoring invalid surface size 2195x0`), it blurred it and deactivated the IC, and the
+  guard's re-show put the keyboard over a page that drops every edit (keydown arrives, no input
+  events). `RotationHeightClamp` (pure; `RotationHeightClampTest`, wiring `RotationHeightClampWiringTest`):
+  `clampWindowForRotation` sets the window to at most the new screen's usable height minus
+  max(96 dp, 25 %) and the restart + refresh are POSTED (`_pendingConfigChange`), so the clamp's
+  traversal reaches the window manager first; `releaseRotationClamp` gives `WRAP_CONTENT` back after the
+  restart; `checkWindowHeight` skips refit and pane cap while the clamp is on. An open pane is capped to
+  what the keyboard leaves (`updatePaneHeightCap` → `KeyboardReceiver.setPaneHeightCap`, floor 96 dp,
+  cleared at each rotation). N-f: `onShowInputRequested` for a shown view runs
+  `SuggestionHandler.reconcileTypedWordWithEditor` (a tap after the blur sends nothing else). Residual:
+  a blurred page is not detected before the guard's re-show (`# TODO(N1 residual)`).
+
 ## Traps
 
 - `KeyboardTileService`'s lifecycle callbacks all begin with a `super` call into an

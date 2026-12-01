@@ -94,6 +94,11 @@ val screenHeight = context.resources.displayMetrics.heightPixels
 return (screenHeight * heightPercent) / 100
 ```
 
+Cap (N1, `af034b5fd`): after every shown layout the service caps an open pane so keyboard + pane
+leave the app max(96 dp, 25 %) of the usable height (`RotationHeightClamp.paneHeightCap`, floor
+96 dp); `KeyboardReceiver.effectivePaneHeight()` (setting height under the cap) is what every opener
+and `resizeOpenPane` use. The cap is cleared at each rotation (`clearPaneHeightCap`).
+
 Landscape: the default pane is only ~120dp tall — separate 40dp search, 48dp result and 32dp
 pagination rows leave no entries; keep a full 48dp entry viewport and share search/results
 horizontally on wide panes (Seeker, 2026-10-06; CLAUDE.md testing policy).
