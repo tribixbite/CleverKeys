@@ -138,6 +138,18 @@ Canonical records contain a uint16 UTF-8 byte length, word bytes, and uint8
 frequency rank. See `BinaryDictionaryLoader.kt` and `scripts/build_dictionary.py`
 for normalized/accent-map records.
 
+**Load-time cost (2026-12).** The canonical word count is peeked from the header
+(`BinaryDictionaryParser.peekWordCount`, absolute gets, buffer position untouched) so
+`AsyncDictionaryLoader` can size the destination maps before parsing. Without it a
+default-sized `LinkedHashMap` rehashed a 300k-word Italian pack a dozen times: 280 ms
+unsized vs 192 ms sized in the JVM harness before the parser changes below. The parser
+also reuses one decode buffer instead of allocating a `ByteArray` per word, and
+canonicalizes the 1–3 character prefix strings through a per-parse cache
+(`canonicalPrefix`): the index holds only ~4.4k distinct prefixes, but
+`substring(0, len)` used to allocate ~900k strings per 300k-word pack. Measured with
+`AutocorrectBenchmark` (on-demand, not in CI): median parse 173 → 142 ms in the same
+process, and the production unsized→sized change takes the 280 ms baseline to ~142 ms.
+
 **Frequency Ranking:**
 - Rank 0 = most frequent word
 - Rank 255 = least frequent

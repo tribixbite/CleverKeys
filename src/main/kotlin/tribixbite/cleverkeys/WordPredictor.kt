@@ -517,6 +517,15 @@ class WordPredictor : Predictor {
     @Volatile private var autocorrectBucketsGeneration: Long = 0L
     private var autocorrectBucketsLock: Any? = Any()
 
+    /**
+     * Test seam for the ±length pre-filter in [gatedCandidates]. The filter is a NECESSARY
+     * condition, so a predictor with it disabled must return exactly the same corrections;
+     * [AutocorrectSweepIndexTest] compares both paths over a mixed corpus. Stored as the
+     * DISABLED flag because Objenesis-built test doubles never run field initializers, so the
+     * default value must be the production behaviour (false = filter on).
+     */
+    @Volatile internal var autocorrectPrefilterDisabled: Boolean = false
+
     private fun invalidateAutocorrectBuckets() {
         autocorrectBucketsGeneration++
         autocorrectBuckets = null
@@ -4595,6 +4604,51 @@ class WordPredictor : Predictor {
     }
 
     /**
+     * Most exact character pairs reachable by aligning [shorter] into [longer] with exactly
+     * [d] skips in [longer] (`d == longer.length - shorter.length`), where a non-matching pair
+     * is an allowed substitution. Used only as a NECESSARY condition by [gatedCandidates]:
+     * a candidate that cannot preserve `n - allowed` positions cannot clear the threshold.
+     *
+     * `O(n · d)` integer comparisons — far cheaper than the weighted DP it guards, and it
+     * rejects the vast majority of unrelated ±length words before any float work.
+     */
+    private fun maxExactMatchesWithSkips(
+        shorter: String,
+        longer: String,
+        d: Int,
+        dp: IntArray,
+        next: IntArray,
+    ): Int {
+        val n = shorter.length
+        var cur = dp
+        var nxt = next
+        cur[0] = 0
+        for (k in 1..d) cur[k] = Int.MIN_VALUE
+        for (i in 0 until n) {
+            val c = shorter[i]
+            // The DP reads every char of both words (i plus k spans the longer word), so this
+            // is also the ASCII test: a non-ASCII char means a zero-cost accent substitution is
+            // possible and the substitution-count bound would not hold.
+            if (c.code > 0x7F) return -1
+            var runningMax = Int.MIN_VALUE
+            for (k in 0..d) {
+                if (cur[k] > runningMax) runningMax = cur[k]
+                if (runningMax == Int.MIN_VALUE) {
+                    nxt[k] = Int.MIN_VALUE
+                } else {
+                    val lc = longer[i + k]
+                    if (lc.code > 0x7F) return -1
+                    nxt[k] = runningMax + if (c == lc) 1 else 0
+                }
+            }
+            val swap = cur
+            cur = nxt
+            nxt = swap
+        }
+        return cur[d]
+    }
+
+    /**
      * Steps 3–4 of [autoCorrect] under the BAND ranking: the pairwise band fold over
      * [gatedCandidates], in the order the sweep met them. Returns the best candidate by the
      * score / structural / frequency tiebreak, or null when nothing clears
@@ -4674,47 +4728,43 @@ class WordPredictor : Predictor {
         val buckets = autocorrectBucketsFor(dict)
         val bandMin = (wordLength - maxLengthDiff).coerceAtLeast(1)
         val bandMax = wordLength + maxLengthDiff
-        val candidateWords: Sequence<Pair<String, Int>> = if (buckets != null) {
-            sequence<Pair<String, Int>> {
-                var length = bandMin
-                while (length <= bandMax) {
-                    val byChar = buckets[length]
-                    if (byChar != null) {
-                        if (prefix != null) {
-                            val group = byChar[prefix[0]]
-                            if (group != null) {
-                                for (word in group) {
-                                    val frequency = dict[word]
-                                    if (frequency != null) yield(word to frequency)
-                                }
-                            }
-                        } else {
-                            for (group in byChar.values) {
-                                for (word in group) {
-                                    val frequency = dict[word]
-                                    if (frequency != null) yield(word to frequency)
-                                }
-                            }
-                        }
-                    }
-                    length++
-                }
-            }
-        } else {
-            dict.entries.asSequence().map { it.key to it.value }
-        }
-        for ((dictWord, candidateFrequency) in candidateWords) {
+
+        // Scratch rows for the ±length DP, reused for every candidate in this sweep. The DP
+        // rewrites every cell it reads, so one allocation per keystroke replaces two per
+        // candidate (the sweep used to allocate ~200k tiny arrays for a 300k-word pack).
+        val editPrev = FloatArray(bandMax + 2)
+        val editCurr = FloatArray(bandMax + 2)
+
+        // ±length pre-filter (2026-12). A candidate within `d + lengthEditBudget` of the typed
+        // word must use EXACTLY `d` indels (an extra insertion+deletion pair costs 2, more than
+        // the leftover budget), so the shorter word's `n` characters align one-to-one with the
+        // longer word's, and every aligned pair is either an exact match or a substitution.
+        // Each positive-cost substitution is thus worth at least `minPositive`, which caps how
+        // many aligned pairs may mismatch. [maxExactMatchesWithSkips] finds the most exact
+        // pairs reachable with exactly `d` skips; fewer than `n - allowed` means the DP cannot
+        // reach the threshold, so the DP is skipped. ASCII-only and only when distinct letters
+        // have distinct keys, so a zero-cost accent substitution can never fool the count.
+        val asciiBounds = KeyAdjacency.asciiSubstitutionBounds()
+        val asciiMinPositive = asciiBounds[0]
+        val asciiFilterEnabled = asciiBounds[1] == 1f && asciiMinPositive > 0f
+        val typedIsAscii = asciiFilterEnabled &&
+            lowerTypedWord.length == lowerTypedWord.count { it in 'a'..'z' }
+        // Scratch rows for the pre-filter's skip DP, reused per candidate like [editPrev].
+        val skipPrev = IntArray(bandMax + 2)
+        val skipNext = IntArray(bandMax + 2)
+
+        fun consider(dictWord: String, candidateFrequency: Int) {
             val lengthDiff = kotlin.math.abs(dictWord.length - wordLength)
-            if (lengthDiff > maxLengthDiff) continue
+            if (lengthDiff > maxLengthDiff) return
 
             // Prefix match (when required by config).
-            if (prefix != null && !dictWord.startsWith(prefix)) continue
+            if (prefix != null && !dictWord.startsWith(prefix)) return
 
             // Never across the Persian half-space (decision (d), 2026-10-23): a candidate that
             // adds, removes or moves a U+200C is a different spelling, not a typo fix — the
             // joined forms are real words and `نامهای` cannot say where its split belongs. The
             // bar offers those spellings instead (predictInternal). No-op without a U+200C.
-            if (WordChars.crossesHalfSpace(lowerTypedWord, dictWord)) continue
+            if (WordChars.crossesHalfSpace(lowerTypedWord, dictWord)) return
 
             // Never offer a user-disabled word as a CORRECTION TARGET.
             // `autoCorrect` previously consulted `isWordDisabled` nowhere, so
@@ -4723,7 +4773,7 @@ class WordPredictor : Predictor {
             // reachable as targets. The `isNotEmpty` guard skips the per-word
             // lowercase in `isWordDisabled` for the common no-disabled-words
             // case (the dictionary scan runs ~52k times per correction).
-            if (disabledWords.isNotEmpty() && isWordDisabled(dictWord)) continue
+            if (disabledWords.isNotEmpty() && isWordDisabled(dictWord)) return
 
             // Dual-gate scoring. Adjacency-weighted scores reward typos on
             // physically-near keys, but applied naively they let unrelated
@@ -4787,16 +4837,44 @@ class WordPredictor : Predictor {
                 }
             } else {
                 val maxEd = lengthDiff + tuning.lengthEditBudget
-                // Early-abandon budget: most dict words in the ±length band are
-                // unrelated and blow past maxEd after 2-3 DP rows. When ed > maxEd
-                // the sweep rejects anyway, so a fast above-budget lower bound is
-                // equivalent and avoids the full n×m DP over ~50% of 98k words.
-                val ed = KeyAdjacency.weightedEditDistance(lowerTypedWord, dictWord, maxEd)
-                if (ed <= maxEd) {
-                    val maxLen = maxOf(wordLength, dictWord.length).toFloat()
-                    (1f - ed / maxLen).coerceAtLeast(0f)
-                } else {
+                // Score can only pass while `ed ≤ (1 - threshold) · maxLen`; tighten the
+                // early-abandon budget to that (sound: anything above is rejected below
+                // anyway), which prunes the ±2 band for short words.
+                val maxLen = maxOf(wordLength, dictWord.length).toFloat()
+                val scoreBudget = (1f - charMatchThreshold) * maxLen
+                val budget = minOf(maxEd, scoreBudget)
+                if (budget < lengthDiff) {
                     -1f
+                } else if (!autocorrectPrefilterDisabled && asciiFilterEnabled && typedIsAscii &&
+                    budget - lengthDiff < 2f
+                ) {
+                    val shorter = if (wordLength <= dictWord.length) lowerTypedWord else dictWord
+                    val longer = if (wordLength <= dictWord.length) dictWord else lowerTypedWord
+                    val allowedSubs = ((budget - lengthDiff) / asciiMinPositive + 1e-6f).toInt()
+                    val maxMatches = if (allowedSubs < shorter.length) {
+                        maxExactMatchesWithSkips(shorter, longer, lengthDiff, skipPrev, skipNext)
+                    } else {
+                        -1
+                    }
+                    // -1: the skip DP met a non-ASCII char, where a zero-cost accent
+                    // substitution would break the bound — fall through to the DP.
+                    if (maxMatches in 0 until shorter.length - allowedSubs) {
+                        -1f
+                    } else {
+                        val ed = KeyAdjacency.weightedEditDistance(
+                            lowerTypedWord, dictWord, budget, editPrev, editCurr,
+                        )
+                        if (ed <= budget) (1f - ed / maxLen).coerceAtLeast(0f) else -1f
+                    }
+                } else {
+                    // Early-abandon budget: most dict words in the ±length band are
+                    // unrelated and blow past the budget after 2-3 DP rows. When ed > budget
+                    // the sweep rejects anyway, so a fast above-budget lower bound is
+                    // equivalent and avoids the full n×m DP over ~50% of 98k words.
+                    val ed = KeyAdjacency.weightedEditDistance(
+                        lowerTypedWord, dictWord, budget, editPrev, editCurr,
+                    )
+                    if (ed <= budget) (1f - ed / maxLen).coerceAtLeast(0f) else -1f
                 }
             }
 
@@ -4810,6 +4888,36 @@ class WordPredictor : Predictor {
                     replaceAliasFor(dictWord) != null, isTransposition, isMultiSub
                 )
             }
+        }
+
+        // Walk the same groups in the same order as the old Sequence: lengths ascending, then
+        // the per-first-character map's values. No coroutine state machine or Pair per word.
+        if (buckets != null) {
+            var length = bandMin
+            while (length <= bandMax) {
+                val byChar = buckets[length]
+                if (byChar != null) {
+                    if (prefix != null) {
+                        val group = byChar[prefix[0]]
+                        if (group != null) {
+                            for (word in group) {
+                                val frequency = dict[word]
+                                if (frequency != null) consider(word, frequency)
+                            }
+                        }
+                    } else {
+                        for (group in byChar.values) {
+                            for (word in group) {
+                                val frequency = dict[word]
+                                if (frequency != null) consider(word, frequency)
+                            }
+                        }
+                    }
+                }
+                length++
+            }
+        } else {
+            for ((word, frequency) in dict) consider(word, frequency)
         }
 
         return gated

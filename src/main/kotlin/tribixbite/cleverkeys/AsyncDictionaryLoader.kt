@@ -204,8 +204,8 @@ class AsyncDictionaryLoader {
             try {
                 val startTime = System.currentTimeMillis()
 
-                val dictionary = mutableMapOf<String, Int>()
-                val prefixIndex = mutableMapOf<String, MutableSet<String>>()
+                val dictionary: LinkedHashMap<String, Int>
+                val prefixIndex: LinkedHashMap<String, MutableSet<String>>
 
                 // Issue #179: probe the INSTALLED LANGUAGE PACK first, mirroring the
                 // synchronous WordPredictor.loadDictionary precedence (the issue #63 fix).
@@ -221,6 +221,14 @@ class AsyncDictionaryLoader {
                     Log.w(TAG, "Language pack probe failed for '$language'", e)
                     null
                 }
+                // Size the maps from the header the chosen source declares. Population would
+                // otherwise rehash every entry a dozen times: ~88 ms of a 280 ms 300k-word parse.
+                val expectedWords = packFile?.let { BinaryDictionaryLoader.peekWordCount(it) }
+                    ?: BinaryDictionaryLoader.peekWordCount(
+                        context, "dictionaries/${language}_enhanced.bin"
+                    ) ?: 0
+                dictionary = LinkedHashMap(BinaryDictionaryLoader.mapCapacityFor(expectedWords))
+                prefixIndex = LinkedHashMap(BinaryDictionaryLoader.mapCapacityFor(expectedWords / 16))
                 val loadedFromPack = packFile != null &&
                     BinaryDictionaryLoader.loadDictionaryWithPrefixIndexFromFile(
                         packFile, dictionary, prefixIndex
