@@ -824,6 +824,93 @@ class ClipboardTabsAndPaneCloseTest {
         assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.PINNED)
     }
 
+    /** A search-row button whose visibility reads back the way the manager sets it. */
+    private class Chrome(var visibility: Int = View.GONE)
+
+    private fun ClipboardManager.withSearchRowButton(field: String, view: View): Chrome {
+        val chrome = Chrome()
+        every { view.setVisibility(any()) } answers { chrome.visibility = firstArg() }
+        every { view.getVisibility() } answers { chrome.visibility }
+        setField(field, view)
+        return chrome
+    }
+
+    private fun ClipboardManager.tap(handler: String) =
+        ClipboardManager::class.java.getDeclaredMethod(handler).apply { isAccessible = true }.invoke(this)
+
+    /**
+     * Pixel, Note10+ and Saga, r42-r43 (`build/nov30-r42-pixel/r4g-close-pane.png`): with the tag
+     * panel open the search box holds its header ("Tags: <entry>") and showed the search's clear
+     * (X) and regex (`.*`) buttons; the X cleared the header to "Tap to search…" with the panel
+     * still open, and the next typing went to the tag field. The header is no query: while the
+     * panel owns the box neither button shows, and a tap on the box, the X or the toggle leaves
+     * it; once the panel closes the search works as before.
+     */
+    @Test
+    fun theTagPanelsHeaderShowsNoClearOrRegexButtonAndIsNoQuery() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        val clear = mgr.withSearchRowButton("clipboardSearchClear", mockk<ImageButton>(relaxed = true))
+        val regex = mgr.withSearchRowButton("regexToggle", mockk<TextView>(relaxed = true))
+        val service = mockk<ClipboardHistoryService>(relaxed = true)
+        mgr.withTagPanel(service)
+        mgr.resetSearchOnShow()
+        mgr.switchTo(ClipboardTab.PINNED)
+        mgr.openTagPanel(taggedEntry, ClipboardTab.PINNED)
+
+        assertThat(box.text.toString()).isEqualTo(tagsHeader)
+        assertWithMessage("no clear (X) over the panel's header").that(clear.visibility).isEqualTo(View.GONE)
+        assertWithMessage("no regex toggle over the panel's header").that(regex.visibility).isEqualTo(View.GONE)
+        mgr.tap("onSearchClearTapped")
+        mgr.tap("onSearchBoxTapped")
+        mgr.tap("onRegexToggleTapped")
+        assertWithMessage("a tap already on its way leaves the header and the panel")
+            .that(box.text.toString()).isEqualTo(tagsHeader)
+        assertThat(mgr.isInTagMode()).isTrue()
+        assertThat(mgr.isInSearchMode()).isFalse()
+        verify(exactly = 0) { listView.setRegexMode(true) }
+
+        mgr.hideTagPanel()
+        mgr.tap("onSearchBoxTapped")
+        assertThat(mgr.isInSearchMode()).isTrue()
+        mgr.appendToSearch("wo")
+        assertWithMessage("a query after the panel closed shows the X again").that(clear.visibility).isEqualTo(View.VISIBLE)
+        assertThat(regex.visibility).isEqualTo(View.VISIBLE)
+        mgr.tap("onSearchClearTapped")
+        assertThat(box.text.toString()).isEmpty()
+        assertThat(clear.visibility).isEqualTo(View.GONE)
+    }
+
+    /**
+     * Note10+ r41-r43 and Saga r42 (`build/dec01-r43-note10/r4g-mont.png`): in the short landscape
+     * pane (252-324 px) only the tag panel's title row was visible and the tag field (`wo`) was
+     * clipped below it. The input row (field, Add, close) comes first, before the title and chips,
+     * and the panel opens scrolled to its top. Source order, because the panel is built from
+     * Android views the mock tier cannot construct.
+     */
+    @Test
+    fun theTagPanelPutsItsInputRowFirstForTheShortLandscapePane() {
+        val src = File("src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardTagDialog.kt").readText()
+        fun added(view: String): Int = Regex("""container\.addView\(\s*$view\s*\)""").find(src)?.range?.first ?: -1
+        val input = added("inputRow")
+        assertWithMessage("the input row is added to the panel").that(input).isAtLeast(0)
+        for (later in listOf("headerText", "currentLabel", "currentChipsContainer", "suggestionLabel", "suggestionChipsContainer")) {
+            val at = added(later)
+            assertWithMessage("$later is added to the panel").that(at).isAtLeast(0)
+            assertWithMessage("the input row comes before $later").that(input).isLessThan(at)
+        }
+        val close = Regex("""inputRow\.addView\(\s*closeButton\s*\)""").find(src)
+        assertWithMessage("the close button sits in the input row, on screen with it").that(close).isNotNull()
+        val minRow = Regex("""minimumHeight\s*=\s*dp\(\s*INPUT_ROW_MIN_DP\s*\)""").find(src)
+        assertWithMessage("the input row keeps the 48dp touch row").that(minRow).isNotNull()
+        assertThat(src).containsMatch("""INPUT_ROW_MIN_DP\s*=\s*48\b""")
+        val manager = File("src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardManager.kt").readText()
+        assertWithMessage("the panel opens at its top, where the field is")
+            .that(manager).containsMatch("""tagPanel\s+as\?\s+android\.widget\.ScrollView\)\?\.scrollTo\(\s*0\s*,\s*0\s*\)""")
+    }
+
     private fun config(todosEnabled: Boolean) = mockk<tribixbite.cleverkeys.Config>(relaxed = true).apply {
         clipboard_pinned_enabled = true
         clipboard_todo_enabled = todosEnabled

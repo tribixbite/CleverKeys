@@ -23,16 +23,25 @@ import android.widget.TextView
  * keyboard visible below. Key events are routed via the standard IME key routing
  * chain (see `ime-key-routing.md` skill).
  *
- * Layout:
- * - Header row: truncated entry preview + Close button
+ * Layout, top to bottom:
+ * - Input row: EditText for a new tag + Add button + Close button
+ * - The inline error line (hidden until an Add fails)
+ * - Truncated entry preview
  * - Current tags as removable chips
  * - Existing tags from other entries as suggestion chips (tap to add)
- * - EditText for creating new tags + Add button
+ *
+ * The input row comes first for the short landscape pane (Note10+ r41-r43, Saga r42: at
+ * 252-324 px only the first row showed and the tag field the user was typing into was clipped
+ * below it; `build/dec01-r43-note10/r4g-mont.png`). The entry's preview is in the search box as
+ * well, and the chips scroll in the panel's ScrollView below the field.
  *
  * @see ClipboardManager.showTagPanel for activation
  * @see ClipboardManager.hideTagPanel for deactivation
  */
 object ClipboardTagPanel {
+
+    /** The input row's height floor: one full touch row, also in the short landscape pane. */
+    private const val INPUT_ROW_MIN_DP = 48
 
     /**
      * Populate the inline tag panel with chips and input for an entry.
@@ -73,16 +82,72 @@ object ClipboardTagPanel {
         val subLabelColor = resolveThemeColor(context, R.attr.colorSubLabel, 0x99FFFFFF.toInt())
         val keyBg = resolveThemeColor(context, R.attr.colorKey, 0xFF3A3A3A.toInt())
 
-        // ── Header row: entry preview + Close button ──
-        val headerRow = LinearLayout(context).apply {
+        // ── New tag input row ──
+        val inputRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
+            // A full touch row, the landscape pane's minimum (CLAUDE.md: 48dp entry rows).
+            minimumHeight = dp(INPUT_ROW_MIN_DP)
         }
 
-        // "Tags for:" label + truncated entry content
+        val newTagInput = EditText(context).apply {
+            hint = context.getString(R.string.clipboard_new_tag_hint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(labelColor)
+            setHintTextColor(subLabelColor)
+            setSingleLine(true)
+            // inputType=none prevents Android soft keyboard — we ARE the keyboard
+            inputType = InputType.TYPE_NULL
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+        inputRow.addView(newTagInput)
+
+        // Add button
+        val addButton = TextView(context).apply {
+            text = context.getString(R.string.clipboard_tag_add)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(labelColor)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(keyBg)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        }
+        inputRow.addView(addButton)
+
+        // Close button (X), in the input row so it is on screen whenever the field is
+        val closeButton = ImageButton(context).apply {
+            setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+            setColorFilter(labelColor)
+            setBackgroundResource(android.R.drawable.list_selector_background)
+            layoutParams = LinearLayout.LayoutParams(dp(INPUT_ROW_MIN_DP), dp(INPUT_ROW_MIN_DP))
+                .apply { marginStart = dp(4) }
+            contentDescription = context.getString(R.string.clipboard_close_tag_panel)
+            setOnClickListener { onClose() }
+        }
+        inputRow.addView(closeButton)
+        container.addView(inputRow)
+
+        // D-7: inline error line for the Add button — Toasts are invisible in IME context
+        // (they render behind the keyboard window, see ime-visual-feedback.md), so the two
+        // validation failures surface here instead. Hidden until the first failure; cleared
+        // on the next successful add.
+        val errorLabel = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(0xFFEF5350.toInt())
+            setPadding(0, dp(4), 0, 0)
+            visibility = View.GONE
+        }
+        container.addView(errorLabel)
+
+        // ── Entry preview (below the input row; the search box carries it too) ──
         val headerText = TextView(context).apply {
             val preview = entry.content.take(40).replace('\n', ' ')
             val suffix = if (entry.content.length > 40) "…" else ""
@@ -92,22 +157,11 @@ object ClipboardTagPanel {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            )
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4); bottomMargin = dp(8) }
         }
-        headerRow.addView(headerText)
 
-        // Close button (X)
-        val closeButton = ImageButton(context).apply {
-            setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
-            setColorFilter(labelColor)
-            setBackgroundResource(android.R.drawable.list_selector_background)
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
-            contentDescription = context.getString(R.string.clipboard_close_tag_panel)
-            setOnClickListener { onClose() }
-        }
-        headerRow.addView(closeButton)
-        container.addView(headerRow)
+        container.addView(headerText)
 
         // ── Current tags section ──
         val currentTags = entry.tags.toMutableList()
@@ -145,66 +199,6 @@ object ClipboardTagPanel {
         val suggestionChipsContainer = FlowLayout(context, dp(4), dp(4))
         container.addView(suggestionChipsContainer)
 
-        // Divider
-        val divider2 = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
-            ).apply { topMargin = dp(8); bottomMargin = dp(8) }
-            setBackgroundColor(0x33FFFFFF)
-        }
-        container.addView(divider2)
-
-        // ── New tag input row ──
-        val inputRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val newTagInput = EditText(context).apply {
-            hint = context.getString(R.string.clipboard_new_tag_hint)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(labelColor)
-            setHintTextColor(subLabelColor)
-            setSingleLine(true)
-            // inputType=none prevents Android soft keyboard — we ARE the keyboard
-            inputType = InputType.TYPE_NULL
-            layoutParams = LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            )
-        }
-        inputRow.addView(newTagInput)
-
-        // Add button
-        val addButton = TextView(context).apply {
-            text = context.getString(R.string.clipboard_tag_add)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(labelColor)
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setColor(keyBg)
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(8) }
-        }
-        inputRow.addView(addButton)
-        container.addView(inputRow)
-
-        // D-7: inline error line for the Add button — Toasts are invisible in IME context
-        // (they render behind the keyboard window, see ime-visual-feedback.md), so the two
-        // validation failures surface here instead. Hidden until the first failure; cleared
-        // on the next successful add.
-        val errorLabel = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(0xFFEF5350.toInt())
-            setPadding(0, dp(4), 0, 0)
-            visibility = View.GONE
-        }
-        container.addView(errorLabel)
-
         // ── Helper to refresh chip displays ──
         fun refreshChips() {
             val allTags = when (tab) {
@@ -238,11 +232,9 @@ object ClipboardTagPanel {
             if (unusedTags.isEmpty()) {
                 suggestionLabel.visibility = View.GONE
                 suggestionChipsContainer.visibility = View.GONE
-                divider2.visibility = if (currentTags.isEmpty()) View.GONE else View.VISIBLE
             } else {
                 suggestionLabel.visibility = View.VISIBLE
                 suggestionChipsContainer.visibility = View.VISIBLE
-                divider2.visibility = View.VISIBLE
                 for (tag in unusedTags.sorted()) {
                     suggestionChipsContainer.addView(
                         createChip(context, dp, tag, labelColor, subLabelColor, keyBg,

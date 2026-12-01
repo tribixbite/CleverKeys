@@ -310,32 +310,15 @@ class ClipboardManager(
             clipboardHistoryView?.attachPendingDeletion(pendingDeletion)
 
             // Set up search box click listener
-            clipboardSearchBox?.setOnClickListener {
-                // Block search activation during edit mode — edit takes priority
-                if (isInEditMode()) return@setOnClickListener
-                searchMode = true
-                clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
-                clipboardSearchBox?.requestFocus()
-                onInlineFieldOpened?.invoke()
-            }
+            clipboardSearchBox?.setOnClickListener { onSearchBoxTapped() }
 
             // Set up search clear button (X)
             clipboardSearchClear = clipboardPane?.findViewById(R.id.clipboard_search_clear)
-            clipboardSearchClear?.setOnClickListener {
-                clearSearch()
-            }
+            clipboardSearchClear?.setOnClickListener { onSearchClearTapped() }
 
             // Set up regex toggle button (.*)
             regexToggle = clipboardPane?.findViewById(R.id.clipboard_regex_toggle)
-            regexToggle?.setOnClickListener {
-                if (isInEditMode()) return@setOnClickListener
-                val historyView = clipboardHistoryView ?: return@setOnClickListener
-                val newState = !historyView.isRegexMode()
-                historyView.setRegexMode(newState)
-                updateRegexToggleVisual(newState)
-                // Re-check error state after toggling mode
-                updateSearchBoxErrorState(historyView.hasRegexError())
-            }
+            regexToggle?.setOnClickListener { onRegexToggleTapped() }
 
             // Set up filter icon (opens unified filter dialog)
             filterButton = clipboardPane?.findViewById<ImageView>(R.id.clipboard_date_filter)
@@ -618,11 +601,47 @@ class ClipboardManager(
     }
 
     /**
-     * Updates the visibility of the search clear (X) button.
-     * Shown when search text is non-empty, hidden otherwise.
+     * A tap on the search box starts a search, except while an entry edit or the tag panel owns
+     * the pane: the tag panel's header ("Tags: <entry>") sits in the box and is not a query.
+     */
+    private fun onSearchBoxTapped() {
+        // Block search activation during edit mode — edit takes priority
+        if (isInEditMode() || tagMode) return
+        searchMode = true
+        clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
+        clipboardSearchBox?.requestFocus()
+        onInlineFieldOpened?.invoke()
+    }
+
+    /**
+     * The clear (X) button empties the query. Never while the tag panel is open: its header is
+     * no query (Pixel / Note10+ / Saga r42-r43, `build/nov30-r42-pixel/r4g-close-pane.png`: the X
+     * cleared the header to "Tap to search…" with the panel still open). The button is hidden
+     * then ([updateSearchClearVisibility]); this guards a tap already on its way.
+     */
+    private fun onSearchClearTapped() {
+        if (tagMode) return
+        clearSearch()
+    }
+
+    /** The regex toggle (`.*`) flips the query's mode; not for an edit or the tag panel's header. */
+    private fun onRegexToggleTapped() {
+        if (isInEditMode() || tagMode) return
+        val historyView = clipboardHistoryView ?: return
+        val newState = !historyView.isRegexMode()
+        historyView.setRegexMode(newState)
+        updateRegexToggleVisual(newState)
+        // Re-check error state after toggling mode
+        updateSearchBoxErrorState(historyView.hasRegexError())
+    }
+
+    /**
+     * Updates the visibility of the search clear (X) button and the regex toggle: shown when the
+     * box holds a query, hidden otherwise. While the tag panel is open the box holds its header,
+     * which is not a query, so both stay hidden until the panel closes.
      */
     private fun updateSearchClearVisibility(searchText: String) {
-        val visible = searchText.isNotEmpty()
+        val visible = searchText.isNotEmpty() && !tagMode
         clipboardSearchClear?.visibility = if (visible) View.VISIBLE else View.GONE
         regexToggle?.visibility = if (visible) View.VISIBLE else View.GONE
     }
@@ -936,6 +955,9 @@ class ClipboardManager(
         // Swap visibility: hide entry list, show tag panel
         contentScroll?.visibility = View.GONE
         tagPanel?.visibility = View.VISIBLE
+        // The panel's ScrollView keeps its offset from the last panel: start at its top, where
+        // the tag field is (ClipboardTagPanel puts the input row first for the short landscape pane).
+        (tagPanel as? android.widget.ScrollView)?.scrollTo(0, 0)
         paginationBar?.visibility = View.GONE
 
         // Lock UI controls to prevent conflicting actions while tagging
