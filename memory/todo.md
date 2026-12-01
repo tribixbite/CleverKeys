@@ -63,9 +63,24 @@ Fable agents, 2026-12-01 afternoon (results):
    release body + RELEASE_RECORD 2026-12-01 (1)–(5) (`2237ead46`, `98395c5b5`), stale refs
    (`99c175592`).
 
-r45 = `6def213d0` (sha256 `620069985b18652f…`), device round running: brief
-`device-brief-r45.md` in the session scratchpad (Samsung first show, wrapped-line handles incl.
-W2, tag refusal; instrumented classes on Saga .144).
+**r45** (`6def213d0`, evidence `build/dec01-r45-{note10,saga83,saga144}/`; Pixel not run: locked
+behind its PIN): Samsung first show PASS 6/6 on the Note10+ (one refit line per show, keys above
+the bar at 1 s); Saga .83 control 11/12 (one unexplained first show after install left the keys
+under the pill for 3 s+, not reproduced in 11 tries). Tag refusal PASS on both phones; instrumented
+on Saga .144: `ClipboardTagPanelErrorTest` 3/3, `NightModeKeyboardHeight…` 1/1,
+`ClipboardLongEntryEditTest` 7/7; `ClipboardSoftWrapEditTest` 3 failed → the drag and handle parts
+of `31476ed8f` did not hold on a device, Shift + arrow never selected in the entry editor (r44 too).
+**Fixed `62567fdcc`** (correction on every drag move, caret handle corrected from the selection
+change, the end handle told the clamp it chose, Shift+arrow routed to `extendEditSelection`);
+Saga .144 `ClipboardSoftWrapEditTest` 12/12.
+**r46** (`62567fdcc`, sha256 `3169541f…`, evidence `build/dec01-r46-{note10,saga83}/`): caret drag,
+caret handle, end handle (to the line end and back without lifting), Shift + arrow, tap and typing
+ALL PASS on the Note10+ (Android 12) and Saga .83 (Android 13). Not run on Android 14+, where the
+caret handle forwards its touches to the field (the Pixel, API 37, once unlocked).
+Platform behaviour, not ours: smart selection grows a long press to the whole URL; handles snap by
+word at word-boundary wraps. Open (maintainer): Home/End in the entry editor go to the whole text's
+start/end, not the visual line's (Android fields use the line); the nav key's `doc_home`/`doc_end`
+corners do nothing there; a single Shift latch extends only the first arrow (same in Chrome).
 
 A Fable review of the `im`/`cest` blocklist (decision D1) found:
 - the rank gate cannot separate junk from genuine words (`gabs` 74 vs `cest` 64);
