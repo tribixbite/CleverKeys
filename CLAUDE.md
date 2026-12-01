@@ -76,9 +76,11 @@ endpointing) and the in-app Open-source licenses screen. Release gates, item by 
 `docs/audit/2026-10-31-v2.0-release-readiness.md` §5 and its "Resolved" section — the agent
 document items are done; the soak sign-off, the string-review decision and the tag itself are
 the maintainer's. The only authoritative task list is the "Open now" section at the top of
-`memory/todo.md` (its 2026-10-31 status block lists what is in 2.0, what blocks the tag and the
-2.1 roadmap; owners: device / maintainer / agent / RTX, with the test phones' addresses);
-everything below it there is dated history with the evidence pointers for the October work.
+`memory/todo.md`: open items only, with its "Release gates", "2.1 roadmap" and "Test phones"
+subsections (owners: device / maintainer / agent / RTX). The dated status blocks moved out on
+2026-12-01: `docs/history/todo-status-2026-10-31-to-12-01.md` (its "Status 2026-10-31" block lists
+what is in 2.0; the later ones hold the device rounds and evidence pointers), and
+`docs/history/todo-open-now-items-2026-12-01.md` has the numbered items' full text.
 `memory/HANDOFF.md` holds reference state, dated pointers and rules,
 `docs/audit/gh-issue-resolution.md` the per-issue status, the plan doc's "Current execution
 status" table the roadmap state, and CHANGELOG.md's 2.0.0 section the user-visible summary.
