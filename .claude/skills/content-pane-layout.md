@@ -97,7 +97,12 @@ return (screenHeight * heightPercent) / 100
 Cap (N1, `af034b5fd`): after every shown layout the service caps an open pane so keyboard + pane
 leave the app max(96 dp, 25 %) of the usable height (`RotationHeightClamp.paneHeightCap`, floor
 96 dp); `KeyboardReceiver.effectivePaneHeight()` (setting height under the cap) is what every opener
-and `resizeOpenPane` use. The cap is cleared at each rotation (`clearPaneHeightCap`).
+and `resizeOpenPane` use. The cap is cleared at each rotation (`clearPaneHeightCap`); the rotation's
+input restart then reopens the pane UNCAPPED, so the clamped window height is held through the restart
+until the new keyboard's first layout has set the new cap (`RotationClampHold`, r42 2026-12-01). While the
+clamp holds the old views the pane container is GONE (`KeyboardReceiver.suspendOpenPaneLayout`, back via
+`resumeOpenPaneLayout`, which `showContentPane` also calls): re-laying the emoji grid out at the new
+width slowed the clamped draw.
 
 Landscape: the default pane is only ~120dp tall — separate 40dp search, 48dp result and 32dp
 pagination rows leave no entries; keep a full 48dp entry viewport and share search/results

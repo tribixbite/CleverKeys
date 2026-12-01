@@ -661,8 +661,10 @@ editor that used to be listed here already ship in 2.0.)
 - Rotating the phone with the keyboard up in Chrome (most often with the clipboard or emoji pane
   open) no longer leaves typing going nowhere: for a moment the keyboard covered the whole rotated
   screen, Chrome shrank its page to nothing and stopped accepting text while the keyboard came back.
-  The keyboard now fits the new screen at once, and an open pane leaves the app at least a quarter
-  of the screen.
+  The keyboard now fits the new screen at once (also while it rebuilds for the new orientation, with
+  the emoji pane as quick as the clipboard's), and an open pane leaves the app at least a quarter of
+  the screen. When Chrome still drops the page's focus at the rotation, the keyboard no longer comes
+  back over it to type into nothing: it stays hidden until you tap the field.
 - After an app drops what was typed (as Chrome did above), tapping the field no longer continues the
   lost word: the bar no longer offers it and the next letter is capitalised for the empty field.
 - The clipboard pane keeps its search, tab and filters every time an app such as Chrome hides and

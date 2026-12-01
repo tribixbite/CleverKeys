@@ -223,8 +223,23 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   restart; `checkWindowHeight` skips refit and pane cap while the clamp is on. An open pane is capped to
   what the keyboard leaves (`updatePaneHeightCap` → `KeyboardReceiver.setPaneHeightCap`, floor 96 dp,
   cleared at each rotation). N-f: `onShowInputRequested` for a shown view runs
-  `SuggestionHandler.reconcileTypedWordWithEditor` (a tap after the blur sends nothing else). Residual:
-  a blurred page is not detected before the guard's re-show (`# TODO(N1 residual)`).
+  `SuggestionHandler.reconcileTypedWordWithEditor` (a tap after the blur sends nothing else).
+- **N1 residual (r42, 2026-12-01).** `super.onConfigurationChanged`'s restart RESETS the window height:
+  its window show runs `updateFullscreenMode` → `onConfigureWindow` (and our
+  `updateSoftInputWindowLayoutParams`) → `WRAP_CONTENT`, and its input view start reopens the pane
+  uncapped. `RotationClampHold` (pure; `RotationClampHoldTest`) puts the clamped height back after the
+  restart and releases it only after the new keyboard's first shown layout has capped the pane (or on a
+  hide / 1 s). The clamp also takes the open pane out of the layout (`suspendOpenPaneLayout`): the
+  clamped traversal re-lays the OLD views out at the new width, and the emoji grid made it slow enough
+  to lose the race (Saga 40-48 ms draws). Detection: `probeRotationConnection` reads one character after
+  the restart and at the app's hide while a rotation is guarded; a null answer from a non-terminal
+  editor (`RotationShowGuard.readSaysConnectionLost`: an inactive IC answers null, an empty field "")
+  marks `onConnectionLost`, the guard WAITs instead of re-showing (the app's hide stands), the word in
+  progress is dropped (`SuggestionHandler.dropTrackedWord`); a fresh `onStartInput` (relaunch) clears
+  it. Inactive reads were seen in 7/9 blurred rotations, 0/~54 clean. Residual: a blur whose IC stays
+  active (Saga emo-17) is caught only if Chrome answers null there too (`# TODO(N1 residual, r42)`).
+  The window manager's layout at the rotation instant (the IME's last requested frame and insets) can
+  only be shortened, not prevented, from the IME.
 
 ## Traps
 

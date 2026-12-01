@@ -1033,6 +1033,82 @@ classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet se
   `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
   three times, then `c'est ` → next-word bar offers `très` with English active.
 
+**Status 2026-12-01, r42 (agent).** r42 device round on `af034b5fd` + `0508bfa38` (Note10+
+`build/nov30-r42-note10/`, Saga .83 `build/nov30-r42-saga83/`, Pixel `build/nov30-r42-pixel/`): the
+clamp cut N1 sharply, not to zero. Note10+ 0/24 N trials (r41 control reinstalled: 4/4 blurred), 2 blurs
+in ~64 rotations during clipboard-search rounds (`logcat-r4h-blur.txt`, `logcat-r4t.txt`); Saga
+clipboard pane 30 % 0/10, 10 % 0/11, no pane 40 % 0/4, EMOJI pane 3/13 (emo-4, emo-5, emo-17); Pixel
+all PASS; N-f PASS. Fixes `18cd9b577` (clamp hold + pane out of layout) and `4cb3fb9ad` (lost
+connection), not yet on a device. Suites at `4cb3fb9ad`: pure 4,419 OK, mock 3,055 OK; instrumented not
+run (no androidTest change).
+- **Emoji vs clipboard (1).** Same code path and heights: both clamp 1,501 → 754 px, the restart opens
+  the pane at 324 px and the cap later makes it 252. The difference is the clamped draw: the IME's first
+  rotated draw ("finishDrawing of orientation change: … InputMethod") was 14-48 ms with the emoji pane
+  (mean 27) against 16-25 ms (30 %) and 17-30 ms (10 %) with the clipboard, and the two slowest (emo-4
+  40 ms vs Chrome 44, emo-5 48 vs 40) are two of its three blurs. The clamped traversal re-lays the
+  PORTRAIT views out at the new width, the emoji grid the heaviest. Fix: the clamp takes the open pane's
+  container out of the layout (GONE) until the restart (`KeyboardReceiver.suspendOpenPaneLayout` /
+  `resumeOpenPaneLayout`). emo-17 drew at 24 ms (Chrome 45) and blurred anyway: the window manager's own
+  layout at the rotation instant (our portrait height, before any IME callback) raced it; that part
+  cannot be prevented from the IME.
+- **Gap in r42's clamp.** The restart's window show (`updateFullscreenMode` → `onConfigureWindow`, and
+  our `updateSoftInputWindowLayoutParams`) puts the window back to `WRAP_CONTENT` inside
+  `super.onConfigurationChanged`, and its input view start reopens the pane UNCAPPED (the cap is dropped
+  at the rotation): `switchToContentPaneMode: height=324` in every pane run, the 252 cap 150-200 ms
+  later. Saga landscape: keyboard 565 + pane 324 = 889 px against 859 px of Chrome page. Chrome's own
+  hide (80-140 ms) usually came first, so no run shows it as the cause; closed anyway:
+  `RotationClampHold` (pure) puts the exact height back after the restart and keeps it until the new
+  keyboard's first shown layout has capped the pane, then releases (hide or 1 s timeout release too).
+- **Insets (2).** No further lever. The window manager lays the rotated screen out with the IME's last
+  requested frame AND last given insets (content/visible top insets are window-relative: 0 for our
+  bottom `WRAP_CONTENT` window) before the IME hears of the rotation; the clamp's relayout is the IME's
+  first chance to send both, and it sends both. Portrait insets sized for landscape would hide the bottom
+  of portrait apps under the keyboard. The clamped window's own insets are sound (its LinearLayout
+  measures the old content AT_MOST the clamp, the input frame stays at y = 0).
+- **Detection (3).** Signal chosen: the editor's connection answering as INACTIVE at the rotation.
+  `… on inactive InputConnection` (`RemoteInputConnectionImpl` / `IInputConnectionWrapper` in Chrome)
+  answered the restart's reads in 7 of 9 blurred rotations (Saga emo-4, emo-5; Note10+ r4h, r4t,
+  ctl41-2/4/5) and in none of ~54 clean ones. An inactive connection answers `getTextBeforeCursor`
+  null; an empty field answers "". After the guard's re-show the connection answers again (caps 8192),
+  so the read must be at the rotation: `probeRotationConnection` reads one character after the restart
+  and at the app's hide, only while a rotation is guarded, never for terminals/blind fields. A null
+  marks `RotationShowGuard.onConnectionLost`: the guard WAITs instead of showing, so Chrome's hide stands
+  (emo-4, the one blur the guard did not re-show for, left a normally rendered page; that a tap
+  focuses the field again is r43 item A), the word in
+  progress is dropped (`SuggestionHandler.dropTrackedWord`), and the pending pane is not brought back
+  over it. A recreated window's fresh `onStartInput` clears the mark (Settings, Google app relaunches
+  still get their re-show). Not available as signals: `requestCursorUpdates` (not in any log),
+  a TYPE_NULL `onStartInput` (none seen), `EditorInfo` flags (unchanged), reads after the re-show.
+  Missed: emo-17 and ctl41-3 had no inactive warning (emo-17's restart caps read gave 0 on an empty
+  field); whether Chrome's `getTextBeforeCursor` answers null there too is unverified (r43 item E).
+  Pane carry to the user's tap: not done; `RotationPaneRestore` only reopens inside the guard's 2 s
+  and a pane returning on a later tap is what pre-tag S3 removed.
+- **R7 (4), Settings search, taps 0.1 s after a rotation lost first letters 3/3
+  (`logcat-r7-d0.1.txt`).** Rotation .246, clamp .256, posted restart .278, the old window's input
+  channel disposed .270, `t` committed .349 to the old connection (`commitText on inactive
+  InputConnection`), the relaunched window's input start .370. The tap fell in the app's relaunch gap
+  (~100 ms with no live connection); the IME has no other connection to write to. The posting moved
+  the restart ~25 ms, not the commit's target: not made worse by r42. A fix needs commits held through
+  a relaunch until the fresh input start (ordering, composing, autocorrect all involved): 2.1 candidate,
+  not done.
+- **Device (r43), release build at HEAD, verbose logging, Saga .83 and Note10+:**
+  A. Chrome, fresh empty textarea, emoji pane open (30 %), rotate L, wait 2 s, rotate P, close the
+  pane, type `Xyz`, 15 trials (Saga). PASS per trial: the field shows `Xyz`; or, when a blur happens
+  (`invalid surface size …x0`), logcat has `Rotation (restart|hide): the editor's connection answered
+  as inactive` and `loop done (… the editor's connection was lost at the rotation: the app's hide
+  stands)`, the keyboard stays hidden, a tap on the field brings it back and `Xyz` reaches the field
+  (no `Xyz` in the bar before the tap). Record the `InputMethod … ms` draw per trial (emoji should now
+  match the clipboard's 16-30 ms).
+  B. Same with the clipboard pane at 30 % and 10 %, 10 trials each (regression).
+  C. Note10+: the r4 clipboard-search rounds, 30 rotations; same PASS rule.
+  D. Relaunching apps keep their re-show: Settings search (type `te`, rotate L, wait 1 s, type `x` →
+  `tex`), Google app search box 5 rotations → keyboard back each time (`requestShowSelf sent` may
+  follow an `answered as inactive` line: the fresh start clears it).
+  E. Any blur WITHOUT an `answered as inactive` line: keep its logcat + pagelog (the emo-17 class; it
+  decides whether another signal is needed).
+  F. Landscape pane height unchanged (Saga 252 px, Note10+ 324 px; Chrome content > 0 after the
+  rotation, pagelog `vv` never 0 in landscape).
+
 **Status 2026-11-30, r41 (agent).** N1 cause found from the r41 runs (Note10+
 `build/nov30-r41-note10/`, Saga .83 `build/nov30-r41-saga83/`) and addressed in two commits, neither
 yet seen on a device. Suites at `0508bfa38`: pure 4,407 OK, mock 3,055 OK; instrumented not run (no

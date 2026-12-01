@@ -195,7 +195,11 @@ goes through `RotationModifierCarry` (2026-11-23). Every preference write refres
 resets the view twice (`ConfigPropagator.resetKeyboardView`, `PreferenceUIUpdateHandler`); on the main
 thread `apply()` runs the listeners synchronously, so a layout switch's `current_layout_*` write
 refreshes before its own `setKeyboard`. A reset that is not the user's layout or field choice must use
-`resetKeepingHeldModifiers` / `setKeyboardKeepingHeldModifiers`. A long press locks the PRESSING
+`resetKeepingHeldModifiers` / `setKeyboardKeepingHeldModifiers`. At a rotation the window manager lays the screen out
+with the IME's last REQUESTED height and insets before the IME hears of it: the IME can only shorten
+that (an exact height set in `onConfigurationChanged`), not prevent it, and `super.onConfigurationChanged`'s
+restart resets the window to `WRAP_CONTENT` (`updateFullscreenMode` → `onConfigureWindow`), so a height
+set before it must be put back after it (`RotationClampHold`, N1 r42 2026-12-01). A long press locks the PRESSING
 pointer: with that key already latched, the release found the latch and removed both (fixed at the
 hold, `Pointers.handleLongPress`). To tell whether a rotation recreated an app's
 window, compare the `mCurrentFocus` `Window{hash}` before and after: the ActivityRecord id stays
