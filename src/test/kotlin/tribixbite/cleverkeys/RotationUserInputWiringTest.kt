@@ -123,4 +123,19 @@ class RotationUserInputWiringTest {
         assertWithMessage("the report comes before the reset closes the pane")
             .that(report!!.range.first).isLessThan(reset!!.range.first)
     }
+
+    /**
+     * Saga .83 r39: the clipboard pane usually stays open through a rotation, so its search/tab
+     * carry hears of the rotation from the service, in the rotation branch, before super's restart.
+     */
+    @Test
+    fun aRotationIsReportedToTheClipboardCarry() {
+        val config = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val report = Regex("""(?<![\w.])_clipboardManager\.onOrientationChanged\s*\(\s*newConfig\.orientation\s*\)""").find(config)
+        val guard = Regex("""(?<![\w.])_rotationGuard\.onOrientationChanged\s*\(""").find(config)
+        val superCall = Regex("""\bsuper\.onConfigurationChanged\s*\(""").find(config)
+        assertWithMessage("onConfigurationChanged reports the rotation to the clipboard manager").that(report).isNotNull()
+        assertWithMessage("in the rotation branch, after the show guard").that(report!!.range.first).isGreaterThan(guard!!.range.first)
+        assertWithMessage("before super's restart may close the pane").that(report.range.first).isLessThan(superCall!!.range.first)
+    }
 }

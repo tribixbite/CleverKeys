@@ -70,8 +70,11 @@ internal data class ClipboardPaneViewState(
  * After the window, and for every close and reopen in one orientation outside one, the pane starts
  * fresh as before.
  *
- * Not carried: two rotations back to the opening orientation within one close (the orientations
- * then match). Pure and main-thread confined, like the manager that drives it.
+ * A rotation the open pane stays open through reaches the carry from the service ([onRotated]):
+ * the pane takes that orientation as its own, and a system close within the window after it is
+ * that rotation's (Saga .83 r39: Chrome hid the keyboard at the third rotation of a session, in
+ * the orientation the pane had been reopened in). Pure and main-thread confined, like the manager
+ * that drives it.
  *
  * @param S the carried state; the manager uses [ClipboardPaneViewState].
  * @param windowMs how long after the rotation's close its reopens may come.
@@ -87,9 +90,29 @@ internal class ClipboardRotationCarry<S : Any>(private val windowMs: Long) {
     /** When the rotation's window started (monotonic milliseconds), while one is running; else null. */
     private var rotationClosedAtMs: Long? = null
 
+    /** The last rotation the open pane stayed open through ([onRotated]); null while closed or none. */
+    private var rotatedWhileOpenAtMs: Long? = null
+
     /** The pane opened in [orientation] (`Configuration.orientation`). */
     fun onShown(orientation: Int) {
         openedInOrientation = orientation.takeIf { it != UNKNOWN_ORIENTATION }
+        rotatedWhileOpenAtMs = null
+    }
+
+    /**
+     * The screen rotated to [orientation] at [nowMs] (the service's `onConfigurationChanged`).
+     * While the pane is open it stays open through the rotation's reset in most apps (no close,
+     * no reopen), so the carry would keep the orientation it was opened in and miss the rotation:
+     * Saga .83 r39, a pane reopened in landscape stayed open through the rotation back to portrait,
+     * and Chrome's hide at the next rotation to landscape closed it in "its" orientation, after the
+     * first rotation's window, which dropped the search and the tab. The pane now takes the new
+     * orientation as its own, and a system close within [windowMs] of this is a rotation's. A
+     * rotation while the pane is closed is nothing to the carry.
+     */
+    fun onRotated(orientation: Int, nowMs: Long) {
+        if (openedInOrientation == null) return
+        if (orientation != UNKNOWN_ORIENTATION) openedInOrientation = orientation
+        rotatedWhileOpenAtMs = nowMs
     }
 
     /**
@@ -102,7 +125,14 @@ internal class ClipboardRotationCarry<S : Any>(private val windowMs: Long) {
     fun onHidden(orientation: Int, nowMs: Long, byUser: Boolean = false, state: () -> S?) {
         val opened = openedInOrientation ?: return
         openedInOrientation = null
-        val rotated = !byUser && orientation != UNKNOWN_ORIENTATION && orientation != opened
+        val rotatedAt = rotatedWhileOpenAtMs
+        rotatedWhileOpenAtMs = null
+        // A rotation's close: in another orientation than the pane's (a rotation the service did
+        // not report), or within the window of one the pane stayed open through ([onRotated]).
+        val rotated = !byUser && (
+            (orientation != UNKNOWN_ORIENTATION && orientation != opened) ||
+                rotatedAt?.let { nowMs - it in 0..windowMs } == true
+            )
         val inWindow = !byUser && rotationClosedAtMs?.let { nowMs - it in 0..windowMs } == true
         when {
             rotated -> {

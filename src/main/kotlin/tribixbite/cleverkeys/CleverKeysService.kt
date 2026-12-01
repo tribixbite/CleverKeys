@@ -1627,6 +1627,9 @@ class CleverKeysService : InputMethodService(),
             val pane = _receiver?.openPaneEvent()
             _rotationGuard.onOrientationChanged(isTileWindowVisible(), currentEditorRef(), _rotationAtMs, pane != null)
             _rotationPane.onRotation(pane, _rotationGuard.isArmed)
+            // The clipboard pane usually stays open through the rotation; its search/tab carry
+            // must still count the app's hide that may follow as this rotation's (Saga .83 r39).
+            if (::_clipboardManager.isInitialized) _clipboardManager.onOrientationChanged(newConfig.orientation)
             tileLog { "rotation: ${_lastOrientation} -> ${newConfig.orientation} armed=${_rotationGuard.isArmed} " +
                 "modifiers=${_rotationModifiers.isArmed}" }
         }

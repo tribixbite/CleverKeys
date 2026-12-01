@@ -123,6 +123,67 @@ class ClipboardRotationCarryTest {
         assertThat(carry.take(nowMs = 20_300)).isEqualTo("fill 2")
     }
 
+    /**
+     * Saga .83 r39 (`build/nov30-r39-saga83/logcat-a2h.txt`, 5/5 sessions): the pane opened in
+     * portrait, Chrome hid the keyboard at the first rotation (carried, reopened in landscape),
+     * then the rotation back to portrait kept the pane open (no close at all), and at the next
+     * rotation to landscape Chrome hid it again, 5.5 s after the first close. That close was in
+     * the orientation the pane had last been opened in, after the first rotation's window: the
+     * search `clip` and the Pinned tab were dropped. A rotation the pane stays open through now
+     * counts, so the close that follows it within the window is that rotation's.
+     */
+    @Test
+    fun aRotationThePaneStaysOpenThroughMakesTheNextSystemCloseARotations() {
+        carry.onShown(PORTRAIT)
+        carry.onHidden(LANDSCAPE, nowMs = 10_000) { "clip" }  // Chrome hides at the first rotation
+        assertThat(carry.take(nowMs = 10_130)).isEqualTo("clip")
+        carry.onShown(LANDSCAPE)
+
+        carry.onRotated(PORTRAIT, nowMs = 12_640)  // back to portrait: the pane stays open
+        carry.onRotated(LANDSCAPE, nowMs = 15_450)  // to landscape again
+        carry.onHidden(LANDSCAPE, nowMs = 15_515) { "clip" }  // Chrome hides again
+
+        assertThat(carry.take(nowMs = 15_645)).isEqualTo("clip")
+    }
+
+    /** The same when the very first close comes in the orientation the pane opened in (P → L → P). */
+    @Test
+    fun twoRotationsBackToTheOpeningOrientationStillCarry() {
+        carry.onShown(PORTRAIT)
+        carry.onRotated(LANDSCAPE, nowMs = 10_000)
+        carry.onRotated(PORTRAIT, nowMs = 13_000)
+        carry.onHidden(PORTRAIT, nowMs = 13_080) { "clip" }
+
+        assertThat(carry.take(nowMs = 13_200)).isEqualTo("clip")
+    }
+
+    /**
+     * A rotation long before a close does not make it a rotation's (a hide minutes later, an app
+     * switch), and the user's own close right after a rotation still ends the carry.
+     */
+    @Test
+    fun aRotationOutsideTheWindowOrTheUsersCloseCarriesNothing() {
+        carry.onShown(PORTRAIT)
+        carry.onRotated(LANDSCAPE, nowMs = 10_000)
+        carry.onHidden(LANDSCAPE, nowMs = 60_000) { "clip" }
+        assertThat(carry.take(nowMs = 60_100)).isNull()
+
+        carry.onShown(PORTRAIT)
+        carry.onRotated(LANDSCAPE, nowMs = 70_000)
+        carry.onHidden(LANDSCAPE, nowMs = 70_100, byUser = true) { "clip" }
+        assertThat(carry.take(nowMs = 70_200)).isNull()
+    }
+
+    /** A rotation while the pane is closed is nothing to the carry (the next opening starts fresh). */
+    @Test
+    fun aRotationWhileClosedChangesNothing() {
+        carry.onRotated(LANDSCAPE, nowMs = 10_000)
+        carry.onShown(LANDSCAPE)
+        carry.onHidden(LANDSCAPE, nowMs = 10_100) { "clip" }
+
+        assertThat(carry.take(nowMs = 10_200)).isNull()
+    }
+
     private companion object {
         const val PORTRAIT = 1
         const val LANDSCAPE = 2

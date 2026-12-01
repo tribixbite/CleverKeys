@@ -718,6 +718,16 @@ class ClipboardManager(
         if (tagMode) hideTagPanel()
     }
 
+    /**
+     * The screen rotated to [orientation] (`CleverKeysService.onConfigurationChanged`, before the
+     * rotation's input restart). A pane open now usually stays open through it; the rotation carry
+     * must still know, so the app's hide that may follow is that rotation's close
+     * ([ClipboardRotationCarry.onRotated]; Saga .83 r39).
+     */
+    fun onOrientationChanged(orientation: Int) {
+        rotationCarry.onRotated(orientation, monotonicMs())
+    }
+
     /** The tab, search box and filters the pane shows now ([rotationCarry]). */
     private fun currentViewState(): ClipboardPaneViewState = ClipboardPaneViewState(
         tab = currentTab,

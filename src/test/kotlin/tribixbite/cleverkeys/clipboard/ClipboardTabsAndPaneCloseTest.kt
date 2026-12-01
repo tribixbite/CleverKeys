@@ -610,6 +610,37 @@ class ClipboardTabsAndPaneCloseTest {
         assertThat(box.text.toString()).isEmpty()
     }
 
+    /**
+     * Saga .83 r39 (5/5 sessions): a Pinned search `clip`; the rotations the pane stays open
+     * through reach the manager from the service ([ClipboardManager.onOrientationChanged]), so
+     * Chrome's hide at a later rotation, in the orientation the pane was opened in, is still that
+     * rotation's close: the tab, search and filters come back instead of History and an empty box.
+     */
+    @Test
+    fun aRotationThePaneStaysOpenThroughStillCarriesItsStateToTheNextReopen() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(LANDSCAPE)
+        val box = mgr.withSearchBox()
+        mgr.resetSearchOnShow()  // opened in landscape
+        mgr.switchTo(ClipboardTab.PINNED)
+        box.text = "clip"
+        every { listView.isRegexMode() } returns false
+        every { listView.filterState() } returns plannedOnly
+
+        cfg.orientation = PORTRAIT
+        mgr.onOrientationChanged(PORTRAIT)   // rotated, the pane stays open
+        cfg.orientation = LANDSCAPE
+        mgr.onOrientationChanged(LANDSCAPE)  // rotated back
+        mgr.resetSearchOnHide()              // Chrome hides the keyboard
+        mgr.resetSearchOnHide(byUser = true) // the opener's routing clear, pane already closed
+        mgr.resetSearchOnShow()              // the show guard's reopen
+
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.PINNED)
+        assertThat(box.text.toString()).isEqualTo("clip")
+        verify { listView.restoreFilters(plannedOnly) }
+    }
+
     /** Any other close and reopen still starts fresh: empty search box, History. */
     @Test
     fun aCloseAndReopenInOneOrientationStillStartFresh() {
