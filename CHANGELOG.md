@@ -25,7 +25,7 @@ editor that used to be listed here already ship in 2.0.)
 ## [2.0.0] - unreleased
 
 > Not tagged yet. The section was first drafted 2026-09-09; everything merged up to
-> 2026-11-28 is folded in, including on-device voice input (moved here from the
+> 2026-12-01 is folded in, including on-device voice input (moved here from the
 > proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
 > (2026-10-31).
 
@@ -294,7 +294,8 @@ editor that used to be listed here already ship in 2.0.)
 - **Learned-data manager** (Settings → 📝 Input Behavior → Learning & Data): per-language
   counts, browse and delete individual learned phrases and words, bulk forget, and an
   adjustable learned-word cap (default 5,000; range 1,000–20,000). Learned data is
-  included in Backup & Restore.
+  included in Backup & Restore; a restore gives each learned phrase the count in the backup and
+  each word its backed-up last use, so importing the same backup twice changes nothing.
 - **Next-word prediction, on by default**: after you finish a word, the bar offers likely
   next words from the built-in phrase data (static context models for English, German, French,
   Italian, Portuguese and Swedish, each shipped only after passing its own held-out gate;
@@ -658,6 +659,47 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
+  keyboard started had its bottom key row at the screen edge, under the system's hide-keyboard bar,
+  until the next layout.
+- After rotating to landscape and back while an app such as Chrome kept the keyboard closed, the
+  keyboard could come up at its landscape height: the bottom row was off the screen, or the whole
+  keyboard was drawn too low, until it was closed and opened again. It now has the right height
+  before it is shown.
+- A word you pasted, or one you only put the cursor after, keeps its spelling at the next space:
+  pasting `hello zorpf` and typing a space gave `hello corps `, and a pasted `i` became `I`.
+  Suggestions for the word still show and a tapped one replaces it; once you type or delete a
+  letter in it, it is your word and autocorrect applies again. A paste (also Ctrl+V) no longer
+  leaves a "+word" chip or an "Add … to dictionary?" prompt for the pasted word, and the chip is
+  never offered for a piece of text that holds digits or address characters (`r35pastetext`
+  offered `+pastetext`).
+- A contraction or elision typed in full, apostrophe included, is kept at the space. With English
+  first and French second, `c'est`, `j'ai` and `qu'il` became `cest`, `jai` and `quill`. A known
+  contraction no longer gets the "Add … to dictionary?" prompt either (French `c'est`, Italian
+  `l'acqua`).
+- Backspace right after a swipe no longer undoes an earlier autocorrection: with `teh` corrected
+  to `the` and then `world` swiped, Backspace gave `the the teh ` and the keyboard learned `teh`.
+  It now removes the swiped word (or one character, with "Backspace undoes swipe" off). A paste
+  also ends a pending autocorrect or swipe undo, which could "undo" the end of the pasted text.
+- The automatic capital at the start of a sentence no longer adds Shift to a shortcut. With Ctrl
+  locked, Ctrl+A in an empty Chrome field followed by Backspace was sent as Ctrl+Shift+Backspace,
+  which opens Chrome's "Delete browsing data". A Shift you pressed yourself, and caps lock, still
+  join the shortcut.
+- Clipboard filters stay as you set them until you clear them. The To-dos status filter went back
+  to Active, and the tag filter was dropped, at every tab switch and every time the pane closed.
+  Tag filters are kept for each tab, the filter dialog's Clear clears every tab, and a theme change
+  no longer drops the filters. They are not kept when the keyboard restarts.
+- The clipboard pane opens on the newest entry. After new copies it could reopen scrolled past
+  them.
+- With the GIF panel turned off in Settings, the Fn key no longer shows a GIF key that did
+  nothing. A custom short swipe or command that still asks for the panel says "GIF panel is off.
+  Turn it on in Settings → GIF Panel."
+- Tapping a Settings search result closes the keyboard, so the setting it scrolls to is not left
+  hidden behind it.
+- Settings → Extra Keys no longer prints each key's internal id under its name
+  (`f12_placeholder`, `accent_macron_below`, `pasteAsPlainText`); typing an id in the search box
+  still finds its key. Combining accents that have a dead-key twin use that accent's name
+  ("Acute", "Umlaut") instead of "Aigu" and "Trema".
 - Rotating the phone with the keyboard up in Chrome (most often with the clipboard or emoji pane
   open) no longer leaves typing going nowhere: for a moment the keyboard covered the whole rotated
   screen, Chrome shrank its page to nothing and stopped accepting text while the keyboard came back.
@@ -743,8 +785,9 @@ editor that used to be listed here already ship in 2.0.)
 - Tapping the end of a line that wraps inside a word (a long URL or word, Chinese or Japanese
   text) puts the cursor after that line's last character; it landed before it, so Backspace
   deleted the wrong one. Android draws that cursor at the start of the next line, which is the
-  same place in the text. The cursor also stays where you put it when the entry is redrawn, for
-  example after a refused save.
+  same place in the text. Selecting up to the end of such a line, with the end selection handle or
+  by dragging the cursor there, takes in its last character too. The cursor also stays where you
+  put it when the entry is redrawn, for example after a refused save.
 - Cut, Copy and Paste in the edited text's own toolbar now work as the keyboard's do: a private
   clipping asks before its text reaches Android's clipboard, and they can be undone. Text you cut
   or copy while editing stays on Android's clipboard and appears as a new clipping above the one
@@ -1066,7 +1109,9 @@ editor that used to be listed here already ship in 2.0.)
   over it. The keyboard itself still comes back if you keep typing while the phone rotates, but an
   app that closes it after you submit (the action key, or Enter where it runs the field's action,
   as in a search) keeps it closed; Enter that starts a new line in a chat or notes field is typing,
-  not a submit. A pane you close after rotating stays closed.
+  not a submit. A pane you close after rotating stays closed. When an app such as Chrome closes the
+  keyboard at the rotation, the latched keys are back when you tap the same field again within a
+  minute.
 - They also stay on when a setting or the theme changes while you type (a command such as True
   Black or the next theme, a word added to the dictionary, the system switching to dark mode);
   each of these used to drop them. Switching layouts yourself still starts with none.
@@ -1508,9 +1553,6 @@ editor that used to be listed here already ship in 2.0.)
 
 - Removing the language pack of the primary language leaves that language selected with no
   dictionary. Choose another primary language in Settings, or import the pack again.
-- With Samsung gesture navigation and the gesture hint turned off, the bottom key row sits at
-  the screen edge, inside the home-gesture area: the system still gives the keyboard the
-  hidden bar's height. A fix is planned for 2.1.
 - Sharing a ZIP file to CleverKeys, or opening one with it, imports it as a GIF pack straight
   away, without asking first. A confirmation is planned for 2.1.
 
