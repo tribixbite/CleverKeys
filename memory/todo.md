@@ -848,13 +848,18 @@ CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on 
   on any new row, section or subscreen without an entry or a listed reason. No new strings. Also:
   Privacy's "Learning Sources" scrolled to an id nothing registered; it lands on Context-Aware
   Predictions now (`3ffdb3832`). Not yet seen on a device.
-- **Found, needs the maintainer: the F-Droid 2.0.0 build will fail its scanner** if the bot copies the
-  1.5.0 `scanignore`: `scripts/langpack-sv.zip` and `src/main/assets/prefix_boosts/*.bin` no longer
-  exist, and fdroidserver counts a missing/unused scanignore path as an error. Needs an fdroiddata
-  change (a GitLab MR) dropping both lines from the 2.0.0 blocks. Details: release-readiness audit
-  "Status 2026-11-29".
+- **F-Droid scanner, RESOLVED 2026-11-29 by placeholders (`a9e4a6c14`); no fdroiddata MR needed.**
+  The bot copies the 1.5.0 `scanignore`, whose `scripts/langpack-sv.zip` and
+  `src/main/assets/prefix_boosts/*.bin` lines matched nothing after those files were deleted, and
+  fdroidserver counts a missing/unused scanignore path as an error. An empty
+  `scripts/langpack-sv.zip` and a one-byte `src/main/assets/prefix_boosts/placeholder.bin` (kept
+  out of the APK by `ignoreAssetsPattern`) make both lines match again: the real
+  `scanner.scan_source` on the cloned list reports 0 errors (re-run 2026-12-01 at `5fc7e6de8`).
+  Optional later (maintainer's call): an fdroiddata MR dropping the two lines, with the two
+  placeholders and the `!prefix_boosts` pattern removed in the same tagged commit. Details:
+  release-readiness audit "Status 2026-11-29"; recheck recipe: `.claude/skills/release-process.md`.
 - **Before the tag:** maintainer M1 (now also the two new checklist items: Shift/Ctrl locks, phone
-  pad), M2, M4, and the fdroiddata scanignore fix. M2 now also covers the `ctrl_lock` strings of
+  pad), M2 and M4. M2 now also covers the `ctrl_lock` strings of
   `68d977a14`, agent translations in 21 locales, unreviewed: `key_descr_ctrl_lock` ("Ctrl lock"),
   `cmd_ctrl_lock` ("Ctrl Lock"), `cmd_ctrl_lock_desc` ("Lock Ctrl until it is tapped again"); with
   the nine of 2026-11-28 listed in the evening block.
