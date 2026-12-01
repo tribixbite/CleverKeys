@@ -83,6 +83,12 @@ class KeyboardReceiver(
     private var suggestionBarHeight: Int = 0
     private var contentPaneHeight: Int = 0
 
+    /**
+     * The tallest an open pane may be on this screen with this keyboard (N1, r41 2026-11-30;
+     * [RotationHeightClamp.paneHeightCap], set by the service after each shown layout); 0 = none.
+     */
+    private var paneHeightCap: Int = 0
+
     // Track if content pane is showing (to reset on keyboard hide)
     private var isContentPaneShowing: Boolean = false
 
@@ -122,16 +128,17 @@ class KeyboardReceiver(
         this.topPane = topPane
         this.scrollView = scrollView
         this.suggestionBarHeight = suggestionBarHeight
-        val previousPaneHeight = this.contentPaneHeight
+        val previousPaneHeight = effectivePaneHeight()
         this.contentPaneHeight = contentPaneHeight
+        val paneHeight = effectivePaneHeight()
         // A rotation restarts the input view (InputMethodService.resetStateForNewConfiguration
         // -> onStartInputView) WITHOUT onFinishInputView, so an open pane stays open and this
         // call brings the new orientation's height. Without the resize a pane opened in
         // portrait kept its portrait height in landscape (the keyboard's bottom row pushed
         // off screen) and one opened in landscape stayed short in portrait (maintainer
         // report, Pixel 8 Pro repro 2026-11-18).
-        if (isContentPaneShowing && contentPaneHeight > 0 && contentPaneHeight != previousPaneHeight) {
-            resizeOpenPane(contentPaneHeight)
+        if (isContentPaneShowing && paneHeight > 0 && paneHeight != previousPaneHeight) {
+            resizeOpenPane(paneHeight)
         }
 
         // Set up clipboard close button callback to trigger SWITCH_BACK_CLIPBOARD event
@@ -141,6 +148,31 @@ class KeyboardReceiver(
         // The search box or an entry edit now owns typing: not with the app's auto-capitalisation
         // Shift (r37, Saga .83 / Note10+: `clip` + `x` typed `clipX` after a rotation).
         clipboardManager.setOnInlineFieldOpened { keyboard2.onInlineFieldOpened() }
+    }
+
+    /**
+     * The pane height to open or resize to: the setting's height for this screen, under
+     * [paneHeightCap] when the keyboard leaves less ([RotationHeightClamp.effectivePaneHeight]).
+     */
+    fun effectivePaneHeight(): Int = RotationHeightClamp.effectivePaneHeight(contentPaneHeight, paneHeightCap)
+
+    /**
+     * The service's pane cap after a shown layout (N1): an open pane taller than it (or one
+     * that was cut and may now be taller again) is resized at once. Main thread, outside layout.
+     */
+    fun setPaneHeightCap(cap: Int) {
+        val before = effectivePaneHeight()
+        paneHeightCap = cap.coerceAtLeast(0)
+        val after = effectivePaneHeight()
+        if (isContentPaneShowing && after > 0 && after != before) resizeOpenPane(after)
+    }
+
+    /**
+     * A rotation: the cap belonged to the old screen. Dropped without a resize; the restart's
+     * [setViewReferences] brings the new orientation's height and the next shown layout a new cap.
+     */
+    fun clearPaneHeightCap() {
+        paneHeightCap = 0
     }
 
     /**
@@ -166,7 +198,7 @@ class KeyboardReceiver(
         val content = contentPaneContainer ?: return
         val scroll = scrollView ?: return
 
-        SuggestionBarPane.switchToContentPaneMode(top, content, scroll, contentPaneHeight)
+        SuggestionBarPane.switchToContentPaneMode(top, content, scroll, effectivePaneHeight())
         isContentPaneShowing = true
     }
 
@@ -358,7 +390,7 @@ class KeyboardReceiver(
                 // Detach pane from any existing parent first
                 (pane?.parent as? ViewGroup)?.removeView(pane)
                 // Set pane with explicit height
-                pane?.layoutParams = paneLayoutParams(contentPaneHeight)
+                pane?.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(pane)
                 // Keep the pane's controls out of the display cutout / side bars, like the keys.
                 pane?.let { WindowLayoutUtils.keepPaneClearOfSideInsets(it) }
@@ -438,7 +470,7 @@ class KeyboardReceiver(
                 // Detach pane from any existing parent first
                 (clipboardPane.parent as? ViewGroup)?.removeView(clipboardPane)
                 // Set pane with explicit height
-                clipboardPane.layoutParams = paneLayoutParams(contentPaneHeight)
+                clipboardPane.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(clipboardPane)
                 // Saga landscape 2026-10-26: the editor's cancel/delete sat under the camera
                 // cutout, where a systemui overlay owns the touches. Pad like the keys.
@@ -483,7 +515,7 @@ class KeyboardReceiver(
                 // Show GIF pane in content container (keyboard stays visible below)
                 container.removeAllViews()
                 (gifPaneView.parent as? ViewGroup)?.removeView(gifPaneView)
-                gifPaneView.layoutParams = paneLayoutParams(contentPaneHeight)
+                gifPaneView.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(gifPaneView)
                 WindowLayoutUtils.keepPaneClearOfSideInsets(gifPaneView)
                 showContentPane()

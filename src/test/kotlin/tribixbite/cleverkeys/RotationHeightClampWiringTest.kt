@@ -1,0 +1,93 @@
+package tribixbite.cleverkeys
+
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
+import java.io.File
+
+/**
+ * Pins how `CleverKeysService` uses [RotationHeightClamp] (N1, r40-r41 2026-11-30). The policy is
+ * pure and tested on its own ([RotationHeightClampTest]); the service cannot be constructed in a
+ * JVM test, so this reads its
+ * source, comments stripped (the approach of [WindowHeightRefitWiringTest]).
+ *
+ * N1: at a rotation the window manager lays the app out under the keyboard window's OLD height
+ * until the keyboard's first rotated draw; when that draw came after Chrome's, Chrome's page was
+ * 0 px tall and blurred. The contract: a rotation while shown sets the window's exact height,
+ * clamped for the new screen, and the input restart and configuration refresh (the slow part)
+ * are posted, so that layout reaches the window manager first; an open content pane is capped
+ * after every shown layout.
+ */
+class RotationHeightClampWiringTest {
+
+    private val service: String by lazy {
+        val f = File(KotlinSourceScan.sourceRoot, "CleverKeysService.kt")
+        assertWithMessage("expected ${f.path} (run from the project root)").that(f.isFile).isTrue()
+        KotlinSourceScan.stripComments(f.readText())
+    }
+
+    private val receiver: String by lazy {
+        val f = File(KotlinSourceScan.sourceRoot, "KeyboardReceiver.kt")
+        assertWithMessage("expected ${f.path}").that(f.isFile).isTrue()
+        KotlinSourceScan.stripComments(f.readText())
+    }
+
+    /** The body of the function declared by [signature] in [source]: from its opening brace to the matching one. */
+    private fun body(signature: Regex, source: String = service): String {
+        val m = signature.find(source)
+        assertWithMessage("declaration $signature").that(m).isNotNull()
+        val open = source.indexOf('{', m!!.range.last)
+        var depth = 0
+        for (i in open until source.length) {
+            when (source[i]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return source.substring(open + 1, i)
+            }
+        }
+        throw AssertionError("unbalanced braces after $signature")
+    }
+
+    private fun at(body: String, pattern: String): Int =
+        Regex(pattern).find(body)?.range?.first ?: -1
+
+    @Test
+    fun aRotationWhileShownClampsTheWindowBeforeTheRestart() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val clamp = at(changed, """(?<![\w.])clampWindowForRotation\s*\(\s*newConfig\s*\)""")
+        val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
+        assertWithMessage("onConfigurationChanged clamps the window for the new screen").that(clamp).isAtLeast(0)
+        assertWithMessage("before super's input restart").that(clamp).isLessThan(superCall)
+        assertWithMessage("a clamped rotation posts the restart and the refresh, so the clamped layout runs first")
+            .that(changed).containsMatch("""_handler\.post\s*\(\s*apply\s*\)""")
+        val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
+        assertWithMessage("the height comes from the policy, for the shown window and its current height")
+            .that(clampFun).containsMatch("""RotationHeightClamp\.shouldClampAtRotation\s*\(\s*isTileWindowVisible\s*\(\s*\)""")
+        assertWithMessage("and is set on the IME window")
+            .that(clampFun).containsMatch("""WindowLayoutUtils\.updateLayoutHeightOf\s*\(""")
+    }
+
+    @Test
+    fun theClampIsReleasedAfterTheRestartAndAPendingRestartDiesWithTheService() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
+        val release = at(changed, """(?<![\w.])releaseRotationClamp\s*\(""")
+        assertWithMessage("the window goes back to WRAP_CONTENT after the restart").that(release).isGreaterThan(superCall)
+        val destroy = body(Regex("""\boverride\s+fun\s+onDestroy\s*\("""))
+        assertWithMessage("onDestroy drops a restart still posted")
+            .that(destroy).containsMatch("""_handler\.removeCallbacks\s*\(\s*it\s*\)""")
+    }
+
+    @Test
+    fun everyShownLayoutCapsAnOpenPane() {
+        val check = body(Regex("""\bprivate\s+fun\s+checkWindowHeight\s*\("""))
+        assertWithMessage("the layout check caps the pane")
+            .that(check).containsMatch("""(?<![\w.])updatePaneHeightCap\s*\(""")
+        val cap = body(Regex("""\bprivate\s+fun\s+updatePaneHeightCap\s*\("""))
+        assertWithMessage("from the policy, with the keyboard's height")
+            .that(cap).containsMatch("""RotationHeightClamp\.paneHeightCap\s*\(""")
+        assertWithMessage("handed to the receiver")
+            .that(cap).containsMatch("""_receiver\?\.setPaneHeightCap\s*\(""")
+        val show = body(Regex("""\bprivate\s+fun\s+showContentPane\s*\("""), receiver)
+        assertWithMessage("a pane opens at the capped height")
+            .that(show).containsMatch("""effectivePaneHeight\s*\(\s*\)""")
+    }
+}

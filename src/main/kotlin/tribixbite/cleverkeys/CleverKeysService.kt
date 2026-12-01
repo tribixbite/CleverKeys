@@ -665,7 +665,10 @@ class CleverKeysService : InputMethodService(),
         if (::_handler.isInitialized) {
             _handler.removeCallbacks(_tileShowTick)
             _handler.removeCallbacks(_rotationShowTick)
+            // A rotation's restart still posted (onConfigurationChanged) must not run on a dead service.
+            _pendingConfigChange?.let { _handler.removeCallbacks(it) }
         }
+        _pendingConfigChange = null
         ProcessTextReturn.onResultReady = null
 
         // Clear static instance reference
@@ -1170,8 +1173,12 @@ class CleverKeysService : InputMethodService(),
     private fun checkWindowHeight() {
         // The shown window's height, for the old height a later hidden-window check logs.
         _windowRefit.onWindowLayout(isTileWindowVisible(), _windowRefitDecor?.height ?: 0)
+        // The rotation's clamped layout (clampWindowForRotation) is short on purpose and still
+        // holds the old orientation's views: no refit attempt and no pane cap from it.
+        if (_rotationClampSet) return
         val view = _shownInputView ?: return
         if (!view.isAttachedToWindow) return
+        updatePaneHeightCap()
         if (_windowRefit.onLayout(isTileWindowVisible(), wantedHeight(view), heightInWindow(view))) {
             Log.i("CleverKeysService", "Window ${heightInWindow(view)} px for ${wantedHeight(view)} px of " +
                 "content after a configuration change: laying it out again")
@@ -1206,6 +1213,96 @@ class CleverKeysService : InputMethodService(),
             "(now ${window.decorView.height} px) from before a configuration change made while hidden: " +
             "setting $height px before it is shown")
         WindowLayoutUtils.updateLayoutHeightOf(window, height)
+    }
+
+    // =========================================================================
+    // The keyboard's height against the screen ([RotationHeightClamp], N1 r40/r41 2026-11-30).
+    // =========================================================================
+
+    /** True while [clampWindowForRotation]'s exact height is on the window, until [releaseRotationClamp]. */
+    private var _rotationClampSet = false
+
+    /** The input restart + refresh a clamped rotation posted (onConfigurationChanged); removed in onDestroy. */
+    private var _pendingConfigChange: Runnable? = null
+
+    /** The pane cap last handed to the receiver, so a layout that changes nothing posts nothing. */
+    private var _lastPaneHeightCap = -1
+
+    /**
+     * The height windows get below the status bar on the screen as it is now (the IME's
+     * configuration is the new one inside onConfigurationChanged). API 30+ reads the maximum
+     * window bounds and their status-bar/cutout inset; older releases have only displayMetrics.
+     */
+    private fun usableScreenHeight(): Int {
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            val usable = usableScreenHeightApi30(landscape)
+            if (usable > 0) return usable
+        }
+        val dm = resources.displayMetrics
+        return RotationHeightClamp.usableHeight(landscape, dm.widthPixels, dm.heightPixels, 0)
+    }
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.R)
+    private fun usableScreenHeightApi30(landscape: Boolean): Int = try {
+        val metrics = getSystemService(android.view.WindowManager::class.java)?.maximumWindowMetrics
+        if (metrics == null) {
+            0
+        } else {
+            val top = metrics.windowInsets.getInsetsIgnoringVisibility(
+                android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()
+            ).top
+            RotationHeightClamp.usableHeight(landscape, metrics.bounds.width(), metrics.bounds.height(), top)
+        }
+    } catch (e: RuntimeException) {
+        0
+    }
+
+    /** [RotationHeightClamp.maxImeHeight] for the screen as it is now; 0 when unknown. */
+    private fun maxImeHeightNow(): Int =
+        RotationHeightClamp.maxImeHeight(usableScreenHeight(), resources.displayMetrics.density)
+
+    /**
+     * At a rotation (inside onConfigurationChanged, before super's input restart): when the shown
+     * window is taller than the NEW screen allows, give it that exact height now. The window
+     * manager laid the rotated screen out with the window's old height (Note10+ 1,432 px over
+     * 1,017 px of landscape) and keeps it until this window's next layout; when that came after
+     * Chrome's, Chrome's page was 0 px tall and blurred (N1). Returns true when it set the height:
+     * the caller then posts the restart, so the layout this schedules reaches the window manager
+     * first. Not in fullscreen mode, whose window fills the screen by design.
+     */
+    private fun clampWindowForRotation(newConfig: android.content.res.Configuration): Boolean {
+        if (isFullscreenMode) return false
+        val window = window?.window ?: return false
+        val maxIme = maxImeHeightNow()
+        val height = RotationHeightClamp.shouldClampAtRotation(isTileWindowVisible(), window.decorView.height, maxIme)
+            ?: return false
+        Log.i("CleverKeysService", "Rotation to ${newConfig.orientation}: window ${window.decorView.height} px " +
+            "over a screen allowing $maxIme px: clamping it before the restart")
+        _rotationClampSet = true
+        WindowLayoutUtils.updateLayoutHeightOf(window, height)
+        return true
+    }
+
+    /** After the rotation's restart: the window goes back to `WRAP_CONTENT` (its content now fits, the pane capped). */
+    private fun releaseRotationClamp() {
+        if (!_rotationClampSet) return
+        _rotationClampSet = false
+        wrapWindowHeight()
+    }
+
+    /**
+     * After a shown layout: caps an open content pane so the keyboard and the pane fit
+     * [maxImeHeightNow] ([RotationHeightClamp.paneHeightCap]); the receiver resizes it. Posted:
+     * not from inside the layout pass. Not in fullscreen mode, nor for the minimized keyboard.
+     */
+    private fun updatePaneHeightCap() {
+        if (!isTileWindowVisible() || isFullscreenMode || _minimizer.minimized != null) return
+        val keyboard = _keyboardView.measuredHeight
+        val cap = RotationHeightClamp.paneHeightCap(maxImeHeightNow(), keyboard, resources.displayMetrics.density)
+        if (cap == _lastPaneHeightCap) return
+        _lastPaneHeightCap = cap
+        _handler.post { _receiver?.setPaneHeightCap(cap) }
     }
 
     /** The IME window's usual `WRAP_CONTENT` height, after [setWindowHeightBeforeShow] held it exactly. */
@@ -1365,15 +1462,14 @@ class CleverKeysService : InputMethodService(),
             val current = currentEditorRef()
             when (_rotationGuard.check(android.os.SystemClock.uptimeMillis(), visible, current)) {
                 RotationShowGuard.Check.REQUEST_SHOW -> {
-                    // TODO(r40 N1, Saga .83 3/3, build/nov30-r40-saga83/logcat-t2c.txt): Chrome
-                    //  textarea + open clipboard pane, rotate to landscape: Chrome's compositor
-                    //  logs "invalid surface size 2282x0" (our portrait-height pane over the
-                    //  landscape screen at the rotation instant), Chrome hides the keyboard and its
-                    //  page loses focus (document.hasFocus() false) while its ContentView stays the
-                    //  served view. This show then brings the keyboard back on a connection that
-                    //  answers reads (cursorCapsMode 8192) but whose page drops every edit; the bar
-                    //  still shows the composing word. Not fixed: unverified on a device which part
-                    //  is Chrome's. See memory/todo.md "Status 2026-11-30, r40 (agent)" N1.
+                    // TODO(N1 residual, r41 2026-11-30): the cause (the window manager keeping our
+                    //  portrait-height window over the landscape screen until our first rotated draw,
+                    //  so Chrome laid its page out 0 px tall and blurred it) is addressed by
+                    //  clampWindowForRotation + the posted restart and the pane cap; unverified on a
+                    //  device. Should Chrome still blur a page, this show brings the keyboard back over
+                    //  a page that drops every edit. A blurred page is not detected here yet (Saga r41
+                    //  candidate: the served view without focus at the input start after the
+                    //  rotation); see memory/todo.md "Status 2026-11-30, r41 (agent)" N1.
                     requestShowSelfCompat()
                     tileLog { "rotation: requestShowSelf sent (editor=$current)" }
                     _handler.postDelayed(this, RotationShowGuard.SHOW_SETTLE_MS)
@@ -1639,22 +1735,45 @@ class CleverKeysService : InputMethodService(),
             // The clipboard pane usually stays open through the rotation; its search/tab carry
             // must still count the app's hide that may follow as this rotation's (Saga .83 r39).
             if (::_clipboardManager.isInitialized) _clipboardManager.onOrientationChanged(newConfig.orientation)
+            // The pane cap was the old screen's (N1): the next shown layout sets the new one.
+            _receiver?.clearPaneHeightCap()
+            _lastPaneHeightCap = -1
             tileLog { "rotation: ${_lastOrientation} -> ${newConfig.orientation} armed=${_rotationGuard.isArmed} " +
                 "modifiers=${_rotationModifiers.isArmed}" }
         }
+        val rotated = newConfig.orientation != _lastOrientation &&
+            _lastOrientation != android.content.res.Configuration.ORIENTATION_UNDEFINED
         _lastOrientation = newConfig.orientation
-        super.onConfigurationChanged(newConfig)
-        // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
-        // Without this, landscape margins are never applied because Config.orientation_landscape
-        // isn't updated when the device rotates
-        refresh_config()
-        // The refresh keeps what the view holds (ConfigPropagator.resetKeyboardView; a theme rebuild
-        // in it hands that to the new view). Once more for the field shown now, in case super's
-        // restart showed it without them (a no-op when it put them back), and auto-capitalisation
-        // asked again.
-        if (isInputViewShown) {
-            restoreRotationModifiers(currentEditorRef())
-            restoreAutoCapitalisation()
+        // N1 (r41): a rotation while shown first gives the window a height the new screen allows.
+        val clamped = rotated && clampWindowForRotation(newConfig)
+        val apply = Runnable {
+            if (clamped) _pendingConfigChange = null
+            super.onConfigurationChanged(newConfig)
+            // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
+            // Without this, landscape margins are never applied because Config.orientation_landscape
+            // isn't updated when the device rotates
+            refresh_config()
+            // The restart laid out the new orientation's views (the pane at its capped height):
+            // the window sizes itself to them again.
+            releaseRotationClamp()
+            // The refresh keeps what the view holds (ConfigPropagator.resetKeyboardView; a theme rebuild
+            // in it hands that to the new view). Once more for the field shown now, in case super's
+            // restart showed it without them (a no-op when it put them back), and auto-capitalisation
+            // asked again.
+            if (isInputViewShown) {
+                restoreRotationModifiers(currentEditorRef())
+                restoreAutoCapitalisation()
+            }
+        }
+        if (clamped) {
+            // The restart and the refresh take this thread ~50-80 ms (Note10+ r41); run here they
+            // delayed the clamped layout past Chrome's (Saga: 67-74 ms in the blurred runs, 26 ms in
+            // the clean ones). Posted, they wait behind the layout traversal the clamp scheduled
+            // (its sync barrier), so the short window reaches the window manager first.
+            _pendingConfigChange = apply
+            _handler.post(apply)
+        } else {
+            apply.run()
         }
     }
 

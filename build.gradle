@@ -1313,6 +1313,10 @@ tasks.register('runPureTests', JavaExec) {
     // window; a configuration change re-lays out a window shorter than its content.
     'tribixbite.cleverkeys.WindowHeightRefitTest',
     'tribixbite.cleverkeys.WindowHeightRefitWiringTest',
+    // N1 (r41 2026-11-30): a rotation's first layout fits the new screen before the restart runs;
+    // an open pane leaves the app room.
+    'tribixbite.cleverkeys.RotationHeightClampTest',
+    'tribixbite.cleverkeys.RotationHeightClampWiringTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.
     'tribixbite.cleverkeys.clipboard.EditedClipFollowTest',
     // Subkey popover assign request <-> intent extras round trip (audit 2026-10-08).
