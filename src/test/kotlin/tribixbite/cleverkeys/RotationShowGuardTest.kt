@@ -248,4 +248,62 @@ class RotationShowGuardTest {
         assertThat(withPane.check(RotationShowGuard.WINDOW_MS + 1, true, chrome)).isEqualTo(Check.DONE)
         assertThat(withPane.lastHideWasTheAppsOwn).isFalse()
     }
+
+    // N1 residual (r42 2026-12-01): Chrome blurred its page at the rotation and deactivated its
+    // connection; the guard's show brought the keyboard back over a page that drops every edit.
+    // A read that finds the editor's connection gone marks it; the app's hide then stands unless
+    // a recreated window starts input afresh (a relaunch's new connection).
+
+    private val chrome = EditorRef("com.android.chrome", fieldId = -1, typeNull = false)
+
+    private fun armedWithPane(editor: EditorRef = chrome) = RotationShowGuard().apply {
+        onOrientationChanged(windowVisible = true, editor = editor, nowMs = 0, paneOpen = true)
+    }
+
+    @Test
+    fun aConnectionLostAtTheRotationLetsTheAppsHideStand() {
+        val guard = armedWithPane()
+        guard.onConnectionLost()
+        assertThat(guard.onWindowHidden(byUser = false, nowMs = 90)).isTrue()
+        assertWithMessage("no show over the dead connection; a relaunch may still start input")
+            .that(guard.check(190, windowVisible = false, current = chrome)).isEqualTo(Check.WAIT)
+        assertThat(guard.check(RotationShowGuard.WINDOW_MS + 1, windowVisible = false, current = chrome))
+            .isEqualTo(Check.DONE)
+        assertWithMessage("reported as the lost connection's, for the log and the dropped word")
+            .that(guard.lastHideWasForALostConnection).isTrue()
+        assertThat(guard.lastHideWasTheAppsOwn).isFalse()
+    }
+
+    @Test
+    fun aRecreatedWindowAfterALostConnectionIsShownAgain() {
+        // Settings' search (Saga r42 R7): the old window's connection is inactive at the restart,
+        // then the relaunched window starts input with a new one.
+        val guard = armed()
+        guard.onConnectionLost()
+        guard.onWindowHidden(byUser = false, nowMs = 120)
+        guard.onStartInput(search.packageName, restarting = false)
+        assertThat(guard.check(220, windowVisible = false, current = search)).isEqualTo(Check.REQUEST_SHOW)
+        assertThat(guard.lastHideWasForALostConnection).isFalse()
+    }
+
+    @Test
+    fun aLostConnectionOnlyCountsForTheRotationItWasSeenIn() {
+        val guard = RotationShowGuard()
+        guard.onConnectionLost()
+        guard.onOrientationChanged(windowVisible = true, editor = chrome, nowMs = 0, paneOpen = true)
+        guard.onWindowHidden(byUser = false, nowMs = 90)
+        assertWithMessage("a mark from before this rotation is not carried into it")
+            .that(guard.check(190, windowVisible = false, current = chrome)).isEqualTo(Check.REQUEST_SHOW)
+    }
+
+    @Test
+    fun onlyANullReadFromAnOrdinaryEditorSaysTheConnectionIsGone() {
+        assertWithMessage("an inactive connection answers null (RemoteInputConnectionImpl)")
+            .that(RotationShowGuard.readSaysConnectionLost(blindOrTerminal = false, textBeforeCursor = null)).isTrue()
+        assertWithMessage("an empty field answers an empty string")
+            .that(RotationShowGuard.readSaysConnectionLost(blindOrTerminal = false, textBeforeCursor = "")).isFalse()
+        assertThat(RotationShowGuard.readSaysConnectionLost(blindOrTerminal = false, textBeforeCursor = "Xy")).isFalse()
+        assertWithMessage("a terminal or a blind remote field never has text to read")
+            .that(RotationShowGuard.readSaysConnectionLost(blindOrTerminal = true, textBeforeCursor = null)).isFalse()
+    }
 }

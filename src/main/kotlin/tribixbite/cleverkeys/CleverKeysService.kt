@@ -1330,6 +1330,34 @@ class CleverKeysService : InputMethodService(),
     }
 
     /**
+     * N1 residual (r42 2026-12-01): reads one character before the caret of the editor a guarded
+     * rotation is about ([stage] names the moment for the log). Chrome blurred its page at the
+     * rotation in the runs that lost the typing and answered `… on inactive InputConnection` to
+     * the reads made then (7 of 9 blurred rotations, none of ~54 clean ones; Saga .83 / Note10+
+     * build/nov30-r42-*). A null answer from an ordinary editor ([RotationShowGuard.readSaysConnectionLost])
+     * marks the connection lost: the guard lets the app's hide stand instead of showing the
+     * keyboard over a page that drops every edit, and the word in progress, typed for that page,
+     * is dropped. Terminals and blind remote fields are not judged (they may answer null while
+     * working). One bounded IPC read, only while a rotation is guarded.
+     */
+    private fun probeRotationConnection(stage: String) {
+        if (!_rotationGuard.isArmed) return
+        val ic = currentInputConnection ?: return
+        val blind = TerminalUtils.isTerminalApp(currentInputEditorInfo, _config?.custom_terminal_packages)
+        val before = try {
+            ic.getTextBeforeCursor(1, 0)
+        } catch (e: RuntimeException) {
+            // A read that threw decides nothing.
+            return
+        }
+        if (!RotationShowGuard.readSaysConnectionLost(blind, before)) return
+        _rotationGuard.onConnectionLost()
+        val dropped = ::_suggestionHandler.isInitialized && _suggestionHandler.dropTrackedWord()
+        Log.i("CleverKeysService", "Rotation ($stage): the editor's connection answered as inactive; " +
+            "no show over it unless a recreated window starts input${if (dropped) "; the word in progress dropped" else ""}")
+    }
+
+    /**
      * After a shown layout: caps an open content pane so the keyboard and the pane fit
      * [maxImeHeightNow] ([RotationHeightClamp.paneHeightCap]); the receiver resizes it. Posted:
      * not from inside the layout pass. Not in fullscreen mode, nor for the minimized keyboard.
@@ -1500,24 +1528,29 @@ class CleverKeysService : InputMethodService(),
             val current = currentEditorRef()
             when (_rotationGuard.check(android.os.SystemClock.uptimeMillis(), visible, current)) {
                 RotationShowGuard.Check.REQUEST_SHOW -> {
-                    // TODO(N1 residual, r41 2026-11-30): the cause (the window manager keeping our
-                    //  portrait-height window over the landscape screen until our first rotated draw,
-                    //  so Chrome laid its page out 0 px tall and blurred it) is addressed by
-                    //  clampWindowForRotation + the posted restart and the pane cap; unverified on a
-                    //  device. Should Chrome still blur a page, this show brings the keyboard back over
-                    //  a page that drops every edit. A blurred page is not detected here yet (Saga r41
-                    //  candidate: the served view without focus at the input start after the
-                    //  rotation); see memory/todo.md "Status 2026-11-30, r41 (agent)" N1.
+                    // N1: a connection found lost at the rotation (probeRotationConnection, Chrome's
+                    // blurred page) never gets here; the guard waits instead and its hide stands.
+                    // TODO(N1 residual, r42 2026-12-01): a blur whose connection stays active (Saga
+                    //  .83 emo-17: no inactive warning; the restart's caps read gave 0 on an empty
+                    //  field) is caught only if Chrome's getTextBeforeCursor answers null there too,
+                    //  unverified (r43 reads the probe's log line). Otherwise this show brings the
+                    //  keyboard back over a page that drops every edit until the user's tap
+                    //  (onShowInputRequested reconciles the word). See memory/todo.md
+                    //  "Status 2026-12-01, r42 (agent)".
                     requestShowSelfCompat()
                     tileLog { "rotation: requestShowSelf sent (editor=$current)" }
                     _handler.postDelayed(this, RotationShowGuard.SHOW_SETTLE_MS)
                 }
                 RotationShowGuard.Check.WAIT -> _handler.postDelayed(this, RotationShowGuard.RETRY_INTERVAL_MS)
-                RotationShowGuard.Check.DONE ->
+                RotationShowGuard.Check.DONE -> {
+                    // The pane waiting for the re-show will not come back over a lost editor.
+                    if (_rotationGuard.lastHideWasForALostConnection) _rotationPane.cancel()
                     tileLog {
                         "rotation: loop done (visible=$visible armed=${_rotationGuard.isArmed}" +
-                            (if (_rotationGuard.lastHideWasTheAppsOwn) "; the app kept its window and hid the keyboard itself: its hide stands" else "") + ")"
+                            (if (_rotationGuard.lastHideWasTheAppsOwn) "; the app kept its window and hid the keyboard itself: its hide stands" else "") +
+                            (if (_rotationGuard.lastHideWasForALostConnection) "; the editor's connection was lost at the rotation: the app's hide stands" else "") + ")"
                     }
+                }
             }
         }
     }
@@ -1687,7 +1720,9 @@ class CleverKeysService : InputMethodService(),
         // A hide the user did not make right after a rotation (Chrome hides the keyboard then)
         // keeps the carried modifiers until the keyboard is next shown; the user's hide ends them.
         _rotationModifiers.onWindowHidden(_tileShow.dismissedByUser, now)
-        // A hide right after a rotation that the user did not make: the app's relaunch.
+        // A hide right after a rotation that the user did not make: the app's relaunch, or Chrome's
+        // hide of a page it blurred (N1). Read the editor first: a lost connection lets the hide stand.
+        if (!_tileShow.dismissedByUser) probeRotationConnection("hide")
         val guarded = _rotationGuard.isArmed
         val restore = _rotationGuard.onWindowHidden(_tileShow.dismissedByUser, now)
         if (guarded) tileLog { "rotation: hidden ${now - _rotationAtMs} ms after it, restore=$restore" }
@@ -1827,6 +1862,9 @@ class CleverKeysService : InputMethodService(),
                     else -> Unit
                 }
             }
+            // N1 residual: did the rotation leave the editor's connection alive? (After super: its
+            // restart's own reads came first in the logged runs.)
+            if (rotated) probeRotationConnection("restart")
             // The refresh keeps what the view holds (ConfigPropagator.resetKeyboardView; a theme rebuild
             // in it hands that to the new view). Once more for the field shown now, in case super's
             // restart showed it without them (a no-op when it put them back), and auto-capitalisation

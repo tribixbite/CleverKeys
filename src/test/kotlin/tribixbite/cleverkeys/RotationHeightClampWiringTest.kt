@@ -147,4 +147,21 @@ class RotationHeightClampWiringTest {
         assertWithMessage("a pane opened while suspended is laid out")
             .that(show).containsMatch("""resumeOpenPaneLayout\s*\(""")
     }
+
+    @Test
+    fun aRotationReadsTheEditorsConnectionAndALostOneEndsItsShow() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        assertWithMessage("after the restart's reads the connection is probed")
+            .that(at(changed, """(?<![\w.])probeRotationConnection\s*\(""")).isGreaterThan(at(changed, """\bsuper\.onConfigurationChanged\s*\("""))
+        val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
+        val probe = at(hidden, """(?<![\w.])probeRotationConnection\s*\(""")
+        assertWithMessage("and at the app's hide, before the guard decides").that(probe).isAtLeast(0)
+        assertThat(probe).isLessThan(at(hidden, """_rotationGuard\.onWindowHidden\s*\("""))
+        val probeFun = body(Regex("""\bprivate\s+fun\s+probeRotationConnection\s*\("""))
+        assertThat(probeFun).containsMatch("""getTextBeforeCursor\s*\(""")
+        assertThat(probeFun).containsMatch("""RotationShowGuard\.readSaysConnectionLost\s*\(""")
+        assertThat(probeFun).containsMatch("""_rotationGuard\.onConnectionLost\s*\(""")
+        assertWithMessage("a word typed for the lost page is dropped")
+            .that(probeFun).containsMatch("""_suggestionHandler\.dropTrackedWord\s*\(""")
+    }
 }

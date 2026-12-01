@@ -2787,6 +2787,17 @@ class SuggestionHandler(
         if (word.isEmpty() || ic == null || isTerminalEditor(info)) return false
         val before = runCatching { ic.getTextBeforeCursor(TypedWordReconcile.readLength(word), 0) }.getOrNull()
         if (!TypedWordReconcile.editorLacksTypedWord(word, before)) return false
+        return dropTrackedWord()
+    }
+
+    /**
+     * Drops the word in progress, its receipts and its bar: the editor it was typed for never got
+     * it. [reconcileTypedWordWithEditor] after a read proved it; the service's rotation probe when
+     * the editor's connection was found gone (N1 residual, r42 2026-12-01: Chrome's blurred page).
+     * Returns whether there was a word to drop.
+     */
+    fun dropTrackedWord(): Boolean {
+        if (contextTracker.getCurrentWord().isEmpty()) return false
         contextTracker.clearCurrentWord()
         contextTracker.clearCurrentWordSuffix()
         onEditorSessionChanged()
