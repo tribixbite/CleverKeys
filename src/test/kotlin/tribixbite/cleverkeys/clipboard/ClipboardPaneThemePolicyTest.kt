@@ -151,12 +151,15 @@ class ClipboardPaneThemePolicyTest {
      * filter icon drew the label colour, pixel for pixel as without one. CleverKeys Aurora is a
      * runtime look, and a runtime [tribixbite.cleverkeys.Theme] derives `activatedColor` from the
      * label (Theme.kt: `pressedLabelColor ?: keyLabel`), so "active" and "normal" were one colour.
-     * The look's accent is its bar highlight (`suggestionHighConfidenceColor`, D9B8F3).
+     * A runtime theme's accent is its bar highlight (`suggestionHighConfidenceColor`). Aurora's
+     * own (D9B8F3) is too close to its label once drawn (r40,
+     * [theFilterTintDiffersFromTheLabelAsDrawnOnTheSearchBar]), so a custom theme's clearly
+     * different accent stands in here.
      */
     @Test
     fun aRuntimeLookWhoseActivatedColourIsItsLabelTintsTheFilterWithItsAccent() {
         val label = 0xFFEDE7F2.toInt()
-        val barHighlight = 0xFFD9B8F3.toInt()
+        val barHighlight = 0xFFFF6E40.toInt()
         val searchBar = 0xFF1D1924.toInt()
 
         val active = ClipboardPaneThemePolicy.filterIconColor(
@@ -169,6 +172,45 @@ class ClipboardPaneThemePolicyTest {
             ClipboardPaneThemePolicy.filterIconColor(false, label, listOf(label, barHighlight), searchBar)
         ).isEqualTo(label)
     }
+
+    /**
+     * The icon as it is DRAWN: `ic_menu_sort_by_size` is a system PNG whose strokes are partly
+     * transparent, and SRC_IN keeps that alpha, so the tint shows blended with the search bar.
+     * Measured on devices (r40): CleverKeys Dark (132,125,143) → (156,149,167) on the Saga, 24
+     * steps; Aurora 29 (Saga) and (132,162,162) → (92,151,151) (Note10+); Electric Blue
+     * (0,137,173) → (31,102,173) (Note10+), which is #00D4FF and the #3399FF fallback at ~0.6 over
+     * #001A33. All passed the opaque-colour check and read as "no change". The rule now judges the
+     * blend at the icon's alpha and wants a clear step on screen.
+     */
+    @Test
+    fun theFilterTintDiffersFromTheLabelAsDrawnOnTheSearchBar() {
+        // (name, label, the theme's accents as the manager passes them, search bar colour)
+        val themes = listOf(
+            Triple("CleverKeys Aurora", 0xFFEDE7F2.toInt(), listOf(0xFFEDE7F2.toInt(), 0xFFD9B8F3.toInt())) to 0xFF1D1924.toInt(),
+            Triple("CleverKeys Dark", 0xFFEDE7F2.toInt(), listOf(0xFFEDE7F2.toInt(), 0xFFD9B8F3.toInt())) to 0xFF2A2430.toInt(),
+            Triple("Electric Blue", 0xFF00D4FF.toInt(), listOf(0xFF00D4FF.toInt(), 0xFF00F0FF.toInt())) to 0xFF001A33.toInt(),
+        )
+        for ((theme, bar) in themes) {
+            val (name, label, accents) = theme
+            val tint = ClipboardPaneThemePolicy.filterIconColor(true, label, accents, bar)
+            val step = drawnStep(tint, label, bar, MEASURED_ICON_ALPHA)
+            assertWithMessage("$name: the tint ${hex(tint)} against the label ${hex(label)} as drawn on ${hex(bar)}")
+                .that(step).isAtLeast(CLEAR_STEP_ON_SCREEN)
+            assertWithMessage("$name: readable on the bar")
+                .that(tribixbite.cleverkeys.SuggestionBarPalette.contrastRatio(tint, bar))
+                .isAtLeast(tribixbite.cleverkeys.SuggestionBarPalette.MIN_CONTRAST)
+        }
+    }
+
+    /** The largest channel step between [a] and [b], each drawn at [alpha] over [bar]. */
+    private fun drawnStep(a: Int, b: Int, bar: Int, alpha: Double): Int = intArrayOf(16, 8, 0).maxOf { shift ->
+        fun drawn(c: Int) = alpha * ((c ushr shift) and 0xFF) + (1 - alpha) * ((bar ushr shift) and 0xFF)
+        kotlin.math.abs(drawn(a) - drawn(b)).roundToIntCompat()
+    }
+
+    private fun Double.roundToIntCompat(): Int = kotlin.math.round(this).toInt()
+
+    private fun hex(c: Int) = "#%06X".format(c and 0xFFFFFF)
 
     /** An XML theme with its own accent (Dark: #3399ff on a white label) keeps it. */
     @Test
@@ -213,5 +255,13 @@ class ClipboardPaneThemePolicyTest {
         assertThat(tint).contains("ClipboardPaneThemePolicy.filterIconColor(hasFilters, label, accents, searchBar)")
         assertThat(tint).contains("runtimeBarHighlight()")
         assertThat(src).contains("return theme.suggestionHighConfidenceColor")
+    }
+
+    private companion object {
+        /** The lowest alpha measured on the icon's strokes (Saga .83 r40, CleverKeys Dark: ~0.54). */
+        const val MEASURED_ICON_ALPHA = 0.54
+
+        /** A step the devices' readers called clear; 24-35 (r40) read as no change. */
+        const val CLEAR_STEP_ON_SCREEN = 40
     }
 }
