@@ -978,6 +978,19 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         return _database.getPinnedEntries()
     }
 
+    /**
+     * The Pinned or To-dos row holding [content] as it is stored now (its tags included), or null
+     * when [tab] has no tags or the row is gone. For the tag panel a rotation carries
+     * (`ClipboardManager`, Pixel r40): it reopens on the entry's current tags, never a stale copy,
+     * or the next add/remove would write the old list back. A synchronous read of one small table,
+     * like the panel's own tag lists.
+     */
+    fun findTaggableEntry(tab: ClipboardTab, content: String): ClipboardEntry? = when (tab) {
+        ClipboardTab.PINNED -> _database.getPinnedEntries()
+        ClipboardTab.TODOS -> _database.getTodoEntries()
+        ClipboardTab.HISTORY -> emptyList()
+    }.firstOrNull { it.content == content }
+
     // ─── Tag management wrappers (database methods exist, service exposes + notifies) ───
 
     /** Set tags for a pinned entry. Returns true if updated. */

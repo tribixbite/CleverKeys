@@ -34,8 +34,20 @@ internal data class ClipboardPaneFilters(
 )
 
 /**
+ * The inline tag panel open on an entry, carried across a rotation (Pixel r40): the entry's
+ * [content] (it is looked up again on the reopen, for its current tags) and the [typedTag] typed
+ * into the new-tag field but not added yet.
+ */
+internal data class ClipboardTagPanelState(
+    val content: String,
+    val typedTag: String,
+)
+
+/**
  * What the clipboard pane shows besides its rows, carried across a rotation: the tab, the search
- * box (its text, whether typing goes into it, regex mode) and the list's [filters].
+ * box (its text, whether typing goes into it, regex mode), the list's [filters] and an open
+ * [tagPanel] (null when none; the search box then carries no text, since the panel's header
+ * borrows it).
  */
 internal data class ClipboardPaneViewState(
     val tab: ClipboardTab,
@@ -43,6 +55,7 @@ internal data class ClipboardPaneViewState(
     val searchMode: Boolean,
     val regexMode: Boolean,
     val filters: ClipboardListFilters?,
+    val tagPanel: ClipboardTagPanelState? = null,
 )
 
 /**

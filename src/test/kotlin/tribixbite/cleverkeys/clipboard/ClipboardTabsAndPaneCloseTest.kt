@@ -11,6 +11,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkAll
@@ -19,6 +20,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
+import tribixbite.cleverkeys.ClipboardHistoryService
 import tribixbite.cleverkeys.ClipboardHistoryView
 import tribixbite.cleverkeys.ClipboardManager
 import tribixbite.cleverkeys.ClipboardTab
@@ -659,6 +661,167 @@ class ClipboardTabsAndPaneCloseTest {
         assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.HISTORY)
         assertThat(box.text.toString()).isEmpty()
         verify(exactly = 0) { listView.restoreFilters(any()) }
+    }
+
+    // ------------------------------- the tag panel across a rotation (Pixel r40, 2026-11-30)
+
+    /** The header `showTagPanel` writes into the search box while the panel is open. */
+    private val tagsHeader = "Tags: https://imgur.com/a/r40"
+
+    /** The entry the tag panel is open on, as stored (fresh tags) when the reopen looks it up. */
+    private val taggedEntry = tribixbite.cleverkeys.ClipboardEntry(
+        content = "https://imgur.com/a/r40", timestamp = 1L, tags = listOf("work"),
+    )
+
+    /** A tag field whose text reads back the way `insertToTag` writes it. */
+    private class TagField(val view: EditText) {
+        var text: CharSequence = ""
+    }
+
+    /**
+     * The real tag panel path with its Android-only parts mocked: the pane's context (the header
+     * string), the panel container, the clipboard service ([service] answers the reopen's lookup)
+     * and `ClipboardTagPanel.populate`, which hands back a fresh [TagField] each time it builds the
+     * panel. Returns every field built, in order.
+     */
+    private fun ClipboardManager.withTagPanel(service: ClipboardHistoryService): MutableList<TagField> {
+        val ctx = getField("context") as android.content.Context
+        every { ctx.getString(R.string.clipboard_tags_header, *anyVararg()) } returns tagsHeader
+        val pane = mockk<ViewGroup>(relaxed = true)
+        every { pane.context } returns ctx
+        setField("clipboardPane", pane)
+        setField("tagPanelContent", mockk<android.widget.LinearLayout>(relaxed = true))
+        mockkObject(ClipboardHistoryService.Companion)
+        every { ClipboardHistoryService.get_service(any()) } returns service
+        val built = mutableListOf<TagField>()
+        mockkObject(tribixbite.cleverkeys.ClipboardTagPanel)
+        every {
+            tribixbite.cleverkeys.ClipboardTagPanel.populate(any(), any(), any(), any(), any(), any(), any())
+        } answers {
+            val et = mockk<EditText>(relaxed = true)
+            val field = TagField(et)
+            // Editable is an interface; its toString() is the text, as insertToTag reads it.
+            every { et.text } answers {
+                val snapshot = field.text.toString()
+                mockk<android.text.Editable>(relaxed = true).also { every { it.toString() } returns snapshot }
+            }
+            every { et.setText(any<CharSequence>()) } answers { field.text = firstArg() }
+            built += field
+            et
+        }
+        return built
+    }
+
+    private fun ClipboardManager.openTagPanel(entry: tribixbite.cleverkeys.ClipboardEntry, tab: ClipboardTab) =
+        ClipboardManager::class.java
+            .getDeclaredMethod("showTagPanel", tribixbite.cleverkeys.ClipboardEntry::class.java, ClipboardTab::class.java)
+            .apply { isAccessible = true }
+            .invoke(this, entry, tab)
+
+    /**
+     * Pixel r40 (3/3, `build/nov30-r40-pixel/c3-tr1-L-s.png`, `logcat-c3-tag-rotation.txt`): Pinned,
+     * a row's tag button (the panel puts its header "Tags: <entry>" in the search box), rotate.
+     * The rotation's close carried the search box's TEXT, the header, as a query: the pane came
+     * back without the panel, filtering by `Tags: https://imgur.com…` (0 results), typing went to
+     * Chrome with its auto-capitalisation Shift (`W`). Now the panel itself is carried: the reopen
+     * opens it again on the same entry (as stored now) with the tag typed but not added, typing
+     * goes to it, and the header never becomes a query.
+     */
+    @Test
+    fun aRotationCarriesTheTagPanelAndItsTypedTagNotItsHeaderAsAQuery() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        val service = mockk<ClipboardHistoryService>(relaxed = true)
+        every { service.findTaggableEntry(ClipboardTab.PINNED, taggedEntry.content) } returns taggedEntry
+        val fields = mgr.withTagPanel(service)
+        var inlineFieldReports = 0
+        mgr.setOnInlineFieldOpened { inlineFieldReports++ }
+        mgr.resetSearchOnShow()  // opened in portrait
+        mgr.switchTo(ClipboardTab.PINNED)
+        mgr.openTagPanel(taggedEntry, ClipboardTab.PINNED)
+        assertThat(box.text.toString()).isEqualTo(tagsHeader)
+        mgr.insertToTag("wo")
+        every { listView.isRegexMode() } returns false
+        every { listView.filterState() } returns plannedOnly
+
+        cfg.orientation = LANDSCAPE
+        mgr.resetSearchOnHide()               // the rotated app's hide
+        mgr.resetSearchOnHide(byUser = true)  // the opener's routing clear, pane already closed
+        mgr.resetSearchOnShow()               // the rotation's reopen
+
+        verify(exactly = 0) { listView.setSearchFilter(tagsHeader) }
+        assertWithMessage("the panel reopens, so typing goes to its field").that(mgr.isInTagMode()).isTrue()
+        assertThat(mgr.isInSearchMode()).isFalse()
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.PINNED)
+        assertThat(fields).hasSize(2)
+        assertWithMessage("the tag typed but not added").that(fields.last().text.toString()).isEqualTo("wo")
+        assertWithMessage("the reopened field drops the app's Shift as a new one does")
+            .that(inlineFieldReports).isEqualTo(2)
+        verify { service.findTaggableEntry(ClipboardTab.PINNED, taggedEntry.content) }
+        verify { listView.restoreFilters(plannedOnly) }
+    }
+
+    /**
+     * The minimum when the panel cannot come back (its row was deleted meanwhile): the pane
+     * returns on its tab with an empty search box (the panel had cleared the search), not the
+     * header as a query, and typing does not go to a search the user never opened.
+     */
+    @Test
+    fun aRotationWhoseTaggedRowIsGoneReopensCleanWithoutTheHeaderAsAQuery() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        val service = mockk<ClipboardHistoryService>(relaxed = true)
+        every { service.findTaggableEntry(any(), any()) } returns null
+        mgr.withTagPanel(service)
+        mgr.resetSearchOnShow()
+        mgr.switchTo(ClipboardTab.TODOS)
+        mgr.openTagPanel(taggedEntry, ClipboardTab.TODOS)
+        every { listView.filterState() } returns plannedOnly
+
+        cfg.orientation = LANDSCAPE
+        mgr.resetSearchOnHide()
+        mgr.resetSearchOnShow()
+
+        verify(exactly = 0) { listView.setSearchFilter(tagsHeader) }
+        assertThat(box.text.toString()).isEmpty()
+        assertThat(mgr.isInTagMode()).isFalse()
+        assertThat(mgr.isInSearchMode()).isFalse()
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.TODOS)
+    }
+
+    /**
+     * The tag panel is the only mode that writes into the search box. An entry edit leaves the
+     * user's query there and typing with the edit (covered by aRotationKeepsTheSearchBesideAResumed
+     * Edit); a plain search carries itself. A tag panel the user closed before the rotation leaves
+     * nothing of itself to carry: no panel, no header.
+     */
+    @Test
+    fun aTagPanelClosedBeforeTheRotationIsNotCarried() {
+        val mgr = manager(startTab = ClipboardTab.HISTORY)
+        mgr.setField("config", config(todosEnabled = true))
+        val cfg = mgr.inOrientation(PORTRAIT)
+        val box = mgr.withSearchBox()
+        val service = mockk<ClipboardHistoryService>(relaxed = true)
+        every { service.findTaggableEntry(any(), any()) } returns taggedEntry
+        val fields = mgr.withTagPanel(service)
+        mgr.resetSearchOnShow()
+        mgr.switchTo(ClipboardTab.PINNED)
+        mgr.openTagPanel(taggedEntry, ClipboardTab.PINNED)
+        mgr.hideTagPanel()
+        every { listView.filterState() } returns plannedOnly
+
+        cfg.orientation = LANDSCAPE
+        mgr.resetSearchOnHide()
+        mgr.resetSearchOnShow()
+
+        assertThat(mgr.isInTagMode()).isFalse()
+        assertThat(fields).hasSize(1)
+        assertThat(box.text.toString()).isEmpty()
+        assertThat(mgr.getCurrentTab()).isEqualTo(ClipboardTab.PINNED)
     }
 
     private fun config(todosEnabled: Boolean) = mockk<tribixbite.cleverkeys.Config>(relaxed = true).apply {

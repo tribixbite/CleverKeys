@@ -33,6 +33,7 @@ import tribixbite.cleverkeys.clipboard.ClipboardPaneFilters
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraftKeeper
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore
 import tribixbite.cleverkeys.clipboard.ClipboardPaneViewState
+import tribixbite.cleverkeys.clipboard.ClipboardTagPanelState
 import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
 import tribixbite.cleverkeys.clipboard.ClipboardRotationCarry
 import tribixbite.cleverkeys.clipboard.ClipboardReorderPolicy
@@ -271,6 +272,9 @@ class ClipboardManager(
     // Owns the tag EditText directly — key routing delegates here, not to ClipboardHistoryView
     private var tagMode = false
     private var tagEditText: EditText? = null
+    // The content of the entry the open tag panel edits, so a rotation can carry the panel
+    // ([currentViewState]; Pixel r40). Null whenever the panel is closed.
+    private var tagEntryContent: String? = null
 
     // Edit mode state — delegates to ClipboardHistoryView for actual text manipulation
 
@@ -450,7 +454,9 @@ class ClipboardManager(
 
             // Listen for pagination state changes
             clipboardHistoryView?.setOnPaginationChangeListener { needsPagination, currentPage, totalPages ->
-                paginationBar?.visibility = if (needsPagination) View.VISIBLE else View.GONE
+                // Not over an open tag panel: a rotation reopens the panel before its tab's rows
+                // finish loading (Pixel r40).
+                paginationBar?.visibility = if (needsPagination && !tagMode) View.VISIBLE else View.GONE
                 pageInfo?.text = context.getString(R.string.page_indicator, currentPage, totalPages)
                 pagePrev?.alpha = if (clipboardHistoryView?.hasPreviousPage() == true) 1.0f else 0.3f
                 pageNext?.alpha = if (clipboardHistoryView?.hasNextPage() == true) 1.0f else 0.3f
@@ -669,6 +675,8 @@ class ClipboardManager(
             clipboardHistoryView?.resumeEdit(draft)
         } else {
             showNewestRow()
+            // A tag panel open at the rotation comes back, and typing goes to its field again.
+            rotated?.tagPanel?.let { reopenTagPanel(it, tab) }
         }
     }
 
@@ -730,14 +738,39 @@ class ClipboardManager(
         rotationCarry.onRotated(orientation, monotonicMs())
     }
 
-    /** The tab, search box and filters the pane shows now ([rotationCarry]). */
-    private fun currentViewState(): ClipboardPaneViewState = ClipboardPaneViewState(
-        tab = currentTab,
-        searchText = clipboardSearchBox?.text?.toString().orEmpty(),
-        searchMode = searchMode,
-        regexMode = clipboardHistoryView?.isRegexMode() == true,
-        filters = clipboardHistoryView?.filterState(),
-    )
+    /**
+     * The tab, search box, filters and tag panel the pane shows now ([rotationCarry]). While the
+     * tag panel is open the search box holds the panel's header ("Tags: <entry>"), not a query
+     * (the panel cleared the search when it opened), so the box is carried empty and the panel
+     * itself is carried instead (Pixel r40: the header came back as a 0-result query and typing
+     * went to the app).
+     */
+    private fun currentViewState(): ClipboardPaneViewState {
+        val tagPanel = tagEntryContent?.takeIf { tagMode }?.let { content ->
+            ClipboardTagPanelState(content, tagEditText?.text?.toString().orEmpty())
+        }
+        return ClipboardPaneViewState(
+            tab = currentTab,
+            searchText = if (tagPanel != null) "" else clipboardSearchBox?.text?.toString().orEmpty(),
+            searchMode = searchMode && tagPanel == null,
+            regexMode = clipboardHistoryView?.isRegexMode() == true,
+            filters = clipboardHistoryView?.filterState(),
+            tagPanel = tagPanel,
+        )
+    }
+
+    /**
+     * Opens a rotation's carried tag panel again on [tab]: on the entry as it is stored now (its
+     * tags may have changed before the rotation; a stale copy would write the old list back on the
+     * next add/remove), with the tag typed but not added. Nothing when the row is gone: the pane
+     * then stays on its list with an empty search box.
+     */
+    private fun reopenTagPanel(state: ClipboardTagPanelState, tab: ClipboardTab) {
+        val ctx = clipboardPane?.context ?: return
+        val entry = ClipboardHistoryService.get_service(ctx)?.findTaggableEntry(tab, state.content) ?: return
+        showTagPanel(entry, tab)
+        if (tagMode && state.typedTag.isNotEmpty()) insertToTag(state.typedTag)
+    }
 
     /**
      * Puts a rotation's [state] back on the reopened pane, after [ClipboardHistoryView.setTab]
@@ -890,6 +923,7 @@ class ClipboardManager(
         tagMode = true
         updateResultSummary()
         tagEditText = editText
+        tagEntryContent = entry.content
         // The tag field owns typing now, opened by a row button, not a key: the app's
         // auto-capitalisation Shift is dropped for it as for the search and edit fields (r39).
         onInlineFieldOpened?.invoke()
@@ -917,6 +951,7 @@ class ClipboardManager(
         tagMode = false
         updateResultSummary()
         tagEditText = null
+        tagEntryContent = null
         tagPanelContent?.removeAllViews()
 
         // Unlock UI controls first
@@ -1806,6 +1841,8 @@ class ClipboardManager(
      * Tinted accent when filters active, normal label color otherwise.
      */
     private fun updateFilterIconTint() {
+        // No button (no pane built yet): nothing to tint.
+        val button = filterButton ?: return
         val hasFilters = clipboardHistoryView?.hasActiveFilters() ?: false
         val ctx = clipboardPane?.context ?: return
         val label = resolveThemeColor(ctx, R.attr.colorLabel, Color.WHITE)
@@ -1818,7 +1855,7 @@ class ClipboardManager(
             runtimeBarHighlight(),
         )
         val searchBar = resolveThemeColor(ctx, R.attr.colorKey, Color.BLACK)
-        filterButton?.setColorFilter(
+        button.setColorFilter(
             ClipboardPaneThemePolicy.filterIconColor(hasFilters, label, accents, searchBar),
             PorterDuff.Mode.SRC_IN
         )
@@ -2017,6 +2054,7 @@ class ClipboardManager(
         tagMode = false
         updateResultSummary()
         tagEditText = null
+        tagEntryContent = null
         currentTab = ClipboardTab.HISTORY
         runtimeTheme = null
         appliedThemeSignature = null
@@ -2027,6 +2065,7 @@ class ClipboardManager(
         tagMode = false
         updateResultSummary()
         tagEditText = null
+        tagEntryContent = null
     }
 
     /**
