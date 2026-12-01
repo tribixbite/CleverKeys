@@ -658,6 +658,13 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- The clipboard pane keeps its search, tab and filters every time an app such as Chrome hides and
+  brings back the keyboard during rotations, not only the first time in a session.
+- The clipboard pane's filter icon is tinted while a filter is set, under every theme (it showed the
+  plain label colour under the looks and decorative themes such as CleverKeys Aurora, Cyberpunk and
+  Electric Blue).
+- Opening a clipboard entry's edit field or the tag field no longer keeps the app's automatic capital:
+  at the start of a sentence in Chrome, editing `one` and typing `x` gave `oneX` (also after a rotation).
 - With two languages, a contraction shortcut no longer rewrites a word of the other language:
   French + English `my`, `love`, `day`, `men` stay as typed (they became `m'y`, `l'ove`, `d'ay`,
   `m'en`), English + German `im` and English + French `dont` stay as typed. The contraction is still

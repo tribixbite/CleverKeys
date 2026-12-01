@@ -1033,6 +1033,55 @@ classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet se
   `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
   three times, then `c'est ` → next-word bar offers `très` with English active.
 
+**Status 2026-11-30, r39 (agent).** r39 device round (release `37f2ee4d9` era; Sagas .83/.144,
+Note10+, Pixel; evidence `build/nov30-r39-{saga83,note10,pixel,saga144}/`). Three fixes, one commit each,
+none yet seen on a device. Suites at `432170a99`: pure 4,392 OK, mock 3,047 OK; instrumented not run
+(no androidTest changes).
+- **Clipboard search/tab lost at the second Chrome hide of a session** (`a5bca77d4`; Saga .83 5/5,
+  `logcat-a2h.txt`, `a2-r-m.png`, `mh-1-m.png`, `tt2/tt4-pin-m.png`): `ClipboardRotationCarry` knew
+  only the orientation the pane was (re)opened in. Chrome hid the keyboard at the first rotation
+  (carried, reopened in landscape); the rotation back to portrait kept the pane open (no close, no
+  reopen); Chrome's hide at the next rotation to landscape then closed it in "its" orientation, 5.5 s
+  after the first close (outside the window), and the carry was dropped: empty box, Pinned → History.
+  Now `CleverKeysService.onConfigurationChanged` reports every rotation
+  (`ClipboardManager.onOrientationChanged` → `ClipboardRotationCarry.onRotated`): an open pane takes
+  the new orientation and a system close within `RotationShowGuard.WINDOW_MS` of it is a rotation's.
+  The Shift after the loss was NOT invisible: `mh-1-8-s.png` / `a2-r-6-P-s.png` / `tt2-pin-6-s.png` show
+  uppercase labels and the filled Shift; it is auto-capitalisation for Chrome's empty textarea
+  (`cursorCapsMode=8192`), correct once the search no longer owns typing, and gone with the search kept.
+  Device: Chrome empty textarea, clipboard pane, History search `clip` (and Pinned), rotate L/P 6+
+  times: `clip` and the tab stay on every round incl. the ones where Chrome hides
+  (`rotation: hidden N ms after it, restore=true`); type `x` → `clipx`.
+- **Filter icon never tinted** (`4688fb665`; Saga .83 `g-2-pane.png` / `g-4-reopen-top.png`: icon (154,149,159) =
+  label EDE7F2 at the PNG's alpha, with the To-dos Planned filter; Pixel Cyberpunk and Electric Blue,
+  Pinned/History): every runtime theme (looks, decorative, custom) derives `activatedColor` from the
+  label (`Theme`: `pressedLabelColor ?: keyLabel`), so the tint was the label. Now
+  `ClipboardPaneThemePolicy.filterIconColor`: the theme's activated colour, then its bar highlight
+  (`suggestionHighConfidenceColor`, Aurora D9B8F3), then fixed blue/amber/white/black, first one that
+  differs from the label (a channel step of 40+) and reads on the search bar (3:1). Device: Aurora,
+  Cyberpunk, Electric Blue and Dark: set a status/tag/size/date/private filter → icon tinted; close and
+  reopen → still tinted; Clear filters → label colour; To-dos default (Active only) counts as a filter.
+- **Entry edit / tag field typed a capital after Chrome's sentence start** (`432170a99`; Note10+ 2/2 `55-57.png`,
+  `logcat-a2-edit3.txt`: `r39 edit oneX`; Pixel 2/2 with one rotation: `oneX`, `onexY`): the edit's
+  "inline field opened" report ran from `onEditModeEntered`, which fires BEFORE `isEditing()` is true, so
+  `KeyEventHandler.onInlineFieldOpened` saw no inline field and kept auto-cap's Shift; a draft resumed
+  after a rotation (rows load later) the same. The tag field never reported at all. Now the view calls
+  `onEditFieldOwnsTyping` once the edit (new or resumed) is live, and the tag panel reports when it
+  opens; a Shift the user latched stays (only a fake unlocked latch is removed). Device: Chrome empty
+  textarea, History row pencil, type `x` → `…onex`; the same after one rotation and after rotating
+  with the edit open; tag button → type `w` → lowercase; control: latch Shift yourself in the edit
+  field, `x` → `X`.
+- **Saga .144 instrumented run at `37f2ee4d9`** (doc only): 1,714 run, 1,708 pass, 4 fail, 2 skip (r37:
+  1,701 pass, 5 fail, 8 skip). All 4 pass re-run alone: ModifierStateAcrossResets
+  `aQuickDoubleTapOnCtrlLocksIt`, SettingsSearchTest `searchAndTapResult_keyRepeat_doesNotCrash`, both
+  CtcImportedPack heap tests; each overlaps the host IME watcher switching back to the debug keyboard
+  after the orchestrator's clearPackageData (`build/nov30-r39-saga144/`). Zero landscape results: the
+  orientation fixes of `5da7c5110` held.
+- **Open 2.1 item (Pixel r39, doc only):** deleting a pair in Browse removes the triples ending in it only
+  within that pair's language (`removeContinuationsOf`). A triple in one language's table whose final
+  pair was learned in the other can never be removed (en `the cat c'est`, final pair `cat → c'est`
+  learned as fr); Browse does not list triples, so the app cannot delete them either.
+
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
 (`fda0160ae`, arm64 `6315d2b8…`) is on the Saga `.1.130` and the Note10+; the Pixel runs r17.
