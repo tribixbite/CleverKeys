@@ -349,6 +349,13 @@ class InputCoordinator(
             if (closed) return@Runnable
             contextTracker.synchronizeWithCursor(ic, language, editorInfo)
 
+            // The app emptied the editor (a messaging SEND, a draft's Clear X) and the tracker
+            // reset its own buffers. Reset the layers above it in step (predictor rolling
+            // window, next-word bar, modal flags) so no stale word crosses messages.
+            if (contextTracker.consumeEmptyEditorReset()) {
+                cursorSyncDelegate?.handleEditorClearedExternally()
+            }
+
             // Trigger predictions for the synced word
             // v1.2.7 FIX: Use PREFIX ONLY for prediction lookup, not fullWord
             // When cursor is at "per|fect", we want "per" matches (person, perhaps), not "perfect" matches

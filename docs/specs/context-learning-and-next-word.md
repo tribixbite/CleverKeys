@@ -419,6 +419,18 @@ Evaluation:
 - Display: stored-lowercase words are restored via I-word capitalization +
   user-dictionary proper-noun case (`applyUserWordCaseToList`).
 
+### External editor clears (SEND, 2026-12, fork)
+A messaging app's Send button (or a draft's Clear X) empties the compose box while the IME stays
+attached, so no `onFinishInputView`/new-field callback fires. The old word — typically a tapped
+suggestion, which `updateContext` writes into every buffer — then leaked into the next message's
+predictions, swipe decoding and learned bigrams. `PredictionContextTracker.synchronizeWithCursor`
+now treats a sync whose before AND after cursor reads are both empty as an external clear: it
+calls `clearAll()` and raises a one-shot `consumeEmptyEditorReset()` flag. `InputCoordinator`
+consumes the flag and calls `SuggestionHandler.handleEditorClearedExternally()`, which cancels the
+prediction task and resets the predictor's learn window plus every bar/prompt flag. A cursor merely
+parked at position 0 has non-empty `afterText`, and a genuinely empty new field without session
+state raises no flag. Pinned by `PredictionContextTrackerEmptyEditorTest`.
+
 ### Next-word UX walkthrough (what the user actually sees)
 
 Preconditions: Settings → ⌨️ Input Behavior → Word Prediction → **Next-Word Prediction ON**

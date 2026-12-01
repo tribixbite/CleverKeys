@@ -1826,6 +1826,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.ContractionEnglishBaseMergeTest',
     // Review 2026-11-14 (direct boot): typing contractions reload once at the first unlock.
     'tribixbite.cleverkeys.ContractionUnlockResyncTest',
+    // Stale message buffer: an app that empties the compose box on SEND raises the tracker's
+    // one-shot reset (predictor window / bar / prompt flags reset above it).
+    'tribixbite.cleverkeys.PredictionContextTrackerEmptyEditorTest',
     // 2026-11-26: one primary change parses the English contraction base once.
     'tribixbite.cleverkeys.ContractionEnglishBaseLoadCountTest',
     // 2026-11-26: a detected next-word language's disabled words filter its next-word output.

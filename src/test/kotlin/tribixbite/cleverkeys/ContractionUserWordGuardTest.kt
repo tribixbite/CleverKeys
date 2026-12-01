@@ -115,14 +115,21 @@ class ContractionUserWordGuardTest {
         dictionaries: DictionaryManager?,
         typed: String,
         mapping: String?,
+        packLanguage: String? = null,
+        realWord: Boolean = false,
     ): String? {
         val contractions = mockk<ContractionManager>()
         // The real manager lowercases its key, so the table answers for any casing of `typed`.
         every { contractions.getNonPairedMapping(any()) } answers {
             if (firstArg<String>().lowercase() == typed.lowercase()) mapping else null
         }
+        // Null = bundled data (no pack supplied the key), which keeps the pre-existing guard.
+        every { contractions.packLanguageOf(any()) } returns packLanguage
         val coordinator = mockk<PredictionCoordinator>()
         every { coordinator.getDictionaryManager() } returns dictionaries
+        val predictor = mockk<WordPredictor>()
+        every { predictor.isCommonRealWord(any()) } returns realWord
+        every { coordinator.getWordPredictor() } returns predictor
 
         val handler = objenesis.newInstance(SuggestionHandler::class.java)
         handler.setField("contractionManager", contractions)
@@ -132,6 +139,37 @@ class ContractionUserWordGuardTest {
             .getDeclaredMethod("replaceModeContractionFor", String::class.java)
         method.isAccessible = true
         return method.invoke(handler, typed) as String?
+    }
+
+    // ----------------------------- imported packs: the lexicon decides (2026-12)
+
+    /**
+     * An IMPORTED pack's `contractions.json` is uncurated: `luna` is filed as REPLACE for
+     * `l'una` even though it is the pack dictionary's word for the moon. The bar must keep the
+     * word in its slot (the elision is appended as a variant); otherwise the pack decides that
+     * an ordinary word is a typo.
+     */
+    @Test
+    fun packMappedRealWordKeepsItsSlot() {
+        assertWithMessage("it pack: `luna` is a dictionary word, so it must not become `l'una`")
+            .that(guard(dictionaryManager(language = "it"), "luna", "l'una", packLanguage = "it", realWord = true))
+            .isNull()
+    }
+
+    @Test
+    fun packAliasThatIsNotAWordIsStillReplaced() {
+        assertWithMessage("a pack key that is not in the dictionary keeps the REPLACE rewrite")
+            .that(guard(dictionaryManager(language = "it"), "luna", "l'una", packLanguage = "it", realWord = false))
+            .isEqualTo("l'una")
+    }
+
+    @Test
+    fun englishPackIsExemptFromTheLexiconRule() {
+        // English's list legitimately holds `dont`/`cest`-style spellings and
+        // REAL_WORD_CONTRACTION_BASES already protects genuine English words.
+        assertWithMessage("English pack mappings keep autocorrecting")
+            .that(guard(dictionaryManager(), "dont", "don't", packLanguage = "en", realWord = true))
+            .isEqualTo("don't")
     }
 
     // ------------------------------------------------- the case-total guard (new)

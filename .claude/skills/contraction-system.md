@@ -117,7 +117,7 @@ language (`loadLanguageContractions`); the bundled one is skipped entirely, not 
 
 ---
 
-## 5. The four guards, in the order a word meets them
+## 5. The guards, in the order a word meets them
 
 1. **Generation time** — `scripts/extract_apostrophe_words.py` classifies REPLACE vs PAIRED from
    hunspell + ASK wordlist + wordfreq agreement. Curated entries live in `CURATED_CONTRACTIONS`.
@@ -129,6 +129,16 @@ language (`loadLanguageContractions`); the bundled one is skipped entirely, not 
    `DictionaryManager.isUserWordIgnoringCase`, a `Locale.ROOT` fold derived from the word set and
    invalidated on every mutation of it. The fold is READ-SIDE only — `userWords` still stores,
    dedups and removes case-sensitively, so `Foo` and `foo` remain two user-owned entries.
+5. **Load time, imported packs (2026-12, fork)** — a pack ships only `contractions.json`, which is
+   never classified against its own dictionary, so a real word can be filed as REPLACE. Both
+   predictor loaders (`loadContractionKeysIntoMaps`, `loadPrimaryContractionKeys`) keep a
+   non-English pack key that is a word of the ACTIVE dictionary (`realWordContractionKeys`), and
+   `ContractionManager.packLanguageOf` plus `WordPredictor.isCommonRealWord` let the bar
+   (`packMappedRealWordVariantFor`) and `ContractionOverlay`'s `realWord` predicate append the
+   elision as a variant instead of replacing the word (it `luna` → `l'una`). English is exempt:
+   its list legitimately holds `dont`/`cest` spellings. Pinned by
+   `ContractionUserWordGuardTest`, `AutoCorrectEndToEndTest.packMappedRealWord_isNotRewrittenOnCommit`
+   and `ContractionOverlayTest`.
 
 ### The measured casualties each guard prevents
 

@@ -89,6 +89,19 @@ class AutoCorrectEndToEndTest {
 
     }
 
+    private fun setField(name: String, value: Any?) {
+        val field = WordPredictor::class.java.getDeclaredField(name)
+        field.isAccessible = true
+        field.set(predictor, value)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> getField(name: String): T {
+        val field = WordPredictor::class.java.getDeclaredField(name)
+        field.isAccessible = true
+        return field.get(predictor) as T
+    }
+
     @Before
     fun resetConfig() {
         // Same knob lockdown as the instrumented AutocorrectTest.
@@ -519,6 +532,30 @@ class AutoCorrectEndToEndTest {
         assertEquals("can't", predictor.autoCorrect("cant"))
         assertEquals("won't", predictor.autoCorrect("wont"))
         assertEquals("let's", predictor.autoCorrect("lets"))
+    }
+
+    @Test
+    fun packMappedRealWord_isNotRewrittenOnCommit() {
+        // An IMPORTED Italian pack ships an UNcurated `contractions.json`: `luna` (the moon) is
+        // filed as REPLACE for `l'una` because the pack's keys were never classified against its
+        // own (larger) lexicon. The loader protects such a key with `realWordContractionKeys`
+        // and `replaceAliasFor` refuses the rewrite, so `luna` + space stays `luna`.
+        val savedAliases = getField<Map<String, String>>("contractionAliases")
+        val savedRealWords = getField<Set<String>>("realWordContractionKeys")
+        try {
+            setField("contractionAliases", savedAliases + ("luna" to "l'una"))
+            setField("realWordContractionKeys", setOf("luna"))
+            assertEquals("luna", predictor.autoCorrect("luna"))
+            assertEquals("Luna", predictor.autoCorrect("Luna"))
+
+            // Without the data-derived protection the alias still wins, which is the shape the
+            // pack would otherwise impose (fail-first: delete the loader's guard and this fails).
+            setField("realWordContractionKeys", emptySet<String>())
+            assertEquals("l'una", predictor.autoCorrect("luna"))
+        } finally {
+            setField("contractionAliases", savedAliases)
+            setField("realWordContractionKeys", savedRealWords)
+        }
     }
 
     @Test

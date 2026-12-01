@@ -187,6 +187,12 @@ object ContractionOverlay {
      *   rank, and a possessive never goes ahead (§6c rule 4 of the contraction skill) — a disabled
      *   `teams` must not turn a confident `teams` trace into an auto-inserted `team's`. It goes to
      *   the tail instead. Default: nothing disabled.
+     * @param realWordOrdinalMax the rank guard's threshold — see the class KDoc.
+     * @param realWord lowercase word -> explicit "is it a genuine real word of the ACTIVE
+     *   language?" answer, or null when this slate has no opinion. A non-null answer overrides
+     *   the ordinal guard: an IMPORTED pack's uncurated REPLACE key that IS a dictionary word
+     *   (it `luna`, rank past [REAL_WORD_ORDINAL_MAX] in a large pack) must be kept and gain the
+     *   elision as a variant, never replaced. Null keeps the ordinal rule for bundled data.
      * @return overlaid (words, scores) — same lists when nothing applies.
      */
     fun apply(
@@ -196,6 +202,7 @@ object ContractionOverlay {
         nonPairedMapping: (String) -> String?,
         wordOrdinal: (String) -> Int?,
         realWordOrdinalMax: Int = REAL_WORD_ORDINAL_MAX,
+        realWord: (String) -> Boolean? = { null },
         pairedVariantFrequency: (base: String, variant: String) -> Int? = { _, _ -> null },
         baseFrequency: (String) -> Int? = { null },
         userPreferredForm: (String) -> UserJoinerPreference.Preference? = { null },
@@ -283,9 +290,12 @@ object ContractionOverlay {
             val mapped = nonPairedMapping(lower)
             if (mapped != null) {
                 val ordinal = wordOrdinal(lower)
-                if (ordinal != null && ordinal < realWordOrdinalMax) {
+                val isRealWord = realWord(lower)
+                    ?: (ordinal != null && ordinal < realWordOrdinalMax)
+                if (isRealWord) {
                     // Rule 2a: alias is a common real word of this language (de "im",
-                    // fr "dont") — keep it, append the contraction as a variant.
+                    // fr "dont", a pack's it "luna") — keep it, append the contraction as a
+                    // variant.
                     emit(word, score)
                     deferVariant(mapped, score - 1)
                 } else {

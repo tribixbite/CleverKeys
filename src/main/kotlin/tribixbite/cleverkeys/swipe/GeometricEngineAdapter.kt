@@ -303,6 +303,15 @@ class GeometricEngineAdapter(
             pairedVariants = { cm.getPairedContractions(it) },
             nonPairedMapping = { cm.getNonPairedMapping(it) },
             wordOrdinal = { ordinals[it] },
+            realWord = { w ->
+                // Imported pack's uncurated REPLACE map: the dictionary decides (it `luna`).
+                val l = w.lowercase()
+                if (cm.packLanguageOf(l)?.equals("en", ignoreCase = true) == false) {
+                    ordinals.containsKey(l)
+                } else {
+                    null
+                }
+            },
             pairedVariantFrequency = { base, variant -> cm.getPairedVariantFrequency(base, variant) },
             baseFrequency = { pairingBaseFrequencies[it] },
             userPreferredForm = { userPreferences[it] },

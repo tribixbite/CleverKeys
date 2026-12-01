@@ -744,6 +744,19 @@ class WordPredictor : Predictor {
     private var contractionAliases: Map<String, String> = emptyMap()
 
     /**
+     * Real words that an IMPORTED pack's uncurated `contractions.json` also files as REPLACE
+     * keys (it `luna` -> `l'una`). The alias is NOT installed for them: the word keeps its
+     * dictionary slot and the elision is offered as a variant by the bar/overlay
+     * ([ContractionManager.packLanguageOf] + `ContractionOverlay`'s `realWord` predicate).
+     *
+     * Populated only from a pack and only for a non-English language: bundled files are
+     * lexicon-classified at generation time (REPLACE/PAIRED split), and English's list
+     * legitimately holds `dont`/`cest` spellings that must keep autocorrecting.
+     */
+    @Volatile
+    private var realWordContractionKeys: Set<String> = emptySet()
+
+    /**
      * The typing mappings' cross-language demotions ([ContractionManager], audit A.1). Null until
      * the composition root wires it, and in harnesses that build a predictor alone: every alias
      * of [contractionAliases] then stays REPLACE, as before.
@@ -768,6 +781,10 @@ class WordPredictor : Predictor {
      * all read this, so none of them can disagree with the bar.
      */
     private fun replaceAliasFor(key: String): String? {
+        // A real word that only an IMPORTED pack files as REPLACE keeps its own spelling
+        // (it `luna` -> `l'una`). `isCommonRealWord` checks the protected set first, so a
+        // normal alias (`dont`) still rewrites and the user-word guard below is unchanged.
+        if (isCommonRealWord(key)) return null
         val target = contractionAliases[key] ?: return null
         @Suppress("UNNECESSARY_SAFE_CALL")
         return if (contractionDemotions?.isDemoted(key) == true) null else target
@@ -823,6 +840,29 @@ class WordPredictor : Predictor {
      * (write gate) and every reader of learned data (use gate) asks; see [LearnableWordPolicy].
      */
     override fun isInCombinedDictionary(word: String): Boolean = learnableWordPolicy.isKnown(word)
+
+    /**
+     * True when [word] is a word of the ACTIVE dictionary (primary lexicon or the user's list),
+     * used to decide whether an IMPORTED pack's uncurated REPLACE mapping may take its slot.
+     *
+     * Deliberately ignores disabled words: a word disabled in Dictionary Manager is not a
+     * correction target, but it is still a spelling the user may type, so a pack alias must not
+     * silently rewrite it either. The contraction-alias set is excluded here because aliases are
+     * in the dictionary only to make them reachable for prediction — they are not words. (A
+     * pack key protected at load time is never in that set, so `luna` passes.)
+     */
+    fun isCommonRealWord(word: String): Boolean {
+        if (word.isEmpty()) return false
+        val lower = word.lowercase(java.util.Locale.ROOT)
+        // Null-tolerant: an Objenesis-allocated test double never ran the field initializers.
+        @Suppress("USELESS_ELVIS", "UNNECESSARY_SAFE_CALL")
+        val protected = realWordContractionKeys ?: emptySet()
+        @Suppress("USELESS_ELVIS", "UNNECESSARY_SAFE_CALL")
+        val aliases = contractionAliases ?: emptyMap()
+        if (lower in protected) return true
+        if (lower in aliases) return false
+        return dictionary.get().containsKey(lower) || lower in liveUserWords()
+    }
 
     /**
      * [context] trimmed to its longest tail of combined-dictionary words: the words a learned
@@ -950,6 +990,7 @@ class WordPredictor : Predictor {
         isLoadingState = false
         customAndUserWords = emptySet()
         contractionAliases = emptyMap()
+        realWordContractionKeys = emptySet()
         userWordOriginalCase.clear()
         shadowedBaseFrequencies.clear()
         disabledWords = mutableSetOf()
@@ -2355,6 +2396,7 @@ class WordPredictor : Predictor {
         userWordOriginalCase.clear()
         shadowedBaseFrequencies.clear()
         customAndUserWords = emptySet()
+        realWordContractionKeys = emptySet()
 
         var loadedBinary = false
 
@@ -2494,6 +2536,7 @@ class WordPredictor : Predictor {
             private val loadedCase = mutableMapOf<String, String>()
             private val loadedBaseFrequencies = mutableMapOf<String, Int>()
             private val loadedAliases = mutableMapOf<String, String>()
+            private val loadedRealWordAliases = mutableSetOf<String>()
             private var loadedCustomWords: Set<String> = emptySet()
             /** D2: whether this load respelled the list ([primarySwissSpelling] once published). */
             private var loadedSwissSpelling = false
@@ -2527,7 +2570,7 @@ class WordPredictor : Predictor {
 
                 // v1.2.7: Load contraction keys (apostrophe-free forms) for primary language
                 // This allows typing "dont" or "cant" to find "don't" or "can't"
-                val contractionKeys = loadContractionKeysIntoMaps(ctx, dictionary, prefixIndex, language, loadedAliases)
+                val contractionKeys = loadContractionKeysIntoMaps(ctx, dictionary, prefixIndex, language, loadedAliases, loadedRealWordAliases)
                 if (contractionKeys > 0) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Added $contractionKeys contraction keys during async load for '$language'")
                 }
@@ -2562,6 +2605,7 @@ class WordPredictor : Predictor {
                 shadowedBaseFrequencies.clear()
                 shadowedBaseFrequencies.putAll(loadedBaseFrequencies)
                 contractionAliases = loadedAliases
+                realWordContractionKeys = loadedRealWordAliases
 
                 // Set the N-gram model language
                 setLanguage(language)
@@ -2826,12 +2870,14 @@ class WordPredictor : Predictor {
         targetDict: MutableMap<String, Int>,
         targetPrefixIndex: MutableMap<String, MutableSet<String>>,
         language: String,
-        aliases: MutableMap<String, String>
+        aliases: MutableMap<String, String>,
+        realWords: MutableSet<String>
     ): Int {
         var count = 0
         try {
             val packManager = LanguagePackManager.getInstance(context)
             val packFile = packManager.getContractionsPath(language)
+            val fromPack = packFile != null
 
             val inputStream = if (packFile != null) {
                 packFile.inputStream()
@@ -2855,6 +2901,18 @@ class WordPredictor : Predictor {
                     checkDictionaryLoadInterrupted()
                     // Skip real English words that are also contraction bases
                     if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) return@forEachEntry
+
+                    // An IMPORTED pack's contractions file is uncurated: a key that is a word
+                    // of the pack's own (usually larger) dictionary is a real word, so keep it
+                    // and skip the alias (it `luna` -> `l'una`). English is exempt: its list
+                    // legitimately holds `dont`/`cest`, and REAL_WORD_CONTRACTION_BASES already
+                    // covers its genuine bases.
+                    if (fromPack && !language.equals("en", ignoreCase = true) &&
+                        withoutApostrophe in targetDict
+                    ) {
+                        realWords.add(withoutApostrophe)
+                        return@forEachEntry
+                    }
 
                     // Base form is NOT a real word → create alias and add to dictionary.
                     // Preserve existing freq (same fix as `loadPrimaryContractionKeys`
@@ -2902,6 +2960,7 @@ class WordPredictor : Predictor {
             // Try language pack first
             val packManager = LanguagePackManager.getInstance(context)
             val packFile = packManager.getContractionsPath(language)
+            val fromPack = packFile != null
 
             val inputStream = if (packFile != null) {
                 packFile.inputStream()
@@ -2920,12 +2979,25 @@ class WordPredictor : Predictor {
                 val currentDict = dictionary.get()
                 val currentPrefixIndex = prefixIndex.get()
                 val aliases = mutableMapOf<String, String>()
+                val realWords = mutableSetOf<String>()
 
                 // Streaming parse — see [ContractionJsonReader].
                 ContractionJsonReader.forEachEntry(inputStream) { withoutApostrophe, withApostrophe ->
                     // Skip real English words that also happen to be contraction bases
                     // (e.g., "well" should stay "well", not autocorrect to "we'll")
                     if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) return@forEachEntry
+
+                    // An IMPORTED pack's contractions file is uncurated: a key that is a word
+                    // of the pack's own (usually larger) dictionary is a real word, so keep it
+                    // and skip the alias (it `luna` -> `l'una`). English is exempt: its list
+                    // legitimately holds `dont`/`cest`, and REAL_WORD_CONTRACTION_BASES already
+                    // covers its genuine bases.
+                    if (fromPack && !language.equals("en", ignoreCase = true) &&
+                        currentDict.containsKey(withoutApostrophe)
+                    ) {
+                        realWords.add(withoutApostrophe)
+                        return@forEachEntry
+                    }
 
                     // Base form is NOT a real word (e.g., "dont", "im", "thats", "hes")
                     // → create autocorrect alias and add to dictionary for predictions.
@@ -2958,6 +3030,7 @@ class WordPredictor : Predictor {
                 }
 
                 contractionAliases = aliases
+                realWordContractionKeys = realWords
             }
 
             if (count > 0) {

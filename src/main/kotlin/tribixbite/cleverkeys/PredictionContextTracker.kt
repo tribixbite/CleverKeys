@@ -623,6 +623,27 @@ class PredictionContextTracker {
     }
 
     /**
+     * Set by [synchronizeWithCursor] when a sync discovered the editor was emptied by the APP
+     * (a messaging app's Send button, a draft's Clear X) while this session still held state.
+     *
+     * The IME stays attached and no `onFinishInputView`/new-field callback fires, so without
+     * this the previous message's last word — typically a tapped suggestion, which
+     * `SuggestionHandler.updateContext` deliberately puts in every buffer — leaked into the
+     * next message's predictions, swipe decoding and learned bigrams (the "dirty message
+     * buffer"). Consumed once by [InputCoordinator] to reset the layers ABOVE this tracker
+     * (predictor rolling window, suggestion bar, modal flags).
+     */
+    @Volatile
+    private var emptyEditorResetPending = false
+
+    /** One-shot read of [emptyEditorResetPending]; see its KDoc. */
+    fun consumeEmptyEditorReset(): Boolean {
+        val pending = emptyEditorResetPending
+        emptyEditorResetPending = false
+        return pending
+    }
+
+    /**
      * Deletes the last character from the current word.
      * Used when user taps backspace during typing.
      * Does nothing if current word is empty.
@@ -756,6 +777,25 @@ class PredictionContextTracker {
 
         val beforeText = ic.getTextBeforeCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
         val afterText = ic.getTextAfterCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
+
+        // External editor clear (a messaging app's SEND emptied the compose box while the IME
+        // stayed attached, a draft's Clear X). Every session buffer below refers to text that no
+        // longer exists; kept, the previous message's last word leaks into the next message's
+        // predictions, swipe decoding and learned bigrams. Reset the whole session here;
+        // [InputCoordinator] consumes the flag to reset the layers above this tracker (predictor
+        // rolling window, suggestion bar, modal flags). A cursor merely PARKED at position 0 has
+        // afterText non-empty, so it is not a clear. A genuinely empty new field without session
+        // state raises no flag.
+        if (beforeText.isEmpty() && afterText.isEmpty()) {
+            val hadSessionState = contextWords.isNotEmpty() ||
+                getCurrentWordLength() > 0 ||
+                lastCommitSource != PredictionSource.UNKNOWN ||
+                !lastAutoInsertedWord.isNullOrEmpty() ||
+                lastAutocorrectOriginalWord != null
+            clearAll()
+            if (hadSessionState) emptyEditorResetPending = true
+            return
+        }
 
         caretInNonProseToken = tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard
             .isCaretInNonProseToken(beforeText, afterText)
