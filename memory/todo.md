@@ -1033,6 +1033,24 @@ classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet se
   `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
   three times, then `c'est ` → next-word bar offers `très` with English active.
 
+**Status 2026-12-01, after r44 (agent; not built or device-tested yet: maintainer asked for no ADB
+before noon).** Maintainer decisions: the To-dos default "Active only" filter KEEPS the tinted filter
+icon (no change). `im`/`cest` with two languages: agent recommends blocklisting the leaked entries
+(`im` in fr/es/it at ranks ~140-150; `cest`/`jai` in en at 199/165) over the rank gate (`dont`
+sits within 5 steps of its margin); awaiting the maintainer's go. Fixes: `4804f299e` the tag panel's
+"Tag already exists" / empty-tag line clears at the next edit of its field or a chip change
+(`ClipboardTagPanelErrorTest`, instrumented); `31476ed8f` selecting to the end of a line that
+wraps inside a word includes its last character (maintainer: "select text by tapping to activate
+text selection then swiping straight across … misses the last character"). 8f7717df5 had fixed
+only the tap; the end selection handle (recognised from `Editor$SelectionHandleView` on the stack)
+now goes to the line end when the platform clamps it before the last character (cost: it cannot
+stop between that line's last two characters), and a caret dragged along the text follows the tap
+rule. Pure `SoftWrapTapTest` 15/15, mock `ClipboardTabsAndPaneCloseTest` 39/39; the new instrumented
+tests (`ClipboardSoftWrapEditTest` handle swipe and caret drag, `ClipboardTagPanelErrorTest`) not
+run. Device check for r45: long press a word on a wrapped URL's first line, swipe the end handle
+past the line end → the selection ends after the last character, no repeated buzz at the end;
+Shift+arrow selection unchanged; the tag refusal clears when typing.
+
 **Status 2026-12-01, r44 (device round, all PASS).** Release `26c02ec67` (sha `2c6158bb…`) on the Pixel,
 Note10+ and Saga .83; evidence `build/dec01-r44-{pixel,note10,saga83}/`. Saga .144 not run (no
 androidTest change; r43 there: 1,714 run, 0 failed).
