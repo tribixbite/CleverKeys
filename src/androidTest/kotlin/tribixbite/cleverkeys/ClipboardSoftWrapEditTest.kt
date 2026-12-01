@@ -277,6 +277,51 @@ class ClipboardSoftWrapEditTest {
         }
     }
 
+    /**
+     * The START handle needs no correction (reviewed 2026-12-01, `SoftWrapTap.endMovedAlone`): the
+     * offset after a wrapped line's last character is the next line's first, and the platform
+     * reaches it when the handle is dropped at that line's start. Long press `server` on line 1,
+     * swipe the start handle to line 1's left edge: the selection begins exactly at line 0's end
+     * and leaves out its last character, and [ClipboardEditField] does not move either end.
+     */
+    @Test
+    fun theStartHandleDroppedAtTheNextLinesStartBeginsAfterTheWrappedLinesLastCharacter() {
+        val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))
+        try {
+            val et = wrapAfterTheOrg(hosted)
+            val layout = et.layout
+            val lineEnd = layout.getLineEnd(0)
+            val inServer = url.indexOf("server") + 3
+            val midY = (layout.getLineTop(1) + layout.getLineBottom(1)) / 2f
+            val (px, py) = screenOf(et, layout.getPrimaryHorizontal(inServer), midY)
+            val device = UiDevice.getInstance(instrumentation)
+            assertTrue("long press", device.swipe(px, py, px, py, 120))
+            settle()
+            var selEnd = -1
+            var selStart = -1
+            instrumentation.runOnMainSync { selStart = et.selectionStart; selEnd = et.selectionEnd }
+            assertTrue("precondition: the long press selected a word ($selStart..$selEnd)", selEnd > selStart)
+            assertTrue("precondition: the selection starts on line 1, after its first character", selStart > lineEnd)
+            val endBefore = selEnd
+
+            // The start handle hangs below the line, left of the selection's start; grab it there.
+            val handleY = layout.getLineBottom(1) + 12f * et.resources.displayMetrics.density
+            val (hx, hy) = screenOf(et, layout.getPrimaryHorizontal(selStart) - 2f, handleY)
+            val (ex, _) = screenOf(et, 0f, handleY)
+            assertTrue("handle swipe", device.swipe(hx, hy, (ex - 2).coerceAtLeast(0), hy, 80))
+            settle()
+
+            instrumentation.runOnMainSync { selStart = et.selectionStart; selEnd = et.selectionEnd }
+            assertEquals(
+                "the selection begins at line 1's start, which is line 0's end: \"${url.substring(selStart.coerceAtLeast(0), selEnd.coerceAtLeast(0))}\"",
+                lineEnd, selStart,
+            )
+            assertEquals("the end the start handle did not touch stays", endBefore, selEnd)
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
     /** The same for the caret itself dragged along the text (no handles): it ends at the line end. */
     @Test
     fun theCaretDraggedToTheEndOfAWrappedLineGoesAfterItsLastCharacter() {

@@ -84,7 +84,8 @@ class ClipboardEditField @JvmOverloads constructor(
         val prevEnd = lastSelEnd
         lastSelStart = selStart
         lastSelEnd = selEnd
-        if (selStart != prevStart || selEnd == prevEnd || selEnd <= selStart) {
+        // The start handle's moves fail this too: its clamp stands (SoftWrapTap.endMovedAlone).
+        if (!SoftWrapTap.endMovedAlone(prevStart, prevEnd, selStart, selEnd)) {
             if (selStart != prevStart) handleCorrectedEnd = -1
             return
         }

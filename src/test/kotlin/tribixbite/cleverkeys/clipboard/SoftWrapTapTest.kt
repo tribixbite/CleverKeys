@@ -149,4 +149,37 @@ class SoftWrapTapTest {
         )
         assertWithMessage("a right-to-left line").that(SoftWrapTap.offsetForEndHandle(17, rtl)).isEqualTo(18)
     }
+
+    // ── The START handle (reviewed 2026-12-01 against AOSP Editor.SelectionHandleView): it hits
+    // the same clamp, and that is left alone. Selection 10..40 over the wrapped URL; line 0 is
+    // 0..23, its clamp 22, and 23 is also line 1's first offset. ──
+
+    @Test
+    fun theEndMovingAloneIsTheOnlyChangeTheHandleCorrectionTakes() {
+        assertWithMessage("the end handle dragged onto the clamp")
+            .that(SoftWrapTap.endMovedAlone(prevStart = 10, prevEnd = 21, selStart = 10, selEnd = 22)).isTrue()
+        assertWithMessage("nothing moved").that(SoftWrapTap.endMovedAlone(10, 22, 10, 22)).isFalse()
+        assertWithMessage("a collapsed caret").that(SoftWrapTap.endMovedAlone(22, 21, 22, 22)).isFalse()
+        assertWithMessage("a reversed (Shift+Left) selection")
+            .that(SoftWrapTap.endMovedAlone(prevStart = 23, prevEnd = 23, selStart = 23, selEnd = 22)).isFalse()
+        assertWithMessage("the first change after construction or a cleared selection")
+            .that(SoftWrapTap.endMovedAlone(prevStart = -1, prevEnd = -1, selStart = 10, selEnd = 22)).isFalse()
+    }
+
+    @Test
+    fun theStartHandleDraggedOntoTheClampStaysBeforeTheLastCharacter() {
+        // Swiped right along line 0 past its end: the platform stops it at 22, drawn before the
+        // `t`, and the selection begins with that `t`. That is a position the user can see.
+        assertThat(SoftWrapTap.endMovedAlone(prevStart = 21, prevEnd = 40, selStart = 22, selEnd = 40)).isFalse()
+    }
+
+    @Test
+    fun theStartHandleDroppedAtTheNextLinesStartAlreadyBeginsAfterTheLastCharacter() {
+        // Line 1's first offset IS line 0's end (23): the platform reaches it on line 1, so a
+        // selection that leaves out line 0's last character needs no correction.
+        assertThat(urlLine.lineEnd).isEqualTo(23)
+        assertThat(SoftWrapTap.endMovedAlone(prevStart = 22, prevEnd = 40, selStart = 23, selEnd = 40)).isFalse()
+        assertWithMessage("and an end sitting on a clamp is not touched by a start move")
+            .that(SoftWrapTap.endMovedAlone(prevStart = 10, prevEnd = 22, selStart = 5, selEnd = 22)).isFalse()
+    }
 }

@@ -93,6 +93,23 @@ object SoftWrapTap {
     fun offsetForEndHandle(focus: Int, end: LineEnd): Int = offsetForTap(focus, end.trailingX, end)
 
     /**
+     * Whether a selection change from ([prevStart], [prevEnd]) to ([selStart], [selEnd]) is the END
+     * moving alone over a real selection: the only change [offsetForEndHandle] may correct.
+     *
+     * The START handle is deliberately never corrected (reviewed against AOSP Editor.java
+     * `SelectionHandleView`, 2026-12-01). It maps the finger through the same clamp, so dragged
+     * along a wrapped line past its end it stops before the line's last character — but there the
+     * clamp is a position the user can see and may want (a selection that begins WITH that
+     * character; the handle is drawn before it), while the offset after the character is the
+     * next line's first, which the platform reaches and draws when the handle is dropped at that
+     * line's start. Nothing is unreachable, unlike the end handle, whose "whole line" offset is
+     * drawn on the next line. Moving a start from the clamp to the line end would also take away
+     * the only way to begin a selection with the line's last character.
+     */
+    fun endMovedAlone(prevStart: Int, prevEnd: Int, selStart: Int, selEnd: Int): Boolean =
+        selStart == prevStart && selEnd != prevEnd && selEnd > selStart
+
+    /**
      * Whitespace hangs past the line's edge (a no-break space included) and a line or paragraph
      * break ends the line: the offset before either is already right after the visible text.
      */
