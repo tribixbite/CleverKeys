@@ -1597,6 +1597,25 @@ class CleverKeysService : InputMethodService(),
         showSuggestionBarMessage(getString(if (on) R.string.scene_true_black_on_message else R.string.scene_true_black_off_message))
     }
 
+    /**
+     * N-f (Note10+ r41): a show request for an input view that is already shown gets no
+     * onStartInputView, so nothing reads the editor again. After the N1 blur, a tap on the page
+     * sent only this; the keyboard kept `Xyz` (typed while the page dropped every edit) as the word
+     * in progress, predicted `xyzq` and typed the next letter lowercase into an empty field. A
+     * tracked word the editor does not end with is dropped here, and auto-capitalisation is asked
+     * again for the editor's real caret.
+     */
+    override fun onShowInputRequested(flags: Int, configChange: Boolean): Boolean {
+        val show = super.onShowInputRequested(flags, configChange)
+        if (show && !configChange && isInputViewShown && ::_suggestionHandler.isInitialized) {
+            if (_suggestionHandler.reconcileTypedWordWithEditor(currentInputConnection, currentInputEditorInfo)) {
+                tileLog { "show request: the tracked word is not in the editor; dropped" }
+                restoreAutoCapitalisation()
+            }
+        }
+        return show
+    }
+
     override fun onWindowShown() {
         super.onWindowShown()
         // Before anything else and before the platform shows the window (it calls this first):

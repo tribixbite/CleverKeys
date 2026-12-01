@@ -5,9 +5,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Pins how `CleverKeysService` uses [RotationHeightClamp] (N1, r40-r41 2026-11-30). The policy is
- * pure and tested on its own ([RotationHeightClampTest]); the service cannot be constructed in a
- * JVM test, so this reads its
+ * Pins how `CleverKeysService` uses [RotationHeightClamp] and [TypedWordReconcile] (N1 / N-f,
+ * r40-r41 2026-11-30). The policies are pure and tested on their own ([RotationHeightClampTest],
+ * [TypedWordReconcileTest]); the service cannot be constructed in a JVM test, so this reads its
  * source, comments stripped (the approach of [WindowHeightRefitWiringTest]).
  *
  * N1: at a rotation the window manager lays the app out under the keyboard window's OLD height
@@ -15,7 +15,8 @@ import java.io.File
  * 0 px tall and blurred. The contract: a rotation while shown sets the window's exact height,
  * clamped for the new screen, and the input restart and configuration refresh (the slow part)
  * are posted, so that layout reaches the window manager first; an open content pane is capped
- * after every shown layout.
+ * after every shown layout. N-f: a show request without a new input start drops a tracked word
+ * the editor does not hold.
  */
 class RotationHeightClampWiringTest {
 
@@ -89,5 +90,16 @@ class RotationHeightClampWiringTest {
         val show = body(Regex("""\bprivate\s+fun\s+showContentPane\s*\("""), receiver)
         assertWithMessage("a pane opens at the capped height")
             .that(show).containsMatch("""effectivePaneHeight\s*\(\s*\)""")
+    }
+
+    @Test
+    fun aShowRequestWithoutAnInputStartReconcilesTheTypedWord() {
+        val requested = body(Regex("""\boverride\s+fun\s+onShowInputRequested\s*\("""))
+        val reconcile = at(requested, """_suggestionHandler\.reconcileTypedWordWithEditor\s*\(\s*currentInputConnection""")
+        assertWithMessage("onShowInputRequested checks the tracked word against the editor").that(reconcile).isAtLeast(0)
+        assertWithMessage("only for a view already shown (no onStartInputView follows)")
+            .that(requested).containsMatch("""\bisInputViewShown\b""")
+        assertWithMessage("a dropped word asks auto-capitalisation again")
+            .that(at(requested, """(?<![\w.])restoreAutoCapitalisation\s*\(""")).isGreaterThan(reconcile)
     }
 }

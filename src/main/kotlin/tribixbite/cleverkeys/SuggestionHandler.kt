@@ -2771,6 +2771,29 @@ class SuggestionHandler(
      * here turned both rollbacks off while the learn window kept the word, so a restart followed
      * by deleting `got` and typing `git` learned got→git.
      */
+    /**
+     * N-f (Note10+ r41, 2026-11-30): the editor was shown again without a new input start (the
+     * service's onShowInputRequested). When the word in progress ([PredictionContextTracker]
+     * current word) is not what the editor holds before its caret ([TypedWordReconcile]), it never
+     * reached the editor (a blurred Chrome page dropped every edit) or is gone: the word, its
+     * receipts and the bar that offered it are dropped, so the next letter starts a new word.
+     * Terminals and blind remote fields are left alone (their read-back is not the user's text,
+     * see [PredictionContextTracker.synchronizeWithCursor]); a failed read decides nothing.
+     *
+     * @return true when the word was dropped (the caller asks auto-capitalisation again)
+     */
+    fun reconcileTypedWordWithEditor(ic: InputConnection?, info: EditorInfo?): Boolean {
+        val word = contextTracker.getCurrentWord()
+        if (word.isEmpty() || ic == null || isTerminalEditor(info)) return false
+        val before = runCatching { ic.getTextBeforeCursor(TypedWordReconcile.readLength(word), 0) }.getOrNull()
+        if (!TypedWordReconcile.editorLacksTypedWord(word, before)) return false
+        contextTracker.clearCurrentWord()
+        contextTracker.clearCurrentWordSuffix()
+        onEditorSessionChanged()
+        if (!specialPromptActive) suggestionBar?.clearSuggestions()
+        return true
+    }
+
     fun onEditorSessionChanged() {
         // D4: a hidden keyboard, a restarted input or a dictation (voice) write ends the prompt.
         dismissBarPrompt()
