@@ -103,4 +103,50 @@ class SoftWrapTapTest {
         // the bidi runs; the platform's own choice stands.
         assertThat(SoftWrapTap.offsetForTap(22, 312f, urlLine.copy(directionsAgree = false))).isEqualTo(22)
     }
+
+    // ── Drags (maintainer 2026-12-01: "select text by tapping to activate text selection then
+    // swiping straight across … misses the last character for lines that wrap") ──
+
+    @Test
+    fun aDragToTheEndOfAWrappedLineGoesAfterItsLastCharacter() {
+        // The moving end on line 0's clamp, the finger on line 0 past the `t`'s midpoint.
+        assertThat(SoftWrapTap.offsetForDrag(22, focusLine = 0, touchLine = 0, touchX = 312f, end = urlLine)).isEqualTo(23)
+        assertWithMessage("on the glyph's leading half it stays before it")
+            .that(SoftWrapTap.offsetForDrag(22, focusLine = 0, touchLine = 0, touchX = 302f, end = urlLine)).isEqualTo(22)
+    }
+
+    @Test
+    fun aDragWhoseFingerIsOneLineBelowStillCounts() {
+        // Once a selection drag changes lines the Editor lifts the touch point by a finger offset.
+        assertThat(SoftWrapTap.offsetForDrag(22, focusLine = 0, touchLine = 1, touchX = 312f, end = urlLine)).isEqualTo(23)
+    }
+
+    @Test
+    fun aDragEndOnALaterLineThanTheFingerIsLeftAlone() {
+        // A corrected line end is also the next line's first offset: with a one-character next
+        // line, the tap rule would push the end along that line too.
+        val oneCharNext = urlLine.copy(lineEnd = 24, clampOffset = 23, lastChar = 'd', leadingX = 0f, trailingX = 9f)
+        assertThat(SoftWrapTap.offsetForDrag(23, focusLine = 1, touchLine = 0, touchX = 312f, end = oneCharNext)).isEqualTo(23)
+        assertWithMessage("nor two lines above the finger")
+            .that(SoftWrapTap.offsetForDrag(22, focusLine = 0, touchLine = 2, touchX = 312f, end = urlLine)).isEqualTo(22)
+    }
+
+    @Test
+    fun theEndHandleOnTheClampSelectsTheWholeLine() {
+        assertThat(SoftWrapTap.offsetForEndHandle(22, urlLine)).isEqualTo(23)
+        assertWithMessage("anywhere else on the line it stays")
+            .that(SoftWrapTap.offsetForEndHandle(15, urlLine)).isEqualTo(15)
+    }
+
+    @Test
+    fun theEndHandleKeepsThePlatformsRuleWhereTheTapRuleDoes() {
+        assertWithMessage("a line wrapped at a space").that(SoftWrapTap.offsetForEndHandle(22, urlLine.copy(lastChar = ' '))).isEqualTo(22)
+        assertWithMessage("the last line").that(SoftWrapTap.offsetForEndHandle(22, urlLine.copy(isLastLine = true))).isEqualTo(22)
+        assertWithMessage("a mixed-direction end").that(SoftWrapTap.offsetForEndHandle(22, urlLine.copy(directionsAgree = false))).isEqualTo(22)
+        val rtl = SoftWrapTap.LineEnd(
+            lineEnd = 18, isLastLine = false, lastChar = 'ש', clampOffset = 17,
+            leadingX = 22f, trailingX = 12f, rtl = true, directionsAgree = true,
+        )
+        assertWithMessage("a right-to-left line").that(SoftWrapTap.offsetForEndHandle(17, rtl)).isEqualTo(18)
+    }
 }

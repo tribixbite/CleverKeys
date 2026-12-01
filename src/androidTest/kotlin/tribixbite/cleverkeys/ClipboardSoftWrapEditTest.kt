@@ -222,6 +222,87 @@ class ClipboardSoftWrapEditTest {
         }
     }
 
+    /** Screen position of the field's local content point ([x], [yInLayout]). */
+    private fun screenOf(et: EditText, x: Float, yInLayout: Float): Pair<Int, Int> {
+        var sx = 0
+        var sy = 0
+        instrumentation.runOnMainSync {
+            val loc = IntArray(2).also { et.getLocationOnScreen(it) }
+            sx = (loc[0] + et.totalPaddingLeft - et.scrollX + x).toInt()
+            sy = (loc[1] + et.totalPaddingTop - et.scrollY + yInLayout).toInt()
+        }
+        return sx to sy
+    }
+
+    /**
+     * Maintainer 2026-12-01: "select text by tapping to activate text selection then swiping
+     * straight across … misses the last character for lines that wrap". Long press a word on
+     * line 0 (the selection handles come up), then swipe the END handle along the line past its
+     * end. The handle moves character by character once inside the wrapped word and the platform
+     * clamps it before the line's last character; [ClipboardEditField] moves it to the line end.
+     */
+    @Test
+    fun theEndHandleSwipedAlongAWrappedLineSelectsItsLastCharacter() {
+        val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))
+        try {
+            val et = wrapAfterTheOrg(hosted)
+            val layout = et.layout
+            val lineEnd = layout.getLineEnd(0)
+            val inGithub = url.indexOf("github") + 2
+            val midY = (layout.getLineTop(0) + layout.getLineBottom(0)) / 2f
+            val (px, py) = screenOf(et, layout.getPrimaryHorizontal(inGithub), midY)
+            val device = UiDevice.getInstance(instrumentation)
+            assertTrue("long press", device.swipe(px, py, px, py, 120))
+            settle()
+            var selEnd = -1
+            var selStart = -1
+            instrumentation.runOnMainSync { selStart = et.selectionStart; selEnd = et.selectionEnd }
+            assertTrue("precondition: the long press selected a word ($selStart..$selEnd)", selEnd > selStart)
+            assertTrue("precondition: the selection ends on line 0", selEnd < lineEnd)
+
+            // The end handle hangs below the line at the selection's end; grab its middle.
+            val handleY = layout.getLineBottom(0) + 12f * et.resources.displayMetrics.density
+            val (hx, hy) = screenOf(et, layout.getPrimaryHorizontal(selEnd) + 2f, handleY)
+            val (ex, _) = screenOf(et, layout.getLineRight(0) + 16f, handleY)
+            assertTrue("handle swipe", device.swipe(hx, hy, ex, hy, 80))
+            settle()
+
+            instrumentation.runOnMainSync { selStart = et.selectionStart; selEnd = et.selectionEnd }
+            assertEquals(
+                "the selection ends after line 0's last character: \"${url.substring(selStart.coerceAtLeast(0), selEnd.coerceAtLeast(0))}\"",
+                lineEnd, selEnd,
+            )
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
+    /** The same for the caret itself dragged along the text (no handles): it ends at the line end. */
+    @Test
+    fun theCaretDraggedToTheEndOfAWrappedLineGoesAfterItsLastCharacter() {
+        val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))
+        try {
+            val et = wrapAfterTheOrg(hosted)
+            val layout = et.layout
+            val lineEnd = layout.getLineEnd(0)
+            val inGithub = url.indexOf("github") + 2
+            val x = layout.getPrimaryHorizontal(inGithub)
+            tapInField(et, x, 0)
+            val midY = (layout.getLineTop(0) + layout.getLineBottom(0)) / 2f
+            val (sx, sy) = screenOf(et, x, midY)
+            val (ex, _) = screenOf(et, layout.getLineRight(0) + 16f, midY)
+            assertTrue("caret drag", UiDevice.getInstance(instrumentation).swipe(sx, sy, ex, sy, 60))
+            settle()
+            var caret = -1
+            var anchor = -1
+            instrumentation.runOnMainSync { anchor = et.selectionStart; caret = et.selectionEnd }
+            assertEquals("a drag moves the caret, it does not select", anchor, caret)
+            assertEquals("the caret dragged past line 0's end lands after its last character", lineEnd, caret)
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
     @Test
     fun upAndDownMoveOneVisualLine() {
         val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))

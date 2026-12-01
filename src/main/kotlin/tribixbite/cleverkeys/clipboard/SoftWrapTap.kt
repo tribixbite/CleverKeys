@@ -16,8 +16,11 @@ package tribixbite.cleverkeys.clipboard
  * Here a tap past the midpoint of such a line's last character goes after it ([LineEnd.lineEnd]),
  * so typing and Backspace act where the user tapped. TextView still DRAWS that caret at the start
  * of the next line (the same logical position). `ClipboardEditField.getOffsetForPosition` feeds
- * this from the field's Layout; the drag paths (a dragged caret or handle) use the platform's
- * package-private `getOffsetAtCoordinate` and keep its rule.
+ * this from the field's Layout for taps; `ClipboardEditField.onTouchEvent` applies the same rule to
+ * the moving end of a drag across the text (a long-press selection swipe, a dragged caret), which
+ * the platform maps through its package-private `getOffsetAtCoordinate` (maintainer 2026-12-01).
+ * The end selection handle, whose touches never reach the field, goes to the line end whenever the
+ * platform drags it onto that clamp ([offsetForEndHandle]).
  */
 object SoftWrapTap {
 
@@ -64,6 +67,30 @@ object SoftWrapTap {
         val pastMidpoint = if (end.rtl) tapX <= midpoint else tapX >= midpoint
         return if (pastMidpoint) end.lineEnd else platformOffset
     }
+
+    /**
+     * The moving end of a drag across the text after the platform placed it at [focus] (on layout
+     * line [focusLine]) with the finger at local horizontal [touchX] over line [touchLine]: the tap
+     * rule, applied only when the end is on the finger's line or the one above it (the Editor
+     * lifts the touch point by a finger offset once a selection drag changes lines). An end on a
+     * later line is a line end already corrected — that offset is also the next line's first — and
+     * must not be pushed along that next line.
+     */
+    fun offsetForDrag(focus: Int, focusLine: Int, touchLine: Int, touchX: Float, end: LineEnd): Int {
+        if (focusLine != touchLine && focusLine != touchLine - 1) return focus
+        return offsetForTap(focus, touchX, end)
+    }
+
+    /**
+     * Where the END selection handle goes when the platform dragged it to [focus]. A handle's
+     * touches never reach the field, so the finger's position is unknown; the platform maps every
+     * finger position from the middle of the line's second-last character to past its end onto
+     * the clamp, and an end handle dragged there is taken to mean the end of the line, so a swipe
+     * of the handle along a line that wraps inside a word selects all of it (maintainer
+     * 2026-12-01). The cost: the end handle cannot stop between that line's last two characters
+     * (the keyboard's Shift+Left can). Same exclusions as [offsetForTap].
+     */
+    fun offsetForEndHandle(focus: Int, end: LineEnd): Int = offsetForTap(focus, end.trailingX, end)
 
     /**
      * Whitespace hangs past the line's edge (a no-break space included) and a line or paragraph
