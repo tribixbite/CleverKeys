@@ -786,8 +786,10 @@ editor that used to be listed here already ship in 2.0.)
   text) puts the cursor after that line's last character; it landed before it, so Backspace
   deleted the wrong one. Android draws that cursor at the start of the next line, which is the
   same place in the text. Selecting up to the end of such a line, with the end selection handle or
-  by dragging the cursor there, takes in its last character too. The cursor also stays where you
-  put it when the entry is redrawn, for example after a refused save.
+  by dragging the cursor or its handle there, takes in its last character too. The cursor also
+  stays where you put it when the entry is redrawn, for example after a refused save.
+- Shift with the arrow keys, Home or End selects text in the clipboard entry editor; it only
+  moved the cursor.
 - Cut, Copy and Paste in the edited text's own toolbar now work as the keyboard's do: a private
   clipping asks before its text reaches Android's clipboard, and they can be undone. Text you cut
   or copy while editing stays on Android's clipboard and appears as a new clipping above the one

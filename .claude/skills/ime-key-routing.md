@@ -313,6 +313,10 @@ These views live inside the IME's own view tree, so:
 - **Activation**: Tap edit button → `edit_entry(pos)`
 - **Deactivation**: Save or cancel → `cancelEdit()`
 - **Text ops**: `insertEditText()`, `backspaceEditText()`, `pasteToEditText()`, etc.
+- **Shift + arrow / Home / End**: the editor's key dispatch carries no meta state, so a shifted
+  move goes through `IReceiver.extendClipboardEditSelection(keyCode)` (KeyEventHandler ~:202 →
+  bridge → `KeyboardReceiver` → `ClipboardManager` → `ClipboardHistoryView.extendEditSelection`,
+  which keeps the anchor). Before `62567fdcc` (2026-12-01) Shift + arrow only moved the caret there.
 - **Lifecycle**: `onEditModeEntered` / `onEditModeExited` callbacks to lock UI
 
 ### Tag Mode (modal, pane-level)
