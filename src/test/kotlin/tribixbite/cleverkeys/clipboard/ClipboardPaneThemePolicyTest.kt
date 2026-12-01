@@ -143,4 +143,75 @@ class ClipboardPaneThemePolicyTest {
             ClipboardPaneThemePolicy.needsRebuild(null, ThemeSignature("dark", 100, null, scale1))
         ).isTrue()
     }
+
+    // ─── The filter icon's tint (Saga .83 r39, 2026-11-30) ───
+
+    /**
+     * Saga .83 r39 (`g-2-pane.png`, `g-4-reopen-top.png`): with the To-dos status filter set the
+     * filter icon drew the label colour, pixel for pixel as without one. CleverKeys Aurora is a
+     * runtime look, and a runtime [tribixbite.cleverkeys.Theme] derives `activatedColor` from the
+     * label (Theme.kt: `pressedLabelColor ?: keyLabel`), so "active" and "normal" were one colour.
+     * The look's accent is its bar highlight (`suggestionHighConfidenceColor`, D9B8F3).
+     */
+    @Test
+    fun aRuntimeLookWhoseActivatedColourIsItsLabelTintsTheFilterWithItsAccent() {
+        val label = 0xFFEDE7F2.toInt()
+        val barHighlight = 0xFFD9B8F3.toInt()
+        val searchBar = 0xFF1D1924.toInt()
+
+        val active = ClipboardPaneThemePolicy.filterIconColor(
+            hasFilters = true, label = label, accents = listOf(label, barHighlight), background = searchBar,
+        )
+
+        assertWithMessage("a set filter must not draw the label colour").that(active).isNotEqualTo(label)
+        assertThat(active).isEqualTo(barHighlight)
+        assertThat(
+            ClipboardPaneThemePolicy.filterIconColor(false, label, listOf(label, barHighlight), searchBar)
+        ).isEqualTo(label)
+    }
+
+    /** An XML theme with its own accent (Dark: #3399ff on a white label) keeps it. */
+    @Test
+    fun aThemesOwnDistinctAccentIsKept() {
+        val label = 0xFFFFFFFF.toInt()
+        val activated = 0xFF3399FF.toInt()
+        assertThat(
+            ClipboardPaneThemePolicy.filterIconColor(true, label, listOf(activated, label), 0xFF222222.toInt())
+        ).isEqualTo(activated)
+    }
+
+    /**
+     * No accent of the theme can be told from the label or read on the bar (themes whose
+     * colorLabelActivated is the label, #ffffff on white text; an accent equal to the bar): a fixed
+     * accent readable on the bar, never the label.
+     */
+    @Test
+    fun withoutAUsableAccentTheFilterStillDiffersFromTheLabel() {
+        val white = 0xFFFFFFFF.toInt()
+        val dark = 0xFF202020.toInt()
+        val sameAsBar = dark
+        val color = ClipboardPaneThemePolicy.filterIconColor(true, white, listOf(white, sameAsBar, 0), dark)
+        assertThat(color).isNotEqualTo(white)
+        assertThat(tribixbite.cleverkeys.SuggestionBarPalette.contrastRatio(color, dark))
+            .isAtLeast(tribixbite.cleverkeys.SuggestionBarPalette.MIN_CONTRAST)
+
+        // A light bar whose label is black and the fallback blue unreadable: another fixed accent.
+        val black = 0xFF000000.toInt()
+        val blueBar = 0xFF3399FF.toInt()
+        val onBlue = ClipboardPaneThemePolicy.filterIconColor(true, black, listOf(black), blueBar)
+        assertThat(onBlue).isNotEqualTo(black)
+        assertThat(onBlue).isNotEqualTo(blueBar)
+    }
+
+    /** The manager draws the filter icon through [ClipboardPaneThemePolicy.filterIconColor], with the bar highlight as an accent. */
+    @Test
+    fun theFilterIconIsTintedThroughThePolicyWithTheRuntimeAccent() {
+        val src = tribixbite.cleverkeys.KotlinSourceScan.stripComments(
+            java.io.File(tribixbite.cleverkeys.KotlinSourceScan.sourceRoot, "clipboard/ClipboardManager.kt").readText()
+        )
+        val tint = src.substringAfter("private fun updateFilterIconTint()").substringBefore("\n    }\n")
+        assertThat(tint).contains("ClipboardPaneThemePolicy.filterIconColor(hasFilters, label, accents, searchBar)")
+        assertThat(tint).contains("runtimeBarHighlight()")
+        assertThat(src).contains("return theme.suggestionHighConfidenceColor")
+    }
 }

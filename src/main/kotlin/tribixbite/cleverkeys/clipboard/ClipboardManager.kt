@@ -1803,12 +1803,28 @@ class ClipboardManager(
     private fun updateFilterIconTint() {
         val hasFilters = clipboardHistoryView?.hasActiveFilters() ?: false
         val ctx = clipboardPane?.context ?: return
-        val activeColor = resolveThemeColor(ctx, R.attr.colorLabelActivated, 0xFF3399FF.toInt())
-        val normalColor = resolveThemeColor(ctx, R.attr.colorLabel, Color.WHITE)
+        val label = resolveThemeColor(ctx, R.attr.colorLabel, Color.WHITE)
+        // The theme's activated label colour first (Dark: #3399ff), then its suggestion-bar
+        // highlight, which every runtime theme defines as its accent: their activated colour IS
+        // the label (Saga .83 / Pixel r39, the icon never changed). The policy skips any accent
+        // that cannot be told from the label or read on the search bar.
+        val accents = listOf(
+            resolveThemeColor(ctx, R.attr.colorLabelActivated, 0),
+            runtimeBarHighlight(),
+        )
+        val searchBar = resolveThemeColor(ctx, R.attr.colorKey, Color.BLACK)
         filterButton?.setColorFilter(
-            if (hasFilters) activeColor else normalColor,
+            ClipboardPaneThemePolicy.filterIconColor(hasFilters, label, accents, searchBar),
             PorterDuff.Mode.SRC_IN
         )
+    }
+
+    /** The runtime theme's suggestion-bar highlight (its accent); 0 for an XML theme. */
+    private fun runtimeBarHighlight(): Int {
+        if (!config.isRuntimeTheme()) return 0
+        val theme = runtimeTheme
+            ?: ThemeProvider.getInstance(context).getTheme(config.themeName).also { runtimeTheme = it }
+        return theme.suggestionHighConfidenceColor
     }
 
     /**

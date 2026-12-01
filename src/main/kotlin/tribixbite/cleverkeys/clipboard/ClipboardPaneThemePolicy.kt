@@ -78,4 +78,47 @@ object ClipboardPaneThemePolicy {
      */
     fun effectiveColor(isRuntimeTheme: Boolean, runtimeColor: Int, xmlResolved: Int?, fallback: Int): Int =
         if (isRuntimeTheme && runtimeColor != 0) runtimeColor else (xmlResolved ?: fallback)
+
+    /**
+     * The filter icon's colour: [label] with no filter set; with one, the first of the theme's
+     * [accents] (in preference order), then of [FILTER_FALLBACK_ACCENTS], that can be told from
+     * the label ([isDistinctFrom]) and read on the search bar's [background]
+     * ([SuggestionBarPalette.MIN_CONTRAST]). When none reads, the distinct candidate with the most
+     * contrast on the bar.
+     *
+     * Saga .83 / Pixel r39 (2026-11-30): the icon never showed a filter. It drew the theme's
+     * `colorLabelActivated`, and every runtime theme (looks such as CleverKeys Aurora, the
+     * decorative Cyberpunk / Electric Blue, custom ones) derives that from the label
+     * (`Theme`: `pressedLabelColor ?: keyLabel`), as do some XML themes (white on white): "active"
+     * and "normal" were one colour. A 0 accent is "undefined" and skipped.
+     */
+    fun filterIconColor(hasFilters: Boolean, label: Int, accents: List<Int>, background: Int): Int {
+        if (!hasFilters) return label
+        val candidates = (accents.filter { it != 0 } + FILTER_FALLBACK_ACCENTS)
+            .map { it or OPAQUE }
+            .filter { isDistinctFrom(it, label) }
+        return candidates.firstOrNull {
+            SuggestionBarPalette.contrastRatio(it, background) >= SuggestionBarPalette.MIN_CONTRAST
+        } ?: candidates.maxByOrNull { SuggestionBarPalette.contrastRatio(it, background) } ?: label
+    }
+
+    /**
+     * Whether [a] can be told from [b] at a glance: some RGB channel differs by at least
+     * [MIN_CHANNEL_STEP] (Aurora's lilac accent D9B8F3 against its label EDE7F2: 47 in green).
+     */
+    fun isDistinctFrom(a: Int, b: Int): Boolean =
+        intArrayOf(16, 8, 0).any { shift -> kotlin.math.abs(((a ushr shift) and 0xFF) - ((b ushr shift) and 0xFF)) >= MIN_CHANNEL_STEP }
+
+    /** The smallest channel step [isDistinctFrom] counts as a different colour. */
+    const val MIN_CHANNEL_STEP = 40
+
+    private const val OPAQUE = 0xFF000000.toInt()
+
+    /**
+     * Fixed accents for a theme with none of its own that works: the blue the icon always fell
+     * back to, an amber, then white and black (one of them reads on any bar).
+     */
+    val FILTER_FALLBACK_ACCENTS: List<Int> = listOf(
+        0xFF3399FF.toInt(), 0xFFFFB300.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(),
+    )
 }
