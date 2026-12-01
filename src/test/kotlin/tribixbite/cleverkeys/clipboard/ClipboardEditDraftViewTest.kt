@@ -435,6 +435,37 @@ class ClipboardEditDraftViewTest {
             .that(view.getField("editingIsPrivate")).isEqualTo(true)
     }
 
+    /**
+     * r39 (Note10+ twice, Pixel 2/2 after a rotation): Chrome's empty textarea latched
+     * auto-capitalisation's Shift, the user tapped a row's pencil and typed `x`: `r39 edit oneX`.
+     * The pane's "an inline field owns typing" report (which drops that Shift,
+     * KeyEventHandler.onInlineFieldOpened) ran from onEditModeEntered, BEFORE the view was editing,
+     * so the handler saw no inline field and kept the Shift; the same for a draft resumed after a
+     * rotation. The view now reports it once the edit is live, for a new edit and a resumed one.
+     */
+    @Test
+    fun theEditFieldReportsThatItOwnsTypingOnceTheEditIsLive() {
+        val rows = listOf(entry("r39 edit one", 1), entry("second clip", 2))
+        buildView(rows)
+        val editingWhenReported = mutableListOf<Boolean>()
+        view.onEditFieldOwnsTyping = { editingWhenReported += view.isEditing() }
+
+        view.edit_entry(0)
+        assertWithMessage("a new edit reports once, with the edit live")
+            .that(editingWhenReported).containsExactly(true)
+
+        // A rotation: the edit is suspended and a recreated view resumes it once its rows load.
+        render(0)
+        val draft = view.suspendEdit()!!
+        buildView(rows, loaded = false)
+        editingWhenReported.clear()
+        view.onEditFieldOwnsTyping = { editingWhenReported += view.isEditing() }
+        view.resumeEdit(draft)
+        view.acceptLoadedHistory(rows, ClipboardTab.HISTORY)
+        assertWithMessage("a resumed edit reports once, with the edit live")
+            .that(editingWhenReported).containsExactly(true)
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private fun setGlobalConfig(config: Config?) {

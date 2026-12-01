@@ -429,8 +429,10 @@ class ClipboardManager(
                 if (tagMode) hideTagPanel()
                 setEditModeLockUI(true)
                 updateResultSummary()
-                onInlineFieldOpened?.invoke()
             }
+            // Once the edit is live (onEditModeEntered runs before it is): the app's
+            // auto-capitalisation Shift is dropped for the edit field (r39 `oneX`).
+            clipboardHistoryView?.onEditFieldOwnsTyping = { onInlineFieldOpened?.invoke() }
             clipboardHistoryView?.onEditModeExited = {
                 setEditModeLockUI(false)
                 updateResultSummary()
@@ -888,6 +890,9 @@ class ClipboardManager(
         tagMode = true
         updateResultSummary()
         tagEditText = editText
+        // The tag field owns typing now, opened by a row button, not a key: the app's
+        // auto-capitalisation Shift is dropped for it as for the search and edit fields (r39).
+        onInlineFieldOpened?.invoke()
 
         // Visual feedback: show what's being tagged in the search bar
         clipboardSearchBox?.let {

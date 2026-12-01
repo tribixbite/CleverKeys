@@ -42,6 +42,7 @@ class InlineFieldAutocapShiftTest {
     private lateinit var conn: InputConnection
     private lateinit var handler: KeyEventHandler
     private var searchMode = false
+    private var editMode = false
 
     @Before
     fun setup() {
@@ -67,6 +68,7 @@ class InlineFieldAutocapShiftTest {
         every { recv.getCurrentInputConnection() } returns conn
         every { recv.getContext() } returns mockk<Context>(relaxed = true)
         every { recv.isClipboardSearchMode() } answers { searchMode }
+        every { recv.isClipboardEditMode() } answers { editMode }
         handler = KeyEventHandler(recv)
     }
 
@@ -95,7 +97,26 @@ class InlineFieldAutocapShiftTest {
         verify { recv.set_shift_state(false, false) }
     }
 
-    /** Source wiring: the rotation carry, the pane reopen and the clipboard's inline-field hooks. */
+    /**
+     * r39 (Note10+, Pixel): Chrome's empty textarea latched Shift (the field's restart), then the
+     * user opened a row's edit field without a key press: once the edit is live its report drops
+     * that Shift, and a restart during the edit (a rotation) never latches it again.
+     */
+    @Test
+    fun anEntryEditDropsTheAppsSentenceStartShiftAndARestartNeverRelatchesIt() {
+        handler.started(sentenceField())
+        verify(exactly = 1) { recv.set_shift_state(true, false) }
+
+        editMode = true
+        handler.onInlineFieldOpened()
+        verify(exactly = 1) { recv.set_shift_state(false, false) }
+
+        handler.started(sentenceField())  // the rotation's restart, the edit still live
+        handler.onKeyboardReset()
+        verify(exactly = 1) { recv.set_shift_state(true, false) }
+    }
+
+        /** Source wiring: the rotation carry, the pane reopen and the clipboard's inline-field hooks. */
     @Test
     fun theRotationCarriesOnlyTheUsersModifiersAndTheReopenedSearchDropsAutocapsShift() {
         val service = File("src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt").readText()
@@ -107,8 +128,14 @@ class InlineFieldAutocapShiftTest {
             .that(reopen).contains("onInlineFieldOpened()")
 
         val clipboard = File("src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardManager.kt").readText()
-        assertWithMessage("search tap, rotated search restore and edit start each report the inline field")
-            .that(Regex("""onInlineFieldOpened\?\.invoke\(\)""").findAll(clipboard).count()).isEqualTo(3)
+        assertWithMessage("search tap, rotated search restore, a live edit and the tag field each report the inline field")
+            .that(Regex("""onInlineFieldOpened\?\.invoke\(\)""").findAll(clipboard).count()).isEqualTo(4)
+        // r39 (`oneX`): the edit reports once it is live, not from onEditModeEntered (before it is).
+        assertWithMessage("the edit field reports through onEditFieldOwnsTyping")
+            .that(clipboard).contains("clipboardHistoryView?.onEditFieldOwnsTyping = { onInlineFieldOpened?.invoke() }")
+        val entered = clipboard.substringAfter("clipboardHistoryView?.onEditModeEntered = {").substringBefore("\n            }")
+        assertWithMessage("onEditModeEntered runs before the edit is live and must not report it")
+            .that(entered).doesNotContain("onInlineFieldOpened")
         val receiver = File("src/main/kotlin/tribixbite/cleverkeys/KeyboardReceiver.kt").readText()
         assertWithMessage("the receiver routes it to the service")
             .that(receiver).contains("clipboardManager.setOnInlineFieldOpened { keyboard2.onInlineFieldOpened() }")

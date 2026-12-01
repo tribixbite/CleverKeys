@@ -637,6 +637,11 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     // Callbacks for edit mode transitions — used by ClipboardManager to lock/unlock UI controls
     var onEditModeEntered: (() -> Unit)? = null
     var onEditModeExited: (() -> Unit)? = null
+    // The edit is live and its field owns typing (a new edit or a resumed draft). Called AFTER the
+    // edit state is set, unlike onEditModeEntered: r39, the "inline field opened" report ran from
+    // onEditModeEntered while isEditing() was still false, so the app's auto-capitalisation Shift
+    // (Chrome's empty textarea) stayed latched and `one` + `x` typed `oneX`.
+    var onEditFieldOwnsTyping: (() -> Unit)? = null
     // The edit session ENDED (Save, Cancel, its row deleted, or a resumed draft whose row is
     // gone): ClipboardManager forgets the suspended draft. Not invoked by [suspendEdit].
     var onEditDraftEnded: (() -> Unit)? = null
@@ -1150,6 +1155,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         editingIsPrivate = entry.isPrivate
         // Re-render to show EditText + save/cancel buttons for this entry
         clipboardAdapter.notifyDataSetChanged()
+        onEditFieldOwnsTyping?.invoke()
     }
 
     /** Commit the edited content to the database and exit edit mode */
@@ -1328,6 +1334,9 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             currentPage = index / ITEMS_PER_PAGE
             applyPagination()
         }
+        // A resumed draft (after a rotation or a pane reopen) owns typing again: the restart's
+        // auto-capitalisation Shift for the app's caret goes (r39, Pixel 2/2: `onexY`).
+        onEditFieldOwnsTyping?.invoke()
     }
 
     // ── Paged editing (todo 22, 2026-10-26) ──────────────────────────────
