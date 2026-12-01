@@ -352,6 +352,21 @@ class Keyboard2View @JvmOverloads constructor(
         _insets_right = insets.right
         _insets_bottom = insets.bottom
         requestLayout()
+        noteInsetsChanged()
+    }
+
+    /**
+     * The insets this view pads its keys by changed, so its height did. Tells the service, whose
+     * window-height check then covers the layouts that follow
+     * ([CleverKeysService.onKeyboardInsetsChanged]). The [requestLayout] beside it is not enough
+     * when the insets arrive inside a layout pass of the window: a request made while the parents
+     * are still marked for layout stops at them, the pass measures this view again against the
+     * frame the window already has, and the window stays shorter than the keyboard, its bottom
+     * row at the screen edge (Note10+ first show, Samsung gesture navigation without the hint,
+     * 2026-12-01). Never from a theme preview, whose host is not the IME window.
+     */
+    private fun noteInsetsChanged() {
+        if (!_previewMode) _keyboard2?.onKeyboardInsetsChanged()
     }
 
     /**
@@ -1882,9 +1897,13 @@ class Keyboard2View @JvmOverloads constructor(
         if (!_previewMode && _insets_bottom == 0 && android.os.Build.VERSION.SDK_INT >= 23) {
             rootWindowInsets?.let { wi ->
                 val insets = WindowLayoutUtils.readSystemBarInsets(wi)
+                val changed = insets.bottom != _insets_bottom || insets.left != _insets_left ||
+                    insets.right != _insets_right
                 _insets_bottom = insets.bottom
                 _insets_left = insets.left
                 _insets_right = insets.right
+                // Recovered inside a measure pass: the window may already be sized without them.
+                if (changed) noteInsetsChanged()
             }
         }
 

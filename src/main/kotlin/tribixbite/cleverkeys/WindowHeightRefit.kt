@@ -36,10 +36,25 @@ package tribixbite.cleverkeys
  * layout ([releaseHeightAfterLayout]) or a hide ([releaseHeightOnHide]), so later content changes
  * (a pane, the suggestion strip) size it as before.
  *
- * Armed by every configuration change; the first layout of the shown window that holds its
- * content ends it. A window that stays short (the system will not make it taller: split screen, a
- * content pane taller than the screen) is asked at most [MAX_ATTEMPTS] times, so this can never
- * loop. Without a configuration change it does nothing: a short window then is the system's call.
+ * Note10+ first show (2026-12-01, the 2.0 known issue "Samsung gesture navigation with the hint
+ * off"): the same short window with no configuration change at all. The first measure of a new
+ * IME window has no bottom inset yet (the window's insets arrive with its first relayout, and
+ * Samsung's no-hint overlay sets the `navigation_bar_height` resource the keyboard falls back on
+ * to 0), so the window is requested at 727 px. The relayout then delivers the 126 px navigation
+ * bar inset (the bar with the hide-keyboard button, shown while a keyboard is up), the keyboard
+ * view grows to hold it, but the platform measures it again in the same pass against the 727 px
+ * frame it was just given, and the view's own layout request stops at its parents, which are
+ * still marked for that first layout. Result: 853 px of content in a 727 px window, the bottom
+ * padding cut off, the bottom key row at the screen edge under the system's bar, until
+ * something else asked for a layout (1.4 to 4.6 s later in r42 to r44, by a typed key or a
+ * rotation). So a change of the keyboard's system-bar insets arms the same check
+ * ([onInsetsChanged]): the layout that follows it compares the window with its content.
+ *
+ * Armed by every configuration change and every change of the keyboard's system-bar insets; the
+ * first layout of the shown window that holds its content ends it. A window that stays short (the
+ * system will not make it taller: split screen, a content pane taller than the screen) is asked at
+ * most [MAX_ATTEMPTS] times, so this can never loop. Without either change it does nothing: a
+ * short window then is the system's call.
  */
 class WindowHeightRefit {
 
@@ -71,6 +86,17 @@ class WindowHeightRefit {
         armed = true
         attempts = 0
         if (!windowVisible) changedWhileHidden = true
+    }
+
+    /**
+     * The keyboard view's system-bar insets changed (the navigation bar's height above all), with
+     * or without a configuration change: the keyboard's height changed with them, so the next
+     * shown layouts check that the window holds it. Unlike [onConfigurationChanged] this never
+     * asks for a height set before the show: the window's old frame is of the same configuration.
+     */
+    fun onInsetsChanged() {
+        armed = true
+        attempts = 0
     }
 
     /**

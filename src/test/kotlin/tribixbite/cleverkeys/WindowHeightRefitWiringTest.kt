@@ -41,6 +41,27 @@ class WindowHeightRefitWiringTest {
         throw AssertionError("unbalanced braces after $signature")
     }
 
+    private val keyboardView: String by lazy {
+        val f = File(KotlinSourceScan.sourceRoot, "Keyboard2View.kt")
+        assertWithMessage("expected ${f.path} (run from the project root)").that(f.isFile).isTrue()
+        KotlinSourceScan.stripComments(f.readText())
+    }
+
+    /** As [body], in [source]. */
+    private fun bodyIn(source: String, signature: Regex): String {
+        val m = signature.find(source)
+        assertWithMessage("declaration $signature").that(m).isNotNull()
+        val open = source.indexOf('{', m!!.range.last)
+        var depth = 0
+        for (i in open until source.length) {
+            when (source[i]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return source.substring(open + 1, i)
+            }
+        }
+        throw AssertionError("unbalanced braces after $signature")
+    }
+
     private fun calls(body: String, call: String): Boolean =
         Regex("""(?<![\w.])${Regex.escape(call)}\s*\(""").containsMatchIn(body)
 
@@ -95,5 +116,30 @@ class WindowHeightRefitWiringTest {
         val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
         assertWithMessage("a hide releases it")
             .that(hidden).containsMatch("""_windowRefit\.releaseHeightOnHide\s*\(\s*\)\s*\)\s*wrapWindowHeight\s*\(""")
+    }
+
+    /**
+     * Note10+ first show (Samsung gesture navigation without the hint, 2026-12-01): the
+     * navigation bar inset reaches the keyboard view after the window was sized without it, with
+     * no configuration change, and the bottom row sat at the screen edge under the system's bar.
+     * The contract: every change of the insets the view pads its keys by reaches the service,
+     * which arms the same window-height check; a theme preview (not the IME window) never does.
+     */
+    @Test
+    fun aChangeOfTheKeyboardsInsetsArmsTheCheck() {
+        val apply = bodyIn(keyboardView, Regex("""\bprivate\s+fun\s+applySystemBarInsets\s*\("""))
+        assertWithMessage("a dispatched inset change is reported")
+            .that(calls(apply, "noteInsetsChanged")).isTrue()
+        assertWithMessage("after the early return for unchanged insets")
+            .that(apply.indexOf("noteInsetsChanged")).isGreaterThan(apply.indexOf("_insets_bottom = insets.bottom"))
+        val measure = bodyIn(keyboardView, Regex("""\boverride\s+fun\s+onMeasure\s*\("""))
+        assertWithMessage("insets recovered inside a measure pass are reported when they changed")
+            .that(measure).containsMatch("""if\s*\(\s*changed\s*\)\s*noteInsetsChanged\s*\(""")
+        val note = bodyIn(keyboardView, Regex("""\bprivate\s+fun\s+noteInsetsChanged\s*\("""))
+        assertWithMessage("the view tells the service, never from a theme preview")
+            .that(note).containsMatch("""if\s*\(\s*!_previewMode\s*\)\s*_keyboard2\?\.onKeyboardInsetsChanged\s*\(""")
+        val changed = body(Regex("""\bfun\s+onKeyboardInsetsChanged\s*\("""))
+        assertWithMessage("the service arms the window height check")
+            .that(calls(changed, "_windowRefit.onInsetsChanged")).isTrue()
     }
 }

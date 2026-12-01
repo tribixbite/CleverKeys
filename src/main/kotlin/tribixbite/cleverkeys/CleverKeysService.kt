@@ -1168,9 +1168,19 @@ class CleverKeysService : InputMethodService(),
     }
 
     /**
-     * After a layout of the IME window: if a configuration change left the shown window shorter
-     * than its content (rotated while hidden, the window kept the landscape height), lay it out
-     * again; the new layout measures against the display and resizes the window.
+     * The keyboard view's system-bar insets changed (Keyboard2View): its height changed with them,
+     * so the next shown layouts check the window holds it ([WindowHeightRefit.onInsetsChanged];
+     * the Note10+ first show, where the navigation bar inset arrives after the window was sized).
+     */
+    fun onKeyboardInsetsChanged() {
+        _windowRefit.onInsetsChanged()
+    }
+
+    /**
+     * After a layout of the IME window: if a configuration change or a change of the keyboard's
+     * insets left the shown window shorter than its content (rotated while hidden, the window kept
+     * the landscape height; the navigation bar inset came after the window was sized), lay it
+     * out again; the new layout measures against the display and resizes the window.
      */
     private fun checkWindowHeight() {
         // The shown window's height, for the old height a later hidden-window check logs.
@@ -1196,7 +1206,7 @@ class CleverKeysService : InputMethodService(),
         updatePaneHeightCap()
         if (_windowRefit.onLayout(isTileWindowVisible(), wantedHeight(view), heightInWindow(view))) {
             Log.i("CleverKeysService", "Window ${heightInWindow(view)} px for ${wantedHeight(view)} px of " +
-                "content after a configuration change: laying it out again")
+                "content after a configuration or inset change: laying it out again")
             view.requestLayout()
         }
         // The first shown layout at the height set before the show: back to WRAP_CONTENT, so panes

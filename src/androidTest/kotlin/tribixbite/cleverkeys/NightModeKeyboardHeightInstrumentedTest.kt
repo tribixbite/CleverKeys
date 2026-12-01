@@ -85,19 +85,24 @@ class NightModeKeyboardHeightInstrumentedTest {
         val detail: String,
     ) {
         /**
-         * Final Fable audit M1 (2026-11-28): Samsung gesture navigation with the gesture hint
-         * turned off hides the bar, yet the IME window is still given its 126 px inset. The view
-         * reserves it, but the window's bottom then lies below the screen, so the keys end at the
-         * screen edge, inside the home-gesture zone. That is a known 2.0 issue (CHANGELOG; the
-         * TODO at WindowLayoutUtils.readSystemBarInsets), not what this test measures.
+         * Final Fable audit M1 (2026-11-28), resolved 2026-12-01. Samsung gesture navigation with
+         * the gesture hint off (Note10+, One UI 4.1, API 31, "sec_gestural_no_hint") hides the bar
+         * until a keyboard shows, then shows a 126 px bar with the hide-keyboard button and gives
+         * the IME that inset (navVisible=true). On the first show after the keyboard's process
+         * started the window was sized before the inset arrived: r28 A2 read inset 126, the view
+         * at 1658..2406 on a 2280 px display, in a window 1553..2280 (727 px for 853 px of
+         * content), so the keys ended at the screen edge. The inset change now arms
+         * [WindowHeightRefit], so [viewBelowDisplay] is a failure, not a skip.
          *
-         * The Note10+ (One UI 4.1, API 31, "sec_gestural_no_hint") reports the bar VISIBLE in
-         * that state (r28 A2, 2026-11-28: navVisible=true, inset 126, view 1658..2406 on a
-         * 2280 px display), so the bar's visibility alone misses it. The other mark of the case
-         * is the one described above: the view, inset included, extends below the display.
+         * What stays a skip: a bar reported HIDDEN while the IME is still given its inset. The
+         * keys cannot be checked against a bar that is not shown.
          */
         val hiddenBarWithInset: Boolean
-            get() = insetsBottom > 0 && (!navBarVisible || viewBottomOnScreen > displayHeight)
+            get() = insetsBottom > 0 && !navBarVisible
+
+        /** The keyboard view, inset included, extends below the display: its window is too short. */
+        val viewBelowDisplay: Boolean
+            get() = viewBottomOnScreen > displayHeight
     }
 
     private fun observe(label: String): Observation {
@@ -167,12 +172,14 @@ class NightModeKeyboardHeightInstrumentedTest {
                 Thread.sleep(1_500L)
                 val before = observe("before")
                 assumeFalse(
-                    "navigation bar hidden, or the IME window extending below the display, while " +
-                        "the IME is given its inset (known issue M1, e.g. Samsung gesture navigation " +
-                        "without the hint): the keys cannot be checked against a bar that is not " +
-                        "shown. ${before.detail}",
+                    "navigation bar hidden while the IME is given its inset: the keys cannot be " +
+                        "checked against a bar that is not shown. ${before.detail}",
                     before.hiddenBarWithInset,
                 )
+                // The first show after the process started (Note10+, Samsung gesture navigation
+                // without the hint): the window must hold the keyboard with its inset.
+                assertTrue("the keyboard view ends inside the display before any switch: ${before.detail}",
+                    !before.viewBelowDisplay)
                 assertTrue("keys end above the nav bar before any switch: ${before.detail}",
                     before.keysBottomOnScreen <= before.navBarTopOnScreen + 1)
 
@@ -192,6 +199,7 @@ class NightModeKeyboardHeightInstrumentedTest {
                     if (now.rowHeight != before.rowHeight) failures += "row height ${before.rowHeight} → ${now.rowHeight}"
                     if (now.viewHeight != before.viewHeight) failures += "view height ${before.viewHeight} → ${now.viewHeight}"
                     if (now.insetsBottom != before.insetsBottom) failures += "nav inset ${before.insetsBottom} → ${now.insetsBottom}"
+                    if (now.viewBelowDisplay) failures += "view ends at ${now.viewBottomOnScreen}, display is ${now.displayHeight} px"
                     if (now.keysBottomOnScreen > now.navBarTopOnScreen + 1) failures += "keys end at ${now.keysBottomOnScreen}, nav bar starts at ${now.navBarTopOnScreen}"
                     if (failures.isNotEmpty()) throw AssertionError("after switch ${i + 1} (night $mode): $failures\nbefore: ${before.detail}\nnow: ${now.detail}")
                 }
