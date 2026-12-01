@@ -221,6 +221,25 @@ def gate_ids_for(text, ctrl_start, ctrl_sid, blocks, controls):
     return gates
 
 
+OPTIONS_RE = re.compile(r"\boptions\s*=\s*listOf\s*\(")
+OPTION_RES_RE = re.compile(r"stringResource\(\s*R\.string\.(\w+)\s*\)")
+
+
+def option_res_for(call):
+    """String-resource names of a SettingsDropdown's `options = listOf(stringResource(...), ...)`.
+
+    The options are what the user reads in the menu ("Follow finger" under Selection Movement,
+    GH #190), so they are search terms too: a search for an option finds its dropdown (Saga
+    device finding 2026-11-29). Options built at runtime (language names, layouts) carry no
+    resources and add nothing.
+    """
+    m = OPTIONS_RE.search(call)
+    if not m:
+        return []
+    body = call[m.end() - 1:matching_close(call, m.end() - 1, "(", ")")]
+    return list(dict.fromkeys(OPTION_RES_RE.findall(body)))
+
+
 def scan_file(text, strings, entries, seen, default_key="advanced"):
     """Scan a single Kotlin source text for controls, appending to entries."""
     sections = find_sections(text)
@@ -239,18 +258,20 @@ def scan_file(text, strings, entries, seen, default_key="advanced"):
         if not title:
             continue
         call_end = matching_close(text, m.end() - 1, "(", ")")
-        found.append((m.start(), call_end, title, res_name, res_name if res_name else slugify(title)))
+        found.append((m.start(), call_end, title, res_name, res_name if res_name else slugify(title),
+                      option_res_for(text[m.start():call_end])))
 
     blocks = if_blocks(text)
-    controls = [(start, end, sid) for start, end, _t, _r, sid in found]
-    for start, _end, title, res_name, sid in found:
+    controls = [(start, end, sid) for start, end, _t, _r, sid, _o in found]
+    for start, _end, title, res_name, sid, options in found:
         var = section_for(start, sections)
         key = section_key(var) if var else default_key
         dedup = (title, key)
         if dedup in seen:
             continue
         seen.add(dedup)
-        entries.append((title, keywords_for(title), key, res_name, gate_ids_for(text, start, sid, blocks, controls)))
+        entries.append((title, keywords_for(title), key, res_name,
+                        gate_ids_for(text, start, sid, blocks, controls), options))
 
 
 def main():
@@ -288,7 +309,8 @@ def main():
         " * is the locale-independent scroll/highlight key (the resource name, or a slug of a literal).",
         " * [gateIds] are the setting ids of the controls whose state reveals this one (it sits in",
         " * their `if` block), innermost first: the search scrolls to the first of them on screen",
-        " * when this control is not composed.",
+        " * when this control is not composed. [optionRes] are a dropdown's option labels (string",
+        " * resources), matched as search terms in the UI language and in English.",
         " */",
         "internal data class GeneratedSearchEntry(",
         "    val title: String,",
@@ -297,17 +319,19 @@ def main():
         "    val titleRes: Int,",
         "    val settingId: String,",
         "    val gateIds: List<String> = emptyList(),",
+        "    val optionRes: List<Int> = emptyList(),",
         ")",
         "",
         "internal val GENERATED_SEARCH_ENTRIES: List<GeneratedSearchEntry> = listOf(",
     ]
-    for title, kws, key, res_name, gates in entries:
+    for title, kws, key, res_name, gates, options in entries:
         kw_lit = ", ".join('"' + k.replace('"', '\\"') + '"' for k in kws)
         t_lit = title.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
         res_lit = f"R.string.{res_name}" if res_name else "0"
         sid = res_name if res_name else slugify(title)
         gate_lit = ", ".join(f'"{g}"' for g in gates)
-        lines.append(f'    GeneratedSearchEntry("{t_lit}", listOf({kw_lit}), "{key}", {res_lit}, "{sid}", listOf({gate_lit})),')
+        opt_lit = ", ".join(f"R.string.{o}" for o in options)
+        lines.append(f'    GeneratedSearchEntry("{t_lit}", listOf({kw_lit}), "{key}", {res_lit}, "{sid}", listOf({gate_lit}), listOf({opt_lit})),')
     lines.append(")")
     lines.append("")
 

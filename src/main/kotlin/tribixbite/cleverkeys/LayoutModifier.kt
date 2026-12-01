@@ -41,6 +41,8 @@ object LayoutModifier {
         val actionLabel: String?,
         val swapEnterActionKey: Boolean,
         val offerVoiceTyping: Boolean,
+        // The GIF key shows only while the GIF panel is on (modify_key).
+        val gifEnabled: Boolean,
         // A fresh ExtraKeys per subtype refresh, so identity is enough.
         val subtypeExtraKeysIdentity: Int,
     )
@@ -64,6 +66,7 @@ object LayoutModifier {
             actionLabel = globalConfig.actionLabel,
             swapEnterActionKey = globalConfig.swapEnterActionKey,
             offerVoiceTyping = globalConfig.shouldOfferVoiceTyping,
+            gifEnabled = globalConfig.gif_enabled,
             subtypeExtraKeysIdentity = System.identityHashCode(globalConfig.extra_keys_subtype),
         )
         layoutCache.get(cacheKey)?.let { return it }
@@ -291,6 +294,12 @@ object LayoutModifier {
                     KeyValue.Event.SWITCH_VOICE_TYPING,
                     KeyValue.Event.SWITCH_VOICE_TYPING_CHOOSER -> {
                         return if (globalConfig.shouldOfferVoiceTyping) orig else null
+                    }
+                    // The GIF panel is opt-in (Settings → GIF Panel): its key goes with it, as the
+                    // voice keys go when nothing offers voice typing (Pixel/Note10+ r32 2026-11-29:
+                    // the Fn key's GIF stayed and did nothing).
+                    KeyValue.Event.SWITCH_GIF -> {
+                        return if (globalConfig.gif_enabled) orig else null
                     }
                     else -> {}
                 }

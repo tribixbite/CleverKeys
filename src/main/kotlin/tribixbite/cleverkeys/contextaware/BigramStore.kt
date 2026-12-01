@@ -52,11 +52,6 @@ class BigramStore internal constructor(
         internal const val LEGACY_KEY_BIGRAMS = "bigrams_json"
         internal const val KEY_PREFIX = "bigrams_json_"
 
-        /**
-         * Per-language typo-purge stamp (see [ContextModel.purgeUnlearnable]). Deliberately
-         * NOT under [KEY_PREFIX], so language discovery and [clearAll] ignore it.
-         */
-        internal const val KEY_TYPO_PURGE_PREFIX = "typo_purge_ms_"
         const val DEFAULT_MIN_FREQUENCY = 2  // Ignore hapax legomena (single occurrences)
         private const val MAX_BIGRAMS_PER_WORD = 20  // Established continuations guaranteed per previous word
         private const val MAX_TOTAL_BIGRAMS = 10000  // Overall storage limit (per language)
@@ -145,6 +140,17 @@ class BigramStore internal constructor(
 
         /** [a] + [b] clamped to `Int.MAX_VALUE`: n-gram totals never wrap negative. */
         internal fun saturatingAdd(a: Int, b: Int): Int = (a.toLong() + b).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+        /**
+         * The context total after an import-wins replacement of one entry's count [oldCount] by
+         * [newCount] (both n-gram stores' [importFromJson]): the total moves by the difference,
+         * saturating, and never drops below the entry it now holds (a total that lost track of
+         * an entry, e.g. an older store, must still cover it).
+         */
+        internal fun importWinsTotal(total: Int, oldCount: Int, newCount: Int): Int =
+            (total.toLong() - oldCount + newCount)
+                .coerceIn(newCount.toLong(), Int.MAX_VALUE.toLong())
+                .toInt()
 
         /** Normalize a language code for keying ("" → "en", case-insensitive). */
         internal fun normalizeLanguage(language: String): String {
@@ -251,11 +257,14 @@ class BigramStore internal constructor(
             val legacy = storage.getString(LEGACY_KEY_BIGRAMS)
             if (legacy != null) {
                 loadInto(data, legacy)
+                // Write the new key FIRST and synchronously, then remove the legacy one (final
+                // pre-tag audit 2026-11-28): leaving the new key to the debounced write (5–30 s)
+                // after the removal lost the 1.5 blob for good when the process died in between.
+                // [data] is not published yet (only this thread, under [loadLock], can see it), so
+                // serializing it needs no store lock — and taking `this` here could deadlock
+                // against a caller that holds `this` and waits on [loadLock].
+                if (data.bigramMap.isNotEmpty()) storage.putString(storageKey(code), serialize(data))
                 storage.remove(LEGACY_KEY_BIGRAMS)
-                // Persist under the new key so the legacy data survives even if
-                // no new bigram is ever recorded.
-                dirtyLanguages.add(code)
-                persister.markDirty()
             }
         }
         return data
@@ -591,41 +600,7 @@ class BigramStore internal constructor(
     }
 
     /**
-     * Typo-hygiene purge (learning-system audit 2026-09-26; policy and scheduling live in
-     * [ContextModel.purgeUnlearnable]): remove every entry of [language] matching
-     * [shouldPurge]. Removed observations leave their context's total exactly as
-     * [removeBigram] does — the learned data ends up as if the purged pair had never been
-     * recorded, which is what the write gate would have produced. Flushed promptly, like a
-     * user delete, so process death cannot resurrect the purged typos.
-     *
-     * @return number of entries removed
-     */
-    fun purgeEntries(language: String, shouldPurge: (BigramEntry) -> Boolean): Int {
-        val lang = normalizeLanguage(language)
-        val data = forLanguage(lang)
-        var removed = 0
-        synchronized(this) {
-            mutationVersion++
-            // Snapshot keys: contexts emptied by the purge are removed from the map.
-            for (word1 in data.bigramMap.keys.toList()) {
-                val entries = data.bigramMap[word1] ?: continue
-                val doomed = entries.filter(shouldPurge)
-                if (doomed.isEmpty()) continue
-                entries.removeAll(doomed.toSet())
-                removed += doomed.size
-                rescaleAfterRemoval(data, word1, entries, doomed.sumOf { it.frequency })
-            }
-        }
-        if (removed > 0) {
-            dirtyLanguages.add(lang)
-            persister.markDirty()
-            persister.requestFlush()
-        }
-        return removed
-    }
-
-    /**
-     * Shared tail of [removeBigram] / [purgeEntries]: [removedObservations] no longer count
+     * Tail of [removeBigram]: [removedObservations] no longer count
      * toward [word1]'s total; surviving siblings are renormalized against the reduced total,
      * and an emptied context (or a zeroed total) is dropped. Caller holds the lock.
      */
@@ -648,18 +623,6 @@ class BigramStore internal constructor(
             entries.addAll(rescaled)
             entries.sortByDescending { it.probability }
         }
-    }
-
-    /** Last typo-purge time for [language] (ms), or null if it has never run. */
-    fun getTypoPurgeStamp(language: String): Long? =
-        storage.getString(KEY_TYPO_PURGE_PREFIX + normalizeLanguage(language))?.toLongOrNull()
-
-    /**
-     * Record a completed typo purge. Stored beside the data it describes (this store's own
-     * prefs file, never the settings backup) — a device-local maintenance marker.
-     */
-    fun setTypoPurgeStamp(language: String, nowMs: Long) {
-        storage.putString(KEY_TYPO_PURGE_PREFIX + normalizeLanguage(language), nowMs.toString())
     }
 
     /**
@@ -1006,8 +969,15 @@ class BigramStore internal constructor(
 
     /**
      * Import bigram data for one language from a JSON string.
-     * Merges with existing data via DIRECT frequency merge (O(entries), not
-     * O(total frequency) replay) and recomputes conditional probabilities.
+     *
+     * IMPORT WINS (Saga r32, 2026-11-29; the documented rule for backup merge imports): a pair the
+     * payload carries takes the payload's count, a pair only this store knows is kept as it is, and
+     * conditional probabilities are recomputed against the adjusted context totals. Importing the
+     * same backup again therefore changes nothing. This used to ADD the payload's counts, so Export
+     * Full Backup followed by Import Full Backup of that file doubled every learned pair
+     * (`moved → to` 22 → 44). Entries of the payload that normalize to the same pair are summed
+     * first (they are one pair the store would have counted together). An entry already in the
+     * store keeps its own recency (the payload carries none); a new one counts as seen now.
      *
      * Entries are validated one at a time BEFORE any mutation: a malformed entry (not an
      * object, a missing word, a non-numeric frequency) and an entry the learn path would never
@@ -1045,26 +1015,31 @@ class BigramStore internal constructor(
             accepted += Triple(word1, word2, frequency.coerceAtMost(MAX_IMPORTED_FREQUENCY))
         }
         if (accepted.isEmpty()) return 0
+        // One count per pair: payload rows that normalize to the same pair are summed.
+        val imported = LinkedHashMap<Pair<String, String>, Int>(accepted.size)
+        for ((word1, word2, frequency) in accepted) {
+            val key = word1 to word2
+            imported[key] = saturatingAdd(imported[key] ?: 0, frequency).coerceAtMost(MAX_IMPORTED_FREQUENCY)
+        }
         val data = forLanguage(lang)
 
         synchronized(this) {
             mutationVersion++
-            for ((word1, word2, frequency) in accepted) {
-                data.word1Frequencies[word1] = saturatingAdd(data.word1Frequencies[word1] ?: 0, frequency)
-
+            for ((pair, frequency) in imported) {
+                val (word1, word2) = pair
                 val entries = data.bigramMap.getOrPut(word1) { mutableListOf() }
                 val existing = entries.find { it.word2 == word2 }
-                // Imported entries count as seen NOW (the merged context total, and the
-                // language clock's current tick) — the backup payload carries no recency.
-                val seen = data.word1Frequencies[word1] ?: 0
+                // Import wins: the context total moves by the difference to the stored count.
+                data.word1Frequencies[word1] = importWinsTotal(
+                    data.word1Frequencies[word1] ?: 0, existing?.frequency ?: 0, frequency
+                )
                 if (existing != null) {
                     entries.remove(existing)
-                    entries.add(
-                        existing.copy(
-                            frequency = saturatingAdd(existing.frequency, frequency), lastSeen = seen, globalSeen = data.clock
-                        )
-                    )
+                    entries.add(existing.copy(frequency = frequency))
                 } else {
+                    // A new entry counts as seen NOW (the context total, and the language
+                    // clock's current tick) — the backup payload carries no recency.
+                    val seen = data.word1Frequencies[word1] ?: 0
                     entries.add(BigramEntry(word1, word2, frequency, 0f, lastSeen = seen, globalSeen = data.clock))
                 }
             }

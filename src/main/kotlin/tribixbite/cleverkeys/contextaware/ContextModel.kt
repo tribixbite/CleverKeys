@@ -1,7 +1,6 @@
 package tribixbite.cleverkeys.contextaware
 
 import android.content.Context
-import tribixbite.cleverkeys.LearnableWordPolicy
 
 /**
  * A learned next-word continuation with the raw statistics needed for
@@ -80,6 +79,59 @@ class ContextModel internal constructor(
         // Minimum probability thresholds
         private const val MIN_BIGRAM_PROB = 0.01f  // 1% minimum
         private const val MIN_TRIGRAM_PROB = 0.001f  // 0.1% minimum
+
+        /**
+         * The language whose dictionary holds the n-gram [words] (Note10+ r35, 2026-11-30), for a
+         * user with a [primary] and a [secondary] language: [secondary] when some word is only in
+         * the secondary dictionary and none is only in the primary one (`c'est → merci`), [primary]
+         * in the mirror case (an English pair typed while Auto-Detect still says French). Null,
+         * meaning the active next-word language, when the words do not decide: every word in both
+         * dictionaries or in neither, a MIXED n-gram (one word only in each, `the → château`: it
+         * goes with the language being typed now, the one next-word reads use), or no secondary.
+         */
+        /**
+         * Rank-aware membership of one word in the [primary] and secondary lists (multilingual
+         * lookup audit A.3, 2026-11-30) for [languageFor]: [primaryByte] / [secondaryByte] are the
+         * word's 0..255 byte frequency in each list (255 = most common), null when the list lacks
+         * it. A word in both belongs only to the list that ranks it [marginSteps] or more steps
+         * more common, and to neither otherwise (`the` is in the French list at rank 88, but it is
+         * English; `que` is undecided). The bundled lists share 12% of the English and 30% of the
+         * French surfaces, so presence alone made most function words vote both ways.
+         *
+         * @return (in primary, in secondary) as [languageFor]'s predicates read them.
+         */
+        @JvmStatic
+        fun rankedMembership(primaryByte: Int?, secondaryByte: Int?, marginSteps: Int): Pair<Boolean, Boolean> = when {
+            primaryByte == null -> false to (secondaryByte != null)
+            secondaryByte == null -> true to false
+            primaryByte - secondaryByte >= marginSteps -> true to false
+            secondaryByte - primaryByte >= marginSteps -> false to true
+            else -> false to false
+        }
+
+        @JvmStatic
+        fun languageFor(
+            words: List<String>,
+            primary: String,
+            secondary: String?,
+            inPrimary: (String) -> Boolean,
+            inSecondary: (String) -> Boolean,
+        ): String? {
+            if (secondary == null || secondary == primary || words.isEmpty()) return null
+            var primaryOnly = false
+            var secondaryOnly = false
+            for (w in words) {
+                val p = inPrimary(w)
+                val s = inSecondary(w)
+                if (p && !s) primaryOnly = true
+                if (s && !p) secondaryOnly = true
+            }
+            return when {
+                secondaryOnly && !primaryOnly -> secondary
+                primaryOnly && !secondaryOnly -> primary
+                else -> null
+            }
+        }
     }
 
     /**
@@ -113,6 +165,21 @@ class ContextModel internal constructor(
         }
 
     /**
+     * Picks the store language of an n-gram from its words (Note10+ r35, 2026-11-30: pairs typed
+     * between two French words with English primary were filed and shown as `en`,
+     * `c'est → merci (1×, en)`). Set by WordPredictor to [languageFor] over its primary and
+     * secondary dictionaries; returns null when the words do not decide it, and then the active
+     * [language] (the next-word language, primary unless Auto-Detect moved it) is used, as before
+     * for every n-gram. Null resolver (tests, bulk paths): always [language].
+     */
+    @Volatile
+    var ngramLanguage: ((List<String>) -> String?)? = null
+
+    /** The store [words] (an n-gram, or the context of a read) belong to; [active] when undecided. */
+    private fun languageOf(words: List<String>, active: String = language): String =
+        ngramLanguage?.invoke(words)?.let(BigramStore::normalizeLanguage) ?: active
+
+    /**
      * Record a word sequence from user typing.
      * Extracts and records all bigrams AND trigrams into the active language's
      * stores. Persistence is handled by the stores' debounced write-back — call
@@ -134,14 +201,14 @@ class ContextModel internal constructor(
 
         // Record bigrams
         for (i in 0 until words.size - 1) {
-            bigramStore.recordBigram(language, words[i], words[i + 1])
+            bigramStore.recordBigram(languageOf(words.subList(i, i + 2)), words[i], words[i + 1])
         }
 
         // Record trigrams (audit §1.3-D activation — the learn path already
         // supplied 4-word windows, so the extra order costs no extra plumbing)
         if (trigramStore != null && words.size >= 3) {
             for (i in 0 until words.size - 2) {
-                trigramStore.recordTrigram(language, words[i], words[i + 1], words[i + 2])
+                trigramStore.recordTrigram(languageOf(words.subList(i, i + 3)), words[i], words[i + 1], words[i + 2])
             }
         }
     }
@@ -163,12 +230,12 @@ class ContextModel internal constructor(
      * [recordSequence] remains for bulk paths (import replay, tests) where the
      * whole sequence is genuinely new.
      *
-     * TYPO HYGIENE (learning-system audit 2026-09-26): an n-gram is recorded only when
-     * EVERY word in it passes [isLearnable] (production: `LearnableWordPolicy.isLearnable`
-     * — in the lexicon, in the user dictionary, or committed repeatedly). A typo therefore
-     * never enters either store, as the context word or as the continuation, while the
-     * n-grams around it that ARE clean still learn (a typo in trigram position 1 blocks
-     * only the trigram, not the bigram after it).
+     * COMBINED-DICTIONARY WRITE GATE (D5, 2026-11-29; typo hygiene since 2026-09-26): an n-gram
+     * is recorded only when EVERY word in it passes [isLearnable] (production:
+     * `LearnableWordPolicy.isLearnable` — a word of the combined dictionary right now). A typo or
+     * any other out-of-dictionary word therefore never enters either store, as the context word
+     * or as the continuation, while the n-grams around it that ARE clean still learn (an unknown
+     * word in trigram position 1 blocks only the trigram, not the bigram after it).
      *
      * @param words rolling committed-word window, most recent last (only the
      *   trailing 3 words are consulted)
@@ -202,10 +269,10 @@ class ContextModel internal constructor(
         var trigram: TrigramStore.IncrementReceipt? = null
         val n = words.size
         if (n >= 2 && isLearnable(words[n - 1]) && isLearnable(words[n - 2])) {
-            bigram = bigramStore.recordBigramWithReceipt(language, words[n - 2], words[n - 1])
+            bigram = bigramStore.recordBigramWithReceipt(languageOf(words.subList(n - 2, n)), words[n - 2], words[n - 1])
             if (n >= 3 && isLearnable(words[n - 3])) {
                 trigram = trigramStore?.recordTrigramWithReceipt(
-                    language, words[n - 3], words[n - 2], words[n - 1]
+                    languageOf(words.subList(n - 3, n)), words[n - 3], words[n - 2], words[n - 1]
                 )
             }
         }
@@ -262,65 +329,12 @@ class ContextModel internal constructor(
         val last = words[n - 1]
         val prev = words[n - 2]
         if (!isLearnable(last) || !isLearnable(prev)) return
+        // The active language of the record, then each n-gram's own store, as [recordCommit] chose it.
         val lang = storeLanguage?.let(BigramStore::normalizeLanguage) ?: language
-        bigramStore.unrecordBigram(lang, prev, last)
+        bigramStore.unrecordBigram(languageOf(words.subList(n - 2, n), lang), prev, last)
         if (trigramStore != null && n >= 3 && isLearnable(words[n - 3])) {
-            trigramStore.unrecordTrigram(lang, words[n - 3], prev, last)
+            trigramStore.unrecordTrigram(languageOf(words.subList(n - 3, n), lang), words[n - 3], prev, last)
         }
-    }
-
-    /**
-     * TYPO-HYGIENE PURGE (learning-system audit 2026-09-26): delete learned bigrams and
-     * trigrams of [language] that contain a word failing [isLearnable] AND were observed at
-     * most `LearnableWordPolicy.PURGE_MAX_FREQUENCY` times — typos learned before the write
-     * gate existed (or that slipped in while the lexicon was still loading) go, while a
-     * frequently typed phrase survives even if one of its words is not in any dictionary.
-     *
-     * Scheduling is migration-style: the store keeps a per-language stamp of the last run.
-     * No stamp (every install upgrading into this code) ⇒ the purge runs at the first
-     * opportunity — the one-time cleanup; afterwards it re-runs once
-     * `LearnableWordPolicy.PURGE_INTERVAL_MS` has elapsed. The caller runs this OFF the main
-     * thread (it may load the language's tables) and only when the master learning gate and
-     * the context-aware gate are on — with learning off the stores are inert, neither read
-     * nor rewritten.
-     *
-     * @param language the language whose lexicon [isLearnable] reflects — passed explicitly
-     *   rather than read from [language] so a concurrent language switch cannot pair one
-     *   language's lexicon with another language's store
-     * @param force run even if not due (tests / an explicit maintenance request)
-     * @return entries removed across both stores, or null when the purge was not due
-     */
-    /**
-     * Is [purgeUnlearnable] due for [language]? A cheap stamp read, so a caller can skip
-     * building the purge's lexicon snapshot on the (weekly-idle) common path.
-     */
-    fun isTypoPurgeDue(language: String, nowMs: Long = System.currentTimeMillis()): Boolean =
-        LearnableWordPolicy.isPurgeDue(bigramStore.getTypoPurgeStamp(BigramStore.normalizeLanguage(language)), nowMs)
-
-    fun purgeUnlearnable(
-        language: String,
-        isLearnable: (String) -> Boolean,
-        nowMs: Long = System.currentTimeMillis(),
-        force: Boolean = false
-    ): Int? {
-        val lang = BigramStore.normalizeLanguage(language)
-        if (!force && !LearnableWordPolicy.isPurgeDue(bigramStore.getTypoPurgeStamp(lang), nowMs)) {
-            return null
-        }
-        // Memoize: the same few thousand words recur across tens of thousands of entries.
-        val memo = HashMap<String, Boolean>()
-        val learnable: (String) -> Boolean = { w -> memo.getOrPut(w) { isLearnable(w) } }
-
-        var removed = bigramStore.purgeEntries(lang) {
-            LearnableWordPolicy.shouldPurge(it.frequency, listOf(it.word1, it.word2), learnable)
-        }
-        if (trigramStore != null) {
-            removed += trigramStore.purgeEntries(lang) {
-                LearnableWordPolicy.shouldPurge(it.frequency, listOf(it.word1, it.word2, it.word3), learnable)
-            }
-        }
-        bigramStore.setTypoPurgeStamp(lang, nowMs)
-        return removed
     }
 
     /**
@@ -359,7 +373,7 @@ class ContextModel internal constructor(
         if (trigramStore != null && previousWords.size >= TRIGRAM_WINDOW) {
             val w1 = previousWords[previousWords.size - 2]
             val w2 = previousWords.last()
-            val trigramProb = trigramStore.getConfidentProbability(language, w1, w2, candidateWord)
+            val trigramProb = trigramStore.getConfidentProbability(languageOf(listOf(w1, w2, candidateWord)), w1, w2, candidateWord)
             if (trigramProb >= MIN_TRIGRAM_PROB) {
                 return calculateBoost(trigramProb)
             }
@@ -367,7 +381,7 @@ class ContextModel internal constructor(
 
         // Back off to bigram with most recent previous word
         val prevWord = previousWords.last()
-        val bigramProb = bigramStore.getConfidentProbability(language, prevWord, candidateWord)
+        val bigramProb = bigramStore.getConfidentProbability(languageOf(listOf(prevWord, candidateWord)), prevWord, candidateWord)
 
         if (bigramProb >= MIN_BIGRAM_PROB) {
             return calculateBoost(bigramProb)
@@ -404,7 +418,7 @@ class ContextModel internal constructor(
         if (trigramStore != null && previousWords.size >= TRIGRAM_WINDOW) {
             val w1 = previousWords[previousWords.size - 2]
             val w2 = previousWords.last()
-            val entry = trigramStore.getConfidentEntry(language, w1, w2, candidateWord)
+            val entry = trigramStore.getConfidentEntry(languageOf(listOf(w1, w2, candidateWord)), w1, w2, candidateWord)
             if (entry != null && entry.probability >= MIN_TRIGRAM_PROB) {
                 return ContextContinuation(
                     word = candidateWord,
@@ -415,7 +429,7 @@ class ContextModel internal constructor(
             }
         }
 
-        val entry = bigramStore.getConfidentEntry(language, previousWords.last(), candidateWord)
+        val entry = bigramStore.getConfidentEntry(languageOf(listOf(previousWords.last(), candidateWord)), previousWords.last(), candidateWord)
             ?: return null
         if (entry.probability < MIN_BIGRAM_PROB) return null
         return ContextContinuation(
@@ -487,7 +501,8 @@ class ContextModel internal constructor(
         if (trigramStore != null && previousWords.size >= TRIGRAM_WINDOW) {
             val w1 = previousWords[previousWords.size - 2]
             val w2 = previousWords.last()
-            for (entry in trigramStore.getPredictions(language, w1, w2, maxResults)) {
+            // The context words decide the store (the continuation is not known yet).
+            for (entry in trigramStore.getPredictions(languageOf(listOf(w1, w2)), w1, w2, maxResults)) {
                 if (seen.add(entry.word3)) {
                     out.add(ContextContinuation(entry.word3, entry.frequency, entry.probability, fromTrigram = true))
                 }
@@ -495,7 +510,7 @@ class ContextModel internal constructor(
         }
 
         if (out.size < maxResults) {
-            for (entry in bigramStore.getPredictions(language, previousWords.last(), maxResults)) {
+            for (entry in bigramStore.getPredictions(languageOf(listOf(previousWords.last())), previousWords.last(), maxResults)) {
                 if (out.size >= maxResults) break
                 if (seen.add(entry.word2)) {
                     out.add(ContextContinuation(entry.word2, entry.frequency, entry.probability, fromTrigram = false))
@@ -513,7 +528,7 @@ class ContextModel internal constructor(
      * @return True if we have predictions for this word
      */
     fun hasContextFor(previousWord: String): Boolean {
-        return bigramStore.getAllBigrams(language, previousWord).isNotEmpty()
+        return bigramStore.getAllBigrams(languageOf(listOf(previousWord)), previousWord).isNotEmpty()
     }
 
     /**
@@ -524,7 +539,7 @@ class ContextModel internal constructor(
      * @return Probability (0.0 to 1.0)
      */
     fun getProbability(previousWord: String, candidateWord: String): Float {
-        return bigramStore.getProbability(language, previousWord, candidateWord)
+        return bigramStore.getProbability(languageOf(listOf(previousWord, candidateWord)), previousWord, candidateWord)
     }
 
     /**

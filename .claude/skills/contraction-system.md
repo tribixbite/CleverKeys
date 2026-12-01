@@ -87,8 +87,22 @@ live bug was found (§5).
 
 | Entry point | Scope | Used by |
 |---|---|---|
-| `loadTypingMappings(primary, secondary)` | **merges** primary → secondary → English base | tap typing |
+| `loadTypingMappings(primary, secondary)` | **merges** primary → secondary → English base | tap typing (bar, space commit, prompt) |
 | `loadSwipeDisplayMappings(lang)` | **exactly one** language, per adapter instance | swipe (CTC + geometric) |
+| `WordPredictor.loadPrimaryContractionKeys` / `loadContractionKeysIntoMaps` | the primary's `contractions_<lang>.json` only | the tap autocorrect's alias map (step 0, the sweep's re-route, the alias bonus) |
+
+**One contraction authority on the tap path (audit A.1, 2026-11-30).** The third loader still reads
+the primary file raw (it also feeds the prefix index and the dictionary frequencies of the keys),
+but every rewrite it drives asks `WordPredictor.replaceAliasFor(key)`, which drops a key the
+typing mappings DEMOTED for the active pair (`ContractionManager.isDemoted`, the keys
+`ContractionCollisionDemotion.demote` moved, published per load; interface `ContractionDemotions`,
+wired `KeyboardComponentGraph` → `PredictionCoordinator.setContractionDemotions` → each predictor).
+Before it, the sidecars guarded the bar only: fr + en typed `my`/`love`/`day`/`men` committed
+`m'y`/`l'ove`/`d'ay`/`m'en` (180 fr REPLACE keys are English list words), en + de `im` → `I'm`,
+en + fr `dont` → `don't`. Consequence to know: fr + en `cest`/`jai` are demoted too (the English
+list holds both), so with English active they are kept as typed and `c'est`/`j'ai` sit on the bar
+beside them; fr alone still rewrites them. A pack's `contractions.json` has no sidecar, so its keys
+are only demoted by the selection-time scan (§8). Pinned by `CrossLanguageContractionAliasTest`.
 
 **Cross-language collisions can only exist on the typing path.** The swipe adapters each own a
 `ContractionManager` holding one language, and the decode lexicon is per-language, so there is no
@@ -503,6 +517,9 @@ guard.
 | shipped pronoun near-ties (`shed`/`shell`/`well`/`hell`): preferred variant rank 0, base #1; unchanged without the user word | `CtcContractionDisplayTest` (pure) |
 | joiner words pass the offer's plausibility rule on their letters; contraction table counts as a real word; surface-claimed joiner words are not offered; accept/undo add and remove exactly the joiner word | `SwipeCorrectionPolicyTest` (pure) + `SwipeCorrectionOfferTest` (mock) |
 | language isolation (no code-switched output) | `SwipeContractionLanguageIsolationTest` |
+| tap autocorrect obeys the typing mappings' cross-language demotion (fr + en `my`, en + de `im`, en + fr `dont` kept; monolingual rewrites unchanged); the component graph wires it | `CrossLanguageContractionAliasTest` (mock) |
+| an elision is known by rule (closed clitic set + a word of that language), accent-less elision corrected to its accented form, typed apostrophe and case kept | `ElisionRuleTest` (pure) + `TypedElisionTest`, `TypedContractionKeptTest` (mock) |
+| word-identity matrix: commit / dictionary / gate / known / prompt / chip / pair language per setup; gate-known never prompted; kept-and-gate-known never offered as unknown; key and display form commit alike (documented exceptions); language order never decides an elision | `WordIdentityMatrixTest` (mock) |
 
 ---
 
@@ -592,3 +609,54 @@ isotonic fit moved `we'd` behind `wed` (8 red display tests). A swipe replay sco
 and cannot see the display layer: run `CtcContractionDisplayTest` and `PairingBaseFrequenciesTest` too.
 Name a new asset `contraction_*`: `generateBinaryDictionaries` turns every other dictionaries/*.json
 into a stray `.bin`.
+
+## A contraction typed in full, apostrophe and all (2026-11-30, r37)
+
+Typing `c'est`, `j'ai`, `qu'il`, `l'acqua`, `geht's`, `don't` letter by letter (the apostrophe
+key included) is a word of the user's language, not a typo. Three tap-path decisions read it, and
+all three now ask `SuggestionHandler.isTypedKnownContraction` (`ContractionManager.isKnownContraction`
+over the TYPING mappings, which hold primary + secondary + English base; `’` read as `'`):
+
+| Decision | Where | Rule |
+|---|---|---|
+| space commit (and the bar highlight, the same call) | `SpaceCommitResolver.resolve(isKnownContraction = …)` | kept, never handed to `WordPredictor.autoCorrect`; the I-words still get their capital first |
+| bar | `updatePredictionsForCurrentWord` injection block | the typed form is listed first, so the highlight is on it and no `exact_add` chip appears |
+| add-to-dictionary prompt after the space | `shouldOfferAddToDictionary(isKnownWord = …)` | known, no prompt |
+
+Why it broke (Note10+ en + fr secondary): `WordPredictor.autoCorrect` checks the typed word against
+the dictionaries, which store the elision apostrophe-free, so `c'est` went to the sweep, whose best
+candidate was the English list entry `cest` (the en list holds `cest`, `jai`; collisions_fr.json).
+With French as the PRIMARY the sweep's alias re-route (`finalizeCorrection`: `cest` → `c'est`) hid
+it; the secondary has no alias map (its keys only, `addSecondaryContractionKey`). The French primary
+still offered "Add c'est to dictionary?" after the space (`isInDictionary("c'est")` is false for
+every language), as did en + it for `l'acqua`. The swipe/selection commit path has skipped
+autocorrect for a known contraction since v1.1.87 (`KNOWN CONTRACTION` in `onSuggestionSelected`).
+`LearnableWordPolicy` already counted `c'est` through its key, so the word is learned as `c'est`.
+A typed form that is not a shipped contraction (`c'esst`, `d'ont`) gets no protection. Spanish,
+Portuguese and the others ship no contraction file (§7), so nothing changes there. Pinned by
+`TypedContractionKeptTest` (mock, real typing mappings and dictionaries, cursor-sync harness:
+the device re-reads `c'est` as one word after the apostrophe, `synchronizeWithCursor`).
+
+## Elisions are a rule, not only a table (audit A.4, 2026-11-30)
+
+The tables cannot hold every elision of every word and spell some forms one way only (`l'oeil`, not
+`l'œil`; the pairs file has `qu'a`, not `qu'à`), and 7,633 fr / 1,040 it display forms carry an
+accent whose unaccented spelling ships nowhere. So `ElisionRule.split(word, lang)` parses a typed
+`clitic'word`: exactly one apostrophe (`'` or `’`, kept as typed), a clitic of the closed set
+(fr `l d j n m t s c qu jusqu lorsqu puisqu quoiqu`; it `l un dell all nell sull dall quell quest c d`)
+and a letters-only remainder starting with a vowel, `y` or `h` once accents are removed.
+`WordPredictor.elisionReading` decides, primary language first, then secondary:
+
+| Remainder | Result | Example |
+|---|---|---|
+| a word of the clitic's language (primary: map + user words, not an alias key, not disabled; secondary: an exact spelling) | the typed word: KNOWN | `qu'à`, `l'œil`, `s'y`, `dell'anno` |
+| only the accent-free spelling of one (primary: the table's display for the whole key, same clitic; secondary: `secondaryAccentTwin`) | the accented form on the typed prefix, case kept | `l'ecole` → `l'école`, `L’ecole` → `L’école` |
+| neither, or the clitic is of no active language | null: the normal path | `dell'ecole` with French active |
+
+Hooked into the ONE typed-contraction predicate (`SuggestionHandler.typedFormIsKnownContraction`:
+table form OR `Predictor.isKnownElision`), so the space commit, the bar injection and the add prompt
+agree, and into autocorrect as step 0.5 (before the dictionary check): a known elision returns as
+typed, an accent-less one is corrected. A language with no rule (en, es, de) is untouched. Not done:
+the swipe commit's `isKnownContraction` (P4, no curly fold), `y'know`/`rock'n'roll`, de `so'n`.
+Pinned by `ElisionRuleTest` (pure), `TypedElisionTest`, `TypedContractionKeptTest` and
+`WordIdentityMatrixTest` (mock).

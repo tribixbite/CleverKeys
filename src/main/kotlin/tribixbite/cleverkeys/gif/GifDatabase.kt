@@ -122,7 +122,8 @@ class GifDatabase private constructor(private val appContext: Context) {
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "FTS search failed for '$ftsQuery': ${e.message}")
+            // The query is the user's typed GIF search: its length only (pre-tag audit 2026-11-28).
+            Log.w(TAG, "FTS search failed (query len=${ftsQuery.length}): ${e.message}")
         }
         return results
     }
@@ -138,7 +139,7 @@ class GifDatabase private constructor(private val appContext: Context) {
             )
             cursor.use { if (it.moveToFirst()) it.getInt(0) else 0 }
         } catch (e: Exception) {
-            Log.w(TAG, "FTS count failed for '$ftsQuery': ${e.message}")
+            Log.w(TAG, "FTS count failed (query len=${ftsQuery.length}): ${e.message}")
             0
         }
     }

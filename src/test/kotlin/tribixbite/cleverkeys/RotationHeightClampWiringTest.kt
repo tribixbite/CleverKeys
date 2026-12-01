@@ -1,0 +1,181 @@
+package tribixbite.cleverkeys
+
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
+import java.io.File
+
+/**
+ * Pins how `CleverKeysService` uses [RotationHeightClamp] and [TypedWordReconcile] (N1 / N-f,
+ * r40-r41 2026-11-30). The policies are pure and tested on their own ([RotationHeightClampTest],
+ * [TypedWordReconcileTest]); the service cannot be constructed in a JVM test, so this reads its
+ * source, comments stripped (the approach of [WindowHeightRefitWiringTest]).
+ *
+ * N1: at a rotation the window manager lays the app out under the keyboard window's OLD height
+ * until the keyboard's first rotated draw; when that draw came after Chrome's, Chrome's page was
+ * 0 px tall and blurred. The contract: a rotation while shown sets the window's exact height,
+ * clamped for the new screen, and the input restart and configuration refresh (the slow part)
+ * are posted, so that layout reaches the window manager first; an open content pane is capped
+ * after every shown layout. N-f: a show request without a new input start drops a tracked word
+ * the editor does not hold.
+ */
+class RotationHeightClampWiringTest {
+
+    private val service: String by lazy {
+        val f = File(KotlinSourceScan.sourceRoot, "CleverKeysService.kt")
+        assertWithMessage("expected ${f.path} (run from the project root)").that(f.isFile).isTrue()
+        KotlinSourceScan.stripComments(f.readText())
+    }
+
+    private val receiver: String by lazy {
+        val f = File(KotlinSourceScan.sourceRoot, "KeyboardReceiver.kt")
+        assertWithMessage("expected ${f.path}").that(f.isFile).isTrue()
+        KotlinSourceScan.stripComments(f.readText())
+    }
+
+    /** The body of the function declared by [signature] in [source]: from its opening brace to the matching one. */
+    private fun body(signature: Regex, source: String = service): String {
+        val m = signature.find(source)
+        assertWithMessage("declaration $signature").that(m).isNotNull()
+        val open = source.indexOf('{', m!!.range.last)
+        var depth = 0
+        for (i in open until source.length) {
+            when (source[i]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return source.substring(open + 1, i)
+            }
+        }
+        throw AssertionError("unbalanced braces after $signature")
+    }
+
+    private fun at(body: String, pattern: String): Int =
+        Regex(pattern).find(body)?.range?.first ?: -1
+
+    @Test
+    fun aRotationWhileShownClampsTheWindowBeforeTheRestart() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val clamp = at(changed, """(?<![\w.])clampWindowForRotation\s*\(\s*newConfig\s*\)""")
+        val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
+        assertWithMessage("onConfigurationChanged clamps the window for the new screen").that(clamp).isAtLeast(0)
+        assertWithMessage("before super's input restart").that(clamp).isLessThan(superCall)
+        assertWithMessage("a clamped rotation posts the restart and the refresh, so the clamped layout runs first")
+            .that(changed).containsMatch("""_handler\.post\s*\(\s*apply\s*\)""")
+        val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
+        assertWithMessage("the height comes from the policy, for the shown window and its current height")
+            .that(clampFun).containsMatch("""RotationHeightClamp\.shouldClampAtRotation\s*\(\s*isTileWindowVisible\s*\(\s*\)""")
+        assertWithMessage("and is set on the IME window")
+            .that(clampFun).containsMatch("""WindowLayoutUtils\.updateLayoutHeightOf\s*\(""")
+    }
+
+    @Test
+    fun theClampIsReleasedAfterTheRestartAndAPendingRestartDiesWithTheService() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
+        val release = at(changed, """(?<![\w.])releaseRotationClamp\s*\(""")
+        assertWithMessage("the window goes back to WRAP_CONTENT after the restart").that(release).isGreaterThan(superCall)
+        val destroy = body(Regex("""\boverride\s+fun\s+onDestroy\s*\("""))
+        assertWithMessage("onDestroy drops a restart still posted")
+            .that(destroy).containsMatch("""_handler\.removeCallbacks\s*\(\s*it\s*\)""")
+    }
+
+    @Test
+    fun everyShownLayoutCapsAnOpenPane() {
+        val check = body(Regex("""\bprivate\s+fun\s+checkWindowHeight\s*\("""))
+        assertWithMessage("the layout check caps the pane")
+            .that(check).containsMatch("""(?<![\w.])updatePaneHeightCap\s*\(""")
+        val cap = body(Regex("""\bprivate\s+fun\s+updatePaneHeightCap\s*\("""))
+        assertWithMessage("from the policy, with the keyboard's height")
+            .that(cap).containsMatch("""RotationHeightClamp\.paneHeightCap\s*\(""")
+        assertWithMessage("handed to the receiver")
+            .that(cap).containsMatch("""_receiver\?\.setPaneHeightCap\s*\(""")
+        val show = body(Regex("""\bprivate\s+fun\s+showContentPane\s*\("""), receiver)
+        assertWithMessage("a pane opens at the capped height")
+            .that(show).containsMatch("""effectivePaneHeight\s*\(\s*\)""")
+    }
+
+    @Test
+    fun aShowRequestWithoutAnInputStartReconcilesTheTypedWord() {
+        val requested = body(Regex("""\boverride\s+fun\s+onShowInputRequested\s*\("""))
+        val reconcile = at(requested, """_suggestionHandler\.reconcileTypedWordWithEditor\s*\(\s*currentInputConnection""")
+        assertWithMessage("onShowInputRequested checks the tracked word against the editor").that(reconcile).isAtLeast(0)
+        assertWithMessage("only for a view already shown (no onStartInputView follows)")
+            .that(requested).containsMatch("""\bisInputViewShown\b""")
+        assertWithMessage("a dropped word asks auto-capitalisation again")
+            .that(at(requested, """(?<![\w.])restoreAutoCapitalisation\s*\(""")).isGreaterThan(reconcile)
+    }
+
+    // N1 residual (r42 2026-12-01, Saga .83 / Note10+ build/nov30-r42-*).
+
+    @Test
+    fun theRestartsResetOfTheHeightIsUndoneUntilTheNewKeyboardHasCappedThePane() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
+        val restartDone = at(changed, """_rotationClampHold\.onRestartDone\s*\(""")
+        assertWithMessage("after the restart (its window show reset the height) the hold decides")
+            .that(restartDone).isGreaterThan(superCall)
+        val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
+        assertWithMessage("the clamp starts the hold").that(clampFun).containsMatch("""_rotationClampHold\.onClamped\s*\(""")
+        val check = body(Regex("""\bprivate\s+fun\s+checkWindowHeight\s*\("""))
+        val layout = at(check, """_rotationClampHold\.onShownLayout\s*\(""")
+        assertWithMessage("a shown layout of the new keyboard ends the hold").that(layout).isAtLeast(0)
+        assertWithMessage("before any refit of the held window")
+            .that(layout).isLessThan(at(check, """_windowRefit\.onLayout\s*\("""))
+        val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
+        assertWithMessage("a hide releases a held height")
+            .that(hidden).containsMatch("""_rotationClampHold\.onHiddenOrExpired\s*\(""")
+        val destroy = body(Regex("""\boverride\s+fun\s+onDestroy\s*\("""))
+        assertWithMessage("the hold's timeout dies with the service")
+            .that(destroy).containsMatch("""_handler\.removeCallbacks\s*\(\s*_rotationClampExpiry\s*\)""")
+    }
+
+    @Test
+    fun theOpenPaneIsNotLaidOutWhileTheClampedWindowHoldsTheOldViews() {
+        // Saga r42: emoji pane 3/13 blurred, its two slowest clamped draws (40, 48 ms against 14-36 ms)
+        // among them; the clamped traversal re-laid the portrait emoji grid out at the new width.
+        val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
+        assertWithMessage("the clamp takes the open pane out of its layout")
+            .that(clampFun).containsMatch("""_receiver\?\.suspendOpenPaneLayout\s*\(""")
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        assertWithMessage("the restart brings it back")
+            .that(at(changed, """_receiver\?\.resumeOpenPaneLayout\s*\(""")).isGreaterThan(at(changed, """\bsuper\.onConfigurationChanged\s*\("""))
+        val release = body(Regex("""\bprivate\s+fun\s+releaseRotationClamp\s*\("""))
+        assertWithMessage("and every release of the clamp")
+            .that(release).containsMatch("""_receiver\?\.resumeOpenPaneLayout\s*\(""")
+        val suspend = body(Regex("""\bfun\s+suspendOpenPaneLayout\s*\("""), receiver)
+        assertThat(suspend).containsMatch("""View\.GONE""")
+        val show = body(Regex("""\bprivate\s+fun\s+showContentPane\s*\("""), receiver)
+        assertWithMessage("a pane opened while suspended is laid out")
+            .that(show).containsMatch("""resumeOpenPaneLayout\s*\(""")
+    }
+
+    @Test
+    fun aRotationReadsTheEditorsConnectionAndALostOneEndsItsShow() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        assertWithMessage("after the restart's reads the connection is probed")
+            .that(at(changed, """(?<![\w.])probeRotationConnection\s*\(""")).isGreaterThan(at(changed, """\bsuper\.onConfigurationChanged\s*\("""))
+        val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
+        val probe = at(hidden, """(?<![\w.])probeRotationConnection\s*\(""")
+        assertWithMessage("and at the app's hide, before the guard decides").that(probe).isAtLeast(0)
+        assertThat(probe).isLessThan(at(hidden, """_rotationGuard\.onWindowHidden\s*\("""))
+        val probeFun = body(Regex("""\bprivate\s+fun\s+probeRotationConnection\s*\("""))
+        assertThat(probeFun).containsMatch("""getTextBeforeCursor\s*\(""")
+        assertThat(probeFun).containsMatch("""RotationShowGuard\.readSaysConnectionLost\s*\(""")
+        assertThat(probeFun).containsMatch("""_rotationGuard\.onConnectionLost\s*\(""")
+        // r43 (Saga .83 / Note10+): a hide 16-28 s after a rotation still ran the probe. Only the
+        // guard's own window counts, and the guard's own clock decides it.
+        assertWithMessage("the probe runs only inside the guard's window")
+            .that(probeFun).containsMatch("""_rotationGuard\.isGuarding\s*\(""")
+        assertThat(probeFun).doesNotContainMatch("""_rotationGuard\.isArmed\b""")
+        assertWithMessage("the hide's log line is the rotation's only inside the window")
+            .that(hidden).containsMatch("""val\s+guarded\s*=\s*_rotationGuard\.isGuarding\s*\(""")
+        // r43 D (Pixel / Saga .83): Settings' relaunch answered inactive from its OLD window and
+        // its new window kept `te`; dropping the word there made the IME forget what the field
+        // still holds. The probe only marks; the word goes when the guard ends with the connection
+        // still lost (no recreated window replaced it).
+        assertWithMessage("the probe itself drops nothing")
+            .that(probeFun).doesNotContainMatch("""dropTrackedWord\s*\(""")
+        val tick = body(Regex("""\bprivate\s+val\s+_rotationShowTick\s*="""))
+        assertWithMessage("a word typed for the lost page is dropped when the guard ends on it")
+            .that(tick).containsMatch("""lastHideWasForALostConnection[\s\S]{0,400}_suggestionHandler\.dropTrackedWord\s*\(""")
+    }
+}

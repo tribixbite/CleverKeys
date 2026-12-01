@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import androidx.compose.foundation.border
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tribixbite.cleverkeys.prefs.ExtraKeysPreference
+import tribixbite.cleverkeys.ui.settings.ExtraKeySearch
 import tribixbite.cleverkeys.prefs.ExtraKeysReset
 import tribixbite.cleverkeys.theme.CleverKeysTheme
 
@@ -40,12 +42,17 @@ class ExtraKeysConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // A Settings search result for one extra key (ExtraKeySearch): open filtered to that row.
+        val focusKey = intent?.getStringExtra(ExtraKeySearch.EXTRA_FOCUS_KEY)
+            ?.takeIf { it in ExtraKeysPreference.extraKeys }
+
         setContent {
             // WP8: unified under CleverKeysTheme (branded scheme + keyboard type/shape scale),
             // matching its sibling settings activities. Follows the system day/night setting.
             CleverKeysTheme {
                 ExtraKeysConfigScreen(
-                    onBack = { finish() }
+                    onBack = { finish() },
+                    focusKey = focusKey,
                 )
             }
         }
@@ -54,7 +61,12 @@ class ExtraKeysConfigActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExtraKeysConfigScreen(onBack: () -> Unit) {
+/**
+ * @param focusKey an extra key id from a Settings search result: the search field starts with
+ *   its row's displayed title (the list then shows that row, and the few whose ids, titles or
+ *   descriptions contain it), and its row is highlighted while the field still holds that title.
+ */
+fun ExtraKeysConfigScreen(onBack: () -> Unit, focusKey: String? = null) {
     val context = LocalContext.current
     // CRITICAL: Use DirectBootAwarePreferences to get the SAME SharedPreferences as the keyboard service
     val prefs = remember { DirectBootAwarePreferences.get_shared_preferences(context) }
@@ -69,21 +81,17 @@ fun ExtraKeysConfigScreen(onBack: () -> Unit) {
         }
     }
 
-    // Search query
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    // The row's displayed title, in the UI language (the search box and the highlight use it).
+    val titleOf: (String) -> String = { ExtraKeysPreference.keyTitle(context.resources, it) }
+
+    // Search query: a Settings result opens with its key's title, never its internal id
+    // (ExtraKeySearch.initialQuery; Saga r33 2026-11-29).
+    var searchQuery by rememberSaveable { mutableStateOf(ExtraKeySearch.initialQuery(focusKey, titleOf)) }
 
     // Filter keys by search
     val filteredKeys = remember(searchQuery) {
-        if (searchQuery.isBlank()) {
-            ExtraKeysPreference.extraKeys.toList()
-        } else {
-            ExtraKeysPreference.extraKeys.filter { keyName ->
-                keyName.contains(searchQuery, ignoreCase = true) ||
-                ExtraKeysPreference.keyTitle(context.resources, keyName)
-                    .contains(searchQuery, ignoreCase = true) ||
-                ExtraKeysPreference.keyDescription(context.resources, keyName)
-                    ?.contains(searchQuery, ignoreCase = true) == true
-            }
+        ExtraKeySearch.filter(ExtraKeysPreference.extraKeys, searchQuery, titleOf) {
+            ExtraKeysPreference.keyDescription(context.resources, it)
         }
     }
 
@@ -244,6 +252,7 @@ fun ExtraKeysConfigScreen(onBack: () -> Unit) {
                 items(keys, key = { it }) { keyName ->
                     ExtraKeyItem(
                         keyName = keyName,
+                        highlighted = ExtraKeySearch.isFocusRow(keyName, focusKey, searchQuery, titleOf),
                         isEnabled = enabledKeys[keyName] ?: false,
                         onToggle = { enabled ->
                             enabledKeys[keyName] = enabled
@@ -261,14 +270,21 @@ fun ExtraKeysConfigScreen(onBack: () -> Unit) {
 fun ExtraKeyItem(
     keyName: String,
     isEnabled: Boolean,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    /** The row a Settings search result opened this screen for: outlined in the primary colour. */
+    highlighted: Boolean = false,
 ) {
     val context = LocalContext.current
-    val title = ExtraKeysPreference.keyTitle(context.resources, keyName)
-    val description = ExtraKeysPreference.keyDescription(context.resources, keyName)
+    // Title, then the description when the key has one; never the internal key id (Saga r34).
+    val lines = ExtraKeysPreference.rowLines(context.resources, keyName)
+    val title = lines.first()
+    val description = lines.getOrNull(1)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(
+            if (highlighted) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+            else Modifier
+        ),
         colors = CardDefaults.cardColors(
             containerColor = if (isEnabled)
                 MaterialTheme.colorScheme.secondaryContainer
@@ -309,13 +325,6 @@ fun ExtraKeyItem(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                // Show key name for debugging/clarity
-                Text(
-                    text = keyName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
             }
         }
     }

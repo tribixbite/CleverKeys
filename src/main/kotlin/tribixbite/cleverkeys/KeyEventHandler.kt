@@ -82,6 +82,18 @@ class KeyEventHandler(
         autocap.refresh()
     }
 
+    /**
+     * One of the IME's own inline fields (clipboard search, entry edit, tag entry, emoji / GIF
+     * search) took typing over without a key press spending auto-capitalisation's Shift: a pane
+     * reopened after a rotation with its search or edit restored, a tap on the search box, an
+     * edit started from a row. That Shift was computed for the APP's caret (a sentence start in
+     * Chrome) and is dropped; a Shift or caps lock the user set stays ([Pointers.set_fake_pointer_state]
+     * removes only a fake, unlocked latch). r37, Saga .83 and Note10+.
+     */
+    fun onInlineFieldOpened() {
+        if (isInlineFieldActive()) recv.set_shift_state(false, false)
+    }
+
     /** Selection has been updated. */
     fun selection_updated(oldSelStart: Int, newSelStart: Int) {
         autocap.selection_updated(oldSelStart, newSelStart)
@@ -91,6 +103,8 @@ class KeyEventHandler(
      * [keyUp] event. */
     override fun key_down(key: KeyValue?, isSwipe: Boolean) {
         if (key == null) return
+        // D4: the space-bar slider moves the caret on key down, before any key up.
+        if (key.getKind() == KeyValue.Kind.Slider) learningHooks?.dismissBarPrompt()
 
         // Stop auto capitalisation when pressing some keys
         when (key.getKind()) {
@@ -118,6 +132,11 @@ class KeyEventHandler(
 
         val oldMods = this.mods
         updateMetaState(mods)
+
+        // D4: any key that types, deletes, moves the caret, edits or submits ends a dismissable bar
+        // prompt before it acts. Modifiers, compose and layout/pane events (Kind.Event other than
+        // the IME action) change no text, so they leave it.
+        if (endsBarPrompt(key)) learningHooks?.dismissBarPrompt()
 
         when (key.getKind()) {
             KeyValue.Kind.Char -> sendText(key.getChar().toString(), isKeyRepeat)
@@ -199,6 +218,12 @@ class KeyEventHandler(
                         // rotation show guard stays armed (Fable audit 2026-11-26).
                         if (EditorInfoHelper.enterPerformsEditorAction(recv.getCurrentEditorInfo())) recv.onEditorSubmit()
                     }
+                    // Ctrl+V / Ctrl+Shift+V reach the app as a key event and the app pastes: the
+                    // word that leaves at the caret is not typed, like the paste key's (r35 chip,
+                    // r36: never autocorrected or learned until the user edits it).
+                    if (key.getKeyevent() == KeyEvent.KEYCODE_V && (metaState and KeyEvent.META_CTRL_ON) != 0) {
+                        learningHooks?.onTextPasted()
+                    }
                     send_key_down_up(key.getKeyevent())
                     // Handle backspace for word prediction
                     if (key.getKeyevent() == KeyEvent.KEYCODE_DEL) {
@@ -227,11 +252,24 @@ class KeyEventHandler(
         updateMetaState(oldMods)
     }
 
+    /** Whether releasing [key] ends a dismissable bar prompt (see [key_up]). */
+    private fun endsBarPrompt(key: KeyValue): Boolean = when (key.getKind()) {
+        KeyValue.Kind.Modifier, KeyValue.Kind.Compose_pending -> false
+        KeyValue.Kind.Event -> key.getEvent() == KeyValue.Event.ACTION
+        KeyValue.Kind.Char, KeyValue.Kind.String, KeyValue.Kind.Keyevent, KeyValue.Kind.Editing,
+        KeyValue.Kind.Slider, KeyValue.Kind.Macro, KeyValue.Kind.Template, KeyValue.Kind.Timestamp -> true
+        else -> false
+    }
+
     override fun mods_changed(mods: Pointers.Modifiers) {
         updateMetaState(mods)
     }
 
+    /** The clipboard service's messages go to the bar while the keyboard is shown (Pixel r31). */
+    override fun showClipboardMessage(message: String): Boolean = recv.showClipboardBarMessage(message)
+
     override fun paste_from_clipboard_pane(content: String) {
+        learningHooks?.dismissBarPrompt()
         // Exit clipboard search mode before pasting to target field
         // Otherwise send_text routes to search box instead of target
         if (recv.isClipboardSearchMode()) {
@@ -253,6 +291,7 @@ class KeyEventHandler(
         mediaPath: String,
         isPrivate: Boolean,
     ): Boolean {
+        learningHooks?.dismissBarPrompt()
         if (recv.isClipboardSearchMode()) {
             recv.exitClipboardSearchMode()
         }
@@ -739,6 +778,14 @@ class KeyEventHandler(
      * connection refuses a chunk the paste is incomplete, and the user is told in the bar.
      */
     private fun commitClipboardText(conn: InputConnection, text: CharSequence) {
+        // The word this leaves at the caret is pasted, not typed: no dictionary offer for it (r35).
+        learningHooks?.onTextPasted()
+        // The pasted text is now the last thing before the caret, so neither #110 undo record
+        // describes it any more, even when the paste ends with the recorded word: Backspace
+        // after pasting `so the ` over an autocorrected `the ` restored the typo into the paste,
+        // and after a swipe it deleted the paste's last word as the swiped one (2026-11-29).
+        recv.clearSwipeUndoState()
+        recv.clearAutocorrectUndoState()
         if (!LargeTextCommit.commit(conn, text)) {
             Log.w(TAG, "Clipboard paste refused by the editor connection after part of ${text.length} chars")
             showFeedback(R.string.clipboard_paste_incomplete)
@@ -897,7 +944,8 @@ class KeyEventHandler(
     /**
      * #110: If backspace_undo_autocorrect is enabled and an autocorrect just happened,
      * revert to the original word on immediate backspace (GBoard-style).
-     * Does NOT add the original word to dictionary — that's the suggestion bar undo's role.
+     * Never adds the original word to the dictionary: like the bar-tap undo, it OFFERS the add
+     * ([LearningHooks.onAutocorrectUndone] shows the bar prompt; the tap is the add).
      */
     private fun handleBackspaceUndoAutocorrect(): Boolean {
         val config = Config.globalConfig() ?: return false
@@ -935,7 +983,8 @@ class KeyEventHandler(
         // (trailing space kept) — learn the original instead, as the bar-tap undo does.
         // The editor rides along: the restored word's learn records where it sits (Note10+ F4).
         learningHooks?.onAutocorrectUndone(
-            correctedWord, originalWord, originalCompleted = charsToDelete > correctedWord.length, ic = conn
+            correctedWord, originalWord, originalCompleted = charsToDelete > correctedWord.length, ic = conn,
+            editorInfo = recv.getCurrentEditorInfo()
         )
         recv.handle_backspace()
         return true
@@ -949,6 +998,9 @@ class KeyEventHandler(
      * clipboard popup uses (paste_from_clipboard_pane → sendText → commitText).
      */
     private fun handlePaste(menuId: Int = android.R.id.paste) {
+        // The app pastes (or the clip is committed below): the word it leaves at the caret is not
+        // the user's typing, so no dictionary offer names it until they type (Saga r35).
+        learningHooks?.onTextPasted()
         // Terminal-style editors include BLIND remote fields (2026-10-13). A Ctrl+V key event
         // would paste the REMOTE clipboard, and a TYPE_NULL field's dummy connection ignores the
         // paste id, so those get the clip text committed. RustDesk is the exception: its Flutter
@@ -1867,6 +1919,19 @@ class KeyEventHandler(
          * proven deleted; an app clearing its field never calls this).
          */
         fun onImeDeletion() {}
+        /**
+         * The keyboard is about to write to or move in the editor (a key, a paste from the
+         * clipboard pane, a media commit): a dismissable bar prompt ("Add “x” to dictionary?",
+         * "Prefer “x” when swiping?") ends (maintainer decision D4, 2026-11-29). True when one did.
+         */
+        fun dismissBarPrompt(): Boolean = false
+        /**
+         * The keyboard is about to paste into the editor (the paste key, Ctrl+V, the clipboard
+         * pane). The word the paste leaves at the caret is not one the user typed, so no
+         * dictionary offer may name it until the user types (Saga r35, 2026-11-30), and it is
+         * RESUMED: never autocorrected nor learned as typed until the user edits it (Pixel r36).
+         */
+        fun onTextPasted() {}
         /** Enter or the IME action is about to be sent; [ic] still ends with the typed word. */
         fun onEditorWordBoundary(ic: InputConnection?)
 
@@ -1881,10 +1946,13 @@ class KeyEventHandler(
          * Backspace reverted [correctedWord] to [originalWord] (#110 autocorrect undo).
          * [originalCompleted] is true when the restored word kept its trailing space. [ic] is the
          * editor AFTER the restore (null when there is none): the restored word's learn records
-         * where it sits, so deleting it by hand later takes that learning back too.
+         * where it sits, so deleting it by hand later takes that learning back too. [editorInfo]
+         * is the field's: the "Add “x” to dictionary?" offer that follows every autocorrect undo
+         * applies its field rules (Saga r33, 2026-11-29).
          */
         fun onAutocorrectUndone(
-            correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection? = null
+            correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection? = null,
+            editorInfo: EditorInfo? = null
         )
     }
 
@@ -1982,11 +2050,21 @@ class KeyEventHandler(
         fun clearAutocorrectUndoState() {}
         // #156: private-copy feedback via the suggestion bar (Toasts are IME-suppressed on 13+).
         fun showPrivateCopyFeedback(message: String) {}
+        /**
+         * A clipboard message (the size refusal) in the suggestion bar, only while the keyboard
+         * is on screen; false when it was not shown, and the caller uses a Toast instead.
+         */
+        fun showClipboardBarMessage(message: String): Boolean = false
     }
 
     private inner class AutocapitalisationCallback : Autocapitalisation.Callback {
         override fun update_shift_state(shouldEnable: Boolean, shouldDisable: Boolean) {
             when {
+                // Auto-capitalisation reads the APP's caret; while an inline field owns typing
+                // (the clipboard search after a rotation restarted the field: r37 `clipX`) its
+                // Shift is not that field's, so it is never latched there, and one already
+                // latched goes ([onInlineFieldOpened]).
+                isInlineFieldActive() -> if (shouldEnable || shouldDisable) recv.set_shift_state(false, false)
                 shouldEnable -> recv.set_shift_state(true, false)
                 shouldDisable -> recv.set_shift_state(false, false)
             }

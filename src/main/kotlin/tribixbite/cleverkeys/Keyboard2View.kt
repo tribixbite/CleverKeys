@@ -729,6 +729,18 @@ class Keyboard2View @JvmOverloads constructor(
         _pointers.set_fake_pointer_state(key, kv, latched, lock)
     }
 
+    /**
+     * Locks the modifier [kv] (Ctrl lock) on the key the shown layout has it on, as a double tap
+     * does; a tap on that key releases it. Nothing when the layout has no such key: a lock the user
+     * cannot see could not be released.
+     */
+    fun lockModifier(kv: KeyValue) {
+        val key = _keyboard?.findKeyWithValue(kv) ?: return
+        _pointers.lockModifier(key, kv)
+        _mods = _pointers.getModifiers()
+        invalidate()
+    }
+
     /** Called by auto-capitalisation. */
     fun set_shift_state(latched: Boolean, lock: Boolean) {
         val shiftKv = _shift_kv
@@ -744,6 +756,9 @@ class Keyboard2View @JvmOverloads constructor(
      * new view), a configuration refresh ([resetKeepingHeldModifiers]).
      */
     fun heldModifiers(): List<Pointers.HeldModifier> = _pointers.heldModifiers()
+
+    /** [heldModifiers] without auto-capitalisation's Shift, for a rotation ([Pointers.userHeldModifiers]). */
+    fun userHeldModifiers(): List<Pointers.HeldModifier> = _pointers.userHeldModifiers()
 
     /**
      * Puts [held] back after a [reset] dropped it (a rotation's restarts, a refresh, a rebuilt
@@ -988,7 +1003,9 @@ class Keyboard2View @JvmOverloads constructor(
                 } else {
                     recognizer.confirmContinuousSwipe(); queue.enqueue(segment)
                 }
-            }, overflow = ::abort
+            }, overflow = ::abort,
+            // Scales the spacebar-transit trim (SpacebarTransit): samples are view px, as is this.
+            keyWidthPx = _keyWidth,
         )
         continuousSegmenter?.sample(x, y, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis(), key.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, false)
     }

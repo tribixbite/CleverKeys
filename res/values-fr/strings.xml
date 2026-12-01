@@ -13,6 +13,7 @@
     <string name="key_action_search">Rechercher</string>
     <string name="key_action_send">Envoyer</string>
     <string name="key_descr_capslock">Verrouillage majuscules</string>
+    <string name="key_descr_ctrl_lock">Verrouillage Ctrl</string>
     <string name="key_descr_compose">Composition</string>
     <string name="key_descr_switch_greekmath">Symboles grecs &amp; mathématiques</string>
     <string name="key_descr_switch_forward">Passer à la disposition de clavier suivante</string>
@@ -88,6 +89,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Une entrée avec ce contenu existe déjà</string>
     <string name="clipboard_edit_invalid">Le contenu ne peut pas être vide</string>
+    <string name="clipboard_edit_too_large">Trop volumineux pour être enregistré : dépasse la taille maximale d’élément</string>
     <string name="clipboard_edit_error">Échec de la mise à jour de l\'entrée</string>
 
     <!-- #156 Private copy -->
@@ -561,6 +563,7 @@
     <string name="gesture_max_speed_multiplier_desc">Accélération maximale du curseur. Plus élevé permet un glissement plus rapide.</string>
     <string name="gif_enable_title">Activer le panneau GIF</string>
     <string name="gif_enable_desc">Afficher la touche GIF sur le clavier et activer le sélecteur de réactions</string>
+    <string name="gif_key_panel_off">Le panneau GIF est désactivé. Activez-le dans Paramètres → Panneau GIF.</string>
     <string name="gif_grid_columns_title">Colonnes de grille</string>
     <string name="gif_grid_columns_desc">Nombre de colonnes dans la grille du sélecteur GIF</string>
     <string name="gif_remove_pack_confirm">Supprimer %1$s ?</string>
@@ -581,7 +584,7 @@
     <string name="input_context_aware_title">Prédictions contextuelles</string>
     <string name="input_context_aware_desc">Apprendre des habitudes de frappe (modèle N-gramme)</string>
     <string name="input_personalized_learning_title">Apprentissage personnalisé</string>
-    <string name="input_personalized_learning_desc">Améliorer les prédictions pour les mots fréquemment saisis</string>
+    <string name="input_personalized_learning_desc">Apprendre les mots que vous tapez souvent</string>
     <string name="input_learning_aggression_title">Agressivité d\'apprentissage</string>
     <string name="input_learning_aggression_desc">Dans quelle mesure les habitudes influencent les prédictions</string>
     <string name="input_context_boost_title">Multiplicateur de boost contextuel</string>
@@ -683,7 +686,7 @@
     <string name="advanced_provenance_markers_title">Marqueurs d\'origine des suggestions</string>
     <string name="advanced_provenance_markers_desc">Afficher sur chaque suggestion un point coloré indiquant le moteur qui l\'a produite (appui long sur une suggestion pour tous les détails)</string>
     <string name="input_next_word_title">Prédiction du mot suivant</string>
-    <string name="input_next_word_desc">Suggérer le mot suivant avant la saisie d\'une lettre. Utilise des expressions courantes ; ajoute vos expressions apprises quand l\'apprentissage sur l\'appareil est activé</string>
+    <string name="input_next_word_desc">Proposer le mot suivant avant de taper une lettre. Utilise des expressions courantes, plus vos expressions apprises sauf si c’est désactivé dans Confidentialité &amp; Données</string>
     <string name="input_context_source_title">Source du contexte</string>
     <string name="input_context_source_desc">Quel modèle d\'expressions renforce les prédictions : intégré, les habitudes apprises, ou les deux</string>
     <string name="input_personalization_weight_title">Force de la personnalisation</string>
@@ -692,6 +695,15 @@
     <string name="input_personalization_max_words_desc">Limite du vocabulaire appris ; les mots les moins utiles sont supprimés en premier (5000 par défaut)</string>
     <string name="privacy_on_device_learning_title">Apprendre de ma frappe</string>
     <string name="privacy_on_device_learning_desc">Construire sur l\'appareil des modèles privés d\'expressions et d\'usage des mots à partir de ce qui est saisi. Désactiver arrête tout enregistrement automatique du comportement de frappe — rien de nouveau n\'est stocké tant que l\'option est désactivée. Les données créées explicitement restent distinctes : les statistiques de performance des prédictions et les données apprises restaurées depuis une sauvegarde.</string>
+    <string name="privacy_use_learned_header">Utiliser les données apprises</string>
+    <string name="privacy_use_learned_desc">Apprendre de ma frappe décide de ce qui est enregistré. Ces interrupteurs décident où les données déjà apprises sont utilisées, même quand l’apprentissage est désactivé. Les champs de mot de passe ne les utilisent jamais, et rien n’est appris dans les champs privés (navigation privée).</string>
+    <string name="privacy_next_word_use_learned_title">Suggestions apprises du mot suivant</string>
+    <string name="privacy_next_word_use_learned_desc">Proposer vos expressions apprises avant que vous tapiez une lettre. Désactivé : uniquement les expressions courantes intégrées.</string>
+    <string name="privacy_completions_use_learned_title">Classement appris des complétions</string>
+    <string name="privacy_completions_use_learned_desc">Réordonner les complétions et corrections du dictionnaire selon vos expressions apprises, vos mots fréquents et les suggestions choisies. Les mots viennent toujours du dictionnaire ; l’apprentissage ne change que leur ordre. Désactivé : ordre du dictionnaire uniquement.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Mot suivant appris dans les champs privés</string>
+    <string name="privacy_completions_use_learned_incognito_title">Classement appris des complétions dans les champs privés</string>
+    <string name="privacy_use_learned_incognito_desc">Aussi dans les champs privés (navigation privée), comme l’onglet privé d’un navigateur. Désactivé : les mots appris n’apparaissent pas sur un écran que d’autres pourraient voir.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Ajouté, mais trop long pour le glissé</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">« %1$s » a été ajouté pour la frappe, mais CTC exige %2$d étapes et ne peut en décoder que %3$d. Le glissé ne le proposera pas.</item><item quantity="many">« %1$s » a été ajouté pour la frappe, mais CTC exige %2$d étapes et ne peut en décoder que %3$d. Le glissé ne le proposera pas.</item><item quantity="other">« %1$s » a été ajouté pour la frappe, mais CTC exige %2$d étapes et ne peut en décoder que %3$d. Le glissé ne le proposera pas.</item></plurals>
@@ -1445,6 +1457,13 @@
     <string name="backup_result_full_custom_words">• Mots personnalisés : %1$d</string>
     <string name="backup_result_full_disabled_words">• Mots désactivés : %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Données linguistiques apprises : certaines entrées n\'ont pas pu être lues et ont été ignorées</string>
+    <string name="backup_result_sections_missing">• Absent de cette sauvegarde, illisible : %1$s</string>
+    <string name="backup_section_label_clipboard">historique du presse-papiers</string>
+    <string name="backup_section_label_clipboard_media">fichiers multimédias du presse-papiers</string>
+    <string name="backup_section_label_learned_data">données linguistiques apprises</string>
+    <string name="backup_result_oversized_excluded">• Entrées du presse-papiers trop volumineuses pour être lues, absentes de cette sauvegarde : %1$d</string>
+    <string name="backup_result_source_oversized">• Entrées du presse-papiers que cette sauvegarde a omises car trop volumineuses pour être lues : %1$d</string>
+    <string name="backup_headless_private_target_refused">Refusé : cet emplacement se trouve dans le stockage privé de CleverKeys. Utilisez un dossier partagé comme /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Presse-papiers importé : %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Presse-papiers ignoré : %1$d (doublons)</string>
     <string name="backup_result_media_restored">• Fichiers multimédias restaurés : %1$d</string>
@@ -1555,6 +1574,11 @@
         <item quantity="one">• Ignoré : %1$d doublon</item>
         <item quantity="many">• Ignorés : %1$d doublons</item>
         <item quantity="other">• Ignorés : %1$d doublons</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d entrée ignorée : trop volumineuse</item>
+        <item quantity="many">• %1$d entrées ignorées : trop volumineuses</item>
+        <item quantity="other">• %1$d entrées ignorées : trop volumineuses</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d entrée du presse-papiers</item>
@@ -2164,6 +2188,8 @@
     <string name="cmd_action_desc">Action de l\'éditeur (OK/Rechercher/Envoyer)</string>
     <string name="cmd_capslock">Verr. Maj</string>
     <string name="cmd_capslock_desc">Activer/désactiver le verrouillage maj.</string>
+    <string name="cmd_ctrl_lock">Verr. Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Verrouiller Ctrl jusqu\'au prochain appui</string>
     <string name="cmd_voice_typing">Saisie vocale</string>
     <string name="cmd_voice_typing_desc">Activer la saisie vocale</string>
     <string name="cmd_voice_typing_chooser">Choix de la saisie vocale</string>

@@ -17,6 +17,7 @@
     <string name="key_action_search">Keresés</string>
     <string name="key_action_send">Küldés</string>
     <string name="key_descr_capslock">Nagybetűzár</string>
+    <string name="key_descr_ctrl_lock">Ctrl-zár</string>
     <string name="key_descr_compose">Kombináló billentyű</string>
     <string name="key_descr_switch_greekmath">Görög és matematikai jelek</string>
     <string name="key_descr_switch_forward">Váltás a következő billentyűzetkiosztásra</string>
@@ -90,6 +91,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Már létezik bejegyzés ezzel a tartalommal</string>
     <string name="clipboard_edit_invalid">A tartalom nem lehet üres</string>
+    <string name="clipboard_edit_too_large">Túl nagy a mentéshez: meghaladja a maximális elemméretet</string>
     <string name="clipboard_edit_error">A bejegyzés frissítése sikertelen</string>
 
     <!-- #156 Private copy -->
@@ -559,6 +561,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximális csúszkaagyorsítás. A magasabb érték gyorsabb csúszást tesz lehetővé.</string>
     <string name="gif_enable_title">GIF panel engedélyezése</string>
     <string name="gif_enable_desc">GIF billentyű megjelenítése a billentyűzeten és reakcióválasztó engedélyezése</string>
+    <string name="gif_key_panel_off">A GIF panel ki van kapcsolva. Bekapcsolás: Beállítások → GIF panel.</string>
     <string name="gif_grid_columns_title">Rács oszlopai</string>
     <string name="gif_grid_columns_desc">Oszlopok száma a GIF-választó rácsban</string>
     <string name="gif_remove_pack_confirm">Eltávolítja a következőt: %1$s?</string>
@@ -579,7 +582,7 @@
     <string name="input_context_aware_title">Kontextusérzékeny előrejelzések</string>
     <string name="input_context_aware_desc">Tanulás gépelési mintákból (N-gram modell)</string>
     <string name="input_personalized_learning_title">Személyre szabott tanulás</string>
-    <string name="input_personalized_learning_desc">Előrejelzések erősítése a gyakran gépelt szavakhoz</string>
+    <string name="input_personalized_learning_desc">Megtanulja, mely szavakat gépeli gyakran</string>
     <string name="input_learning_aggression_title">Tanulási agresszivitás</string>
     <string name="input_learning_aggression_desc">Mennyire erősen befolyásolják a szokások az előrejelzéseket</string>
     <string name="input_context_boost_title">Kontextuserősítő szorzó</string>
@@ -680,7 +683,7 @@
     <string name="advanced_provenance_markers_title">Javaslatok eredetjelölői</string>
     <string name="advanced_provenance_markers_desc">Színes pont megjelenítése minden javaslatnál, amely jelzi az azt előállító motort (a teljes részletekhez tartsa nyomva a javaslatot)</string>
     <string name="input_next_word_title">Következő szó előrejelzése</string>
-    <string name="input_next_word_desc">A következő szó javaslata, még mielőtt betűt gépelne. Gyakori kifejezéseket használ; bekapcsolt eszközön belüli tanulásnál a megtanult kifejezéseket is</string>
+    <string name="input_next_word_desc">A következő szó javaslata, mielőtt betűt gépelne. Gyakori kifejezéseket használ, és a tanult kifejezéseit is, hacsak ki nem kapcsolja az Adatvédelem &amp; Adatok alatt</string>
     <string name="input_context_source_title">Kontextusforrás</string>
     <string name="input_context_source_desc">Melyik kifejezésmodell erősíti az előrejelzéseket: a beépített, a megtanult minták, vagy mindkettő</string>
     <string name="input_personalization_weight_title">Személyre szabás erőssége</string>
@@ -689,6 +692,15 @@
     <string name="input_personalization_max_words_desc">A megtanult szókincs felső korlátja; a legkevésbé értékes szavak törlődnek először (alapértelmezés 5000)</string>
     <string name="privacy_on_device_learning_title">Tanulás a gépelésemből</string>
     <string name="privacy_on_device_learning_desc">Privát kifejezés- és szóhasználati modellek építése az eszközön a begépelt szövegből. Kikapcsolva minden automatikus gépelési rögzítés leáll — amíg ki van kapcsolva, semmi új nem tárolódik. A kifejezetten Ön által létrehozott adatok külön kezelendők: az előrejelzési teljesítmény statisztikái és a biztonsági mentésből visszaállított tanult adatok.</string>
+    <string name="privacy_use_learned_header">Tanult adatok használata</string>
+    <string name="privacy_use_learned_desc">A Tanulás a gépelésemből dönti el, mi kerül rögzítésre. Ezek a kapcsolók döntik el, hol használja a billentyűzet a már tanult adatokat, akkor is, ha a tanulás ki van kapcsolva. Jelszómezők soha nem használják, és privát (inkognitó) mezőkben semmit sem tanul.</string>
+    <string name="privacy_next_word_use_learned_title">Tanult következőszó-javaslatok</string>
+    <string name="privacy_next_word_use_learned_desc">A tanult kifejezések javaslata, mielőtt betűt gépelne. Ki: csak a beépített gyakori kifejezések.</string>
+    <string name="privacy_completions_use_learned_title">Tanult kiegészítési sorrend</string>
+    <string name="privacy_completions_use_learned_desc">A szótárból származó kiegészítések és javítások átrendezése a tanult kifejezések, a gyakran gépelt szavak és a választott javaslatok alapján. A szavak mindig a szótárból jönnek; a tanultak csak a sorrendjüket változtatják. Ki: csak a szótár sorrendje.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Tanult következő szó privát mezőkben</string>
+    <string name="privacy_completions_use_learned_incognito_title">Tanult kiegészítési sorrend privát mezőkben</string>
+    <string name="privacy_use_learned_incognito_desc">Privát (inkognitó) mezőkben is, például a böngésző privát lapján. Ki: a tanult szavak nem jelennek meg olyan képernyőn, amelyet mások is láthatnak.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Hozzáadva, de csúsztatáshoz túl hosszú</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">A(z) „%1$s” hozzáadva a koppintásos gépeléshez, de a CTC %2$d lépést igényel, és csak %3$d lépést tud dekódolni. Csúsztatáskor nem lesz felajánlva.</item><item quantity="other">A(z) „%1$s” hozzáadva a koppintásos gépeléshez, de a CTC %2$d lépést igényel, és csak %3$d lépést tud dekódolni. Csúsztatáskor nem lesz felajánlva.</item></plurals>
@@ -1428,6 +1440,13 @@
     <string name="backup_result_full_custom_words">• Egyéni szavak: %1$d</string>
     <string name="backup_result_full_disabled_words">• Letiltott szavak: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Megtanult nyelvi adatok: néhány bejegyzés nem volt olvasható, ezért kimaradt</string>
+    <string name="backup_result_sections_missing">• Nincs ebben a mentésben, nem olvasható: %1$s</string>
+    <string name="backup_section_label_clipboard">vágólap-előzmények</string>
+    <string name="backup_section_label_clipboard_media">vágólap médiafájljai</string>
+    <string name="backup_section_label_learned_data">tanult nyelvi adatok</string>
+    <string name="backup_result_oversized_excluded">• Túl nagy, nem olvasható vágólap-bejegyzések, nincsenek ebben a mentésben: %1$d</string>
+    <string name="backup_result_source_oversized">• Vágólap-bejegyzések, amelyeket ez a mentés túl nagyként kihagyott: %1$d</string>
+    <string name="backup_headless_private_target_refused">Elutasítva: ez a hely a CleverKeys privát tárhelyén belül van. Használj egy megosztott mappát, például: /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Importált vágólap-bejegyzések: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Kihagyott vágólap-bejegyzések: %1$d (duplikátumok)</string>
     <string name="backup_result_media_restored">• Visszaállított médiafájlok: %1$d</string>
@@ -1532,6 +1551,10 @@
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="one">• Kihagyva: %1$d duplikátum</item>
         <item quantity="other">• Kihagyva: %1$d duplikátum</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d bejegyzés kihagyva: túl nagy</item>
+        <item quantity="other">• %1$d bejegyzés kihagyva: túl nagy</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d vágólap-bejegyzés</item>
@@ -2115,6 +2138,8 @@
     <string name="cmd_action_desc">Szerkesztőművelet (Ugrás/Keresés/Küldés)</string>
     <string name="cmd_capslock">Nagybetűzár</string>
     <string name="cmd_capslock_desc">Nagybetűzár be- és kikapcsolása</string>
+    <string name="cmd_ctrl_lock">Ctrl-zár</string>
+    <string name="cmd_ctrl_lock_desc">Ctrl rögzítése a következő koppintásig</string>
     <string name="cmd_voice_typing">Hangalapú gépelés</string>
     <string name="cmd_voice_typing_desc">Hangbevitel indítása</string>
     <string name="cmd_voice_typing_chooser">Hangbevitel választása</string>

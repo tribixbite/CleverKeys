@@ -29,7 +29,6 @@ import tribixbite.cleverkeys.clipboard.ClipboardThumbnailRepair
 import tribixbite.cleverkeys.clipboard.EditedClipFollow
 import tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfig
 import tribixbite.cleverkeys.clipboard.sanitize.systemClipboardRewrite
-import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 
 class ClipboardHistoryService private constructor(ctx: Context) {
@@ -56,6 +55,12 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      * Accessed only through [lastSeenClip].
      */
     private var _lastSeenClip: ClipboardCatchUp.ClipFingerprint? = null
+
+    /**
+     * The last set event a capture went past the observed-check with, for
+     * [ClipboardCatchUp.isRepeatedSet]. In memory only: the window is half a second. Main thread.
+     */
+    private var _lastCapturedSet: ClipboardCatchUp.CapturedSet? = null
 
     /** Whether [_lastSeenClip] has been read from [LAST_SEEN_PREFS] in this process. */
     private var _lastSeenLoaded = false
@@ -159,13 +164,27 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
         // Reconcile media files with DB on startup — delete orphan files not in any table
         serviceScope.launch(Dispatchers.IO) {
-            val referencedPaths = _database.getAllReferencedMediaPaths()
-            _mediaManager.cleanupOrphans(referencedPaths)
+            sweepOrphanMedia()
             repairMissingThumbnails()
         }
 
         // Note: Listener registration is deferred to attemptToRegisterListener()
         // which will be called from on_startup() and can be retried when keyboard gains focus
+    }
+
+    /**
+     * Delete the media files no clipboard row references, but only when the database read every
+     * table (pre-tag audit 2026-11-28): [ClipboardMediaManager.cleanupOrphans] deletes everything
+     * outside the set it is given, so a read error that came back as an empty set deleted every
+     * clipboard image at startup. A failed read leaves the files for the next start.
+     */
+    internal fun sweepOrphanMedia() {
+        val referencedPaths = _database.getAllReferencedMediaPaths()
+        if (referencedPaths == null) {
+            android.util.Log.w("ClipboardHistory", "Media orphan sweep skipped: the database could not list its media references")
+            return
+        }
+        _mediaManager.cleanupOrphans(referencedPaths)
     }
 
     /**
@@ -178,7 +197,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         if (_isListenerRegistered) return
 
         // On Android 10+ (API 29+), being default IME grants system-wide clipboard access
-        if (VERSION.SDK_INT >= 29 && !isDefaultIme()) {
+        if (platformSdk() >= 29 && !isDefaultIme()) {
             android.util.Log.w("ClipboardHistory", "Clipboard access requires this keyboard to be set as default input method")
             // User notification will be handled by settings UI showing clipboard status
             return
@@ -231,7 +250,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         // registered listener regardless of focus or default-IME status, so a registered
         // listener has already observed every set event. Gaps happen only while no listener is
         // registered, and registration (above) performs the one read that covers them.
-        if (VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (platformSdk() < Build.VERSION_CODES.O) return
         captureClip(catchUp = true)
     }
 
@@ -291,7 +310,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             return "Clipboard history disabled in settings"
 
         if (!_isListenerRegistered) {
-            if (VERSION.SDK_INT >= 29 && !isDefaultIme())
+            if (platformSdk() >= 29 && !isDefaultIme())
                 return "Clipboard access requires setting this keyboard as default input method"
             return "Clipboard monitoring inactive - open keyboard to activate"
         }
@@ -432,9 +451,17 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
         // Our own write after an edit ([followEditOnSystemClipboard]): the edited row already holds
         // exactly this text, and storing it again could only add a trimmed copy beside it.
-        if (rewriteOsClipboard && clip == ownEditOnSystemClip) {
-            ownEditOnSystemClip = null
-            return
+        val ownEdit = ownEditOnSystemClip
+        if (rewriteOsClipboard && ownEdit != null) {
+            if (clip == ownEdit) {
+                ownEditOnSystemClip = null
+                return
+            }
+            // The listener runs later and re-reads the clip: a write made before it ran (the
+            // editor's own cut right after Save) is what the callback answering OUR write reads.
+            // That callback still spends the skip, or a later copy of the edited text (another
+            // app's, the user's own) would be dropped once (test-gap audit 2026-11-28, item 5).
+            if (ownEditWritten) ownEditOnSystemClip = null
         }
 
         // The limits come from the stored settings, not the in-memory Config: storeClip is
@@ -443,27 +470,18 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         // ([storedLimits]). An unset setting reads as its documented default.
         val limits = storedLimits()
 
-        // Check maximum item size limit
+        // Check maximum item size limit. The decision is made here and nothing after it can
+        // undo it: the Toast used to be shown inside this check's try, whose catch let the clip
+        // through, so a capture off the main thread (a text URI is read on IO), where a Toast
+        // cannot be shown, stored the refused clip (audit 2026-11-28). Sizing is allocation-free.
         val maxSizeKb = limits.maxItemSizeKb
         if (maxSizeKb > 0) {
-            try {
-                val sizeBytes = clip.toByteArray(java.nio.charset.StandardCharsets.UTF_8).size
-                val maxSizeBytes = maxSizeKb * 1024
-
-                if (sizeBytes > maxSizeBytes) {
-                    // Item exceeds size limit - reject and notify user
-                    android.util.Log.w("ClipboardHistory", "Clipboard item too large: $sizeBytes bytes (limit: $maxSizeBytes bytes)")
-
-                    // Show toast notification to user. Shares the string resource with the
-                    // PROCESS_TEXT entry point (Finding 10) so both surfaces show identical wording.
-                    val message = _context.getString(
-                        R.string.private_copy_too_large, sizeBytes / 1024, maxSizeKb)
-                    Toast.makeText(_context, message, Toast.LENGTH_LONG).show()
-                    return // Don't add to clipboard history
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("ClipboardHistory", "Error checking clipboard item size: " + e.message)
-                // Continue with add if size check fails
+            val sizeBytes = ClipboardSizePolicy.utf8Bytes(clip)
+            val maxSizeBytes = maxSizeKb * 1024L
+            if (sizeBytes > maxSizeBytes) {
+                android.util.Log.w("ClipboardHistory", "Clipboard item too large: $sizeBytes bytes (limit: $maxSizeBytes bytes)")
+                showTooLargeMessage((sizeBytes / 1024).toInt(), maxSizeKb)
+                return // Don't add to clipboard history
             }
         }
 
@@ -498,6 +516,34 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         if (added) {
             applyHistoryLimits(limits)
             notifyHistoryChanged()
+        }
+    }
+
+    /**
+     * Tell the user a capture was refused for its size, on the main thread ([serviceScope] is
+     * `Dispatchers.Main.immediate`: at once on main, posted from IO). Shares the string resource
+     * with the PROCESS_TEXT entry point (Finding 10) so both surfaces show identical wording. A
+     * failure to show it is logged; the refusal has already been decided by the caller.
+     *
+     * While the keyboard is on screen the message is the suggestion bar's temporary message
+     * ([ClipboardPasteCallback.showClipboardMessage]); otherwise, or when the bar is gone or
+     * fails, a Toast. Pixel r31 (2026-11-29): with CleverKeys' notifications off Android
+     * suppresses its Toasts ("Suppressing toast ... by user request"), so the refusal was silent.
+     */
+    private fun showTooLargeMessage(sizeKb: Int, limitKb: Int) {
+        serviceScope.launch {
+            try {
+                val message = _context.getString(R.string.private_copy_too_large, sizeKb, limitKb)
+                val inBar = try {
+                    _pasteCallback?.showClipboardMessage(message) == true
+                } catch (e: Exception) {
+                    android.util.Log.w("ClipboardHistory", "Size-limit bar message not shown: " + e.message)
+                    false
+                }
+                if (!inBar) Toast.makeText(_context, message, Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                android.util.Log.w("ClipboardHistory", "Size-limit toast not shown: " + e.message)
+            }
         }
     }
 
@@ -849,9 +895,9 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         // Validate size limit (stored, as for a capture: [storedLimits])
         val maxSizeKb = storedLimits().maxItemSizeKb
         if (maxSizeKb > 0) {
-            val sizeBytes = newContent.toByteArray(java.nio.charset.StandardCharsets.UTF_8).size
-            if (sizeBytes > maxSizeKb * 1024) {
-                return EditOutcome(EditEntryResult.InvalidContent, false)
+            if (ClipboardSizePolicy.utf8Bytes(newContent) > maxSizeKb * 1024L) {
+                // Its own result and message (Fable audit M5): InvalidContent said "cannot be empty".
+                return EditOutcome(EditEntryResult.TooLarge, false)
             }
         }
 
@@ -874,6 +920,13 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     private var ownEditOnSystemClip: String? = null
 
     /**
+     * [ownEditOnSystemClip] has reached Android's clipboard: the next listener callback answers
+     * that write (or a later one that replaced it), so it spends the skip whatever it reads.
+     */
+    @Volatile
+    private var ownEditWritten = false
+
+    /**
      * The edited row was the clip on Android's clipboard, or the clipboard is empty and
      * [fillEmpty]: put the edited text there, so the paste key, the app's own Paste and RustDesk's
      * paste give what the pane shows (maintainer 2026-11-23 and 2026-11-24; [EditedClipFollow]
@@ -887,9 +940,11 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             storedForm = ::storedFormOf,
         ) ?: return false
         ownEditOnSystemClip = put
+        ownEditWritten = false
         serviceScope.launch {
             try {
                 _cm.setPrimaryClip(ClipData.newPlainText("CleverKeys", put))
+                ownEditWritten = true
             } catch (e: Exception) {
                 ownEditOnSystemClip = null
                 android.util.Log.w("ClipboardHistory", "Edited clip not put on the system clipboard: " + e.message)
@@ -922,6 +977,19 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     fun getPinnedEntries(): List<ClipboardEntry> {
         return _database.getPinnedEntries()
     }
+
+    /**
+     * The Pinned or To-dos row holding [content] as it is stored now (its tags included), or null
+     * when [tab] has no tags or the row is gone. For the tag panel a rotation carries
+     * (`ClipboardManager`, Pixel r40): it reopens on the entry's current tags, never a stale copy,
+     * or the next add/remove would write the old list back. A synchronous read of one small table,
+     * like the panel's own tag lists.
+     */
+    fun findTaggableEntry(tab: ClipboardTab, content: String): ClipboardEntry? = when (tab) {
+        ClipboardTab.PINNED -> _database.getPinnedEntries()
+        ClipboardTab.TODOS -> _database.getTodoEntries()
+        ClipboardTab.HISTORY -> emptyList()
+    }.firstOrNull { it.content == content }
 
     // ─── Tag management wrappers (database methods exist, service exposes + notifies) ───
 
@@ -1077,32 +1145,45 @@ class ClipboardHistoryService private constructor(ctx: Context) {
                 }
             }
 
-            if (catchUp) {
-                // Cheap pre-check (API 26+): the set timestamp is the whole identity and lives
-                // in the DESCRIPTION, so an already-observed clip is rejected without fetching
-                // its content over Binder (which can be up to the ~1 MB transaction limit).
-                val setAt = clipSetTime(runCatching { _cm.primaryClipDescription }.getOrNull())
-                if (setAt > 0 && !ClipboardCatchUp.shouldRecord(
-                        historyEnabled = true,
-                        current = ClipboardCatchUp.fingerprint(setAt, emptyList()),
-                        lastSeen = lastSeenClip,
-                    )
-                ) {
-                    return
-                }
+            // Cheap pre-check (API 26+): the set timestamp is the whole identity and lives in the
+            // DESCRIPTION, so an already-observed set event is rejected without fetching its
+            // content over Binder (which can be up to the ~1 MB transaction limit). It applies
+            // to the LISTENER too (Pixel r31, 2026-11-29): a copy made as the keyboard came up
+            // was recorded by the keyboard-shown catch-up and then again by the listener's
+            // callback for the same set event, so an over-limit clip was refused twice.
+            val describedSetAt = clipSetTime(runCatching { _cm.primaryClipDescription }.getOrNull())
+            if (describedSetAt > 0 && !ClipboardCatchUp.shouldRecord(
+                    historyEnabled = true,
+                    current = ClipboardCatchUp.fingerprint(describedSetAt, emptyList()),
+                    lastSeen = lastSeenClip,
+                )
+            ) {
+                return
             }
 
             val clip = _cm.primaryClip ?: return
-            val seen = ClipboardCatchUp.fingerprint(clipSetTime(clip.description), clipItemKeys(clip))
-            if (catchUp && !ClipboardCatchUp.shouldRecord(historyEnabled = true, current = seen, lastSeen = lastSeenClip)) {
+            val itemKeys = clipItemKeys(clip)
+            val seen = ClipboardCatchUp.fingerprint(clipSetTime(clip.description), itemKeys)
+            // An observed set event is skipped by both paths when it has a set time; without one
+            // (API 24-25) only the catch-up skips it, since every listener callback there is a
+            // new set event even when the text is the same.
+            if (!ClipboardCatchUp.shouldRecord(historyEnabled = true, current = seen, lastSeen = lastSeenClip) &&
+                (catchUp || seen.setAtMillis > 0)
+            ) {
                 return
             }
             lastSeenClip = seen
+            // The same content set again within REPEAT_WINDOW_MS is one copy (Pixel r31: Chrome's
+            // Ctrl+C arrived as two set events 36 ms apart). Marked observed above either way.
+            val previous = _lastCapturedSet
+            val current = ClipboardCatchUp.CapturedSet(seen.setAtMillis, itemKeys.hashCode())
+            _lastCapturedSet = current
+            if (ClipboardCatchUp.isRepeatedSet(previous, current)) return
 
             // #86: Android 13+ (API 33): Respect IS_SENSITIVE flag set by password managers
             // This is a more robust detection than package blocklisting
             if (capture.respectSensitiveFlag &&
-                VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                platformSdk() >= Build.VERSION_CODES.TIRAMISU) {
                 val extras = clip.description?.extras
                 if (extras != null) {
                     val isSensitive = extras.getBoolean("android.content.extra.IS_SENSITIVE", false)
@@ -1164,9 +1245,16 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
             if (mimeType.startsWith("text/")) {
                 // Text content via URI — stream directly (bypasses Binder ~1MB limit)
-                val text = readTextFromUri(uri)
-                if (text != null) {
-                    addClip(text)
+                when (val read = readTextFromUri(uri)) {
+                    is UriText.Text -> addClip(read.text)
+                    // Refused exactly like an over-cap plain clip ([storeClip]): the size message,
+                    // nothing stored (Note10+ r29: the reader used to keep a truncated prefix).
+                    is UriText.TooLarge -> {
+                        android.util.Log.w("ClipboardHistory",
+                            "Text URI clip too large: over ${read.limitKb} KB, not stored")
+                        showTooLargeMessage(read.sizeKb, read.limitKb)
+                    }
+                    UriText.Unreadable -> Unit
                 }
             } else {
                 // Media content (image, video, PDF, etc.) — skip in text-only or media-disabled mode
@@ -1193,39 +1281,83 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         }
     }
 
+    /** What [readTextFromUri] found behind a text URI. */
+    private sealed interface UriText {
+        data class Text(val text: String) : UriText
+
+        /** Over the per-item limit: [sizeKb] is the reported size, or a lower bound of it. */
+        data class TooLarge(val sizeKb: Int, val limitKb: Int) : UriText
+
+        /** The stream could not be opened or read, or held only whitespace. */
+        data object Unreadable : UriText
+    }
+
     /**
-     * Stream text content from a content:// URI.
-     * Respects clipboard_max_item_size_kb limit. Returns null if stream fails or exceeds limit.
+     * Read the text behind a content:// URI under the stored `clipboard_max_item_size_kb`.
+     *
+     * Over the limit is [UriText.TooLarge], never a prefix (Note10+ r29, 2026-11-28: Samsung's
+     * clipboard hands a large text clip over as a text URI, and the old reader returned the first
+     * maxSizeBytes/2 characters, which were stored as if they were the clip). The limit is in
+     * UTF-8 bytes, as for a plain clip ([ClipboardSizePolicy.utf8Bytes]); at most limit + 1 bytes
+     * are read to decide, never the whole stream. The reported size is the provider's
+     * OpenableColumns.SIZE when it gives one, else the limit + 1 bytes seen.
      */
-    private fun readTextFromUri(uri: Uri): String? {
+    private fun readTextFromUri(uri: Uri): UriText {
         val maxSizeKb = storedLimits().maxItemSizeKb
-        val maxSizeBytes = if (maxSizeKb > 0) maxSizeKb * 1024 else Int.MAX_VALUE
+        val limitBytes = if (maxSizeKb > 0) maxSizeKb * 1024L else Long.MAX_VALUE
 
         return try {
-            val inputStream = _context.contentResolver.openInputStream(uri) ?: return null
-            inputStream.use { stream ->
-                val reader = InputStreamReader(stream, StandardCharsets.UTF_8)
-                val sb = StringBuilder()
-                val buffer = CharArray(4096)
-                var charsRead = reader.read(buffer)
-                while (charsRead != -1) {
-                    sb.append(buffer, 0, charsRead)
-                    // Approximate byte check (UTF-8 can be 1-4 bytes per char)
-                    if (sb.length * 2 > maxSizeBytes) {
-                        android.util.Log.w("ClipboardHistory",
-                            "Text URI content too large (>${maxSizeKb}KB), truncating")
-                        return sb.substring(0, maxSizeBytes / 2).toString()
-                    }
-                    charsRead = reader.read(buffer)
+            val inputStream = _context.contentResolver.openInputStream(uri) ?: return UriText.Unreadable
+            val bytes = inputStream.use { stream ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (total <= limitBytes) {
+                    // Never ask for more than one byte past the limit.
+                    val want = minOf(buffer.size.toLong(), limitBytes + 1 - total).toInt()
+                    val n = stream.read(buffer, 0, want)
+                    if (n == -1) break
+                    out.write(buffer, 0, n)
+                    total += n
                 }
-                val result = sb.toString().trim()
-                if (result.isEmpty()) null else result
+                if (total > limitBytes) {
+                    // The message names the clip's size. A provider that reports none (Chrome on
+                    // the Note10+, r30) is counted to its end without keeping a byte, up to
+                    // URI_SIZE_COUNT_CEILING, so the toast does not show the limit as the size.
+                    val reported = providerSizeBytes(uri)?.takeIf { it > limitBytes }
+                        ?: countRemaining(stream, buffer, total, URI_SIZE_COUNT_CEILING)
+                    return UriText.TooLarge((reported / 1024).toInt(), maxSizeKb)
+                }
+                out.toByteArray()
             }
+            val result = String(bytes, StandardCharsets.UTF_8).trim()
+            if (result.isEmpty()) UriText.Unreadable else UriText.Text(result)
         } catch (e: Exception) {
             android.util.Log.w("ClipboardHistory", "Failed to read text from URI: ${e.message}")
-            null
+            UriText.Unreadable
         }
     }
+
+    /**
+     * Count the bytes left in [stream] after [already] were read, discarding them into [buffer],
+     * and stop at [ceiling] total. Used only to name an over-limit clip's size; nothing is kept,
+     * so memory stays at one buffer whatever the clip's size.
+     */
+    private fun countRemaining(stream: java.io.InputStream, buffer: ByteArray, already: Long, ceiling: Long): Long {
+        var total = already
+        while (total < ceiling) {
+            val n = stream.read(buffer, 0, minOf(buffer.size.toLong(), ceiling - total).toInt())
+            if (n == -1) break
+            total += n
+        }
+        return total
+    }
+
+    /** The provider's OpenableColumns.SIZE for [uri], when it reports one. */
+    private fun providerSizeBytes(uri: Uri): Long? = runCatching {
+        _context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+    }.getOrNull()
 
     /**
      * Add a media clipboard entry (image, video, PDF, etc.) to the database.
@@ -1260,8 +1392,12 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     /** `ClipDescription.getTimestamp()` (API 26+); 0 when unavailable. */
+    @SuppressLint("NewApi") // guarded by platformSdk(), which lint cannot see (a test seam)
     private fun clipSetTime(description: android.content.ClipDescription?): Long =
-        if (description != null && VERSION.SDK_INT >= Build.VERSION_CODES.O) description.timestamp else 0L
+        if (description != null && platformSdk() >= Build.VERSION_CODES.O) setTimeOf(description) else 0L
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun setTimeOf(description: android.content.ClipDescription): Long = description.timestamp
 
     /** Per-item identity for the no-timestamp fingerprint: text, else URI string, else null. */
     private fun clipItemKeys(clip: ClipData): List<String?> =
@@ -1272,14 +1408,37 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
     inner class SystemListener : ClipboardManager.OnPrimaryClipChangedListener {
         override fun onPrimaryClipChanged() {
-            addCurrentClip()
+            try {
+                addCurrentClip()
+            } finally {
+                spendOwnEditMark()
+            }
         }
+    }
+
+    /**
+     * A listener callback that arrives once our edit's write reached Android's clipboard answers
+     * that write (or a later one that replaced it), so the one-shot skip is spent by it whether
+     * or not its capture reached [storeClip]. Before (audit 2026-11-28) only [storeClip] spent
+     * it, and a callback that captured nothing (History off, a password manager in front, an
+     * IS_SENSITIVE clip) left it armed: the next copy of exactly that text was dropped once.
+     */
+    private fun spendOwnEditMark() {
+        if (ownEditWritten) ownEditOnSystemClip = null
     }
 
     // HistoryEntry class removed - now using SQLite database storage
 
     interface ClipboardPasteCallback {
         fun paste_from_clipboard_pane(content: String)
+
+        /**
+         * Show [message] as the suggestion bar's temporary message when the keyboard is on
+         * screen; false when it is not (or there is no bar), and the caller falls back to a
+         * Toast. Toasts from CleverKeys are suppressed while its notifications are off (Pixel
+         * r31, 2026-11-29), so the bar is preferred whenever the user can see it. Main thread.
+         */
+        fun showClipboardMessage(message: String): Boolean = false
         /**
          * Paste media content via commitContent (API 25+). Returns true if successful.
          *
@@ -1296,6 +1455,27 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     companion object {
+        /**
+         * How far an over-limit text URI is counted to name its size in the refusal message
+         * (64 MiB). Past it the message gives this ceiling as a lower bound.
+         */
+        private const val URI_SIZE_COUNT_CEILING = 64L * 1024 * 1024
+
+        /**
+         * The platform level the capture and catch-up branch on (API 24–25: no clip set time;
+         * 29+: default-IME access; 33+: the sensitive flag). A seam because host tests cannot
+         * force `Build.VERSION.SDK_INT` reliably: once the JIT has compiled the code it may fold
+         * the static final as a constant (CLAUDE.md, test-gap audit 2026-11-28 item 6).
+         * Production never replaces it.
+         */
+        @Volatile
+        internal var platformSdk: () -> Int = { VERSION.SDK_INT }
+
+        /** Puts [platformSdk] back to the real platform level (host-test teardown). */
+        internal fun resetPlatformSdk() {
+            platformSdk = { VERSION.SDK_INT }
+        }
+
         /** SharedPreferences file holding only [lastSeenClip] (not backed up, not exported). */
         const val LAST_SEEN_PREFS = "clipboard_last_seen"
         private const val LAST_SEEN_KEY = "last_seen_clip"

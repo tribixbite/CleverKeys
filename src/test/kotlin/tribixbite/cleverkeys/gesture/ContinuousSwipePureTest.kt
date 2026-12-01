@@ -157,6 +157,77 @@ class ContinuousSwipePureTest {
         assertEquals(1520L, short.output.last().lift!!.timestamp)
     }
 
+    // ---- spacebar transit trim (Saga 2026-11-29) ----
+
+    /**
+     * A 100 px key grid: three letter rows (keys named `r<row>c<col>`) above a spacebar row at
+     * y 300..400. [draw] moves the finger in 10 px steps, one per ms, exactly as the view feeds
+     * the segmenter: physical-space samples carry no key and the whole spacebar is eligible.
+     */
+    private class Grid {
+        val output = mutableListOf<ContinuousSwipe.Segment<String>>()
+        val swipe = ContinuousSwipe<String>(output::add, keyWidthPx = 100f) { fail("overflow") }
+        var x = 0f; var y = 0f; var t = 0L
+        fun keyAt(px: Float, py: Float): String? =
+            if (py < 300f) "r${(py / 100f).toInt()}c${(px / 100f).toInt()}" else null
+        fun at(px: Float, py: Float) { x = px; y = py; feed() }
+        private fun feed() { t++; swipe.sample(x, y, t + 1000, t, keyAt(x, y), y >= 300f) }
+        fun draw(px: Float, py: Float) {
+            val n = maxOf(1, (Math.hypot((px - x).toDouble(), (py - y).toDouble()) / 10.0).toInt())
+            val x0 = x; val y0 = y
+            for (i in 1..n) { x = x0 + (px - x0) * i / n; y = y0 + (py - y0) * i / n; feed() }
+        }
+        /** Rests on the spacebar past the 280 ms dwell (one more spacebar sample, 300 ms later). */
+        fun dwell() { t += ContinuousSwipe.DWELL_MS + 20; feed() }
+        fun lift() = swipe.finish(ContinuousSwipe.Sample(x, y, t + 1001))
+    }
+
+    private fun ContinuousSwipe.Sample.near(px: Float, py: Float) = Math.hypot((x - px).toDouble(), (y - py).toDouble()) <= 50.0
+
+    @Test fun transitsToAndFromTheSpacebarAreNotPartOfTheWords() {
+        val g = Grid()
+        // Word 1 along the top row, then down across rows 1 and 2 to the spacebar.
+        g.at(50f, 50f); g.draw(250f, 50f); g.draw(500f, 350f); g.dwell()
+        // Up from the spacebar across row 2 to row 1, then along row 1; lift on the letters.
+        g.draw(650f, 150f); g.draw(850f, 150f); g.lift()
+        val (first, second) = g.output
+        assertEquals(listOf("r0c0", "r0c1", "r0c2"), first.keys)
+        assertTrue(first.samples.last().near(250f, 50f))
+        assertEquals(listOf("r1c6", "r1c7", "r1c8"), second.keys)
+        assertTrue(second.samples.first().near(650f, 150f))
+        // The lifted final word keeps its end and its lift sample.
+        assertEquals(850f, second.samples.last().x)
+        assertTrue(second.lift != null)
+    }
+
+    @Test fun aOneKeyWordBetweenTwoBoundariesKeepsExactlyItsKey() {
+        val g = Grid()
+        g.at(50f, 50f); g.draw(250f, 50f); g.draw(500f, 350f); g.dwell()
+        g.draw(450f, 150f); g.draw(400f, 350f); g.dwell()
+        g.draw(650f, 150f); g.draw(850f, 150f); g.lift()
+        assertEquals(3, g.output.size)
+        assertEquals(listOf("r1c4"), g.output[1].keys)
+        assertTrue(g.output[1].samples.size >= 3)
+        assertTrue(g.output[1].samples.all { it.near(450f, 150f) })
+    }
+
+    @Test fun aLiftOnTheSpacebarWithoutDwellStillDropsTheTransitToIt() {
+        val g = Grid()
+        g.at(50f, 50f); g.draw(250f, 50f); g.draw(500f, 350f); g.dwell()
+        g.draw(650f, 150f); g.draw(850f, 150f); g.draw(500f, 350f); g.lift()
+        assertEquals(listOf("r1c6", "r1c7", "r1c8"), g.output.last().keys)
+        assertTrue(g.output.last().samples.last().near(850f, 150f))
+        assertEquals(null, g.output.last().lift)
+    }
+
+    @Test fun cornersKeepEndpointsAndTurnsButNotStraightRuns() {
+        val pts = listOf(0f to 0f, 50f to 0f, 100f to 0f, 100f to 50f, 100f to 100f)
+            .mapIndexed { i, (x, y) -> ContinuousSwipe.Sample(x, y, i.toLong()) }
+        assertEquals(listOf(0, 2, 4), SpacebarTransit.corners(pts, 30f).toList())
+        // Neither trim requested: the whole range, whatever the geometry.
+        assertEquals(0..4, SpacebarTransit.wordRange(pts, 100f, trimStart = false, trimEnd = false))
+    }
+
     // ---- serialized queue ----
 
     @Test fun fifoWaitsForAcknowledgedCommitBeforeNextDecode() {

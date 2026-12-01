@@ -51,6 +51,8 @@ class NextWordDetectedLanguageDisabledTest {
         config = mockk(relaxed = true)
         config.on_device_learning_enabled = true
         config.context_aware_predictions_enabled = true
+        // The learned next-word read switch (G3, 2026-11-29; default on).
+        config.next_word_use_learned = Defaults.NEXT_WORD_USE_LEARNED
         config.primary_language = "en"
         config.active_secondary_language = "de"
         config.auto_detect_language = true
@@ -78,6 +80,11 @@ class NextWordDetectedLanguageDisabledTest {
         predictor.setField("customAndUserWords", mutableSetOf<String>())
         predictor.setField("disabledWords", mutableSetOf("colour"))
         predictor.setField("dictionaryLanguageOrNull", "en")
+        // The learned tier offers combined-dictionary words only (D2, 2026-11-29): the fixture's
+        // words are dictionary words (`gehts` is the key of `geht's`).
+        predictor.setField("dictionary", java.util.concurrent.atomic.AtomicReference<MutableMap<String, Int>>(
+            mutableMapOf("ja" to 200, "doch" to 200, "schon" to 200, "gehts" to 200, "colour" to 200)
+        ))
         predictor.setField("currentLanguage", "en")
         predictor.setField("secondaryLanguageCode", "none")
         predictor.setField("secondaryDisabledWords", emptySet<String>())
@@ -100,7 +107,9 @@ class NextWordDetectedLanguageDisabledTest {
         detectGerman()
 
         assertWithMessage("shipped seed in German").that(seedWords()).containsExactly("schon", "colour").inOrder()
-        assertWithMessage("learned tier in German").that(learnedWords()).containsExactly("schon", "colour").inOrder()
+        // `colour` is disabled in the primary list, so it is not in the combined dictionary: its
+        // learned continuation is not offered in any next-word language (D2, 2026-11-29).
+        assertWithMessage("learned tier in German").that(learnedWords()).containsExactly("schon")
     }
 
     @Test
@@ -109,7 +118,7 @@ class NextWordDetectedLanguageDisabledTest {
         detectGerman()
 
         assertWithMessage("shipped seed in German").that(seedWords()).containsExactly("schon", "colour").inOrder()
-        assertWithMessage("learned tier in German").that(learnedWords()).containsExactly("schon", "colour").inOrder()
+        assertWithMessage("learned tier in German").that(learnedWords()).containsExactly("schon")
     }
 
     @Test
@@ -120,7 +129,8 @@ class NextWordDetectedLanguageDisabledTest {
         // English is the next-word language: the primary's list stays the isWordDisabled
         // filter's job (NextWordPredictor), German's does not apply.
         assertWithMessage("seed on the primary").that(seedWords()).containsExactly("doch", "schon", "geht's", "colour").inOrder()
-        assertWithMessage("learned on the primary").that(learnedWords()).containsExactly("doch", "schon", "geht's", "colour").inOrder()
+        // (The primary's disabled `colour` is not a combined-dictionary word: D2.)
+        assertWithMessage("learned on the primary").that(learnedWords()).containsExactly("doch", "schon", "geht's").inOrder()
         assertWithMessage("the primary's own disabled word is still disabled").that(predictor.isWordDisabled("colour")).isTrue()
     }
 

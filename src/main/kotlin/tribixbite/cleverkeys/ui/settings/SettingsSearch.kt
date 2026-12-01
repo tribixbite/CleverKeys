@@ -127,8 +127,10 @@ internal fun SettingsActivity.collapseAllSections() {
  * expandSection: if activityClass is null, clicking expands this section
  * gatedBy: if set, this setting requires another toggle to be enabled first
  * settingId: locale-independent ID for scrolling and highlighting (see [settingIdsFor])
- * gateIds: setting ids of the controls whose state reveals this one, innermost first (generated
- *   entries; see [expandAndScrollTo])
+ * gateIds: setting ids of the rows that reveal this one, innermost first (generated entries, and
+ *   hand entries whose row sits behind a switch; see [expandAndScrollTo])
+ * activityExtras: string extras of the [activityClass] intent (Extra Keys' focus key, which
+ *   filters that screen to the searched row and highlights it)
  */
 internal data class SearchableSetting(
     val title: String,
@@ -140,6 +142,7 @@ internal data class SearchableSetting(
     val gatedBy: String? = null,  // e.g., "swipe_typing" means needs swipe typing enabled
     val settingId: String = "",   // For highlighting
     val gateIds: List<String> = emptyList(),
+    val activityExtras: Map<String, String> = emptyMap(),
 )
 
 /** Compiled once. [settingSlug] runs in the composition body of every switch, slider and
@@ -246,7 +249,9 @@ internal fun SettingsActivity.executeSearchAction(setting: SearchableSetting) {
 
     // Navigate to activity or expand section
     if (setting.activityClass != null) {
-        startActivity(Intent(this, setting.activityClass))
+        startActivity(Intent(this, setting.activityClass).apply {
+            setting.activityExtras.forEach { (key, value) -> putExtra(key, value) }
+        })
     } else if (setting.settingId == "whats_new") {
         // Special handling for What's New - opens external URL
         openExternalUrl("https://github.com/tribixbite/CleverKeys/releases/latest")

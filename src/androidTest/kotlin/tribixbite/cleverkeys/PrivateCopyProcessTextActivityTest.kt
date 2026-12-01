@@ -143,7 +143,19 @@ class PrivateCopyProcessTextActivityTest {
         }
 
     private fun hasEntry(content: String): Boolean =
-        db.getActiveClipboardEntries().any { it.content == content && it.isPrivate }
+        privateRows().any { it.content == content }
+
+    /**
+     * The rows this activity can have written: it only ever stores PRIVATE rows (#156,
+     * `storeClip(isPrivate = true)`). "No row" assertions count these, not every row: when the
+     * debug build is the default keyboard, its service starting for the launched activity captures
+     * the current OS clip into the same table as an ordinary (non-private) row after [clearAll]
+     * ran, and `blankText_noRow` / `emptyExtra_noRow_noCrash` failed on a total count of 1 (r34
+     * suite). The OS clip is deliberately not cleared to avoid that: on the test phones it is the
+     * owner's real clipboard.
+     */
+    private fun privateRows(): List<ClipboardEntry> =
+        db.getActiveClipboardEntries().filter { it.isPrivate }
 
     // ── Store + OS-clipboard invariant ────────────────────────────────────────
 
@@ -233,13 +245,14 @@ class PrivateCopyProcessTextActivityTest {
         ).use { scenario ->
             assertEquals(android.app.Activity.RESULT_CANCELED, scenario.result.resultCode)
         }
-        assertEquals(0, db.getActiveClipboardEntries().size)
+        assertEquals("an intent without EXTRA_PROCESS_TEXT stores no private row", emptyList<ClipboardEntry>(), privateRows())
     }
 
     @Test
     fun blankText_noRow() {
         ActivityScenario.launch<PrivateCopyProcessTextActivity>(processTextIntent("   ", readonly = false)).use { }
-        assertEquals(0, db.getActiveClipboardEntries().size)
+        assertEquals("a blank selection stores no private row", emptyList<ClipboardEntry>(), privateRows())
+        assertTrue("nor any blank row", db.getActiveClipboardEntries().none { it.content.isBlank() })
     }
 
     /**
@@ -266,7 +279,8 @@ class PrivateCopyProcessTextActivityTest {
             ActivityScenario.launch<PrivateCopyProcessTextActivity>(
                 processTextIntent(oversized, readonly = false)
             ).use { }
-            assertEquals("oversized selection must not be stored", 0, db.getActiveClipboardEntries().size)
+            assertEquals("oversized selection must not be stored", emptyList<ClipboardEntry>(), privateRows())
+            assertTrue(db.getActiveClipboardEntries().none { it.content == oversized })
         } finally {
             settings.edit().apply {
                 when (original) {
@@ -291,10 +305,13 @@ class PrivateCopyProcessTextActivityTest {
             assertNull(scenario.result.resultData)
         }
 
-        val entries = db.getActiveClipboardEntries()
+        val entries = privateRows()
         assertEquals("URI-bearing extras must not create additional rows", 1, entries.size)
         assertEquals("only EXTRA_PROCESS_TEXT is accepted", "safe selected text", entries.single().content)
-        assertTrue(entries.single().isPrivate)
+        assertTrue(
+            "no row carries the hostile URI",
+            db.getActiveClipboardEntries().none { it.content.contains(hostileUri.toString()) }
+        )
     }
 
     // ── Component gating ──────────────────────────────────────────────────────

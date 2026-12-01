@@ -244,12 +244,17 @@ class SettingsImportPlanApplyTest {
         coVerify(exactly = 0) { ssImporter.importFromJson(any(), any()) }
     }
 
+    /**
+     * Pre-tag audit 2026-11-28 (LOW): the short swipes were imported AFTER the settings commit,
+     * so a short-swipe failure left the settings applied and the import half done. They are now
+     * applied BEFORE the commit and put back from their snapshot when the commit fails.
+     * (Replaces `apply_commitFails_throwsAReadWriteFailureAndAppliesNoShortSwipes`, review
+     * 2026-11-14 M7, whose "no short swipes on a failed commit" now holds through the rollback.)
+     */
     @Test
-    fun apply_commitFails_throwsAReadWriteFailureAndAppliesNoShortSwipes() {
-        // Review 2026-11-14 M7: commit() returning false (disk full / IPC failure) wrote
-        // nothing, yet the dialog said "Applied: N". It is now a classified failure, and the
-        // short swipes (applied after the commit) are never imported.
+    fun apply_commitFails_throwsAReadWriteFailureAndRestoresTheShortSwipes() {
         every { editor.commit() } returns false
+        coEvery { ssImporter.snapshot() } returns "SNAPSHOT"
         val plan = planWith(
             SettingsChange("k", PrefValue.Unset, PrefValue.IntV(1), ChangeType.ADDED)
         ).copy(shortSwipeImportRawJson = """{"version":2,"mappings":{"a":{}}}""", shortSwipeImportSize = 1)
@@ -263,7 +268,52 @@ class SettingsImportPlanApplyTest {
         assertThat(thrown).isInstanceOf(tribixbite.cleverkeys.ClassifiedIoException::class.java)
         assertThat((thrown as tribixbite.cleverkeys.ClassifiedIoException).reason)
             .isEqualTo(tribixbite.cleverkeys.IoFailureReason.READ_WRITE)
-        coVerify(exactly = 0) { ssImporter.importFromJson(any(), any()) }
+        coVerify(exactly = 1) { ssImporter.restore("SNAPSHOT") }
+    }
+
+    /** A failed short-swipe import commits no setting at all, and undoes what it wrote. */
+    @Test
+    fun apply_shortSwipeImportFails_commitsNoSettingAndRestoresTheShortSwipes() {
+        coEvery { ssImporter.snapshot() } returns "SNAPSHOT"
+        coEvery { ssImporter.importFromJson(any(), any()) } throws IllegalStateException("store write failed")
+        val plan = planWith(
+            SettingsChange("k", PrefValue.Unset, PrefValue.IntV(1), ChangeType.ADDED)
+        ).copy(shortSwipeImportRawJson = """{"version":2,"mappings":{"a":{}}}""", shortSwipeImportSize = 1)
+
+        val thrown = runCatching {
+            runBlocking {
+                SettingsImportApplier.apply(plan, emptySet(), ShortSwipeImportMode.MERGE, prefs, ssImporter)
+            }
+        }.exceptionOrNull()
+
+        assertThat(thrown).isInstanceOf(IllegalStateException::class.java)
+        verify(exactly = 0) { editor.commit() }
+        coVerify(exactly = 1) { ssImporter.restore("SNAPSHOT") }
+    }
+
+    /** Settings that fail after the file's dictionary words landed take those words back out. */
+    @Test
+    fun legacyWords_aFailedSettingsCommitPutsTheDictionaryBack() {
+        every { prefs.all } returns mapOf("custom_words_en" to """{"kept":150}""")
+        every { prefs.getString("custom_words_en", any()) } returns """{"kept":150}"""
+        // 1st commit: the dictionary words; 2nd: the settings (fails); 3rd: the rollback.
+        every { editor.commit() } returnsMany listOf(true, false, true)
+        val written = mutableListOf<Pair<String, String?>>()
+        every { editor.putString(any(), any()) } answers { written += firstArg<String>() to secondArg(); editor }
+        val plan = legacyPlan(
+            legacyDict(custom = mapOf("zazen" to 120)),
+            SettingsChange("b", PrefValue.Unset, PrefValue.Bool(true), ChangeType.ADDED),
+        )
+
+        val thrown = runCatching {
+            runBlocking { SettingsImportApplier.apply(plan, emptySet(), ShortSwipeImportMode.SKIP, prefs, ssImporter) }
+        }.exceptionOrNull()
+
+        assertThat(thrown).isInstanceOf(tribixbite.cleverkeys.ClassifiedIoException::class.java)
+        // The import wrote the merged list, then the rollback wrote the stored one back.
+        assertThat(written.map { it.first }).containsExactly("custom_words_en", "custom_words_en").inOrder()
+        assertThat(written.last().second).isEqualTo("""{"kept":150}""")
+        verify(exactly = 3) { editor.commit() }
     }
 
     @Test

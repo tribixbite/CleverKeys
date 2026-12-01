@@ -82,9 +82,9 @@ class LauncherRotationTest {
             after.assertIsFocused()
             after.assertTextContains("rotate me")
         } finally {
-            composeTestRule.activityRule.scenario.onActivity {
-                it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            }
+            // Back to the orientation the test found (a phone lying flat stays where it was
+            // turned once the request is UNSPECIFIED again: Saga r37).
+            composeTestRule.activityRule.scenario.restoreOrientation(startOrientation, "LauncherRotationTest")
         }
     }
 }

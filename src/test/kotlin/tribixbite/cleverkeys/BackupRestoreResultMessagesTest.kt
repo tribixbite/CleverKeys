@@ -396,4 +396,95 @@ class BackupRestoreResultMessagesTest {
         val msg = buildSettingsResultMessage(result, EnglishResourceText)
         assertTrue(msg, msg.contains("• Swipe priorities applied: 3"))
     }
+
+    // -------------------------------------------------------------------
+    // Fable audit H3 (2026-11-28): entries an import skipped as too large
+    // -------------------------------------------------------------------
+
+    /** A row over the clipping cap would hide History once stored; the restore says it left it out. */
+    @Test
+    fun clipboard_tooLargeSkips_getTheirOwnLine_onlyWhenThereAreAny() {
+        val result = BackupRestoreManager.ClipboardImportResult().apply {
+            importedCount = 3
+            tooLargeCount = 2
+        }
+        val json = buildClipboardImportResultMessage(result, withMedia = false, text = EnglishResourceText)
+        assertTrue(json, json.contains("• 2 entries skipped: too large"))
+        val zip = buildClipboardImportResultMessage(result, withMedia = true, text = EnglishResourceText)
+        assertTrue(zip, zip.contains("• 2 entries skipped: too large"))
+
+        val none = buildClipboardImportResultMessage(
+            BackupRestoreManager.ClipboardImportResult().apply { importedCount = 3 },
+            withMedia = false, text = EnglishResourceText,
+        )
+        assertFalse(none, none.contains("too large"))
+    }
+
+    @Test
+    fun fullBackup_namesTooLargeClipboardEntries_onlyWhenThereAreAny() {
+        val base = BackupRestoreManager.FullBackupImportResult(
+            success = true, configImported = true, configKeysApplied = 1, customWordsImported = 0,
+            disabledWordsImported = 0, clipboardEntriesImported = 4, clipboardEntriesSkipped = 0,
+            mediaFilesRestored = 0,
+        )
+        val plain = buildFullBackupResultMessage(base, EnglishResourceText)
+        assertFalse(plain, plain.contains("too large"))
+
+        val one = buildFullBackupResultMessage(base.copy(clipboardEntriesTooLarge = 1), EnglishResourceText)
+        assertTrue(one, one.lines().contains("• 1 entry skipped: too large"))
+        // Right under the clipboard counts it belongs to.
+        val lines = one.lines()
+        assertEquals(lines.indexOf("• Clipboard skipped: 0 (duplicates)") + 1, lines.indexOf("• 1 entry skipped: too large"))
+    }
+
+    // -------------------------------------------------------------------
+    // Pre-tag audit 2026-11-28 (LOW): what an export could not include, and what a restored
+    // file left out, are said in the result instead of only logged.
+    // -------------------------------------------------------------------
+
+    @Test
+    fun exportGaps_aCompleteExportAddsNoLine() {
+        assertEquals(emptyList<String>(), buildExportGapLines(emptySet(), 0, EnglishResourceText))
+    }
+
+    @Test
+    fun exportGaps_nameEachMissingSectionAndTheOversizedRows() {
+        val lines = buildExportGapLines(
+            setOf(tribixbite.cleverkeys.backup.BackupSection.LEARNED_DATA, tribixbite.cleverkeys.backup.BackupSection.CLIPBOARD),
+            3,
+            EnglishResourceText,
+        )
+        assertEquals(
+            listOf(
+                "• Not in this backup, could not be read: clipboard history, learned language data",
+                "• Clipboard entries too large to read, not in this backup: 3",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun clipboardRestore_namesTheRowsItsFileLeftOut() {
+        val result = BackupRestoreManager.ClipboardImportResult().apply {
+            importedCount = 1
+            sourceOversizedSkipped = 4
+        }
+        val msg = buildClipboardImportResultMessage(result, withMedia = false, EnglishResourceText)
+        assertTrue(msg, msg.contains("• Clipboard entries this backup left out as too large to read: 4"))
+        val none = buildClipboardImportResultMessage(
+            BackupRestoreManager.ClipboardImportResult(), withMedia = false, EnglishResourceText,
+        )
+        assertFalse(none, none.contains("left out as too large"))
+    }
+
+    @Test
+    fun fullBackupRestore_namesTheRowsItsFileLeftOut() {
+        val result = BackupRestoreManager.FullBackupImportResult(
+            success = true, configImported = false, configKeysApplied = 0, customWordsImported = 0,
+            disabledWordsImported = 0, clipboardEntriesImported = 0, clipboardEntriesSkipped = 0,
+            mediaFilesRestored = 0, clipboardSourceOversized = 2,
+        )
+        val msg = buildFullBackupResultMessage(result, EnglishResourceText)
+        assertTrue(msg, msg.contains("• Clipboard entries this backup left out as too large to read: 2"))
+    }
 }

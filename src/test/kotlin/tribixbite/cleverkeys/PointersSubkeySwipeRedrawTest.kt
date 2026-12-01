@@ -200,6 +200,80 @@ class PointersSubkeySwipeRedrawTest {
         assertTrue(drawn.hasShift())
     }
 
+    // ------------------------------------- Caps Lock and Ctrl lock on the modifiers' North edge
+
+    /*
+     * Maintainer 2026-11-29: Shift's North subkey is Caps Lock, Ctrl's is Ctrl lock (123+ moved to
+     * Ctrl's SE). A swipe up on the modifier emits the lock key; the receiver then locks the
+     * modifier on its key ([Keyboard2View.lockModifier] → [Pointers.lockModifier]), as a double tap
+     * does, and a tap on the key releases it.
+     */
+
+    private val ctrl = KeyValue.getKeyByName("ctrl")
+    private val shift = KeyValue.getKeyByName("shift")
+    private val ctrlKey = KeyboardData.Key.EMPTY.withKeyValue(0, ctrl)
+        .withKeyValue(7, KeyValue.getKeyByName("ctrl_lock"))
+        .withKeyValue(4, KeyValue.getKeyByName("switch_numeric"))
+    private val shiftWithCapsLock = KeyboardData.Key.EMPTY.withKeyValue(0, shift)
+        .withKeyValue(7, KeyValue.getKeyByName("capslock"))
+
+    /** Swipe up on [key]; the receiver's lock runs when the North value comes up. */
+    private fun swipeUp(key: KeyboardData.Key) {
+        val s = snap()
+        val centre = requireNotNull(key.keys[0])
+        handler.onUp = { if (it == key.keys[7]) pointers.lockModifier(key, centre) }
+        ptrs.add(Pointers.Pointer(0, key, centre, 400f, 300f, noMods(), pointers.pointer_flags_of_kv(centre, s), s))
+        pointers.onTouchMove(400f, 262f, 0)
+        pointers.onTouchMove(400f, 224f, 0)
+        pointers.onTouchUp(0)
+    }
+
+    private fun lockedPointers(kv: KeyValue) =
+        ptrs.filter { it.value == kv && (it.flags and Pointers.FLAG_P_LOCKED) != 0 }
+
+    @Test
+    fun aSwipeUpOnCtrlLocksCtrl() {
+        swipeUp(ctrlKey)
+
+        assertTrue("the swipe emitted Ctrl lock", handler.ups.contains(KeyValue.getKeyByName("ctrl_lock")))
+        assertEquals("one locked Ctrl", 1, lockedPointers(ctrl).size)
+        assertTrue("Ctrl applies to the next keys", pointers.getModifiers().has(KeyValue.Modifier.CTRL))
+        assertTrue("and is drawn", handler.drawn.last().has(KeyValue.Modifier.CTRL))
+    }
+
+    @Test
+    fun aSwipeUpOnShiftLocksCaps_alsoOverAutoCapitalisationsShift() {
+        autocapLatchesShift()
+        swipeUp(shiftWithCapsLock)
+
+        assertEquals("one locked Shift, no leftover latch", 1, ptrs.count { it.value == shift })
+        assertEquals(1, lockedPointers(shift).size)
+        assertTrue(pointers.getModifiers().hasShift())
+    }
+
+    @Test
+    fun lockingAModifierTheUserLatchedLocksThatLatch() {
+        val s = snap()
+        ptrs.add(Pointers.Pointer(-1, ctrlKey, ctrl, 0f, 0f, noMods(),
+            pointers.pointer_flags_of_kv(ctrl, s) or Pointers.FLAG_P_LATCHED, s))
+
+        pointers.lockModifier(ctrlKey, ctrl)
+
+        assertEquals("the latch became the lock, no second pointer", 1, ptrs.size)
+        assertEquals(1, lockedPointers(ctrl).size)
+    }
+
+    @Test
+    fun aTapOnALockedCtrlReleasesIt() {
+        swipeUp(ctrlKey)
+        val s = snap()
+        ptrs.add(Pointers.Pointer(0, ctrlKey, ctrl, 400f, 300f, noMods(), pointers.pointer_flags_of_kv(ctrl, s), s))
+        pointers.onTouchUp(0)
+
+        assertTrue("Ctrl released", ptrs.none { it.value == ctrl })
+        assertTrue(!pointers.getModifiers().has(KeyValue.Modifier.CTRL))
+    }
+
     // ------------------------------------------------------------------ harness
 
     /** Records what [Keyboard2View]'s `updateFlags` would draw at each redrawing callback. */

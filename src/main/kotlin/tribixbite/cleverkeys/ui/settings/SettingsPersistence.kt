@@ -520,6 +520,10 @@ internal fun SettingsActivity.loadCurrentSettings() {
         // Privacy settings - collection OFF by default (CleverKeys is fully offline);
         // the MASTER on-device learning gate defaults ON (it is the opt-OUT)
         onDeviceLearningEnabled = prefs.getSafeBoolean("on_device_learning_enabled", Defaults.ON_DEVICE_LEARNING_ENABLED)
+        nextWordUseLearned = prefs.getSafeBoolean("next_word_use_learned", Defaults.NEXT_WORD_USE_LEARNED)
+        completionsUseLearned = prefs.getSafeBoolean("completions_use_learned", Defaults.COMPLETIONS_USE_LEARNED)
+        nextWordUseLearnedIncognito = prefs.getSafeBoolean("next_word_use_learned_incognito", Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO)
+        completionsUseLearnedIncognito = prefs.getSafeBoolean("completions_use_learned_incognito", Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
         privacyCollectSwipe = prefs.getSafeBoolean("privacy_collect_swipe", Defaults.PRIVACY_COLLECT_SWIPE)
         privacyCollectPerformance = prefs.getSafeBoolean("privacy_collect_performance", Defaults.PRIVACY_COLLECT_PERFORMANCE)
 
@@ -582,10 +586,14 @@ internal fun SettingsActivity.saveSetting(key: String, value: Any) {
                         .sendBroadcast(Intent("tribixbite.cleverkeys.LANGUAGE_CHANGED"))
                 }
 
-                android.util.Log.d(SettingsActivity.TAG, "Setting saved: $key = $value")
+                // The value only in verbose builds (learning-toggle audit G5, 2026-11-29): values
+                // include custom terminal package names and other user-entered text.
+                if (tribixbite.cleverkeys.BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    android.util.Log.d(SettingsActivity.TAG, "Setting saved: $key = $value")
+                }
 
             } catch (e: Exception) {
-                android.util.Log.e(SettingsActivity.TAG, "Error saving setting: $key = $value", e)
+                android.util.Log.e(SettingsActivity.TAG, "Error saving setting: $key", e)
                 Toast.makeText(_self,
                     _self.getString(R.string.settings_toast_error_saving, e.message ?: ""),
                     Toast.LENGTH_SHORT).show()

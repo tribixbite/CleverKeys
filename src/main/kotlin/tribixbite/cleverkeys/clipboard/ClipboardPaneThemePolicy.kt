@@ -78,4 +78,66 @@ object ClipboardPaneThemePolicy {
      */
     fun effectiveColor(isRuntimeTheme: Boolean, runtimeColor: Int, xmlResolved: Int?, fallback: Int): Int =
         if (isRuntimeTheme && runtimeColor != 0) runtimeColor else (xmlResolved ?: fallback)
+
+    /**
+     * The filter icon's colour: [label] with no filter set; with one, the first of the theme's
+     * [accents] (in preference order), then of [FILTER_FALLBACK_ACCENTS], that can be told from
+     * the label as the icon is drawn on the search bar's [background] ([isDistinctFrom]) and read
+     * on it
+     * ([SuggestionBarPalette.MIN_CONTRAST]). When none reads, the distinct candidate with the most
+     * contrast on the bar.
+     *
+     * Saga .83 / Pixel r39 (2026-11-30): the icon never showed a filter. It drew the theme's
+     * `colorLabelActivated`, and every runtime theme (looks such as CleverKeys Aurora, the
+     * decorative Cyberpunk / Electric Blue, custom ones) derives that from the label
+     * (`Theme`: `pressedLabelColor ?: keyLabel`), as do some XML themes (white on white): "active"
+     * and "normal" were one colour. A 0 accent is "undefined" and skipped.
+     *
+     * r40 (Saga .83, Note10+): accents that differed enough as opaque colours were still barely
+     * visible, because the icon's strokes are partly transparent ([FILTER_ICON_ALPHA]): CleverKeys
+     * Dark and Aurora moved 24-29 steps, Electric Blue's #3399FF fallback ~35. The difference is
+     * now judged as drawn.
+     */
+    fun filterIconColor(hasFilters: Boolean, label: Int, accents: List<Int>, background: Int): Int {
+        if (!hasFilters) return label
+        val candidates = (accents.filter { it != 0 } + FILTER_FALLBACK_ACCENTS)
+            .map { it or OPAQUE }
+            .filter { isDistinctFrom(it, label, background) }
+        return candidates.firstOrNull {
+            SuggestionBarPalette.contrastRatio(it, background) >= SuggestionBarPalette.MIN_CONTRAST
+        } ?: candidates.maxByOrNull { SuggestionBarPalette.contrastRatio(it, background) } ?: label
+    }
+
+    /**
+     * Whether the icon tinted [a] can be told at a glance from the icon tinted [b], both drawn at
+     * [FILTER_ICON_ALPHA] over the search bar's [background]: some RGB channel of the two drawn
+     * colours differs by at least [MIN_DRAWN_STEP]. Aurora's lilac D9B8F3 against its label EDE7F2
+     * is 47 steps opaque but 25 drawn (r40: "no change"), so it falls through to a fixed accent.
+     */
+    fun isDistinctFrom(a: Int, b: Int, background: Int): Boolean =
+        intArrayOf(16, 8, 0).any { shift -> kotlin.math.abs(drawnChannel(a, background, shift) - drawnChannel(b, background, shift)) >= MIN_DRAWN_STEP }
+
+    /** Channel [shift] of [color] drawn at [FILTER_ICON_ALPHA] over [background] (both opaque). */
+    private fun drawnChannel(color: Int, background: Int, shift: Int): Float =
+        FILTER_ICON_ALPHA * ((color ushr shift) and 0xFF) + (1f - FILTER_ICON_ALPHA) * ((background ushr shift) and 0xFF)
+
+    /**
+     * The alpha the filter icon's strokes are drawn with: `@android:drawable/ic_menu_sort_by_size`
+     * is a partly transparent PNG and SRC_IN keeps that alpha. The lowest measured on a device
+     * (Saga .83 r40, CleverKeys Dark; the Note10+ measured ~0.6).
+     */
+    const val FILTER_ICON_ALPHA = 0.54f
+
+    /** The smallest step on screen [isDistinctFrom] counts as a different colour (r40: 24-35 read as none). */
+    const val MIN_DRAWN_STEP = 48
+
+    private const val OPAQUE = 0xFF000000.toInt()
+
+    /**
+     * Fixed accents for a theme with none of its own that works: the blue the icon always fell
+     * back to, an amber, then white and black (one of them reads on any bar).
+     */
+    val FILTER_FALLBACK_ACCENTS: List<Int> = listOf(
+        0xFF3399FF.toInt(), 0xFFFFB300.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(),
+    )
 }

@@ -830,7 +830,7 @@ class ClipboardFeatureTest {
         db.pinEntry("p1.png", mimeType = "image/png", mediaPath = "media/p1.png")
         db.addTodoEntry("t1.mp4", mimeType = "video/mp4", mediaPath = "media/t1.mp4")
 
-        val allPaths = db.getAllReferencedMediaPaths()
+        val allPaths = requireNotNull(db.getAllReferencedMediaPaths()) { "media references unreadable" }
         assertEquals(setOf("media/h1.jpg", "media/p1.png", "media/t1.mp4"), allPaths)
     }
 
@@ -839,7 +839,7 @@ class ClipboardFeatureTest {
         db.addClipboardEntry("Just text", futureExpiry)
         db.pinEntry("Text pin")
 
-        val allPaths = db.getAllReferencedMediaPaths()
+        val allPaths = requireNotNull(db.getAllReferencedMediaPaths()) { "media references unreadable" }
         assertTrue("Text entries should not have media paths", allPaths.isEmpty())
     }
 
@@ -849,7 +849,7 @@ class ClipboardFeatureTest {
         db.addMediaClipboardEntry("img.jpg", futureExpiry, "image/jpeg", null, "media/shared.jpg", "sha_shared")
         db.pinEntry("img.jpg", mimeType = "image/jpeg", mediaPath = "media/shared.jpg")
 
-        val allPaths = db.getAllReferencedMediaPaths()
+        val allPaths = requireNotNull(db.getAllReferencedMediaPaths()) { "media references unreadable" }
         assertEquals("Duplicate paths should be deduped", 1, allPaths.size)
         assertTrue(allPaths.contains("media/shared.jpg"))
     }

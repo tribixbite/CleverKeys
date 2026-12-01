@@ -143,8 +143,95 @@ class ClipboardStoredLimitsTest {
 
         val outcome = service.editEntryFollowingClipboard("old", big, ClipboardTab.HISTORY, fillEmptyClipboard = false)
 
-        assertThat(outcome.result).isEqualTo(EditEntryResult.InvalidContent)
+        // Its own result (Fable audit M5, 2026-11-28): InvalidContent showed "Content cannot be empty".
+        assertThat(outcome.result).isEqualTo(EditEntryResult.TooLarge)
         verify(exactly = 0) { database.updateHistoryEntryContent(any(), any()) }
+    }
+
+    /**
+     * Low audit item (2026-11-28): the over-cap branch of a capture showed its Toast inside the
+     * size check's `try`, whose catch let the clip through. A capture off the main thread (a
+     * text URI is read on IO) cannot show a Toast there, so the refused clip was stored. Here
+     * the Toast throws (mock tier: android.jar's Stub!); the cap must still hold.
+     */
+    @Test
+    fun anOverCapCaptureIsNotStoredWhenItsToastCannotBeShown() {
+        passThroughSanitizer()
+        service.setField("serviceScope", kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        settings.values["clipboard_max_item_size_kb"] = 64
+
+        service.addClip("x".repeat(100 * 1024))
+
+        verify(exactly = 0) { database.addClipboardEntry(any(), any(), any(), any()) }
+    }
+
+    // ── A text clip handed over as a content:// URI (Note10+ r29, 2026-11-28) ─────────────────
+    //
+    // Samsung's clipboard passes a large text clip as a `content://` text URI. readTextFromUri
+    // logged "truncating" and returned the first maxSizeBytes/2 characters, and addClip stored
+    // them: a 1.2 MB clip became a 262,144-character row, with no size message. An over-cap URI
+    // text is now refused like an over-cap plain clip, and only cap + 1 bytes are read to decide.
+
+    /** A stream of [size] ASCII bytes that counts what was read from it. */
+    private class CountingStream(private val size: Int) : java.io.InputStream() {
+        var read = 0
+            private set
+        override fun read(): Int = if (read < size) { read++; 'x'.code } else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (read >= size) return -1
+            val n = minOf(len, size - read)
+            java.util.Arrays.fill(b, off, off + n, 'x'.code.toByte())
+            read += n
+            return n
+        }
+    }
+
+    /** Run the private processClipUri over a text URI whose content is [stream]. */
+    private fun captureTextUri(stream: java.io.InputStream): Context {
+        passThroughSanitizer()
+        service.setField("serviceScope", kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        settings.values["clipboard_history_enabled"] = true
+        val uri = mockk<android.net.Uri>(relaxed = true)
+        val resolver = mockk<android.content.ContentResolver>(relaxed = true)
+        every { resolver.getType(uri) } returns "text/plain"
+        every { resolver.openInputStream(uri) } returns stream
+        val context = mockk<Context>(relaxed = true)
+        every { context.contentResolver } returns resolver
+        every { context.getString(any(), *anyVararg()) } returns "too large"
+        service.setField("_context", context)
+        ClipboardHistoryService::class.java.getDeclaredMethod("processClipUri", android.net.Uri::class.java)
+            .apply { isAccessible = true }
+            .invoke(service, uri)
+        return context
+    }
+
+    @Test
+    fun anOverCapTextUriIsRefusedWithTheSizeMessageAndNotTruncated() {
+        settings.values["clipboard_max_item_size_kb"] = 512
+        val stream = CountingStream(1_200_000)
+
+        val context = captureTextUri(stream)
+
+        verify(exactly = 0) { database.addClipboardEntry(any(), any(), any(), any()) }
+        // The message names the clip's real size, not the limit (Note10+ r30: Chrome's provider
+        // reports no size, and the toast read "too large (512 KB). Limit is 512 KB."). The bytes
+        // past the cap are only counted, never kept.
+        verify(exactly = 1) {
+            context.getString(tribixbite.cleverkeys.R.string.private_copy_too_large, 1_200_000 / 1024, 512)
+        }
+        assertWithMessage("the size count stops at its ceiling")
+            .that(stream.read).isAtMost(1_200_000)
+    }
+
+    @Test
+    fun aTextUriAtTheCapIsStoredWhole() {
+        settings.values["clipboard_max_item_size_kb"] = 512
+        val stored = slot<String>()
+        every { database.addClipboardEntry(capture(stored), any(), any(), any()) } returns true
+
+        captureTextUri(CountingStream(512 * 1024))
+
+        assertThat(stored.captured.length).isEqualTo(512 * 1024)
     }
 
     @Test

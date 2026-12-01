@@ -147,6 +147,21 @@ class Pointers(
                 mods[n_mods++] = p.value
             }
         }
+        // Auto-capitalisation's Shift is for letters, never part of a shortcut: with Ctrl, Alt,
+        // Meta or Fn in the set it is left out (Pixel r32 2026-11-29: a locked Ctrl's Backspace
+        // went out as Ctrl+Shift+Backspace and opened Chrome's "Delete browsing data").
+        if (n_mods > 1 && (0 until n_mods).any { isChordModifier(mods[it]) }) {
+            var kept = 0
+            for (i in 0 until n_mods) {
+                val v = mods[i]
+                if (v?.getKind() == KeyValue.Kind.Modifier && v.getModifier() == KeyValue.Modifier.SHIFT &&
+                    _ptrs.any { isAutocapShift(it) && it.value == v } &&
+                    _ptrs.none { it.value == v && !isAutocapShift(it) } // a Shift the user holds or latched stays
+                ) continue
+                mods[kept++] = v
+            }
+            n_mods = kept
+        }
         return Modifiers.ofArray(mods, n_mods)
     }
 
@@ -223,6 +238,54 @@ class Pointers(
     }
 
     /**
+     * Locks the modifier [kv] on [key] (the Ctrl lock key, 2026-11-29): a latch already on the key,
+     * the user's or auto-capitalisation's, becomes the lock, so no second pointer sits beside it;
+     * otherwise a locked pointer is added, as caps lock does for Shift. A tap on the key releases
+     * it ([onTouchUp], "already latched").
+     */
+    fun lockModifier(key: KeyboardData.Key, kv: KeyValue) {
+        if (isChordModifier(kv)) dropAutocapShift()
+        val latched = getLatched(key, kv)
+        when {
+            latched == null -> add_fake_pointer(key, kv, locked = true)
+            (latched.flags and FLAG_P_LOCKED) == 0 -> lockPointer(latched)
+            else -> {} // Already locked.
+        }
+    }
+
+    /**
+     * Whether Ctrl, Alt, Meta or Fn is latched or locked ([CHORD_MODIFIERS]): auto-capitalisation
+     * then latches no Shift, as the next key is a shortcut or another layer, not a sentence's
+     * first letter (Pixel r32 2026-11-29: Ctrl locked, Ctrl+A at a field start latched Shift and
+     * the next Backspace went out as Ctrl+Shift+Backspace).
+     */
+    private fun holdsChordModifier(): Boolean =
+        _ptrs.any { it.hasFlagsAny(FLAG_P_LATCHED or FLAG_P_LOCKED) && isChordModifier(it.value) }
+
+    /** Auto-capitalisation's Shift: a latch [set_fake_pointer_state] added, not a lock (caps lock). */
+    private fun isAutocapShift(p: Pointer): Boolean {
+        val v = p.value ?: return false
+        return isAutocapShiftState(v, p.flags)
+    }
+
+    /** [isAutocapShift] for a modifier [value] with pointer [flags] (a live pointer or a [HeldModifier]). */
+    private fun isAutocapShiftState(value: KeyValue, flags: Int): Boolean =
+        (flags and (FLAG_P_FAKE or FLAG_P_LOCKED)) == FLAG_P_FAKE &&
+            value.getKind() == KeyValue.Kind.Modifier && value.getModifier() == KeyValue.Modifier.SHIFT
+
+    /** Takes auto-capitalisation's Shift away when the user latches or locks a [CHORD_MODIFIERS] key. */
+    private fun dropAutocapShift() {
+        var dropped = false
+        for (i in _ptrs.size - 1 downTo 0) {
+            if (isAutocapShift(_ptrs[i])) {
+                _ptrs.removeAt(i)
+                dropped = true
+            }
+        }
+        if (dropped) _handler.onPointerFlagsChanged(null)
+    }
+
+    /**
      * Set whether a key is latched or locked by adding a "fake" pointer, a
      * pointer that is not due to user interaction.
      * This is used by auto-capitalisation.
@@ -238,8 +301,9 @@ class Pointers(
     ) {
         val ptr = getLatched(key, kv)
         if (ptr == null) {
-            // No existing pointer, latch the key.
-            if (latched) {
+            // No existing pointer, latch the key; auto-capitalisation's latch not beside Ctrl, Alt,
+            // Meta or Fn ([holdsChordModifier]). Caps lock ([lock]) is the user's and still applies.
+            if (latched && (lock || !holdsChordModifier())) {
                 add_fake_pointer(key, kv, lock)
                 _handler.onPointerFlagsChanged(null)
             }
@@ -283,6 +347,16 @@ class Pointers(
             null
         }
     }
+
+    /**
+     * [heldModifiers] without auto-capitalisation's Shift: what the USER latched or locked (a
+     * Shift, caps lock, Ctrl, Alt, Fn, the Ctrl lock key). A rotation carries only these
+     * ([RotationModifierCarry]): auto-capitalisation's Shift belongs to the caret it was computed
+     * for, and the field's restart after the rotation asks the editor again. Carried, it was put
+     * back into the clipboard pane's search or edit field, whose text has nothing to do with the
+     * app's sentence start (r37, Saga .83 and Note10+: `clip` + `x` typed `clipX` after a rotation).
+     */
+    fun userHeldModifiers(): List<HeldModifier> = heldModifiers().filterNot { isAutocapShiftState(it.value, it.flags) }
 
     /**
      * Puts [held] back after a reset ([clear]) dropped it, each on the key [keyFor] finds for its
@@ -794,6 +868,8 @@ class Pointers(
             ptr.flags = ptr.flags or FLAG_P_LATCHED
             ptr.pointerId = -1
             ptr.latchedAt = now()
+            // The user's Ctrl/Alt/Meta/Fn: auto-capitalisation's Shift does not join it.
+            if (isChordModifier(ptr_value)) dropAutocapShift()
             // The second tap of a double tap that began on auto-capitalisation's Shift: caps lock,
             // as a double tap on a Shift the user latched gives. Since 2026-11-23 holding Shift opens
             // its subkeys when the popover is on, so the double tap is how to lock it at a sentence
@@ -2837,6 +2913,15 @@ class Pointers(
         // captured ConfigSnapshot (see Sliding.snap), so a settings change cannot alter a
         // slide's acceleration curve halfway through it.
         const val SLIDING_SPEED_VERTICAL_MULT = 0.5f
+
+        /** Modifiers that make the next key a shortcut or another layer, unlike Shift. */
+        private val CHORD_MODIFIERS = java.util.EnumSet.of(
+            KeyValue.Modifier.CTRL, KeyValue.Modifier.ALT, KeyValue.Modifier.META, KeyValue.Modifier.FN,
+        )
+
+        /** Whether [kv] is one of [CHORD_MODIFIERS]. */
+        internal fun isChordModifier(kv: KeyValue?): Boolean =
+            kv != null && kv.getKind() == KeyValue.Kind.Modifier && kv.getModifier() in CHORD_MODIFIERS
 
         /**
          * Maps 16-direction index to 8-direction SwipeDirection.

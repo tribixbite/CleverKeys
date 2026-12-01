@@ -96,6 +96,45 @@ class AutoDetectChosenLanguagesTest {
             .containsExactly("en", "es", "fr", "pt", "de", "sv")
     }
 
+    /**
+     * The measurement hooks of docs/eval/2026-11-28-auto-detect-comparative.md (the rule failed its
+     * gate and is NOT in production): a chosen pair's result carries the other language's score,
+     * and the device sentence shows the gap an absolute 0.6 cannot see.
+     */
+    @Test
+    fun aChosenPairsResultCarriesTheOtherLanguagesScore() {
+        val detector = LanguageDetector()
+        val r = detector.detectLanguageFromWordsWithConfidence("el perro de la casa es muy".split(" "), setOf("en", "es"))!!
+        assertThat(r.language).isEqualTo("es")
+        assertWithMessage("far below the default sensitivity").that(r.confidence).isLessThan(0.4f)
+        assertWithMessage("yet more than twice the English score")
+            .that(r.confidence).isGreaterThan(2f * r.otherConfidence!!)
+        assertWithMessage("no single other language outside a pair")
+            .that(detector.detectLanguageFromWordsWithConfidence(english)?.otherConfidence).isNull()
+    }
+
+    /** A higher sensitivity never makes the comparative condition easier, at any window. */
+    @Test
+    fun theComparativeConditionFollowsTheSlidersDirection() {
+        val steps = (0..10).map { 0.40f + 0.05f * it }
+        for (top in listOf(0.1f, 0.2f, 0.31f, 0.45f, 0.6f)) for (other in listOf(0f, 0.05f, 0.13f, 0.27f, 0.4f)) {
+            if (other > top) continue
+            var passed = false
+            for (s in steps.reversed()) {
+                val now = LanguageDetector.leadsClearly(top, other, 7, s, 0.06f, 1.25f, 6)
+                assertWithMessage("top=$top other=$other: holds at a higher step, fails at $s").that(passed && !now).isFalse()
+                if (now) passed = true
+            }
+        }
+        assertWithMessage("the scope: English plus Spanish, German or French, either one the primary")
+            .that(listOf(setOf("en", "es"), setOf("es", "en"), setOf("de", "en"), setOf("en", "fr"),
+                setOf("es", "pt"), setOf("en", "sv"), setOf("en", "pt"), setOf("de", "fr"), setOf("fr", "es"), setOf("en"))
+                .map { LanguageDetector.comparativeApplies(it) })
+            .containsExactly(true, true, true, true, false, false, false, false, false, false).inOrder()
+        assertWithMessage("too few words").that(LanguageDetector.leadsClearly(0.31f, 0.13f, 5, 0.6f, 0.06f, 1.25f, 6)).isFalse()
+        assertWithMessage("the device sentence's scores").that(LanguageDetector.leadsClearly(0.31f, 0.13f, 7, 0.6f, 0.06f, 1.25f, 6)).isTrue()
+    }
+
     /** Settings shows the switch only for a pair the detector can score, and says why otherwise. */
     @Test
     fun settingsGatesTheSwitchOnTheDetector() {

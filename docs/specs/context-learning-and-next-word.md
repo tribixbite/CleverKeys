@@ -31,9 +31,10 @@ in `f6824477`).
 The `on_device_learning_enabled` preference (**default OFF on fresh installs since v2.0 —
 opt-IN**; upgrades are seeded `true` by `LearningMigration`) is the
 single source of truth for "may this typing-derived signal be recorded right now?". When
-OFF, every learn path is short-circuited **at the write layer**, and the read paths that
-surface previously learned data go dark too — the learned stores become fully inert
-(neither written nor read), not merely frozen.
+OFF, every learn path is short-circuited **at the write layer**. Since 2026-11-29 (learning-
+toggle audit G3, maintainer decision) it gates WRITES only: what was learned before is still
+READ while the "Use Learned Data" switches below allow it, so turning learning off does not
+throw the learned data's benefit away. "Forget learned data" is the way to remove it.
 
 | Path | Store | Gate function |
 |------|-------|---------------|
@@ -42,13 +43,78 @@ surface previously learned data go dark too — the learned stores become fully 
 | Selection adaptation | `UserAdaptationManager` prefs | `canLearnAdaptation(master)` — call site `SuggestionHandler.onSuggestionSelected`. *Pre-existing privacy gap: this store previously had no preference gate at all.* |
 | Swipe-ML traces | `SwipeMLDataStore` | `canCollectSwipeMl(master, collectSwipeEnabled)` — via `PrivacyManager.canCollectSwipeData`, checked by `MLDataCollector` |
 
-READ gates: `canUseLearnedContext(master, contextAwareEnabled)` (dynamic context boost,
-swipe rescoring), `canUseLearnedNextWord(master, contextAwareEnabled, fieldAllows)` (the
-next-word LEARNED tier — continuations, personalization re-rank, learned-vocabulary
-allow-list; §3) and `canUseAdaptation(master)` (adaptation re-rank multiplier +
-add-to-dictionary prompt suppression; review H3). Personalization boost returns 0 once the
-engine is disabled. The next-word STATIC tier (shipped model) is deliberately outside every
-learning gate — it is not learned data (maintainer decision 2026-09-26, §3).
+### Reads of learned data (G3, maintainer decisions 2026-11-29)
+One pure gate, `LearningGate.canReadLearned(useLearned, useLearnedInIncognito,
+fieldAllowsPersonalizedLearning, passwordField)` = ¬password ∧ useLearned ∧ (ordinary field ∨
+useLearnedInIncognito). Neither the master nor the per-model learn switches
+(`context_aware_predictions_enabled`, `personalized_learning_enabled`) take part: those gate
+what is RECORDED. Four Boolean preferences, Settings → Privacy & Data → "Use Learned Data":
+
+| Key | Default | Reads it opens |
+|---|---|---|
+| `next_word_use_learned` ("Learned Next-Word Suggestions") | on | the next-word LEARNED tier (continuations, personalization re-rank, learned-vocabulary allow-list; `canUseLearnedNextWord`, §3) |
+| `completions_use_learned` ("Learned Completion Ranking", renamed 2026-11-29) | on | prefix completions: learned context boost, personalization boost, selection-history multiplier, swipe rescoring evidence, the provenance sheet (`WordPredictor.canReadLearnedForCompletions`). It only reorders dictionary completions; since D2 selection history no longer counts in autocorrect's typed-word check or the add-prompt check |
+| `next_word_use_learned_incognito` ("Learned Next-Word in Private Fields") | off | the same as its main switch, in a private (incognito) field; adds to the main switch, never replaces it |
+| `completions_use_learned_incognito` ("Learned Completions in Private Fields") | off | likewise for completions |
+
+The private-field defaults are OFF so nothing learned shows on a possibly shared screen
+(maintainer: "incognito should also have the two settings too"; the default is the agent's
+choice, open to the maintainer). A password field never reads learned data; a private field
+never WRITES it, whatever these say (`fieldAllowsLearning`). The field facts reach
+`WordPredictor` through `Predictor.setLearnedReadField`, pushed by both `SuggestionHandler`
+field setters at every field start. Belt-and-braces flags: `UserAdaptationManager.setEnabled`
+is on while selection history may be written (master) or read (completions switch);
+`PersonalizationEngine.setBoostEnabled` while either read switch is on (recording keeps its own
+`setEnabled`). The next-word STATIC tier (shipped model) is outside every learning gate — it is
+not learned data (maintainer decision 2026-09-26, §3).
+
+### The combined-dictionary gate (D2/D5, maintainer decisions 2026-11-29)
+
+"Completions should never include words not in combined dictionary — the user gets asked every
+time if they want to add it … DO NOT learn any word usage or word pairings that include words not
+found in the combined dictionary." Clarified the same day: never delete stored learning for this
+reason ("if the user … temporarily removes a large custom dictionary all related learning would be
+lost … browsing learned data should never hide anything"), and the live gate applies to every
+reader of learned data.
+
+ONE predicate, `LearnableWordPolicy.isKnown`, exposed as `Predictor.isInCombinedDictionary` and
+evaluated live on every call.
+
+**The combined dictionary** = the primary language's lexicon map (bundled dictionary + custom words
+`custom_words_<lang>` + Android UserDictionary merged in, with the contraction alias keys such as
+`dont`, `cest`), the tracked custom/user-word set, and the loaded secondary (bilingual) lexicon by
+its exact spellings, treated as the primary is: case, `’`, its own contraction / elision keys and
+custom words in its index, and since 2026-11-30 its locale's Android user-dictionary words too
+(`buildSecondaryDictionary`); a secondary key whose accent-free group already names another
+spelling is not added (TODO in `addSecondaryContractionKey`) — minus words disabled in that language (a custom or user-dictionary word
+overrides a disable of the same word). Token rules: case folds (`Hello`, `HELLO`); `’` is `'`; an
+apostrophe form is known through itself, its apostrophe-free alias key (`don't` → `dont`,
+`l'homme` → `lhomme`) or, for a possessive, its base (`git's` → `git`); a hyphenated compound when
+the whole or every part is known; the primary lookup fold applies (fa/ckb `ArabicScriptFold`, a
+typed `groß` against a list spelling `gross`). Not known: numbers, an unaccented spelling the
+dictionary does not hold (`francais` beside `français`), a word of no active language, a junk key
+removed from a dictionary (`youl`, `wel`, `hel`). While no lexicon is loaded nothing is known
+(fail closed). Pinned over the shipped assets by `CombinedDictionaryGateMatrixTest`.
+
+| Gate | Where | Rule |
+|---|---|---|
+| WRITE (learn time) | vocabulary usage (`WordPredictor.recordContextCommit`), context LM n-grams (`ContextModel.recordCommit`, its rollback), selection adaptation (`SuggestionHandler` → `UserAdaptationManager`), swipe corrections (`recordSwipeCorrection` plausibility) | record only a known word; an n-gram only when every word in it is known. The word still joins the learn window, so no pair forms across it. Adding the word later starts learning from then (no backfill). |
+| USE (suggestion time) | completions' learned boosts (selection multiplier, dynamic context boost, personalization boost: `resolveScoreBreakdown`), autocorrect's typed-word check, the add-prompt check (`isInDictionary` no longer admits by selection history), next-word (predicted word AND the context words of the pair/triple, `learnedContextOf`), the personalization re-rank, swipe rescoring evidence | learned data counts only for known words, read only through known context words. Slates come from the dictionaries; a learned-only word gets the add prompt every time. |
+
+**Stored data is never pruned.** The weekly typo purge (`ContextModel.purgeUnlearnable`,
+`LearnedTypoPurgeScheduler`) is deleted; vocabulary eviction by cap and its stale cleanup are
+unchanged; Browse learned words / phrases, exports and backups show everything stored. A custom
+dictionary removed and added back finds its learning intact and in use at once
+(`CombinedDictionaryGateMatrixTest.learningForCustomWordsSurvivesRemovingAndReAddingTheCustomDictionary`).
+
+What changed for features that relied on learning unknown words: (1) the "typed 3 times ⇒
+learnable" rule (`REPEAT_OBSERVATIONS_TO_LEARN`) and the next-word allow-list of such words
+(`isInUserVocabulary`) are gone — an unknown word gets the add prompt instead; (2) a swipe
+correction toward a word outside the dictionary is not recorded, so "Prefer “x” when swiping?" is
+offered only for dictionary words (raising or adding a dictionary word); the typed word gets the add
+prompt; (3) a bar pick of an unknown word (the `+word` chip, the autocorrect undo's original) is not
+recorded as a selection, and selection history no longer marks a word "known" for autocorrect or the
+add prompt.
 
 ### The learn funnel
 `LearningGate.learnCommittedWord(...)` is THE funnel for a committed word (production
@@ -73,6 +139,14 @@ The master gate covers AUTOMATIC recording of typing behavior. Data the user exp
 creates is governed by its own controls:
 - ~~`SwipeCalibrationActivity` traces~~ — that activity was deleted with the neural engine (2026-08-18, ADR-011). Swipe ML trace collection (`privacy_collect_swipe` → `ml/SwipeMLDataStore`) is no longer an exception: since Task A (2026-08-06) it is ANDed with the master gate at the write layer (`LearningGate.canCollectSwipeMl`, enforced in `PrivacyManager.canCollectSwipeData`).
 - `SwipePerformanceStats` — behind the separate performance-stats preference (no text content).
+- **Emoji recents and GIF usage counts are UI recents, not learning** (learning-toggle audit
+  G4, maintainer decision 2026-11-29: leave as is). `emoji/EmojiGridView` keeps the
+  `emoji_last_use` preferences (the Recent emoji row) and `gif/GifDatabase` the `gif_usage`
+  table (most-used GIF ordering). They record which emoji or GIF the user PICKED from a panel,
+  never typed text; they are kept whatever "Learn From My Typing" says and in every field
+  (private and password fields included, since the pick happens in the panel), and neither the
+  turn-off "Also forget learned data?" dialog nor "Forget learned data" clears them
+  (`PrivacySection.clearLearnedLanguageData` names the five learned stores only).
 - Backup restore — importing a backup repopulates learned stores even with the master off
   (restoring one's own exported data is an explicit act).
 
@@ -114,8 +188,8 @@ on service restart (and multiple instances clobbered each other's view). Now:
 
 | Store | Per-context cap | Overall cap | Eviction / floor |
 |-------|-----------------|-------------|------------------|
-| `BigramStore` | `MAX_BIGRAMS_PER_WORD = 20` established + 4 grace slots (`MAX_RETAINED_PER_WORD = 24`) | `MAX_TOTAL_BIGRAMS = 10000` per language, batch-pruned to 90% (sub-floor first, never the pair just recorded) | `ContinuationBudget` (W3, 2026-09-26): newcomers compete for grace slots by staleness; established entries by frequency aged with a 100-observation half-life; the entry recorded in the current call is never evicted. `DEFAULT_MIN_FREQUENCY = 2` to surface. Typo hygiene: only n-grams of `LearnableWordPolicy`-learnable words are recorded; low-frequency (≤2) n-grams with an unlearnable word are purged once after upgrade, then weekly |
-| `TrigramStore` | `MAX_TRIGRAMS_PER_PREFIX = 10` established + 3 grace slots (`MAX_RETAINED_PER_PREFIX = 13`) | `MAX_TOTAL_TRIGRAMS = 10000` per language, batch-pruned to 90% | same `ContinuationBudget` policy and typo hygiene as bigrams; `DEFAULT_MIN_FREQUENCY = 2` to surface |
+| `BigramStore` | `MAX_BIGRAMS_PER_WORD = 20` established + 4 grace slots (`MAX_RETAINED_PER_WORD = 24`) | `MAX_TOTAL_BIGRAMS = 10000` per language, batch-pruned to 90% (sub-floor first, never the pair just recorded) | `ContinuationBudget` (W3, 2026-09-26): newcomers compete for grace slots by staleness; established entries by frequency aged with a 100-observation half-life; the entry recorded in the current call is never evicted. `DEFAULT_MIN_FREQUENCY = 2` to surface. Combined-dictionary write gate: only n-grams of combined-dictionary words are recorded (D5); nothing stored is purged for its words (the weekly typo purge was removed 2026-11-29) |
+| `TrigramStore` | `MAX_TRIGRAMS_PER_PREFIX = 10` established + 3 grace slots (`MAX_RETAINED_PER_PREFIX = 13`) | `MAX_TOTAL_TRIGRAMS = 10000` per language, batch-pruned to 90% | same `ContinuationBudget` policy and write gate as bigrams; `DEFAULT_MIN_FREQUENCY = 2` to surface |
 | `UserVocabulary` (personalization) | — | **user-configurable** via `personalization_max_words` (default `Defaults.PERSONALIZATION_MAX_WORDS = 5000`, slider 1000–20000, floor `MIN_VOCABULARY_CAP = 100`) | rolling least-value eviction (lowest `getPersonalizationBoost` first) on add; `enforceCap()` trims down on load and when the user lowers the cap; stale words (>90 days, or single-use >30 days) cleaned daily |
 | `UserAdaptationManager` / `SelectionHistory` | — | `MAX_TRACKED_WORDS = SelectionHistory.DEFAULT_MAX_TRACKED_WORDS = 1000` selection-count entries | over cap, least-selected words pruned down to 80% of capacity (`PRUNE_KEEP_FRACTION = 0.8`); counts HALVE every 30 days (`DECAY_HALF_LIFE_MS`, W4 — replaced a 30-day wholesale wipe); debounced write-back flushed at `flushLearnedData` (W6) |
 
@@ -152,7 +226,7 @@ Next-word has two sources with very different privacy weight, so it has two deci
 | Tier | Source | Requires |
 |---|---|---|
 | **Static** (`showStatic`) | shipped context LM / curated bigram seed — identical on every install, nothing personal | `next_word_prediction_enabled` ∧ `word_prediction_enabled` ∧ ¬password ∧ ¬special prompt (autocorrect-undo / add-to-dictionary / swipe-preference offer) ∧ ¬Termux field ∧ non-empty context |
-| **Learned** (`useLearned`) | the user's bigram/trigram stores, plus the personalization boost and learned-vocabulary allow-list that rank/filter them | static-tier conditions ∧ `LearningGate.canUseLearnedNextWord` = `on_device_learning_enabled` ∧ `context_aware_predictions_enabled` ∧ field allows personalized learning |
+| **Learned** (`useLearned`) | the user's bigram/trigram stores, plus the personalization boost and learned-vocabulary allow-list that rank/filter them | static-tier conditions ∧ `LearningGate.canUseLearnedNextWord` = `next_word_use_learned` ∧ (field allows personalized learning ∨ `next_word_use_learned_incognito`) (since 2026-11-29; before, the master ∧ `context_aware_predictions_enabled` ∧ the field) |
 
 `useLearned ⇒ showStatic` is enforced by `TierGate`'s constructor. Until 2026-09-26 one
 boolean (`shouldShow`) required the learning gates for both tiers, so next-word was dead
@@ -164,7 +238,7 @@ personal data.
   The static tier records nothing and reads only the previous word, which every ordinary
   prediction already reads.
 - *`context_aware_predictions_enabled`* — its Settings copy is "Learn from typing patterns
-  (N-gram model)": it controls the LEARNED LM (`canLearnContext` / `canUseLearnedContext`).
+  (N-gram model)": it controls recording into the LEARNED LM (`canLearnContext`).
   The shipped model's other consumer, the prefix-scoring static multiplier
   (`WordPredictor.resolveScoreBreakdown` step 3a), is not gated by it either.
 - *Incognito flag* (`IME_FLAG_NO_PERSONALIZED_LEARNING`) — it forbids learning from, and
@@ -174,8 +248,7 @@ personal data.
 
 **The read path is one function**: `NextWordPredictor.candidatesFor(gate, context, predictor)`
 serves all call sites. With `useLearned` false it does not call
-`getNextWordCandidates`, `getPersonalizationBoostFor` or `isInUserVocabulary` at all (the
-last is ungated inside `WordPredictor` and reads the personalization tally), and filters
+`getNextWordCandidates` or `getPersonalizationBoostFor` at all, and filters
 the static seed by dictionary membership + Dictionary Manager disables only. Dictionary
 membership is `isInDictionary(word, TierGate.fieldAllowsPersonalizedLearning)`: that check
 can also admit a word through selection-adaptation history (master-gated, H3), and the field
@@ -199,9 +272,9 @@ Input (learned tier only): probability-ranked `ContextModel.getNextWordCandidate
    probability ≥ `MIN_LEARNED_PROBABILITY = 0.05` — an EMPTY next-word bar is the designed
    common case; show nothing rather than noise.
 2. **Self-repetition**: drop the just-committed word.
-3. **`isWordAllowed`**: must be in dictionary or (learned tier open only) user vocabulary
-   AND not disabled in Dictionary Manager (blocks typo'd garbage the n-gram stores may have
-   absorbed).
+3. **`isWordAllowed`**: must be in the dictionary AND not disabled in Dictionary Manager (D2,
+   2026-11-29: the learned-vocabulary allow-list is gone; learned pairs keyed on an
+   out-of-dictionary context word are not read at all, `WordPredictor.learnedContextOf`).
 4. Dedup (first occurrence wins).
 
 Ranking score = `probability × (1 + personalizationBoost/4) × 1000` (same personalization
@@ -459,8 +532,13 @@ Prediction block of `InputBehaviorSection` ("Learning & Data").
   `user_vocabulary` keys in `BackupRestoreManager`). Trigrams were added by ARC-022
   (2026-08-28) — before that the claim above was true for bigrams only, which migrated the
   blunter half of the model. Import treats every key as optional, so a pre-ARC-022 export
-  (no `learned_trigrams_by_language`) still imports; both n-gram orders MERGE (frequencies
-  add, probabilities recompute), the vocabulary is REPLACED.
+  (no `learned_trigrams_by_language`) still imports; both n-gram orders MERGE IMPORT-WINS (a
+  pair/triple the backup carries takes the backup's count, one only the device knows stays,
+  probabilities recompute), the vocabulary is REPLACED with every row as backed up (`lastUsed`
+  included). Importing the same backup again changes nothing (Saga r32 2026-11-29: the import
+  used to ADD counts, so exporting then importing doubled every pair, and it raised every
+  `lastUsed` to the import time). The daily stale-word cleanup counts from the last restore at
+  the earliest (`vocabulary_restored_at`), so an old backup is not swept on arrival.
 
 ## 6. Supporting changes (review fixes, `f6824477`)
 

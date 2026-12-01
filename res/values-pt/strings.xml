@@ -22,6 +22,7 @@
     <string name="key_action_search">Buscar</string>
     <string name="key_action_send">Enviar</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Bloqueio do Ctrl</string>
     <string name="key_descr_compose">Compor</string>
     <string name="key_descr_switch_greekmath">Grego e símbolos matemáticos</string>
     <string name="key_descr_switch_forward">Mudar para o próximo layout de teclado</string>
@@ -96,6 +97,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Já existe uma entrada com este conteúdo</string>
     <string name="clipboard_edit_invalid">O conteúdo não pode estar vazio</string>
+    <string name="clipboard_edit_too_large">Grande demais para salvar: excede o tamanho máximo do item</string>
     <string name="clipboard_edit_error">Falha ao atualizar a entrada</string>
 
     <!-- #156 Private copy -->
@@ -555,6 +557,7 @@
     <string name="gesture_max_speed_multiplier_desc">Aceleração máxima do controle deslizante. Maior permite deslizamento mais rápido.</string>
     <string name="gif_enable_title">Ativar painel GIF</string>
     <string name="gif_enable_desc">Mostrar tecla GIF no teclado e ativar seletor de reações</string>
+    <string name="gif_key_panel_off">O painel GIF está desativado. Ative-o em Configurações → Painel GIF.</string>
     <string name="gif_grid_columns_title">Colunas da grade</string>
     <string name="gif_grid_columns_desc">Número de colunas na grade do seletor de GIFs</string>
     <string name="gif_remove_pack_confirm">Remover %1$s?</string>
@@ -575,7 +578,7 @@
     <string name="input_context_aware_title">Previsões contextuais</string>
     <string name="input_context_aware_desc">Aprender com padrões de digitação (modelo N-gram)</string>
     <string name="input_personalized_learning_title">Aprendizado personalizado</string>
-    <string name="input_personalized_learning_desc">Impulsionar previsões para palavras digitadas com frequência</string>
+    <string name="input_personalized_learning_desc">Aprender que palavras digita com frequência</string>
     <string name="input_learning_aggression_title">Agressividade do aprendizado</string>
     <string name="input_learning_aggression_desc">Quanto os hábitos influenciam as previsões</string>
     <string name="input_context_boost_title">Multiplicador de impulso de contexto</string>
@@ -677,7 +680,7 @@
     <string name="advanced_provenance_markers_title">Marcadores de origem das sugestões</string>
     <string name="advanced_provenance_markers_desc">Mostrar em cada sugestão um ponto colorido indicando qual motor a produziu (toque longo numa sugestão para ver todos os detalhes)</string>
     <string name="input_next_word_title">Previsão da próxima palavra</string>
-    <string name="input_next_word_desc">Sugerir a próxima palavra antes de digitar uma letra. Usa frases comuns; acrescenta as frases aprendidas quando o aprendizado no dispositivo está ativado</string>
+    <string name="input_next_word_desc">Sugerir a próxima palavra antes de digitar uma letra. Usa frases comuns e também as suas frases aprendidas, salvo se desligado em Privacidade e dados</string>
     <string name="input_context_source_title">Fonte de contexto</string>
     <string name="input_context_source_desc">Qual modelo de frases reforça as previsões: o integrado, os padrões aprendidos ou ambos</string>
     <string name="input_personalization_weight_title">Intensidade da personalização</string>
@@ -686,6 +689,15 @@
     <string name="input_personalization_max_words_desc">Limite do vocabulário aprendido; as palavras menos valiosas são removidas primeiro (padrão 5000)</string>
     <string name="privacy_on_device_learning_title">Aprender com a minha digitação</string>
     <string name="privacy_on_device_learning_desc">Criar no dispositivo modelos privados de frases e de uso de palavras a partir do que você digita. Desative para interromper todo o registo automático do comportamento de digitação — nada de novo é armazenado enquanto estiver desativado. Os dados que você cria explicitamente são separados: as estatísticas de desempenho das previsões e os dados aprendidos restaurados de uma cópia de segurança.</string>
+    <string name="privacy_use_learned_header">Usar dados aprendidos</string>
+    <string name="privacy_use_learned_desc">Aprender com a minha digitação decide o que é registrado. Estes interruptores decidem onde os dados já aprendidos são usados, mesmo com a aprendizagem desligada. Os campos de senha nunca os usam e nada é aprendido em campos privados (anônimos).</string>
+    <string name="privacy_next_word_use_learned_title">Sugestões aprendidas da próxima palavra</string>
+    <string name="privacy_next_word_use_learned_desc">Sugerir as suas frases aprendidas antes de digitar uma letra. Desligado: apenas as frases comuns incorporadas.</string>
+    <string name="privacy_completions_use_learned_title">Ordem aprendida das conclusões</string>
+    <string name="privacy_completions_use_learned_desc">Reordenar as conclusões e correções do dicionário pelas suas frases aprendidas, palavras digitadas com frequência e sugestões escolhidas. As palavras sempre vêm do dicionário; o aprendizado só muda a ordem delas. Desligado: apenas a ordem do dicionário.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Próxima palavra aprendida em campos privados</string>
+    <string name="privacy_completions_use_learned_incognito_title">Ordem aprendida das conclusões em campos privados</string>
+    <string name="privacy_use_learned_incognito_desc">Também em campos privados (anônimos), como a aba privada de um navegador. Desligado: as palavras aprendidas não aparecem em uma tela que outros possam ver.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Adicionada, mas demasiado longa para deslizar</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passo. A digitação por deslize não a oferecerá.</item><item quantity="many">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item><item quantity="other">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item></plurals>
@@ -1435,6 +1447,13 @@
     <string name="backup_result_full_custom_words">• Palavras personalizadas: %1$d</string>
     <string name="backup_result_full_disabled_words">• Palavras desativadas: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Dados de idioma aprendidos: algumas entradas não puderam ser lidas e foram ignoradas</string>
+    <string name="backup_result_sections_missing">• Não está neste backup, não foi possível ler: %1$s</string>
+    <string name="backup_section_label_clipboard">histórico da área de transferência</string>
+    <string name="backup_section_label_clipboard_media">arquivos de mídia da área de transferência</string>
+    <string name="backup_section_label_learned_data">dados de idioma aprendidos</string>
+    <string name="backup_result_oversized_excluded">• Itens da área de transferência grandes demais para ler, fora deste backup: %1$d</string>
+    <string name="backup_result_source_oversized">• Itens da área de transferência que este backup deixou de fora por serem grandes demais para ler: %1$d</string>
+    <string name="backup_headless_private_target_refused">Recusado: esse local fica no armazenamento privado do CleverKeys. Use uma pasta compartilhada como /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Área de transferência importada: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Área de transferência ignorada: %1$d (duplicados)</string>
     <string name="backup_result_media_restored">• Arquivos de mídia restaurados: %1$d</string>
@@ -1545,6 +1564,11 @@
         <item quantity="one">• Ignorado: %1$d duplicado</item>
         <item quantity="many">• Ignorados: %1$d duplicados</item>
         <item quantity="other">• Ignorados: %1$d duplicados</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d entrada ignorada: grande demais</item>
+        <item quantity="many">• %1$d entradas ignoradas: grandes demais</item>
+        <item quantity="other">• %1$d entradas ignoradas: grandes demais</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d item da área de transferência</item>
@@ -2154,6 +2178,8 @@
     <string name="cmd_action_desc">Ação do editor (Ir/Pesquisar/Enviar)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Ativar ou desativar o Caps Lock</string>
+    <string name="cmd_ctrl_lock">Bloquear Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Manter o Ctrl ativo até tocar nele de novo</string>
     <string name="cmd_voice_typing">Digitação por voz</string>
     <string name="cmd_voice_typing_desc">Ativar a entrada por voz</string>
     <string name="cmd_voice_typing_chooser">Seletor de digitação por voz</string>

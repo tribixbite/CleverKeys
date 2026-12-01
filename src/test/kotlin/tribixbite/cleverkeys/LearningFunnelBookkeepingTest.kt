@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.SurroundingText
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.just
@@ -53,8 +54,51 @@ import java.util.concurrent.TimeUnit
  * Seams that stay mocks: the personalization engine (recorded via `recordWordTyped`), the
  * selection-adaptation manager (recorded via `recordSelection`), the suggestion bar, the
  * contraction manager and the prediction executor.
+ *
+ * # Platform read paths
+ *
+ * This class runs every test with the pre-API-31 reads (extracted text). Two subclasses run the
+ * same tests on the API 31+ path, where [SuggestionHandler]'s end-of-field proof and
+ * [EditorSelectionReader] read `getSurroundingText` first ([readPath]): one with an editor that
+ * reports an absolute offset (TextView), one with a Chrome-style editor that reports offset -1
+ * (production falls back to the extracted text). Test-gap audit 2026-11-28, item 1.
  */
-class LearningFunnelBookkeepingTest {
+open class LearningFunnelBookkeepingTest {
+
+    /** Which platform read path the fake editor and the readers' seams model. */
+    enum class ReadPath(val sdk: Int, val surroundingOffsetKnown: Boolean?, val extractedTextReadable: Boolean) {
+        /** Below API 31: no getSurroundingText; the extracted-text read only. */
+        EXTRACTED_ONLY(0, null, true),
+
+        /**
+         * API 34, an editor answering getSurroundingText with an absolute offset (TextView). Its
+         * extracted text is made unreadable at a collapsed caret, so every proof these tests need
+         * there must come from the surrounding-text read (with it unreadable on the EXTRACTED_ONLY
+         * path, 28 tests fail).
+         */
+        SURROUNDING_ABSOLUTE(34, true, false),
+
+        /** API 34, an editor answering getSurroundingText with offset -1 (Chrome's WebView). */
+        SURROUNDING_UNKNOWN_OFFSET(34, false, true),
+    }
+
+    /** The read path this run models; subclasses choose another. */
+    protected open val readPath: ReadPath = ReadPath.EXTRACTED_ONLY
+
+    /**
+     * Test-gap item 4: production sends Backspace's DEL (KeyEventHandler) and THEN reads the
+     * editor (handle_backspace → [SuggestionHandler.handleBackspace]). An asynchronous editor may
+     * still answer that read with the text from before the DEL. True makes every keyboard
+     * Backspace in [backspaceChars] / [backspaceBeforeTheCursorSync] read so, until the
+     * editor's selection update for it arrives.
+     */
+    protected open val editorLagsBehindDel: Boolean = false
+
+    /** What a lagging editor still shows: (text, caret) from before the DEL; null = up to date. */
+    private var staleView: Pair<String, Int>? = null
+
+    /** Reads a lagging editor answered from [staleView]. */
+    private var staleReads = 0
 
     private val objenesis = ObjenesisStd()
     private val scheduler = ScheduledThreadPoolExecutor(1)
@@ -80,6 +124,21 @@ class LearningFunnelBookkeepingTest {
 
     private fun cursor(): Int = (cursorAt ?: editor.length).coerceIn(0, editor.length)
 
+    /** The other end of a selection the keyboard made (setSelection); null = a collapsed caret. */
+    private var selectionAnchor: Int? = null
+
+    private fun selectionLow(): Int = minOf(selectionAnchor ?: cursor(), cursor()).coerceIn(0, editor.length)
+    private fun selectionHigh(): Int = maxOf(selectionAnchor ?: cursor(), cursor()).coerceIn(0, editor.length)
+
+    /**
+     * When true, the selection updates of the keyboard's own writes (commitText, setSelection,
+     * deleteSurroundingText) are queued here as (start, end) instead of being taken as already
+     * reported, and [deliverOwnSelectionUpdates] sends them through the service's real gate
+     * ([SuggestionHandler.onEditorSelectionChanged]). Off for most tests (test-gap item 2).
+     */
+    private var queueOwnSelectionUpdates = false
+    private val ownSelectionUpdates = ArrayDeque<Pair<Int, Int>>()
+
     /**
      * The caret the editor last reported (onUpdateSelection's old position): kept current by the
      * keyboard's own commits and deletions through [ic]; edits made straight on [editor] (typed
@@ -87,6 +146,14 @@ class LearningFunnelBookkeepingTest {
      */
     private var reportedCaret = -1
     private lateinit var ic: InputConnection
+
+    /** How many times the readers asked the fake editor for its surrounding text. */
+    protected var surroundingTextCalls = 0
+
+    /** The editor reports a write of the keyboard's own (see [queueOwnSelectionUpdates]). */
+    private fun ownSelectionWritten(start: Int, end: Int) {
+        if (queueOwnSelectionUpdates) ownSelectionUpdates.addLast(start to end) else reportedCaret = cursor()
+    }
 
     /** Words the handler last pushed to the bar; `getTopSuggestion` answers from it. */
     private var barWords: List<String> = emptyList()
@@ -122,6 +189,8 @@ class LearningFunnelBookkeepingTest {
         config.swipe_on_password_fields = false
         config.backspace_undo_swipe = true
         config.backspace_undo_autocorrect = true
+        // Read by WordPredictor.setConfig (a rotation's config refresh in hideAndShowKeyboard).
+        config.learning_aggression = "BALANCED"
         every { Config.globalConfig() } returns config
 
         tracker = PredictionContextTracker()
@@ -144,6 +213,10 @@ class LearningFunnelBookkeepingTest {
         every { predictor.isInDictionary(any(), any()) } returns true
         every { predictor.isWordDisabled(any()) } returns false
         every { predictor.reset() } just runs
+        // These tests pin WHICH commits reach the learn funnel, over a predictor with no lexicon:
+        // every word counts as a dictionary word here. The combined-dictionary gate itself (D5,
+        // 2026-11-29) is pinned by CombinedDictionaryGateMatrixTest and by [seedLexicon] tests.
+        predictor.setField("learnableWordPolicyCache", LearnableWordPolicy(isKnownWord = { true }))
 
         adaptation = mockk(relaxed = true)
         val dictionary = mockk<DictionaryManager>(relaxed = true)
@@ -169,21 +242,46 @@ class LearningFunnelBookkeepingTest {
         editor.setLength(0)
         cursorAt = null
         ic = mockk(relaxed = true)
+        selectionAnchor = null
+        queueOwnSelectionUpdates = false
+        ownSelectionUpdates.clear()
         every { ic.getTextBeforeCursor(any(), any()) } answers {
             val n = firstArg<Int>()
-            val c = cursor()
+            staleView?.let { (text, c) -> staleReads++; return@answers text.substring(maxOf(0, c - n), c) }
+            val c = selectionLow()
             editor.substring(maxOf(0, c - n), c)
         }
         every { ic.getTextAfterCursor(any(), any()) } answers {
-            val c = cursor()
+            staleView?.let { (text, c) -> return@answers text.substring(c, minOf(text.length, c + firstArg<Int>())) }
+            val c = selectionHigh()
             editor.substring(c, minOf(editor.length, c + firstArg<Int>()))
+        }
+        every { ic.getSelectedText(any()) } answers {
+            if (selectionAnchor == null) null else editor.substring(selectionLow(), selectionHigh())
+        }
+        every { ic.finishComposingText() } returns true
+        every { ic.setSelection(any(), any()) } answers {
+            val start = firstArg<Int>()
+            val end = secondArg<Int>()
+            if (start < 0 || end < 0 || start > editor.length || end > editor.length) return@answers false
+            cursorAt = end
+            selectionAnchor = start.takeIf { it != end }
+            ownSelectionWritten(start, end)
+            true
         }
         every { ic.commitText(any(), any()) } answers {
             val text = firstArg<CharSequence>()
-            val c = cursor()
-            editor.insert(c, text)
-            cursorAt = cursorAt?.let { it + text.length }
-            reportedCaret = cursor()
+            if (selectionAnchor != null) {
+                // A selection is replaced by the text (the suffix edit selects its owned space).
+                val low = selectionLow()
+                editor.replace(low, selectionHigh(), text.toString())
+                cursorAt = low + text.length
+                selectionAnchor = null
+            } else {
+                editor.insert(cursor(), text)
+                cursorAt = cursorAt?.let { it + text.length }
+            }
+            ownSelectionWritten(cursor(), cursor())
             true
         }
         every { ic.deleteSurroundingText(any(), any()) } answers {
@@ -192,7 +290,7 @@ class LearningFunnelBookkeepingTest {
             val end = minOf(editor.length, c + secondArg<Int>())
             editor.delete(start, end)
             cursorAt = cursorAt?.let { start }
-            reportedCaret = cursor()
+            ownSelectionWritten(cursor(), cursor())
             true
         }
         every { ic.getCursorCapsMode(any()) } returns 0
@@ -200,14 +298,47 @@ class LearningFunnelBookkeepingTest {
         // editor's extracted text; ExtractedText(Request) are android.jar stubs here.
         every { ic.getExtractedText(any(), any()) } answers {
             objenesis.newInstance(ExtractedText::class.java).apply {
-                text = editor.toString()
+                val stale = staleView
+                text = stale?.first ?: editor.toString()
                 startOffset = 0
-                selectionStart = cursor()
-                selectionEnd = cursor()
+                selectionStart = stale?.second ?: selectionAnchor ?: cursor()
+                selectionEnd = stale?.second ?: cursor()
+            }
+        }
+        // API 31+: getSurroundingText over the same fake editor. The text is the window around
+        // the caret, the selection is relative to that text, and the offset is either the
+        // window's absolute start or -1 (an editor that does not know it, as Chrome reports).
+        every { ic.getSurroundingText(any(), any(), any()) } answers {
+            surroundingTextCalls++
+            val stale = staleView
+            val shown = stale?.first ?: editor.toString()
+            val low = stale?.second ?: selectionLow()
+            val high = stale?.second ?: selectionHigh()
+            val start = maxOf(0, low - firstArg<Int>())
+            val end = minOf(shown.length, high + secondArg<Int>())
+            val window = shown.substring(start, end)
+            val known = readPath.surroundingOffsetKnown == true
+            // getSurroundingText normalises the selection (low end first).
+            mockk<SurroundingText> {
+                every { text } returns window
+                every { selectionStart } returns low - start
+                every { selectionEnd } returns high - start
+                every { offset } returns if (known) start else -1
+            }
+        }
+        surroundingTextCalls = 0
+        if (!readPath.extractedTextReadable) {
+            // A collapsed caret only: production reads a NON-empty selection from the extracted
+            // text on every platform (getSurroundingText normalises its direction).
+            val readable = ic.getExtractedText(objenesis.newInstance(ExtractedTextRequest::class.java), 0)
+            every { ic.getExtractedText(any(), any()) } answers {
+                if (selectionAnchor == null) null else readable?.apply {
+                    text = editor.toString(); selectionStart = selectionAnchor ?: cursor(); selectionEnd = cursor()
+                }
             }
         }
         EditorSelectionReader.newExtractedTextRequest = { objenesis.newInstance(ExtractedTextRequest::class.java) }
-        EditorSelectionReader.platformSdk = { 0 }
+        EditorSelectionReader.platformSdk = { readPath.sdk }
         // The EditorInfo's initial text (API 30+): off unless a test turns it on.
         EditorInitialText.platformSdk = { 0 }
         EditorInitialText.reader = null
@@ -223,7 +354,11 @@ class LearningFunnelBookkeepingTest {
         handler.setField("suggestionBar", bar)
         handler.setField("config", config)
         handler.setField("contractionManager", contractions)
-        handler.setField("keyeventhandler", mockk<KeyEventHandler>(relaxed = true))
+        // The harness's connection is the current editor, so committed words get the verified
+        // word receipt production makes (rememberVerifiedWord), and suffix edits can run.
+        val keyEvents = mockk<KeyEventHandler>(relaxed = true)
+        every { keyEvents.isCurrentEditor(any(), any()) } answers { firstArg<InputConnection?>() === ic }
+        handler.setField("keyeventhandler", keyEvents)
         handler.setField("predictionTasks", mockk<PredictionTaskRunner>(relaxed = true))
         // Objenesis leaves booleans false; production's default for an ordinary field is true.
         handler.setField("fieldAllowsPersonalizedLearning", true)
@@ -687,6 +822,118 @@ class LearningFunnelBookkeepingTest {
         unmockkAll()
     }
 
+    // ------------------------------- blind and terminal fields learn nothing (pre-tag audit 2026-11-28)
+
+    /** Termux: a known terminal package (TerminalUtils.EditorKind.TERMINAL). */
+    private fun terminalField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
+        packageName = "com.termux"
+        inputType = InputType.TYPE_CLASS_TEXT
+    }
+
+    /** RustDesk's remote view: a known blind remote-input package (EditorKind.REMOTE). */
+    private fun rustDeskField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
+        packageName = "com.carriez.flutter_hbb"
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+    }
+
+    /** Any TYPE_NULL editor that is not a known terminal (EditorKind.REMOTE). */
+    private fun typeNullField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
+        packageName = "com.example.vnc"
+        inputType = InputType.TYPE_NULL
+    }
+
+    /**
+     * Types three words into [field] and ends each through one of the three learn paths — space,
+     * Enter (the IME's word boundary) and leaving the field — then taps a bar word, and moves on
+     * to an ordinary field where one word is typed. Returns nothing; the callers assert.
+     */
+    private fun typeThroughEveryLearnPath(field: EditorInfo) {
+        editor.setLength(0)
+        hideAndShowKeyboard(field, newInput = true)
+        type("remote ", field) // space / punctuation completion
+        type("login", field)
+        handler.onEditorWordBoundary(ic) // Enter / the IME action
+        type("hunter", field)
+        tap("secrets", field) // a bar selection (selection adaptation + the learn funnel)
+        type("logout", field)
+        // Leaving the field: onFinishInputView flushes the pending word (the old field still shows
+        // it, which the flush now checks), then the next, empty field starts.
+        hideAndShowKeyboard(textField(), newInput = true, nextEditorText = "")
+        type("hello ")
+    }
+
+    private fun assertBlindFieldLearnedNothing(kind: String) {
+        for (word in listOf("remote", "login", "hunter", "secrets", "logout")) {
+            verify(exactly = 0) { personalization.recordWordTyped(word, any()) }
+            assertWithMessage("$kind: no bigram ends with '$word'")
+                .that(listOf("remote", "login", "hunter", "secrets", "logout").sumOf { bigram(it, word) })
+                .isEqualTo(0)
+            assertWithMessage("$kind: '$word' formed no pair with the next field's word")
+                .that(bigram(word, "hello")).isEqualTo(0)
+        }
+        verify(exactly = 0) { adaptation.recordSelection(any()) }
+        assertWithMessage("$kind: only the ordinary field's word is in the learn window")
+            .that(learnWindow()).containsExactly("hello")
+        // The ordinary field after it still learns (the gate is per field, not sticky).
+        verify(exactly = 1) { personalization.recordWordTyped("hello", any()) }
+    }
+
+    @Test
+    fun aTerminalFieldLearnsNothingOnSpaceEnterTapOrLeavingIt() {
+        typeThroughEveryLearnPath(terminalField())
+        assertBlindFieldLearnedNothing("Termux")
+    }
+
+    @Test
+    fun aRustDeskRemoteFieldLearnsNothingOnSpaceEnterTapOrLeavingIt() {
+        typeThroughEveryLearnPath(rustDeskField())
+        assertBlindFieldLearnedNothing("RustDesk")
+    }
+
+    @Test
+    fun aTypeNullBlindFieldLearnsNothingOnSpaceEnterTapOrLeavingIt() {
+        typeThroughEveryLearnPath(typeNullField())
+        assertBlindFieldLearnedNothing("TYPE_NULL")
+    }
+
+    /**
+     * Pixel r33 (2026-11-29): `xhi`, typed into Chrome's address bar, was learned as a word. The
+     * omnibox is a TYPE_TEXT_VARIATION_URI field: its text is URLs, host names and search
+     * fragments, not the user's prose. URI and e-mail address fields (identifiers) learn nothing;
+     * typing, prediction and autocorrect there are unchanged.
+     */
+    @Test
+    fun theChromeAddressBarLearnsNothing() {
+        typeThroughEveryLearnPath(objenesis.newInstance(EditorInfo::class.java).apply {
+            packageName = "com.android.chrome"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        })
+        assertBlindFieldLearnedNothing("Chrome omnibox")
+    }
+
+    @Test
+    fun anEmailAddressFieldLearnsNothing() {
+        // (TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS too: LearningGateTest.)
+        typeThroughEveryLearnPath(objenesis.newInstance(EditorInfo::class.java).apply {
+            packageName = "com.example.mail"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        })
+        assertBlindFieldLearnedNothing("e-mail address")
+    }
+
+    /** Control: the same sequence in an ordinary field learns every word on every path. */
+    @Test
+    fun anOrdinaryFieldLearnsOnSpaceEnterTapAndLeavingIt() {
+        typeThroughEveryLearnPath(textField())
+        for (word in listOf("remote", "login", "secrets", "logout", "hello")) {
+            verify(atLeast = 1) { personalization.recordWordTyped(word, any()) }
+        }
+        verify(exactly = 1) { adaptation.recordSelection("secrets") }
+        assertWithMessage("the context LM learned pairs in the ordinary field")
+            .that(bigramStore.getTotalBigramCount("en")).isGreaterThan(0)
+    }
+
     // ------------------------------------------------------------------ fixtures
 
     private fun textField(): EditorInfo = objenesis.newInstance(EditorInfo::class.java).apply {
@@ -1057,6 +1304,262 @@ class LearningFunnelBookkeepingTest {
         assertWithMessage("teh not learned while still being typed").that(bigram("fix", "teh")).isEqualTo(0)
     }
 
+    // ------------------------------------------------- #110 Backspace after a later commit (Note10+ r32)
+
+    /**
+     * A [KeyEventHandler] over this harness's real tracker and handler. Its receiver's #110
+     * surface (`getLastAutocorrectOriginalWord`, `getLastAutoInsertedWord`, the two clears) is a
+     * real Objenesis-allocated [KeyboardReceiver] over the same tracker, so the receiver's own
+     * logic is what the key handler reads; `handle_backspace` reaches [SuggestionHandler] as the
+     * service does. The editor's DEL key event (android.jar's KeyEvent constructor is a stub)
+     * deletes the character before the caret, as an editor would.
+     */
+    private fun keyHandler(field: EditorInfo = textField()): KeyEventHandler {
+        val receiver = objenesis.newInstance(KeyboardReceiver::class.java)
+        receiver.setField("contextTracker", tracker)
+        receiver.setField("inputCoordinator", inputCoordinator)
+        val recv = mockk<KeyEventHandler.IReceiver>(relaxed = true)
+        every { recv.getHandler() } returns mockk(relaxed = true)
+        every { recv.isClipboardTagMode() } returns false
+        every { recv.isClipboardEditMode() } returns false
+        every { recv.isClipboardSearchMode() } returns false
+        every { recv.isEmojiPaneOpen() } returns false
+        every { recv.isGifPaneOpen() } returns false
+        every { recv.getCurrentInputConnection() } returns ic
+        every { recv.getCurrentEditorInfo() } returns field
+        every { recv.getLastAutocorrectOriginalWord() } answers { receiver.getLastAutocorrectOriginalWord() }
+        every { recv.getLastAutoInsertedWord() } answers { receiver.getLastAutoInsertedWord() }
+        every { recv.clearAutocorrectUndoState() } answers { receiver.clearAutocorrectUndoState() }
+        every { recv.clearSwipeUndoState() } answers { receiver.clearSwipeUndoState() }
+        every { recv.handle_backspace() } answers { handler.handleBackspace(ic, field) }
+        val keys = spyk(KeyEventHandler(recv))
+        every { keys.send_key_down_up(any(), any()) } answers {
+            if (firstArg<Int>() == android.view.KeyEvent.KEYCODE_DEL && cursor() > 0) {
+                editor.deleteCharAt(cursor() - 1)
+                cursorAt = cursorAt?.minus(1)
+            }
+        }
+        keys.learningHooks = handler
+        return keys
+    }
+
+    /** One Backspace key press through the real key routing (#110 undos first). */
+    private fun pressBackspace() =
+        keyHandler().key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY, false)
+
+    /** Autocorrect `teh` → `the` (and `wer` → `we`), every other word left alone. */
+    private fun autocorrectTehAndWer() {
+        config.autocorrect_enabled = true
+        every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrect("teh") } returns "the"
+        every { predictor.autoCorrect("wer") } returns "we"
+    }
+
+    /** Neither the stale typo nor a pair ending in it was learned (the r32 side effect). */
+    private fun assertTypoNotLearned(before: String, typo: String) {
+        assertWithMessage("$before→$typo learned").that(bigram(before, typo)).isEqualTo(0)
+        verify(exactly = 0) { personalization.recordWordTyped(typo, any()) }
+        assertWithMessage("learn window").that(learnWindow()).doesNotContain(typo)
+    }
+
+    /**
+     * Note10+ r32 (reproduced 5×): `the `, `teh ` (autocorrected to `the`), swipe `world`,
+     * Backspace. The swipe recorded itself as the last auto-insert but left the autocorrect's
+     * undo record (`teh`), so Backspace's autocorrect undo paired the old typo with the NEW word:
+     * it replaced `world ` with `teh ` and learned `teh` (and `the → teh`).
+     * With "Backspace undoes swipe" ON the swiped word goes and nothing else changes.
+     */
+    @Test
+    fun backspaceAfterASwipeThatFollowsAnAutocorrectUndoesTheSwipeNotTheAutocorrect() {
+        autocorrectTehAndWer()
+        config.backspace_undo_swipe = true
+        type("the ")
+        type("teh ")
+        assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("the the ")
+        swipe("world", "would")
+        assertWithMessage("swipe committed").that(editor.toString()).isEqualTo("the the world ")
+        assertWithMessage("the→world learned by the swipe").that(bigram("the", "world")).isEqualTo(1)
+        val correctionLearned = bigram("the", "the")
+
+        pressBackspace()
+
+        assertWithMessage("Backspace undid the swipe only").that(editor.toString()).isEqualTo("the the ")
+        assertWithMessage("the→world rolled back").that(bigram("the", "world")).isEqualTo(0)
+        assertWithMessage("the autocorrect's learn untouched").that(bigram("the", "the")).isEqualTo(correctionLearned)
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** Same sequence with "Backspace undoes swipe" OFF: an ordinary Backspace (the space). */
+    @Test
+    fun backspaceAfterASwipeThatFollowsAnAutocorrectWithSwipeUndoOffDeletesOneCharacter() {
+        autocorrectTehAndWer()
+        config.backspace_undo_swipe = false
+        type("the ")
+        type("teh ")
+        swipe("world", "would")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the world")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** The r32 variant: `wer ` → `we`, swipe `hello` → `help`, Backspace (`The we wer ` seen). */
+    @Test
+    fun theWerVariantNeitherRestoresNorLearnsTheTypo() {
+        autocorrectTehAndWer()
+        for (swipeUndo in listOf(true, false)) {
+            editor.setLength(0)
+            handler.updateContext("the")
+            config.backspace_undo_swipe = swipeUndo
+            editor.append("the ")
+            type("wer ")
+            assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("the we ")
+            swipe("help", "hello")
+
+            pressBackspace()
+
+            assertWithMessage("swipe undo=$swipeUndo")
+                .that(editor.toString()).isEqualTo(if (swipeUndo) "the we " else "the we help")
+            assertTypoNotLearned("we", "wer")
+        }
+    }
+
+    /** Control (passed on the phone): a typed word after the autocorrect; Backspace = its space. */
+    @Test
+    fun backspaceAfterATypedWordThatFollowsAnAutocorrectDeletesOnlyTheSpace() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+        type("world ")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the world")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** Control: the autocorrect undo itself still works right after the correction. */
+    @Test
+    fun backspaceRightAfterTheAutocorrectStillRestoresTheTypedWord() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        pressBackspace()
+
+        assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
+    }
+
+    /**
+     * Saga r33 (release 3b072b373, maintainer: "the add X to dictionary prompt in the bar for all
+     * cases"): the bar-tap undo offered "Add “teh” to dictionary?" since dce228e73, but the
+     * Backspace undo left the bar on the autocorrect's `teh | the` pair. Every autocorrect undo
+     * route offers the same prompt, and the parked cursor sync after it keeps it (the word is
+     * stored only when the prompt is tapped).
+     */
+    @Test
+    fun backspaceUndoOfAnAutocorrectOffersToAddTheRestoredWord() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        pressBackspace()
+
+        assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
+        val offer = listOf(Suggestion.AddToDictionary("teh").wire)
+        assertWithMessage("the add prompt after Backspace").that(barWords).isEqualTo(offer)
+        inputCoordinatorSync()
+        assertWithMessage("the parked cursor sync keeps the prompt").that(barWords).isEqualTo(offer)
+        val dictionary = coordinator.getDictionaryManager()!!
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any()) }
+        verify(exactly = 0) { dictionary.addUserWordOutcome(any(), any()) }
+    }
+
+    /** The prompt's field rules hold on the Backspace route too: never in a password field. */
+    @Test
+    fun backspaceUndoOfAnAutocorrectOffersNothingInAPasswordField() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        keyHandler(passwordField()).key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY, false)
+
+        assertWithMessage("autocorrect undone").that(editor.toString()).isEqualTo("the teh ")
+        assertWithMessage("no add prompt in a password field, and no stale slate either")
+            .that(barWords).isEmpty()
+    }
+
+    /**
+     * Note10+ r33: after the Backspace undo the bar still held the autocorrect's `Zorpf | Corps`
+     * slate, and tapping `Zorpf` on it committed the word a second time (`Zorpf Zorpf `). The bar
+     * now holds only the add prompt; tapping it adds the word and types nothing.
+     */
+    @Test
+    fun theBarAfterABackspaceUndoNeverRetypesTheRestoredWord() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+
+        pressBackspace()
+
+        assertWithMessage("no slate entry that would commit the word again").that(barWords).doesNotContain("teh")
+        assertWithMessage("nor the rejected correction").that(barWords).doesNotContain("the")
+        // The add's "Added …" confirmation reads its text from the context (null in this harness).
+        handler.setField("context", mockk<android.content.Context>(relaxed = true))
+        tap(barWords.single())
+        assertWithMessage("the prompt's tap types nothing").that(editor.toString()).isEqualTo("the teh ")
+        val dictionary = coordinator.getDictionaryManager()!!
+        verify(atLeast = 1) { dictionary.addUserWordOutcome(match { it.equals("teh", ignoreCase = true) }) }
+    }
+
+    /** A bar tap after the autocorrect is a new commit: the old undo record goes with it. */
+    @Test
+    fun aBarTapAfterAnAutocorrectEndsItsUndo() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+        tap("world")
+        assertWithMessage("undo record dropped by the commit")
+            .that(tracker.getLastAutocorrectOriginalWord()).isNull()
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the world")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /**
+     * A clipboard paste after the autocorrect is not the corrected word, even when the pasted
+     * text ends with it: Backspace must not "restore" the typo into the pasted text.
+     */
+    @Test
+    fun aClipboardPasteAfterAnAutocorrectEndsItsUndo() {
+        autocorrectTehAndWer()
+        type("the ")
+        type("teh ")
+        keyHandler().paste_from_clipboard_pane("so the ")
+        assertWithMessage("pasted").that(editor.toString()).isEqualTo("the the so the ")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace").that(editor.toString()).isEqualTo("the the so the")
+        assertTypoNotLearned("the", "teh")
+    }
+
+    /** Same for the swipe undo: a paste ending with the swiped word is not the swiped word. */
+    @Test
+    fun aClipboardPasteAfterASwipeEndsItsUndo() {
+        type("the ")
+        swipe("world", "would")
+        keyHandler().paste_from_clipboard_pane("hello world ")
+
+        pressBackspace()
+
+        assertWithMessage("an ordinary Backspace")
+            .that(editor.toString()).isEqualTo("the world hello world")
+    }
+
     // ================================================================ W5 (Enter / action / field switch)
 
     @Test
@@ -1094,6 +1597,46 @@ class LearningFunnelBookkeepingTest {
         handler.flushTypedWordOnFinishInput(ic)
 
         assertWithMessage("see→later").that(bigram("see", "later")).isEqualTo(1)
+        verify(exactly = 1) { personalization.recordWordTyped("later", any()) }
+    }
+
+    /**
+     * Pixel r32 (2026-11-29): `AbcdEfCdabC` typed in Android Settings search, no space, then the
+     * app's Clear (X) emptied the field; leaving it learned the word. The flush learned whatever
+     * the tracker still held without asking the editor; only a joiner stem was checked.
+     */
+    @Test
+    fun aTypedWordTheAppClearedIsNotLearnedWhenTheFieldIsLeft() {
+        type("AbcdEfCdabC")
+        editor.setLength(0) // the app's Clear button: setText("")
+
+        handler.flushTypedWordOnFinishInput(ic)
+
+        verify(exactly = 0) { personalization.recordWordTyped(any(), any()) }
+        assertWithMessage("nothing entered the learn window").that(learnWindow()).isEmpty()
+    }
+
+    @Test
+    fun aTypedWordTheAppReplacedIsNotLearnedAtEnter() {
+        editor.append("see ")
+        handler.updateContext("see")
+        type("unfinishd")
+        editor.setLength(0)
+        editor.append("see suggestion ") // the app put its own text in
+
+        handler.onEditorWordBoundary(ic)
+
+        verify(exactly = 0) { personalization.recordWordTyped("unfinishd", any()) }
+        assertWithMessage("no see→unfinishd").that(bigram("see", "unfinishd")).isEqualTo(0)
+    }
+
+    @Test
+    fun aTypedWordStillInAFieldThatCannotBeReadIsLearned() {
+        type("later")
+        every { ic.getTextBeforeCursor(any(), any()) } returns null // the connection gives no answer
+
+        handler.flushTypedWordOnFinishInput(ic)
+
         verify(exactly = 1) { personalization.recordWordTyped("later", any()) }
     }
 
@@ -1215,14 +1758,59 @@ class LearningFunnelBookkeepingTest {
         // CleverKeysService.onUpdateSelection: an edit that shortened the newest learned word
         // takes its learning back at once (Saga F5), before the cursor bookkeeping below.
         val old = if (reportedCaret >= 0) reportedCaret else cursor()
-        handler.onUnownedSelectionUpdate(old, old, cursor(), cursor(), ic)
+        serviceSelectionUpdate(old, old, cursor(), cursor()) {
+            tracker.synchronizeWithCursor(ic, "en", field)
+            if (tracker.getCurrentWord().isNotEmpty()) {
+                handler.handleCursorSyncPrediction(ic, field)
+            } else {
+                handler.handleCursorParkPrediction(field, ic)
+            }
+        }
         reportedCaret = cursor()
-        tracker.onCursorPositionChanged(cursor())
-        tracker.synchronizeWithCursor(ic, "en", field)
-        if (tracker.getCurrentWord().isNotEmpty()) {
-            handler.handleCursorSyncPrediction(ic, field)
-        } else {
-            handler.handleCursorParkPrediction(field, ic)
+    }
+
+    /**
+     * CleverKeysService.onUpdateSelection's route (test-gap item 2): the update goes through the
+     * handler's owned-callback gate ([SuggestionHandler.onEditorSelectionChanged]), which drops an
+     * update a verified suffix edit owns. An unowned one reaches the learning check
+     * ([SuggestionHandler.onUnownedSelectionUpdate]) and, when the collapsed caret moved,
+     * InputCoordinator.onCursorMoved: [PredictionContextTracker.onCursorPositionChanged] at once,
+     * then [debouncedSync] (the 100 ms debounced sync, run here without the wait).
+     */
+    private fun serviceSelectionUpdate(
+        oldStart: Int, oldEnd: Int, newStart: Int, newEnd: Int, debouncedSync: () -> Unit = {},
+    ) {
+        handler.onEditorSelectionChanged(newStart, newEnd) {
+            handler.onUnownedSelectionUpdate(oldStart, oldEnd, newStart, newEnd, ic)
+            if (newStart == newEnd && oldStart != newStart) {
+                tracker.onCursorPositionChanged(newStart)
+                // A newer move replaces a pending sync (InputCoordinator's removeCallbacks).
+                pendingCursorSync = debouncedSync
+                if (!deferCursorSync) runPendingCursorSync()
+            }
+        }
+    }
+
+    /**
+     * When true, the debounced cursor sync of an unowned move waits in [pendingCursorSync] until
+     * [runPendingCursorSync] (its 100 ms elapsing); false runs it at once, as most tests assume.
+     */
+    private var deferCursorSync = false
+    private var pendingCursorSync: (() -> Unit)? = null
+
+    private fun runPendingCursorSync() {
+        val sync = pendingCursorSync ?: return
+        pendingCursorSync = null
+        sync()
+    }
+
+    /** The keyboard's own writes' queued updates, in order, through [serviceSelectionUpdate]. */
+    private fun deliverOwnSelectionUpdates(field: EditorInfo = textField()) {
+        while (ownSelectionUpdates.isNotEmpty()) {
+            val (start, end) = ownSelectionUpdates.removeFirst()
+            val old = if (reportedCaret >= 0) reportedCaret else start
+            serviceSelectionUpdate(old, old, start, end) { tracker.synchronizeWithCursor(ic, "en", field) }
+            reportedCaret = end
         }
     }
 
@@ -1230,12 +1818,19 @@ class LearningFunnelBookkeepingTest {
     private fun backspaceChars(count: Int, field: EditorInfo = textField()) {
         repeat(count) {
             val c = cursor()
+            val before = staleViewBeforeDel()
             editor.deleteCharAt(c - 1)
             cursorAt = cursorAt?.minus(1)
+            staleView = before
             handler.handleBackspace(ic, field)
+            staleView = null // the editor's selection update for the DEL arrives with the text applied
             cursorSync(field)
         }
     }
+
+    /** The view a lagging editor keeps until the DEL's update ([editorLagsBehindDel]). */
+    private fun staleViewBeforeDel(): Pair<String, Int>? =
+        if (editorLagsBehindDel) editor.toString() to cursor() else null
 
     /** A new gesture: InputCoordinator clears the auto-insert tracking when it starts. */
     private fun newSwipe(vararg slate: String) {
@@ -1981,10 +2576,13 @@ class LearningFunnelBookkeepingTest {
     private fun backspaceBeforeTheCursorSync(count: Int) {
         repeat(count) {
             val c = cursor()
+            val before = staleViewBeforeDel()
             editor.deleteCharAt(c - 1)
             cursorAt = cursorAt?.minus(1)
+            staleView = before
             handler.handleBackspace(ic, textField())
-            handler.onUnownedSelectionUpdate(c, c, c - 1, c - 1, ic)
+            staleView = null
+            serviceSelectionUpdate(c, c, c - 1, c - 1)
             reportedCaret = c - 1
         }
     }
@@ -2090,7 +2688,7 @@ class LearningFunnelBookkeepingTest {
         cursorAt = start + typed.length
         if (typed.isNotEmpty()) handler.handleRegularTyping(typed, ic, textField())
         // CleverKeysService.onUpdateSelection with the editor's own numbers, e.g. (4,7)→(4,4).
-        handler.onUnownedSelectionUpdate(start, end, cursor(), cursor(), ic)
+        serviceSelectionUpdate(start, end, cursor(), cursor())
         reportedCaret = cursor()
         tracker.synchronizeWithCursor(ic, "en", textField())
     }
@@ -2197,16 +2795,16 @@ class LearningFunnelBookkeepingTest {
      */
     private fun inputCoordinatorSync(field: EditorInfo = textField()) {
         val old = if (reportedCaret >= 0) reportedCaret else cursor()
-        handler.onUnownedSelectionUpdate(old, old, cursor(), cursor(), ic)
-        reportedCaret = cursor()
-        tracker.onCursorPositionChanged(cursor())
-        tracker.synchronizeWithCursor(ic, "en", field)
-        when {
-            tracker.getCurrentWord().isNotEmpty() -> handler.handleCursorSyncPrediction(ic, field)
-            tracker.getLastAutocorrectOriginalWord() == null &&
-                tracker.getLastCommitSource() != PredictionSource.SWIPE -> handler.handleCursorParkPrediction(field, ic)
-            else -> Unit // the bar is kept
+        serviceSelectionUpdate(old, old, cursor(), cursor()) {
+            tracker.synchronizeWithCursor(ic, "en", field)
+            when {
+                tracker.getCurrentWord().isNotEmpty() -> handler.handleCursorSyncPrediction(ic, field)
+                tracker.getLastAutocorrectOriginalWord() == null &&
+                    tracker.getLastCommitSource() != PredictionSource.SWIPE -> handler.handleCursorParkPrediction(field, ic)
+                else -> Unit // the bar is kept
+            }
         }
+        reportedCaret = cursor()
     }
 
     /**
@@ -2261,13 +2859,19 @@ class LearningFunnelBookkeepingTest {
      */
     private fun hideAndShowKeyboard(
         field: EditorInfo = textField(), restarting: Boolean = false, newInput: Boolean = false,
+        /** The next field's text, set after the old field was left (null: the same text). */
+        nextEditorText: String? = null,
     ) {
         val coordinator = realCoordinator()
         // onFinishInputView
         handler.onEditorSessionChanged()
+        bar.clearSuggestions() // CleverKeysService.onFinishInputView clears the bar
+        pendingCursorSync = null // and cancels the pending cursor sync (InputCoordinator.cancelPendingCursorSync)
         handler.flushTypedWordOnFinishInput(ic)
         tracker.clearAll()
         coordinator.flushLearnedData()
+        // The flush read the old field; the next one shows its own text (the fake has one editor).
+        nextEditorText?.let { editor.setLength(0); editor.append(it); cursorAt = null }
         // onStartInput: another editor was bound (a new tab, another field, a recreated window), or
         // the IME's own configuration change restarted the input (a rotation). Back + a tap on the
         // same field has none.
@@ -2277,6 +2881,13 @@ class LearningFunnelBookkeepingTest {
         handler.onEditorSessionChanged()
         handler.onInputFieldStarted(field, restarting, ic)
         handler.setFieldPersonalizedLearningAllowed(LearningGate.fieldAllowsPersonalizedLearning(field.imeOptions))
+        // A rotation: onConfigurationChanged runs refresh_config() after super's restart, and
+        // ConfigPropagator hands the refreshed Config to the predictor (setConfig: the learning
+        // epoch check, the next-word language) and to this handler.
+        if (restarting) {
+            coordinator.setConfig(config)
+            handler.setConfig(config)
+        }
     }
 
     /** A WebView restarting its input (no onFinishInputView): onStartInput + onStartInputView, restarting. */
@@ -2408,7 +3019,7 @@ class LearningFunnelBookkeepingTest {
         editor.setLength(editor.length - "well ".length)
         handler.onSwipeWordUndone("well", ic)
         handler.handleBackspace(ic, textField())
-        handler.onUnownedSelectionUpdate(c, c, cursor(), cursor(), ic)
+        serviceSelectionUpdate(c, c, cursor(), cursor())
         reportedCaret = cursor()
         backspaceChars("so ".length)
         newSwipe("fix")
@@ -2586,7 +3197,9 @@ class LearningFunnelBookkeepingTest {
         assertWithMessage("editor").that(editor.toString()).isEqualTo("a filip ")
         assertWithMessage("no fix→filip").that(bigram("fix", "filip")).isEqualTo(0)
         assertWithMessage("fix's +1 reversed").that(vocabulary.getWordUsage("fix")).isNull()
-        assertWithMessage("a→filip learned").that(bigram("a", "filip")).isEqualTo(1)
+        // Saga r25: the caret move back into `a` now closes the learn window (its last word was no
+        // longer before the caret), so `a → filip` is not learned: the safe side, one pair lost.
+        assertWithMessage("no a→filip after the window closed").that(bigram("a", "filip")).isEqualTo(0)
     }
 
     /** #5: `a fix toy`, delete to `a fi`, retype `x `: `a → fix` was reversed and never relearned. */
@@ -2638,6 +3251,31 @@ class LearningFunnelBookkeepingTest {
         assertWithMessage("fix→got reversed").that(bigram("fix", "got")).isEqualTo(0)
         assertWithMessage("got's +1 reversed").that(vocabulary.getWordUsage("got")).isNull()
         assertWithMessage("fix→something learned").that(bigram("fix", "something")).isEqualTo(1)
+    }
+
+    /**
+     * Final Fable audit M3 (2026-11-28): `fix ` + swipe `toy` (kept) in textarea A, then a WebView
+     * input restart into a look-alike textarea whose draft ends in `toy `. The bar still held A's
+     * swipe and its alternates: a tap on `try` deleted B's `toy ` and took back A's `fix → toy`,
+     * and the #110 Backspace undo (KeyEventHandler.handleBackspaceUndoSwipe), which reads the same
+     * tracking, would have deleted B's word too. A restart that leaves the window unproven ends
+     * that tracking and the bar.
+     */
+    @Test
+    fun aStaleSwipeBarAfterARestartIntoALookAlikeFieldNeitherEditsItNorUnlearns() {
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        type("fix ", chromeField())
+        swipe("toy", "try", field = chromeField())
+        assertWithMessage("fix→toy learned in A").that(bigram("fix", "toy")).isEqualTo(1)
+
+        editor.setLength(0)
+        editor.append("a toy ")
+        webViewRestart(chromeField())
+        assertWithMessage("no Backspace undo of A's swipe in B").that(tracker.getLastAutoInsertedWord()).isNull()
+        tap("try", chromeField())
+
+        assertWithMessage("A's kept word stays learned").that(bigram("fix", "toy")).isEqualTo(1)
+        assertWithMessage("B's draft is not rewritten").that(editor.toString()).startsWith("a toy ")
     }
 
     // ------------------------------------------------- Fable re-check 2026-11-27 of 75674eb83
@@ -2739,8 +3377,11 @@ class LearningFunnelBookkeepingTest {
         config.backspace_undo_swipe = false
         handler.onInputFieldStarted(chromeField(), restarting = false, ic)
         type("fix ", chromeField())
+        // Pixel r23 L2b narrowed this: a field whose whole text is exactly the word may roll it back
+        // by the keyboard's own Backspace. A look-alike holding more text may not.
         editor.setLength(0)
-        editor.append("fix ")
+        editor.append("fix now")
+        cursorAt = 4
         hideAndShowKeyboard(field = chromeField().apply { initialSelStart = 4; initialSelEnd = 4 }, newInput = true)
         reportedCaret = cursor()
         backspaceChars("x ".length, field = chromeField())
@@ -2862,13 +3503,432 @@ class LearningFunnelBookkeepingTest {
         assertWithMessage("no fix→toy from the other textarea's fix").that(bigram("fix", "toy")).isEqualTo(0)
     }
 
+    // ---------------------------------------------------------- Pixel r23 L2b (2026-11-27)
+
+    /**
+     * Pixel r23 L2b: an empty Chrome textarea, swipe `Mop`, rotate (the keyboard's config restart,
+     * Chrome hides it, a tap binds the field again), Backspace it away, swipe `Map`: `mop` went
+     * 6 → 7. Chrome's EditorInfo carries no initial text, so nothing proved the blank-anchor word
+     * after the restart and the keyboard's own deletion was ignored.
+     */
+    @Test
+    fun aFirstWordDeletedAfterAChromeRotationAndTapIsRolledBack() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        swipe("mop", "map", field = chromeField())
+        hideAndShowKeyboard(field = chromeField(), restarting = true) // RESET_NEW_CONFIGURATION
+        hideAndShowKeyboard(field = chromeField(), newInput = true) // Chrome hid it; the tap binds again
+        reportedCaret = cursor()
+        backspaceChars("mop ".length, field = chromeField())
+        newSwipe("map")
+
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("map ")
+        assertWithMessage("mop's +1 reversed").that(vocabulary.getWordUsage("mop")).isNull()
+    }
+
+    /**
+     * Saga r23 L2b, a native field (Settings search) where the keyboard stays shown: the config
+     * restart, then the window hide and RotationShowGuard's restore over the recreated window.
+     */
+    @Test
+    fun aFirstWordDeletedAfterANativeRotationRestoreIsRolledBack() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        swipe("got", "git")
+        hideAndShowKeyboard(restarting = true)
+        hideAndShowKeyboard(newInput = true) // the recreated window's input start, re-shown by the guard
+        reportedCaret = cursor()
+        backspaceChars("got ".length)
+        newSwipe("fix")
+
+        assertWithMessage("got's +1 reversed").that(vocabulary.getWordUsage("got")).isNull()
+    }
+
+    /** L2b: the same with the restart alone, on API 30+ with no initial text in the EditorInfo. */
+    @Test
+    fun aFirstWordDeletedAfterARestartWithoutInitialTextIsRolledBack() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        swipe("dug", "dig", field = chromeField())
+        EditorInitialText.platformSdk = { 30 }
+        EditorInitialText.reader = { _, _ -> null to null }
+        hideAndShowKeyboard(field = chromeField(), restarting = true)
+        reportedCaret = cursor()
+        backspaceChars("dug ".length, field = chromeField())
+        newSwipe("dig")
+
+        assertWithMessage("dug's +1 reversed").that(vocabulary.getWordUsage("dug")).isNull()
+    }
+
+    /** L2b, the guard: a look-alike field with more text than the word keeps the word's learning. */
+    @Test
+    fun aLookAlikeFieldWithMoreTextDoesNotRollTheFirstWordBack() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        swipe("mop", "map", field = chromeField())
+        editor.setLength(0)
+        editor.append("mop it ")
+        hideAndShowKeyboard(field = chromeField(), newInput = true)
+        reportedCaret = cursor()
+        backspaceChars("mop it ".length, field = chromeField())
+
+        assertWithMessage("mop kept its count").that(vocabulary.getWordUsage("mop")?.usageCount).isEqualTo(1)
+    }
+
+    // ------------------------------------------------- Fable check 2026-11-27 of dbe38d8be
+
+    /**
+     * #1: an EMPTY look-alike textarea reached by an input restart, one letter typed and taken
+     * back: the field after that Backspace ("") passed as "only the first word", and field A's
+     * `mop` was un-learned.
+     */
+    @Test
+    fun aTypedAndDeletedLetterInAnEmptyLookAlikeDoesNotUnlearnTheFirstWord() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        swipe("mop", "map", field = chromeField())
+        editor.setLength(0)
+        webViewRestart(chromeField())
+        type("m", chromeField())
+        reportedCaret = cursor()
+        backspaceChars(1, field = chromeField())
+
+        assertWithMessage("A's mop kept its count").that(vocabulary.getWordUsage("mop")?.usageCount).isEqualTo(1)
+    }
+
+    /** #1: a look-alike holding `mob`; Backspace leaves `mo`, a prefix of `mop`. */
+    @Test
+    fun aBackspaceIntoAPrefixInALookAlikeDoesNotUnlearnTheFirstWord() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        swipe("mop", "map", field = chromeField())
+        editor.setLength(0)
+        editor.append("mob")
+        webViewRestart(chromeField())
+        reportedCaret = cursor()
+        backspaceChars(1, field = chromeField())
+
+        assertWithMessage("A's mop kept its count").that(vocabulary.getWordUsage("mop")?.usageCount).isEqualTo(1)
+    }
+
+    /** #1: a look-alike holding another single word, emptied by the keyboard's word delete. */
+    @Test
+    fun aWordDeleteThatEmptiesALookAlikeDoesNotUnlearnTheFirstWord() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        swipe("mop", "map", field = chromeField())
+        editor.setLength(0)
+        editor.append("dog")
+        webViewRestart(chromeField())
+        reportedCaret = cursor()
+        handler.onImeDeletion() // KeyEventHandler DELETE_WORD, before the editor's own delete
+        editor.setLength(0)
+        cursorSync(chromeField())
+
+        assertWithMessage("A's mop kept its count").that(vocabulary.getWordUsage("mop")?.usageCount).isEqualTo(1)
+    }
+
+    /**
+     * #2: the proof requirement was recomputed at every view start, so a plain hide and re-show
+     * (Back, then a tap: no new onStartInput) after a restart into a look-alike dropped it, and
+     * the next commit continued the window unchecked.
+     */
+    @Test
+    fun aHideAndReshowAfterARestartIntoALookAlikeStillNeedsTheProof() {
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        type("my diagnosis is ", chromeField())
+        editor.setLength(0)
+        editor.append("draft is ")
+        webViewRestart(chromeField())
+        hideAndShowKeyboard(field = chromeField())
+        type("great ", chromeField())
+
+        assertWithMessage("no diagnosis is great").that(trigram("diagnosis", "is", "great")).isEqualTo(0f)
+        assertWithMessage("no is→great").that(bigram("is", "great")).isEqualTo(0)
+    }
+
+    /**
+     * #3: a config restart that does not finish the input view first keeps the swipe's
+     * auto-insert tracking, so with "Backspace undoes swipe" on (the default) Backspace takes the
+     * #110 undo path: it must still take the first word back.
+     */
+    @Test
+    fun aSwipeUndoAfterARestartWithoutFinishTakesTheFirstWordBack() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = true
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        swipe("mop", "map", field = chromeField())
+        webViewRestart(chromeField())
+        // KeyEventHandler.handleBackspaceUndoSwipe: deletes "mop " and reports it; handle_backspace follows.
+        val c = cursor()
+        editor.setLength(0)
+        handler.onSwipeWordUndone("mop", ic)
+        handler.handleBackspace(ic, chromeField())
+        serviceSelectionUpdate(c, c, cursor(), cursor())
+        newSwipe("map")
+
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("map ")
+        assertWithMessage("mop's +1 reversed").that(vocabulary.getWordUsage("mop")).isNull()
+    }
+
+    // -------------------------------------------------------- Pixel r24 (2026-11-27): clears
+
+    /** Ctrl+Backspace: the keyboard's word delete (KeyEventHandler DELETE_WORD) of the word before the caret. */
+    private fun ctrlBackspace(field: EditorInfo = textField()) {
+        reportedCaret = cursor()
+        handler.onImeDeletion()
+        val text = editor.toString()
+        var i = text.length
+        while (i > 0 && text[i - 1] == ' ') i--
+        while (i > 0 && text[i - 1] != ' ') i--
+        editor.setLength(i)
+        cursorSync(field)
+    }
+
+    private fun assertNoPairWithClearedWords(words: List<String>) {
+        for (w in words) assertWithMessage("no $w→now").that(bigram(w, "now")).isEqualTo(0)
+        for (i in 0 until words.size - 1) {
+            assertWithMessage("no ${words[i]} ${words[i + 1]} now").that(trigram(words[i], words[i + 1], "now")).isEqualTo(0f)
+        }
+    }
+
+    /**
+     * Pixel r24: `blue car seat `, Backspace until the field is empty, `now ` learned
+     * `blue → now`: the newest word and the one watched previous word were taken back, but the
+     * third word back stayed in the learn window. 3, 4 and 5 words, letter by letter.
+     */
+    @Test
+    fun clearingAFieldLetterByLetterLeavesNoPairWithTheNextWord() {
+        for (sentence in listOf("blue car seat", "pink cup lid top", "que son el perro grande")) {
+            editor.setLength(0)
+            handler.onInputFieldStarted(textField(), restarting = false, ic)
+            hideAndShowKeyboard(newInput = true) // a fresh field per sentence
+            type("$sentence ")
+            reportedCaret = cursor()
+            backspaceChars(editor.length)
+            type("now ")
+
+            assertWithMessage("editor").that(editor.toString()).isEqualTo("now ")
+            assertNoPairWithClearedWords(sentence.split(" "))
+        }
+    }
+
+    /** The same with repeated Ctrl+Backspace. */
+    @Test
+    fun clearingAFieldWordByWordLeavesNoPairWithTheNextWord() {
+        for (sentence in listOf("blue car seat", "pink cup lid top", "que son el perro grande")) {
+            editor.setLength(0)
+            hideAndShowKeyboard(newInput = true)
+            type("$sentence ")
+            repeat(sentence.split(" ").size) { ctrlBackspace() }
+            type("now ")
+
+            assertWithMessage("editor").that(editor.toString()).isEqualTo("now ")
+            assertNoPairWithClearedWords(sentence.split(" "))
+        }
+    }
+
+    /**
+     * Saga r25: the same clear by DEL key events that do not come from the keyboard (a hardware
+     * or Bluetooth keyboard's Backspace, adb `input keyevent 67`) learned `blue → now`: those
+     * reach the keyboard only as selection updates, and the window check ran only after its own
+     * deletions.
+     */
+    @Test
+    fun clearingAFieldWithAnotherKeyboardsBackspaceLeavesNoPairWithTheNextWord() {
+        for (sentence in listOf("blue car seat", "pink cup lid top")) {
+            editor.setLength(0)
+            hideAndShowKeyboard(newInput = true)
+            type("$sentence ")
+            reportedCaret = cursor()
+            repeat(editor.length) {
+                editor.deleteCharAt(editor.length - 1) // the app applies the DEL; only a selection update reaches us
+                cursorSync()
+            }
+            type("now ")
+
+            assertWithMessage("editor").that(editor.toString()).isEqualTo("now ")
+            assertNoPairWithClearedWords(sentence.split(" "))
+        }
+    }
+
+    /** The guard: shortening the newest word and retyping it keeps the pair before it. */
+    @Test
+    fun retypingTheEndOfTheNewestWordKeepsThePairBeforeIt() {
+        type("blue car seat ")
+        reportedCaret = cursor()
+        backspaceChars("t ".length)
+        type("t now ")
+
+        assertWithMessage("car→seat kept").that(bigram("car", "seat")).isEqualTo(1)
+        assertWithMessage("seat→now learned").that(bigram("seat", "now")).isEqualTo(1)
+    }
+
+    /**
+     * Test-gap audit 2026-11-28, item 1: the read path this run models is the one production took.
+     * The field's first word deleted with Backspace needs the end-of-field proof; on API 31+ that
+     * asks getSurroundingText first (and, with offset -1, falls back to the extracted text).
+     */
+    @Test
+    fun theEndOfFieldProofAsksThePlatformsReadPath() {
+        val vocabulary = useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        swipe("got", "git")
+        backspaceChars("got ".length)
+
+        assertWithMessage("got's usage reversed").that(vocabulary.getWordUsage("got")).isNull()
+        if (readPath.sdk >= android.os.Build.VERSION_CODES.S) {
+            assertWithMessage("getSurroundingText asked on API ${readPath.sdk}").that(surroundingTextCalls).isGreaterThan(0)
+        } else {
+            assertWithMessage("no getSurroundingText below API 31").that(surroundingTextCalls).isEqualTo(0)
+        }
+    }
+
+    // ------------------------------------- test-gap item 2 (2026-11-28): the service's real gate
+
+    /** `fix ` + swipe `cat`, then the "Append 's" command: `fix cat's `, the receipt follows the suffix. */
+    private fun possessiveCat() {
+        useReceiptVocabulary()
+        config.backspace_undo_swipe = false
+        editor.append("fix ")
+        handler.updateContext("fix")
+        swipe("cat", "cut")
+        queueOwnSelectionUpdates = true
+        assertWithMessage("the suffix edit ran").that(handler.appendSuffix("'s")).isTrue()
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("fix cat's ")
+        assertWithMessage("precondition: fix→cat's").that(bigram("fix", "cat's")).isEqualTo(1)
+        assertWithMessage("precondition: no fix→cat").that(bigram("fix", "cat")).isEqualTo(0)
+    }
+
+    /**
+     * The keyboard's Backspace after the possessive undoes the suffix (KeyEventHandler: undoSuffix
+     * before any DEL). That deletion's updates are the undo's own, stamped by the suffix edit, so
+     * the gate drops them; three more Backspaces remove `cat `. Neither `fix → cat's` nor
+     * `fix → cat` may stay, and the next word pairs with `fix`.
+     */
+    @Test
+    fun aPossessiveUndoneAndThenDeletedThroughTheGateLeavesNoPair() {
+        possessiveCat()
+        deliverOwnSelectionUpdates()
+        assertWithMessage("Backspace undid the suffix").that(handler.undoSuffix()).isTrue()
+        assertWithMessage("editor after the undo").that(editor.toString()).isEqualTo("fix cat ")
+        deliverOwnSelectionUpdates()
+        queueOwnSelectionUpdates = false
+        backspaceChars("cat ".length)
+        newSwipe("dog")
+
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("fix dog ")
+        assertWithMessage("no fix→cat's").that(bigram("fix", "cat's")).isEqualTo(0)
+        assertWithMessage("no fix→cat").that(bigram("fix", "cat")).isEqualTo(0)
+        assertWithMessage("fix→dog learned").that(bigram("fix", "dog")).isEqualTo(1)
+    }
+
+    /**
+     * The possessive's own updates are still queued (Chrome reports them late) when another
+     * keyboard's Backspace deletes `cat's ` letter by letter; the queued updates then arrive,
+     * carrying the stamps the suffix edit owns, ahead of the deletion's. The gate must not
+     * let them hide the deletion: `fix → cat's` is rolled back.
+     */
+    @Test
+    fun aPossessiveDeletedWhileItsOwnUpdatesAreQueuedIsRolledBack() {
+        possessiveCat()
+        val caretAfterSuffix = cursor()
+        repeat("cat's ".length) { editor.deleteCharAt(editor.length - 1) }
+        deliverOwnSelectionUpdates() // the late owned stamps, read against the shortened editor
+        reportedCaret = caretAfterSuffix
+        queueOwnSelectionUpdates = false
+        cursorSync() // the deletion's own update
+        newSwipe("dog")
+
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("fix dog ")
+        assertWithMessage("no fix→cat's").that(bigram("fix", "cat's")).isEqualTo(0)
+        assertWithMessage("fix→dog learned").that(bigram("fix", "dog")).isEqualTo(1)
+    }
+
+    /** The same deletion after the owned updates were delivered (the ordinary order). */
+    @Test
+    fun aPossessiveDeletedByAnotherKeyboardIsRolledBack() {
+        possessiveCat()
+        deliverOwnSelectionUpdates()
+        queueOwnSelectionUpdates = false
+        repeat("cat's ".length) {
+            editor.deleteCharAt(editor.length - 1)
+            cursorSync()
+        }
+        newSwipe("dog")
+
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("fix dog ")
+        assertWithMessage("no fix→cat's").that(bigram("fix", "cat's")).isEqualTo(0)
+        assertWithMessage("fix→dog learned").that(bigram("fix", "dog")).isEqualTo(1)
+    }
+
+    /**
+     * Test-gap item 3: a caret move's debounced sync still pending when the keyboard is hidden is
+     * cancelled (onFinishInputView), and the bar is cleared; the show does not bring back the
+     * word the caret was on.
+     */
+    @Test
+    fun aCursorSyncPendingAtTheHideNeverRunsAfterTheShow() {
+        type("fix toy ")
+        reportedCaret = cursor()
+        deferCursorSync = true
+        cursorAt = "fix".length // the caret moved into `fix`; its sync waits 100 ms
+        cursorSync()
+        assertWithMessage("precondition: the sync is pending").that(pendingCursorSync).isNotNull()
+        hideAndShowKeyboard()
+        runPendingCursorSync()
+
+        assertWithMessage("the hide cleared the bar").that(barWords).isEmpty()
+        assertWithMessage("no word synced from before the hide").that(tracker.getCurrentWord()).isEmpty()
+    }
+
+    /** Item 3: a rotation's config refresh keeps the learn window, so the next word still pairs. */
+    @Test
+    fun aRotationsConfigRefreshKeepsTheLearnWindow() {
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        type("fix ")
+        editorInfoShowsTheText()
+        hideAndShowKeyboard(restarting = true)
+        type("toy ")
+
+        assertWithMessage("fix→toy learned across the rotation").that(bigram("fix", "toy")).isEqualTo(1)
+    }
+
+    /**
+     * Test-gap item 4: a typed word shortened by Backspace and finished differently is learned as
+     * the editor shows it. With an editor lagging behind the DEL, [SuggestionHandler.handleBackspace]
+     * makes NO editor read before the DEL's selection update (its decisions come from the tracker,
+     * and the rollback checks run at that update): that is why the DEL-then-read order is safe,
+     * and this pins it. A read added there would see the pre-DEL text in the lagging variant.
+     */
+    @Test
+    fun aTypedWordShortenedByBackspaceIsLearnedAsFinished() {
+        type("fix tox")
+        reportedCaret = cursor()
+        backspaceChars(1)
+        type("y ")
+
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("fix toy ")
+        assertWithMessage("fix→toy learned").that(bigram("fix", "toy")).isEqualTo(1)
+        assertWithMessage("no fix→tox").that(bigram("fix", "tox")).isEqualTo(0)
+        assertWithMessage("no fix→toxy").that(bigram("fix", "toxy")).isEqualTo(0)
+        if (editorLagsBehindDel) assertWithMessage("no editor read between the DEL and its update").that(staleReads).isEqualTo(0)
+    }
+
     // ------------------------------------------------------------------ reflection
 
     /**
      * Give the predictor a real, NON-EMPTY lexicon so its [LearnableWordPolicy] judges words.
-     * Without this the Objenesis-allocated predictor has no dictionary, and the production
-     * policy fails OPEN (learns everything) — right for the tests that pin WHICH commits reach
-     * the funnel, but vacuous for a test about which words the funnel accepts. Seeds the
+     * Without this the Objenesis-allocated predictor has no dictionary, and [setup] makes every
+     * word a dictionary word — right for the tests that pin WHICH commits reach the funnel, but
+     * vacuous for a test about which words the funnel accepts. Seeds the
      * spy's own fields (spyk copies the delegate's state at creation) and drops the lazily
      * built policy so it is rebuilt over this lexicon.
      */
@@ -2881,6 +3941,51 @@ class LearningFunnelBookkeepingTest {
         )
         predictor.setField("customAndUserWords", emptySet<String>())
         predictor.setField("learnableWordPolicyCache", null)
+    }
+
+    /**
+     * D5 (maintainer, 2026-11-29): "DO NOT learn any word usage or word pairings that include words
+     * not found in the combined dictionary". Every writer, through the real learn funnel: the
+     * vocabulary count, the n-gram pairs either side, and selection adaptation for a bar pick of
+     * the typed word. A dictionary word beside it learns as before.
+     */
+    @Test
+    fun anOutOfDictionaryWordIsNeverLearnedNorPairedByAnyWriter() {
+        val vocabulary = useReceiptVocabulary()
+        seedLexicon("fix", "the", "bug", "now")
+        repeat(3) { type("fix zorpf now ") }
+        assertWithMessage("no usage count").that(vocabulary.getWordUsage("zorpf")).isNull()
+        assertWithMessage("no pair into it").that(bigram("fix", "zorpf")).isEqualTo(0)
+        assertWithMessage("no pair out of it").that(bigram("zorpf", "now")).isEqualTo(0)
+        assertWithMessage("and no pair across it").that(bigram("fix", "now")).isEqualTo(0)
+        assertWithMessage("dictionary words still count").that(vocabulary.getWordUsage("fix")?.usageCount).isEqualTo(3)
+
+        type("the ")
+        tap("zorpf")
+        io.mockk.verify(exactly = 0) { adaptation.recordSelection("zorpf") }
+        type("fix ")
+        tap("bug")
+        io.mockk.verify(exactly = 1) { adaptation.recordSelection("bug") }
+        assertWithMessage("the pair of two dictionary words").that(bigram("fix", "bug")).isEqualTo(1)
+    }
+
+    /**
+     * F6 (Pixel r34, 2026-11-29): `homeless ` typed ten times in a row in one field counted 7 uses,
+     * and a bar pick after them counted nothing. In a run of one word, the removal proof
+     * (reconcileLearnWithEditor) must see that the previous `homeless` still stands before the new
+     * one; the editor read was the anchor window plus ONE word, so with two words of 8+ letters the
+     * text before the older word was shorter than its 48-character anchor and the comparison
+     * failed, reading as "the previous word left the editor" and rolling its learn back.
+     */
+    @Test
+    fun aRunOfOneLongWordLearnsEveryCommit() {
+        val vocabulary = useReceiptVocabulary()
+        repeat(10) { type("homeless ") }
+        assertWithMessage("ten typed commits, ten uses").that(vocabulary.getWordUsage("homeless")?.usageCount).isEqualTo(10)
+        type("hom")
+        tap("homeless")
+        assertWithMessage("a bar pick after the run adds one").that(vocabulary.getWordUsage("homeless")?.usageCount).isEqualTo(11)
+        // (The self-pair `homeless → homeless` is never learned: the stores skip self-references.)
     }
 
     private fun Any.getField(name: String): Any? {

@@ -26,6 +26,107 @@ Backspace follows the **same priority chain** in `key_up()` for `KEYCODE_DEL` (t
 `KeyValue.Kind.Keyevent` branch, `KeyEventHandler.kt:89` — note it is NOT `key_down()`;
 `key_down()` only handles autocap stop and sliders).
 
+**#110 Backspace undos (app editor, after the inline/modal branches):** suffix undo, then
+`handleBackspaceUndoSwipe` (deletes `getLastAutoInsertedWord()` + its space; it defers whenever an
+autocorrect undo is armed), then `handleBackspaceUndoAutocorrect` (replaces the
+`getLastAutoInsertedWord()` text with `getLastAutocorrectOriginalWord()`). Both read records that
+describe ONLY the last commit, so every other commit must end them: `onSuggestionSelected`
+clears the autocorrect record on each acknowledged commit (swipe, continuous phrase word, bar
+tap), `KeyEventHandler.commitClipboardText` clears both before a paste, a typed first letter
+clears both, and `KeyboardReceiver.getLastAutocorrectOriginalWord` answers only while the last
+commit source is AUTOCORRECT (`PredictionContextTracker.backspaceAutocorrectUndoOriginal`). The
+record survived a swipe before 2026-11-29: `teh ` → `the`, swipe `world`, Backspace gave
+`the teh ` and learned `teh` (Note10+ r32). Tests: `LearningFunnelBookkeepingTest` "#110
+Backspace after a later commit" (real KeyEventHandler + KeyboardReceiver over the harness).
+An emoji or punctuation after the word leaves the records: the readback refuses while it stands,
+and once Backspace has removed it the corrected word is again last before the caret (kept as is).
+**Every autocorrect undo offers the add (Saga r33, 2026-11-29):** the bar-tap undo
+(`handleAutocorrectUndo`) and Backspace's (`LearningHooks.onAutocorrectUndone`, which now gets the
+field's EditorInfo) both end in `SuggestionHandler.offerAddAfterAutocorrectUndo`: "Add “x” to
+dictionary?" in the bar, never the add itself, never in a password / terminal / remote field, shown
+in incognito. It records the word as the last autocorrect original with a non-AUTOCORRECT commit
+source (as the typed-word prompt does), so neither undo fires again and the parked-caret sync keeps
+the bar. Before, Backspace restored the word and left the bar on the autocorrect's
+`original | correction` pair. Swipe undo is not an autocorrect
+undo and offers nothing. Tests: `LearningFunnelBookkeepingTest`
+`backspaceUndoOfAnAutocorrectOffersToAddTheRestoredWord` / `…OffersNothingInAPasswordField`.
+
+**Bar prompts end at ANY text or selection event (D4, maintainer 2026-11-29):** "Add “x” to
+dictionary?" (typed word, after an autocorrect undo) and "Prefer “x” when swiping?" carry a
+`SuggestionHandler.PromptAnchor` (text around the caret right after the write that raised them);
+`dismissBarPrompt()` is THE end of them (clears `specialPromptActive`, the word recorded as last
+autocorrect original, the swipe offer, the bar). Called by: `KeyEventHandler.key_up` for every
+Char/String/Keyevent/Editing/Slider/Macro/Template/Timestamp key and the IME action, `key_down` of a
+slider, clipboard-pane text and media pastes (`LearningHooks.dismissBarPrompt`); SuggestionHandler's
+`handleRegularTyping`, `handleBackspace`, `handleDeleteLastWord`, `handleNonTextInput` (Enter,
+arrows, editing commands, a GIF via `KeyboardReceiver.insertGif`), swipe results,
+`onInputFieldStarted`, `onEditorSessionChanged` (hide, restart, dictation write); and
+`onEditorSelectionChanged` when the editor no longer shows the anchor (an app-side paste, a field
+the app cleared, a caret the user placed, any non-empty selection). The R-7 race stays fixed by the
+anchor itself: the prompt's own callbacks read the anchor's text, and a lagging editor that does
+not show the raising space yet (`staleBefore`) keeps it too. An unreadable editor keeps the prompt
+until one of the keyboard's own events. The autocorrect undo pair (`wrold | world`) is NOT anchored
+(Backspace is its undo key). **Pastes and glued words (r35, 2026-11-30):** the paste key, Ctrl+V
+and pane/terminal pastes report `LearningHooks.onTextPasted` (`KeyEventHandler.handlePaste`,
+`commitClipboardText`); until the user types (`handleRegularTyping` reads and clears
+`pastedTextAtCaret`; Backspace and a field start clear it) neither the `+word` chip nor the space's
+add prompt names the word the paste left at the caret. The tracker splits words at digits and
+`./:@#?&=%~\\`, so `pastetext` of `r35pastetext` looked like a word: `PredictionContextTracker.
+caretInNonProseToken` (sync: `AutocorrectContextGuard.isCaretInNonProseToken` over the whitespace
+token around the caret; typing: `noteTypedText`) keeps the chip off any piece of such a token, as
+the add prompt already was (`isNonProseContext`). Smart punctuation (r35 finding 4, kept): only the
+AUTOMATIC space (a suggestion/swipe commit's, `markAutoSpacePending`) is swallowed before `.`; the
+space after a typed word is the user's even when autocorrect rewrote the word before it, so
+`zorpf ` + `.` is `zorpf .` with or without a correction and its Backspace undo
+(`OpeningPunctuationSpacingTest.aFullStopAfterAnAutocorrectUndoKeepsTheSpace…`). Tests:
+`AddToDictionaryPromptTest` (one per event class, real handler routes; `aPasteOffersNoChip…`,
+`aWordGluedToDigitsIsNeverOffered`), `KeyEventHandlerLearningHooksTest.everyWritingOrMovingKeyDismissesTheBarPromptFirst`,
+`KeyboardReceiverPaneHostTest.gifTapWithMarkedIdCommitsTheCasePreservedUrl`. No prompt, chip or
+undo offer in URI / e-mail fields at all (D3, `fieldOffersDictionaryAdds`).
+
+**Resumed words are never autocorrected (r36, 2026-11-30, maintainer rule).** Pixel r36: paste
+`hello zorpf` + space gave `hello corps `, `hello teh` + space `hello the ` (AnySoftKeyboard and
+LatinIME leave pasted text alone). A word CleverKeys did not see the user type in this word is
+RESUMED, and space (or a mark: only space ever corrected) commits it as it stands, I-casing included;
+bar suggestions still show and a tapped one still replaces it. ONE signal for paste and caret:
+`SuggestionHandler.pendingTypedWord == null` (the W5 learn-funnel field: set by the letter / ZWNJ /
+ZWJ / spelling-mark branches of `handleRegularTyping`, dropped by cursor sync onto any other word,
+by `onTextPasted` (paste key, pane, terminal, and since r36 the app-editor Ctrl+V / Ctrl+Shift+V
+key event in `KeyEventHandler.key_up`, before the send), field start, commits). `handleBackspace` now
+ADOPTS the word at the caret (a deleted letter makes a resumed word the user's, as a typed letter
+already did), so autocorrect and learning agree: a resumed word is neither replaced nor learned as
+typed until the user edits it. The space path and the bar highlight both pass it to
+`SpaceCommitResolver.resolve(resumed = …)`, so nothing is highlighted as a replacement either.
+`pastedTextAtCaret` stays separate: it only hides the `+word` chip / add prompt for a pasted
+word (a caret-resumed unknown word still offers them). Mirrors AOSP LatinIME `Suggest`
+(`|| wordComposer.isResumed()`). Tests: `AddToDictionaryPromptTest` "r36: resumed words…" (paste +
+space / punctuation / `i`, paste + letter, paste + Backspace, caret after a word, typed-left-and-back,
+caret + letter, typed control), `SpaceCommitPreviewTest.resumedWord_isNeverReplaced`,
+`KeyEventHandlerLearningHooksTest.everyKeyboardPasteReportsItself`.
+
+**Auto-capitalisation's Shift and shortcuts (2026-11-29):** auto-capitalisation's Shift (a FAKE,
+unlocked Shift pointer) never latches while Ctrl, Alt, Meta or Fn is latched or locked
+(`Pointers.set_fake_pointer_state`, `holdsChordModifier`), is removed when the user latches or locks
+one of them (`dropAutocapShift`), and `Pointers.getModifiers` leaves it out of any set that holds
+one (a finger-held Ctrl too). Caps lock and a Shift the user latched still join a chord. Found on
+the Pixel r32: Ctrl locked, Ctrl+A at a field start re-latched Shift and the next Backspace went
+out as Ctrl+Shift+Backspace, which opened Chrome's "Delete browsing data". Tests:
+`ModifierLongPressLockTest` "auto-capitalisation and chords".
+
+**Space-bar caret slider: left as it was (2026-11-29).** The Pixel r32 round measured a reversal
+offset (caret 40, slide 160 px left and back to the press point → 50; right and back from 20 → 10;
+one-direction slides symmetric). A fix (`f83795649`, position mapping) was reverted at the maintainer's
+request: the slider's feel is the reference and must not change for 2.0. The likely cause, for a
+future look only: the lead-in before the slider takes over (`swipe_dist_px`) counts on one leg, and
+each move is scaled by the speed of the moment in `Pointers.Sliding.onTouchMove`.
+
+**Unfinished word flush needs the editor (2026-11-29):** `SuggestionHandler.flushPendingTypedWord`
+(Enter / the IME action, leaving the field, a swipe after typing) learns the typed word only while
+the editor still shows it at the caret (`editorShowsTokenAtCaret`: an EMPTY read means the app
+cleared the field; null, an unreadable editor, is no evidence). Pixel r32: `AbcdEfCdabC` in Settings
+search, then the app's Clear (X), was learned on leaving. Tests: `LearningFunnelBookkeepingTest`
+`aTypedWordTheApp…`.
+
 ## File Responsibilities
 
 | Layer | File | Role |
@@ -384,6 +485,15 @@ cursor sync and the #78 editor scan never read the field (RustDesk's hidden fiel
 A new editor-writing feature must ask `isTerminalApp` before any in-place rewrite;
 `BlindFieldPolicyTest` models RustDesk and asserts what the remote receives.
 
+**No learning there (maintainer decision 2026-11-28).** TERMINAL and REMOTE fields learn
+nothing. `onInputFieldStarted` stores the field's `editorKind`; the handler's `fieldAllowsLearning`
+(`LearningGate.fieldAllowsLearning`: incognito bit AND kind TEXT) is what every learn WRITE
+passes: `addWordToContext`, adaptation `recordSelection`, `swipeCorrectionsAllowed`, swipe-ML
+capture (incl. `SuggestionBridge` via `allowsPersonalizedLearning()`), and the receipt
+replace/rollback calls. READS (next-word tiers, rescoring, `isInDictionary`) keep
+`fieldAllowsPersonalizedLearning` alone so prediction is unchanged. A new learn path must take
+`fieldAllowsLearning`; `LearningWiringDriftTest` lists the write sites.
+
 ## Terminal and blind fields: suggestion taps append, never delete (2026-10-15/17)
 
 `TerminalSuggestionPolicy` (pure) filters the bar for `TERMINAL`/`REMOTE` editors: only words
@@ -571,6 +681,16 @@ backspace → key_up: inline field active && LearningHooks.undoInlineSwipe() →
   fields (tag, clipboard/emoji/GIF search) always append at their end, like their tap typing.
   The field is resolved when the decode RESULT arrives: a swipe whose result lands after the
   editor closed goes to the app.
+- **The slate an inline swipe leaves on the bar** (Saga r32, 2026-11-29): swipe `charlie` into
+  the clipboard search, close the pane, and the main bar kept `charlie | charlotte | charles`; a
+  tap typed it into the app. `SuggestionHandler` records the bar's `contentGeneration()` after
+  the inline slate; `KeyboardReceiver.closeCurrentPaneRoutingState` (every pane close, the hide's
+  reset and pane-to-pane switches) calls `CleverKeysService.onInlineFieldsClosed` →
+  `SuggestionHandler.onInlineFieldsClosed`, which clears the bar while it is still at that
+  generation and no inline field owns typing. A bar tap that finds the slate with its field gone
+  (a close path that did not report it) is refused and clears the bar. Content the bar showed
+  since (the app's own) is left alone. Pinned by `InlineSwipeRoutingTest` (4) and
+  `KeyboardReceiverPaneHostTest.everyPaneCloseTellsTheServiceItsInlineFieldsWentAway`.
 
 ## Word characters: the Persian half-space (2026-10-23)
 
@@ -598,6 +718,26 @@ cancel = ClearComposing only). `onStartInputView`/`onFinishInputView`/`onWindowH
 Dictation does not learn (it never enters `sendText`). Spec: `docs/specs/voice-input.md`.
 
 <!-- moved verbatim from CLAUDE.md on 2026-11-14 -->
+## Bar prompts must not outlive a caret the user moved (2026-11-29)
+
+`specialPromptActive` (autocorrect undo, add-to-dictionary, prefer-when-swiping) blocks every
+prediction post. Since WP9 step 5 (`63ebf231`) cursor sync shares that pipeline, so from the first
+autocorrection until the next typed letter a tap back into an earlier word showed nothing (2.0.0
+report). `SuggestionHandler.handleCursorSyncPrediction` now ends the prompt when the synced word is
+not the prompt's own word at the caret end; a sync ON that word (an editor read racing the
+keyboard's own commit, R-7) keeps it. Any new bar prompt that sets the flag must name its word in
+`syncedWordIsThePromptsWord`. `CursorSyncManualMoveTest` drives the service's selection route.
+
+## Inline fields and auto-capitalisation (2026-11-30, r37)
+
+Auto-capitalisation (`Autocapitalisation`, fed by `KeyEventHandler.started` / `onKeyboardReset`)
+reads the APP's caret (`InputConnection.getCursorCapsMode`). While an inline field owns typing
+(`isInlineFieldActive`: clipboard search/edit/tag, emoji/GIF search) its Shift is never latched,
+and one already latched is dropped (`AutocapitalisationCallback`, `onInlineFieldOpened`). Normally a
+pane key press spends it; the trap is a pane that comes back WITHOUT a key press (rotation reopen
+with the search restored, a tap on the search box, an edit resumed when its tab's rows load):
+`clip` + `x` typed `clipX`. No inline field computes caps from its own text (none ever did).
+
 ## Multi-step IME edits and selection callbacks (2026-11-09)
 
 A delete followed by a commit makes the editor report a selection callback for EACH step, after

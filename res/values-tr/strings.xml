@@ -22,6 +22,7 @@
     <string name="key_action_search">Ara</string>
     <string name="key_action_send">Gönder</string>
     <string name="key_descr_capslock">CapsLock</string>
+    <string name="key_descr_ctrl_lock">Ctrl kilidi</string>
     <string name="key_descr_compose">Oluştur</string>
     <string name="key_descr_switch_greekmath">Greek &amp; math sembolleri</string>
     <string name="key_descr_switch_forward">Sonraki klavye düzenine geç</string>
@@ -95,6 +96,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Bu içeriğe sahip bir kayıt zaten var</string>
     <string name="clipboard_edit_invalid">İçerik boş olamaz</string>
+    <string name="clipboard_edit_too_large">Kaydedilemeyecek kadar büyük: maksimum öğe boyutunu aşıyor</string>
     <string name="clipboard_edit_error">Kayıt güncellenemedi</string>
 
     <!-- #156 Private copy -->
@@ -562,6 +564,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maksimum kaydırıcı ivmesi. Yüksek değer daha hızlı kaymaya izin verir.</string>
     <string name="gif_enable_title">GIF Panelini Etkinleştir</string>
     <string name="gif_enable_desc">Klavyede GIF tuşunu göster ve tepki seçiciyi etkinleştir</string>
+    <string name="gif_key_panel_off">GIF paneli kapalı. Ayarlar → GIF Paneli bölümünden açın.</string>
     <string name="gif_grid_columns_title">Izgara Sütunları</string>
     <string name="gif_grid_columns_desc">GIF seçici ızgarasındaki sütun sayısı</string>
     <string name="gif_remove_pack_confirm">%1$s kaldırılsın mı?</string>
@@ -582,7 +585,7 @@
     <string name="input_context_aware_title">Bağlama Duyarlı Tahminler</string>
     <string name="input_context_aware_desc">Yazma düzenlerinden öğren (N-gram modeli)</string>
     <string name="input_personalized_learning_title">Kişiselleştirilmiş Öğrenme</string>
-    <string name="input_personalized_learning_desc">Sık yazılan sözcükler için tahminleri artır</string>
+    <string name="input_personalized_learning_desc">Sık yazdığınız kelimeleri öğrenir</string>
     <string name="input_learning_aggression_title">Öğrenme Agresifliği</string>
     <string name="input_learning_aggression_desc">Alışkanlıkların tahminleri ne kadar güçlü etkilediği</string>
     <string name="input_context_boost_title">Bağlam Artırım Çarpanı</string>
@@ -683,7 +686,7 @@
     <string name="advanced_provenance_markers_title">Öneri kaynağı işaretleri</string>
     <string name="advanced_provenance_markers_desc">Her öneride, onu üreten motoru gösteren renkli bir nokta gösterir (tüm ayrıntılar için bir öneriye uzun basın)</string>
     <string name="input_next_word_title">Sonraki kelime tahmini</string>
-    <string name="input_next_word_desc">Bir harf yazmadan önce sonraki kelimeyi önerir. Yaygın ifadeleri kullanır; cihaz üzerinde öğrenme açıkken öğrenilen ifadeleri de ekler</string>
+    <string name="input_next_word_desc">Bir harf yazmadan önce sonraki kelimeyi önerir. Yaygın ifadeleri kullanır, Gizlilik &amp; Veri bölümünde kapatılmadıkça öğrenilen ifadelerinizi de kullanır</string>
     <string name="input_context_source_title">Bağlam kaynağı</string>
     <string name="input_context_source_desc">Tahminleri hangi ifade modelinin güçlendireceği: yerleşik model, öğrenilen kalıplar veya her ikisi</string>
     <string name="input_personalization_weight_title">Kişiselleştirme gücü</string>
@@ -692,6 +695,15 @@
     <string name="input_personalization_max_words_desc">Öğrenilen kelime dağarcığının üst sınırı; en az değerli kelimeler önce silinir (varsayılan 5000)</string>
     <string name="privacy_on_device_learning_title">Yazdıklarımdan öğren</string>
     <string name="privacy_on_device_learning_desc">Yazdıklarınızdan cihazda özel ifade ve kelime kullanım modelleri oluşturur. Kapatmak, yazma davranışının tüm otomatik kaydını durdurur — kapalıyken yeni hiçbir şey saklanmaz. Açıkça oluşturduğunuz veriler ayrıdır: tahmin performansı istatistikleri ve bir yedekten geri yüklenen öğrenilmiş veriler.</string>
+    <string name="privacy_use_learned_header">Öğrenilen verileri kullan</string>
+    <string name="privacy_use_learned_desc">Yazdıklarımdan öğren neyin kaydedileceğini belirler. Bu anahtarlar, öğrenme kapalıyken bile önceden öğrenilen verilerin nerede kullanılacağını belirler. Şifre alanları bunları asla kullanmaz ve gizli (gizli sekme) alanlarda hiçbir şey öğrenilmez.</string>
+    <string name="privacy_next_word_use_learned_title">Öğrenilen sonraki kelime önerileri</string>
+    <string name="privacy_next_word_use_learned_desc">Bir harf yazmadan önce öğrenilen ifadelerinizi önerir. Kapalı: yalnızca yerleşik yaygın ifadeler.</string>
+    <string name="privacy_completions_use_learned_title">Öğrenilen tamamlama sıralaması</string>
+    <string name="privacy_completions_use_learned_desc">Sözlükten gelen tamamlamaları ve düzeltmeleri öğrenilen ifadelerinize, sık yazdığınız kelimelere ve seçtiğiniz önerilere göre yeniden sıralar. Kelimeler her zaman sözlükten gelir; öğrenilenler yalnızca sıralarını değiştirir. Kapalı: yalnızca sözlük sırası.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Gizli alanlarda öğrenilen sonraki kelime</string>
+    <string name="privacy_completions_use_learned_incognito_title">Gizli alanlarda öğrenilen tamamlama sıralaması</string>
+    <string name="privacy_use_learned_incognito_desc">Tarayıcının gizli sekmesi gibi gizli alanlarda da. Kapalı: öğrenilen kelimeler başkalarının görebileceği bir ekranda gösterilmez.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Eklendi, ancak kaydırma için çok uzun</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” dokunarak yazma için eklendi, ancak CTC %2$d adım gerektiriyor ve yalnızca %3$d adımı çözebiliyor. Kaydırarak yazarken bu kelime önerilmeyecek.</item><item quantity="other">“%1$s” dokunarak yazma için eklendi, ancak CTC %2$d adım gerektiriyor ve yalnızca %3$d adımı çözebiliyor. Kaydırarak yazarken bu kelime önerilmeyecek.</item></plurals>
@@ -1433,6 +1445,13 @@
     <string name="backup_result_full_custom_words">• Özel kelimeler: %1$d</string>
     <string name="backup_result_full_disabled_words">• Devre dışı kelimeler: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Öğrenilen dil verileri: bazı girdiler okunamadı ve atlandı</string>
+    <string name="backup_result_sections_missing">• Bu yedekte yok, okunamadı: %1$s</string>
+    <string name="backup_section_label_clipboard">pano geçmişi</string>
+    <string name="backup_section_label_clipboard_media">pano medya dosyaları</string>
+    <string name="backup_section_label_learned_data">öğrenilmiş dil verileri</string>
+    <string name="backup_result_oversized_excluded">• Okunamayacak kadar büyük pano girdileri, bu yedekte yok: %1$d</string>
+    <string name="backup_result_source_oversized">• Bu yedeğin okunamayacak kadar büyük olduğu için dışarıda bıraktığı pano girdileri: %1$d</string>
+    <string name="backup_headless_private_target_refused">Reddedildi: bu konum CleverKeys özel depolama alanının içinde. /sdcard/Download gibi paylaşılan bir klasör kullanın.</string>
     <string name="backup_result_full_clipboard_imported">• İçe aktarılan pano kaydı: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Atlanan pano kaydı: %1$d (yinelenen)</string>
     <string name="backup_result_media_restored">• Geri yüklenen medya dosyası: %1$d</string>
@@ -1537,6 +1556,10 @@
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="one">• Atlanan: %1$d yinelenen</item>
         <item quantity="other">• Atlanan: %1$d yinelenen</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d giriş atlandı: çok büyük</item>
+        <item quantity="other">• %1$d giriş atlandı: çok büyük</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d pano kaydı</item>
@@ -2120,6 +2143,8 @@
     <string name="cmd_action_desc">Düzenleyici eylemi (Git/Ara/Gönder)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Büyük harf kilidini aç/kapat</string>
+    <string name="cmd_ctrl_lock">Ctrl Kilidi</string>
+    <string name="cmd_ctrl_lock_desc">Ctrl\'yi tekrar dokunulana kadar kilitle</string>
     <string name="cmd_voice_typing">Sesle Yazma</string>
     <string name="cmd_voice_typing_desc">Sesle girişi başlat</string>
     <string name="cmd_voice_typing_chooser">Sesle Yazma Seçici</string>

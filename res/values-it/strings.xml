@@ -45,6 +45,7 @@
     <!-- <string name="launcher_tryhere">After enabling, you can try the keyboard here:</string> -->
     <!-- <string name="launcher_tryhere_hint">Try here</string> -->
     <string name="key_descr_capslock">Blocco maiuscole</string>
+    <string name="key_descr_ctrl_lock">Blocco Ctrl</string>
     <string name="key_descr_compose">Composizione</string>
     <string name="key_descr_switch_greekmath">Simboli greci &amp; matematici</string>
     <string name="key_descr_switch_forward">Passa al layout di tastiera successivo</string>
@@ -120,6 +121,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Esiste già una voce con questo contenuto</string>
     <string name="clipboard_edit_invalid">Il contenuto non può essere vuoto</string>
+    <string name="clipboard_edit_too_large">Troppo grande da salvare: supera la dimensione massima della voce</string>
     <string name="clipboard_edit_error">Impossibile aggiornare la voce</string>
 
     <!-- #156 Private copy -->
@@ -594,6 +596,7 @@
     <string name="gesture_max_speed_multiplier_desc">Accelerazione massima del cursore. Valori più alti consentono scorrimenti più veloci.</string>
     <string name="gif_enable_title">Abilita pannello GIF</string>
     <string name="gif_enable_desc">Mostra il tasto GIF sulla tastiera e abilita il selettore di reazioni</string>
+    <string name="gif_key_panel_off">Il pannello GIF è disattivato. Attivalo in Impostazioni → Pannello GIF.</string>
     <string name="gif_grid_columns_title">Colonne griglia</string>
     <string name="gif_grid_columns_desc">Numero di colonne nella griglia di selezione GIF</string>
     <string name="gif_remove_pack_confirm">Rimuovere %1$s?</string>
@@ -614,7 +617,7 @@
     <string name="input_context_aware_title">Previsioni contestuali</string>
     <string name="input_context_aware_desc">Apprendi dai pattern di digitazione (modello N-gram)</string>
     <string name="input_personalized_learning_title">Apprendimento personalizzato</string>
-    <string name="input_personalized_learning_desc">Potenzia le previsioni per le parole digitate frequentemente</string>
+    <string name="input_personalized_learning_desc">Impara quali parole digiti spesso</string>
     <string name="input_learning_aggression_title">Aggressività apprendimento</string>
     <string name="input_learning_aggression_desc">Quanto le abitudini influenzano le previsioni</string>
     <string name="input_context_boost_title">Moltiplicatore boost contesto</string>
@@ -716,7 +719,7 @@
     <string name="advanced_provenance_markers_title">Indicatori di origine dei suggerimenti</string>
     <string name="advanced_provenance_markers_desc">Mostra su ogni suggerimento un punto colorato che indica il motore che lo ha prodotto (tieni premuto un suggerimento per tutti i dettagli)</string>
     <string name="input_next_word_title">Previsione della parola successiva</string>
-    <string name="input_next_word_desc">Suggerisce la parola successiva prima di digitare una lettera. Usa frasi comuni; aggiunge le frasi apprese quando l\'apprendimento sul dispositivo è attivo</string>
+    <string name="input_next_word_desc">Suggerisce la parola successiva prima di digitare una lettera. Usa frasi comuni e anche le frasi apprese, a meno che non sia disattivato in Privacy e dati</string>
     <string name="input_context_source_title">Origine del contesto</string>
     <string name="input_context_source_desc">Quale modello di frasi potenzia le previsioni: quello integrato, i pattern appresi o entrambi</string>
     <string name="input_personalization_weight_title">Intensità della personalizzazione</string>
@@ -725,6 +728,15 @@
     <string name="input_personalization_max_words_desc">Limite del vocabolario appreso; le parole meno utili vengono rimosse per prime (predefinito 5000)</string>
     <string name="privacy_on_device_learning_title">Impara dalla mia digitazione</string>
     <string name="privacy_on_device_learning_desc">Crea sul dispositivo modelli privati di frasi e di utilizzo delle parole a partire da ciò che digiti. Disattiva per interrompere ogni registrazione automatica del comportamento di digitazione: mentre è disattivato non viene memorizzato nulla di nuovo. I dati che crei esplicitamente restano separati: le statistiche sulle prestazioni delle previsioni e i dati appresi ripristinati da un backup.</string>
+    <string name="privacy_use_learned_header">Usa i dati appresi</string>
+    <string name="privacy_use_learned_desc">Impara dalla mia digitazione decide cosa viene registrato. Questi interruttori decidono dove si usano i dati già appresi, anche con l’apprendimento disattivato. I campi password non li usano mai e nei campi privati (in incognito) non si impara nulla.</string>
+    <string name="privacy_next_word_use_learned_title">Suggerimenti appresi della parola successiva</string>
+    <string name="privacy_next_word_use_learned_desc">Suggerisce le frasi apprese prima di digitare una lettera. Disattivato: solo le frasi comuni integrate.</string>
+    <string name="privacy_completions_use_learned_title">Ordine appreso dei completamenti</string>
+    <string name="privacy_completions_use_learned_desc">Riordina completamenti e correzioni del dizionario in base a frasi apprese, parole digitate spesso e suggerimenti scelti. Le parole vengono sempre dal dizionario; ciò che è appreso ne cambia solo l’ordine. Disattivato: solo l’ordine del dizionario.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Parola successiva appresa nei campi privati</string>
+    <string name="privacy_completions_use_learned_incognito_title">Ordine appreso dei completamenti nei campi privati</string>
+    <string name="privacy_use_learned_incognito_desc">Anche nei campi privati (in incognito), come la scheda privata di un browser. Disattivato: le parole apprese non compaiono su uno schermo che altri potrebbero vedere.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Aggiunta, ma troppo lunga per lo scorrimento</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item><item quantity="many">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item><item quantity="other">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item></plurals>
@@ -1475,6 +1487,13 @@
     <string name="backup_result_full_custom_words">• Parole personalizzate: %1$d</string>
     <string name="backup_result_full_disabled_words">• Parole disabilitate: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Dati linguistici appresi: alcune voci non erano leggibili e sono state ignorate</string>
+    <string name="backup_result_sections_missing">• Non presente in questo backup, illeggibile: %1$s</string>
+    <string name="backup_section_label_clipboard">cronologia degli appunti</string>
+    <string name="backup_section_label_clipboard_media">file multimediali degli appunti</string>
+    <string name="backup_section_label_learned_data">dati linguistici appresi</string>
+    <string name="backup_result_oversized_excluded">• Voci degli appunti troppo grandi da leggere, non presenti in questo backup: %1$d</string>
+    <string name="backup_result_source_oversized">• Voci degli appunti che questo backup ha escluso perché troppo grandi da leggere: %1$d</string>
+    <string name="backup_headless_private_target_refused">Rifiutato: quella posizione è nella memoria privata di CleverKeys. Usa una cartella condivisa come /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Appunti importati: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Appunti saltati: %1$d (duplicati)</string>
     <string name="backup_result_media_restored">• File multimediali ripristinati: %1$d</string>
@@ -1585,6 +1604,11 @@
         <item quantity="one">• Saltato: %1$d duplicato</item>
         <item quantity="many">• Saltati: %1$d duplicati</item>
         <item quantity="other">• Saltati: %1$d duplicati</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d voce saltata: troppo grande</item>
+        <item quantity="many">• %1$d voci saltate: troppo grandi</item>
+        <item quantity="other">• %1$d voci saltate: troppo grandi</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d voce degli appunti</item>
@@ -2194,6 +2218,8 @@
     <string name="cmd_action_desc">Azione dell\'editor (Vai/Cerca/Invia)</string>
     <string name="cmd_capslock">Bloc Maiusc</string>
     <string name="cmd_capslock_desc">Attiva/disattiva il blocco maiuscole</string>
+    <string name="cmd_ctrl_lock">Blocco Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Blocca Ctrl fino al prossimo tocco</string>
     <string name="cmd_voice_typing">Digitazione vocale</string>
     <string name="cmd_voice_typing_desc">Attiva l\'input vocale</string>
     <string name="cmd_voice_typing_chooser">Scelta digitazione vocale</string>

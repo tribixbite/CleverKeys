@@ -44,7 +44,8 @@ clipboard actions:
 
 | Direction | Key | What it does |
 |-----------|-----|--------------|
-| **North** (swipe up) | `switch_numeric` | Opens the number pane (123+) |
+| **North** (swipe up) | `ctrl_lock` | Locks Ctrl until you tap it again |
+| **Southeast** | `switch_numeric` | Opens the number pane (123+) |
 | **Southwest** | `switch_clipboard` | Opens the [clipboard panel](clipboard-history.md) |
 | **Northwest** | `switch_greekmath` | Greek and math symbols |
 | **Northeast** | `meta` | Meta modifier |

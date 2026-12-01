@@ -484,53 +484,6 @@ class TrigramStore internal constructor(
         return removed
     }
 
-    /**
-     * Typo-hygiene purge — mirror of [BigramStore.purgeEntries] (scheduling and policy in
-     * [ContextModel.purgeUnlearnable]). Removed observations leave their prefix's total the
-     * same way [removeContinuationsOf] does, then the store is flushed promptly.
-     *
-     * @return number of entries removed
-     */
-    fun purgeEntries(language: String, shouldPurge: (TrigramEntry) -> Boolean): Int {
-        val lang = BigramStore.normalizeLanguage(language)
-        val data = forLanguage(lang)
-        var removed = 0
-        synchronized(this) {
-            mutationVersion++
-            for (key in data.trigramMap.keys.toList()) {
-                val entries = data.trigramMap[key] ?: continue
-                val doomed = entries.filter(shouldPurge)
-                if (doomed.isEmpty()) continue
-                entries.removeAll(doomed.toSet())
-                removed += doomed.size
-
-                val newTotal = maxOf(0, (data.prefixFrequencies[key] ?: 0) - doomed.sumOf { it.frequency })
-                if (newTotal <= 0 || entries.isEmpty()) {
-                    if (entries.isEmpty()) data.trigramMap.remove(key)
-                    if (newTotal <= 0) {
-                        data.prefixFrequencies.remove(key)
-                    } else {
-                        data.prefixFrequencies[key] = newTotal
-                    }
-                } else {
-                    data.prefixFrequencies[key] = newTotal
-                    val renormalized = entries.map {
-                        it.copy(probability = TrigramEntry.calculateProbability(it.frequency, newTotal))
-                    }
-                    entries.clear()
-                    entries.addAll(renormalized)
-                    entries.sortByDescending { it.probability }
-                }
-            }
-        }
-        if (removed > 0) {
-            dirtyLanguages.add(lang)
-            persister.markDirty()
-            persister.requestFlush()
-        }
-        return removed
-    }
-
     /** Total number of unique trigrams stored for a language. */
     fun getTotalTrigramCount(language: String): Int {
         synchronized(this) {
@@ -821,10 +774,13 @@ class TrigramStore internal constructor(
     /**
      * Import trigram data for one language from a JSON string (ARC-022).
      *
-     * MERGE semantics, exactly like [BigramStore.importFromJson]: frequencies ADD to any
-     * existing entry (a direct O(entries) merge, not an O(total frequency) replay), then
-     * conditional probabilities are recomputed against the merged prefix totals and both
-     * caps ([MAX_TRIGRAMS_PER_PREFIX], [MAX_TOTAL_TRIGRAMS]) are re-enforced.
+     * IMPORT WINS, exactly like [BigramStore.importFromJson] (Saga r32, 2026-11-29: re-importing
+     * a backup used to ADD its counts and doubled every learned triple): a triple the payload
+     * carries takes the payload's count, one only this store knows is kept, payload rows that
+     * normalize to the same triple are summed first, an existing entry keeps its own recency and
+     * a new one counts as seen now. Conditional probabilities are then recomputed against the
+     * adjusted prefix totals and both caps ([MAX_TRIGRAMS_PER_PREFIX], [MAX_TOTAL_TRIGRAMS]) are
+     * re-enforced. Importing the same backup again changes nothing.
      *
      * Applies the same record-time guards as [recordTrigram] so a hand-edited or hostile
      * backup cannot inject entries the learning path would never produce: empty words are
@@ -866,28 +822,32 @@ class TrigramStore internal constructor(
             accepted += words to frequency.coerceAtMost(BigramStore.MAX_IMPORTED_FREQUENCY)
         }
         if (accepted.isEmpty()) return 0
+        // One count per triple: payload rows that normalize to the same triple are summed.
+        val imported = LinkedHashMap<Triple<String, String, String>, Int>(accepted.size)
+        for ((words, frequency) in accepted) {
+            imported[words] = BigramStore.saturatingAdd(imported[words] ?: 0, frequency)
+                .coerceAtMost(BigramStore.MAX_IMPORTED_FREQUENCY)
+        }
         val data = forLanguage(lang)
 
         synchronized(this) {
             mutationVersion++
-            for ((words, frequency) in accepted) {
+            for ((words, frequency) in imported) {
                 val (w1, w2, w3) = words
                 val key = prefixKey(w1, w2)
-                data.prefixFrequencies[key] = BigramStore.saturatingAdd(data.prefixFrequencies[key] ?: 0, frequency)
-
                 val entries = data.trigramMap.getOrPut(key) { mutableListOf() }
                 val existing = entries.find { it.word3 == w3 }
-                // Imported entries count as seen NOW (backup payload has no recency):
-                // the merged prefix total, and the language clock's current tick.
-                val seen = data.prefixFrequencies[key] ?: 0
+                // Import wins: the prefix total moves by the difference to the stored count.
+                data.prefixFrequencies[key] = BigramStore.importWinsTotal(
+                    data.prefixFrequencies[key] ?: 0, existing?.frequency ?: 0, frequency
+                )
                 if (existing != null) {
                     entries.remove(existing)
-                    entries.add(
-                        existing.copy(
-                            frequency = BigramStore.saturatingAdd(existing.frequency, frequency), lastSeen = seen, globalSeen = data.clock
-                        )
-                    )
+                    entries.add(existing.copy(frequency = frequency))
                 } else {
+                    // A new entry counts as seen NOW (backup payload has no recency):
+                    // the prefix total, and the language clock's current tick.
+                    val seen = data.prefixFrequencies[key] ?: 0
                     entries.add(TrigramEntry(w1, w2, w3, frequency, 0f, lastSeen = seen, globalSeen = data.clock))
                 }
             }

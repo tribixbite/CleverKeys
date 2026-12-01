@@ -24,6 +24,7 @@
     <string name="key_action_search">검색</string>
     <string name="key_action_send">보내기</string>
     <string name="key_descr_capslock">대문자 잠금</string>
+    <string name="key_descr_ctrl_lock">Ctrl 잠금</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">그리스 문자 및 수학 기호</string>
     <string name="key_descr_switch_forward">다음 키보드 레이아웃으로 전환</string>
@@ -97,6 +98,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">이 내용의 항목이 이미 있습니다</string>
     <string name="clipboard_edit_invalid">내용은 비워 둘 수 없습니다</string>
+    <string name="clipboard_edit_too_large">너무 커서 저장할 수 없습니다: 항목 최대 크기 초과</string>
     <string name="clipboard_edit_error">항목을 업데이트하지 못했습니다</string>
 
     <!-- #156 Private copy -->
@@ -552,6 +554,7 @@
     <string name="gesture_max_speed_multiplier_desc">최대 슬라이더 가속. 높을수록 더 빠른 슬라이딩이 가능합니다.</string>
     <string name="gif_enable_title">GIF 패널 활성화</string>
     <string name="gif_enable_desc">키보드에 GIF 키를 표시하고 반응 선택기를 활성화합니다</string>
+    <string name="gif_key_panel_off">GIF 패널이 꺼져 있습니다. 설정 → GIF 패널에서 켜세요.</string>
     <string name="gif_grid_columns_title">그리드 열 수</string>
     <string name="gif_grid_columns_desc">GIF 선택기 그리드의 열 수</string>
     <string name="gif_remove_pack_confirm">%1$s을(를) 삭제하시겠습니까?</string>
@@ -572,7 +575,7 @@
     <string name="input_context_aware_title">문맥 인식 예측</string>
     <string name="input_context_aware_desc">입력 패턴에서 학습합니다（N-gram 모델）</string>
     <string name="input_personalized_learning_title">개인화 학습</string>
-    <string name="input_personalized_learning_desc">자주 입력하는 단어의 예측을 강화합니다</string>
+    <string name="input_personalized_learning_desc">자주 입력하는 단어를 학습합니다</string>
     <string name="input_learning_aggression_title">학습 적극성</string>
     <string name="input_learning_aggression_desc">습관이 예측에 영향을 미치는 강도</string>
     <string name="input_context_boost_title">문맥 부스트 배율</string>
@@ -673,7 +676,7 @@
     <string name="advanced_provenance_markers_title">추천 출처 표시</string>
     <string name="advanced_provenance_markers_desc">각 추천 단어에 이를 생성한 엔진을 나타내는 색상 점을 표시합니다(추천을 길게 누르면 전체 정보가 표시됩니다)</string>
     <string name="input_next_word_title">다음 단어 예측</string>
-    <string name="input_next_word_desc">글자를 입력하기 전에 다음 단어를 제안합니다. 일반적인 표현을 사용하며, 기기 내 학습이 켜져 있으면 학습한 표현도 추가합니다</string>
+    <string name="input_next_word_desc">글자를 입력하기 전에 다음 단어를 제안합니다. 일반 구문을 사용하며, 개인정보 및 데이터에서 끄지 않으면 학습한 구문도 사용합니다</string>
     <string name="input_context_source_title">문맥 소스</string>
     <string name="input_context_source_desc">예측을 강화할 표현 모델: 기본 제공, 학습된 패턴 또는 둘 다</string>
     <string name="input_personalization_weight_title">개인화 강도</string>
@@ -682,6 +685,15 @@
     <string name="input_personalization_max_words_desc">학습된 어휘의 상한입니다. 가치가 가장 낮은 단어부터 삭제됩니다(기본값 5000)</string>
     <string name="privacy_on_device_learning_title">내 입력에서 학습</string>
     <string name="privacy_on_device_learning_desc">입력한 내용을 바탕으로 표현과 단어 사용에 대한 비공개 모델을 기기 내에서 만듭니다. 끄면 입력 습관의 자동 기록이 모두 중지되며, 꺼져 있는 동안에는 새로운 데이터가 저장되지 않습니다. 직접 만든 데이터는 별개입니다: 예측 성능 통계, 백업에서 복원한 학습 데이터.</string>
+    <string name="privacy_use_learned_header">학습한 데이터 사용</string>
+    <string name="privacy_use_learned_desc">내 입력에서 학습은 무엇을 기록할지 정합니다. 이 스위치들은 이미 학습한 데이터를 어디에 쓸지 정하며, 학습이 꺼져 있어도 적용됩니다. 비밀번호 입력란에서는 절대 쓰지 않으며, 비공개(시크릿) 입력란에서는 아무것도 학습하지 않습니다.</string>
+    <string name="privacy_next_word_use_learned_title">학습한 다음 단어 제안</string>
+    <string name="privacy_next_word_use_learned_desc">글자를 입력하기 전에 학습한 구문을 제안합니다. 끄면: 기본 제공 일반 구문만.</string>
+    <string name="privacy_completions_use_learned_title">학습한 완성 순위</string>
+    <string name="privacy_completions_use_learned_desc">사전의 완성과 교정을 학습한 구문, 자주 입력하는 단어, 선택한 제안에 따라 다시 정렬합니다. 단어는 항상 사전에서 나오며 학습한 데이터는 순서만 바꿉니다. 끄면: 사전 순위만.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">비공개 입력란의 학습한 다음 단어</string>
+    <string name="privacy_completions_use_learned_incognito_title">비공개 입력란의 학습한 완성 순위</string>
+    <string name="privacy_use_learned_incognito_desc">브라우저의 시크릿 탭 같은 비공개(시크릿) 입력란에서도 사용합니다. 끄면 다른 사람이 볼 수 있는 화면에 학습한 단어가 표시되지 않습니다.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">추가되었지만 스와이프하기에 너무 깁니다</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s”이(가) 탭 입력용으로 추가되었지만 CTC에는 %2$d단계가 필요하며 최대 %3$d단계만 디코딩할 수 있습니다. 스와이프 입력에서는 이 단어가 제공되지 않습니다.</item></plurals>
@@ -1409,6 +1421,13 @@
     <string name="backup_result_full_custom_words">• 사용자 지정 단어: %1$d</string>
     <string name="backup_result_full_disabled_words">• 비활성화된 단어: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• 학습된 언어 데이터: 일부 항목을 읽을 수 없어 건너뛰었습니다</string>
+    <string name="backup_result_sections_missing">• 읽을 수 없어 이 백업에 포함되지 않음: %1$s</string>
+    <string name="backup_section_label_clipboard">클립보드 기록</string>
+    <string name="backup_section_label_clipboard_media">클립보드 미디어 파일</string>
+    <string name="backup_section_label_learned_data">학습된 언어 데이터</string>
+    <string name="backup_result_oversized_excluded">• 너무 커서 읽을 수 없어 이 백업에 포함되지 않은 클립보드 항목: %1$d</string>
+    <string name="backup_result_source_oversized">• 이 백업이 너무 커서 읽을 수 없다며 제외한 클립보드 항목: %1$d</string>
+    <string name="backup_headless_private_target_refused">거부됨: 해당 위치는 CleverKeys의 비공개 저장소 안에 있습니다. /sdcard/Download 같은 공유 폴더를 사용하세요.</string>
     <string name="backup_result_full_clipboard_imported">• 가져온 클립보드 항목: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• 건너뛴 클립보드 항목: %1$d(중복)</string>
     <string name="backup_result_media_restored">• 복원된 미디어 파일: %1$d</string>
@@ -1507,6 +1526,9 @@
     </plurals>
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="other">• 건너뜀: 중복 %1$d개</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="other">• %1$d개 항목 건너뜀: 너무 큼</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="other">• 클립보드 항목 %1$d개</item>
@@ -2064,6 +2086,8 @@
     <string name="cmd_action_desc">편집기 작업(이동/검색/보내기)</string>
     <string name="cmd_capslock">대문자 잠금</string>
     <string name="cmd_capslock_desc">Caps Lock 켜기/끄기</string>
+    <string name="cmd_ctrl_lock">Ctrl 잠금</string>
+    <string name="cmd_ctrl_lock_desc">다시 탭할 때까지 Ctrl 고정</string>
     <string name="cmd_voice_typing">음성 입력</string>
     <string name="cmd_voice_typing_desc">음성 입력 시작</string>
     <string name="cmd_voice_typing_chooser">음성 입력 선택</string>

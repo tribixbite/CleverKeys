@@ -15,7 +15,8 @@ internal fun SettingsActivity.SwipeTrailSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_swipe_trail),
                 expanded = swipeTrailSectionExpanded,
-                onExpandChange = { swipeTrailSectionExpanded = it }
+                onExpandChange = { swipeTrailSectionExpanded = it },
+                sectionId = "section_swipe_trail"
             ) {
                 SettingsSwitch(
                     title = stringResource(R.string.swipe_trail_enable_title),

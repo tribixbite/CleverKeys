@@ -13,6 +13,9 @@ import org.junit.Test
 import org.kxml2.io.KXmlParser
 
 /**
+ * 2026-11-29: 123+ moved from Ctrl's North edge to its South-East corner (Ctrl lock took North,
+ * [ModifierLockSubkeyLayoutTest]); the rest below is the 2026-11-22 history.
+ *
  * Maintainer 2026-11-22: "for any letter layout, shouldnt the '123+' numpad toggle display for the
  * North subkey of Ctrl instead of 'ABC'?"
  *
@@ -33,8 +36,8 @@ class CtrlNumericSwitchLayoutTest {
         val LAYOUT_DIR = File("src/main/layouts")
         val SHARED_BOTTOM_ROW = File("res/xml/bottom_row.xml")
 
-        /** Slot 7 is the swipe-up (North) edge: key1=nw, key2=ne, key3=sw, key4=se, … key7=n. */
-        const val NORTH = 7
+        /** key1=nw, key2=ne, key3=sw, key4=se, … key7=n. */
+        const val SOUTH_EAST = 4
         val SLOTS = 0..8
 
         /** A layout that carries its own `<key …>` whose centre is Ctrl. */
@@ -76,16 +79,21 @@ class CtrlNumericSwitchLayoutTest {
         return shared + own
     }
 
+    /**
+     * Name kept for `docs/RELEASE_RECORD.md`'s 2026-11-22 anchor. Since 2026-11-29 (maintainer:
+     * Ctrl's North subkey is Ctrl lock) 123+ is on Ctrl's South-East corner; [ModifierLockSubkeyLayoutTest]
+     * pins the North edge.
+     */
     @Test
     fun swipeUpOnCtrlOpensTheNumberPaneOnEveryLetterLayout() {
         val ctrls = everyCtrlKey()
         // The shared row plus Persian PC, Kurdish-Persian and Neo 2.
         assertWithMessage("Ctrl keys found").that(ctrls.size).isAtLeast(4)
         for ((source, ctrl) in ctrls) {
-            assertWithMessage("$source: Ctrl's swipe-up edge").that(ctrl.getKeyValue(NORTH))
+            assertWithMessage("$source: Ctrl's South-East corner").that(ctrl.getKeyValue(SOUTH_EAST))
                 .isEqualTo(key("switch_numeric"))
             assertWithMessage("$source: 123+ is not gated by an extra-keys checkbox")
-                .that(ctrl.keyHasFlag(NORTH, KeyboardData.Key.F_LOC)).isFalse()
+                .that(ctrl.keyHasFlag(SOUTH_EAST, KeyboardData.Key.F_LOC)).isFalse()
             assertWithMessage("$source: 123+ appears once on Ctrl")
                 .that(SLOTS.count { ctrl.getKeyValue(it) == key("switch_numeric") }).isEqualTo(1)
         }

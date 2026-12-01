@@ -52,6 +52,7 @@
     <!-- <string name="launcher_tryhere">After enabling, you can try the keyboard here:</string> -->
     <!-- <string name="launcher_tryhere_hint">Try here</string> -->
     <string name="key_descr_capslock">Khóa chữ hoa</string>
+    <string name="key_descr_ctrl_lock">Khóa Ctrl</string>
     <string name="key_descr_compose">Soạn thảo (Compose)</string>
     <string name="key_descr_switch_greekmath">Ký hiệu Hy Lạp &amp; toán học</string>
     <string name="key_descr_switch_forward">Chuyển sang bố cục bàn phím tiếp theo</string>
@@ -125,6 +126,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Đã tồn tại mục có nội dung này</string>
     <string name="clipboard_edit_invalid">Nội dung không được để trống</string>
+    <string name="clipboard_edit_too_large">Quá lớn để lưu: vượt kích thước mục tối đa</string>
     <string name="clipboard_edit_error">Không cập nhật được mục</string>
 
     <!-- #156 Private copy -->
@@ -580,6 +582,7 @@
     <string name="gesture_max_speed_multiplier_desc">Gia tốc thanh trượt tối đa. Cao hơn cho phép trượt nhanh hơn.</string>
     <string name="gif_enable_title">Bật bảng GIF</string>
     <string name="gif_enable_desc">Hiển thị phím GIF trên bàn phím và bật bộ chọn phản ứng</string>
+    <string name="gif_key_panel_off">Bảng GIF đang tắt. Bật trong Cài đặt → Bảng GIF.</string>
     <string name="gif_grid_columns_title">Cột lưới</string>
     <string name="gif_grid_columns_desc">Số cột trong lưới bộ chọn GIF</string>
     <string name="gif_remove_pack_confirm">Xóa %1$s?</string>
@@ -600,7 +603,7 @@
     <string name="input_context_aware_title">Dự đoán theo ngữ cảnh</string>
     <string name="input_context_aware_desc">Học từ mẫu gõ phím (mô hình N-gram)</string>
     <string name="input_personalized_learning_title">Học cá nhân hóa</string>
-    <string name="input_personalized_learning_desc">Tăng cường dự đoán cho các từ được gõ thường xuyên</string>
+    <string name="input_personalized_learning_desc">Học những từ bạn hay gõ</string>
     <string name="input_learning_aggression_title">Mức độ học</string>
     <string name="input_learning_aggression_desc">Thói quen ảnh hưởng đến dự đoán mạnh đến mức nào</string>
     <string name="input_context_boost_title">Hệ số tăng cường ngữ cảnh</string>
@@ -701,7 +704,7 @@
     <string name="advanced_provenance_markers_title">Dấu nguồn gốc gợi ý</string>
     <string name="advanced_provenance_markers_desc">Hiển thị trên mỗi gợi ý một chấm màu cho biết công cụ nào đã tạo ra nó (nhấn giữ một gợi ý để xem đầy đủ chi tiết)</string>
     <string name="input_next_word_title">Dự đoán từ tiếp theo</string>
-    <string name="input_next_word_desc">Gợi ý từ tiếp theo trước khi bạn gõ một chữ cái. Dùng các cụm từ phổ biến; thêm các cụm từ đã học khi bật học trên thiết bị</string>
+    <string name="input_next_word_desc">Gợi ý từ tiếp theo trước khi bạn gõ chữ. Dùng các cụm từ phổ biến, cùng các cụm từ bạn đã học trừ khi tắt trong Quyền riêng tư &amp; Dữ liệu</string>
     <string name="input_context_source_title">Nguồn ngữ cảnh</string>
     <string name="input_context_source_desc">Mô hình cụm từ nào tăng cường dự đoán: tích hợp sẵn, các mẫu đã học của bạn, hoặc cả hai</string>
     <string name="input_personalization_weight_title">Mức độ cá nhân hóa</string>
@@ -710,6 +713,15 @@
     <string name="input_personalization_max_words_desc">Giới hạn của vốn từ đã học; những từ ít giá trị nhất bị loại bỏ trước (mặc định 5000)</string>
     <string name="privacy_on_device_learning_title">Học từ cách tôi gõ</string>
     <string name="privacy_on_device_learning_desc">Xây dựng ngay trên thiết bị các mô hình riêng tư về cụm từ và cách dùng từ dựa trên những gì bạn gõ. Tắt để dừng mọi ghi nhận tự động về hành vi gõ phím — khi tắt, không có gì mới được lưu. Dữ liệu bạn tạo ra một cách rõ ràng thì tách biệt: thống kê hiệu năng dự đoán và dữ liệu đã học được khôi phục từ bản sao lưu.</string>
+    <string name="privacy_use_learned_header">Dùng dữ liệu đã học</string>
+    <string name="privacy_use_learned_desc">Học từ cách tôi gõ quyết định những gì được ghi lại. Các công tắc này quyết định dữ liệu đã học được dùng ở đâu, kể cả khi tắt học. Ô mật khẩu không bao giờ dùng, và không học gì trong ô riêng tư (ẩn danh).</string>
+    <string name="privacy_next_word_use_learned_title">Gợi ý từ tiếp theo đã học</string>
+    <string name="privacy_next_word_use_learned_desc">Gợi ý các cụm từ bạn đã học trước khi gõ chữ. Tắt: chỉ các cụm từ phổ biến có sẵn.</string>
+    <string name="privacy_completions_use_learned_title">Thứ tự hoàn thành đã học</string>
+    <string name="privacy_completions_use_learned_desc">Sắp xếp lại các từ hoàn thành và sửa lỗi từ từ điển theo cụm từ đã học, từ hay gõ và gợi ý đã chọn. Từ luôn lấy từ từ điển; dữ liệu đã học chỉ thay đổi thứ tự. Tắt: chỉ theo thứ tự từ điển.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Từ tiếp theo đã học trong ô riêng tư</string>
+    <string name="privacy_completions_use_learned_incognito_title">Thứ tự hoàn thành đã học trong ô riêng tư</string>
+    <string name="privacy_use_learned_incognito_desc">Cả trong ô riêng tư (ẩn danh), như thẻ riêng tư của trình duyệt. Tắt: từ đã học không hiện trên màn hình người khác có thể thấy.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Đã thêm nhưng quá dài để vuốt</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s” đã được thêm cho kiểu gõ chạm, nhưng CTC cần %2$d bước và chỉ giải mã được %3$d bước. Gõ vuốt sẽ không gợi ý từ này.</item></plurals>
@@ -1437,6 +1449,13 @@
     <string name="backup_result_full_custom_words">• Từ tùy chỉnh: %1$d</string>
     <string name="backup_result_full_disabled_words">• Từ bị tắt: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Dữ liệu ngôn ngữ đã học: một số mục không đọc được nên đã bị bỏ qua</string>
+    <string name="backup_result_sections_missing">• Không có trong bản sao lưu này, không đọc được: %1$s</string>
+    <string name="backup_section_label_clipboard">lịch sử bảng nhớ tạm</string>
+    <string name="backup_section_label_clipboard_media">tệp đa phương tiện của bảng nhớ tạm</string>
+    <string name="backup_section_label_learned_data">dữ liệu ngôn ngữ đã học</string>
+    <string name="backup_result_oversized_excluded">• Mục bảng nhớ tạm quá lớn để đọc, không có trong bản sao lưu này: %1$d</string>
+    <string name="backup_result_source_oversized">• Mục bảng nhớ tạm mà bản sao lưu này bỏ qua vì quá lớn để đọc: %1$d</string>
+    <string name="backup_headless_private_target_refused">Đã từ chối: vị trí đó nằm trong bộ nhớ riêng của CleverKeys. Hãy dùng thư mục dùng chung như /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Bộ nhớ tạm đã nhập: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Bộ nhớ tạm đã bỏ qua: %1$d (trùng lặp)</string>
     <string name="backup_result_media_restored">• Tệp phương tiện đã khôi phục: %1$d</string>
@@ -1535,6 +1554,9 @@
     </plurals>
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="other">• Đã bỏ qua: %1$d mục trùng lặp</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="other">• Đã bỏ qua %1$d mục: quá lớn</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="other">• %1$d mục bộ nhớ tạm</item>
@@ -2092,6 +2114,8 @@
     <string name="cmd_action_desc">Hành động của trình soạn thảo (Đi/Tìm/Gửi)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Bật/tắt khóa chữ hoa</string>
+    <string name="cmd_ctrl_lock">Khóa Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Khóa Ctrl cho đến khi chạm lại</string>
     <string name="cmd_voice_typing">Nhập bằng giọng nói</string>
     <string name="cmd_voice_typing_desc">Bật nhập bằng giọng nói</string>
     <string name="cmd_voice_typing_chooser">Chọn nhập giọng nói</string>

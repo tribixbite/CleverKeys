@@ -33,8 +33,8 @@ import kotlin.math.abs
  *    see [joinerSurface]: a joiner Y whose surface is itself a user word is not offered.
  *    Geometric residue: that engine cannot decode a surface that exists only through the user
  *    word (its templates skip joiner forms), so there the offer helps only real-word surfaces.
- * 3. **Y is a real word**: in the lexicon / user dictionary, or learnable by repetition
- *    (`WordPredictor.isInDictionary` ∨ `isInUserVocabulary`), or a known contraction display
+ * 3. **Y is a real word**: in the combined dictionary (`WordPredictor.isInCombinedDictionary`;
+ *    learned use alone never counts since D5, 2026-11-29), or a known contraction display
  *    form (`ContractionManager.isKnownContraction` — the dictionaries store `she'd` only as
  *    `shed`), and not disabled. A typo typed after an undo is not evidence about the decoder.
  * 4. **Y is plausibly the same gesture**, either

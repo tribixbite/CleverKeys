@@ -33,6 +33,8 @@ import tribixbite.cleverkeys.ui.settings.scrollToSetting
 import tribixbite.cleverkeys.ui.settings.sectionDisplayName
 import tribixbite.cleverkeys.ui.settings.SettingsSearchMatch
 import tribixbite.cleverkeys.ui.settings.bareTitle
+import tribixbite.cleverkeys.ui.settings.ExtraKeySearch
+import tribixbite.cleverkeys.prefs.ExtraKeysPreference
 import tribixbite.cleverkeys.ui.settings.io.CreateBackupDocument
 import tribixbite.cleverkeys.ui.settings.io.applyPlannedDictionaries
 import tribixbite.cleverkeys.ui.settings.io.applyPlannedSettings
@@ -556,6 +558,11 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     // MASTER on-device learning gate (Task A 2026-08-06): opt-out for ALL
     // typing-behavior learning (context LM, personalization, adaptation, swipe-ML)
     internal var onDeviceLearningEnabled by mutableStateOf(Defaults.ON_DEVICE_LEARNING_ENABLED)
+    // Use of ALREADY-learned data (G3, 2026-11-29): reads, independent of the learn switches.
+    internal var nextWordUseLearned by mutableStateOf(Defaults.NEXT_WORD_USE_LEARNED)
+    internal var completionsUseLearned by mutableStateOf(Defaults.COMPLETIONS_USE_LEARNED)
+    internal var nextWordUseLearnedIncognito by mutableStateOf(Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO)
+    internal var completionsUseLearnedIncognito by mutableStateOf(Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
     internal var privacyCollectSwipe by mutableStateOf(Defaults.PRIVACY_COLLECT_SWIPE)
     internal var privacyCollectPerformance by mutableStateOf(Defaults.PRIVACY_COLLECT_PERFORMANCE)
 
@@ -722,6 +729,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         expandSection: () -> Unit = {},
         gatedBy: String? = null,
         settingId: String = "",
+        gateIds: List<String> = emptyList(),
     ) = SearchableSetting(
         title = bareTitle(getString(titleRes)),
         englishTitle = bareTitle(englishResources.getString(titleRes)),
@@ -731,7 +739,32 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         expandSection = expandSection,
         gatedBy = gatedBy,
         settingId = settingId,
+        gateIds = gateIds,
     )
+
+    /** Opens the Input section and its "Advanced Prediction Settings" panel. */
+    private val openAdvancedPrediction: () -> Unit = {
+        inputSectionExpanded = true
+        wordPredictionAdvancedExpanded = true
+    }
+
+    /**
+     * The search entry of the extra key [keyName]: titled as its Extra Keys row (UI language and
+     * English), opening that screen filtered to the row and highlighting it
+     * ([ExtraKeySearch.EXTRA_FOCUS_KEY]). Saga 2026-11-29: "macron below" found nothing.
+     */
+    private fun extraKeySearchEntry(keyName: String) = SearchableSetting(
+        title = ExtraKeysPreference.keyTitle(resources, keyName),
+        englishTitle = ExtraKeysPreference.keyTitle(englishResources, keyName),
+        keywords = ExtraKeySearch.keywords(keyName),
+        sectionName = bareTitle(getString(R.string.activities_extra_keys_title)),
+        activityClass = ExtraKeysConfigActivity::class.java,
+        activityExtras = mapOf(ExtraKeySearch.EXTRA_FOCUS_KEY to keyName),
+    )
+
+    /** A dropdown's option labels (generated `optionRes`), in the UI language and in English. */
+    private fun optionTerms(optionRes: List<Int>): List<String> =
+        optionRes.flatMap { listOf(getString(it), englishResources.getString(it)) }.distinct()
 
     internal val searchableSettings: List<SearchableSetting> by lazy {
         listOf(
@@ -743,7 +776,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                 SearchableSetting(
                     title = if (e.titleRes != 0) getString(e.titleRes) else e.title,
                     englishTitle = e.title,
-                    keywords = e.keywords,
+                    // A dropdown is found by its options too ("Follow finger", GH #190).
+                    keywords = e.keywords + optionTerms(e.optionRes),
                     sectionName = sectionDisplayName(e.sectionKey),
                     // Controls inside the collapsed "Advanced Prediction Settings" sub-panel
                     // need it OPENED too, or the target is never composed, never registers a
@@ -761,7 +795,12 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                     gatedBy = SettingsSearchMatch.crossSectionGateFor(e.settingId),
                 )
             }.toTypedArray(),
-            // ===== Hand-maintained NON-control entries (activity navigation, FAQ) =====
+            // ===== Hand-maintained NON-control entries =====
+            // Every row the generator does not index (buttons, link texts, group headers, raw
+            // switches), every section and every screen Settings opens has one, or a justified
+            // exclusion in SettingsSearchRowCoverageTest, which fails on a new unlisted row. In-page
+            // rows land through `searchTarget(id)` (scroll + highlight). Titles are the rows' own
+            // string resources, so results read like the row, in the UI language.
             searchEntry(R.string.advanced_custom_terminal_title, listOf("terminal", "packages", "whitelist", "allowlist", "ssh", "remote", "desktop", "rustdesk", "vnc"), "advanced", expandSection = { advancedSectionExpanded = true }, settingId = "custom_terminal_packages"),
             // Titles are the screens' own string resources, so they read exactly like the
             // screen they open, in the UI language.
@@ -772,18 +811,60 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             searchEntry(R.string.layout_language_title, listOf("language", "layout language", "per layout", "bind", "switch language", "autocorrect"), "activities", LayoutManagerActivity::class.java),
             searchEntry(R.string.calibration_customize_title, listOf("short swipe", "gesture", "actions", "commands", "per-key"), "activities", ShortSwipeCustomizationActivity::class.java, gatedBy = "short_gestures", settingId = "per_key_customization"),
             searchEntry(R.string.activities_calibration_title, listOf("calibrate", "practice", "tutorial", "test"), "gestureTuning", ShortSwipeCalibrationActivity::class.java, gatedBy = "short_gestures", settingId = "short_swipe_calibration"),
-            searchEntry(R.string.activities_extra_keys_title, listOf("toolbar", "arrows", "numbers"), "activities", ExtraKeysConfigActivity::class.java),
+            searchEntry(R.string.activities_extra_keys_title, listOf("toolbar", "arrows", "numbers", "accent", "dead key"), "activities", ExtraKeysConfigActivity::class.java),
             searchEntry(R.string.settings_section_backup_restore, listOf("backup", "export", "import", "restore", "zip", "preview", "deselect"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_restore"),
             searchEntry(R.string.activities_whats_new_title, listOf("changelog", "release", "update", "features", "version"), "activities", settingId = "whats_new"),
             searchEntry(R.string.swipe_full_geometric_settings, listOf("geometric", "shape", "shark", "swipe engine", "tolerance"), "swipeTyping", GeometricSettingsActivity::class.java),
+            // The Geometric screen's own sliders open that screen (three rows, all on screen).
+            searchEntry(R.string.geo_settings_max_suggestions_title, listOf("geometric", "suggestions", "candidates"), "swipeTyping", GeometricSettingsActivity::class.java),
+            searchEntry(R.string.geo_settings_freq_weight_title, listOf("geometric", "frequency", "weight"), "swipeTyping", GeometricSettingsActivity::class.java),
+            searchEntry(R.string.geo_settings_endpoint_title, listOf("geometric", "endpoint", "tolerance", "start", "end"), "swipeTyping", GeometricSettingsActivity::class.java),
             // L4: ungated, matching the "Geometric Settings" twin — a search-driven visit
             // to a tuning screen is harmless with swipe typing off, and the asymmetric
             // gate made "ctc" unfindable exactly when the user is setting swipe up.
             searchEntry(R.string.swipe_full_ctc_settings, listOf("ctc", "swipe engine", "beam", "trie"), "swipeTyping", CtcSettingsActivity::class.java),
+            searchEntry(R.string.ctc_settings_beam_width_title, listOf("ctc", "beam", "width", "search", "swipe engine"), "swipeTyping", CtcSettingsActivity::class.java, gatedBy = "swipe_typing", settingId = "ctc_beam_width"),
             searchEntry(R.string.ctc_settings_threads_title, listOf("threads", "cpu", "xnnpack", "performance", "onnx"), "swipeTyping", CtcSettingsActivity::class.java, gatedBy = "swipe_typing", settingId = "onnx_threads"),
             searchEntry(R.string.gif_import_pack, listOf("gif", "import", "pack", "zip", "download"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_import"),
+            searchEntry(R.string.gif_get_packs, listOf("gif", "pack", "packs", "download", "browser", "get"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_get_packs"),
+            // Shown only with a pack installed; without one the result lands on Import Pack.
+            searchEntry(R.string.gif_remove_all, listOf("gif", "remove", "delete", "clear", "storage"), "gif", expandSection = { gifSectionExpanded = true }, gatedBy = "gif_enabled", settingId = "gif_remove_all", gateIds = listOf("gif_import")),
             // The Language Packs block is buttons, which the generator does not index (2026-11-24).
-            searchEntry(R.string.multilang_packs_header, listOf("language", "pack", "packs", "import", "dictionary", "zip", "download"), "multiLang", expandSection = { multiLangSectionExpanded = true }, gatedBy = "multilang", settingId = "language_packs"),
+            searchEntry(R.string.multilang_packs_header, listOf("language", "pack", "packs", "import", "manage", "dictionary", "zip", "download"), "multiLang", expandSection = { multiLangSectionExpanded = true }, gatedBy = "multilang", settingId = "language_packs"),
+            searchEntry(R.string.voice_get_packs, listOf("voice", "speech", "pack", "packs", "download", "browser", "model"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_get_packs"),
+            searchEntry(R.string.voice_import_pack, listOf("voice", "speech", "dictation", "pack", "import", "zip", "model", "moonshine"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_import_pack"),
+            // Input: the Advanced Prediction panel and the learned-data buttons inside it, all
+            // inside `if (wordPredictionEnabled)` (the gate is that switch).
+            searchEntry(R.string.input_advanced_prediction, listOf("advanced", "prediction", "context", "learning", "personalization"), "input", expandSection = openAdvancedPrediction, settingId = "advanced_prediction", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.learning_data_browse_phrases, listOf("learned", "phrases", "bigrams", "browse", "history"), "input", expandSection = openAdvancedPrediction, settingId = "learning_browse_phrases", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.learning_data_browse_words, listOf("learned", "words", "vocabulary", "browse"), "input", expandSection = openAdvancedPrediction, settingId = "learning_browse_words", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.learning_data_forget_phrases, listOf("learned", "phrases", "forget", "delete", "clear", "bigrams"), "input", expandSection = openAdvancedPrediction, settingId = "learning_forget_phrases", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.learning_data_forget_words, listOf("learned", "words", "forget", "delete", "clear", "vocabulary"), "input", expandSection = openAdvancedPrediction, settingId = "learning_forget_words", gateIds = listOf("input_enable_predictions_title")),
+            searchEntry(R.string.autocorrect_tuning_reset, listOf("autocorrect", "ranking", "tuning", "reset", "defaults"), "swipeCorrections", expandSection = { swipeCorrectionsSectionExpanded = true }, settingId = "autocorrect_tuning_reset", gateIds = listOf("autocorrect_enable_title")),
+            searchEntry(R.string.clipboard_custom_rules_browse, listOf("clipboard", "custom", "rules", "substitutions", "json", "file", "sanitize"), "clipboard", expandSection = { clipboardSectionExpanded = true }, settingId = "clipboard_custom_rules_file", gateIds = listOf("clipboard_custom_rules_title")),
+            // Backup & Restore: the password block, its automation switch, the four export /
+            // import groups and the unencrypted-export offer (shown only once a password is set).
+            searchEntry(R.string.backup_password_title, listOf("backup", "password", "passphrase", "encrypt", "encryption"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_password"),
+            searchEntry(R.string.backup_password_allow_intent_title, listOf("backup", "password", "automation", "intent", "tasker", "adb"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_allow_intent_password"),
+            searchEntry(R.string.backup_section_configuration, listOf("backup", "export", "import", "settings", "config", "configuration"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_configuration"),
+            searchEntry(R.string.backup_section_custom_dictionary, listOf("backup", "export", "import", "dictionary", "words"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_custom_dictionary"),
+            searchEntry(R.string.backup_section_clipboard_history, listOf("backup", "export", "import", "clipboard", "history", "zip"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_clipboard_history"),
+            searchEntry(R.string.backup_section_full_backup, listOf("backup", "export", "import", "full", "everything", "zip"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_full_backup"),
+            searchEntry(R.string.backup_section_plaintext_offer, listOf("backup", "export", "unencrypted", "plaintext", "password"), "backupRestore", expandSection = { backupRestoreSectionExpanded = true }, settingId = "backup_plaintext_export", gateIds = listOf("backup_password")),
+            // Privacy & Data: the learned-data, collected-data and performance blocks.
+            searchEntry(R.string.privacy_learned_data_header, listOf("learned", "learning", "sources", "forget", "data", "privacy"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_learned_data"),
+            // Its "Learning Sources" button (opens the panel with the three source switches).
+            searchEntry(R.string.privacy_learned_manage, listOf("learning", "sources", "learned", "context", "personalization", "privacy"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_learning_sources"),
+            searchEntry(R.string.privacy_collected_data_header, listOf("collected", "swipe data", "export", "json", "ndjson", "view", "delete"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_collected_data"),
+            searchEntry(R.string.privacy_performance_header, listOf("performance", "metrics", "stats", "statistics", "export", "view"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "privacy_performance_metrics"),
+            // The swipe playground (screen title "Swipe Debug Log", session banner "Swipe Playground")
+            // is behind the Swipe Debug Log switch; a search opens it directly. "swipe test" too.
+            searchEntry(R.string.advanced_open_debug_log, listOf("playground", "swipe", "debug", "trace", "ranking", "candidates", "log", "test", "tester", "try"), "advanced", SwipeDebugActivity::class.java),
+            searchEntry(R.string.settings_version_title, listOf("version", "build", "copy", "about"), "info", expandSection = { infoSectionExpanded = true }, settingId = "settings_version"),
+            searchEntry(R.string.settings_github_repo_title, listOf("github", "repository", "source", "code", "releases"), "info", expandSection = { infoSectionExpanded = true }, settingId = "github_repository"),
+            searchEntry(R.string.settings_reset_button, listOf("reset", "defaults", "restore", "factory"), "info", expandSection = { infoSectionExpanded = true }, settingId = "reset_all_settings"),
+            searchEntry(R.string.help_open_wiki, listOf("wiki", "documentation", "docs", "manual", "help", "online"), "help", expandSection = { helpSectionExpanded = true }, settingId = "help_open_wiki"),
+            searchEntry(R.string.licenses_title, listOf("license", "licence", "licenses", "open source", "notice", "gpl", "attribution", "legal", "third party"), "help", OpenSourceLicensesActivity::class.java),
             searchEntry(R.string.settings_section_help, listOf("help", "faq", "documentation", "wiki", "questions"), "help", expandSection = { helpSectionExpanded = true }, settingId = "help_faq"),
             searchEntry(R.string.settings_faq_numbers_q, listOf("numbers", "symbols", "subkey", "short swipe"), "help", expandSection = { helpSectionExpanded = true }, settingId = "faq_numbers"),
             searchEntry(R.string.settings_faq_cursor_q, listOf("cursor", "navigation", "spacebar", "move"), "help", expandSection = { helpSectionExpanded = true }, settingId = "faq_cursor"),
@@ -795,8 +876,24 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             searchEntry(R.string.settings_faq_other_languages_q, listOf("language", "languages", "pack", "geometric", "ctc"), "help", expandSection = { helpSectionExpanded = true }, settingId = "faq_other_languages"),
             // The privacy information lives in the Privacy & Data section (there is no privacy
             // FAQ item), so this entry opens that section.
-            searchEntry(R.string.settings_section_privacy, listOf("privacy", "offline", "data", "secure"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "faq_privacy")
-        )
+            searchEntry(R.string.settings_section_privacy, listOf("privacy", "offline", "data", "secure"), "privacy", expandSection = { privacySectionExpanded = true }, settingId = "faq_privacy"),
+            // The other sections: a result opens the section and marks its header.
+            searchEntry(R.string.test_keyboard_section_title, listOf("test", "try", "keyboard", "type"), "testKeyboard", expandSection = { testKeyboardExpanded = true }, settingId = "section_test_keyboard"),
+            searchEntry(R.string.activities_section_title, listOf("activities", "managers", "screens"), "activities", expandSection = { activitiesSectionExpanded = true }, settingId = "section_activities"),
+            searchEntry(R.string.settings_section_swipe_typing, listOf("swipe", "typing", "glide", "gesture typing"), "swipeTyping", expandSection = { swipeTypingSectionExpanded = true }, settingId = "section_swipe_typing"),
+            searchEntry(R.string.settings_section_appearance, listOf("appearance", "look", "size", "height"), "appearance", expandSection = { appearanceSectionExpanded = true }, settingId = "section_appearance"),
+            searchEntry(R.string.settings_section_swipe_trail, listOf("trail", "swipe", "effect"), "swipeTrail", expandSection = { swipeTrailSectionExpanded = true }, settingId = "section_swipe_trail"),
+            searchEntry(R.string.settings_section_input, listOf("input", "typing", "prediction"), "input", expandSection = { inputSectionExpanded = true }, settingId = "section_input"),
+            searchEntry(R.string.settings_section_autocorrection, listOf("autocorrect", "correction", "spelling", "typo"), "swipeCorrections", expandSection = { swipeCorrectionsSectionExpanded = true }, settingId = "section_autocorrection"),
+            searchEntry(R.string.settings_section_gesture_tuning, listOf("gesture", "tuning", "short swipe", "selection"), "gestureTuning", expandSection = { gestureTuningSectionExpanded = true }, settingId = "section_gesture_tuning"),
+            searchEntry(R.string.settings_section_accessibility, listOf("accessibility", "a11y", "talkback", "haptic", "vibration"), "accessibility", expandSection = { accessibilitySectionExpanded = true }, settingId = "section_accessibility"),
+            searchEntry(R.string.settings_section_clipboard, listOf("clipboard", "copy", "paste", "history"), "clipboard", expandSection = { clipboardSectionExpanded = true }, settingId = "section_clipboard"),
+            searchEntry(R.string.settings_section_gif_panel, listOf("gif", "sticker", "meme"), "gif", expandSection = { gifSectionExpanded = true }, settingId = "section_gif"),
+            searchEntry(R.string.settings_section_voice_input, listOf("voice", "speech", "dictation", "microphone", "mic"), "voice", expandSection = { voiceSectionExpanded = true }, settingId = "voice_input"),
+            searchEntry(R.string.settings_section_multilang, listOf("language", "languages", "multilingual", "bilingual"), "multiLang", expandSection = { multiLangSectionExpanded = true }, settingId = "section_multilang"),
+            searchEntry(R.string.settings_section_advanced, listOf("advanced", "debug", "developer"), "advanced", expandSection = { advancedSectionExpanded = true }, settingId = "section_advanced"),
+            searchEntry(R.string.settings_section_info, listOf("about", "version", "info"), "info", expandSection = { infoSectionExpanded = true }, settingId = "section_info"),
+        ) + ExtraKeysPreference.extraKeys.map { extraKeySearchEntry(it) }
     }
 
     // Collected data viewer dialog state — delegated to settingsViewModel (survive rotation)

@@ -128,12 +128,16 @@ class SpaceCommitPreviewTest {
         inTerminal: Boolean = false,
         stemUnmerged: Boolean = false,
         nonProse: Boolean = false,
+        resumed: Boolean = false,
+        knownContractions: Set<String> = emptySet(),
     ): SpaceCommit = SpaceCommitResolver.resolve(
         typed = typed,
         autocorrectEnabled = config.autocorrect_enabled,
         inTerminal = inTerminal,
         stemUnmerged = stemUnmerged,
+        resumed = resumed,
         capitalizeI = ::capitalizeI,
+        isKnownContraction = { it.lowercase() in knownContractions },
         isNonProse = { nonProse },
         autoCorrect = { predictor.autoCorrect(it) },
     )
@@ -237,6 +241,29 @@ class SpaceCommitPreviewTest {
         assertNull(plan.highlightIndex?.takeIf { plan.words[it] != "tomorr" })
     }
 
+    // ── junk `youl` removed from the dictionary (2026-11-29) ──────────────
+
+    @Test
+    fun youl_isNoLongerADictionaryWord_andTheBarOffersYoull() {
+        // `youl` (a web artifact of "you'll") was a band-2 dictionary word: the bar showed it
+        // and space kept it. It is blocklisted now (EnglishJunkWordDriftTest pins the assets).
+        assertFalse("youl must not be a tap dictionary word", predictor.isInDictionary("youl"))
+        // The predictor's bar lists alias KEYS; SuggestionHandler's contraction display turns
+        // `youll` into `you'll` (ContractionManager, contractions_en.json).
+        val bar = barOf("youl").first
+        assertFalse("bar for 'youl' still lists youl: $bar", "youl" in bar)
+        assertTrue("bar for 'youl' must offer the you'll key youll: $bar", "youll" in bar)
+        assertNotEquals("space must not keep youl as a valid word",
+            SpaceCommit(SpaceCommit.Kind.KEEP, "youl"), resolve("youl"))
+    }
+
+    @Test
+    fun youll_stillTypesYoull() {
+        // The contraction key is untouched: typed `youll` leads the bar and space commits `you'll`.
+        assertEquals("youll", barOf("youll").first.first())
+        assertEquals(SpaceCommit(SpaceCommit.Kind.AUTOCORRECT, "you'll"), resolve("youll"))
+    }
+
     // ── no correction → no replacement highlighted ────────────────────────
 
     @Test
@@ -249,13 +276,15 @@ class SpaceCommitPreviewTest {
 
     @Test
     fun incompletePrefix_highlightsNoCompletion() {
-        // "hel" is not corrected; the bar still lists completions, none highlighted.
-        val commit = resolve("hel")
+        // "beg" (on the way to "begin") is a word, so it is not corrected; the bar still lists
+        // completions, none highlighted. This used "hel" until 2026-11-29, when that junk form
+        // (he'll without its apostrophe and one l) left the dictionary and became correctable.
+        val commit = resolve("beg")
         assertFalse(commit.replaces)
-        val plan = planFor("hel", commit)
+        val plan = planFor("beg", commit)
         assertTrue("completions still listed", plan.words.isNotEmpty())
         assertNull("no completion may be highlighted (got ${plan.highlighted()})",
-            plan.highlightIndex?.takeIf { plan.words[it] != "hel" })
+            plan.highlightIndex?.takeIf { plan.words[it] != "beg" })
     }
 
     @Test
@@ -288,14 +317,26 @@ class SpaceCommitPreviewTest {
         assertFalse(resolve("i", stemUnmerged = true).replaces)
     }
 
+    /**
+     * A resumed word (pasted, or read at the caret after a move; Pixel r36 `zorpf` → `corps`) is
+     * committed as it stands: no correction, no I-casing, nothing highlighted as a replacement.
+     */
+    @Test
+    fun resumedWord_isNeverReplaced() {
+        assertTrue("precondition: a typed `helo` is corrected", resolve("helo").replaces)
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "helo"), resolve("helo", resumed = true))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "i"), resolve("i", resumed = true))
+        assertNull(planFor("helo", resolve("helo", resumed = true)).highlightIndex)
+    }
+
     @Test
     fun nonProseRead_onlyWhenACorrectionWouldFire() {
         var reads = 0
         fun run(typed: String) = SpaceCommitResolver.resolve(
-            typed, true, false, false, ::capitalizeI, { reads++; false }, { predictor.autoCorrect(it) },
+            typed, true, false, false, false, ::capitalizeI, { false }, { reads++; false }, { predictor.autoCorrect(it) },
         )
         run("hello")
-        run("hel")
+        run("beg") // was "hel", a dictionary word until 2026-11-29
         assertEquals("no editor read for a word that would not be corrected", 0, reads)
         run("helo")
         assertEquals(1, reads)
@@ -314,6 +355,19 @@ class SpaceCommitPreviewTest {
         assertEquals(listOf("I", "in", "is"), plan.words)
         assertEquals(listOf(1, 3, 2), plan.scores)
         assertEquals(0, plan.highlightIndex)
+    }
+
+    /**
+     * r37: a contraction / elision of an active language typed in full is kept, never handed to
+     * the sweep (en+fr `c'est` became the English entry `cest`); the I-words keep their capital.
+     */
+    @Test
+    fun aKnownContractionTypedInFull_isKept() {
+        val known = setOf("c'est", "don't", "i'm")
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "c'est"), resolve("c'est", knownContractions = known))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "C'est"), resolve("C'est", knownContractions = known))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.CAPITALIZE_I, "I'm"), resolve("i'm", knownContractions = known))
+        assertEquals("a typo is still corrected", "the", resolve("teh", knownContractions = known).commit)
     }
 
     @Test

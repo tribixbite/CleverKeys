@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tribixbite.cleverkeys.KeyboardData
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.swipe.CtcInstalledPacks
@@ -43,6 +44,13 @@ import tribixbite.cleverkeys.ui.settings.saveSetting
 private class CtcFallbackSurface(
     val report: CtcImportedPackSupport.Report?,
     val servedCodes: List<String>,
+    /**
+     * The configured layouts with their language bindings, read from the STORED preference
+     * (`LayoutsPreference.loadLayoutsWithBindings`): Layout Manager writes them while this screen
+     * is paused, and only the keyboard's own listener refreshes the in-memory Config. Null when
+     * the read failed (the card then uses the in-memory Config's copy).
+     */
+    val boards: List<Pair<KeyboardData, String?>>?,
 )
 
 @Composable
@@ -53,7 +61,8 @@ internal fun SettingsActivity.SwipeTypingSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_swipe_typing),
                 expanded = swipeTypingSectionExpanded,
-                onExpandChange = { swipeTypingSectionExpanded = it }
+                onExpandChange = { swipeTypingSectionExpanded = it },
+                sectionId = "section_swipe_typing"
             ) {
                 // Master switch for swipe typing. GH #147/#87: "short swipes only" (Gesture
                 // Tuning; effective only with short gestures on, as in Config.refresh) turns
@@ -131,23 +140,43 @@ internal fun SettingsActivity.SwipeTypingSection() {
                     var ctcSurface by remember(primaryLanguage) {
                         mutableStateOf<CtcFallbackSurface?>(null)
                     }
-                    LaunchedEffect(primaryLanguage) {
+                    // Re-read when a layout's language binding changes (refreshed on resume, after
+                    // Layout Manager), not only on a primary-language change.
+                    LaunchedEffect(primaryLanguage, boundLayoutLanguages) {
                         ctcSurface = withContext(Dispatchers.IO) {
                             CtcFallbackSurface(
                                 report = CtcInstalledPacks.evaluateNow(activity, primaryLanguage),
                                 servedCodes = CtcLanguageSupport.SUPPORTED.keys.toList() +
                                     CtcInstalledPacks.servedCodes(activity),
+                                boards = try {
+                                    val loaded = tribixbite.cleverkeys.prefs.LayoutsPreference
+                                        .loadLayoutsWithBindings(activity.resources, activity.prefs)
+                                    loaded.layouts.mapIndexedNotNull { i, layout ->
+                                        layout?.let { it to loaded.languages.getOrNull(i) }
+                                    }
+                                } catch (e: Exception) {
+                                    android.util.Log.w("SwipeTypingSection", "Could not read the layouts' language bindings", e)
+                                    null
+                                },
                             )
                         }
                     }
                     val unnamedLayout = stringResource(R.string.swipe_engine_fallback_unnamed_layout)
-                    val fallback = SwipeEngineFallback.diagnose(
+                    // Each layout is judged in the language it is typed in (its binding, else the
+                    // primary), as the swipe path routes it (Saga r32 2026-11-29: a ЙЦУКЕН board
+                    // bound to Russian was reported as missing a–z under an English primary).
+                    val boards = ctcSurface?.boards ?: config.layouts.mapIndexedNotNull { i, layout ->
+                        layout?.let { it to config.layout_languages.getOrNull(i) }
+                    }
+                    val fallback = SwipeEngineFallback.diagnoseBoards(
                         mode = SwipeEngineRouter.Mode.fromPref(swipeEngineMode),
-                        language = primaryLanguage,
-                        layouts = config.layouts
-                            .filterNotNull()
-                            .map { SwipeEngineFallback.factsFor(it, primaryLanguage, unnamedLayout) },
+                        primaryLanguage = primaryLanguage,
+                        boards = boards,
+                        unnamedName = unnamedLayout,
                     )
+                    val servedForDisplay = (ctcSurface?.servedCodes ?: CtcLanguageSupport.SUPPORTED.keys.toList())
+                        .distinct()
+                        .joinToString(", ") { it.uppercase() }
                     if (fallback.hasAny) {
                         Card(
                             modifier = Modifier
@@ -166,10 +195,7 @@ internal fun SettingsActivity.SwipeTypingSection() {
                                             primaryLanguage.uppercase(),
                                             // SUPPORTED.keys alone would UNDERSTATE coverage on a
                                             // device with an eligible imported pack.
-                                            (ctcSurface?.servedCodes
-                                                ?: CtcLanguageSupport.SUPPORTED.keys.toList())
-                                                .distinct()
-                                                .joinToString(", ") { it.uppercase() }
+                                            servedForDisplay
                                         ),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -204,6 +230,19 @@ internal fun SettingsActivity.SwipeTypingSection() {
                                             )
                                         }
                                     }
+                                }
+                                // A layout bound to a language CTC does not serve swipes with
+                                // the geometric engine in that language.
+                                fallback.boundLanguageFallbacks.forEach { code ->
+                                    Text(
+                                        text = stringResource(
+                                            R.string.swipe_engine_fallback_desc,
+                                            code.uppercase(),
+                                            servedForDisplay
+                                        ),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 fallback.layoutFindings.forEach { finding ->
                                     val reason = when (finding.reason) {

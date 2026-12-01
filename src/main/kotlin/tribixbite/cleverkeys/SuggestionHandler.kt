@@ -60,6 +60,44 @@ class SuggestionHandler(
     private val keyeventhandler: KeyEventHandler
 ) : KeyEventHandler.LearningHooks {
     companion object {
+        /**
+         * THE "typed contraction or elision of an active language" predicate (r37, extended by
+         * audit A.4): the space commit, the bar injection and the add prompt all read it through
+         * [isTypedKnownContraction]. A shipped contraction display form ([contractions], `’` read
+         * as `'`), or an elision by rule ([Predictor.isKnownElision]).
+         */
+        internal fun typedFormIsKnownContraction(word: String, contractions: ContractionManager, predictor: Predictor?): Boolean {
+            val normalized = word.replace('’', '\'')
+            if ('\'' !in normalized) return false
+            return contractions.isKnownContraction(normalized) || predictor?.isKnownElision(word) == true
+        }
+
+        /**
+         * Is [word] known for the dictionary OFFERS — the "Add … to dictionary?" prompt after a
+         * space and the bar's exact-add chip (audit A.5 invariants 1 and 2, 2026-11-30)? The
+         * dictionary ([Predictor.isInDictionary], field flag for learned history), the exact-case
+         * user word, a typed contraction or elision ([typedFormIsKnownContraction]), and the
+         * learning gate ([Predictor.isInCombinedDictionary]): before the gate was asked, a word
+         * the keyboard learns as known was still offered as unknown (`well-known` prompted and
+         * chipped, `kids'` chipped, because the dictionary check has no compound or possessive
+         * rule). No predictor yet → known (never offer), as before.
+         */
+        internal fun isKnownForDictionaryOffers(
+            word: String,
+            predictor: Predictor?,
+            isUserWord: (String) -> Boolean,
+            contractions: ContractionManager,
+            fieldAllowsPersonalizedLearning: Boolean = true,
+        ): Boolean {
+            if (predictor == null) return true
+            return predictor.isInDictionary(word, fieldAllowsPersonalizedLearning) ||
+                isUserWord(word) ||
+                typedFormIsKnownContraction(word, contractions, predictor) ||
+                predictor.isInCombinedDictionary(word)
+        }
+
+        /** Apostrophes a word can carry (`cat's`, `cat’s`), for [wordStandsAtEnd]'s word run. */
+        private val WORD_APOSTROPHES = charArrayOf('\'', '\u2019')
         private const val TAG = "SuggestionHandler"
 
         /** A suffix edit stamps at most: pre-edit caret, owned-tail selection, final caret. */
@@ -107,6 +145,12 @@ class SuggestionHandler(
          * words plus the sentence tail they sit in.
          */
         private const val EDITOR_PARK_CONTEXT_CHARS = 96
+
+        /**
+         * Characters on each side of the caret a dismissable bar prompt's anchor holds (D4). Wide
+         * enough that a caret placed elsewhere in real text never shows the same surroundings.
+         */
+        private const val PROMPT_ANCHOR_CHARS = 48
 
         /**
          * Characters read before a word being added to the personal dictionary, beyond the word
@@ -562,6 +606,39 @@ class SuggestionHandler(
         inlineTargetProvider = provider
     }
 
+    /**
+     * The bar content generation ([SuggestionBar.contentGeneration]) right after an inline swipe
+     * put its slate on the bar, or null when the bar shows no inline slate. While the bar is still
+     * at that generation the words on it belong to the inline field, not to the app.
+     */
+    private var inlineSlateGeneration: Int? = null
+
+    /**
+     * An inline field went away (the content pane closed, KeyboardReceiver's pane routing reset):
+     * clears the bar if it still shows the slate a swipe into that field left (Saga r32
+     * 2026-11-29: swipe `charlie` into the clipboard search, close the pane, and the main bar kept
+     * `charlie | charlotte | charles`; a tap typed it into the app). Nothing changes while an
+     * inline field still owns typing, or when the bar has shown other content since.
+     */
+    fun onInlineFieldsClosed() {
+        if (inlineTargetProvider?.invoke() != null) return
+        dropInlineSlate()
+    }
+
+    /**
+     * Forget the inline slate and clear the bar if it still shows it. @return true when the bar
+     * was showing the slate.
+     */
+    private fun dropInlineSlate(): Boolean {
+        val generation = inlineSlateGeneration ?: return false
+        inlineSlateGeneration = null
+        inlineSwipe.clear()
+        val bar = suggestionBar ?: return false
+        if (bar.contentGeneration() != generation) return false
+        bar.clearSuggestions()
+        return true
+    }
+
     /** True while one of the IME's inline fields owns typing (see [inlineTargetProvider]). */
     fun hasActiveInlineField(): Boolean = inlineTargetProvider?.invoke() != null
 
@@ -586,9 +663,44 @@ class SuggestionHandler(
     private val mlDataCollector = MLDataCollector(context)
 
     // v1.2.6: Flag to prevent async prediction task from overwriting special prompts
-    // (autocorrect undo, add-to-dictionary)
+    // (autocorrect undo, add-to-dictionary). Every path that ends a prompt sets it false, and that
+    // also forgets the dismissable prompt's anchor ([promptAnchor]), so the two never disagree.
     @Volatile
     private var specialPromptActive = false
+        set(value) {
+            field = value
+            if (!value) promptAnchor = null
+        }
+
+    /**
+     * The editor state a DISMISSABLE bar prompt was raised over (maintainer decision D4,
+     * 2026-11-29): "Add “x” to dictionary?" (after a typed word or an autocorrect undo) and
+     * "Prefer “x” when swiping?". Non-null exactly while one of them is on the bar. Any text or
+     * selection event ends it ([dismissBarPrompt]); only a tap on the prompt acts on it. The
+     * autocorrect undo pair (`wrold | world`) is not one of them: Backspace is its own undo key,
+     * and a caret move already ends it ([endPromptForCaretMove]).
+     *
+     * @property ic the connection the prompt was raised in; a read of another one proves nothing
+     * @property before / after up to [PROMPT_ANCHOR_CHARS] characters around the collapsed caret
+     *   right after the write that raised it; null when the editor could not be read (then only
+     *   the keyboard's own events and a non-empty selection end the prompt)
+     * @property staleBefore [before] as an editor still answering from just before that write
+     *   shows it (the typed-word prompt's word without its space): the R-7 race of WP9 step 5,
+     *   a callback answered from that view must not end the prompt the write raised
+     */
+    private class PromptAnchor(
+        val ic: InputConnection?, val before: String?, val after: String?, val staleBefore: String?,
+    ) {
+        /**
+         * Raised by Backspace's own #110 autocorrect undo: KeyEventHandler reports that same key to
+         * [handleBackspace] right after [onAutocorrectUndone], and that report must not end the
+         * offer the key just raised. Consumed by it.
+         */
+        var raisedByThisBackspace = false
+    }
+
+    @Volatile
+    private var promptAnchor: PromptAnchor? = null
 
     // Password mode tracking
     private var isPasswordMode = false
@@ -614,12 +726,64 @@ class SuggestionHandler(
     @Volatile
     private var fieldAllowsPersonalizedLearning = true
 
+    /**
+     * The active field's [TerminalUtils.EditorKind], set at field start ([onInputFieldStarted]);
+     * null (an ordinary editor) until a field starts, so an Objenesis-built test instance is in
+     * its correct default state.
+     */
+    @Volatile
+    private var fieldEditorKind: TerminalUtils.EditorKind? = null
+
+    /**
+     * The per-field WRITE gate ([LearningGate.fieldAllowsLearning]): the incognito bit AND an
+     * ordinary editor. Terminals and blind REMOTE fields (RustDesk, any TYPE_NULL editor) learn
+     * nothing (maintainer decision, final pre-tag audit 2026-11-28): a remote login password or
+     * a shell command never reaches the vocabulary, the n-gram stores, selection adaptation, the
+     * swipe-correction tracker or swipe-ML capture, and never enters the learn window
+     * ([WordPredictor.addWordToContext] drops the window on a false value, as for incognito).
+     * READ paths (next-word tiers, rescoring, the dictionary check) keep the incognito bit alone,
+     * so typing, prediction and autocorrect in those fields are unchanged.
+     */
+    private val fieldAllowsLearning: Boolean
+        get() = LearningGate.fieldAllowsLearning(
+            fieldAllowsPersonalizedLearning, fieldEditorKind ?: TerminalUtils.EditorKind.TEXT,
+            inputTypeAllowsLearning = !fieldInputTypeForbidsLearning,
+        )
+
+    /**
+     * The negation of the active field's [LearningGate.inputTypeAllowsLearning] (Pixel r33,
+     * 2026-11-29: Chrome's address bar, a URI field, taught `xhi`): true in URI and e-mail address
+     * fields. Set at field start ([onInputFieldStarted]); false until a field starts. Stored
+     * negated so its zero value is the default, as for an Objenesis-built test instance.
+     */
+    @Volatile
+    private var fieldInputTypeForbidsLearning = false
+
+    /**
+     * May the bar offer to add a word to the dictionary in this field (maintainer decision D3,
+     * 2026-11-29: the "Add “x” to dictionary?" prompt stayed on Chrome's address bar)? Not in a URI
+     * or e-mail address field: the SAME rule that keeps those fields from learning
+     * ([LearningGate.inputTypeAllowsLearning], 7ab34c9e9), since what is typed there is an
+     * identifier, not vocabulary. Covers the typed-word prompt, the `+word` chip and the offer after
+     * an autocorrect undo; the "Prefer “x” when swiping?" offer already needs [fieldAllowsLearning],
+     * which carries the same rule. [editorInfo] when the caller has it, else the field-start state.
+     */
+    private fun fieldOffersDictionaryAdds(editorInfo: EditorInfo?): Boolean =
+        editorInfo?.let { LearningGate.inputTypeAllowsLearning(it.inputType) } ?: !fieldInputTypeForbidsLearning
+
     // W5 (learning-system audit 2026-09-26): the tap-typed word that has NOT been through the
     // learn funnel yet. Space/punctuation completion learns it in handleRegularTyping; Enter,
     // the IME action and leaving the field do not pass through that path, so they flush it via
     // [flushPendingTypedWord]. Non-null only while the tracker's current word is the word the
     // user is typing right now — any commit/selection/cursor move elsewhere clears it, which is
     // what makes a flush unable to double-learn or learn a word the cursor merely parked in.
+    // It is also THE "typed in this word" signal for autocorrect (r36, 2026-11-30): a word at
+    // the caret with no pending typed word is RESUMED — pasted ([onTextPasted]) or read from the
+    // editor by cursor sync after a caret move, a tap or an input restart — and space or a mark
+    // after it never replaces it ([resolveSpaceCommit]); a letter typed or deleted in it makes it
+    // the user's again (the letter branch of [handleRegularTyping], [handleBackspace]). AOSP
+    // LatinIME's `WordComposer.isResumed()` / `Suggest` "never auto-correct when suggestions are
+    // resumed" is the same rule.
     // Nullable (not a default-initialized collection) so an Objenesis-built test instance is
     // in its correct empty state.
     private var pendingTypedWord: String? = null
@@ -659,10 +823,28 @@ class SuggestionHandler(
     fun setFieldPersonalizedLearningAllowed(allowed: Boolean) {
         fieldAllowsPersonalizedLearning = allowed
         if (!allowed) vlog { "Field requests no personalized learning (incognito)" }
+        pushLearnedReadField()
     }
 
-    /** Whether the current field allows personalized learning (see [setFieldPersonalizedLearningAllowed]). */
-    fun allowsPersonalizedLearning(): Boolean = fieldAllowsPersonalizedLearning
+    /**
+     * Tell the predictor the field facts its learned-data READ gate needs (G3, 2026-11-29;
+     * [LearningGate.canReadLearned]): incognito and password. Called on both setters, which the
+     * service runs at every field start (password first), so the predictor always holds the
+     * live field's facts. [isPasswordMode] is set from `SuggestionBar.isPasswordField` there.
+     */
+    private fun pushLearnedReadField() {
+        predictionCoordinator.getWordPredictor()?.setLearnedReadField(
+            fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning,
+            passwordField = isPasswordMode,
+        )
+    }
+
+    /**
+     * Whether anything typed in the current field may be learned: the incognito flag (see
+     * [setFieldPersonalizedLearningAllowed]) and an ordinary editor ([fieldAllowsLearning]).
+     * Its caller is the swipe-ML capture in `SuggestionBridge`, a write path.
+     */
+    fun allowsPersonalizedLearning(): Boolean = fieldAllowsLearning
 
     /**
      * Updates configuration.
@@ -709,6 +891,7 @@ class SuggestionHandler(
         word: String,
         inTerminal: Boolean,
         stemUnmerged: Boolean,
+        resumed: Boolean,
         isNonProse: () -> Boolean,
     ): SpaceCommit {
         val predictor = predictionCoordinator.getWordPredictor()
@@ -717,11 +900,28 @@ class SuggestionHandler(
             autocorrectEnabled = config.autocorrect_enabled && predictor != null,
             inTerminal = inTerminal,
             stemUnmerged = stemUnmerged,
+            resumed = resumed,
             capitalizeI = ::capitalizeIWord,
+            isKnownContraction = ::isTypedKnownContraction,
             isNonProse = isNonProse,
             autoCorrect = { w -> memoizedAutoCorrect(predictor, w) },
         )
     }
+
+    /**
+     * [word] is a contraction or elision of an active language typed in full, apostrophe and all
+     * (`don't`, `c'est`, `qu'il`, `l'acqua`, `geht's`; the typographic `’` read as `'`): a word, not
+     * a typo, whichever of the user's languages it belongs to (r37, Note10+ en+fr). Every
+     * dictionary stores these apostrophe-free, and with English active `cest` and `jai` are English
+     * list entries, so the autocorrect sweep committed `cest`; French as the primary only survived
+     * through its alias re-route. The typing mappings hold all three sources (primary, secondary,
+     * English base), the same set the swipe commit's "known contraction" skip reads. Since audit
+     * A.4 (2026-11-30) a French / Italian elision outside those tables counts too when its clitic
+     * is in the language's closed set and the rest is a word of that language (`qu'à`, `l'œil`;
+     * [Predictor.isKnownElision]); [typedFormIsKnownContraction] is the rule.
+     */
+    private fun isTypedKnownContraction(word: String): Boolean =
+        typedFormIsKnownContraction(word, contractionManager, predictionCoordinator.getWordPredictor())
 
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
     private fun memoizedAutoCorrect(predictor: Predictor?, word: String): String =
@@ -931,6 +1131,7 @@ class SuggestionHandler(
             swipeCorrectionTracker?.clear()
         }
         vlog { "Password mode ${if (enabled) "enabled" else "disabled"}" }
+        pushLearnedReadField()
     }
 
     /**
@@ -1229,11 +1430,9 @@ class SuggestionHandler(
                     contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
                 }
 
-                // A new swipe supersedes a swipe-correction offer the bar was showing.
-                if (swipePreferenceOffer != null) {
-                    swipePreferenceOffer = null
-                    specialPromptActive = false
-                }
+                // A new swipe ends a dismissable prompt the bar was showing (D4): a swipe-correction
+                // offer or an add-to-dictionary prompt.
+                dismissBarPrompt()
 
                 // Clear tracking BEFORE the commit so consecutive swipes APPEND (the replace branch
                 // in onSuggestionSelected must not fire on an auto-insert).
@@ -1290,11 +1489,12 @@ class SuggestionHandler(
                 // Feature B (swipe-correction resolution): keep the stored row's trace id so a
                 // later correction of this swipe relabels exactly that row.
                 // Review 2026-11-14 H2: nor in a field that asks for no personalized learning
-                // (IME_FLAG_NO_PERSONALIZED_LEARNING: private tabs), like every learning path.
+                // (IME_FLAG_NO_PERSONALIZED_LEARNING: private tabs), like every learning path,
+                // nor in a terminal or blind remote field (2026-11-28, [fieldAllowsLearning]).
                 var storedTraceId: String? = null
                 val storedGlobally =
                     if (wasSwipeAutoInsert && swipeData != null && !passwordField &&
-                        fieldAllowsPersonalizedLearning
+                        fieldAllowsLearning
                     ) {
                         mlDataCollector.collectAndStoreSwipeData(
                             committedWord,
@@ -1407,7 +1607,11 @@ class SuggestionHandler(
         val bar = suggestionBar
         bar?.setShowDebugScores(config.swipe_show_debug_scores)
         bar?.setShowOriginMarkers(config.suggestion_provenance_markers)
+        val generationBefore = bar?.contentGeneration()
         bar?.setSuggestionsWithScores(words, scores?.takeIf { it.size == words.size }, metas)
+        // These words belong to the field: dropped when it goes away (onInlineFieldsClosed). A bar
+        // that refused the update (password mode, a temporary message) still shows other content.
+        inlineSlateGeneration = bar?.contentGeneration()?.takeIf { it != generationBefore }
         // The engine's top word, not the bar's: the bar refuses updates in some states (an app
         // password field, a temporary message) and would answer with stale content.
         val top = words.first().takeIf { it.isNotEmpty() } ?: return
@@ -1507,8 +1711,9 @@ class SuggestionHandler(
     /**
      * The next-word tier decision for the live editor state (maintainer decision 2026-09-26):
      * the STATIC tier needs only the feature pref and the ordinary suggestion-bar guards; the
-     * LEARNED tier additionally needs the master learning gate, the context-aware pref and a
-     * field that allows personalized learning. See [NextWordPredictor.decideTiers].
+     * LEARNED tier additionally needs the next-word "use learned data" switch, and in a private
+     * (incognito) field its private-field switch too (G3, 2026-11-29; not the learning master,
+     * which gates writes). See [NextWordPredictor.decideTiers].
      */
     private fun nextWordTiers(editorInfo: EditorInfo?, hasContext: Boolean): NextWordPredictor.TierGate =
         NextWordPredictor.decideTiers(
@@ -1518,8 +1723,8 @@ class SuggestionHandler(
             specialPromptActive = specialPromptActive,
             inTermuxApp = isTerminalEditor(editorInfo),
             hasContext = hasContext,
-            onDeviceLearningEnabled = config.on_device_learning_enabled,
-            contextAwareEnabled = config.context_aware_predictions_enabled,
+            nextWordUseLearned = config.next_word_use_learned,
+            nextWordUseLearnedInIncognito = config.next_word_use_learned_incognito,
             fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning // M5
         )
 
@@ -1596,6 +1801,9 @@ class SuggestionHandler(
         // the app behind the panel (the swipe auto-insert reaches the field before this method).
         if (isManualSelection) {
             inlineTargetProvider?.invoke()?.let { target -> return commitInlineSuggestionTap(target, word) }
+            // The field the bar's words were swiped into is gone (a close path that did not report
+            // it): those words were never the app's, so the tap is refused and the bar cleared.
+            if (dropInlineSlate()) return null
         }
 
         // Next-word tap (audit §4.4): a whole-bar next-word display OR (call-site
@@ -2133,6 +2341,13 @@ class SuggestionHandler(
                 // typed partial's capitalization, rather than the offered candidate.
                 processedWord = capitalizedWord
                 lastSelectionCommitText = textToInsert
+                // This word is now the last commit, so an earlier autocorrect's undo record is
+                // stale. The swipe auto-insert below records ITSELF as the last auto-insert, and
+                // Backspace's #110 autocorrect undo paired that word with the old typo: `teh` →
+                // `the`, swipe `world`, Backspace gave `the teh` and learned `teh` (Note10+ r32,
+                // 2026-11-29). Every commit of this engine (swipe, continuous phrase word, bar
+                // tap) ends the previous word's undo here.
+                contextTracker.clearAutocorrectTracking()
 
                 if (endsWithoutSpace && preCommitCursorPos >= 0) {
                     contextTracker.markWordEnd(preCommitCursorPos + textToInsert.length)
@@ -2187,9 +2402,12 @@ class SuggestionHandler(
             // every mis-swipe as if the user had chosen it, and a corrective tap then only tied
             // the score. The auto-inserted word's other learning (context LM + vocabulary via
             // updateContext below) is kept, and rolled back if the user replaces or undoes it.
+            // D5 (2026-11-29): only a word of the combined dictionary — a tap on the typed word
+            // chip of an unknown word (or the autocorrect undo's original) records nothing.
             if (isManualSelection && !inPasswordField &&
                 LearningGate.canLearnAdaptation(config.on_device_learning_enabled) &&
-                fieldAllowsPersonalizedLearning
+                fieldAllowsLearning &&
+                predictionCoordinator.getWordPredictor()?.isInCombinedDictionary(processedWord.trim()) == true
             ) {
                 predictionCoordinator.getAdaptationManager()?.recordSelection(processedWord.trim())
             }
@@ -2221,7 +2439,7 @@ class SuggestionHandler(
                     )
                 }
                 (recordSwipeCorrection(correction, editorInfo) ?: takeDeferredSwipeOffer(editorInfo))
-                    ?.let { showSwipePreferenceOffer(it) }
+                    ?.let { showSwipePreferenceOffer(it, inputConnection) }
             }
 
             // Next-word prediction call-site 2 (audit §4.4): after a MANUAL tap
@@ -2261,6 +2479,13 @@ class SuggestionHandler(
         var expected: EditorReadback? = null,
     )
     private var wordEditReceipt: WordEditReceipt? = null
+
+    /**
+     * The keyboard just pasted ([onTextPasted]) and the user has typed nothing since: the word at
+     * the caret came from the paste, so the `+word` chip and the add prompt do not offer it.
+     * Cleared by the next typed text, a Backspace and a field start.
+     */
+    private var pastedTextAtCaret = false
     private var suffixOperation: SuffixOperation? = null
     private var suffixOperationId = 0L
     private var wordEditSession = 0L
@@ -2345,6 +2570,19 @@ class SuggestionHandler(
      */
     private var inputRestartedSinceView = false
 
+    /**
+     * While a proof is due: was the field, as last read BEFORE the newest deletion, exactly the
+     * newest learned (blank-anchor) word with its separator (or the bare word), the caret at its
+     * end? Read at the view start and at every selection update that is not a deletion, so a
+     * Backspace or word delete is judged by the field before it (Fable check of dbe38d8be, #1: a read after the
+     * deletion accepted "", `m` or `mo` for `mop `, so an emptied or one-letter look-alike
+     * un-learned field A's word). Null when not tracked. Pixel / Saga r23 L2b: after a rotation (the keyboard's
+     * config restart, then Chrome's re-bind on a tap, or a native field's window restore) neither
+     * the EditorInfo nor a blank anchor proved the field's first word, so its deletion by the
+     * keyboard's own Backspace took nothing back (`mop` 6 → 7, `got (1×)`).
+     */
+    private var fieldShowedOnlyTheFirstWord: Boolean? = null
+
     /** CleverKeysService.onStartInput: see [inputStartedSinceView] and [inputRestartedSinceView]. */
     fun onInputStarted(restarting: Boolean) {
         if (restarting) inputRestartedSinceView = true else inputStartedSinceView = true
@@ -2389,7 +2627,24 @@ class SuggestionHandler(
      * so Spanish needed five new words to come back).
      */
     fun onInputFieldStarted(info: EditorInfo?, restarting: Boolean, ic: InputConnection? = null) {
+        // D4: another field (or the same one restarted) never keeps the old field's prompt.
+        dismissBarPrompt()
+        pastedTextAtCaret = false
+        // TODO(Note10+ r23, kept): a word still being typed when an app moves to another of its
+        // fields with an input restart (two textareas on one page) is not learned, so its pair
+        // (`word → is`) is lost. A restart has no onFinishInputView, so
+        // flushTypedWordOnFinishInput never runs, and the cursor sync in the new field abandons the
+        // pending word. Safe (nothing wrong is learned); flushing here would need the old field's
+        // text, which the new connection no longer shows.
         val identity = info?.let { FieldIdentity.of(it) }
+        // The learning write gate's editor kind (2026-11-28): terminals and blind fields learn
+        // nothing. A hostile EditorInfo that throws is treated as blind (fail closed); typing
+        // behaviour asks isTerminalEditor separately and is unaffected.
+        fieldEditorKind = info?.let {
+            runCatching { TerminalUtils.editorKind(it, config.custom_terminal_packages) }
+                .getOrDefault(TerminalUtils.EditorKind.REMOTE)
+        }
+        fieldInputTypeForbidsLearning = info?.let { !LearningGate.inputTypeAllowsLearning(it.inputType) } ?: false
         val boundAnotherEditor = inputStartedSinceView
         val restartedInput = restarting || inputRestartedSinceView
         inputStartedSinceView = false
@@ -2407,14 +2662,20 @@ class SuggestionHandler(
         // right after the app bound another editor is a new field. Only then (Fable #3): Back and
         // a tap on a chat box emptied by sending binds nothing and keeps the detected language;
         // nor after a restart, which a rotation of that box also is.
-        val newField = identityChanged ||
+        // A restart into an EMPTY editor while a non-empty whole-field placement is held is
+        // another field too (Fable check of dbe38d8be, #1): the held word cannot be in it.
+        val emptiedUnderPlacement = restarting && learnedPlacement?.wholeField == true &&
+            info != null && ic != null && editorLooksEmpty(info, ic)
+        val newField = identityChanged || emptiedUnderPlacement ||
             (!restarting && boundAnotherEditor && info != null && ic != null && editorLooksEmpty(info, ic))
         startedFieldIdentity = identity
         // A field that looks the same after another editor was bound, or after a restart (another
         // textarea of the same page, or the same field after a rotation): its next commit must
         // show the window's last word at its anchor. A field's first word (blank anchor) cannot,
         // so it loses its pair across a restart; a proven deletion lifts the requirement.
-        windowNeedsProof = !newField && (boundAnotherEditor || restartedInput)
+        // Sticky until proven (Fable check of dbe38d8be, #2): a plain hide and re-show after a
+        // restart or bind into a look-alike binds nothing, and recomputing it here dropped it.
+        windowNeedsProof = !newField && (windowNeedsProof || boundAnotherEditor || restartedInput)
         // A restart of the same field whose EditorInfo shows the newest learned word where it was
         // committed needs nothing more (Fable check of b12ff1d0c, #2: after a Chrome rotation a
         // field's first word was no longer taken back by Backspace, nor kept its pair).
@@ -2423,6 +2684,15 @@ class SuggestionHandler(
         ) {
             windowNeedsProof = false
         }
+        // Final Fable audit M3 (2026-11-28): the last swipe's alternates and the autocorrect undo
+        // belong to the field they were made in. After a bind or a restart into a field that is
+        // new, or that looks the same but is unproven (another textarea of one WebView), a tap on
+        // an alternate replaced the word at B's caret when B's text ended with it, and
+        // rolled back A's kept word; the #110 Backspace undo reads the same tracking. Both end
+        // here, with the bar that offered them. A proven restart (above) keeps them.
+        if (newField || (windowNeedsProof && (boundAnotherEditor || restartedInput))) dropUndoTargetsOfAnotherField()
+        fieldShowedOnlyTheFirstWord = null
+        if (ic != null) noteFieldBeforeDeletion(ic)
         if (newField) {
             val predictor = predictionCoordinator.getWordPredictor()
             // H1: the learn window ends with the field (moved here from onFinishInputView's flush,
@@ -2436,6 +2706,21 @@ class SuggestionHandler(
     }
 
     /**
+     * M3: forget the swipe REPLACE target and the autocorrect undo of the previous field, and
+     * clear the bar that offered them (unless a prompt owns it). A no-op without either, so a bar
+     * this field filled (inline autofill chips) is left alone.
+     */
+    private fun dropUndoTargetsOfAnotherField() {
+        val swiped = !contextTracker.getLastAutoInsertedWord().isNullOrEmpty()
+        val corrected = contextTracker.getLastAutocorrectOriginalWord() != null
+        if (!swiped && !corrected) return
+        contextTracker.clearLastAutoInsertedWord()
+        contextTracker.clearAutocorrectTracking()
+        contextTracker.setLastCommitSource(PredictionSource.UNKNOWN)
+        if (!specialPromptActive) suggestionBar?.clearSuggestions()
+    }
+
+    /**
      * At an input restart, without a call to the app: does [info] show [placed] where its commit
      * left it? API 30+: its initial text before the caret is the anchor, the word and its
      * separator (exactly, for a whole-field placement), and the text after the caret is the one
@@ -2446,6 +2731,11 @@ class SuggestionHandler(
         val tail = placed.word + placed.trailing
         val full = placed.anchor + tail
         if (!EditorInitialText.supported()) {
+            // TODO(final Fable audit, low, 2026-11-28): below API 30 the EditorInfo carries no
+            // initial text, so this proof is the caret offset alone: a look-alike field whose text
+            // has the same length (`fix toy ` vs `abc def `) passes it and the learn window
+            // continues there. A bounded getTextBeforeCursor read compared with the placement
+            // would make it exact; not done for 2.0 (API 24-29 only).
             return placed.wholeField && info.initialSelStart == full.length && info.initialSelEnd == full.length
         }
         if (!placed.wholeField && !placed.provable) return false
@@ -2481,7 +2771,43 @@ class SuggestionHandler(
      * here turned both rollbacks off while the learn window kept the word, so a restart followed
      * by deleting `got` and typing `git` learned got→git.
      */
+    /**
+     * N-f (Note10+ r41, 2026-11-30): the editor was shown again without a new input start (the
+     * service's onShowInputRequested). When the word in progress ([PredictionContextTracker]
+     * current word) is not what the editor holds before its caret ([TypedWordReconcile]), it never
+     * reached the editor (a blurred Chrome page dropped every edit) or is gone: the word, its
+     * receipts and the bar that offered it are dropped, so the next letter starts a new word.
+     * Terminals and blind remote fields are left alone (their read-back is not the user's text,
+     * see [PredictionContextTracker.synchronizeWithCursor]); a failed read decides nothing.
+     *
+     * @return true when the word was dropped (the caller asks auto-capitalisation again)
+     */
+    fun reconcileTypedWordWithEditor(ic: InputConnection?, info: EditorInfo?): Boolean {
+        val word = contextTracker.getCurrentWord()
+        if (word.isEmpty() || ic == null || isTerminalEditor(info)) return false
+        val before = runCatching { ic.getTextBeforeCursor(TypedWordReconcile.readLength(word), 0) }.getOrNull()
+        if (!TypedWordReconcile.editorLacksTypedWord(word, before)) return false
+        return dropTrackedWord()
+    }
+
+    /**
+     * Drops the word in progress, its receipts and its bar: the editor it was typed for never got
+     * it. [reconcileTypedWordWithEditor] after a read proved it; the service's rotation probe when
+     * the editor's connection was found gone (N1 residual, r42 2026-12-01: Chrome's blurred page).
+     * Returns whether there was a word to drop.
+     */
+    fun dropTrackedWord(): Boolean {
+        if (contextTracker.getCurrentWord().isEmpty()) return false
+        contextTracker.clearCurrentWord()
+        contextTracker.clearCurrentWordSuffix()
+        onEditorSessionChanged()
+        if (!specialPromptActive) suggestionBar?.clearSuggestions()
+        return true
+    }
+
     fun onEditorSessionChanged() {
+        // D4: a hidden keyboard, a restarted input or a dictation (voice) write ends the prompt.
+        dismissBarPrompt()
         wordEditSession++; wordEditReceipt = null; suffixOperation = null; lastLearningCommit = null
     }
 
@@ -2624,6 +2950,10 @@ class SuggestionHandler(
      * receives every callback independently of this gate.
      */
     fun onEditorSelectionChanged(start: Int, end: Int, onUnownedSelection: () -> Unit) {
+        // D4: before anything else reads the bar's state — an app-side edit (its own paste, a
+        // cleared field, a caret the user placed) ends the prompt even though the keyboard sent
+        // nothing. Owned callbacks included: the editor then still shows the prompt's own state.
+        promptAnchor?.let { anchor -> if (!editorStillShows(anchor, start, end)) dismissBarPrompt() }
         if (!validateWordReceiptSelection(start, end)) onUnownedSelection()
     }
 
@@ -2648,7 +2978,7 @@ class SuggestionHandler(
         val receipt = currentWordReceipt() ?: return false
         if (receipt.edit.suffix.isNotEmpty()) return false
         val predictor = predictionCoordinator.getWordPredictor()
-        if (receipt.learning != null && predictor?.canReplaceLearningCommit(receipt.learning, fieldAllowsPersonalizedLearning) != true) {
+        if (receipt.learning != null && predictor?.canReplaceLearningCommit(receipt.learning, fieldAllowsLearning) != true) {
             wordEditReceipt = null; suffixOperation = null; return false
         }
         val operation = startSuffixOperation(receipt)
@@ -2676,7 +3006,7 @@ class SuggestionHandler(
         val oldWord = old.edit.baseWord + old.edit.suffix
         val newWord = edit.baseWord + edit.suffix
         val predictor = predictionCoordinator.getWordPredictor()
-        val replacement = old.learning?.let { predictor?.replaceLearningCommit(it, newWord, fieldAllowsPersonalizedLearning) }
+        val replacement = old.learning?.let { predictor?.replaceLearningCommit(it, newWord, fieldAllowsLearning) }
         val fresh = (replacement as? LearningCommitReplacement.Applied)?.commit
         if (old.learning != null && fresh == null) predictor?.clearContext()
         contextTracker.rollbackLastWord(oldWord)
@@ -2690,8 +3020,12 @@ class SuggestionHandler(
         swipeCorrectionTracker?.clear(); suggestionBar?.clearSuggestions()
         wordEditReceipt = old.copy(edit = edit, learning = fresh)
         lastLearningCommit = fresh
-        // The learned word is now [newWord]; the old placement no longer describes it.
-        learnedPlacement = null
+        // The learned word is now [newWord]; the old placement no longer describes it. Watch the
+        // new word where the editor now shows it, so a later deletion of `cat's` (or of `cat`
+        // after the suffix undo) still takes its learning back (test-gap audit 2026-11-28, item 2:
+        // a null placement left `fix → cat's` learned after the word was deleted). The word
+        // before it keeps its own placement ([previousPlacement]); an unreadable editor watches nothing.
+        learnedPlacement = fresh?.let { commit -> placementOf(newWord, commit, readAroundCaret(old.ic, newWord)) }
         // The operation's callback allowance stays until its own callbacks consume it,
         // a later operation replaces it, or its time bound passes (OwnedSelectionLedger).
         return true
@@ -2821,7 +3155,7 @@ class SuggestionHandler(
         // The bar is idle with nothing at the cursor — the moment for an offer deferred from
         // Enter / a field exit / a settled re-swipe (it replaces the next-word candidates).
         takeDeferredSwipeOffer(editorInfo)?.let {
-            showSwipePreferenceOffer(it)
+            showSwipePreferenceOffer(it, ic)
             return
         }
         maybeShowNextWordPredictions(editorInfo, readEditorParkContext(ic, editorInfo))
@@ -2878,15 +3212,15 @@ class SuggestionHandler(
         specialPromptActive = false
 
         // Tappable confirmation (bar clears after it instead of restoring the prompt)
-        confirmDictionaryAdd(add.stored, add.inserted, R.string.suggestion_added_to_dictionary, add.list)
+        confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
     }
 
     /** What a bar add stored, whether it was new, and the non-active list it went to (if any). */
-    private data class BarAdd(val stored: String, val inserted: Boolean, val list: String?)
+    private data class BarAdd(val stored: String, val outcome: DictionaryManager.UserWordAdd, val list: String?)
 
     /**
-     * THE personal-dictionary write of every bar add (the "Add to dictionary?" prompt, the
-     * "+word" chip, the autocorrect-undo add). Multi-language (2026-11-26): while Auto-Detect has
+     * THE personal-dictionary write of every bar add (the "Add to dictionary?" prompt, also
+     * offered after an autocorrect undo, and the "+word" chip). Multi-language (2026-11-26): while Auto-Detect has
      * freshly switched the next-word language to the secondary
      * ([Predictor.autoDetectedSecondaryLanguage]) the word goes to the secondary's list;
      * otherwise to the primary's.
@@ -2904,13 +3238,13 @@ class SuggestionHandler(
             ?.takeIf { it.isNotBlank() }
         val stored = userWordStorageForm(word, ic, editorInfo, secondary)
         val dictionary = predictionCoordinator.getDictionaryManager()
-        val inserted = if (secondary != null) {
-            dictionary?.addUserWord(stored, secondary) ?: false
+        val outcome = if (secondary != null) {
+            dictionary?.addUserWordOutcome(stored, secondary)
         } else {
-            dictionary?.addUserWord(stored) ?: false
-        }
+            dictionary?.addUserWordOutcome(stored)
+        } ?: DictionaryManager.UserWordAdd.NOT_NEW
         predictionCoordinator.refreshCustomWords()
-        return BarAdd(stored, inserted, secondary)
+        return BarAdd(stored, outcome, secondary)
     }
 
     /**
@@ -2970,12 +3304,19 @@ class SuggestionHandler(
      */
     private fun confirmDictionaryAdd(
         word: String,
-        inserted: Boolean,
+        outcome: DictionaryManager.UserWordAdd,
         messageRes: Int,
         list: String? = null,
     ) {
+        // Pre-tag audit 2026-11-28 follow-up: the store refused the add (its stored list is
+        // unreadable and was kept): say it failed, with nothing to undo.
+        if (outcome == DictionaryManager.UserWordAdd.REFUSED_UNREADABLE_LIST) {
+            val failed = context.getString(R.string.dict_error_add_word, word)
+            suggestionBar?.showTemporaryMessage(failed, UndoableBarMessage.MESSAGE_DURATION_MS, clearAfter = true)
+            return
+        }
         val message = context.getString(messageRes, word)
-        if (!inserted) {
+        if (outcome != DictionaryManager.UserWordAdd.ADDED) {
             suggestionBar?.showTemporaryMessage(message, UndoableBarMessage.MESSAGE_DURATION_MS, clearAfter = true)
             return
         }
@@ -3016,12 +3357,12 @@ class SuggestionHandler(
 
     /**
      * May swipe corrections be observed and recorded right now? The master learning gate
-     * ([LearningGate.canLearnSwipeCorrections]), a field that allows personalized learning (M5),
-     * and never a password field (tracked mode or the live editor, as W8 does elsewhere).
+     * ([LearningGate.canLearnSwipeCorrections]), a field that allows learning ([fieldAllowsLearning]:
+     * not incognito, M5, nor a terminal or blind remote field), and never a password field (tracked mode or the live editor, as W8 does elsewhere).
      */
     private fun swipeCorrectionsAllowed(editorInfo: EditorInfo?): Boolean =
         LearningGate.canLearnSwipeCorrections(config.on_device_learning_enabled) &&
-            fieldAllowsPersonalizedLearning &&
+            fieldAllowsLearning &&
             !isPasswordMode &&
             !SuggestionBar.isPasswordField(editorInfo)
 
@@ -3108,10 +3449,13 @@ class SuggestionHandler(
         val predictor = predictionCoordinator.getWordPredictor() ?: return null
         // A contraction display form (`she'd`) is a real word although every dictionary stores
         // it only apostrophe-free (`shed`) — the joiner case of SwipeCorrectionPolicy rule 3.
+        // D5 (2026-11-29): the chosen word must be a word of the combined dictionary (or a shipped
+        // contraction display form). A correction toward any other word is not learned; its typed
+        // word gets the add-to-dictionary prompt instead (learned use alone used to qualify it,
+        // and the "Prefer" offer then added it after repeated corrections).
         val rejected = SwipeCorrectionPolicy.plausibleRejections(correction) { w ->
             !predictor.isWordDisabled(w) &&
-                (predictor.isInDictionary(w) || predictor.isInUserVocabulary(w) ||
-                    contractionManager.isKnownContraction(w))
+                (predictor.isInCombinedDictionary(w) || contractionManager.isKnownContraction(w))
         }
         if (rejected.isEmpty()) {
             vlog { "SWIPE CORRECTION: dropped as implausible (${correction.rejected.size} rejected)" }
@@ -3163,11 +3507,12 @@ class SuggestionHandler(
      * prediction or next-word pass cannot overwrite it. It stays until the user taps it, types, or
      * swipes.
      */
-    private fun showSwipePreferenceOffer(word: String) {
+    private fun showSwipePreferenceOffer(word: String, ic: InputConnection?) {
         predictionTasks.cancelCurrent()
         specialPromptActive = true
         nextWordSuggestionsActive = false
         swipePreferenceOffer = word
+        anchorBarPrompt(ic)
         vlog { "SWIPE CORRECTION: offering to prefer the corrected word" }
         suggestionBar?.setSuggestionsWithScores(
             listOf(Suggestion.PreferSwipeWord(word).wire, Suggestion.DeclineSwipePreference(word).wire),
@@ -3248,7 +3593,8 @@ class SuggestionHandler(
         }
         vlog { "SWIPE PREFER: adding '$word' to the personal dictionary" }
         val stored = userWordStorageForm(word, ic, editorInfo)
-        val inserted = predictionCoordinator.getDictionaryManager()?.addUserWord(stored) ?: false
+        val outcome = predictionCoordinator.getDictionaryManager()?.addUserWordOutcome(stored)
+            ?: DictionaryManager.UserWordAdd.NOT_NEW
         predictionCoordinator.refreshCustomWords()
         try {
             correctionStore()?.forgetWord(activeLanguageCode(), word)
@@ -3259,7 +3605,7 @@ class SuggestionHandler(
         // stays as accept left it — counts at 0 (forgotten above) and NOT declined. So it can be
         // offered again, but only after a fresh [SwipeCorrectionPolicy.OFFER_MIN_CORRECTIONS]
         // corrections: an undo says "not now", and re-offering on the very next slip would nag.
-        confirmDictionaryAdd(stored, inserted, R.string.suggestion_prefer_when_swiping_added)
+        confirmDictionaryAdd(stored, outcome, R.string.suggestion_prefer_when_swiping_added)
     }
 
     /**
@@ -3370,12 +3716,18 @@ class SuggestionHandler(
         suggestionBar?.clearSuggestions()
 
         // Tappable confirmation; its undo takes the word out of the dictionary, not the field.
-        confirmDictionaryAdd(add.stored, add.inserted, R.string.suggestion_added_to_dictionary, add.list)
+        confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
     }
 
     /**
-     * Handle autocorrect undo: replace the autocorrected word with the original.
-     * Also adds the original word to dictionary so it won't be autocorrected again.
+     * Handle autocorrect undo: replace the autocorrected word with the original, then OFFER the
+     * "Add “x” to dictionary?" prompt for it (learning-toggle audit G2, maintainer decision
+     * 2026-11-29). The undo never adds by itself: the tap asked to restore a word, not to keep it
+     * forever, every app and every backup included. Tapping the prompt is the add
+     * ([handleAddToDictionary], with its stored-casing, secondary-list and undo rules). The
+     * prompt follows the typed-word prompt's field rules: never in a password, terminal or blind
+     * remote field; shown in an incognito field like that prompt, since the add stays an explicit
+     * tap.
      *
      * @param tappedWord The word the user tapped (original word before autocorrect)
      * @param originalWord The original word that was autocorrected (for logging)
@@ -3426,25 +3778,49 @@ class SuggestionHandler(
             // Update context with the original word
             updateContext(tappedWord, inputConnection)
 
-            // Add to user dictionary so it won't be autocorrected again (the list Auto-Detect's
-            // fresh verdict names, else the primary's — [addWordFromBar])
-            val add = addWordFromBar(tappedWord, inputConnection, editorInfo)
-            vlog { "AUTOCORRECT UNDO: Added '${add.stored}' to user dictionary" }
-
             // Clear autocorrect tracking
             contextTracker.clearAutocorrectTracking()
             contextTracker.clearLastAutoInsertedWord()
             contextTracker.setLastCommitSource(PredictionSource.CANDIDATE_SELECTION)
-            // v1.2.6: Clear special prompt flag
-            specialPromptActive = false
 
-            // Tappable confirmation (bar clears after it instead of restoring the prompt). Its undo
-            // only takes the word back out of the dictionary: the field keeps the original the
-            // user tapped — the text revert was the point of the tap.
-            confirmDictionaryAdd(add.stored, add.inserted, R.string.suggestion_added_to_dictionary, add.list)
-
-            // Clear suggestions after brief delay (message will auto-clear)
+            // Offer the add instead of making it (G2).
+            offerAddAfterAutocorrectUndo(tappedWord, editorInfo, inputConnection)
         }
+    }
+
+    /**
+     * THE bar offer after an autocorrect undo, on every undo route (the bar tap of the original
+     * word, [handleAutocorrectUndo]; Backspace's #110 undo, [onAutocorrectUndone]): "Add “[word]”
+     * to dictionary?", never the add itself (learning-toggle audit G2; maintainer, Saga r33
+     * 2026-11-29: "the add X to dictionary prompt in the bar for all cases"). The prompt's tap goes
+     * through SelectionRoute.AddToDictionary → [handleAddToDictionary], which stores the word in
+     * the list Auto-Detect's fresh verdict names (else the primary's) and confirms with undo.
+     *
+     * Field rules are the typed-word prompt's: never in a password, terminal or blind remote field
+     * ([isTerminalEditor] covers both); shown in an incognito field, since the add stays an
+     * explicit tap. Like that prompt, [word] is recorded as the last autocorrect original with the
+     * commit source left as the caller set it (not AUTOCORRECT, so neither undo can fire again):
+     * InputCoordinator's parked-caret sync keeps a bar that has one, and a sync that reads [word]
+     * at the caret keeps the prompt ([syncedWordIsThePromptsWord]).
+     */
+    private fun offerAddAfterAutocorrectUndo(word: String, editorInfo: EditorInfo?, ic: InputConnection?) {
+        // (D3: nor in a URI or e-mail address field, [fieldOffersDictionaryAdds].)
+        val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
+        if (isTerminalEditor(editorInfo) || passwordField || !fieldOffersDictionaryAdds(editorInfo)) {
+            specialPromptActive = false
+            suggestionBar?.clearSuggestions()
+            return
+        }
+        predictionTasks.cancelCurrent()
+        specialPromptActive = true
+        nextWordSuggestionsActive = false
+        contextTracker.setLastAutocorrectOriginalWord(word)
+        anchorBarPrompt(ic)
+        suggestionBar?.setSuggestionsWithScores(
+            listOf(Suggestion.AddToDictionary(word).wire),
+            listOf(0)
+        )
+        vlog { "AUTOCORRECT UNDO: offering to add '$word' to the dictionary" }
     }
 
     /**
@@ -3472,10 +3848,11 @@ class SuggestionHandler(
         contextTracker.commitWord(word, source, false)
 
         // Add word to WordPredictor for language detection + the gated learn
-        // funnel. M5: the per-field incognito flag rides along so nothing typed
-        // in an IME_FLAG_NO_PERSONALIZED_LEARNING field is learned.
+        // funnel. The per-field write gate rides along so nothing typed in an
+        // IME_FLAG_NO_PERSONALIZED_LEARNING field (M5), a terminal or a blind remote
+        // field (2026-11-28) is learned, nor enters the learn window.
         predictionCoordinator.getWordPredictor()
-            ?.addWordToContext(word, fieldAllowsPersonalizedLearning)
+            ?.addWordToContext(word, fieldAllowsLearning)
         lastLearningCommit = predictionCoordinator.getWordPredictor()?.latestLearningCommit()
         val placed = read?.let { placementOf(word, lastLearningCommit, it) }
         // The word before this one, while the learn window still ends with it: a removed prior
@@ -3511,8 +3888,65 @@ class SuggestionHandler(
         imeDeletionPending = false
         if (newSelStart != newSelEnd) return
         dropSwipeTrackingTheCaretLeft(ic)
-        if (newSelStart >= oldSelStart && newSelEnd >= oldSelEnd) return
+        if (newSelStart >= oldSelStart && newSelEnd >= oldSelEnd) {
+            // Not a deletion: the field as it stands before the next one.
+            if (ic != null) noteFieldBeforeDeletion(ic)
+            return
+        }
         reconcileLearnAfterDeletion(ic, imeDeletion)
+        // Every caret move back, not only the keyboard's own deletions (Saga r25: another
+        // keyboard's Backspace, adb `input keyevent 67`, reaches us only as this update).
+        if (ic != null) closeWindowWhoseLastWordIsGone(ic, dropBarContext = imeDeletion)
+    }
+
+    /**
+     * Pixel r24 (2026-11-27): `blue car seat `, Backspace until the field was empty, `now `
+     * learned `blue → now`. Only the newest word and the one watched before it are taken back;
+     * an older word stayed in the learn window and paired with the next commit. After a deletion
+     * by the keyboard, the window's last word must still stand before the caret (past its
+     * separators, or before a word being typed after it); otherwise the window is closed, as at
+     * a sentence boundary, and the bar's context drops the words the editor no longer shows.
+     * The older word's +1 is not taken back (no receipt reaches it). Runs on every caret move
+     * back (Saga r25: a hardware keyboard's Backspace is only a selection update to us), with one
+     * bounded read and only while the window holds a word; a caret moved back into earlier text
+     * closes it too, which loses at most the pair with the next word (the safe side). Typing and
+     * the keyboard's own commits move the caret forward and never come here. The bar's context
+     * is trimmed only after the keyboard's own deletions ([dropBarContext]): after a caret move
+     * the cursor sync re-reads it.
+     */
+    private fun closeWindowWhoseLastWordIsGone(ic: InputConnection, dropBarContext: Boolean) {
+        val predictor = predictionCoordinator.getWordPredictor() ?: return
+        val last = predictor.learnWindowLastWord()
+        if (last == null && !dropBarContext) return
+        val before = editorTextBeforeCursor(ic, SwipeCorrectionTracker.ANCHOR_WINDOW) ?: return
+        if (last != null && !wordStandsAtEnd(before, last)) {
+            vlog { "LEARN WINDOW CLOSED: the window's last word is no longer before the caret" }
+            predictor.onSentenceBoundary()
+            lastLearningCommit = null
+        }
+        if (!dropBarContext) return
+        var context = contextTracker.getContextWords()
+        while (context.isNotEmpty() && !wordStandsAtEnd(before, context.last())) {
+            if (!contextTracker.rollbackLastWord(context.last())) break
+            context = contextTracker.getContextWords()
+        }
+    }
+
+    /**
+     * [word] ends [before] (past its trailing separators), or ends it before a run of word
+     * characters typed after a separator (a word being typed or shortened after it). The run may
+     * hold apostrophes: what is left of a possessive deleted letter by letter (`fix cat'` after
+     * `cat's`) is still the word being shortened (test-gap audit 2026-11-28, item 2: the window
+     * closed there and the next word lost its pair with `fix`).
+     */
+    private fun wordStandsAtEnd(before: String, word: String): Boolean {
+        fun endsWithWord(text: String) =
+            textBeforeTrailingWord(text, word)?.let { endsAtWordBoundary(it, word) } == true
+        if (endsWithWord(before)) return true
+        var i = before.length
+        while (i > 0 && (WordChars.isWordCharAt(before, i - 1) || before[i - 1] in WORD_APOSTROPHES)) i--
+        if (i == before.length || i == 0) return false
+        return endsWithWord(before.substring(0, i))
     }
 
     /**
@@ -3571,7 +4005,12 @@ class SuggestionHandler(
         if (placed.editChecksOff || isPasswordMode) return
         // Not while the window may be another field's (Fable re-check #3): a blank anchor proves
         // nothing about which field the word was typed in.
-        val firstWordByKeyboard = imeDeletion && placed.wholeField && placed.anchor.isBlank() && !windowNeedsProof
+        // Pixel / Saga r23 L2b: a field that, at the first deletion since the start, held nothing
+        // but what is left of that word with the caret at its end proves it is the word's field.
+        // A look-alike holding other text does not; one holding exactly that word is
+        // indistinguishable and accepted (it only takes back this word's own learn).
+        val firstWordByKeyboard = imeDeletion && placed.wholeField && placed.anchor.isBlank() &&
+            (!windowNeedsProof || fieldShowedOnlyTheFirstWord == true)
         if (!placed.provable && !firstWordByKeyboard) return
         val recordedAfter = placed.after ?: return
         val word = placed.word
@@ -3629,7 +4068,7 @@ class SuggestionHandler(
      */
     private fun applyProvenRemoval(placed: LearnedPlacement) {
         val predictor = predictionCoordinator.getWordPredictor() ?: return
-        if (!predictor.rollbackLearningCommit(placed.commit, fieldAllowsPersonalizedLearning)) {
+        if (!predictor.rollbackLearningCommit(placed.commit, fieldAllowsLearning)) {
             // Taken from the live window (the word before an undone one, whose receipt the newer
             // commit replaced), the window is left as the editor's text before it and stays open,
             // so retyping it relearns its pair (Fable #5: `a fix toy`, delete to `a fi`, `x `).
@@ -3640,6 +4079,23 @@ class SuggestionHandler(
         }
         lastLearningCommit = null
         contextTracker.rollbackLastWord(placed.word)
+    }
+
+    /**
+     * Updates [fieldShowedOnlyTheFirstWord] from the editor as it stands now, which the caller
+     * knows is before the next deletion. Only while a proof is due for a blank-anchor placement.
+     */
+    private fun noteFieldBeforeDeletion(ic: InputConnection) {
+        val placed = learnedPlacement
+        if (!windowNeedsProof || placed == null || !placed.wholeField || placed.anchor.isNotBlank()) {
+            fieldShowedOnlyTheFirstWord = null
+            return
+        }
+        val full = placed.word + placed.trailing
+        val before = editorTextBeforeCursor(ic, full.length + 1)
+        fieldShowedOnlyTheFirstWord = before != null &&
+            (before.equals(full, ignoreCase = true) || before.equals(placed.word, ignoreCase = true)) &&
+            editorTextAfterCursor(ic, 1)?.isEmpty() == true && caretProvenAtFieldEnd(ic)
     }
 
     /**
@@ -3791,8 +4247,18 @@ class SuggestionHandler(
     }
 
     /** The read [updateContext] shares between the reconcile and the placement of [word]. */
+    /**
+     * The read covers the anchor window, [word] and, when a learned word is watched, that word
+     * too: [oldWordMayStillPrecede] needs the watched word's whole anchor in front of BOTH words.
+     * One word's worth was too short for a run of one long word (Pixel r34, 2026-11-29: ten
+     * `homeless ` counted seven uses, each extra one rolled back as "left the editor").
+     */
     private fun readAroundCaret(ic: InputConnection, word: String): CaretRead = CaretRead(
-        editorTextBeforeCursor(ic, SwipeCorrectionTracker.ANCHOR_WINDOW + word.length + SwipeCorrectionTracker.RESOLUTION_SLACK),
+        editorTextBeforeCursor(
+            ic,
+            SwipeCorrectionTracker.ANCHOR_WINDOW + word.length + SwipeCorrectionTracker.RESOLUTION_SLACK +
+                (learnedPlacement?.word?.length?.plus(SwipeCorrectionTracker.RESOLUTION_SLACK) ?: 0),
+        ),
         editorTextAfterCursor(ic, SwipeCorrectionTracker.ANCHOR_WINDOW),
     )
 
@@ -3955,7 +4421,12 @@ class SuggestionHandler(
         if (!endsAtWordBoundary(beforeOld, oldWord)) return false
         val expected = anchor.trimEnd()
         val before = beforeOld.trimEnd()
-        return if (anchor.length < SwipeCorrectionTracker.ANCHOR_WINDOW) before == expected else before.endsWith(expected)
+        if (anchor.length < SwipeCorrectionTracker.ANCHOR_WINDOW) return before == expected
+        // A read too short to hold the whole anchor in front of the old word cannot prove it left:
+        // whatever it shows is consistent with the old word still standing there (never a false
+        // rollback; the read is sized for this, see [readAroundCaret]).
+        if (before.length < expected.length) return expected.endsWith(before)
+        return before.endsWith(expected)
     }
 
     /** True when the text [before] a word does not glue onto it ("fix" + "got" is not "fixgot"). */
@@ -3981,7 +4452,7 @@ class SuggestionHandler(
     private fun rollbackRejectedWord(word: String) {
         if (word.isBlank()) return
         predictionCoordinator.getWordPredictor()
-            ?.rollbackCommittedWord(word, fieldAllowsPersonalizedLearning)
+            ?.rollbackCommittedWord(word, fieldAllowsLearning)
         contextTracker.rollbackLastWord(word)
         // Its learning is reversed already: its placement must not prove a "removal" again, which
         // would find the receipt gone and close the learn window the replacement learns with. The
@@ -4001,6 +4472,22 @@ class SuggestionHandler(
      * connection, terminal emulators, providers that return null/empty) cannot contradict the
      * inference and is trusted — the pre-W7 path learned without asking the editor at all.
      */
+    /**
+     * [editorEndsWithWholeToken] for a flush ([flushPendingTypedWord]): an editor that answers
+     * with NO text before the caret has no word there (a field the app emptied), where the
+     * stem check reads an empty answer as "unreadable". Null (no connection, a provider that
+     * refuses) is still no evidence either way.
+     */
+    private fun editorShowsTokenAtCaret(ic: InputConnection?, token: String, suffix: String): Boolean {
+        val before = try {
+            ic?.getTextBeforeCursor(1, 0)
+        } catch (e: Exception) {
+            null
+        }
+        if (before != null && before.isEmpty()) return (token + suffix).isEmpty()
+        return editorEndsWithWholeToken(ic, token, suffix)
+    }
+
     private fun editorEndsWithWholeToken(ic: InputConnection?, token: String, suffix: String): Boolean {
         val expected = token + suffix
         // A few characters beyond the one before the token: an Indic mark there is judged by the
@@ -4053,7 +4540,11 @@ class SuggestionHandler(
             stem != null && current.isEmpty() -> stem
             else -> return false
         }
-        if (stem != null && !editorEndsWithWholeToken(ic, rawToken, editorSuffix)) return false
+        // The editor must still show the word at the caret: an app that cleared the field (its
+        // Clear button, setText("")) or put other text in removed the unfinished word, and it is
+        // not learned (Pixel r32, 2026-11-29: `AbcdEfCdabC` learned after Settings search's X).
+        // An editor that cannot be read gives no evidence against it (editorShowsTokenAtCaret).
+        if (!editorShowsTokenAtCaret(ic, rawToken, editorSuffix)) return false
         val word = trimJoiners(rawToken)
         if (word.isEmpty()) return false
 
@@ -4116,10 +4607,14 @@ class SuggestionHandler(
      * out, then learn the original through the normal funnel — but only when the undo restored
      * a COMPLETED word ([originalCompleted], i.e. with its trailing space). Without the space
      * the user is still inside the word, and the typing path will learn it when it completes.
-     * Unlike the bar-tap undo this does NOT add the word to the dictionary (#110 semantics).
+     * Like the bar-tap undo it then OFFERS "Add “x” to dictionary?" and adds nothing by itself
+     * ([offerAddAfterAutocorrectUndo]; Saga r33 2026-11-29: Backspace left the bar on the old
+     * `original | correction` pair). KeyEventHandler calls `handle_backspace` right after this;
+     * with no word in the tracker that leaves the bar alone.
      */
     override fun onAutocorrectUndone(
-        correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection?
+        correctedWord: String, originalWord: String, originalCompleted: Boolean, ic: InputConnection?,
+        editorInfo: EditorInfo?
     ) {
         rollbackRejectedWord(correctedWord)
         if (originalCompleted && !isPasswordMode) {
@@ -4129,6 +4624,11 @@ class SuggestionHandler(
             // context entry).
             updateContext(originalWord, ic)
         }
+        // The restored word is the user's typed word again, as the typed-word prompt records it.
+        contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
+        offerAddAfterAutocorrectUndo(originalWord, editorInfo, ic)
+        // The Backspace that undid it reaches handleBackspace next; the offer survives it (D4).
+        promptAnchor?.raisedByThisBackspace = true
     }
 
     /**
@@ -4140,6 +4640,16 @@ class SuggestionHandler(
      * @param editorInfo Editor info for app detection
      */
     fun handleRegularTyping(text: String, ic: InputConnection?, editorInfo: EditorInfo?) {
+        // D4: every typed text ends a dismissable prompt first — a letter, space, punctuation, an
+        // emoji, a pasted or macro string. A space that completes an unknown word raises a new
+        // one further down.
+        dismissBarPrompt()
+        // r35: the word a paste left at the caret is offered to the dictionary only once the user
+        // types onto it; a space or mark after it completes it unoffered (read below as
+        // [completesPastedWord]), and the next word is the user's.
+        val completesPastedWord = pastedTextAtCaret
+        pastedTextAtCaret = false
+        contextTracker.noteTypedText(text)
         wordEditReceipt = null
         imeDeletionPending = false
         // Any typing dismisses an undoable "Added …" confirmation — BEFORE the prediction update
@@ -4302,7 +4812,11 @@ class SuggestionHandler(
                     // off); autocorrect is skipped in terminals, non-prose tokens and joiner
                     // fragments. Only a space triggers either.
                     val spaceCommit = if (text == " ") {
-                        resolveSpaceCommit(completedWord, inTermuxApp, stemUnmerged) { inNonProseToken }
+                        // r36: a resumed word (pasted, or picked up at the caret) is the user's
+                        // only once they typed or deleted a letter in it; until then it stays.
+                        resolveSpaceCommit(completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession) {
+                            inNonProseToken
+                        }
                     } else {
                         SpaceCommit(SpaceCommit.Kind.KEEP, completedWord)
                     }
@@ -4423,7 +4937,10 @@ class SuggestionHandler(
                     // W7: never offer a post-joiner fragment ("roll" of "rock-n-roll") to the dictionary.
                     // Never in a terminal / blind field: the tracked word there is unverifiable
                     // (see the exact-add guard in updatePredictionsForCurrentWord).
-                    if (text == " " && !stemUnmerged && swipeOffer == null && !isTerminalEditor(editorInfo)) {
+                    // Nor in a URI or e-mail address field (D3): [fieldOffersDictionaryAdds].
+                    if (text == " " && !stemUnmerged && swipeOffer == null && !isTerminalEditor(editorInfo) &&
+                        fieldOffersDictionaryAdds(editorInfo) && !completesPastedWord
+                    ) {
                         val wordPredictor = predictionCoordinator.getWordPredictor()
                         val dictionaryManager = predictionCoordinator.getDictionaryManager()
                         val shouldPrompt = AutocorrectContextGuard.shouldOfferAddToDictionary(
@@ -4434,13 +4951,14 @@ class SuggestionHandler(
                              * view. A differently cased stored word may still offer an additive
                              * prompt; folding would change prompt timing, not protect any data.
                              */
+                            // Predictor not ready → known (never prompt). The field flag keeps
+                            // learned selection history out of this decision in an incognito
+                            // field (M5). One rule with the exact-add chip (audit A.5).
                             isKnownWord = { w ->
-                                // Predictor not ready → treat as known (never prompt),
-                                // preserving the original `?: true` behavior. The field flag
-                                // keeps learned selection history (which can also admit a
-                                // word) out of this decision in an incognito field (M5).
-                                (wordPredictor?.isInDictionary(w, fieldAllowsPersonalizedLearning) ?: true) ||
-                                    (dictionaryManager?.isUserWord(w) ?: false)
+                                isKnownForDictionaryOffers(
+                                    w, wordPredictor, { dictionaryManager?.isUserWord(it) ?: false },
+                                    contractionManager, fieldAllowsPersonalizedLearning,
+                                )
                             },
                             isDisabledWord = { w -> wordPredictor?.isWordDisabled(w) ?: false }
                         )
@@ -4453,6 +4971,9 @@ class SuggestionHandler(
                             // Store word for add-to-dictionary handling
                             contextTracker.setLastAutocorrectOriginalWord(completedWord)
                             contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
+                            // D4: the prompt holds while the editor shows `word |`; the space
+                            // it raised on is the write a stale editor may not show yet.
+                            anchorBarPrompt(ic, writtenTail = text)
 
                             // Show "Add to dictionary?" prompt. The wire string is
                             // produced by the shared typed model (single source of
@@ -4504,7 +5025,7 @@ class SuggestionHandler(
                         null
                     }
                 if (offerNow != null) {
-                    showSwipePreferenceOffer(offerNow)
+                    showSwipePreferenceOffer(offerNow, ic)
                 } else if (text == " ") {
                     maybeShowNextWordPredictions(editorInfo)
                 }
@@ -4527,7 +5048,12 @@ class SuggestionHandler(
      * Updates predictions as user deletes characters.
      */
     fun handleBackspace(ic: InputConnection? = null, editorInfo: EditorInfo? = null) {
+        // D4: Backspace (and its repeat) ends a dismissable prompt — except the offer this very
+        // Backspace raised through its #110 autocorrect undo ([onAutocorrectUndone] runs first).
+        val anchor = promptAnchor
+        if (anchor?.raisedByThisBackspace == true) anchor.raisedByThisBackspace = false else dismissBarPrompt()
         wordEditReceipt = null
+        pastedTextAtCaret = false
         // The keyboard's own deletion: its selection update may prove a first word gone (A3).
         imeDeletionPending = true
         suggestionBar?.dismissUndoableMessage()
@@ -4548,10 +5074,11 @@ class SuggestionHandler(
 
         if (contextTracker.getCurrentWordLength() > 0) {
             contextTracker.deleteLastChar()
-            // W5: the pending typed word shrinks with the tracker (and is gone once empty).
-            if (pendingTypedWord != null) {
-                pendingTypedWord = contextTracker.getCurrentWord().ifEmpty { null }
-            }
+            // W5: the pending typed word shrinks with the tracker (and is gone once empty). A
+            // resumed word (pasted, or read at the caret) the user deletes a letter of becomes
+            // theirs, as typing a letter onto it does: autocorrect and learning treat it as typed
+            // from here (r36, 2026-11-30).
+            pendingTypedWord = contextTracker.getCurrentWord().ifEmpty { null }
             if (contextTracker.getCurrentWordLength() > 0) {
                 updatePredictionsForCurrentWord(ic, editorInfo)
             } else {
@@ -4580,6 +5107,9 @@ class SuggestionHandler(
      * callback that follows the key re-syncs the tracker from their real text.
      */
     fun handleNonTextInput(editorInfo: EditorInfo?) {
+        // D4: Enter, the IME action, arrows, the cursor slider, editing commands (paste, cut,
+        // undo, select all, case cycle…) and committed media all end a dismissable prompt.
+        dismissBarPrompt()
         if (!isTerminalEditor(editorInfo)) return
         endTerminalTypedWord()
     }
@@ -4598,6 +5128,85 @@ class SuggestionHandler(
         nextWordSuggestionsActive = false
         specialPromptActive = false
         suggestionBar?.clearSuggestions()
+    }
+
+    /**
+     * THE dismissal of a dismissable bar prompt ([promptAnchor]: "Add “x” to dictionary?",
+     * "Prefer “x” when swiping?"), maintainer decision D4 (2026-11-29: "the add-to-dict prompt
+     * goes away on ANY typing/text event including cursor movement, backspace, paste, newline,
+     * emoji"). Called by every keyboard route that writes or moves ([KeyEventHandler] reports its
+     * keys, pastes and media commits through [KeyEventHandler.LearningHooks.dismissBarPrompt]), by
+     * the typing, Backspace, word-delete, non-text, swipe, field-start and session-end entries here,
+     * and by [onEditorSelectionChanged] when the editor no longer shows the state the prompt was
+     * raised over. Only a tap on the prompt itself acts on it.
+     *
+     * Ends the prompt's state with it: the word recorded for it (as the last autocorrect original,
+     * which InputCoordinator's parked-caret sync would otherwise keep the bar for) and a swipe
+     * offer. The bar is cleared; the event that ended the prompt fills it again. A no-op without a
+     * dismissable prompt, so the autocorrect undo pair and ordinary candidates are untouched.
+     *
+     * @return true when a prompt was dismissed
+     */
+    /**
+     * The keyboard is pasting (the paste key, Ctrl+V, the clipboard pane): the word the paste
+     * leaves at the caret is not the user's typing, so neither the `+word` chip nor the
+     * add-to-dictionary prompt may name it ([pastedTextAtCaret]; Saga r35, 2026-11-30: pasting
+     * `r35pastetext` left `+pastetext` on the bar). The prompt family itself is dismissed by the
+     * same routes (D4).
+     */
+    override fun onTextPasted() {
+        pastedTextAtCaret = true
+        // The word the paste leaves at the caret was not typed: it is RESUMED (see
+        // [pendingTypedWord]) — never autocorrected at the next space or mark, nor learned as typed
+        // usage, until the user types or deletes a letter in it (Pixel r36: a pasted `zorpf` + space
+        // became `corps`). Cursor sync usually drops the old typed word at the paste's selection
+        // update already; this holds also when no sync follows (and when the paste happens to end
+        // with the typed word, which the sync would keep).
+        pendingTypedWord = null
+        pendingJoinerStem = null
+    }
+
+    override fun dismissBarPrompt(): Boolean {
+        if (promptAnchor == null) return false
+        specialPromptActive = false
+        swipePreferenceOffer = null
+        contextTracker.clearAutocorrectTracking()
+        predictionTasks.cancelCurrent()
+        suggestionBar?.clearSuggestions()
+        vlog { "Bar prompt dismissed" }
+        return true
+    }
+
+    /**
+     * Records the editor state the prompt just raised describes ([PromptAnchor]). [writtenTail] is
+     * the text whose write raised it, when the editor might still answer without it.
+     */
+    private fun anchorBarPrompt(ic: InputConnection?, writtenTail: String? = null) {
+        val before = editorTextBeforeCursor(ic, PROMPT_ANCHOR_CHARS)
+        val after = editorTextAfterCursor(ic, PROMPT_ANCHOR_CHARS)
+        val readable = before != null && after != null
+        val stale = if (readable && !writtenTail.isNullOrEmpty() && before!!.endsWith(writtenTail)) {
+            before.dropLast(writtenTail.length)
+        } else {
+            null
+        }
+        promptAnchor = PromptAnchor(ic, before?.takeIf { readable }, after?.takeIf { readable }, stale)
+    }
+
+    /**
+     * Does the editor still show the state [anchor] was raised over, for a selection callback at
+     * ([start], [end])? A selection (non-empty range) never does. An anchor or a read that could
+     * not see the editor cannot prove a change, so it keeps the prompt (the keyboard's own events
+     * still end it). The text around the caret must equal the anchor's, or show the state just
+     * before the prompt's own write with the same text after the caret (a lagging editor).
+     */
+    private fun editorStillShows(anchor: PromptAnchor, start: Int, end: Int): Boolean {
+        if (start != end) return false
+        val anchoredBefore = anchor.before ?: return true
+        val before = editorTextBeforeCursor(anchor.ic, PROMPT_ANCHOR_CHARS) ?: return true
+        val after = editorTextAfterCursor(anchor.ic, PROMPT_ANCHOR_CHARS) ?: return true
+        if (after != anchor.after) return false
+        return before == anchoredBefore || before == anchor.staleBefore
     }
 
     /**
@@ -4651,7 +5260,50 @@ class SuggestionHandler(
         pendingJoinerStem = pendingJoinerStem?.takeIf { synced.startsWith(it) }
         // The editor was re-read: recompute the correction rather than trust an older memo.
         autocorrectMemo.clear()
+        // The caret is on a word the bar's prompt is not about: the user moved it there (tapped
+        // back into an earlier word to fix it), so the bar follows the caret (maintainer report
+        // 2026-11-29, release 2.0.0). Since WP9 step 5 (63ebf231, 2026-07-20) cursor sync shares
+        // the typing pipeline and its specialPromptActive guard, and that guard dropped every
+        // cursor-sync result while an autocorrect undo, add-to-dictionary or prefer-when-swiping
+        // prompt was up — from the first autocorrection until the next typed letter.
+        if (specialPromptActive && !syncedWordIsThePromptsWord(synced)) endPromptForCaretMove()
         updatePredictionsForCurrentWord(ic, editorInfo)
+    }
+
+    /**
+     * Whether the word cursor sync read at the caret is the one the bar's prompt is about: the
+     * autocorrected or unknown word as typed (`wrold`), its correction (`world`) or the offered
+     * swipe word, with the caret at its end. This is the R-7 race of WP9 step 5: a sync that read
+     * the editor before the keyboard's own commit landed still shows that word, and must not
+     * replace the prompt the commit raised. (The commit's own callbacks after the space read an
+     * empty prefix and take the park path, which keeps the prompt by itself.)
+     */
+    private fun syncedWordIsThePromptsWord(synced: String): Boolean {
+        if (contextTracker.getCurrentWordSuffixLength() != 0) return false
+        val promptWords = listOfNotNull(
+            contextTracker.getLastAutocorrectOriginalWord(),
+            contextTracker.getLastAutoInsertedWord()
+                ?.takeIf { contextTracker.getLastCommitSource() == PredictionSource.AUTOCORRECT },
+            swipePreferenceOffer,
+        )
+        return promptWords.any { it.equals(synced, ignoreCase = true) }
+    }
+
+    /**
+     * Ends the bar's prompt because the user put the caret on another word. Its undo target goes
+     * too, so a later tap replaces the word at the caret instead of reverting the old correction;
+     * a prefer-when-swiping offer waits for the next idle bar ([deferSwipeOffer]).
+     */
+    private fun endPromptForCaretMove() {
+        specialPromptActive = false
+        swipePreferenceOffer?.let { deferSwipeOffer(it) }
+        swipePreferenceOffer = null
+        if (contextTracker.getLastCommitSource() == PredictionSource.AUTOCORRECT) {
+            contextTracker.clearLastAutoInsertedWord()
+            contextTracker.setLastCommitSource(PredictionSource.UNKNOWN)
+        }
+        contextTracker.clearAutocorrectTracking()
+        vlog { "Prompt ended: the caret moved to another word" }
     }
 
     /**
@@ -4670,6 +5322,11 @@ class SuggestionHandler(
             val partial = contextTracker.getCurrentWord()
             // Bar highlight == space commit (2026-10-11): read on the main thread, which owns them.
             val inTerminal = isTerminalEditor(editorInfo)
+            // The `+word` chip is a dictionary offer too: never in a URI / e-mail field (D3).
+            val offersAdds = fieldOffersDictionaryAdds(editorInfo)
+            // Nor for a word a paste left at the caret, nor for a piece of a token with digits or
+            // URL marks (`pastetext` of `r35pastetext`; Saga r35). Read here, on the main thread.
+            val offersChipForCaretWord = !pastedTextAtCaret && !contextTracker.caretInNonProseToken
 
             // Check if first letter is uppercase (user typed with Shift, or cursor-synced from a
             // capitalized token). Mirrors the legacy IC cursor-sync rawPrefix capitalization check.
@@ -4722,6 +5379,14 @@ class SuggestionHandler(
                     if (contractionWords.any { it == surface }) return
                     contractionWords.add(surface)
                     contractionScores.add(score)
+                }
+
+                // A contraction / elision typed in full (`c'est`) is itself the word: listed first,
+                // where space commits it, as its apostrophe-free key would show it with that
+                // language as the only one (r37: with English active `cest` is an English word, so
+                // the bar showed `cest` and an add chip for `c'est`).
+                if (isTypedKnownContraction(partial)) {
+                    injectContraction(capitalizeIWord(partial), prediction.scores.firstOrNull()?.plus(1000) ?: 10000)
                 }
 
                 // Check if the exact partial is a non-paired contraction key (e.g., dont → don't)
@@ -4803,7 +5468,7 @@ class SuggestionHandler(
                 // A terminal / blind field's tracked word cannot be verified (Termux toolbar keys,
                 // shell completion and ^C change the line unseen — Saga 2026-10-17 offered
                 // `+foocbar`), so it is never offered for the dictionary there.
-                if (config.show_exact_typed_word && partial.length >= 2 && !inTerminal) {
+                if (config.show_exact_typed_word && partial.length >= 2 && !inTerminal && offersAdds && offersChipForCaretWord) {
                     // Check if the exact partial (with capitalization) is already in predictions
                     val exactTyped = if (shouldCapitalize) {
                         partial.replaceFirstChar {
@@ -4819,10 +5484,15 @@ class SuggestionHandler(
                      * additive and reversible; case-folding here would silently change when this
                      * explicit UI choice appears, rather than fixing a destructive collision.
                      */
-                    val isUserWord = predictionCoordinator.getDictionaryManager()?.isUserWord(exactTyped) ?: false
-                    val isInDictionary = predictionCoordinator.getWordPredictor()?.isInDictionary(exactTyped) ?: true
+                    val dictionaryManager = predictionCoordinator.getDictionaryManager()
+                    // The prompt's rule (audit A.5): dictionary, exact-case user word, typed
+                    // contraction, or the learning gate (`well-known`, `kids'` are no chip).
+                    val isKnown = isKnownForDictionaryOffers(
+                        exactTyped, predictionCoordinator.getWordPredictor(),
+                        { dictionaryManager?.isUserWord(it) ?: false }, contractionManager,
+                    )
 
-                    if (!alreadyInPredictions && !isUserWord && !isInDictionary) {
+                    if (!alreadyInPredictions && !isKnown) {
                         // Add exact typed word at the end as an ExactAdd suggestion.
                         // Wire string from the shared typed model (single source of
                         // truth for the exact_add: protocol). End position so it
@@ -4886,7 +5556,11 @@ class SuggestionHandler(
                         // The highlighted entry is exactly what space would commit now: same
                         // resolver, same guards, memo already warm. The non-prose read happens
                         // only when a correction would fire.
-                        val spaceCommit = resolveSpaceCommit(partial, inTerminal, isStemUnmerged(partial)) {
+                        // A resumed word (no pending typed word) keeps its spelling at the space,
+                        // so nothing is highlighted as its replacement either (r36).
+                        val spaceCommit = resolveSpaceCommit(
+                            partial, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
+                        ) {
                             AutocorrectContextGuard.isNonProseContext(editorTextBeforeCursor(ic, 72))
                         }
                         val plan = BarHighlightPlanner.plan(barRows.words, barRows.scores, barRows.metas, partial, spaceCommit)
@@ -4918,6 +5592,7 @@ class SuggestionHandler(
      * @param editorInfo Editor info for app detection
      */
     fun handleDeleteLastWord(ic: InputConnection?, editorInfo: EditorInfo?) {
+        dismissBarPrompt()
         suggestionBar?.dismissUndoableMessage()
         if (ic == null) return
 

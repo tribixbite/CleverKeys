@@ -42,9 +42,13 @@ internal fun SettingsActivity.performDictionaryExport(uri: Uri, plaintextOptOut:
                     R.plurals.dictionary_backup_export_custom_words,
                     summary.languageCount, summary.customWordsCount, summary.languageCount,
                 ) + "\n" + getString(R.string.dictionary_backup_export_disabled_words, summary.disabledWordsCount)
+                // Pre-tag audit 2026-11-28: a learned store that could not be read is named.
+                val gaps = tribixbite.cleverkeys.buildExportGapLines(
+                    summary.failedSections, 0, tribixbite.cleverkeys.ResourcesResultText(resources),
+                )
                 showIoResult(
                     getString(R.string.dictionary_backup_export_success_title),
-                    paragraphs(counts, getString(R.string.common_file_name, fileName)),
+                    paragraphs(counts, getString(R.string.common_file_name, fileName), *gaps.toTypedArray()),
                 )
             }
         },

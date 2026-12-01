@@ -27,7 +27,8 @@ internal fun SettingsActivity.AccessibilitySection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_accessibility),
                 expanded = accessibilitySectionExpanded,
-                onExpandChange = { accessibilitySectionExpanded = it }
+                onExpandChange = { accessibilitySectionExpanded = it },
+                sectionId = "section_accessibility"
             ) {
                 // TalkBack support is built into the keyboard view (see
                 // a11y/KeyboardAccessibilityHelper) — no toggle required. The

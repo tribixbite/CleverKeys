@@ -70,6 +70,8 @@ object ContractionCollisionDemotion {
      *   variant of the base, or added as a new entry if the base had no variants yet.
      * @param collisionsByKey merged `key -> colliding languages` over every loaded language.
      * @param activeLanguages base subtags the user actually has enabled.
+     * @param demotedOut when given, receives every key this call moved out of [nonPaired]
+     *   ([ContractionManager.isCrossLanguageDemoted] publishes it to the tap autocorrect).
      * @return how many keys were demoted, for logging.
      */
     fun demote(
@@ -77,6 +79,7 @@ object ContractionCollisionDemotion {
         paired: MutableMap<String, MutableList<String>>,
         collisionsByKey: Map<String, Set<String>>,
         activeLanguages: Set<String>,
+        demotedOut: MutableSet<String>? = null,
     ): Int {
         if (collisionsByKey.isEmpty() || activeLanguages.isEmpty()) return 0
         var demoted = 0
@@ -93,8 +96,25 @@ object ContractionCollisionDemotion {
             if (variants.none { it.equals(display, ignoreCase = true) }) {
                 variants.add(display)
             }
+            demotedOut?.add(key)
             demoted++
         }
         return demoted
     }
+}
+
+/**
+ * The typing mappings' cross-language demotions as the tap autocorrect reads them (multilingual
+ * lookup audit A.1, 2026-11-30). `WordPredictor` keeps its own alias map (`contractionAliases`,
+ * read from `contractions_<primary>.json` for the prefix index and autocorrect step 0), but that
+ * file has no notion of the OTHER active language: with French primary and English secondary,
+ * typed `my`, `love`, `day`, `men` became `m'y`, `l'ove`, `d'ay`, `m'en`, and with English primary
+ * and German secondary `im` became `I'm`, although [ContractionCollisionDemotion] had already
+ * demoted exactly those keys for the bar. The predictor now asks this before it rewrites an
+ * alias key, so one authority ([ContractionManager.loadTypingMappings]) decides whether a key is
+ * REPLACE for the active language pair.
+ */
+fun interface ContractionDemotions {
+    /** True when [aliasKey] (apostrophe-free, any case) was demoted to PAIRED for the active languages. */
+    fun isDemoted(aliasKey: String): Boolean
 }

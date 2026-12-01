@@ -78,8 +78,12 @@ On QWERTY layout, numbers are on the NORTHEAST (up-right) direction:
 - **Hold still**: Repeat backspace
 
 ### Ctrl
-- **North** (swipe up): Open the number pane (123+)
+- **North** (swipe up): Lock Ctrl (tap Ctrl to release)
+- **Southeast**: Open the number pane (123+)
 - **Southwest**: Open the clipboard
+
+### Shift
+- **North** (swipe up): Caps Lock (tap Shift to release)
 
 > [!NOTE]
 > Subkey assignments vary by layout. Check Per-Key Customization to see and modify your layout's subkeys.

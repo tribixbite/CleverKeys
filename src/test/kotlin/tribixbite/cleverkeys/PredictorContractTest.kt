@@ -39,7 +39,6 @@ class PredictorContractTest {
         private val learned: List<ContextContinuation> = emptyList(),
         private val seed: List<StaticBigramSeed.Continuation> = emptyList(),
         private val dictionary: Set<String> = emptySet(),
-        private val userVocabulary: Set<String> = emptySet(),
         private val disabled: Set<String> = emptySet(),
         private val boosts: Map<String, Float> = emptyMap(),
     ) : Predictor {
@@ -73,7 +72,7 @@ class PredictorContractTest {
         override fun isInDictionary(word: String) = word in dictionary
         override fun isInDictionary(word: String, fieldAllowsPersonalizedLearning: Boolean) =
             word in dictionary
-        override fun isInUserVocabulary(word: String) = word in userVocabulary
+        override fun isInCombinedDictionary(word: String) = word in dictionary && word !in disabled
         override fun isWordDisabled(word: String) = word in disabled
         override fun applyUserWordCaseToList(words: List<String>) = words
         override fun autoCorrect(typedWord: String) = typedWord
@@ -147,8 +146,7 @@ class PredictorContractTest {
             lastCommittedWord = contextWords.lastOrNull(),
             personalizationBoost = { predictor.getPersonalizationBoostFor(it) },
             isWordAllowed = { w ->
-                !predictor.isWordDisabled(w) &&
-                    (predictor.isInDictionary(w) || predictor.isInUserVocabulary(w))
+                !predictor.isWordDisabled(w) && predictor.isInDictionary(w)
             },
             staticSeed = predictor.getStaticNextWordSeed(
                 contextWords,
@@ -212,16 +210,15 @@ class PredictorContractTest {
             learned = listOf(
                 ContextContinuation("teh", frequency = 9, probability = 0.40f),      // typo, absent
                 ContextContinuation("banned", frequency = 8, probability = 0.30f),   // disabled
-                ContextContinuation("keyboard", frequency = 7, probability = 0.20f), // user vocab
+                ContextContinuation("keyboard", frequency = 7, probability = 0.20f), // dictionary
             ),
-            dictionary = setOf("banned"),
-            userVocabulary = setOf("keyboard"),
+            dictionary = setOf("banned", "keyboard"),
             disabled = setOf("banned"),
         )
 
-        // `isWordAllowed` is assembled from THREE interface members
-        // (isWordDisabled / isInDictionary / isInUserVocabulary); all three have to be on
-        // the contract for the production filter to be expressible against a fake.
+        // `isWordAllowed` is assembled from TWO interface members (isWordDisabled /
+        // isInDictionary); both have to be on the contract for the production filter to be
+        // expressible against a fake. Learned use alone admits nothing since D2 (2026-11-29).
         assertThat(nextWordThrough(fake, listOf("my")).map { it.word })
             .containsExactly("keyboard")
     }

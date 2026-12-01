@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.swipe.geometric
 
+import java.io.File
 import java.util.Random
 
 /**
@@ -22,6 +23,18 @@ import java.util.Random
  * TYPICAL × `DEFAULT_SEEDS` seeds) so the full 6-layout suite fits the < 90 s budget.
  * Only two layouts (qwerty-en, jcuken-ru) run the TYPICAL grid on every `runPureTests`;
  * the rest run a smaller smoke unless `-PgeoFull` is set (`geoFull` system property).
+ *
+ * ## Frozen samples (2026-11-29)
+ * [stratifiedSample] reads its words from a committed fixture under [SAMPLE_DIR] instead of
+ * re-deriving them from the dictionary. The derivation shuffles each frequency × length bucket,
+ * so removing ANY tail word (the 2026-11-29 junk-word pass removed 40) reshuffled the whole
+ * sample and moved every accuracy number although no decode changed (measured: bit-identical
+ * accuracy for both dictionaries on one sample). With the frozen sample a dictionary change moves
+ * the numbers only through real decode changes, and a sampled word that left the dictionary is
+ * dropped by name and logged, never replaced. Each entry keeps the ordinal it had when frozen as
+ * its trace-seed identity ([SampleWord.seedOrdinal]); [SampleWord.ordinal] is the word's index
+ * in the CURRENT dictionary (the pruner and template generator address words by it).
+ * Regenerate a fixture deliberately with `-PgeoFreezeSamples=true` after deleting it.
  */
 class GeoAccuracyHarness(
     private val layout: LayoutGeometry,
@@ -47,8 +60,20 @@ class GeoAccuracyHarness(
         engine.warmUp(layout, dict)
     }
 
-    /** One typeable dictionary word tagged with its ordinal + stratum bucket. */
-    data class SampleWord(val ordinal: Int, val word: String, val freqStratum: FreqStratum, val lenStratum: LenStratum)
+    /**
+     * One typeable dictionary word tagged with its ordinal + stratum bucket.
+     *
+     * @property ordinal the word's index in the dictionary under test (pruner/template identity).
+     * @property seedOrdinal the index the word had when its sample was frozen; every synthetic
+     *   trace seed derives from it, so a dictionary edit elsewhere never changes this word's traces.
+     */
+    data class SampleWord(
+        val ordinal: Int,
+        val word: String,
+        val freqStratum: FreqStratum,
+        val lenStratum: LenStratum,
+        val seedOrdinal: Int = ordinal,
+    )
 
     /** Frequency strata (ordinal rank buckets). */
     enum class FreqStratum { TOP_1K, RANK_1K_10K, TAIL }
@@ -69,8 +94,78 @@ class GeoAccuracyHarness(
      * across the frequency × length strata. Sampling is seeded so the same layout/dict
      * always yields the same sample (NFR-4). Words that are untypeable or whose length
      * falls outside 2+ codepoints are skipped.
+     *
+     * Served from the frozen fixture for this (language, layout, size, seed) — see the class
+     * docs. A missing fixture fails the test, except under `-PgeoFreezeSamples=true` (derive and
+     * write it) or `-PgeoFull=true` (derive and warn: the full-grid sizes are opt-in measurements).
      */
     fun stratifiedSample(sampleSize: Int, seed: Long = STRATA_SEED): List<SampleWord> {
+        val file = File(SAMPLE_DIR, sampleFileName(sampleSize, seed))
+        if (file.isFile) return readFrozenSample(file)
+        val derived = deriveStratifiedSample(sampleSize, seed)
+        when {
+            System.getProperty("geoFreezeSamples") == "true" -> {
+                writeFrozenSample(file, derived, sampleSize, seed)
+                println("[frozen-sample] $label wrote ${file.path} (${derived.size} words)")
+            }
+            geoFull() -> println("[frozen-sample] WARN $label: no fixture ${file.path}; using an UNFROZEN sample")
+            else -> error(
+                "no frozen sample ${file.path} for $label — create it with -PgeoFreezeSamples=true " +
+                    "(on the dictionary the floors were measured with) and commit it",
+            )
+        }
+        return derived
+    }
+
+    /**
+     * Fixture name: language, layout fingerprint, size and seed. The fingerprint covers what the
+     * derivation reads from the layout (which codepoints are typeable, and the alias map).
+     */
+    private fun sampleFileName(sampleSize: Int, seed: Long): String {
+        val canon = buildString {
+            for (cp in layout.chars.keys.sorted()) append(cp).append(',')
+            append('|')
+            for ((a, b) in layout.aliases.entries.sortedBy { it.key }) append(a).append('>').append(b).append(',')
+        }
+        val fp = "%08x".format(canon.hashCode())
+        return "${dict.language}-$fp-n$sampleSize-s${java.lang.Long.toHexString(seed)}.tsv"
+    }
+
+    /** Index of every word in the dictionary under test (fixture words → current ordinals). */
+    private val ordinalOf: Map<String, Int> by lazy {
+        HashMap<String, Int>(dict.size * 2).also { m -> for (i in 0 until dict.size) m.putIfAbsent(dict.word(i), i) }
+    }
+
+    /** Fixture format: `#` header lines, then `seedOrdinal<TAB>word<TAB>freqStratum<TAB>lenStratum`. */
+    private fun readFrozenSample(file: File): List<SampleWord> {
+        val out = ArrayList<SampleWord>()
+        val dropped = ArrayList<String>()
+        for (line in file.readLines()) {
+            if (line.isEmpty() || line.startsWith("#")) continue
+            val (seedOrd, word, freq, len) = line.split('\t')
+            val current = ordinalOf[word]
+            if (current == null) { dropped += word; continue }
+            out += SampleWord(current, word, FreqStratum.valueOf(freq), LenStratum.valueOf(len), seedOrd.toInt())
+        }
+        if (dropped.isNotEmpty()) {
+            println("[frozen-sample] $label ${file.name}: dropped ${dropped.size} word(s) no longer in the " +
+                "${dict.language} dictionary: $dropped")
+        }
+        return out
+    }
+
+    private fun writeFrozenSample(file: File, words: List<SampleWord>, sampleSize: Int, seed: Long) {
+        file.parentFile.mkdirs()
+        file.bufferedWriter().use { w ->
+            w.write("# Frozen GeoAccuracyHarness sample: language=${dict.language} dictWords=${dict.size} " +
+                "size=$sampleSize seed=0x${java.lang.Long.toHexString(seed)} firstLabel=$label\n")
+            w.write("# seedOrdinal\tword\tfreqStratum\tlenStratum (see GeoAccuracyHarness class docs)\n")
+            for (sw in words) w.write("${sw.seedOrdinal}\t${sw.word}\t${sw.freqStratum}\t${sw.lenStratum}\n")
+        }
+    }
+
+    /** The original dictionary-derived stratified sample (what a fixture freezes). */
+    private fun deriveStratifiedSample(sampleSize: Int, seed: Long): List<SampleWord> {
         val n = dict.size
         // Frequency-stratum boundaries by ordinal rank.
         val top1kEnd = minOf(1000, n)
@@ -153,7 +248,7 @@ class GeoAccuracyHarness(
         var t1 = 0; var t3 = 0; var t5 = 0
         for (sw in words) {
             for (s in 0 until seeds) {
-                val seed = traceSeed(sw.ordinal, s, tier, mode)
+                val seed = traceSeed(sw.seedOrdinal, s, tier, mode)
                 val trace = synthesizer.synthesize(
                     sw.word, layout, keyAreaWidthPx, keyAreaHeightPx, tier, mode, seed,
                 ) ?: continue
@@ -194,7 +289,7 @@ class GeoAccuracyHarness(
         var tested = 0; var survived = 0
         for (sw in words) {
             for (s in 0 until seeds) {
-                val seed = traceSeed(sw.ordinal, s, tier, mode)
+                val seed = traceSeed(sw.seedOrdinal, s, tier, mode)
                 val trace = synthesizer.synthesize(
                     sw.word, layout, keyAreaWidthPx, keyAreaHeightPx, tier, mode, seed,
                 ) ?: continue
@@ -302,6 +397,9 @@ class GeoAccuracyHarness(
 
         /** Fixed stratification RNG seed (deterministic sampling). */
         const val STRATA_SEED = 0x5EEDL
+
+        /** Committed frozen samples (project root is the test CWD). */
+        val SAMPLE_DIR = File("src/test/resources/geo/samples")
 
         /** Salt mixed into every trace seed (the golden-ratio constant 0x9E3779B97F4A7C15
          *  expressed as its two's-complement signed Long so it stays a compile-time const). */

@@ -30,7 +30,7 @@ object CtcEnLexiconJson {
      * throws `InterruptedException` when its worker was cancelled); the stream is not closed here.
      */
     fun readPairs(input: InputStream, checkCancelled: () -> Unit = {}): ArrayList<Pair<String, Double>> {
-        // Sized for the shipped asset (98,140 keys) so the list does not regrow mid-build.
+        // Sized for the shipped asset (98,099 keys) so the list does not regrow mid-build.
         val pairs = ArrayList<Pair<String, Double>>(EXPECTED_KEYS)
         val reader = JsonReader(InputStreamReader(input, Charsets.UTF_8))
         reader.beginObject()
@@ -62,5 +62,5 @@ object CtcEnLexiconJson {
     /** The old call's fallback: `base.optInt(word, 1)`. */
     private const val DEFAULT_FREQUENCY = 1
 
-    private const val EXPECTED_KEYS = 98_140
+    private const val EXPECTED_KEYS = 98_099
 }

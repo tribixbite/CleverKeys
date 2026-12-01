@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * Phase-2 tests for the pure dictionary loaders ([CkdtDictionaryReader],
  * [FlatJsonDictionaryLoader], the ru-zip route): magic/version validation, the
- * pinned word counts (en = 98,140; ru ≥ 50,000), and the deterministic
+ * pinned word counts (en = 98,099; ru ≥ 50,000), and the deterministic
  * descending-frequency ordinal ordering (index i == rank r(w)) the frequency prior
  * depends on. A CKDT-vs-JSON cross-check proves neither English loader reorders.
  */
@@ -86,10 +86,11 @@ class CkdtReaderTest {
     // ── English CKDT ──────────────────────────────────────────────────────────
 
     @Test
-    fun englishCkdt_hasExactly98140Words() {
+    fun englishCkdt_hasExactly98099Words() {
         val dict = GeoTestFixtures.englishCkdt()
-        assertWithMessage("en_enhanced.bin (CKDT) must hold the shipped 98,140-word lexicon")
-            .that(dict.size).isEqualTo(98140)
+        // 98,140 until 2026-11-29, when 41 junk forms were blocklisted (EnglishJunkWordDriftTest).
+        assertWithMessage("en_enhanced.bin (CKDT) must hold the shipped 98,099-word lexicon")
+            .that(dict.size).isEqualTo(98099)
         assertThat(dict.language).isEqualTo("en")
     }
 
@@ -135,7 +136,7 @@ class CkdtReaderTest {
     fun englishJson_hasSameWordSetAs_ckdt() {
         val ckdt = GeoTestFixtures.englishCkdt()
         val json = GeoTestFixtures.englishJson()
-        assertWithMessage("JSON and CKDT cover the same 98,140-word lexicon")
+        assertWithMessage("JSON and CKDT cover the same 98,099-word lexicon")
             .that(json.size).isEqualTo(ckdt.size)
         val ckdtSet = (0 until ckdt.size).mapTo(HashSet()) { ckdt.word(it) }
         val jsonSet = (0 until json.size).mapTo(HashSet()) { json.word(it) }

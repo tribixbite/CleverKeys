@@ -1,6 +1,6 @@
 # Cursor-Aware Predictions
 
-Updated: 2026-10-23. This describes the current shared prediction and commit path.
+Updated: 2026-11-29. This describes the current shared prediction and commit path.
 Continuous swipe (opt-in, `continuous_swipe_enabled`, default OFF) and the verified suffix
 transactions (`VerifiedSuffixEdit`) have shipped; both are GUARDED rows in
 `docs/RELEASE_RECORD.md` (v2.0.0, unreleased). Cursor sync has been one `SuggestionHandler`
@@ -52,6 +52,18 @@ A nonempty synchronized prefix routes to `handleCursorSyncPrediction`, which sha
 SuggestionHandler's typing pipeline: dictionary/context lookup, contraction overlays,
 case handling, deduplication, special-prompt protection and exact-word addition.
 The pipeline is not a prefix filter on the swipe decoder.
+
+**Bar prompts and a moved caret (2026-11-29).** An autocorrect undo, an add-to-dictionary or a
+prefer-when-swiping prompt sets `specialPromptActive`, which keeps every prediction pass off the
+bar. A synced word at the caret that is not the prompt's word (the typed or corrected word, or the
+offered swipe word, with the caret at its end) means the user moved the caret elsewhere:
+`handleCursorSyncPrediction` ends the prompt (its undo target goes, a swipe offer is deferred) and
+the bar shows the caret word's candidates. A sync on the prompt's own word keeps it: that is the
+R-7 race of WP9 step 5, an editor read before the keyboard's own commit landed. From step 5
+(`63ebf231`, 2026-07-20) to this fix the guard dropped every cursor-sync result while a prompt was
+up, so tapping back into an earlier word after an autocorrection showed nothing and a bar tap
+could not replace that word (`CursorSyncManualMoveTest`; instrumented
+`PipelineCharacterizationTest.oracle_cursorSync_keepsTheUndoPromptOnItsWordAndFollowsACaretMovedToAnother`).
 
 An empty prefix preserves active autocorrect-undo or swipe-correction candidates.
 Otherwise it routes to `handleCursorParkPrediction(editorInfo, ic)`. The handler reads

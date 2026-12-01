@@ -22,6 +22,7 @@
     <string name="key_action_search">搜索</string>
     <string name="key_action_send">发送</string>
     <string name="key_descr_capslock">大写锁定</string>
+    <string name="key_descr_ctrl_lock">Ctrl 锁定</string>
     <string name="key_descr_compose">字符组合键</string>
     <string name="key_descr_switch_greekmath">希腊 &amp; 数学符号</string>
     <string name="key_descr_switch_forward">切换到下一个键盘布局</string>
@@ -95,6 +96,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">已存在相同内容的条目</string>
     <string name="clipboard_edit_invalid">内容不能为空</string>
+    <string name="clipboard_edit_too_large">太大，无法保存：超过条目最大大小</string>
     <string name="clipboard_edit_error">更新条目失败</string>
 
     <!-- #156 Private copy -->
@@ -550,6 +552,7 @@
     <string name="gesture_max_speed_multiplier_desc">滑块的最大加速度。值越高，允许越快的滑动。</string>
     <string name="gif_enable_title">启用 GIF 面板</string>
     <string name="gif_enable_desc">在键盘上显示 GIF 键并启用反应选择器。</string>
+    <string name="gif_key_panel_off">GIF 面板已关闭。请在设置 → GIF 面板中开启。</string>
     <string name="gif_grid_columns_title">网格列数</string>
     <string name="gif_grid_columns_desc">GIF 选择器网格的列数。</string>
     <string name="gif_remove_pack_confirm">删除 %1$s？</string>
@@ -570,7 +573,7 @@
     <string name="input_context_aware_title">上下文感知预测</string>
     <string name="input_context_aware_desc">从输入习惯中学习（N-gram 模型）。</string>
     <string name="input_personalized_learning_title">个性化学习</string>
-    <string name="input_personalized_learning_desc">增强对常用词汇的预测。</string>
+    <string name="input_personalized_learning_desc">学习你经常输入的词</string>
     <string name="input_learning_aggression_title">学习强度</string>
     <string name="input_learning_aggression_desc">习惯对预测影响的强度。</string>
     <string name="input_context_boost_title">上下文提升倍率</string>
@@ -671,7 +674,7 @@
     <string name="advanced_provenance_markers_title">候选来源标记</string>
     <string name="advanced_provenance_markers_desc">在每个候选词上显示彩色圆点，指示生成它的引擎（长按候选词可查看完整详情）。</string>
     <string name="input_next_word_title">下一个词预测</string>
-    <string name="input_next_word_desc">在你输入字母之前建议下一个词。使用常用短语；开启设备端学习时，还会加入已学习的短语。</string>
+    <string name="input_next_word_desc">在你输入字母前建议下一个词。使用常用短语，并在未于“隐私与数据”中关闭时加入你学习的短语</string>
     <string name="input_context_source_title">上下文来源</string>
     <string name="input_context_source_desc">用于增强预测的短语模型：内置模型、你学习到的规律，或两者。</string>
     <string name="input_personalization_weight_title">个性化强度</string>
@@ -680,6 +683,15 @@
     <string name="input_personalization_max_words_desc">已学习词汇量的上限；价值最低的词会被优先移除（默认 5000）。</string>
     <string name="privacy_on_device_learning_title">从我的输入中学习</string>
     <string name="privacy_on_device_learning_desc">根据你输入的内容，在设备本地构建私密的短语和用词模型。关闭后将停止一切对输入行为的自动记录——关闭期间不会存储任何新数据。你主动创建的数据不在此列：预测性能统计，以及从备份恢复的学习数据。</string>
+    <string name="privacy_use_learned_header">使用已学习的数据</string>
+    <string name="privacy_use_learned_desc">“从我的输入中学习”决定记录哪些内容。这些开关决定已学习的数据在哪里使用，即使学习已关闭也有效。密码框从不使用，私密（无痕）输入框中不会学习任何内容。</string>
+    <string name="privacy_next_word_use_learned_title">已学习的下一个词建议</string>
+    <string name="privacy_next_word_use_learned_desc">在你输入字母前建议已学习的短语。关闭：仅使用内置的常用短语。</string>
+    <string name="privacy_completions_use_learned_title">已学习的补全排序</string>
+    <string name="privacy_completions_use_learned_desc">按已学习的短语、常输入的词和选过的建议重新排序词典的补全和纠正。词语始终来自词典；学习数据只改变它们的顺序。关闭：仅按词典排序。</string>
+    <string name="privacy_next_word_use_learned_incognito_title">私密输入框中的已学习下一个词</string>
+    <string name="privacy_completions_use_learned_incognito_title">私密输入框中的已学习补全排序</string>
+    <string name="privacy_use_learned_incognito_desc">在私密（无痕）输入框中也使用，例如浏览器的无痕标签页。关闭：已学习的词不会显示在他人可能看到的屏幕上。</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">已添加，但太长而无法滑动输入</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s”已添加，可用于点按输入；但 CTC 需要 %2$d 步，最多只能解码 %3$d 步。滑动输入不会提供该词。</item></plurals>
@@ -1407,6 +1419,13 @@
     <string name="backup_result_full_custom_words">• 自定义词：%1$d</string>
     <string name="backup_result_full_disabled_words">• 禁用词：%1$d</string>
     <string name="backup_result_learned_data_incomplete">• 已学习的语言数据：部分条目无法读取，已跳过</string>
+    <string name="backup_result_sections_missing">• 无法读取，未包含在此备份中：%1$s</string>
+    <string name="backup_section_label_clipboard">剪贴板历史</string>
+    <string name="backup_section_label_clipboard_media">剪贴板媒体文件</string>
+    <string name="backup_section_label_learned_data">已学习的语言数据</string>
+    <string name="backup_result_oversized_excluded">• 剪贴板条目过大无法读取，未包含在此备份中：%1$d</string>
+    <string name="backup_result_source_oversized">• 此备份因过大无法读取而略去的剪贴板条目：%1$d</string>
+    <string name="backup_headless_private_target_refused">已拒绝：该位置位于 CleverKeys 的私有存储中。请使用共享文件夹，例如 /sdcard/Download。</string>
     <string name="backup_result_full_clipboard_imported">• 已导入剪贴板：%1$d</string>
     <string name="backup_result_full_clipboard_skipped">• 已跳过剪贴板：%1$d（重复）</string>
     <string name="backup_result_media_restored">• 已恢复媒体文件：%1$d</string>
@@ -1505,6 +1524,9 @@
     </plurals>
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="other">• 已跳过：%1$d 个重复项</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="other">• 已跳过 %1$d 个条目：过大</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="other">• %1$d 个剪贴板条目</item>
@@ -2062,6 +2084,8 @@
     <string name="cmd_action_desc">编辑器操作（前往/搜索/发送）</string>
     <string name="cmd_capslock">大写锁定</string>
     <string name="cmd_capslock_desc">开启/关闭大写锁定</string>
+    <string name="cmd_ctrl_lock">Ctrl 锁定</string>
+    <string name="cmd_ctrl_lock_desc">锁定 Ctrl，直到再次点按</string>
     <string name="cmd_voice_typing">语音输入</string>
     <string name="cmd_voice_typing_desc">启动语音输入</string>
     <string name="cmd_voice_typing_chooser">选择语音输入</string>

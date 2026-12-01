@@ -22,10 +22,15 @@ CleverKeys autocorrect knows that **adjacent keys are more likely typos than dis
 
 ## How Autocorrect Works
 
-When you finish a word (by pressing space or punctuation):
+When you finish a word by pressing **space**:
+
+> Autocorrect runs at the space only. A word ended by punctuation (`teh,` or `teh.`) is committed as typed; correcting at punctuation is planned for 2.1.
+
 
 1. **Non-prose context check** — if the token at the cursor looks like a URL, email address, or file path (it contains `. / : @ # ? & = %` or digits), autocorrect skips it entirely. Domains and pasted-then-edited links never get "corrected".
 2. **Exact alias check** — if the typed word is a known contraction base (`dont`, `im`, `cant`), it expands directly (`don't`, `I'm`, `can't`).
+   With two languages active, a base that is a word of the other language is left as typed: French + English `my`, `love`, `day` stay as typed (not `m'y`, `l'ove`, `d'ay`), English + German `im` stays `im`, English + French `dont` stays `dont`. The contraction is still offered on the suggestion bar.
+   **French and Italian elisions** — `l'`, `d'`, `qu'`, `jusqu'`, `dell'`, `un'` and the rest of each language's set, followed by a word of that language, are words and are kept (`qu'à`, `l'œil`, `s'y`, `dell'anno`). An elision typed without its accent gets it back: `l'ecole` → `l'école`, `c'etait` → `c'était`.
 3. **Dictionary hit** — if the word is in the dictionary as-is, no correction.
 4. **Elongation collapse** — a doubled letter that collapses to a real word is fixed directly: `gamees` → `games`, `embeer` → `ember`. The reverse, a **dropped double letter**, is fixed when doubling one letter gives a dictionary word that is not much rarer than the dictionary scan's own pick: `helo` → `hello`, while `bery`, `grom` and `sed` still become `very`, `from` and `see` (the margin was tuned and gated on the shipped dictionary, `docs/eval/2026-10-11-dropped-double-margin.md`).
 5. **Inflection guard** — regular inflections of dictionary words (`-s`, `-ed`, `-ing`, `-er`, `-est`, `-ly`, ...) are treated as valid even if the inflected form isn't stored, so real words don't get "corrected".
@@ -66,6 +71,7 @@ So `tge → the` (one `g↔h` substitution, score ~0.96) ranks far above `tge �
 Common Latin diacritics (`é, ñ, ü, ç, ß, å, ø, ý` and ~20 others) share the position of their unaccented base. So:
 
 - `cafe → café` — distance is 0 on the accent position. Correction is free.
+- With a second language, a word of that language typed without its accents gets them back (`tres` → `très`, `tambien` → `también`), unless a word of your first language one typo away is far more common: English + French `thes` becomes `the`, not the rare `thés`.
 - `senor → señor` — same.
 - `mude → müde` (German) — same.
 

@@ -262,6 +262,11 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "debug_enabled" to PrefValue.Bool(Defaults.DEBUG_ENABLED),
     // MASTER on-device learning gate (Task A 2026-08-06) — opt-OUT, default ON
     "on_device_learning_enabled" to PrefValue.Bool(Defaults.ON_DEVICE_LEARNING_ENABLED),
+    // Use of already-learned data (G3, 2026-11-29): Booleans, exported and imported like any setting.
+    "next_word_use_learned" to PrefValue.Bool(Defaults.NEXT_WORD_USE_LEARNED),
+    "completions_use_learned" to PrefValue.Bool(Defaults.COMPLETIONS_USE_LEARNED),
+    "next_word_use_learned_incognito" to PrefValue.Bool(Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO),
+    "completions_use_learned_incognito" to PrefValue.Bool(Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO),
     // Task B Tier 2: opt-in suggestion origin markers
     "suggestion_provenance_markers" to PrefValue.Bool(Defaults.SUGGESTION_PROVENANCE_MARKERS),
     "privacy_collect_swipe" to PrefValue.Bool(Defaults.PRIVACY_COLLECT_SWIPE),

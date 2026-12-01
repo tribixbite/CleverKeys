@@ -183,19 +183,18 @@ class CleverKeysService : InputMethodService(),
     private var _languagePacksReceiver: BroadcastReceiver? = null
 
     /**
-     * The primary language and its installed pack's dictionary file (path, size, mtime) as the
-     * keyboard last loaded it; null file part = no pack (a bundled dictionary). Lets
-     * [onLanguagePacksChanged] tell a re-imported or removed PRIMARY pack (audit B5, 2026-11-26:
-     * only the secondary was reloaded).
+     * The primary language and its installed pack's dictionary as the keyboard last loaded it
+     * ([tribixbite.cleverkeys.langpack.PrimaryPackStamp]). Lets [onLanguagePacksChanged] tell a
+     * re-imported or removed PRIMARY pack (audit B5, 2026-11-26: only the secondary was reloaded).
      */
-    private var _primaryPackStamp: Pair<String, String?>? = null
+    private var _primaryPackStamp: tribixbite.cleverkeys.langpack.PrimaryPackStamp? = null
 
-    private fun primaryPackStamp(language: String): Pair<String, String?> = language to try {
-        tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(this).getDictionaryPath(language)
-            ?.let { "${it.path}:${it.length()}:${it.lastModified()}" }
-    } catch (e: Exception) {
-        null
-    }
+    private fun primaryPackStamp(language: String): tribixbite.cleverkeys.langpack.PrimaryPackStamp =
+        tribixbite.cleverkeys.langpack.PrimaryPackStamp.of(language, try {
+            tribixbite.cleverkeys.langpack.LanguagePackManager.getInstance(this).getDictionaryPath(language)
+        } catch (e: Exception) {
+            null
+        })
 
     companion object {
         /** Lets a theme change re-inflate the keyboard before its name shows in the bar. */
@@ -666,7 +665,12 @@ class CleverKeysService : InputMethodService(),
         if (::_handler.isInitialized) {
             _handler.removeCallbacks(_tileShowTick)
             _handler.removeCallbacks(_rotationShowTick)
+            // A rotation's restart still posted (onConfigurationChanged) must not run on a dead service.
+            _pendingConfigChange?.let { _handler.removeCallbacks(it) }
+            // And the clamp hold's timeout (RotationClampHold.MAX_HOLD_MS).
+            _handler.removeCallbacks(_rotationClampExpiry)
         }
+        _pendingConfigChange = null
         ProcessTextReturn.onResultReady = null
 
         // Clear static instance reference
@@ -831,6 +835,11 @@ class CleverKeysService : InputMethodService(),
         // dictionary reload must never take the IME down.
         try {
             _activeLanguageSync?.apply(newConfig.activeLanguages())
+            // M2: the primary pack stamp follows a primary change, so a later re-import of the
+            // NEW primary is seen by onLanguagePacksChanged (it compared against the old one).
+            _primaryPackStamp = tribixbite.cleverkeys.langpack.PrimaryPackStamp.afterPrimaryResolved(
+                _primaryPackStamp, newConfig.activeLanguages().primary, ::primaryPackStamp
+            )
             // D2: a Swiss-spelling flip reloads the German lexicons (same refresh, after the
             // languages themselves are settled).
             _activeLanguageSync?.applySwissSpelling(newConfig.german_swiss_spelling)
@@ -1125,8 +1134,276 @@ class CleverKeysService : InputMethodService(),
             parent.removeView(shown)
         }
         super.setInputView(shown)
+        _shownInputView = shown
+        installWindowRefit()
         updateSoftInputWindowLayoutParams()
         shown.requestApplyInsets()
+    }
+
+    // =========================================================================
+    // Window height after a configuration change ([WindowHeightRefit], Saga r34 2026-11-29).
+    // =========================================================================
+
+    /** Lays the window out again when a configuration change left it shorter than its content. */
+    private val _windowRefit = WindowHeightRefit()
+
+    /** The view last handed to the platform's setInputView: the container, a pane, or the minimized view. */
+    private var _shownInputView: View? = null
+
+    /** The IME window's decor view [_windowRefitListener] was added to. */
+    private var _windowRefitDecor: View? = null
+
+    private val _windowRefitListener = android.view.ViewTreeObserver.OnGlobalLayoutListener { checkWindowHeight() }
+
+    /**
+     * Hears every layout of the IME window, once per window. The decor view lives as long as the
+     * IME window (the platform's initViews replaces only its content), so this runs once in practice.
+     */
+    private fun installWindowRefit() {
+        val decor = window?.window?.decorView ?: return
+        if (_windowRefitDecor === decor) return
+        _windowRefitDecor?.viewTreeObserver?.removeOnGlobalLayoutListener(_windowRefitListener)
+        decor.viewTreeObserver.addOnGlobalLayoutListener(_windowRefitListener)
+        _windowRefitDecor = decor
+    }
+
+    /**
+     * After a layout of the IME window: if a configuration change left the shown window shorter
+     * than its content (rotated while hidden, the window kept the landscape height), lay it out
+     * again; the new layout measures against the display and resizes the window.
+     */
+    private fun checkWindowHeight() {
+        // The shown window's height, for the old height a later hidden-window check logs.
+        _windowRefit.onWindowLayout(isTileWindowVisible(), _windowRefitDecor?.height ?: 0)
+        // The rotation's clamped window (clampWindowForRotation) is short on purpose: no refit
+        // attempt while it holds. Before the restart its layouts hold the old orientation's views;
+        // the first shown layout after it measured the new keyboard, so the pane is capped for it
+        // and the window released after that (posted behind the cap; RotationClampHold).
+        if (_rotationClampHold.isHeld) {
+            val shown = _shownInputView
+            if (shown != null && shown.isAttachedToWindow && isTileWindowVisible() &&
+                _rotationClampHold.onShownLayout() == RotationClampHold.Action.CAP_THEN_RELEASE
+            ) {
+                updatePaneHeightCap()
+                _handler.post {
+                    if (_rotationClampHold.phase == RotationClampHold.Phase.RELEASING) releaseRotationClamp()
+                }
+            }
+            return
+        }
+        val view = _shownInputView ?: return
+        if (!view.isAttachedToWindow) return
+        updatePaneHeightCap()
+        if (_windowRefit.onLayout(isTileWindowVisible(), wantedHeight(view), heightInWindow(view))) {
+            Log.i("CleverKeysService", "Window ${heightInWindow(view)} px for ${wantedHeight(view)} px of " +
+                "content after a configuration change: laying it out again")
+            view.requestLayout()
+        }
+        // The first shown layout at the height set before the show: back to WRAP_CONTENT, so panes
+        // and the strip size the window again. Posted: not from inside the layout pass.
+        if (_windowRefit.releaseHeightAfterLayout(isTileWindowVisible())) _handler.post { wrapWindowHeight() }
+    }
+
+    /**
+     * Saga r35: after a configuration change made while the keyboard was hidden, gives the window
+     * the height of its content for the new configuration BEFORE it is shown ([WindowHeightRefit]).
+     * Called from [onWindowShown], which the platform runs before `mWindow.show()`. The input view
+     * is measured here at the display's width (the IME's resources already carry the new
+     * configuration; the view still has the old layout's width). Not for fullscreen mode, whose
+     * input area fills the window, nor for a view other than the input column (the minimized key).
+     */
+    private fun setWindowHeightBeforeShow() {
+        val view = _shownInputView as? LinearLayout ?: return
+        if (view.orientation != LinearLayout.VERTICAL || isFullscreenMode) return
+        val window = window?.window ?: return
+        val metrics = resources.displayMetrics
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST),
+        )
+        val wanted = wantedHeight(view)
+        val height = _windowRefit.heightToSetBeforeShow(wanted, window.decorView.height) ?: return
+        // A hidden window can read 0 (Note10+ r37); the old height is then its last shown one.
+        Log.i("CleverKeysService", "Window ${_windowRefit.oldHeightForLog(window.decorView.height)} px " +
+            "(now ${window.decorView.height} px) from before a configuration change made while hidden: " +
+            "setting $height px before it is shown")
+        WindowLayoutUtils.updateLayoutHeightOf(window, height)
+    }
+
+    // =========================================================================
+    // The keyboard's height against the screen ([RotationHeightClamp], N1 r40/r41 2026-11-30).
+    // =========================================================================
+
+    /**
+     * How long [clampWindowForRotation]'s exact height stays on the window: through the input
+     * restart (which resets it) until the new keyboard's first layout capped the pane, or a hide,
+     * or [RotationClampHold.MAX_HOLD_MS] ([_rotationClampExpiry]).
+     */
+    private val _rotationClampHold = RotationClampHold()
+
+    /** The exact height [clampWindowForRotation] set, put back after the restart reset it. */
+    private var _rotationClampHeight = 0
+
+    /** Ends a hold no shown layout ended ([RotationClampHold.MAX_HOLD_MS]); removed in onDestroy. */
+    private val _rotationClampExpiry = Runnable {
+        if (_rotationClampHold.onHiddenOrExpired() == RotationClampHold.Action.RELEASE) releaseRotationClamp()
+    }
+
+    /** The input restart + refresh a clamped rotation posted (onConfigurationChanged); removed in onDestroy. */
+    private var _pendingConfigChange: Runnable? = null
+
+    /** The pane cap last handed to the receiver, so a layout that changes nothing posts nothing. */
+    private var _lastPaneHeightCap = -1
+
+    /**
+     * The height windows get below the status bar on the screen as it is now (the IME's
+     * configuration is the new one inside onConfigurationChanged). API 30+ reads the maximum
+     * window bounds and their status-bar/cutout inset; older releases have only displayMetrics.
+     */
+    private fun usableScreenHeight(): Int {
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            val usable = usableScreenHeightApi30(landscape)
+            if (usable > 0) return usable
+        }
+        val dm = resources.displayMetrics
+        return RotationHeightClamp.usableHeight(landscape, dm.widthPixels, dm.heightPixels, 0)
+    }
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.R)
+    private fun usableScreenHeightApi30(landscape: Boolean): Int = try {
+        val metrics = getSystemService(android.view.WindowManager::class.java)?.maximumWindowMetrics
+        if (metrics == null) {
+            0
+        } else {
+            val top = metrics.windowInsets.getInsetsIgnoringVisibility(
+                android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()
+            ).top
+            RotationHeightClamp.usableHeight(landscape, metrics.bounds.width(), metrics.bounds.height(), top)
+        }
+    } catch (e: RuntimeException) {
+        0
+    }
+
+    /** [RotationHeightClamp.maxImeHeight] for the screen as it is now; 0 when unknown. */
+    private fun maxImeHeightNow(): Int =
+        RotationHeightClamp.maxImeHeight(usableScreenHeight(), resources.displayMetrics.density)
+
+    /**
+     * At a rotation (inside onConfigurationChanged, before super's input restart): when the shown
+     * window is taller than the NEW screen allows, give it that exact height now. The window
+     * manager laid the rotated screen out with the window's old height (Note10+ 1,432 px over
+     * 1,017 px of landscape) and keeps it until this window's next layout; when that came after
+     * Chrome's, Chrome's page was 0 px tall and blurred (N1). Returns true when it set the height:
+     * the caller then posts the restart, so the layout this schedules reaches the window manager
+     * first. Not in fullscreen mode, whose window fills the screen by design.
+     */
+    private fun clampWindowForRotation(newConfig: android.content.res.Configuration): Boolean {
+        if (isFullscreenMode) return false
+        val window = window?.window ?: return false
+        val maxIme = maxImeHeightNow()
+        val height = RotationHeightClamp.shouldClampAtRotation(isTileWindowVisible(), window.decorView.height, maxIme)
+            ?: return false
+        Log.i("CleverKeysService", "Rotation to ${newConfig.orientation}: window ${window.decorView.height} px " +
+            "over a screen allowing $maxIme px: clamping it before the restart")
+        _rotationClampHold.onClamped()
+        _rotationClampHeight = height
+        // The clamped layout re-lays the old views out at the new width; an open pane (the emoji
+        // grid above all) is the slow part of it and is not shown at this height anyway. Back
+        // after the restart (onConfigurationChanged) or at any release.
+        _receiver?.suspendOpenPaneLayout()
+        WindowLayoutUtils.updateLayoutHeightOf(window, height)
+        _handler.removeCallbacks(_rotationClampExpiry)
+        _handler.postDelayed(_rotationClampExpiry, RotationClampHold.MAX_HOLD_MS)
+        return true
+    }
+
+    /**
+     * The end of a rotation clamp ([_rotationClampHold] decided it): the window goes back to
+     * `WRAP_CONTENT` (keyboard + capped pane) and a pane taken out of the layout comes back.
+     */
+    private fun releaseRotationClamp() {
+        _handler.removeCallbacks(_rotationClampExpiry)
+        _rotationClampHold.onReleased()
+        _receiver?.resumeOpenPaneLayout()
+        wrapWindowHeight()
+    }
+
+    /**
+     * N1 residual (r42 2026-12-01): reads one character before the caret of the editor a guarded
+     * rotation is about ([stage] names the moment for the log). Chrome blurred its page at the
+     * rotation in the runs that lost the typing and answered `… on inactive InputConnection` to
+     * the reads made then (7 of 9 blurred rotations, none of ~54 clean ones; Saga .83 / Note10+
+     * build/nov30-r42-*). A null answer from an ordinary editor ([RotationShowGuard.readSaysConnectionLost])
+     * marks the connection lost: the guard lets the app's hide stand instead of showing the
+     * keyboard over a page that drops every edit. Terminals and blind remote fields are not judged
+     * (they may answer null while working). One bounded IPC read, only inside the guard's own
+     * window ([RotationShowGuard.isGuarding]): r43 (Saga .83 / Note10+) ran it at ordinary hides
+     * 16 s and 28 s after a rotation, because the guard stays set until something ends it.
+     *
+     * The probe drops nothing. A relaunching app (Settings' search, the Google app, r43 D) answers
+     * inactive from its OLD window and its recreated window keeps the text (`te`, then `tex`), so
+     * the word in progress is dropped only when the guard ends with the connection still lost
+     * ([_rotationShowTick]). The drop forgets the IME's tracking of the word, never editor text
+     * (letters are committed as typed, no composing span).
+     */
+    private fun probeRotationConnection(stage: String) {
+        if (!_rotationGuard.isGuarding(android.os.SystemClock.uptimeMillis())) return
+        val ic = currentInputConnection ?: return
+        val blind = TerminalUtils.isTerminalApp(currentInputEditorInfo, _config?.custom_terminal_packages)
+        val before = try {
+            ic.getTextBeforeCursor(1, 0)
+        } catch (e: RuntimeException) {
+            // A read that threw decides nothing.
+            return
+        }
+        if (!RotationShowGuard.readSaysConnectionLost(blind, before)) return
+        _rotationGuard.onConnectionLost(android.os.SystemClock.uptimeMillis())
+        Log.i("CleverKeysService", "Rotation ($stage): the editor's connection answered as inactive; " +
+            "no show over it unless a recreated window starts input")
+    }
+
+    /**
+     * After a shown layout: caps an open content pane so the keyboard and the pane fit
+     * [maxImeHeightNow] ([RotationHeightClamp.paneHeightCap]); the receiver resizes it. Posted:
+     * not from inside the layout pass. Not in fullscreen mode, nor for the minimized keyboard.
+     */
+    private fun updatePaneHeightCap() {
+        if (!isTileWindowVisible() || isFullscreenMode || _minimizer.minimized != null) return
+        val keyboard = _keyboardView.measuredHeight
+        val cap = RotationHeightClamp.paneHeightCap(maxImeHeightNow(), keyboard, resources.displayMetrics.density)
+        if (cap == _lastPaneHeightCap) return
+        _lastPaneHeightCap = cap
+        _handler.post { _receiver?.setPaneHeightCap(cap) }
+    }
+
+    /** The IME window's usual `WRAP_CONTENT` height, after [setWindowHeightBeforeShow] held it exactly. */
+    private fun wrapWindowHeight() {
+        val window = window?.window ?: return
+        WindowLayoutUtils.updateLayoutHeightOf(window, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    /**
+     * The height [view]'s content needs. A vertical column (the input view container) clips its
+     * own height to a short window but its children keep theirs; any other view's measured height
+     * is what it asked for (Keyboard2View sizes itself from the configuration, whatever the spec).
+     */
+    private fun wantedHeight(view: View): Int {
+        if (view !is LinearLayout || view.orientation != LinearLayout.VERTICAL) return view.measuredHeight
+        val heights = (0 until view.childCount).mapNotNull { i ->
+            val child = view.getChildAt(i)
+            if (child == null || child.visibility == View.GONE) return@mapNotNull null
+            val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
+            child.measuredHeight + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
+        }
+        return WindowHeightRefit.columnHeight(view.paddingTop, view.paddingBottom, heights)
+    }
+
+    /** The part of [view]'s height inside the IME window (a child laid out past the window's bottom is cut). */
+    private fun heightInWindow(view: View): Int {
+        val windowHeight = view.rootView.height
+        val at = IntArray(2).also { view.getLocationInWindow(it) }
+        return minOf(view.height, windowHeight - at[1]).coerceAtLeast(0)
     }
 
     /** gh #175: collapse the keyboard to [style] until it is tapped or hidden. */
@@ -1183,6 +1460,9 @@ class CleverKeysService : InputMethodService(),
             if (!isTileWindowVisible()) return@post
             val pane = _rotationPane.paneToReopen(_rotationGuard.isArmed, _receiver?.openPaneEvent()) ?: return@post
             _receiver?.handle_event_key(pane)
+            // The field's restart asked auto-capitalisation for the APP's caret before the pane came
+            // back; a search the pane restored owns typing now (r37: `clip` + `x` gave `clipX`).
+            onInlineFieldOpened()
             tileLog { "rotation: reopened pane $pane" }
         }
     }
@@ -1254,13 +1534,40 @@ class CleverKeysService : InputMethodService(),
             val current = currentEditorRef()
             when (_rotationGuard.check(android.os.SystemClock.uptimeMillis(), visible, current)) {
                 RotationShowGuard.Check.REQUEST_SHOW -> {
+                    // N1: a connection found lost at the rotation (probeRotationConnection, Chrome's
+                    // blurred page) never gets here; the guard waits instead and its hide stands.
+                    // TODO(N1 residual, r42 2026-12-01): a blur whose connection stays active (Saga
+                    //  .83 emo-17: no inactive warning; the restart's caps read gave 0 on an empty
+                    //  field) is caught only if Chrome's getTextBeforeCursor answers null there too,
+                    //  unverified (r43 reads the probe's log line). Otherwise this show brings the
+                    //  keyboard back over a page that drops every edit until the user's tap
+                    //  (onShowInputRequested reconciles the word). See memory/todo.md
+                    //  "Status 2026-12-01, r42 (agent)".
                     requestShowSelfCompat()
                     tileLog { "rotation: requestShowSelf sent (editor=$current)" }
                     _handler.postDelayed(this, RotationShowGuard.SHOW_SETTLE_MS)
                 }
                 RotationShowGuard.Check.WAIT -> _handler.postDelayed(this, RotationShowGuard.RETRY_INTERVAL_MS)
-                RotationShowGuard.Check.DONE ->
-                    tileLog { "rotation: loop done (visible=$visible armed=${_rotationGuard.isArmed})" }
+                RotationShowGuard.Check.DONE -> {
+                    // The connection is still lost at the guard's end (no recreated window
+                    // replaced it): the pane waiting for the re-show will not come back over it,
+                    // and the word in progress, typed for that page, is dropped (the IME's
+                    // tracking only; the editor's text is untouched).
+                    val lost = _rotationGuard.lastHideWasForALostConnection
+                    var dropped = false
+                    if (lost) {
+                        _rotationPane.cancel()
+                        dropped = ::_suggestionHandler.isInitialized && _suggestionHandler.dropTrackedWord()
+                        if (dropped) Log.i("CleverKeysService", "Rotation: the guard ended with the editor's " +
+                            "connection still lost; the word in progress dropped")
+                    }
+                    tileLog {
+                        "rotation: loop done (visible=$visible armed=${_rotationGuard.isArmed}" +
+                            (if (_rotationGuard.lastHideWasTheAppsOwn) "; the app kept its window and hid the keyboard itself: its hide stands" else "") +
+                            (if (lost) "; the editor's connection was lost at the rotation: the app's hide stands" else "") +
+                            (if (dropped) "; the word in progress dropped" else "") + ")"
+                    }
+                }
             }
         }
     }
@@ -1378,8 +1685,30 @@ class CleverKeysService : InputMethodService(),
         showSuggestionBarMessage(getString(if (on) R.string.scene_true_black_on_message else R.string.scene_true_black_off_message))
     }
 
+    /**
+     * N-f (Note10+ r41): a show request for an input view that is already shown gets no
+     * onStartInputView, so nothing reads the editor again. After the N1 blur, a tap on the page
+     * sent only this; the keyboard kept `Xyz` (typed while the page dropped every edit) as the word
+     * in progress, predicted `xyzq` and typed the next letter lowercase into an empty field. A
+     * tracked word the editor does not end with is dropped here, and auto-capitalisation is asked
+     * again for the editor's real caret.
+     */
+    override fun onShowInputRequested(flags: Int, configChange: Boolean): Boolean {
+        val show = super.onShowInputRequested(flags, configChange)
+        if (show && !configChange && isInputViewShown && ::_suggestionHandler.isInitialized) {
+            if (_suggestionHandler.reconcileTypedWordWithEditor(currentInputConnection, currentInputEditorInfo)) {
+                tileLog { "show request: the tracked word is not in the editor; dropped" }
+                restoreAutoCapitalisation()
+            }
+        }
+        return show
+    }
+
     override fun onWindowShown() {
         super.onWindowShown()
+        // Before anything else and before the platform shows the window (it calls this first):
+        // a configuration change made while hidden must not reach the screen at the old height.
+        setWindowHeightBeforeShow()
         _windowVisible = true
         _handler.removeCallbacks(_tileShowTick)
         val requested = _tileShow.onWindowShown()
@@ -1388,17 +1717,31 @@ class CleverKeysService : InputMethodService(),
         if (requested) _minimizer.expand()
         // Back after a rotation: reopen the pane the new window's input start closed.
         reopenRotationPane()
+        // Shown again after the app hid it at a rotation (Chrome): the carried modifiers were put
+        // back by this show's input view start; its later resets get them for the short window,
+        // and a show over another field ends the carry.
+        _rotationModifiers.onWindowShown(_viewEditor, android.os.SystemClock.uptimeMillis())
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
         _voiceInput?.cancel()
         _windowVisible = false
+        if (_windowRefit.releaseHeightOnHide()) wrapWindowHeight()
+        // A rotation clamp still held: nothing left to protect, and a stale exact height must not
+        // reach the next show.
+        if (_rotationClampHold.onHiddenOrExpired() == RotationClampHold.Action.RELEASE) releaseRotationClamp()
         val now = android.os.SystemClock.uptimeMillis()
         _tileShow.onWindowHidden(_viewEditor, now)
         tileLog { "onWindowHidden: editor=$_viewEditor byUser=${_tileShow.dismissedByUser}" }
-        // A hide right after a rotation that the user did not make: the app's relaunch.
-        val guarded = _rotationGuard.isArmed
+        // A hide the user did not make right after a rotation (Chrome hides the keyboard then)
+        // keeps the carried modifiers until the keyboard is next shown; the user's hide ends them.
+        _rotationModifiers.onWindowHidden(_tileShow.dismissedByUser, now)
+        // A hide right after a rotation that the user did not make: the app's relaunch, or Chrome's
+        // hide of a page it blurred (N1). Read the editor first: a lost connection lets the hide stand.
+        if (!_tileShow.dismissedByUser) probeRotationConnection("hide")
+        // Only a hide inside the guard's window is the rotation's (and logged as such).
+        val guarded = _rotationGuard.isGuarding(now)
         val restore = _rotationGuard.onWindowHidden(_tileShow.dismissedByUser, now)
         if (guarded) tileLog { "rotation: hidden ${now - _rotationAtMs} ms after it, restore=$restore" }
         if (restore) {
@@ -1409,14 +1752,22 @@ class CleverKeysService : InputMethodService(),
 
     /**
      * Back while the keyboard shows is the user dismissing it (marked for the tile); any
-     * hardware key while a deferred show is armed means the user is typing: drop the show.
+     * hardware key while a deferred show is armed means the user is typing: drop the show, the
+     * rotation guards, and (for a key that types) the carried modifiers.
      */
+    // TODO(Saga r25, 2026-11-27): words typed on a hardware keyboard go straight to the app; the
+    // keyboard sees only selection updates, so they are never learned (no commit reaches the learn
+    // funnel). Out of scope for the learning fixes; deletions there do close the learn window.
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
         if (keyCode == android.view.KeyEvent.KEYCODE_BACK && isTileWindowVisible()) _tileShow.noteUserDismiss()
         if (_tileShow.hasPending) tileLog { "deferred show cancelled by key $keyCode" }
         _tileShow.onUserInput()
         _rotationGuard.onUserInput(RotationShowGuard.UserInput.HARDWARE_KEY)
         _rotationPane.onUserInput()
+        // Typing on a hardware keyboard (while the soft one is hidden after a rotation, say) ends
+        // the carried modifiers. System keys (volume, Back, media) are not typing: Back while the
+        // keyboard shows is the user's hide, which onWindowHidden reports.
+        if (event?.isSystem != true) _rotationModifiers.onUserInput()
         return super.onKeyDown(keyCode, event)
     }
 
@@ -1474,11 +1825,16 @@ class CleverKeysService : InputMethodService(),
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         val changedAtMs = android.os.SystemClock.uptimeMillis()
+        // Shown or hidden: the window's height comes from its last layout, so the next shown
+        // layouts check it holds the content measured for this configuration (Saga r34).
+        _windowRefit.onConfigurationChanged(isTileWindowVisible())
         // Taken before super, for every configuration change: its restart resets the view
         // (Keyboard2View.reset), and the app may be recreated by it, for a rotation and as much for
-        // the system's dark mode, a font size or a resize (maintainer, 2026-11-23).
+        // the system's dark mode, a font size or a resize (maintainer, 2026-11-23). Only what the
+        // user latched or locked: auto-capitalisation's Shift is asked again for the field shown
+        // after the change, and a carried one landed in the clipboard pane's search (r37).
         _rotationModifiers.onConfigurationChanged(
-            currentEditorRef(), _keyboardView.heldModifiers().ifEmpty { null }, changedAtMs
+            currentEditorRef(), _keyboardView.userHeldModifiers().ifEmpty { null }, changedAtMs
         )
         // Before super: its RESET_NEW_CONFIGURATION re-show comes next, and the guard needs the
         // window and editor as they were before the rotation.
@@ -1489,22 +1845,62 @@ class CleverKeysService : InputMethodService(),
             val pane = _receiver?.openPaneEvent()
             _rotationGuard.onOrientationChanged(isTileWindowVisible(), currentEditorRef(), _rotationAtMs, pane != null)
             _rotationPane.onRotation(pane, _rotationGuard.isArmed)
+            // The clipboard pane usually stays open through the rotation; its search/tab carry
+            // must still count the app's hide that may follow as this rotation's (Saga .83 r39).
+            if (::_clipboardManager.isInitialized) _clipboardManager.onOrientationChanged(newConfig.orientation)
+            // The pane cap was the old screen's (N1): the next shown layout sets the new one.
+            _receiver?.clearPaneHeightCap()
+            _lastPaneHeightCap = -1
             tileLog { "rotation: ${_lastOrientation} -> ${newConfig.orientation} armed=${_rotationGuard.isArmed} " +
                 "modifiers=${_rotationModifiers.isArmed}" }
         }
+        val rotated = newConfig.orientation != _lastOrientation &&
+            _lastOrientation != android.content.res.Configuration.ORIENTATION_UNDEFINED
         _lastOrientation = newConfig.orientation
-        super.onConfigurationChanged(newConfig)
-        // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
-        // Without this, landscape margins are never applied because Config.orientation_landscape
-        // isn't updated when the device rotates
-        refresh_config()
-        // The refresh keeps what the view holds (ConfigPropagator.resetKeyboardView; a theme rebuild
-        // in it hands that to the new view). Once more for the field shown now, in case super's
-        // restart showed it without them (a no-op when it put them back), and auto-capitalisation
-        // asked again.
-        if (isInputViewShown) {
-            restoreRotationModifiers(currentEditorRef())
-            restoreAutoCapitalisation()
+        // N1 (r41): a rotation while shown first gives the window a height the new screen allows.
+        val clamped = rotated && clampWindowForRotation(newConfig)
+        val apply = Runnable {
+            if (clamped) _pendingConfigChange = null
+            super.onConfigurationChanged(newConfig)
+            // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
+            // Without this, landscape margins are never applied because Config.orientation_landscape
+            // isn't updated when the device rotates
+            refresh_config()
+            if (clamped) {
+                // The pane is back in the layout for the new views. The restart's window show
+                // reset the height to WRAP_CONTENT (onConfigureWindow / updateFullscreenMode) while
+                // its input view start reopened the pane uncapped (Saga r42: keyboard 565 + pane
+                // 324 = 889 px over 859 px of Chrome's page): the clamped height goes back until
+                // the new keyboard's first layout has capped the pane (checkWindowHeight).
+                _receiver?.resumeOpenPaneLayout()
+                when (_rotationClampHold.onRestartDone(isTileWindowVisible())) {
+                    RotationClampHold.Action.REASSERT ->
+                        window?.window?.let { WindowLayoutUtils.updateLayoutHeightOf(it, _rotationClampHeight) }
+                    RotationClampHold.Action.RELEASE -> releaseRotationClamp()
+                    else -> Unit
+                }
+            }
+            // N1 residual: did the rotation leave the editor's connection alive? (After super: its
+            // restart's own reads came first in the logged runs.)
+            if (rotated) probeRotationConnection("restart")
+            // The refresh keeps what the view holds (ConfigPropagator.resetKeyboardView; a theme rebuild
+            // in it hands that to the new view). Once more for the field shown now, in case super's
+            // restart showed it without them (a no-op when it put them back), and auto-capitalisation
+            // asked again.
+            if (isInputViewShown) {
+                restoreRotationModifiers(currentEditorRef())
+                restoreAutoCapitalisation()
+            }
+        }
+        if (clamped) {
+            // The restart and the refresh take this thread ~50-80 ms (Note10+ r41); run here they
+            // delayed the clamped layout past Chrome's (Saga: 67-74 ms in the blurred runs, 26 ms in
+            // the clean ones). Posted, they wait behind the layout traversal the clamp scheduled
+            // (its sync barrier), so the short window reaches the window manager first.
+            _pendingConfigChange = apply
+            _handler.post(apply)
+        } else {
+            apply.run()
         }
     }
 
@@ -1614,6 +2010,13 @@ class CleverKeysService : InputMethodService(),
             _suggestionHandler.flushTypedWordOnFinishInput(currentInputConnection)
         }
 
+        // TODO(r24 observation, 2026-11-27): this also runs when a rotation finishes the input
+        // view (Chrome's input restart, an app that recreates its window such as Settings
+        // search; Samsung Notes keeps the view and keeps the undo), so the swipe's auto-insert
+        // tracking is gone and the first Backspace deletes only the trailing space instead of the
+        // #110 whole-word undo. Older than the 2026-11-26/27 learning work (clearAll here dates
+        // from 2026-03-12). Keeping it across a same-field restart would need the editor to prove
+        // the word is still there. Learning is correct either way.
         // Clear prediction context to prevent cross-app text leaking
         // (e.g., typing "t" in app A then "h" in app B showing "th" predictions)
         _contextTracker.clearAll()
@@ -1724,8 +2127,7 @@ class CleverKeysService : InputMethodService(),
         // now (a language change reloads through ActiveLanguageSync instead).
         val primary = _config?.activeLanguages()?.primary ?: return
         val stamp = primaryPackStamp(primary)
-        val known = _primaryPackStamp
-        if (known != null && known.first == primary && known.second != stamp.second) {
+        if (tribixbite.cleverkeys.langpack.PrimaryPackStamp.primaryNeedsReload(_primaryPackStamp, stamp)) {
             _predictionCoordinator?.reloadWordPredictorDictionary(primary)
         }
         _primaryPackStamp = stamp
@@ -1901,8 +2303,37 @@ class CleverKeysService : InputMethodService(),
      * @param durationMs How long to show the message (default 1500ms)
      * @since v1.2.0
      */
+    /**
+     * KeyboardReceiver: the content pane's inline fields (clipboard search/editor/tags, emoji and
+     * GIF search) went away. Clears suggestions a swipe into one of them left on the bar.
+     */
+    fun onInlineFieldsClosed() {
+        if (::_suggestionHandler.isInitialized) _suggestionHandler.onInlineFieldsClosed()
+    }
+
+    /**
+     * KeyboardReceiver: a clipboard search or entry edit took typing over without a key press
+     * (a tap on the search box, an edit started or resumed, a rotation's search restored):
+     * auto-capitalisation's Shift for the app's caret goes ([KeyEventHandler.onInlineFieldOpened]).
+     */
+    fun onInlineFieldOpened() {
+        if (::_keyeventhandler.isInitialized) _keyeventhandler.onInlineFieldOpened()
+    }
+
     fun showSuggestionBarMessage(message: String, durationMs: Long = 1500L) {
         _suggestionBar?.showTemporaryMessage(message, durationMs)
+    }
+
+    /**
+     * [showSuggestionBarMessage] only while the keyboard is on screen and has a bar. False when
+     * the message was not shown, so a caller outside the keyboard's own input (the clipboard
+     * service's size refusal, Pixel r31 2026-11-29) can fall back to a Toast. Main thread.
+     */
+    fun showSuggestionBarMessageIfShown(message: String, durationMs: Long): Boolean {
+        if (!isInputViewShown) return false
+        val bar = _suggestionBar ?: return false
+        bar.showTemporaryMessage(message, durationMs)
+        return true
     }
 
     // v1.32.341: loadContractionMappings() method removed - functionality moved to ContractionManager class

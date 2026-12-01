@@ -176,6 +176,9 @@ class DictionaryManager(private val context: Context) {
      */
     fun addUserWord(word: String?): Boolean = addUserWord(word, currentLanguage)
 
+    /** [addUserWordOutcome] into the active language's list. */
+    fun addUserWordOutcome(word: String?): UserWordAdd = addUserWordOutcome(word, currentLanguage)
+
     /**
      * [addUserWord] into [language]'s `custom_words_<language>` list, which need not be the
      * active one: in multi-language mode a word added while Auto-Detect has switched to the
@@ -183,12 +186,37 @@ class DictionaryManager(private val context: Context) {
      * Spanish with English + Spanish landed in CUSTOM [EN]). The in-memory set follows only when
      * [language] is the active language; the secondary's predictors read the stored list.
      */
-    fun addUserWord(word: String?, language: String): Boolean {
-        if (word.isNullOrEmpty()) return false
+    fun addUserWord(word: String?, language: String): Boolean =
+        addUserWordOutcome(word, language) == UserWordAdd.ADDED
 
-        val inserted = word in persistUserWords(language, added = setOf(word))
-        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Added '$word' to custom words for '$language' (new=$inserted)")
-        return inserted
+    /** What [addUserWordOutcome] did. */
+    enum class UserWordAdd {
+        /** The word was new to the store and is stored now. */
+        ADDED,
+
+        /** The word was already stored (or empty): nothing changed. */
+        NOT_NEW,
+
+        /**
+         * The stored list could not be parsed, so nothing was written (pre-tag audit 2026-11-28):
+         * writing "empty + the word" over it would delete every stored word.
+         */
+        REFUSED_UNREADABLE_LIST,
+    }
+
+    /**
+     * [addUserWord] that tells a refused add ([UserWordAdd.REFUSED_UNREADABLE_LIST]) apart from a
+     * word that was already stored, so a caller can say the add failed.
+     * The suggestion bar's add paths (SuggestionHandler.addWordFromBar, the swipe "Prefer" add)
+     * show R.string.dict_error_add_word for a refusal.
+     */
+    fun addUserWordOutcome(word: String?, language: String): UserWordAdd {
+        if (word.isNullOrEmpty()) return UserWordAdd.NOT_NEW
+        val inserted = persistUserWords(language, added = setOf(word))
+            ?: return UserWordAdd.REFUSED_UNREADABLE_LIST
+        val isNew = word in inserted
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Added '$word' to custom words for '$language' (new=$isNew)")
+        return if (isNew) UserWordAdd.ADDED else UserWordAdd.NOT_NEW
     }
 
     /**
@@ -206,7 +234,7 @@ class DictionaryManager(private val context: Context) {
     /** Is [word] stored, exactly, in [language]'s list (a fresh read; any language)? */
     fun isUserWord(word: String, language: String): Boolean =
         if (language == currentLanguage) isUserWord(word)
-        else word in readStoredWordMap(LanguagePreferenceKeys.customWordsKey(language))
+        else word in readStoredWordMap(LanguagePreferenceKeys.customWordsKey(language)).orEmpty()
 
     /**
      * The swipe priority of personal-dictionary word [word] (any casing), or null when [word]
@@ -242,7 +270,7 @@ class DictionaryManager(private val context: Context) {
 
     /** The stored spelling of [word] in the FRESHLY read store: exact first, then case-folded. */
     private fun storedUserWordFor(word: String): String? {
-        val keys = readStoredWordMap(getCustomWordsKey()).keys
+        val keys = readStoredWordMap(getCustomWordsKey()).orEmpty().keys
         if (word in keys) return word
         val folded = word.lowercase(Locale.ROOT)
         return keys.firstOrNull { it.lowercase(Locale.ROOT) == folded }
@@ -325,7 +353,8 @@ class DictionaryManager(private val context: Context) {
      * Load user words from preferences (JSON format matching CustomDictionarySource)
      */
     private fun loadUserWords() {
-        val stored = readStoredWordMap(getCustomWordsKey())
+        // An unreadable list shows no words in RAM and stays on disk as it is.
+        val stored = readStoredWordMap(getCustomWordsKey()).orEmpty()
 
         // Clear + repopulate is ONE mutation as far as the folded view is concerned: it is
         // invalidated once, at the end, so a language switch cannot leave the previous
@@ -337,15 +366,19 @@ class DictionaryManager(private val context: Context) {
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Loaded ${userWords.size} custom words for '$currentLanguage'")
     }
 
-    /** The stored word→frequency map for [key], freshly read; empty on absence or parse failure. */
-    private fun readStoredWordMap(key: String): Map<String, Int> {
+    /**
+     * The stored word→frequency map for [key], freshly read; empty when absent, null when a stored
+     * value cannot be parsed (pre-tag audit 2026-11-28: it read as empty, and the next write
+     * replaced the user's whole list). Readers treat null as no words; writers refuse.
+     */
+    private fun readStoredWordMap(key: String): Map<String, Int>? {
         val jsonString = prefs.getString(key, null) ?: return emptyMap()
         return try {
             val type = object : TypeToken<MutableMap<String, Int>>() {}.type
             gson.fromJson<MutableMap<String, Int>>(jsonString, type) ?: emptyMap()
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse custom words JSON", e)
-            emptyMap()
+            Log.e(TAG, "Failed to parse custom words JSON ($key); it is kept as stored", e)
+            null
         }
     }
 
@@ -370,16 +403,22 @@ class DictionaryManager(private val context: Context) {
      *
      * @param clearStored treat the store as empty regardless of its contents — the
      *   "clear everything" semantics of [clearUserDictionary], the one whole-store scope.
-     * @return the words of [added] that were NOT in the freshly read store (the true inserts)
+     * @return the words of [added] that were NOT in the freshly read store (the true inserts), or
+     *   null when the stored list is unreadable and nothing was written
      */
     private fun persistUserWords(
         language: String = currentLanguage,
         added: Set<String> = emptySet(),
         removed: Set<String> = emptySet(),
         clearStored: Boolean = false,
-    ): Set<String> {
+    ): Set<String>? {
         val key = LanguagePreferenceKeys.customWordsKey(language)
-        val stored: Map<String, Int> = if (clearStored) emptyMap() else readStoredWordMap(key)
+        // An unparsable stored list is never overwritten (pre-tag audit 2026-11-28); only "clear
+        // everything" ([clearStored]), which discards the contents by design, still writes.
+        val stored: Map<String, Int> = if (clearStored) emptyMap() else readStoredWordMap(key) ?: run {
+            Log.e(TAG, "Refusing to write $key: the stored list is unreadable")
+            return null
+        }
         val merged = LinkedHashSet(stored.keys).apply {
             addAll(added)
             removeAll(removed)

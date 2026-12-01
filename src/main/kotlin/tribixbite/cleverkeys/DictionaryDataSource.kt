@@ -865,19 +865,32 @@ class CustomDictionarySource(
         PREF_CUSTOM_WORDS_LEGACY
     }
 
-    private fun getCustomWords(): MutableMap<String, Int> {
+    /**
+     * The stored word→frequency map, or null when a stored value exists but cannot be parsed
+     * (pre-tag audit 2026-11-28). Absent is an empty map.
+     */
+    private fun readCustomWords(): MutableMap<String, Int>? {
         // Try JSON format first (used by OptimizedVocabulary)
-        val jsonString = prefs.getString(customWordsKey, null)
-        if (jsonString != null) {
-            return try {
-                val type = object : com.google.gson.reflect.TypeToken<MutableMap<String, Int>>() {}.type
-                gson.fromJson(jsonString, type) ?: mutableMapOf()
-            } catch (e: Exception) {
-                mutableMapOf()
-            }
+        val jsonString = prefs.getString(customWordsKey, null) ?: return mutableMapOf()
+        return try {
+            val type = object : com.google.gson.reflect.TypeToken<MutableMap<String, Int>>() {}.type
+            gson.fromJson(jsonString, type) ?: mutableMapOf()
+        } catch (e: Exception) {
+            android.util.Log.e(TAG, "Stored custom words ($customWordsKey) are unreadable; kept as stored", e)
+            null
         }
-        return mutableMapOf()
     }
+
+    /** For display: an unreadable list shows no words (and is left on disk as it is). */
+    private fun getCustomWords(): MutableMap<String, Int> = readCustomWords() ?: mutableMapOf()
+
+    /**
+     * For a write: the stored map, or a refusal when it cannot be parsed. Writing back what an
+     * unreadable list "read as" (empty plus the edit) deleted every stored word; the exception
+     * reaches the Dictionary Manager's error dialog instead.
+     */
+    private fun customWordsForWrite(): MutableMap<String, Int> = readCustomWords()
+        ?: throw java.io.IOException("The stored custom words ($customWordsKey) are unreadable; not overwriting them")
 
     private fun saveCustomWords(words: Map<String, Int>) {
         prefs.edit().putString(customWordsKey, gson.toJson(words)).apply()
@@ -924,7 +937,7 @@ class CustomDictionarySource(
     }
 
     override suspend fun addWord(word: String, frequency: Int) {
-        val words = getCustomWords()
+        val words = customWordsForWrite()
         words[word] = frequency
         saveCustomWords(words)
     }
@@ -936,7 +949,7 @@ class CustomDictionarySource(
     }
 
     override suspend fun deleteWord(word: String) {
-        val words = getCustomWords()
+        val words = customWordsForWrite()
         words.remove(word)
         saveCustomWords(words)
         // A removed word keeps no level: re-adding it later starts at NORMAL.
@@ -945,7 +958,7 @@ class CustomDictionarySource(
     }
 
     override suspend fun updateWord(oldWord: String, newWord: String, frequency: Int) {
-        val words = getCustomWords()
+        val words = customWordsForWrite()
         words.remove(oldWord)
         words[newWord] = frequency
         saveCustomWords(words)
@@ -958,7 +971,7 @@ class CustomDictionarySource(
 
     /** Edit [oldWord] into [newWord] at [frequency] and set its swipe [priority] (Edit dialog). */
     suspend fun updateWord(oldWord: String, newWord: String, frequency: Int, priority: SwipePriority) {
-        val words = getCustomWords()
+        val words = customWordsForWrite()
         words.remove(oldWord)
         words[newWord] = frequency
         saveCustomWords(words)
@@ -994,7 +1007,7 @@ class CustomDictionarySource(
      * @return how many words were raised
      */
     suspend fun raiseLegacyFrequencies(words: Collection<String>): Int {
-        val stored = getCustomWords()
+        val stored = customWordsForWrite()
         val count = LegacyCustomWordFrequency.raisableCount(stored, words)
         if (count > 0) saveCustomWords(LegacyCustomWordFrequency.raise(stored, words))
         return count
@@ -1014,6 +1027,8 @@ class CustomDictionarySource(
     }
 
     companion object {
+        private const val TAG = "CustomDictionarySource"
+
         // Legacy key for backwards compatibility (used when languageCode is null)
         private const val PREF_CUSTOM_WORDS_LEGACY = "custom_words"
     }

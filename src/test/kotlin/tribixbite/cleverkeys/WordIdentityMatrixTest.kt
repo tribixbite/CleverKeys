@@ -1,0 +1,298 @@
+package tribixbite.cleverkeys
+
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.AfterClass
+import org.junit.BeforeClass
+import org.junit.Test
+import tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard
+import tribixbite.cleverkeys.autocorrect.SecondaryBypassEval
+import tribixbite.cleverkeys.autocorrect.SpaceCommitResolver
+import java.io.File
+
+/**
+ * Multilingual lookup audit A.5 (2026-11-30): ONE table of "what is this token" answers, per
+ * language setup, so the eight lookup predicates can no longer drift apart unseen. Every input of
+ * the audit's §1.4 disagreement list is a row; the setups are en, fr, en+fr, fr+en, en+es, en+de,
+ * en+it (primary+secondary), each a [WordPredictor] over the SHIPPED dictionaries wired to the
+ * typing [ContractionManager] as the device wires them ([MultilingualTypingFixture]).
+ *
+ * Columns, computed through the production code paths:
+ *  - **commit**: what space commits — [SpaceCommitResolver.resolve] with the real known-contraction
+ *    predicate ([SuggestionHandler.typedFormIsKnownContraction]) and [WordPredictor.autoCorrect];
+ *  - **dict**: [WordPredictor.isInDictionary]; **gate**: [WordPredictor.isInCombinedDictionary];
+ *  - **known**: the typed known-contraction predicate (table forms + the elision rule);
+ *  - **prompt**: "Add … to dictionary?" after a KEPT word — [AutocorrectContextGuard.shouldOfferAddToDictionary]
+ *    with SuggestionHandler's own rule [SuggestionHandler.isKnownForDictionaryOffers] (user words are
+ *    empty here);
+ *  - **chip**: the bar's exact-add chip for the typed word under the same rule, assuming the word is
+ *    not already on the slate (a known contraction is put there by the injection block);
+ *  - **pair**: [WordPredictor.ngramLanguageOf] of the word alone (null = the active language).
+ *
+ * Not modelled here, and why: the I-word capital (`i` → `I`) is SuggestionHandler's own step before
+ * autocorrect (identity here; pinned by `TypedContractionKeptTest` and the I-word tests); the bar's
+ * prefix slate (the chip column assumes the typed word is not already one of its entries, which
+ * holds for every unknown row); user words, disabled words and language packs (none installed); the
+ * swipe path (P4/P9). Those need the handler or the engine harnesses.
+ *
+ * Invariants asserted over every row and setup (audit §4.A.5):
+ *  1. a token the learning gate calls known never gets an add prompt;
+ *  2. a token kept at space is never offered as unknown (prompt or chip) unless the gate does not
+ *     know it either;
+ *  3. the typed key and the typed display form of one contraction commit the same text in a setup,
+ *     or [KEY_FORM_EXCEPTIONS] says why not;
+ *  4. swapping primary and secondary (en+fr ↔ fr+en) never changes whether an elision is a word.
+ *
+ * The whole table is written to `build/eval/word-identity-matrix.tsv` for review.
+ *
+ * Mock tier (android.util.Log), real shipped assets.
+ */
+class WordIdentityMatrixTest {
+
+    /** One setup's answers for one input. */
+    private data class Cell(
+        val commit: String,
+        val dict: Boolean,
+        val gate: Boolean,
+        val known: Boolean,
+        val prompt: Boolean?,
+        val chip: Boolean,
+        val pair: String?,
+    )
+
+    companion object {
+        /** primary to secondary (null = monolingual), in table order. */
+        private val SETUPS: List<Pair<String, String?>> = listOf(
+            "en" to null, "fr" to null, "en" to "fr", "fr" to "en", "en" to "es", "en" to "de", "en" to "it",
+        )
+
+        /** The rows: every §1.4 input plus the controls each one needs. */
+        private val INPUTS: List<String> = listOf(
+            // English words, typos and contractions (both spellings)
+            "the", "house", "well", "its", "trees", "teh", "thier",
+            "dont", "don't", "im", "i'm", "cant", "can't", "lets", "let's",
+            // French elisions as shipped (REPLACE and PAIRED forms), typed in full and as keys
+            "c'est", "cest", "j'ai", "jai", "qu'il", "l'homme", "aujourd'hui", "t'es", "m'a", "l'une", "qu'elle",
+            // accent left out (D4, D13) and forms outside the tables (D5, D6 curly)
+            "tres", "fenetre", "ecole", "meme", "deja", "l'ecole", "c'etait", "d'etre",
+            "qu'à", "l'œil", "s'y", "n'y", "c’est", "d'accord",
+            // French REPLACE keys that are words of another language (D1, D2)
+            "my", "love", "day", "men", "los", "del", "das", "den",
+            // rare accent twins one edit from a common English word (D14)
+            "thes", "spe", "hor", "ubt", "ando",
+            // Spanish, German, Italian
+            "tambien", "también", "como", "fuss", "geht's", "l'acqua", "dell'acqua", "l'universita",
+            // possessive and compound (D8)
+            "kids'", "well-known",
+        )
+
+        /**
+         * Expected space commits that the audit, the r35-r37 reports or this change decided,
+         * keyed by `input` → (setup label → commit). A setup not listed is reported, not asserted.
+         */
+        private val EXPECTED_COMMIT: Map<String, Map<String, String>> = mapOf(
+            "teh" to all("the"),
+            "the" to all("the"),
+            "dont" to mapOf("en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't", "en+fr" to "dont"),
+            "don't" to mapOf("en" to "don't", "en+fr" to "don't", "fr+en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't"),
+            // `im` is a list word of de (rank 24), and of fr/es/it (148/150/140): the sidecar demotes it
+            // whenever any of them is active (collisions_en), so only English alone rewrites it.
+            "im" to mapOf("en" to "I'm", "en+fr" to "im", "en+es" to "im", "en+it" to "im", "en+de" to "im"),
+            "c'est" to mapOf("fr" to "c'est", "en+fr" to "c'est", "fr+en" to "c'est"),
+            "cest" to mapOf("fr" to "c'est", "fr+en" to "cest"),
+            "j'ai" to mapOf("fr" to "j'ai", "en+fr" to "j'ai", "fr+en" to "j'ai"),
+            "qu'il" to mapOf("fr" to "qu'il", "en+fr" to "qu'il", "fr+en" to "qu'il"),
+            "t'es" to mapOf("fr" to "t'es", "en+fr" to "t'es", "fr+en" to "t'es"),
+            "l'une" to mapOf("fr" to "l'une", "en+fr" to "l'une", "fr+en" to "l'une"),
+            "tres" to mapOf("en+fr" to "très", "fr" to "très", "fr+en" to "très"),
+            "fenetre" to mapOf("en+fr" to "fenêtre", "fr" to "fenêtre", "fr+en" to "fenêtre"),
+            "l'ecole" to mapOf("fr" to "l'école", "en+fr" to "l'école", "fr+en" to "l'école"),
+            "c'etait" to mapOf("fr" to "c'était", "en+fr" to "c'était", "fr+en" to "c'était"),
+            "qu'à" to mapOf("fr" to "qu'à", "en+fr" to "qu'à", "fr+en" to "qu'à"),
+            "l'œil" to mapOf("fr" to "l'œil", "en+fr" to "l'œil", "fr+en" to "l'œil"),
+            "c’est" to mapOf("fr" to "c’est", "en+fr" to "c’est", "fr+en" to "c’est"),
+            "my" to mapOf("fr" to "m'y", "fr+en" to "my", "en" to "my", "en+fr" to "my"),
+            "love" to mapOf("fr+en" to "love", "en+fr" to "love"),
+            "day" to mapOf("fr+en" to "day"),
+            "men" to mapOf("fr+en" to "men"),
+            "thes" to mapOf("en+fr" to "the"),
+            "tambien" to mapOf("en+es" to "también"),
+            "l'acqua" to mapOf("en+it" to "l'acqua"),
+            "dell'acqua" to mapOf("en+it" to "dell'acqua"),
+            "l'universita" to mapOf("en+it" to "l'università"),
+            "geht's" to mapOf("en+de" to "geht's"),
+            "fuss" to mapOf("en+de" to "fuss"),
+        )
+
+        /** Expected known-contraction answers for elision rows, per setup (absent = not asserted). */
+        private val EXPECTED_KNOWN: Map<String, Map<String, Boolean>> = mapOf(
+            "qu'à" to mapOf("en" to false, "fr" to true, "en+fr" to true, "fr+en" to true, "en+es" to false),
+            "l'œil" to mapOf("en" to false, "fr" to true, "en+fr" to true, "fr+en" to true),
+            "s'y" to mapOf("fr" to true, "en+fr" to true, "fr+en" to true),
+            "c’est" to mapOf("fr" to true, "en+fr" to true, "fr+en" to true, "en" to false),
+            "l'ecole" to mapOf("fr" to false, "en+fr" to false, "fr+en" to false),
+            "dell'acqua" to mapOf("en+it" to true, "en+fr" to false),
+        )
+
+        /** Single-word pair language (null = the active one), per setup (absent = not asserted). */
+        private val EXPECTED_PAIR: Map<String, Map<String, String?>> = mapOf(
+            "the" to mapOf("en+fr" to "en", "fr+en" to "en", "en+es" to "en"),
+            "c'est" to mapOf("en+fr" to "fr", "fr+en" to "fr"),
+            "fenetre" to mapOf("en+fr" to null),
+            // `house` is in the French list too, within the margin: undecided alone (a pair with `the` is English).
+            "house" to mapOf("en+fr" to null, "fr+en" to null),
+        )
+
+        /**
+         * Invariant 3's documented exceptions: (setup, key, display form) → why the two spellings
+         * commit different text there.
+         */
+        private val KEY_FORM_EXCEPTIONS: Map<Triple<String, String, String>, String> = mapOf(
+            Triple("en+fr", "dont", "don't") to "French `dont` (whose) is a word of the active secondary: the key is demoted (audit A.1)",
+            Triple("en+de", "im", "i'm") to "German `im` is a word of the active secondary: the key is demoted (A.1); the I-word capital of `i'm` is the handler's",
+            Triple("en", "im", "i'm") to "`i'm` gets its capital from the handler's I-word step, not modelled here",
+            Triple("en+fr", "im", "i'm") to "`im` is a French list word (rank 148): demoted (A.1); the bar offers I'm beside it",
+            Triple("en+es", "im", "i'm") to "`im` is a Spanish list word (rank 150): demoted (A.1)",
+            Triple("en+it", "im", "i'm") to "`im` is an Italian list word (rank 140): demoted (A.1)",
+            Triple("fr+en", "dont", "don't") to "French `dont` is a French word; English is the secondary, whose keys have no display forms on the tap path (D3; 2.1 WordIdentity)",
+            Triple("fr+en", "im", "i'm") to "English secondary: no display forms for its keys (D3); `im` is also a French list word",
+            Triple("fr+en", "cant", "can't") to "English secondary: no display forms for its keys (D3); `cant` is a French list word",
+            Triple("fr+en", "lets", "let's") to "English secondary: no display forms for its keys (D3)",
+            Triple("fr", "lets", "let's") to "English is not active: `lets` is a typo of French `les`, `let's` is not corrected",
+            Triple("en+it", "cest", "c'est") to "the Italian list holds `est` (rank 103), so `c'est` reads as an Italian elision; `cest` is an English list word",
+            Triple("en+fr", "cest", "c'est") to "the English list holds `cest` (rank 199) and a secondary has no display forms (audit D3; 2.1 blocklist)",
+            Triple("en+fr", "jai", "j'ai") to "the English list holds `jai` (rank 165); same as `cest` (D3)",
+            Triple("fr+en", "cest", "c'est") to "`cest` collides with the English list (collisions_fr), so with English active it is PAIRED: kept, `c'est` on the bar (A.1)",
+            Triple("fr+en", "jai", "j'ai") to "same as `cest` (collisions_fr lists `en`)",
+        )
+
+        /** Contraction (key, display form) pairs for invariant 3. */
+        private val KEY_FORMS = listOf("dont" to "don't", "im" to "i'm", "cant" to "can't", "lets" to "let's", "cest" to "c'est", "jai" to "j'ai")
+
+        private fun all(commit: String): Map<String, String> = SETUPS.associate { label(it) to commit }
+        private fun label(s: Pair<String, String?>) = if (s.second == null) s.first else "${s.first}+${s.second}"
+
+        private lateinit var table: Map<String, Map<String, Cell>>
+
+        @JvmStatic
+        @BeforeClass
+        fun setUpClass() {
+            SecondaryBypassEval.setUpClass()
+            val rows = LinkedHashMap<String, LinkedHashMap<String, Cell>>()
+            for (setup in SETUPS) {
+                val s = MultilingualTypingFixture.wired(setup.first, setup.second)
+                for (input in INPUTS) rows.getOrPut(input) { LinkedHashMap() }[s.label] = cell(s, input)
+            }
+            table = rows
+            File("build/eval").mkdirs()
+            File("build/eval/word-identity-matrix.tsv").writeText(buildString {
+                append("input\tsetup\tcommit\tdict\tgate\tknown\tprompt\tchip\tpair\n")
+                for ((input, cells) in rows) for ((setup, c) in cells) {
+                    append("$input\t$setup\t${c.commit}\t${c.dict}\t${c.gate}\t${c.known}\t${c.prompt ?: "-"}\t${c.chip}\t${c.pair ?: "-"}\n")
+                }
+            })
+        }
+
+        @JvmStatic
+        @AfterClass
+        fun tearDownClass() = SecondaryBypassEval.tearDownClass()
+
+        /** Every column for [input] in setup [s], through the production predicates. */
+        private fun cell(s: MultilingualTypingFixture.Setup, input: String): Cell {
+            val p = s.predictor
+            val known = SuggestionHandler.typedFormIsKnownContraction(input, s.contractions, p)
+            val commit = SpaceCommitResolver.resolve(
+                typed = input,
+                autocorrectEnabled = true,
+                inTerminal = false,
+                stemUnmerged = false,
+                resumed = false,
+                capitalizeI = { it },
+                isKnownContraction = { SuggestionHandler.typedFormIsKnownContraction(it, s.contractions, p) },
+                isNonProse = { false },
+                autoCorrect = { p.autoCorrect(it) },
+            ).commit
+            val dict = p.isInDictionary(input)
+            val offersKnow = { w: String -> SuggestionHandler.isKnownForDictionaryOffers(w, p, { false }, s.contractions) }
+            val prompt = if (commit != input) null else AutocorrectContextGuard.shouldOfferAddToDictionary(
+                token = input,
+                inNonProseToken = false,
+                isKnownWord = offersKnow,
+                isDisabledWord = { w -> p.isWordDisabled(w) },
+            )
+            return Cell(
+                commit = commit,
+                dict = dict,
+                gate = p.isInCombinedDictionary(input),
+                known = known,
+                prompt = prompt,
+                chip = input.length >= 2 && !known && !offersKnow(input),
+                pair = p.ngramLanguageOf(listOf(input)),
+            )
+        }
+    }
+
+    private fun cell(input: String, setup: String): Cell = table.getValue(input).getValue(setup)
+
+    @Test
+    fun spaceCommitsAreTheDecidedOnes() {
+        for ((input, bySetup) in EXPECTED_COMMIT) for ((setup, expected) in bySetup) {
+            assertWithMessage("$setup: `$input` + space").that(cell(input, setup).commit).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun elisionsAreKnownByRuleInTheirLanguageOnly() {
+        for ((input, bySetup) in EXPECTED_KNOWN) for ((setup, expected) in bySetup) {
+            assertWithMessage("$setup: `$input` is a known contraction/elision").that(cell(input, setup).known).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun pairLanguagesAreTheDecidedOnes() {
+        for ((input, bySetup) in EXPECTED_PAIR) for ((setup, expected) in bySetup) {
+            assertWithMessage("$setup: pair language of `$input`").that(cell(input, setup).pair).isEqualTo(expected)
+        }
+    }
+
+    /** Invariant 1: what the learning gate knows is never prompted for. */
+    @Test
+    fun aTokenTheGateKnowsIsNeverPrompted() {
+        val bad = table.flatMap { (input, cells) ->
+            cells.filter { (_, c) -> c.gate && c.prompt == true }.map { (setup, _) -> "$setup `$input`" }
+        }
+        assertWithMessage("known to the gate yet prompted").that(bad).isEmpty()
+    }
+
+    /** Invariant 2: a kept token is offered as unknown (prompt or chip) only when the gate agrees. */
+    @Test
+    fun aKeptTokenIsOfferedAsUnknownOnlyWhenTheGateAgrees() {
+        val bad = table.flatMap { (input, cells) ->
+            cells.filter { (_, c) -> c.commit == input && (c.prompt == true || c.chip) && c.gate }
+                .map { (setup, c) -> "$setup `$input` (prompt=${c.prompt} chip=${c.chip})" }
+        }
+        assertWithMessage("kept, known to the gate, yet offered as unknown").that(bad).isEmpty()
+    }
+
+    /** Invariant 3: a contraction's key and display form commit the same text, or the table says why not. */
+    @Test
+    fun aContractionKeyAndItsDisplayFormCommitTheSameText() {
+        val bad = ArrayList<String>()
+        for (setup in SETUPS.map { label(it) }) for ((key, form) in KEY_FORMS) {
+            val a = cell(key, setup).commit
+            val b = cell(form, setup).commit
+            if (a.equals(b, ignoreCase = true)) continue
+            if (Triple(setup, key, form) in KEY_FORM_EXCEPTIONS) continue
+            bad += "$setup: `$key` → `$a` but `$form` → `$b`"
+        }
+        assertWithMessage("undocumented key/form disagreements").that(bad).isEmpty()
+    }
+
+    /** Invariant 4: the primary/secondary order ranks; it never decides whether an elision is a word. */
+    @Test
+    fun swappingPrimaryAndSecondaryNeverChangesWhetherAnElisionIsAWord() {
+        val bad = INPUTS.filter { ElisionRule.split(it, "fr") != null || '\'' in it || '’' in it }
+            .filter { cell(it, "en+fr").known != cell(it, "fr+en").known }
+            .map { "`$it`: en+fr known=${cell(it, "en+fr").known}, fr+en known=${cell(it, "fr+en").known}" }
+        assertWithMessage("elision status depends on the language order").that(bad).isEmpty()
+    }
+}

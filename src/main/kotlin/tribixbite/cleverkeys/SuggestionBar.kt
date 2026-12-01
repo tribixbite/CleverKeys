@@ -1080,7 +1080,9 @@ class SuggestionBar : LinearLayout {
         }
         addView(messageView)
 
-        Log.d(TAG, "showTemporaryMessage: '$message' for ${durationMs}ms, clearAfter=$clearAfter, undoable=${undoable != null}")
+        // Verbose builds only: a bar message can quote the user's word (`Added "<word>"`), and
+        // release logcat must carry no typed content (final pre-tag audit 2026-11-28).
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "showTemporaryMessage: '$message' for ${durationMs}ms, clearAfter=$clearAfter, undoable=${undoable != null}")
 
         // Schedule restore
         mainHandler.postDelayed(restoreRunnable, durationMs)
@@ -1235,7 +1237,8 @@ class SuggestionBar : LinearLayout {
         }
         addView(statusView)
 
-        Log.d(TAG, "showEmojiSearchStatus: '$message'")
+        // Verbose builds only: the status quotes the emoji search the user typed.
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "showEmojiSearchStatus: '$message'")
     }
 
     /**

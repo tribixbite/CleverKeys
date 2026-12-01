@@ -118,6 +118,7 @@ object KeyLabels {
             KeyValue.Event.CHANGE_METHOD_PICKER,
             KeyValue.Event.CHANGE_METHOD_AUTO -> getString(R.string.key_descr_change_method)
             KeyValue.Event.CAPS_LOCK -> getString(R.string.key_descr_capslock)
+            KeyValue.Event.CTRL_LOCK -> getString(R.string.key_descr_ctrl_lock)
             KeyValue.Event.SWITCH_VOICE_TYPING,
             KeyValue.Event.SWITCH_VOICE_TYPING_CHOOSER -> getString(R.string.key_descr_voice_typing)
             KeyValue.Event.VOICE_INPUT -> getString(R.string.key_descr_voice_input)

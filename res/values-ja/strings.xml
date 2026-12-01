@@ -23,6 +23,7 @@
     <string name="key_action_search">検索</string>
     <string name="key_action_send">送信</string>
     <string name="key_descr_capslock">Caps Lock</string>
+    <string name="key_descr_ctrl_lock">Ctrl ロック</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">ギリシャ文字と数学記号</string>
     <string name="key_descr_switch_forward">次のキーボードレイアウトに切替</string>
@@ -96,6 +97,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">この内容の項目はすでに存在します</string>
     <string name="clipboard_edit_invalid">内容を空にすることはできません</string>
+    <string name="clipboard_edit_too_large">大きすぎて保存できません: アイテム最大サイズを超えています</string>
     <string name="clipboard_edit_error">項目の更新に失敗しました</string>
 
     <!-- #156 Private copy -->
@@ -551,6 +553,7 @@
     <string name="gesture_max_speed_multiplier_desc">スライダーの最大加速度。高いほど速いスライドが可能です。</string>
     <string name="gif_enable_title">GIFパネルを有効にする</string>
     <string name="gif_enable_desc">キーボードにGIFキーを表示し、リアクションピッカーを有効にします</string>
+    <string name="gif_key_panel_off">GIFパネルはオフです。設定 → GIFパネルでオンにしてください。</string>
     <string name="gif_grid_columns_title">グリッドの列数</string>
     <string name="gif_grid_columns_desc">GIFピッカーグリッドの列数</string>
     <string name="gif_remove_pack_confirm">%1$s を削除しますか？</string>
@@ -571,7 +574,7 @@
     <string name="input_context_aware_title">コンテキスト対応予測</string>
     <string name="input_context_aware_desc">入力パターンから学習します（N-gramモデル）</string>
     <string name="input_personalized_learning_title">パーソナライズド学習</string>
-    <string name="input_personalized_learning_desc">よく入力する単語の予測を強化します</string>
+    <string name="input_personalized_learning_desc">よく入力する単語を学習します</string>
     <string name="input_learning_aggression_title">学習の積極性</string>
     <string name="input_learning_aggression_desc">習慣が予測に影響する強さ</string>
     <string name="input_context_boost_title">コンテキストブースト倍率</string>
@@ -672,7 +675,7 @@
     <string name="advanced_provenance_markers_title">候補の生成元マーカー</string>
     <string name="advanced_provenance_markers_desc">各候補に、それを生成したエンジンを示す色付きの点を表示します（候補を長押しすると詳細が表示されます）</string>
     <string name="input_next_word_title">次単語予測</string>
-    <string name="input_next_word_desc">文字を入力する前に次の単語を提案します。一般的なフレーズを使用し、端末上の学習がオンのときは学習したフレーズも加えます</string>
+    <string name="input_next_word_desc">文字を入力する前に次の単語を提案します。一般的なフレーズに加え、プライバシーとデータでオフにしない限り学習したフレーズも使います</string>
     <string name="input_context_source_title">コンテキストの取得元</string>
     <string name="input_context_source_desc">予測を強化するフレーズモデル: 内蔵、学習したパターン、またはその両方</string>
     <string name="input_personalization_weight_title">パーソナライズの強さ</string>
@@ -681,6 +684,15 @@
     <string name="input_personalization_max_words_desc">学習した語彙の上限。価値の低い単語から先に削除されます（既定値 5000）</string>
     <string name="privacy_on_device_learning_title">入力内容から学習する</string>
     <string name="privacy_on_device_learning_desc">入力した内容から、フレーズと単語使用のプライベートなモデルを端末内で構築します。オフにすると入力動作の自動記録がすべて停止し、オフの間は新しいデータは保存されません。明示的に作成したデータは別扱いです: 予測性能の統計、バックアップから復元した学習データ。</string>
+    <string name="privacy_use_learned_header">学習データの使用</string>
+    <string name="privacy_use_learned_desc">「入力内容から学習する」は記録する内容を決めます。これらのスイッチは、学習済みのデータをどこで使うかを決め、学習がオフでも有効です。パスワード欄では決して使わず、プライベート（シークレット）欄では何も学習しません。</string>
+    <string name="privacy_next_word_use_learned_title">学習した次の単語の候補</string>
+    <string name="privacy_next_word_use_learned_desc">文字を入力する前に学習したフレーズを提案します。オフ：組み込みの一般的なフレーズのみ。</string>
+    <string name="privacy_completions_use_learned_title">学習した補完の並び順</string>
+    <string name="privacy_completions_use_learned_desc">辞書の補完と修正を、学習したフレーズ、よく入力する単語、選んだ候補で並べ替えます。単語は常に辞書から出し、学習データは順序だけを変えます。オフ：辞書の順位のみ。</string>
+    <string name="privacy_next_word_use_learned_incognito_title">プライベート欄での学習した次の単語</string>
+    <string name="privacy_completions_use_learned_incognito_title">プライベート欄での学習した補完の並び順</string>
+    <string name="privacy_use_learned_incognito_desc">ブラウザのシークレットタブなど、プライベート（シークレット）欄でも使います。オフにすると、他の人に見られる画面に学習した単語を表示しません。</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">追加済みですが、スワイプには長すぎます</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">「%1$s」はタップ入力用に追加されましたが、CTC には %2$d ステップ必要で、デコードできる上限は %3$d ステップです。スワイプ入力では候補に表示されません。</item></plurals>
@@ -1408,6 +1420,13 @@
     <string name="backup_result_full_custom_words">• カスタム単語: %1$d</string>
     <string name="backup_result_full_disabled_words">• 無効化単語: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• 学習済み言語データ: 一部の項目を読み取れなかったため、スキップしました</string>
+    <string name="backup_result_sections_missing">• 読み取れなかったため、このバックアップに含まれていません: %1$s</string>
+    <string name="backup_section_label_clipboard">クリップボード履歴</string>
+    <string name="backup_section_label_clipboard_media">クリップボードのメディアファイル</string>
+    <string name="backup_section_label_learned_data">学習した言語データ</string>
+    <string name="backup_result_oversized_excluded">• 大きすぎて読み取れず、このバックアップに含まれていないクリップボード項目: %1$d</string>
+    <string name="backup_result_source_oversized">• このバックアップが大きすぎて読み取れないとして除外したクリップボード項目: %1$d</string>
+    <string name="backup_headless_private_target_refused">拒否しました: その場所は CleverKeys の非公開ストレージ内です。/sdcard/Download などの共有フォルダを使ってください。</string>
     <string name="backup_result_full_clipboard_imported">• インポートしたクリップボード項目: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• スキップしたクリップボード項目: %1$d(重複)</string>
     <string name="backup_result_media_restored">• 復元したメディアファイル: %1$d</string>
@@ -1506,6 +1525,9 @@
     </plurals>
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="other">• スキップ: 重複 %1$d 件</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="other">• %1$d 件をスキップ: 大きすぎます</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="other">• クリップボード項目 %1$d 件</item>
@@ -2063,6 +2085,8 @@
     <string name="cmd_action_desc">エディタのアクション(移動/検索/送信)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Caps Lock のオン/オフを切り替え</string>
+    <string name="cmd_ctrl_lock">Ctrl ロック</string>
+    <string name="cmd_ctrl_lock_desc">もう一度タップするまで Ctrl を固定</string>
     <string name="cmd_voice_typing">音声入力</string>
     <string name="cmd_voice_typing_desc">音声入力を開始</string>
     <string name="cmd_voice_typing_chooser">音声入力の選択</string>

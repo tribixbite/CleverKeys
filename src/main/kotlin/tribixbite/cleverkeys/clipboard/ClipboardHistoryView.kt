@@ -32,10 +32,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.clipboard.ClipboardBulkPlans
+import tribixbite.cleverkeys.clipboard.ClipboardPaneFilters
 import tribixbite.cleverkeys.clipboard.ClipboardCleanResult
 import tribixbite.cleverkeys.clipboard.ClipboardCopyResult
 import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
 import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
+import tribixbite.cleverkeys.clipboard.ClipboardEditDraft
 import tribixbite.cleverkeys.clipboard.ClipboardEditField
 import tribixbite.cleverkeys.clipboard.ClipboardEditPages
 import tribixbite.cleverkeys.clipboard.ClipboardPreviewPolicy
@@ -152,6 +154,16 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     // Tag filter — entry must have at least one (OR) or all (AND) selected tags. Empty = show all.
     private var tagFilterSelected: Set<String> = emptySet()
     private var tagFilterMatchAll = false  // false=OR (any tag), true=AND (all tags)
+
+    /**
+     * Each tab's own tag filter (selected tags, AND mode), kept when the user leaves the tab and
+     * given back when they return (maintainer 2026-11-30: a filter stays until the user clears
+     * it). The tab shown now holds its live value in [tagFilterSelected] / [tagFilterMatchAll].
+     * Created on first use: Objenesis-built test views skip field initializers.
+     */
+    private var tagFiltersByTabField: MutableMap<ClipboardTab, Pair<Set<String>, Boolean>>? = null
+    private val tagFiltersByTab: MutableMap<ClipboardTab, Pair<Set<String>, Boolean>>
+        get() = tagFiltersByTabField ?: HashMap<ClipboardTab, Pair<Set<String>, Boolean>>().also { tagFiltersByTabField = it }
 
     // Todo status filter — entry status must be in enabled set. Defaults: active only.
     private var statusFilterActive = true
@@ -546,8 +558,9 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     private var editingTextWatcher: android.text.TextWatcher? = null
     // Undo/redo for the edit session (Ctrl+Z / Ctrl+Y / the undo & redo keys). Our own history
     // because every routed edit is a setText(), which wipes the platform's (InlineEditHistory).
-    // Exists only while a session is active (created in edit_entry, dropped in cancelEdit), so a
-    // private entry's text never outlives its edit and no memory is held between sessions.
+    // Exists only while a session is active (created in edit_entry, dropped in cancelEdit); a
+    // suspended session (ClipboardEditDraft, pane closed) keeps it in memory only, never on disk,
+    // so a private entry's text never outlives its edit and no memory is held between sessions.
     private var editingHistory: InlineEditHistory? = null
     // Identifies the edit session for swipe ownership (InlineSwipeSession): a word swiped in
     // one session is never rewritten in a later one that happens to hold the same text.
@@ -562,6 +575,15 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     // paged bind; Objenesis-built test views inject their own (the stub constructor throws).
     private var pageFirstDelegate: View.AccessibilityDelegate? = null
     private var pageLastDelegate: View.AccessibilityDelegate? = null
+    // Row id of the entry being edited (0 = none, or a row without one). The edited row is found
+    // by it first, so a draft resumed onto a row whose text changed meanwhile still binds there.
+    private var editingRowId: Long = 0
+    // Persistent edits (maintainer 2026-11-29): a suspended edit handed back by ClipboardManager
+    // when the pane reopens, resumed once a load of its tab lands ([tryResumeDraft]).
+    private var pendingDraft: ClipboardEditDraft? = null
+    // The selection a resumed draft had, applied once to the live (attached) field: a re-bind
+    // only restores the caret ([editingCursorPosition]), which is what every other bind wants.
+    private var pendingEditSelection: Pair<Int, Int>? = null
 
     // Dynamic lookup for the editing EditText — resilient to stale references from
     // ListView scrap view measurement passes. When Enter inserts a newline, the EditText
@@ -615,6 +637,14 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     // Callbacks for edit mode transitions — used by ClipboardManager to lock/unlock UI controls
     var onEditModeEntered: (() -> Unit)? = null
     var onEditModeExited: (() -> Unit)? = null
+    // The edit is live and its field owns typing (a new edit or a resumed draft). Called AFTER the
+    // edit state is set, unlike onEditModeEntered: r39, the "inline field opened" report ran from
+    // onEditModeEntered while isEditing() was still false, so the app's auto-capitalisation Shift
+    // (Chrome's empty textarea) stayed latched and `one` + `x` typed `oneX`.
+    var onEditFieldOwnsTyping: (() -> Unit)? = null
+    // The edit session ENDED (Save, Cancel, its row deleted, or a resumed draft whose row is
+    // gone): ClipboardManager forgets the suspended draft. Not invoked by [suspendEdit].
+    var onEditDraftEnded: (() -> Unit)? = null
 
     // ─── Tag panel callback ───
     // Invoked when user taps tags button — ClipboardManager shows inline tag panel
@@ -627,6 +657,12 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
     companion object {
         const val ITEMS_PER_PAGE = 100
+
+        /**
+         * Alpha of another row's edit pencil while an edit (or a resumed draft) is active: the
+         * dim `ClipboardManager.setEditModeLockUI` gives the tabs and the search box.
+         */
+        const val EDIT_LOCKED_ALPHA = 0.3f
 
         /**
          * Keeps a vertical drag inside a scrollable edit field away from the pane's ScrollView.
@@ -777,20 +813,25 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         // Cancel any in-progress edit before switching tabs (safety — tab clicks
         // are guarded in ClipboardManager, but direct callers like resetSearchOnShow need this)
         cancelEdit()
+        // A draft waiting to resume belongs to its own tab; the manager still holds it.
+        if (pendingDraft?.tab != tab) pendingDraft = null
         // A selection names one table's rows: switching to ANOTHER tab ends it; re-targeting the
         // selection's own tab (pane reopen) keeps it.
         if (selection != null && selection?.tab != tab) endSelection()
-        currentTab = tab
         expandedStates.clear()
         thumbnailCache.evictAll()
         animatedCache.clear()  // D-6: same lifecycle as the thumbnail cache
-        // Reset tag/status filters on tab switch — tags are tab-specific
-        // NOTE: searchFilter, regexMode, dateFilter* are NOT reset — they persist across tabs
-        tagFilterSelected = emptySet()
-        tagFilterMatchAll = false
-        statusFilterActive = true
-        statusFilterPlanned = false
-        statusFilterCompleted = false
+        // Filters stay until the user clears them (maintainer 2026-11-30; r36/r37 the To-dos status
+        // went back to Active on a tab switch and on the pane reopen, which re-targets the list
+        // here). Tags are per tab: the tab left keeps its set, the tab entered gets its own back.
+        // The status filter applies to To-dos only and is kept as it is. Search text, regex,
+        // date, size and private-only are pane-wide, as before.
+        val leaving = currentTab as ClipboardTab?
+        if (leaving != null) tagFiltersByTab[leaving] = (tagFilterSelected as Set<String>? ?: emptySet()) to tagFilterMatchAll
+        currentTab = tab
+        val entered = tagFiltersByTab[tab]
+        tagFilterSelected = entered?.first ?: emptySet()
+        tagFilterMatchAll = entered?.second ?: false
         loadDataAsync()
     }
 
@@ -841,6 +882,10 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
         // Apply both search and date filters (searches ALL items)
         val filtered = source.filter { entry ->
+            // The row being edited always stays listed: a resumed draft's row may not match the
+            // filters the pane kept (date, size, private-only; a To-do's status), and hiding it
+            // would leave edit mode on with no field to type into (maintainer 2026-11-29).
+            if (isEditingEntry(entry)) return@filter true
             if (!ClipboardSizePolicy.matches(entry.sizeBytes, sizeMinimum, sizeMaximum)) return@filter false
             // Apply search filter
             if (searchFilter.isNotEmpty()) {
@@ -1092,6 +1137,9 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         onEditModeEntered?.invoke()
 
         editingOriginalContent = entry.content
+        editingRowId = entry.rowId
+        pendingDraft = null
+        pendingEditSelection = null
         val pages = if (ClipboardEditPages.needsPaging(entry.content)) ClipboardEditPages.Session(entry.content) else null
         editingPages = pages
         if (pages != null) {
@@ -1107,6 +1155,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         editingIsPrivate = entry.isPrivate
         // Re-render to show EditText + save/cancel buttons for this entry
         clipboardAdapter.notifyDataSetChanged()
+        onEditFieldOwnsTyping?.invoke()
     }
 
     /** Commit the edited content to the database and exit edit mode */
@@ -1131,6 +1180,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             // error renders inline in the edit row and the user can fix or deliberately cancel.
             is EditEntryResult.DuplicateConflict -> showEditError(R.string.clipboard_edit_duplicate)
             is EditEntryResult.InvalidContent -> showEditError(R.string.clipboard_edit_invalid)
+            is EditEntryResult.TooLarge -> showEditError(R.string.clipboard_edit_too_large)
             is EditEntryResult.EntryChanged -> showEditError(R.string.clipboard_edit_changed)
             is EditEntryResult.Error, null -> showEditError(R.string.clipboard_edit_error)
         }
@@ -1142,10 +1192,23 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         clipboardAdapter.notifyDataSetChanged()
     }
 
-    /** Discard edits and exit edit mode */
+    /** Discard edits and exit edit mode: the session ENDS (Cancel, a save, a delete). */
     fun cancelEdit() {
         if (editingOriginalContent == null) return
+        clearEditState()
+        // Notify ClipboardManager to re-enable search/tabs/pagination UI
+        onEditModeExited?.invoke()
+        // ...and to forget the suspended copy of this session: only ✓ / ✕ (or the row going) end it.
+        onEditDraftEnded?.invoke()
+        // Reload data to pick up any changes that were suppressed during edit
+        loadDataAsync()
+    }
+
+    /** Drop every piece of edit state and the field's listeners (shared by cancel and suspend). */
+    private fun clearEditState() {
         editingOriginalContent = null
+        editingRowId = 0
+        pendingEditSelection = null
         editingInProgressText = null
         editingPages = null
         editingHistory = null
@@ -1164,10 +1227,116 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         }
         editingTextWatcher = null
         editingEditText = null
-        // Notify ClipboardManager to re-enable search/tabs/pagination UI
+    }
+
+    // ── Persistent edits (maintainer 2026-11-29) ─────────────────────────
+    // "it should stay active/in edit mode (including edits) until the user presses x or check":
+    // the pane going away suspends the session into a ClipboardEditDraft that ClipboardManager
+    // keeps (service-scoped, like the selection), and the next opening resumes it here.
+
+    /** Whether [entry] is the row being edited: by row id when both have one, else by the opened text. */
+    private fun isEditingEntry(entry: ClipboardEntry): Boolean {
+        val original = editingOriginalContent ?: return false
+        if (editingRowId > 0 && entry.rowId > 0) return entry.rowId == editingRowId
+        return entry.content == original
+    }
+
+    /**
+     * Leave edit mode WITHOUT ending the session and return it as a draft (null when not
+     * editing). Afterwards this view is not editing, so key routing ([isEditing]) sends typing
+     * to the app while the pane is hidden. Unlocks the pane chrome ([onEditModeExited]); a resume
+     * locks it again. Does not invoke [onEditDraftEnded] and does not reload.
+     */
+    fun suspendEdit(): ClipboardEditDraft? {
+        val original = editingOriginalContent ?: run {
+            // A draft handed over but not resumed yet goes back unchanged (the manager still has it).
+            pendingDraft = null
+            return null
+        }
+        val text = editingInProgressText ?: original
+        // The live field's selection when it shows this text; else the tracked caret.
+        val live = activeEditingEditText?.takeIf { it.visibility == VISIBLE && it.text?.toString() == text }
+        val caret = (editingCursorPosition ?: text.length).coerceIn(0, text.length)
+        val start = live?.selectionStart?.takeIf { it in 0..text.length } ?: caret
+        val end = live?.selectionEnd?.takeIf { it in 0..text.length } ?: caret
+        val draft = ClipboardEditDraft(
+            tab = currentTab,
+            rowId = editingRowId,
+            originalContent = original,
+            isPrivate = editingIsPrivate,
+            fieldText = text,
+            selectionStart = start,
+            selectionEnd = end,
+            pages = editingPages,
+            history = editingHistory,
+            errorRes = editingErrorRes,
+        )
+        clearEditState()
         onEditModeExited?.invoke()
-        // Reload data to pick up any changes that were suppressed during edit
-        loadDataAsync()
+        clipboardAdapter.notifyDataSetChanged()
+        return draft
+    }
+
+    /**
+     * Resume [draft] once a load of its tab has landed (the pane just reopened, so a fresh load
+     * is under way). The caller has already put this view on the draft's tab.
+     */
+    fun resumeEdit(draft: ClipboardEditDraft) {
+        pendingDraft = draft
+        tryResumeDraft()
+    }
+
+    /** Whether a handed-over draft is waiting for its tab's rows. */
+    fun hasPendingDraft(): Boolean = pendingDraft != null
+
+    /**
+     * Turn [pendingDraft] back into the live session when this view holds a load of its tab:
+     * the same row (by id, else by text), text, caret/selection, page, undo history and error;
+     * the pane chrome locks again ([onEditModeEntered]) and key routing returns to the field.
+     * Filters never hide the row ([isEditingEntry] in [applyFilter]) and the list moves to the
+     * page holding it; the field takes focus on bind, which scrolls the pane to it.
+     *
+     * A row that is gone (deleted, expired, cleared, now media) ends the draft
+     * ([onEditDraftEnded]). A row whose text changed meanwhile resumes with the
+     * `clipboard_edit_changed` error: Save stays keyed on the text as opened, so it is refused
+     * rather than overwriting the newer text, and the user can still copy their edit or cancel.
+     */
+    private fun tryResumeDraft() {
+        val draft = pendingDraft ?: return
+        if (!dataReady || draft.tab != currentTab || isEditing()) return
+        pendingDraft = null
+        val entry = draft.locate(history)
+        if (entry == null) {
+            onEditDraftEnded?.invoke()
+            return
+        }
+        // The same mutual exclusion edit_entry applies (search off, tag panel closed, chrome dim).
+        commitPendingDeletion(ClipboardPendingDeletion.CommitReason.EDIT)
+        onEditModeEntered?.invoke()
+        editingOriginalContent = draft.originalContent
+        editingRowId = entry.rowId
+        editingPages = draft.pages
+        val text = draft.fieldText
+        editingInProgressText = text
+        editingCursorPosition = draft.selectionEnd.coerceIn(0, text.length)
+        pendingEditSelection = (draft.selectionStart.coerceIn(0, text.length) to editingCursorPosition!!)
+            .takeIf { it.first != it.second }
+        editingHistory = draft.history ?: InlineEditHistory()
+        // A new swipe-ownership session: a word swiped before the suspension is not rewritten.
+        editingSession++
+        editingIsPrivate = draft.isPrivate || entry.isPrivate
+        editingErrorRes = if (entry.content != draft.originalContent) R.string.clipboard_edit_changed else draft.errorRes
+        expandedStates.clear()
+        // Re-filter with the row pinned visible, then show the page that holds it.
+        applyFilter(resetView = false)
+        val index = filteredHistory.indexOfFirst { isEditingEntry(it) }
+        if (index >= 0 && index / ITEMS_PER_PAGE != currentPage) {
+            currentPage = index / ITEMS_PER_PAGE
+            applyPagination()
+        }
+        // A resumed draft (after a rotation or a pane reopen) owns typing again: the restart's
+        // auto-capitalisation Shift for the app's caret goes (r39, Pixel 2/2: `onexY`).
+        onEditFieldOwnsTyping?.invoke()
     }
 
     // ── Paged editing (todo 22, 2026-10-26) ──────────────────────────────
@@ -1242,48 +1411,76 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      * 2026-10-26). On focus the ScrollView aligns a field that fits with the viewport's BOTTOM,
      * so the space above it must hold the pager row AND the field's own top margin: subtracting
      * only the pager row cut the pager by about half its height (Saga 144 landscape,
-     * 2026-10-27, todo 22). Single-page edits keep the XML line cap ([EDIT_FIELD_MAX_LINES]);
-     * recycled rows are reset to it.
+     * 2026-10-27, todo 22).
+     *
+     * Single-page edits are capped the same way, without the pager row (Note10+ r33,
+     * 2026-11-29): a ~7,900-character entry under the paging threshold filled a field of the
+     * XML's [EDIT_FIELD_MAX_LINES] lines, taller than the pane; the caret scroll took the row's
+     * top — ✓ / ✕ / the trash, in the button column there — above the viewport, and drags inside
+     * the scrollable field ([EditFieldScrollTouch]) never scrolled the pane back. A field that
+     * fits is aligned with the viewport's bottom on focus, so its row's top stays visible, and
+     * the focused field scrolls its own text to the caret ("Focus and long entries"). Before the
+     * pane is laid out (no viewport) a single-page field gets the line cap; the next bind fits it.
      */
     private fun fitEditFieldHeight(editField: EditText) {
-        if (editingPages == null) {
-            editField.maxLines = EDIT_FIELD_MAX_LINES
+        val paged = editingPages != null
+        val viewport = contentViewportHeight()
+        if (viewport <= 0) {
+            // Not laid out yet; the next bind fits it. maxLines and maxHeight replace each other
+            // in TextView, so a recycled field is reset to the line cap here.
+            if (!paged) editField.maxLines = EDIT_FIELD_MAX_LINES
             return
         }
-        val viewport = contentViewportHeight()
-        if (viewport <= 0) return  // not laid out yet; the next bind fits it
         val density = resources.displayMetrics.density
-        val pagerRow = (PAGER_ROW_DP * density).toInt()
+        val pagerRow = if (paged) (PAGER_ROW_DP * density).toInt() else 0
         val fieldTopMargin = (editField.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin
             ?: (EDIT_FIELD_TOP_MARGIN_DP * density).toInt()
         editField.maxHeight = (viewport - pagerRow - fieldTopMargin).coerceAtLeast(editField.lineHeight * 2)
     }
 
     /**
-     * Scrolls the pane back up when the paged editor's pager row ("Page N of M", prev / next)
-     * is above its visible top, so the row is fully in view (todo 22). On the Saga in landscape
-     * the pane's viewport (~204 px) is smaller than the pager row + the field's top margin + the
-     * field's two-line minimum, so [fitEditFieldHeight] cannot make everything fit, and the
-     * ScrollView's focus scroll (field bottom at the viewport bottom) cut the pager in half.
-     * Showing the pager first costs only the field's lower edge, and the field scrolls its own
-     * text. Positions are summed up the parent chain (`top` of each view up to the ScrollView's
-     * child); none of those views scrolls itself, the list being a [NonScrollListView].
+     * Scrolls the pane back up when the editor's controls are above its visible top, so they are
+     * fully in view: the pager row ("Page N of M", prev / next) of a paged edit (todo 22) and the
+     * ✓ / ✕ buttons of every edit, whichever starts higher.
+     *
+     * Paged: on the Saga in landscape the pane's viewport (~204 px) is smaller than the pager
+     * row + the field's top margin + the field's two-line minimum, so [fitEditFieldHeight] cannot
+     * make everything fit, and the ScrollView's focus scroll (field bottom at the viewport bottom)
+     * cut the pager in half. Showing the pager first costs only the field's lower edge, and the
+     * field scrolls its own text.
+     *
+     * Every edit (r34, 2026-11-29, Pixel / Saga: reopening the pane on a suspended draft): the
+     * focus scroll brings only the FIELD into view, and the button column starts above it (its
+     * 7 dp top margin against the field's 14 dp), so ✓ / ✕ sat partly under the pane's header.
+     * [fitEditFieldHeight] caps the field to the viewport minus that top margin, so with the
+     * buttons' top at the viewport's top the whole field, and the caret it scrolls to, still fits.
+     *
+     * Positions are summed up the parent chain (`top` of each view up to the ScrollView's child);
+     * none of those views scrolls itself, the list being a [NonScrollListView]. A control not in
+     * the pane (a detached scrap row) is skipped.
      */
-    internal fun revealEditPager(row: View) {
-        val pager = row.findViewById<View?>(R.id.clipboard_entry_edit_pager) ?: return
-        if (pager.visibility != VISIBLE) return
+    internal fun revealEditControls(row: View) {
         val scroll = reorderScrollParent() ?: return
-        var top = 0
-        var v: View = pager
-        while (true) {
-            top += v.top
-            val p = v.parent
-            if (p === scroll) break
-            v = p as? View ?: return  // not inside the pane (a detached scrap row)
-        }
+        val tops = listOfNotNull(
+            row.findViewById<View?>(R.id.clipboard_entry_edit_pager)?.takeIf { it.visibility == VISIBLE },
+            row.findViewById<View?>(R.id.clipboard_entry_edit_buttons),
+        ).mapNotNull { offsetInScrollContent(it, scroll) }
+        val top = tops.minOrNull() ?: return
         // The visible content starts paddingTop below scrollY (the ScrollView clips to padding).
         val target = top - scroll.paddingTop
         if (target < scroll.scrollY) scroll.scrollTo(scroll.scrollX, target.coerceAtLeast(0))
+    }
+
+    /** [view]'s top within [scroll]'s content, or null when [view] is not inside it. */
+    private fun offsetInScrollContent(view: View, scroll: android.widget.ScrollView): Int? {
+        var top = 0
+        var v: View = view
+        while (true) {
+            top += v.top
+            val p = v.parent
+            if (p === scroll) return top
+            v = p as? View ?: return null
+        }
     }
 
     /** Inner height of the pane's ScrollView holding this list, or 0 when there is none. */
@@ -1636,6 +1833,16 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      * handle drag, a long press, or the keyboard's own setText / setSelection. It becomes the
      * caret a re-bind puts back. Ignored outside an edit, and for a cleared selection (-1).
      */
+    /** Put a resumed draft's selection range on the live field (once; [pendingEditSelection]). */
+    private fun applyPendingEditSelection(editField: EditText) {
+        val (start, end) = pendingEditSelection ?: return
+        pendingEditSelection = null
+        val length = editField.text?.length ?: return
+        if (start > length || end > length) return
+        editField.setSelection(start, end)
+        editingCursorPosition = end
+    }
+
     private fun onEditFieldSelectionChanged(end: Int) {
         if (!isEditing() || end < 0) return
         editingCursorPosition = end
@@ -1815,6 +2022,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         selection?.takeIf { it.tab == loadedTab }?.reconcile(entries)
         // resetView=false: preserve page position and expand states on data reload
         applyFilter(resetView = false)
+        tryResumeDraft()
     }
 
     /**
@@ -1909,6 +2117,59 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         statusFilterActive = true
         statusFilterPlanned = false
         statusFilterCompleted = false
+        // Every tab's tags: Clear filters clears what the user set anywhere in the pane.
+        tagFiltersByTabField?.clear()
+        applyFilter()
+    }
+
+    /**
+     * Every filter the pane holds (the shown tab's [filterState] plus the other tabs' tags), for the
+     * manager to give a rebuilt view (theme change, [ClipboardManager.cleanup]): a filter stays
+     * until the user clears it.
+     */
+    internal fun paneFilters(): ClipboardPaneFilters {
+        val byTab = HashMap(tagFiltersByTabField ?: emptyMap<ClipboardTab, Pair<Set<String>, Boolean>>())
+        byTab[currentTab] = tagFilterSelected to tagFilterMatchAll
+        return ClipboardPaneFilters(filterState(), byTab)
+    }
+
+    /** Puts back [saved] from [paneFilters] on this (new) view, for the tab it shows. */
+    internal fun restorePaneFilters(saved: ClipboardPaneFilters) {
+        tagFiltersByTab.clear()
+        tagFiltersByTab.putAll(saved.tagsByTab)
+        val own = saved.tagsByTab[currentTab]
+        restoreFilters(saved.current.copy(tags = own?.first ?: emptySet(), tagsMatchAll = own?.second ?: false))
+    }
+
+    /**
+     * The filter settings, for the manager to carry across a rotation's close and reopen
+     * ([tribixbite.cleverkeys.clipboard.ClipboardRotationCarry]); [restoreFilters] puts them back.
+     */
+    internal fun filterState(): tribixbite.cleverkeys.clipboard.ClipboardListFilters =
+        tribixbite.cleverkeys.clipboard.ClipboardListFilters(
+            dateEnabled = dateFilterEnabled, dateBefore = dateFilterBefore, dateTimestamp = dateFilterTimestamp,
+            tags = tagFilterSelected, tagsMatchAll = tagFilterMatchAll,
+            statusActive = statusFilterActive, statusPlanned = statusFilterPlanned,
+            statusCompleted = statusFilterCompleted,
+            privateOnly = privateOnlyFilter, sizeMinimum = sizeMinimum, sizeMaximum = sizeMaximum,
+        )
+
+    /**
+     * Puts back [filters] from [filterState] (all of them, then one re-filter): a rotation's
+     * reopen (on a view that may have been rebuilt) and [restorePaneFilters].
+     */
+    internal fun restoreFilters(filters: tribixbite.cleverkeys.clipboard.ClipboardListFilters) {
+        dateFilterEnabled = filters.dateEnabled
+        dateFilterBefore = filters.dateBefore
+        dateFilterTimestamp = filters.dateTimestamp
+        tagFilterSelected = filters.tags
+        tagFilterMatchAll = filters.tagsMatchAll
+        statusFilterActive = filters.statusActive
+        statusFilterPlanned = filters.statusPlanned
+        statusFilterCompleted = filters.statusCompleted
+        privateOnlyFilter = filters.privateOnly
+        sizeMinimum = filters.sizeMinimum
+        sizeMaximum = filters.sizeMaximum
         applyFilter()
     }
 
@@ -2506,7 +2767,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             applyRuntimeRowColors(view, textView, provenanceView)
 
             // Bug #2 fix: match by content identity, not list position — survives list shifts
-            val isEditingThis = editingOriginalContent != null && entry.content == editingOriginalContent
+            val isEditingThis = isEditingEntry(entry)
 
             // Rows bind a bounded preview, never the full text (Saga 2026-10-26, todo 22 a):
             // a TextView line-breaks ALL of its text even when it shows one ellipsized line, so
@@ -2646,12 +2907,15 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 // (showSoftInputOnFocus has no public XML attribute).
                 editField.showSoftInputOnFocus = false
                 editField.post {
+                    // A resumed draft's selection range, once, on the field the user sees.
+                    if (editField === activeEditingEditText) applyPendingEditSelection(editField)
                     if (editField === activeEditingEditText && !editField.isFocused) {
                         editField.requestFocus()
-                        // Paged edit (todo 22): the focus scroll aligns the field's bottom with
-                        // the pane's; a pane too small for pager + field then hides the pager.
-                        // Posted again so it runs after any layout the focus scroll waits for.
-                        if (editingPages != null) editField.post { revealEditPager(view) }
+                        // The focus scroll brings the field into view, not the controls above it:
+                        // the pager of a paged edit (todo 22) and ✓ / ✕, which a reopened draft
+                        // left partly under the pane's header (r34). Posted again so it runs
+                        // after any layout the focus scroll waits for.
+                        editField.post { revealEditControls(view) }
                     }
                 }
 
@@ -2791,6 +3055,17 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             editButton.setOnClickListener {
                 if (!isEditing()) edit_entry(pos)
             }
+            // One edit at a time: while another row is being edited (or a draft was resumed) this
+            // pencil is dimmed like the locked tabs and does not take taps, which the listener
+            // above ignores anyway (Saga r33, 2026-11-29: it looked enabled and silently did
+            // nothing). Disabled, not hidden: the row keeps its layout and TalkBack still names
+            // it (its contentDescription is untouched) and reads it as disabled. Rows rebind on
+            // every edit start / end (notifyDataSetChanged), so the state follows the session.
+            // setOnClickListener makes a view clickable again: this has to come after it.
+            val editLocked = isEditing()
+            editButton.isEnabled = !editLocked
+            editButton.isClickable = !editLocked
+            editButton.alpha = if (editLocked) EDIT_LOCKED_ALPHA else 1.0f
 
             // ── Secondary buttons: VISIBLE when expanded, GONE otherwise ──
             secondaryButtons.visibility = if (isExpanded && !isEditingThis) VISIBLE else GONE

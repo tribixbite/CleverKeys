@@ -289,22 +289,44 @@ class TrigramStorePersistenceTest {
         )
     }
 
+    /**
+     * Saga r32 (2026-11-29): re-importing a backup doubled every learned triple. Import wins: a
+     * triple the backup carries takes the backup's count; one only the device knows stays.
+     */
     @Test
-    fun `import MERGES frequencies with existing data and renormalizes the prefix`() {
-        // Destination already knows the phrase; the imported backup saw it more often.
+    fun `import wins - a triple in the backup takes the backup's count and renormalizes the prefix`() {
+        // Destination already knows the phrase twice and one the backup lacks; the backup saw
+        // "i want to" four times and "i want food" twice.
         val destination = TrigramStore(InMemoryLearnedStorage(), 60_000, 120_000, scheduler)
         repeat(2) { destination.recordTrigram("en", "i", "want", "to") }
+        // Twice: getPredictions hides a once-seen triple (the min-frequency floor).
+        repeat(2) { destination.recordTrigram("en", "i", "want", "it") }
 
         record(4, "en", "i", "want", "to")
         record(2, "en", "i", "want", "food")
         destination.importFromJson("en", store.exportToJson("en"))
 
-        // 2 local + 4 imported = 6 for "to"; 2 imported for "food"; prefix total 8.
+        // 4 (imported, not 2 + 4) for "to", 2 for "food", 2 local "it"; prefix total 8.
         val merged = destination.getPredictions("en", "i", "want", minProbability = 0f)
-        assertEquals(6, merged.single { it.word3 == "to" }.frequency)
-        assertEquals(2, merged.single { it.word3 == "food" }.frequency)
-        assertEquals(0.75f, destination.getProbability("en", "i", "want", "to"), 1e-6f)
+            .associate { it.word3 to it.frequency }
+        assertEquals(mapOf("to" to 4, "food" to 2, "it" to 2), merged)
+        assertEquals(0.5f, destination.getProbability("en", "i", "want", "to"), 1e-6f)
         assertEquals(0.25f, destination.getProbability("en", "i", "want", "food"), 1e-6f)
+    }
+
+    @Test
+    fun `importing a backup of the same store is idempotent`() {
+        record(22, "en", "moved", "to", "the")
+        record(3, "en", "moved", "to", "a")
+        val backup = store.exportToJson("en")
+
+        store.importFromJson("en", backup)
+        store.importFromJson("en", backup)
+
+        val counts = store.getPredictions("en", "moved", "to", minProbability = 0f)
+            .associate { it.word3 to it.frequency }
+        assertEquals(mapOf("the" to 22, "a" to 3), counts)
+        assertEquals(22f / 25f, store.getProbability("en", "moved", "to", "the"), 1e-6f)
     }
 
     @Test
@@ -342,7 +364,7 @@ class TrigramStorePersistenceTest {
     }
 
     @Test
-    fun `import normalizes case so a mixed-case backup merges with lowercase data`() {
+    fun `import normalizes case so a mixed-case backup lands on the lowercase entry`() {
         record(2, "en", "i", "want", "to")
 
         store.importFromJson(
@@ -350,9 +372,10 @@ class TrigramStorePersistenceTest {
             """[{"word1":"I","word2":"Want","word3":"To","frequency":3,"probability":1.0}]"""
         )
 
+        // One entry (the case folded onto the stored one), at the backup's count (import wins).
         assertEquals(1, store.getTotalTrigramCount("en"))
         assertEquals(
-            5,
+            3,
             store.getPredictions("en", "i", "want", minProbability = 0f).single().frequency
         )
     }

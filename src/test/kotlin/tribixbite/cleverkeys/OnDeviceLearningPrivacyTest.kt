@@ -110,26 +110,29 @@ class OnDeviceLearningPrivacyTest {
         assertTrue(vocabStorage.keys().isEmpty())
     }
 
+    /**
+     * Since G3 (maintainer decision 2026-11-29) the master gates WRITES only: with it off, data
+     * learned earlier is still READ while next-word's "use learned data" switch is on, and the
+     * learned tier is dark once that switch is off. The real-predictor version of this is
+     * `LearnedDataReadTogglesTest`.
+     */
     @Test
-    fun `master off - learned next-word tier is dark even with data preloaded`() {
+    fun `the learned next-word tier follows its own switch, not the master`() {
         // Learn with the gate ON first (data exists) …
         simulateTyping(corpus, master = true)
         assertTrue(bigramStore.getTotalBigramCount("en") > 0)
 
-        // … then the LEARNED tier must stay closed with the master off (2026-09-26: the
-        // shipped static tier may still show — it is not learned data — but nothing from
-        // these stores may surface). Both layers say no: the tier gate, and the store read
-        // (WordPredictor.getNextWordCandidates checks canUseLearnedContext).
-        assertFalse(LearningGate.canUseLearnedContext(false, true))
-        assertFalse(LearningGate.canUseLearnedNextWord(false, true, true))
-        val gate = NextWordPredictor.decideTiers(
+        fun gate(useLearned: Boolean) = NextWordPredictor.decideTiers(
             featureEnabled = true, wordPredictionEnabled = true, isPasswordMode = false,
             specialPromptActive = false, inTermuxApp = false, hasContext = true,
-            onDeviceLearningEnabled = false, contextAwareEnabled = true,
+            nextWordUseLearned = useLearned, nextWordUseLearnedInIncognito = false,
             fieldAllowsPersonalizedLearning = true
         )
-        assertTrue("static tier still allowed", gate.showStatic)
-        assertFalse("learned tier closed", gate.useLearned)
+        // … then, with learning switched off (nothing new recorded), the switch decides.
+        simulateTyping(corpus, master = false)
+        assertTrue("learned tier open with its switch on", gate(true).useLearned)
+        assertTrue("static tier still allowed", gate(false).showStatic)
+        assertFalse("learned tier closed with its switch off", gate(false).useLearned)
     }
 
     // -------------------------------------------------------- MASTER GATE ON
@@ -212,24 +215,19 @@ class OnDeviceLearningPrivacyTest {
      * ungated implementation, which is the failure mode being guarded against.
      */
     @Test
-    fun `swipe rescoring reads nothing when the master learning gate is off`() {
+    fun `swipe rescoring reads nothing when the completions switch is off or in a password field`() {
         repeat(5) { contextModel.recordSequence(listOf("going", "home", "now")) }
         assertTrue("precondition: the stores must actually hold data",
             contextModel.getContextBoost("home", listOf("going")) > 1.0f)
 
-        // The gate WordPredictor.getSwipeContextEvidence applies, evaluated here directly because
-        // the accessor needs an Android-constructed predictor.
-        val masterOff = LearningGate.canUseLearnedContext(
-            onDeviceLearningEnabled = false,
-            contextAwareEnabled = true
-        )
-        assertFalse("master gate off must deny the learned-context READ", masterOff)
-
-        val nullConfig = LearningGate.canUseLearnedContext(
-            onDeviceLearningEnabled = false, // what `config?.… ?: false` yields on a null config
-            contextAwareEnabled = false
-        )
-        assertFalse("a null config must fail CLOSED (M2)", nullConfig)
+        // The gate WordPredictor.getSwipeContextEvidence applies (G3, 2026-11-29), evaluated here
+        // directly; the real-predictor check is LearnedDataReadTogglesTest.
+        assertFalse("the completions switch off denies the learned-context READ",
+            LearningGate.canReadLearned(false, false, fieldAllowsPersonalizedLearning = true, passwordField = false))
+        assertFalse("a password field never reads",
+            LearningGate.canReadLearned(true, true, fieldAllowsPersonalizedLearning = true, passwordField = true))
+        assertFalse("a private field needs its own switch",
+            LearningGate.canReadLearned(true, false, fieldAllowsPersonalizedLearning = false, passwordField = false))
     }
 
     /**

@@ -137,6 +137,16 @@ class SecondaryBypassEval {
             return index
         }
 
+        /** [lang]'s shipped dictionary as a PRIMARY map + prefix index (as PredictionCoordinator loads it). */
+        fun primaryDictionary(lang: String): Pair<HashMap<String, Int>, HashMap<String, MutableSet<String>>> {
+            val dict = HashMap<String, Int>()
+            val prefix = HashMap<String, MutableSet<String>>()
+            check(BinaryDictionaryLoader.loadDictionaryWithPrefixIndex(context, "dictionaries/${lang}_enhanced.bin", dict, prefix)) {
+                "$lang primary did not load"
+            }
+            return dict to prefix
+        }
+
         /** A predictor over a primary map + prefix index with [secondaryLang]'s index as secondary. */
         fun predictor(
             primaryLang: String,

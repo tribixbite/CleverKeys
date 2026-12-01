@@ -41,9 +41,12 @@ data class SpaceCommit(val kind: Kind, val commit: String) {
  * Guard order mirrors the space path in `SuggestionHandler.handleRegularTyping` as it was
  * before this extraction: I-word capitalization first (works even with autocorrect off), then
  * autocorrect gated on the setting, the terminal-editor exclusion, the non-prose token guard
- * and the unmerged-joiner-stem fragment guard. The predictor's own guards (min length,
- * already-valid word, frequency floor, disabled/custom words, morphology, possessives) live
- * inside `autoCorrect` and are not duplicated here.
+ * and the unmerged-joiner-stem fragment guard. A RESUMED word (one the user did not type: pasted,
+ * or picked up at the caret after a caret move or an input restart) is never replaced, I-casing
+ * included (maintainer rule 2026-11-30, after Pixel r36 turned a pasted `zorpf` into `corps`; AOSP
+ * LatinIME `Suggest` likewise never auto-corrects while `WordComposer.isResumed()`). The
+ * predictor's own guards (min length, already-valid word, frequency floor, disabled/custom words,
+ * morphology, possessives) live inside `autoCorrect` and are not duplicated here.
  */
 object SpaceCommitResolver {
 
@@ -53,7 +56,15 @@ object SpaceCommitResolver {
      * @param inTerminal the editor is a terminal (autocorrect and I-capitalization are off there).
      * @param stemUnmerged the word is only the tail after an apostrophe/hyphen joiner (W7):
      *   a fragment that must be neither autocorrected nor I-capitalized on its own.
+     * @param resumed the word at the caret was not typed in this word by the user (pasted, or read
+     *   from the editor after a caret move / input restart): space commits it unchanged. A letter
+     *   typed or deleted in it makes it the user's (`SuggestionHandler.pendingTypedWord`).
      * @param capitalizeI the I-word re-caser (identity when the setting is off).
+     * @param isKnownContraction whether [typed] is a contraction or elision of an active language
+     *   typed in full with its apostrophe (`don't`, `c'est`, `l'acqua`: `ContractionManager`'s
+     *   typing mappings, primary, secondary and English base). Such a word is kept, as the swipe
+     *   commit path already keeps it (r37, Note10+ en+fr: `c'est` became the English list's
+     *   `cest`). The I-words still get their capital first (`i'm` → `I'm`).
      * @param isNonProse lazily reads the editor token at the cursor and reports a URL/email/path
      *   context ([AutocorrectContextGuard.isNonProseContext]). Only invoked when autocorrect
      *   would otherwise replace the word, so the common no-correction keystroke does no editor
@@ -65,16 +76,18 @@ object SpaceCommitResolver {
         autocorrectEnabled: Boolean,
         inTerminal: Boolean,
         stemUnmerged: Boolean,
+        resumed: Boolean,
         capitalizeI: (String) -> String,
+        isKnownContraction: (String) -> Boolean,
         isNonProse: () -> Boolean,
         autoCorrect: (String) -> String,
     ): SpaceCommit {
-        if (typed.isEmpty() || inTerminal || stemUnmerged) return SpaceCommit(SpaceCommit.Kind.KEEP, typed)
+        if (typed.isEmpty() || inTerminal || stemUnmerged || resumed) return SpaceCommit(SpaceCommit.Kind.KEEP, typed)
 
         val iWord = capitalizeI(typed)
         if (iWord != typed) return SpaceCommit(SpaceCommit.Kind.CAPITALIZE_I, iWord)
 
-        if (autocorrectEnabled) {
+        if (autocorrectEnabled && !isKnownContraction(typed)) {
             val corrected = autoCorrect(typed)
             if (corrected != typed && !isNonProse()) {
                 // Same post-processing the space path always applied to a correction.

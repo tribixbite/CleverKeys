@@ -22,6 +22,7 @@
     <string name="key_action_search">Maghanap</string>
     <string name="key_action_send">Send</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Ctrl lock</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Simbolong Griyego at ng matematika</string>
     <string name="key_descr_switch_forward">Lumipat sa susunod na keyboard layout</string>
@@ -95,6 +96,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">May entry na may ganitong nilalaman</string>
     <string name="clipboard_edit_invalid">Hindi maaaring walang laman</string>
+    <string name="clipboard_edit_too_large">Masyadong malaki para i-save: lampas sa maximum na sukat ng item</string>
     <string name="clipboard_edit_error">Hindi na-update ang entry</string>
 
     <!-- #156 Private copy -->
@@ -563,6 +565,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximum na acceleration ng slider. Ang mas mataas ay nagpapahintulot ng mas mabilis na pag-slide.</string>
     <string name="gif_enable_title">I-enable ang Panel ng GIF</string>
     <string name="gif_enable_desc">Ipakita ang GIF key sa keyboard at i-enable ang reaction picker</string>
+    <string name="gif_key_panel_off">Naka-off ang Panel ng GIF. I-on ito sa Mga Setting → Panel ng GIF.</string>
     <string name="gif_grid_columns_title">Mga Kolum ng Grid</string>
     <string name="gif_grid_columns_desc">Bilang ng mga kolum sa grid ng GIF picker</string>
     <string name="gif_remove_pack_confirm">Tanggalin ang %1$s?</string>
@@ -583,7 +586,7 @@
     <string name="input_context_aware_title">Context-Aware na Prediction</string>
     <string name="input_context_aware_desc">Matuto mula sa mga pattern ng pagtatype (N-gram model)</string>
     <string name="input_personalized_learning_title">Personalized na Pagkatuto</string>
-    <string name="input_personalized_learning_desc">Palakasin ang mga prediction para sa mga madalas na na-type na salita</string>
+    <string name="input_personalized_learning_desc">Alamin kung aling mga salita ang madalas mong i-type</string>
     <string name="input_learning_aggression_title">Pagka-agresibo ng Pagkatuto</string>
     <string name="input_learning_aggression_desc">Gaano kalakas ang mga gawi na nakakaapekto sa mga prediction</string>
     <string name="input_context_boost_title">Multiplier ng Context Boost</string>
@@ -684,7 +687,7 @@
     <string name="advanced_provenance_markers_title">Mga marka ng pinagmulan ng mungkahi</string>
     <string name="advanced_provenance_markers_desc">Nagpapakita sa bawat mungkahi ng may kulay na tuldok na nagsasaad kung aling makina ang gumawa nito (pindutin nang matagal ang isang mungkahi para sa buong detalye)</string>
     <string name="input_next_word_title">Hula sa susunod na salita</string>
-    <string name="input_next_word_desc">Nagmumungkahi ng susunod na salita bago ka mag-type ng letra. Gumagamit ng mga karaniwang parirala; idinaragdag ang mga natutunang parirala kapag naka-on ang pagkatuto sa device</string>
+    <string name="input_next_word_desc">Imungkahi ang susunod na salita bago ka mag-type ng titik. Gumagamit ng karaniwang parirala, pati ng iyong natutunang parirala maliban kung naka-off sa Privacy at Data</string>
     <string name="input_context_source_title">Pinagmulan ng konteksto</string>
     <string name="input_context_source_desc">Aling modelo ng parirala ang nagpapalakas sa mga hula: ang built-in, ang mga natutunang pattern, o pareho</string>
     <string name="input_personalization_weight_title">Lakas ng personalisasyon</string>
@@ -693,6 +696,15 @@
     <string name="input_personalization_max_words_desc">Hangganan ng natutunang bokabularyo; ang mga salitang pinakamababa ang halaga ang unang tinatanggal (default na 5000)</string>
     <string name="privacy_on_device_learning_title">Matuto mula sa aking pag-type</string>
     <string name="privacy_on_device_learning_desc">Bumubuo sa mismong device ng pribadong modelo ng mga parirala at paggamit ng salita mula sa tino-type mo. I-off para itigil ang lahat ng awtomatikong pagtatala ng gawi sa pag-type — habang naka-off, walang bagong iniimbak. Hiwalay ang datos na sadya mong ginagawa: ang istatistika ng performance ng hula at ang natutunang datos na ibinalik mula sa backup.</string>
+    <string name="privacy_use_learned_header">Gamitin ang natutunang data</string>
+    <string name="privacy_use_learned_desc">Ang Matuto mula sa aking pag-type ang nagpapasya kung ano ang itinatala. Ang mga switch na ito ang nagpapasya kung saan ginagamit ang natutunan na, kahit naka-off ang pag-aaral. Hindi ito ginagamit kailanman sa mga password field, at walang natututunan sa mga private (incognito) field.</string>
+    <string name="privacy_next_word_use_learned_title">Natutunang mungkahi sa susunod na salita</string>
+    <string name="privacy_next_word_use_learned_desc">Imungkahi ang iyong natutunang parirala bago ka mag-type ng titik. Naka-off: ang mga built-in na karaniwang parirala lang.</string>
+    <string name="privacy_completions_use_learned_title">Natutunang pagkakasunod ng pagkumpleto</string>
+    <string name="privacy_completions_use_learned_desc">Isaayos muli ang mga pagkumpleto at pagwawasto mula sa diksiyonaryo ayon sa iyong natutunang parirala, madalas i-type na salita at piniling mungkahi. Laging galing sa diksiyonaryo ang mga salita; pagkakasunod lang ang binabago ng natutunan. Naka-off: ayos ng diksiyonaryo lang.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Natutunang susunod na salita sa private field</string>
+    <string name="privacy_completions_use_learned_incognito_title">Natutunang pagkakasunod ng pagkumpleto sa private field</string>
+    <string name="privacy_use_learned_incognito_desc">Pati sa mga private (incognito) field, gaya ng private tab ng browser. Naka-off: hindi lalabas ang mga natutunang salita sa screen na maaaring makita ng iba.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Naidagdag, ngunit masyadong mahaba para i-swipe</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">Naidagdag ang “%1$s” para sa pag-tap, ngunit kailangan ng CTC ng %2$d hakbang at %3$d hakbang lang ang kaya nitong i-decode. Hindi ito iaalok sa pag-swipe.</item><item quantity="other">Naidagdag ang “%1$s” para sa pag-tap, ngunit kailangan ng CTC ng %2$d hakbang at %3$d hakbang lang ang kaya nitong i-decode. Hindi ito iaalok sa pag-swipe.</item></plurals>
@@ -1434,6 +1446,13 @@
     <string name="backup_result_full_custom_words">• Mga custom na salita: %1$d</string>
     <string name="backup_result_full_disabled_words">• Mga disabled na salita: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Natutunang datos ng wika: may mga entry na hindi nabasa at nilaktawan</string>
+    <string name="backup_result_sections_missing">• Wala sa backup na ito, hindi mabasa: %1$s</string>
+    <string name="backup_section_label_clipboard">kasaysayan ng clipboard</string>
+    <string name="backup_section_label_clipboard_media">mga media file ng clipboard</string>
+    <string name="backup_section_label_learned_data">natutunang datos ng wika</string>
+    <string name="backup_result_oversized_excluded">• Mga entry sa clipboard na masyadong malaki para basahin, wala sa backup na ito: %1$d</string>
+    <string name="backup_result_source_oversized">• Mga entry sa clipboard na iniwan ng backup na ito dahil masyadong malaki para basahin: %1$d</string>
+    <string name="backup_headless_private_target_refused">Tinanggihan: ang lokasyong iyan ay nasa pribadong storage ng CleverKeys. Gumamit ng shared na folder gaya ng /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Na-import na clipboard: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Nilaktawang clipboard: %1$d (duplicate)</string>
     <string name="backup_result_media_restored">• Na-restore na media file: %1$d</string>
@@ -1538,6 +1557,10 @@
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="one">• Nilaktawan: %1$d duplicate</item>
         <item quantity="other">• Nilaktawan: %1$d duplicate</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d entry ang nilaktawan: masyadong malaki</item>
+        <item quantity="other">• %1$d entry ang nilaktawan: masyadong malaki</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d entry ng clipboard</item>
@@ -2121,6 +2144,8 @@
     <string name="cmd_action_desc">Aksyon ng editor (Sige/Maghanap/Send)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">I-toggle ang caps lock</string>
+    <string name="cmd_ctrl_lock">Ctrl Lock</string>
+    <string name="cmd_ctrl_lock_desc">I-lock ang Ctrl hanggang i-tap ulit</string>
     <string name="cmd_voice_typing">Voice Typing</string>
     <string name="cmd_voice_typing_desc">I-activate ang voice input</string>
     <string name="cmd_voice_typing_chooser">Pagpili ng Voice Typing</string>

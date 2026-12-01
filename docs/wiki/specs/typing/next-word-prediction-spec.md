@@ -79,7 +79,7 @@ ContextModel.recordCommit ──▶ BigramStore / TrigramStore   (RAM + debounce
 | Tier | Requires |
 |------|----------|
 | **Static** (`TierGate.showStatic`) | `next_word_prediction_enabled` ∧ `word_prediction_enabled` ∧ not password mode ∧ no special prompt active (autocorrect-undo / add-to-dictionary / "Prefer … when swiping?") ∧ not Termux ∧ non-empty committed context |
-| **Learned** (`TierGate.useLearned`) | static ∧ `LearningGate.canUseLearnedNextWord` = `on_device_learning_enabled` (master) ∧ `context_aware_predictions_enabled` ∧ field allows personalized learning (`EditorInfo.imeOptions` lacks `IME_FLAG_NO_PERSONALIZED_LEARNING = 0x1000000`) |
+| **Learned** (`TierGate.useLearned`) | static ∧ `LearningGate.canUseLearnedNextWord` = `next_word_use_learned` ("Learned Next-Word Suggestions", default on) ∧ (field allows personalized learning — `EditorInfo.imeOptions` lacks `IME_FLAG_NO_PERSONALIZED_LEARNING = 0x1000000` — ∨ `next_word_use_learned_incognito`, default off). Since 2026-11-29 the learning master and Context-Aware Predictions gate recording only |
 
 `useLearned ⇒ showStatic` is enforced by `TierGate`'s constructor. The static tier ignores
 the learning controls on purpose: it records nothing and its data is not personal (the
@@ -88,11 +88,10 @@ master gate's contract is about typing-derived data; `context_aware_predictions_
 generic suggestions — prefix completions there already use the same static model).
 
 `NextWordPredictor.candidatesFor` is the single read path for every call-site. With
-`useLearned` false it never calls `getNextWordCandidates`, `getPersonalizationBoostFor` or
-`isInUserVocabulary`. `TierGate` also carries `fieldAllowsPersonalizedLearning`, passed to
-`Predictor.isInDictionary(word, fieldAllowsPersonalizedLearning)` so the master-gated
-selection-adaptation history cannot widen the static tier's dictionary filter in an
-incognito field (fixed 2026-09-26). Next-word writes nothing: accepting a candidate is an
+`useLearned` false it never calls `getNextWordCandidates` or `getPersonalizationBoostFor`.
+Every candidate, learned or shipped, must be a dictionary word (`Predictor.isInDictionary`);
+since 2026-11-29 no learned data admits a word, and a learned pair is read only through context
+words of the dictionary (the combined-dictionary gate, `Predictor.isInCombinedDictionary`). Next-word writes nothing: accepting a candidate is an
 ordinary bar selection that goes through the normal, gated learn funnel.
 
 ## The four call-sites (SuggestionHandler)
@@ -141,7 +140,7 @@ instead of the "●" glyph.
 | Suite | File | Focus |
 |-------|------|-------|
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/NextWordPredictorTest.kt` | Two-tier gate matrix (exhaustive 2^9), floors, filters, ranking, static cold-start tier |
-| MockK | `src/test/kotlin/tribixbite/cleverkeys/NextWordStaticTierTest.kt` | Real `SuggestionHandler` + `WordPredictor` over the shipped `en.cklm`: static tier with learning off / context-aware off / incognito, learned tier never read there, incognito keeps selection history out of the filter, default ON |
+| MockK | `src/test/kotlin/tribixbite/cleverkeys/NextWordStaticTierTest.kt` | Real `SuggestionHandler` + `WordPredictor` over the shipped `en.cklm`: static tier with learning off / the learned-data switch off / incognito, learned tier read with learning off while its switch is on and never read in the other cases, incognito keeps selection history out of the filter, default ON |
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/StaticContextLmTest.kt`, `StaticLmAssetDriftTest.kt` | CKLM v1 loader contract; drift pins for the shipped `lm/en.cklm` |
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/StaticBigramSeedTest.kt` | Shipped asset schema, merge policy, fallback index |
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/OnDeviceLearningPrivacyTest.kt` | Master-gate-off ⇒ nothing recorded/persisted |

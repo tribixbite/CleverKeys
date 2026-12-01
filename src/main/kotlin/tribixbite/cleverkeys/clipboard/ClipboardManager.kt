@@ -29,7 +29,13 @@ import android.widget.RadioButton
 import android.widget.Switch
 import android.widget.TextView
 import tribixbite.cleverkeys.clipboard.ClipboardBulkPlans
+import tribixbite.cleverkeys.clipboard.ClipboardPaneFilters
+import tribixbite.cleverkeys.clipboard.ClipboardEditDraftKeeper
+import tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore
+import tribixbite.cleverkeys.clipboard.ClipboardPaneViewState
+import tribixbite.cleverkeys.clipboard.ClipboardTagPanelState
 import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
+import tribixbite.cleverkeys.clipboard.ClipboardRotationCarry
 import tribixbite.cleverkeys.clipboard.ClipboardReorderPolicy
 import tribixbite.cleverkeys.clipboard.ClipboardSelection
 import tribixbite.cleverkeys.clipboard.ClipboardSelectionAction
@@ -181,6 +187,15 @@ class ClipboardManager(
     // inflated ClipboardHistoryView attaches to it. The views below only render it: the live
     // count, and the select/deselect-all-matching, clear, more-actions, delete and exit actions.
     private val selectionHolder = ClipboardSelectionHolder()
+    // Persistent inline edits (maintainer 2026-11-29): an edit in progress when the pane goes
+    // away is suspended into a draft kept HERE, service-scoped like the selection, and resumed
+    // when the pane reopens; only Save / Cancel (or the row going) end it. Non-private drafts
+    // also go to noBackupFilesDir so they survive the keyboard process being killed
+    // (ClipboardEditDraftStore). Created on first use: Objenesis-built test managers and a
+    // keyboard that never edits allocate nothing and touch no storage.
+    private var editDraftKeeperField: ClipboardEditDraftKeeper? = null
+    private val editDraftKeeper: ClipboardEditDraftKeeper
+        get() = editDraftKeeperField ?: ClipboardEditDraftKeeper(editDraftStore()).also { editDraftKeeperField = it }
     // Swipe to delete (GH #175 part 2, 2026-10-21). The one row a swipe (or TalkBack's "Delete"
     // action) has hidden but not yet deleted lives HERE, service-scoped like the selection, never
     // on a view (views are rebuilt on theme change). Created on first use: Objenesis-built test
@@ -233,8 +248,23 @@ class ClipboardManager(
     // Close callback (set by CleverKeysService to hide clipboard pane)
     private var onCloseCallback: (() -> Unit)? = null
 
+    // Every list filter across a rebuilt pane (theme change, [cleanup]): a filter stays until the
+    // user clears it (maintainer 2026-11-30). In memory, as the size filter always was.
+    private var keptFilters: ClipboardPaneFilters? = null
+
+    // The search box or an entry edit took typing over (set by KeyboardReceiver): the app's
+    // auto-capitalisation Shift is dropped for it (r37).
+    private var onInlineFieldOpened: (() -> Unit)? = null
+
     // Search state
     private var searchMode = false
+    // The tab, search box and filters across the close and reopen a rotation causes (Pixel r34,
+    // 2026-11-29: a To-dos search for `fill` was gone after a rotation). Created on first use,
+    // like the draft keeper: Objenesis-built test managers skip field initializers.
+    private var rotationCarryField: ClipboardRotationCarry<ClipboardPaneViewState>? = null
+    private val rotationCarry: ClipboardRotationCarry<ClipboardPaneViewState>
+        get() = rotationCarryField
+            ?: ClipboardRotationCarry<ClipboardPaneViewState>(RotationShowGuard.WINDOW_MS).also { rotationCarryField = it }
     // Original search box text color — saved at init to restore after regex error tint
     private var searchBoxDefaultTextColor: Int = 0
 
@@ -242,6 +272,9 @@ class ClipboardManager(
     // Owns the tag EditText directly — key routing delegates here, not to ClipboardHistoryView
     private var tagMode = false
     private var tagEditText: EditText? = null
+    // The content of the entry the open tag panel edits, so a rotation can carry the panel
+    // ([currentViewState]; Pixel r40). Null whenever the panel is closed.
+    private var tagEntryContent: String? = null
 
     // Edit mode state — delegates to ClipboardHistoryView for actual text manipulation
 
@@ -270,35 +303,22 @@ class ClipboardManager(
             clipboardHistoryView = clipboardPane?.findViewById(R.id.clipboard_history_view)
             // A re-inflated pane (theme change) resumes the selection the user built.
             clipboardHistoryView?.attachSelectionHolder(selectionHolder)
+            // …and the filters the user set ([cleanup] kept them).
+            keptFilters?.let { kept -> clipboardHistoryView?.restorePaneFilters(kept) }
+            keptFilters = null
             // Swipe-to-delete hides rows through the service-scoped pending deletion.
             clipboardHistoryView?.attachPendingDeletion(pendingDeletion)
 
             // Set up search box click listener
-            clipboardSearchBox?.setOnClickListener {
-                // Block search activation during edit mode — edit takes priority
-                if (isInEditMode()) return@setOnClickListener
-                searchMode = true
-                clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
-                clipboardSearchBox?.requestFocus()
-            }
+            clipboardSearchBox?.setOnClickListener { onSearchBoxTapped() }
 
             // Set up search clear button (X)
             clipboardSearchClear = clipboardPane?.findViewById(R.id.clipboard_search_clear)
-            clipboardSearchClear?.setOnClickListener {
-                clearSearch()
-            }
+            clipboardSearchClear?.setOnClickListener { onSearchClearTapped() }
 
             // Set up regex toggle button (.*)
             regexToggle = clipboardPane?.findViewById(R.id.clipboard_regex_toggle)
-            regexToggle?.setOnClickListener {
-                if (isInEditMode()) return@setOnClickListener
-                val historyView = clipboardHistoryView ?: return@setOnClickListener
-                val newState = !historyView.isRegexMode()
-                historyView.setRegexMode(newState)
-                updateRegexToggleVisual(newState)
-                // Re-check error state after toggling mode
-                updateSearchBoxErrorState(historyView.hasRegexError())
-            }
+            regexToggle?.setOnClickListener { onRegexToggleTapped() }
 
             // Set up filter icon (opens unified filter dialog)
             filterButton = clipboardPane?.findViewById<ImageView>(R.id.clipboard_date_filter)
@@ -397,10 +417,15 @@ class ClipboardManager(
                 setEditModeLockUI(true)
                 updateResultSummary()
             }
+            // Once the edit is live (onEditModeEntered runs before it is): the app's
+            // auto-capitalisation Shift is dropped for the edit field (r39 `oneX`).
+            clipboardHistoryView?.onEditFieldOwnsTyping = { onInlineFieldOpened?.invoke() }
             clipboardHistoryView?.onEditModeExited = {
                 setEditModeLockUI(false)
                 updateResultSummary()
             }
+            // Save, Cancel, a delete, or a resumed draft whose row is gone: the draft is over.
+            clipboardHistoryView?.onEditDraftEnded = { editDraftKeeper.discard() }
 
             // Tag panel: ClipboardHistoryView requests tag panel via callback
             clipboardHistoryView?.onTagPanelRequested = { entry, tab ->
@@ -412,7 +437,9 @@ class ClipboardManager(
 
             // Listen for pagination state changes
             clipboardHistoryView?.setOnPaginationChangeListener { needsPagination, currentPage, totalPages ->
-                paginationBar?.visibility = if (needsPagination) View.VISIBLE else View.GONE
+                // Not over an open tag panel: a rotation reopens the panel before its tab's rows
+                // finish loading (Pixel r40).
+                paginationBar?.visibility = if (needsPagination && !tagMode) View.VISIBLE else View.GONE
                 pageInfo?.text = context.getString(R.string.page_indicator, currentPage, totalPages)
                 pagePrev?.alpha = if (clipboardHistoryView?.hasPreviousPage() == true) 1.0f else 0.3f
                 pageNext?.alpha = if (clipboardHistoryView?.hasNextPage() == true) 1.0f else 0.3f
@@ -429,6 +456,11 @@ class ClipboardManager(
      */
     fun setOnCloseCallback(callback: () -> Unit) {
         onCloseCallback = callback
+    }
+
+    /** [callback] runs whenever the search box or an entry edit starts owning typing. */
+    fun setOnInlineFieldOpened(callback: () -> Unit) {
+        onInlineFieldOpened = callback
     }
 
     /**
@@ -569,20 +601,61 @@ class ClipboardManager(
     }
 
     /**
-     * Updates the visibility of the search clear (X) button.
-     * Shown when search text is non-empty, hidden otherwise.
+     * A tap on the search box starts a search, except while an entry edit or the tag panel owns
+     * the pane: the tag panel's header ("Tags: <entry>") sits in the box and is not a query.
+     */
+    private fun onSearchBoxTapped() {
+        // Block search activation during edit mode — edit takes priority
+        if (isInEditMode() || tagMode) return
+        searchMode = true
+        clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
+        clipboardSearchBox?.requestFocus()
+        onInlineFieldOpened?.invoke()
+    }
+
+    /**
+     * The clear (X) button empties the query. Never while the tag panel is open: its header is
+     * no query (Pixel / Note10+ / Saga r42-r43, `build/nov30-r42-pixel/r4g-close-pane.png`: the X
+     * cleared the header to "Tap to search…" with the panel still open). The button is hidden
+     * then ([updateSearchClearVisibility]); this guards a tap already on its way.
+     */
+    private fun onSearchClearTapped() {
+        if (tagMode) return
+        clearSearch()
+    }
+
+    /** The regex toggle (`.*`) flips the query's mode; not for an edit or the tag panel's header. */
+    private fun onRegexToggleTapped() {
+        if (isInEditMode() || tagMode) return
+        val historyView = clipboardHistoryView ?: return
+        val newState = !historyView.isRegexMode()
+        historyView.setRegexMode(newState)
+        updateRegexToggleVisual(newState)
+        // Re-check error state after toggling mode
+        updateSearchBoxErrorState(historyView.hasRegexError())
+    }
+
+    /**
+     * Updates the visibility of the search clear (X) button and the regex toggle: shown when the
+     * box holds a query, hidden otherwise. While the tag panel is open the box holds its header,
+     * which is not a query, so both stay hidden until the panel closes.
      */
     private fun updateSearchClearVisibility(searchText: String) {
-        val visible = searchText.isNotEmpty()
+        val visible = searchText.isNotEmpty() && !tagMode
         clipboardSearchClear?.visibility = if (visible) View.VISIBLE else View.GONE
         regexToggle?.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     /**
      * Resets search state and tab when showing clipboard pane.
-     * Clears any previous search, exits search mode, and returns to History tab.
+     * Clears any previous search, exits search mode, and returns to History tab — except for the
+     * reopen that follows a rotation's close, which gets the tab, search box and filters back
+     * ([rotationCarry]; Pixel r34, 2026-11-29).
      */
     fun resetSearchOnShow() {
+        // Taken before anything else reads or clears the pane state; once, null unless this is
+        // the reopen right after a rotation's close.
+        val carried = rotationCarry.take(monotonicMs())
         searchMode = false
         clipboardSearchBox?.apply {
             text = ""
@@ -597,20 +670,59 @@ class ClipboardManager(
         // Reopen on History — or, while a selection exists, on its tab, so the checkboxes, count
         // and selection bar come back (it survives pane close, rotation and keyboard hide). A
         // selection whose tab has since been disabled in Settings cannot be shown and ends.
+        // A suspended edit comes first (edit and selection never coexist; the draft's tab
+        // wins): the pane opens on its tab and the view resumes it once that tab's rows load.
+        var draft = editDraftKeeper.current()
+        if (draft != null && !isTabEnabled(draft.tab)) {
+            editDraftKeeper.discard()
+            draft = null
+        }
         val selectionTab = selectionHolder.tab
         if (selectionTab != null && !isTabEnabled(selectionTab)) selectionHolder.end()
-        val tab = selectionHolder.tab ?: ClipboardTab.HISTORY
+        // A rotation's state goes back on its own tab: under a draft or a selection only when it
+        // is theirs (always, since neither lets the tab change), on a tab still enabled.
+        val rotated = carried?.takeIf { isTabEnabled(it.tab) }
+            ?.takeIf { c -> (draft?.tab ?: selectionHolder.tab)?.let { it == c.tab } ?: true }
+        val tab = draft?.tab ?: selectionHolder.tab ?: rotated?.tab ?: ClipboardTab.HISTORY
         currentTab = tab
         clipboardHistoryView?.setTab(tab)
         updateTabHighlighting()
+        if (rotated != null) restoreRotatedViewState(rotated, resumingEdit = draft != null)
         updateFilterIconTint()
+        rotationCarry.onShown(currentOrientation())
+        if (draft != null) {
+            clipboardHistoryView?.resumeEdit(draft)
+        } else {
+            showNewestRow()
+            // A tag panel open at the rotation comes back, and typing goes to its field again.
+            rotated?.tagPanel?.let { reopenTagPanel(it, tab) }
+        }
+    }
+
+    /**
+     * Puts the entry list back at its top, the newest row (Note10+ r33, 2026-11-29: after new
+     * copies the History pane reopened scrolled past the newest two rows, portrait and
+     * landscape). The pane's ScrollView kept its scroll offset from the last time it was open,
+     * and a focused view inside it (a tapped row button) is one ScrollView keeps on screen when
+     * the rows above it grow; nothing on the open path reset either. Not for a resumed draft,
+     * whose row the view scrolls to itself.
+     */
+    private fun showNewestRow() {
+        val scroll = contentScroll as? android.widget.ScrollView ?: return
+        scroll.findFocus()?.clearFocus()
+        scroll.scrollTo(0, 0)
     }
 
     /**
      * Resets search state when hiding clipboard pane.
-     * Exits search mode and clears search text.
+     * Exits search mode and clears search text. [byUser] is false for the system's close
+     * (`KeyboardReceiver.resetContentPaneState`: the input view finished).
      */
-    fun resetSearchOnHide() {
+    fun resetSearchOnHide(byUser: Boolean = false) {
+        // First, while the search box still holds the query: a close in another orientation than
+        // the pane opened in is a rotation's, and its reopens put this state back; [byUser] (the
+        // close button, the clipboard key, another pane) ends that ([rotationCarry]).
+        rotationCarry.onHidden(currentOrientation(), monotonicMs(), byUser) { currentViewState() }
         // Pane close, pane switch, keyboard hide and the input restart rotation causes
         // (onFinishInputView) all land here. The SELECTION survives (it is restored when the pane
         // reopens); only a pending dialog goes, since an IME-attached window cannot outlive the
@@ -629,10 +741,80 @@ class ClipboardManager(
             hint = context.getString(R.string.clipboard_search_hint_tap)
         }
         updateSearchClearVisibility("")
-        // Also exit edit mode and tag panel when hiding clipboard pane
-        exitEditMode()
+        // An edit in progress is SUSPENDED, not cancelled (maintainer 2026-11-29): it comes back
+        // when the pane reopens and only ✓ / ✕ end it. Typing goes to the app meanwhile.
+        suspendEditMode()
         if (tagMode) hideTagPanel()
     }
+
+    /**
+     * The screen rotated to [orientation] (`CleverKeysService.onConfigurationChanged`, before the
+     * rotation's input restart). A pane open now usually stays open through it; the rotation carry
+     * must still know, so the app's hide that may follow is that rotation's close
+     * ([ClipboardRotationCarry.onRotated]; Saga .83 r39).
+     */
+    fun onOrientationChanged(orientation: Int) {
+        rotationCarry.onRotated(orientation, monotonicMs())
+    }
+
+    /**
+     * The tab, search box, filters and tag panel the pane shows now ([rotationCarry]). While the
+     * tag panel is open the search box holds the panel's header ("Tags: <entry>"), not a query
+     * (the panel cleared the search when it opened), so the box is carried empty and the panel
+     * itself is carried instead (Pixel r40: the header came back as a 0-result query and typing
+     * went to the app).
+     */
+    private fun currentViewState(): ClipboardPaneViewState {
+        val tagPanel = tagEntryContent?.takeIf { tagMode }?.let { content ->
+            ClipboardTagPanelState(content, tagEditText?.text?.toString().orEmpty())
+        }
+        return ClipboardPaneViewState(
+            tab = currentTab,
+            searchText = if (tagPanel != null) "" else clipboardSearchBox?.text?.toString().orEmpty(),
+            searchMode = searchMode && tagPanel == null,
+            regexMode = clipboardHistoryView?.isRegexMode() == true,
+            filters = clipboardHistoryView?.filterState(),
+            tagPanel = tagPanel,
+        )
+    }
+
+    /**
+     * Opens a rotation's carried tag panel again on [tab]: on the entry as it is stored now (its
+     * tags may have changed before the rotation; a stale copy would write the old list back on the
+     * next add/remove), with the tag typed but not added. Nothing when the row is gone: the pane
+     * then stays on its list with an empty search box.
+     */
+    private fun reopenTagPanel(state: ClipboardTagPanelState, tab: ClipboardTab) {
+        val ctx = clipboardPane?.context ?: return
+        val entry = ClipboardHistoryService.get_service(ctx)?.findTaggableEntry(tab, state.content) ?: return
+        showTagPanel(entry, tab)
+        if (tagMode && state.typedTag.isNotEmpty()) insertToTag(state.typedTag)
+    }
+
+    /**
+     * Puts a rotation's [state] back on the reopened pane, after [ClipboardHistoryView.setTab]
+     * (which resets the tag and status filters). Search mode returns only without an edit to
+     * resume: the edit owns typing then, as when it was suspended.
+     */
+    private fun restoreRotatedViewState(state: ClipboardPaneViewState, resumingEdit: Boolean) {
+        val historyView = clipboardHistoryView ?: return
+        state.filters?.let { historyView.restoreFilters(it) }
+        historyView.setRegexMode(state.regexMode)
+        updateRegexToggleVisual(state.regexMode)
+        setSearchText(state.searchText)
+        if (state.searchMode && !resumingEdit) {
+            searchMode = true
+            clipboardSearchBox?.hint = context.getString(R.string.clipboard_search_hint_typing)
+            onInlineFieldOpened?.invoke()
+        }
+    }
+
+    /** The orientation of the keyboard's resources now; unknown on an Objenesis-built test manager. */
+    private fun currentOrientation(): Int =
+        (context as Context?)?.resources?.configuration?.orientation ?: ClipboardRotationCarry.UNKNOWN_ORIENTATION
+
+    /** Monotonic milliseconds (System.nanoTime: no android.jar stub in the mock tier). */
+    private fun monotonicMs(): Long = System.nanoTime() / 1_000_000L
 
     // ─── Regex toggle visual helpers ───
 
@@ -760,6 +942,10 @@ class ClipboardManager(
         tagMode = true
         updateResultSummary()
         tagEditText = editText
+        tagEntryContent = entry.content
+        // The tag field owns typing now, opened by a row button, not a key: the app's
+        // auto-capitalisation Shift is dropped for it as for the search and edit fields (r39).
+        onInlineFieldOpened?.invoke()
 
         // Visual feedback: show what's being tagged in the search bar
         clipboardSearchBox?.let {
@@ -769,6 +955,9 @@ class ClipboardManager(
         // Swap visibility: hide entry list, show tag panel
         contentScroll?.visibility = View.GONE
         tagPanel?.visibility = View.VISIBLE
+        // The panel's ScrollView keeps its offset from the last panel: start at its top, where
+        // the tag field is (ClipboardTagPanel puts the input row first for the short landscape pane).
+        (tagPanel as? android.widget.ScrollView)?.scrollTo(0, 0)
         paginationBar?.visibility = View.GONE
 
         // Lock UI controls to prevent conflicting actions while tagging
@@ -784,6 +973,7 @@ class ClipboardManager(
         tagMode = false
         updateResultSummary()
         tagEditText = null
+        tagEntryContent = null
         tagPanelContent?.removeAllViews()
 
         // Unlock UI controls first
@@ -870,6 +1060,25 @@ class ClipboardManager(
     /** Exit inline edit mode, discarding unsaved changes */
     fun exitEditMode() {
         clipboardHistoryView?.cancelEdit()
+    }
+
+    /**
+     * Suspend an inline edit in progress into the service-scoped draft (no-op when none): the
+     * pane is going away but the edit is not over. The view leaves edit mode, so typing goes to
+     * the app; [resetSearchOnShow] resumes it.
+     */
+    fun suspendEditMode() {
+        clipboardHistoryView?.suspendEdit()?.let { editDraftKeeper.keep(it) }
+    }
+
+    /** The draft's disk copy in noBackupFilesDir, or null when storage is unavailable. */
+    private fun editDraftStore(): ClipboardEditDraftStore? = try {
+        // `context` is null on an Objenesis-built test manager.
+        (context as Context?)?.noBackupFilesDir?.let { java.io.File(it, ClipboardEditDraftStore.FILE_NAME) }
+            ?.let { ClipboardEditDraftStore(it) }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "edit drafts stay in memory: ${e.message}")
+        null
     }
 
     /** Paste system clipboard content into the editing entry's EditText */
@@ -1654,14 +1863,32 @@ class ClipboardManager(
      * Tinted accent when filters active, normal label color otherwise.
      */
     private fun updateFilterIconTint() {
+        // No button (no pane built yet): nothing to tint.
+        val button = filterButton ?: return
         val hasFilters = clipboardHistoryView?.hasActiveFilters() ?: false
         val ctx = clipboardPane?.context ?: return
-        val activeColor = resolveThemeColor(ctx, R.attr.colorLabelActivated, 0xFF3399FF.toInt())
-        val normalColor = resolveThemeColor(ctx, R.attr.colorLabel, Color.WHITE)
-        filterButton?.setColorFilter(
-            if (hasFilters) activeColor else normalColor,
+        val label = resolveThemeColor(ctx, R.attr.colorLabel, Color.WHITE)
+        // The theme's activated label colour first (Dark: #3399ff), then its suggestion-bar
+        // highlight, which every runtime theme defines as its accent: their activated colour IS
+        // the label (Saga .83 / Pixel r39, the icon never changed). The policy skips any accent
+        // that cannot be told from the label or read on the search bar.
+        val accents = listOf(
+            resolveThemeColor(ctx, R.attr.colorLabelActivated, 0),
+            runtimeBarHighlight(),
+        )
+        val searchBar = resolveThemeColor(ctx, R.attr.colorKey, Color.BLACK)
+        button.setColorFilter(
+            ClipboardPaneThemePolicy.filterIconColor(hasFilters, label, accents, searchBar),
             PorterDuff.Mode.SRC_IN
         )
+    }
+
+    /** The runtime theme's suggestion-bar highlight (its accent); 0 for an XML theme. */
+    private fun runtimeBarHighlight(): Int {
+        if (!config.isRuntimeTheme()) return 0
+        val theme = runtimeTheme
+            ?: ThemeProvider.getInstance(context).getTheme(config.themeName).also { runtimeTheme = it }
+        return theme.suggestionHighConfidenceColor
     }
 
     /**
@@ -1728,8 +1955,11 @@ class ClipboardManager(
     private fun invalidatePane() {
         // Before the views go: the commit's change notification still reaches this pane's list.
         commitPendingDeletion(ClipboardPendingDeletion.CommitReason.PANE_INVALIDATED)
-        exitEditMode()
+        // The rebuilt pane resumes the edit, like the selection (service-scoped draft).
+        suspendEditMode()
         hideTagPanelSilent()
+        // So do the filters the user set (until they clear them).
+        clipboardHistoryView?.paneFilters()?.let { keptFilters = it }
         // The pane is rebuilt under the new theme; the selection (service-scoped) is kept.
         dismissPendingDialog()
         selectButton = null
@@ -1803,8 +2033,12 @@ class ClipboardManager(
     fun cleanup() {
         // Theme change and keyboard shutdown: delete a swiped row now, while views still exist.
         commitPendingDeletion(ClipboardPendingDeletion.CommitReason.PANE_INVALIDATED)
-        exitEditMode()
+        // Theme rebuild and keyboard shutdown: the edit is suspended (and, unless private,
+        // written to disk), so the next pane — or the next keyboard process — resumes it.
+        suspendEditMode()
         hideTagPanelSilent()
+        // The next pane (theme rebuild) gets the filters back; the user clears them, not a rebuild.
+        clipboardHistoryView?.paneFilters()?.let { keptFilters = it }
         clipboardPane = null
         clipboardSearchBox = null
         clipboardSearchClear = null
@@ -1842,6 +2076,7 @@ class ClipboardManager(
         tagMode = false
         updateResultSummary()
         tagEditText = null
+        tagEntryContent = null
         currentTab = ClipboardTab.HISTORY
         runtimeTheme = null
         appliedThemeSignature = null
@@ -1852,6 +2087,7 @@ class ClipboardManager(
         tagMode = false
         updateResultSummary()
         tagEditText = null
+        tagEntryContent = null
     }
 
     /**

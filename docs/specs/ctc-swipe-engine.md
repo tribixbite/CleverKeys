@@ -880,6 +880,16 @@ wrong-artifact swap survives every eyeball check and only a hash catches it.
   `Dispatchers.IO`, keyed on the primary language: selection time is where the user made the
   choice and the only place a refusal can be explained. The three new strings are English-only
   (translation debt tracked in `memory/HANDOFF.md`).
+- **Bound layouts** (Saga r32, 2026-11-29): the card judges each configured layout in the
+  language it is typed in — its Layout Manager binding, else the primary — exactly as the swipe
+  path does (`InputCoordinator.performCtcSwipeTyping` reads the dictionary's current language,
+  which a binding sets). `SwipeEngineFallback.diagnoseBoards` takes the layouts with their
+  bindings read from the STORED preference (`LayoutsPreference.loadLayoutsWithBindings`, re-read
+  when the bindings change on resume). It used to measure every board against the primary's
+  alphabet, so a ЙЦУКЕН board bound to Russian under an English primary read "CTC needs primary
+  keys for a, b, c …" while CTC served it. A layout bound to a language CTC does not serve gets
+  the language line for that language; the primary's line shows only while some layout follows
+  the primary. Pinned by `SwipeEngineFallbackBoundLayoutTest` (mock tier, shipped boards).
 - Settings search: "CTC Settings" entry (keywords ctc/futo/swipe engine/beam/trie) is
   deliberately UNGATED by the current engine mode — gating made "ctc" unfindable exactly
   when the user is setting swipe up (`SettingsActivity.kt`).
@@ -1347,6 +1357,18 @@ explicit boundary adds exactly one separator even when automatic trailing space 
 First-word shift and gesture-start Caps Lock are carried independently of the reset
 recognizer. A single observed English A/I segment is handled as that literal word;
 failed decodes do not receive guessed fallbacks. This does not fix `ad`/`wet` ranking.
+
+A segment does not include the finger's transits (Saga 2026-11-29: `go to the park` →
+`Gon bron vtec bark`, the transits' bottom-row keys read as letters). After a boundary the word
+starts at the first corner of its path and before one (dwell, or a lift on the spacebar) it ends
+at the last corner: the vertices of a Ramer–Douglas–Peucker simplification at 0.3 key widths
+(`SpacebarTransit`, scaled by the view's key width). A one-key word keeps the samples within half
+a key of its corner, and its keys are rebuilt from the kept samples (so `a`/`I` reach the literal
+path). A transit is trimmed only when sampled (step at most one key width); a straight first or
+last stroke collinear with the transit is indistinguishable from it and is trimmed (`bye` from
+straight below loses `b`). Both engines receive the trimmed samples; nothing outside continuous
+mode changed. `ContinuousSwipeTransitReplayTest` replays phrases with transits through the real
+segmenter, the CTC encoder + beam and the geometric engine.
 
 Each segment permits at most 2,048 samples; each gesture at most 32 segments. Overflow,
 rejected edits, selection/manual changes, new gestures, multitouch, cancellation, layout

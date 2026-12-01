@@ -54,6 +54,13 @@ class UserVocabulary internal constructor(
         private const val PREFS_NAME = "user_vocabulary"
         private const val PREFS_KEY_WORDS = "vocabulary_data"
 
+        /**
+         * When the vocabulary was last restored from a backup (epoch ms, as a decimal string).
+         * Staleness counts from no earlier than this ([cleanupStaleWords]); the rows themselves
+         * keep their backed-up timestamps (Saga r32, 2026-11-29).
+         */
+        private const val PREFS_KEY_RESTORED_AT = "vocabulary_restored_at"
+
         // Limits to prevent unbounded growth. The size cap is user-configurable
         // via the `personalization_max_words` pref (default
         // Defaults.PERSONALIZATION_MAX_WORDS = 5000) and threaded in as the
@@ -82,8 +89,10 @@ class UserVocabulary internal constructor(
                             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     ),
                     log = { msg, e ->
+                        // The store's messages are counts and states, never words; the routine
+                        // ones are still verbose-only so a release build stays quiet.
                         if (e != null) android.util.Log.e(TAG, msg, e)
-                        else android.util.Log.d(TAG, msg)
+                        else if (tribixbite.cleverkeys.BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, msg)
                     },
                     // Dynamic provider: the singleton picks up preference changes without
                     // reconstruction. It reads the STORED cap, not the in-memory Config: only the
@@ -116,6 +125,14 @@ class UserVocabulary internal constructor(
 
     // Track last cleanup time
     private var lastCleanup: Long = System.currentTimeMillis()
+
+    /**
+     * The last backup restore's time (0 = never), loaded with the vocabulary and written by
+     * [importFromJson]. A restored word is stale only once it is stale counted from here as well
+     * as from its own `lastUsed`, so an old backup is not swept by the first daily cleanup.
+     */
+    @Volatile
+    private var restoredAt: Long = 0L
 
     init {
         loadFromStorage()
@@ -346,12 +363,19 @@ class UserVocabulary internal constructor(
      * A word is stale if:
      * - Last used more than 90 days ago, OR
      * - Only used once and more than 30 days old
+     *
+     * "Ago" counts from the later of the word's `lastUsed` and the last backup restore
+     * ([restoredAt]): restoring is the user taking those words back.
      */
     fun cleanupStaleWords(currentTime: Long = System.currentTimeMillis()): Int {
         var removedCount = 0
 
         synchronized(this) {
-            val staleWords = vocabulary.values.filter { it.isStale(currentTime) }
+            // Staleness counts from the last restore at the earliest (see [restoredAt]).
+            val since = restoredAt
+            val staleWords = vocabulary.values.filter { usage ->
+                usage.copy(lastUsed = maxOf(usage.lastUsed, since)).isStale(currentTime)
+            }
             if (staleWords.isNotEmpty()) mutationVersion++
 
             staleWords.forEach { usage ->
@@ -379,10 +403,10 @@ class UserVocabulary internal constructor(
         vocabulary.values
             .sortedBy { it.getPersonalizationBoost(currentTime) }
             .take(count)
-            .forEach { usage ->
-                vocabulary.remove(usage.word)
-                log("Removed low-value word: ${usage.word}", null)
-            }
+            .forEach { usage -> vocabulary.remove(usage.word) }
+        // A count only: the evicted word is learned content and logcat is readable by every
+        // logging tool (final pre-tag audit 2026-11-28 — this used to name each word).
+        log("Removed $count low-value word(s)", null)
     }
 
     /**
@@ -397,6 +421,8 @@ class UserVocabulary internal constructor(
             vocabulary.clear()
             lastCleanup = System.currentTimeMillis()
             storage.remove(PREFS_KEY_WORDS)
+            restoredAt = 0L
+            storage.remove(PREFS_KEY_RESTORED_AT)
         }
         log("User vocabulary cleared", null)
     }
@@ -419,9 +445,19 @@ class UserVocabulary internal constructor(
      * vocabulary. A row needs a non-blank word, a usage count ≥ 1 and non-negative timestamps;
      * other rows are skipped. A payload with no valid row leaves the vocabulary untouched.
      *
+     * Every row is kept exactly as backed up — usage count, `firstUsed` and `lastUsed` — so
+     * importing the same backup again changes nothing, and the personalization boost keeps
+     * ranking the words by their real recency (Saga r32, 2026-11-29: raising every `lastUsed` to
+     * the import time flattened it). Staleness still counts from the import (final pre-tag audit
+     * 2026-11-28): [importTime] is stored as [restoredAt], and [cleanupStaleWords] measures from
+     * it, so an old backup is not stale on arrival — the daily cleanup (fired by the first typed
+     * word once the process is 24 h old) used to delete every word last used over 90 days before
+     * the backup and every one-use word over 30.
+     *
+     * @param importTime the time of the import (injectable for tests)
      * @return number of words imported (0 on parse failure or when no row is valid)
      */
-    fun importFromJson(json: String): Int {
+    fun importFromJson(json: String, importTime: Long = System.currentTimeMillis()): Int {
         return try {
             val type = object : TypeToken<List<UserWordUsage?>>() {}.type
             val imported: List<UserWordUsage?> = gson.fromJson(json, type) ?: emptyList()
@@ -440,10 +476,10 @@ class UserVocabulary internal constructor(
                 // exceeds the configured cap.
                 val cap = currentCap()
                 valid.forEach { usage ->
-                    if (vocabulary.size < cap) {
-                        vocabulary[usage.word] = usage
-                    }
+                    if (vocabulary.size < cap) vocabulary[usage.word] = usage
                 }
+                restoredAt = importTime
+                storage.putString(PREFS_KEY_RESTORED_AT, importTime.toString())
             }
 
             persister.markDirty()
@@ -482,6 +518,7 @@ class UserVocabulary internal constructor(
      * Load vocabulary from storage.
      */
     private fun loadFromStorage() {
+        restoredAt = storage.getString(PREFS_KEY_RESTORED_AT)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         val json = storage.getString(PREFS_KEY_WORDS) ?: return
 
         try {

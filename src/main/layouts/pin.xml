@@ -1,34 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No explicit width: the keyboard is as wide as its rows (4.0 units), so the keys fill it.
-     #58 removed width="6.0" (a dead right-hand column); 2026-11-18 removed the shift="1.0"
-     each row's first key carried, which left the keyboard's left fifth empty. -->
+<!-- The phone pad (PIN Entry Layout): what a phone, number or date field opens.
+     Maintainer 2026-11-29, "Same grid as 123+, phone keys kept": the 123+ pane's (numeric.xml)
+     seven-column grid, key for key the same widths and row heights, so the keyboard is as tall
+     and its keys as large as on 123+. The digits sit in the 123+ digit cells, running 1-2-3 from
+     the top as on a phone (how 123+ shows them with Inverse Numpad, "Low First";
+     LayoutModifier.modify_pinentry never inverts them). The phone extras fill the cells where 123+
+     has its symbols. Before, the pad was four columns across the whole width, which left wide
+     keys and big gaps that were hard to reach one-handed.
+     No explicit width: the keyboard is as wide as its rows (6.0 units, as 123+), so no column is
+     left empty (#58 removed a width="6.0" on four-key rows that left a dead column). -->
 <keyboard bottom_row="false" numpad_height="true">
   <row>
+    <!-- The dialer's pause (`,`) and wait (`;`) where 123+ has Esc and Tab. -->
+    <key width="0.75" key0=","/>
+    <key width="0.75" key0="(" key1="paste" key2="=" key3=":" key4="-"/>
     <key key0="1"/>
     <key key0="2" indication="ABC"/>
     <key key0="3" indication="DEF"/>
-    <key key0="backspace" key2="delete"/>
+    <key width="0.75" key0="*"/>
+    <key width="0.75" key0="\#" key7="up" key6="right" key5="left" key8="down"/>
   </row>
   <row>
+    <key width="0.75" key0=";"/>
+    <key width="0.75" key0=")" key2="," key3="/" key4="."/>
     <key key0="4" indication="GHI"/>
     <key key0="5" indication="JKL"/>
     <key key0="6" indication="MNO"/>
-    <key key0="(" key1="paste" key2="=" key3=":" key4="-"/>
+    <key width="0.75" key0="+"/>
+    <key width="0.75" key0="-"/>
   </row>
   <row>
+    <!-- Where 123+ has Greek/Math and Shift: paste (a number copied from elsewhere) and `/`. -->
+    <key width="0.75" key0="paste"/>
+    <key width="0.75" key0="/"/>
     <key key0="7" indication="PQRS"/>
     <key key0="8" indication="TUV"/>
     <key key0="9" indication="WXYZ"/>
-    <key key0=")" key2="," key3="/" key4="."/>
+    <key width="1.5" key0="backspace" key2="delete"/>
   </row>
-  <!-- ABC is the bottom-left key, with * at its NW corner where ABC was (maintainer 2026-11-24:
-       "have an ABC key instead of * (with * as a subkey for it)"); holding it shows both subkeys. -->
-  <row>
-    <key key0="switch_text" key1="*" key3="switch_numeric"/>
-    <key key0="0" key3="+" key4="space"/>
-    <key key0="\#" key7="up" key6="right" key5="left" key8="down"/>
+  <!-- ABC is the bottom-left key, with * at its NW corner (maintainer 2026-11-24: "have an ABC key
+       instead of * (with * as a subkey for it)") and 123+ at SW; holding it shows both subkeys. -->
+  <row height="0.95">
+    <key width="1.5" key0="switch_text" key1="*" key3="switch_numeric"/>
+    <key width="1.5" key0="0" key3="+" key4="space"/>
+    <key width="0.75" key0="."/>
+    <key width="0.75" key0="space"/>
     <!-- Enter with the field's action at NE, as on every Enter key: the action takes Enter's place
          where the field asks for it (LayoutModifier.modify_pinentry → modify_key). -->
-    <key key0="enter" key2="action"/>
+    <key width="1.5" key0="enter" key2="action"/>
   </row>
 </keyboard>

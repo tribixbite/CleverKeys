@@ -120,7 +120,9 @@ class PrivacyDataSurfaceDriftTest {
         )
         val offenders = sites.mapNotNull { (where, text) ->
             val guard = guardBefore(text, "mlDataCollector.collectAndStoreSwipeData(", where)
-            if ("llowsPersonalizedLearning" in guard) null else "$where: $guard"
+            // SuggestionHandler's own site passes the combined write gate (incognito bit AND an
+            // ordinary editor, 2026-11-28); SuggestionBridge asks it through allowsPersonalizedLearning().
+            if ("llowsPersonalizedLearning" in guard || "fieldAllowsLearning" in guard) null else "$where: $guard"
         }
         assertWithMessage(
             "A swipe-ML capture site that ignores the field's no-personalized-learning flag " +

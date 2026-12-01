@@ -226,6 +226,14 @@ to `false` when absent. The built-in `numeric.xml` and `pin.xml` opt in explicit
 a custom numeric layout can opt in using the same attribute. With the preference off,
 even opted-in layouts use the normal row unit.
 
+The phone pad (`pin.xml`, Input Behavior → PIN Entry Layout, opened by phone, number and date
+fields) uses the 123+ pane's (`numeric.xml`) grid key for key since 2026-11-29: seven columns,
+6.0 units wide, row heights 1/1/1/0.95, so both are equally tall and their keys equally large.
+Its digits sit in the 123+ digit cells, 1-2-3 on top as on a phone (`modify_pinentry` never
+applies Inverse Numpad); the phone extras (pause `,`, wait `;`, `(` `)` `*` `#` `+` `-`, paste,
+`/`, Backspace, ABC, Enter) fill the cells where 123+ has its symbols. Pinned by
+`NumpadKeySizeTest` (`phonePad_*`) and `PinLayoutKeysTest`.
+
 `Theme.Computed` divides the configured height by `keysHeight` only when both the
 preference and the XML flag are true; otherwise it divides by the normal 3.95 units.
 Row `height` and `shift` remain proportional, and the height of the rows is capped at
@@ -787,7 +795,7 @@ See [testing strategy](testing-strategy.md) for the full cloud verdict.
   field's Enter key to every later field (Saga: "Go" on a Send textarea; the #139 newline
   switch never took effect). The per-field Enter state is now part of the key.
 - **#187 below-accent dead keys (FIXED, unreleased `d0ab58af`).** Four below-accent combining
-  commands joined the catalogue (240 commands as of 2026-10-20, 245 on 2026-11-25); the dead keys compose on the
+  commands joined the catalogue (240 commands as of 2026-10-20, 245 on 2026-11-25, 246 on 2026-11-29 with ctrl_lock); the dead keys compose on the
   following letter like the existing accent keys. Status per `docs/audit/gh-issue-resolution.md`.
 - **Modified copies (2026-10-30).** Changing a subkey a built-in layout defines (Short Swipe
   Customization's per-key dialog) replaces that `layouts` entry in place with a custom layout:

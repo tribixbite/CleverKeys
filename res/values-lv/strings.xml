@@ -22,6 +22,7 @@
     <string name="key_action_search">Meklēt</string>
     <string name="key_action_send">Sūtīt</string>
     <string name="key_descr_capslock">Burtslēgs</string>
+    <string name="key_descr_ctrl_lock">Ctrl fiksācija</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Grieķu un matemātikas rakstzīmes</string>
     <string name="key_descr_switch_forward">Pārslēgt uz nākamo tastatūras izkārtojumu</string>
@@ -95,6 +96,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Ieraksts ar šādu saturu jau pastāv</string>
     <string name="clipboard_edit_invalid">Saturs nevar būt tukšs</string>
+    <string name="clipboard_edit_too_large">Pārāk liels, lai saglabātu: pārsniedz maks. vienuma izmēru</string>
     <string name="clipboard_edit_error">Neizdevās atjaunināt ierakstu</string>
 
     <!-- #156 Private copy -->
@@ -567,6 +569,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maksimālā slīdņa paātrinājums. Augstāk ļauj ātrāku slīdēšanu.</string>
     <string name="gif_enable_title">Iespējot GIF paneli</string>
     <string name="gif_enable_desc">Rādīt GIF taustiņu uz tastatūras un iespējot reakciju atlasītāju</string>
+    <string name="gif_key_panel_off">GIF panelis ir izslēgts. Ieslēdziet to sadaļā Iestatījumi → GIF panelis.</string>
     <string name="gif_grid_columns_title">Režģa kolonnas</string>
     <string name="gif_grid_columns_desc">Kolonnu skaits GIF atlasītāja režģī</string>
     <string name="gif_remove_pack_confirm">Noņemt %1$s?</string>
@@ -587,7 +590,7 @@
     <string name="input_context_aware_title">Kontekstuālas prognozes</string>
     <string name="input_context_aware_desc">Mācīties no rakstīšanas modeļiem (N-gramu modelis)</string>
     <string name="input_personalized_learning_title">Personalizēta mācīšanās</string>
-    <string name="input_personalized_learning_desc">Pastiprināt prognozes bieži rakstītiem vārdiem</string>
+    <string name="input_personalized_learning_desc">Apgūt, kurus vārdus rakstāt bieži</string>
     <string name="input_learning_aggression_title">Mācīšanās agresivitāte</string>
     <string name="input_learning_aggression_desc">Cik stipri ieradumi ietekmē prognozes</string>
     <string name="input_context_boost_title">Konteksta pastiprinājuma reizinātājs</string>
@@ -688,7 +691,7 @@
     <string name="advanced_provenance_markers_title">Ieteikumu izcelsmes atzīmes</string>
     <string name="advanced_provenance_markers_desc">Rāda pie katra ieteikuma krāsainu punktu, kas norāda, kurš dzinis to izveidoja (ilgi nospiediet ieteikumu, lai redzētu visas detaļas)</string>
     <string name="input_next_word_title">Nākamā vārda prognoze</string>
-    <string name="input_next_word_desc">Iesaka nākamo vārdu, pirms tiek ierakstīts kāds burts. Izmanto izplatītas frāzes; ja ieslēgta mācīšanās ierīcē, arī apgūtās frāzes</string>
+    <string name="input_next_word_desc">Ieteikt nākamo vārdu, pirms ierakstāt burtu. Izmanto izplatītas frāzes un arī jūsu apgūtās frāzes, ja vien tas nav izslēgts sadaļā Privātums un dati</string>
     <string name="input_context_source_title">Konteksta avots</string>
     <string name="input_context_source_desc">Kurš frāžu modelis pastiprina prognozes: iebūvētais, apgūtie paradumi vai abi</string>
     <string name="input_personalization_weight_title">Personalizācijas stiprums</string>
@@ -697,6 +700,15 @@
     <string name="input_personalization_max_words_desc">Apgūtās vārdnīcas ierobežojums; vismazāk vērtīgie vārdi tiek dzēsti pirmie (noklusējums 5000)</string>
     <string name="privacy_on_device_learning_title">Mācīties no manas rakstīšanas</string>
     <string name="privacy_on_device_learning_desc">Veido ierīcē privātus frāžu un vārdu lietojuma modeļus no ierakstītā teksta. Izslēdzot tiek pārtraukta visa automātiskā rakstīšanas uzvedības reģistrēšana — kamēr tas ir izslēgts, nekas jauns netiek saglabāts. Dati, ko izveidojat tieši paši, ir atsevišķi: prognožu veiktspējas statistika un no dublējuma atjaunotie apgūtie dati.</string>
+    <string name="privacy_use_learned_header">Izmantot apgūtos datus</string>
+    <string name="privacy_use_learned_desc">Mācīties no manas rakstīšanas nosaka, ko ieraksta. Šie slēdži nosaka, kur izmanto jau apgūtos datus, arī tad, ja mācīšanās ir izslēgta. Paroļu laukos tos neizmanto nekad, un privātajos (inkognito) laukos neko neapgūst.</string>
+    <string name="privacy_next_word_use_learned_title">Apgūtie nākamā vārda ieteikumi</string>
+    <string name="privacy_next_word_use_learned_desc">Ieteikt jūsu apgūtās frāzes, pirms ierakstāt burtu. Izslēgts: tikai iebūvētās izplatītās frāzes.</string>
+    <string name="privacy_completions_use_learned_title">Apgūtā pabeigšanas secība</string>
+    <string name="privacy_completions_use_learned_desc">Pārkārtot vārdnīcas pabeigšanas un labojumus pēc apgūtajām frāzēm, bieži rakstītajiem vārdiem un izvēlētajiem ieteikumiem. Vārdi vienmēr nāk no vārdnīcas; apgūtais maina tikai to secību. Izslēgts: tikai vārdnīcas secība.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Apgūtais nākamais vārds privātajos laukos</string>
+    <string name="privacy_completions_use_learned_incognito_title">Apgūtā pabeigšanas secība privātajos laukos</string>
+    <string name="privacy_use_learned_incognito_desc">Arī privātajos (inkognito) laukos, piemēram, pārlūka privātajā cilnē. Izslēgts: apgūtie vārdi neparādās ekrānā, ko var redzēt citi.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Pievienots, bet pārāk garš vilkšanai</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soli. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="zero">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļu. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="other">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļus. Rakstot ar vilkšanu, tas netiks piedāvāts.</item></plurals>
@@ -1446,6 +1458,13 @@
     <string name="backup_result_full_custom_words">• Pielāgotie vārdi: %1$d</string>
     <string name="backup_result_full_disabled_words">• Atspējotie vārdi: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Apgūtie valodas dati: dažus ierakstus nevarēja nolasīt, tāpēc tie tika izlaisti</string>
+    <string name="backup_result_sections_missing">• Nav šajā dublējumā, nevarēja nolasīt: %1$s</string>
+    <string name="backup_section_label_clipboard">starpliktuves vēsture</string>
+    <string name="backup_section_label_clipboard_media">starpliktuves multivides faili</string>
+    <string name="backup_section_label_learned_data">apgūtie valodas dati</string>
+    <string name="backup_result_oversized_excluded">• Starpliktuves ieraksti, kas ir pārāk lieli nolasīšanai, nav šajā dublējumā: %1$d</string>
+    <string name="backup_result_source_oversized">• Starpliktuves ieraksti, ko šis dublējums izlaida kā pārāk lielus nolasīšanai: %1$d</string>
+    <string name="backup_headless_private_target_refused">Atteikts: šī vieta ir CleverKeys privātajā krātuvē. Izmantojiet koplietotu mapi, piemēram, /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Importēti starpliktuves ieraksti: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Izlaisti starpliktuves ieraksti: %1$d (dublikāti)</string>
     <string name="backup_result_media_restored">• Atjaunoti multivides faili: %1$d</string>
@@ -1556,6 +1575,11 @@
         <item quantity="zero">• Izlaists: %1$d dublikātu</item>
         <item quantity="one">• Izlaists: %1$d dublikāts</item>
         <item quantity="other">• Izlaisti: %1$d dublikāti</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="zero">• Izlaists: %1$d ierakstu (pārāk liels)</item>
+        <item quantity="one">• Izlaists: %1$d ieraksts (pārāk liels)</item>
+        <item quantity="other">• Izlaisti: %1$d ieraksti (pārāk lieli)</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="zero">• %1$d starpliktuves ierakstu</item>
@@ -2165,6 +2189,8 @@
     <string name="cmd_action_desc">Redaktora darbība (Atvērt/Meklēt/Sūtīt)</string>
     <string name="cmd_capslock">Burtslēgs</string>
     <string name="cmd_capslock_desc">Ieslēgt/izslēgt burtslēgu</string>
+    <string name="cmd_ctrl_lock">Ctrl fiksācija</string>
+    <string name="cmd_ctrl_lock_desc">Fiksēt Ctrl līdz nākamajam pieskārienam</string>
     <string name="cmd_voice_typing">Rakstīšana ar balsi</string>
     <string name="cmd_voice_typing_desc">Sākt rakstīšanu ar balsi</string>
     <string name="cmd_voice_typing_chooser">Balss ievades izvēle</string>

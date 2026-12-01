@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -51,6 +52,9 @@ class LayoutThemeSaveAsCustomComposeTest {
                 LayoutsPreference.saveToPreferences(this, listOf(LayoutsPreference.CustomLayout.parse(xml)))
             }.commit()
             ActivityScenario.launch(LayoutManagerActivity::class.java).use {
+                // Wait for the node: a fixed lookup ran 1.3 s after launch while the splash
+                // window was still leaving and found no Compose hierarchy (Saga r35).
+                awaitNode(hasText("Save theme as custom theme"))
                 compose.onNodeWithText("Save theme as custom theme").performScrollTo().performClick()
                 compose.waitUntil(5_000L) { manager.customThemes.value.any { it.id !in before } }
             }
@@ -61,6 +65,7 @@ class LayoutThemeSaveAsCustomComposeTest {
 
             ActivityScenario.launch(ThemeSettingsActivity::class.java).use {
                 // Theme Manager is a LazyColumn: the Custom section is composed once scrolled to.
+                awaitNode(hasScrollToNodeAction())
                 compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Harbour"))
                 compose.onNodeWithText("Harbour").assertIsDisplayed()
                 // The Harbour card's own Edit button: a real phone can hold other custom themes
@@ -74,6 +79,18 @@ class LayoutThemeSaveAsCustomComposeTest {
             prefs.edit().apply {
                 if (savedLayouts == null) remove(LayoutsPreference.KEY) else putString(LayoutsPreference.KEY, savedLayouts)
             }.commit()
+        }
+    }
+
+    /**
+     * Waits until [matcher] matches at least one node of the launched activity's Compose
+     * hierarchy. ActivityScenario.launch returns once the activity resumed, which can be before
+     * its content is composed and attached (a splash window may still be in front), so a direct
+     * lookup right after launch can find nothing.
+     */
+    private fun awaitNode(matcher: SemanticsMatcher, timeoutMs: Long = 10_000L) {
+        compose.waitUntil(timeoutMs) {
+            runCatching { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
         }
     }
 

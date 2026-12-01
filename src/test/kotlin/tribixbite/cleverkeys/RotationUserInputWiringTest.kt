@@ -92,6 +92,24 @@ class RotationUserInputWiringTest {
     }
 
     /**
+     * The modifier carry hears every hide and show (Chrome hides the keyboard at the rotation and
+     * the user shows it again later, Pixel 8 Pro 2026-11-29), with whose hide it was, and a
+     * hardware key typed meanwhile ends it.
+     */
+    @Test
+    fun theModifierCarryHearsHidesShowsAndHardwareKeys() {
+        val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))
+        assertWithMessage("onWindowHidden tells the carry whether the user hid the keyboard")
+            .that(hidden).containsMatch("""(?<![\w.])_rotationModifiers\.onWindowHidden\s*\(\s*_tileShow\.dismissedByUser\s*,""")
+        val shown = body(Regex("""\boverride\s+fun\s+onWindowShown\s*\("""))
+        assertWithMessage("onWindowShown tells the carry which field is shown")
+            .that(shown).containsMatch("""(?<![\w.])_rotationModifiers\.onWindowShown\s*\(\s*_viewEditor\s*,""")
+        val keyDown = body(Regex("""\boverride\s+fun\s+onKeyDown\s*\("""))
+        assertWithMessage("onKeyDown ends the carry (typed on a hardware keyboard meanwhile)")
+            .that(calls(keyDown, "_rotationModifiers.onUserInput")).isTrue()
+    }
+
+    /**
      * The pane restore tells the system's close (the hide finishing the input view) from the
      * user's own: it must see the open pane BEFORE `resetContentPaneState` closes it.
      */
@@ -104,5 +122,20 @@ class RotationUserInputWiringTest {
         assertWithMessage("onFinishInputView still resets the content pane").that(reset).isNotNull()
         assertWithMessage("the report comes before the reset closes the pane")
             .that(report!!.range.first).isLessThan(reset!!.range.first)
+    }
+
+    /**
+     * Saga .83 r39: the clipboard pane usually stays open through a rotation, so its search/tab
+     * carry hears of the rotation from the service, in the rotation branch, before super's restart.
+     */
+    @Test
+    fun aRotationIsReportedToTheClipboardCarry() {
+        val config = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val report = Regex("""(?<![\w.])_clipboardManager\.onOrientationChanged\s*\(\s*newConfig\.orientation\s*\)""").find(config)
+        val guard = Regex("""(?<![\w.])_rotationGuard\.onOrientationChanged\s*\(""").find(config)
+        val superCall = Regex("""\bsuper\.onConfigurationChanged\s*\(""").find(config)
+        assertWithMessage("onConfigurationChanged reports the rotation to the clipboard manager").that(report).isNotNull()
+        assertWithMessage("in the rotation branch, after the show guard").that(report!!.range.first).isGreaterThan(guard!!.range.first)
+        assertWithMessage("before super's restart may close the pane").that(report.range.first).isLessThan(superCall!!.range.first)
     }
 }

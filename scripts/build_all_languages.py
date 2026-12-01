@@ -25,7 +25,7 @@ Swahili (sw) is the exception: wordfreq has no sw data, so it keeps the
 corpus-file pipeline (scripts/sw_words.txt via parse_swahili_ods.py) and only
 steps 2-4 run for it.
 
-English is FROZEN at the 98,140-word artifact — regenerate it only via
+English is FROZEN at the 98,099-word artifact — regenerate it only via
 `build_wordlist.py --lang en --write` deliberately, never as part of a bulk
 run (this script refuses to touch en unless it is the sole --lang argument).
 
@@ -73,7 +73,7 @@ REQUIRED_SCRIPTS = [
 # `model` names the per-script CTC encoder the pack must carry (2026-09-10: the
 # six script models left the APK and travel in their packs -- see MODELS_DIR).
 SUPPORTED_LANGUAGES = {
-    'en': {'name': 'English',    'words': 98140, 'bundle': True,  'boost': False, 'version': 2},
+    'en': {'name': 'English',    'words': 98099, 'bundle': True,  'boost': False, 'version': 2},
     'es': {'name': 'Spanish',    'words': 50000, 'bundle': True,  'boost': False, 'version': 2},
     'fr': {'name': 'French',     'words': 40000, 'bundle': True,  'boost': False, 'version': 2},
     'pt': {'name': 'Portuguese', 'words': 40000, 'bundle': True,  'boost': False, 'version': 2},

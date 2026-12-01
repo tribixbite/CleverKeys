@@ -14,142 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 50k dictionary assets for 20 languages
 - Performance optimization (model quantization)
 - Spanish next-word model (`es.cklm`) and a better Auto-Detect Language score
+- Autocorrect at punctuation: first at `,` `;` `!` `?` `)`, then at `.` and `:` decided when the
+  next character is a space
 
 (The emoji picker with categories and search, the hold-for-subkeys popover and the DIY theme
 editor that used to be listed here already ship in 2.0.)
-
-### Fixed (editing a clipping in the clipboard pane, 2026-11-26)
-
-- Editing a History clipping into the text of another History clipping now saves: the two become
-  one clipping at the top, and if you had the edited one on Android's clipboard, a paste gives the
-  saved text. It was refused as a duplicate, and because the message never reached the screen the
-  checkmark seemed to do nothing. A save that is still refused (for example the same text in
-  Pinned or To-dos) now says why under the entry.
-- Sliding on the space bar to move the cursor while editing a clipping follows your finger when
-  it turns back; the cursor kept going the way the slide started. One step is one character,
-  an emoji included, and up / down move one line as you see it, also in a URL that wraps.
-- Tapping the end of a line that wraps inside a word (a long URL or word, Chinese or Japanese
-  text) puts the cursor after that line's last character; it landed before it, so Backspace
-  deleted the wrong one. Android draws that cursor at the start of the next line, which is the
-  same place in the text. The cursor also stays where you put it when the entry is redrawn, for
-  example after a refused save.
-- Cut, Copy and Paste in the edited text's own toolbar now work as the keyboard's do: a private
-  clipping asks before its text reaches Android's clipboard, and they can be undone. Text you cut
-  or copy while editing stays on Android's clipboard and appears as a new clipping above the one
-  you are editing; saving the edit does not replace it.
-
-### Fixed (learning from corrected words, 2026-11-26)
-
-- A swiped or autocorrected word you delete with ordinary Backspace (with "Backspace undoes
-  swipe" off), with the editor's own word delete, or by deleting part of it and typing on, is no
-  longer learned: when the next word takes its place, its word pair, its three-word sequence and
-  its personal-vocabulary count are taken back, and the next word does not learn a pair with it.
-- Going back to fix an earlier word no longer learns a pair between the fixed word and the last
-  word you typed, and tapping a suggestion there no longer deletes text before the cursor by the
-  length of the last swiped word (`fix got something`, tap `git` on `got`, gave `git something`).
-- Replacing a swiped word whose commit made Auto-Detect switch languages takes its word pair back
-  from the language it was learned in.
-- In Multi-Language with Auto-Detect, a word added from the suggestion bar (the add prompt, the
-  "+word" chip or an autocorrect undo) while Auto-Detect has just detected the second language,
-  in the same sentence and field, goes to that language's personal dictionary (it went to the
-  primary's), and its undo removes it from there. Otherwise it goes to the primary's.
-- Deleting a word you just typed or swiped takes back what it taught the keyboard at once, also
-  when you then leave the field, after an app restarted its input, after you hid and showed the
-  keyboard or rotated the screen, or after the sentence ended: letter by letter, with
-  Ctrl+Backspace, or by selecting it and deleting, cutting or typing over it. Deleting on into
-  the word before it takes that word back too, also after Backspace undid a swipe (`so ` + swipe
-  `well`, Backspace, `so` deleted, swipe `fix` learned the pair `so → fix`) or after the sentence
-  ended, and retyping that word learns its pair again. The first word of a field is covered when
-  you delete it with the keyboard (not when the app clears its field), and so is a word an
-  autocorrect undo put back. A forward Delete is not covered yet. The deleted swipe's alternates
-  leave the bar.
-- Words typed in a private (incognito) browser tab are never used as the context of words typed
-  later in an ordinary tab, and switching to another tab, or to another text box on the same
-  page, that looks the same and ends in the same word no longer continues the last box's phrase
-  (`my diagnosis is` in one, `great` after a draft ending in `is` in another, learned
-  `diagnosis is great`).
-- Turning learning on no longer pairs the next word with words typed while it was off, and
-  deleting a word typed while learning was off no longer takes back counts it never added.
-- After Auto-Detect switched to the second language, another field or app starts again in the
-  primary language (also an empty text box in a new browser tab, which looks like the last one),
-  and typing in the primary switches back within the same field, also across short sentences:
-  after about ten words that read as the primary, or at once when they clearly do.
-- Typing predictions and next-word suggestions drop a word disabled in Dictionary Manager at once,
-  in both languages (they waited for the next typed prediction).
-- Moving the cursor to another word takes the last swipe's alternates off the suggestion bar, and
-  tapping one of them can no longer replace the word under the cursor.
-- A detected second language now survives a rotation, hiding and showing the keyboard in the same
-  field (also over a box you just emptied by sending), or dictation; only another field starts
-  again in the primary language.
-- Importing the language pack of a second language you had chosen (for example from a restored
-  backup) makes it active at once, without changing a setting.
-
-### Fixed (swiping and the personal dictionary, 2026-11-26)
-
-- A word you added to the SECOND language's personal dictionary in Multi-Language now wins a
-  swipe as it would from the first language's list: swiping `parcero` from the Spanish
-  list under English gave `parcel`. The word is ranked as if it were in the first language's
-  list, at its own frequency and swipe priority, so an English word your swipe fits better
-  still wins. This includes words with an apostrophe or a hyphen (`l'une`, `O'Brien`).
-- A word you disabled in Dictionary Manager is no longer offered among the swipe suggestions
-  (a disabled `world` still showed after `would`, `works` …). A disabled word of the first
-  language is also kept out of the second language's swipe suggestions, as in typing. Its
-  apostrophe forms (`world's`) are separate entries and are still offered. Disabling `well`
-  keeps `we'll` in the swipe suggestions (it disappeared with it), and disabling `we'll` keeps
-  `well`.
-
-### Fixed (Settings and Dictionary Manager, 2026-11-26)
-
-- Dictionary Manager shows the primary language's list as soon as it is loaded: the lists still
-  load one at a time, but in tab order, so German no longer waits for a Russian secondary.
-- With Swiss spelling on, Dictionary Manager lists German words with ss (`strasse`), as the
-  keyboard suggests them; `Maße`/`Masse` show as one row, and a word disabled in either spelling
-  shows as disabled.
-- Searching Settings for the Swiss spelling switch while German is not selected lands on Primary
-  Language (or on the Multi-Language switch while that is off), where German is chosen.
-- "Auto-Detect is not available for this pair" no longer shows when no second language is set.
-- Removing a language pack finishes when the screen is rotated midway; a second pack import or
-  removal started while one runs now says so instead of doing nothing.
-- Importing custom clipboard sanitization rules finishes when the screen is rotated midway (the
-  rules file, its location and the clipboard's reload no longer stop half way).
-- A second GIF pack shared or picked while one imports now says it was not imported.
-- The "Pack already installed — replace it?" prompt of a GIF pack import stays open across a
-  rotation, and shows for a shared pack while the GIF section is collapsed.
-- Settings search for "Max Learned Words" scrolls to it (it opened the Input section and stayed
-  at the top). Every search result now reaches its setting, or the switch or choice that reveals
-  it: the autocorrect ranking and tuning settings while Auto-Correction is off or the other
-  ranking is chosen, and "Vertical Speed" while Selection Delete follows the finger.
-- Deleting the language pack of the current secondary language sets the secondary back to None:
-  the secondary settings and "Auto-Detect is not available for this pair" no longer stay under
-  "None", and the keyboard stops using that language as its secondary.
-- A secondary language whose dictionary is not on the phone (a restored backup naming a pack
-  never installed here) is treated as no secondary language, and the choice is kept for when the
-  pack is installed. The keyboard applies this from its start, and again right after a language
-  pack is imported or removed. A second language set to the first language is treated as none,
-  and a pack counts as installed when its dictionary is there, whether or not its manifest reads.
-- Settings search lands on "Enable short gestures" for the short swipe distance settings while
-  short gestures are off, and on Primary Language for the alternate primary language.
-- A language pack that could not be removed now says so.
-- Removing one GIF pack or all of them finishes when the screen is rotated midway, and waits for a
-  running GIF pack import (or says another GIF pack import or removal is still running).
-- Clipboard History in By Size mode shows every kept entry: it showed only as many as the hidden
-  entry count, while the rest still counted against the size budget and went into backups. The
-  Entry Duration note and "Never expire" no longer use that hidden count either.
-- Dictionary Manager keeps a German word you disabled under Swiss spelling (`strasse`, or one
-  row of `Maße`/`Masse`) disabled when you toggle another word; it showed enabled again while the
-  keyboard still left it out. Disabling such a word stores its dictionary spelling (`straße`), so
-  it stays disabled with Swiss spelling off, and a search typed before a list finished loading
-  now finds its words.
-- With Swiss spelling on, Dictionary Manager's Disabled tab lists a German word as the keyboard
-  treats it (`strasse`, not the stored `straße`), a search finds it by either spelling, and
-  enabling it there removes every stored spelling of it.
 
 ---
 
 ## [2.0.0] - unreleased
 
 > Not tagged yet. The section was first drafted 2026-09-09; everything merged up to
-> 2026-11-25 is folded in, including on-device voice input (moved here from the
+> 2026-11-28 is folded in, including on-device voice input (moved here from the
 > proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
 > (2026-10-31).
 
@@ -252,6 +128,13 @@ editor that used to be listed here already ship in 2.0.)
   If the entry was changed or removed after you started editing, Save says so and writes
   nothing. On a Saga, typing in a 520,000-character entry costs about as much as typing in a
   short one (20–70 ms of keyboard CPU per key).
+- **A clipboard entry you are editing stays in edit mode until you tap ✓ or ✕.** Closing the
+  clipboard, opening emoji or GIFs, hiding the keyboard, switching apps or rotating no longer
+  throws the edit away: the next time the clipboard opens it is on the same entry, with your text,
+  caret and page (History, Pinned and To-dos). Meanwhile the keyboard types into the app as
+  usual. Edits of entries that are not private also survive the keyboard being restarted; they
+  are never part of a backup. If the entry was deleted meanwhile the edit is dropped; if it was
+  changed, Save says so and writes nothing.
 - **Search in the learned words and phrases browsers** (Settings → Input Behavior → Learning &
   Data). Browse words and Browse phrases used to show only the top 200 entries; they now list
   everything learned, load more rows as you scroll, and filter as you type (capitals, accents
@@ -394,11 +277,18 @@ editor that used to be listed here already ship in 2.0.)
   never acts in password fields, for other languages, or over a word you added yourself.
 - **"Learn From My Typing" master switch** (Privacy & Data): a single
   toggle that gates every on-device learning path — learned phrases, personalization
-  vocabulary, selection adaptation and swipe-gesture capture — plus the read paths that
-  consume them. Turning it off offers a one-tap "forget everything learned". Off by
-  default on new installs; upgrading devices keep learning enabled, matching their
-  previous behavior. Selection history — the one store a pre-2.0 bug kept writing
+  vocabulary, selection adaptation and swipe-gesture capture. Turning it off offers a one-tap "forget everything learned". Off by
+  default on new installs; upgrading devices keep learning enabled when one of the 1.x
+  learning switches (Context-Aware Predictions, Personalized Learning) was on, and stay off
+  when both were off. Selection history — the one store a pre-2.0 bug kept writing
   even with learning off — is reset once on upgrade.
+- **Use Learned Data switches** (Privacy & Data, below "Learn From My Typing"): "Learned
+  Next-Word Suggestions" and "Learned Completion Ranking" (both on by default) decide where what
+  was already learned is used, also while learning is off, so turning learning off no longer
+  throws away what it learned. "Learned Next-Word in Private Fields" and "Learned Completion
+  Ranking in Private Fields" use it in private (incognito) fields too (both off by default: nothing
+  learned shows on a screen others may see). Password fields never use learned data, and
+  private fields never add to it.
 - **Learned data now persists** across restarts and is kept per language. Previously the
   phrase model lived only in RAM and was lost every time the keyboard process restarted.
 - **Learned-data manager** (Settings → 📝 Input Behavior → Learning & Data): per-language
@@ -410,9 +300,9 @@ editor that used to be listed here already ship in 2.0.)
   Italian, Portuguese and Swedish, each shipped only after passing its own held-out gate;
   Spanish keeps the older curated phrase list). This works when "Learn from my
   typing" is off (the v2.0 default), when Context-Aware Predictions is off, and in incognito
-  fields. Your own learned phrases are added only when on-device learning and Context-Aware
-  Predictions are on and the field allows learning; with learning off they are neither read
-  nor updated, and accepting a next-word suggestion records nothing. If you had turned
+  fields. Your own learned phrases are added while "Learned Next-Word Suggestions" is on (in a
+  private field only with its private-field switch on too); with learning off they are not
+  updated, and accepting a next-word suggestion records nothing. If you had turned
   next-word off, it stays off. With Context Source set to "Built-in Only", the German,
   French, Italian, Portuguese and Swedish models only raise likely words and no longer push
   others down (English keeps both); measured on fresh text, pre-registered (2026-10-25).
@@ -502,7 +392,7 @@ editor that used to be listed here already ship in 2.0.)
   apostrophe or hyphen (`she'd`, `co-op`) is then shown in that form when its letters are swiped;
   the plain word stays one slot behind when it is a real word.
 - **Undoable dictionary adds**: every "Added … to dictionary" confirmation (the add prompt, the
-  `+word` chip, the autocorrect undo, the Prefer offer) is tappable — tap again within 3 s to
+  `+word` chip, the Prefer offer) is tappable — tap again within 3 s to
   remove the word again. Only a genuinely new word is undoable; the text in the field is never
   touched.
 - **Swipe priority for your own words**: in Dictionary Manager → Custom, each word has a Swipe
@@ -591,6 +481,32 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Changed
 
+- Undoing an autocorrection by tapping the word you typed, or with Backspace right after it, puts
+  it back and offers "Add … to dictionary?" instead of adding it: the word is stored only if you
+  tap the offer. Not offered in password fields, terminals or remote-desktop fields.
+- No "Add … to dictionary?" prompt, "+word" chip or offer after an autocorrect undo in web
+  address and e-mail address fields (a browser's address bar): what is typed there is an address,
+  not a word.
+- The "Add … to dictionary?" and "Prefer … when swiping?" prompts leave the bar at the next thing
+  you do in the field: typing a letter, space or punctuation, Backspace, deleting a word, moving the
+  cursor or selecting, pasting (also with the app's own Paste), Enter or Send, an emoji or GIF, a
+  swipe, switching fields or hiding the keyboard. Only tapping the prompt acts on it. In Chrome's
+  address bar the prompt stayed after the text was deleted.
+- Phone-number fields use the same compact grid as the 123+ layout.
+- Shift's North subkey is Caps Lock and Ctrl's is Ctrl lock; 123+ moved to Ctrl's South-East.
+- Words typed in remote-desktop fields (such as RustDesk) and terminals are no longer learned:
+  not into your learned words, word pairs, suggestion choices or swipe corrections. Typing,
+  suggestions and corrections there work as before.
+- Web address fields (a browser's address bar) and e-mail address fields are not learned from
+  either: URLs, host names and addresses are not your vocabulary.
+- **Learning only records words of your dictionaries**: the bundled dictionary, your custom words
+  and Android's personal dictionary, in any active language. A word in none of them is never
+  learned and pairs with nothing, however often you type it; you are asked to add it instead (the
+  "Add … to dictionary?" prompt), and learning starts once you do. Suggestions, corrections,
+  next-word predictions and swipe ranking never use learned data for such a word, so a word that
+  is not in a dictionary is never suggested. Nothing already learned is deleted for this: if a
+  custom dictionary is removed and added back, what was learned for its words works again at once,
+  and Browse learned words / phrases, exports and backups still show everything.
 - **A new default look: CleverKeys.** Rounded keys with a fine outline and even gaps (the same
   space between rows as between keys), function keys
   (Shift, Delete, 123, Enter) in their own tone, the Go / Search / Send key highlighted with an
@@ -704,10 +620,9 @@ editor that used to be listed here already ship in 2.0.)
   swipe left reaches it too), drawn as the word-delete icon instead of the English text `word`;
   8 of the 87 had it before. On Colemak and Bone, forward delete moves from that corner to the
   top-right one, where the other layouts have it.
-- Swipe up on Ctrl opens the number pane (123+) on every letter layout. It was on Ctrl's
-  bottom-right corner, and the swipe-up edge showed "ABC", which only closed an open clipboard,
-  emoji or GIF pane and did nothing otherwise; each pane still closes with its own close button
-  or the key that opened it.
+- Ctrl's swipe-up edge no longer shows "ABC", which only closed an open clipboard, emoji or GIF
+  pane and did nothing otherwise; each pane still closes with its own close button or the key that
+  opened it. That edge is Ctrl lock now, and 123+ is on Ctrl's bottom-right corner (see above).
 
 ### Removed
 
@@ -743,6 +658,232 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- Rotating the phone with the keyboard up in Chrome (most often with the clipboard or emoji pane
+  open) no longer leaves typing going nowhere: for a moment the keyboard covered the whole rotated
+  screen, Chrome shrank its page to nothing and stopped accepting text while the keyboard came back.
+  The keyboard now fits the new screen at once (also while it rebuilds for the new orientation, with
+  the emoji pane as quick as the clipboard's), and an open pane leaves the app at least a quarter of
+  the screen. When Chrome still drops the page's focus at the rotation, the keyboard no longer comes
+  back over it to type into nothing: it stays hidden until you tap the field.
+- After an app drops what was typed (as Chrome did above), tapping the field no longer continues the
+  lost word: the bar no longer offers it and the next letter is capitalised for the empty field.
+- The clipboard pane keeps its search, tab and filters every time an app such as Chrome hides and
+  brings back the keyboard during rotations, not only the first time in a session.
+- The clipboard pane's filter icon is tinted while a filter is set, under every theme (it showed the
+  plain label colour under the looks and decorative themes such as CleverKeys Aurora, Cyberpunk and
+  Electric Blue), in a colour that stands out from the plain icon as it is drawn: under CleverKeys
+  Dark, Aurora and Electric Blue the first tint was barely visible.
+- Rotating the phone while a clipboard entry's tag panel is open brings the panel back, with the tag
+  you were typing. It came back as a search for "Tags: …" with no results, and the next letter went
+  to the app, capitalised.
+- While a clipboard entry's tag panel is open, the search box no longer shows the clear (X) and regex
+  buttons over its "Tags: …" title: the X cleared the title while the panel stayed open. In landscape
+  the tag field and its Add button are at the top of the panel, where the short pane shows them (the
+  field was cut off below the title).
+- Opening a clipboard entry's edit field or the tag field no longer keeps the app's automatic capital:
+  at the start of a sentence in Chrome, editing `one` and typing `x` gave `oneX` (also after a rotation).
+- With two languages, a contraction shortcut no longer rewrites a word of the other language:
+  French + English `my`, `love`, `day`, `men` stay as typed (they became `m'y`, `l'ove`, `d'ay`,
+  `m'en`), English + German `im` and English + French `dont` stay as typed. The contraction is still
+  on the suggestion bar. With English and another language whose dictionary lists `im` (German,
+  French, Spanish, Italian), `im` + space now stays `im`; tap `I'm` on the bar.
+- A second-language word typed without its accents is corrected only when it is at least as common
+  as the first language's correction: English + French `thes` becomes `the`, not `thés`, and
+  English + German `hor` becomes `for`, not `hör`; `tres` → `très` and `tambien` → `también` stay.
+- French and Italian elisions are recognised by rule as well as from the built-in lists: `qu'à`,
+  `l'œil`, `s'y`, `n'y` are kept at the space instead of being corrected away (`qu'à` became
+  `qua`), and an elision typed without its accent gets it back (`l'ecole` → `l'école`,
+  `c'etait` → `c'était`).
+- Learned word pairs go to the language that clearly owns their words: `c'est très` and `merci
+  beaucoup` are French with English as the first language (the English list also holds `très`,
+  `merci`, `beaucoup`), and `the` no longer counts as French.
+- Hyphenated words and possessives of known words (`well-known`, `kids'`) no longer get the
+  "Add to dictionary" prompt or chip.
+- The help page said autocorrect runs at space or punctuation; it runs at the space only.
+- The English dictionary no longer offers dropped-letter forms such as 'youl' and 'wel'.
+- A long word typed several times in a row (`homeless homeless …`) counts every use; from the
+  eighth on, each one was taken back as if the previous word had been deleted.
+- A copy too large for clipboard history is now reported in the suggestion bar while the keyboard
+  is showing. The message was a Toast only, which Android hides when CleverKeys' notifications are off.
+- A copy is captured once. A copy made as the keyboard opened, or a Ctrl+C in Chrome, was handled
+  twice, so an over-limit copy was refused twice and a normal one was stored and then moved to top.
+- A backup tool or script that called CleverKeys' backup screen could make it save the export over
+  the app's own settings or clipboard files, which wiped them. Exports and restores that name a
+  location inside the app's own storage are now refused. /sdcard/Download and the app's folder
+  under Android/data still work.
+- A large text copy that the phone's clipboard passes on as a file (Samsung does this) was stored
+  cut to its first part, with no message. It is now refused like any other copy over the
+  maximum item size, and the size message says so.
+- A database read error when the keyboard started could delete every image saved in clipboard
+  history. Now, if the clipboard database cannot be read, no media file is deleted.
+- A full backup said it succeeded even when the clipboard history or learned data could not be
+  read and was left out. The result now names every part that is missing, and how many clipboard
+  entries were too large to read. Restoring a file says how many entries its backup left out.
+- A settings import that failed partway could leave the settings applied without the short swipes,
+  or the reverse. It now applies everything or nothing.
+- A saved custom-word list that could not be read was treated as empty, and the next import, word
+  edit or word added from the suggestion bar overwrote it. It is now kept, and the import, edit or
+  add reports an error (the bar says "Failed to add word", with nothing to undo).
+- Learned words restored from an older backup are no longer deleted about a day later. Their age
+  now counts from the restore; how often you used each word is kept.
+- Word pairs learned on 1.5 are no longer lost when the keyboard is closed within seconds of its
+  first start after the update.
+- Release builds no longer write words you typed or learned to the system log (the "Added to
+  dictionary" message, the emoji search, removed learned words, GIF search failures, a sample
+  of the dictionary's words at load, the values of saved settings).
+- Editing a History clipping into the text of another History clipping now saves: the two become
+  one clipping at the top, and if you had the edited one on Android's clipboard, a paste gives the
+  saved text. It was refused as a duplicate, and because the message never reached the screen the
+  checkmark seemed to do nothing. A save that is still refused (for example the same text in
+  Pinned or To-dos) now says why under the entry; one over the size limit says it is too large
+  (it said "Content cannot be empty").
+- Sliding on the space bar to move the cursor while editing a clipping follows your finger when
+  it turns back; the cursor kept going the way the slide started. One step is one character,
+  an emoji included, and up / down move one line as you see it, also in a URL that wraps.
+- Tapping the end of a line that wraps inside a word (a long URL or word, Chinese or Japanese
+  text) puts the cursor after that line's last character; it landed before it, so Backspace
+  deleted the wrong one. Android draws that cursor at the start of the next line, which is the
+  same place in the text. The cursor also stays where you put it when the entry is redrawn, for
+  example after a refused save.
+- Cut, Copy and Paste in the edited text's own toolbar now work as the keyboard's do: a private
+  clipping asks before its text reaches Android's clipboard, and they can be undone. Text you cut
+  or copy while editing stays on Android's clipboard and appears as a new clipping above the one
+  you are editing; saving the edit does not replace it.
+- After you save an edited clipping, the next copy of exactly that text is recorded. It was
+  skipped once when History was off, a password manager was in front or the clip was marked
+  sensitive, and when you had cut part of the text in the editor just before saving.
+- A clipboard backup holding a clipping over 1 MB (the largest clipping size Settings allows) no
+  longer empties the History pane once restored. The restore leaves such entries out and says how
+  many ("2 entries skipped: too large"). A row that size already stored is left out of History,
+  Pinned, To-do and exports instead of hiding the rows after it, and a full backup no longer leaves
+  the whole clipboard out because of it.
+- Clipboard History in By Size mode shows every kept entry: it showed only as many as the hidden
+  entry count, while the rest still counted against the size budget and went into backups. The
+  Entry Duration note and "Never expire" no longer use that hidden count either.
+- Cleaning links in a large clip with many links no longer holds a copy of the whole clip in memory
+  for every link.
+- Importing custom clipboard sanitization rules finishes when the screen is rotated midway (the
+  rules file, its location and the clipboard's reload no longer stop half way).
+- A swiped or autocorrected word you delete with ordinary Backspace (with "Backspace undoes
+  swipe" off), with the editor's own word delete, or by deleting part of it and typing on, is no
+  longer learned: when the next word takes its place, its word pair, its three-word sequence and
+  its personal-vocabulary count are taken back, and the next word does not learn a pair with it.
+- Deleting a word you just typed or swiped takes back what it taught the keyboard at once, also
+  when you then leave the field, after an app restarted its input, after you hid and showed the
+  keyboard or rotated the screen, or after the sentence ended: letter by letter, with
+  Ctrl+Backspace, or by selecting it and deleting, cutting or typing over it. Deleting on into
+  the word before it takes that word back too, also after Backspace undid a swipe (`so ` + swipe
+  `well`, Backspace, `so` deleted, swipe `fix` learned the pair `so → fix`) or after the sentence
+  ended, and retyping that word learns its pair again. The first word of a field is covered when
+  you delete it with the keyboard (not when the app clears its field), and so is a word an
+  autocorrect undo put back. A forward Delete is not covered yet. The deleted swipe's alternates
+  leave the bar.
+- Deleting a possessive (`cat's`, made with "Append 's") takes back what it taught, also when
+  another keyboard deletes it. While you delete it letter by letter, the apostrophe left behind
+  (`fix cat'`) no longer makes the next word lose its pair with the word before (`fix`).
+- Clearing a field no longer pairs its old words with the next word you type (`blue car seat`
+  deleted to an empty field, then `now`, learned `blue → now`), whether you clear it with
+  Backspace or word delete on the keyboard or with the Backspace of a hardware or Bluetooth
+  keyboard. Moving the cursor back into earlier text likewise ends the phrase, so the next word
+  learns no pair with the word before the cursor moved.
+- Going back to fix an earlier word no longer learns a pair between the fixed word and the last
+  word you typed, and tapping a suggestion there no longer deletes text before the cursor by the
+  length of the last swiped word (`fix got something`, tap `git` on `got`, gave `git something`).
+- Moving the cursor to another word takes the last swipe's alternates off the suggestion bar, and
+  tapping one of them can no longer replace the word under the cursor.
+- When a page moves the keyboard to another text box that looks the same (two text areas in one
+  browser page), the bar no longer offers the previous box's swipe alternates and Backspace no
+  longer undoes that swipe there. A tap on such an alternate replaced a word in the new box and
+  took back the learning of the word kept in the first one.
+- Words typed in a private (incognito) browser tab are never used as the context of words typed
+  later in an ordinary tab, and switching to another tab, or to another text box on the same
+  page, that looks the same and ends in the same word no longer continues the last box's phrase
+  (`my diagnosis is` in one, `great` after a draft ending in `is` in another, learned
+  `diagnosis is great`).
+- Turning learning on no longer pairs the next word with words typed while it was off, and
+  deleting a word typed while learning was off no longer takes back counts it never added.
+- A word added to your dictionary at the start of a field or sentence (from the "Add to
+  dictionary?" prompt, the tap-to-add chip, undoing an autocorrection or a Prefer offer) is stored
+  in lowercase when its capital came from auto-capitalisation, so it no longer comes out
+  capitalised mid-sentence (`und Grüezi`, `Parcero Parcero`). A capital you typed mid-sentence is
+  kept, as are all-caps words and words with capitals inside. In a person-name field, or one that
+  capitalises every word (an address field), the word is stored as typed, even at the field
+  start, so a surname such as `Kowalski` keeps its capital.
+- An "Added to dictionary" confirmation leaves the suggestion bar when it ends, is undone or
+  dismissed, or when you move to another field; it could stay for minutes.
+- After Auto-Detect switched to the second language, another field or app starts again in the
+  primary language (also an empty text box in a new browser tab, which looks like the last one),
+  and typing in the primary switches back within the same field, also across short sentences:
+  after about ten words that read as the primary, or at once when they clearly do. The detected
+  language survives a rotation, hiding and showing the keyboard in the same field (also over a
+  box you just emptied by sending), or dictation, and an app that changes only a field's input
+  options (such as its capitalisation) keeps it too; a change to another kind of field (text to
+  email or password) starts again in the primary.
+- After Auto-Detect switched next-word predictions to your second language, turning Auto-Detect
+  or Multi-Language off, changing the second language or picking a layout bound to your first
+  language returns them to your first language; they stayed in the second.
+- Replacing a swiped word whose commit made Auto-Detect switch languages takes its word pair back
+  from the language it was learned in.
+- In Multi-Language with Auto-Detect, a word added from the suggestion bar (the add prompt, the
+  "+word" chip or an autocorrect undo) while Auto-Detect has just detected the second language,
+  in the same sentence and field, goes to that language's personal dictionary (it went to the
+  primary's), and its undo removes it from there. Otherwise it goes to the primary's.
+- A word you disabled in Dictionary Manager leaves typing predictions and next-word suggestions
+  at once, in both languages (they waited for the next typed prediction), and after Auto-Detect
+  switched next-word predictions to your second language, a word you disabled for that language
+  is no longer suggested as the next word.
+- A word you disabled in Dictionary Manager is no longer offered among the swipe suggestions
+  (a disabled `world` still showed after `would`, `works` …). A disabled word of the first
+  language is also kept out of the second language's swipe suggestions, as in typing. Its
+  apostrophe forms (`world's`) are separate entries and are still offered. Disabling `well`
+  keeps `we'll` in the swipe suggestions (it disappeared with it), and disabling `we'll` keeps
+  `well`.
+- A word you added to the SECOND language's personal dictionary in Multi-Language now wins a
+  swipe as it would from the first language's list: swiping `parcero` from the Spanish
+  list under English gave `parcel`. The word is ranked as if it were in the first language's
+  list, at its own frequency and swipe priority, so an English word your swipe fits better
+  still wins. This includes words with an apostrophe or a hyphen (`l'une`, `O'Brien`).
+- Importing the language pack of a second language you had chosen (for example from a restored
+  backup) makes it active at once, without changing a setting.
+- A language pack re-imported for a primary language chosen after the keyboard started is
+  loaded at once. After a switch from English to French, a re-imported French pack was not
+  reloaded and the old French dictionary was served until the keyboard restarted.
+- A secondary language whose dictionary is not on the phone (a restored backup naming a pack
+  never installed here) is treated as no secondary language, and the choice is kept for when the
+  pack is installed. The keyboard applies this from its start, and again right after a language
+  pack is imported or removed. A second language set to the first language is treated as none,
+  and a pack counts as installed when its dictionary is there, whether or not its manifest reads.
+- Deleting the language pack of the current secondary language sets the secondary back to None:
+  the secondary settings and "Auto-Detect is not available for this pair" no longer stay under
+  "None", and the keyboard stops using that language as its secondary.
+- "Auto-Detect is not available for this pair" no longer shows when no second language is set.
+- Removing a language pack finishes when the screen is rotated midway, and one that could not be
+  removed says so; a second pack import or removal started while one runs now says so instead of
+  doing nothing.
+- Dictionary Manager shows the primary language's list as soon as it is loaded: the lists still
+  load one at a time, but in tab order, so German no longer waits for a Russian secondary.
+- With Swiss spelling on, Dictionary Manager lists German words with ss (`strasse`), as the
+  keyboard suggests them; `Maße`/`Masse` show as one row, and a word disabled in either spelling
+  shows as disabled. Such a word stays disabled when you toggle another word (it showed enabled
+  again while the keyboard still left it out), and disabling it stores its dictionary spelling
+  (`straße`), so it stays disabled with Swiss spelling off. The Disabled tab lists it as the
+  keyboard treats it (`strasse`, not the stored `straße`), a search finds it by either spelling
+  (also one typed before a list finished loading), and enabling it there removes every stored
+  spelling of it.
+- Settings search reaches every setting it finds, or the switch or choice that reveals it: "Max
+  Learned Words" scrolls to it (it opened the Input section and stayed at the top); the
+  autocorrect ranking and tuning settings lead to Auto-Correction or the ranking choice;
+  "Vertical Speed" to Selection Delete; the short swipe distance settings to "Enable short
+  gestures"; the alternate primary language to Primary Language; and the Swiss spelling switch,
+  while German is not selected, to Primary Language (or to the Multi-Language switch while that
+  is off).
+- A second GIF pack shared or picked while one imports now says it was not imported. Removing
+  one GIF pack or all of them finishes when the screen is rotated midway, and waits for a running
+  GIF pack import (or says another GIF pack import or removal is still running).
+- The "Pack already installed — replace it?" prompt of a GIF pack import stays open across a
+  rotation, and shows for a shared pack while the GIF section is collapsed.
+- Loading a dictionary no longer runs a regular expression for every word (accent folding and
+  the swipe engine's word projection); the folded words are unchanged.
 - Private copy from the text-selection menu uses the largest-clipping size saved in Settings,
   also right after a restore while the keyboard is not running (it used a copy that only the
   running keyboard refreshes).
@@ -752,13 +893,6 @@ editor that used to be listed here already ship in 2.0.)
 - Adding a word to the dictionary needs less memory while the swipe dictionary is rebuilt: the
   old copy is let go before the new one is built, and the English word list is read piece by piece
   instead of all at once. On a test phone with a 256 MB limit this rebuild had reached 195 MB.
-- A word added to your dictionary at the start of a field or sentence (from the "Add to
-  dictionary?" prompt, the tap-to-add chip, undoing an autocorrection or a Prefer offer) is stored
-  in lowercase when its capital came from auto-capitalisation, so it no longer comes out
-  capitalised mid-sentence (`und Grüezi`, `Parcero Parcero`). A capital you typed mid-sentence is
-  kept, as are all-caps words and words with capitals inside. In a field that capitalises every
-  word (a name or address field) the word is stored as typed, so a surname such as `Kowalski`
-  keeps its capital.
 - Swiping you're, they're and I've: the swipe dictionary held each at the frequency of the
   apostrophe-free word (`youre`), about a hundredth of how often the contraction is written, so
   they're came first on 4 of 39 real swipes (FUTO corpus); now 22 of 39, with your, there and were
@@ -775,9 +909,9 @@ editor that used to be listed here already ship in 2.0.)
   Spanish); for a pair it cannot recognise (Italian, Dutch or an imported language beside
   another) Settings says Auto-Detect is not available instead of showing a switch that never
   worked. When it switches, next-word suggestions follow the new language (they used only a small
-  built-in table of it); the words you disabled and your own dictionary words stay those of your
-  main language, whose dictionary stays loaded. Known limits: Spanish has no next-word model of its own (only the
-  small built-in table; a Spanish model is planned for 2.1), and at the default sensitivity
+  built-in table of it); typing keeps your main language's dictionary, with its disabled words and
+  your own dictionary words, and next-word suggestions leave out the words you disabled in either
+  language. Known limits: Spanish has no next-word model of its own (only the small built-in table; a Spanish model is planned for 2.1), and at the default sensitivity
   Auto-Detect seldom switches. A sweep of the default (0.40–0.60) found no value that both
   switches promptly and rarely switches by mistake, so it stays 0.6; lower it in Settings to
   switch sooner (docs/eval/2026-11-26-auto-detect-threshold.md).
@@ -798,19 +932,11 @@ editor that used to be listed here already ship in 2.0.)
   a restore kept recording until the keyboard next started.
 - The clipboard History count, size and item-size settings are read as the numbers the Settings
   sliders save; each read logged a stored-type warning before.
-- An "Added to dictionary" confirmation leaves the suggestion bar when it ends, is undone or
-  dismissed, or when you move to another field; it could stay for minutes.
-- After Auto-Detect switched next-word predictions to your second language, turning Auto-Detect
-  or Multi-Language off, changing the second language or picking a layout bound to your first
-  language returns them to your first language; they stayed in the second.
-- After Auto-Detect switched next-word predictions to your second language, a word you disabled
-  for that language in the Dictionary Manager is no longer suggested as the next word.
 - Changing a setting or the language no longer makes keyboards from earlier sessions reload their
   dictionaries and contractions in the background; one language change loaded the English
   contraction list six times.
 - Clipboard link cleaning follows the settings a restore wrote, even while another keyboard is in
   use, and a copy is no longer lost when the keyboard had never started.
-- A word added from a person-name field keeps its capital (Kowalski), even at the field start.
 - A backup with a non-numeric or out-of-range clipboard size or item-size limit is reported as
   skipped on import instead of being kept as text and ignored; a limit an older import stored as
   text is rewritten as a number when Settings opens.
@@ -1377,6 +1503,16 @@ editor that used to be listed here already ship in 2.0.)
   the geometric engine until the current pack is imported.
 - A failed clipboard import is reported and rolled back (staged media deleted) instead of being
   reported as success.
+
+### Known issues
+
+- Removing the language pack of the primary language leaves that language selected with no
+  dictionary. Choose another primary language in Settings, or import the pack again.
+- With Samsung gesture navigation and the gesture hint turned off, the bottom key row sits at
+  the screen edge, inside the home-gesture area: the system still gives the keyboard the
+  hidden bar's height. A fix is planned for 2.1.
+- Sharing a ZIP file to CleverKeys, or opening one with it, imports it as a GIF pack straight
+  away, without asking first. A confirmation is planned for 2.1.
 
 ---
 

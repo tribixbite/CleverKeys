@@ -225,6 +225,9 @@ object CommandRegistry {
             keywords = listOf("action", "go", "search", "send", "enter")),
         Command("capslock", R.string.cmd_capslock, R.string.cmd_capslock_desc, Category.EVENTS,
             keywords = listOf("caps", "lock", "uppercase", "capital")),
+        // 2026-11-29: Ctrl's North subkey on the bundled layouts; locks Ctrl until it is tapped again.
+        Command("ctrl_lock", R.string.cmd_ctrl_lock, R.string.cmd_ctrl_lock_desc, Category.EVENTS,
+            keywords = listOf("ctrl", "control", "lock", "hold", "modifier")),
         Command("voice_typing", R.string.cmd_voice_typing, R.string.cmd_voice_typing_desc, Category.EVENTS,
             keywords = listOf("voice", "speech", "dictate", "microphone")),
         Command("voice_typing_chooser", R.string.cmd_voice_typing_chooser, R.string.cmd_voice_typing_chooser_desc, Category.EVENTS,

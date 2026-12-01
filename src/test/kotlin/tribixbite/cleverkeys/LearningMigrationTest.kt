@@ -49,7 +49,8 @@ class LearningMigrationTest {
     fun upgradeWithoutExplicitChoiceIsSeededOn() {
         assertTrue(
             LearningMigration.seedsMasterGateOn(
-                isFreshInstall = false, savedVersion = 3, hasExplicitChoice = false
+                isFreshInstall = false, savedVersion = 3, hasExplicitChoice = false,
+                anyLegacyLearningSwitchOn = true
             )
         )
     }
@@ -60,7 +61,8 @@ class LearningMigrationTest {
             "a stored on_device_learning_enabled value is the user's explicit choice — " +
                 "the migration must never overwrite it",
             LearningMigration.seedsMasterGateOn(
-                isFreshInstall = false, savedVersion = 3, hasExplicitChoice = true
+                isFreshInstall = false, savedVersion = 3, hasExplicitChoice = true,
+                anyLegacyLearningSwitchOn = true
             )
         )
     }
@@ -69,7 +71,19 @@ class LearningMigrationTest {
     fun freshInstallIsNeverSeeded() {
         assertFalse(
             LearningMigration.seedsMasterGateOn(
-                isFreshInstall = true, savedVersion = 0, hasExplicitChoice = false
+                isFreshInstall = true, savedVersion = 0, hasExplicitChoice = false,
+                anyLegacyLearningSwitchOn = true
+            )
+        )
+    }
+
+    /** G1 (2026-11-29): both 1.x learning switches off is a choice of no learning. */
+    @Test
+    fun upgradeWithBothLegacyLearningSwitchesOffIsNotSeeded() {
+        assertFalse(
+            LearningMigration.seedsMasterGateOn(
+                isFreshInstall = false, savedVersion = 3, hasExplicitChoice = false,
+                anyLegacyLearningSwitchOn = false
             )
         )
     }
@@ -93,7 +107,8 @@ class LearningMigrationTest {
     fun aDeviceAlreadyOnV4NeverReRunsEitherHalf() {
         assertFalse(
             LearningMigration.seedsMasterGateOn(
-                isFreshInstall = false, savedVersion = 4, hasExplicitChoice = false
+                isFreshInstall = false, savedVersion = 4, hasExplicitChoice = false,
+                anyLegacyLearningSwitchOn = true
             )
         )
         assertFalse(
@@ -135,6 +150,47 @@ class LearningMigrationTest {
         Config.migrate(prefs)
         verify(exactly = 0) { editor.putBoolean("on_device_learning_enabled", any()) }
         verify { editor.putBoolean(LearningMigration.SELECTION_HISTORY_RESET_PENDING_KEY, true) }
+    }
+
+    /**
+     * Learning-toggle audit G1 (2026-11-29): a 1.x user who had turned BOTH learning switches off
+     * ("Context-Aware Predictions", "Personalized Learning") chose no learning. Seeding the master
+     * on for them started the two master-only stores (selection history, swipe corrections) and
+     * showed "Learn From My Typing" on, which they never chose.
+     */
+    @Test
+    fun migrateDoesNotSeedAnUpgradeWhoseLearningSwitchesWereBothOff() {
+        val (prefs, editor) = prefsAt(
+            version = 3,
+            keys = mapOf(
+                "context_aware_predictions_enabled" to false,
+                "personalized_learning_enabled" to false,
+            )
+        )
+        Config.migrate(prefs)
+        verify(exactly = 0) { editor.putBoolean("on_device_learning_enabled", true) }
+        // The selection-history half is independent of the seeding.
+        verify { editor.putBoolean(LearningMigration.SELECTION_HISTORY_RESET_PENDING_KEY, true) }
+    }
+
+    @Test
+    fun migrateSeedsAnUpgradeWithOneLearningSwitchStillOn() {
+        // Context-Aware off, Personalized Learning never touched (its default was on).
+        val (prefs, editor) = prefsAt(
+            version = 3, keys = mapOf("context_aware_predictions_enabled" to false)
+        )
+        Config.migrate(prefs)
+        verify { editor.putBoolean("on_device_learning_enabled", true) }
+
+        val (prefs2, editor2) = prefsAt(
+            version = 3,
+            keys = mapOf(
+                "context_aware_predictions_enabled" to false,
+                "personalized_learning_enabled" to true,
+            )
+        )
+        Config.migrate(prefs2)
+        verify { editor2.putBoolean("on_device_learning_enabled", true) }
     }
 
     @Test

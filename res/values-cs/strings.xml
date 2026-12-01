@@ -22,6 +22,7 @@
     <string name="key_action_search">Hledat</string>
     <string name="key_action_send">Odeslat</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Zámek Ctrl</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Řecké a matematické symboly</string>
     <string name="key_descr_switch_forward">Přepnout na další rozložení klávesnice</string>
@@ -96,6 +97,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Položka s tímto obsahem již existuje</string>
     <string name="clipboard_edit_invalid">Obsah nemůže být prázdný</string>
+    <string name="clipboard_edit_too_large">Příliš velké k uložení: přesahuje maximální velikost položky</string>
     <string name="clipboard_edit_error">Aktualizace položky se nezdařila</string>
 
     <!-- #156 Private copy -->
@@ -558,6 +560,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maximální zrychlení posuvníku. Vyšší umožňuje rychlejší posouvání.</string>
     <string name="gif_enable_title">Povolit panel GIF</string>
     <string name="gif_enable_desc">Zobrazit tlačítko GIF na klávesnici a povolit výběr reakcí</string>
+    <string name="gif_key_panel_off">Panel GIF je vypnutý. Zapněte ho v Nastavení → Panel GIF.</string>
     <string name="gif_grid_columns_title">Sloupce mřížky</string>
     <string name="gif_grid_columns_desc">Počet sloupců v mřížce výběru GIF</string>
     <string name="gif_remove_pack_confirm">Odebrat %1$s?</string>
@@ -578,7 +581,7 @@
     <string name="input_context_aware_title">Předpovědi se znalostí kontextu</string>
     <string name="input_context_aware_desc">Učit se z vzorů psaní (N-gramový model)</string>
     <string name="input_personalized_learning_title">Personalizované učení</string>
-    <string name="input_personalized_learning_desc">Posilovat předpovědi pro často psaná slova</string>
+    <string name="input_personalized_learning_desc">Učit se, která slova často píšete</string>
     <string name="input_learning_aggression_title">Agresivita učení</string>
     <string name="input_learning_aggression_desc">Jak silně návyky ovlivňují předpovědi</string>
     <string name="input_context_boost_title">Násobitel posílení kontextu</string>
@@ -679,7 +682,7 @@
     <string name="advanced_provenance_markers_title">Značky původu návrhů</string>
     <string name="advanced_provenance_markers_desc">U každého návrhu zobrazí barevnou tečku označující modul, který jej vytvořil (úplné podrobnosti zobrazíte dlouhým stiskem návrhu)</string>
     <string name="input_next_word_title">Předpověď dalšího slova</string>
-    <string name="input_next_word_desc">Navrhne další slovo ještě před napsáním písmene. Používá běžná spojení; při zapnutém učení v zařízení i naučená spojení</string>
+    <string name="input_next_word_desc">Navrhnout další slovo dříve, než napíšete písmeno. Používá běžné fráze a také vaše naučené fráze, pokud je nevypnete v Soukromí &amp; data</string>
     <string name="input_context_source_title">Zdroj kontextu</string>
     <string name="input_context_source_desc">Který model spojení posiluje předpovědi: vestavěný, naučené vzorce, nebo oba</string>
     <string name="input_personalization_weight_title">Síla personalizace</string>
@@ -688,6 +691,15 @@
     <string name="input_personalization_max_words_desc">Limit naučené slovní zásoby; nejméně hodnotná slova se odstraňují jako první (výchozí 5000)</string>
     <string name="privacy_on_device_learning_title">Učit se z mého psaní</string>
     <string name="privacy_on_device_learning_desc">Vytváří přímo v zařízení soukromé modely spojení a používání slov z toho, co píšete. Vypnutím se zastaví veškeré automatické zaznamenávání chování při psaní — dokud je volba vypnutá, nic nového se neukládá. Data, která vytvoříte výslovně, jsou oddělená: statistiky výkonu předpovědí a naučená data obnovená ze zálohy.</string>
+    <string name="privacy_use_learned_header">Používat naučená data</string>
+    <string name="privacy_use_learned_desc">Učit se z mého psaní určuje, co se zaznamenává. Tyto přepínače určují, kde se už naučená data používají, i když je učení vypnuté. Pole pro hesla je nepoužívají nikdy a v soukromých (anonymních) polích se nic neučí.</string>
+    <string name="privacy_next_word_use_learned_title">Naučené návrhy dalšího slova</string>
+    <string name="privacy_next_word_use_learned_desc">Navrhovat vaše naučené fráze dříve, než napíšete písmeno. Vypnuto: jen vestavěné běžné fráze.</string>
+    <string name="privacy_completions_use_learned_title">Naučené řazení doplňování</string>
+    <string name="privacy_completions_use_learned_desc">Přeřadit doplnění a opravy ze slovníku podle vašich naučených frází, často psaných slov a vybraných návrhů. Slova vždy pocházejí ze slovníku; naučené údaje mění jen jejich pořadí. Vypnuto: jen řazení podle slovníku.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Naučené další slovo v soukromých polích</string>
+    <string name="privacy_completions_use_learned_incognito_title">Naučené řazení doplňování v soukromých polích</string>
+    <string name="privacy_use_learned_incognito_desc">Také v soukromých (anonymních) polích, například v anonymní kartě prohlížeče. Vypnuto: naučená slova se neukážou na obrazovce, kterou mohou vidět ostatní.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Přidáno, ale pro tah je slovo příliš dlouhé</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d krok. Při psaní tahem se nebude nabízet.</item><item quantity="few">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d kroky. Při psaní tahem se nebude nabízet.</item><item quantity="many">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d kroku. Při psaní tahem se nebude nabízet.</item><item quantity="other">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d kroků. Při psaní tahem se nebude nabízet.</item></plurals>
@@ -1448,6 +1460,13 @@
     <string name="backup_result_full_custom_words">• Vlastní slova: %1$d</string>
     <string name="backup_result_full_disabled_words">• Zakázaná slova: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Naučená jazyková data: některé položky nebylo možné přečíst a byly přeskočeny</string>
+    <string name="backup_result_sections_missing">• Není v této záloze, nelze přečíst: %1$s</string>
+    <string name="backup_section_label_clipboard">historie schránky</string>
+    <string name="backup_section_label_clipboard_media">mediální soubory schránky</string>
+    <string name="backup_section_label_learned_data">naučená jazyková data</string>
+    <string name="backup_result_oversized_excluded">• Položky schránky příliš velké ke čtení, nejsou v této záloze: %1$d</string>
+    <string name="backup_result_source_oversized">• Položky schránky, které tato záloha vynechala jako příliš velké ke čtení: %1$d</string>
+    <string name="backup_headless_private_target_refused">Odmítnuto: toto umístění je v soukromém úložišti CleverKeys. Použijte sdílenou složku, například /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Importováno ze schránky: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Přeskočeno ze schránky: %1$d (duplikáty)</string>
     <string name="backup_result_media_restored">• Obnovené mediální soubory: %1$d</string>
@@ -1564,6 +1583,12 @@
         <item quantity="few">• Přeskočeno: %1$d duplikáty</item>
         <item quantity="many">• Přeskočeno: %1$d duplikátu</item>
         <item quantity="other">• Přeskočeno: %1$d duplikátů</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• Přeskočeno: %1$d položka (příliš velká)</item>
+        <item quantity="few">• Přeskočeno: %1$d položky (příliš velké)</item>
+        <item quantity="many">• Přeskočeno: %1$d položky (příliš velké)</item>
+        <item quantity="other">• Přeskočeno: %1$d položek (příliš velké)</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d položka schránky</item>
@@ -2199,6 +2224,8 @@
     <string name="cmd_action_desc">Akce editoru (Přejít/Hledat/Odeslat)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Zapnout nebo vypnout Caps Lock</string>
+    <string name="cmd_ctrl_lock">Zámek Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Zamknout Ctrl do dalšího klepnutí</string>
     <string name="cmd_voice_typing">Hlasové zadávání</string>
     <string name="cmd_voice_typing_desc">Spustit hlasové zadávání</string>
     <string name="cmd_voice_typing_chooser">Výběr hlasového zadávání</string>

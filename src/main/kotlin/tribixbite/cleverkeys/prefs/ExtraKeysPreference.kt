@@ -338,6 +338,18 @@ class ExtraKeysPreference(context: Context, attrs: AttributeSet?) : PreferenceCa
         }
 
         /**
+         * The lines an Extra Keys settings row shows beside its checkbox, top to bottom: the
+         * key's [keyTitle], then its [keyDescription] when it has one. Never the key's internal
+         * id (Saga r34, 2026-11-29: every row printed it as a last line, so F12 read
+         * `f12_placeholder` and the accents `accent_macron_below`). The id still matches when
+         * typed into the screen's search box (`ExtraKeySearch.filter`). Pinned over the whole
+         * catalogue by `ExtraKeyRowTextTest`.
+         */
+        @JvmStatic
+        fun rowLines(res: Resources, keyName: String): List<String> =
+            listOfNotNull(keyTitle(res, keyName), keyDescription(res, keyName))
+
+        /**
          * Human-readable, localized title of an extra key for the settings UI. Glyph labels
          * use private-use-area code points that only render with special_font.ttf, so the
          * settings list shows names instead. Key-cap abbreviations that read the same on every
@@ -359,12 +371,19 @@ class ExtraKeysPreference(context: Context, attrs: AttributeSet?) : PreferenceCa
                 "fn" -> "Fn"
                 // Symbols - show the actual symbol
                 "€", "ß", "£", "§", "†", "ª", "º" -> keyName
-                // Combining diacritics and anything unlisted: derive a readable name from the
+                // A combining mark with a dead-key twin takes the twin's localized accent name
+                // ("combining_aigu" read "Aigu", the French word in the id; now "Acute"). Its
+                // row's description ("Combining diacritic") tells it apart from the dead key.
+                // Other combining marks and anything unlisted: a readable name derived from the
                 // key identifier (e.g. "combining_sukun" -> "Sukun").
-                // TODO(i18n): the combining-diacritic names are transliterations derived from
-                // key ids, not string resources.
-                else -> keyName.removePrefix("combining_").replace("_", " ")
-                    .replaceFirstChar { it.uppercase() }
+                // TODO(i18n): the remaining combining-mark names (Arabic, Church Slavonic,
+                // vertical tilde, arrow) are transliterations derived from key ids, not string
+                // resources.
+                else -> ACCENT_TITLES["accent_" + keyName.removePrefix("combining_")]
+                    ?.takeIf { keyName.startsWith("combining_") }
+                    ?.let { (_, nameRes) -> res.getString(nameRes) }
+                    ?: keyName.removePrefix("combining_").replace("_", " ")
+                        .replaceFirstChar { it.uppercase() }
             }
         }
 

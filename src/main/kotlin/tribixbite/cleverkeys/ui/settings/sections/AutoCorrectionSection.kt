@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -41,7 +42,8 @@ internal fun SettingsActivity.AutoCorrectionSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_autocorrection),
                 expanded = swipeCorrectionsSectionExpanded,
-                onExpandChange = { swipeCorrectionsSectionExpanded = it }
+                onExpandChange = { swipeCorrectionsSectionExpanded = it },
+                sectionId = "section_autocorrection"
             ) {
                 // Master toggle
                 SettingsSwitch(
@@ -363,6 +365,7 @@ private fun SettingsActivity.AutocorrectRankingAndTuning() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
+            .then(searchTarget("autocorrect_tuning_reset"))
     ) {
         Text(stringResource(R.string.autocorrect_tuning_reset))
     }

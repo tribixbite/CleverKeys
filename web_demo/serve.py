@@ -19,6 +19,11 @@ byte-for-byte the layout the deployed site has.
 Also sets the WASM MIME type (some Pythons don't know it, and a wrong
 Content-Type makes onnxruntime-web fall back off `instantiateStreaming`) and
 disables caching so an edited file is picked up on reload.
+
+`demo/vendor/ort/ort-wasm-simd.wasm` is not tracked in git (F-Droid's source
+scanner rejects `.wasm` files). If it is missing at startup, this server runs
+`tools/fetch_ort_wasm.sh`, the same sha256-pinned step the deploy workflow runs;
+pass `--no-fetch-ort` to skip that.
 """
 
 from __future__ import annotations
@@ -28,13 +33,37 @@ import functools
 import http.server
 import os
 import posixpath
+import shutil
 import socketserver
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent
 DEMO_DIR = ROOT / "demo"
+ORT_WASM = DEMO_DIR / "vendor" / "ort" / "ort-wasm-simd.wasm"
+FETCH_ORT = ROOT / "tools" / "fetch_ort_wasm.sh"
+
+
+def ensure_ort_wasm() -> None:
+    """Fetch the untracked onnxruntime-web wasm if it is missing.
+
+    Failure is reported but not fatal: the rest of the site still serves, and
+    only the ONNX engines fail to load without the binary.
+    """
+    if ORT_WASM.is_file():
+        return
+    bash = shutil.which("bash")
+    if bash is None:
+        print(f"warning: {ORT_WASM} is missing and bash is not available; "
+              f"run {FETCH_ORT} to fetch it", file=sys.stderr)
+        return
+    print(f"{ORT_WASM.name} missing; running {FETCH_ORT.name}", flush=True)
+    result = subprocess.run([bash, str(FETCH_ORT)], check=False)
+    if result.returncode != 0:
+        print(f"warning: {FETCH_ORT.name} failed (exit {result.returncode}); "
+              "the ONNX engines will not load", file=sys.stderr)
 
 
 class DemoRequestHandler(http.server.SimpleHTTPRequestHandler):
@@ -88,11 +117,15 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--bind", default="127.0.0.1")
+    ap.add_argument("--no-fetch-ort", action="store_true",
+                    help="do not fetch a missing demo/vendor/ort/ort-wasm-simd.wasm")
     args = ap.parse_args()
 
     if not DEMO_DIR.is_dir():
         print(f"error: {DEMO_DIR} not found", file=sys.stderr)
         return 1
+    if not args.no_fetch_ort:
+        ensure_ort_wasm()
 
     handler = functools.partial(DemoRequestHandler, directory=str(ROOT))
     with ReusableTCPServer((args.bind, args.port), handler) as httpd:

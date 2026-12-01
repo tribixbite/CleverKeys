@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -214,24 +215,24 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
             OutlinedButton(
                 onClick = { showBrowsePhrases = true },
                 enabled = bigramTotal > 0,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).then(searchTarget("learning_browse_phrases"))
             ) { Text(stringResource(R.string.learning_data_browse_phrases)) }
             OutlinedButton(
                 onClick = { showBrowseWords = true },
                 enabled = vocabTotal > 0,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).then(searchTarget("learning_browse_words"))
             ) { Text(stringResource(R.string.learning_data_browse_words)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { showClearBigrams = true },
                 enabled = bigramTotal > 0,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).then(searchTarget("learning_forget_phrases"))
             ) { Text(stringResource(R.string.learning_data_forget_phrases)) }
             OutlinedButton(
                 onClick = { showClearVocab = true },
                 enabled = vocabTotal > 0,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).then(searchTarget("learning_forget_words"))
             ) { Text(stringResource(R.string.learning_data_forget_words)) }
         }
     }

@@ -32,7 +32,7 @@ Found at the top of the **Privacy & Data** section:
 
 ### Learn From My Typing
 
-One switch controls ALL automatic learning from your typing behavior. **Default: Off on new installs** (turn it on to enable learning); devices upgrading from earlier versions keep learning enabled, matching their previous behavior, until switched off.
+One switch controls ALL automatic learning from your typing behavior. **Default: Off on new installs** (turn it on to enable learning); devices upgrading from 1.x keep learning enabled when Context-Aware Predictions or Personalized Learning was on there, and stay off when both were off.
 
 When ON, CleverKeys builds private, on-device models from what you type:
 
@@ -47,10 +47,9 @@ When ON, CleverKeys builds private, on-device models from what you type:
 When OFF:
 
 - **Nothing new is recorded** — every learning path is stopped at the write layer.
-- **Already-learned data goes inert** — it is neither updated nor used for suggestions
-  (learned-context boosting and learned next-word suggestions turn off; next-word prediction
-  keeps offering its built-in continuations, which contain nothing about you and record
-  nothing).
+- **Already-learned data is not updated, but is still used** while the Use Learned Data
+  switches below say so (since 2026-11-29). To stop using it, turn those off; to remove it,
+  forget it (below).
 - Turning the switch off offers a one-tap **"Also forget learned data?"** dialog that
   deletes everything already learned (phrase patterns, word usage, and selection
   history). Choose "Keep it" to retain the data in case you re-enable learning later.
@@ -65,12 +64,28 @@ When OFF:
 > with the neural engine — swipe-trace storage now sits **inside** the switch, not
 > outside it. (The Short Swipe Calibration screen is unrelated and collects nothing.)
 
+### Use Learned Data
+
+Below the switch, four switches decide where what was ALREADY learned is used. They work
+whether learning is on or off, so someone who learned, then turned learning off, keeps the
+benefit.
+
+| Switch | Default | Uses learned data for |
+|--------|---------|-----------------------|
+| **Learned Next-Word Suggestions** | On | Your learned phrases in next-word suggestions (off: built-in phrases only) |
+| **Learned Next-Word in Private Fields** | Off | The same in private (incognito) fields; needs the switch above on |
+| **Learned Completion Ranking** | On | Reordering dictionary completions and corrections by your phrases, often-typed words and picked suggestions. The words always come from the dictionary; learned use only changes their order (off: dictionary order only) |
+| **Learned Completion Ranking in Private Fields** | Off | The same in private (incognito) fields; needs the switch above on |
+
+Password fields never use learned data. Private fields are off by default so nothing learned
+shows on a screen others may see.
+
 ### Private/incognito fields
 
 Apps can mark a text field as "no personalized learning" (for example, a browser's
 private tab). CleverKeys honors this automatically: nothing typed in such a field is
-learned, and no personalized next-word suggestions appear there — regardless of your
-settings. (Built-in next-word continuations still appear, like ordinary word completions:
+learned, regardless of your settings, and learned data is used there only if you turn on the
+"in Private Fields" switches above. (Built-in next-word continuations still appear, like ordinary word completions:
 they are the same for everyone.)
 
 ### Reviewing and deleting learned data

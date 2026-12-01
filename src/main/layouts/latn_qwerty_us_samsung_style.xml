@@ -57,7 +57,7 @@ the whole appearance. Layout Manager's Theme chip can override it ("Follow globa
     <key c="l" ne=")"/>
   </row>
   <row>
-    <key width="1.35" c="shift" nw="home" ne="end" se="loc tab" sw="loc capslock"/>
+    <key width="1.35" c="shift" nw="home" ne="end" se="loc tab" n="capslock"/>
     <key shift="0.15" c="z" ne="-"/>
     <key c="x" ne="'" sw="loc †"/>
     <key c="c" ne="&quot;"/>

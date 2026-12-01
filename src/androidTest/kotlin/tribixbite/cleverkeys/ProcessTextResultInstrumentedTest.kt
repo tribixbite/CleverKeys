@@ -13,7 +13,9 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -171,7 +173,7 @@ class ProcessTextResultInstrumentedTest {
             }
             if (SystemClock.uptimeMillis() >= nextTap) {
                 dismissClipboardOverlay()
-                device.findObject(By.text(PROCESSOR_LABEL))?.let {
+                findProcessorInChooser()?.let {
                     if (taps == 0) dumpWindows("chooser")
                     it.click()
                     taps++
@@ -214,8 +216,32 @@ class ProcessTextResultInstrumentedTest {
 
     /** Wait until the system chooser lists the processor (it is NOT tapped). */
     private fun waitForChooser() {
-        assertNotNull("the chooser lists the processor",
-            device.wait(Until.findObject(By.text(PROCESSOR_LABEL)), 15_000L))
+        val deadline = SystemClock.uptimeMillis() + 15_000L
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (findProcessorInChooser() != null) return
+            Thread.sleep(200L)
+        }
+        dumpWindows("chooser without the processor")
+        throw AssertionError("the chooser lists the processor")
+    }
+
+    /**
+     * The processor's row in the chooser, scrolling the chooser's list to it when it is not in
+     * view. A phone with other text-action apps (Pixel 8 Pro, 2026-11-28) lists more targets than
+     * the sheet shows at first, and "CK test uppercase" sat below the visible rows, so a plain
+     * lookup found nothing. uiautomator 2.2.0 has no `scrollUntil`: scroll DOWN step by step
+     * until the label shows or the list stops moving. Null when no list holds it (yet).
+     */
+    private fun findProcessorInChooser(): UiObject2? {
+        device.findObject(By.text(PROCESSOR_LABEL))?.let { return it }
+        for (list in device.findObjects(By.scrollable(true))) {
+            repeat(MAX_CHOOSER_SCROLLS) {
+                val moved = runCatching { list.scroll(Direction.DOWN, 0.8f) }.getOrDefault(false)
+                device.findObject(By.text(PROCESSOR_LABEL))?.let { return it }
+                if (!moved) return@repeat
+            }
+        }
+        return null
     }
 
     private fun press(button: String) {
@@ -404,6 +430,8 @@ class ProcessTextResultInstrumentedTest {
         val CLIPBOARD_OVERLAY_ROOT: androidx.test.uiautomator.BySelector = By.res(SYSTEMUI, "clipboard_ui")
         const val OVERLAY_FLAG = "clipboard_overlay_enabled"
         const val PROCESSOR_LABEL = "CK test uppercase"
+        /** Scroll steps per chooser list before the lookup gives up for this poll. */
+        const val MAX_CHOOSER_SCROLLS = 6
         const val INPUT_PREFIX = "PT_INPUT:"
         const val BUTTON_RETURN = "PT_RETURN"
         const val BUTTON_EDIT_THEN_RETURN = "PT_EDIT_THEN_RETURN"

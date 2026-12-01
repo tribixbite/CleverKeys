@@ -406,9 +406,13 @@ done
   writes both by copying the previous block. Upstream's `commit:` hashes predate the history
   rewrite and are not in the local clone (GitHub still serves them; their trees equal the local
   tags'). `ReleasePackagingDriftTest` parses this copy (ABI slots, `PREFIX_BOOST_ERA_VERSIONS`);
-  when 2.0.0 lands upstream, its blocks must NOT carry the `prefix_boosts` scanignore (the
-  directory was deleted after 1.5.0) — if checkupdates copies it, the sync turns that test red,
-  which is the cue to get it removed in fdroiddata.
+  when 2.0.0 lands upstream, its blocks must NOT carry the `prefix_boosts` or the
+  `scripts/langpack-sv.zip` scanignore (both deleted after 1.5.0) — fdroidserver counts a
+  missing or unused scanignore path as a scanner ERROR (`scanner.py`, "Non-exist scanignore path"
+  / "Unused scanignore path", checked 2026-11-29), so a copied 1.5.0 block fails the 2.0.0 build.
+  If checkupdates copies them, the sync turns that test red for `prefix_boosts` (the test does not
+  check `langpack-sv.zip`), which is the cue to get both removed in fdroiddata (a GitLab MR: the
+  maintainer's call).
 
 ### Don't undercount work
 - 100+ commits with mostly `fix:` titles can still be a MINOR release if those fixes ship a new tab, new schema, or new modal. Read commit *bodies* and *file diffs*, not just titles. If in doubt, spawn an audit subagent — it's faster and avoids context bloat.

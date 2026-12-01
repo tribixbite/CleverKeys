@@ -35,12 +35,21 @@ class LearningGateTest {
         assertFalse(LearningGate.canLearnAdaptation(false))
     }
 
+    /**
+     * Learning-toggle audit G3 (maintainer decisions 2026-11-29): reads of learned data have
+     * their own switch and a private-field switch on top of it; the master is not involved; a
+     * password field never reads.
+     */
     @Test
-    fun `adaptation READS are gated too - master off makes selection history inert`() {
-        // H3 (review 2026-08-06): the multiplier read re-ranks predictions and
-        // suppresses add-to-dictionary prompts — it must go dark with master off.
-        assertTrue(LearningGate.canUseAdaptation(true))
-        assertFalse(LearningGate.canUseAdaptation(false))
+    fun `learned reads need the feature switch, the private-field switch in a private field, never a password field`() {
+        for (use in listOf(true, false)) for (inPrivate in listOf(true, false))
+            for (field in listOf(true, false)) for (password in listOf(true, false)) {
+                assertEquals(
+                    "use=$use inPrivate=$inPrivate fieldAllows=$field password=$password",
+                    !password && use && (field || inPrivate),
+                    LearningGate.canReadLearned(use, inPrivate, field, password)
+                )
+            }
     }
 
     @Test
@@ -66,21 +75,15 @@ class LearningGateTest {
     }
 
     @Test
-    fun `learned-context reads are gated too - master off makes the store inert`() {
-        assertTrue(LearningGate.canUseLearnedContext(true, true))
-        assertFalse(LearningGate.canUseLearnedContext(false, true))
-        assertFalse(LearningGate.canUseLearnedContext(true, false))
-    }
-
-    @Test
-    fun `learned next-word tier needs master AND context-aware AND a field that allows learning`() {
-        // Maintainer decision 2026-09-26: the next-word STATIC tier is outside this gate; the
-        // LEARNED tier is canUseLearnedContext plus the per-field incognito flag.
-        for (master in listOf(true, false)) for (ctx in listOf(true, false)) for (field in listOf(true, false)) {
+    fun `learned next-word tier needs its switch, and in a private field its private-field switch too`() {
+        // Maintainer decision 2026-09-26: the next-word STATIC tier is outside this gate. G3
+        // (2026-11-29): the LEARNED tier is next_word_use_learned, plus
+        // next_word_use_learned_incognito in a private field; the master is not involved.
+        for (use in listOf(true, false)) for (inPrivate in listOf(true, false)) for (field in listOf(true, false)) {
             assertEquals(
-                "master=$master ctx=$ctx field=$field",
-                master && ctx && field,
-                LearningGate.canUseLearnedNextWord(master, ctx, field)
+                "use=$use inPrivate=$inPrivate field=$field",
+                use && (field || inPrivate),
+                LearningGate.canUseLearnedNextWord(use, inPrivate, field)
             )
         }
     }
@@ -160,5 +163,60 @@ class LearningGateTest {
         personalOnly.learn(listOf("a", "b"), "b", master = true, contextAware = false)
         assertTrue(personalOnly.sequences.isEmpty())
         assertEquals(listOf("b"), personalOnly.words)
+    }
+
+    /**
+     * Maintainer decision (final pre-tag audit, 2026-11-28): nothing typed in a terminal or a blind
+     * REMOTE field (RustDesk, any TYPE_NULL editor) is learned — a remote login password, a shell
+     * command. Only an ordinary text editor may learn; the per-field gate combines both bits.
+     */
+    @Test
+    fun `only an ordinary text editor kind may learn`() {
+        assertTrue(LearningGate.editorKindAllowsLearning(TerminalUtils.EditorKind.TEXT))
+        assertFalse(LearningGate.editorKindAllowsLearning(TerminalUtils.EditorKind.TERMINAL))
+        assertFalse(LearningGate.editorKindAllowsLearning(TerminalUtils.EditorKind.REMOTE))
+    }
+
+    /** Pixel r33 (2026-11-29): Chrome's address bar (a URI field) taught `xhi`. */
+    @Test
+    fun `uri and email address fields learn nothing, other text fields do`() {
+        val text = android.text.InputType.TYPE_CLASS_TEXT
+        for (v in listOf(
+            android.text.InputType.TYPE_TEXT_VARIATION_URI,
+            android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+        )) {
+            assertFalse("variation $v", LearningGate.inputTypeAllowsLearning(text or v))
+            assertFalse("variation $v + no suggestions",
+                LearningGate.inputTypeAllowsLearning(text or v or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        }
+        for (v in listOf(
+            android.text.InputType.TYPE_TEXT_VARIATION_NORMAL,
+            android.text.InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+            android.text.InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
+            android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT,
+            android.text.InputType.TYPE_TEXT_VARIATION_FILTER,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+        )) assertTrue("variation $v", LearningGate.inputTypeAllowsLearning(text or v))
+        assertTrue("no suggestions alone", LearningGate.inputTypeAllowsLearning(text or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        // URI's bit pattern in another class (a number field's variation) is not a URI field.
+        assertTrue(LearningGate.inputTypeAllowsLearning(android.text.InputType.TYPE_CLASS_NUMBER or 0x10))
+        // The mirrors match the platform.
+        assertEquals(android.text.InputType.TYPE_MASK_CLASS, LearningGate.TYPE_MASK_CLASS)
+        assertEquals(android.text.InputType.TYPE_MASK_VARIATION, LearningGate.TYPE_MASK_VARIATION)
+        assertEquals(android.text.InputType.TYPE_TEXT_VARIATION_URI, LearningGate.TYPE_TEXT_VARIATION_URI)
+        assertEquals(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, LearningGate.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        assertEquals(android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, LearningGate.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
+        assertFalse(LearningGate.fieldAllowsLearning(true, TerminalUtils.EditorKind.TEXT, inputTypeAllowsLearning = false))
+    }
+
+    @Test
+    fun `the field learning gate needs both the incognito bit and an ordinary editor`() {
+        val text = TerminalUtils.EditorKind.TEXT
+        val terminal = TerminalUtils.EditorKind.TERMINAL
+        assertTrue(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = true, editorKind = text))
+        assertFalse(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = false, editorKind = text))
+        assertFalse(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = true, editorKind = terminal))
+        assertFalse(LearningGate.fieldAllowsLearning(fieldAllowsPersonalizedLearning = false, editorKind = terminal))
     }
 }

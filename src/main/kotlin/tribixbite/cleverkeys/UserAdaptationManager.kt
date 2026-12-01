@@ -34,10 +34,10 @@ import java.util.concurrent.ScheduledExecutorService
  * and resurrect on the next load.
  *
  * Privacy: writes are gated by `LearningGate.canLearnAdaptation` at the call
- * site (`SuggestionHandler.onSuggestionSelected`); reads are gated by
- * `LearningGate.canUseAdaptation` in `WordPredictor` AND belt-and-braces via
- * [setEnabled], which `WordPredictor.setConfig` keeps synced to the master
- * `on_device_learning_enabled` gate (H3).
+ * site (`SuggestionHandler.onSuggestionSelected`); reads are gated by the
+ * completions "use learned data" switch (`WordPredictor.canUseAdaptation`, G3 2026-11-29)
+ * AND belt-and-braces via [setEnabled], which `WordPredictor.setConfig` keeps on while the
+ * store may be written (the master) or read (that switch).
  */
 class UserAdaptationManager internal constructor(
     private val prefs: SharedPreferences,

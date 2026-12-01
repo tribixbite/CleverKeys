@@ -275,6 +275,14 @@ Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-ro
 5. ~~A History edit whose new text is already another History row: refuse or merge?~~ Decided
    2026-11-26 by the maintainer: it merges into that row ("Editing a clipping in the pane" →
    "A History edit into another row's text merges"). Pinned and To-dos still refuse.
+6. ~~Single delete vs bulk delete of the current clip.~~ Decided 2026-11-27 by the maintainer:
+   the difference stays ("ok for system to have diff sometimes"). **Deleting the current clip:**
+   deleting ONE History row (its delete button or a swipe, `ClipboardHistoryService.removeHistoryEntry`)
+   whose text is exactly Android's current clip also clears Android's clipboard (since 2025-09-21;
+   audit D-4, `ac382bf00`: compared with the real clip, never for a private row, and a refused
+   clipboard read clears nothing). Deleting one row is a statement about that text, so it should not
+   stay pasteable. A bulk "Delete results" / Select delete leaves Android's clipboard untouched: it is
+   a cleanup of many rows, and wiping the clip the user is still working with would surprise them.
 
 ## Future Enhancements
 
@@ -835,7 +843,7 @@ own SharedPreferences file, `clipboard_last_seen` (one string: `t:<timestamp>` o
 settings export; unreadable while the device is locked, when the clipboard is too). Before
 this it lived only in memory, and the registration read that runs on every `on_startup` (IME
 switch-back, process restart) re-recorded whatever was on the clipboard — so a clip deleted
-from History (bulk or single delete leaves the OS clipboard untouched) came back after the
+from History (a bulk delete leaves the OS clipboard untouched; see "Deleting the current clip" below) came back after the
 service restarted. Now an observed clip is not re-recorded by registration or catch-up while
 it stays on the clipboard. Limits, by design: on API 24–25 copying the same text again while
 CleverKeys was not listening cannot be told apart from the earlier copy; turning clipboard
@@ -1071,3 +1079,31 @@ paste gives it, and the entry's Save leaves it there. Tests: `ClipboardEditCutFo
 the fragment is the clip and the row above the edited entry after Save, for Cut, Copy and the
 toolbar's Cut), `EditedClipFollowTest`, and
 `EditedClipPasteInstrumentedTest.aFragmentCutInTheEditorIsWhatThePasteGivesAfterSave`.
+
+## Oversized rows, text-URI clips, media sweep and backup gaps (2026-11-28)
+
+Pre-tag Fable audits and the Note10+ r29 run. Existing text above is unchanged; where it differs
+(the ">1MB text/* content-URI" test case under Testing), this section is current.
+- **Import cap** (`4816f46ac`): an imported entry whose text is over
+  `ClipboardSizePolicy.MAX_STORED_ITEM_BYTES` (1,024 KB UTF-8, the top of the capture cap) or whose
+  tags JSON is over `MAX_STORED_TAGS_BYTES` (256 KB) is skipped and counted; the JSON, ZIP and
+  full-backup restores say "N entries skipped: too large" (`clipboard_backup_skipped_too_large`).
+- **Reader skip** (`4816f46ac`): a row over Android's 2 MiB CursorWindow threw on read and every
+  reader returned the rows read so far (History emptied, `exportToJSON` null). The History, Pinned,
+  To-do, tag-list and export queries select their large columns through `CASE WHEN <row fits>`
+  plus a fits flag (`MAX_READ_ROW_BYTES` = 1,344 KB for content + tags + thumbnail): an oversized
+  row comes back NULL, is left out and logged, and export counts it in `oversized_skipped`.
+- **Text-URI clip** (`30f02f3fe`): Samsung passes a large text copy as a `content://` text URI.
+  `readTextFromUri` returns Text / TooLarge / Unreadable, reads at most limit + 1 raw bytes (the
+  per-item limit in UTF-8 bytes, as the plain path) and never a prefix; TooLarge is refused like an
+  over-cap plain clip (`showTooLargeToast`, nothing stored). It used to store the first
+  maxSizeBytes/2 characters with no message. An over-cap media URI is refused without a size
+  message (2.1 TODO). Test: `ClipboardStoredLimitsTest`.
+- **Media sweep** (`7aeb58d0d`): `getReferencedMediaPaths` returns null on any error (a partial
+  read included); the startup sweep and both post-import sweeps skip `cleanupOrphans` on null, so a
+  database read error no longer deletes every clipboard media file.
+- **Backup gaps** (`90c55787f`): a full backup that leaves out the clipboard, its media or learned
+  data names each missing `BackupSection` in its result, with the `oversized_skipped` count;
+  restores read the file's `oversized_skipped`. An `OutOfMemoryError` building the clipboard JSON is
+  caught: clipboard-only exports fail TOO_LARGE, a full backup lists the clipboard as missing.
+  Streaming the export is a 2.1 TODO (`clipboardJsonInMemory`).

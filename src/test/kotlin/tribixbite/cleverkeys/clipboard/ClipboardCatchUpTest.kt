@@ -123,6 +123,7 @@ class ClipboardCatchUpTest {
     fun tearDown() {
         setGlobalConfig(null)
         setSdkInt(0)
+        tribixbite.cleverkeys.ClipboardHistoryService.resetPlatformSdk()
         unmockkAll()
     }
 
@@ -429,12 +430,70 @@ class ClipboardCatchUpTest {
     }
 
     /** Build.VERSION.SDK_INT via Unsafe (same idiom as ClipboardLockedStartupTest). */
+    /** The service's platform seam, plus SDK_INT itself (checked) for the code without one. */
+    // ------------------------------------------- Pixel r31 (2026-11-29): one copy, one capture
+
+    /**
+     * Pixel r31: "Text URI clip too large" was logged twice for one copy made as the keyboard
+     * came up. The keyboard-shown catch-up recorded the new clip, then the listener's callback
+     * for the SAME set event ran the capture again: only the catch-up checked [lastSeenClip].
+     */
+    @Test
+    fun catchUpThenListener_forOneSetEvent_capturesOnce() {
+        setClip(clip("copied as the keyboard showed", 1_000))
+        service.onKeyboardShown()
+        listenerFires()
+        verify(exactly = 1) { service.addClip("copied as the keyboard showed") }
+    }
+
+    /** A callback delivered again for a set event already captured (same set time) is a no-op. */
+    @Test
+    fun listenerCalledTwice_forOneSetEvent_capturesOnce() {
+        setClip(clip("ctrl c", 1_000))
+        listenerFires()
+        listenerFires()
+        verify(exactly = 1) { service.addClip("ctrl c") }
+    }
+
+    /**
+     * Pixel r31: Ctrl+C in Chrome logged "Added" then "Duplicate moved to top" 36 ms apart. The
+     * same text set again within [ClipboardCatchUp.REPEAT_WINDOW_MS] is the same copy, whether
+     * the app set it twice or the platform re-stamped it.
+     */
+    @Test
+    fun sameTextSetAgainWithinTheRepeatWindow_capturesOnce() {
+        setClip(clip("ctrl c", 1_000))
+        listenerFires()
+        setClip(clip("ctrl c", 1_036))
+        listenerFires()
+        verify(exactly = 1) { service.addClip("ctrl c") }
+    }
+
+    /** Different text inside the window is a different copy; the same text after it is a re-copy. */
+    @Test
+    fun differentTextInsideTheWindow_andSameTextAfterIt_areEachCaptured() {
+        setClip(clip("one", 1_000))
+        listenerFires()
+        setClip(clip("two", 1_036))
+        listenerFires()
+        setClip(clip("two", 1_036 + ClipboardCatchUp.REPEAT_WINDOW_MS))
+        listenerFires()
+        verify(exactly = 1) { service.addClip("one") }
+        verify(exactly = 2) { service.addClip("two") }
+    }
+
+    /** API 24-25 have no set time: every listener callback is a set event, even of the same text. */
+    @Test
+    fun api25_listenerCapturesEveryCallback() {
+        setSdkInt(25)
+        setClip(clip("legacy", 0))
+        listenerFires()
+        listenerFires()
+        verify(exactly = 2) { service.addClip("legacy") }
+    }
+
     private fun setSdkInt(sdkInt: Int) {
-        val u = unsafe()
-        val field = android.os.Build.VERSION::class.java.getField("SDK_INT")
-        val base = u.javaClass.getMethod("staticFieldBase", Field::class.java).invoke(u, field)
-        val offset = u.javaClass.getMethod("staticFieldOffset", Field::class.java).invoke(u, field) as Long
-        u.javaClass.getMethod("putInt", Any::class.java, Long::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-            .invoke(u, base, offset, sdkInt)
+        tribixbite.cleverkeys.ForcedSdkInt.set(sdkInt)
+        tribixbite.cleverkeys.ClipboardHistoryService.platformSdk = { sdkInt }
     }
 }

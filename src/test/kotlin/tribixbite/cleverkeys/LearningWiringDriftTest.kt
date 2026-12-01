@@ -61,16 +61,17 @@ class LearningWiringDriftTest {
     @Test
     fun `H3 - adaptation multiplier reads are gated`() {
         val predictor = readSource("WordPredictor.kt")
-        // The gate helper exists and is fail-closed on null config.
-        assertThat(predictor).contains(
-            "LearningGate.canUseAdaptation(config?.on_device_learning_enabled ?: false)"
-        )
+        // The gate helper exists; since G3 (2026-11-29) it is the completions read gate, which
+        // fails closed on a null config.
+        assertThat(predictor).contains("private fun canUseAdaptation(): Boolean = canReadLearnedForCompletions()")
         // Every getAdaptationMultiplier READ site is inside a canUseAdaptation()
         // guard (the helper's own definition is the single ungated reference).
         val readSites = Regex("""adaptationManager\?\.getAdaptationMultiplier""").findAll(predictor).count()
         val guards = Regex("""canUseAdaptation\(\)""").findAll(predictor).count()
-        assertThat(readSites).isEqualTo(3) // isInDictionary, resolveScoreBreakdown, autoCorrect
-        assertThat(guards).isAtLeast(3)
+        // resolveScoreBreakdown only: since D2 (2026-11-29) selection history no longer admits a
+        // word in isInDictionary nor makes a typed word "known" in autoCorrect.
+        assertThat(readSites).isEqualTo(1)
+        assertThat(guards).isAtLeast(1)
         // Belt-and-braces: the store's own enabled flag is synced from config.
         assertThat(predictor).contains("syncAdaptationEnabled()")
     }
@@ -82,10 +83,29 @@ class LearningWiringDriftTest {
         for (pref in listOf(
             "on_device_learning_enabled",
             "context_aware_predictions_enabled",
-            "personalized_learning_enabled"
+            "personalized_learning_enabled",
+            "next_word_use_learned",
+            "completions_use_learned",
+            "next_word_use_learned_incognito",
+            "completions_use_learned_incognito",
         )) {
             assertThat(predictor).doesNotContain("$pref ?: true")
         }
+    }
+
+    /**
+     * G3 (2026-11-29): the predictor's read gate needs the live field's incognito and password
+     * facts, so both field setters push them; a password field with a stale "ordinary field"
+     * would read learned data.
+     */
+    @Test
+    fun `G3 - both field setters push the learned-read field facts to the predictor`() {
+        val handler = readSource("SuggestionHandler.kt")
+        val incognito = handler.substringAfter("fun setFieldPersonalizedLearningAllowed(").substringBefore("\n    }")
+        val password = handler.substringAfter("fun setPasswordMode(enabled: Boolean) {").substringBefore("\n    }")
+        assertThat(incognito).contains("pushLearnedReadField()")
+        assertThat(password).contains("pushLearnedReadField()")
+        assertThat(handler).contains("passwordField = isPasswordMode,")
     }
 
     @Test
@@ -188,10 +208,10 @@ class LearningWiringDriftTest {
 
         val handler = readSource("SuggestionHandler.kt")
         // The flag rides into the learn funnel …
-        assertThat(handler).contains("addWordToContext(word, fieldAllowsPersonalizedLearning)")
+        assertThat(handler).contains("addWordToContext(word, fieldAllowsLearning)")
         // … gates adaptation recording …
         assertThat(handler).containsMatch(
-            """LearningGate\.canLearnAdaptation\(config\.on_device_learning_enabled\)\s*&&\s*fieldAllowsPersonalizedLearning"""
+            """LearningGate\.canLearnAdaptation\(config\.on_device_learning_enabled\)\s*&&\s*fieldAllowsLearning"""
         )
         // … and the single next-word tier decision (2026-09-26: `nextWordTiers` is the only
         // place SuggestionHandler builds a next-word gate, so wiring the flag there covers the
@@ -209,11 +229,15 @@ class LearningWiringDriftTest {
         // history; in an IME_FLAG_NO_PERSONALIZED_LEARNING field that read must not decide
         // whether the "Add to dictionary?" prompt appears (2026-09-26 cleanup follow-up).
         val handler = readSource("SuggestionHandler.kt")
+        // Since audit A.5 (2026-11-30) the prompt and the exact-add chip share
+        // SuggestionHandler.isKnownForDictionaryOffers: the prompt hands it the field flag, and the
+        // helper passes it to isInDictionary.
         val promptCheck = handler.substringAfter("AutocorrectContextGuard.shouldOfferAddToDictionary(")
             .substringBefore("isDisabledWord =")
-        assertThat(promptCheck).contains(
-            "isInDictionary(w, fieldAllowsPersonalizedLearning)"
-        )
+        assertThat(promptCheck).contains("isKnownForDictionaryOffers(")
+        assertThat(promptCheck).contains("contractionManager, fieldAllowsPersonalizedLearning,")
+        val offers = handler.substringAfter("internal fun isKnownForDictionaryOffers(").substringBefore("\n        }\n")
+        assertThat(offers).contains("predictor.isInDictionary(word, fieldAllowsPersonalizedLearning)")
     }
 
     @Test
@@ -224,8 +248,10 @@ class LearningWiringDriftTest {
         val handler = readSource("SuggestionHandler.kt")
         val tiersFn = handler.substringAfter("private fun nextWordTiers(")
             .substringBefore("\n    /**")
-        assertThat(tiersFn).contains("onDeviceLearningEnabled = config.on_device_learning_enabled")
-        assertThat(tiersFn).contains("contextAwareEnabled = config.context_aware_predictions_enabled")
+        // G3 (2026-11-29): the learned tier follows its own read switches, not the learn switches.
+        assertThat(tiersFn).contains("nextWordUseLearned = config.next_word_use_learned")
+        assertThat(tiersFn).contains("nextWordUseLearnedInIncognito = config.next_word_use_learned_incognito")
+        assertThat(tiersFn).doesNotContain("on_device_learning_enabled")
         assertThat(tiersFn).contains("featureEnabled = config.next_word_prediction_enabled")
 
         // … and the tier decision itself routes the learned tier through LearningGate's
@@ -233,7 +259,7 @@ class LearningWiringDriftTest {
         val predictor = readSource("NextWordPredictor.kt")
         val decide = predictor.substringAfter("fun decideTiers(").substringBefore("\n    }")
         assertThat(decide).contains("LearningGate.canUseLearnedNextWord(")
-        assertThat(decide).doesNotContain("onDeviceLearningEnabled &&")
+        assertThat(decide).doesNotContain("nextWordUseLearned &&")
 
         // The cursor-park editor read is guarded by the STATIC-tier prerequisites (feature,
         // word prediction, password/prompt/Termux) — not by the learning prefs, which would
@@ -355,7 +381,8 @@ class LearningWiringDriftTest {
         assertThat(gated).containsMatch(
             """(?s)if \(useLearned\) \{\s*\{ w -> predictor\.getPersonalizationBoostFor\(w\) \}"""
         )
-        assertThat(gated).contains("(useLearned && predictor.isInUserVocabulary(w))")
+        // D2 (2026-11-29): learned use admits no next-word candidate; the dictionary does.
+        assertThat(gated).doesNotContain("isInUserVocabulary")
 
         // WordPredictor's accessor exists and does NOT re-derive a gate.
         val predictor = readSource("WordPredictor.kt")
@@ -400,7 +427,7 @@ class LearningWiringDriftTest {
         // incognito flag and also pops the rejected word off the context tracker.
         assertThat(handler).contains("rollbackRejectedWord(correctedWord)")
         assertThat(handler).contains(
-            "rollbackCommittedWord(word, fieldAllowsPersonalizedLearning)"
+            "rollbackCommittedWord(word, fieldAllowsLearning)"
         )
 
         val predictor = readSource("WordPredictor.kt")
@@ -431,6 +458,107 @@ class LearningWiringDriftTest {
     }
 
     /** Read a source file from the main source tree */
+    // ------------------------------------------------- blind and terminal fields (2026-11-28)
+
+    /**
+     * Maintainer decision (final pre-tag audit): terminals and blind remote fields learn nothing.
+     * Behaviour is pinned by `LearningFunnelBookkeepingTest` (space, Enter, a tap, leaving the
+     * field); this pins that EVERY write site takes the combined gate and every read site keeps
+     * the incognito bit alone, so prediction in those fields is unchanged.
+     */
+    @Test
+    fun `every learn write takes the field gate that excludes terminals and blind fields`() {
+        val handler = readSource("SuggestionHandler.kt")
+        assertThat(handler).contains("LearningGate.fieldAllowsLearning(")
+        val fieldStart = handler.substringAfter("fun onInputFieldStarted(").substringBefore("\n    /**")
+        assertWithMessage("the editor kind is read at field start, the way incognito is")
+            .that(fieldStart).contains("fieldEditorKind = info?.let")
+        assertThat(fieldStart).contains("TerminalUtils.editorKind(it, config.custom_terminal_packages)")
+        for (write in listOf(
+            "addWordToContext(word, fieldAllowsLearning)",
+            "rollbackCommittedWord(word, fieldAllowsLearning)",
+            "rollbackLearningCommit(placed.commit, fieldAllowsLearning)",
+            "canReplaceLearningCommit(receipt.learning, fieldAllowsLearning)",
+            "replaceLearningCommit(it, newWord, fieldAllowsLearning)",
+        )) assertWithMessage("write site uses the combined gate").that(handler).contains(write)
+        val corrections = handler.substringAfter("private fun swipeCorrectionsAllowed(").substringBefore("\n    /**")
+        assertWithMessage("swipe corrections").that(corrections).contains("fieldAllowsLearning")
+        val mlCapture = handler.substringAfter("var storedTraceId: String? = null").substringBefore("collectAndStoreSwipeData(")
+        assertWithMessage("swipe-ML capture on the auto-insert").that(mlCapture).contains("fieldAllowsLearning")
+        assertWithMessage("SuggestionBridge's swipe-ML capture asks the combined gate")
+            .that(handler).contains("fun allowsPersonalizedLearning(): Boolean = fieldAllowsLearning")
+        // Reads keep the incognito bit alone: prediction in a terminal is not changed.
+        assertThat(handler).contains("fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning // M5")
+        assertThat(handler).contains("isInDictionary(word, fieldAllowsPersonalizedLearning)")
+    }
+
+    /**
+     * Final pre-tag audit (2026-11-28, low): release logs carried user words — every bar message
+     * (`Added "<word>" to dictionary`) and the emoji search status. Both are verbose-only now.
+     */
+    @Test
+    fun `the suggestion bar logs its messages only in verbose builds`() {
+        val bar = readSource("SuggestionBar.kt")
+        for (marker in listOf("\"showTemporaryMessage: ", "\"showEmojiSearchStatus: ")) {
+            val line = bar.lineSequence().first { marker in it }
+            assertWithMessage(line).that(line).contains("BuildConfig.ENABLE_VERBOSE_LOGGING")
+        }
+    }
+
+    /**
+     * Learning-toggle audit G5 (2026-11-29): two more release-log lines. The primary-dictionary
+     * load logged a five-key sample of a map that also holds custom and user-dictionary words, so
+     * a personal word could land in logcat; Settings logged every saved value (custom terminal
+     * package names among them). The load logs counts only; a saved or failed value is
+     * verbose-only, the key alone is logged otherwise.
+     */
+    @Test
+    fun `the dictionary load and settings saves log no words or values in release builds`() {
+        val predictor = readSource("WordPredictor.kt")
+        assertWithMessage("no dictionary key sample in the load log")
+            .that(predictor).doesNotContain("dictionary.get().keys.take(")
+        val persistence = readSource("ui/settings/SettingsPersistence.kt")
+        // A value log is gated on its own line or by the `if` on the line above it.
+        val lines = persistence.lines()
+        val valueLogs = lines.indices.filter { "Log." in lines[it] && "\$value" in lines[it] }
+        assertWithMessage("Settings logs a saved value somewhere").that(valueLogs).isNotEmpty()
+        for (i in valueLogs) {
+            val gate = lines[i] + lines.getOrElse(i - 1) { "" }
+            assertWithMessage(lines[i]).that(gate).contains("BuildConfig.ENABLE_VERBOSE_LOGGING")
+        }
+    }
+
+    /**
+     * Pixel r33 (2026-11-29) saw `Added “zorpf” to dictionary` and the added word in logcat. Those
+     * lines are verbose-only (`BuildConfig.ENABLE_VERBOSE_LOGGING`, which the test phones' builds
+     * enable through `LOCAL_BUILD=true`); a release build without it logs neither. This pins that
+     * for the typing, bar and dictionary paths: a log line that interpolates a word, the editor's
+     * text or a bar message is gated on its own line or within the two lines above it (an
+     * `if (BuildConfig.ENABLE_VERBOSE_LOGGING) {` block), or goes through `vlog`. Lengths and
+     * sizes (`${text.length}`) are not words.
+     */
+    @Test
+    fun `typing bar and dictionary logs carry no words in release builds`() {
+        val wordValue = Regex("""\$\{?(word|text|message|original\w*|tapped\w*|stored|corrected\w*|typed\w*|prefix|suggestion\w*|debug\w+|completed\w*|lower\w*)\b(?!\.(length|size))""", RegexOption.IGNORE_CASE)
+        val files = listOf(
+            "SuggestionHandler.kt", "SuggestionBar.kt", "DictionaryManager.kt", "WordPredictor.kt",
+            "PredictionContextTracker.kt", "InputCoordinator.kt", "KeyEventHandler.kt",
+        )
+        val ungated = files.flatMap { name ->
+            val lines = readSource(name).lines()
+            lines.indices.filter { i ->
+                Regex("""\bLog\.[diwev]\(""").containsMatchIn(lines[i]) && wordValue.containsMatchIn(lines[i]) &&
+                    (maxOf(0, i - 2)..i).none { "BuildConfig.ENABLE_VERBOSE_LOGGING" in lines[it] }
+            }.map { "$name:${it + 1}: ${lines[it].trim()}" }
+        }
+        assertWithMessage("release-level logs that print a word or the editor's text").that(ungated).isEmpty()
+        // The two lines the Pixel round saw stay verbose-only.
+        assertThat(readSource("SuggestionBar.kt"))
+            .contains("if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, \"showTemporaryMessage: '\$message'")
+        assertThat(readSource("DictionaryManager.kt"))
+            .contains("if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, \"Added '\$word' to custom words")
+    }
+
     private fun readSource(filename: String): String {
         val projectDir = System.getProperty("user.dir") ?: "."
         val file = File(projectDir, "src/main/kotlin/tribixbite/cleverkeys/$filename")

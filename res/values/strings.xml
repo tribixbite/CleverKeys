@@ -14,6 +14,7 @@
     <string name="key_action_search">Search</string>
     <string name="key_action_send">Send</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Ctrl lock</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Greek &amp; math symbols</string>
     <string name="key_descr_switch_forward">Switch to next keyboard layout</string>
@@ -92,6 +93,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">An entry with this content already exists</string>
     <string name="clipboard_edit_invalid">Content cannot be empty</string>
+    <string name="clipboard_edit_too_large">Too large to save: over the maximum item size</string>
     <string name="clipboard_edit_error">Failed to update entry</string>
 
     <!-- #156 Private copy -->
@@ -790,6 +792,7 @@
     <!-- GifPanelSection -->
     <string name="gif_enable_title">Enable GIF Panel</string>
     <string name="gif_enable_desc">Show GIF key on keyboard and enable reaction picker</string>
+    <string name="gif_key_panel_off">GIF panel is off. Turn it on in Settings → GIF Panel.</string>
     <string name="gif_grid_columns_title">Grid Columns</string>
     <string name="gif_grid_columns_desc">Number of columns in GIF picker grid</string>
     <!-- %1$s = the GIF pack name being removed -->
@@ -813,7 +816,7 @@
     <string name="input_context_aware_title">Context-Aware Predictions</string>
     <string name="input_context_aware_desc">Learn from typing patterns (N-gram model)</string>
     <string name="input_next_word_title">Next-Word Prediction</string>
-    <string name="input_next_word_desc">Suggest the next word before you type a letter. Uses common phrases; adds your learned phrases when on-device learning is on</string>
+    <string name="input_next_word_desc">Suggest the next word before you type a letter. Uses common phrases, plus your learned phrases unless turned off in Privacy &amp; Data</string>
     <string name="input_context_source_title">Context Source</string>
     <string name="input_context_source_desc">Which phrase model boosts predictions: built-in, your learned patterns, or both</string>
     <string name="input_personalization_weight_title">Personalization Strength</string>
@@ -821,7 +824,7 @@
     <string name="input_personalization_max_words_title">Max Learned Words</string>
     <string name="input_personalization_max_words_desc">Cap on the learned-word vocabulary; least-valuable words are evicted first (default 5000)</string>
     <string name="input_personalized_learning_title">Personalized Learning</string>
-    <string name="input_personalized_learning_desc">Boost predictions for frequently typed words</string>
+    <string name="input_personalized_learning_desc">Learn which words you type often</string>
     <string name="input_learning_aggression_title">Learning Aggression</string>
     <string name="input_learning_aggression_desc">How strongly habits affect predictions</string>
     <string name="input_context_boost_title">Context Boost Multiplier</string>
@@ -904,6 +907,15 @@
          the user data was collected outside the off switch when it is not.
          Translation debt: the 21 localized copies still carry the stale exception. -->
     <string name="privacy_on_device_learning_desc">Build private on-device phrase and word-usage models from what you type. Turn off to stop all automatic recording of typing behavior — nothing new is stored while off. Data you explicitly create is separate: prediction performance statistics and learned data restored from a backup.</string>
+    <string name="privacy_use_learned_header">Use Learned Data</string>
+    <string name="privacy_use_learned_desc">Learn From My Typing decides what is recorded. These switches decide where data already learned is used, even while learning is off. Password fields never use it, and nothing is learned in private (incognito) fields.</string>
+    <string name="privacy_next_word_use_learned_title">Learned Next-Word Suggestions</string>
+    <string name="privacy_next_word_use_learned_desc">Suggest your learned phrases before you type a letter. Off: built-in common phrases only.</string>
+    <string name="privacy_completions_use_learned_title">Learned Completion Ranking</string>
+    <string name="privacy_completions_use_learned_desc">Reorder dictionary completions and corrections by your learned phrases, often-typed words and picked suggestions. Words always come from the dictionary; learned use only changes their order. Off: dictionary order only.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Learned Next-Word in Private Fields</string>
+    <string name="privacy_completions_use_learned_incognito_title">Learned Completion Ranking in Private Fields</string>
+    <string name="privacy_use_learned_incognito_desc">Also in private (incognito) fields, such as a browser’s private tab. Off keeps learned words off a screen others may see.</string>
     <string name="privacy_swipe_pattern_title">Swipe Pattern Data</string>
     <string name="privacy_swipe_pattern_desc">Store swipe trajectories locally for on-device learning</string>
     <string name="privacy_performance_metrics_title">Performance Metrics</string>
@@ -1841,6 +1853,13 @@
     <string name="backup_result_full_custom_words">• Custom words: %1$d</string>
     <string name="backup_result_full_disabled_words">• Disabled words: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Learned language data: some entries could not be read and were skipped</string>
+    <string name="backup_result_sections_missing">• Not in this backup, could not be read: %1$s</string>
+    <string name="backup_section_label_clipboard">clipboard history</string>
+    <string name="backup_section_label_clipboard_media">clipboard media files</string>
+    <string name="backup_section_label_learned_data">learned language data</string>
+    <string name="backup_result_oversized_excluded">• Clipboard entries too large to read, not in this backup: %1$d</string>
+    <string name="backup_result_source_oversized">• Clipboard entries this backup left out as too large to read: %1$d</string>
+    <string name="backup_headless_private_target_refused">Refused: that location is inside the private storage of CleverKeys. Use a shared folder such as /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Clipboard imported: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Clipboard skipped: %1$d (duplicates)</string>
     <string name="backup_result_media_restored">• Media files restored: %1$d</string>
@@ -1945,6 +1964,10 @@
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="one">• Skipped: %1$d duplicate</item>
         <item quantity="other">• Skipped: %1$d duplicates</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d entry skipped: too large</item>
+        <item quantity="other">• %1$d entries skipped: too large</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d clipboard entry</item>
@@ -2532,6 +2555,8 @@
     <string name="cmd_action_desc">Editor action (Go/Search/Send)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Toggle caps lock</string>
+    <string name="cmd_ctrl_lock">Ctrl Lock</string>
+    <string name="cmd_ctrl_lock_desc">Lock Ctrl until it is tapped again</string>
     <string name="cmd_voice_typing">Voice Typing</string>
     <string name="cmd_voice_typing_desc">Activate voice input</string>
     <string name="cmd_voice_typing_chooser">Voice Typing Picker</string>

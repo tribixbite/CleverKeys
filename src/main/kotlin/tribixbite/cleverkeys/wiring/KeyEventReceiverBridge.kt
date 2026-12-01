@@ -292,6 +292,9 @@ class KeyEventReceiverBridge(
         receiver?.showPrivateCopyFeedback(message)
     }
 
+    override fun showClipboardBarMessage(message: String): Boolean =
+        receiver?.showClipboardBarMessage(message) ?: false
+
     companion object {
         /**
          * Create a KeyEventReceiverBridge.

@@ -70,7 +70,7 @@ class GeoBenchmarkTest {
             val trace = synth.synthesize(
                 sw.word, qwerty, GeoIdealTrace.WIDTH_PX, GeoIdealTrace.HEIGHT_PX,
                 GeoTraceSynthesizer.Tier.TYPICAL, GeoTraceSynthesizer.DoubleLetterMode.NONE,
-                seed = 0xB0_00L xor sw.ordinal.toLong(),
+                seed = 0xB0_00L xor sw.seedOrdinal.toLong(),
             ) ?: continue
             if (trace.size >= 3) out.add(trace)
         }
@@ -239,7 +239,7 @@ class GeoBenchmarkTest {
             val trace = synth.synthesize(
                 sw.word, qwerty, GeoIdealTrace.WIDTH_PX, GeoIdealTrace.HEIGHT_PX,
                 GeoTraceSynthesizer.Tier.TYPICAL, GeoTraceSynthesizer.DoubleLetterMode.NONE,
-                seed = 0xCA9_00L xor sw.ordinal.toLong(),
+                seed = 0xCA9_00L xor sw.seedOrdinal.toLong(),
             ) ?: continue
             if (trace.size < 3) continue
             val gesture = preprocessor.process(trace, GeoIdealTrace.WIDTH_PX, GeoIdealTrace.HEIGHT_PX, qwerty)

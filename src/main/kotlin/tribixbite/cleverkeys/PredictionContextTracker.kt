@@ -29,6 +29,9 @@ class PredictionContextTracker {
         // ≤23 chars for Log tag (Android limit); shortened from "PredictionContextTracker".
         private const val TAG = "PredictionCtxTracker"
 
+        /** A combining mark (Unicode Mn), compiled once (M6: was compiled per typed word). */
+        private val COMBINING_MARK = Regex("\\p{Mn}")
+
         // Maximum number of previous words to track for context
         private const val MAX_CONTEXT_WORDS = 2
 
@@ -577,6 +580,17 @@ class PredictionContextTracker {
     }
 
     /**
+     * The original word Backspace's #110 autocorrect undo may restore: [lastAutocorrectOriginalWord]
+     * only while the autocorrect is still the LAST commit ([lastCommitSource] AUTOCORRECT), the
+     * same condition the bar-tap undo ([SuggestionHandler.onSuggestionSelected]) checks. The
+     * record also carries the add-to-dictionary prompt's word, and any later commit that records
+     * itself as the last auto-insert would otherwise be "undone" into the old typo (Note10+ r32,
+     * 2026-11-29: `teh` → `the`, swipe `world`, Backspace → `the teh`).
+     */
+    fun backspaceAutocorrectUndoOriginal(): String? =
+        lastAutocorrectOriginalWord?.takeIf { lastCommitSource == PredictionSource.AUTOCORRECT }
+
+    /**
      * Clears autocorrect tracking.
      * Called when autocorrect undo is performed or new word is started.
      */
@@ -743,6 +757,9 @@ class PredictionContextTracker {
         val beforeText = ic.getTextBeforeCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
         val afterText = ic.getTextAfterCursor(MAX_TEXT_READ, 0)?.toString() ?: ""
 
+        caretInNonProseToken = tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard
+            .isCaretInNonProseToken(beforeText, afterText)
+
         // Check if we're in CJK text based on surrounding chars
         if (containsCJKCharacters(beforeText) || containsCJKCharacters(afterText)) {
             clearCurrentWord()
@@ -778,6 +795,27 @@ class PredictionContextTracker {
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
             android.util.Log.d(TAG, "synchronizeWithCursor: prefix='$normalizedPrefix', suffix='$normalizedSuffix', " +
                 "rawPrefix='$rawPrefix', rawSuffix='$rawSuffix'")
+        }
+    }
+
+    /**
+     * The word at the caret is a piece of a non-prose token (digits or URL/path marks glued to it,
+     * [AutocorrectContextGuard.isCaretInNonProseToken]): `pastetext` of `r35pastetext`. No
+     * dictionary offer may name it (Saga r35, 2026-11-30). Read from the editor by
+     * [synchronizeWithCursor]; kept up by [noteTypedText] between syncs.
+     */
+    var caretInNonProseToken: Boolean = false
+        private set
+
+    /**
+     * [text] was just typed at the caret: a whitespace ends the token (the next starts clean), a
+     * digit or URL/path mark after it makes the token non-prose; letters leave it as it is.
+     */
+    fun noteTypedText(text: CharSequence) {
+        val lastSpace = text.indexOfLast { it.isWhitespace() }
+        if (lastSpace >= 0) caretInNonProseToken = false
+        if (tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard.hasNonProseChar(text.subSequence(lastSpace + 1, text.length))) {
+            caretInNonProseToken = true
         }
     }
 
@@ -963,8 +1001,9 @@ class PredictionContextTracker {
         if (text.none { isArabicScript(it) }) {
             // NFD decomposition separates base chars from combining diacritics
             val normalized = Normalizer.normalize(text, Normalizer.Form.NFD)
-            // Remove combining diacritical marks (Unicode category Mn)
-            return normalized.replace(Regex("\\p{Mn}"), "").lowercase()
+            // Remove combining diacritical marks (Unicode category Mn). M6 (2026-11-28): a
+            // hoisted pattern; this ran `Regex("\\p{Mn}")` (a new compile) per typed word.
+            return COMBINING_MARK.replace(normalized, "").lowercase()
         }
         val folded = ArabicScriptFold.fold(text, language)
         val out = StringBuilder(folded.length)
@@ -973,7 +1012,7 @@ class PredictionContextTracker {
                 c in '\u064B'..'\u0652' || c == '\u0670' -> Unit // harakat: optional vowel marks
                 isArabicScript(c) -> out.append(c)
                 else -> out.append(
-                    Normalizer.normalize(c.toString(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}"), "")
+                    COMBINING_MARK.replace(Normalizer.normalize(c.toString(), Normalizer.Form.NFD), "")
                 )
             }
         }

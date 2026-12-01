@@ -96,6 +96,102 @@ class RotationModifierCarryTest {
             .that(carry.isArmed).isFalse()
     }
 
+    // ---- The app hid the keyboard at the rotation (Chrome; Pixel 8 Pro, release r31 at 856786f70) ----
+
+    /** Armed at 0, the keyboard shown again by the restart at 5, then hidden by the app at 150. */
+    private fun hiddenByTheApp(held: String = "shift") = armed(held).apply {
+        assertThat(heldFor(chat, nowMs = 5)).isEqualTo(held)
+        onWindowHidden(byUser = false, nowMs = 150)
+    }
+
+    @Test
+    fun aHideByTheAppKeepsTheCarryUntilTheUserShowsTheKeyboardAgainInTheSameField() {
+        // Chrome keeps its window and hides the keyboard on rotation; the user taps the field
+        // again well after the 3 s window, through a new onStartInputView.
+        val carry = hiddenByTheApp()
+        val reShownAt = 20_000L
+        assertWithMessage("the re-show's input view start, long after the rotation's 3 s")
+            .that(carry.heldFor(chat, nowMs = reShownAt)).isEqualTo("shift")
+        carry.onWindowShown(chat, nowMs = reShownAt + 10)
+        assertWithMessage("the resets right after the re-show still get it (a configuration refresh)")
+            .that(carry.heldFor(chat, nowMs = reShownAt + 20)).isEqualTo("shift")
+        assertWithMessage("from the re-show on, the ordinary short window")
+            .that(carry.heldFor(chat, nowMs = reShownAt + 10 + RotationModifierCarry.WINDOW_MS + 1)).isNull()
+        assertThat(carry.isArmed).isFalse()
+    }
+
+    @Test
+    fun aHiddenCarryEndsWhenTheKeyboardIsShownInAnotherField() {
+        val carry = hiddenByTheApp()
+        assertWithMessage("another field's input view start gets nothing")
+            .that(carry.heldFor(chatOtherField, nowMs = 10_000)).isNull()
+        carry.onWindowShown(chatOtherField, nowMs = 10_010)
+        assertThat(carry.isArmed).isFalse()
+        assertWithMessage("and the rotated field does not get it back later")
+            .that(carry.heldFor(chat, nowMs = 12_000)).isNull()
+    }
+
+    @Test
+    fun theUsersOwnHideEndsTheCarry() {
+        val carry = armed()
+        carry.onWindowHidden(byUser = true, nowMs = 150)
+        assertThat(carry.isArmed).isFalse()
+        assertThat(carry.heldFor(chat, nowMs = 10_000)).isNull()
+    }
+
+    @Test
+    fun aHiddenCarryEndsAfterItsWindow() {
+        val carry = hiddenByTheApp()
+        assertThat(carry.heldFor(chat, nowMs = 150 + RotationModifierCarry.HIDDEN_WINDOW_MS + 1)).isNull()
+        assertThat(carry.isArmed).isFalse()
+    }
+
+    @Test
+    fun aHideAfterTheRotationsWindowIsNotTheRotations() {
+        val carry = armed()
+        carry.onWindowHidden(byUser = false, nowMs = RotationModifierCarry.WINDOW_MS + 1)
+        assertThat(carry.isArmed).isFalse()
+        assertThat(carry.heldFor(chat, nowMs = RotationModifierCarry.WINDOW_MS + 100)).isNull()
+    }
+
+    @Test
+    fun onlyTheFirstHideIsExtended() {
+        // Shown again and hidden again by the app: the second hide is not the rotation's.
+        val carry = hiddenByTheApp()
+        carry.onWindowShown(chat, nowMs = 1_000)
+        carry.onWindowHidden(byUser = false, nowMs = 1_200)
+        assertThat(carry.heldFor(chat, nowMs = 1_000 + RotationModifierCarry.WINDOW_MS + 1)).isNull()
+    }
+
+    @Test
+    fun inputMeanwhileEndsAHiddenCarry() {
+        // A hardware key or another app's input while the soft keyboard is hidden.
+        val typed = hiddenByTheApp()
+        typed.onUserInput()
+        assertThat(typed.heldFor(chat, nowMs = 5_000)).isNull()
+        val elsewhere = hiddenByTheApp()
+        elsewhere.onStartInput(other.packageName)
+        assertThat(elsewhere.heldFor(chat, nowMs = 5_000)).isNull()
+    }
+
+    @Test
+    fun aRotationWhileHiddenKeepsTheCarry() {
+        // Rotated back while the keyboard is down: the hidden view holds nothing the user set, so
+        // the configuration change must not replace (and so drop) what the first rotation carried.
+        val carry = hiddenByTheApp()
+        carry.onConfigurationChanged(chat, held = null, nowMs = 4_000)
+        assertThat(carry.heldFor(chat, nowMs = 9_000)).isEqualTo("shift")
+    }
+
+    @Test
+    fun aShowWithoutAnEarlierHideChangesNothing() {
+        // The restart's own show right after the rotation: the short window stands.
+        val carry = armed()
+        carry.onWindowShown(chat, nowMs = 10)
+        assertThat(carry.heldFor(chat, nowMs = 400)).isEqualTo("ctrl+caps")
+        assertThat(carry.heldFor(chat, nowMs = RotationModifierCarry.WINDOW_MS + 1)).isNull()
+    }
+
     @Test
     fun cancelEndsTheCarry() {
         val carry = armed()

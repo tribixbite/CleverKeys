@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,7 +62,7 @@ internal fun SettingsActivity.BackupPasswordBlock() {
     Text(
         text = stringResource(R.string.backup_password_title),
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(bottom = 4.dp),
+        modifier = Modifier.padding(bottom = 4.dp).then(searchTarget("backup_password")),
     )
 
     if (hasPassphrase) {
@@ -108,8 +109,9 @@ internal fun SettingsActivity.BackupPasswordBlock() {
     Spacer(modifier = Modifier.height(8.dp))
 
     // Default-off automation escape hatch (design §4.2 / §8). IMPORT only, never export.
+    // A raw Switch row, which the search generator does not index: its own search entry.
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(searchTarget("backup_allow_intent_password")),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

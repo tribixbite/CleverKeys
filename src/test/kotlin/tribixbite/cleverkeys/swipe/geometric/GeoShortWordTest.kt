@@ -109,7 +109,7 @@ class GeoShortWordTest {
         var decodes = 0; var t3 = 0
         for (sw in shortWords) {
             for (s in 0 until 3) {
-                val seed = 0x5A17_00L xor (sw.ordinal.toLong() shl 8) xor s.toLong()
+                val seed = 0x5A17_00L xor (sw.seedOrdinal.toLong() shl 8) xor s.toLong()
                 val trace = synth.synthesize(
                     sw.word, qwerty, GeoIdealTrace.WIDTH_PX, GeoIdealTrace.HEIGHT_PX,
                     GeoTraceSynthesizer.Tier.TYPICAL, GeoTraceSynthesizer.DoubleLetterMode.NONE, seed,
@@ -137,7 +137,7 @@ class GeoShortWordTest {
         var decodes = 0; var t1 = 0
         for (sw in shortWords) {
             for (s in 0 until 3) {
-                val seed = 0x3C0F_00L xor (sw.ordinal.toLong() shl 8) xor s.toLong()
+                val seed = 0x3C0F_00L xor (sw.seedOrdinal.toLong() shl 8) xor s.toLong()
                 val trace = synth.synthesize(
                     sw.word, qwerty, GeoIdealTrace.WIDTH_PX, GeoIdealTrace.HEIGHT_PX,
                     GeoTraceSynthesizer.Tier.CLEAN, GeoTraceSynthesizer.DoubleLetterMode.NONE, seed,

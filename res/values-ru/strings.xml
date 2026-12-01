@@ -13,6 +13,7 @@
     <string name="key_action_search">Поиск</string>
     <string name="key_action_send">Отправить</string>
     <string name="key_descr_capslock">CapsLock</string>
+    <string name="key_descr_ctrl_lock">Фиксация Ctrl</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Греческие и математические символы</string>
     <string name="key_descr_switch_forward">Переключить на следующую раскладку клавиатуры</string>
@@ -86,6 +87,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Запись с таким содержимым уже существует</string>
     <string name="clipboard_edit_invalid">Содержимое не может быть пустым</string>
+    <string name="clipboard_edit_too_large">Слишком большой для сохранения: превышен макс. размер элемента</string>
     <string name="clipboard_edit_error">Не удалось обновить запись</string>
 
     <!-- #156 Private copy -->
@@ -558,6 +560,7 @@
     <string name="gesture_max_speed_multiplier_desc">Максимальное ускорение слайдера. Выше = быстрее скольжение.</string>
     <string name="gif_enable_title">Включить панель GIF</string>
     <string name="gif_enable_desc">Показывать клавишу GIF и включить выбор реакций</string>
+    <string name="gif_key_panel_off">Панель GIF выключена. Включите её в Настройках → Панель GIF.</string>
     <string name="gif_grid_columns_title">Столбцы сетки</string>
     <string name="gif_grid_columns_desc">Количество столбцов в сетке выбора GIF</string>
     <string name="gif_remove_pack_confirm">Удалить %1$s?</string>
@@ -578,7 +581,7 @@
     <string name="input_context_aware_title">Контекстные предсказания</string>
     <string name="input_context_aware_desc">Обучаться на основе паттернов набора (N-грамм модель)</string>
     <string name="input_personalized_learning_title">Персонализированное обучение</string>
-    <string name="input_personalized_learning_desc">Усиливать предсказания для часто набираемых слов</string>
+    <string name="input_personalized_learning_desc">Запоминать, какие слова вы часто набираете</string>
     <string name="input_learning_aggression_title">Агрессивность обучения</string>
     <string name="input_learning_aggression_desc">Насколько сильно привычки влияют на предсказания</string>
     <string name="input_context_boost_title">Множитель контекстного усиления</string>
@@ -679,7 +682,7 @@
     <string name="advanced_provenance_markers_title">Метки источника подсказок</string>
     <string name="advanced_provenance_markers_desc">Показывать у каждой подсказки цветную точку, обозначающую создавший её движок (долгое нажатие на подсказку — все подробности)</string>
     <string name="input_next_word_title">Предсказание следующего слова</string>
-    <string name="input_next_word_desc">Предлагать следующее слово ещё до ввода первой буквы. Использует распространённые сочетания; при включённом обучении на устройстве — и выученные</string>
+    <string name="input_next_word_desc">Предлагать следующее слово до ввода буквы. Использует частые фразы, а также ваши выученные фразы, если это не выключено в разделе «Конфиденциальность и данные»</string>
     <string name="input_context_source_title">Источник контекста</string>
     <string name="input_context_source_desc">Какая модель сочетаний усиливает предсказания: встроенная, выученные закономерности или обе</string>
     <string name="input_personalization_weight_title">Сила персонализации</string>
@@ -688,6 +691,15 @@
     <string name="input_personalization_max_words_desc">Ограничение выученного словаря; наименее ценные слова удаляются первыми (по умолчанию 5000)</string>
     <string name="privacy_on_device_learning_title">Учиться на моём наборе</string>
     <string name="privacy_on_device_learning_desc">Строить прямо на устройстве частные модели сочетаний и словоупотребления на основе набранного текста. Выключение останавливает всю автоматическую запись поведения при наборе — пока опция выключена, ничего нового не сохраняется. Данные, создаваемые вами явно, хранятся отдельно: статистика качества предсказаний и выученные данные, восстановленные из резервной копии.</string>
+    <string name="privacy_use_learned_header">Использовать выученные данные</string>
+    <string name="privacy_use_learned_desc">«Учиться на моём наборе» определяет, что записывается. Эти переключатели определяют, где используются уже выученные данные, даже когда обучение выключено. Поля паролей никогда их не используют, а в приватных полях (инкогнито) ничего не запоминается.</string>
+    <string name="privacy_next_word_use_learned_title">Выученные подсказки следующего слова</string>
+    <string name="privacy_next_word_use_learned_desc">Предлагать ваши выученные фразы до ввода буквы. Выкл.: только встроенные частые фразы.</string>
+    <string name="privacy_completions_use_learned_title">Выученный порядок дополнений</string>
+    <string name="privacy_completions_use_learned_desc">Переупорядочивать дополнения и исправления из словаря по вашим выученным фразам, часто набираемым словам и выбранным подсказкам. Слова всегда берутся из словаря; выученное меняет только их порядок. Выкл.: только порядок словаря.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Выученное следующее слово в приватных полях</string>
+    <string name="privacy_completions_use_learned_incognito_title">Выученный порядок дополнений в приватных полях</string>
+    <string name="privacy_use_learned_incognito_desc">Также в приватных полях (инкогнито), например во вкладке инкогнито браузера. Выкл.: выученные слова не появятся на экране, который могут видеть другие.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Добавлено, но слово слишком длинное для свайпа</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступен только %3$d шаг. Свайп не будет его предлагать.</item><item quantity="few">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступно только %3$d шага. Свайп не будет его предлагать.</item><item quantity="many">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступно только %3$d шагов. Свайп не будет его предлагать.</item><item quantity="other">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступно только %3$d шага. Свайп не будет его предлагать.</item></plurals>
@@ -1453,6 +1465,13 @@
     <string name="backup_result_full_custom_words">• Пользовательских слов: %1$d</string>
     <string name="backup_result_full_disabled_words">• Отключённых слов: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Выученные языковые данные: некоторые записи не удалось прочитать, они пропущены</string>
+    <string name="backup_result_sections_missing">• Нет в этой копии, не удалось прочитать: %1$s</string>
+    <string name="backup_section_label_clipboard">история буфера обмена</string>
+    <string name="backup_section_label_clipboard_media">медиафайлы буфера обмена</string>
+    <string name="backup_section_label_learned_data">изученные языковые данные</string>
+    <string name="backup_result_oversized_excluded">• Записи буфера обмена, слишком большие для чтения, нет в этой копии: %1$d</string>
+    <string name="backup_result_source_oversized">• Записи буфера обмена, пропущенные этой копией как слишком большие для чтения: %1$d</string>
+    <string name="backup_headless_private_target_refused">Отклонено: это расположение находится в личном хранилище CleverKeys. Используйте общую папку, например /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Импортировано записей буфера обмена: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Пропущено записей буфера обмена: %1$d (дубликаты)</string>
     <string name="backup_result_media_restored">• Восстановлено медиафайлов: %1$d</string>
@@ -1569,6 +1588,12 @@
         <item quantity="few">• Пропущено: %1$d дубликата</item>
         <item quantity="many">• Пропущено: %1$d дубликатов</item>
         <item quantity="other">• Пропущено: %1$d дубликата</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• Пропущена %1$d запись: слишком большая</item>
+        <item quantity="few">• Пропущено %1$d записи: слишком большие</item>
+        <item quantity="many">• Пропущено %1$d записей: слишком большие</item>
+        <item quantity="other">• Пропущено %1$d записи: слишком большие</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d запись буфера обмена</item>
@@ -2204,6 +2229,8 @@
     <string name="cmd_action_desc">Действие редактора (Перейти/Поиск/Отправить)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Включить или выключить Caps Lock</string>
+    <string name="cmd_ctrl_lock">Фиксация Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Зафиксировать Ctrl до следующего нажатия</string>
     <string name="cmd_voice_typing">Голосовой ввод</string>
     <string name="cmd_voice_typing_desc">Запустить голосовой ввод</string>
     <string name="cmd_voice_typing_chooser">Выбор голосового ввода</string>

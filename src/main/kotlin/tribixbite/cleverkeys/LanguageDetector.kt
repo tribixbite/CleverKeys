@@ -13,6 +13,9 @@ class LanguageDetector {
     companion object {
         private const val TAG = "LanguageDetector"
 
+        /** A run of whitespace, compiled once (M6: was compiled on every detection). */
+        private val WHITESPACE = Regex("\\s+")
+
         // Detection thresholds
         private const val MIN_CONFIDENCE_THRESHOLD = 0.6f
         private const val MIN_TEXT_LENGTH = 10 // Minimum characters needed for detection
@@ -31,6 +34,50 @@ class LanguageDetector {
             val distinct = languages.toSet()
             return distinct.size >= 2 && SCORED_LANGUAGES.containsAll(distinct)
         }
+
+        /**
+         * The languages the comparative rule ([leadsClearly]) was last tested for beside English
+         * (docs/eval/2026-11-28-auto-detect-comparative-english.md).
+         */
+        private val COMPARATIVE_WITH_ENGLISH: Set<String> = setOf("es", "de", "fr")
+
+        /**
+         * Whether the comparative rule applies to the chosen [pair]: English plus Spanish, German
+         * or French, whichever is the primary. Every other pair keeps the absolute rule.
+         * TODO(2.1): not used by production; this scope failed its gate too (en+de, mixed text).
+         */
+        fun comparativeApplies(pair: Set<String>): Boolean =
+            pair.size == 2 && "en" in pair && pair.any { it in COMPARATIVE_WITH_ENGLISH }
+
+        /** The sensitivity the comparative bounds of [leadsClearly] are stated at (the default). */
+        private const val REFERENCE_SENSITIVITY = 0.6f
+
+        /**
+         * The comparative half of Auto-Detect's switch rule
+         * (docs/eval/2026-11-28-auto-detect-comparative.md): with [words] words in the window, the
+         * higher-scoring language of the chosen pair ([top]) leads the other ([other]) by a margin
+         * and a ratio. Both bounds are stated at sensitivity 0.6 ([lead0], [ratio0]) and grow in
+         * proportion to [sensitivity], so a higher slider value never switches more easily:
+         * `top − other ≥ lead0 · s / 0.6` and `top ≥ (1 + (ratio0 − 1) · s / 0.6) · other`.
+         *
+         * TODO(2.1): not used by production. The rule failed its gate on 2026-11-28 (es+pt and
+         * en+sv on DEV; scoped without them, en+pt and fr+es on TEST; English + es / de / fr only,
+         * en+de on other text); it is kept, with `LanguageDetectionEvalTest.comparativeRule`, so the next
+         * registered attempt measures with the same arithmetic.
+         */
+        fun leadsClearly(
+            top: Float,
+            other: Float,
+            words: Int,
+            sensitivity: Float,
+            lead0: Float,
+            ratio0: Float,
+            minWords: Int,
+        ): Boolean {
+            if (words < minWords) return false
+            val scale = sensitivity / REFERENCE_SENSITIVITY
+            return top - other >= lead0 * scale && top >= (1f + (ratio0 - 1f) * scale) * other
+        }
     }
 
     /**
@@ -38,7 +85,12 @@ class LanguageDetector {
      */
     data class DetectionResult(
         val language: String,
-        val confidence: Float
+        val confidence: Float,
+        /**
+         * The score of the other language when exactly two were scored (the chosen pair of
+         * Auto-Detect), else null: what a comparative rule ([leadsClearly]) needs.
+         */
+        val otherConfidence: Float? = null
     )
 
     // Language-specific character patterns
@@ -298,7 +350,8 @@ class LanguageDetector {
             ?: return null
 
         // Return result even if below threshold (caller can decide)
-        return DetectionResult(bestLanguage, bestScore)
+        val other = if (languageScores.size == 2) languageScores.entries.first { it.key != bestLanguage }.value else null
+        return DetectionResult(bestLanguage, bestScore, other)
     }
 
     /**
@@ -371,7 +424,7 @@ class LanguageDetector {
     private fun calculateCommonWordScore(text: String, language: String): Float {
         val commonWords = languageCommonWords[language] ?: return 0.0f
 
-        val textWords = text.split("\\s+".toRegex())
+        val textWords = text.split(WHITESPACE)
         if (textWords.isEmpty()) {
             return 0.0f
         }

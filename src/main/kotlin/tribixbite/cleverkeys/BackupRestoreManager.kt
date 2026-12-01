@@ -1134,6 +1134,8 @@ open class BackupRestoreManager(
         @JvmField val customWordsCount: Int,
         @JvmField val disabledWordsCount: Int,
         @JvmField val languageCount: Int,
+        /** Sections that could not be read and are not in the file (pre-tag audit 2026-11-28). */
+        @JvmField val failedSections: Set<tribixbite.cleverkeys.backup.BackupSection> = emptySet(),
     )
 
     /**
@@ -1279,6 +1281,8 @@ open class BackupRestoreManager(
         // Learned data (audit 2026-08-06 §3.2-6: backup blind spot) — the context-LM
         // n-grams and personalization vocabulary now ride the standard dictionaries
         // payload so a device migration keeps everything the keyboard has learned.
+        // A store that fails is listed in the summary (pre-tag audit 2026-11-28), not only logged.
+        val failedSections = mutableSetOf<tribixbite.cleverkeys.backup.BackupSection>()
         try {
             val bigramStore = tribixbite.cleverkeys.contextaware.BigramStore.getInstance(context)
             bigramStore.flush() // checkpoint any debounced in-RAM learning first
@@ -1292,6 +1296,7 @@ open class BackupRestoreManager(
             root.add("learned_bigrams_by_language", learnedBigrams)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to export learned bigrams", e)
+            failedSections += tribixbite.cleverkeys.backup.BackupSection.LEARNED_DATA
         }
         // ARC-022: trigrams too. `ContextModel` PREFERS trigram evidence over bigram
         // evidence for both boosting and next-word, so exporting bigrams alone migrated
@@ -1311,6 +1316,7 @@ open class BackupRestoreManager(
             root.add("learned_trigrams_by_language", learnedTrigrams)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to export learned trigrams", e)
+            failedSections += tribixbite.cleverkeys.backup.BackupSection.LEARNED_DATA
         }
         try {
             val vocabulary = tribixbite.cleverkeys.personalization.UserVocabulary.getInstance(context)
@@ -1321,9 +1327,12 @@ open class BackupRestoreManager(
             }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to export user vocabulary", e)
+            failedSections += tribixbite.cleverkeys.backup.BackupSection.LEARNED_DATA
         }
 
-        val summary = DictionaryExportSummary(totalCustomWords, totalDisabledWords, languagesWithData.size)
+        val summary = DictionaryExportSummary(
+            totalCustomWords, totalDisabledWords, languagesWithData.size, failedSections,
+        )
         return root to summary
     }
 
@@ -1331,8 +1340,10 @@ open class BackupRestoreManager(
      * Import the learned-data sections of a dictionaries payload
      * (`learned_bigrams_by_language` + `learned_trigrams_by_language` +
      * `user_vocabulary`, exported by [buildDictionariesJson]). Both n-gram stores
-     * merge into the existing data (frequencies add); the user vocabulary is
-     * REPLACED (the documented semantics of `UserVocabulary.importFromJson`).
+     * merge import-wins (a pair or triple the backup carries takes its count, one only the
+     * device knows stays); the user vocabulary is REPLACED with its rows as backed up (the
+     * documented semantics of `UserVocabulary.importFromJson`). Importing the same backup
+     * again therefore changes nothing (Saga r32 2026-11-29: counts used to add and doubled).
      *
      * Absent keys (older backups, which carry no `learned_trigrams_by_language`) are a
      * silent no-op — that is the backward-compatibility contract for ARC-022. Each section
@@ -1498,10 +1509,11 @@ open class BackupRestoreManager(
         try {
             val clipboardDb = ClipboardDatabase.getInstance(context)
             // #156 option B: include private entries only when the output is genuinely encrypted.
-            val exportData = clipboardDb.exportToJSON(textOnly = true, includePrivate = enc.willEncrypt)
+            // Item 7 (pre-tag audit 2026-11-28): building the JSON in memory can run out of it;
+            // that is now a reported TOO_LARGE failure instead of an uncaught Error.
+            val (exportData, jsonBytes) = clipboardJsonInMemory(clipboardDb, textOnly = true, enc.willEncrypt)
                 ?: throw ClassifiedIoException(IoFailureReason.READ_WRITE, "Failed to export clipboard data")
 
-            val jsonBytes = exportData.toString(2).toByteArray(Charsets.UTF_8)
             val outBytes = encryptIfRequired(jsonBytes, EncryptedBackupFormat.CLIPBOARD_JSON, enc)
             openOutputStream(uri).use { outputStream ->
                 outputStream.write(outBytes)
@@ -1515,7 +1527,10 @@ open class BackupRestoreManager(
             val privateSkipped = exportData.optInt("private_skipped", 0)
 
             Log.i(TAG, "Exported clipboard (text-only): $activeCount active, $pinnedCount pinned, $todoCount todo, $mediaSkipped media skipped, $privateSkipped private excluded")
-            return ClipboardExportResult(activeCount + pinnedCount + todoCount, mediaSkipped, privateSkipped = privateSkipped)
+            return ClipboardExportResult(
+                activeCount + pinnedCount + todoCount, mediaSkipped, privateSkipped = privateSkipped,
+                oversizedSkipped = exportData.optInt("oversized_skipped", 0),
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Clipboard export failed", e)
             throw Exception("Clipboard export failed: ${e.message}", e)
@@ -1538,8 +1553,9 @@ open class BackupRestoreManager(
             val clipboardDb = ClipboardDatabase.getInstance(context)
             // Export JSON manifest with all entries including media metadata.
             // #156 option B: include private entries only when the ZIP is genuinely encrypted.
-            val exportData = clipboardDb.exportToJSON(textOnly = false, includePrivate = enc.willEncrypt)
-                ?: throw ClassifiedIoException(IoFailureReason.READ_WRITE, "Failed to export clipboard data")
+            val (exportData, manifestBytes) =
+                clipboardJsonInMemory(clipboardDb, textOnly = false, enc.willEncrypt)
+                    ?: throw ClassifiedIoException(IoFailureReason.READ_WRITE, "Failed to export clipboard data")
 
             val mediaManager = ClipboardMediaManager(context)
             var mediaFileCount = 0
@@ -1549,7 +1565,7 @@ open class BackupRestoreManager(
                     // Write JSON manifest as first entry
                     val jsonEntry = java.util.zip.ZipEntry("clipboard_data.json")
                     zipOut.putNextEntry(jsonEntry)
-                    zipOut.write(exportData.toString(2).toByteArray(Charsets.UTF_8))
+                    zipOut.write(manifestBytes)
                     zipOut.closeEntry()
 
                     // Collect unique media paths and stream files into ZIP.
@@ -1557,7 +1573,12 @@ open class BackupRestoreManager(
                     // private rows, mirroring exportToJSON's row filter — otherwise a private media
                     // row's raw bytes would land in the unencrypted ZIP even though the manifest
                     // dropped its entry (leak reachable via sticky-dedup flipping is_private on media).
+                    // A failed reference read (null) fails the export: a clipboard ZIP without its
+                    // media would restore rows that point at nothing (pre-tag audit 2026-11-28).
                     val mediaPaths = clipboardDb.getReferencedMediaPaths(includePrivate = enc.willEncrypt)
+                        ?: throw ClassifiedIoException(
+                            IoFailureReason.READ_WRITE, "Clipboard media references could not be read",
+                        )
                     for (mediaPath in mediaPaths) {
                         val file = exportableMediaFile(mediaManager, mediaPath) ?: continue
                         // mediaPath already contains "clipboard_media/" prefix from DB
@@ -1576,7 +1597,10 @@ open class BackupRestoreManager(
             val privateSkipped = exportData.optInt("private_skipped", 0)
 
             Log.i(TAG, "Exported clipboard ZIP: $activeCount active, $pinnedCount pinned, $todoCount todo, $mediaFileCount media files, $privateSkipped private excluded")
-            return ClipboardExportResult(activeCount + pinnedCount + todoCount, 0, mediaFileCount, privateSkipped)
+            return ClipboardExportResult(
+                activeCount + pinnedCount + todoCount, 0, mediaFileCount, privateSkipped,
+                oversizedSkipped = exportData.optInt("oversized_skipped", 0),
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Clipboard ZIP export failed", e)
             throw Exception("Clipboard ZIP export failed: ${e.message}", e)
@@ -1685,12 +1709,14 @@ open class BackupRestoreManager(
                     mediaCommit = null
                     stagingDir = null
 
-                    // Regenerate thumbnails for imported media entries
+                    // Regenerate thumbnails for imported media entries. A failed reference read
+                    // (null, pre-tag audit 2026-11-28) skips the thumbnails AND the orphan sweep:
+                    // the sweep would delete every file outside an empty set.
                     val referencedPaths = clipboardDb.getAllReferencedMediaPaths()
                     val mediaFilesRestored = restoredMediaCount(addedMedia, referencedPaths)
                     var thumbnailsRegenerated = 0
                     try {
-                        for (path in referencedPaths) {
+                        for (path in referencedPaths.orEmpty()) {
                             val file = mediaManager.getMediaFile(path)
                             if (!file.exists()) continue
                             val ext = file.extension.lowercase()
@@ -1709,7 +1735,7 @@ open class BackupRestoreManager(
                                 thumbnailsRegenerated++
                             }
                         }
-                        mediaManager.cleanupOrphans(referencedPaths)
+                        cleanupOrphansIfListed(mediaManager, referencedPaths)
                     } catch (e: Exception) {
                         // Import is already committed. Thumbnail/orphan housekeeping is repairable
                         // and must not turn a successful transactional import into a false failure.
@@ -1720,6 +1746,7 @@ open class BackupRestoreManager(
                     val result = ClipboardImportResult()
                     result.importedCount = importResult[0] + importResult[1] + importResult[2]
                     result.skippedCount = importResult[3]
+                    result.tooLargeCount = importResult[5]  // H3: over the clipping cap, not stored
                     result.mediaFilesRestored = mediaFilesRestored
                     result.readSource(jsonData)
                     result
@@ -1768,20 +1795,24 @@ open class BackupRestoreManager(
                 throw e
             }
 
-            // importResult = [activeAdded, pinnedAdded, todoAdded, duplicatesSkipped, truncatedByCap]
+            // importResult = [activeAdded, pinnedAdded, todoAdded, duplicatesSkipped, truncatedByCap, tooLarge]
             val result = ClipboardImportResult()
             result.importedCount = importResult[0] + importResult[1] + importResult[2]  // active + pinned + todo
             result.skippedCount = importResult[3]  // duplicates skipped
             // ARC-034: entries dropped by ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY.
             // Kept OUT of skippedCount, which means "duplicate" everywhere it is read.
             result.truncatedCount = importResult[4]
+            // Fable audit H3 (2026-11-28): entries over the clipping cap, skipped (one such row
+            // hid History). Its own field and line, like the truncation.
+            result.tooLargeCount = importResult[5]
 
             result.readSource(importData)
 
             Log.i(
                 TAG,
                 "Imported clipboard history: ${result.importedCount} imported, " +
-                    "${result.skippedCount} skipped, ${result.truncatedCount} truncated by cap"
+                    "${result.skippedCount} skipped, ${result.truncatedCount} truncated by cap, " +
+                    "${result.tooLargeCount} too large"
             )
             result
         } catch (e: BackupDecryptException) {
@@ -1824,6 +1855,16 @@ open class BackupRestoreManager(
         // ARC-034: dropped by ClipboardDatabase.MAX_IMPORT_ENTRIES_PER_ARRAY. 0 for every
         // real export (history caps out in the hundreds); non-zero means a synthetic payload.
         @JvmField var truncatedCount: Int = 0,
+        /**
+         * Entries skipped because their text or tags are over the clipping cap
+         * ([ClipboardSizePolicy.importTooLarge]; Fable audit H3, 2026-11-28). Not duplicates.
+         */
+        @JvmField var tooLargeCount: Int = 0,
+        /**
+         * Rows the FILE says its export left out as too large to read (`oversized_skipped`, written
+         * since the H3 fix; pre-tag audit 2026-11-28: it was written but never read).
+         */
+        @JvmField var sourceOversizedSkipped: Int = 0,
     )
 
     /**
@@ -1833,6 +1874,7 @@ open class BackupRestoreManager(
     private fun ClipboardImportResult.readSource(file: org.json.JSONObject) {
         sourceVersion = file.optString("app_version").ifEmpty { "unknown" }
         exportDate = file.optString("export_date").ifEmpty { null }
+        sourceOversizedSkipped = file.optInt("oversized_skipped", 0)
     }
 
     /**
@@ -1843,7 +1885,9 @@ open class BackupRestoreManager(
         @JvmField var mediaSkipped: Int = 0,
         @JvmField var mediaFilesIncluded: Int = 0,
         // #156: private entries omitted from a plaintext export (0 when the export was encrypted).
-        @JvmField var privateSkipped: Int = 0
+        @JvmField var privateSkipped: Int = 0,
+        /** Rows too large to read, left out of the file (`oversized_skipped`, pre-tag audit 2026-11-28). */
+        @JvmField var oversizedSkipped: Int = 0,
     )
 
     /**
@@ -1870,6 +1914,10 @@ open class BackupRestoreManager(
         @JvmField val privateSkipped: Int = 0,
         /** Localizable category of [errorMessage] (which is English, for the log). */
         @JvmField val errorReason: IoFailureReason? = null,
+        /** Sections that could not be read and are not in the ZIP (pre-tag audit 2026-11-28). */
+        @JvmField val failedSections: Set<tribixbite.cleverkeys.backup.BackupSection> = emptySet(),
+        /** Clipboard rows too large to read, left out (`oversized_skipped`). */
+        @JvmField val oversizedSkipped: Int = 0,
     )
 
     /**
@@ -1900,6 +1948,10 @@ open class BackupRestoreManager(
          * both sections' words likewise).
          */
         @JvmField val swipePrioritiesImported: Int = 0,
+        /** Clipboard entries skipped as over the clipping cap (Fable audit H3); not duplicates. */
+        @JvmField val clipboardEntriesTooLarge: Int = 0,
+        /** Clipboard rows the file's export left out as too large to read (`oversized_skipped`). */
+        @JvmField val clipboardSourceOversized: Int = 0,
     )
 
     /**
@@ -1943,10 +1995,20 @@ open class BackupRestoreManager(
             val (dictRoot, dictSummary) = buildDictionariesJson()
             val dictBytes = gson.toJson(dictRoot).toByteArray(Charsets.UTF_8)
             dictionaryCount = dictSummary.languageCount
+            // Pre-tag audit 2026-11-28: every section left out is listed in the result.
+            val failedSections = dictSummary.failedSections.toMutableSet()
+            var oversizedSkipped = 0
 
             val clipboardDb = ClipboardDatabase.getInstance(context)
             // #156 option B: include private entries only when the full backup is genuinely encrypted.
-            val clipboardJson = clipboardDb.exportToJSON(textOnly = false, includePrivate = enc.willEncrypt)
+            // Item 7: running out of memory here leaves the clipboard out and says so.
+            val clipboardJsonAndBytes = try {
+                clipboardJsonInMemory(clipboardDb, textOnly = false, enc.willEncrypt)
+            } catch (e: ClassifiedIoException) {
+                Log.w(TAG, "Full backup: clipboard too large to build in memory; left out", e)
+                null
+            }
+            val clipboardJson = clipboardJsonAndBytes?.first
             val clipboardBytes: ByteArray
             if (clipboardJson != null) {
                 clipboardEntryCount = clipboardJson.optInt("total_active", 0) +
@@ -1954,9 +2016,11 @@ open class BackupRestoreManager(
                     clipboardJson.optInt("total_todo", 0)
                 // #156 F2: how many private entries the plaintext export dropped (0 when encrypted).
                 privateSkipped = clipboardJson.optInt("private_skipped", 0)
-                clipboardBytes = clipboardJson.toString(2).toByteArray(Charsets.UTF_8)
+                oversizedSkipped = clipboardJson.optInt("oversized_skipped", 0)
+                clipboardBytes = clipboardJsonAndBytes.second
             } else {
                 Log.w(TAG, "Clipboard export returned null; ZIP will omit clipboard section")
+                failedSections += tribixbite.cleverkeys.backup.BackupSection.CLIPBOARD
                 clipboardBytes = ByteArray(0)
             }
 
@@ -2009,8 +2073,13 @@ open class BackupRestoreManager(
                     // #156 F6: in a PLAINTEXT full backup exclude files referenced ONLY by private
                     // rows, mirroring the clipboard-manifest row filter — else private media bytes
                     // leak into the unencrypted ZIP while the manifest pretends they were excluded.
+                    // A failed reference read (null) leaves the media out (pre-tag audit 2026-11-28).
                     val mediaPaths = clipboardDb.getReferencedMediaPaths(includePrivate = enc.willEncrypt)
-                    for (mediaPath in mediaPaths) {
+                    if (mediaPaths == null) {
+                        Log.w(TAG, "Full backup: media references unreadable; media left out")
+                        failedSections += tribixbite.cleverkeys.backup.BackupSection.CLIPBOARD_MEDIA
+                    }
+                    for (mediaPath in mediaPaths.orEmpty()) {
                         val file = exportableMediaFile(mediaManager, mediaPath) ?: continue
                         zipOut.putNextEntry(java.util.zip.ZipEntry(mediaPath))
                         val streamed = file.inputStream().use { it.copyTo(zipOut) }
@@ -2032,6 +2101,8 @@ open class BackupRestoreManager(
                 mediaFileCount = mediaFileCount,
                 totalBytes = totalBytes,
                 privateSkipped = privateSkipped,
+                failedSections = failedSections,
+                oversizedSkipped = oversizedSkipped,
             )
         } catch (e: Exception) {
             Log.e(TAG, "Full backup export failed", e)
@@ -2084,6 +2155,7 @@ open class BackupRestoreManager(
         var swipePrioritiesImported = 0
         var clipboardEntriesImported = 0
         var clipboardEntriesSkipped = 0
+        var clipboardEntriesTooLarge = 0
         var mediaFilesRestored = 0
         var learnedDataIncomplete = false
         var customThemesImported = 0
@@ -2293,6 +2365,7 @@ open class BackupRestoreManager(
                     val importResult = clipboardDb.importFromJSON(json)
                     clipboardEntriesImported = importResult[0] + importResult[1] + importResult[2]
                     clipboardEntriesSkipped = importResult[3]
+                    clipboardEntriesTooLarge = importResult[5]  // H3: over the clipping cap
                     // ARC-034: FullBackupImportResult has no truncation field; a cap hit is
                     // impossible for any real export, so log it rather than widen the result.
                     if (importResult[4] > 0) {
@@ -2324,6 +2397,7 @@ open class BackupRestoreManager(
                 swipePrioritiesImported = 0
                 clipboardEntriesImported = 0
                 clipboardEntriesSkipped = 0
+                clipboardEntriesTooLarge = 0
                 throw e
             }
 
@@ -2333,7 +2407,7 @@ open class BackupRestoreManager(
                 val referencedPaths = clipboardDb.getAllReferencedMediaPaths()
                 mediaFilesRestored = restoredMediaCount(addedMedia, referencedPaths)
                 try {
-                    for (path in referencedPaths) {
+                    for (path in referencedPaths.orEmpty()) {
                         val file = mediaManager.getMediaFile(path)
                         if (!file.exists()) continue
                         val ext = file.extension.lowercase()
@@ -2351,7 +2425,7 @@ open class BackupRestoreManager(
                             updateThumbnailForMediaPath(clipboardDb, path, thumbnail)
                         }
                     }
-                    mediaManager.cleanupOrphans(referencedPaths)
+                    cleanupOrphansIfListed(mediaManager, referencedPaths)
                 } catch (e: Exception) {
                     Log.w(TAG, "Post-import media housekeeping failed: ${e.message}")
                 }
@@ -2363,7 +2437,8 @@ open class BackupRestoreManager(
 
             Log.i(TAG, "Full backup imported: cfg=$configKeysApplied, custom=$customWordsImported, " +
                 "disabled=$disabledWordsImported, priorities=$swipePrioritiesImported, clip imported=$clipboardEntriesImported, " +
-                "clip skipped=$clipboardEntriesSkipped, media restored=$mediaFilesRestored")
+                "clip skipped=$clipboardEntriesSkipped, clip too large=$clipboardEntriesTooLarge, " +
+                "media restored=$mediaFilesRestored")
 
             FullBackupImportResult(
                 success = true,
@@ -2378,6 +2453,8 @@ open class BackupRestoreManager(
                 learnedDataIncomplete = learnedDataIncomplete,
                 swipePrioritiesImported = swipePrioritiesImported,
                 customThemesImported = customThemesImported,
+                clipboardEntriesTooLarge = clipboardEntriesTooLarge,
+                clipboardSourceOversized = clipboardJsonData?.optInt("oversized_skipped", 0) ?: 0,
             )
         } catch (e: BackupDecryptException) {
             // Surface decrypt failures distinctly so the UI can prompt for a passphrase
@@ -2600,8 +2677,48 @@ open class BackupRestoreManager(
      * restored: 25" for a ZIP whose rows were nearly all on the phone already: their files were
      * there, and the files of rows that were not imported are swept as orphans (Pixel, 2026-11-24).
      */
-    private fun restoredMediaCount(added: List<String>, referenced: Set<String>): Int =
-        added.count { it in referenced }
+    /**
+     * The clipboard export JSON and its UTF-8 bytes, or null when the database could not be read.
+     *
+     * Item 7 (pre-tag audit 2026-11-28): the whole History is built in memory (a JSONObject and
+     * then its text), and in by-size mode that can exceed the heap; the `OutOfMemoryError` used to
+     * escape every `catch (e: Exception)` and end the process the keyboard shares. It is caught
+     * here and reported as a TOO_LARGE [ClassifiedIoException].
+     * TODO: stream the clipboard export row by row (Gson JsonWriter over the cursor) so its size
+     *  is bounded by one row, not the whole History; the encrypted single-file path also needs a
+     *  streaming cipher for that.
+     */
+    private fun clipboardJsonInMemory(
+        clipboardDb: ClipboardDatabase,
+        textOnly: Boolean,
+        includePrivate: Boolean,
+    ): Pair<org.json.JSONObject, ByteArray>? = try {
+        clipboardDb.exportToJSON(textOnly = textOnly, includePrivate = includePrivate)
+            ?.let { it to it.toString(2).toByteArray(Charsets.UTF_8) }
+    } catch (e: OutOfMemoryError) {
+        throw ClassifiedIoException(IoFailureReason.TOO_LARGE, "Clipboard history too large to export in memory", e)
+    }
+
+    /**
+     * The media files this restore added that an imported row uses. When the references could
+     * not be read ([referenced] null) every added file is counted: the rows that needed them were
+     * just written.
+     */
+    private fun restoredMediaCount(added: List<String>, referenced: Set<String>?): Int =
+        if (referenced == null) added.size else added.count { it in referenced }
+
+    /**
+     * Run the media orphan sweep only on a complete reference list (pre-tag audit 2026-11-28):
+     * [ClipboardMediaManager.cleanupOrphans] deletes every file outside the set, so a failed read
+     * (null) must leave the files alone.
+     */
+    private fun cleanupOrphansIfListed(mediaManager: ClipboardMediaManager, referenced: Set<String>?) {
+        if (referenced == null) {
+            Log.w(TAG, "Post-import orphan sweep skipped: media references could not be read")
+            return
+        }
+        mediaManager.cleanupOrphans(referenced)
+    }
 
     private fun createImportStagingDir(): File {
         val dir = File(

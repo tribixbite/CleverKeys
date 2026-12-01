@@ -95,9 +95,11 @@ if (featureEnabled) {
 4. [ ] Optional: Add setter method in Config (Config.kt ~line 798)
 5. [ ] Add `mutableStateOf` in SettingsActivity (~line 163)
 6. [ ] Add to `collapseAllSections()` if new section (~line 399)
-7. [ ] Search: **nothing to do** — the control's search entry is auto-generated from its
-   title at build time. (Only add a manual `SearchableSetting` for NON-control entries such
-   as activity navigation or FAQ links.) See "Search Coverage" below.
+7. [ ] Search: **nothing to do for a SettingsSwitch / Slider / Dropdown** — the entry is
+   auto-generated from its title (and a dropdown's resource options) at build time. Any OTHER row
+   (button, link text, raw `Switch`, clickable card, group header, new section or subscreen) needs
+   a hand `searchEntry` landing on `searchTarget("id")`, or a justified exclusion in
+   `SettingsSearchRowCoverageTest`, which fails otherwise. See "Search Coverage" below.
 8. [ ] Add preference change handler (~line 755)
 9. [ ] Add UI in `SettingsScreen()` composable
 10. [ ] Init preference-backed state in SettingsPersistence.kt
@@ -155,6 +157,42 @@ identical. To add a cross-vocabulary synonym (e.g. "haptic" → "Vibration Feedb
 and fails the build if any control lacks a generated entry, any entry has empty keywords, or
 any control title-word is uncovered — catching generator gaps.
 
+**Everything that is not one of the three controls (2026-11-29, Saga r32: the licenses screen,
+"Follow finger", the swipe playground, macron/ring below and a Language Packs landing nothing
+marked were all unfindable):**
+- Dropdown OPTIONS are search terms: the generator emits `optionRes` (the
+  `options = listOf(stringResource(...))` labels), matched in the UI language and English.
+  Runtime-built options (language names) add nothing.
+- Every hand `searchEntry` for an in-page row lands on `Modifier.then(searchTarget("id"))`
+  (SettingsControls.kt: registers the scroll position AND pulses a highlight). A bare
+  `recordSettingPosition` scrolls to a row nothing marks; don't use it for search targets.
+  Every `CollapsibleSettingsSection` has a `sectionId` and an entry (its header highlights).
+- A hand entry hidden behind a switch passes `gateIds` (the result lands on the first one on
+  screen, as generated entries do); a row behind another section's switch uses `gatedBy`.
+- Every extra key is an entry (`ExtraKeysPreference.extraKeys.map { extraKeySearchEntry(it) }`)
+  opening Extra Keys with `ExtraKeySearch.EXTRA_FOCUS_KEY`: the screen's search box starts with
+  the row's DISPLAYED title (`ExtraKeySearch.initialQuery`, never the id: Saga r33 saw
+  `accent_macron`, `f12_placeholder` there) and outlines the row while the box holds it
+  (`isFocusRow`). Subscreens otherwise open directly (CTC, Geometric, licenses, playground).
+- **A result hides the keyboard first (Note10+ r33, 2026-11-29)**: the result row's click in
+  `SettingsScreen` calls `focusManager.clearFocus()` and `keyboardController?.hide()` before
+  `executeSearchAction`, for every result; "reset all" and "wiki" had landed under the open IME
+  (screen results only looked right because the new activity took the window). Test:
+  `SettingsSearchRowCoverageTest.aSearchResultHidesTheKeyboardBeforeItLands` (source scan).
+- **Multi-word queries (Saga r33, 2026-11-29)**: `SettingsSearchMatch.matches` tries the whole
+  query as one substring of the title / English title / a keyword, then, for several words,
+  requires EVERY word in one of those fields (any field each). Before, "swipe playground" and
+  "learning sources" found nothing although each word was a keyword. A phrase of two keywords is
+  therefore enough; don't add phrase keywords for it. The playground entry is titled "Open Debug
+  Log" (the screen's title is "Swipe Debug Log", its banner "Swipe Playground").
+- `SettingsSearchRowCoverageTest` scans the section files for buttons, raw switches and
+  `.clickable` rows outside dialogs, every section and every `*Activity::class.java` Settings
+  opens: each needs an entry titled with the row's label, a `coveredBy` mapping to the entry that
+  lands on it, or an `excluded` reason (per-item rows in lists and dialogs, the test field's
+  Clear, rows shown only in an error state). Both tables fail when a key goes stale.
+- Entry titles reuse the rows' own string resources, so no new strings (and no translation
+  work) are needed; keywords stay English like the generated ones.
+
 ## Autocorrect Knobs (v1.4.0 + KeyAdjacency)
 
 Calibrated thresholds — don't change without re-running `AutocorrectTest`
@@ -179,6 +217,12 @@ offers: `autocorrect_unfinished_word_mode` lists `UnfinishedWordMode.OFFERED` (`
 so the unoffered `complete` eval seam can be reached neither from a backup nor a hand-edited pref
 (round 7, eval doc §19.5). Default ranking is `channel` (edit cost + λ·rank); weights and
 evidence: `docs/wiki/specs/typing/autocorrect-spec.md` "Channel Ranking".
+
+Not a knob, a rule (r36, 2026-11-30): autocorrect (and I-casing) only replaces a word the user
+TYPED in this word. A resumed word (pasted, or read at the caret after a move / tap / input
+restart) is kept at the space; a typed or deleted letter makes it the user's. The gate is
+`SpaceCommitResolver.resolve(resumed = …)` fed by `SuggestionHandler.pendingTypedWord == null`
+(details: `ime-key-routing.md` "Resumed words").
 
 ## Backup/Restore + Spec Site Integration
 
@@ -299,6 +343,28 @@ German is served, on for a de-CH / de-LI system language. Consequences for such 
 - `legacy_custom_freq_offer_dismissed` (per language): the Custom-tab offer to raise
   frequency-100 words was dismissed for the listed words; the offer returns only when a word at
   100 outside that set appears (e.g. from a backup import). Policy: `LegacyCustomWordFrequency`.
+
+## Learned data: write switches vs read switches (2026-11-29, learning-toggle audit G3)
+
+"Learn From My Typing" (`on_device_learning_enabled`), Context-Aware Predictions and Personalized
+Learning gate what is RECORDED only. What is READ has its own four Boolean prefs (Privacy & Data
+→ Use Learned Data): `next_word_use_learned`, `completions_use_learned` (default on) and their
+`*_incognito` private-field switches (default off; each adds to its main switch). One pure gate:
+`LearningGate.canReadLearned`; the predictor learns the field (incognito, password) through
+`Predictor.setLearnedReadField`, pushed by both `SuggestionHandler` field setters. A new learned
+read path must go through `WordPredictor.canReadLearnedForCompletions` / `…ForNextWord`, never
+the master. Spec: `docs/specs/context-learning-and-next-word.md` §1.
+
+### The combined-dictionary gate under every learned store (D2/D5, 2026-11-29)
+
+Learning records only words of the combined dictionary (bundled + custom + Android user dictionary,
+primary and loaded secondary, minus disabled; `Predictor.isInCombinedDictionary`, one predicate in
+`LearnableWordPolicy`), and every reader of learned data uses it only for such words, live. NEVER
+delete, prune or rewrite stored learning because a word is not in a dictionary right now (save,
+load, compaction, import, migration, cap eviction unchanged); the Browse learned words / phrases
+screens, exports and backups show everything stored. "Learned Completion Ranking" (the renamed
+`completions_use_learned`) reorders dictionary completions; it never adds a word. Spec §1 "The
+combined-dictionary gate"; matrix `CombinedDictionaryGateMatrixTest`, readers `LearnedDataUseGateTest`.
 
 ## Autocorrect constants that are not prefs
 

@@ -140,6 +140,8 @@ class ClipboardMediaDeleteAffordanceTest {
     ) {
         view = spyk(objenesis.newInstance(ClipboardHistoryView::class.java))
         every { view.context } returns mockk<Context>(relaxed = true)
+        // Not in a pane: every edit bind now asks for the pane's height (fitEditFieldHeight).
+        every { view.parent } returns null
         view.setField("service", service)
         view.setField("paginatedHistory", entries)
         view.setField("expandedStates", expandedStates)

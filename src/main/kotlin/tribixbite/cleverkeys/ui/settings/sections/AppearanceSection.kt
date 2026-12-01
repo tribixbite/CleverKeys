@@ -20,7 +20,8 @@ internal fun SettingsActivity.AppearanceSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_appearance),
                 expanded = appearanceSectionExpanded,
-                onExpandChange = { appearanceSectionExpanded = it }
+                onExpandChange = { appearanceSectionExpanded = it },
+                sectionId = "section_appearance"
             ) {
                 // Theme Manager moved to Activities section at top
 

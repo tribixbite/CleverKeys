@@ -26,7 +26,8 @@ internal fun SettingsActivity.TestKeyboardSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.test_keyboard_section_title),
                 expanded = testKeyboardExpanded,
-                onExpandChange = { testKeyboardExpanded = it }
+                onExpandChange = { testKeyboardExpanded = it },
+                sectionId = "section_test_keyboard"
             ) {
                 OutlinedTextField(
                     value = testKeyboardText,

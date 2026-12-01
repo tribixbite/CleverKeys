@@ -43,7 +43,8 @@ internal fun SettingsActivity.ActivitiesSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.activities_section_title),
                 expanded = activitiesSectionExpanded,
-                onExpandChange = { activitiesSectionExpanded = it }
+                onExpandChange = { activitiesSectionExpanded = it },
+                sectionId = "section_activities"
             ) {
                 // v1.2.7: Dictionary Manager Card (moved to top per user request)
                 Card(

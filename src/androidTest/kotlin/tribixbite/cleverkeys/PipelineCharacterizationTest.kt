@@ -13,7 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeNotNull
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,6 +75,42 @@ import java.util.concurrent.TimeUnit
  *   - SH.onSuggestionSelected     389-790 (spec 378-758).
  *   - SH.applyShiftTransformation companion fn (step 3 destination).
  *   - SH.augmentPredictionsWithPossessives 1474-1508 (spec 1441/1474).
+ *
+ * ## Skipped scenarios
+ *
+ * (Was the `assertTrue(true)` placeholder test `oracle_skipped_scenarios_documented`, removed
+ * 2026-11-28, test-gap audit item 8: a test that asserts nothing reads as coverage.)
+ *
+ * Scenario 6 (swipe during manual typing → typed partial replaced) is characterized only
+ * PARTIALLY and folded into scenario 5/5b above. The full "swipe mid-typed-partial" flow
+ * requires the tracker's currentWordLength to be non-zero at handlePredictionResults time,
+ * which in production is set by KeyEventHandler.send_text() committing each char AND
+ * contextTracker.appendToCurrentWord() — a coupling that only the live IME service wires
+ * (Keyboard2View → CleverKeysService). Reproducing it here would require driving
+ * handleRegularTyping (SH path) then handlePredictionResults (IC path) with a shared
+ * tracker; but SH.handleRegularTyping does NOT append to the tracker's currentWord in a way
+ * IC.handlePredictionResults reads for the "add space after manual typing" branch
+ * (InputCoordinator.handlePredictionResults) — the two use different tracking. SKIP:
+ * needs the real service to couple the
+ * KeyEventHandler-commit and tracker-append. Reported.
+ *
+ * Scenario 10's "ML capture fires (D5)" sub-assertion remains SKIPPED after step 6 LANDED
+ * D5 (capture now routes through MLDataCollector inside SH.handleSwipePredictionResults):
+ * it is still gated on PrivacyManager.canCollectSwipeData() AND a non-null
+ * currentSwipeData populated by
+ * the swipe dispatch (which we bypass to stay off the decoders). Verifying the store
+ * write would require driving handleSwipeTyping end-to-end (a real decoder) or a
+ * PrivacyManager/SwipeMLDataStore test double — out of scope for a post-prediction-seam
+ * oracle. The word-REPLACEMENT + CANDIDATE_SELECTION half of scenario 10 IS covered by
+ * oracle_swipe_tapAlternateAfterAutoInsert_replacesAutoInsertedWord.
+ *
+ * Scenario 18 (prompt survives a cursor-sync racing it) is NO LONGER SKIPPED — step 5 (2026-07-20)
+ * folded cursor-sync into SuggestionHandler's single specialPromptActive-guarded pipeline, making
+ * the race deterministic. It is implemented as
+ * oracle_cursorSync_keepsTheUndoPromptOnItsWordAndFollowsACaretMovedToAnother: a sync that reads the
+ * prompt's own word at the caret (the race) keeps the prompt; since 2026-11-29 a caret the user put
+ * on ANOTHER word ends it and the bar shows that word's candidates (step 5's guard had dropped every
+ * cursor-sync result while a prompt was up — the 2.0.0 cursor-move regression).
  */
 @RunWith(AndroidJUnit4::class)
 class PipelineCharacterizationTest {
@@ -147,13 +183,13 @@ class PipelineCharacterizationTest {
                         set(sharedPredictionCoordinator, sharedPredictor)
                     }
                 } catch (e: OutOfMemoryError) {
-                    android.util.Log.w("PipelineCharTest", "WordPredictor init OOM — tests skipped")
+                    android.util.Log.w("PipelineCharTest", "WordPredictor init OOM — tests fail")
                     sharedPredictor = null
                 }
             }
         }
-        assumeNotNull("WordPredictor required", sharedPredictor)
-        assumeNotNull("WordPredictor must be injected", sharedPredictionCoordinator!!.getWordPredictor())
+        assertNotNull("WordPredictor required", sharedPredictor)
+        assertNotNull("WordPredictor must be injected", sharedPredictionCoordinator!!.getWordPredictor())
     }
 
     /**
@@ -467,7 +503,9 @@ class PipelineCharacterizationTest {
     fun oracle_swipe_possessivesPresentInBar() {
         val h = harness(initialText = "")
         val possessive = h.contractionManager.generatePossessive("book")
-        org.junit.Assume.assumeNotNull("'book' must be possessive-eligible", possessive)
+        // An assertion, not an assumption (final pre-tag audit 2026-11-28): a possessive generator that
+        // stopped answering for "book" skipped this test instead of failing it.
+        assertNotNull("'book' must be possessive-eligible", possessive)
         swipeResults(h, listOf("book", "cook"), listOf(300, 200), textEditor())
         drainMainThread()
 
@@ -535,11 +573,9 @@ class PipelineCharacterizationTest {
         val h = harness(initialText = "")
         h.config.swipe_final_autocorrect_enabled = true
         val corrected = sharedPredictor!!.autoCorrect("teh")
-        // Only assert the correction behavior if the shared dictionary actually corrects "teh";
-        // otherwise the scenario can't be exercised deterministically on this build.
-        org.junit.Assume.assumeTrue(
-            "dictionary must autocorrect 'teh' for this scenario", corrected != "teh"
-        )
+        // The shipped dictionary corrects "teh"; a build where it does not is a regression, not a
+        // skip (test-gap audit 2026-11-28, item 7).
+        assertTrue("dictionary must autocorrect 'teh' for this scenario", corrected != "teh")
         swipeResults(h, listOf("teh"), listOf(300), textEditor())
         drainMainThread()
 
@@ -613,7 +649,9 @@ class PipelineCharacterizationTest {
     fun oracle_tap_possessiveAugmentationExistsAndProducesForms() {
         val h = harness(initialText = "")
         val possessive = h.contractionManager.generatePossessive("book")
-        org.junit.Assume.assumeNotNull("'book' must be possessive-eligible", possessive)
+        // An assertion, not an assumption (final pre-tag audit 2026-11-28): a possessive generator that
+        // stopped answering for "book" skipped this test instead of failing it.
+        assertNotNull("'book' must be possessive-eligible", possessive)
 
         // CK-150-024 added the per-word `languages` parameter (null == every word eligible, which
         // is what the language-wide gate at the call site already decided).
@@ -643,7 +681,7 @@ class PipelineCharacterizationTest {
         val h = harness(initialText = "")
         h.config.autocorrect_enabled = true
         val corrected = sharedPredictor!!.autoCorrect("teh")
-        org.junit.Assume.assumeTrue("dictionary must autocorrect 'teh'", corrected != "teh")
+        assertTrue("dictionary must autocorrect 'teh'", corrected != "teh")
 
         // Production order: chars + the completing space are committed to the editor, then the
         // handler runs per keystroke. The space keystroke triggers the autocorrect branch.
@@ -748,7 +786,7 @@ class PipelineCharacterizationTest {
     fun oracle_tap_preserveCapitalizationOnAutocorrect() {
         // "Teh " → autocorrect to "The " (title-case preserved from the typed "Teh").
         val corrected = sharedPredictor!!.autoCorrect("teh")
-        org.junit.Assume.assumeTrue("dictionary must autocorrect 'teh'", corrected != "teh")
+        assertTrue("dictionary must autocorrect 'teh'", corrected != "teh")
         val h = harness(initialText = "")
         h.config.autocorrect_enabled = true
         // Production order: "Teh" (capitalized first char) + completing space committed, then
@@ -875,32 +913,23 @@ class PipelineCharacterizationTest {
     }
 
     /**
-     * Scenario 18 — R-7 prompt-race, now DETERMINISTIC (step 5 LANDED 2026-07-20).
+     * Scenario 18 — R-7 prompt-race, DETERMINISTIC since step 5 (2026-07-20), narrowed 2026-11-29.
      *
-     * The oracle originally SKIPPED this: pre-step-5, IC's cursor-sync post had NO specialPromptActive
-     * check (the flag lived only on SH), so a cursor-sync racing an SH prompt could clobber it — there
-     * was no stable assertion of "prompt survives on the IC side", only timing-dependent flakiness.
+     * Pre-step-5, IC's cursor-sync post had no specialPromptActive check, so a cursor-sync racing an
+     * SH prompt could clobber it. Step 5 put cursor-sync on SH's guarded pipeline — but the guard
+     * then dropped EVERY cursor-sync result while a prompt was up, so tapping back into an earlier
+     * word showed nothing until the next typed letter (maintainer report on release 2.0.0). The rule
+     * now: a sync onto the prompt's own word (the race: the editor still reading the corrected or
+     * original word at the caret) keeps the prompt; a caret on another word ends it.
      *
-     * Step 5 folds cursor-sync into SuggestionHandler.handleCursorSyncPrediction →
-     * updatePredictionsForCurrentWord, the SINGLE pipeline that already guards on specialPromptActive
-     * (checked before submit AND inside the posted runnable). So a cursor-sync prediction pass that
-     * fires WHILE an SH autocorrect-undo prompt is active can no longer overwrite it — the race is
-     * resolved STRUCTURALLY (one guarded pipeline), which is exactly what R-7 required.
-     *
-     * Setup (all real components, no reflection on the guard beyond the read-only confirmation):
-     *   1. Seed "its " so a fresh word starts after it; type "teh " → SH autocorrects "teh"→"the",
-     *      raises the undo prompt (bar = ["teh","the"]) and sets specialPromptActive=true.
-     *      Buffer is now "its the ".
-     *   2. Move the cursor back INTO the pre-existing "its" (pos 3) and fire onCursorMoved. The synced
-     *      prefix "its" is NON-EMPTY, so cursor-sync routes to handleCursorSyncPrediction and a real
-     *      prediction pass runs (it WOULD post "it's"/"its"… absent the guard).
-     *   3. Assert the autocorrect-undo prompt SURVIVES — the bar still leads with "teh" and the
-     *      cursor-sync's "it's" did NOT appear — proving the guard blocked the clobber.
+     *   1. Seed "its ", type "teh " → SH autocorrects "teh"→"the" and raises the undo prompt.
+     *   2. Caret to the end of "the" (pos 7) → the prompt survives.
+     *   3. Caret into "its" (pos 3) → the bar shows the cursor-sync's "it's".
      */
     @Test
-    fun oracle_cursorSync_doesNotClobberAutocorrectUndoPrompt() {
+    fun oracle_cursorSync_keepsTheUndoPromptOnItsWordAndFollowsACaretMovedToAnother() {
         val corrected = sharedPredictor!!.autoCorrect("teh")
-        org.junit.Assume.assumeTrue("dictionary must autocorrect 'teh'", corrected != "teh")
+        assertTrue("dictionary must autocorrect 'teh'", corrected != "teh")
 
         val h = harness(initialText = "its ")
         h.config.autocorrect_enabled = true
@@ -909,34 +938,32 @@ class PipelineCharacterizationTest {
         typeInto(h, "teh ", textEditor())
         Thread.sleep(500)
         drainMainThread()
-
-        // Precondition: prompt is up (original word first) and the guard is set.
         assertEquals(
             "undo prompt must lead with original 'teh'. Got: ${h.suggestionBar.getCurrentSuggestions()}",
             "teh", h.suggestionBar.getCurrentSuggestions().firstOrNull()
         )
-        val guardBefore = SuggestionHandler::class.java.getDeclaredField("specialPromptActive").apply {
-            isAccessible = true
-        }.getBoolean(h.suggestionHandler)
-        assertTrue("precondition: specialPromptActive must be set by the autocorrect prompt", guardBefore)
 
-        // (2) Fire a cursor-sync into the pre-existing "its" (non-empty prefix → real prediction pass).
-        onMain { h.inputConnection.setSelection(3, 3) } // cursor at end of leading "its"
+        // (2) A cursor-sync on the corrected word itself: the prompt is about it and survives.
+        val promptWordEnd = "its $corrected".length
+        onMain { h.inputConnection.setSelection(promptWordEnd, promptWordEnd) }
+        drainMainThread()
+        onMain { h.inputCoordinator.onCursorMoved(promptWordEnd, h.inputConnection, "en", textEditor()) }
+        Thread.sleep(1200)
+        drainMainThread()
+        assertEquals(
+            "a sync on the prompt's own word keeps the undo prompt (R-7). " +
+                "Got: ${h.suggestionBar.getCurrentSuggestions()}",
+            "teh", h.suggestionBar.getCurrentSuggestions().firstOrNull()
+        )
+
+        // (3) The caret moved into the pre-existing "its": the bar follows it.
+        onMain { h.inputConnection.setSelection(3, 3) }
         drainMainThread()
         onMain { h.inputCoordinator.onCursorMoved(3, h.inputConnection, "en", textEditor()) }
         Thread.sleep(1200)
         drainMainThread()
-
-        // (3) The prompt SURVIVES: bar still leads with "teh", and the cursor-sync's "it's" did not
-        // clobber it. Structural R-7 resolution — the shared SH pipeline's specialPromptActive guard
-        // suppressed the racing cursor-sync post.
-        assertEquals(
-            "autocorrect-undo prompt must survive the racing cursor-sync (R-7). " +
-                "Got: ${h.suggestionBar.getCurrentSuggestions()}",
-            "teh", h.suggestionBar.getCurrentSuggestions().firstOrNull()
-        )
-        assertFalse(
-            "cursor-sync must not have injected 'it's' over the active prompt. " +
+        assertTrue(
+            "a caret moved to another word shows that word's candidates. " +
                 "Got: ${h.suggestionBar.getCurrentSuggestions()}",
             h.suggestionBar.getCurrentSuggestions().any { it == "it's" }
         )
@@ -1007,46 +1034,4 @@ class PipelineCharacterizationTest {
         assertTrue(Suggestion.parse("book") is Suggestion.Word)
     }
 
-    // =========================================================================
-    // SKIPPED SCENARIOS (documented — cannot be characterized deterministically here)
-    // =========================================================================
-
-    /**
-     * Scenario 6 (swipe during manual typing → typed partial replaced) is characterized only
-     * PARTIALLY and folded into scenario 5/5b above. The full "swipe mid-typed-partial" flow
-     * requires the tracker's currentWordLength to be non-zero at handlePredictionResults time,
-     * which in production is set by KeyEventHandler.send_text() committing each char AND
-     * contextTracker.appendToCurrentWord() — a coupling that only the live IME service wires
-     * (Keyboard2View → CleverKeysService). Reproducing it here would require driving
-     * handleRegularTyping (SH path) then handlePredictionResults (IC path) with a shared
-     * tracker; but SH.handleRegularTyping does NOT append to the tracker's currentWord in a way
-     * IC.handlePredictionResults reads for the "add space after manual typing" branch
-     * (InputCoordinator.handlePredictionResults) — the two use different tracking. SKIP:
-     * needs the real service to couple the
-     * KeyEventHandler-commit and tracker-append. Reported.
-     *
-     * Scenario 10's "ML capture fires (D5)" sub-assertion remains SKIPPED after step 6 LANDED
-     * D5 (capture now routes through MLDataCollector inside SH.handleSwipePredictionResults):
-     * it is still gated on PrivacyManager.canCollectSwipeData() AND a non-null
-     * currentSwipeData populated by
-     * the swipe dispatch (which we bypass to stay off the decoders). Verifying the store
-     * write would require driving handleSwipeTyping end-to-end (a real decoder) or a
-     * PrivacyManager/SwipeMLDataStore test double — out of scope for a post-prediction-seam
-     * oracle. The word-REPLACEMENT + CANDIDATE_SELECTION half of scenario 10 IS covered by
-     * oracle_swipe_tapAlternateAfterAutoInsert_replacesAutoInsertedWord.
-     *
-     * Scenario 18 (prompt survives a cursor-sync racing it) is NO LONGER SKIPPED — step 5 (2026-07-20)
-     * folded cursor-sync into SuggestionHandler's single specialPromptActive-guarded pipeline, making
-     * the race deterministic. It is now implemented as
-     * oracle_cursorSync_doesNotClobberAutocorrectUndoPrompt (autocorrect-undo prompt variant): raise an
-     * SH prompt via the real typing path, fire a real cursor-sync prediction pass into a pre-existing
-     * word, and assert the prompt survives (the shared guard suppresses the racing post). This is the
-     * R-7 structural fix — the guard is no longer SH-only-and-bypassed-by-IC; there is ONE pipeline.
-     */
-    @Test
-    fun oracle_skipped_scenarios_documented() {
-        // Placeholder so the skip rationale ships in the class and is visible in test output.
-        // No assertion — the doc comment above is the deliverable.
-        assertTrue(true)
-    }
 }

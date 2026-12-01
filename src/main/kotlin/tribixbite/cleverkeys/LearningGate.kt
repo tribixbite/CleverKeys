@@ -18,15 +18,25 @@ package tribixbite.cleverkeys
  * | Swipe-ML traces | `SwipeMLDataStore` | [canCollectSwipeMl] (call site: `PrivacyManager.canCollectSwipeData`, checked by `MLDataCollector` before storing) |
  * | Swipe corrections (the "Prefer “Y” when swiping?" offer + ML-row relabel) | `SwipeCorrectionStore` | [canLearnSwipeCorrections] + incognito + password (call site: `SuggestionHandler.swipeCorrectionsAllowed`) |
  *
- * READ paths that surface previously learned data are gated too, so turning the
- * master off makes the learned stores fully inert (neither written nor read):
+ * Per FIELD, every write path above also needs [fieldAllowsLearning]: the incognito bit, an
+ * ordinary editor (terminals and blind remote fields learn nothing, 2026-11-28) and an input
+ * type whose content is language (URI and e-mail address fields learn nothing, 2026-11-29:
+ * [inputTypeAllowsLearning]).
  *
- * | Read path | Source | Gated via |
+ * READ paths that surface previously learned data have their OWN switches since 2026-11-29
+ * (learning-toggle audit G3, maintainer decision): the master and the per-model learn switches
+ * gate WRITES only, so a user who learned, then turned learning off, can keep using what was
+ * learned. Every read goes through [canReadLearned]:
+ *
+ * | Read path | Source | Switch (+ private-field switch) |
  * |---|---|---|
- * | Dynamic context boost (prefix scoring), swipe rescoring evidence | `ContextModel` | [canUseLearnedContext] |
- * | Next-word LEARNED tier (n-gram continuations, personalization re-rank, learned-vocabulary allow-list) | `ContextModel`, `UserVocabulary` | [canUseLearnedNextWord] (call site: `NextWordPredictor.decideTiers` → `candidatesFor`) |
+ * | Completions: dynamic context boost, personalization boost, selection-history multiplier (prefix scoring, autocorrect's typed-word check, the add-prompt check), swipe rescoring evidence, the provenance sheet | `ContextModel`, `PersonalizationEngine`, `UserAdaptationManager` | `completions_use_learned` (+ `completions_use_learned_incognito`), in `WordPredictor` |
+ * | Next-word LEARNED tier (n-gram continuations, personalization re-rank, learned-vocabulary allow-list) | `ContextModel`, `UserVocabulary` | `next_word_use_learned` (+ `next_word_use_learned_incognito`): [canUseLearnedNextWord] (call site: `NextWordPredictor.decideTiers` → `candidatesFor`) |
  * | Next-word STATIC tier (shipped context LM / curated bigram seed) | `BigramModel` asset — NOT learned | none of the learning gates, by design (maintainer decision 2026-09-26): feature pref + ordinary suggestion-bar guards only, see `NextWordPredictor.decideTiers` |
- * | Personalization boost | `PersonalizationEngine` | returns 0 once the engine is disabled |
+ *
+ * A password field never reads learned data; a private (incognito) field reads it only with the
+ * private-field switch on as well (both default off). A private field never WRITES learned data,
+ * whatever the switches ([fieldAllowsLearning]).
  *
  * Accepting a next-word candidate is an ordinary bar selection: the committed word reaches
  * [learnCommittedWord] and `UserAdaptationManager` through the same gates as any other
@@ -87,6 +97,61 @@ object LearningGate {
     fun fieldAllowsPersonalizedLearning(imeOptions: Int): Boolean =
         (imeOptions and IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
 
+    /**
+     * Blind and terminal fields learn nothing (maintainer decision, final pre-tag audit
+     * 2026-11-28). What is typed into a REMOTE field (RustDesk, any `TYPE_NULL` editor) goes to
+     * another machine and is often a login password there; what is typed into a TERMINAL is shell
+     * commands, paths and arguments. Neither is the user's prose, so neither may reach any learned
+     * store. Typing, prediction and autocorrect in those fields are unchanged (their READ paths
+     * keep the incognito bit alone): this gates WRITES only.
+     *
+     * @param editorKind [TerminalUtils.editorKind] of the active field
+     * @return true only for an ordinary text editor
+     */
+    fun editorKindAllowsLearning(editorKind: TerminalUtils.EditorKind): Boolean =
+        editorKind == TerminalUtils.EditorKind.TEXT
+
+    /**
+     * May anything typed in the active field be learned (the per-field WRITE gate)? The incognito
+     * bit ([fieldAllowsPersonalizedLearning]) AND an ordinary editor kind
+     * ([editorKindAllowsLearning]). Every learn path in `SuggestionHandler` takes this one value:
+     * the learn funnel, selection adaptation, swipe corrections and swipe-ML capture. A false
+     * value also keeps the word out of the learn window, so no pair forms across it.
+     */
+    fun fieldAllowsLearning(
+        fieldAllowsPersonalizedLearning: Boolean,
+        editorKind: TerminalUtils.EditorKind,
+        inputTypeAllowsLearning: Boolean = true,
+    ): Boolean =
+        fieldAllowsPersonalizedLearning && editorKindAllowsLearning(editorKind) && inputTypeAllowsLearning
+
+    /** Mirrors of `android.text.InputType` bits ([LearningGateTest] pins them to the platform). */
+    const val TYPE_MASK_CLASS = 0x0000000f
+    const val TYPE_CLASS_TEXT = 0x00000001
+    const val TYPE_MASK_VARIATION = 0x00000ff0
+    const val TYPE_TEXT_VARIATION_URI = 0x00000010
+    const val TYPE_TEXT_VARIATION_EMAIL_ADDRESS = 0x00000020
+    const val TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS = 0x000000d0
+
+    /**
+     * May what is typed in a field of [inputType] be learned (Pixel r33, 2026-11-29)? Not in a
+     * text field whose variation says its content is an IDENTIFIER rather than language: a URI
+     * (Chrome's address bar: URLs, host names and the fragments of them typed on the way, `xhi`
+     * was learned there) or an e-mail address (`TYPE_TEXT_VARIATION_EMAIL_ADDRESS`, `…_WEB_EMAIL_ADDRESS`).
+     * Their words are not the user's vocabulary, and an address is personal data. Every other
+     * field learns as before, including search boxes (`…_FILTER`, a web search field's plain
+     * text) and fields that set `TYPE_TEXT_FLAG_NO_SUGGESTIONS` (many ordinary web inputs do). A
+     * password field never learns either way. Writes only: typing, prediction and autocorrect in
+     * these fields are unchanged.
+     */
+    fun inputTypeAllowsLearning(inputType: Int): Boolean {
+        if ((inputType and TYPE_MASK_CLASS) != TYPE_CLASS_TEXT) return true
+        return when (inputType and TYPE_MASK_VARIATION) {
+            TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> false
+            else -> true
+        }
+    }
+
     /** May the context LM (bigram/trigram stores) record new sequences? */
     fun canLearnContext(onDeviceLearningEnabled: Boolean, contextAwareEnabled: Boolean): Boolean =
         onDeviceLearningEnabled && contextAwareEnabled
@@ -104,15 +169,6 @@ object LearningGate {
     fun canLearnAdaptation(onDeviceLearningEnabled: Boolean): Boolean = onDeviceLearningEnabled
 
     /**
-     * May previously learned SELECTION history be READ (H3, review 2026-08-06)?
-     * The adaptation multiplier re-ranks predictions and suppresses
-     * add-to-dictionary prompts from persisted selection counts — with the
-     * master off that history must be inert, not just frozen (same contract as
-     * [canUseLearnedContext] for the context LM).
-     */
-    fun canUseAdaptation(onDeviceLearningEnabled: Boolean): Boolean = onDeviceLearningEnabled
-
-    /**
      * May swipe corrections (a swipe auto-insert the user replaced or undid, and the word they
      * wanted) be recorded, and may the recorded counts drive the "Prefer “Y” when swiping?"
      * offer (learning-system audit 2026-09-26, Resolution)? Master gate only: the store feeds an
@@ -127,29 +183,41 @@ object LearningGate {
         onDeviceLearningEnabled && collectSwipeEnabled
 
     /**
-     * May previously learned context data be READ (dynamic context boost, swipe
-     * rescoring, next-word LEARNED-tier candidates — the latter via [canUseLearnedNextWord])? Master off ⇒ the learned store is fully
-     * inert, not just frozen.
+     * THE learned-data READ gate (learning-toggle audit G3, maintainer decisions 2026-11-29).
+     * Independent of the master and the per-model learn switches, which gate writes only.
+     *
+     * @param useLearned the feature's switch (`next_word_use_learned` / `completions_use_learned`,
+     *   default on)
+     * @param useLearnedInIncognito its private-field switch (`*_incognito`, default off), which
+     *   applies on top of [useLearned], never instead of it
+     * @param fieldAllowsPersonalizedLearning false in a private (incognito) field
+     *   ([fieldAllowsPersonalizedLearning] of its `imeOptions`)
+     * @param passwordField a password field reads nothing learned, whatever the switches
      */
-    fun canUseLearnedContext(onDeviceLearningEnabled: Boolean, contextAwareEnabled: Boolean): Boolean =
-        onDeviceLearningEnabled && contextAwareEnabled
+    fun canReadLearned(
+        useLearned: Boolean,
+        useLearnedInIncognito: Boolean,
+        fieldAllowsPersonalizedLearning: Boolean,
+        passwordField: Boolean,
+    ): Boolean = !passwordField && useLearned && (fieldAllowsPersonalizedLearning || useLearnedInIncognito)
 
     /**
      * May next-word read its LEARNED tier (the user's n-gram continuations, the personalization
-     * boost that re-ranks them, and the learned-vocabulary allow-list)? [canUseLearnedContext]
-     * plus the per-field incognito flag: an `IME_FLAG_NO_PERSONALIZED_LEARNING` field must not
-     * be shown suggestions derived from what the user typed elsewhere.
+     * boost that re-ranks them, and the learned-vocabulary allow-list)? [canReadLearned] with the
+     * next-word switches. Next-word never runs in a password field (`decideTiers`), so that
+     * argument is false here.
      *
      * The static (shipped) tier is deliberately NOT behind this gate — see
-     * `NextWordPredictor.decideTiers` for why neither the master gate, the context-aware pref
-     * nor the incognito flag applies to it.
+     * `NextWordPredictor.decideTiers` for why no learning switch nor the incognito flag applies
+     * to it.
      */
     fun canUseLearnedNextWord(
-        onDeviceLearningEnabled: Boolean,
-        contextAwareEnabled: Boolean,
+        nextWordUseLearned: Boolean,
+        nextWordUseLearnedInIncognito: Boolean,
         fieldAllowsPersonalizedLearning: Boolean
-    ): Boolean =
-        canUseLearnedContext(onDeviceLearningEnabled, contextAwareEnabled) && fieldAllowsPersonalizedLearning
+    ): Boolean = canReadLearned(
+        nextWordUseLearned, nextWordUseLearnedInIncognito, fieldAllowsPersonalizedLearning, passwordField = false
+    )
 
     /**
      * THE learn funnel for a committed word (production caller:
@@ -164,11 +232,13 @@ object LearningGate {
      * previous full-window replay re-recorded earlier pairs on every commit,
      * so a single typing inflated frequencies past the "seen ≥2×" floor).
      *
-     * Typo hygiene (learning-system audit 2026-09-26): the production context sink applies
-     * [tribixbite.cleverkeys.LearnableWordPolicy] per n-gram, so an out-of-lexicon word
-     * reaches the context LM only once the user has committed it repeatedly (or added it to
-     * their dictionary). The personalization sink still receives every committed word: it IS
-     * the repeat tally the policy reads, and its read paths apply the same policy.
+     * Combined-dictionary write gate (D5, 2026-11-29; typo hygiene before it): both production
+     * sinks apply [tribixbite.cleverkeys.LearnableWordPolicy]. The context sink records an n-gram
+     * only when every word in it is in the combined dictionary; the personalization sink
+     * (`WordPredictor.recordContextCommit`) records a usage only for such a word. An
+     * out-of-dictionary word is learned by nothing, however often it is typed, until the user
+     * adds it (the add-to-dictionary prompt asks each time); learning then starts from that
+     * commit, with no backfill. Nothing already stored is ever removed for this reason.
      *
      * @param recentWords rolling committed-word window, most recent last,
      *   INCLUDING [committedWord]
@@ -191,9 +261,8 @@ object LearningGate {
     ) {
         // M5: an incognito field's no-learning request outranks every user pref.
         val master = onDeviceLearningEnabled && fieldAllowsPersonalizedLearning
-        // ORDER MATTERS (typo hygiene, 2026-09-26): the vocabulary tally runs FIRST so the
-        // context sink's LearnableWordPolicy sees this commit in the word's observation
-        // count — "committed 3 times" then means the third commit learns, not the fourth.
+        // The vocabulary sink runs first, as it always has (it was once the repeat tally the
+        // context sink read; since D5 neither depends on the other).
         if (canLearnPersonalization(master, personalizedLearningEnabled)) {
             recordWordUsage(committedWord)
         }

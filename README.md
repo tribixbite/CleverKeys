@@ -44,7 +44,7 @@
 
 # 🗺️ Project Overview
 
-CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe typing with autocorrect, multi-language hot-swap with per-language dictionaries, unlimited clipboard with pinning/todos/tags/regex search/inline editing, offline GIF packs, opt-in on-device voice input, 245 customizable short-swipe commands, TrackPoint cursor control, 35+ themes with DIY creator — all running 100% on-device with zero internet permissions.
+CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe typing with autocorrect, multi-language hot-swap with per-language dictionaries, unlimited clipboard with pinning/todos/tags/regex search/inline editing, offline GIF packs, opt-in on-device voice input, 246 customizable short-swipe commands, TrackPoint cursor control, 35+ themes with DIY creator — all running 100% on-device with zero internet permissions.
 
 </div>
 
@@ -67,7 +67,7 @@ CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe t
 | **APK Size** | ~25MB¹² | ~45MB | ~200MB | ~15MB | ~25MB | ~40MB |
 | **Clipboard History** | ✅ Unlimited | ⚠️ 10min default⁷ | ✅ 25 items | ✅ 20-100 items | ❌ 15s hint only | ✅ Encrypted |
 | **Short-Swipe Actions**⁸ | ✅ 208 gestures | ⚠️ Limited | ❌ | ⚠️ Limited | ⚠️ Limited | ⚠️ Space/Del only¹¹ |
-| **Per-Key Customization** | ✅ 245 commands | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Per-Key Customization** | ✅ 246 commands | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Custom Layouts** | ✅ XML (8 sublabels) | ✅ JSON | ✅ YAML | ⚠️ JSON (no editor) | ⚠️ Addon packs only | ✅ |
 | **DIY Theme Creator** | ✅ | ✅ | ❌ (16 built-in) | ✅ Snygg v2 | ✅ | ✅ |
 | **Word Suggestions** | ✅ | ✅ | ✅ | ❌ (v0.6 planned) | ✅ | ✅ |
@@ -188,6 +188,7 @@ pending words stop when editor/session ownership changes. See the
 - **Instant language switch** — toggle between languages without reloading
 - **Per-language custom dictionaries** — add words, adjust frequency weights, disable entries
 - **Smart contractions** — language-aware handling across English, French, and more
+- **Swiss spelling for German** — an ss-for-ß switch for suggestions, swipes and Dictionary Manager
 
 ### 🎙️ Voice Input (on device, opt-in)
 - **Offline dictation** — a Voice input key (Extra Keys) or the `voice_input` command types what you say; the newest words stay underlined until the model confirms them
@@ -201,13 +202,14 @@ As an IME, CleverKeys has legitimate clipboard access that other apps don't:
 - **Unlimited history** — configurable by count or storage size, persistent across reboots
 - **Pinned entries** — save important clips with drag-and-drop reordering
 - **Built-in todo list** — track items with active/planned/completed status and tags
-- **Inline editing** — edit any clipboard entry directly in the panel
+- **Inline editing** — edit any clipboard entry directly in the panel; an edit that matches another History entry merges into it, and text cut or copied while editing stays on the clipboard
+- **Size limits** — a clip over the maximum item size is refused with a message naming its size
 - **Regex search** — VSCode-style `.*` toggle, glob shorthand, full regex power
 - **Media clipboard** — images, videos, PDFs with thumbnail previews
 - **Tags** — organize pinned and todo entries with custom tag labels
 - **Size filter** — filter history by entry size and delete all matching entries after a confirmation
 - **Clear OS clipboard** — an assignable command that clears only Android's current clip; saved history stays (#168)
-- **Export/Import** — JSON (text) or ZIP (full backup with media)
+- **Export/Import** — JSON (text) or ZIP (full backup with media); a backup names any section it had to leave out
 
 ### 🎮 Offline GIF Panel
 - **No internet permission** — GIF packs imported via file picker, not downloaded
@@ -217,7 +219,7 @@ As an IME, CleverKeys has legitimate clipboard access that other apps don't:
 
 ### 🎯 208 Short Swipe Actions
 Assign custom actions to any key's 8 swipe directions:
-- **245 built-in commands** — navigation, editing, clipboard, function keys, special chars
+- **246 built-in commands** — navigation, editing, clipboard, function keys, special chars
 - **Custom text macros** — email addresses, signatures, code snippets, emoji sequences
 - **Explicit dynamic templates** — clipboard, selection, UUID and cursor tokens in per-key or popover assignments; ordinary text stays literal
 - **Verified apostrophe suffix commands** — append exact `'s` or `'` to the last verified word, with suffix-only undo and owned learning replacement
@@ -239,7 +241,9 @@ Assign custom actions to any key's 8 swipe directions:
 - **No analytics, telemetry, or cloud sync**
 - **One-switch learning control** — "Learn From My Typing" gates ALL on-device learning (phrases, word usage, selection adaptation, swipe traces); turning it off stops recording AND stops using what was learned, with a one-tap forget
 - **Learned-data manager** — browse and delete individual learned phrases and words, per language
-- **Incognito-field aware** — honors apps that request no personalized learning (e.g. browser private tabs)
+- **Incognito-field aware** — honors apps that request no personalized learning (e.g. browser private tabs), and no word pair is learned across apps, text boxes or private tabs
+- **Corrections are unlearned** — a word you delete or retype takes its learning and word pairs with it
+- **No learning in terminals or remote-desktop fields**
 - **Password manager privacy** — exclude clipboard from 1Password, Bitwarden, KeePassDX, etc.
 - **Open source = auditable**
 
@@ -248,6 +252,8 @@ Assign custom actions to any key's 8 swipe directions:
 - International layouts for 30+ languages
 - Full XML customization with 8 sublabels per key
 - Ctrl/Meta/Fn keys for Termux; terminal apps are detected automatically, and more can be added by package ID (Settings → Advanced)
+- Swipe up on Shift for Caps Lock and on Ctrl to lock Ctrl; 123+ is on Ctrl's bottom-right corner
+- Phone-number fields use the same compact grid as 123+
 
 ### 🎨 35+ Themes with DIY Creator
 - Material You (Monet), Rose Pine, Everforest, Cobalt, ePaper, and more
@@ -542,7 +548,7 @@ Our projects have since diverged significantly (~900 commits apart):
 - Offline GIF panel with FTS4 search
 - Multi-language simultaneous prediction with per-language dictionary management
 - Autocorrect with contraction support
-- About 7,700 automated tests: 4,045 pure JVM and 2,018 MockK tests, plus 1,684 instrumented tests run on Android 14–17 (API 34–37) emulators (counts of 2026-11-25, at `2265ec39`)
+- About 8,800 automated tests: 4,303 pure JVM and 2,787 MockK tests at `30f02f3f`, plus the 1,710-test instrumented suite, run 2026-11-28 on a Saga (API 34) at `46762093` (1,706 passed; the 4 failures were test-environment issues)
 
 If you want a lightweight keyboard without gesture typing, we recommend the original Unexpected Keyboard.
 

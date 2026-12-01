@@ -140,6 +140,110 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   `wm density` (then `reset`); Discord's layout follows dp width. Measure 10+ rotations per case
   with an old-build control: hide rates swung 0–9/10 between sessions. Stowing the pane during the
   rotation did NOT help (9/10 still hidden) — the IME learns of the rotation with the app.
+- **Held modifiers across a rotation the app hides (2026-11-29).** `RotationModifierCarry`
+  (pure, `RotationModifierCarryTest`; service `_rotationModifiers`) puts latched/locked Shift,
+  Ctrl … back after each reset for the same field within `WINDOW_MS` (3 s). Chrome keeps its
+  window and hides the keyboard at the rotation, so `_rotationGuard` leaves the hide alone and the
+  user taps the field later (Pixel 8 Pro, r31: latch lost). Now `onWindowHidden` tells the carry
+  (`_tileShow.dismissedByUser`): the first non-user hide inside the 3 s keeps it for
+  `HIDDEN_WINDOW_MS` (60 s) until the next show; `onStartInputView` restores it, `onWindowShown`
+  (`_viewEditor`) starts a fresh 3 s for that show's resets, or ends it over another field. User
+  hide, a non-system hardware key (`onKeyDown`), another app's input or a touch end it; a
+  configuration change while hidden leaves it alone. Wiring pinned by `RotationUserInputWiringTest`.
+  Limit: Chrome's web fields share one `fieldId`, so another field on the same page counts as the
+  same field.
+- **Only the USER's modifiers rotate (2026-11-30, r37).** The carry takes
+  `Keyboard2View.userHeldModifiers()` (`Pointers.userHeldModifiers`: `heldModifiers` minus
+  auto-capitalisation's Shift, a FAKE unlocked Shift pointer). Caps lock and the Ctrl lock key
+  (FAKE + LOCKED) and a Shift the user latched still rotate. Auto-capitalisation's Shift belongs to
+  the caret it was computed for; the field's restart asks the editor again. Carried, it landed in
+  the clipboard pane's restored search after every rotation (Saga .83, Note10+: `clip` + `x` typed
+  `clipX`; logcat `modifiers=true`, `put back 1 held modifier(s)`). The other half of that bug was
+  auto-capitalisation itself: the restart ran it for the APP's caret (Chrome at a sentence start)
+  before the pane came back. While an inline field owns typing `KeyEventHandler`'s auto-cap callback
+  never latches Shift and drops its own latch, and `onInlineFieldOpened` (pane reopen after a
+  rotation, search tap, rotated search restore, edit start/resume) drops one already there; a
+  user's Shift or caps lock stays (`set_fake_pointer_state` removes only a fake unlocked latch).
+  Config refreshes (`resetKeepingHeldModifiers`) still keep auto-cap's Shift: same field, same caret.
+  Pinned by `InlineFieldAutocapShiftTest` and `HeldModifierCarryTest`.
+- **Window height after a rotation while hidden (2026-11-29, Saga r34).** Rotated to landscape
+  (Chrome hides the keyboard), back to portrait while hidden, shown again: the window came up at the
+  landscape height (760 px) around 886 px of portrait content, the bottom row off screen. The Config
+  and the keyboard view were already portrait (164 px rows); only the WINDOW was stale. The IME
+  window is `WRAP_CONTENT` (`WindowLayoutUtils.updateSoftInputWindowLayoutParams`; upstream Unexpected
+  Keyboard and LatinIME use MATCH_PARENT, CleverKeys changed it for a white-bar artefact), so its
+  height is its last laid-out one; ViewRootImpl's post-relayout measure (`getRootMeasureSpec(mHeight,
+  …)`) clipped the content to it and nothing requested another layout until a hide/show.
+  `WindowHeightRefit` (pure, `WindowHeightRefitTest`; service `_windowRefit`, a global-layout listener
+  on the IME decor, wiring pinned by `WindowHeightRefitWiringTest`) is armed by every
+  `onConfigurationChanged` and, on a shown layout whose window is shorter than the content (a
+  vertical container: sum of its children), calls `requestLayout()`, at most `MAX_ATTEMPTS` = 2.
+  Logs `CleverKeysService: Window N px for M px of content after a configuration change`. Tell a
+  stale window from a stale config by `dumpsys window` `Requested h=` vs the row height in a
+  screenshot. Instrumented: `KeyboardHeightAfterHiddenRotationInstrumentedTest`.
+- **Shown in ANOTHER app after that rotation (2026-11-30, Saga r35, 6/31).** Same rotation while
+  hidden, then the keyboard shown in Settings search: `dumpsys window` had the IME window right
+  (`Requested h=886`, frame `[0,1514]`, buffer 1080x886) and the refit line was logged in good and bad
+  trials alike, yet the keyboard was drawn 126 px low: SurfaceFlinger's `animation-leash of
+  insets_animation` sat at y = 1640 = 2400 − 760. The system starts the IME show animation from the
+  frame of the window's first draw (still 760 px); the refit's layout came a frame later, after the
+  app had taken control of the IME leash (`InsetsController show(ime(), fromIme=true)` 11 ms after the
+  refit line), and the leash kept the old position until the next hide/show. Fix: a configuration
+  change made while HIDDEN (`_windowRefit.onConfigurationChanged(isTileWindowVisible())`) gets the
+  window's height set before the window is shown: `onWindowShown` runs before `mWindow.show()`
+  (AOSP `InputMethodService.showWindowInner`, lineage-22.2), and `setWindowHeightBeforeShow` measures
+  the input column at the display width and sets the window's layout height to exactly that
+  (`WindowHeightRefit.heightToSetBeforeShow`); the first shown layout (posted) and a hide give it back
+  `WRAP_CONTENT` (`releaseHeightAfterLayout`, `releaseHeightOnHide`). Logs `Window N px (now K px) from
+  before a configuration change made while hidden: setting M px before it is shown`; N is the window's
+  last SHOWN height (`WindowHeightRefit.oldHeightForLog`) when the hidden decor reads 0, as it does on
+  the Note10+ (r37 logged `Window 0 px`; the decision still uses the current K). Not in fullscreen mode
+  or for the minimized key. Instrumented (compiles; device run pending):
+  `KeyboardHeightAfterHiddenRotationInstrumentedTest.theWindowHoldsTheKeyboardWhenAnotherWindowShowsIt…`
+  (a second activity shows it; checks the fit and that window's IME inset).
+- **Chrome without a pane (Note10+ r35, 6/6): `restore=true` and no re-show is by design.** Chrome
+  keeps its window on a rotation (no fresh `onStartInput`) and hides the keyboard itself, so the
+  guard's check WAITs for a window recreation that never comes and gives up at `WINDOW_MS`: the
+  app's own hide stands (the Discord rule above). `restore=true` in `rotation: hidden … ms after it`
+  only means the check loop started; the loop's end line now says whether the app kept its window.
+  With a pane open (`paneOpen`) the one kept-window request applies, which is why the pane case
+  re-shows.
+
+- **N1: Chrome's page blurred at a rotation (r40-r41, 2026-11-30; `af034b5fd`, `0508bfa38`).** The
+  window manager lays the rotated screen out with the IME window at its last REQUESTED height (the
+  portrait one, clipped to the landscape screen: Note10+ 1,432 → 1,017 px, all of it) before any IME
+  callback, and keeps it until the IME's first rotated draw, which waited for the whole configuration
+  message (super's restart + `refresh_config`, 50-80 ms). If Chrome laid out first, its page was 0 px
+  (`chromium … Ignoring invalid surface size 2195x0`), it blurred it and deactivated the IC, and the
+  guard's re-show put the keyboard over a page that drops every edit (keydown arrives, no input
+  events). `RotationHeightClamp` (pure; `RotationHeightClampTest`, wiring `RotationHeightClampWiringTest`):
+  `clampWindowForRotation` sets the window to at most the new screen's usable height minus
+  max(96 dp, 25 %) and the restart + refresh are POSTED (`_pendingConfigChange`), so the clamp's
+  traversal reaches the window manager first; `releaseRotationClamp` gives `WRAP_CONTENT` back after the
+  restart; `checkWindowHeight` skips refit and pane cap while the clamp is on. An open pane is capped to
+  what the keyboard leaves (`updatePaneHeightCap` → `KeyboardReceiver.setPaneHeightCap`, floor 96 dp,
+  cleared at each rotation). N-f: `onShowInputRequested` for a shown view runs
+  `SuggestionHandler.reconcileTypedWordWithEditor` (a tap after the blur sends nothing else).
+- **N1 residual (r42, 2026-12-01).** `super.onConfigurationChanged`'s restart RESETS the window height:
+  its window show runs `updateFullscreenMode` → `onConfigureWindow` (and our
+  `updateSoftInputWindowLayoutParams`) → `WRAP_CONTENT`, and its input view start reopens the pane
+  uncapped. `RotationClampHold` (pure; `RotationClampHoldTest`) puts the clamped height back after the
+  restart and releases it only after the new keyboard's first shown layout has capped the pane (or on a
+  hide / 1 s). The clamp also takes the open pane out of the layout (`suspendOpenPaneLayout`): the
+  clamped traversal re-lays the OLD views out at the new width, and the emoji grid made it slow enough
+  to lose the race (Saga 40-48 ms draws). Detection: `probeRotationConnection` reads one character after
+  the restart and at the app's hide, only inside the guard's 2 s window (`isGuarding(now)`; `isArmed`
+  stays true until something ends the guard, and r43 probed ordinary hides 16-28 s later); a null
+  answer from a non-terminal editor (`RotationShowGuard.readSaysConnectionLost`: an inactive IC
+  answers null, an empty field "") marks `onConnectionLost(now)`, the guard WAITs instead of
+  re-showing (the app's hide stands); a fresh `onStartInput` (relaunch) clears it. The word in
+  progress is dropped (`SuggestionHandler.dropTrackedWord`, tracking only: letters are committed as
+  typed, so no editor text can go) only when the loop ends with the connection still lost
+  (`lastHideWasForALostConnection`), never at the probe: a relaunching app (Settings, Google app)
+  answers inactive from its OLD window while the new one keeps the text (r43 D: `te` → `tex`). Inactive reads were seen in 7/9 blurred rotations, 0/~54 clean. Residual: a blur whose IC stays
+  active (Saga emo-17) is caught only if Chrome answers null there too (`# TODO(N1 residual, r42)`).
+  The window manager's layout at the rotation instant (the IME's last requested frame and insets) can
+  only be shortened, not prevented, from the IME.
 
 ## Traps
 

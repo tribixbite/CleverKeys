@@ -45,7 +45,8 @@ import tribixbite.cleverkeys.ui.settings.io.exportSwipeDataNDJSON
 import tribixbite.cleverkeys.ui.settings.io.viewCollectedData
 import tribixbite.cleverkeys.ui.settings.io.viewPerfStats
 import tribixbite.cleverkeys.ui.settings.saveSetting
-import tribixbite.cleverkeys.ui.settings.scrollToSetting
+import tribixbite.cleverkeys.ui.settings.expandAndScrollTo
+import tribixbite.cleverkeys.ui.settings.searchTarget
 
 /**
  * Live totals for the three stores the master learning gate can erase. Summed
@@ -144,6 +145,68 @@ internal fun SettingsActivity.PrivacySection() {
                     )
                 }
 
+                // ── Use of already-learned data (G3, maintainer decisions 2026-11-29) ────
+                // "Learn From My Typing" above decides what is RECORDED; these four decide where
+                // what is already learned is READ, and work with learning off too (someone who
+                // learned, then stopped learning, keeps the benefit). Each private-field switch
+                // adds to its main switch (disabled while that is off). Password fields never read
+                // learned data and private fields never record it, whatever these say
+                // (LearningGate.canReadLearned / fieldAllowsLearning). The keyboard reads the
+                // live Config, so each change is written to it as well as to the preference.
+                Text(
+                    text = stringResource(R.string.privacy_use_learned_header),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                )
+                Text(
+                    text = stringResource(R.string.privacy_use_learned_desc),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_next_word_use_learned_title),
+                    description = stringResource(R.string.privacy_next_word_use_learned_desc),
+                    checked = nextWordUseLearned,
+                    onCheckedChange = {
+                        nextWordUseLearned = it
+                        saveSetting("next_word_use_learned", it)
+                        Config.globalConfig()?.next_word_use_learned = it
+                    }
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_next_word_use_learned_incognito_title),
+                    description = stringResource(R.string.privacy_use_learned_incognito_desc),
+                    checked = nextWordUseLearnedIncognito,
+                    enabled = nextWordUseLearned,
+                    onCheckedChange = {
+                        nextWordUseLearnedIncognito = it
+                        saveSetting("next_word_use_learned_incognito", it)
+                        Config.globalConfig()?.next_word_use_learned_incognito = it
+                    }
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_completions_use_learned_title),
+                    description = stringResource(R.string.privacy_completions_use_learned_desc),
+                    checked = completionsUseLearned,
+                    onCheckedChange = {
+                        completionsUseLearned = it
+                        saveSetting("completions_use_learned", it)
+                        Config.globalConfig()?.completions_use_learned = it
+                    }
+                )
+                SettingsSwitch(
+                    title = stringResource(R.string.privacy_completions_use_learned_incognito_title),
+                    description = stringResource(R.string.privacy_use_learned_incognito_desc),
+                    checked = completionsUseLearnedIncognito,
+                    enabled = completionsUseLearned,
+                    onCheckedChange = {
+                        completionsUseLearnedIncognito = it
+                        saveSetting("completions_use_learned_incognito", it)
+                        Config.globalConfig()?.completions_use_learned_incognito = it
+                    }
+                )
+
                 // ── Learned language data (context LM + personalization) ────
                 // The master gate above can already ERASE these stores, but until
                 // 2026-09-09 the section never SHOWED them: the largest body of
@@ -173,7 +236,7 @@ internal fun SettingsActivity.PrivacySection() {
                 Text(
                     text = stringResource(R.string.privacy_learned_data_header),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).then(searchTarget("privacy_learned_data"))
                 )
                 Text(
                     text = stringResource(R.string.privacy_learned_data_desc),
@@ -240,15 +303,18 @@ internal fun SettingsActivity.PrivacySection() {
                 ) {
                     OutlinedButton(
                         onClick = {
-                            // Open the panel that owns the three source toggles. The
-                            // scroll only lands once the target has been composed (it
-                            // registers its position then); expanding is the part that
-                            // always works, so the control is reachable either way.
-                            inputSectionExpanded = true
-                            wordPredictionAdvancedExpanded = true
-                            scrollToSetting("context_aware_predictions")
+                            // Open the panel that owns the three source toggles and land on
+                            // the first, like a search result. It scrolled to
+                            // "context_aware_predictions", an id no row registers since the
+                            // 2026-09-30 move to title-resource ids, so it never scrolled; with
+                            // word prediction off it lands on that switch instead (2026-11-29).
+                            expandAndScrollTo("input_context_aware_title", listOf("input_enable_predictions_title")) {
+                                inputSectionExpanded = true
+                                wordPredictionAdvancedExpanded = true
+                            }
                         },
-                        modifier = Modifier.weight(1f)
+                        // A search result for "Learning Sources" lands on this button.
+                        modifier = Modifier.weight(1f).then(searchTarget("privacy_learning_sources"))
                     ) { Text(stringResource(R.string.privacy_learned_manage)) }
                     OutlinedButton(
                         onClick = { showForgetLearnedDataDialog = true },
@@ -321,7 +387,7 @@ internal fun SettingsActivity.PrivacySection() {
                 Text(
                     text = stringResource(R.string.privacy_collected_data_header),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).then(searchTarget("privacy_collected_data"))
                 )
 
                 // Show stats. Keyed on a refresh counter: a keyless remember{} froze
@@ -406,7 +472,7 @@ internal fun SettingsActivity.PrivacySection() {
                 Text(
                     text = stringResource(R.string.privacy_performance_header),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).then(searchTarget("privacy_performance_metrics"))
                 )
 
                 val perfStats = remember {

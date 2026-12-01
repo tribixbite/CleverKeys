@@ -51,6 +51,14 @@ jobs:
         working-directory: .
         run: base64 -d web_demo/demo/models/ctc_vocab.bin.b64 > web_demo/demo/models/ctc_vocab.bin
 
+      # ort-wasm-simd.wasm is not tracked (F-Droid's scanner rejects any .wasm by
+      # name). The script takes it from the pinned onnxruntime-web 1.18.0 npm
+      # tarball and fails the deploy unless its sha256 matches the pin, and unless
+      # the committed ort.wasm.min.js is the same release.
+      - name: Fetch the onnxruntime-web wasm binary
+        working-directory: .
+        run: bash web_demo/tools/fetch_ort_wasm.sh
+
       - name: Install and run web-demo parity gates
         working-directory: web_demo/tests
         run: |

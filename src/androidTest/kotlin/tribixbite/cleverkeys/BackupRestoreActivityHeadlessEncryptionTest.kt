@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Asserts:
  *  - No passphrase → every action refuses (recording manager never invoked).
  *  - Passphrase set → `EXPORT_SETTINGS` invokes the exporter under HEADLESS_MANDATORY.
+ *  - Passphrase set, target inside the app's private storage → refused, exporter never invoked.
  *  - Headless `IMPORT_SETTINGS` with a PLAINTEXT `json_base64` payload → rejected, no apply.
  *  - Headless `IMPORT_SETTINGS` with a valid CKENC ciphertext → applied.
  */
@@ -74,7 +75,11 @@ class BackupRestoreActivityHeadlessEncryptionTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        tmpDir = context.cacheDir.resolve("activity-enc").apply { deleteRecursively(); mkdirs() }
+        // Export targets go to the app's EXTERNAL files dir (`/sdcard/Android/data/<pkg>/files`),
+        // a documented headless target. `cacheDir` is private storage, which
+        // HeadlessTargetGuard (0ab644195) refuses before the manager runs.
+        val shared = context.getExternalFilesDir(null) ?: error("no external files dir on this device")
+        tmpDir = shared.resolve("activity-enc").apply { deleteRecursively(); mkdirs() }
         exportCalls.set(0)
         importCalls.set(0)
         // Sequential instrumented tests run inside the 2s window — clear the static
@@ -84,6 +89,7 @@ class BackupRestoreActivityHeadlessEncryptionTest {
 
     @After
     fun tearDown() {
+        tmpDir.deleteRecursively()
         BackupRestoreActivity.testManagerOverride = null
         BackupRestoreActivity.testPassphraseStoreOverride = null
     }
@@ -94,8 +100,8 @@ class BackupRestoreActivityHeadlessEncryptionTest {
         BackupRestoreActivity.testManagerOverride = RecordingManager(context, store)
     }
 
-    private fun exportIntent(): Intent {
-        val out = File(tmpDir, "out-${System.nanoTime()}.json")
+    private fun exportIntent(dir: File = tmpDir): Intent {
+        val out = File(dir, "out-${System.nanoTime()}.json")
         return Intent(context, BackupRestoreActivity::class.java).apply {
             action = BackupRestoreActivity.ACTION_EXPORT_SETTINGS
             data = Uri.fromFile(out)
@@ -116,6 +122,24 @@ class BackupRestoreActivityHeadlessEncryptionTest {
         ActivityScenario.launch<BackupRestoreActivity>(exportIntent()).use { }
         Thread.sleep(800)
         assertEquals("export should run under mandatory encryption", 1, exportCalls.get())
+    }
+
+    /**
+     * A target inside the app's private storage is refused before the manager runs, even with a
+     * backup password set (HeadlessTargetGuard, pre-tag audit 2026-11-28): an export there would
+     * replace the app's own files with ciphertext.
+     */
+    @Test
+    fun withPassphrase_exportIntoPrivateStorage_isRefused() {
+        install(present = true)
+        val privateDir = context.cacheDir.resolve("activity-enc-private").apply { deleteRecursively(); mkdirs() }
+        try {
+            ActivityScenario.launch<BackupRestoreActivity>(exportIntent(privateDir)).use { }
+            Thread.sleep(800)
+            assertEquals("an export into private storage must be refused", 0, exportCalls.get())
+        } finally {
+            privateDir.deleteRecursively()
+        }
     }
 
     @Test

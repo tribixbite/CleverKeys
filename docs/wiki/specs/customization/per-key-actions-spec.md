@@ -134,7 +134,7 @@ File: `short_swipe_customizations.json`
 
 ## Available Commands
 
-CommandRegistry contains 245 commands in 21 categories (`Category` enum, `CommandRegistry.kt:56`; `ALL_COMMANDS` counted 2026-11-25):
+CommandRegistry contains 246 commands in 21 categories (`Category` enum, `CommandRegistry.kt:56`; `ALL_COMMANDS` counted 2026-11-29, after `ctrl_lock`):
 
 ### Core Categories
 

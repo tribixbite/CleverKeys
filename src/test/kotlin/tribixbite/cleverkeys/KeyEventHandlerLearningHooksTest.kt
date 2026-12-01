@@ -132,6 +132,81 @@ class KeyEventHandlerLearningHooksTest {
     private fun release(name: String) =
         handler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY, false)
 
+    // ================================================================ D4
+
+    /**
+     * D4 (maintainer, 2026-11-29): every key that types, deletes, moves the caret, edits or
+     * submits ends a dismissable bar prompt BEFORE it acts, and so do pastes and media commits
+     * from the clipboard pane. The connection is null so no android.view.KeyEvent is built.
+     */
+    @Test
+    fun everyWritingOrMovingKeyDismissesTheBarPromptFirst() {
+        every { recv.getCurrentInputConnection() } returns null
+        val keys = listOf(
+            KeyValue.makeStringKey("a"), KeyValue.makeStringKey("\uD83D\uDE00"), KeyValue.makeStringKey(" "),
+            KeyValue.makeStringKey(","), KeyValue.getKeyByName("backspace"), KeyValue.getKeyByName("enter"),
+            KeyValue.getKeyByName("left"), KeyValue.getKeyByName("action"), KeyValue.getKeyByName("paste"),
+            KeyValue.getKeyByName("delete_last_word"), KeyValue.getKeyByName("cursor_left"),
+        )
+        for (key in keys) {
+            io.mockk.clearMocks(hooks, answers = false)
+            runCatching { handler.key_up(key, Pointers.Modifiers.EMPTY, false) }
+            verify(atLeast = 1) { hooks.dismissBarPrompt() }
+        }
+        io.mockk.clearMocks(hooks, answers = false)
+        handler.key_down(KeyValue.getKeyByName("cursor_left"), false)
+        verify(atLeast = 1) { hooks.dismissBarPrompt() }
+    }
+
+    @Test
+    fun aClipboardPanePasteDismissesTheBarPrompt() {
+        every { recv.getCurrentInputConnection() } returns null
+        handler.paste_from_clipboard_pane("pasted")
+        verify(exactly = 1) { hooks.dismissBarPrompt() }
+        io.mockk.clearMocks(hooks, answers = false)
+        handler.paste_media_from_clipboard_pane("image/png", "media/x.png", isPrivate = false)
+        verify(exactly = 1) { hooks.dismissBarPrompt() }
+    }
+
+    /**
+     * Every keyboard paste reports itself before the text lands (r35 chip, r36 autocorrect): the
+     * paste key, a clipboard-pane entry, and Ctrl+V / Ctrl+Shift+V sent to the app as a key event.
+     * Ctrl+C and a plain `v` do not.
+     */
+    @Test
+    fun everyKeyboardPasteReportsItself() {
+        val ctrl = Pointers.Modifiers.ofArray(arrayOf<KeyValue?>(KeyValue.getKeyByName("ctrl")), 1)
+        val ctrlV = KeyValue.keyeventKey("v", android.view.KeyEvent.KEYCODE_V, 0)
+        val ctrlC = KeyValue.keyeventKey("c", android.view.KeyEvent.KEYCODE_C, 0)
+
+        release("paste")
+        verify(exactly = 1) { hooks.onTextPasted() }
+        verify(exactly = 1) { conn.performContextMenuAction(android.R.id.paste) }
+        io.mockk.clearMocks(hooks, answers = false)
+        handler.paste_from_clipboard_pane("pasted")
+        verify(exactly = 1) { hooks.onTextPasted() }
+
+        // The chords go out as key events; with no connection no android.view.KeyEvent is built.
+        every { recv.getCurrentInputConnection() } returns null
+        io.mockk.clearMocks(hooks, answers = false)
+        runCatching { handler.key_up(ctrlV, ctrl, false) }
+        verify(exactly = 1) { hooks.onTextPasted() }
+
+        io.mockk.clearMocks(hooks, answers = false)
+        runCatching { handler.key_up(ctrlC, ctrl, false) }
+        runCatching { handler.key_up(ctrlV, Pointers.Modifiers.EMPTY, false) }
+        verify(exactly = 0) { hooks.onTextPasted() }
+    }
+
+    @Test
+    fun modifiersAndLayoutEventsKeepTheBarPrompt() {
+        every { recv.getCurrentInputConnection() } returns null
+        for (name in listOf("shift", "switch_numeric", "switch_emoji", "config")) {
+            runCatching { handler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY, false) }
+        }
+        verify(exactly = 0) { hooks.dismissBarPrompt() }
+    }
+
     // ================================================================ W5
 
     @Test
@@ -207,7 +282,7 @@ class KeyEventHandlerLearningHooksTest {
 
         verify { conn.deleteSurroundingText(4, 0) }
         verify(exactly = 1) { hooks.onSwipeWordUndone("got", conn) }
-        verify(exactly = 0) { hooks.onAutocorrectUndone(any(), any(), any(), any()) }
+        verify(exactly = 0) { hooks.onAutocorrectUndone(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -220,7 +295,7 @@ class KeyEventHandlerLearningHooksTest {
 
         verify { conn.commitText("teh ", 1) }
         // The editor rides along so the restored word gets a placement (Note10+ F4, 2026-11-26).
-        verify(exactly = 1) { hooks.onAutocorrectUndone("the", "teh", true, conn) }
+        verify(exactly = 1) { hooks.onAutocorrectUndone("the", "teh", true, conn, any()) }
         verify(exactly = 0) { hooks.onSwipeWordUndone(any(), any()) }
     }
 
@@ -232,7 +307,7 @@ class KeyEventHandlerLearningHooksTest {
 
         release("backspace")
 
-        verify(exactly = 1) { hooks.onAutocorrectUndone("the", "teh", false, conn) }
+        verify(exactly = 1) { hooks.onAutocorrectUndone("the", "teh", false, conn, any()) }
     }
 
     @Test
@@ -242,7 +317,7 @@ class KeyEventHandlerLearningHooksTest {
         release("backspace")
 
         verify(exactly = 0) { hooks.onSwipeWordUndone(any(), any()) }
-        verify(exactly = 0) { hooks.onAutocorrectUndone(any(), any(), any(), any()) }
+        verify(exactly = 0) { hooks.onAutocorrectUndone(any(), any(), any(), any(), any()) }
         verify(exactly = 0) { hooks.onEditorWordBoundary(any()) }
     }
 }

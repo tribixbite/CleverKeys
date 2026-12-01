@@ -260,6 +260,16 @@ Rules:
    of just the test-added words; fresh processes still share preference files.
 3. When on-device results contradict a faithful local simulation, suspect
    leaked state from an earlier test before suspecting the algorithm.
+4. **Orientation leaks too (r37, Saga .144 lying flat, auto-rotate on).** A test that sets
+   `requestedOrientation` must put the screen back in the orientation it FOUND, not only set
+   UNSPECIFIED: a phone lying flat reports no orientation for the sensor to follow, so the display
+   stayed landscape and every later test ran there (2 ExtraKeysConfigActivityComposeTest failures,
+   6 rotation cases skipped by `UserRotation.requirePortrait`). Read
+   `scenario.currentOrientation()` before rotating and call
+   `scenario.restoreOrientation(start, TAG)` in a `finally` (`RequestedOrientationRestore.kt`:
+   requests the start orientation, waits up to 10 s, then UNSPECIFIED; logs at error level, never
+   throws). Tests that rotate through `user_rotation` use `UserRotation.restore()`, which already
+   restores both settings and waits for portrait.
 
 ## Writing New Tests
 

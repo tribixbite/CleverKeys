@@ -46,6 +46,7 @@
     <!-- <string name="launcher_button_imepicker">Select keyboard</string> -->
     <!-- <string name="launcher_tryhere_hint">Try here</string> -->
     <string name="key_descr_capslock">قفل حروف بزرگ</string>
+    <string name="key_descr_ctrl_lock">قفل Ctrl</string>
     <string name="key_descr_compose">ترکیب</string>
     <string name="key_descr_switch_greekmath">نمادهای یونانی و ریاضی</string>
     <string name="key_descr_switch_forward">رفتن به چیدمان صفحه‌کلید بعدی</string>
@@ -121,6 +122,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">موردی با این محتوا از قبل وجود دارد</string>
     <string name="clipboard_edit_invalid">محتوا نمی‌تواند خالی باشد</string>
+    <string name="clipboard_edit_too_large">برای ذخیره خیلی بزرگ است: بیش از حداکثر اندازه آیتم</string>
     <string name="clipboard_edit_error">به‌روزرسانی مورد ناموفق بود</string>
 
     <!-- #156 Private copy -->
@@ -589,6 +591,7 @@
     <string name="gesture_max_speed_multiplier_desc">حداکثر شتاب اسلایدر. بالاتر اجازه می‌دهد سریع‌تر اسلاید شود.</string>
     <string name="gif_enable_title">فعال‌سازی پنل گیف</string>
     <string name="gif_enable_desc">کلید گیف را روی صفحه‌کلید نشان دهید و انتخابگر واکنش را فعال کنید</string>
+    <string name="gif_key_panel_off">پنل گیف خاموش است. آن را در تنظیمات ← پنل گیف روشن کنید.</string>
     <string name="gif_grid_columns_title">ستون‌های شبکه</string>
     <string name="gif_grid_columns_desc">تعداد ستون‌ها در شبکه انتخابگر گیف</string>
     <string name="gif_remove_pack_confirm">حذف %1$s؟</string>
@@ -609,7 +612,7 @@
     <string name="input_context_aware_title">پیش‌بینی‌های آگاه به زمینه</string>
     <string name="input_context_aware_desc">از الگوهای تایپ یاد بگیرید (مدل N-gram)</string>
     <string name="input_personalized_learning_title">یادگیری شخصی‌سازی‌شده</string>
-    <string name="input_personalized_learning_desc">پیش‌بینی‌ها برای واژه‌های تایپ‌شده مکرر تقویت شوند</string>
+    <string name="input_personalized_learning_desc">یادگیری واژه‌هایی که زیاد تایپ می‌کنید</string>
     <string name="input_learning_aggression_title">تهاجم یادگیری</string>
     <string name="input_learning_aggression_desc">چقدر عادت‌ها بر پیش‌بینی‌ها تأثیر می‌گذارند</string>
     <string name="input_context_boost_title">ضریب تقویت زمینه</string>
@@ -710,7 +713,7 @@
     <string name="advanced_provenance_markers_title">نشانگرهای منشأ پیشنهاد</string>
     <string name="advanced_provenance_markers_desc">روی هر پیشنهاد یک نقطهٔ رنگی نشان می‌دهد که مشخص می‌کند کدام موتور آن را ساخته است (برای جزئیات کامل، پیشنهاد را لمس طولانی کنید)</string>
     <string name="input_next_word_title">پیش‌بینی واژهٔ بعدی</string>
-    <string name="input_next_word_desc">پیش از تایپ کردن حرف، واژهٔ بعدی را پیشنهاد می‌دهد. از عبارت‌های رایج استفاده می‌کند؛ وقتی یادگیری روی دستگاه روشن است، عبارت‌های آموخته‌شده را هم اضافه می‌کند</string>
+    <string name="input_next_word_desc">پیش از تایپ حرفی، واژهٔ بعدی را پیشنهاد می‌دهد. از عبارت‌های رایج استفاده می‌کند و عبارت‌های آموختهٔ شما را هم، مگر اینکه در حریم خصوصی و داده‌ها خاموش شده باشد</string>
     <string name="input_context_source_title">منبع بافتار</string>
     <string name="input_context_source_desc">کدام مدل عبارت‌ها پیش‌بینی‌ها را تقویت کند: مدل داخلی، الگوهای آموخته‌شده، یا هر دو</string>
     <string name="input_personalization_weight_title">شدت شخصی‌سازی</string>
@@ -719,6 +722,15 @@
     <string name="input_personalization_max_words_desc">سقف واژگان آموخته‌شده؛ کم‌ارزش‌ترین واژه‌ها زودتر حذف می‌شوند (پیش‌فرض 5000)</string>
     <string name="privacy_on_device_learning_title">یادگیری از تایپ من</string>
     <string name="privacy_on_device_learning_desc">از آنچه تایپ می‌کنید، مدل‌های خصوصی عبارت‌ها و کاربرد واژه‌ها را روی خود دستگاه می‌سازد. با خاموش کردن، همهٔ ضبط خودکار رفتار تایپ متوقف می‌شود — تا زمانی که خاموش است چیز تازه‌ای ذخیره نمی‌شود. داده‌هایی که آشکارا خودتان می‌سازید جدا هستند: آمار کارایی پیش‌بینی و داده‌های آموخته‌شده‌ای که از پشتیبان بازیابی شده‌اند.</string>
+    <string name="privacy_use_learned_header">استفاده از داده‌های آموخته</string>
+    <string name="privacy_use_learned_desc">«یادگیری از تایپ من» تعیین می‌کند چه چیزی ثبت شود. این کلیدها تعیین می‌کنند داده‌های آموخته‌شده کجا به کار بروند، حتی وقتی یادگیری خاموش است. فیلدهای رمز هرگز از آن‌ها استفاده نمی‌کنند و در فیلدهای خصوصی (ناشناس) چیزی یاد گرفته نمی‌شود.</string>
+    <string name="privacy_next_word_use_learned_title">پیشنهاد آموختهٔ واژهٔ بعدی</string>
+    <string name="privacy_next_word_use_learned_desc">عبارت‌های آموختهٔ شما را پیش از تایپ حرفی پیشنهاد می‌دهد. خاموش: فقط عبارت‌های رایج داخلی.</string>
+    <string name="privacy_completions_use_learned_title">ترتیب آموختهٔ تکمیل‌ها</string>
+    <string name="privacy_completions_use_learned_desc">تکمیل‌ها و اصلاح‌های واژه‌نامه را بر پایهٔ عبارت‌های آموخته، واژه‌هایی که زیاد تایپ می‌کنید و پیشنهادهای انتخاب‌شده دوباره مرتب می‌کند. واژه‌ها همیشه از واژه‌نامه می‌آیند؛ دادهٔ آموخته فقط ترتیبشان را تغییر می‌دهد. خاموش: فقط ترتیب واژه‌نامه.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">واژهٔ بعدی آموخته در فیلدهای خصوصی</string>
+    <string name="privacy_completions_use_learned_incognito_title">ترتیب آموختهٔ تکمیل‌ها در فیلدهای خصوصی</string>
+    <string name="privacy_use_learned_incognito_desc">در فیلدهای خصوصی (ناشناس) هم، مانند زبانهٔ خصوصی مرورگر. خاموش: واژه‌های آموخته روی صفحه‌ای که دیگران ممکن است ببینند نمایش داده نمی‌شوند.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">افزوده شد، اما برای کشیدن بیش از حد بلند است</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">«%1$s» برای تایپ ضربه‌ای افزوده شد، اما CTC به %2$d گام نیاز دارد و فقط می‌تواند %3$d گام را رمزگشایی کند. در تایپ کشیدنی پیشنهاد نخواهد شد.</item><item quantity="other">«%1$s» برای تایپ ضربه‌ای افزوده شد، اما CTC به %2$d گام نیاز دارد و فقط می‌تواند %3$d گام را رمزگشایی کند. در تایپ کشیدنی پیشنهاد نخواهد شد.</item></plurals>
@@ -1460,6 +1472,13 @@
     <string name="backup_result_full_custom_words">• واژه‌های سفارشی: %1$d</string>
     <string name="backup_result_full_disabled_words">• واژه‌های غیرفعال: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• داده‌های زبانی آموخته‌شده: برخی موارد خوانده نشدند و نادیده گرفته شدند</string>
+    <string name="backup_result_sections_missing">• در این پشتیبان نیست، خوانده نشد: %1$s</string>
+    <string name="backup_section_label_clipboard">تاریخچهٔ کلیپ‌بورد</string>
+    <string name="backup_section_label_clipboard_media">فایل‌های رسانه‌ای کلیپ‌بورد</string>
+    <string name="backup_section_label_learned_data">داده‌های زبانی آموخته‌شده</string>
+    <string name="backup_result_oversized_excluded">• موارد کلیپ‌بورد که برای خواندن بیش از حد بزرگ‌اند، در این پشتیبان نیستند: %1$d</string>
+    <string name="backup_result_source_oversized">• موارد کلیپ‌بورد که این پشتیبان به‌دلیل بزرگی بیش از حد کنار گذاشته است: %1$d</string>
+    <string name="backup_headless_private_target_refused">رد شد: این مکان درون فضای ذخیره‌سازی خصوصی CleverKeys است. از یک پوشهٔ مشترک مانند /sdcard/Download استفاده کنید.</string>
     <string name="backup_result_full_clipboard_imported">• موارد بریده‌دانِ واردشده: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• موارد بریده‌دانِ ردشده: %1$d (تکراری)</string>
     <string name="backup_result_media_restored">• فایل‌های رسانهٔ بازیابی‌شده: %1$d</string>
@@ -1564,6 +1583,10 @@
     <plurals name="clipboard_backup_skipped_duplicates">
         <item quantity="one">• ردشده: %1$d مورد تکراری</item>
         <item quantity="other">• ردشده: %1$d مورد تکراری</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• %1$d مورد رد شد: خیلی بزرگ</item>
+        <item quantity="other">• %1$d مورد رد شد: خیلی بزرگ</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d مورد بریده‌دان</item>
@@ -2147,6 +2170,8 @@
     <string name="cmd_action_desc">کنش ویرایشگر (رفتن/جستجو/ارسال)</string>
     <string name="cmd_capslock">قفل حروف بزرگ</string>
     <string name="cmd_capslock_desc">روشن/خاموش کردن قفل حروف بزرگ</string>
+    <string name="cmd_ctrl_lock">قفل Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">قفل کردن Ctrl تا لمس دوباره</string>
     <string name="cmd_voice_typing">تایپ صوتی</string>
     <string name="cmd_voice_typing_desc">فعال کردن ورودی صوتی</string>
     <string name="cmd_voice_typing_chooser">انتخابگر تایپ صوتی</string>

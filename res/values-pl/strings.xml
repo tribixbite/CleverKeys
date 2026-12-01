@@ -22,6 +22,7 @@
     <string name="key_action_search">Szukaj</string>
     <string name="key_action_send">Wyślij</string>
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Blokada Ctrl</string>
     <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Symbole greckie i matematyczne</string>
     <string name="key_descr_switch_forward">Przełącz na następny układ klawiatury</string>
@@ -95,6 +96,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Wpis o tej treści już istnieje</string>
     <string name="clipboard_edit_invalid">Treść nie może być pusta</string>
+    <string name="clipboard_edit_too_large">Za duże, by zapisać: przekracza maksymalny rozmiar wpisu</string>
     <string name="clipboard_edit_error">Nie udało się zaktualizować wpisu</string>
 
     <!-- #156 Private copy -->
@@ -568,6 +570,7 @@
     <string name="gesture_max_speed_multiplier_desc">Maksymalne przyspieszenie suwaka. Wyższy umożliwia szybsze przesuwanie.</string>
     <string name="gif_enable_title">Włącz panel GIF</string>
     <string name="gif_enable_desc">Pokaż klawisz GIF na klawiaturze i włącz wybierak reakcji</string>
+    <string name="gif_key_panel_off">Panel GIF jest wyłączony. Włącz go w Ustawieniach → Panel GIF.</string>
     <string name="gif_grid_columns_title">Kolumny siatki</string>
     <string name="gif_grid_columns_desc">Liczba kolumn w siatce wyboru GIF</string>
     <string name="gif_remove_pack_confirm">Usunąć %1$s?</string>
@@ -588,7 +591,7 @@
     <string name="input_context_aware_title">Przewidywania kontekstowe</string>
     <string name="input_context_aware_desc">Ucz się wzorców pisania (model N-gramowy)</string>
     <string name="input_personalized_learning_title">Spersonalizowane uczenie</string>
-    <string name="input_personalized_learning_desc">Wzmacniaj podpowiedzi dla często pisanych słów</string>
+    <string name="input_personalized_learning_desc">Ucz się, które słowa często piszesz</string>
     <string name="input_learning_aggression_title">Agresywność uczenia</string>
     <string name="input_learning_aggression_desc">Jak silnie nawyki wpływają na podpowiedzi</string>
     <string name="input_context_boost_title">Mnożnik wzmocnienia kontekstu</string>
@@ -689,7 +692,7 @@
     <string name="advanced_provenance_markers_title">Znaczniki pochodzenia podpowiedzi</string>
     <string name="advanced_provenance_markers_desc">Pokazuje przy każdej podpowiedzi kolorową kropkę wskazującą silnik, który ją utworzył (przytrzymaj podpowiedź, aby zobaczyć pełne szczegóły)</string>
     <string name="input_next_word_title">Przewidywanie następnego słowa</string>
-    <string name="input_next_word_desc">Podpowiada następne słowo, zanim wpiszesz literę. Korzysta z popularnych zwrotów; przy włączonym uczeniu na urządzeniu także z wyuczonych</string>
+    <string name="input_next_word_desc">Podpowiadaj następne słowo, zanim wpiszesz literę. Używa popularnych fraz, a także wyuczonych fraz, chyba że wyłączysz to w Prywatność &amp; dane</string>
     <string name="input_context_source_title">Źródło kontekstu</string>
     <string name="input_context_source_desc">Który model zwrotów wzmacnia przewidywania: wbudowany, wyuczone wzorce lub oba</string>
     <string name="input_personalization_weight_title">Siła personalizacji</string>
@@ -698,6 +701,15 @@
     <string name="input_personalization_max_words_desc">Limit wyuczonego słownika; najmniej wartościowe słowa są usuwane jako pierwsze (domyślnie 5000)</string>
     <string name="privacy_on_device_learning_title">Ucz się z mojego pisania</string>
     <string name="privacy_on_device_learning_desc">Buduje bezpośrednio na urządzeniu prywatne modele zwrotów i użycia słów na podstawie wpisywanego tekstu. Wyłączenie zatrzymuje całe automatyczne rejestrowanie zachowań podczas pisania — gdy opcja jest wyłączona, nic nowego nie jest zapisywane. Dane tworzone celowo są osobne: statystyki skuteczności przewidywań oraz dane wyuczone przywrócone z kopii zapasowej.</string>
+    <string name="privacy_use_learned_header">Używaj wyuczonych danych</string>
+    <string name="privacy_use_learned_desc">Ucz się z mojego pisania decyduje, co jest zapisywane. Te przełączniki decydują, gdzie używane są już wyuczone dane, także gdy nauka jest wyłączona. Pola haseł nigdy ich nie używają, a w polach prywatnych (incognito) nic nie jest nauczane.</string>
+    <string name="privacy_next_word_use_learned_title">Wyuczone podpowiedzi następnego słowa</string>
+    <string name="privacy_next_word_use_learned_desc">Podpowiadaj wyuczone frazy, zanim wpiszesz literę. Wyłączone: tylko wbudowane popularne frazy.</string>
+    <string name="privacy_completions_use_learned_title">Wyuczona kolejność uzupełnień</string>
+    <string name="privacy_completions_use_learned_desc">Zmieniaj kolejność uzupełnień i poprawek ze słownika według wyuczonych fraz, często pisanych słów i wybranych podpowiedzi. Słowa zawsze pochodzą ze słownika; wyuczone dane zmieniają tylko ich kolejność. Wyłączone: tylko kolejność słownika.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Wyuczone następne słowo w polach prywatnych</string>
+    <string name="privacy_completions_use_learned_incognito_title">Wyuczona kolejność uzupełnień w polach prywatnych</string>
+    <string name="privacy_use_learned_incognito_desc">Także w polach prywatnych (incognito), np. w prywatnej karcie przeglądarki. Wyłączone: wyuczone słowa nie pojawiają się na ekranie, który mogą widzieć inni.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Dodano, ale słowo jest za długie do gestu</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d krok. Pisanie gestem go nie zaproponuje.</item><item quantity="few">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroki. Pisanie gestem go nie zaproponuje.</item><item quantity="many">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroków. Pisanie gestem go nie zaproponuje.</item><item quantity="other">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroków. Pisanie gestem go nie zaproponuje.</item></plurals>
@@ -1458,6 +1470,13 @@
     <string name="backup_result_full_custom_words">• Własne słowa: %1$d</string>
     <string name="backup_result_full_disabled_words">• Wyłączone słowa: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Wyuczone dane językowe: niektórych wpisów nie udało się odczytać i zostały pominięte</string>
+    <string name="backup_result_sections_missing">• Brak w tej kopii, nie udało się odczytać: %1$s</string>
+    <string name="backup_section_label_clipboard">historia schowka</string>
+    <string name="backup_section_label_clipboard_media">pliki multimedialne schowka</string>
+    <string name="backup_section_label_learned_data">wyuczone dane językowe</string>
+    <string name="backup_result_oversized_excluded">• Wpisy schowka zbyt duże do odczytu, brak w tej kopii: %1$d</string>
+    <string name="backup_result_source_oversized">• Wpisy schowka pominięte w tej kopii jako zbyt duże do odczytu: %1$d</string>
+    <string name="backup_headless_private_target_refused">Odrzucono: ta lokalizacja znajduje się w prywatnej pamięci CleverKeys. Użyj folderu współdzielonego, np. /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Zaimportowane ze schowka: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Pominięte ze schowka: %1$d (duplikaty)</string>
     <string name="backup_result_media_restored">• Przywrócone pliki multimedialne: %1$d</string>
@@ -1574,6 +1593,12 @@
         <item quantity="few">• Pominięto: %1$d duplikaty</item>
         <item quantity="many">• Pominięto: %1$d duplikatów</item>
         <item quantity="other">• Pominięto: %1$d duplikatu</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• Pominięto: %1$d wpis (za duży)</item>
+        <item quantity="few">• Pominięto: %1$d wpisy (za duże)</item>
+        <item quantity="many">• Pominięto: %1$d wpisów (za duże)</item>
+        <item quantity="other">• Pominięto: %1$d wpisu (za duże)</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d wpis schowka</item>
@@ -2209,6 +2234,8 @@
     <string name="cmd_action_desc">Akcja edytora (Przejdź/Szukaj/Wyślij)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Włącz lub wyłącz Caps Lock</string>
+    <string name="cmd_ctrl_lock">Blokada Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Zablokuj Ctrl do ponownego dotknięcia</string>
     <string name="cmd_voice_typing">Pisanie głosowe</string>
     <string name="cmd_voice_typing_desc">Uruchom pisanie głosowe</string>
     <string name="cmd_voice_typing_chooser">Wybór pisania głosowego</string>

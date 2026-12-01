@@ -183,6 +183,7 @@ class ReleasePackagingDriftTest {
                 Regex("""versionName:\s*([\d.]+)""").find(entry)!!.groupValues[1]
             } else null
         }.distinct().sorted()
+        val placeholderPresent = File("src/main/assets/prefix_boosts/$PREFIX_BOOST_PLACEHOLDER").isFile
 
         assertWithMessage(
             "src/main/assets/prefix_boosts/ existed only between 2026-01-10 and its deletion " +
@@ -191,11 +192,43 @@ class ReleasePackagingDriftTest {
                 "published version. Entries for any other version must not have it: a 2.0.0+ " +
                 "recipe carrying this line is a copy-paste of the 1.5.0 block, ignoring a path " +
                 "that no longer exists."
-        ).that(carrying).isEqualTo(PREFIX_BOOST_ERA_VERSIONS)
+        ).that(carrying.filter { it in PREFIX_BOOST_ERA_VERSIONS || !placeholderPresent })
+            .isEqualTo(PREFIX_BOOST_ERA_VERSIONS)
+        // A post-1.5.0 entry that inherited the line is allowed only while the placeholder keeps
+        // it matching (fdroidScanignorePlaceholdersStayScannerShapedAndOutOfTheApk).
 
-        // The asset root really is gone at HEAD — the other half of the same claim.
-        assertWithMessage("src/main/assets/prefix_boosts was deleted after 1.5.0; it must stay gone")
-            .that(File("src/main/assets/prefix_boosts").exists()).isFalse()
+        // The real assets are gone at HEAD. Since 2026-11-29 the directory holds ONE placeholder
+        // byte, which only exists for F-Droid's scanner (see the placeholder test below).
+        assertWithMessage(
+            "src/main/assets/prefix_boosts was deleted after 1.5.0; only the F-Droid placeholder may live there"
+        ).that(File("src/main/assets/prefix_boosts").list()?.sorted().orEmpty())
+            .isIn(listOf(emptyList(), listOf(PREFIX_BOOST_PLACEHOLDER)))
+    }
+
+    /**
+     * F-Droid's checkupdates writes the 2.0.0 recipe blocks by copying the 1.5.0 ones, whose
+     * scanignore still lists `scripts/langpack-sv.zip` and the prefix_boosts `.bin` glob. fdroidserver
+     * fails a build on a scanignore entry that matches no file ("Non-exist scanignore path") or that
+     * suppresses nothing ("Unused scanignore path"; scanner.py, fdroidserver fa7b54e6). Until an
+     * fdroiddata MR drops those two lines, the tree carries one placeholder per entry:
+     *  - `scripts/langpack-sv.zip`, empty: any `.zip` is flagged by its name;
+     *  - `src/main/assets/prefix_boosts/placeholder.bin`, the single byte 0x00: a `.bin` is flagged
+     *    only when its first bytes are not text, and an empty file left the entry "unused". The glob
+     *    skips dot-files, so the name must not start with a dot.
+     * Verified 2026-11-29 by running the real `scanner.scan_source` on the cloned 1.5.0 list: count 0.
+     * The `.bin` must not ship: build.gradle's ignoreAssetsPattern ends in `!prefix_boosts`.
+     * When the recipe no longer needs them, delete both files, the pattern entry and this test.
+     */
+    @Test
+    fun fdroidScanignorePlaceholdersStayScannerShapedAndOutOfTheApk() {
+        val zip = File("scripts/langpack-sv.zip")
+        assertWithMessage("scripts/langpack-sv.zip placeholder must exist and stay empty")
+            .that(zip.isFile && zip.length() == 0L).isTrue()
+        val bin = File("src/main/assets/prefix_boosts/$PREFIX_BOOST_PLACEHOLDER")
+        assertWithMessage("prefix_boosts placeholder must be exactly one 0x00 byte (binary to the scanner)")
+            .that(bin.isFile && bin.readBytes().contentEquals(byteArrayOf(0))).isTrue()
+        assertWithMessage("build.gradle must keep the prefix_boosts placeholder out of the APK")
+            .that(buildGradle).contains(":!prefix_boosts\"")
     }
 
     // =========================================================================
@@ -630,6 +663,9 @@ class ReleasePackagingDriftTest {
          * 1.3.0, 1.4.0 and 1.5.0 added 2026-10-31 with 11 each, when the local recipe copy was
          * synced from upstream fdroiddata).
          */
+        /** The one file kept in `src/main/assets/prefix_boosts` for F-Droid's scanner (2026-11-29). */
+        const val PREFIX_BOOST_PLACEHOLDER = "placeholder.bin"
+
         val PREFIX_BOOST_ERA_VERSIONS = listOf("1.2.2", "1.2.5", "1.2.8", "1.3.0", "1.4.0", "1.5.0")
 
         val FORBIDDEN_PERMISSIONS = listOf(

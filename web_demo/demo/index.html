@@ -9,8 +9,8 @@
          its PROVENANCE.md). Previously pulled from cdn.tailwindcss.com; this
          was the demo's last network dependency. -->
     <script src="vendor/tailwind/tailwindcss-play-3.4.17.min.js"></script>
-    <!-- ONNX Runtime Web 1.18.0 — vendored under vendor/ort/ (see
-         models/PROVENANCE.md). Previously pulled from jsdelivr; serving it
+    <!-- ONNX Runtime Web 1.18.0 — served from vendor/ort/ (see
+         models/PROVENANCE.md; the .wasm is placed by tools/fetch_ort_wasm.sh). Previously pulled from jsdelivr; serving it
          locally keeps the demo runnable from any bare static host and removes
          the CDN as a single point of failure. -->
     <script src="vendor/ort/ort.wasm.min.js"></script>

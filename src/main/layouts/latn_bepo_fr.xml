@@ -26,7 +26,7 @@
     <key key0="m" key2="&quot;"/>
   </row>
   <row>
-    <key width="1.5" key0="shift" key2="loc capslock" key3="&lt;"/>
+    <key width="1.5" key0="shift" key3="&lt;" key7="capslock"/>
     <key key0="y" key4="%"/>
     <key key0="x" key4="\@"/>
     <key key0="k" key4="~"/>

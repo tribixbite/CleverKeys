@@ -83,8 +83,17 @@ class KeyboardReceiver(
     private var suggestionBarHeight: Int = 0
     private var contentPaneHeight: Int = 0
 
+    /**
+     * The tallest an open pane may be on this screen with this keyboard (N1, r41 2026-11-30;
+     * [RotationHeightClamp.paneHeightCap], set by the service after each shown layout); 0 = none.
+     */
+    private var paneHeightCap: Int = 0
+
     // Track if content pane is showing (to reset on keyboard hide)
     private var isContentPaneShowing: Boolean = false
+
+    /** The open pane's container is out of layout for a rotation ([suspendOpenPaneLayout]). */
+    private var paneLayoutSuspended: Boolean = false
 
     // Track which pane is currently visible for toggle behavior
     private var currentPaneType: PaneType = PaneType.NONE
@@ -122,22 +131,73 @@ class KeyboardReceiver(
         this.topPane = topPane
         this.scrollView = scrollView
         this.suggestionBarHeight = suggestionBarHeight
-        val previousPaneHeight = this.contentPaneHeight
+        val previousPaneHeight = effectivePaneHeight()
         this.contentPaneHeight = contentPaneHeight
+        val paneHeight = effectivePaneHeight()
         // A rotation restarts the input view (InputMethodService.resetStateForNewConfiguration
         // -> onStartInputView) WITHOUT onFinishInputView, so an open pane stays open and this
         // call brings the new orientation's height. Without the resize a pane opened in
         // portrait kept its portrait height in landscape (the keyboard's bottom row pushed
         // off screen) and one opened in landscape stayed short in portrait (maintainer
         // report, Pixel 8 Pro repro 2026-11-18).
-        if (isContentPaneShowing && contentPaneHeight > 0 && contentPaneHeight != previousPaneHeight) {
-            resizeOpenPane(contentPaneHeight)
+        if (isContentPaneShowing && paneHeight > 0 && paneHeight != previousPaneHeight) {
+            resizeOpenPane(paneHeight)
         }
 
         // Set up clipboard close button callback to trigger SWITCH_BACK_CLIPBOARD event
         clipboardManager.setOnCloseCallback {
             handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
         }
+        // The search box or an entry edit now owns typing: not with the app's auto-capitalisation
+        // Shift (r37, Saga .83 / Note10+: `clip` + `x` typed `clipX` after a rotation).
+        clipboardManager.setOnInlineFieldOpened { keyboard2.onInlineFieldOpened() }
+    }
+
+    /**
+     * The pane height to open or resize to: the setting's height for this screen, under
+     * [paneHeightCap] when the keyboard leaves less ([RotationHeightClamp.effectivePaneHeight]).
+     */
+    fun effectivePaneHeight(): Int = RotationHeightClamp.effectivePaneHeight(contentPaneHeight, paneHeightCap)
+
+    /**
+     * The service's pane cap after a shown layout (N1): an open pane taller than it (or one
+     * that was cut and may now be taller again) is resized at once. Main thread, outside layout.
+     */
+    fun setPaneHeightCap(cap: Int) {
+        val before = effectivePaneHeight()
+        paneHeightCap = cap.coerceAtLeast(0)
+        val after = effectivePaneHeight()
+        if (isContentPaneShowing && after > 0 && after != before) resizeOpenPane(after)
+    }
+
+    /**
+     * A rotation: the cap belonged to the old screen. Dropped without a resize; the restart's
+     * [setViewReferences] brings the new orientation's height and the next shown layout a new cap.
+     */
+    fun clearPaneHeightCap() {
+        paneHeightCap = 0
+    }
+
+    /**
+     * A rotation's clamped layout (N1 residual, r42 2026-12-01): the window still holds the old
+     * orientation's views, and laying the open pane out again at the new width was the slow part
+     * of that layout for the emoji grid (Saga .83: its clamped draws reached 40-48 ms, the
+     * clipboard's 16-30 ms; the two slowest were two of its three blurred pages). The container
+     * leaves the layout (GONE, so neither measured nor drawn) until [resumeOpenPaneLayout]; the
+     * pane stays open and keeps its state.
+     */
+    fun suspendOpenPaneLayout() {
+        if (!isContentPaneShowing) return
+        val content = contentPaneContainer ?: return
+        content.visibility = View.GONE
+        paneLayoutSuspended = true
+    }
+
+    /** Puts a pane [suspendOpenPaneLayout] took out back in the layout; a no-op otherwise. */
+    fun resumeOpenPaneLayout() {
+        if (!paneLayoutSuspended) return
+        paneLayoutSuspended = false
+        contentPaneContainer?.visibility = View.VISIBLE
     }
 
     /**
@@ -163,7 +223,9 @@ class KeyboardReceiver(
         val content = contentPaneContainer ?: return
         val scroll = scrollView ?: return
 
-        SuggestionBarPane.switchToContentPaneMode(top, content, scroll, contentPaneHeight)
+        // A pane opened while a rotation had the container out of layout is shown, not hidden.
+        resumeOpenPaneLayout()
+        SuggestionBarPane.switchToContentPaneMode(top, content, scroll, effectivePaneHeight())
         isContentPaneShowing = true
     }
 
@@ -215,7 +277,9 @@ class KeyboardReceiver(
 
         // Always reset pane type to prevent toggle issues
         currentPaneType = PaneType.NONE
-        closeCurrentPaneRoutingState()
+        // The system's close (input view finished: a hide, an app switch, a rotation's restart),
+        // which a rotation's clipboard state outlives (ClipboardRotationCarry).
+        closeCurrentPaneRoutingState(byUser = false)
     }
 
     /**
@@ -236,15 +300,22 @@ class KeyboardReceiver(
      * EditText, and the GIF key toggle-inverted (a stale `gifSearchActive` made it close
      * everything instead of opening GIF). Callers: the three SWITCH_* openers (after their
      * toggle/guard checks, before hosting the new pane) and SWITCH_BACK_*.
+     *
+     * [byUser]: false only for [resetContentPaneState], the system's close; the openers and
+     * SWITCH_BACK_* act for the user (an opener reopening a rotation's pane clears a pane that is
+     * already closed, which the clipboard's rotation carry ignores).
      */
-    private fun closeCurrentPaneRoutingState() {
+    private fun closeCurrentPaneRoutingState(byUser: Boolean = true) {
         // Exit clipboard search mode
-        clipboardManager.resetSearchOnHide()
+        clipboardManager.resetSearchOnHide(byUser)
         // #41 v4: notify emoji search manager its pane is going away (clears searchActive)
         emojiSearchManager?.onPaneClosed()
         // Clear GIF search state so isGifPaneOpen() returns false
         gifSearchActive = false
         gifSearchInput = null
+        // With every flag above reset no inline field owns typing: drop a slate a swipe into one
+        // of them left on the suggestion bar (Saga r32 2026-11-29).
+        keyboard2.onInlineFieldsClosed()
     }
 
     /**
@@ -346,7 +417,7 @@ class KeyboardReceiver(
                 // Detach pane from any existing parent first
                 (pane?.parent as? ViewGroup)?.removeView(pane)
                 // Set pane with explicit height
-                pane?.layoutParams = paneLayoutParams(contentPaneHeight)
+                pane?.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(pane)
                 // Keep the pane's controls out of the display cutout / side bars, like the keys.
                 pane?.let { WindowLayoutUtils.keepPaneClearOfSideInsets(it) }
@@ -426,7 +497,7 @@ class KeyboardReceiver(
                 // Detach pane from any existing parent first
                 (clipboardPane.parent as? ViewGroup)?.removeView(clipboardPane)
                 // Set pane with explicit height
-                clipboardPane.layoutParams = paneLayoutParams(contentPaneHeight)
+                clipboardPane.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(clipboardPane)
                 // Saga landscape 2026-10-26: the editor's cancel/delete sat under the camera
                 // cutout, where a systemui overlay owns the touches. Pad like the keys.
@@ -443,6 +514,10 @@ class KeyboardReceiver(
                 // 2026-11-25).
                 if (!Config.globalConfig().gif_enabled) {
                     keyboard2.restoreAutoCapitalisation()
+                    // The layout has no GIF key then (LayoutModifier), but a custom short swipe or
+                    // the command palette can still send this: say where the panel is turned on
+                    // instead of doing nothing (Note10+ r32, 2026-11-29).
+                    keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_key_panel_off), GIF_OFF_MESSAGE_MS)
                     return
                 }
 
@@ -467,7 +542,7 @@ class KeyboardReceiver(
                 // Show GIF pane in content container (keyboard stays visible below)
                 container.removeAllViews()
                 (gifPaneView.parent as? ViewGroup)?.removeView(gifPaneView)
-                gifPaneView.layoutParams = paneLayoutParams(contentPaneHeight)
+                gifPaneView.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(gifPaneView)
                 WindowLayoutUtils.keepPaneClearOfSideInsets(gifPaneView)
                 showContentPane()
@@ -643,6 +718,9 @@ class KeyboardReceiver(
                 set_shift_state(true, true)
             }
 
+            // Ctrl's North subkey (2026-11-29): Ctrl stays on until its key is tapped again.
+            KeyValue.Event.CTRL_LOCK -> keyboardView.lockModifier(KeyValue.getKeyByName("ctrl"))
+
             // The mic key and its long press: the built-in voice input when it is ready, else a
             // system voice IME, else the built-in path's Settings message (VoiceKeyRouting).
             KeyValue.Event.SWITCH_VOICE_TYPING -> VoiceImeSwitcher.onVoiceTypingKey(
@@ -727,6 +805,12 @@ class KeyboardReceiver(
             "GifPanel",
             "onGifSelected: action=$action media=$hasLocalMedia editorWebp=$editorAcceptsWebp url=${url != null}"
         )
+        // D4 (2026-11-29): a GIF is written to the editor (media or URL text). commitContent may
+        // change no text the selection callback could see, so a dismissable bar prompt
+        // ("Add “x” to dictionary?") is ended here, through the receiver's non-text entry.
+        if (action == GifInsertPolicy.Action.COMMIT_MEDIA || action == GifInsertPolicy.Action.COMMIT_URL_TEXT) {
+            keyboard2.handleNonTextInput()
+        }
         when (action) {
             GifInsertPolicy.Action.COMMIT_MEDIA -> {
                 if (!commitGifMedia(fullFile, gif, ic!!)) {
@@ -957,6 +1041,9 @@ class KeyboardReceiver(
         keyboard2.showSuggestionBarMessage(message)
     }
 
+    override fun showClipboardBarMessage(message: String): Boolean =
+        keyboard2.showSuggestionBarMessageIfShown(message, CLIPBOARD_BAR_MESSAGE_MS)
+
     override fun getHandler(): Handler {
         return handler
     }
@@ -1139,8 +1226,9 @@ class KeyboardReceiver(
         inputCoordinator.resetSwipeData()
     }
 
-    // #110: Backspace undo autocorrect — expose autocorrect state to KeyEventHandler
-    override fun getLastAutocorrectOriginalWord(): String? = contextTracker.getLastAutocorrectOriginalWord()
+    // #110: Backspace undo autocorrect — expose autocorrect state to KeyEventHandler, and only
+    // while the autocorrect is still the last commit (Note10+ r32, 2026-11-29).
+    override fun getLastAutocorrectOriginalWord(): String? = contextTracker.backspaceAutocorrectUndoOriginal()
     override fun clearAutocorrectUndoState() {
         contextTracker.clearAutocorrectTracking()
         contextTracker.clearLastAutoInsertedWord()
@@ -1149,6 +1237,12 @@ class KeyboardReceiver(
 
     companion object {
         private const val TAG = "KeyboardReceiver"
+
+        /** A clipboard refusal stays as long as a long Toast would (Toast.LENGTH_LONG, 3.5 s). */
+        private const val CLIPBOARD_BAR_MESSAGE_MS = 3500L
+
+        /** The GIF-panel-off message is read in full: a long Toast's 3.5 s, as the clipboard refusal. */
+        private const val GIF_OFF_MESSAGE_MS = 3500L
 
         /**
          * Seam for the pane-sizing LayoutParams the three openers assign. Constructed here

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,7 +36,8 @@ internal fun SettingsActivity.ClipboardSection() {
             CollapsibleSettingsSection(
                 title = stringResource(R.string.settings_section_clipboard),
                 expanded = clipboardSectionExpanded,
-                onExpandChange = { clipboardSectionExpanded = it }
+                onExpandChange = { clipboardSectionExpanded = it },
+                sectionId = "section_clipboard"
             ) {
                 // Enable/disable clipboard history
                 SettingsSwitch(
@@ -405,7 +407,8 @@ internal fun SettingsActivity.ClipboardSection() {
                         onClick = { customRulesPickerLauncher.launch(arrayOf("application/json")) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .then(searchTarget("clipboard_custom_rules_file")),
                     ) {
                         Text(
                             text = if (clipboardCustomRulesUri == null)

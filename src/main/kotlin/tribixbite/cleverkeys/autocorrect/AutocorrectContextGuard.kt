@@ -45,6 +45,23 @@ object AutocorrectContextGuard {
         return false
     }
 
+    /** [text] has a character that makes a token non-prose: a digit, or one of `./:@#?&=%~\`. */
+    fun hasNonProseChar(text: CharSequence): Boolean = text.any { it.isDigit() || it in NON_PROSE_CHARS }
+
+    /**
+     * Whether the whitespace-delimited token the caret sits in, [before] it and [after] it, is
+     * non-prose by the rule of [isNonProseContext]: `r35pastetext`, `zor|35`, `foo.ba|r`. The word
+     * tracker splits at digits and those marks, so the letters at the caret are only a piece of
+     * the token there (Saga r35, 2026-11-30: a `+pastetext` chip after pasting `r35pastetext`).
+     */
+    fun isCaretInNonProseToken(before: CharSequence, after: CharSequence): Boolean {
+        var start = before.length
+        while (start > 0 && !before[start - 1].isWhitespace()) start--
+        var end = 0
+        while (end < after.length && !after[end].isWhitespace()) end++
+        return hasNonProseChar(before.subSequence(start, before.length)) || hasNonProseChar(after.subSequence(0, end))
+    }
+
     /**
      * Decides whether the "Add to dictionary?" prompt should be offered for a
      * word the user just completed with a space (UT-2/UT-3, 2026-07-15).

@@ -1,132 +1,79 @@
 package tribixbite.cleverkeys
 
 /**
- * THE "may this word enter the learned stores?" predicate (typo hygiene, learning-system
- * audit 2026-09-26 — user report: "I've noticed typos in the learned bigrams").
+ * THE combined-dictionary predicate: "is this word a word of the user's active dictionaries right
+ * now?" (maintainer decisions D2/D5, 2026-11-29). Pure JVM; the production instance lives in
+ * `WordPredictor` (`isInCombinedDictionary`), which owns the lexicons and evaluates it LIVE on
+ * every call, so a dictionary removed and added back counts again at once.
  *
- * Pure JVM; the production instance lives in `WordPredictor`, which owns the lexicon. Every
- * consumer asks this one object, so the write gate, the next-word membership filter and the
- * learned-data purge can never disagree about what counts as a real word:
+ * One predicate, two kinds of consumer, never anything else:
  *
- * | Consumer | Use |
- * |---|---|
- * | context LM write (`ContextModel.recordCommit`) | an n-gram is recorded only when EVERY word in it [isLearnable] |
- * | context LM rollback (`ContextModel.rollbackCommit`) | same predicate, so only what was recorded is un-recorded |
- * | next-word membership (`WordPredictor.isInUserVocabulary`) | an out-of-lexicon word counts as the user's only once [isRepeatedlyObserved] |
- * | purge (`ContextModel.purgeUnlearnable`) | low-frequency n-grams containing an unlearnable word are deleted |
+ * | Gate | Consumer | Rule |
+ * |---|---|---|
+ * | WRITE (D5, learn time) | vocabulary usage (`WordPredictor.recordContextCommit` → `PersonalizationEngine`), context LM n-grams (`ContextModel.recordCommit` / its rollback), selection adaptation (`SuggestionHandler` → `UserAdaptationManager`), swipe corrections (`SuggestionHandler.recordSwipeCorrection`) | a usage is recorded only for a word that [isKnown]; an n-gram only when EVERY word in it [isKnown] |
+ * | USE (D2, suggestion time) | completions' learned boosts, autocorrect's typed-word check, next-word (the predicted word AND the context words of a learned pair/triple), swipe rescoring evidence, the add-to-dictionary prompt | learned data about a word counts only while the word [isKnown]; the slates themselves come from the dictionaries |
  *
- * ## "Known" — any one of
+ * Stored learned data is NEVER deleted, pruned or rewritten because a word is not known (maintainer,
+ * 2026-11-29: "if the user accidentally or purposefully temporarily removes a large custom
+ * dictionary all related learning would be lost as soon as anything is typed. and browsing learned
+ * data should never hide anything"). The typo purge that used to delete such n-grams is gone; the
+ * Browse screens, exports and backups show everything stored.
  *
- * 1. in the active language's lexicon (the dictionary map, which already carries the
- *    contraction alias keys such as `dont`), or the secondary bilingual lexicon;
- * 2. in the user's own dictionary — custom words (`custom_words_<lang>`) and the platform
- *    UserDictionary are merged into the same lexicon map AND tracked in the user-word set;
- * 3. **observed repeatedly**: committed at least [REPEAT_OBSERVATIONS_TO_LEARN] times
- *    according to the personalization vocabulary's usage counter.
+ * ## The combined dictionary ([isKnownWord], supplied by `WordPredictor`)
  *
- * Apostrophe forms are resolved against their base: `don't` is known when `dont` (the alias
- * key) or `don't` is, and a possessive `git's` is known when `git` is. A hyphenated compound
- * is known when every non-empty part is (`well-known` from `well` + `known`).
+ * 1. the PRIMARY language's lexicon map: the bundled dictionary with the user's custom words
+ *    (`custom_words_<lang>`) and the Android UserDictionary merged in, and the contraction alias
+ *    keys (`dont`); keyed through the existing lookup fold (lowercase, ArabicScriptFold for
+ *    fa/ckb; `groß` matches a list that spells `gross`);
+ * 2. the tracked custom/user-word set;
+ * 3. the loaded SECONDARY (bilingual) lexicon, by one of its exact spellings (`école`, not
+ *    `ecole`: the same test as `WordPredictor.isInDictionary`);
  *
- * ## Why N = 3 repeated commits
+ * minus the words the user DISABLED in that language (a custom or user-dictionary word overrides
+ * a disable of the same word, as `WordPredictor.isWordDisabled` already decides for the slates).
  *
- * A typo is overwhelmingly a one-off (an adjacent-key slip or a dropped letter lands on a
- * different string each time), and the vocabulary's own stale-cleanup already discards
- * single-use words after 30 days. A HABITUAL slip can repeat, which is why 2 is not enough;
- * three independent commits of the same unknown string is the smallest count that separates
- * "the user means this" (a name, jargon, a new word) from noise, and it costs a genuine new
- * word only its first two n-gram observations — after that it learns exactly like a
- * dictionary word. The vocabulary is the right counter because it already tallies every
- * committed word under the same master + per-field gates, so no new store of typed text is
- * introduced. Consequence, stated honestly: with Personalized Learning switched OFF there is
- * no repeat tally, so an out-of-lexicon word reaches the context LM only via the user
- * dictionary (Dictionary Manager / add-to-dictionary prompt).
+ * ## Token rules (here, so every consumer agrees)
  *
- * ## Lexicon not loaded yet
+ * - case is folded: `Hello`, `HELLO` and `hello` are one word;
+ * - the typographic apostrophe `’` is the ASCII `'`;
+ * - an apostrophe form is known when it, its apostrophe-free alias key (`don't` → `dont`, how
+ *   every bundled dictionary stores contractions and elisions: `c'est` → `cest`) or, for a
+ *   possessive, its base (`git's` → `git`) is;
+ * - a hyphenated compound is known when the whole token or EVERY non-empty part is
+ *   (`well-known`); a misspelled part makes it unknown;
+ * - nothing else: a number (`123`), an unaccented spelling of an accented primary word (`cafe`
+ *   beside `café`) or a word of no active language is not known.
  *
- * While the lexicon is empty (the async load has not landed, or a language with no
- * dictionary) nothing can be judged, so [isLearnable] fails OPEN — learning behaves exactly
- * as before this policy. The periodic purge catches anything that slipped in, and it only
- * runs once the lexicon is ready.
+ * ## Not loaded yet
  *
- * @param lexiconReady false while the lexicon cannot answer (see above)
- * @param isKnownWord lexicon + user-dictionary membership for a lowercase word
- * @param observationCount how many times the user has committed the (lowercase) word
+ * While no lexicon is loaded nothing is known, so nothing is learned (fail closed: the maintainer's
+ * rule is "do not learn a word that is not in the dictionary", and an unloaded dictionary proves
+ * nothing either way). The load takes about a second after the keyboard starts.
+ *
+ * @param isKnownWord combined-dictionary membership for one lowercase, apostrophe-normalised token
  */
-class LearnableWordPolicy(
-    private val lexiconReady: () -> Boolean,
-    private val isKnownWord: (String) -> Boolean,
-    private val observationCount: (String) -> Int
-) {
+class LearnableWordPolicy(private val isKnownWord: (String) -> Boolean) {
     companion object {
-        /** Commits of an out-of-lexicon word before it may be learned (see class doc). */
-        const val REPEAT_OBSERVATIONS_TO_LEARN = 3
-
-        /**
-         * The purge only deletes n-grams observed at most this often. The write gate keeps
-         * new typos out; this bound keeps the purge from deleting a real phrase the user has
-         * typed many times (jargon learned before the gate existed, a name whose vocabulary
-         * entry aged out) just because one word is not in a dictionary.
-         */
-        const val PURGE_MAX_FREQUENCY = 2
-
-        /**
-         * Purge cadence per language. The first purge after upgrade runs as soon as the
-         * lexicon is loaded (no stamp yet — the one-time migration); afterwards weekly
-         * catches entries that became unlearnable later (a word removed from the user
-         * dictionary, a vocabulary entry that aged out, a restored backup).
-         */
-        const val PURGE_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L
-
-        /**
-         * Is a purge due? Never run ([lastRunMs] null) ⇒ due. A stamp in the future (clock
-         * moved backwards) is treated as due rather than postponing the purge indefinitely.
-         */
-        fun isPurgeDue(lastRunMs: Long?, nowMs: Long): Boolean =
-            lastRunMs == null || nowMs < lastRunMs || nowMs - lastRunMs >= PURGE_INTERVAL_MS
-
-        /** Does an n-gram observed [frequency] times over [words] qualify for the purge? */
-        fun shouldPurge(frequency: Int, words: List<String>, isLearnable: (String) -> Boolean): Boolean =
-            frequency <= PURGE_MAX_FREQUENCY && words.any { !isLearnable(it) }
-
         /** Lowercase, trim, and fold the typographic apostrophe onto the ASCII one. */
         internal fun normalize(word: String): String =
             word.trim().lowercase().replace('’', '\'')
     }
 
-    /** May [word] be recorded into the learned context LM? (See the class doc.) */
-    fun isLearnable(word: String): Boolean {
+    /** Is [word] in the combined dictionary right now (see the class doc)? */
+    fun isKnown(word: String): Boolean {
         val w = normalize(word)
         if (w.isEmpty()) return false
-        if (!lexiconReady()) return true
-        return isKnown(w) || observationCount(w) >= REPEAT_OBSERVATIONS_TO_LEARN
-    }
-
-    /**
-     * Has the user committed [word] often enough to treat it as theirs, regardless of the
-     * lexicon? This is the membership test for the personalization vocabulary on READ paths
-     * (next-word allow-list): the vocabulary tallies every committed word, typos included,
-     * so bare membership would let a once-typed typo through.
-     */
-    fun isRepeatedlyObserved(word: String): Boolean {
-        val w = normalize(word)
-        return w.isNotEmpty() && observationCount(w) >= REPEAT_OBSERVATIONS_TO_LEARN
-    }
-
-    /**
-     * Hyphenated compounds ("well-known", "co-op", "rock-'n'-roll") are known when the whole
-     * token is, or when EVERY non-empty part is (each part with the apostrophe rules below).
-     * W7 learns a hyphenated token whole, and the shipped lexicons carry no hyphenated
-     * entries, so without this a compound of ordinary words was judged a typo until typed
-     * [REPEAT_OBSERVATIONS_TO_LEARN] times (review of 59bd4159). A misspelled part still
-     * makes the compound unknown.
-     */
-    private fun isKnown(w: String): Boolean {
         if (isKnownToken(w)) return true
         if ('-' !in w) return false
         val parts = w.split('-').filter { it.isNotEmpty() }
         return parts.isNotEmpty() && parts.all { isKnownToken(it) }
     }
+
+    /**
+     * May [word] be recorded into a learned store (the WRITE gate, D5)? Exactly [isKnown]: the
+     * same answer the USE gate gives, so what is learned is what can later be used.
+     */
+    fun isLearnable(word: String): Boolean = isKnown(word)
 
     /** One hyphen-free token: lexicon membership plus the apostrophe forms. */
     private fun isKnownToken(w: String): Boolean {

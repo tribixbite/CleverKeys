@@ -417,8 +417,33 @@ jobs:
         echo "| Version | ${{ env.VERSION }} |" >> CHANGELOG.md
         echo "| VersionCode | ${{ env.VERSION_CODE }} |" >> CHANGELOG.md
         echo "| Package | tribixbite.cleverkeys |" >> CHANGELOG.md
-        echo "| Min Android | 5.0 (API 21) |" >> CHANGELOG.md
-        echo "| Target Android | 14 (API 34) |" >> CHANGELOG.md
+        # The SDK rows come from build.gradle (pre-tag audit 2026-11-28: the body said
+        # "5.0 (API 21)" a year after minSdk went to 24). A level missing from the table fails
+        # the release instead of publishing a wrong name; ReleaseNotesSdkTextTest pins the table.
+        android_version() {
+          case "$1" in
+            24) echo "7.0" ;;
+            25) echo "7.1" ;;
+            26) echo "8.0" ;;
+            27) echo "8.1" ;;
+            28) echo "9" ;;
+            29) echo "10" ;;
+            30) echo "11" ;;
+            31) echo "12" ;;
+            32) echo "12L" ;;
+            33) echo "13" ;;
+            34) echo "14" ;;
+            35) echo "15" ;;
+            36) echo "16" ;;
+            *) return 1 ;;
+          esac
+        }
+        MIN_SDK=$(sed -n 's/^[[:space:]]*minSdk[[:space:]]\{1,\}\([0-9]\{1,\}\).*/\1/p' build.gradle | head -1)
+        TARGET_SDK=$(sed -n 's/^[[:space:]]*targetSdkVersion[[:space:]]\{1,\}\([0-9]\{1,\}\).*/\1/p' build.gradle | head -1)
+        MIN_ANDROID=$(android_version "$MIN_SDK") || { echo "::error::No Android version name for minSdk '$MIN_SDK'"; exit 1; }
+        TARGET_ANDROID=$(android_version "$TARGET_SDK") || { echo "::error::No Android version name for targetSdkVersion '$TARGET_SDK'"; exit 1; }
+        echo "| Min Android | $MIN_ANDROID (API $MIN_SDK) |" >> CHANGELOG.md
+        echo "| Target Android | $TARGET_ANDROID (API $TARGET_SDK) |" >> CHANGELOG.md
         echo "" >> CHANGELOG.md
         echo "## Download" >> CHANGELOG.md
         echo "" >> CHANGELOG.md

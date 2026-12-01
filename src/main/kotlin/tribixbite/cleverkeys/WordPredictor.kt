@@ -17,15 +17,14 @@ import tribixbite.cleverkeys.autocorrect.UnfinishedWordMode
 import tribixbite.cleverkeys.autocorrect.KeyAdjacency
 import tribixbite.cleverkeys.autocorrect.Morphology
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
+import tribixbite.cleverkeys.swipe.SwipeContractionPolicy
 import tribixbite.cleverkeys.contextaware.ContextModel
 import tribixbite.cleverkeys.langpack.LanguagePackManager
-import tribixbite.cleverkeys.persist.DebouncedPersister
 import tribixbite.cleverkeys.personalization.PersonalizationEngine
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ln1p
 import kotlin.math.max
@@ -55,12 +54,95 @@ class WordPredictor : Predictor {
         private const val CONTRACTION_ALIAS_RANK = 254
 
         /**
+         * One custom or Android user-dictionary word of the SECONDARY language into its index.
+         * [frequency] is on the 1..255 user scale (UserWordFrequency); the index wants a RANK
+         * (0 = most common), so 255 − stored maps the add-word default (255) to rank 0 (Wave U2:
+         * the old `255 − freq/4000` assumed a ~1M scale and sent every value to rank ~255).
+         */
+        internal fun addSecondaryUserWord(index: NormalizedPrefixIndex, word: String, frequency: Int) {
+            index.addWord(word, max(0, min(255, 255 - frequency.coerceIn(1, 255))))
+        }
+
+        /**
+         * One apostrophe-free contraction / elision key (`cest`, `lacqua`) of the SECONDARY
+         * language into its index, so prefix search reaches it and the combined dictionary knows
+         * `c'est` through it (the primary's keys go into its map, `loadContractionKeysIntoMaps`).
+         * Two rules, both load-bearing since the 2026-08-17 restore took the French/Italian files
+         * from ~100 curated aliases to 18k/21k: SKIP a key the index already holds (every English
+         * alias `dont`, `cant` is itself a dictionary entry: its real frequency stays, no
+         * duplicate canonical), and add a NEW key at the RANK FLOOR, never as a common word (they
+         * are mostly productive elisions; at the old rank 50 all 21k of them scored above nearly
+         * every real word). Findable, never preferred, as [CtcContractionKeys] does on the swipe side.
+         *
+         * TODO(2026-11-30): "holds" is by accent-free group, so a key whose accent-free form already
+         * names another spelling (an elision colliding with an accented twin) is not added, and the
+         * combined dictionary does not know that one elision in the secondary. Not seen in the
+         * shipped fr/it files' rows the matrix test samples; an exact-canonical check would add a
+         * rank-floor twin to the slate.
+         */
+        internal fun addSecondaryContractionKey(index: NormalizedPrefixIndex, withoutApostrophe: String) {
+            val normalized = index.normalizeKey(withoutApostrophe)
+            if (normalized.isNotEmpty() && !index.contains(normalized)) {
+                index.addWord(withoutApostrophe, CONTRACTION_ALIAS_RANK)
+            }
+        }
+
+        /**
          * Autocorrect step 1's secondary-word margin, in byte-rank steps: a word of the secondary
          * language is kept as typed unless the primary correction is more than this many steps
          * more common ([secondaryWordYields]). [Int.MAX_VALUE] = always kept (the behaviour since
          * `aa9b57ba`). Chosen by docs/eval/2026-11-26-secondary-bypass-gate.md.
          */
         internal const val SECONDARY_BYPASS_MARGIN_STEPS = Int.MAX_VALUE
+
+        /**
+         * Autocorrect step 1.1's bound (multilingual lookup audit A.2, 2026-11-30), in byte-rank
+         * steps, for a primary correction ONE edit from the typed word (a substitution, insertion,
+         * deletion or adjacent swap: `thes`/`the`, `spe`/`sep`, `hor`/`for`): the secondary
+         * language's accent twin yields when that correction is more common than the twin by more
+         * than this ([secondaryWordYields]). 0 = the twin must be at least as common. Unbounded
+         * (the step's first version, 90fe2306d) it rewrote any accent-free spelling of a rare
+         * secondary word one edit from a common English one: en+fr `thes` → `thés`, `spe` →
+         * `spé`, en+de `hor` → `hör`, en+it `ando` → `andò` (7,845 such keys for en+fr, 280 of
+         * them one edit from an English word of rank ≤ 110). The r35 twins lead widely: `très` fr
+         * 59 vs `trees` en 115, `también` es 60 vs `ambien` en 189.
+         */
+        internal const val SECONDARY_ACCENT_TWIN_MARGIN_STEPS = 0
+
+        /**
+         * Step 1.1's bound for a primary correction further than one edit away: it must outrank
+         * the twin by more than this. en+fr `fenetre` → `centre` (two edits, en rank 105 vs
+         * `fenêtre` fr 120) is no reason to drop `fenêtre`; 64 = a quarter of the scale, the gap
+         * the cross-language overlap measurement uses to call a shared word one language's.
+         */
+        internal const val SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS = 64
+
+        /**
+         * [a] and [b] differ by exactly one edit: one substitution, one insertion or deletion, or
+         * one swap of two adjacent letters (Damerau; `spe`/`sep`). Equal strings are not one edit.
+         */
+        internal fun isOneEditApart(a: String, b: String): Boolean {
+            if (a == b) return false
+            val la = a.length
+            val lb = b.length
+            if (la == lb) {
+                val diffs = a.indices.filter { a[it] != b[it] }
+                return diffs.size == 1 ||
+                    (diffs.size == 2 && diffs[1] == diffs[0] + 1 && a[diffs[0]] == b[diffs[1]] && a[diffs[1]] == b[diffs[0]])
+            }
+            if (kotlin.math.abs(la - lb) != 1) return false
+            val (short, long) = if (la < lb) a to b else b to a
+            var i = 0
+            while (i < short.length && short[i] == long[i]) i++
+            return short.substring(i) == long.substring(i + 1)
+        }
+
+        /**
+         * [ngramLanguageOf]'s rank margin (audit A.3): a word both lists hold belongs to the one
+         * that ranks it this many byte steps more common ([ContextModel.rankedMembership]). With
+         * 64 the shared en/fr surfaces sort into 249 English, 837 French and 10,769 undecided.
+         */
+        internal const val PAIR_LANGUAGE_MARGIN_STEPS = 64
 
         /**
          * [disabled] (one language's `disabled_words_<lang>` set) lowercased, less the words of
@@ -661,6 +743,36 @@ class WordPredictor : Predictor {
     @Volatile
     private var contractionAliases: Map<String, String> = emptyMap()
 
+    /**
+     * The typing mappings' cross-language demotions ([ContractionManager], audit A.1). Null until
+     * the composition root wires it, and in harnesses that build a predictor alone: every alias
+     * of [contractionAliases] then stays REPLACE, as before.
+     */
+    @Volatile
+    private var contractionDemotions: ContractionDemotions? = null
+
+    /**
+     * Let the typing mappings veto alias rewrites that collide with another active language: with
+     * French primary and English secondary `my` is not `m'y` ([ContractionDemotions]). The ONE
+     * contraction authority is [ContractionManager.loadTypingMappings]; this predictor's alias map
+     * only supplies the display form of a key that authority still calls REPLACE.
+     */
+    override fun setContractionDemotions(demotions: ContractionDemotions?) {
+        contractionDemotions = demotions
+    }
+
+    /**
+     * The REPLACE display form for the alias key [key] (`dont` → `don't`), or null when [key] is
+     * no alias or the typing mappings demoted it for the active languages (`im` with German
+     * active, `my` with English active beside French). Steps 0 and 5 and the sweep's alias flag
+     * all read this, so none of them can disagree with the bar.
+     */
+    private fun replaceAliasFor(key: String): String? {
+        val target = contractionAliases[key] ?: return null
+        @Suppress("UNNECESSARY_SAFE_CALL")
+        return if (contractionDemotions?.isDemoted(key) == true) null else target
+    }
+
     // v1.1.93: Secondary language dictionary for bilingual touch typing.
     // Async loads build on the shared worker and publish on main. The blocking loader can
     // still publish off-main; predictions read these fields across threads, so both remain
@@ -680,25 +792,48 @@ class WordPredictor : Predictor {
     private var secondaryDisabledWords: Set<String> = emptySet()
 
     /**
-     * Typo hygiene (learning-system audit 2026-09-26): the ONE "may this word be learned?"
-     * predicate, over the LIVE lexicon — see [LearnableWordPolicy] for the rules and the
-     * table of consumers. The repeat tally is the personalization vocabulary's usage count.
+     * THE combined-dictionary predicate (D2/D5, 2026-11-29) over the LIVE lexicons — see
+     * [LearnableWordPolicy] for the definition, the token rules and the table of consumers.
      */
     private val learnableWordPolicy: LearnableWordPolicy
         // Built on first use rather than in an initializer: test doubles that allocate a
         // predictor without running its constructor (Objenesis-backed mocks/spies) would
-        // otherwise see a null field. The lambdas read live state, so one instance suffices.
-        get() = learnableWordPolicyCache ?: LearnableWordPolicy(
-            lexiconReady = { liveLexicon().isNotEmpty() },
-            // Folded like every other lookup: fa/ckb lexicons are keyed through
-            // ArabicScriptFold, so the Arabic-keyboard spelling of a real word was "unknown"
-            // here (review 2026-11-14 M11). The secondary index normalizes its own keys.
-            isKnownWord = { w ->
-                isInLexicon(lookupKey(w), liveLexicon(), liveUserWords(), null) ||
-                    secondaryIndex?.let { it.contains(it.normalizeKey(w)) } == true
-            },
-            observationCount = { w -> personalizationEngine?.getWordUsage(w)?.usageCount ?: 0 }
-        ).also { learnableWordPolicyCache = it }
+        // otherwise see a null field. The lambda reads live state, so one instance suffices.
+        get() = learnableWordPolicyCache ?: LearnableWordPolicy(isKnownWord = ::isCombinedDictionaryToken)
+            .also { learnableWordPolicyCache = it }
+
+    /**
+     * One lowercase token of the combined dictionary ([LearnableWordPolicy] applies the apostrophe
+     * and hyphen rules around it): the primary lexicon under the existing lookup fold (fa/ckb
+     * ArabicScriptFold, review 2026-11-14 M11; `groß` for a list spelling `gross`) or the tracked
+     * custom/user-word set, unless disabled in the primary; or one of the secondary lexicon's exact
+     * spellings, unless disabled there.
+     */
+    private fun isCombinedDictionaryToken(w: String): Boolean {
+        val key = lookupKey(w)
+        val lexicon = liveLexicon()
+        val inPrimary = lexicon.containsKey(key) || key in liveUserWords() ||
+            ('ß' in key && !lexicon.containsKey(key) && lexicon.containsKey(key.replace("ß", "ss")))
+        if (inPrimary && !(disabledWordsOrEmpty().isNotEmpty() && isWordDisabled(key))) return true
+        return isInSecondaryLexiconExactly(w) && !isSecondaryWordDisabled(w)
+    }
+
+    /**
+     * Is [word] in the combined dictionary right now (D2/D5)? The ONE predicate every learn path
+     * (write gate) and every reader of learned data (use gate) asks; see [LearnableWordPolicy].
+     */
+    override fun isInCombinedDictionary(word: String): Boolean = learnableWordPolicy.isKnown(word)
+
+    /**
+     * [context] trimmed to its longest tail of combined-dictionary words: the words a learned
+     * pair or triple may be keyed on (D2 use gate, next-word and completions). An out-of-dictionary
+     * word in the middle cuts the context there, so no learned n-gram through it is read.
+     */
+    private fun learnedContextOf(context: List<String>): List<String> {
+        var start = context.size
+        while (start > 0 && isInCombinedDictionary(context[start - 1])) start--
+        return if (start == 0) context else context.subList(start, context.size)
+    }
 
     @Volatile
     private var learnableWordPolicyCache: LearnableWordPolicy? = null
@@ -711,6 +846,9 @@ class WordPredictor : Predictor {
 
     @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
     private fun liveUserWords(): Set<String> = customAndUserWords ?: emptySet()
+
+    @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
+    private fun disabledWordsOrEmpty(): Set<String> = disabledWords ?: emptySet()
 
     /**
      * Set context for accessing disabled words from SharedPreferences
@@ -728,7 +866,7 @@ class WordPredictor : Predictor {
         // Phase 7.1: Initialize ContextModel for dynamic N-gram predictions
         // (language-keyed view over the singleton BigramStore — 2026-08-06 persistence fix)
         if (contextModel == null) {
-            contextModel = ContextModel(context, currentLanguage)
+            contextModel = ContextModel(context, currentLanguage).also { it.ngramLanguage = ::ngramLanguageOf }
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "ContextModel initialized for dynamic N-gram predictions (lang=$currentLanguage)")
         }
 
@@ -1080,6 +1218,9 @@ class WordPredictor : Predictor {
                     config.personalized_learning_enabled
                 )
             )
+            // G3 (2026-11-29): the boost is a READ, under the two "use learned data" switches;
+            // each call site applies its own switch and the field on top.
+            engine.setBoostEnabled(config.next_word_use_learned || config.completions_use_learned)
 
             // Parse learning aggression from config
             val aggression = try {
@@ -1101,17 +1242,62 @@ class WordPredictor : Predictor {
     }
 
     /**
-     * H3 (review 2026-08-06): may the learned selection-adaptation history be
-     * read right now? Master off (or config not yet supplied — fail CLOSED)
-     * makes the store inert, not just frozen.
+     * The active field's facts for the learned-data READ gate, pushed by `SuggestionHandler` at
+     * each field start ([setLearnedReadField]). Null = no push yet (an ordinary field), which is
+     * also the Objenesis-built test state.
      */
-    private fun canUseAdaptation(): Boolean =
-        LearningGate.canUseAdaptation(config?.on_device_learning_enabled ?: false)
+    private data class LearnedReadField(val fieldAllowsPersonalizedLearning: Boolean, val passwordField: Boolean)
 
-    /** Mirror the master gate into the adaptation store's own enabled flag. */
+    @Volatile
+    private var learnedReadField: LearnedReadField? = null
+
+    override fun setLearnedReadField(fieldAllowsPersonalizedLearning: Boolean, passwordField: Boolean) {
+        learnedReadField = LearnedReadField(fieldAllowsPersonalizedLearning, passwordField)
+    }
+
+    /**
+     * May the COMPLETION paths read learned data right now (learning-toggle audit G3,
+     * 2026-11-29)? `completions_use_learned` (+ its private-field switch in an incognito field),
+     * never in a password field: [LearningGate.canReadLearned]. Covers the learned context boost,
+     * the personalization boost, the selection-history multiplier (prefix scoring, autocorrect's
+     * typed-word check, the add-prompt check), the swipe rescoring evidence and the provenance
+     * sheet. The learning master and the per-model learn switches gate WRITES only. A missing
+     * config fails CLOSED (M2).
+     */
+    private fun canReadLearnedForCompletions(): Boolean {
+        val cfg = config ?: return false
+        val field = learnedReadField
+        return LearningGate.canReadLearned(
+            cfg.completions_use_learned, cfg.completions_use_learned_incognito,
+            field?.fieldAllowsPersonalizedLearning ?: true, field?.passwordField ?: false,
+        )
+    }
+
+    /** Same for the next-word learned tier's reads (`next_word_use_learned` + its private-field switch). */
+    private fun canReadLearnedForNextWord(): Boolean {
+        val cfg = config ?: return false
+        val field = learnedReadField
+        return LearningGate.canReadLearned(
+            cfg.next_word_use_learned, cfg.next_word_use_learned_incognito,
+            field?.fieldAllowsPersonalizedLearning ?: true, field?.passwordField ?: false,
+        )
+    }
+
+    /**
+     * H3 (review 2026-08-06), re-scoped by G3 (2026-11-29): may the learned selection history be
+     * read right now? It is a completion signal, so [canReadLearnedForCompletions] decides.
+     */
+    private fun canUseAdaptation(): Boolean = canReadLearnedForCompletions()
+
+    /**
+     * The adaptation store's own enabled flag (belt-and-braces): on while it may be written
+     * (the master) or read (the completions switch), so with both off the store is inert.
+     */
     private fun syncAdaptationEnabled() {
         config?.let { cfg ->
-            adaptationManager?.setEnabled(LearningGate.canUseAdaptation(cfg.on_device_learning_enabled))
+            adaptationManager?.setEnabled(
+                LearningGate.canLearnAdaptation(cfg.on_device_learning_enabled) || cfg.completions_use_learned
+            )
         }
     }
 
@@ -1138,8 +1324,8 @@ class WordPredictor : Predictor {
 
     /**
      * Move the NEXT-WORD language alone: the bigram tables, that language's static
-     * continuations (`.cklm`, parsed on the seed loader's thread, never on the commit path),
-     * the learned context model and the multi-language manager. The dictionary's disabled
+     * continuations (`.cklm`, parsed on the seed loader's thread, never on the commit path)
+     * and the learned context model. The dictionary's disabled
      * words, custom words and user-dictionary observer stay with [dictionaryLanguage]; the
      * secondary language's lexicon state belongs to the secondary path.
      *
@@ -1208,6 +1394,131 @@ class WordPredictor : Predictor {
      * @param fieldAllowsPersonalizedLearning false when the active editor set
      *   `IME_FLAG_NO_PERSONALIZED_LEARNING` (see [LearningGate.fieldAllowsPersonalizedLearning])
      */
+    /**
+     * The store language of the learned n-gram (or next-word context) [words]: the language whose
+     * dictionary holds them ([ContextModel.languageFor]; Note10+ r35, French pairs with English
+     * primary were filed as `en`). Null without a secondary language, or when the words do not
+     * decide, and the context model then uses the active next-word language.
+     */
+    internal fun ngramLanguageOf(words: List<String>): String? {
+        val secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" } ?: return null
+        // Audit A.3: membership by rank, an apostrophe form through its key (one pass per word).
+        val primaryLanguage = SwipeContractionPolicy.baseSubtag(dictionaryLanguage)
+        val membership = words.associateWith { w ->
+            // An elision typed exactly belongs to the language whose rule reads it (`c'est`: the
+            // clitic is French and `est` a French word), whatever the lists' junk says (the English
+            // list holds `cest` at rank 199, right at the margin from French's 135).
+            val elision = elisionMatch(w)?.takeIf { it.second == w }?.first
+            when {
+                elision != null -> (elision == primaryLanguage) to (elision != primaryLanguage)
+                else -> ContextModel.rankedMembership(primaryByteOf(w), secondaryByteOf(w), PAIR_LANGUAGE_MARGIN_STEPS)
+            }
+        }
+        return ContextModel.languageFor(
+            words,
+            primary = dictionaryLanguage,
+            secondary = secondary,
+            inPrimary = { membership.getValue(it).first },
+            inSecondary = { membership.getValue(it).second },
+        )
+    }
+
+    /**
+     * The lookup spellings of [word] for a list membership test, in order: the word itself, then
+     * (an apostrophe form, `’` read as `'`) its apostrophe-free key, as every bundled list stores
+     * contractions and elisions (`c'est` → `cest`) — the rule [LearnableWordPolicy] applies.
+     */
+    private fun membershipSpellings(word: String): List<String> {
+        val w = LearnableWordPolicy.normalize(word)
+        return if ('\'' in w) listOf(w, w.replace("'", "")) else listOf(w)
+    }
+
+    /** [word]'s 0..255 byte frequency in the primary map (`freq · 255 / max`), or null when absent. */
+    private fun primaryByteOf(word: String): Int? {
+        val dict = dictionary.get()
+        val maxFreq = dictMaxFrequency(dict)
+        if (maxFreq <= 0) return null
+        for (spelling in membershipSpellings(word)) {
+            val key = lookupKey(spelling)
+            val freq = dict[key] ?: sharpSDictionaryKey(key)?.let { dict[it] } ?: continue
+            return (freq.toLong() * 255 / maxFreq).toInt()
+        }
+        return null
+    }
+
+    /**
+     * [word] read as an elision of an ACTIVE language ([ElisionRule], audit A.4): [word] itself
+     * when its clitic belongs to that language and the remainder is one of its words (`qu'à`,
+     * `l'œil`, `s'y`, `dell'anno`), the accented spelling when the remainder is only the
+     * accent-free form of one (`l'ecole` → `l'école`, `c'etait` → `c'était`), else null. The
+     * clitic, the typed apostrophe (`'` or `’`) and the remainder's capitalisation are kept.
+     *
+     * Primary language first: its remainder is a word of the primary map (custom and user words
+     * included, disabled words not) other than an apostrophe-free alias key, and its accent twin is
+     * the display form the primary's own contraction table gives the whole key (`lecole` →
+     * `l'école`; the primary map has no accent index). Secondary language: an exact spelling of
+     * its index, and [secondaryAccentTwin] for the twin.
+     *
+     * TODO(2.1, WordIdentity): the secondary index also holds its contraction keys at the rank
+     * floor ([addSecondaryContractionKey]), so a remainder that happens to spell one (an Italian
+     * key `unaltra` after `l'`) reads as a word; no such typed form was seen in the matrix rows.
+     */
+    internal fun elisionReading(word: String): String? = elisionMatch(word)?.second
+
+    /**
+     * [elisionReading] with the language (base subtag) whose rule read [word]: (language,
+     * reading). The pair-language filing uses the language of a word typed exactly ([ngramLanguageOf]).
+     */
+    private fun elisionMatch(word: String): Pair<String, String>? {
+        val primaryLanguage = SwipeContractionPolicy.baseSubtag(dictionaryLanguage)
+        ElisionRule.split(word, primaryLanguage)?.let { parts ->
+            val remainder = lookupKey(parts.remainder)
+            val dict = dictionary.get()
+            val isWord = ElisionRule.isOneLetterWord(remainder, primaryLanguage) ||
+                ((dict.containsKey(remainder) || remainder in liveUserWords()) &&
+                    remainder !in contractionAliases &&
+                    !(disabledWords.isNotEmpty() && isWordDisabled(remainder)))
+            if (isWord) return primaryLanguage to word
+            primaryElisionTwin(parts)?.let { return primaryLanguage to it }
+        }
+        val secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" } ?: return null
+        val secondaryLanguage = SwipeContractionPolicy.baseSubtag(secondary)
+        val parts = ElisionRule.split(word, secondaryLanguage) ?: return null
+        val remainder = parts.remainder.lowercase()
+        if (ElisionRule.isOneLetterWord(remainder, secondaryLanguage) ||
+            (isInSecondaryLexiconExactly(remainder) && !isSecondaryWordDisabled(remainder))
+        ) return secondaryLanguage to word
+        val twin = secondaryAccentTwin(remainder) ?: return null
+        return secondaryLanguage to parts.prefix + preserveCapitalization(parts.remainder, twin)
+    }
+
+    /**
+     * The primary contraction table's display form for [parts]' whole apostrophe-free key when it
+     * is the same clitic with an accented spelling of the same remainder (`l` + `ecole` → key
+     * `lecole` → `l'école`), rebuilt on the typed prefix; null otherwise. Reads the raw alias map:
+     * a cross-language demotion concerns the bare KEY typed as a word (`detre`), not the elision.
+     */
+    private fun primaryElisionTwin(parts: ElisionRule.Parts): String? {
+        val display = contractionAliases[parts.clitic + AccentNormalizer.normalize(parts.remainder)] ?: return null
+        val at = display.indexOf('\'')
+        if (at < 0 || display.substring(0, at) != parts.clitic) return null
+        val twin = display.substring(at + 1)
+        if (twin == parts.remainder.lowercase()) return null
+        if (AccentNormalizer.normalize(twin) != AccentNormalizer.normalize(parts.remainder)) return null
+        return parts.prefix + preserveCapitalization(parts.remainder, twin)
+    }
+
+    /** [word] is an elision of an active language exactly as typed (audit A.4; [elisionReading]). */
+    override fun isKnownElision(word: String): Boolean = elisionReading(word) == word
+
+    /** [word]'s 0..255 byte frequency (`255 − rank`) in the secondary index, or null when absent. */
+    private fun secondaryByteOf(word: String): Int? {
+        for (spelling in membershipSpellings(word)) {
+            secondaryExactRank(spelling)?.let { return 255 - it }
+        }
+        return null
+    }
+
     /** [word] is one of the secondary lexicon's spellings (case-insensitive, fa/ckb folded). */
     private fun isInSecondaryLexiconExactly(word: String): Boolean {
         val index = secondaryIndex ?: return false
@@ -1215,6 +1526,21 @@ class WordPredictor : Predictor {
         val wanted = ArabicScriptFold.fold(word.lowercase(), language)
         return index.lookup(index.normalizeKey(word))?.canonicals
             ?.any { ArabicScriptFold.fold(it.lowercase(), language) == wanted } == true
+    }
+
+    /**
+     * The secondary lexicon's most common spelling that differs from [lowerTypedWord] only in its
+     * accents (`tambien` → `también`, `fenetre` → `fenêtre`), or null when there is none or the
+     * typed spelling is itself one of the group's (the exact bypass covers that). Disabled words
+     * are skipped. The group's canonicals come sorted by frequency (NormalizedPrefixIndex).
+     */
+    private fun secondaryAccentTwin(lowerTypedWord: String): String? {
+        val index = secondaryIndex ?: return null
+        val language = secondaryLanguageCode
+        val wanted = ArabicScriptFold.fold(lowerTypedWord, language)
+        val canonicals = index.lookup(index.normalizeKey(lowerTypedWord))?.canonicals ?: return null
+        if (canonicals.any { ArabicScriptFold.fold(it.lowercase(), language) == wanted }) return null
+        return canonicals.firstOrNull { !isSecondaryWordDisabled(it) }?.lowercase()
     }
 
     /**
@@ -1272,13 +1598,11 @@ class WordPredictor : Predictor {
         if (isInSecondaryLexiconExactly(word)) {
             return true
         }
-        // Check if user has typed it frequently (adaptation manager) — gated
-        // (H3): with the master off, learned selection history must not
-        // suppress add-to-dictionary prompts; nor may it widen anything in an
-        // incognito field.
-        if (!canUseAdaptation() || !fieldAllowsPersonalizedLearning) return false
-        val adaptationMultiplier = adaptationManager?.getAdaptationMultiplier(lowerWord) ?: 0f
-        return adaptationMultiplier > 1.0f
+        // D2 (2026-11-29): learned data never makes a word "in the dictionary". Selection history
+        // used to admit any word chosen from the bar once (SelectionHistory's multiplier), which
+        // hid the add prompt and let that word through the next-word filter: a learned-only word
+        // gets the add prompt every time instead.
+        return false
     }
 
     /**
@@ -1357,7 +1681,11 @@ class WordPredictor : Predictor {
         // Supersede the previous identity BEFORE any sink can throw or be interrupted.
         exactLearningCommit = null
         val contextOwner = contextModel.takeIf { gates.master && gates.context && fieldAllowed }
-        val vocabularyOwner = personalizationEngine.takeIf { gates.master && gates.vocabulary && fieldAllowed }
+        // D5 (2026-11-29): a word outside the combined dictionary gets no usage count. It still
+        // joins the learn window, so no pair forms across it (its own pairs fail the n-gram gate).
+        val vocabularyOwner = personalizationEngine.takeIf {
+            gates.master && gates.vocabulary && fieldAllowed && learnableWordPolicy.isLearnable(normalizedWord)
+        }
         var contextReceipt: ContextModel.CommitReceipt? = null
         var vocabularyReceipt: tribixbite.cleverkeys.personalization.UserVocabulary.IncrementReceipt? = null
         LearningGate.learnCommittedWord(
@@ -1621,6 +1949,24 @@ class WordPredictor : Predictor {
         val window = detectionWords ?: return
         val result = detector.detectLanguageFromWordsWithConfidence(window, chosen) ?: return
         val detectedLanguage = result.language
+        // TODO(Note10+ r23 L4, 2026-11-27): the confidence is an absolute score (60% letter
+        // frequencies, 40% share of the language's common-word list covered), so it grows with
+        // the window: `el perro de la casa es muy` scores es 0.31 / en 0.13, and 18 clearly
+        // Spanish words reach only 0.48, below the default 0.6. r22 switched at `muy` only because
+        // the field reset did not see a new Chrome tab and the window still held earlier Spanish.
+        // A relative rule (the top language leading the other by a margin and a ratio,
+        // LanguageDetector.leadsClearly) was measured on 2026-11-28 and FAILED its pre-registered
+        // gate on the DEV half (docs/eval/2026-11-28-auto-detect-comparative.md): it met every
+        // cell in en+es, en+de and en+fr (median 6–9 words, at most 0.10 false switches per
+        // 1,000), but es+pt stayed slow (the detector cannot tell them apart) and en+sv switched
+        // the wrong way on mixed text too often. A second registration that left those two pairs
+        // on the absolute rule (…-comparative-scoped.md) failed on TEST by a little: en+pt 3.17
+        // wrong-way switches per 1,000 mixed words (cap 3.0), fr+es a median of 12 words (limit
+        // 10); en+es, en+de and en+fr passed. A third, for English + es / de / fr only, on other
+        // text (…-comparative-english.md) failed one cell: en+de 3.33 wrong-way switches per 1,000
+        // mixed words (cap 3.0), with switches at a median of 7–9 words and at most 0.39 false
+        // switches per 1,000. So this stays the absolute rule for 2.0 (no further try). TODO(2.1):
+        // set the mixed-text cap from a measured cost, then confirm on new text.
         val confident = result.confidence >= sensitivity
         val onSecondary = dictionaryLanguageOrNull != null && currentLanguage != dictionaryLanguage
         // Back to the primary needs no threshold, but [WEAK_RETURN_RUNS] windows of NEW words
@@ -1646,11 +1992,15 @@ class WordPredictor : Predictor {
                 // the new language's `.cklm` loads off the main thread, the learn window is
                 // cleared (L6) and the exact learn receipt expires; the primary dictionary and
                 // its disabled / custom words stay.
-                // TODO(detection lag, Pixel r22 2026-11-27): the pairs learned while the detector
+                // TODO(detection lag, Pixel r22 2026-11-27; seen again on r23: `see → you`, `i → am`
+                // learned under es): the pairs learned while the detector
                 // still said the old language (up to DETECTION_MIN_WORDS words, `see → you` in es)
                 // stay in the old language's store. Re-filing them exactly needs a receipt per
                 // commit in the detection window (only the newest commit holds one), so it is not
                 // done; the old store's counts for those pairs are what is left over.
+                // Since r35 (2026-11-30) that is only pairs whose words both dictionaries hold, or
+                // mixed pairs: an n-gram one dictionary alone holds goes to that language's store
+                // whatever the detector says ([ngramLanguageOf], ContextModel.languageFor).
                 switchNextWordLanguage(detectedLanguage)
             }
             noteDetectionVerdict(detectedLanguage)
@@ -1681,6 +2031,11 @@ class WordPredictor : Predictor {
         // The field ends (flushLearnedData at onFinishInputView) or an explicit edit rewrote it.
         detectionWords?.clear()
         dropLearnWindow()
+    }
+
+    override fun learnWindowLastWord(): String? {
+        refreshLearningEpoch()
+        return recentWords.lastOrNull()
     }
 
     override fun learnWindowEndsWith(word: String): Boolean {
@@ -1754,7 +2109,10 @@ class WordPredictor : Predictor {
             contextModel?.rollbackCommit(window, learnableWordPolicy::isLearnable, storeLanguage)
         }
         val personalized = config?.personalized_learning_enabled ?: false
-        if (LearningGate.canLearnPersonalization(master, personalized)) {
+        // Only a commit the write gate let record (D5): an out-of-dictionary word's stored count
+        // (from before 2026-11-29, or from while its custom dictionary was present) is not this
+        // commit's, and is never touched.
+        if (LearningGate.canLearnPersonalization(master, personalized) && learnableWordPolicy.isLearnable(normalized)) {
             personalizationEngine?.unrecordWordTyped(normalized)
         }
         if (inWindow) recentWords.removeAt(recentWords.size - 1)
@@ -1825,19 +2183,19 @@ class WordPredictor : Predictor {
     ): List<SwipeContextRescorer.Evidence>? {
         if (words.isEmpty() || contextWords.isEmpty()) return null
 
-        // Null config fails CLOSED (M2) — same gate as getNextWordCandidates and
-        // calculateUnifiedScore's boost read.
-        val canUse = LearningGate.canUseLearnedContext(
-            config?.on_device_learning_enabled ?: false,
-            config?.context_aware_predictions_enabled ?: false
-        )
-        if (!canUse) return null
+        // A completion read (G3, 2026-11-29): the completions switch, the field; null config
+        // fails CLOSED (M2).
+        if (!canReadLearnedForCompletions()) return null
 
         val model = contextModel ?: return null
         if (!model.isLoadedInMemory()) return null
 
+        // D2 use gate: learned pairs count only between combined-dictionary words.
+        val learnedContext = learnedContextOf(contextWords)
+        if (learnedContext.isEmpty()) return words.map { SwipeContextRescorer.Evidence.NONE }
         return words.map { word ->
-            val continuation = model.getContextEvidence(word.lowercase(), contextWords)
+            if (!isInCombinedDictionary(word)) return@map SwipeContextRescorer.Evidence.NONE
+            val continuation = model.getContextEvidence(word.lowercase(), learnedContext)
                 ?: return@map SwipeContextRescorer.Evidence.NONE
             SwipeContextRescorer.Evidence(
                 // The REAL boost function, not a local copy of `(1 + p)^2`: the formula, its
@@ -1853,15 +2211,16 @@ class WordPredictor : Predictor {
         contextWords: List<String>,
         maxResults: Int
     ): List<tribixbite.cleverkeys.contextaware.ContextContinuation> {
-        // Task A: the master gate makes the learned store inert for READS too —
-        // next-word candidates come exclusively from learned data. Null config
-        // fails CLOSED (M2).
-        val canUse = LearningGate.canUseLearnedContext(
-            config?.on_device_learning_enabled ?: false,
-            config?.context_aware_predictions_enabled ?: false
-        )
-        if (!canUse) return emptyList()
-        val candidates = contextModel?.getNextWordCandidates(contextWords, maxResults) ?: return emptyList()
+        // G3 (2026-11-29): the next-word switch (and in a private field its own switch) decides
+        // this read, not the learning master. Null config fails CLOSED (M2).
+        if (!canReadLearnedForNextWord()) return emptyList()
+        // D2 use gate (2026-11-29): a learned pair/triple is read only through context words of
+        // the combined dictionary, and offers only words of it (NextWordPredictor filters the
+        // candidates by [isInDictionary] too). Evaluated live: nothing stored is removed.
+        val learnedContext = learnedContextOf(contextWords)
+        if (learnedContext.isEmpty()) return emptyList()
+        val candidates = contextModel?.getNextWordCandidates(learnedContext, maxResults)
+            ?.filter { isInCombinedDictionary(it.word) } ?: return emptyList()
         val disabled = detectedNextWordDisabled() ?: return candidates
         return candidates.filterNot { isDisabledIn(disabled, it.word) }
     }
@@ -1943,155 +2302,17 @@ class WordPredictor : Predictor {
     }
 
     /**
-     * Personalization boost (0..6) for a word — 0 when personalization or the
-     * master on-device-learning gate is off, or the word is unknown. Used by
-     * next-word re-ranking.
+     * Personalization boost (0..6) for a word — 0 when the next-word "use learned data" switch
+     * is off for this field (G3, 2026-11-29), or the word is unknown. Used by next-word
+     * re-ranking only.
      */
     override fun getPersonalizationBoostFor(word: String): Float {
         // Null config fails CLOSED (M2).
-        val canUse = LearningGate.canLearnPersonalization(
-            config?.on_device_learning_enabled ?: false,
-            config?.personalized_learning_enabled ?: false
-        )
-        if (!canUse) return 0f
+        if (!canReadLearnedForNextWord()) return 0f
+        // D2 use gate: an out-of-dictionary word's usage is no evidence.
+        if (!isInCombinedDictionary(word)) return 0f
         return personalizationEngine?.getPersonalizationBoost(word) ?: 0f
     }
-
-    /**
-     * @return true if the word is in the user's learned personal vocabulary.
-     * Next-word filter: membership here OR in the dictionary is required so
-     * typo'd garbage absorbed by the bigram store never surfaces.
-     *
-     * Typo hygiene (2026-09-26): bare vocabulary membership is NOT enough — the vocabulary
-     * tallies every committed word, a once-typed typo included, which made this filter a
-     * no-op for exactly the words it exists to stop. A word counts as the user's once it
-     * has been committed [LearnableWordPolicy.REPEAT_OBSERVATIONS_TO_LEARN] times.
-     */
-    override fun isInUserVocabulary(word: String): Boolean {
-        return learnableWordPolicy.isRepeatedlyObserved(word)
-    }
-
-    /**
-     * Lexicon membership for [LearnableWordPolicy]: the primary dictionary map (which also
-     * carries custom/user-dictionary words and the contraction alias keys), the tracked
-     * user-word set, and the secondary bilingual lexicon (matched accent-insensitively, the
-     * way that index is keyed). Parameters rather than fields so the purge can judge
-     * against the snapshot it was scheduled with.
-     */
-    private fun isInLexicon(
-        word: String,
-        lexicon: Map<String, Int>,
-        userWords: Set<String>,
-        secondary: NormalizedPrefixIndex?
-    ): Boolean =
-        lexicon.containsKey(word) || word in userWords ||
-            (secondary?.let { it.contains(it.normalizeKey(word)) } == true)
-
-    /**
-     * Typo-hygiene purge trigger (see [ContextModel.purgeUnlearnable]): called when a
-     * language's PRIMARY dictionary has just been published. Only when the learned context
-     * LM is usable (master learning gate + context-aware feature on; M2: a missing config
-     * fails closed). WHEN it may actually run — every configured lexicon source published —
-     * and the frozen lexicon copy it judges against are [LearnedTypoPurgeScheduler]'s job;
-     * the purge body runs on the learned-data persistence thread, never the main thread, and
-     * is a no-op unless due (first run after upgrade, then weekly).
-     */
-    private fun scheduleLearnedTypoPurge(language: String) {
-        publishedLexiconLanguage = language
-        if (!canPurgeLearnedTypos()) return
-        typoPurgeScheduler().onPrimaryPublished(lexiconState(language))
-    }
-
-    /**
-     * The secondary (bilingual) lexicon was published, replaced or unloaded. A purge the
-     * primary publication deferred because this source was still pending runs now (review of
-     * 59bd4159: the purge used to judge a bilingual user's store before the secondary
-     * lexicon existed, deleting their second language's n-grams).
-     */
-    private fun notifySecondaryLexiconChanged() {
-        val language = publishedLexiconLanguage ?: return
-        if (!canPurgeLearnedTypos()) return
-        typoPurgeScheduler().onSecondaryChanged(lexiconState(language))
-    }
-
-    private fun canPurgeLearnedTypos(): Boolean {
-        if (closed) return false
-        val cfg = config ?: return false
-        if (!LearningGate.canUseLearnedContext(cfg.on_device_learning_enabled, cfg.context_aware_predictions_enabled)) return false
-        return contextModel != null
-    }
-
-    /**
-     * Every lexicon source the purge's "known" test needs, as published right now. The
-     * scheduler copies the mutable parts (the primary map, the user-word set) when — and only
-     * when — it actually queues a purge. The secondary index is kept by reference: it is built
-     * privately and never mutated after publication (a switch publishes a NEW index).
-     */
-    private fun lexiconState(language: String): LearnedTypoPurgeScheduler.LexiconState {
-        val secondary = secondaryIndex
-        val engine = personalizationEngine
-        return LearnedTypoPurgeScheduler.LexiconState(
-            language = language,
-            lexicon = dictionary.get(),
-            userWords = customAndUserWords,
-            configuredSecondary = configuredSecondaryLanguage(language),
-            publishedSecondary = if (secondary != null) secondaryLanguageCode else null,
-            secondaryContains = secondary?.let { idx -> { w: String -> idx.contains(idx.normalizeKey(w)) } },
-            observationCount = { w -> engine?.getWordUsage(w)?.usageCount ?: 0 }
-        )
-    }
-
-    /**
-     * The secondary language the user has CONFIGURED (multilang on + a language chosen), read
-     * from the same prefs `PredictionCoordinator` loads it from — or null when monolingual.
-     * Compared against the published index to tell "not bilingual" from "bilingual, secondary
-     * lexicon still loading (or failed to load)"; the latter defers the purge.
-     */
-    private fun configuredSecondaryLanguage(language: String): String? {
-        // On a bound layout this is the CONFIGURED secondary when [language] is the user's
-        // primary store, which holds bilingual learning ([Config.purgeSecondaryFor]).
-        config?.let { return it.purgeSecondaryFor(language) }
-        // No config yet: fall back to the preferences the active value is resolved from.
-        val ctx = context ?: return null
-        return try {
-            LanguagePrefs.userLanguages(DirectBootAwarePreferences.get_shared_preferences(ctx)).secondary
-        } catch (e: Exception) {
-            // Unreadable prefs: cannot rule out a secondary language — report one so the
-            // scheduler defers rather than judging a possibly-bilingual store monolingually.
-            "unknown"
-        }
-    }
-
-    /** Built on first use (Objenesis-allocated test doubles never run field initializers). */
-    private fun typoPurgeScheduler(): LearnedTypoPurgeScheduler =
-        typoPurgeSchedulerCache ?: synchronized(this) {
-            typoPurgeSchedulerCache ?: LearnedTypoPurgeScheduler(
-                executor = { task ->
-                    try {
-                        DebouncedPersister.sharedScheduler().execute(task)
-                    } catch (e: RejectedExecutionException) {
-                        // Shared scheduler already shut down (process teardown) — the next load retries.
-                    }
-                },
-                isDue = { lang -> contextModel?.isTypoPurgeDue(lang) ?: false },
-                runPurge = { lang, learnable ->
-                    try {
-                        contextModel?.purgeUnlearnable(lang, learnable)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Typo purge failed for '$lang'", e)
-                        null
-                    }
-                },
-                log = { msg -> Log.i(TAG, msg) }
-            ).also { typoPurgeSchedulerCache = it }
-        }
-
-    @Volatile
-    private var typoPurgeSchedulerCache: LearnedTypoPurgeScheduler? = null
-
-    /** Language of the primary lexicon currently published in [dictionary] (null before the first). */
-    @Volatile
-    private var publishedLexiconLanguage: String? = null
 
     /**
      * D2: whether the PUBLISHED primary lexicon was loaded with Swiss German spelling
@@ -2246,9 +2467,6 @@ class WordPredictor : Predictor {
 
         // Set the N-gram model language to match the dictionary
         setLanguage(language)
-
-        // Typo hygiene: the lexicon is now complete — purge learned typos if due.
-        scheduleLearnedTypoPurge(language)
     }
 
     /**
@@ -2348,14 +2566,11 @@ class WordPredictor : Predictor {
                 // Set the N-gram model language
                 setLanguage(language)
 
-                // Typo hygiene: the lexicon is now published — purge learned typos if due.
-                scheduleLearnedTypoPurge(language)
-
                 isLoadingState = false
-                // v1.2.0: Enhanced logging for debugging language toggle issues
-                val sampleWords = this@WordPredictor.dictionary.get().keys.take(5).joinToString(", ")
+                // Counts only (learning-toggle audit G5, 2026-11-29): the map also holds custom and
+                // user-dictionary words, so a sample of its keys could put a personal word in logcat.
                 Log.i(TAG, "Async dictionary load complete for '$language': ${this@WordPredictor.dictionary.get().size} words, " +
-                    "${this@WordPredictor.prefixIndex.get().size} prefixes (sample: $sampleWords)")
+                    "${this@WordPredictor.prefixIndex.get().size} prefixes")
                 MemoryProbe.mark("primary.dictionary", settle = true) {
                     val idx = this@WordPredictor.prefixIndex.get()
                     "lang=$language words=${this@WordPredictor.dictionary.get().size} " +
@@ -2424,7 +2639,6 @@ class WordPredictor : Predictor {
             Runnable {
                 if (index != null) {
                     publishSecondary(index, language, readSecondaryDisabledWords(language))
-                    notifySecondaryLexiconChanged()
                 }
                 callback?.run()
             }
@@ -2479,7 +2693,6 @@ class WordPredictor : Predictor {
         asyncLoader.cancelSecondary()
         val index = buildSecondaryDictionary(language) ?: return false
         publishSecondary(index, language, readSecondaryDisabledWords(language))
-        notifySecondaryLexiconChanged()
         return true
     }
 
@@ -2515,7 +2728,14 @@ class WordPredictor : Predictor {
                 }
 
                 // v1.1.94: Also load custom words for secondary language
-                val customWordsAdded = loadSecondaryCustomWords(ctx, index, language)
+                val customWordsAdded = loadSecondaryCustomWords(ctx, index, language) +
+                    // The Android user dictionary's words of that locale too, as the primary
+                    // merges them (2026-11-30: the secondary is a full member of the combined
+                    // dictionary, D2/D5). A failed read is empty, as for the primary.
+                    (UserDictionaryWords.read(ctx, language).orEmpty().onEach { (word, frequency) ->
+                        checkDictionaryLoadInterrupted()
+                        addSecondaryUserWord(index, word, frequency)
+                    }.size)
 
                 // v1.2.6: Also add contraction keys (apostrophe-free forms) for secondary language
                 // This allows typing "dont" to find "don't" in secondary English dictionary
@@ -2545,7 +2765,6 @@ class WordPredictor : Predictor {
         asyncLoader.cancelSecondary()
         publishSecondary(null, "none", emptySet())
         Log.i(TAG, "Unloaded secondary dictionary for touch typing")
-        notifySecondaryLexiconChanged()
     }
 
     /**
@@ -2576,8 +2795,7 @@ class WordPredictor : Predictor {
                     // (0 = most common). 255 − stored maps the add-word default
                     // (255) to rank 0; the old `255 − freq/4000` assumed a ~1M
                     // scale and sent every stored value to rank ~255 (worst).
-                    val rank = max(0, min(255, 255 - frequency.coerceIn(1, 255)))
-                    index.addWord(word, rank)
+                    addSecondaryUserWord(index, word, frequency)
                     count++
                 }
 
@@ -2795,23 +3013,8 @@ class WordPredictor : Predictor {
             // this is the exact call that ran out of heap on a 256 MB device.
             count = ContractionJsonReader.forEachKey(inputStream) { withoutApostrophe ->
                 checkDictionaryLoadInterrupted()
-                // Add the apostrophe-free form as an alias so prefix search can reach the
-                // contraction. Two rules, both load-bearing since the 2026-08-17 restore took
-                // the French/Italian files from ~100 curated aliases to 18k/21k:
-                //
-                //  1. SKIP a key the index already holds. Every English alias (`dont`,
-                //     `cant`, …) is itself a dictionary entry, so this preserves its real
-                //     frequency instead of overwriting it — and avoids a duplicate canonical.
-                //  2. Add a NEW key at the RANK FLOOR, never as a common word. These are
-                //     mostly productive elisions (`allabbaiare`, `dabaissement`); at the old
-                //     hard-coded rank 50 all 21k of them scored ≈821k — above nearly every
-                //     real word — and would have buried genuine Italian suggestions under
-                //     pseudo-words. Findable, never preferred: the same call the swipe side
-                //     makes in [CtcContractionKeys].
-                val normalized = index.normalizeKey(withoutApostrophe)
-                if (normalized.isNotEmpty() && !index.contains(normalized)) {
-                    index.addWord(withoutApostrophe, CONTRACTION_ALIAS_RANK)
-                }
+                // The apostrophe-free form as an alias (its two rules: [addSecondaryContractionKey]).
+                addSecondaryContractionKey(index, withoutApostrophe)
             }
 
             if (count > 0) {
@@ -3532,9 +3735,12 @@ class WordPredictor : Predictor {
         val prefixScore = prefixScoreOverride ?: calculatePrefixScore(word, keySequence)
         if (prefixScore == 0) return null // Should not happen if caller does prefix check
 
-        // H3: the selection-adaptation multiplier is a READ of learned data —
-        // inert (1.0) when the master gate is off or config is absent.
-        val adaptationMultiplier = if (canUseAdaptation()) {
+        // H3/G3: the selection-adaptation multiplier is a READ of learned data — inert (1.0)
+        // when the completions switch is closed for this field or config is absent.
+        // D2 use gate (2026-11-29): learned data counts for a candidate only while it is a word
+        // of the combined dictionary, and a learned pair only through such context words.
+        val knownWord = isInCombinedDictionary(word)
+        val adaptationMultiplier = if (knownWord && canUseAdaptation()) {
             adaptationManager?.getAdaptationMultiplier(word) ?: 1.0f
         } else {
             1.0f
@@ -3546,23 +3752,17 @@ class WordPredictor : Predictor {
             1.0f
         }
 
-        // Null config fails CLOSED (M2).
-        val canUseLearned = LearningGate.canUseLearnedContext(
-            config?.on_device_learning_enabled ?: false,
-            config?.context_aware_predictions_enabled ?: false
-        )
-        val dynamicContextBoost = if (canUseLearned && contextModel != null && context.isNotEmpty()) {
-            contextModel?.getContextBoost(word, context) ?: 1.0f
+        // G3 (2026-11-29): one completions read gate for the learned boosts below; null config
+        // fails CLOSED (M2).
+        val canUseLearned = canReadLearnedForCompletions() && knownWord
+        val learnedContext = if (canUseLearned && context.isNotEmpty()) learnedContextOf(context) else emptyList()
+        val dynamicContextBoost = if (canUseLearned && contextModel != null && learnedContext.isNotEmpty()) {
+            contextModel?.getContextBoost(word, learnedContext) ?: 1.0f
         } else {
             1.0f
         }
 
-        // Personalization boost read: master AND feature gate, fail closed (M2).
-        val personalizationEnabled = LearningGate.canLearnPersonalization(
-            config?.on_device_learning_enabled ?: false,
-            config?.personalized_learning_enabled ?: false
-        )
-        val personalizationBoost = if (personalizationEnabled && personalizationEngine != null) {
+        val personalizationBoost = if (canUseLearned && personalizationEngine != null) {
             personalizationEngine?.getPersonalizationBoost(word) ?: 0.0f
         } else {
             0.0f
@@ -3598,6 +3798,8 @@ class WordPredictor : Predictor {
      * `PersonalizationEngine.explainBoost()` into the provenance sheet.
      */
     override fun explainPersonalization(word: String): tribixbite.cleverkeys.personalization.BoostExplanation? {
+        // The sheet shows learned data: the completions read gate (G3, 2026-11-29).
+        if (!canReadLearnedForCompletions()) return null
         return personalizationEngine?.explainBoost(word.lowercase())
     }
 
@@ -3965,7 +4167,9 @@ class WordPredictor : Predictor {
         // customAndUserWords is the predictor's lowercase view of the personal dictionary
         // (custom prefs + platform provider), so the containment check is case-total. A
         // guarded word falls through to step 1's in-dictionary short-circuit and survives.
-        val contractionTarget = contractionAliases[lowerTypedWord]
+        // Audit A.1: a key the typing mappings demoted for the active languages is a word of the
+        // other language (fr + en `my`, en + de `im`) and falls through to step 1 like one.
+        val contractionTarget = replaceAliasFor(lowerTypedWord)
         if (contractionTarget != null && lowerTypedWord !in customAndUserWords) {
             // Capitalize I-contractions (im → I'm, ill → I'll, id → I'd)
             val corrected = if (contractionTarget.startsWith("i'")) {
@@ -3975,6 +4179,19 @@ class WordPredictor : Predictor {
             }
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (contraction): '$typedWord' → '$corrected'")
             return corrected
+        }
+
+        // 0.5. A French / Italian elision (audit A.4): kept when its remainder is a word of the
+        // clitic's language, put back to its accented spelling when only the accent was left out
+        // (`l'ecole` → `l'école`). Before this the sweep read `l'ecole` as a typo and committed
+        // the bare `ecole`, and `qu'à` (outside the tables) became `qua`.
+        if (typedWord.any { it == '\'' || it == '’' }) {
+            elisionReading(typedWord)?.let { reading ->
+                if (reading != typedWord && BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    Log.d(TAG, "AUTO-CORRECT (elision accent): '$typedWord' → '$reading'")
+                }
+                return reading
+            }
         }
 
         // 1. Do not correct words already in dictionary or user's vocabulary.
@@ -3990,10 +4207,11 @@ class WordPredictor : Predictor {
         val sharpSKey = sharpSDictionaryKey(lowerTypedWord)
         val typedWordDisabled = disabledWords.isNotEmpty() &&
             (isWordDisabled(lowerTypedWord) || (sharpSKey != null && isWordDisabled(sharpSKey)))
+        // D2 (2026-11-29): learned selection history is no evidence that a typed word is known; a
+        // word the user chose from the bar but never added is corrected like any other, and the
+        // add prompt is how it becomes a word.
         if (!typedWordDisabled &&
-            (dictionary.get().containsKey(lowerTypedWord) || sharpSKey != null ||
-                (canUseAdaptation() &&
-                    (adaptationManager?.getAdaptationMultiplier(lowerTypedWord) ?: 0f) > 1.0f))
+            (dictionary.get().containsKey(lowerTypedWord) || sharpSKey != null)
         ) {
             return typedWord
         }
@@ -4017,6 +4235,39 @@ class WordPredictor : Predictor {
                 primaryCorrection
             } else {
                 typedWord
+            }
+        }
+
+        // 1.1. A word of the user's other language typed without its accents (r35, 2026-11-30:
+        // en+es `tambien` became `ambien`, en+fr `tres` became `trees`, and `también` / `très` were
+        // never offered). In the PRIMARY language the sweep below reads an accent variant as the
+        // cheapest edit (FuzzyPrefixMatcher.ACCENT_VARIANT_COST; KeyAdjacency puts é on e), so es
+        // primary corrects `tambien` to `también`; the secondary lexicon reached only the exact
+        // bypass above. Its accent twin is now the secondary's word for this input, under the same
+        // rule shape as the bypass, with its own bound (audit A.2): the twin is kept unless the
+        // primary-only correction (the sweep with no secondary step) is more common — by more than
+        // [SECONDARY_ACCENT_TWIN_MARGIN_STEPS] when it is one edit away, by more than
+        // [SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS] otherwise — so en+fr `thes` is `the`, not `thés`.
+        // Same length gate as the sweep (step 4). The typed word is not a primary word (step 1
+        // returned for those). [Int.MIN_VALUE] (the eval's "no secondary step") skips it.
+        if (secondaryBypassMargin != Int.MIN_VALUE &&
+            lowerTypedWord.length >= (config?.autocorrect_min_word_length ?: Defaults.AUTOCORRECT_MIN_WORD_LENGTH)
+        ) {
+            secondaryAccentTwin(lowerTypedWord)?.let { twin ->
+                val corrected = preserveCapitalization(typedWord, twin)
+                val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, probe)
+                val margin = if (isOneEditApart(lowerTypedWord, primaryCorrection.lowercase())) {
+                    SECONDARY_ACCENT_TWIN_MARGIN_STEPS
+                } else {
+                    SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS
+                }
+                val result = if (!primaryCorrection.equals(typedWord, ignoreCase = true) &&
+                    secondaryWordYields(twin, primaryCorrection, margin)
+                ) primaryCorrection else corrected
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                    Log.d(TAG, "AUTO-CORRECT (secondary accent): '$typedWord' twin '$corrected', primary '$primaryCorrection' → '$result'")
+                }
+                return result
             }
         }
 
@@ -4483,7 +4734,7 @@ class WordPredictor : Predictor {
             if (score >= charMatchThreshold) {
                 gated += AutocorrectCandidate(
                     dictWord, score, candidateFrequency,
-                    dictWord in contractionAliases, isTransposition, isMultiSub
+                    replaceAliasFor(dictWord) != null, isTransposition, isMultiSub
                 )
             }
         }
@@ -4747,7 +4998,7 @@ class WordPredictor : Predictor {
      * capitalisation is preserved. Shared by steps 1.4, 1.45 and 5.
      */
     private fun finalizeCorrection(typedWord: String, word: String): String {
-        val aliasTarget = if (word in customAndUserWords) null else contractionAliases[word]
+        val aliasTarget = if (word in customAndUserWords) null else replaceAliasFor(word)
         return if (aliasTarget != null && aliasTarget.startsWith("i'")) {
             aliasTarget.replaceFirstChar { it.uppercase() }
         } else {

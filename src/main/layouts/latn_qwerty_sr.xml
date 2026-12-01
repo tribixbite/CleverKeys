@@ -33,7 +33,7 @@
     <key key0="č" ne="`" sw="|"/>    
   </row>
   <row>
-    <key width="1.5" key0="shift" nw="loc superscript" ne="loc capslock" sw="loc subscript"/>
+    <key width="1.5" key0="shift" nw="loc superscript" sw="loc subscript" n="capslock"/>
     <key key0="z" nw="loc undo" ne="ž"/>
     <key key0="x" nw="loc cut"/>
     <key key0="c" nw="loc copy" ne="ć"/>

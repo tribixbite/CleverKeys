@@ -28,6 +28,8 @@ package tribixbite.cleverkeys
  *   none of 20 without one, none of 5 with the pane closed just before; maintainer report
  *   2026-11-20). The IME learns of the rotation with the app, too late to be shorter, so that
  *   hide is undone like a relaunch's.
+ * - [onConnectionLost] records that a read inside the window found the editor's connection gone
+ *   (N1, r42): the app's hide then stands unless a recreated window starts input afresh.
  * - [check] then runs every [RETRY_INTERVAL_MS] ([SHOW_SETTLE_MS] after a request) until it
  *   returns [Check.DONE]: it waits until the same app has an editor bound again and asks for a
  *   show at most [MAX_RESTORES] times.
@@ -61,12 +63,47 @@ class RotationShowGuard {
     ) {
         /** The app started input afresh since the rotation: its window was recreated. */
         var windowRecreated = false
+
+        /**
+         * A read found the editor's connection gone since the rotation ([onConnectionLost]): the
+         * app deactivated it (Chrome's blurred page, N1). Only a fresh input start replaces it.
+         */
+        var connectionLost = false
     }
 
     private var armed: Armed? = null
 
-    /** Whether a rotation is being guarded. */
+    /**
+     * Whether a rotation is set: true from [onOrientationChanged] until a hide, a loop step or an
+     * input event ends it, which may be long after [WINDOW_MS] when nothing hid the keyboard.
+     * Whether a moment is still the rotation's is [isGuarding].
+     */
     val isArmed: Boolean get() = armed != null
+
+    /**
+     * Whether [nowMs] is inside the guarded rotation's window ([WINDOW_MS] from the rotation), the
+     * bound for anything judged as the rotation's. r43 (Saga .83 / Note10+, build/dec01-r43-*): a
+     * hide 16 s and 28 s after a rotation found the guard still set (nothing had ended it) and
+     * ran the connection probe as if it were the rotation's.
+     */
+    fun isGuarding(nowMs: Long): Boolean = armed?.let { nowMs <= it.deadlineMs } == true
+
+    /**
+     * The last guard ended at its deadline with the keyboard still hidden by an app that kept its
+     * window (no fresh input start) with no pane open: the app's own hide, which stands by design
+     * (Chrome hides the keyboard on every rotation, Note10+ r35 6/6; the class comment). For the
+     * service's log, so `restore=true` followed by no show reads as the decision it is.
+     */
+    var lastHideWasTheAppsOwn: Boolean = false
+        private set
+
+    /**
+     * The last guard ended at its deadline with the keyboard still hidden because the editor's
+     * connection was found gone ([onConnectionLost]) and no recreated window replaced it. For the
+     * service: its log, and the word typed for that editor is dropped.
+     */
+    var lastHideWasForALostConnection: Boolean = false
+        private set
 
     /**
      * The orientation changed at [nowMs]. Arms the guard when the keyboard was on screen
@@ -75,6 +112,8 @@ class RotationShowGuard {
      * open on the keyboard.
      */
     fun onOrientationChanged(windowVisible: Boolean, editor: EditorRef?, nowMs: Long, paneOpen: Boolean = false) {
+        lastHideWasTheAppsOwn = false
+        lastHideWasForALostConnection = false
         armed = if (windowVisible && editor != null) {
             Armed(editor, nowMs + WINDOW_MS, MAX_RESTORES, paneOpen)
         } else {
@@ -107,7 +146,24 @@ class RotationShowGuard {
             armed = null
             return
         }
-        if (!restarting) a.windowRecreated = true
+        if (!restarting) {
+            a.windowRecreated = true
+            // A recreated window brings its own connection; a later read judges that one.
+            a.connectionLost = false
+        }
+    }
+
+    /**
+     * A read of the guarded editor came back as from a deactivated connection
+     * ([readSaysConnectionLost]). N1 residual (r42 2026-12-01): Chrome blurred its page at the
+     * rotation and its connection answered `… on inactive InputConnection` to the restart's reads
+     * in 7 of 9 blurred rotations (Saga .83 emo-4/5, Note10+ r4h/r4t/ctl41-2/4/5) and in none of
+     * ~54 clean ones; the show then put the keyboard over a page that drops every edit. Ignored
+     * outside the guarded rotation's window ([isGuarding] at [nowMs]): a later read is about an
+     * ordinary hide, not the rotation.
+     */
+    fun onConnectionLost(nowMs: Long) {
+        if (isGuarding(nowMs)) armed?.connectionLost = true
     }
 
     /**
@@ -117,6 +173,8 @@ class RotationShowGuard {
     fun check(nowMs: Long, windowVisible: Boolean, current: EditorRef?): Check {
         val a = armed ?: return Check.DONE
         if (nowMs > a.deadlineMs) {
+            lastHideWasForALostConnection = !windowVisible && a.connectionLost
+            lastHideWasTheAppsOwn = !windowVisible && !a.windowRecreated && !a.paneOpen && !a.connectionLost
             armed = null
             return Check.DONE
         }
@@ -131,6 +189,10 @@ class RotationShowGuard {
         // The platform's fallback connection is not the app's editor yet (or the app moved to
         // a screen without one): wait, and give up at the deadline.
         if (current.typeNull && !a.editor.typeNull) return Check.WAIT
+        // The editor's connection was found gone (N1: Chrome's blurred page): a show would put the
+        // keyboard over a page that drops every edit, so the app's hide stands; the user's tap on
+        // the field focuses it again. Wait in case a recreated window starts input afresh.
+        if (a.connectionLost) return Check.WAIT
         // The app kept its window: its hide is its own (see the class comment), unless a pane
         // made the keyboard too tall for the new screen. Wait in case the fresh start is still on
         // its way, and give up at the deadline.
@@ -196,6 +258,16 @@ class RotationShowGuard {
          * not counted as failed and repeated.
          */
         const val SHOW_SETTLE_MS = 300L
+
+        /**
+         * Whether a `getTextBeforeCursor` answer ([textBeforeCursor]) says the editor's connection
+         * is gone: an inactive connection answers null (`RemoteInputConnectionImpl`), an editor
+         * with nothing before the caret an empty string. A terminal or a blind remote field
+         * ([blindOrTerminal], `TerminalUtils.editorKind` not TEXT) may answer null while working,
+         * so its answer says nothing.
+         */
+        fun readSaysConnectionLost(blindOrTerminal: Boolean, textBeforeCursor: CharSequence?): Boolean =
+            !blindOrTerminal && textBeforeCursor == null
 
         /**
          * Show requests per rotation. Two: the app may hide once more as its relaunch settles;

@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-11-17. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-11-30. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -38,7 +38,8 @@ then the tag sequence (M4) with the full suites and an instrumented run at the t
 2.1 (not started): toolbar row above the keys and card-grid clipboard
 (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §4.4, §4.5), the pack library (§3.2,
 item 33: choose the dictionary / voice pack per language), item 20's unowned roadmap,
-the RTX items 17–19, and CHANGELOG `[Unreleased]`.
+the RTX items 17–19, and CHANGELOG `[Unreleased]`. (Superseded by the consolidated 2.1 list in
+"Status 2026-11-29".)
 
 **Status 2026-11-17 (agent).** A2 DONE: pure 3,890 / mock 1,842 / instrumented 1,653 (API 34–37,
 after two stale tests were fixed) green on the current code (`a20209c8`). Before the tag: only the
@@ -501,6 +502,826 @@ langpacks". Done, each test-first (red then green), commits `73a51ab7..762cca58`
   its result; the 4 new strings (S7 1, S9 3) in 21 locales are agent translations, unreviewed.
 - Not run: instrumented suite (A2) for this round, device checks of S2/S3; release r16 not built.
 
+**Status 2026-11-26, evening (agent).** Maintainer: "install r19 on the pixel and fix the 2.1 small
+items"; "test edge cases on both devices … with learning on are word swipe corrections erroneously
+getting recorded as n gram pairs?"; "also test on the pixel and add any other test activities";
+"have fable audit all of today's fixes". r19 went on the Pixel; r20 (`2bcdb3e53`, `67d2a66c…`) and
+r21 (`c334d78da`, `67c3d279…`) were run on the Saga `.1.130`, Note10+ and Pixel; r22 (`955531df2`,
+arm64 `8115e576…`) is being run on all three.
+- **2.1 small items fixed:** contraction base loaded once and retired services release their
+  listeners (`61b860194`); detected next-word language's disabled words (`7243dc6e5`); Dictionary
+  Manager tab-order load (`0fc38f6c8`), Swiss list (`c6d10ad6e`, `794f2e878`), search during load;
+  Swiss-switch search, no-pair Auto-Detect note, pack removal off lifecycleScope + busy toasts;
+  clipboard custom-rules import, GIF busy toast/replace prompt/removals in trackers; Private copy cap
+  from stored settings; 1.x words counted in a full restore; bar add goes to the detected secondary's
+  list only on a fresh verdict (`7d1275a67`, `5092b1d8d`).
+- **The `thier`/`wich` bypass rule FAILED its pre-registered gate** (`25234af47`, `822d7fa36`,
+  `docs/eval/2026-11-26-secondary-bypass-gate.md`): the bypass stays unconditional.
+- **Learning answer:** yes, before today. A swipe/autocorrect correction made through the editor
+  (letter-by-letter with Backspace Undo Swipe off, Ctrl+Backspace, retyping after an autocorrect undo,
+  select-delete, after an input restart) left `prev → wrong` and `wrong → next` learned. Fixed in
+  `a11db8b84`, `6b904c2e9`, `91307aab4`, `fe6c3a0c4`, `a196a3088`, `23622f144` (editor-proven placement
+  + exact receipts; rollback at the deletion itself). Device r21: every route PASS on all three phones
+  (no wrong pair; `red → wield`, no `wirld`); no false rollback (insert-before, `la`×20, quotes/emoji).
+- **Device-found and fixed:** a secondary-list custom word lost the swipe (`6e474b0df`, `20946bc3e`);
+  disabled words re-injected via contraction alias keys (`6e474b0df`); detected language leaked
+  across fields (`251e9c152`, `73d411929`, `64a102522` own 20-word window); a disabled `well` took
+  `we'll` (`30fa7c4c6`); stale bar after a caret move replaced the wrong word (`fb92c1571`);
+  pack-less secondary still served (`88025d854`, `e500fe58a`, `4c719e707`, `aadfca566`).
+- **Fable reviews:** two on the learning fixes, then four audits of all of today's fixes (A learning,
+  B languages, C swipe/memory/DM, D settings/clipboard): no high finding; every medium and low fixed
+  or TODO'd (`23622f144`, `64a102522`, `aadfca566`, `fb92c1571`, `d10f16162`, `794f2e878`, `093af2088`,
+  `b449aeac6`, `5e2de9116`, `80a7f76a0`, `5a2c1b43c`, `df63c2768`). `MultiLanguageManager` deleted (never
+  built in production; superseding RELEASE_RECORD row added).
+- **Open (agent, 2.1):** a forward Delete of part of the word and a rollback's evicted entries
+  (TODOs); fixing an OLDER word (two commits back) keeps its pairs; geometric still drops a disabled
+  paired key with its contraction (TODO); a swipe started within ~0.3 s of an app switch loses its
+  first points (Pixel, Saga); a deleted custom word gets no "+word" chip again (usage history);
+  Auto-Detect still needs a better scorer (Spanish rarely reaches 0.6 without function words).
+- **Open (maintainer):** a name typed as the first word of an ordinary message is stored lowercase
+  (by design, bites German nouns); the new strings `multilang_pack_busy`, `gif_pack_busy` in 21
+  locales are agent translations, unreviewed; M1, M2, M4 as before.
+- Suites at `955531df2`: pure 4,232, mock 2,193, androidTest compiles; CI green at `24900bf11`,
+  `2bcdb3e53`. A2 not re-run (emulator.wtf out of credits). Pixel: ~40 existing words' and 8 pairs'
+  usage counts rose and 3 triples were added by the r21 run (not removable from the browser).
+- **2026-11-27 (r22 runs, then fixes for r23).** r22 (`955531df2`, `8115e576…`) on all three
+  phones: everything passed except R3 (a deletion after a keyboard hide/re-show or a Chrome rotation
+  kept `prev → wrong`: the hide's `flushLearnedData` cleared the window), a detected language
+  carried into a new Chrome tab (every textarea is `chrome / -1 / 0x2c0a1`), and the Saga's
+  `so → fix` (a word deleted after a swipe undo still paired). Fixed in `8d42e6fbc`, `b2e554f8c`; a
+  Fable review then found a HIGH privacy regression (a look-alike non-empty field, e.g. a second
+  Chrome tab ending in the same word, continued the old window; incognito words entered the window),
+  fixed with editor-proven continuation, the incognito bit in the field identity and a gate-flip
+  drop (`442c81a56`, `75674eb83`), the restart path (`b12ff1d0c`) and flags-only restarts / a
+  first word proven from the restart's EditorInfo (`a62ce0f6f`). Fable's last check: no cross-field
+  path left.
+- **Clipboard edit (maintainer report):** the dead checkmark was a refused DUPLICATE save whose error
+  line the rebind wiped (confirmed on the Note10+ with r22, `584860d70`); the edit now MERGES into
+  the existing History row (`ca9d84330`, maintainer's choice); Pinned/To-dos refuse visibly. Tap at
+  a wrapped line's end (`8f7717df5`), space-bar slider direction and visual up/down (`1a76f195e`).
+  A cut/copy inside the editor stays on the clipboard after Save (`2d66d50b3`, maintainer: matches
+  their build). Docs `0a2dd90a9`. Open (maintainer): a single-row delete of the current clip empties
+  Android's clipboard, a bulk "Delete results" does not (spec only covers the bulk case).
+- r23 (`a62ce0f6f`, arm64 `672015a6…`): pure 4,252, mock 2,253, androidTest compiles; pushed;
+  device runs L1–L8, C1–C4 in progress on the Saga `.1.130`, Note10+ and Pixel. Instrumented
+  clipboard tests (`ClipboardSoftWrapEditTest`, merge cases) not run: emulator.wtf out of credits.
+- **r23 results:** clipboard C1–C4 PASS on the Saga and Note10+ (the rustdesk→tribixbite edit
+  merges, Ctrl+V / paste corner give the edited URL; no Short Swipe paste is bound on either, so
+  that path is untested). L2b failed (a first word after a rotation stayed learned: Pixel Chrome,
+  Saga native field): fixed `dbe38d8be`, tightened after a Fable check `2a724d7ea` (the proof is
+  read before the deletion; `windowNeedsProof` sticky). r24 (`2a724d7ea`, `a1fbad78…`) PASS on
+  all three phones; it found a cleared field pairing its first word with the next one
+  (`blue → now`): fixed `bfec92beb` (r25 `f520d7d6…`, PASS Saga + Note10+) and for deletes from
+  outside the keyboard (hardware / adb DEL) `e72d3cda5` (r26 `52d5d592…`, PASS Saga). Suites at
+  `e72d3cda5`: pure 4,252, mock 2,266; pushed.
+- **Known, kept (2.1 / TODO):** deleting a whole sentence takes back only its last two words; the
+  earlier pairs (`the → red`) and words' +1 stay (agent recommendation: correct, a deletion is a
+  rewording, not a rejection — maintainer to confirm). Swipe undo does not survive a restart that
+  finishes the input view (Chrome rotation, Settings search; since 2026-03, TODO in
+  `onFinishInputView`). Hardware-keyboard typing learns nothing (TODO `CleverKeysService.onKeyDown`).
+  Pairs typed during the Auto-Detect lag are filed in the old language (TODO). Auto-Detect needs
+  ~13 strongly Spanish words at 0.6 (absolute score grows with word count): a comparative rule is
+  proposed and needs an eval-tuned decision (maintainer: 2.0 or 2.1). Pixel: about 34–53 existing
+  words' usage counts rose across the r22–r24 runs (only a vocabulary import restores them;
+  maintainer to decide).
+
+**Status 2026-11-28 (agent, Auto-Detect).** The comparative switch rule (the better of the two
+languages leading by a margin and a ratio) was pre-registered and FAILED on DEV
+(`docs/eval/2026-11-28-auto-detect-comparative.md`): every cell passes for en+es, en+de, en+fr,
+en+pt, de+fr, fr+es and de+sv (median 6–10 words to switch, FS ≤ 0.55 per 1,000), but es+pt stays
+slow and en+sv exceeds the mixed-text cap. Production unchanged (absolute 0.6); TEST half unused.
+Second registration (es+pt and en+sv on the absolute rule, C(0.06, 1.25, 6), TEST run once,
+`docs/eval/2026-11-28-auto-detect-comparative-scoped.md`): FAILED narrowly — en+pt mix-wrong 3.17
+(cap 3.0), fr+es median 12 (limit 10); en+es (median 7, FS 0.05), en+de (7, 0.10), en+fr (9, 0.05),
+de+fr and de+sv pass. Production still unchanged; both halves are used up. Maintainer decision:
+register the three-pair scope (or the caps) against new text (`ood_test_<lang>.txt`), or improve
+the score for close pairs first.
+Third and last registration for 2.0 (English + es / de / fr only, either primary, on
+`ood_test_<lang>.txt`, `docs/eval/2026-11-28-auto-detect-comparative-english.md`): FAILED on one
+cell — en+de mix-wrong 3.33 per 1,000 (cap 3.0; 20 switches in 6,000 words, 18 would pass). The
+rest passes: median 7 / 9 / 8 words to switch (baseline: 55–70% of runs never), FS 0.39 / 0.33 /
+0.00 per 1,000, return faster, es+en / de+en / fr+en FS ≤ 0.17, other pairs identical to the
+baseline. Production unchanged; closed for 2.0 (maintainer: no fourth try). 2.1: set the
+mixed-text cap from a measured cost (it failed a different pair on each of three texts), then
+confirm on new text.
+
+**Status 2026-11-28 (agent).** Maintainer: "run instrumented suite on a test phone over adb and then
+do final fable audit", "on the pixel and saga as well", "opus sub agent to audit test suite for gaps".
+- **A2 on phones** (emulator.wtf out of credits; maintainer approved `verifier_verify_adb_installs 0`
+  for the runs, restored): Note10+ API 31 full 1,682/1,702 at `b9eb1a0f4` then 51 changed classes
+  809/819 at `0950648f3`; Saga API 34 full 1,686/1,710 at `0950648f3`; Pixel API 37 full 1,694/1,701
+  at `b9eb1a0f4` (History 5,614/65/48 and learned data identical to the before-exports). No product
+  bug in the remaining failures: Samsung no-hint gesture nav takes bottom-row touches
+  (`ModifierStateAcrossResets`, known issue M1, 2.1 TODO), Saga bar-message timing in
+  `ProcessTextResultInstrumentedTest`, landscape-during-run flakes. Stale tests fixed `66a051f31`,
+  `175909b7a`, `3caac51b4`, `cc36a4ff4`, `47ba25232` (WebView page in its own process, 3/3).
+- **Real bugs found by these runs:** French attested-frequency parser churned ~550 MB native on ART
+  (Kotlin Regex per match; `a471782fd`, `CtcAttestedFrequencyNativeMemoryTest`); test-gap audit found
+  a possessive's learning never rolled back, an apostrophe closing the window, and a skipped copy
+  after Save (`a58e68c98`, `4aec26706`).
+- **Final Fable audit:** no code blocker; fixed: CHANGELOG folded into 2.0.0 (`0950648f3`), oversized
+  imported clipboard rows (`4816f46ac`), TooLarge edit message, UrlSanitizer single Matcher, pack
+  stamp after a primary switch, stale bar after a restart, per-word regex fast paths, positive test
+  controls, known issues (Samsung gesture nav, removed primary pack).
+- Clipboard "loss" on the Saga was the test cleanup (History de-dup re-dates a re-copied row);
+  rule saved in memory: debug IME as default during runs, never delete History rows by timestamp.
+- r28 = `0950648f3` (release arm64 `2dd0012f…`) on the Saga and Note10+; CI green at `0950648f3`;
+  pushed to `47ba25232`. Before the tag: maintainer M1, M2 (new agent strings
+  `clipboard_edit_too_large`, `clipboard_backup_skipped_too_large`), M4. Auto-Detect comparative
+  rule: maintainer asked for it (2026-11-28); first gate failed on DEV (`61447098d`), a scoped second
+  registration is running (DONE: it and a third one failed; closed for 2.0, see the evening block).
+  Pixel word counts: maintainer, 2026-11-28: "leave pixel word counts as they are" (closed).
+
+**Status 2026-11-28, evening (agent).**
+- **Auto-Detect comparative rule:** three pre-registered gates, all FAILED
+  (`docs/eval/2026-11-28-auto-detect-comparative.md`, `…-comparative-scoped.md`,
+  `…-comparative-english.md`; `c6c31cab8`..`bc899c063`). Production unchanged (absolute 0.6);
+  closed for 2.0. 2.1 plan in the third doc (mixed-text cap from a measured cost, then new text).
+- **Pixel word counts:** maintainer: leave them (closed).
+- **Second full Fable audit:** no blocker. Fixed: no learning in blind/terminal fields (maintainer
+  decision, `fb16f042d`); a restored vocabulary survives stale cleanup (`4544b9329`); bigram
+  migration writes before it removes (`ffbea12dc`); release logs carry no typed words (`56fe22311`);
+  headless export/restore refused into private storage (`0ab644195`); media sweep skipped on a DB
+  read error (`7aeb58d0d`); release body's min SDK from build.gradle (`4c7f556d0`); missing backup
+  sections reported, clipboard-JSON OOM caught (`90c55787f`); settings import all or nothing
+  (`4ac005801`); unreadable custom-word lists never overwritten (`7dc6d7765`, `b1f6b6029`,
+  `46762093a`). Found on the Note10+: a Samsung `content://` text clip stored truncated instead of
+  refused (`30f02f3fe`).
+- **r29 device runs:** Saga full suite 1,706/1,710, no product bug (`build/nov28-r29-saga/`);
+  Note10+ 45 classes 632/651, every failure a Samsung popup or one stale test (fixed `feee9531a`);
+  release checks on the Note10+: Termux learns nothing, an ordinary field learns every pair,
+  headless refusals work (`build/nov28-r29-note10/`).
+- **r30 = `30f02f3fe`:** release arm64 sha256 `a4159adc…`.
+- **Before the tag:** maintainer M1, M2, M4. M2 now also covers the agent translations added
+  2026-11-28 (21 locales each, unreviewed): `backup_result_sections_missing`,
+  `backup_section_label_clipboard`, `backup_section_label_clipboard_media`,
+  `backup_section_label_learned_data`, `backup_result_oversized_excluded`,
+  `backup_result_source_oversized`, `backup_headless_private_target_refused`, plus
+  `clipboard_edit_too_large` and `clipboard_backup_skipped_too_large`.
+- **2.1 (agent; merged into the consolidated list in "Status 2026-11-29"):** confirmation before a shared/opened ZIP imports as a GIF pack (CHANGELOG known
+  issue); CTC replay tests skip on x86 CI; Samsung no-hint gesture nav padding (M1 known issue);
+  geometric engine's disabled paired keys; hardware-keyboard learning (TODO
+  `CleverKeysService.onKeyDown`); swipe undo across a restart; pairs filed in the old language
+  during the Auto-Detect lag; deleting a whole sentence un-learns only its last two words; a size
+  message for an oversized media clip; streaming the clipboard export (TODO `clipboardJsonInMemory`).
+
+**Status 2026-11-29 (agent).** HEAD `856786f70`, 5 commits ahead of `origin/main` (not pushed);
+CI green at `bbf6f5266` (pure 4,303, lint, security scan). Suites not re-run on the 11-29 commits
+(each ran its own fail-first classes; counts in their messages).
+- **r33 device findings (Saga, Note10+, Pixel at `3b072b373`), fixed 2026-11-29 (agent), one commit
+  each, none yet seen on a device:** Backspace autocorrect undo offers "Add “x” to dictionary?" like
+  the tap undo, so no stale `Zorpf | Corps` slate is left to retype the word (`635144163`,
+  `9c3ad18b7`); Settings search matches multi-word queries word by word ("swipe playground", "swipe
+  test", "learning sources"; Learning Sources has its own entry) (`4e3c95f0e`); other rows' edit
+  pencils are disabled during an edit/draft (`6ca7cc517`); Extra Keys opened from search shows the
+  row's title, not its id (`07f5606bb`); the clipboard pane reopens on the newest row (`0b99cc3a6`;
+  older than r33: the ScrollView offset was never reset); a long unpaged edit field is capped to the
+  pane so ✓ / ✕ / trash stay reachable (`1a2060bc2`); a search result hides the keyboard before it
+  lands (`f9e3473d6`); URI and e-mail address fields learn nothing (Chrome's omnibox taught `xhi`,
+  `7ab34c9e9`). `ClipboardLongEntryEditTest.aSuspendedEdit…` fixed to the production order
+  (`a2869e94d`, compiles; **instrumented run pending (device)**). Logs: the Pixel's "Added “zorpf”"
+  lines are verbose-only (LOCAL_BUILD builds); pinned by a drift test (`68387601d`). Export Clip's
+  24-row gap = the 24 media rows a text-only JSON export skips by design (the result dialog says
+  media are not included, without the count). Full suites after these commits: pure 4,361 OK, mock
+  2,929 (2 harness failures from `1a2060bc2`, fixed by `test(clipboard): two view harnesses…`, those
+  classes re-run green). Device re-checks wanted: all of the above.
+- **r34 findings + maintainer decisions D1–D5 (2026-11-29, agent; none yet seen on a device):**
+  D1 the completions switch is "Learned Completion Ranking" (+ private-field twin), it only reorders
+  dictionary completions (`36c5fcbe2`; 21 locales agent-made, unreviewed). D2/D5 one live
+  combined-dictionary predicate (`Predictor.isInCombinedDictionary`, `LearnableWordPolicy`): learning
+  records only words of the bundled + custom + Android user dictionaries of the active languages
+  (minus disabled), and every reader of learned data (completions' boosts, autocorrect, the add
+  prompt, next-word word and context, swipe rescoring) uses it only for such words; stored data is
+  never pruned (the weekly typo purge is removed; Browse/export/backup unchanged), so a removed and
+  re-added custom dictionary keeps its learning (`4ff2bfa10`; matrix `CombinedDictionaryGateMatrixTest`
+  over the shipped assets). Changed: no "typed 3 times ⇒ learnable"; "Prefer “x” when swiping?" only
+  for dictionary words; selection history no longer marks a word known. D3 no add prompt, `+word`
+  chip or undo offer in URI / e-mail fields (`015f0e1a1`). D4 the add / Prefer prompts end at any
+  text or selection event (keys, paste incl. the app's, caret/selection moves, Enter, emoji, GIF,
+  swipe, field switch, hide), the R-7 race kept by an editor anchor (`d5474d901`). r34: F6 a run of
+  one long word (`homeless ` ×10) lost uses to false "left the editor" rollbacks (`38f7b7b44`); F3
+  Extra Keys rows show no raw id (`7ad13dadc`); F4 a reopened draft shows ✓ / ✕ in full
+  (`b152d36bd`); F5 rotation keeps clipboard search/tab/filters (`de380ee3a`); F1/F2 instrumented
+  tests rewritten for the capped field / private-copy rows (`598369237`, `9db7fc874`; compile only,
+  **instrumented run pending**). Device re-checks wanted: Chrome omnibox (no prompt; prompt ends on
+  delete elsewhere), the D4 event list, `homeless` ×10 → 10 uses, a learned-only word never on a slate.
+- **Persistent clipboard edits** (maintainer 2026-11-29; `feat(clipboard)` commit): an inline edit
+  (History, Pinned, To-dos, paged too) is suspended, not cancelled, when the pane goes (close, another
+  pane, keyboard hide, app switch, rotation, theme rebuild) and resumes on the next opening on its tab,
+  row, text, caret/selection and page; only ✓ / ✕ / the row going end it. Typing goes to the app
+  while it sleeps. Non-private drafts also go to `noBackupFilesDir` (survive a killed keyboard process;
+  never in a backup); private ones stay in memory. Skill: clipboard-panel-architecture.md "Persistent
+  edits". `ClipboardEditDraftTest` (pure), `ClipboardEditDraftViewTest` + `ClipboardTabsAndPaneCloseTest`
+  (mock); instrumented `ClipboardLongEntryEditTest.aSuspendedEditResumesInARecreatedViewWithItsSelectionAndFocus`
+  not run. Not yet seen on a device.
+- **Phone pad on the 123+ grid** (`fe3c51583`, maintainer, Samsung Contacts phone field): `pin.xml` is
+  `numeric.xml`'s seven-column grid, digits in the 123+ digit cells, `* # + ( ) , ;` in the side
+  columns, every old key and subkey kept (`NumpadKeySizeTest`, `PinLayoutKeysTest`). Not yet seen
+  on a device (checklist item added). Digit order stays 1-2-3 on top (phone-dialer order, ITU E.161)
+  even with Inverse Numpad on; that setting follows the calculator/PC numpad and applies to 123+ only
+  (decided 2026-11-29, maintainer delegated the choice).
+- **Shift / Ctrl subkeys** (`68d977a14`, maintainer): Caps Lock on Shift's North on all 78 bundled
+  Shift keys (ungated; the `loc capslock` corner moved there); new `ctrl_lock` (Ctrl's North, a tap
+  releases it); 123+ back to Ctrl SE on the shared bottom row, Persian PC, Kurdish-Persian and Neo 2
+  (item 41 superseded). Commands 245 → 246 (`ModifierLockSubkeyLayoutTest`). Not yet seen on a
+  device (checklist item added).
+- **English junk words** (`d31112085` `youl`, `856786f70` 40 more): 41 dropped-letter and misspelled
+  forms blocklisted, 98,140 → 98,099 words, `EnglishJunkWordDriftTest`
+  ([note](../docs/audit/2026-11-29-english-junk-words.md)).
+- **Geo harness samples frozen** (`80ad2f691`): `GeoAccuracyHarness` reads fixed TSV samples under
+  `src/test/resources/geo/samples/`, so a dictionary tail change no longer reshuffles the accuracy
+  numbers (test-only, text files, no F-Droid scanignore needed).
+- **Latch kept across Chrome's rotation hide** (Pixel 8 Pro, r31 at `856786f70`; maintainer: it must
+  survive): Chrome keeps its window and hides the keyboard on rotation, the user taps the field
+  later, and `RotationModifierCarry`'s 3 s carry had expired. A non-user hide inside the 3 s now
+  keeps the carried modifiers for 60 s until the keyboard is next shown in the same field (then 3 s
+  for that show's resets); the user's hide, a hardware key, another field/app or the 60 s end it.
+  `RotationModifierCarryTest` (+9), `RotationUserInputWiringTest` (+1). Not yet seen on a device.
+- **Landscape-height window after a rotation while hidden** (Saga .83 r34 `6ba6612e0`, same on r32;
+  `build/nov29-r34-saga83/`; `fix(ime)` commit): keyboard up in Chrome, rotate to landscape (Chrome
+  hides it), back to portrait while hidden, show it: the window was 760 px (`dumpsys window`
+  Requested h=760, landscape) around 886 px of portrait content (164 px portrait rows), bottom row
+  off screen, a Ctrl flick sent Menu. 4/4. The configuration was current; the IME window is
+  WRAP_CONTENT and kept its last laid-out (landscape) height, the platform's post-relayout measure
+  clipped the content to it, and nothing laid it out again. `WindowHeightRefit` (armed by every
+  configuration change) lays the shown window out again, at most twice, when it is shorter than its
+  content. `WindowHeightRefitTest` (8), `WindowHeightRefitWiringTest` (2, fail-first red), instrumented
+  `KeyboardHeightAfterHiddenRotationInstrumentedTest` (compiles; **run pending**). The mechanism is
+  inferred from AOSP + the dumpsys, not traced on the phone. **Device re-check wanted:** the r34 steps
+  on the Saga, 4+ trials, Chrome and Settings search; logcat `CleverKeysService: Window 760 px for 886
+  px of content…` should appear once per bad show and the window come up 886.
+- **Size message** (`bbf6f5266`): an over-limit text clip whose provider reports no size (Chrome)
+  names its real size, not the limit.
+- **Backspace after a swipe restored an earlier autocorrect's typo** (Note10+ r32 at `a9e4a6c14`,
+  `build/nov29-r32-note10/`; `fix(backspace)` commit after it): `teh ` → `the`, swipe `world`,
+  Backspace gave `the teh ` and learned `teh`, both swipe-undo settings. The swipe commit kept the
+  autocorrect's undo record and recorded itself as the last auto-insert, so the autocorrect undo
+  paired them. Every acknowledged `onSuggestionSelected` commit (swipe, continuous phrase word, bar
+  tap) now ends the record, a paste ends both #110 records, and Backspace sees the record only while
+  the autocorrect is the last commit. `LearningFunnelBookkeepingTest` (+8). Not yet re-run on a device.
+- **Auto-capitalisation's Shift kept out of shortcuts** (Pixel r32, `build/nov29-r32-pixel/`
+  `73-now-s.png`; `fix(modifiers)` commit): with Ctrl locked, Ctrl+A at a field start latched Shift and
+  the next Backspace went out as Ctrl+Shift+Backspace (Chrome's "Delete browsing data"). Auto-cap
+  Shift no longer latches beside a latched/locked Ctrl, Alt, Meta or Fn, gives way when one is latched
+  or locked, and never joins a chord (caps lock and the user's Shift still do). `ModifierLongPressLockTest`
+  (+7). Not yet seen on a device.
+- **Cursor-move resync after a bar prompt** (maintainer, daily phone on release 2.0.0 `357ebd37`,
+  installed 11-23 17:17; `fix(cursor-sync)` commit): after an autocorrection (or an add-to-dictionary
+  or prefer-when-swiping prompt) a tap back into an earlier word showed no candidates for it and a bar
+  tap could not replace it, until the next typed letter. Introduced by `63ebf231` (2026-07-20, WP9
+  step 5, after v1.5.0): cursor sync moved onto the typing pipeline, whose `specialPromptActive` guard
+  dropped every sync result while a prompt was up; bisected with a probe test (green at `5f482fce`,
+  red at `63ebf231`). A caret on another word now ends the prompt; a sync on the prompt's own word
+  (R-7) keeps it. `CursorSyncManualMoveTest` (7), instrumented R-7 oracle rewritten (not run on
+  ew-cli). Not yet seen on a device.
+- **Space-bar caret slider: NOT changed for 2.0** (maintainer 2026-11-29: "do not fix the space slider
+  system, it is/was perfect"). Pixel r32 measured a reversal offset (caret 40 → left and back → 50). The
+  fix `f83795649` was reverted. 2.1 investigation only: the lead-in dead zone counted on one leg and the
+  per-move speed scaling in `Pointers.Sliding.onTouchMove`; any change must keep today's feel.
+- **A typed word the app cleared is not learned** (Pixel r32, `AbcdEfCdabC` + Settings search's X;
+  `fix(learning)` commit): the Enter / field-exit / swipe flush learns only while the editor shows the
+  word at the caret (empty read = cleared; unreadable = no evidence). Three fail-first tests in
+  `LearningFunnelBookkeepingTest` (they landed in `5fb9fcf17`, swept into that commit from the shared
+  tree; red there until this fix). Not yet seen on a device.
+- **GIF key hidden while the GIF panel is off** (Pixel + Note10+ r32; `fix(gif)` commit): `switch_gif`
+  leaves every layout with `gif_enabled` off (as the voice keys do), and a SWITCH_GIF from a custom
+  short swipe or the palette says "GIF panel is off. Turn it on in Settings → GIF Panel." New string
+  `gif_key_panel_off`, agent translations in 21 locales, unreviewed (M2). Not yet seen on a device.
+- **Continuous swipe: the spacebar transits are not part of the words** (Saga r32 at `a9e4a6c14`,
+  `build/nov29-r32-saga83-features/`; `fix(continuous)` commit): `go to the park` → `Gon bron vtec
+  bark`; the finger's path from the last letter down to the spacebar and back up to the next first
+  letter was decoded with the words (`ContinuousSwipe.sample` kept every non-space sample). Each
+  segment now ends at its last corner before the spacebar and starts at its first corner after it
+  (`SpacebarTransit`, RDP at 0.3 key widths), only when that transit was sampled; a one-key word
+  keeps half a key around its corner. Continuous-mode code only (the segmenter + one view argument).
+  `ContinuousSwipeTransitReplayTest` (both engines, 4 phrases × 3 dwell points: CTC and geometric
+  decode every word as their no-transit control), `ContinuousSwipePureTest` (+4). Limit: a word
+  whose first/last stroke is collinear with the transit (`bye` straight up from the spacebar)
+  loses that letter. Not yet re-run on a device.
+- **Docs pass** (this block): release body (learning rollback / no cross-field pairs, no learning in
+  terminals, clipboard editing, size guards, backup reports, Swiss spelling and Dictionary Manager,
+  41 junk words, French memory, Shift/Ctrl locks, known issues), README (246 commands, features,
+  test counts), wiki short-swipes Ctrl/Shift, per-key spec count, release-readiness "Status
+  2026-11-29". `ReleaseRecordDriftTest` OK (6 tests) at `856786f70` + these docs, 2026-11-29.
+- **Full-backup import doubled learned data** (Saga r32 at `a9e4a6c14`,
+  `build/nov29-r32-saga83-features/` `logcat-import-doubling.txt`, `learned-diff-final.txt`;
+  `fix(backup)` commit): Export Full Backup then Import Full Backup of that file doubled all 114
+  pairs and 114 triples (`moved → to` 22 → 44) and set all 86 words' `lastUsed` to the import time.
+  Both n-gram imports are import-wins now (a pair/triple in the backup takes its count, local-only
+  ones stay); the vocabulary keeps each row as backed up and the stale cleanup counts from the
+  restore (`vocabulary_restored_at`), as the 2026-11-28 audit wanted. Every import path (full,
+  dictionaries, encrypted or not) goes through these stores. `BigramStorePersistenceTest`,
+  `TrigramStorePersistenceTest`, `UserVocabularyPersistenceTest`. Not yet re-run on a device.
+- **Swipe-engine card on a layout bound to Russian** (Saga r32; `fix(swipe)` commit): "On ЙЦУКЕН
+  (Русский), CTC needs primary keys for a, b, c …" while CTC served it. The card measured every
+  layout against the primary's alphabet; it now judges each in its bound language (else the
+  primary), as the swipe path routes it, from the stored bindings. `SwipeEngineFallbackBoundLayoutTest`
+  (mock, shipped boards). No new strings. Not yet seen on a device.
+- **Stale bar after the clipboard pane closed** (Saga r32; `fix(clipboard)` commit): a word swiped
+  into the clipboard search stayed on the main bar and a tap typed it into the app. Every pane close
+  clears the slate an inline swipe left (bar generation check), and a tap on such a slate with its
+  field gone is refused. `InlineSwipeRoutingTest` (+4), `KeyboardReceiverPaneHostTest` (+1). Not yet
+  seen on a device.
+- **Learning-toggle audit decisions** (maintainer 2026-11-29; audit G1–G5, five commits):
+  G5 `5fd07e000` (no dictionary sample / saved-setting values in release logs), G1 `660832ef2`
+  (an upgrade with both 1.x learning switches off is not seeded on), G2 `dce228e73` (an
+  autocorrect undo OFFERS "Add … to dictionary?" instead of adding; shown where the typed-word
+  prompt is: not in password/terminal/remote fields, yes in incognito), G3 `b7da2ecd3` (four "Use Learned
+  Data" switches in Privacy & Data; the learning master and the per-model learn switches now gate
+  WRITES only; next-word / completions read switches default ON, their private-field switches
+  default OFF, a password field never reads; `LearnedDataReadTogglesTest`), G4 (emoji recents
+  and GIF usage documented as UI recents outside the gate, spec §1 out-of-scope). For the maintainer: the private-field
+  defaults (OFF) were the agent's choice; the private-field switch ADDS to its main switch (needs
+  it on); Context-Aware Predictions / Personalized Learning no longer close reads (their reads
+  moved to the new switches; Personalized Learning's summary reworded). Automatic
+  personal-dictionary writers left after G2: none (the legacy `user_words` migration only moves
+  words the user added in 1.x). New strings: 9, plus 2 reworded (`input_next_word_desc`,
+  `input_personalized_learning_desc`), agent translations in 21 locales, unreviewed (M2). Not yet
+  seen on a device.
+- **Settings search reaches every row** (Saga r32; `fix(search)` commit): the licenses screen, "Follow
+  finger" (a Selection Movement option, GH #190), the swipe playground and the macron/ring-below
+  accents were unfindable and "language packs" landed on an unmarked header. Dropdown options are
+  search terms now (generated `optionRes`, 9 dropdowns), each of the 125 extra keys is an entry
+  opening Extra Keys filtered to its outlined row, and hand entries went 25 → 71 (every section header,
+  buttons, link texts, the raw automation-password switch, CTC/Geometric sliders, licenses,
+  playground), each landing on a highlighted `searchTarget`. `SettingsSearchRowCoverageTest` fails
+  on any new row, section or subscreen without an entry or a listed reason. No new strings. Also:
+  Privacy's "Learning Sources" scrolled to an id nothing registered; it lands on Context-Aware
+  Predictions now (`3ffdb3832`). Not yet seen on a device.
+- **Found, needs the maintainer: the F-Droid 2.0.0 build will fail its scanner** if the bot copies the
+  1.5.0 `scanignore`: `scripts/langpack-sv.zip` and `src/main/assets/prefix_boosts/*.bin` no longer
+  exist, and fdroidserver counts a missing/unused scanignore path as an error. Needs an fdroiddata
+  change (a GitLab MR) dropping both lines from the 2.0.0 blocks. Details: release-readiness audit
+  "Status 2026-11-29".
+- **Before the tag:** maintainer M1 (now also the two new checklist items: Shift/Ctrl locks, phone
+  pad), M2, M4, and the fdroiddata scanignore fix. M2 now also covers the `ctrl_lock` strings of
+  `68d977a14`, agent translations in 21 locales, unreviewed: `key_descr_ctrl_lock` ("Ctrl lock"),
+  `cmd_ctrl_lock` ("Ctrl Lock"), `cmd_ctrl_lock_desc` ("Lock Ctrl until it is tapped again"); with
+  the nine of 2026-11-28 listed in the evening block.
+- **2.1 roadmap (consolidated 2026-11-29; supersedes the scattered 2.1 lines above, nothing dropped):**
+  1. Features: toolbar row above the keys and card-grid clipboard (recommended-features plan §4.4,
+     §4.5; #175(3)/#80(3)); pack library, several dictionary/voice packs per language (§3.2, item
+     33); item 20's unowned roadmap (at-rest clipboard encryption, dwell picker, spline trail,
+     floating quick-action button); CHANGELOG `[Unreleased]` (50k dictionaries for 20 languages,
+     model quantization, Spanish `es.cklm`).
+  2. RTX: items 17 (short-word CTC fine-tune) and 19 (Bangla dictionary + geometry).
+  3. Known issues of 2.0: Samsung no-hint gesture nav padding; a confirmation before a shared or
+     opened ZIP imports as a GIF pack; removing the primary language's pack leaves it selected with
+     no dictionary.
+  4. Auto-Detect: a better scorer for close pairs (Spanish rarely reaches 0.6 without function
+     words); set the mixed-text cap from a measured cost, then confirm the comparative rule on new
+     text (`docs/eval/2026-11-28-auto-detect-comparative-english.md`); pairs typed during the
+     detection lag are filed in the old language.
+  5. Learning: a forward Delete of part of a word; a rollback's evicted entries; fixing an older
+     word (two commits back) keeps its pairs; deleting a whole sentence un-learns only its last two
+     words (agent: correct as is, maintainer to confirm); swipe undo across a restart that finishes
+     the input view (TODO `onFinishInputView`); hardware-keyboard typing learns nothing (TODO
+     `CleverKeysService.onKeyDown`); a deleted custom word gets no "+word" chip again.
+  6. Swipe: the geometric engine drops a disabled paired key with its contraction (TODO); a swipe
+     started within ~0.3 s of an app switch loses its first points (Pixel, Saga).
+  7. Clipboard: a size message for an oversized media clip; stream the clipboard export (TODO
+     `clipboardJsonInMemory`).
+  8. CI: the CTC replay tests skip on x86 CI.
+  10. Word identity (multilingual lookup audit §4.B, 8–12 days): one `WordIdentity`/`Lexicon`
+     service (canonical form, kind, per-language ranks, disabled/user/accent-twin) and one `TokenKey`
+     replacing the ~31 normalising functions; migrate P1–P8, the three possessive copies, autocorrect
+     steps 0/1/1.1/1.6, the add prompt and chip, `ngramLanguageOf`, the swipe commit checks (P4 has
+     no curly fold, D6), learned-store keys folded on `’` (D7), pack override dropping PAIRED forms
+     (D10), fr+it display collisions (D9), secondary display forms for typed keys (D3), D13 (English
+     list blocks French accent twins); `WordIdentityMatrixTest` is the safety net, one consumer per commit.
+  11. Autocorrect at punctuation (audit §6): phase 1 at `,` `;` `!` `?` `)` `”` (separator in the
+     commit and the undo record, both undos restore `original + separator`, strip it before the
+     non-prose guard, I-casing; add prompt stays space-only; ~2–3 days with test twins); phase 2 `.`
+     and `:` decided at the NEXT character (space, Enter, end of field), so `github.com`, `i.e.`,
+     `3.14` are excluded by construction (~2 days). The wiki says space only until then.
+  9. Maintainer questions carried: a name typed as the first word of a message is stored lowercase
+     (by design); a single-row delete of the current clip empties Android's clipboard while a bulk
+     "Delete results" does not; targetSdk bump after 2.0 (item 12).
+
+**Status 2026-11-30 (agent).** r35 device round (release `dda17669d`; Pixel, Sagas .83/.144,
+Note10+; evidence `build/nov30-r35-{pixel,saga83,saga144,note10}/`), one commit each, none yet seen
+on a device. Suites at the final HEAD: pure 4,378 (1 failure: a blank line at the end of `dictionary-pipeline.md`, fixed in the docs commit, `SourceTextHygieneTest` re-run green), mock 2,998 OK, `compileDebugAndroidTestKotlin` OK; instrumented not run (no phones this round).
+- **Keyboard drawn 126 px low** after rotate-while-hidden, shown in another app (Saga 6/31):
+  the IME show animation started from the stale 760 px frame (leash at 2400 − 760); the window's
+  height is now set before the window is shown (`c79e3520f`). Device: Chrome keyboard up → rotate
+  landscape → rotate back → Settings search, 20+ trials, plus the Chrome-only re-show
+  (`b841565cc`, must stay 17/17); logcat `Window N px from before a configuration change made while
+  hidden`. Instrumented `KeyboardHeightAfterHiddenRotationInstrumentedTest` (2 tests) to run.
+- **Clipboard pane search/tab lost on rotation in Chrome** (Pixel reliable, Saga 1/6, Note10+ 1/5):
+  the opener's routing clear dropped the carry before the reopen (`1e3463b83`). Device: Chrome,
+  pane on To-dos with a search and a filter, rotate both ways 5+ times each; also History and
+  Pinned; then close the pane by hand within 2 s and reopen: fresh.
+- **`+pastetext` chip after pasting `r35pastetext`** (`f970ae698`): no chip / add prompt for a
+  pasted word until the user types, none for a piece of a token with digits or `./:@#?&=%~\`.
+  Device: paste `r35pastetext` and `hello zorpf` (paste key, pane, Ctrl+V); type `x` after
+  the second: the `+zorpfx` chip appears; type `r35zorp` by hand: no `+zorp`.
+- **Pasted word autocorrected at the space** (Pixel r36, `build/nov30-r36-pixel/logcat-R3-zorpf-repro.txt`:
+  paste `hello zorpf` + space → `hello corps `, `hello teh` → `hello the `): a resumed word (pasted, or
+  picked up at the caret after a move / tap / input restart) is never replaced by autocorrect or
+  I-casing; a typed or deleted letter makes it the user's (maintainer rule; LatinIME `isResumed`).
+  One signal, `pendingTypedWord == null`; Backspace now adopts the word, so learning agrees (a pasted
+  word completed by space is not learned; one edited with Backspace is, like one typed onto).
+  Device: Chrome textarea, paste `hello zorpf` / `hello teh` / `so i` by the paste key, the pane and
+  Ctrl+V, then space, `.`, `,`: all kept; paste `hello wrol` + `d ` → `hello world `; paste
+  `hello wroldx` + Backspace + space → `hello world `; with `wrold here` already in the field (pasted),
+  tap right after `wrold`, space → kept; tap after `wrol` of a pasted `wrol here`, type `d ` →
+  corrected; typed `teh ` → `the ` and both undos (Backspace, bar tap) with their add prompt as
+  before; swipe and `dont`/`kids'` as before. Ctrl+V from the keyboard now reports the paste too.
+  Suites with the change: pure 4,378 / mock 3,009 OK, `compileDebugAndroidTestKotlin` OK.
+- **`zorpf .` after an autocorrect undo**: consistent with typing without a correction (a space
+  the user typed is never swallowed; only the suggestion/swipe auto-space is), kept; pinned
+  (`1dd111a0a`). Maintainer: say if a typed space before `.` should be swallowed too.
+- **Secondary accents** (en+es `tambien` → `ambien`, en+fr `tres` → `trees`, `fenetre`): step 1.1
+  corrects to the secondary's accented spelling as the primary's sweep does (`90fe2306d`). Device:
+  en+es type `tambien `, en+fr `tres ` / `fenetre `, and English controls `the `, `cafe `.
+- **French pairs tagged `en`** (Note10+): an n-gram goes to the store of the language whose
+  dictionary holds its words; mixed pairs stay with the active language; reads follow (`e86bf25cb`).
+  Device: en+fr, type `c'est très bien` twice, Browse phrases shows `fr`; next-word after `c'est`
+  offers `très` with English active. Old pairs already filed under `en` stay there.
+- **Chrome textarea without a pane: no re-show after rotation** (Note10+ 6/6): by design (Chrome
+  keeps its window and hides the keyboard itself; only a pane open at the rotation gets the
+  kept-window request); the log now says so (`2345e38e7`).
+- **Stale instrumented tests** (`cd0e35b58`): ExtraKeysConfigActivityComposeTest finds rows by
+  title/description, LayoutThemeSaveAsCustomComposeTest waits for its nodes. Run them (device).
+
+**Status 2026-11-30, r37 (agent).** r37 device round (release `2ccf4fd8d`; Pixel, Sagas .83/.144,
+Note10+; evidence `build/nov30-r37-{pixel,note10,saga83,saga144}/`), one commit each, none yet seen
+on a device. Suites at `1f52afacf` + these docs: pure 4,379 OK, mock 3,023 OK, `compileDebugAndroidTestKotlin` OK;
+instrumented not run (no phones this round).
+- **Elision typed in full autocorrected away** (Note10+ en+fr, also r35: `c'est` → `cest`, `j'ai` →
+  `jai`, `qu'il` → `quill`, then "Add 'C'est'?"): the dictionaries store elisions apostrophe-free and
+  the English list holds `cest`/`jai`; French as the primary survived only through the sweep's alias
+  re-route, and still offered "Add c'est" after the space (en+it `l'acqua` too). A shipped contraction
+  typed in full (`ContractionManager.isKnownContraction`, primary + secondary + English base) is now
+  kept at the space, listed and highlighted first, and never prompted (`38b695f51`). Device: en+fr type
+  `so c'est `, `j'ai `, `qu'il `, `l'homme `, `aujourd'hui `, `C'est `: kept, no chip, no add prompt,
+  Browse words shows `c'est`; same with fr primary and fr+en; en+it `l'acqua `, en+de `geht's `;
+  controls `teh ` → `the `, `i'm ` → `I'm `, a misspelled `c'esst ` not protected.
+- **Shift latched in the clipboard pane after a rotation** (Saga .83, Note10+: `clipX`, `Todo`):
+  Chrome's input restart latched auto-capitalisation's Shift for the app's sentence start before the
+  pane came back with its search, and the rotation carry then carried it. Rotations now carry only the
+  user's modifiers, and an inline field never gets the app's auto-cap Shift (`d47adbb6a`). Device:
+  Chrome textarea empty (sentence start), clipboard pane, History search `clip`, rotate both ways 5+
+  times, type `x` → `clipx`; same on Pinned and To-dos and in an entry's edit field; tap the search box
+  at a sentence start → lowercase; controls: latch Shift in Chrome, rotate, `b` → `B`; caps lock and
+  Ctrl lock survive a rotation; at a sentence start in Chrome without a pane the first letter is still
+  a capital after a rotation.
+- **Instrumented orientation leaks** (Saga .144 flat): ExtraKeysConfigActivityComposeTest,
+  LayoutManagerLandscapeAddLayoutTest and LauncherRotationTest put the screen back in the orientation
+  they found (`5da7c5110`, compile only). Device/ew-cli: run those three then
+  ExtraKeysConfigActivityComposeTest and ModifierStateAcrossResetsInstrumentedTest on a flat Saga with
+  auto-rotate on: no landscape failures, no `requirePortrait` skips.
+- **Refit log `Window 0 px`** (Note10+): the old height is the last shown one when the hidden decor reads
+  0 (`05973ef16`). Device: rotate while hidden on the Note10+, logcat `Window N px (now 0 px) …` with N > 0.
+- **Cross-language words in the lists (report only, no data changed):** fr ranks `the` 88, `and` 102,
+  `you` 114; en ranks `cest` 199, `jai` 165, `très` 204; 75 of en's top 100 are in fr, 77 in es. This
+  makes `ContextModel.languageFor` file `the → fenêtre` as `fr`. Source: `build_wordlist.py`'s
+  foreign filter only tests words with target zipf < 3.5 and length ≥ 3. Options (maintainer): rank-
+  aware filing (a word belongs to the language that ranks it ≥ 64 steps better) and/or a rebuilt fr/es/
+  de/it/pt with a wider foreign filter; numbers in `.claude/skills/dictionary-pipeline.md` "Cross-
+  language overlap".
+- **Clipboard filters persist until cleared** (maintainer decision; r36/r37: the To-dos status went back
+  to Active on a tab switch, Pixel `m-tabswitch.png`, and after a manual close, Note10+): `setTab` (tab
+  switch and the pane reopen) no longer resets tags or status; tags stay per tab, status To-dos only,
+  size/date/private-only pane-wide as before; Clear filters clears every tab; a theme rebuild keeps them;
+  in memory only (not across a process restart, as the size filter always was); the search TEXT still
+  clears on a manual close; the filter icon is tinted on reopen (`updateFilterIconTint` in
+  `resetSearchOnShow`; `1f52afacf`). Device: To-dos status Planned → History → To-dos: Planned kept;
+  close the pane by its button and reopen, go to To-dos: Planned kept, icon tinted; Pinned tag `x` →
+  To-dos (no tag filter) → Pinned (`x` back); rotate with filters set; hide/show the keyboard; Clear
+  filters → all tabs default; change theme with a filter set: kept.
+
+**Status 2026-11-30, multilingual lookup audit A.1–A.5 DONE (agent).** Audit (read-only, by
+reading the code): `scratchpad/audit-multilingual-lookup.md` of the r37 session; every bug it claimed
+reproduced fail-first on the shipped assets. Suites at `924d67d41`: pure 4,383 (3 own failures fixed
+before the docs commit: an EOF blank line, two source pins on the refactored prompt check; those
+classes then 59/59), mock 3,044 OK; instrumented not run (no phones). Not yet seen on a device (list below).
+- **A.1 one contraction authority** (`693e70552`): the tap autocorrect's alias map obeys the typing
+  mappings' cross-language demotion (`ContractionDemotions`, `WordPredictor.replaceAliasFor`). fr+en
+  `my love day men ten lost`, fr+es `los del`, fr+de `das den`, en+de `im`, en+fr `dont` kept.
+  **Maintainer decision wanted:** the sidecars list `im` for de, fr, es, it, pt, sv (fr 148, es 150,
+  it 140, de 24), so en+fr/es/it `im` + space now stays `im` (`I'm` on the bar), and fr+en `cest`/`jai`
+  stay as typed. A rank gate (demote only when the other language does not rank the key 64+ steps
+  rarer than the primary) would restore en+fr/es/it `im` → `I'm` and fr+en `cest` → `c'est` but keeps
+  en+fr `dont` within 5 steps of the margin; not applied.
+- **A.2 bounded step 1.1** (`f971cbf64`): the accent twin yields to a primary correction one edit
+  away that is more common, or further away and 64+ steps more common: en+fr `thes` → `the`, `spe` →
+  `sep`, en+de `hor` → `for`, `ubt` → `but`, en+it `ando` → `and`; `tres`, `tambien`, `fenetre`, `teh`
+  unchanged. `SecondaryBypassEval` measures step 1 only and cannot move (its inputs return before 1.1).
+- **A.4 elision rule** (`0d2fd207b`): `ElisionRule` + `WordPredictor.elisionReading`, hooked into the
+  r37 predicate (`SuggestionHandler.typedFormIsKnownContraction`) and autocorrect step 0.5: `qu'à`,
+  `l'œil`, `s'y`, `n'y`, curly `’` kept; `l'ecole` → `l'école`, `c'etait` → `c'était`. The fr/it lists
+  hold no one-letter word (`à`, `a`, `y`, `è` named in the rule).
+- **A.3 pair language** (`6be561c59`): rank-aware membership (64 steps), apostrophe forms through their
+  key, an exact elision votes for its rule's language: en+fr `c'est → très`, `merci → beaucoup` → fr;
+  `the → fenêtre` mixed (active language).
+- **A.5 word-identity matrix** (`924d67d41`): `WordIdentityMatrixTest`, 63 inputs × 7 setups, table at
+  `build/eval/word-identity-matrix.tsv`; its invariants found `well-known` prompted/chipped and `kids'`
+  chipped though the gate learns them: prompt and chip now share `isKnownForDictionaryOffers` (gate
+  included). Columns it cannot see in the mock tier: I-word capital, the bar slate, user/disabled words,
+  packs, swipe.
+- Docs: wiki autocorrect page (space only; punctuation planned for 2.1), contraction + dictionary
+  skills, CHANGELOG 2.0.0 Fixed.
+- Seen in the matrix, not changed (2.1): fr alone `love` → `l'ove`, `day` → `d'ay` (REPLACE rows of
+  `contractions_fr.json` that only a French-only user meets; data review), `deja` → `dea`, `spe` → `se`; en alone `s'y` → `sy`
+  and `l'ecole` → `ecole` (no French active); en+it reads `c'est` as an Italian elision (the it list
+  holds `est`, rank 103).
+- **Device repro (r39):** en+fr: `my love ` kept; `thes ` → `the `; `tres ` → `très `; `l'ecole ` →
+  `l'école `; `qu'à `, `l'œil `, `s'y ` kept, no chip/prompt; `well-known ` no prompt. fr+en: `my `,
+  `love `, `day `, `men ` kept; `c'est ` kept; `cest ` kept (bar `c'est`). fr alone: `my ` → `m'y `,
+  `cest ` → `c'est `. en+de: `im ` kept, `hor ` → `for `, `geht's ` kept. en+es: `tambien ` →
+  `también `. en alone: `im ` → `I'm `, `dont ` → `don't `. Learned pairs: en+fr type `c'est très `
+  three times, then `c'est ` → next-word bar offers `très` with English active.
+
+**Status 2026-12-01, r44 (device round, all PASS).** Release `26c02ec67` (sha `2c6158bb…`) on the Pixel,
+Note10+ and Saga .83; evidence `build/dec01-r44-{pixel,note10,saga83}/`. Saga .144 not run (no
+androidTest change; r43 there: 1,714 run, 0 failed).
+- **Late hide** (`b33f94c16`): Back 20 s after a rotation logs only `onWindowHidden … byUser=true` on all
+  three phones; no `answered as inactive`, no `hidden N ms after it` with N > 2000 (max 410 ms). A word in
+  progress survives (`hel` → `Help`). `input keyevent 111` does not hide the keyboard in Chrome (Chrome
+  consumes Escape), so only Back exercised the late hide.
+- **Settings / Google app:** `te` + rotate + `x` → `tex` (Pixel 3/3, Note10+ 5/5, Saga 3/3), no `word in
+  progress dropped`; Google app search keeps the keyboard (7/7, 10/10, 6/6).
+- **N (pane + rotation in Chrome):** 0 blurs in 35 trials (Note10+ 16, Saga 19), so the new
+  guard-end word drop never ran on a device; it is covered by `RotationShowGuardTest` only. Open:
+  verify it the next time a blur shows up in a round (r43 Saga p30-7 was the last one).
+- **Tag panel** (`022fc76be`): no clear-X / `.*` beside the header, box taps ignored, `wo` goes to the tag
+  field, search X and `.*` back after closing; landscape (Note10+ 324 px, Saga 252 px pane) shows field,
+  Add and close at the top, chips reachable by scrolling; portrait unchanged.
+- **Short regression:** Google app keeps the keyboard, History search carry over 4–6 rotations, latched
+  Shift across a rotation, `helo wrold ` → `Hello world `: PASS on all three.
+- **Polish (open, agent):** the tag panel's "Tag already exists" message stays visible while a different
+  tag is typed (Note10+ `e-L-mont2.png`); it should clear on the next edit.
+- **Still the maintainer's decision:** To-dos default "Active only" tints the filter icon (options in the
+  r40 block).
+
+**Status 2026-12-01, r43 (agent).** r43 device round on `18cd9b577` + `4cb3fb9ad` (Pixel
+`build/dec01-r43-pixel/`, Saga .83 `build/dec01-r43-saga83/`, Note10+ `build/dec01-r43-note10/`,
+Saga .144 `build/dec01-r43-saga144/`): Pixel R1-R8 PASS, N controls 0 blurs; Saga .83 N 36 trials,
+1 blur, caught by the connection check and handled, R PASS; Note10+ N 0 blurs in 45 trials + 30
+clipboard-search rotations, R PASS. Saga .144 full instrumented run at `3bc1f5856`: 1,714 run, 1,712
+passed, 0 failed, 2 skipped (the same 2 as r42, the same set of tests as r42), no IME watcher running,
+the debug APK's dex checked for the r43 classes; rotation, clipboard and typing classes all pass. Note:
+the release IME stayed the default throughout, so the run's test clips probably landed in the release
+app's History on that phone (not checked). Three fixes from the round, suites at the fixes: pure 4,421
+OK, mock 3,057 OK; instrumented not run (no androidTest change).
+- **Probe outside the rotation (1).** Saga .83 and Note10+ logged `Rotation (hide): … answered as
+  inactive` with `rotation: hidden 28404 ms after it` / `16391 ms` (`logcat-stream.txt`): hides the test
+  made long after a rotation. `RotationShowGuard` stays armed until a hide, a loop step or input ends it,
+  and the probe and the hide's log asked `isArmed`. Now both ask `isGuarding(now)` (the 2 s
+  `WINDOW_MS`), and `onConnectionLost(now)` ignores a late read. **D (relaunching apps):** Settings'
+  search (Saga D-1..3, Pixel) answered inactive from its OLD window and logged `the word in progress
+  dropped`, yet the field kept `tex`: the drop only forgets the IME's tracking (letters are committed as
+  typed, no composing span), so no editor text could go, but it made the IME forget a word the new
+  window still holds. The drop moved from the probe to the guard's end with the connection still lost
+  (`lastHideWasForALostConnection`, i.e. no recreated window replaced it); the log line is now
+  `Rotation: the guard ended with the editor's connection still lost; the word in progress dropped`.
+  A relaunch keeps the word (pre-r42 behaviour, D PASS then).
+- **Tag panel clear-X (2).** `setTagModeLockUI(true)` hid the X and `.*`, then called
+  `updateSearchClearVisibility(<header>)`, which showed them again for the non-empty header. Now the
+  visibility checks `tagMode`, and taps on the box, the X and the toggle are ignored while the panel
+  owns the box (`onSearchBoxTapped` / `onSearchClearTapped` / `onRegexToggleTapped`).
+- **Landscape tag field (3).** The panel was header, chips, divider, suggestions, divider, input row:
+  the 252-324 px pane showed only the header. Now input row first (field + Add + close, 48 dp), the error
+  line, the entry preview, then the chips; the trailing divider went; the panel opens scrolled to its
+  top; panel padding 4 dp top.
+- **Device (r44), release build at HEAD, verbose logging:**
+  A. Saga .83 / Note10+: rotate with the keyboard up in Chrome, wait 20 s, hide with Back, and with
+  `adb shell input keyevent 111`: no `Rotation (hide): … answered as inactive` line and no
+  `rotation: hidden N ms after it` for N > 2000.
+  B. Settings search (Saga .83, Pixel): type `te`, rotate L, wait 1 s, type `x` → `tex`, the bar offers
+  completions of `tex` (not `x`); logcat may show `Rotation (restart): … answered as inactive` but NO
+  `word in progress dropped`. Google app search box: 5 rotations, keyboard back each time.
+  C. Chrome blur (any blurred rotation from the r43 N recipe): `loop done (… connection was lost …)`
+  followed by `the guard ended with the editor's connection still lost; the word in progress dropped`
+  when a word was in progress; tap the field, type `Xyz` → field shows `Xyz`.
+  D. Tag panel, all three phones: Pinned, a row's tag button: the search box shows `Tags: …` with NO
+  clear-X and NO `.*`; tapping the box does nothing; type `wo` → it goes to the tag field; close the
+  panel (its X): the box shows "Tap to search…", tap it, type `ab` → the X and `.*` appear.
+  E. Landscape tag panel (Note10+ 324 px, Saga 252 px): open the tag panel in landscape and rotate into
+  landscape with it open: the tag field, Add and the close X are visible at the top; type `wo` → visible
+  in the field; Add adds it (chip below, scroll to see).
+
+**Status 2026-12-01, r42 (agent).** r42 device round on `af034b5fd` + `0508bfa38` (Note10+
+`build/nov30-r42-note10/`, Saga .83 `build/nov30-r42-saga83/`, Pixel `build/nov30-r42-pixel/`): the
+clamp cut N1 sharply, not to zero. Note10+ 0/24 N trials (r41 control reinstalled: 4/4 blurred), 2 blurs
+in ~64 rotations during clipboard-search rounds (`logcat-r4h-blur.txt`, `logcat-r4t.txt`); Saga
+clipboard pane 30 % 0/10, 10 % 0/11, no pane 40 % 0/4, EMOJI pane 3/13 (emo-4, emo-5, emo-17); Pixel
+all PASS; N-f PASS. Fixes `18cd9b577` (clamp hold + pane out of layout) and `4cb3fb9ad` (lost
+connection), not yet on a device. Suites at `4cb3fb9ad`: pure 4,419 OK, mock 3,055 OK; instrumented not
+run (no androidTest change).
+- **Emoji vs clipboard (1).** Same code path and heights: both clamp 1,501 → 754 px, the restart opens
+  the pane at 324 px and the cap later makes it 252. The difference is the clamped draw: the IME's first
+  rotated draw ("finishDrawing of orientation change: … InputMethod") was 14-48 ms with the emoji pane
+  (mean 27) against 16-25 ms (30 %) and 17-30 ms (10 %) with the clipboard, and the two slowest (emo-4
+  40 ms vs Chrome 44, emo-5 48 vs 40) are two of its three blurs. The clamped traversal re-lays the
+  PORTRAIT views out at the new width, the emoji grid the heaviest. Fix: the clamp takes the open pane's
+  container out of the layout (GONE) until the restart (`KeyboardReceiver.suspendOpenPaneLayout` /
+  `resumeOpenPaneLayout`). emo-17 drew at 24 ms (Chrome 45) and blurred anyway: the window manager's own
+  layout at the rotation instant (our portrait height, before any IME callback) raced it; that part
+  cannot be prevented from the IME.
+- **Gap in r42's clamp.** The restart's window show (`updateFullscreenMode` → `onConfigureWindow`, and
+  our `updateSoftInputWindowLayoutParams`) puts the window back to `WRAP_CONTENT` inside
+  `super.onConfigurationChanged`, and its input view start reopens the pane UNCAPPED (the cap is dropped
+  at the rotation): `switchToContentPaneMode: height=324` in every pane run, the 252 cap 150-200 ms
+  later. Saga landscape: keyboard 565 + pane 324 = 889 px against 859 px of Chrome page. Chrome's own
+  hide (80-140 ms) usually came first, so no run shows it as the cause; closed anyway:
+  `RotationClampHold` (pure) puts the exact height back after the restart and keeps it until the new
+  keyboard's first shown layout has capped the pane, then releases (hide or 1 s timeout release too).
+- **Insets (2).** No further lever. The window manager lays the rotated screen out with the IME's last
+  requested frame AND last given insets (content/visible top insets are window-relative: 0 for our
+  bottom `WRAP_CONTENT` window) before the IME hears of the rotation; the clamp's relayout is the IME's
+  first chance to send both, and it sends both. Portrait insets sized for landscape would hide the bottom
+  of portrait apps under the keyboard. The clamped window's own insets are sound (its LinearLayout
+  measures the old content AT_MOST the clamp, the input frame stays at y = 0).
+- **Detection (3).** Signal chosen: the editor's connection answering as INACTIVE at the rotation.
+  `… on inactive InputConnection` (`RemoteInputConnectionImpl` / `IInputConnectionWrapper` in Chrome)
+  answered the restart's reads in 7 of 9 blurred rotations (Saga emo-4, emo-5; Note10+ r4h, r4t,
+  ctl41-2/4/5) and in none of ~54 clean ones. An inactive connection answers `getTextBeforeCursor`
+  null; an empty field answers "". After the guard's re-show the connection answers again (caps 8192),
+  so the read must be at the rotation: `probeRotationConnection` reads one character after the restart
+  and at the app's hide, only while a rotation is guarded, never for terminals/blind fields. A null
+  marks `RotationShowGuard.onConnectionLost`: the guard WAITs instead of showing, so Chrome's hide stands
+  (emo-4, the one blur the guard did not re-show for, left a normally rendered page; that a tap
+  focuses the field again is r43 item A), the word in
+  progress is dropped (`SuggestionHandler.dropTrackedWord`), and the pending pane is not brought back
+  over it. A recreated window's fresh `onStartInput` clears the mark (Settings, Google app relaunches
+  still get their re-show). Not available as signals: `requestCursorUpdates` (not in any log),
+  a TYPE_NULL `onStartInput` (none seen), `EditorInfo` flags (unchanged), reads after the re-show.
+  Missed: emo-17 and ctl41-3 had no inactive warning (emo-17's restart caps read gave 0 on an empty
+  field); whether Chrome's `getTextBeforeCursor` answers null there too is unverified (r43 item E).
+  Pane carry to the user's tap: not done; `RotationPaneRestore` only reopens inside the guard's 2 s
+  and a pane returning on a later tap is what pre-tag S3 removed.
+- **R7 (4), Settings search, taps 0.1 s after a rotation lost first letters 3/3
+  (`logcat-r7-d0.1.txt`).** Rotation .246, clamp .256, posted restart .278, the old window's input
+  channel disposed .270, `t` committed .349 to the old connection (`commitText on inactive
+  InputConnection`), the relaunched window's input start .370. The tap fell in the app's relaunch gap
+  (~100 ms with no live connection); the IME has no other connection to write to. The posting moved
+  the restart ~25 ms, not the commit's target: not made worse by r42. A fix needs commits held through
+  a relaunch until the fresh input start (ordering, composing, autocorrect all involved): 2.1 candidate,
+  not done.
+- **Device (r43), release build at HEAD, verbose logging, Saga .83 and Note10+:**
+  A. Chrome, fresh empty textarea, emoji pane open (30 %), rotate L, wait 2 s, rotate P, close the
+  pane, type `Xyz`, 15 trials (Saga). PASS per trial: the field shows `Xyz`; or, when a blur happens
+  (`invalid surface size …x0`), logcat has `Rotation (restart|hide): the editor's connection answered
+  as inactive` and `loop done (… the editor's connection was lost at the rotation: the app's hide
+  stands)`, the keyboard stays hidden, a tap on the field brings it back and `Xyz` reaches the field
+  (no `Xyz` in the bar before the tap). Record the `InputMethod … ms` draw per trial (emoji should now
+  match the clipboard's 16-30 ms).
+  B. Same with the clipboard pane at 30 % and 10 %, 10 trials each (regression).
+  C. Note10+: the r4 clipboard-search rounds, 30 rotations; same PASS rule.
+  D. Relaunching apps keep their re-show: Settings search (type `te`, rotate L, wait 1 s, type `x` →
+  `tex`), Google app search box 5 rotations → keyboard back each time (`requestShowSelf sent` may
+  follow an `answered as inactive` line: the fresh start clears it).
+  E. Any blur WITHOUT an `answered as inactive` line: keep its logcat + pagelog (the emo-17 class; it
+  decides whether another signal is needed).
+  F. Landscape pane height unchanged (Saga 252 px, Note10+ 324 px; Chrome content > 0 after the
+  rotation, pagelog `vv` never 0 in landscape).
+
+**Status 2026-11-30, r41 (agent).** N1 cause found from the r41 runs (Note10+
+`build/nov30-r41-note10/`, Saga .83 `build/nov30-r41-saga83/`) and addressed in two commits, neither
+yet seen on a device. Suites at `0508bfa38`: pure 4,407 OK, mock 3,055 OK; instrumented not run (no
+androidTest change; the window manager's rotation layout cannot be modelled there).
+- **N1 cause.** At a rotation the window manager lays the screen out with the IME window at the height
+  it last ASKED for, the portrait one (Note10+ 1,432 px with a 30 % pane = 684 + 748; Saga ~1,350 px),
+  clipped to the landscape screen (Note10+ `Resizing … frame=[0,63][2280,1080]`, all 1,017 px below the
+  status bar), and keeps it until our first rotated layout and draw. Our draw waited for the whole
+  configuration message (super's input restart + `refresh_config`, ~50-80 ms on the Note10+: config
+  21:52:42.287, relayout .404). When Chrome laid out first (Saga: our draw 67-74 ms in the 10 blurred
+  runs, 26 ms in the clean ones), its page was 0 px tall (`Ignoring invalid surface size 2195x0` /
+  `2282x0` in every blurred run, none of the clean ones), Chrome blurred it 2-5 ms later and
+  deactivated its InputConnection while its ContentView stayed the served view; `RotationShowGuard`
+  re-showed the keyboard over that page (without a pane Chrome's own hide stands). Pane height alone is
+  not the switch: Saga 30 % 4/8, 10 % 2/5, emoji pane 3/5, no pane 0/4, no pane + portrait keyboard 40 %
+  1/4; Note10+ 30 % 7/10, 10 % 0/3 (its 10 % portrait window, 976 px, still fits 1,017). The first
+  rotated layout was also 126 px too tall (889 then 763 px: the portrait nav-bar bottom inset until the
+  new insets arrive), and the landscape pane itself is computed right (324 px).
+- **Fix 1** (`af034b5fd`): `RotationHeightClamp` (pure): the app keeps max(96 dp, 25 %) of the usable
+  height, the IME at most the rest (Note10+ landscape: 763 px, its clean-run height). A rotation while
+  shown sets the window's exact clamped height first and POSTS super's restart and the refresh; the
+  clamp's traversal (its sync barrier) runs before them, so the short window reaches the window manager
+  at once; the restart releases it to `WRAP_CONTENT`. Log `Rotation to N: window A px over a screen
+  allowing B px: clamping it before the restart`. After every shown layout an open pane is capped to
+  what the keyboard leaves (floor 96 dp; `KeyboardReceiver.setPaneHeightCap`), dropped at each rotation.
+  The clamp cannot shrink the window manager's own layout made at the rotation instant (it uses the old
+  request before any IME callback); it shortens how long that lasts.
+- **Fix 2, N-f** (`0508bfa38`): `onShowInputRequested` for an already-shown view (Chrome's tap after the
+  blur sends nothing else) reads before the caret and drops a tracked word the editor does not end with
+  (`TypedWordReconcile`, `SuggestionHandler.reconcileTypedWordWithEditor`), then asks auto-cap again.
+- **Not done:** no detection of a blurred page before the guard's re-show (`# TODO(N1 residual)` at
+  `_rotationShowTick`; Saga candidate: the served view without focus at the input start after the
+  rotation); letters typed INTO a blurred page still show in the bar until the next show request.
+- **Device (r42), Note10+ and Saga .83, release build, verbose logging:** Chrome, fresh empty textarea;
+  clipboard pane open; Settings pane height 30 %; rotate to landscape, back to portrait, close the pane,
+  type `Xyz`: the field shows `Xyz`; logcat has `clamping it before the restart` at the rotation and
+  NO `invalid surface size …x0`; `document.hasFocus()` true. 10 trials each at 30 % and at 10 %, plus 5
+  with the emoji pane and 4 with no pane + keyboard height 40 %. Check the landscape pane is not shorter
+  than before on the Note10+ (324 px, Chrome content 254 px). N-f: if a blur still happens, type `Xyz`,
+  tap the field, type `q`: the field shows `Q`, the bar offers no `Xyzq`.
+
+**Status 2026-11-30, r40 (agent).** r40 device round (Pixel `build/nov30-r40-pixel/`, Saga .83
+`build/nov30-r40-saga83/`, Note10+ data points relayed). Two fixes (`efd2b4b58`, `6374c643d`), none
+yet seen on a device. Suites at `6374c643d`: pure 4,393 OK, mock 3,050 OK; instrumented not run.
+- **Tag panel lost at a rotation; its header came back as a query** (`efd2b4b58`; Pixel 3/3, `c3-tr1-L-s.png`,
+  `c3-tr1-Lw-s.png`, `logcat-c3-tag-rotation.txt`): `showTagPanel` clears the search and writes its
+  header ("Tags: <entry>") into the search box; the rotation's close carried the box TEXT
+  (`currentViewState`), so the reopen filtered by `Tags: https://imgur.com…` (0 results, clear-X), no
+  panel, typing to Chrome with auto-cap's Shift (`W`). The tag panel is the only mode that writes the
+  box (edit leaves the query, filter dialog / selection dialogs never touch it). Now the carry holds
+  `ClipboardTagPanelState` (entry content + typed tag) and an empty box; the reopen looks the entry up
+  again (`ClipboardHistoryService.findTaggableEntry`, current tags) and reopens the panel with the
+  typed tag, which reports the inline field (drops auto-cap's Shift); a deleted row reopens the plain
+  list with an empty box. Pagination stays hidden over the panel.
+  Device (r41): Chrome empty textarea, pane → Pinned, expand a row, tag button, type `wo`, rotate L,
+  P, L: the panel is back each time on the same entry with `wo` in its field, the search box shows
+  the "Tags:" header with no clear-X; type `rk` → `work` lowercase in the tag field, nothing in Chrome;
+  Add → chip `work`; close the panel → list with an empty search box. Control: close the panel before
+  rotating → the list comes back, empty box. Same on To-dos.
+- **Filter tint barely visible** (`6374c643d`; Saga .83 `c2-dark-icons.png`: CleverKeys Dark (132,125,143) →
+  (156,149,167); Aurora 29 steps; Note10+ Electric Blue (0,137,173) → (31,102,173), Aurora
+  (132,162,162) → (92,151,151)): `ic_menu_sort_by_size` is a partly transparent PNG (~0.54-0.6 alpha,
+  SRC_IN keeps it), so an accent 40+ steps from the label opaque was 24-35 on screen. The policy now
+  blends both at `FILTER_ICON_ALPHA` 0.54 over the bar and wants `MIN_DRAWN_STEP` 48: Aurora and
+  CleverKeys Dark → #3399FF, Electric Blue → amber #FFB300 (was #3399FF). Device: those three themes,
+  set a filter → clearly different icon colour; clear → label colour.
+- **Not changed (maintainer decision): To-dos default "Active only" tints the icon.** That is audit
+  D-3 (`docs/audit/2026-09-06-comprehensive-audit.md`, `clipboard-todo-system.md`): the default hides
+  planned/completed rows, and a status-cycled to-do vanishing with an untinted icon looked like a
+  deletion. Options: keep; tint only for a non-default filter (accepting D-3's vanishing case); or
+  make the default show all statuses (then the default is no filter).
+- **Open → addressed in r41 (`af034b5fd`, `0508bfa38`; see "Status 2026-11-30, r41 (agent)") (N1, Saga .83 3/3, `t2b-bar.png`, `logcat-t2c.txt`): typing goes nowhere after a rotation
+  with the pane open in Chrome.** Steps: empty Chrome textarea, pane open, rotate L (Chrome hides the
+  keyboard, `RotationShowGuard` re-shows it), rotate P, close the pane, type: the bar shows `Xyz`, the
+  field stays empty; `document.hasFocus()` false from the landscape step. Log at the rotation:
+  Chrome's compositor `Ignoring invalid surface size 2282x0` (11 ms after our onStartInputView, while
+  the IME window still had the portrait pane height: 720 px top pane over a 1080 px landscape screen),
+  then `getCursorCapsMode`/`sendKeyEvent on inactive InputConnection` (our auto-cap read and a key
+  event against the connection Chrome had just deactivated), Chrome's hide, our `requestShowSelf`,
+  and a new `onStartInputView` whose reads work (`cursorCapsMode=8192`). Reading: Chrome blurred the
+  page when its viewport went to 0 px; its ContentView stays the served view, so the system does not
+  hide us (unlike the shade case, `HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR`), and the page drops
+  every edit while the IME keeps its own composing word. Our part is likely the transient window
+  height at the rotation (compare CLAUDE.md "Keyboard hidden on rotation": Discord hid it when a
+  content pane made the keyboard taller than the new screen); Chrome's part is keeping an active IC
+  for a blurred page. Not fixed (needs device evidence; `# TODO` in `CleverKeysService`
+  `_rotationShowTick`). Next device checks: `dumpsys input_method` right after the landscape step
+  (`mServedView` focus flag: in `ime-dump1/3` the served `eg6` view was NOT focused, `.F` missing, with
+  `mInputShown=true`); the same steps with a short pane (landscape pane height setting) and with
+  Gboard + its clipboard; `getTextBeforeCursor` after one typed letter (does Chrome's cached text
+  include it?). Candidate fixes, in order: shrink/close the pane before the rotated layout reaches
+  the app; skip the guard's re-show when the restart's editor is a blurred web view (if detectable);
+  last resort, finish composing and stop showing a composing word when a read-back after a commit
+  does not see it.
+
+**Status 2026-11-30, r39 (agent).** r39 device round (release `37f2ee4d9` era; Sagas .83/.144,
+Note10+, Pixel; evidence `build/nov30-r39-{saga83,note10,pixel,saga144}/`). Three fixes, one commit each,
+none yet seen on a device. Suites at `432170a99`: pure 4,392 OK, mock 3,047 OK; instrumented not run
+(no androidTest changes).
+- **Clipboard search/tab lost at the second Chrome hide of a session** (`a5bca77d4`; Saga .83 5/5,
+  `logcat-a2h.txt`, `a2-r-m.png`, `mh-1-m.png`, `tt2/tt4-pin-m.png`): `ClipboardRotationCarry` knew
+  only the orientation the pane was (re)opened in. Chrome hid the keyboard at the first rotation
+  (carried, reopened in landscape); the rotation back to portrait kept the pane open (no close, no
+  reopen); Chrome's hide at the next rotation to landscape then closed it in "its" orientation, 5.5 s
+  after the first close (outside the window), and the carry was dropped: empty box, Pinned → History.
+  Now `CleverKeysService.onConfigurationChanged` reports every rotation
+  (`ClipboardManager.onOrientationChanged` → `ClipboardRotationCarry.onRotated`): an open pane takes
+  the new orientation and a system close within `RotationShowGuard.WINDOW_MS` of it is a rotation's.
+  The Shift after the loss was NOT invisible: `mh-1-8-s.png` / `a2-r-6-P-s.png` / `tt2-pin-6-s.png` show
+  uppercase labels and the filled Shift; it is auto-capitalisation for Chrome's empty textarea
+  (`cursorCapsMode=8192`), correct once the search no longer owns typing, and gone with the search kept.
+  Device: Chrome empty textarea, clipboard pane, History search `clip` (and Pinned), rotate L/P 6+
+  times: `clip` and the tab stay on every round incl. the ones where Chrome hides
+  (`rotation: hidden N ms after it, restore=true`); type `x` → `clipx`.
+- **Filter icon never tinted** (`4688fb665`; Saga .83 `g-2-pane.png` / `g-4-reopen-top.png`: icon (154,149,159) =
+  label EDE7F2 at the PNG's alpha, with the To-dos Planned filter; Pixel Cyberpunk and Electric Blue,
+  Pinned/History): every runtime theme (looks, decorative, custom) derives `activatedColor` from the
+  label (`Theme`: `pressedLabelColor ?: keyLabel`), so the tint was the label. Now
+  `ClipboardPaneThemePolicy.filterIconColor`: the theme's activated colour, then its bar highlight
+  (`suggestionHighConfidenceColor`, Aurora D9B8F3), then fixed blue/amber/white/black, first one that
+  differs from the label (a channel step of 40+) and reads on the search bar (3:1). Device: Aurora,
+  Cyberpunk, Electric Blue and Dark: set a status/tag/size/date/private filter → icon tinted; close and
+  reopen → still tinted; Clear filters → label colour; To-dos default (Active only) counts as a filter.
+- **Entry edit / tag field typed a capital after Chrome's sentence start** (`432170a99`; Note10+ 2/2 `55-57.png`,
+  `logcat-a2-edit3.txt`: `r39 edit oneX`; Pixel 2/2 with one rotation: `oneX`, `onexY`): the edit's
+  "inline field opened" report ran from `onEditModeEntered`, which fires BEFORE `isEditing()` is true, so
+  `KeyEventHandler.onInlineFieldOpened` saw no inline field and kept auto-cap's Shift; a draft resumed
+  after a rotation (rows load later) the same. The tag field never reported at all. Now the view calls
+  `onEditFieldOwnsTyping` once the edit (new or resumed) is live, and the tag panel reports when it
+  opens; a Shift the user latched stays (only a fake unlocked latch is removed). Device: Chrome empty
+  textarea, History row pencil, type `x` → `…onex`; the same after one rotation and after rotating
+  with the edit open; tag button → type `w` → lowercase; control: latch Shift yourself in the edit
+  field, `x` → `X`.
+- **Saga .144 instrumented run at `37f2ee4d9`** (doc only): 1,714 run, 1,708 pass, 4 fail, 2 skip (r37:
+  1,701 pass, 5 fail, 8 skip). All 4 pass re-run alone: ModifierStateAcrossResets
+  `aQuickDoubleTapOnCtrlLocksIt`, SettingsSearchTest `searchAndTapResult_keyRepeat_doesNotCrash`, both
+  CtcImportedPack heap tests; each overlaps the host IME watcher switching back to the debug keyboard
+  after the orchestrator's clearPackageData (`build/nov30-r39-saga144/`). Zero landscape results: the
+  orientation fixes of `5da7c5110` held.
+- **Open 2.1 item (Pixel r39, doc only):** deleting a pair in Browse removes the triples ending in it only
+  within that pair's language (`removeContinuationsOf`). A triple in one language's table whose final
+  pair was learned in the other can never be removed (en `the cat c'est`, final pair `cat → c'est`
+  learned as fr); Browse does not list triples, so the app cannot delete them either.
+
 **Status 2026-11-26, morning (agent).** Maintainer: real searches/clipboard allowed on the Note10+;
 compact-dictionary estimate; Fable audit; DM load timing; "do the peak fix for 2.0". Release r19
 (`fda0160ae`, arm64 `6315d2b8…`) is on the Saga `.1.130` and the Note10+; the Pixel runs r17.
@@ -874,7 +1695,8 @@ Gboard default), Seeker `10.105.217.200` (was 192.168.0.170; drops Wi-Fi when id
     consonant (`ক্ক`); the model is blocked on a layout decision (centre keys cover 17–31 % of
     words); Bangla questions follow WM Keyboard. [history](../docs/history/todo-open-now-items-2026-11-14.md#item-19)
 20. [ ] unowned roadmap: 1.3 at-rest clipboard encryption, 2.3 dwell picker (measure first),
-    4.2 spline swipe trail (benchmark first), #187 below-accents, #175(3)/#80(3) toolbar,
+    4.2 spline swipe trail (benchmark first), #175(3)/#80(3) toolbar (#187 below-accents shipped
+    in 2.0, `30f205d9`),
     4.3 opt-in floating quick-action button (future release; overlay permission requested only
     on opt-in; maintainer 2026-10-22).
     (4.1 live theme preview shipped 2026-10-08, `70b94c11`.)
@@ -1003,7 +1825,8 @@ Gboard default), Seeker `10.105.217.200` (was 192.168.0.170; drops Wi-Fi when id
     Black PASS 2026-11-25 (Saga `.1.130`, r8): look latched Shift = filled arrow on the function fill,
     locked = lavender with the caps bar, Ctrl latched/locked two lavender fills; Black latched blue,
     locked green, black glyphs; all readable.
-41. [x] agent: 123+ on Ctrl's swipe-up edge (maintainer 2026-11-22: "for any letter layout,
+41. [x] agent: 123+ on Ctrl's swipe-up edge (SUPERSEDED 2026-11-29 by `68d977a14`: Ctrl's North is
+    Ctrl lock and 123+ is back at Ctrl SE; see "Status 2026-11-29") (maintainer 2026-11-22: "for any letter layout,
     shouldnt the '123+' numpad toggle display for the North subkey of Ctrl instead of 'ABC'?").
     `switch_numeric` moves from Ctrl SE to N on `res/xml/bottom_row.xml` and the three layouts
     with their own bottom row (arab_pc_ir, arab_pc_ckb_fa, latn_neo2); `switch_back_clipboard`

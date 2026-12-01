@@ -94,6 +94,16 @@ val screenHeight = context.resources.displayMetrics.heightPixels
 return (screenHeight * heightPercent) / 100
 ```
 
+Cap (N1, `af034b5fd`): after every shown layout the service caps an open pane so keyboard + pane
+leave the app max(96 dp, 25 %) of the usable height (`RotationHeightClamp.paneHeightCap`, floor
+96 dp); `KeyboardReceiver.effectivePaneHeight()` (setting height under the cap) is what every opener
+and `resizeOpenPane` use. The cap is cleared at each rotation (`clearPaneHeightCap`); the rotation's
+input restart then reopens the pane UNCAPPED, so the clamped window height is held through the restart
+until the new keyboard's first layout has set the new cap (`RotationClampHold`, r42 2026-12-01). While the
+clamp holds the old views the pane container is GONE (`KeyboardReceiver.suspendOpenPaneLayout`, back via
+`resumeOpenPaneLayout`, which `showContentPane` also calls): re-laying the emoji grid out at the new
+width slowed the clamped draw.
+
 Landscape: the default pane is only ~120dp tall — separate 40dp search, 48dp result and 32dp
 pagination rows leave no entries; keep a full 48dp entry viewport and share search/results
 horizontally on wide panes (Seeker, 2026-10-06; CLAUDE.md testing policy).
@@ -187,6 +197,15 @@ showing the old keyboard until the IME process restarted. The bar is themed too,
 **Fixed**: 2026-10-07
 **Cause**: the container built around the OLD keyboard view was reused after `onThemeChanged`
 **Solution**: rebuild the hierarchy when the container does not hold the current view
+
+### GIF Key Did Nothing With The Panel Off
+**Fixed**: 2026-11-29 (Pixel / Note10+ r32)
+**Cause**: the Fn key's GIF (bottom row N) stayed on the layout with `gif_enabled` off, and
+`SWITCH_GIF` returned silently
+**Solution**: `LayoutModifier.modify_key` drops `switch_gif` while the panel is off (as the voice
+keys go when nothing offers voice typing; `gif_enabled` is in the layout cache key), and a
+`SWITCH_GIF` that still arrives (a custom short swipe, the command palette) shows
+`gif_key_panel_off` in the bar. Tests: `LayoutModifierCacheKeyTest`, `KeyboardReceiverPaneHostTest`
 
 ## Related Documentation
 - Spec: `docs/specs/suggestion-bar-content-pane.md`

@@ -44,6 +44,7 @@
     <!-- <string name="launcher_button_imepicker">Select keyboard</string> -->
     <!-- <string name="launcher_tryhere_hint">Try here</string> -->
     <string name="key_descr_capslock">Caps lock</string>
+    <string name="key_descr_ctrl_lock">Blocare Ctrl</string>
     <string name="key_descr_compose">Compunere</string>
     <string name="key_descr_switch_greekmath">Simboluri grecești și matematice</string>
     <string name="key_descr_switch_forward">Comută la următorul aranjament de tastatură</string>
@@ -120,6 +121,7 @@
     <!-- Clipboard History View (Material 3) -->
     <string name="clipboard_edit_duplicate">Există deja o intrare cu acest conținut</string>
     <string name="clipboard_edit_invalid">Conținutul nu poate fi gol</string>
+    <string name="clipboard_edit_too_large">Prea mare pentru a fi salvat: depășește dimensiunea maximă a elementului</string>
     <string name="clipboard_edit_error">Actualizarea intrării a eșuat</string>
 
     <!-- #156 Private copy -->
@@ -578,6 +580,7 @@
     <string name="gesture_max_speed_multiplier_desc">Accelerarea maximă a cursorului. Mai mare permite glisare mai rapidă.</string>
     <string name="gif_enable_title">Activează panoul GIF</string>
     <string name="gif_enable_desc">Afișează tasta GIF pe tastatură și activează selectorul de reacții</string>
+    <string name="gif_key_panel_off">Panoul GIF este dezactivat. Activează-l în Setări → Panou GIF.</string>
     <string name="gif_grid_columns_title">Coloane grilă</string>
     <string name="gif_grid_columns_desc">Numărul de coloane în grila de selectare GIF</string>
     <string name="gif_remove_pack_confirm">Eliminați %1$s?</string>
@@ -598,7 +601,7 @@
     <string name="input_context_aware_title">Predicții contextuale</string>
     <string name="input_context_aware_desc">Învață din tipare de scriere (model N-gram)</string>
     <string name="input_personalized_learning_title">Învățare personalizată</string>
-    <string name="input_personalized_learning_desc">Amplifică predicțiile pentru cuvintele scrise frecvent</string>
+    <string name="input_personalized_learning_desc">Învață ce cuvinte tastați des</string>
     <string name="input_learning_aggression_title">Agresivitate învățare</string>
     <string name="input_learning_aggression_desc">Cât de mult influențează obiceiurile predicțiile</string>
     <string name="input_context_boost_title">Multiplicator amplificare context</string>
@@ -700,7 +703,7 @@
     <string name="advanced_provenance_markers_title">Marcaje de origine a sugestiilor</string>
     <string name="advanced_provenance_markers_desc">Afișează pe fiecare sugestie un punct colorat care indică motorul care a generat-o (apăsare lungă pe o sugestie pentru toate detaliile)</string>
     <string name="input_next_word_title">Predicția cuvântului următor</string>
-    <string name="input_next_word_desc">Sugerează cuvântul următor înainte de a tasta o literă. Folosește expresii uzuale; adaugă expresiile învățate când învățarea pe dispozitiv este activată</string>
+    <string name="input_next_word_desc">Sugerează cuvântul următor înainte să tastați o literă. Folosește expresii comune și expresiile dvs. învățate, dacă nu sunt oprite în Confidențialitate și date</string>
     <string name="input_context_source_title">Sursa contextului</string>
     <string name="input_context_source_desc">Ce model de expresii întărește predicțiile: cel integrat, tiparele învățate sau ambele</string>
     <string name="input_personalization_weight_title">Intensitatea personalizării</string>
@@ -709,6 +712,15 @@
     <string name="input_personalization_max_words_desc">Limita vocabularului învățat; cuvintele cel mai puțin valoroase sunt eliminate primele (implicit 5000)</string>
     <string name="privacy_on_device_learning_title">Învață din felul în care scriu</string>
     <string name="privacy_on_device_learning_desc">Construiește pe dispozitiv modele private de expresii și de utilizare a cuvintelor pornind de la ceea ce tastați. Dezactivarea oprește orice înregistrare automată a comportamentului de tastare — cât timp este dezactivată, nu se stochează nimic nou. Datele create explicit de dumneavoastră sunt separate: statisticile de performanță a predicțiilor și datele învățate restaurate dintr-o copie de rezervă.</string>
+    <string name="privacy_use_learned_header">Folosește datele învățate</string>
+    <string name="privacy_use_learned_desc">Învață din felul în care scriu decide ce se înregistrează. Aceste comutatoare decid unde se folosesc datele deja învățate, chiar și cu învățarea oprită. Câmpurile de parolă nu le folosesc niciodată, iar în câmpurile private (incognito) nu se învață nimic.</string>
+    <string name="privacy_next_word_use_learned_title">Sugestii învățate pentru cuvântul următor</string>
+    <string name="privacy_next_word_use_learned_desc">Sugerează expresiile învățate înainte să tastați o literă. Oprit: doar expresiile comune integrate.</string>
+    <string name="privacy_completions_use_learned_title">Ordine învățată a completărilor</string>
+    <string name="privacy_completions_use_learned_desc">Reordonează completările și corecturile din dicționar după expresiile învățate, cuvintele tastate des și sugestiile alese. Cuvintele vin mereu din dicționar; ce s-a învățat schimbă doar ordinea lor. Oprit: doar ordinea din dicționar.</string>
+    <string name="privacy_next_word_use_learned_incognito_title">Cuvântul următor învățat în câmpuri private</string>
+    <string name="privacy_completions_use_learned_incognito_title">Ordine învățată a completărilor în câmpuri private</string>
+    <string name="privacy_use_learned_incognito_desc">Și în câmpurile private (incognito), cum ar fi fila privată a unui browser. Oprit: cuvintele învățate nu apar pe un ecran pe care îl pot vedea alții.</string>
     <!-- v1.6 swipe diagnostics and controls -->
     <string name="dict_word_too_long_for_swipe_title">Adăugat, dar prea lung pentru glisare</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">„%1$s” a fost adăugat pentru tastare, dar CTC necesită %2$d pași și poate decoda doar %3$d pas. Nu va fi oferit la glisare.</item><item quantity="few">„%1$s” a fost adăugat pentru tastare, dar CTC necesită %2$d pași și poate decoda doar %3$d pași. Nu va fi oferit la glisare.</item><item quantity="other">„%1$s” a fost adăugat pentru tastare, dar CTC necesită %2$d pași și poate decoda doar %3$d de pași. Nu va fi oferit la glisare.</item></plurals>
@@ -1462,6 +1474,13 @@
     <string name="backup_result_full_custom_words">• Cuvinte personalizate: %1$d</string>
     <string name="backup_result_full_disabled_words">• Cuvinte dezactivate: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Date lingvistice învățate: unele intrări nu au putut fi citite și au fost omise</string>
+    <string name="backup_result_sections_missing">• Nu este în această copie, nu a putut fi citit: %1$s</string>
+    <string name="backup_section_label_clipboard">istoricul clipboardului</string>
+    <string name="backup_section_label_clipboard_media">fișierele media din clipboard</string>
+    <string name="backup_section_label_learned_data">datele lingvistice învățate</string>
+    <string name="backup_result_oversized_excluded">• Intrări din clipboard prea mari pentru a fi citite, nu sunt în această copie: %1$d</string>
+    <string name="backup_result_source_oversized">• Intrări din clipboard omise de această copie ca prea mari pentru a fi citite: %1$d</string>
+    <string name="backup_headless_private_target_refused">Refuzat: acea locație se află în spațiul de stocare privat al CleverKeys. Folosește un dosar partajat, de exemplu /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Clipboard importat: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Clipboard omis: %1$d (duplicate)</string>
     <string name="backup_result_media_restored">• Fișiere media restaurate: %1$d</string>
@@ -1572,6 +1591,11 @@
         <item quantity="one">• Omise: %1$d duplicat</item>
         <item quantity="few">• Omise: %1$d duplicate</item>
         <item quantity="other">• Omise: %1$d de duplicate</item>
+    </plurals>
+    <plurals name="clipboard_backup_skipped_too_large">
+        <item quantity="one">• Omisă: %1$d intrare (prea mare)</item>
+        <item quantity="few">• Omise: %1$d intrări (prea mari)</item>
+        <item quantity="other">• Omise: %1$d de intrări (prea mari)</item>
     </plurals>
     <plurals name="clipboard_backup_zip_entries">
         <item quantity="one">• %1$d intrare din clipboard</item>
@@ -2181,6 +2205,8 @@
     <string name="cmd_action_desc">Acțiunea editorului (Salt/Căutare/Trimitere)</string>
     <string name="cmd_capslock">Caps Lock</string>
     <string name="cmd_capslock_desc">Comută Caps Lock</string>
+    <string name="cmd_ctrl_lock">Blocare Ctrl</string>
+    <string name="cmd_ctrl_lock_desc">Blochează Ctrl până la următoarea atingere</string>
     <string name="cmd_voice_typing">Dictare vocală</string>
     <string name="cmd_voice_typing_desc">Pornește introducerea vocală</string>
     <string name="cmd_voice_typing_chooser">Selector dictare vocală</string>

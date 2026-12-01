@@ -195,12 +195,21 @@ goes through `RotationModifierCarry` (2026-11-23). Every preference write refres
 resets the view twice (`ConfigPropagator.resetKeyboardView`, `PreferenceUIUpdateHandler`); on the main
 thread `apply()` runs the listeners synchronously, so a layout switch's `current_layout_*` write
 refreshes before its own `setKeyboard`. A reset that is not the user's layout or field choice must use
-`resetKeepingHeldModifiers` / `setKeyboardKeepingHeldModifiers`. A long press locks the PRESSING
+`resetKeepingHeldModifiers` / `setKeyboardKeepingHeldModifiers`. At a rotation the window manager lays the screen out
+with the IME's last REQUESTED height and insets before the IME hears of it: the IME can only shorten
+that (an exact height set in `onConfigurationChanged`), not prevent it, and `super.onConfigurationChanged`'s
+restart resets the window to `WRAP_CONTENT` (`updateFullscreenMode` → `onConfigureWindow`), so a height
+set before it must be put back after it (`RotationClampHold`, N1 r42 2026-12-01). A long press locks the PRESSING
 pointer: with that key already latched, the release found the latch and removed both (fixed at the
 hold, `Pointers.handleLongPress`). To tell whether a rotation recreated an app's
 window, compare the `mCurrentFocus` `Window{hash}` before and after: the ActivityRecord id stays
 the same across a relaunch. Real rotation in instrumented tests: `settings put system
 accelerometer_rotation 0` then `user_rotation 1` rotates the emulator.wtf Pixel7 images (restore both).
+
+At a rotation the window manager lays the app out under the IME window's LAST REQUESTED (old
+orientation) height until the IME's first rotated draw; a window taller than the landscape screen gave
+Chrome a 0 px page that it blurred for good (N1, r41). Clamp the window for the new screen and post the
+restart so that layout goes first (`RotationHeightClamp`); grep Chrome's `invalid surface size …x0`.
 
 ## Modifier key events and Flutter apps (2026-11-23)
 
@@ -244,6 +253,14 @@ surface, so the dictionaries' unaccented web spellings (`francais`) reached the 
 instrumented run (`CtcMultiLanguageInstrumentedTest`, real assets) caught it, two days later. After an
 engine change that widens what a swipe offers, run that class and audit the data it newly exposes
 (`scripts/accent_twin_audit.py`, `.claude/skills/dictionary-pipeline.md`).
+
+## Kotlin Regex and native memory on ART (2026-11-28)
+
+On Android a `java.util.regex.Matcher` is ICU4C with its own native copy of the input, freed only
+when the GC runs its cleaner, and Kotlin's `Regex.findAll` makes a new Matcher per match (so does
+`String.toDoubleOrNull`, which screens with a Regex). One `findAll` over the 104 KB French
+attested table left the native heap at ~584 MB (Note10+); HotSpot tests cannot see it. Parse data
+files with Gson's `JsonReader`; check with `Debug.getNativeHeapSize()` (`CtcAttestedFrequencyNativeMemoryTest`).
 
 ## Compose "Recording currently in progress" crashes
 

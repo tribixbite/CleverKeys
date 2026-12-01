@@ -259,6 +259,13 @@ android {
     additionalParameters "--no-auto-version",
       "--compile-sdk-version-code", "34",
       "--compile-sdk-version-name", "14"
+    // F-DROID SCANIGNORE PLACEHOLDERS (2026-11-29): src/main/assets/prefix_boosts/placeholder.bin
+    // exists only so the scanignore line F-Droid's checkupdates copies from the 1.5.0 recipe
+    // blocks still matches a flagged file ("Non-exist"/"Unused scanignore path" each fail the
+    // build). Keep it out of the APK: this is AGP's default pattern plus `!prefix_boosts`.
+    // Remove both (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
+    // TODO: delete after the fdroiddata recipe no longer lists prefix_boosts / langpack-sv.zip.
+    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!prefix_boosts"
   }
 
   packaging {
@@ -628,6 +635,11 @@ tasks.register('runPureTests', JavaExec) {
   description = 'Run pure JVM tests via JUnitCore (works on ARM64)'
 
   def pureTestClasses = [
+    // 2026-11-29: a clipboard edit in progress survives the pane closing (draft row identity, its
+    // noBackupFilesDir copy, private drafts memory-only, one disk read per process).
+    'tribixbite.cleverkeys.clipboard.ClipboardEditDraftTest',
+    // Pixel r34 2026-11-29: the pane's search, tab and filters survive a rotation's close + reopen.
+    'tribixbite.cleverkeys.clipboard.ClipboardRotationCarryTest',
     // 2026-11-26: a History edit into another row's text merges into it (decision, markers).
     'tribixbite.cleverkeys.clipboard.ClipboardEditMergePolicyTest',
     // 2026-11-26: a tap at the end of a line that wraps inside a word goes after its last character.
@@ -648,6 +660,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.ui.settings.io.GifAndRulesImportScopeDriftTest',
     // 2026-11-26 (2.1): every settings-search entry reaches its control or a gate (Max Learned Words).
     'tribixbite.cleverkeys.ui.settings.SettingsSearchReachabilityTest',
+    // 2026-11-29: every Settings row, section and screen has a search entry (Saga r32 finding).
+    'tribixbite.cleverkeys.ui.settings.SettingsSearchRowCoverageTest',
     // 2026-11-26 (2.1): removing the secondary's language pack puts the secondary back to none.
     'tribixbite.cleverkeys.ui.settings.io.RemovedPackLanguagePrefsTest',
     // 2026-11-26 (Fable D1): the Entry Duration note ignores the hidden count in By Size mode.
@@ -745,6 +759,8 @@ tasks.register('runPureTests', JavaExec) {
     // Todo item 11 (2026-10-12): crash-safe language-pack install swap and its recovery,
     // with every rename/delete failed or interrupted through the PackFileOps seam.
     'tribixbite.cleverkeys.langpack.LanguagePackSwapTest',
+    // Test-gap audit 2026-11-28 item 12: when a packs broadcast reloads the primary dictionary.
+    'tribixbite.cleverkeys.langpack.PrimaryPackStampTest',
     // 2026-10-29: on-device voice input (docs/specs/voice-input.md) — engine-neutral stt/ core,
     // voice-pack import over the language-pack swap, the modularity drift guard, and the real
     // Moonshine v2 model (skipped unless build/voicepacks/ + ~/.cache/cleverkeys-test/voice-samples exist).
@@ -872,6 +888,8 @@ tasks.register('runPureTests', JavaExec) {
     // ARC-033 (2026-08-28): the json_base64 inline-payload size ceilings. Pure because the
     // caps are ~64 MB — exercising them through the Activity would OOM the test process.
     'tribixbite.cleverkeys.backup.HeadlessPayloadLimitsTest',
+    // Pre-tag audit 2026-11-28: headless targets inside the app's private storage are refused.
+    'tribixbite.cleverkeys.backup.HeadlessTargetGuardTest',
     'tribixbite.cleverkeys.backup.ShortSwipeDiffTest',
     // Saga 2026-10-25: custom (DIY) themes in the backup — section rules and the import preview.
     'tribixbite.cleverkeys.backup.CustomThemeBackupTest',
@@ -933,6 +951,8 @@ tasks.register('runPureTests', JavaExec) {
     // ARC-090: every packaged .onnx must carry a NOTICE provenance line, and vice versa.
     'tribixbite.cleverkeys.NoticeModelAttributionDriftTest',
     'tribixbite.cleverkeys.SourceTextHygieneTest',
+    // Pre-tag audit 2026-11-28: the release body's SDK rows come from build.gradle.
+    'tribixbite.cleverkeys.ReleaseNotesSdkTextTest',
     // Pins the curated instrumented gate in .github/scripts/emulator-ci.sh (CK-150-028):
     // a renamed/deleted curated class used to false-green the release device gate.
     'tribixbite.cleverkeys.CuratedInstrumentationListTest',
@@ -1171,6 +1191,9 @@ tasks.register('runPureTests', JavaExec) {
     // F6: contraction ranking through the REAL beam on the REAL fr assets — proves a
     // floor-injected alias key can actually SURFACE, and that it never displaces a real word.
     'tribixbite.cleverkeys.swipe.ctc.CtcContractionRankingTest',
+    // 2026-11-29: junk `youl` out of the en tap/CTC lexicons and LM via en_blocklist.txt;
+    // `you'll` (alias key `youll`) still decodes and displays for its swipe.
+    'tribixbite.cleverkeys.swipe.ctc.EnglishJunkWordDriftTest',
     // Per-language CTC enablement (fr/de/es, 2026-08-16): the λ-by-lexicon-scale preset
     // table (docs/eval/2026-08-15-ctc-per-language-lambda.md) + the CKDT→a-z projection
     // and accent-display map, verified against the REAL bundled dictionaries.
@@ -1207,6 +1230,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.persist.DebouncedPersisterTest',
     'tribixbite.cleverkeys.contextaware.BigramStorePersistenceTest',
     'tribixbite.cleverkeys.contextaware.ContextModelLanguageTest',
+    // Audit A.4 (2026-11-30): the French / Italian elision rule's parse.
+    'tribixbite.cleverkeys.ElisionRuleTest',
     'tribixbite.cleverkeys.personalization.UserVocabularyPersistenceTest',
     // User-configurable learned-vocabulary cap (personalization_max_words, 2026-08-08)
     'tribixbite.cleverkeys.personalization.UserVocabularyCapTest',
@@ -1250,13 +1275,11 @@ tasks.register('runPureTests', JavaExec) {
     // continuations — grace slots + recency-aged eviction instead of truncating the newcomer
     'tribixbite.cleverkeys.contextaware.NgramContinuationLearnabilityTest',
     'tribixbite.cleverkeys.contextaware.ContinuationBudgetTest',
-    // Typo hygiene (2026-09-26): LearnableWordPolicy write gate + low-frequency purge
+    // Combined-dictionary gate (D2/D5 2026-11-29; typo hygiene 2026-09-26): LearnableWordPolicy
+    // write gate; nothing stored is ever purged for not being in a dictionary
     'tribixbite.cleverkeys.LearnedTypoHygieneTest',
     // Rejected-word rollback reaches the vocabulary tally and the context tracker too
     'tribixbite.cleverkeys.RejectedWordRollbackTest',
-    // Review of 59bd4159: the typo purge waits for every configured lexicon source (bilingual
-    // secondary) and judges a frozen copy of the lexicon, not the live map
-    'tribixbite.cleverkeys.LearnedTypoPurgeSchedulerTest',
     // ARC-080 (2026-08-29): the persisted n-gram DENOMINATOR. The per-context caps
     // drop continuations that the observed total still counts, so reconstructing the
     // denominator as the sum of survivors inflated every survivor after a restart.
@@ -1286,6 +1309,17 @@ tasks.register('runPureTests', JavaExec) {
     // user closed after a rotation stays closed (pure class + service wiring source pin).
     'tribixbite.cleverkeys.RotationPaneRestoreTest',
     'tribixbite.cleverkeys.RotationUserInputWiringTest',
+    // Saga r34 (2026-11-29): rotated while hidden, the keyboard came back in the landscape-height
+    // window; a configuration change re-lays out a window shorter than its content.
+    'tribixbite.cleverkeys.WindowHeightRefitTest',
+    'tribixbite.cleverkeys.WindowHeightRefitWiringTest',
+    // N1 (r41 2026-11-30): a rotation's first layout fits the new screen before the restart runs;
+    // an open pane leaves the app room; a show request drops a typed word the editor lacks (N-f).
+    'tribixbite.cleverkeys.RotationHeightClampTest',
+    // N1 residual (r42 2026-12-01): the clamp lasts through the restart until the pane is capped.
+    'tribixbite.cleverkeys.RotationClampHoldTest',
+    'tribixbite.cleverkeys.RotationHeightClampWiringTest',
+    'tribixbite.cleverkeys.TypedWordReconcileTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.
     'tribixbite.cleverkeys.clipboard.EditedClipFollowTest',
     // Subkey popover assign request <-> intent extras round trip (audit 2026-10-08).
@@ -1343,6 +1377,9 @@ tasks.register('runPureTests', JavaExec) {
     // the golden geometry through the shipped encoder + beam, with forced-decode diagnostics.
     // Self-contained (no local corpus); skips only when the ORT natives are absent.
     'tribixbite.cleverkeys.swipe.CtcDecodeReplayTest',
+    // Continuous multiword swipe end to end (Saga 2026-11-29): a phrase gesture with its
+    // spacebar transits through the real segmenter, then the CTC encoder and geometric engine.
+    'tribixbite.cleverkeys.swipe.ContinuousSwipeTransitReplayTest',
     // Wave U2 custom-word calibration replay: measures + pins the merge-time mapping of
     // stored custom frequencies onto the base lexicon's byte scale (the "custom words are
     // harder to swipe than they should be" fix). Skips only when the ORT natives are absent.
@@ -1367,6 +1404,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.swipe.UserSwipePriorityBonusTest',
     'tribixbite.cleverkeys.swipe.ctc.CtcPriorityBonusTest',
     'tribixbite.cleverkeys.swipe.geometric.GeoUserSwipePriorityTest',
+    // Test-gap audit 2026-11-28 item 9: a disabled paired key on the geometric engine (known gap).
+    'tribixbite.cleverkeys.swipe.geometric.GeoDisabledPairedKeyTest',
     // Legacy default-frequency offer + priority-driven frequency lift in the Add/Edit dialog
     // (maintainer decisions A/B, 2026-10-10; the device `adb` stored at the old default 100).
     'tribixbite.cleverkeys.LegacyCustomWordFrequencyTest',
@@ -1429,6 +1468,9 @@ tasks.register('runPureTests', JavaExec) {
   // tests read System.getProperty("geoFull") — this line bridges `-PgeoFull=true`
   // into that system property (default "false"). See spec Phase-6 item m27.
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
+  // GeoAccuracyHarness frozen samples: `-PgeoFreezeSamples=true` writes a missing fixture
+  // (src/test/resources/geo/samples/) instead of failing — see the harness class docs.
+  systemProperty 'geoFreezeSamples', (project.findProperty('geoFreezeSamples') ?: 'false')
   // Wave-G OQ sweep instrument (GeoOqSweepTest) — same bridge pattern; double-heavy
   // measurement runs stay opt-in and skip in milliseconds otherwise.
   systemProperty 'geoSweep', (project.findProperty('geoSweep') ?: 'false')
@@ -1475,6 +1517,9 @@ tasks.register('runMockTests', JavaExec) {
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
   def mockTestClasses = [
+    // 2026-11-29: an inline clipboard edit is suspended when the pane goes and resumed (row, text,
+    // caret, page, filters, list page) when it reopens; only Save / Cancel / the row going end it.
+    'tribixbite.cleverkeys.clipboard.ClipboardEditDraftViewTest',
     // 2026-11-26: the maintainer's rustdesk → tribixbite edit merges and the paste gives it.
     'tribixbite.cleverkeys.clipboard.ClipboardEditMergeTest',
     // 2026-11-26: an edit after the editor's own cut of the clip being edited still reaches the paste.
@@ -1556,6 +1601,8 @@ tasks.register('runMockTests', JavaExec) {
     // upgrades are seeded ON; selection history (the one store whose pre-2.0 writes
     // ignored the gate) is reset once on upgrade via a pending flag.
     'tribixbite.cleverkeys.LearningMigrationTest',
+    // 2026-11-29 (G3): learned data is read by its own switches, not the learning master.
+    'tribixbite.cleverkeys.LearnedDataReadTogglesTest',
     // Subkey popover (2026-09-30): v5 migration seeds it OFF for upgrades (mocked prefs), and
     // Pointers routes hold / release / dwell through it (Unsafe-built Pointers, real manager).
     'tribixbite.cleverkeys.SubkeyPopoverMigrationTest',
@@ -1566,6 +1613,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.UserAdaptationManagerPersistenceTest',
     'tribixbite.cleverkeys.clipboard.ClipboardLockedStartupTest',
     'tribixbite.cleverkeys.clipboard.ClipboardCatchUpTest',
+    'tribixbite.cleverkeys.clipboard.ClipboardTooLargeMessageTest',
     'tribixbite.cleverkeys.clipboard.ClipboardCaptureExclusionTest',
     'tribixbite.cleverkeys.SuggestionTapAddAndIWordTest',
     // Learning-system audit 2026-09-26 (W1/W2/W5/W7/W8): learn-funnel bookkeeping — only
@@ -1573,6 +1621,9 @@ tasks.register('runMockTests', JavaExec) {
     // before Enter/field-switch is flushed, contractions learn whole, password fields never
     // learn. Real SuggestionHandler + WordPredictor learn funnel over in-memory n-gram stores.
     'tribixbite.cleverkeys.LearningFunnelBookkeepingTest',
+    'tribixbite.cleverkeys.LearningFunnelBookkeepingSurroundingTextTest',
+    'tribixbite.cleverkeys.LearningFunnelBookkeepingUnknownOffsetTest',
+    'tribixbite.cleverkeys.LearningFunnelBookkeepingLaggingEditorTest',
     // Pre-tag review S7 (2026-11-25): Auto-Detect chooses among the two chosen languages with the
     // real detector scores, and never runs (nor is offered) for a pair it cannot score.
     'tribixbite.cleverkeys.AutoDetectChosenLanguagesTest',
@@ -1598,6 +1649,8 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-09-26: every dictionary add's bar confirmation is undoable (only a true insert).
     'tribixbite.cleverkeys.DictionaryAddUndoTest',
     'tribixbite.cleverkeys.clipboard.ClipboardTabsAndPaneCloseTest',
+    // 2026-11-30 (maintainer): every pane filter keeps its value until the user clears it.
+    'tribixbite.cleverkeys.clipboard.ClipboardFiltersPersistTest',
     // Maintainer-reported (2026-09-06, no GH issue): media clipboard rows had no UI path to
     // deletion (delete was edit-mode-only; media rows can't edit). Affordance test drives the
     // real getView; cleanup test pins that the store deletes the on-disk media file iff no
@@ -1631,6 +1684,12 @@ tasks.register('runMockTests', JavaExec) {
     // Follow-up to S8 (2026-11-25): every History limit (type, count, size, item size, duration)
     // is read from the stored settings, not the in-memory Config.
     'tribixbite.cleverkeys.clipboard.ClipboardStoredLimitsTest',
+    // Test-gap audit 2026-11-28 item 5: the clipboard listener runs later and re-reads the clip.
+    'tribixbite.cleverkeys.clipboard.ClipboardQueuedListenerTest',
+    // Saga r26 2026-11-28: History "lost" 13 old rows during a debug-app test run. Replayed
+    // through the real capture/limit/delete code over a fake SQLite table: no automatic path
+    // deletes; #108 de-dup moved re-copied old rows to in-run times and the cleanup took them.
+    'tribixbite.cleverkeys.clipboard.ClipboardHistoryLossScenarioTest',
     // Saga 2026-10-25: a media capture on IO notified the pane off the main thread (stuck
     // "Loading results…"); listener calls are delivered on main and failures are logged.
     'tribixbite.cleverkeys.clipboard.ClipboardHistoryListenerThreadTest',
@@ -1655,6 +1714,8 @@ tasks.register('runMockTests', JavaExec) {
     // unticking their extra-key checkboxes removed nothing. Mock-tier: loads
     // ExtraKeysPreference (androidx.preference supertype) and mocks SharedPreferences.
     'tribixbite.cleverkeys.prefs.ExtraKeysSwitchRemovalTest',
+    // Saga r34 2026-11-29: no Extra Keys row shows a raw key id (F12 read `f12_placeholder`).
+    'tribixbite.cleverkeys.prefs.ExtraKeyRowTextTest',
     // #77 (2026-09-05): the numeric pane's Greek/Math toggle was baked non-loc into
     // numeric.xml and modify_numpad never stripped loc keys, so the Extra Keys checkbox
     // (and the v1.2.8 release claim) controlled only the Fn rewrite. Mock-tier: loads
@@ -1706,6 +1767,13 @@ tasks.register('runMockTests', JavaExec) {
     // Saga 2026-10-25: applying the custom-theme section (order, Merge/Replace, fallback).
     'tribixbite.cleverkeys.backup.CustomThemeImportApplyTest',
     'tribixbite.cleverkeys.backup.DictImportPlanApplyTest',
+    // Pre-tag audit 2026-11-28: an unparsable stored custom-word list is never overwritten.
+    'tribixbite.cleverkeys.CustomDictionarySourceUnparsableTest',
+    // Pre-tag audit 2026-11-28: a failed media-reference read deletes no clipboard media.
+    'tribixbite.cleverkeys.clipboard.ClipboardReferencedMediaReadTest',
+    'tribixbite.cleverkeys.clipboard.ClipboardOrphanSweepTest',
+    // Pre-tag audit 2026-11-28: export results list missing sections; restores read oversized_skipped.
+    'tribixbite.cleverkeys.BackupExportCompletenessTest',
     'tribixbite.cleverkeys.backup.BackupRestoreManagerHeadlessTest',
     'tribixbite.cleverkeys.BackupRestoreFullBackupTest',
     'tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfigBuildTest',
@@ -1764,6 +1832,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.NextWordDetectedLanguageDisabledTest',
     // 2026-11-26: the secondary-word autocorrect bypass stays (margin rule failed its gate).
     'tribixbite.cleverkeys.autocorrect.SecondaryBypassMarginTest',
+    // r35 2026-11-30: a secondary-language word typed without its accents comes back accented, as
+    // the primary's does (en+es tambien -> también, en+fr tres -> très, fenetre -> fenêtre).
+    'tribixbite.cleverkeys.autocorrect.SecondaryAccentAutocorrectTest',
     // Sentence-start autocap on swipe commits (2026-09-03): when no shift state was latched
     // at swipe start, the commit consults the same getCursorCapsMode decision tap typing uses.
     'tribixbite.cleverkeys.SwipeAutocapCommitTest',
@@ -1785,6 +1856,25 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.BlindFieldPolicyTest',
     // 2026-10-11: the typed-word bar highlights what space commits (handler end to end).
     'tribixbite.cleverkeys.TypedBarHighlightHandlerTest',
+    // r37 (2026-11-30): a contraction / elision of an active language typed in full is kept at
+    // the space (en+fr `c'est` became the English `cest`), with no add chip.
+    'tribixbite.cleverkeys.TypedContractionKeptTest',
+    // Multilingual lookup audit A.1-A.4 (2026-11-30): one contraction authority (fr+en `my` is not
+    // `m'y`), the bounded secondary accent twin, rank-aware pair language, the elision rule.
+    'tribixbite.cleverkeys.CrossLanguageContractionAliasTest',
+    'tribixbite.cleverkeys.PairLanguageMembershipTest',
+    'tribixbite.cleverkeys.TypedElisionTest',
+    // Audit A.5: the word-identity matrix (~60 inputs x 7 setups, four invariants).
+    'tribixbite.cleverkeys.WordIdentityMatrixTest',
+    // r37 (2026-11-30): auto-capitalisation's Shift for the app's caret never reaches an inline
+    // field (clipboard search/edit after a rotation typed `clipX`); a rotation carries only the
+    // user's modifiers.
+    'tribixbite.cleverkeys.InlineFieldAutocapShiftTest',
+    // 2026-11-29: a caret moved into another word ends a bar prompt; the bar follows the caret.
+    'tribixbite.cleverkeys.CursorSyncManualMoveTest',
+    // 2026-11-29 (D3/D4): the bar's dictionary prompts — the fields they may show in, and every
+    // text or selection event that dismisses them.
+    'tribixbite.cleverkeys.AddToDictionaryPromptTest',
     // gh #151 residual (2026-09-05): composing-less editors drop the TRAILING space of the
     // committed "word " app-side. Pins the trailing-space watch (arm at commit, resolve on
     // the stamp−1 cursor signature, owed-space repair on the next alphanumeric keystroke).
@@ -1803,14 +1893,17 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.BackupRestoreManagerEncryptionTest',
     'tribixbite.cleverkeys.backup.ShortSwipeImporterSnapshotTest',
     'tribixbite.cleverkeys.WordPredictorReloadFoldTest',
-    // Review 2026-11-14 lows: the next-word read filter counts the secondary lexicon, and the
-    // typo purge waits for the configured secondary on a language-bound layout.
+    // Review 2026-11-14 low: the next-word read filter counts the secondary lexicon.
     'tribixbite.cleverkeys.WordPredictorSecondaryLexiconTest',
+    // D2/D5 (2026-11-29): the combined-dictionary gate over the shipped dictionaries (languages,
+    // contractions, accents, ß, Persian, custom/disabled words, remove and re-add), and every
+    // reader of learned data against it.
+    'tribixbite.cleverkeys.CombinedDictionaryGateMatrixTest',
+    'tribixbite.cleverkeys.LearnedDataUseGateTest',
     // 2026-11-24: the secondary language's disabled words filter its candidates; its custom and
     // disabled words reload its dictionary when they change.
     'tribixbite.cleverkeys.WordPredictorSecondaryUserWordsTest',
     'tribixbite.cleverkeys.PredictionCoordinatorSecondaryWordsTest',
-    'tribixbite.cleverkeys.TypoPurgeBoundLayoutTest',
     'tribixbite.cleverkeys.ImeDialogDismissTest',
     'tribixbite.cleverkeys.BinaryDictionaryCorruptBodyTest',
     // Private copy/paste (#156)
@@ -1901,6 +1994,8 @@ tasks.register('runMockTests', JavaExec) {
     // Review 2026-10-07: late own-write selection callbacks (suffix ledger lifetime, two-write
     // commits).
     'tribixbite.cleverkeys.SuggestionHandlerOwnedCallbackTest',
+    // N-f (Note10+ r41 2026-11-30): a show request drops a typed word the editor never received.
+    'tribixbite.cleverkeys.SuggestionHandlerTypedWordReconcileTest',
     // Review 2026-10-07: continuous-swipe session lifecycle (lost final segment, cancel scope,
     // touch-down cost).
     'tribixbite.cleverkeys.Keyboard2ViewContinuousLifecycleTest',
@@ -1955,6 +2050,10 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.PersianHalfSpaceKeyTest',
     // 2026-11-22: swipe up on Ctrl opens the number pane (123+) on every letter layout; no "ABC".
     'tribixbite.cleverkeys.CtrlNumericSwitchLayoutTest',
+    // 2026-11-29: Shift's North subkey is Caps Lock, Ctrl's is Ctrl lock; 123+ at Ctrl's SE.
+    'tribixbite.cleverkeys.ModifierLockSubkeyLayoutTest',
+    // 2026-11-29 Saga: the swipe-engine card measures a bound layout in its bound language.
+    'tribixbite.cleverkeys.swipe.SwipeEngineFallbackBoundLayoutTest',
     // 2026-11-22: held modifiers carried onto a new layout's keys (rotation), and auto-
     // capitalisation's Shift shown again after a letter layout switch (todo item 42).
     'tribixbite.cleverkeys.HeldModifierCarryTest',

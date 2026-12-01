@@ -28,7 +28,7 @@ Based on XKB Sinhala (phonetic) layout.
     <key nw="|" c="ල" sw="\\" ne="ළ" />
   </row>
   <row>
-    <key width="1.5" c="shift" ne="loc capslock" />
+    <key width="1.5" c="shift" n="capslock" />
     <key c="ඤ" ne="ඥ" />
     <key nw="loc †" c="ඳ" ne="ඬ" />
     <key nw="&lt;" c="ච" sw="." ne="ඡ" />

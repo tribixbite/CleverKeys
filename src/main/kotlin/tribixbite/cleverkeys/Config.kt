@@ -549,6 +549,18 @@ object Defaults {
     // what the keyboard does. Learning remains on-device only and clearable.
     const val ON_DEVICE_LEARNING_ENABLED = false
 
+    // Use of ALREADY-learned data (learning-toggle audit G3, maintainer decision 2026-11-29).
+    // "Learn From My Typing" and the per-model learn switches decide what is WRITTEN; these four
+    // decide what is READ, independently of them, so a user who learned, then turned learning
+    // off, keeps the benefit. Next-word = the learned next-word tier; completions = prefix
+    // completions, autocorrect and swipe rescoring. In a private (incognito) field the
+    // *_INCOGNITO switch must be on as well (default OFF: nothing personal on a possibly shared
+    // screen). Password fields never read learned data. See [LearningGate.canReadLearned].
+    const val NEXT_WORD_USE_LEARNED = true
+    const val COMPLETIONS_USE_LEARNED = true
+    const val NEXT_WORD_USE_LEARNED_INCOGNITO = false
+    const val COMPLETIONS_USE_LEARNED_INCOGNITO = false
+
     // Accessibility
     const val STICKY_KEYS_ENABLED = false
     const val STICKY_KEYS_TIMEOUT = 5000
@@ -1003,11 +1015,41 @@ object LearningMigration {
     /** The migration step that introduced both halves. */
     private const val INTRODUCED_IN_VERSION = 4
 
+    /**
+     * Seed the master gate ON for this install?
+     *
+     * Only for an upgrade from before v4 with no stored master choice, and only when the user
+     * still had at least one of the two 1.x learning switches on ("Context-Aware Predictions",
+     * "Personalized Learning"; each counts at its stored value, else its 1.x default of on).
+     * A user who had turned BOTH off chose no learning (learning-toggle audit G1, 2026-11-29):
+     * seeding them on started the two master-only stores (selection history, swipe corrections)
+     * and showed "Learn From My Typing" on. They get nothing written, so the 2.0 default (off)
+     * applies.
+     *
+     * @param anyLegacyLearningSwitchOn see [legacyLearningSwitchOn]
+     */
     fun seedsMasterGateOn(
         isFreshInstall: Boolean,
         savedVersion: Int,
         hasExplicitChoice: Boolean,
-    ): Boolean = !isFreshInstall && savedVersion < INTRODUCED_IN_VERSION && !hasExplicitChoice
+        anyLegacyLearningSwitchOn: Boolean,
+    ): Boolean = !isFreshInstall && savedVersion < INTRODUCED_IN_VERSION && !hasExplicitChoice &&
+        anyLegacyLearningSwitchOn
+
+    /** The 1.x learning switches [seedsMasterGateOn] reads. */
+    val LEGACY_LEARNING_SWITCHES: List<Pair<String, Boolean>> = listOf(
+        "context_aware_predictions_enabled" to Defaults.CONTEXT_AWARE_PREDICTIONS_ENABLED,
+        "personalized_learning_enabled" to Defaults.PERSONALIZED_LEARNING_ENABLED,
+    )
+
+    /**
+     * Was at least one 1.x learning switch on in [prefs]? An absent key counts at its default
+     * (both were on in 1.x); a stored value is read through [Config.safeGetBoolean].
+     */
+    fun legacyLearningSwitchOn(prefs: android.content.SharedPreferences): Boolean =
+        LEGACY_LEARNING_SWITCHES.any { (key, default) ->
+            if (prefs.contains(key)) Config.safeGetBoolean(prefs, key, default) else default
+        }
 
     fun requestsSelectionHistoryReset(
         isFreshInstall: Boolean,
@@ -1277,6 +1319,11 @@ class Config private constructor(
     @JvmField var context_aware_predictions_enabled = Defaults.CONTEXT_AWARE_PREDICTIONS_ENABLED // Phase 7.1: Dynamic N-gram learning
     @JvmField var personalized_learning_enabled = Defaults.PERSONALIZED_LEARNING_ENABLED // Phase 7.2: Personalized word frequency learning
     @JvmField var on_device_learning_enabled = Defaults.ON_DEVICE_LEARNING_ENABLED // MASTER privacy gate over ALL typing-behavior learning (Task A 2026-08-06; opt-in on fresh installs since v2.0, upgrades seeded ON by the v4 migration)
+    // G3 read switches (2026-11-29): which learned data is USED, independent of the learn switches.
+    @JvmField var next_word_use_learned = Defaults.NEXT_WORD_USE_LEARNED
+    @JvmField var completions_use_learned = Defaults.COMPLETIONS_USE_LEARNED
+    @JvmField var next_word_use_learned_incognito = Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO
+    @JvmField var completions_use_learned_incognito = Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO
     @JvmField var next_word_prediction_enabled = Defaults.NEXT_WORD_PREDICTION_ENABLED // Gboard-style next-word: shipped LM, plus learned context when learning is on
     @JvmField var context_source = Defaults.CONTEXT_SOURCE // which context LM feeds scoring: both | learned_only | static_only
     @JvmField var personalization_weight = Defaults.PERSONALIZATION_WEIGHT // continuous personalization strength (0=off … 2=double)
@@ -1663,6 +1710,10 @@ class Config private constructor(
         personalized_learning_enabled = safeGetBoolean(_prefs, "personalized_learning_enabled", Defaults.PERSONALIZED_LEARNING_ENABLED)
         on_device_learning_enabled = safeGetBoolean(_prefs, "on_device_learning_enabled", Defaults.ON_DEVICE_LEARNING_ENABLED)
         next_word_prediction_enabled = safeGetBoolean(_prefs, "next_word_prediction_enabled", Defaults.NEXT_WORD_PREDICTION_ENABLED)
+        next_word_use_learned = safeGetBoolean(_prefs, "next_word_use_learned", Defaults.NEXT_WORD_USE_LEARNED)
+        completions_use_learned = safeGetBoolean(_prefs, "completions_use_learned", Defaults.COMPLETIONS_USE_LEARNED)
+        next_word_use_learned_incognito = safeGetBoolean(_prefs, "next_word_use_learned_incognito", Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO)
+        completions_use_learned_incognito = safeGetBoolean(_prefs, "completions_use_learned_incognito", Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
         context_source = safeGetString(_prefs, "context_source", Defaults.CONTEXT_SOURCE)
         personalization_weight = safeGetFloat(_prefs, "personalization_weight", Defaults.PERSONALIZATION_WEIGHT)
         personalization_max_words = safeGetInt(_prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS)
@@ -1909,34 +1960,6 @@ class Config private constructor(
     /** The active languages for the current layout (GH #186/#61); see [ActiveLanguageSync]. */
     fun activeLanguages(): ActiveLanguages =
         ActiveLanguages(primary_language, active_secondary_language, layout_bound_language)
-
-    /**
-     * The secondary lexicon the typo purge of [storeLanguage]'s learned store must wait for, or
-     * null when it need not wait.
-     *
-     * Unbound layout: the active secondary, which is what gets loaded. Bound layout (GH #61): the
-     * active secondary is null and the second lexicon is unloaded, but the user's PRIMARY store
-     * still holds n-grams learned while bilingual — judging it now deleted them (review
-     * 2026-11-14) — so that store waits for the secondary configured for unbound layouts. It
-     * never waits for a lexicon that cannot load (follow-up review 2026-11-15): another bound
-     * language's store never held bilingual learning, and with every layout bound the secondary
-     * is never published, which would have stopped the purge for good.
-     */
-    fun purgeSecondaryFor(storeLanguage: String): String? {
-        if (layout_bound_language == null) return active_secondary_language
-        val configured = LayoutLanguageBinding.resolve(
-            bindings = emptyList(),
-            currentIndex = 0,
-            userPrimary = user_primary_language,
-            multilangEnabled = enable_multilang,
-            userSecondary = user_secondary_language,
-            isAvailable = languageIsAvailable(),
-        ).secondary ?: return null
-        fun base(code: String) = code.substringBefore('-').substringBefore('_').lowercase(java.util.Locale.ROOT)
-        if (base(storeLanguage) != base(user_primary_language)) return null
-        val someLayoutUnbound = layouts.isEmpty() || layouts.indices.any { layout_languages.getOrNull(it) == null }
-        return configured.takeIf { someLayoutUnbound }
-    }
 
     /** The installed [languageAvailability] check, or one that counts every language. */
     private fun languageIsAvailable(): (String) -> Boolean = languageAvailability ?: { true }
@@ -2526,7 +2549,8 @@ class Config private constructor(
             // v4 (2026-09-24): learning-consent step — rules in [LearningMigration].
             if (LearningMigration.seedsMasterGateOn(
                     isFreshInstall, saved_version,
-                    hasExplicitChoice = prefs.contains("on_device_learning_enabled")
+                    hasExplicitChoice = prefs.contains("on_device_learning_enabled"),
+                    anyLegacyLearningSwitchOn = LearningMigration.legacyLearningSwitchOn(prefs),
                 )
             ) {
                 e.putBoolean("on_device_learning_enabled", true)

@@ -106,6 +106,13 @@ User releases a layout key (e.g. SWITCH_NUMERIC, SWITCH_FORWARD)
     → Keyboard2View.setKeyboard() re-renders
 ```
 
+Lock keys go the same way: `CAPS_LOCK` (`capslock`, Shift's North subkey on every bundled layout)
+locks Shift, and `CTRL_LOCK` (`ctrl_lock`, Ctrl's North subkey since 2026-11-29; 123+ moved to
+Ctrl's SE) calls `Keyboard2View.lockModifier(ctrl)` → `Pointers.lockModifier`, which locks the
+latch already on the key or adds a locked pointer. A tap on the key releases either lock, as it
+releases a double-tap lock. Pinned by `ModifierLockSubkeyLayoutTest` and
+`PointersSubkeySwipeRedrawTest`.
+
 `LayoutManager` owns the layout list/state; `CleverKeysService` also exposes thin
 delegators to `LayoutBridge` (see Public API below) used by subtype/config plumbing.
 

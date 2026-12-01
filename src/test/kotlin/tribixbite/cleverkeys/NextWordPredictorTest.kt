@@ -44,8 +44,8 @@ class NextWordPredictorTest {
         specialPromptActive = prompt,
         inTermuxApp = termux,
         hasContext = context,
-        onDeviceLearningEnabled = master,
-        contextAwareEnabled = contextAware,
+        nextWordUseLearned = master && contextAware,
+        nextWordUseLearnedInIncognito = false,
         fieldAllowsPersonalizedLearning = fieldAllows
     )
 

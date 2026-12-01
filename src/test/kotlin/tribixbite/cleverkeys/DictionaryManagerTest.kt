@@ -572,4 +572,38 @@ class DictionaryManagerTest {
             assertThat(source.getAllWords().map { it.word }).containsExactly("plain")
         }
     }
+
+    // ── Pre-tag audit 2026-11-28 follow-up: an unparsable stored list is never overwritten ─────
+
+    /**
+     * The keyboard's own add (bar "+word", the swipe "Prefer" offer) read an unparsable
+     * `custom_words_<lang>` as empty and wrote "empty + the word" over it, deleting every stored
+     * word (the item-6 bug of CustomDictionarySource, on the IME path). The add is now refused:
+     * nothing is written and it reports no insert.
+     */
+    @Test
+    fun addingToAnUnparsableStoredListIsRefusedAndKeepsIt() {
+        val manager = buildManager(existingWords = "{not json")
+        assertThat(manager.addUserWord("zazen")).isFalse()
+        assertThat(savedStrings["custom_words_en"]).isEqualTo("{not json")
+        assertThat(manager.addUserWord("parcero", "es")).isTrue()   // another, readable list still takes adds
+    }
+
+    @Test
+    fun removingFromAnUnparsableStoredListLeavesIt() {
+        val manager = buildManager(existingWords = "{not json")
+        manager.removeUserWord("zazen")
+        assertThat(savedStrings["custom_words_en"]).isEqualTo("{not json")
+    }
+
+    /** A refused add is told apart from an already-stored word, for the bar's add chip. */
+    @Test
+    fun aRefusedAddReportsItsOutcome() {
+        val manager = buildManager(existingWords = "{not json")
+        assertThat(manager.addUserWordOutcome("zazen"))
+            .isEqualTo(DictionaryManager.UserWordAdd.REFUSED_UNREADABLE_LIST)
+        val readable = buildManager(language = "de", existingWords = """{"kept":150}""")
+        assertThat(readable.addUserWordOutcome("kept")).isEqualTo(DictionaryManager.UserWordAdd.NOT_NEW)
+        assertThat(readable.addUserWordOutcome("neu")).isEqualTo(DictionaryManager.UserWordAdd.ADDED)
+    }
 }

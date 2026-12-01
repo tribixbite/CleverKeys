@@ -66,9 +66,19 @@ object DictImportApplier {
         // the SAME editor so commit() is atomic across all languages.
         for ((lang, words) in plan.mergedCustomWordsByLang) {
             val key = LanguagePreferenceKeys.customWordsKey(lang)
+            // Pre-tag audit 2026-11-28: an unparsable stored list used to read as empty, and the
+            // merged import was then written over it, deleting every stored word. It is kept: the
+            // whole import refuses before anything is committed.
             val existing: MutableMap<String, Int> = try {
                 gson.fromJson(prefs.getString(key, "{}"), mapType) ?: mutableMapOf()
-            } catch (_: Exception) { mutableMapOf() }
+            } catch (e: Exception) {
+                Log.e(TAG, "Stored custom words for '$lang' are unreadable; refusing to overwrite them", e)
+                throw tribixbite.cleverkeys.ClassifiedIoException(
+                    tribixbite.cleverkeys.IoFailureReason.READ_WRITE,
+                    "stored custom words for '$lang' are unreadable",
+                    e,
+                )
+            }
 
             for ((word, freq) in words) {
                 val lw = LangWord(lang, word)

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.ui.settings.searchTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,7 +61,7 @@ internal fun SettingsActivity.BackupRestoreSection() {
                 Text(
                     text = stringResource(R.string.backup_section_configuration),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 4.dp).then(searchTarget("backup_configuration"))
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -86,7 +87,7 @@ internal fun SettingsActivity.BackupRestoreSection() {
                 Text(
                     text = stringResource(R.string.backup_section_custom_dictionary),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 4.dp).then(searchTarget("backup_custom_dictionary"))
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -112,7 +113,7 @@ internal fun SettingsActivity.BackupRestoreSection() {
                 Text(
                     text = stringResource(R.string.backup_section_clipboard_history),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 4.dp).then(searchTarget("backup_clipboard_history"))
                 )
                 Text(
                     text = stringResource(R.string.backup_section_clipboard_text_only),
@@ -170,7 +171,7 @@ internal fun SettingsActivity.BackupRestoreSection() {
                 Text(
                     text = stringResource(R.string.backup_section_full_backup),
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 4.dp).then(searchTarget("backup_full_backup"))
                 )
                 Text(
                     text = stringResource(R.string.backup_section_full_backup_desc),
@@ -203,7 +204,10 @@ internal fun SettingsActivity.BackupRestoreSection() {
                 if (backupPasswordSet) {
                     Spacer(modifier = Modifier.height(12.dp))
                     var showPlaintextConfirm by remember { mutableStateOf(false) }
-                    TextButton(onClick = { showPlaintextConfirm = true }) {
+                    TextButton(
+                        onClick = { showPlaintextConfirm = true },
+                        modifier = searchTarget("backup_plaintext_export"),
+                    ) {
                         Text(
                             stringResource(
                                 if (pendingPlaintextExport) R.string.backup_section_plaintext_armed

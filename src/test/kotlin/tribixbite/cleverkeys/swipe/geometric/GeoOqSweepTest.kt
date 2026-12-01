@@ -138,7 +138,7 @@ class GeoOqSweepTest {
                 for (sw in sample) {
                     for (s in 0 until seeds) {
                         // Same splitmix seed family as the harness (mode NONE).
-                        var z = (sw.ordinal.toLong() shl 20) xor (s.toLong() shl 8) xor
+                        var z = (sw.seedOrdinal.toLong() shl 20) xor (s.toLong() shl 8) xor
                             (tier.ordinal.toLong() shl 4)
                         z = z xor -0x61C8864680B583EBL
                         z *= -0x61c8864680b583ebL

@@ -138,8 +138,8 @@ object NextWordPredictor {
      *   tier neither records nor reads anything typing-derived beyond the previous word in
      *   the editor, which every ordinary prediction already reads.
      * - **`context_aware_predictions_enabled`** — its settings copy is "Learn from typing
-     *   patterns (N-gram model)": it controls the LEARNED n-gram LM (recording via
-     *   [LearningGate.canLearnContext], reading via [LearningGate.canUseLearnedContext]).
+     *   patterns (N-gram model)": it controls RECORDING into the learned n-gram LM
+     *   ([LearningGate.canLearnContext]; reads have their own switches since 2026-11-29).
      *   The shipped model's other consumer, the prefix-scoring context multiplier
      *   (`WordPredictor.resolveScoreBreakdown` step 3a), is not gated by it either, so
      *   gating only next-word's use of the same asset would be inconsistent.
@@ -151,8 +151,11 @@ object NextWordPredictor {
      *   session/editor exactly as for those predictions and is not retained.
      *
      * ## Learned tier = static tier ∧ [LearningGate.canUseLearnedNextWord]
-     * master learning gate ∧ context-aware pref ∧ the field allows personalized learning.
-     * When false, the learned stores are not consulted at all (not "consulted and empty").
+     * the `next_word_use_learned` switch, and in a private (incognito) field also
+     * `next_word_use_learned_incognito` (learning-toggle audit G3, 2026-11-29). Neither the
+     * master nor the context-aware learn switch applies: they gate what is RECORDED, and a user
+     * who turned learning off may keep using what was learned. When false, the learned stores
+     * are not consulted at all (not "consulted and empty").
      *
      * @param fieldAllowsPersonalizedLearning false when the active editor set
      *   `IME_FLAG_NO_PERSONALIZED_LEARNING` (see [LearningGate.fieldAllowsPersonalizedLearning]).
@@ -165,8 +168,8 @@ object NextWordPredictor {
         specialPromptActive: Boolean,
         inTermuxApp: Boolean,
         hasContext: Boolean,
-        onDeviceLearningEnabled: Boolean,
-        contextAwareEnabled: Boolean,
+        nextWordUseLearned: Boolean,
+        nextWordUseLearnedInIncognito: Boolean,
         fieldAllowsPersonalizedLearning: Boolean
     ): TierGate {
         val showStatic = featureEnabled &&
@@ -179,8 +182,8 @@ object NextWordPredictor {
         return TierGate(
             showStatic = true,
             useLearned = LearningGate.canUseLearnedNextWord(
-                onDeviceLearningEnabled,
-                contextAwareEnabled,
+                nextWordUseLearned,
+                nextWordUseLearnedInIncognito,
                 fieldAllowsPersonalizedLearning
             ),
             fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning
@@ -196,20 +199,19 @@ object NextWordPredictor {
      *
      * With [TierGate.useLearned] false, NONE of the learned read paths is touched — not
      * [Predictor.getNextWordCandidates] (learned n-grams), not
-     * [Predictor.getPersonalizationBoostFor] (boost), not [Predictor.isInUserVocabulary]
-     * (learned-vocabulary allow-list; ungated inside WordPredictor, it reads the
-     * personalization tally directly). The static seed is then filtered by the dictionary
+     * [Predictor.getPersonalizationBoostFor] (boost). (The learned-vocabulary allow-list went
+     * with D2, 2026-11-29: every candidate must be a dictionary word.) The static seed is then filtered by the dictionary
      * and the user's explicit Dictionary Manager disables only. Keeping these reads here,
      * behind one decision, is what lets a test assert "learning off ⇒ zero learned reads"
      * for all three call sites at once.
      *
      * Dictionary membership goes through [Predictor.isInDictionary] with the field's
      * incognito flag ([TierGate.fieldAllowsPersonalizedLearning]): that check can also admit
-     * a word through the selection-adaptation history (master-gated, H3), which must not
-     * happen in an `IME_FLAG_NO_PERSONALIZED_LEARNING` field. Until 2026-09-26 it could, in
-     * an incognito field with learning ON. Outside incognito, with the learned tier closed
-     * only by the context-aware pref, the adaptation widening still applies: it is
-     * selection-adaptation data, governed by the master gate, not n-gram learning.
+     * a word through the selection-adaptation history, which must not happen in an
+     * `IME_FLAG_NO_PERSONALIZED_LEARNING` field. Until 2026-09-26 it could, in an incognito
+     * field with learning ON. Outside incognito, with the learned tier closed, the adaptation
+     * widening still applies: it is selection-history data, read under the COMPLETIONS
+     * switch (`completions_use_learned`, 2026-11-29), not next-word's.
      *
      * @return ranked candidates; empty when [gate] is closed or nothing survives the filters
      */
@@ -239,11 +241,13 @@ object NextWordPredictor {
                 // that way (contraction-system skill §1), so asking about the display form
                 // alone dropped every one of them. A Dictionary Manager disable of the key
                 // blocks the display form as well.
+                // D2 (2026-11-29): a next-word candidate, learned or shipped, is always a word of
+                // the dictionaries; learned use alone no longer admits one (the vocabulary allow-list
+                // of words committed three times is gone with the write gate that made it needed).
                 val key = apostropheFreeKey(w)
                 !predictor.isWordDisabled(w) && (key == null || !predictor.isWordDisabled(key)) &&
                     (predictor.isInDictionary(w, gate.fieldAllowsPersonalizedLearning) ||
-                        (key != null && predictor.isInDictionary(key, gate.fieldAllowsPersonalizedLearning)) ||
-                        (useLearned && predictor.isInUserVocabulary(w)))
+                        (key != null && predictor.isInDictionary(key, gate.fieldAllowsPersonalizedLearning)))
             },
             // Shipped continuations fill only the slots the learned tier could not (ARC-020);
             // with the learned tier closed they are the whole bar.

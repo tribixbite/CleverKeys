@@ -194,7 +194,7 @@ See `docs/specs/english-dictionary-pipeline.md` "Misspelling Detection Pipeline"
 ## Supported Languages
 
 ### Bundled in App
-en (98,140), es (50k), fr/de/it/pt/sv (40k each) — dictionaries only (prefix
+en (98,099 since 2026-11-29; was 98,140), es (50k), fr/de/it/pt/sv (40k each) — dictionaries only (prefix
 boosts are dead; see Pitfalls). Note: 98,140 is the dictionary record count
 (all distinct, verified); the CTC a–z trie holds 98,122 distinct SURFACES
 after the strip-policy dedupe (`CtcBundledLexiconEmitBudgetTest`) — different
@@ -255,7 +255,13 @@ add-to-dictionary offers:
 2. **`build_langpack.py` requires `--input` or `--dict`** — it cannot generate words from nothing.
 3. **`contractions_en.json` and `contractions_non_paired.json` are NOT mirrors** (119 vs 120 keys, 2026-10-23). `en.json` keeps the tap alias `lets` on purpose (`contraction-system.md` §6c.7); `non_paired` carries `etoo` and `high-falutin`. Both load; "sync them" would re-break `lets`.
 4. **Prefix boosts are DEAD — do not regenerate them.** Their only consumer (the neural beam search) was deleted with the neural engine on 2026-08-18 (ADR-011); `src/main/assets/prefix_boosts/` no longer exists, and every `boost` flag in `build_all_languages.py` is `False` (2026-09-03) so a bulk rebuild cannot resurrect the tree. `LanguagePackManager` still ACCEPTS a pack-side `prefix_boost.bin` and copies it on import (so old packs install cleanly) but nothing reads it back.
-5. **`build_all_languages.py` refuses to regenerate en in bulk runs** — the English dict is frozen at 98,140 words; rebuild it only deliberately via `build_wordlist.py --lang en --write`.
+5. **`build_all_languages.py` refuses to regenerate en in bulk runs** — the English dict is frozen at 98,099 words; rebuild it only deliberately via `build_wordlist.py --lang en --write`.
+6. **Removing an English word = `en_blocklist.txt` + `build_wordlist.py --lang en --write`** (2026-11-29: `youl`, then a
+   41-word junk pass; method, removed list and the borderline words KEPT: `docs/audit/2026-11-29-english-junk-words.md`).
+   The build reproduces HEAD exactly except that it re-adds `etoo` (a contraction key, force-kept as `func`),
+   which is an injected-only alias by design, so `etoo` is blocklisted too. Diff the json (one line) and the
+   CKDT canonical list before committing; copy `en_enhanced.json` to `web_demo/` (byte copy).
+   Pinned by `EnglishJunkWordDriftTest` (every blocklisted word absent from bin + json).
 
 ## Accent misspellings: audit every accented Latin lexicon after a rebuild (2026-11-19/20)
 
@@ -342,3 +348,72 @@ The tap predictor (autocorrect, suggestion bar) loads `en_enhanced.bin` (rank 0.
 spread); the CTC swipe lexicon uses `en_enhanced.json` (compressed 134..255). They are NOT
 `byte = 255 − rank`: 98,139/98,140 words differ (help 180 vs 218). Autocorrect harnesses that
 read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (2026-10-12).
+
+## Secondary language: accents and learned pairs (r35, 2026-11-30)
+
+- **Accent-free secondary words autocorrect like the primary's.** The primary's sweep reads an accent
+  variant as its cheapest edit (`FuzzyPrefixMatcher.ACCENT_VARIANT_COST`, KeyAdjacency puts é on e),
+  so es primary corrects `tambien` → `también`; the secondary lexicon reached only step 1's
+  exact-spelling bypass, so en+es `tambien` became `ambien` and en+fr `tres` became `trees`.
+  `WordPredictor.autoCorrect` step 1.1 (`secondaryAccentTwin`): when the typed word is not a primary
+  word and the secondary index files a different spelling under its accent-free key, that spelling
+  (the group's most common, not disabled) is the correction. Same length gate as the sweep.
+  **Bounded since audit A.2 (2026-11-30):** the twin yields to the primary-only correction (the
+  sweep run with `secondaryBypassMargin = Int.MIN_VALUE`) when that is ONE edit from the typed
+  word (substitution, insertion, deletion, adjacent swap: `WordPredictor.isOneEditApart`) and MORE
+  common (`SECONDARY_ACCENT_TWIN_MARGIN_STEPS` = 0, `secondaryWordYields`; at 64 en+fr `spe` still
+  became `spé`, rank 173, over `sep`, en rank 143), or further away and more common by more than
+  `SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS` = 64 (en+fr `fenetre`'s sweep pick `centre`, en 105,
+  two edits, must not beat `fenêtre`, fr 120). The r35 twins lead widely:
+  `très` fr 59 vs `trees` en 115, `también` es 60 vs `ambien` en 189. Unbounded (first version, `90fe2306d`), any accent-free spelling of a
+  rare secondary word was rewritten: en+fr `thes` → `thés`, `spe` → `spé`, `ote` → `ôte`, en+de
+  `hor` → `hör`, `ubt` → `übt`, en+it `ando` → `andò` (7,845 such keys for en+fr, 280 one edit from
+  an English word of rank ≤ 110). Kept: `tambien` → `también`, `tres` → `très`, `fenetre` →
+  `fenêtre`. Step 1.1 has its own constant: `SecondaryBypassEval` measures step 1 only (its inputs
+  are exact secondary words, which step 1 returns before 1.1), so its numbers do not move.
+  Pinned over the shipped en/es/fr/de/it `.bin` by `autocorrect/SecondaryAccentAutocorrectTest` (mock).
+  Still open (2.1): the reverse gap D13 — a third of common French accent words are not corrected
+  for en+fr because the English list holds the bare form (`meme`, `deja`, `apres`), and step 1
+  returns first.
+- **Learned n-grams are filed by the dictionary that holds their words**
+  (`ContextModel.languageFor`, set as `ContextModel.ngramLanguage` = `WordPredictor.ngramLanguageOf`):
+  a pair with a secondary-only word and no primary-only word goes to the secondary store (`c'est →
+  merci` was `en`), the mirror case to the primary (also fixes pairs typed during Auto-Detect's lag),
+  anything else (all words in both or neither, a MIXED pair such as `the → château`) to the active
+  next-word language as before. **Membership is rank-aware since audit A.3 (2026-11-30)**
+  (`ContextModel.rankedMembership`, `WordPredictor.PAIR_LANGUAGE_MARGIN_STEPS` = 64): a word both
+  lists hold belongs only to the one ranking it 64+ byte steps more common, else to neither; an
+  apostrophe form is looked up through its apostrophe-free key (`c'est` → `cest`, en 199 vs fr 135),
+  `’` read as `'`. So `c'est → très` is French and `merci → beaucoup` too (both were undecided:
+  the English list holds `très`, `merci`, `beaucoup`), and `the → fenêtre` is mixed, i.e. the active
+  language (`the`: fr rank 88). Pinned by `PairLanguageMembershipTest` (mock). Reads use the same rule over the context words (next-word
+  candidates, context boosts, evidence), so French pairs are offered after a French word while
+  English is active; rollbacks undo the store the record chose. Tests:
+  `ContextModelLanguageTest` (pure), `WordPredictorSecondaryLexiconTest.learnedNgramsAreFiled…`.
+
+## Cross-language overlap of the bundled lists (measured 2026-11-30, r37; no data changed)
+
+The Latin lists hold each other's function words: fr ranks `the` 88, `of` 95, `and` 102, `you` 114
+(0 = most common … 255); es ranks them 89–119; en ranks `cest` 199, `jai` 165, `très` 204, `bien`
+175, `que` 147, `para` 146, `mañana` 209. Of en's 100 most frequent words 75 are in the fr list and
+77 in the es list (2 of them in the other list's common band, rank ≤ 64); of fr's top 100, 64 are
+in en. Shared words with a rank gap ≥ 64 steps: en/fr 249 clearly English (`the to and of in is
+that for you it with this`) and 837 clearly French (`de la le et les est en des un que pas il`);
+en/es 212 / 518; en/de 192 / 504; fr/es 110 / 111. Computed by reading the shipped CKDT bins
+(format: § Inspect a Binary Dictionary), lowercased, best rank per surface.
+
+Where they come from: `build_wordlist.py` keeps band 1 (rank < `--band`) unless a NEGATIVE fires,
+and the foreign-dominance negative only looks at `at_risk` words: length ≥ 3, the TARGET language's
+wordfreq zipf < 3.5 and no positive oracle. Web/subtitle text code-switches, so `the`, `and`, `you`
+have zipf ≥ 3.5 in French and are never tested; two-letter words (`of`, `to`, `is`) are exempt by
+length. Elision keys enter en through English web text (`cest`, `jai`).
+
+Where it bit (option (a) below APPLIED 2026-11-30, audit A.3, see § Secondary language): `ContextModel.languageFor` (e86bf25cb) treated ANY presence as membership, so `the`
+counts as French and `the → fenêtre` is filed `fr`, `también → the` `es`. Options, none applied
+(maintainer's call): (a) rank-aware membership at filing time: a word belongs to the language that
+ranks it ≥ N steps better (N = 64 sorts the lists above as a reader would), no data change;
+(b) extend the build's foreign filter to high-zipf foreign function words (compare zipf in the
+foreign language against the target's, without the `zc < 3.5` gate, length ≥ 2) and regenerate fr/es/
+de/it/pt with an eval (the tap/swipe gates and next-word); (c) both. (a) is local and reversible;
+(b) also helps the slates (a French user never needs `the` offered as French) but is a full
+dictionary regeneration with eval cost.
