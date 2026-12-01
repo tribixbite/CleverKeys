@@ -18,7 +18,8 @@ package tribixbite.cleverkeys.clipboard
  * of the next line (the same logical position). `ClipboardEditField.getOffsetForPosition` feeds
  * this from the field's Layout for taps; `ClipboardEditField.onTouchEvent` applies the same rule to
  * the moving end of a drag across the text (a long-press selection swipe, a dragged caret), which
- * the platform maps through its package-private `getOffsetAtCoordinate` (maintainer 2026-12-01).
+ * the platform maps through its package-private `getOffsetAtCoordinate` (maintainer 2026-12-01),
+ * on every move of a gesture in which the platform moves that end ([DragEnd]).
  * The end selection handle, whose touches never reach the field, goes to the line end whenever the
  * platform drags it onto that clamp ([offsetForEndHandle]).
  */
@@ -82,15 +83,59 @@ object SoftWrapTap {
     }
 
     /**
+     * Whether the platform is moving the selection's END (or the caret, both ends at once) in the
+     * touch gesture `ClipboardEditField.onTouchEvent` is handling: the condition for applying
+     * [offsetForDrag] to a move, whether or not that move changed the selection.
+     *
+     * It has to outlive the move that changed the selection. The platform puts a dragged end on
+     * a wrapped line's clamp as soon as the finger passes the midpoint of the line's SECOND-last
+     * character and changes nothing after that; the finger passes the last character's midpoint,
+     * where [offsetForTap] moves the end, some moves later. A rule applied only to the changing
+     * move corrected flicks and missed every drag at a finger's speed (Saga, 2026-12-01).
+     *
+     * A move that changes the START alone turns it off: then the end is the anchor (a selection
+     * dragged backwards), which must stay where the user put it, and a start is never corrected
+     * ([endMovedAlone]).
+     */
+    class DragEnd {
+        /** True from the first move of this gesture on which the platform moved the end. */
+        var platformMovesEnd: Boolean = false
+            private set
+
+        /** A new gesture, or the current one over (lifted, cancelled). */
+        fun reset() {
+            platformMovesEnd = false
+        }
+
+        /**
+         * The platform handled one move: the selection went from ([startBefore], [endBefore]) to
+         * ([start], [end]). A move that changed nothing keeps what the earlier moves said.
+         */
+        fun onMoveHandled(startBefore: Int, endBefore: Int, start: Int, end: Int) {
+            if (end != endBefore) platformMovesEnd = true
+            else if (start != startBefore) platformMovesEnd = false
+        }
+    }
+
+    /**
      * Where the END selection handle goes when the platform dragged it to [focus]. A handle's
      * touches never reach the field, so the finger's position is unknown; the platform maps every
      * finger position from the middle of the line's second-last character to past its end onto
      * the clamp, and an end handle dragged there is taken to mean the end of the line, so a swipe
      * of the handle along a line that wraps inside a word selects all of it (maintainer
      * 2026-12-01). The cost: the end handle cannot stop between that line's last two characters
-     * (the keyboard's Shift+Left can). Same exclusions as [offsetForTap].
+     * (the keyboard's Shift + Left can: `ClipboardHistoryView.extendEditSelection`). Same exclusions as [offsetForTap].
      */
     fun offsetForEndHandle(focus: Int, end: LineEnd): Int = offsetForTap(focus, end.trailingX, end)
+
+    /**
+     * Where the caret goes when its own handle (the teardrop below it), moving the caret from a
+     * window of its own, put it on [caret]: the line end, by the reasoning and with the cost of
+     * [offsetForEndHandle] — the finger is unknown, and that handle can then not leave the caret
+     * between the line's last two characters (a tap and the arrow keys can). Where the platform
+     * passes the handle's touches to the field instead, [offsetForDrag] decides with the finger.
+     */
+    fun offsetForCaretHandle(caret: Int, end: LineEnd): Int = offsetForTap(caret, end.trailingX, end)
 
     /**
      * Whether a selection change from ([prevStart], [prevEnd]) to ([selStart], [selEnd]) is the END

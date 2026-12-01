@@ -194,7 +194,15 @@ class KeyEventHandler(
                     recv.backspaceGifSearch()
                 // Arrow keys and Enter in clipboard edit mode — dispatch to inline EditText
                 } else if (recv.isClipboardEditMode() && key.getKeyevent() in EDIT_MODE_DISPATCH_KEYS) {
-                    recv.dispatchKeyToClipboardEdit(key.getKeyevent())
+                    // Shift + an arrow, Home or End selects, as in an app's field. The plain
+                    // dispatch carries no meta state, so Shift used to be dropped and the caret
+                    // only moved (Saga .83 / Note10+, 2026-12-01; a Chrome textarea selected).
+                    val shifted = (metaState and KeyEvent.META_SHIFT_ON) != 0
+                    if (shifted && key.getKeyevent() != KeyEvent.KEYCODE_ENTER) {
+                        recv.extendClipboardEditSelection(key.getKeyevent())
+                    } else {
+                        recv.dispatchKeyToClipboardEdit(key.getKeyevent())
+                    }
                 // A Ctrl/Alt/Meta-modified letter arrives as a key event (KeyModifier.applyCtrl),
                 // so the text routing chain never sees it: keep shortcuts inside an active inline
                 // field instead of sending them to the app behind the panel (Saga 2026-10-13).
@@ -2001,6 +2009,8 @@ class KeyEventHandler(
         fun redoClipboardEdit() {}     // Redo the last undone edit in the inline editor
         fun copyFromClipboardEdit() {} // Copy the inline editor's selection to the system clipboard
         fun dispatchKeyToClipboardEdit(keyCode: Int) {} // Arrow keys, Enter, etc.
+        /** Shift + arrow / Home / End in the inline editor: move the selection's free end. */
+        fun extendClipboardEditSelection(keyCode: Int) {}
         /** Word/line move or selection in the inline editor; false when it had no target. */
         fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean = false
         // #41 v5: Emoji search routes typing to visible EditText (IME can't type into own views)

@@ -182,4 +182,67 @@ class SoftWrapTapTest {
         assertWithMessage("and an end sitting on a clamp is not touched by a start move")
             .that(SoftWrapTap.endMovedAlone(prevStart = 10, prevEnd = 22, selStart = 5, selEnd = 22)).isFalse()
     }
+
+    /**
+     * Saga, 2026-12-01 (`ClipboardSoftWrapEditTest`, 26 of 27): the caret dragged at a finger's
+     * speed. The platform put it on the clamp (22) while the finger was over the second-last
+     * character and changed nothing on the later moves; the correction looked only at a move
+     * that changed the selection, when the finger was not yet past the last character's midpoint.
+     */
+    @Test
+    fun aSlowDragIsStillTheEndsDragOnTheMovesThatChangeNothing() {
+        val drag = SoftWrapTap.DragEnd()
+        drag.onMoveHandled(startBefore = 21, endBefore = 21, start = 22, end = 22)
+        assertWithMessage("the move that reached the clamp: the finger (x 296) is before the midpoint")
+            .that(SoftWrapTap.offsetForDrag(22, focusLine = 0, touchLine = 0, touchX = 296f, end = urlLine)).isEqualTo(22)
+        drag.onMoveHandled(startBefore = 22, endBefore = 22, start = 22, end = 22)
+        drag.onMoveHandled(startBefore = 22, endBefore = 22, start = 22, end = 22)
+        assertWithMessage("moves the platform ignored keep the gesture a drag of the end")
+            .that(drag.platformMovesEnd).isTrue()
+        assertWithMessage("so the move past the midpoint (x 307) is corrected")
+            .that(SoftWrapTap.offsetForDrag(22, focusLine = 0, touchLine = 0, touchX = 307f, end = urlLine)).isEqualTo(23)
+    }
+
+    @Test
+    fun aGestureInWhichThePlatformMovesNothingIsNoDrag() {
+        val drag = SoftWrapTap.DragEnd()
+        assertThat(drag.platformMovesEnd).isFalse()
+        // A scroll, or a finger resting on a caret that sits on the clamp.
+        drag.onMoveHandled(startBefore = 22, endBefore = 22, start = 22, end = 22)
+        assertThat(drag.platformMovesEnd).isFalse()
+    }
+
+    @Test
+    fun aDragThatMovesTheStartAloneIsNotTheEndsDrag() {
+        val drag = SoftWrapTap.DragEnd()
+        // A selection dragged backwards: the end (22, on the clamp) is the anchor.
+        drag.onMoveHandled(startBefore = 15, endBefore = 22, start = 12, end = 22)
+        assertThat(drag.platformMovesEnd).isFalse()
+        // Forwards again past the anchor: the end moves.
+        drag.onMoveHandled(startBefore = 12, endBefore = 22, start = 15, end = 23)
+        assertThat(drag.platformMovesEnd).isTrue()
+        // And back: the start alone.
+        drag.onMoveHandled(startBefore = 15, endBefore = 23, start = 9, end = 23)
+        assertThat(drag.platformMovesEnd).isFalse()
+    }
+
+    @Test
+    fun aNewGestureStartsWithoutTheLastOnesDrag() {
+        val drag = SoftWrapTap.DragEnd()
+        drag.onMoveHandled(startBefore = 21, endBefore = 21, start = 22, end = 22)
+        drag.reset()
+        assertThat(drag.platformMovesEnd).isFalse()
+    }
+
+    /** Saga .83, 2026-12-01: the caret's handle past the line end left the caret before the last character. */
+    @Test
+    fun theCaretHandleOnTheClampGoesToTheLineEnd() {
+        assertThat(SoftWrapTap.offsetForCaretHandle(22, urlLine)).isEqualTo(23)
+        assertWithMessage("anywhere else on the line it stays")
+            .that(SoftWrapTap.offsetForCaretHandle(21, urlLine)).isEqualTo(21)
+        assertWithMessage("a line wrapped at a space keeps the platform's caret")
+            .that(SoftWrapTap.offsetForCaretHandle(22, urlLine.copy(lastChar = ' '))).isEqualTo(22)
+        assertWithMessage("and so does the last line")
+            .that(SoftWrapTap.offsetForCaretHandle(22, urlLine.copy(isLastLine = true))).isEqualTo(22)
+    }
 }

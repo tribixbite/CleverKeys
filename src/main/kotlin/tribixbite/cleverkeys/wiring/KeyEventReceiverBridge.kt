@@ -174,6 +174,10 @@ class KeyEventReceiverBridge(
         receiver?.dispatchKeyToClipboardEdit(keyCode)
     }
 
+    override fun extendClipboardEditSelection(keyCode: Int) {
+        receiver?.extendClipboardEditSelection(keyCode)
+    }
+
     override fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean =
         receiver?.navigateClipboardEdit(command) ?: false
 

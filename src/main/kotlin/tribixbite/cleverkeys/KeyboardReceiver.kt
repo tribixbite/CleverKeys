@@ -1142,6 +1142,10 @@ class KeyboardReceiver(
         clipboardManager.dispatchKeyToEdit(keyCode)
     }
 
+    override fun extendClipboardEditSelection(keyCode: Int) {
+        clipboardManager.extendSelectionInEdit(keyCode)
+    }
+
     override fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean =
         clipboardManager.navigateInEdit(command)
 

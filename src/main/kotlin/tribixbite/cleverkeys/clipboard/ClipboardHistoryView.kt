@@ -1742,6 +1742,64 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         }
     }
 
+    /**
+     * The end that stays put (the anchor) of the selection the last [extendEditSelection] made,
+     * and that selection. It is the anchor only while the field's selection is still that one.
+     */
+    private var shiftSelectionAnchor: Int? = null
+    private var shiftSelectionRange: Pair<Int, Int>? = null
+
+    /**
+     * Shift + an arrow, Home or End in the active edit field: the selection's free end moves and
+     * the other stays, as in an app's field (maintainer's phones 2026-12-01: Shift + arrow only
+     * moved the caret here, because [dispatchKeyToEditText] has no meta state). Left / right move
+     * by one character, up / down by one visual line, Home / End to the logical line's ends.
+     *
+     * The field's selection is always written lower end first (the rest of this class reads it
+     * so), so which end is free is remembered here: the end the last call moved, as long as the
+     * selection is still the one it left; for any other selection, and for a caret, the upper end.
+     */
+    fun extendEditSelection(keyCode: Int) {
+        val et = activeEditingEditText ?: return
+        val text = et.text?.toString() ?: return
+        val selStart = et.selectionStart
+        val selEnd = et.selectionEnd
+        if (selStart < 0 || selEnd < 0) return
+        val lo = minOf(selStart, selEnd).coerceIn(0, text.length)
+        val hi = maxOf(selStart, selEnd).coerceIn(0, text.length)
+        val anchor = shiftSelectionAnchor?.takeIf { shiftSelectionRange == (lo to hi) && (it == lo || it == hi) } ?: lo
+        val head = if (anchor == lo) hi else lo
+        val newHead = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> ClipboardEditCaret.stepBack(text, head)
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> ClipboardEditCaret.stepForward(text, head)
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> visualLineNeighbour(et, head, up = true) ?: return
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> visualLineNeighbour(et, head, up = false) ?: return
+            android.view.KeyEvent.KEYCODE_MOVE_HOME -> text.lastIndexOf('\n', head - 1) + 1
+            android.view.KeyEvent.KEYCODE_MOVE_END -> text.indexOf('\n', head).let { if (it == -1) text.length else it }
+            else -> return
+        }.coerceIn(0, text.length)
+        val newLo = minOf(anchor, newHead)
+        val newHi = maxOf(anchor, newHead)
+        et.setSelection(newLo, newHi)
+        shiftSelectionAnchor = anchor
+        shiftSelectionRange = newLo to newHi
+        editingCursorPosition = newHi
+    }
+
+    /**
+     * The offset one visual line above or below [offset] at the same horizontal position; the
+     * text's start or end from the first or last line; null without a layout.
+     */
+    private fun visualLineNeighbour(et: EditText, offset: Int, up: Boolean): Int? {
+        val layout = et.layout ?: return null
+        if (layout.lineCount <= 0) return null
+        val line = layout.getLineForOffset(offset)
+        val target = if (up) line - 1 else line + 1
+        if (target < 0) return 0
+        if (target >= layout.lineCount) return et.text?.length ?: return null
+        return layout.getOffsetForHorizontal(target, layout.getPrimaryHorizontal(offset))
+    }
+
     /** Handle arrow keys, Enter, Home, End in the active edit field.
      *  Manual cursor manipulation — dispatchKeyEvent() is a no-op on IME-owned EditText. */
     fun dispatchKeyToEditText(keyCode: Int) {

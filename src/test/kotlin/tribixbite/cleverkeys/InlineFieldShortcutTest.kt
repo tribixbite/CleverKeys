@@ -105,6 +105,36 @@ class InlineFieldShortcutTest {
 
     private fun pasteKey(): List<String> = editingKey("paste")
 
+    /** Press [keyCode]'s key event with Shift latched or held, or with no modifier. */
+    private fun navigationKey(keyCode: Int, shift: Boolean): List<String> {
+        log.clear()
+        handler.setField("metaState", if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0)
+        handler.key_up(KeyValue.keyeventKey("k", keyCode, 0), Pointers.Modifiers.EMPTY, false)
+        return log.filter { !it.startsWith("is") && !it.startsWith("get") }
+    }
+
+    /**
+     * Saga .83 and Note10+, 2026-12-01: Shift (latched or locked) + the keyboard's arrow key only
+     * MOVED the caret in the clipboard entry editor, 5/5, while the same keys selected in a Chrome
+     * textarea. The editor's key dispatch carried the key code alone, so Shift was dropped.
+     */
+    @Test
+    fun shiftWithAnArrowHomeOrEndInTheClipboardEditorExtendsItsSelection() {
+        mode = "edit"
+        for (keyCode in listOf(
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END,
+        )) {
+            assertEquals(listOf("extendClipboardEditSelection($keyCode)"), navigationKey(keyCode, shift = true))
+            assertEquals(listOf("dispatchKeyToClipboardEdit($keyCode)"), navigationKey(keyCode, shift = false))
+        }
+        // Shift + Enter stays a line break in the editor.
+        assertEquals(
+            listOf("dispatchKeyToClipboardEdit(${KeyEvent.KEYCODE_ENTER})"),
+            navigationKey(KeyEvent.KEYCODE_ENTER, shift = true),
+        )
+    }
+
     /** Press the layout editing key named [name] (paste, undo, redo, copy …). */
     private fun editingKey(name: String): List<String> {
         log.clear()
