@@ -350,30 +350,18 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         }
     }
 
-    /** This will call [on_clipboard_history_change]. */
+    /**
+     * Delete one History row (its delete button, the editor's trash icon, a swipe:
+     * [removeFromTab]). This will call [on_clipboard_history_change].
+     *
+     * Android's clipboard is never touched (maintainer decision D5, 2026-12-01: "NEITHER a
+     * single-row delete nor a bulk delete empties Android's clipboard"; the Clear Clipboard key,
+     * [clearSystemClipboard], does that). From 2025-09-21 until then, deleting the row whose text
+     * was Android's current clip also cleared the clipboard, while [deleteSnapshot] never did.
+     * The deleted text does not come back while it stays on the clipboard: the catch-up read
+     * records only a clip it has not observed ([ClipboardCatchUp]).
+     */
     fun removeHistoryEntry(clip: String) {
-        // D-4: decide "is this the current OS clip" from the ACTUAL primary clip, not from
-        // history[0] — the newest history row may be a #156 private entry (whose text never
-        // touched the OS clipboard by design) or superseded by a skipped capture (e.g. a
-        // password manager's IS_SENSITIVE clip). Comparing against history[0] wiped the
-        // user's real clipboard in both cases. Private rows never clear the OS clipboard.
-        val entryIsPrivate = try {
-            _database.getActiveClipboardEntries().firstOrNull { it.content == clip }?.isPrivate == true
-        } catch (e: Exception) {
-            false
-        }
-        val osClipText = try {
-            _cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-        } catch (e: Exception) {
-            null // Android 10+ denies primaryClip when unfocused — best-effort: don't clear
-        }
-        val isCurrentClip = !entryIsPrivate && osClipText != null && osClipText == clip
-
-        // If removing the entry that is actually on the OS clipboard, clear it too
-        if (isCurrentClip) {
-            clearPrimaryClipboard(_cm)
-        }
-
         // Remove from database — returns media_path if entry had associated media file
         val mediaPath = _database.removeClipboardEntry(clip)
         // Clean up the media file if no other table still references it
