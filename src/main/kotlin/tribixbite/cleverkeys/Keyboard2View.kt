@@ -1290,14 +1290,18 @@ class Keyboard2View @JvmOverloads constructor(
         // inline clipboard-editor routing, terminal paste and typed-word bookkeeping, which the
         // executor's own copies and the old executeEditingCommand skipped (todo 12, 2026-10-12;
         // EditingCommandParityTest). Like every executed custom swipe, it vibrates.
-        val editingValue = CommandRouting.editingValue(mapping)
-        if (editingValue != null) {
+        // Key-event commands (home, end, arrows, backspace, delete, enter …, legacy CURSOR_*, raw
+        // KEY_EVENT codes) are pressed the same way: the key handler sends them to the open
+        // clipboard entry editor (visual-line Home / End, D7) instead of the app behind it, which
+        // the executor's own InputConnection.sendKeyEvent did (2026-12-02).
+        val pressedValue = CommandRouting.editingValue(mapping) ?: CommandRouting.keyEventValue(mapping)
+        if (pressedValue != null) {
             val handler = _config.handler
             if (handler == null) {
-                Log.w("Keyboard2View", "Cannot execute editing command ${mapping.actionValue}: no key handler")
+                Log.w("Keyboard2View", "Cannot execute command ${mapping.actionValue}: no key handler")
                 return
             }
-            handler.key_up(editingValue, Pointers.Modifiers.EMPTY)
+            handler.key_up(pressedValue, Pointers.Modifiers.EMPTY)
             performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             return
         }
@@ -1311,7 +1315,7 @@ class Keyboard2View @JvmOverloads constructor(
         if (!executed) {
             // Executor couldn't handle it - try KeyValue-based execution
             // This handles Event-type keys (settings, clipboard, voice, numeric) that require
-            // service/system handling. Editing-type keys never get here (see editingValue above).
+            // service/system handling. Editing and key-event keys never get here (see pressedValue above).
             val actionValue = mapping.actionValue
             val keyValue = KeyValue.getKeyByName(actionValue)
 
@@ -1358,13 +1362,12 @@ class Keyboard2View @JvmOverloads constructor(
             // Fallback to legacy AvailableCommand handling for backward compatibility.
             // Only reached when neither the custom-command nor the KeyValue branch
             // handled the action (H-1: never after a successful Event/Editing dispatch).
-            // TODO(audit 2026-10-08): AvailableCommand dispatch is split between
-            // CustomShortSwipeExecutor.executeCommand (editing/navigation commands it can run on
-            // the InputConnection) and this block (the ones that need the service). Unifying
-            // them means one dispatcher with access to both the InputConnection and the
-            // service; not done here because every legacy name is pinned by
-            // Keyboard2ViewCustomSwipeDispatchTest/CommandRoutingTest and a merge risks
-            // re-introducing H-1's double execution for names present on both sides.
+            // Since 2026-12-02 CustomShortSwipeExecutor.executeCommand runs no AvailableCommand
+            // itself: the editing and cursor ones are pressed through the key handler above
+            // (pressedValue) and the rest need the service, here.
+            // TODO(audit 2026-10-08): fold this block into one dispatcher; not done because every
+            // legacy name is pinned by Keyboard2ViewCustomSwipeDispatchTest/CommandRoutingTest and
+            // a merge risks re-introducing H-1's double execution for names present on both sides.
             val command = if (customCommandHandled || keyValueHandled) null else mapping.getCommand()
             when (command) {
                 AvailableCommand.SWITCH_IME -> {

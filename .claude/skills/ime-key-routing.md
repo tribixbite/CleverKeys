@@ -331,9 +331,12 @@ These views live inside the IME's own view tree, so:
   Ctrl + Home / End (key events) go through `IReceiver.jumpClipboardEditToEdge(toEnd, select)`
   → `ClipboardHistoryView.jumpEditToDocumentEdge`: the whole entry's start / end, Shift selects
   to it. Before D7 the Editing keys were swallowed in the editor and Ctrl + Home was a plain Home.
-  TODO: the `home` / `end` / `selectToLineStart` … custom short-swipe COMMANDS are not Editing
-  keys; `CustomShortSwipeExecutor` sends them to the app's InputConnection even with the editor
-  open (not changed here).
+  Custom short-swipe / popover / palette COMMANDS `home`, `end`, the arrows, `backspace` … and
+  legacy `CURSOR_*` are pressed as those layout keys (`CommandRouting.keyEventValue`, 2026-12-02),
+  so they act on the editor exactly as the keys do; the executor sent them to the app before.
+  TODO (key path, layout keys and mappings alike): with the editor open, Delete (forward), Tab,
+  Esc and Page Up / Down still go to the app behind it (not in `EDIT_MODE_DISPATCH_KEYS`), and
+  Ctrl + Left / Right move one character there, not a word.
 - **Lifecycle**: `onEditModeEntered` / `onEditModeExited` callbacks to lock UI
 
 ### Tag Mode (modal, pane-level)
@@ -464,7 +467,14 @@ the system clip, `recv.handle_non_text_input()` (typed-word end), copy/cut only 
 selection, and the text-action app chooser (`TextActionLauncher`; when the chooser cannot start,
 Replace text falls back to the `android.R.id.replaceText` context-menu id and Text assist shows
 "Action unavailable" — `e940262c`, because `android.R.id.textAssist` is handled by no editor).
-`CustomShortSwipeExecutor` returns false for any editing name and keeps no copy;
+Key-event COMMANDS (every catalogue command whose key is `Kind.Keyevent`: `home`, `end`, arrows,
+page keys, `backspace`, `delete`, `enter`, `tab`, `esc`, F-keys, media/volume/app keys), the legacy
+`CURSOR_LEFT` … `CURSOR_END` spellings and raw KEY_EVENT mappings take the same route
+(`CommandRouting.keyEventValue` → `key_up(keyeventKey)`, 2026-12-02): the executor's own
+`InputConnection.sendKeyEvent` copies sent a custom Home swipe to the app behind the open clipboard
+entry editor, and skipped Backspace's swipe/autocorrect undo. `EditingCommandParityTest` compares
+both surfaces for each of them too.
+`CustomShortSwipeExecutor` returns false for any editing or key-event name and keeps no copy;
 `Keyboard2View.executeEditingCommand` no longer exists. Suffix commands keep their own
 branch in `onCustomShortSwipe` only so the haptic fires on success; templates likewise.
 `EditingCommandParityTest` (mock) runs every Editing value through both entry points under
