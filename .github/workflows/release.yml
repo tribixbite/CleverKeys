@@ -79,6 +79,12 @@ jobs:
 
     - name: Setup Android SDK
       uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      # The action's default `packages` is 'tools platform-tools'; the SDK repository no longer
+      # has 'tools', so the default fails the step (seen on CI 2026-12-02, and every release
+      # since the last green one on 2026-07-15 would have failed the same way).
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
 
     # runMockTests resolves android.jar from platforms/android-34 for the stubs.
     - name: Install pinned SDK components
@@ -200,6 +206,12 @@ jobs:
 
     - name: Setup Android SDK
       uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      # The action's default `packages` is 'tools platform-tools'; the SDK repository no longer
+      # has 'tools', so the default fails the step (seen on CI 2026-12-02, and every release
+      # since the last green one on 2026-07-15 would have failed the same way).
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
 
     # REPRODUCIBILITY: Install FRESH SDK components to match F-Droid exactly
     # GitHub may have outdated cached versions - remove and reinstall to get latest revision
