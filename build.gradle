@@ -1809,6 +1809,8 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-12-02 pre-tag audit P5: the space-commit memo keys on the ordered languages and the
     // correction state, so a primary/secondary swap or a reload recomputes the correction.
     'tribixbite.cleverkeys.AutocorrectMemoLanguageSwapTest',
+    // Pins c189b4846: a secondary published during reloadDisabledWords keeps its own list.
+    'tribixbite.cleverkeys.SecondaryDisabledReloadRaceTest',
     // 2026-12-02 (r48): only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold
     // `the`); origin tables + one correction-target view. Shipped lists, real resolver.
     'tribixbite.cleverkeys.autocorrect.InactiveLanguageCorrectionTest',
