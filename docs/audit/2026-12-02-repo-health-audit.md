@@ -193,7 +193,7 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H5 | agent | Global `~/.claude/CLAUDE.md`: move domain sections (Railway, Bazel/Mill, Shizuku, CFC, mypy, battery, sale-day…) into `~/.claude/skills/` with a trigger table | DONE (outside git: 87.5 KB → 23.4 KB; lessons in `~/.claude/lessons/*.md`, line-for-line check: nothing lost) |
 | H6 | agent | `ci.yml`: run `runMockTests`; upload runner output; APK size check fails | DONE (this commit; first CI run on push verifies the mock tier there) |
 | H7 | agent | `nightly.yml`: run the pure+mock suites | DONE (this commit) |
-| H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | OPEN |
+| H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | DOING: `instrumented-full.yml` + `emulator-ci.sh full` committed; first dispatched run (API 34) verifies the orchestrator output parsing |
 | H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | OPEN |
 | H10 | agent | Skipped-test count reported and capped | OPEN |
 | H11 | agent | JaCoCo agent on `runPureTests`/`runMockTests`, report only | OPEN |
