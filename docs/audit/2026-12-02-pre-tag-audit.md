@@ -11,22 +11,24 @@ run by them. Evidence tiers as in the 11-25 review: **traced** (every link read,
 **plausible** (depends on framework or device behaviour nobody observed). The lead re-read the
 cited code for every should-fix item before assigning it.
 
-**Result: no blocker.** Ten should-fix items (below) are assigned to fix agents; the rest is 2.1.
+**Result: no blocker.** Ten should-fix items (below); nine fixed the same day, T1 is the full
+instrumented run at the release build. Also done with the fixes: ime P1 (`9c061c11e`), clipui F3
+(`240668938`), and three coverage tests (`2d80b4d0d`, `78469b0e5`, the clipboard tests).
 
 ## 1. Should fix before the tag
 
 | id | area | finding | tier | owner / status |
 |---|---|---|---|---|
-| P1 | predict | Completion scoring recomputes each candidate's language (`ContextModel.getContextBoost` → `WordPredictor.ngramLanguageOf`, about 15 allocations and NFD per candidate, up to twice) whenever a secondary is loaded and a previous word exists; `isInCombinedDictionary` and `learnedContextOf` also run per candidate with a constant context. Estimated tens of ms on a first letter (prediction worker). | traced, cost estimated | prediction fix agent |
-| P2 | predict | `RomanNumeralWord.matches` accepts one capital + an ordinal suffix: sentence-start typos `Mst`, `Lrd`, `Ver`, `Ith` are never corrected (from `d2668e051`). | traced | prediction fix agent |
-| P5 | predict | The `AutocorrectMemo` fingerprint holds the languages as an unordered set: swapping primary and secondary with no letter typed can commit the old primary's correction. | plausible | prediction fix agent |
-| D1 | data | Word-origin tables leave common English words untagged in all six lists: the 64-step rank gap excludes `new`, `world`, `love`, `time`, `all` …, and the hunspell/kaikki "native" evidence holds English headwords (fr `to`, `is`, `have`; de `that`, `on`, `are`; es `to`, `is`, `was`). French-only `hvae` + space can still reach English. | data traced, correction plausible | origins fix agent (needs a reviewed per-language list of real native overlaps: it `come`, `con`; fr `on`, `as` …) |
-| D4 | data | A 1.2.x/1.3.0 backup with clipboard item size 1100–5000 KB now drops the setting silently (`INT_RANGES` 64..1024 since `fda0160ae`); it should clamp. | traced | clipboard/backup fix agent |
-| D5 | data | Every 2.0 export writes `pref_german_swiss_spelling=false`, which defeats the de-CH `ss` seeding on restore. | traced | clipboard/backup fix agent |
-| I1 | ime | With an inline field open (clipboard search, emoji/GIF search, tag entry, the entry editor) the action key, forward Delete (default layout's Backspace swipe), Enter, Tab, Esc, Page keys, and in non-edit modes the arrows, Home/End and space-bar slider reach the app behind the pane. | traced | IME fix agent |
-| I2 | ime | Every IME-window layout pass reads `maximumWindowMetrics.windowInsets` (system_server binder call on API 30+) before the pane-cap early-out (since 2026-11-30). | app side traced, IPC plausible | IME fix agent |
-| C1 | clipui | Turning History back on no longer records the current clip; with History off every copy is still fetched over Binder (regression from `aae329923`). | traced | clipboard/backup fix agent |
-| C2 | clipui | The on-disk edit draft outlives its row (`clearHistory`, expiry, History off); a sleeping draft whose row is pruned is dropped with no message. | traced | clipboard/backup fix agent |
+| P1 | predict | Completion scoring recomputes each candidate's language (`ContextModel.getContextBoost` → `WordPredictor.ngramLanguageOf`, about 15 allocations and NFD per candidate, up to twice) whenever a secondary is loaded and a previous word exists; `isInCombinedDictionary` and `learnedContextOf` also run per candidate with a constant context. Estimated tens of ms on a first letter (prediction worker). | traced, cost estimated | DONE `e29eded37` (equivalence test; en+fr 41 → 14 ms) |
+| P2 | predict | `RomanNumeralWord.matches` accepts one capital + an ordinal suffix: sentence-start typos `Mst`, `Lrd`, `Ver`, `Ith` are never corrected (from `d2668e051`). | traced | DONE `7fa765ee2` |
+| P5 | predict | The `AutocorrectMemo` fingerprint holds the languages as an unordered set: swapping primary and secondary with no letter typed can commit the old primary's correction. | plausible | DONE `543a8fda7` |
+| D1 | data | Word-origin tables leave common English words untagged in all six lists: the 64-step rank gap excludes `new`, `world`, `love`, `time`, `all` …, and the hunspell/kaikki "native" evidence holds English headwords (fr `to`, `is`, `have`; de `that`, `on`, `are`; es `to`, `is`, `was`). French-only `hvae` + space can still reach English. | data traced, correction plausible | DONE `e9a2d3765` (allowlists + Gemini cross-check; 0 English corrections in 12,814 typos; native reach unchanged) |
+| D4 | data | A 1.2.x/1.3.0 backup with clipboard item size 1100–5000 KB now drops the setting silently (`INT_RANGES` 64..1024 since `fda0160ae`); it should clamp. | traced | DONE `e16ecb639` |
+| D5 | data | Every 2.0 export writes `pref_german_swiss_spelling=false`, which defeats the de-CH `ss` seeding on restore. | traced | DONE `fa45bd3e0` |
+| I1 | ime | With an inline field open (clipboard search, emoji/GIF search, tag entry, the entry editor) the action key, forward Delete (default layout's Backspace swipe), Enter, Tab, Esc, Page keys, and in non-edit modes the arrows, Home/End and space-bar slider reach the app behind the pane. | traced | DONE `1e051eb53` (also macro swipes) |
+| I2 | ime | Every IME-window layout pass reads `maximumWindowMetrics.windowInsets` (system_server binder call on API 30+) before the pane-cap early-out (since 2026-11-30). | app side traced, IPC plausible | DONE `0766b3b12` |
+| C1 | clipui | Turning History back on no longer records the current clip; with History off every copy is still fetched over Binder (regression from `aae329923`). | traced | DONE `f74527255` |
+| C2 | clipui | The on-disk edit draft outlives its row (`clearHistory`, expiry, History off); a sleeping draft whose row is pruned is dropped with no message. | traced | DONE `240668938` (row exempt from count/size limits; expiry and clear delete the draft) |
 | T1 | coverage | No full instrumented run covers the tag candidate (last: 1,714 tests at `3bc1f5856`, 19 `src/main` commits since, including the one-key swipe filter and the correction gate). Required by M4 anyway. | traced | lead: full run on Saga .144 at the release build |
 
 ## 2. 2.1 (owner: agent unless noted)
