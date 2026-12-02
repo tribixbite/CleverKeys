@@ -43,11 +43,39 @@ class SettingsImportPlanBuilderTest {
         assertThat(SettingsValidation.validate("clipboard_size_limit_mb", PrefValue.Str("5"))).isNull()
         assertThat(SettingsValidation.validate("clipboard_size_limit_mb", PrefValue.Str("0"))).isNull()
         assertThat(SettingsValidation.validate("clipboard_max_item_size_kb", PrefValue.Str("512"))).isNull()
-        // The reader clamps an item size to 64..1024; an import outside it is refused, not clamped silently.
+        // The reader clamps an item size to 64..1024; the validator refuses anything outside it.
+        // (A 1.0-1.3 backup's 1025..5000 never reaches it: the plan clamps that legacy range first,
+        // see legacyClipboardItemSize_clampsIntoTheCurrentRange.)
         assertThat(SettingsValidation.validate("clipboard_max_item_size_kb", PrefValue.Str("8"))).isNotNull()
         // The Int form (a hand-edited file) is accepted inside the same ranges.
         assertThat(SettingsValidation.validate("clipboard_size_limit_mb", PrefValue.IntV(5))).isNull()
         assertThat(SettingsValidation.validate("clipboard_max_item_size_kb", PrefValue.IntV(5000))).isNotNull()
+    }
+
+    /**
+     * Audit 2026-12-02 (regression from fda0160ae): v1.0-v1.3 offered a 100..5000 KB slider for
+     * the largest clipping; v1.4 narrowed it to 64..1024 and migrated a stored value down when
+     * Settings opened. A 1.x backup's 1100..5000 was then a skipped INVALID_VALUE row (and a full
+     * restore shows no preview), so the user's raised limit fell back to the 512 default. Inside
+     * that legacy range it now imports clamped, as v1.4 migrated it; outside it is still refused.
+     */
+    @Test
+    fun legacyClipboardItemSize_clampsIntoTheCurrentRange() {
+        val key = "clipboard_max_item_size_kb"
+        fun plan(literal: String) =
+            SettingsImportPlanBuilder.fromJson("""{"preferences":{"$key":$literal}}""", emptyMap(), screen)
+        for (literal in listOf("\"5000\"", "\"1100\"", "5000")) {
+            val p = plan(literal)
+            assertThat(p.parseSkippedKeys.map { it.key }).doesNotContain(key)
+            assertThat(p.changes.single().proposed).isEqualTo(PrefValue.Str("1024"))
+        }
+        // In range: unchanged. Outside the legacy range too: still refused.
+        assertThat(plan("\"256\"").changes.single().proposed).isEqualTo(PrefValue.Str("256"))
+        for (literal in listOf("\"8\"", "\"9000\"")) {
+            val p = plan(literal)
+            assertThat(p.changes).isEmpty()
+            assertThat(p.parseSkippedKeys.single { it.key == key }.kind).isEqualTo(SkipKind.INVALID_VALUE)
+        }
     }
 
     private val screen = ScreenMetrics(width = 1080, height = 2400, density = 3.0f)

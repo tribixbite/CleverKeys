@@ -146,11 +146,12 @@ object SettingsImportPlanBuilder {
                 continue
             }
 
-            val rawProposed = parsePrefValue(key, valueElement)
-            if (rawProposed == null) {
+            val parsed = parsePrefValue(key, valueElement)
+            if (parsed == null) {
                 skipped += SkippedKey(key, "unsupported JSON shape", SkipKind.UNREADABLE)
                 continue
             }
+            val rawProposed = coerceLegacyWiderRange(key, parsed)
 
             val rangeError = SettingsValidation.validate(key, rawProposed)
             if (rangeError != null) {
@@ -400,6 +401,36 @@ object SettingsImportPlanBuilder {
      * upgrade from 1.5 reads 0. Restoring a 1.4/1.5 backup set 13 (Pixel and Note10+, 2026-11-24).
      */
     private val LEGACY_DEFAULTS: Map<String, Float> = mapOf("finger_occlusion_offset" to 12.5f)
+
+    /**
+     * Int settings whose slider once offered more than today's range, with that older range. A
+     * backup value inside the old range but outside today's is what the app itself migrates it
+     * to, so it imports clamped ([coerceLegacyWiderRange]); anything outside the old range is
+     * still a visible INVALID_VALUE row.
+     *
+     * `clipboard_max_item_size_kb`: v1.0-v1.3 slider 100..5000 KB; v1.4 narrowed it to 64..1024
+     * (the Binder limit) and lowered a stored value when Settings opened. INT_RANGES has held it
+     * to 64..1024 since fda0160ae, so a 1.x backup's 1100..5000 was skipped and the limit fell
+     * back to the 512 default (audit 2026-12-02). The other keys that commit added
+     * (`clipboard_size_limit_mb`, 1..100 in every 1.x) never went beyond today's 0..100.
+     */
+    private val LEGACY_WIDER_INT_RANGES: Map<String, IntRange> = mapOf(
+        "clipboard_max_item_size_kb" to 100..5000,
+    )
+
+    /** [value] clamped into today's range when it lies in [LEGACY_WIDER_INT_RANGES]' older range. */
+    private fun coerceLegacyWiderRange(key: String, value: PrefValue): PrefValue {
+        val legacy = LEGACY_WIDER_INT_RANGES[key] ?: return value
+        val range = SettingsValidation.intRangeFor(key) ?: return value
+        val n = when (value) {
+            is PrefValue.IntV -> value.v
+            is PrefValue.Str -> value.v.trim().toIntOrNull() ?: return value
+            else -> return value
+        }
+        if (n in range || n !in legacy) return value
+        val clamped = n.coerceIn(range.first, range.last)
+        return if (value is PrefValue.Str) PrefValue.Str(clamped.toString()) else PrefValue.IntV(clamped)
+    }
 
     private fun coerceLegacyFractionalInt(key: String, value: Float): Int {
         val rounded = value.roundToInt()
