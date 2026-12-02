@@ -530,7 +530,7 @@
     <string name="gesture_min_distance_title">Minimālais attālums</string>
     <string name="gesture_min_distance_desc" formatted="false">Minimālais vilkuma attālums aktivizēšanai (% no taustiņa diagonāles)</string>
     <string name="gesture_max_distance_title">Maksimālais attālums</string>
-    <string name="gesture_max_distance_desc" formatted="false">Īsā/garā vilkuma robeža (% no taustiņa diagonāles): zemāk vai vienāds = īss vilkums, augstāk = vārds ar vilkumu.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Īsā/garā vilkuma robeža (% no taustiņa diagonāles): zemāk vai vienāds = īss vilkums, augstāk = vārds ar vilkumu. Zemas vērtības nelielus pārsniegumus pārvērš vārdos; augstām vērtībām vajag garākus vilkumus, pirms sākas vārdu rakstīšana.</string>
     <string name="gesture_short_swipes_only_title">Tikai īsie vilkumi</string>
     <string name="gesture_short_swipes_only_desc">Katrs vismaz minimālā attāluma vilkums neatkarīgi no garuma ievada apakštaustiņu tā virzienā; vilkums virzienā bez apakštaustiņa neievada neko. Kamēr šī opcija ir ieslēgta, vilkuma rakstīšana ir izslēgta. Nepieciešami īsie žesti.</string>
     <string name="swipe_enable_desc_short_swipes_only">Izslēgts, kamēr ieslēgts “Tikai īsie vilkumi” (Žestu iestatīšana).</string>
@@ -554,7 +554,7 @@
     <string name="gesture_sensitivity_preset_title">Jutīguma priekšiestatījums</string>
     <string name="gesture_sensitivity_preset_desc">Ātrie vilkuma atpazīšanas priekšiestatījumi. “Pielāgota” parādās, kad vērtības atšķiras no priekšiestatījumiem.</string>
     <string name="gesture_min_swipe_distance_title">Minimālais vilkuma attālums</string>
-    <string name="gesture_min_swipe_distance_desc">Minimālais izsektais ceļš (px), lai žests varētu kvalificēties kā vārds ar vilkumu. Zemāk palīdz īsiem vārdiem; augstāk samazina nejaušas aktivizācijas.</string>
+    <string name="gesture_min_swipe_distance_desc">Minimālais izsektais ceļš (px), lai žests varētu kvalificēties kā vārds ar vilkumu. Zemāk palīdz īsiem vārdiem; augstāk samazina nejaušas aktivizācijas. (Īsu un garu vilkumu nošķir augstāk esošais Maksimālais attālums.)</string>
     <string name="gesture_min_key_distance_title">Minimālais attālums starp taustiņiem</string>
     <string name="gesture_min_key_distance_desc">Attālums starp taustiņiem vilkuma laikā (px). Zemāk tver vairāk taustiņu, bet var pievienot troksni.</string>
     <string name="gesture_min_key_dwell_title">Minimālais uzturēšanās laiks uz taustiņa</string>
@@ -604,7 +604,7 @@
     <string name="input_space_before_opening_punctuation_title">Atstarpe pirms atverošās pieturzīmes</string>
     <string name="input_space_before_opening_punctuation_desc">Pēc ar vilkšanu ievadīta vārda ieliek atstarpi pirms ( \" \' $ @ un līdzīgām; aizverošās zīmes joprojām pievienojas vārdam</string>
     <string name="input_swipe_distance_threshold_title">Vilkuma attāluma slieksnis</string>
-    <string name="input_swipe_distance_threshold_desc">Attālums (ierīces vienībās), lai aktivizētu slīdni/apakštaustiņus vilkuma vidū. Ierobežo arī īso vilkumu minimumu uz platiem taustiņiem.</string>
+    <string name="input_swipe_distance_threshold_desc">Attālums (ierīces vienībās), lai aktivizētu slīdni/apakštaustiņus vilkuma vidū (piem., atstarpes taustiņa kursora slīdni). Ierobežo arī īso vilkumu minimumu uz platiem taustiņiem, piemēram, Backspace, lai to īsie vilkumi paliktu viegli izpildāmi.</string>
     <string name="input_circle_gesture_title">Apļa žesta jutīgums</string>
     <string name="input_circle_gesture_desc">Cilpas/apļa žestu jutīgums</string>
     <string name="input_space_slider_title">Atstarpes slīdņa jutīgums</string>
@@ -713,7 +713,7 @@
     <string name="dict_word_too_long_for_swipe_title">Pievienots, bet pārāk garš vilkšanai</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soli. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="zero">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļu. Rakstot ar vilkšanu, tas netiks piedāvāts.</item><item quantity="other">“%1$s” pievienots rakstīšanai ar pieskārienu, bet CTC vajag %2$d soļus un var atkodēt tikai %3$d soļus. Rakstot ar vilkšanu, tas netiks piedāvāts.</item></plurals>
     <string name="gesture_finger_occlusion_title">Pieskāriena nobīdes korekcija</string>
-    <string name="gesture_finger_occlusion_desc">Nobīda vilkšanas nolasīšanu attiecībā pret pirksta galu. Pozitīva vērtība, ja trajektorija ir virs taustiņiem, negatīva, ja zem. Pēc noklusējuma izslēgts.</string>
+    <string name="gesture_finger_occlusion_desc">Nobīda vilkšanas nolasīšanu attiecībā pret pirksta galu, procentos no vienas taustiņu rindas. Pozitīva vērtība, ja trajektorija ir virs taustiņiem, negatīva, ja zem. Pēc noklusējuma izslēgts.</string>
     <string name="gesture_touch_smoothing_title">Pieskāriena izlīdzināšana</string>
     <string name="gesture_touch_smoothing_desc">Punktu skaits trajektorijas slīdošajam vidējam. 1 = neapstrādāts, 3 = ieteicams. Attiecas uz abiem dzinējiem.</string>
     <string name="swipe_engine_fallback_title">Tiks izmantots ģeometriskais dzinējs</string>
@@ -722,7 +722,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d saīsne no importētas pakotnes pārrakstītu īstu vārdu otrā aktīvajā valodā (%2$s). Tagad tā ir izvēles iespēja.</item><item quantity="zero">%1$d saīsnes no importētas pakotnes pārrakstītu īstus vārdus otrā aktīvajā valodā (%2$s). Tagad tās ir izvēles iespējas.</item><item quantity="other">%1$d saīsnes no importētas pakotnes pārrakstītu īstus vārdus otrā aktīvajā valodā (%2$s). Tagad tās ir izvēles iespējas.</item></plurals>
     <string name="collision_warning_examples">Ietekmētās saīsnes:</string>
     <string name="swipe_context_rescoring_title">Izmantot kontekstu vilkumu kārtošanai</string>
-    <string name="swipe_context_rescoring_desc">Pārkārto ieteikumus pēc šajā ierīcē rakstītiem vārdu pāriem. Maina tikai līdzīgus rezultātus un neaizstāj skaidru vilkumu. Nepieciešama lokālā mācīšanās.</string>
+    <string name="swipe_context_rescoring_desc">Pārkārto vilkuma ieteikumus pēc šajā ierīcē jau rakstītiem vārdu pāriem. Izšķir tikai gandrīz vienādus rezultātus — skaidri atpazītu vilkumu nekad neaizstāj. Nedarbojas, kamēr tastatūra nav mācījusies no jūsu rakstīšanas, un tam nepieciešama ieslēgta mācīšanās uz ierīces.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Importēto %1$s valodas pakotni CTC nevar atkodēt: tikai %2$d%% tās vārdu var uzrakstīt ar a–z taustiņiem. Burtiem, piemēram, ı, ł un đ, nav a–z formas, tāpēc šos vārdus nevarētu vilkt vispār. Tos atkodē ģeometriskais dzinējs.</string>
     <string name="swipe_engine_pack_head_not_typeable">Importēto %1$s valodas pakotni CTC nevar atkodēt: pārāk daudzi tās biežākie vārdi izmanto burtus bez a–z formas, tāpēc tos nevarētu vilkt vispār. Tos atkodē ģeometriskais dzinējs.</string>

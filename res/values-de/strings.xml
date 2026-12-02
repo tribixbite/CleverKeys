@@ -720,7 +720,7 @@
     <string name="dict_word_too_long_for_swipe_title">Hinzugefügt — aber zu lang zum Wischen</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" wurde für Tippeingaben hinzugefügt, aber CTC benötigt %2$d Schritte und kann nur %3$d Schritt dekodieren. Beim Wischen wird es nicht angeboten.</item><item quantity="other">\"%1$s\" wurde für Tippeingaben hinzugefügt, aber CTC benötigt %2$d Schritte und kann nur %3$d Schritte dekodieren. Beim Wischen wird es nicht angeboten.</item></plurals>
     <string name="gesture_finger_occlusion_title">Berührungsversatz korrigieren</string>
-    <string name="gesture_finger_occlusion_desc">Verschiebt die erfasste Wischposition relativ zur Fingerspitze. Positiv bei zu hohen, negativ bei zu niedrigen Spuren. Standardmäßig aus.</string>
+    <string name="gesture_finger_occlusion_desc">Verschiebt die erfasste Wischposition relativ zur Fingerspitze, in Prozent einer Tastenreihe. Positiv bei zu hohen, negativ bei zu niedrigen Spuren. Standardmäßig aus.</string>
     <string name="gesture_touch_smoothing_title">Berührungen glätten</string>
     <string name="gesture_touch_smoothing_desc">Punkte für den gleitenden Mittelwert der Wischspur. 1 = roh, 3 = empfohlen. Gilt für beide Wisch-Engines.</string>
     <string name="swipe_engine_fallback_title">Geometrische Engine wird verwendet</string>
@@ -729,7 +729,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d Kurzform aus einem importierten Sprachpaket hätte ein echtes Wort in der anderen aktiven Sprache (%2$s) ersetzt. Sie ist nun ein optionaler Vorschlag.</item><item quantity="other">%1$d Kurzformen aus einem importierten Sprachpaket hätten echte Wörter in der anderen aktiven Sprache (%2$s) ersetzt. Sie sind nun optionale Vorschläge.</item></plurals>
     <string name="collision_warning_examples">Betroffene Kurzformen:</string>
     <string name="swipe_context_rescoring_title">Kontext zum Sortieren verwenden</string>
-    <string name="swipe_context_rescoring_desc">Sortiert Wischvorschläge anhand bereits auf diesem Gerät getippter Wortpaare neu. Nur knappe Ergebnisse ändern sich; eindeutige Treffer bleiben erhalten. Erfordert aktiviertes Lernen auf dem Gerät.</string>
+    <string name="swipe_context_rescoring_desc">Sortiert Wischvorschläge anhand der Wortpaare neu, die Sie bereits auf diesem Gerät getippt haben. Entscheidet nur knappe Gleichstände — eine eindeutig erkannte Wischgeste wird nie überstimmt. Wirkt erst, wenn die Tastatur aus Ihren Eingaben gelernt hat; dafür muss das Gerätelernen aktiviert sein.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Das importierte Sprachpaket %1$s kann von CTC nicht dekodiert werden: nur %2$d%% seiner Wörter lassen sich mit den Tasten a–z schreiben. Buchstaben wie ı, ł und đ haben keine a–z-Form, daher ließen sich diese Wörter gar nicht wischen. Stattdessen dekodiert sie die geometrische Engine.</string>
     <string name="swipe_engine_pack_head_not_typeable">Das importierte Sprachpaket %1$s kann von CTC nicht dekodiert werden: zu viele seiner häufigsten Wörter verwenden Buchstaben ohne a–z-Form und ließen sich daher gar nicht wischen. Stattdessen dekodiert sie die geometrische Engine.</string>

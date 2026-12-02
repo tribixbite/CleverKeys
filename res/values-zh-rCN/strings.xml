@@ -696,7 +696,7 @@
     <string name="dict_word_too_long_for_swipe_title">已添加，但太长而无法滑动输入</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s”已添加，可用于点按输入；但 CTC 需要 %2$d 步，最多只能解码 %3$d 步。滑动输入不会提供该词。</item></plurals>
     <string name="gesture_finger_occlusion_title">触摸偏移校正</string>
-    <string name="gesture_finger_occlusion_desc">调整相对于指尖读取滑动轨迹的位置。轨迹高于目标按键时使用正值，低于按键时使用负值。默认关闭。</string>
+    <string name="gesture_finger_occlusion_desc">调整相对于指尖读取滑动轨迹的位置，以一行按键高度的百分比计。轨迹高于目标按键时使用正值，低于按键时使用负值。默认关闭。</string>
     <string name="gesture_touch_smoothing_title">触摸平滑</string>
     <string name="gesture_touch_smoothing_desc">用于轨迹移动平均的点数。1 = 原始输入，3 = 推荐值。适用于两种引擎。</string>
     <string name="swipe_engine_fallback_title">将使用几何引擎</string>
@@ -705,7 +705,7 @@
     <plurals name="collision_warning_body"><item quantity="other">导入语言包中的 %1$d 个快捷形式可能改写另一个启用语言（%2$s）中的真实单词。现已改为可选建议。</item></plurals>
     <string name="collision_warning_examples">受影响的快捷形式：</string>
     <string name="swipe_context_rescoring_title">使用上下文排列滑动建议</string>
-    <string name="swipe_context_rescoring_desc">使用已在此设备上输入的词对重新排列建议。只处理接近的结果，不会覆盖明确识别的滑动。需要启用设备端学习。</string>
+    <string name="swipe_context_rescoring_desc">使用你已在此设备上输入过的词对重新排列滑动建议。只在结果几乎相同时调整顺序——明确识别的滑动绝不会被覆盖。在键盘从你的输入中学习之前不起作用，而学习需要启用设备端学习。</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="autocorrect_about_body">自动纠错使用莱文斯坦距离算法将输入的单词与词典进行比较。只有当单词足够相似（字符匹配阈值）且在词典中出现足够频繁（最低频率）时才会被纠正。</string>
     <string name="autocorrect_about_title">关于自动纠错</string>

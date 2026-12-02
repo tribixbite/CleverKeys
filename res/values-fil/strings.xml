@@ -600,7 +600,7 @@
     <string name="input_space_before_opening_punctuation_title">Espasyo bago ang pambukas na bantas</string>
     <string name="input_space_before_opening_punctuation_desc">Pagkatapos ng salitang na-swipe, maglagay ng espasyo bago ang ( \" \' $ @ at katulad; nakadikit pa rin ang mga pansarang bantas</string>
     <string name="input_swipe_distance_threshold_title">Threshold ng Distansya ng Swipe</string>
-    <string name="input_swipe_distance_threshold_desc">Distansya (mga unit na naka-scale sa device) para i-activate ang slider/event subkey sa gitna ng swipe (hal. spacebar cursor slider). Nililimitahan din ang minimum ng maikling swipe sa malalawak na key tulad ng backspace.</string>
+    <string name="input_swipe_distance_threshold_desc">Distansya (mga unit na naka-scale sa device) para i-activate ang slider/event subkey sa gitna ng swipe (hal. spacebar cursor slider). Nililimitahan din ang minimum ng maikling swipe sa malalawak na key tulad ng backspace para manatiling madali ang mga flick nila.</string>
     <string name="input_circle_gesture_title">Sensitivity ng Circle Gesture</string>
     <string name="input_circle_gesture_desc">Sensitivity para sa mga loop/circle gesture</string>
     <string name="input_space_slider_title">Sensitivity ng Space Bar Slider</string>
@@ -709,7 +709,7 @@
     <string name="dict_word_too_long_for_swipe_title">Naidagdag, ngunit masyadong mahaba para i-swipe</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">Naidagdag ang “%1$s” para sa pag-tap, ngunit kailangan ng CTC ng %2$d hakbang at %3$d hakbang lang ang kaya nitong i-decode. Hindi ito iaalok sa pag-swipe.</item><item quantity="other">Naidagdag ang “%1$s” para sa pag-tap, ngunit kailangan ng CTC ng %2$d hakbang at %3$d hakbang lang ang kaya nitong i-decode. Hindi ito iaalok sa pag-swipe.</item></plurals>
     <string name="gesture_finger_occlusion_title">Pagwawasto ng touch offset</string>
-    <string name="gesture_finger_occlusion_desc">Inililipat kung saan binabasa ang swipe kaugnay ng dulo ng daliri. Positibo kung nasa itaas ng mga key ang guhit, negatibo kung nasa ibaba. Naka-off bilang default.</string>
+    <string name="gesture_finger_occlusion_desc">Inililipat kung saan binabasa ang swipe kaugnay ng dulo ng daliri, bilang porsiyento ng isang hanay ng key. Positibo kung nasa itaas ng mga key ang guhit, negatibo kung nasa ibaba. Naka-off bilang default.</string>
     <string name="gesture_touch_smoothing_title">Pagpapakinis ng touch</string>
     <string name="gesture_touch_smoothing_desc">Mga puntong ginagamit sa moving average ng landas. 1 = raw, 3 = inirerekomenda. Para sa parehong engine.</string>
     <string name="swipe_engine_fallback_title">Gagamitin ang geometric engine</string>
@@ -718,7 +718,7 @@
     <plurals name="collision_warning_body"><item quantity="one">Papalitan sana ng %1$d shortcut mula sa imported pack ang totoong salita sa ibang aktibong wika (%2$s). Opsyonal na mungkahi na ito ngayon.</item><item quantity="other">Papalitan sana ng %1$d shortcut mula sa imported pack ang mga totoong salita sa ibang aktibong wika (%2$s). Opsyonal na mungkahi na ang mga ito ngayon.</item></plurals>
     <string name="collision_warning_examples">Mga apektadong shortcut:</string>
     <string name="swipe_context_rescoring_title">Gamitin ang konteksto sa pag-rank</string>
-    <string name="swipe_context_rescoring_desc">Inaayos ang mga mungkahi gamit ang mga pares ng salitang na-type sa device na ito. Malalapit na resulta lang ang binabago at hindi pinapalitan ang malinaw na swipe. Kailangan ang on-device learning.</string>
+    <string name="swipe_context_rescoring_desc">Inaayos muli ang mga mungkahi sa swipe gamit ang mga pares ng salitang na-type mo na sa device na ito. Halos magkapantay na resulta lang ang pinagpapasyahan — hindi kailanman pinapalitan ang malinaw na nakilalang swipe. Walang epekto hangga\'t hindi pa natututo ang keyboard mula sa iyong pag-type, na nangangailangang naka-on ang on-device na pagkatuto.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Ang %1$s language pack na in-import mo ay hindi ma-decode ng CTC: %2$d%% lang ng mga salita nito ang mababaybay gamit ang mga key na a–z. Ang mga titik tulad ng ı, ł at đ ay walang anyong a–z, kaya hindi talaga ma-swipe ang mga salitang iyon. Ang geometric ang magde-decode sa mga ito.</string>
     <string name="swipe_engine_pack_head_not_typeable">Ang %1$s language pack na in-import mo ay hindi ma-decode ng CTC: masyadong marami sa mga pinakakaraniwang salita nito ang gumagamit ng mga titik na walang anyong a–z, kaya hindi talaga ma-swipe ang mga ito. Ang geometric ang magde-decode sa mga ito.</string>

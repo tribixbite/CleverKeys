@@ -709,7 +709,7 @@
     <string name="dict_word_too_long_for_swipe_title">Ditambahkan, tetapi terlalu panjang untuk digeser</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s” ditambahkan untuk pengetikan ketuk, tetapi CTC memerlukan %2$d langkah dan hanya dapat mendekode %3$d langkah. Kata ini tidak akan ditawarkan saat menggeser.</item></plurals>
     <string name="gesture_finger_occlusion_title">Koreksi offset sentuhan</string>
-    <string name="gesture_finger_occlusion_desc">Menggeser lokasi pembacaan gestur terhadap ujung jari. Gunakan nilai positif bila jejak berada di atas tombol dan negatif bila di bawah. Nonaktif secara default.</string>
+    <string name="gesture_finger_occlusion_desc">Menggeser lokasi pembacaan gestur terhadap ujung jari, dalam persen dari satu baris tombol. Gunakan nilai positif bila jejak berada di atas tombol dan negatif bila di bawah. Nonaktif secara default.</string>
     <string name="gesture_touch_smoothing_title">Penghalusan sentuhan</string>
     <string name="gesture_touch_smoothing_desc">Jumlah titik untuk rata-rata bergerak jalur. 1 = mentah, 3 = disarankan. Berlaku untuk kedua mesin.</string>
     <string name="swipe_engine_fallback_title">Mesin geometris akan digunakan</string>
@@ -718,7 +718,7 @@
     <plurals name="collision_warning_body"><item quantity="other">%1$d pintasan dari paket impor akan menimpa kata asli dalam bahasa aktif lain (%2$s). Kini menjadi saran opsional.</item></plurals>
     <string name="collision_warning_examples">Pintasan yang terpengaruh:</string>
     <string name="swipe_context_rescoring_title">Gunakan konteks untuk mengurutkan gestur</string>
-    <string name="swipe_context_rescoring_desc">Mengurutkan ulang saran dengan pasangan kata yang pernah diketik di perangkat ini. Hanya hasil yang berdekatan yang berubah; gestur yang jelas tidak diganti. Memerlukan pembelajaran lokal.</string>
+    <string name="swipe_context_rescoring_desc">Mengurutkan ulang saran gestur dengan pasangan kata yang sudah Anda ketik di perangkat ini. Hanya memutuskan hasil yang hampir seri — gestur yang terbaca jelas tidak pernah diganti. Tidak berpengaruh sampai keyboard belajar dari ketikan Anda, yang memerlukan pembelajaran di perangkat diaktifkan.</string>
 
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Paket bahasa %1$s yang Anda impor tidak dapat didekode oleh CTC: hanya %2$d%% katanya yang dapat dieja dengan tombol a–z. Huruf seperti ı, ł, dan đ tidak memiliki bentuk a–z, sehingga kata-kata itu sama sekali tidak dapat digeser. Sebagai gantinya, mesin geometris yang mendekodenya.</string>

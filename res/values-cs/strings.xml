@@ -545,7 +545,7 @@
     <string name="gesture_sensitivity_preset_title">Preset citlivosti</string>
     <string name="gesture_sensitivity_preset_desc">Rychlé presety pro rozpoznávání tahů. Vlastní se zobrazí, pokud se hodnoty liší od presetů.</string>
     <string name="gesture_min_swipe_distance_title">Minimální vzdálenost tahu</string>
-    <string name="gesture_min_swipe_distance_desc">Minimální délka trasované dráhy (px) před kvalifikací gesta jako tažené slovo. Nižší pomáhá registrovat velmi krátká slova; zvyšte, pokud náhodné dotyky chybně spouštějí slova.</string>
+    <string name="gesture_min_swipe_distance_desc">Minimální délka trasované dráhy (px) před kvalifikací gesta jako tažené slovo. Nižší pomáhá registrovat velmi krátká slova; zvyšte, pokud náhodné dotyky chybně spouštějí slova. (O krátkém a dlouhém tahu rozhoduje Maximální vzdálenost výše.)</string>
     <string name="gesture_min_key_distance_title">Minimální vzdálenost kláves</string>
     <string name="gesture_min_key_distance_desc">Vzdálenost mezi klávesami při tahu (px). Nižší zachytí více kláves, ale může přidat šum.</string>
     <string name="gesture_min_key_dwell_title">Minimální prodlení na klávese</string>
@@ -595,7 +595,7 @@
     <string name="input_space_before_opening_punctuation_title">Mezera před otevírající interpunkcí</string>
     <string name="input_space_before_opening_punctuation_desc">Po slově zadaném tahem vloží mezeru před ( \" \' $ @ a podobné; uzavírací znaky se dál připojí ke slovu</string>
     <string name="input_swipe_distance_threshold_title">Práh vzdálenosti tahu</string>
-    <string name="input_swipe_distance_threshold_desc">Vzdálenost (v jednotkách zařízení) pro aktivaci posuvníku/podkláves uprostřed tahu (např. posuvník kurzoru na mezerníku). Také omezuje minimum krátkého tahu na širokých klávesách jako Backspace.</string>
+    <string name="input_swipe_distance_threshold_desc">Vzdálenost (v jednotkách zařízení) pro aktivaci posuvníku/podkláves uprostřed tahu (např. posuvník kurzoru na mezerníku). Také omezuje minimum krátkého tahu na širokých klávesách jako Backspace, aby jejich krátké tahy zůstaly snadné.</string>
     <string name="input_circle_gesture_title">Citlivost kruhového gesta</string>
     <string name="input_circle_gesture_desc">Citlivost na smyčková/kruhová gesta</string>
     <string name="input_space_slider_title">Citlivost posuvníku mezerníku</string>
@@ -704,7 +704,7 @@
     <string name="dict_word_too_long_for_swipe_title">Přidáno, ale pro tah je slovo příliš dlouhé</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d krok. Při psaní tahem se nebude nabízet.</item><item quantity="few">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d kroky. Při psaní tahem se nebude nabízet.</item><item quantity="many">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d kroku. Při psaní tahem se nebude nabízet.</item><item quantity="other">„%1$s“ bylo přidáno pro psaní klepáním, ale CTC potřebuje %2$d kroků a dokáže dekódovat jen %3$d kroků. Při psaní tahem se nebude nabízet.</item></plurals>
     <string name="gesture_finger_occlusion_title">Oprava posunu dotyku</string>
-    <string name="gesture_finger_occlusion_desc">Posune čtení tahu vůči špičce prstu. Kladná hodnota pro tahy nad klávesami, záporná pro tahy pod nimi. Ve výchozím stavu vypnuto.</string>
+    <string name="gesture_finger_occlusion_desc">Posune čtení tahu vůči špičce prstu, v procentech jedné řady kláves. Kladná hodnota pro tahy nad klávesami, záporná pro tahy pod nimi. Ve výchozím stavu vypnuto.</string>
     <string name="gesture_touch_smoothing_title">Vyhlazení dotyku</string>
     <string name="gesture_touch_smoothing_desc">Počet bodů klouzavého průměru dráhy. 1 = bez úprav, 3 = doporučeno. Platí pro oba moduly.</string>
     <string name="swipe_engine_fallback_title">Použije se geometrický modul</string>
@@ -713,7 +713,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d zkratka z importovaného balíčku by přepsala skutečné slovo v druhém aktivním jazyce (%2$s). Nyní je jen volitelným návrhem.</item><item quantity="few">%1$d zkratky z importovaného balíčku by přepsaly skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy.</item><item quantity="many">%1$d zkratky z importovaného balíčku by přepsaly skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy.</item><item quantity="other">%1$d zkratek z importovaného balíčku by přepsalo skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy.</item></plurals>
     <string name="collision_warning_examples">Dotčené zkratky:</string>
     <string name="swipe_context_rescoring_title">Řadit tahy podle kontextu</string>
-    <string name="swipe_context_rescoring_desc">Přeřadí návrhy podle dvojic slov napsaných v tomto zařízení. Mění jen těsné výsledky a nikdy nepřepíše jasný tah. Vyžaduje místní učení.</string>
+    <string name="swipe_context_rescoring_desc">Přeřadí návrhy tahů podle dvojic slov, které jste už napsali v tomto zařízení. Rozhoduje jen téměř vyrovnané výsledky — jasně rozpoznaný tah nikdy nepřepíše. Nic nedělá, dokud se klávesnice nenaučí z vašeho psaní, k čemuž musí být zapnuté učení na zařízení.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Importovaný jazykový balíček %1$s nedokáže CTC dekódovat: jen %2$d%% jeho slov lze napsat klávesami a–z. Písmena jako ı, ł a đ nemají podobu a–z, takže tato slova by se tahem napsat vůbec nedala. Dekóduje je proto geometrický modul.</string>
     <string name="swipe_engine_pack_head_not_typeable">Importovaný jazykový balíček %1$s nedokáže CTC dekódovat: příliš mnoho jeho nejčastějších slov používá písmena bez podoby a–z, takže by se tahem napsat vůbec nedala. Dekóduje je proto geometrický modul.</string>
