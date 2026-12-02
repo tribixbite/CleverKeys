@@ -133,11 +133,18 @@ Before the tag: only these three.
   `ques` (en) and `whats` (pt) only after a web check. Maintainer conditions: no word people may
   actually want to swipe is removed; swipe accuracy must not drop for any language (measure it);
   removing English words from other languages may help swiping; audit 1- and 2-letter junk and
-  confirm one-letter words are never swipe targets. → agent.
+  confirm one-letter words are never swipe targets. DONE `457e9b874`, `f3b74626f`: en `cest`;
+  `im` fr/es/it/pt/sv; `nt` de/es/fr/it/pt; fr `ive`. Replay: no top-1/top-3 drop except the `im`
+  traces themselves. Held back (maintainer may overrule): en `jai` (name, jai alai; AOSP lists it),
+  sv `nt` (chat `inte`, 27/29 tokens). Kept after web check: `ques`, pt `whats`. One-letter words
+  WERE swipe results (`a` top-1 2/6,277) → agent fixing, with the typed-apostrophe autocorrect
+  side effect (French-only `i'm` → `ibm`, English-only `c'est` → `best`).
 - **D2 leak filter: R1 (other languages' apostrophe-free contraction keys, English source) +
   `ForeignLeakDriftTest`**, with the frequency of every dropped word reviewed and sanity-tested by
   the agent. R2 not approved. **Junk queue `scripts/list_audit.py`: build now** (Hunspell AND
-  kaikki.org Wiktionary). → agent.
+  kaikki.org Wiktionary). DONE `d63e85b8e` (R1 +
+  `ForeignLeakDriftTest`), `513635212` (`scripts/list_audit.py`; 456-row queue in
+  `docs/eval/2026-12-01-list-audit/`, nothing applied: maintainer review). R2 replay: no gain.
 - **D3 keep** a typed space before `.` (never swallow what the user typed).
 - **D4 targetSdk:** raise it right after the 2.0 tag (first thing in 2.1, full instrumented run).
 - **D5 clip delete:** NEITHER a single-row delete nor a bulk delete empties Android's clipboard

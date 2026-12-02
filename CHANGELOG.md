@@ -659,6 +659,10 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- Swiping no longer offers web-text spellings of English contractions in other languages: `im`
+  is gone from the French, Spanish, Italian, Portuguese and Swedish dictionaries, `nt` from all
+  of them but Swedish (where it is chat for `inte`), French `ive`, and `cest` from English. With
+  English and French both active, `im` still becomes I'm and `cest` c'est.
 - With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
   keyboard started had its bottom key row at the screen edge, under the system's hide-keyboard bar,
   until the next layout.
