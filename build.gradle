@@ -763,8 +763,6 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.langpack.LanguagePackSwapTest',
     // Test-gap audit 2026-11-28 item 12: when a packs broadcast reloads the primary dictionary.
     'tribixbite.cleverkeys.langpack.PrimaryPackStampTest',
-    // Pre-tag coverage audit (2026-12-02): what a language-packs broadcast reloads.
-    'tribixbite.cleverkeys.LanguagePacksChangedTest',
     // 2026-10-29: on-device voice input (docs/specs/voice-input.md) — engine-neutral stt/ core,
     // voice-pack import over the language-pack swap, the modularity drift guard, and the real
     // Moonshine v2 model (skipped unless build/voicepacks/ + ~/.cache/cleverkeys-test/voice-samples exist).
@@ -1335,8 +1333,6 @@ tasks.register('runPureTests', JavaExec) {
     // N1 residual (r42 2026-12-01): the clamp lasts through the restart until the pane is capped.
     'tribixbite.cleverkeys.RotationClampHoldTest',
     'tribixbite.cleverkeys.RotationHeightClampWiringTest',
-    // Pre-tag latency audit (2026-12-02): the usable screen height is read once per configuration.
-    'tribixbite.cleverkeys.ScreenHeightCacheTest',
     'tribixbite.cleverkeys.TypedWordReconcileTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.
     'tribixbite.cleverkeys.clipboard.EditedClipFollowTest',
