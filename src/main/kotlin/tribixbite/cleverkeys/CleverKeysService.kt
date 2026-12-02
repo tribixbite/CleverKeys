@@ -2175,15 +2175,16 @@ class CleverKeysService : InputMethodService(),
         val before = _config?.activeLanguages()?.secondary
         _configManager.refresh(resources)
         val after = _config?.activeLanguages()?.secondary
-        if (after != null && after == before) _predictionCoordinator?.reloadWordPredictorSecondaryDictionary(after)
         // The PRIMARY's pack re-imported or removed: its dictionary is reloaded from what is there
-        // now (a language change reloads through ActiveLanguageSync instead).
-        val primary = _config?.activeLanguages()?.primary ?: return
-        val stamp = primaryPackStamp(primary)
-        if (tribixbite.cleverkeys.langpack.PrimaryPackStamp.primaryNeedsReload(_primaryPackStamp, stamp)) {
-            _predictionCoordinator?.reloadWordPredictorDictionary(primary)
-        }
-        _primaryPackStamp = stamp
+        // now (a language change reloads through ActiveLanguageSync instead). The decision is
+        // LanguagePacksChangedPlan's (LanguagePacksChangedTest).
+        val primary = _config?.activeLanguages()?.primary
+        val plan = tribixbite.cleverkeys.langpack.LanguagePacksChangedPlan.plan(
+            before, after, primary, _primaryPackStamp, primary?.let { primaryPackStamp(it) },
+        )
+        plan.reloadSecondary?.let { _predictionCoordinator?.reloadWordPredictorSecondaryDictionary(it) }
+        if (primary != null && plan.reloadPrimary == primary) _predictionCoordinator?.reloadWordPredictorDictionary(primary)
+        plan.stamp?.let { _primaryPackStamp = it }
     }
 
     override fun onEvaluateFullscreenMode(): Boolean {
