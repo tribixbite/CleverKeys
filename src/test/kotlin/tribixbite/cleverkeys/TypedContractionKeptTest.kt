@@ -32,8 +32,8 @@ import java.io.FileInputStream
  * `build/nov30-r37-note10/logcat-r6-cest.txt`: `Secondary dictionary: 0 matches for 'c'est'`,
  * `AUTO-CORRECT (channel): 'c'est' → 'cest'`, `EXACT ADD: Added 'c'est'`).
  *
- * Every dictionary stores an elision apostrophe-free (`cest`); the English list holds `cest` and
- * `jai` too (contraction_collisions_fr.json), so with English active the typing path demotes them
+ * Every dictionary stores an elision apostrophe-free (`cest`); the English list held `cest` (until
+ * 2026-12-01, ForeignLeakDriftTest) and holds `jai` too (contraction_collisions_fr.json), so with English active the typing path demotes them
  * from REPLACE to PAIRED and the autocorrect sweep finds the English entry `cest`. With French as
  * the primary the sweep's alias re-route turned `cest` back into `c'est`; the secondary has no
  * alias map, so the apostrophe-free key was committed.

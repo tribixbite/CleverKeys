@@ -98,7 +98,8 @@ class WordIdentityMatrixTest {
             // whenever any of them is active (collisions_en), so only English alone rewrites it.
             "im" to mapOf("en" to "I'm", "en+fr" to "im", "en+es" to "im", "en+it" to "im", "en+de" to "im"),
             "c'est" to mapOf("fr" to "c'est", "en+fr" to "c'est", "fr+en" to "c'est"),
-            "cest" to mapOf("fr" to "c'est", "fr+en" to "cest"),
+            // The English list held `cest` until 2026-12-01, which demoted the French key for fr+en.
+            "cest" to mapOf("fr" to "c'est", "fr+en" to "c'est"),
             "j'ai" to mapOf("fr" to "j'ai", "en+fr" to "j'ai", "fr+en" to "j'ai"),
             "qu'il" to mapOf("fr" to "qu'il", "en+fr" to "qu'il", "fr+en" to "qu'il"),
             "t'es" to mapOf("fr" to "t'es", "en+fr" to "t'es", "fr+en" to "t'es"),
@@ -158,11 +159,10 @@ class WordIdentityMatrixTest {
             Triple("fr+en", "cant", "can't") to "English secondary: no display forms for its keys (D3); `cant` is a French list word",
             Triple("fr+en", "lets", "let's") to "English secondary: no display forms for its keys (D3)",
             Triple("fr", "lets", "let's") to "English is not active: `lets` is a typo of French `les`, `let's` is not corrected",
-            Triple("en+it", "cest", "c'est") to "the Italian list holds `est` (rank 103), so `c'est` reads as an Italian elision; `cest` is an English list word",
-            Triple("en+fr", "cest", "c'est") to "the English list holds `cest` (rank 199) and a secondary has no display forms (audit D3; 2.1 blocklist)",
-            Triple("en+fr", "jai", "j'ai") to "the English list holds `jai` (rank 165); same as `cest` (D3)",
-            Triple("fr+en", "cest", "c'est") to "`cest` collides with the English list (collisions_fr), so with English active it is PAIRED: kept, `c'est` on the bar (A.1)",
-            Triple("fr+en", "jai", "j'ai") to "same as `cest` (collisions_fr lists `en`)",
+            Triple("en+it", "cest", "c'est") to "the Italian list holds `est` (rank 103), so `c'est` reads as an Italian elision; `cest` is a word of neither list (English held it until 2026-12-01) and is corrected",
+            Triple("en+fr", "cest", "c'est") to "`cest` is a French list word and a secondary has no display forms (audit D3), so the key is kept as typed",
+            Triple("en+fr", "jai", "j'ai") to "the English list holds `jai` (rank 165) and a secondary has no display forms (D3)",
+            Triple("fr+en", "jai", "j'ai") to "`jai` collides with the English list (collisions_fr lists `en`: the name Jai, kept on review 2026-12-01), so with English active it is PAIRED: kept, `j'ai` on the bar (A.1)",
         )
 
         /** Contraction (key, display form) pairs for invariant 3. */
