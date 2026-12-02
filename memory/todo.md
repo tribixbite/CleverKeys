@@ -327,6 +327,11 @@ linked block before starting one.
     reproducible across two clone paths (`apksigcopier compare` 0), `tools:keep` symbol panes and
     all 93 raw layouts kept. After the bump: full ew-cli run plus a release device round over
     settings, symbol panes, Extra Keys, clipboard dialogs and the command palette.
+14. Audit leftovers: the 2.1 list of `docs/audit/2026-12-02-pre-tag-audit.md` §2 (space before the
+    worker finished sweeps on the main thread, learned-pair store mismatch, `win10` learns `win`,
+    origin tables for English and imported packs, source-scan-only fixes, skipping release-record
+    anchors) and the 11-25 review's §4 minors (`docs/audit/2026-11-25-pre-tag-review.md` §4, about
+    45 items: GIF paging without `ORDER BY`, clipboard Toasts, `de_DE_frami` from `master` …).
 
 ### Test phones
 
