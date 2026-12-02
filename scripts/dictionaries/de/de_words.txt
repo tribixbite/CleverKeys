@@ -24743,7 +24743,6 @@ nsa
 nsdap
 nsfw
 nsu
-nt
 nu
 nuancen
 nude
@@ -35057,6 +35056,7 @@ verabredet
 verabredung
 verabreichen
 verabreicht
+verabreichung
 verabschiede
 verabschieden
 verabschiedet

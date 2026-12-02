@@ -14454,7 +14454,6 @@ ilska
 ilskan
 ilsken
 ilskna
-im
 image
 images
 imaginära
@@ -16805,6 +16804,7 @@ klimakteriet
 klimat
 klimatet
 klimatfrågan
+klimatförändring
 klimatförändringar
 klimatförändringarna
 klimatförändringen

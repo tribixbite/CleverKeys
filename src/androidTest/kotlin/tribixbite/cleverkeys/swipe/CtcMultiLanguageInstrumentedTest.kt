@@ -123,7 +123,7 @@ class CtcMultiLanguageInstrumentedTest {
          * these — which is the point.
          */
         val SHAPES = mapOf(
-            "fr" to LexiconShape(records = 40_000, untypeable = 0, words = 38_255, collisions = 1_745),
+            "fr" to LexiconShape(records = 40_000, untypeable = 0, words = 38_254, collisions = 1_746),
             "de" to LexiconShape(records = 40_000, untypeable = 0, words = 39_588, collisions = 412),
             "es" to LexiconShape(records = 50_000, untypeable = 0, words = 48_605, collisions = 1_395),
         )

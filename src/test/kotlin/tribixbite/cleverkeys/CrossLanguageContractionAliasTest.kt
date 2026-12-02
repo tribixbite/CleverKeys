@@ -65,6 +65,23 @@ class CrossLanguageContractionAliasTest {
         keeps("en", "fr", "dont")
     }
 
+    /**
+     * 2026-12-01 (maintainer decision D1, `ForeignLeakDriftTest`): `im` left the French, Spanish,
+     * Italian, Portuguese and Swedish lists and `cest` the English one, so the membership-only
+     * collision guard no longer keeps them in those pairs. German `im` and French `dont` are real
+     * words and stay demoted.
+     */
+    @Test
+    fun aKeyThatIsNoLongerAListWordOfTheOtherLanguageIsRewrittenAgain() {
+        for (other in listOf("fr", "es", "it", "pt", "sv")) rewrites("en", other, "im", "I'm")
+        rewrites("fr", "en", "cest", "c'est")
+        keeps("en", "de", "im")
+        keeps("en", "fr", "dont")
+        // `jai` was reviewed with `cest` and KEPT in the English list (the name Jai, jai alai; AOSP
+        // lists it), so French + English still demotes the French key and keeps the typed word.
+        keeps("fr", "en", "jai")
+    }
+
     /** The demotion is per language pair: monolingual users keep every REPLACE rewrite. */
     @Test
     fun aMonolingualUserKeepsEveryRewrite() {

@@ -94,9 +94,10 @@ class WordIdentityMatrixTest {
             "the" to all("the"),
             "dont" to mapOf("en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't", "en+fr" to "dont"),
             "don't" to mapOf("en" to "don't", "en+fr" to "don't", "fr+en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't"),
-            // `im` is a list word of de (rank 24), and of fr/es/it (148/150/140): the sidecar demotes it
-            // whenever any of them is active (collisions_en), so only English alone rewrites it.
-            "im" to mapOf("en" to "I'm", "en+fr" to "im", "en+es" to "im", "en+it" to "im", "en+de" to "im"),
+            // `im` is a list word of de (rank 24) only. Until 2026-12-01 the fr/es/it lists held it too
+            // (148/150/140, the English key as web-text noise; ForeignLeakDriftTest), and the sidecar
+            // demoted it whenever any of them was active (collisions_en).
+            "im" to mapOf("en" to "I'm", "en+fr" to "I'm", "en+es" to "I'm", "en+it" to "I'm", "en+de" to "im"),
             "c'est" to mapOf("fr" to "c'est", "en+fr" to "c'est", "fr+en" to "c'est"),
             // The English list held `cest` until 2026-12-01, which demoted the French key for fr+en.
             "cest" to mapOf("fr" to "c'est", "fr+en" to "c'est"),
@@ -151,11 +152,12 @@ class WordIdentityMatrixTest {
             Triple("en+fr", "dont", "don't") to "French `dont` (whose) is a word of the active secondary: the key is demoted (audit A.1)",
             Triple("en+de", "im", "i'm") to "German `im` is a word of the active secondary: the key is demoted (A.1); the I-word capital of `i'm` is the handler's",
             Triple("en", "im", "i'm") to "`i'm` gets its capital from the handler's I-word step, not modelled here",
-            Triple("en+fr", "im", "i'm") to "`im` is a French list word (rank 148): demoted (A.1); the bar offers I'm beside it",
-            Triple("en+es", "im", "i'm") to "`im` is a Spanish list word (rank 150): demoted (A.1)",
-            Triple("en+it", "im", "i'm") to "`im` is an Italian list word (rank 140): demoted (A.1)",
+            Triple("en+fr", "im", "i'm") to "as English alone since `im` left the French list (2026-12-01): the I-word capital is the handler's",
+            Triple("en+es", "im", "i'm") to "as English alone since `im` left the Spanish list (2026-12-01)",
+            Triple("en+it", "im", "i'm") to "as English alone since `im` left the Italian list (2026-12-01)",
+            Triple("fr", "im", "i'm") to "English is not active and `im` is no longer a French list word (2026-12-01): `im` is a typo of `il`, and `i'm` is an unknown word the sweep corrects, as it does `can't` (→ `tant`)",
             Triple("fr+en", "dont", "don't") to "French `dont` is a French word; English is the secondary, whose keys have no display forms on the tap path (D3; 2.1 WordIdentity)",
-            Triple("fr+en", "im", "i'm") to "English secondary: no display forms for its keys (D3); `im` is also a French list word",
+            Triple("fr+en", "im", "i'm") to "English secondary: no display forms for its keys (D3), so the English list word `im` is kept as typed",
             Triple("fr+en", "cant", "can't") to "English secondary: no display forms for its keys (D3); `cant` is a French list word",
             Triple("fr+en", "lets", "let's") to "English secondary: no display forms for its keys (D3)",
             Triple("fr", "lets", "let's") to "English is not active: `lets` is a typo of French `les`, `let's` is not corrected",

@@ -684,6 +684,11 @@ def main() -> None:
     # ---------------- Stage A: resources ----------------
     allow = read_list_file(lang_dir / f"{lang}_allowlist.txt", script, strict=True)
     block = read_list_file(lang_dir / f"{lang}_blocklist.txt", script, strict=True)
+    # Reviewed non-words that are not accent spellings (foreign contraction keys, tokeniser
+    # fragments). A file of its own: every `<lang>_blocklist.txt` entry of fr/es/pt/de/sv names
+    # the accented spelling it stands for, and `AccentSpellingDriftTest` holds the file to that.
+    # en keeps its single blocklist (`EnglishJunkWordDriftTest` reads it whole).
+    block |= read_list_file(lang_dir / f"{lang}_junk_blocklist.txt", script, strict=True)
     eval_set = read_list_file(args.eval, script) if args.eval and args.eval.exists() else set()
     if args.eval_blind:
         contaminated = allow & eval_set

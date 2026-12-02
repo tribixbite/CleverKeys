@@ -141,8 +141,10 @@ class CtcCkdtLexiconTest {
         val p = projected.getValue("fr")
         assertThat(p.records).isEqualTo(40_000)
         assertThat(p.untypeable).isEqualTo(0)
-        assertThat(p.freqs.size).isEqualTo(38_255)
-        assertThat(p.collisions).isEqualTo(1_745)
+        // 38,255 / 1,745 until 2026-12-01: `im`, `nt`, `ive` left, and of the three words the size
+        // cap let in, `inespérée` shares its surface with a listed word (ForeignLeakDriftTest).
+        assertThat(p.freqs.size).isEqualTo(38_254)
+        assertThat(p.collisions).isEqualTo(1_746)
     }
 
     @Test

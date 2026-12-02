@@ -18151,7 +18151,6 @@ illégitime
 illégitimes
 ils
 ilya
-im
 image
 imagerie
 images
@@ -18614,6 +18613,7 @@ incriminé
 incroyable
 incroyablement
 incroyables
+incruste
 incruster
 incrusté
 incrédule
@@ -18716,6 +18716,7 @@ individus
 indivisible
 indochine
 indolore
+indomptable
 indonésie
 indonésien
 indonésienne
@@ -18777,6 +18778,7 @@ inerte
 inertie
 ines
 inespéré
+inespérée
 inestimable
 inexact
 inexactes
@@ -19816,7 +19818,6 @@ itélé
 iut
 iv
 ivan
-ive
 ivg
 ivoire
 ivoirien
@@ -24873,7 +24874,6 @@ nr
 nrj
 ns
 nsa
-nt
 ntm
 nu
 nuage

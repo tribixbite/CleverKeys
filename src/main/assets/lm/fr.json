@@ -2,11 +2,11 @@
   "format": "CKLM",
   "version": 1,
   "language": "fr",
-  "vocab": 17417,
-  "prevs": 16386,
-  "pairs": 73671,
-  "bytes": 470952,
-  "sha256": "85b16d283e375b5a9d07fd9baf66a26d162dc440e2b40edea471844b1c0738cf",
+  "vocab": 17415,
+  "prevs": 16385,
+  "pairs": 73669,
+  "bytes": 470928,
+  "sha256": "93eeeb32b1b27088f46ad7902cc015b66b478784d5d7a34a6be220ddca9185ef",
   "model": {
     "order": 2,
     "minCount": 3.0,
@@ -44,48 +44,48 @@
         "top1": 11.83,
         "top3": 20.375,
         "n": 17693,
-        "pairs": 73133,
-        "bytes": 468149
+        "pairs": 73131,
+        "bytes": 468125
       },
       {
         "weight": 0.05,
         "top1": 11.83,
         "top3": 20.46,
         "n": 17693,
-        "pairs": 73671,
-        "bytes": 470952
+        "pairs": 73669,
+        "bytes": 470928
       },
       {
         "weight": 0.1,
         "top1": 11.83,
         "top3": 20.404,
         "n": 17693,
-        "pairs": 74833,
-        "bytes": 476590
+        "pairs": 74831,
+        "bytes": 476566
       },
       {
         "weight": 0.25,
         "top1": 11.683,
         "top3": 20.2,
         "n": 17693,
-        "pairs": 79762,
-        "bytes": 501864
+        "pairs": 79760,
+        "bytes": 501840
       },
       {
         "weight": 0.5,
         "top1": 11.558,
         "top3": 20.149,
         "n": 17693,
-        "pairs": 90434,
-        "bytes": 556699
+        "pairs": 90432,
+        "bytes": 556674
       },
       {
         "weight": 1.0,
         "top1": 11.553,
-        "top3": 20.127,
+        "top3": 20.132,
         "n": 17693,
-        "pairs": 116083,
-        "bytes": 688246
+        "pairs": 116081,
+        "bytes": 688221
       }
     ],
     "weightRule": "max OOD-dev (UD French-GSD dev) next-word top-3 of the pruned model among weights whose model fits the 524288-byte cap; ties -> lower weight",

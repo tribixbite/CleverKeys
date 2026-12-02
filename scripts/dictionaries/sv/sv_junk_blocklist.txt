@@ -1,0 +1,6 @@
+# CleverKeys sv junk blocklist: reviewed non-words that are NOT accent spellings
+# (those are in sv_blocklist.txt, each with its accented twin; AccentSpellingDriftTest).
+# One word per line, then `#` and the reason. Read by build_wordlist.py beside the
+# blocklist; pinned by ForeignLeakDriftTest. Review: docs/eval/2026-12-01-foreign-leaks.md.
+im  # en:i'm (English I'm typed without its apostrophe; no native use, uppercase IM is an abbreviation)
+# `nt` is NOT here: Swedish chat writes it for `inte` (sv_allowlist.txt).

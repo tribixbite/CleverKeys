@@ -18435,6 +18435,7 @@ gore
 gorila
 gorilas
 gorilla
+gorjeta
 gorro
 gosling
 gospel
@@ -18743,6 +18744,7 @@ guanabara
 guangdong
 guangzhou
 guantánamo
+guarabira
 guarani
 guaranis
 guaraná
@@ -19862,7 +19864,6 @@ ilícita
 ilícitas
 ilícito
 ilícitos
-im
 imaculada
 imaculado
 image
@@ -26646,7 +26647,6 @@ npc
 nr
 ns
 nsa
-nt
 nu
 nua
 nuances

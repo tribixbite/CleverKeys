@@ -24966,7 +24966,6 @@ ilícitas
 ilícito
 ilícitos
 ilógico
-im
 image
 imagen
 imagina
@@ -33268,7 +33267,6 @@ np
 npr
 ns
 nsa
-nt
 ntra
 nu
 nube
@@ -38886,6 +38884,7 @@ pudra
 pudre
 pudren
 pudriendo
+pudrirse
 puebla
 pueblan
 pueblecito
@@ -38926,6 +38925,7 @@ puig
 puigdemont
 puja
 pujante
+pujanza
 pujar
 pujas
 pujol
