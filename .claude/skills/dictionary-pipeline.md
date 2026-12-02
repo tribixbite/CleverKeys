@@ -441,6 +441,56 @@ read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (20
   English is active; rollbacks undo the store the record chose. Tests:
   `ContextModelLanguageTest` (pure), `WordPredictorSecondaryLexiconTest.learnedNgramsAreFiled…`.
 
+## Correction origins: no correction into an inactive language (2026-12-02)
+
+r48: with only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold `the`, rank 64-89).
+R2 (dropping the English words) stays rejected; the lists, ranks, swipe lexicons and completions
+are unchanged. What changed is only what space may CORRECT TO.
+
+- **Data.** `src/main/assets/dictionaries/word_origins_<lang>.tsv` (`word<TAB>origin`, `#` comments;
+  a word not listed is native; no file = all native, e.g. every imported pack). Built by
+  `python3 scripts/build_correction_origins.py` (`--check` verifies): candidates by the R2 rank gap
+  (the word ranks ≥ 64 steps better in English's list), minus every word with native evidence
+  (hunspell lowercase, de also Capitalised; kaikki.org Wiktionary for the language; allowlist;
+  the language's own contraction keys). `*_words_pure.txt` is shown but decides nothing: it holds
+  the same English text (fr `one`, `school`; it `children`). Overrides in the script:
+  `FOREIGN_DESPITE_EVIDENCE` (it/sv `the`, archaic tea spellings) and `NATIVE_BY_REVIEW`.
+  The English list is NOT tagged yet (TODO in the script: its band is full of abbreviations and
+  name particles, and kaikki's English extract lists foreign forms). Review table with evidence and
+  decision per row: `docs/eval/2026-12-02-correction-origins.tsv`. Counts: de 137, es 122, fr 149,
+  it 145, pt 194, sv 161 tagged.
+- **Choke point.** `autocorrect/CorrectionTargets.kt`: `WordPredictor.autoCorrect` builds one
+  `CorrectionTargets` per call (`correctionTargets()`) and reads EVERY target through it: the sweep
+  (`gatedCandidates` walks `sweepEntries()` and asks `admits` after its length and prefix gates,
+  so the lookup runs only for the words that survive them), the `ss`→`ß` reading, the elongation collapse, the
+  dropped double, the channel winner and rule C7's committed completion. A word is admitted when it
+  is the user's own word, native, or of an active origin (primary or secondary,
+  `correctionLanguages()`). Keep-decisions (step 1's typed-word check, the inflection stem, the
+  possessive base, rule ρ, guard G's stem) read the whole list (`isListWord`, `listFrequency`), so
+  typing `the` in French keeps `the`. `CorrectionSource` (Lexicon / Alias / UserData) is on each
+  candidate; `correctionSourceOf` answers it for a committed word.
+- **Cost.** No per-keystroke work beyond HashSet lookups: the blocked set is a `CorrectionGate` built
+  once per dictionary load / secondary load or unload (`WordPredictor.refreshCorrectionGate`), the
+  view is reused while the serving map, gate and user-word set are the same instances, and
+  `correctionLanguages()` returns the gate's precomputed set (also the memo key). The table is read
+  on the async dictionary-load thread; until it is published the gate is `CorrectionGate.OPEN`
+  (every word native). Memory: ≤ ~25 KB per loaded language (≤ 194 tags: origin map + blocked set).
+  Measurements: `docs/RELEASE_RECORD.md` "Additions 2026-12-02 (2)".
+- **Known gap.** Only words with the ≥ 64-step gap are tagged: English words ranked closer in a
+  list stay native and remain targets (es/it/pt `wiht` → `white`, fr/es/pt `yuo` → `yo`). Lowering
+  the gap needs a new review (the TSV shows the candidates at 64).
+- **English-only rules.** The I-word capital (`autocorrect/IWordCapital.kt`) needs English active
+  (Italian `i` is an article). The space memo's key includes the active languages.
+- **Tests.** `CorrectionLanguageDriftTest` (mock): (a) every tag names another bundled language
+  whose list ranks the word better; (b) every bundled language alone and beside English, typos of
+  the top 40 words of each inactive list, every committed correction from an active language or
+  the user; (c) a source scan: no raw dictionary read for a target inside `autoCorrect` and its
+  helpers. `InactiveLanguageCorrectionTest` (mock): the device round's words; `CorrectionTargetsTest` (pure).
+- **Add or change a tag:** after a list rebuild, rerun the script and commit the assets and the
+  review TSV; to keep a word native add evidence or a `NATIVE_BY_REVIEW` entry with its reason;
+  to tag despite evidence, `FOREIGN_DESPITE_EVIDENCE`. Tags gate correction targets only, so the
+  swipe replay cannot move (no swipe code reads them).
+
 ## Cross-language overlap of the bundled lists (measured 2026-11-30, r37; no data changed)
 
 The Latin lists hold each other's function words: fr ranks `the` 88, `of` 95, `and` 102, `you` 114

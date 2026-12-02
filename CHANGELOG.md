@@ -672,6 +672,12 @@ editor that used to be listed here already ship in 2.0.)
   autocorrect could turn them into words (`IVe` became `Vie`).
 - A two-letter word typed in capitals (`NT`, `TV`, `UK`) is left as typed; autocorrect changed
   it (`NT` became `NE`, `NY` or `N'T`).
+- Autocorrect no longer corrects into a language you have not turned on: with only French,
+  Spanish, Italian or Portuguese active, `TEH` became `THE` and `wiht` became `with`, because
+  those dictionaries also hold common English words. They still hold them, so swiping and
+  typing `the` are unchanged; with English active as well, `teh` still becomes `the`.
+- `i` is capitalised to `I` (and `i'm` to `I'm`) only when English is one of your languages; with
+  only Italian active, the article `i` stays as typed.
 - A custom short swipe set to Home, End, an arrow, Backspace, Delete, Enter or another key now acts
   on the clipboard entry you are editing, like the keyboard's own keys; it moved the cursor of the
   app behind the clipboard. From a custom swipe these keys also behave as they do elsewhere

@@ -166,8 +166,14 @@ Before the tag: only these three.
 - **r48 (APK `f4317673`, HEAD `f2c4bf5a7`):** Note10+ and Saga .83 K1–K4 all PASS: Shift + Document
   Start/End selects in Chrome (3/3 each), Roman numerals/ordinals kept (fr `IVe` `XIXe` `Ier` `XIX`,
   en `XIX` `IVth`), `NT` kept in fr/it/pt/es/en, `TV`/`UK` kept, `TEH` → `THE`, English regressions
-  pass. Open (seen, not decided): with only fr/it/pt/es active `TEH` + space still commits English
-  `THE` (English base corrections reach a non-English primary?); evidence `build/dec01-r48-*/`.
+  pass. The `TEH` → `THE` seen with only fr/it/pt/es active (evidence `build/dec01-r48-*/`): DONE
+  2026-12-02 (agent; commits in `docs/RELEASE_RECORD.md` "Additions 2026-12-02 (2)"): the lists hold
+  `the`; `word_origins_<lang>.tsv` + one correction-target view (`autocorrect/CorrectionTargets.kt`)
+  stop corrections into an inactive language, the I capital needs English. Device check pending
+  (alone: `TEH` → fr `T'EN`, es/it `TE`, pt `TEM`, never `THE`; Italian `i` kept; fr+en `teh` →
+  `the`). Open for the maintainer: review `docs/eval/2026-12-02-correction-origins.tsv`; the
+  English list is not tagged yet (TODO in `scripts/build_correction_origins.py`); English words
+  under the 64-step gap stay targets (es/it/pt `wiht` → `white`).
 
 Decided, listed so they are not asked again: the To-dos default "Active only" filter keeps the
 tinted icon (2026-12-01); the space-bar caret slider is not changed for 2.0 (2026-11-29); the
