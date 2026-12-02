@@ -194,11 +194,11 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H6 | agent | `ci.yml`: run `runMockTests`; upload runner output; APK size check fails | DONE (this commit; first CI run on push verifies the mock tier there) |
 | H7 | agent | `nightly.yml`: run the pure+mock suites | DONE (this commit) |
 | H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | DOING: `instrumented-full.yml` + `emulator-ci.sh full` committed; first dispatched run (API 34) verifies the orchestrator output parsing |
-| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | DOING: fix in the tree (uncommitted); top-level-only scan, `optInTools` allowlist; mutation re-run in a scratch worktree, then the full pure suite |
+| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | HELD for the release (maintainer, 2026-12-02): fix verified (mutation run fails naming only the removed class) and in the held patch |
 | H10 | agent | Skipped-test count reported and capped | OPEN |
 | H11 | agent | JaCoCo agent on `runPureTests`/`runMockTests`, report only | OPEN |
-| H12 | agent | Delete dead code (top-level list, then re-verified members) and the 16 unused strings | DOING: deletions + 16 strings × 22 locales in the tree (uncommitted), compiled once (one bad import fixed); waiting on the full pure+mock run |
-| H13 | agent | Dedupe: pinned/to-do DAO, shared `vlog`, `preserveCapitalization`, bar height, `dpToPx`, SHA-256 | DOING: `Sha256.kt` (+ `Sha256Test`, registered in build.gradle) and `SuggestionBarPane.stripHeightPx` in the tree (uncommitted); pinned/to-do DAO, `vlog`, `preserveCapitalization`, `dpToPx` not started |
+| H12 | agent | Delete dead code (top-level list, then re-verified members) and the 16 unused strings | HELD for the release: in the held patch (compiled; full pure suite green except one docs whitespace failure, fixed `2e969f43e`; mock suite not run) |
+| H13 | agent | Dedupe: pinned/to-do DAO, shared `vlog`, `preserveCapitalization`, bar height, `dpToPx`, SHA-256 | HELD for the release: `Sha256` + bar height in the held patch; the rest not started |
 | H14 | agent | Code TODOs visible from the task list | DONE (this commit), changed from the plan: tagging all 53 with a `todo.md` id would add 53 entries to a list meant for open one-liners, so `scripts/code-todos.sh` lists them by tag and `todo.md` points at it. No drift test: nothing to keep in step |
 | H15 | agent | Tests for the untested data-integrity files (§2) | OPEN |
 | H16 | agent | Move test-class lists out of `build.gradle` | BLOCKED while another session edits build.gradle (8 commits on 2026-12-02); do it in an agent worktree when it is idle |
@@ -224,18 +224,23 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
   file there can declare the root package (an import of `tribixbite.cleverkeys.wiring.X` fails;
   the drift test's allowlist needed the root FQCN for `CtcRawTraceReplayExport`).
 
+## Release freeze (maintainer, 2026-12-02)
+
+Nothing that can affect the imminent v2.0.0 release: no build-target, dependency, app-code or
+CI/CD changes until the tag is out. The CI changes already pushed (H6, H7, H8, H19, H26 and the
+setup-android fix) were reviewed with the maintainer and stay. Code work is held as a patch:
+`build/health-audit-held/h9-h12-h13.patch` (git-ignored; re-applies cleanly on `2e969f43e`;
+`Sha256.kt` and `Sha256Test.kt` are new files inside it). After the tag: `git apply` it in an
+agent worktree, run the full pure + mock suites, commit H9, H12, H13 separately.
+Allowed meanwhile: docs and agent-memory work only.
+
 ## Resume state (2026-12-02 evening; update or delete when stale)
 
 - Helper: session scratchpad `pcommit.sh "<msg>" <paths>` commits only those paths from a
   private index on the current HEAD (re-create it from CLAUDE.md "Shared git INDEX" if the
   scratchpad is gone).
-- Uncommitted in the shared tree (mine): H9 drift test; H12 deletions (`PerformanceProfiler.kt`,
-  six declarations, 16 strings × 22 locales); H13 `Sha256.kt`, five call sites,
-  `Sha256Test.kt` + its `build.gradle` line, `SuggestionBarPane.stripHeightPx` + four call
-  sites. Commit them only after the full pure+mock run is green; commit `build.gradle` as
-  HEAD + the one `Sha256Test` line if another session has uncommitted hunks there.
-- In flight: full suites in the shared tree (log `full-suites.log` in the scratchpad); H9
-  mutation re-run in the scratchpad `wt-h9` worktree (`h9-mutation2.log`; expect exactly one
-  failure naming `SecondaryBypassEval`, then `git worktree remove` it); CI on `c6593ad8c`;
-  the dispatched `instrumented-full.yml` API 34 run (verify the orchestrator prints an
-  `OK (N tests)` line the script accepts).
+- Shared tree restored to HEAD on 2026-12-02 (release freeze); the H9/H12/H13 work is only in
+  the held patch above.
+- In flight at the freeze: CI on `c6593ad8c` (first CI run of the mock tier) and the dispatched
+  `instrumented-full.yml` API 34 trial (shard 1 failed downloading the system image, a network
+  error; if downloads keep failing, cache the system image, after the tag).
