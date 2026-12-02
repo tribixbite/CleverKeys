@@ -702,6 +702,13 @@ editor that used to be listed here already ship in 2.0.)
   button always deletes the entry being edited.
 - Restoring a 1.0–1.3 backup with a clipboard item size above 1024 KB keeps 1024 KB instead of
   512 KB; a backup made before German was used no longer turns Swiss spelling off on restore.
+- With only French, German, Spanish, Italian, Portuguese or Swedish enabled, autocorrect no longer
+  corrects into common English words those lists also hold (`hvae` → `have`, `wrold` → `world`).
+- Sentence-start typos such as `Ver`, `Ith` and `Lrd` are corrected again; one-capital Roman
+  ordinals (`Ier`, `Ve`) are kept as typed only when French is enabled.
+- Completions after a word are about three times cheaper to compute with two languages enabled.
+- Swapping the primary and secondary language no longer lets space commit the old primary's
+  correction.
 - With Shift on, the nav key's Document Start and End select to the start or end of the text in an
   app's field; they only moved the cursor.
 - With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
