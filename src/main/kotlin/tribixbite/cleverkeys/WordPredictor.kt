@@ -825,7 +825,10 @@ class WordPredictor : Predictor {
         // Phase 7.1: Initialize ContextModel for dynamic N-gram predictions
         // (language-keyed view over the singleton BigramStore — 2026-08-06 persistence fix)
         if (contextModel == null) {
-            contextModel = ContextModel(context, currentLanguage).also { it.ngramLanguage = ::ngramLanguageOf }
+            contextModel = ContextModel(context, currentLanguage).also {
+                it.ngramLanguage = ::ngramLanguageOf
+                it.ngramLanguages = ::ngramStoreLanguages
+            }
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "ContextModel initialized for dynamic N-gram predictions (lang=$currentLanguage)")
         }
 
@@ -1379,6 +1382,16 @@ class WordPredictor : Predictor {
             inPrimary = { membership.getValue(it).first },
             inSecondary = { membership.getValue(it).second },
         )
+    }
+
+    /**
+     * Every language [ngramLanguageOf] can return right now: the dictionary's and, when one is
+     * loaded, the secondary's. `ContextModel.contextBoostFor` reads only these stores (and the
+     * active one) to find a context's learned followers once per prediction.
+     */
+    internal fun ngramStoreLanguages(): List<String> {
+        val secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" }
+        return if (secondary == null) listOf(dictionaryLanguage) else listOf(dictionaryLanguage, secondary)
     }
 
     /**
@@ -3499,7 +3512,12 @@ class WordPredictor : Predictor {
      * candidates (direct-match prefix score, same unified scorer), skipping disabled words and
      * words already present.
      */
-    private fun addHalfSpaceVariants(seq: String, context: List<String>, candidates: MutableList<WordCandidate>) {
+    private fun addHalfSpaceVariants(
+        seq: String,
+        context: List<String>,
+        candidates: MutableList<WordCandidate>,
+        scoring: CompletionScoring,
+    ) {
         // TODO: offer half-space completions for a joined PREFIX (`میش` → `می‌شود`) and for the
         //  secondary dictionary; today only the whole typed word of the primary is matched.
         val dict = dictionary.get()
@@ -3509,7 +3527,7 @@ class WordPredictor : Predictor {
         for (variant in variants) {
             if (variant in present || isWordDisabled(variant)) continue
             val frequency = dict[variant] ?: continue
-            val score = resolveScoreBreakdown(variant, seq, frequency, context, DIRECT_MATCH_PREFIX_SCORE)?.finalScore ?: 0
+            val score = resolveScoreBreakdown(variant, seq, frequency, context, DIRECT_MATCH_PREFIX_SCORE, scoring)?.finalScore ?: 0
             if (score > 0) candidates.add(WordCandidate(variant, score, prefixScoreOverride = DIRECT_MATCH_PREFIX_SCORE))
         }
     }
@@ -3604,6 +3622,9 @@ class WordPredictor : Predictor {
             // Get candidate words from prefix index (only words starting with typed prefix)
             val candidateWords = getPrefixCandidates(lowerSequence)
 
+            // The context's learned inputs, once for the whole pass (pre-tag audit P1).
+            val scoring = completionScoring(context)
+
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                 Log.d(TAG, "Prefix index lookup: ${candidateWords.size} candidates for prefix '$lowerSequence'")
             }
@@ -3625,7 +3646,7 @@ class WordPredictor : Predictor {
                 val frequency = dictionary.get()[word] ?: continue // Should not happen, but safe guard
 
                 // UNIFIED SCORING: Combine ALL signals into one score BEFORE selection
-                val score = calculateUnifiedScore(word, lowerSequence, frequency, context)
+                val score = calculateUnifiedScore(word, lowerSequence, frequency, context, scoring)
 
                 if (score > 0) {
                     candidates.add(WordCandidate(word, score))
@@ -3637,7 +3658,7 @@ class WordPredictor : Predictor {
             // — `می‌شود` for typed `میشود`, `میشود` for typed `می‌شود` — are offered as whole-word
             // matches. Autocorrect never commits them (see [gatedCandidates]); space keeps the
             // typed word, so these are bar candidates only.
-            addHalfSpaceVariants(lowerSequence, context, candidates)
+            addHalfSpaceVariants(lowerSequence, context, candidates, scoring)
 
             // v1.1.93: SECONDARY DICTIONARY LOOKUP for bilingual touch typing
             val secIndex = secondaryIndex
@@ -3661,7 +3682,7 @@ class WordPredictor : Predictor {
                     val frequency = secondaryRankToFrequency(result.bestFrequencyRank)
 
                     // Calculate score with secondary penalty (configurable, default 0.9x)
-                    val baseScore = calculateUnifiedScore(result.bestCanonical, lowerSequence, frequency, context)
+                    val baseScore = calculateUnifiedScore(result.bestCanonical, lowerSequence, frequency, context, scoring)
                     val secondaryWeight = config?.secondary_prediction_weight ?: Defaults.SECONDARY_PREDICTION_WEIGHT
                     val score = (baseScore * secondaryWeight).toInt()
 
@@ -3681,7 +3702,7 @@ class WordPredictor : Predictor {
             // exact completions of similar frequency (see FUZZY_PENALTY_PER_EDIT).
             val fuzzySearched = shouldSearchFuzzy(lowerSequence, candidates.size, bestExactFrequency)
             if (fuzzySearched) {
-                addFuzzyCandidates(lowerSequence, context, candidates)
+                addFuzzyCandidates(lowerSequence, context, candidates, scoring)
             }
 
             // Sort all candidates by score (descending). Stable: on a score tie the exact
@@ -3713,7 +3734,7 @@ class WordPredictor : Predictor {
                     SuggestionMeta(
                         origin = SuggestionOrigin.TYPO_CORRECTION,
                         breakdown = if (candidate.fromSecondary) null else dictionary.get()[lower]?.let { freq ->
-                            resolveScoreBreakdown(lower, lowerSequence, freq, context, fuzzyPrefix)
+                            resolveScoreBreakdown(lower, lowerSequence, freq, context, fuzzyPrefix, scoring)
                         },
                         note = ProvenanceNote.TypoCorrectionOf(keySequence)
                     )
@@ -3721,7 +3742,7 @@ class WordPredictor : Predictor {
                     SuggestionMeta(
                         origin = SuggestionOrigin.DICTIONARY_PREFIX,
                         breakdown = dictionary.get()[lower]?.let { freq ->
-                            resolveScoreBreakdown(lower, lowerSequence, freq, context, candidate.prefixScoreOverride)
+                            resolveScoreBreakdown(lower, lowerSequence, freq, context, candidate.prefixScoreOverride, scoring)
                         }
                     )
                 }
@@ -3753,8 +3774,58 @@ class WordPredictor : Predictor {
      * @param context Previous words for contextual prediction (can be empty)
      * @return Combined score
      */
-    private fun calculateUnifiedScore(word: String, keySequence: String, frequency: Int, context: List<String>): Int {
-        return resolveScoreBreakdown(word, keySequence, frequency, context)?.finalScore ?: 0
+    private fun calculateUnifiedScore(
+        word: String,
+        keySequence: String,
+        frequency: Int,
+        context: List<String>,
+        scoring: CompletionScoring,
+    ): Int = resolveScoreBreakdown(word, keySequence, frequency, context, scoring = scoring)?.finalScore ?: 0
+
+    /**
+     * The context-dependent inputs of one completion pass, resolved ONCE per [predictInternal]
+     * call rather than per candidate (pre-tag audit P1, 2026-12-02). They depend only on the
+     * context and the read gate, which are the same for every candidate of the pass:
+     *  - [canReadLearned]: the G3 completions read gate ([canReadLearnedForCompletions]);
+     *  - [contextBoost]: the learned context boost for a candidate, over the context's
+     *    combined-dictionary tail ([learnedContextOf]) through `ContextModel.contextBoostFor`, which
+     *    finds the context's learned followers once, so a candidate with none (nearly all of a
+     *    first-letter bucket) costs one set lookup instead of a language decision per n-gram.
+     *    Null when nothing can be boosted (gate closed, no context, no model, no dictionary word
+     *    in the context).
+     */
+    private class CompletionScoring(
+        val canReadLearned: Boolean,
+        val contextBoost: ((String) -> Float)?,
+    )
+
+    private fun completionScoring(context: List<String>): CompletionScoring {
+        // The test reference resolves everything per candidate instead.
+        if (perCandidateContextScoring) return CompletionScoring(false, null)
+        val canRead = canReadLearnedForCompletions()
+        val model = contextModel
+        if (!canRead || model == null || context.isEmpty()) return CompletionScoring(canRead, null)
+        val learnedContext = learnedContextOf(context)
+        if (learnedContext.isEmpty()) return CompletionScoring(canRead, null)
+        return CompletionScoring(canRead, model.contextBoostFor(learnedContext))
+    }
+
+    /**
+     * Test reference: score every candidate the way it was scored before [CompletionScoring] (the
+     * read gate, the learned context tail and `ContextModel.getContextBoost` per candidate), for
+     * `CompletionScoringEquivalenceTest` and `CompletionScoringBenchmark`. Never set in production.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var perCandidateContextScoring = false
+
+    /** The per-candidate learned context boost of [perCandidateContextScoring]. */
+    private fun perCandidateContextBoost(word: String, context: List<String>): Float {
+        val learnedContext = if (context.isNotEmpty()) learnedContextOf(context) else emptyList()
+        return if (contextModel != null && learnedContext.isNotEmpty()) {
+            contextModel?.getContextBoost(word, learnedContext) ?: 1.0f
+        } else {
+            1.0f
+        }
     }
 
     /**
@@ -3778,6 +3849,8 @@ class WordPredictor : Predictor {
      * @param prefixScoreOverride the prefix-match quality to use instead of
      *   [calculatePrefixScore] — the typo-tolerant path passes its penalized
      *   [fuzzyPrefixScore] (a fuzzy candidate does not prefix-match the sequence)
+     * @param scoring the pass's context inputs ([completionScoring]), resolved once by
+     *   [predictInternal] for all its candidates; a one-off caller ([explainScore]) resolves its own
      * @return null when the word does not prefix-match the sequence (score 0)
      */
     private fun resolveScoreBreakdown(
@@ -3785,7 +3858,8 @@ class WordPredictor : Predictor {
         keySequence: String,
         frequency: Int,
         context: List<String>,
-        prefixScoreOverride: Int? = null
+        prefixScoreOverride: Int? = null,
+        scoring: CompletionScoring = completionScoring(context),
     ): ScoreBreakdown? {
         val prefixScore = prefixScoreOverride ?: calculatePrefixScore(word, keySequence)
         if (prefixScore == 0) return null // Should not happen if caller does prefix check
@@ -3794,8 +3868,11 @@ class WordPredictor : Predictor {
         // when the completions switch is closed for this field or config is absent.
         // D2 use gate (2026-11-29): learned data counts for a candidate only while it is a word
         // of the combined dictionary, and a learned pair only through such context words.
-        val knownWord = isInCombinedDictionary(word)
-        val adaptationMultiplier = if (knownWord && canUseAdaptation()) {
+        // G3 (2026-11-29): one completions read gate (adaptation, the learned boosts below); null
+        // config fails CLOSED (M2). The membership test only matters when the gate is open.
+        val readGate = if (perCandidateContextScoring) canUseAdaptation() else scoring.canReadLearned
+        val knownWord = readGate && isInCombinedDictionary(word)
+        val adaptationMultiplier = if (knownWord) {
             adaptationManager?.getAdaptationMultiplier(word) ?: 1.0f
         } else {
             1.0f
@@ -3807,14 +3884,11 @@ class WordPredictor : Predictor {
             1.0f
         }
 
-        // G3 (2026-11-29): one completions read gate for the learned boosts below; null config
-        // fails CLOSED (M2).
-        val canUseLearned = canReadLearnedForCompletions() && knownWord
-        val learnedContext = if (canUseLearned && context.isNotEmpty()) learnedContextOf(context) else emptyList()
-        val dynamicContextBoost = if (canUseLearned && contextModel != null && learnedContext.isNotEmpty()) {
-            contextModel?.getContextBoost(word, learnedContext) ?: 1.0f
-        } else {
-            1.0f
+        val canUseLearned = knownWord
+        val dynamicContextBoost = when {
+            !canUseLearned -> 1.0f
+            perCandidateContextScoring -> perCandidateContextBoost(word, context)
+            else -> scoring.contextBoost?.invoke(word) ?: 1.0f
         }
 
         val personalizationBoost = if (canUseLearned && personalizationEngine != null) {
@@ -3982,7 +4056,12 @@ class WordPredictor : Predictor {
      * prefix score in place of the exact prefix score. Words already among [candidates] are
      * skipped; disabled words are never offered.
      */
-    private fun addFuzzyCandidates(seq: String, context: List<String>, candidates: MutableList<WordCandidate>) {
+    private fun addFuzzyCandidates(
+        seq: String,
+        context: List<String>,
+        candidates: MutableList<WordCandidate>,
+        scoring: CompletionScoring,
+    ) {
         val budget = FuzzyPrefixMatcher.budgetFor(seq.length)
         val present = HashSet<String>(candidates.size * 2 + 8)
         for (c in candidates) present.add(c.word.lowercase())
@@ -3997,7 +4076,7 @@ class WordPredictor : Predictor {
         for ((word, cost) in poolFuzzyMatches(seq.length, primaryMatches, present, frequencyScale) { dict[it] }) {
             val frequency = dict[word] ?: continue
             val prefixScore = fuzzyPrefixScoreFor(seq, word, cost, budget)
-            val score = resolveScoreBreakdown(word, seq, frequency, context, prefixScore)?.finalScore ?: 0
+            val score = resolveScoreBreakdown(word, seq, frequency, context, prefixScore, scoring)?.finalScore ?: 0
             if (score > 0) {
                 candidates.add(WordCandidate(word, score, fuzzyPrefixScore = prefixScore))
                 present.add(word)
@@ -4022,7 +4101,7 @@ class WordPredictor : Predictor {
             if (isSecondaryWordDisabled(canonical)) continue
             val frequency = secondaryRankToFrequency(hit.bestFrequencyRank)
             val prefixScore = fuzzyPrefixScoreFor(normalizedSeq, normalized, cost, secondaryBudget)
-            val base = resolveScoreBreakdown(canonical, seq, frequency, context, prefixScore)?.finalScore ?: 0
+            val base = resolveScoreBreakdown(canonical, seq, frequency, context, prefixScore, scoring)?.finalScore ?: 0
             val score = (base * secondaryWeight).toInt()
             if (score > 0) {
                 candidates.add(WordCandidate(canonical, score, fuzzyPrefixScore = prefixScore, fromSecondary = true))

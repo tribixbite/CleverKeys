@@ -70,6 +70,9 @@ class ContextModel internal constructor(
         // enough to justify exposing it.
         private const val MAX_BOOST = 5.0f  // Maximum 5x boost for very likely words
         private const val MIN_BOOST = 1.0f  // No boost (neutral)
+
+        /** [contextBoostFor] when no candidate can be boosted. */
+        private val NO_BOOST: (String) -> Float = { MIN_BOOST }
         private const val BOOST_EXPONENT = 2.0f  // Non-linear boost: boost = (1 + prob)^2
 
         // Context window sizes
@@ -174,6 +177,14 @@ class ContextModel internal constructor(
      */
     @Volatile
     var ngramLanguage: ((List<String>) -> String?)? = null
+
+    /**
+     * Every language [ngramLanguage] can return (WordPredictor: its dictionary's and its loaded
+     * secondary's). Set with it; while [ngramLanguage] is set and this is not, [contextBoostFor]
+     * cannot bound the stores a candidate's n-gram may be read from and scores per candidate.
+     */
+    @Volatile
+    var ngramLanguages: (() -> Collection<String>)? = null
 
     /** The store [words] (an n-gram, or the context of a read) belong to; [active] when undecided. */
     private fun languageOf(words: List<String>, active: String = language): String =
@@ -388,6 +399,53 @@ class ContextModel internal constructor(
         }
 
         return MIN_BOOST  // No context match
+    }
+
+    /**
+     * [getContextBoost] bound to one context, for every candidate of a completion pass (pre-tag
+     * audit P1, 2026-12-02). Returns the same boost for every candidate, by construction:
+     *
+     * [getContextBoost] is above [MIN_BOOST] only when a store of the candidate's n-gram language
+     * holds a confident entry (frequency at the store's floor, probability at [MIN_TRIGRAM_PROB] /
+     * [MIN_BIGRAM_PROB]) after this context. That language is the active [language] or one that
+     * [ngramLanguage] returns ([ngramLanguages]). So the followers of the context in those stores
+     * are read ONCE here; a candidate that is none of them gets [MIN_BOOST] with one set lookup,
+     * and only a follower takes the full [getContextBoost] (its language decision included). Before,
+     * every candidate of the prefix bucket paid that decision, up to twice: allocations and an NFD
+     * lookup per word whenever a secondary was loaded.
+     *
+     * Learned pairs recorded while a returned function is in use are seen from the next pass.
+     */
+    fun contextBoostFor(previousWords: List<String>): (String) -> Float {
+        if (previousWords.isEmpty()) return NO_BOOST
+        val languages = storeLanguagesOrNull() ?: return { candidate -> getContextBoost(candidate, previousWords) }
+        val followers = HashSet<String>()
+        if (trigramStore != null && previousWords.size >= TRIGRAM_WINDOW) {
+            val w1 = previousWords[previousWords.size - 2]
+            val w2 = previousWords.last()
+            for (lang in languages) {
+                for (entry in trigramStore.getPredictions(lang, w1, w2, Int.MAX_VALUE, MIN_TRIGRAM_PROB)) followers += entry.word3
+            }
+        }
+        val prevWord = previousWords.last()
+        for (lang in languages) {
+            for (entry in bigramStore.getPredictions(lang, prevWord, Int.MAX_VALUE, MIN_BIGRAM_PROB)) followers += entry.word2
+        }
+        if (followers.isEmpty()) return NO_BOOST
+        return { candidate ->
+            if (BigramEntry.normalizeWord(candidate) in followers) getContextBoost(candidate, previousWords) else MIN_BOOST
+        }
+    }
+
+    /** The stores [languageOf] can pick: [language] plus [ngramLanguages]; null when unbounded. */
+    private fun storeLanguagesOrNull(): Set<String>? {
+        val out = LinkedHashSet<String>(4)
+        out += language
+        if (ngramLanguage != null) {
+            val possible = ngramLanguages ?: return null
+            for (l in possible()) out += BigramStore.normalizeLanguage(l)
+        }
+        return out
     }
 
     /**

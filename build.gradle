@@ -1803,6 +1803,9 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-10-11 Pixel report: the bar highlighted `Hello` for `Helo`, space committed `Help`.
     // Real 98k dictionary: the highlighted bar entry is exactly what space commits.
     'tribixbite.cleverkeys.autocorrect.SpaceCommitPreviewTest',
+    // 2026-12-02 pre-tag audit P1: completion scoring resolves the context once per prediction;
+    // same bar and same breakdown for every bucket candidate as the per-candidate reference.
+    'tribixbite.cleverkeys.CompletionScoringEquivalenceTest',
     // 2026-12-02 (r48): only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold
     // `the`); origin tables + one correction-target view. Shipped lists, real resolver.
     'tribixbite.cleverkeys.autocorrect.InactiveLanguageCorrectionTest',
