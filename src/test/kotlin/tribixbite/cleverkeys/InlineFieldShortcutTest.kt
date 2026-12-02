@@ -35,6 +35,8 @@ class InlineFieldShortcutTest {
 
     private val objenesis = ObjenesisStd()
     private val log = mutableListOf<String>()
+    /** The meta state of each key event sent to the app, in order. */
+    private val sentMeta = mutableListOf<Int>()
 
     /** Which inline field is active; null = none (typing goes to the app). */
     private var mode: String? = null
@@ -87,7 +89,10 @@ class InlineFieldShortcutTest {
             setField("mods", Pointers.Modifiers.EMPTY)
         })
         every { handler.send_key_down_up(any()) } answers { log += "app.keyDownUp(${firstArg<Int>()})" }
-        every { handler.send_key_down_up(any(), any()) } answers { log += "app.keyDownUp(${firstArg<Int>()})" }
+        every { handler.send_key_down_up(any(), any()) } answers {
+            log += "app.keyDownUp(${firstArg<Int>()})"
+            sentMeta += secondArg<Int>()
+        }
     }
 
     @After
@@ -180,6 +185,28 @@ class InlineFieldShortcutTest {
             mode = field
             assertEquals("doc_home in $field", emptyList<String>(), editingKey("doc_home"))
         }
+    }
+
+    /**
+     * r47 Note10+ (2026-12-01): with Shift latched, Document Start / End in an app's field (Chrome)
+     * only moved the caret: the Ctrl+Home / Ctrl+End sent carried the Ctrl bits alone. A held
+     * Shift must ride along so the app selects to the document's edge, as a hardware keyboard's
+     * Shift+Ctrl+Home does.
+     */
+    @Test
+    fun documentStartAndEndWithShiftSelectInTheApp() {
+        mode = null
+        sentMeta.clear()
+        editingKey("doc_home", shift = true)
+        editingKey("doc_end", shift = true)
+        assertEquals(2, sentMeta.size)
+        for (meta in sentMeta) {
+            assertTrue("Shift reaches the app ($meta)", (meta and KeyEvent.META_SHIFT_ON) != 0)
+            assertTrue("Ctrl still makes it the document's edge ($meta)", (meta and KeyEvent.META_CTRL_ON) != 0)
+        }
+        sentMeta.clear()
+        editingKey("doc_home")
+        assertEquals("without Shift it only moves", 0, sentMeta.single() and KeyEvent.META_SHIFT_ON)
     }
 
     /** Press the layout editing key named [name] (paste, undo, redo, copy …), Shift held or not. */

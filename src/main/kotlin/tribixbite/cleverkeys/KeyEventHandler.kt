@@ -1252,13 +1252,16 @@ class KeyEventHandler(
             )
             KeyValue.Editing.SELECTION_CANCEL -> cancelSelection()
             KeyValue.Editing.DELETE_LAST_WORD -> recv.handle_delete_last_word()
+            // Ctrl + Home / End, with any held modifier (Shift) riding along: the app then selects
+            // to the document's edge as for a hardware Shift+Ctrl+Home. The Ctrl bits alone only
+            // moved the caret with Shift latched (r47 Note10+, Chrome, 2026-12-01).
             KeyValue.Editing.CURSOR_DOC_START -> send_key_down_up(
                 KeyEvent.KEYCODE_MOVE_HOME,
-                KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+                metaState or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
             )
             KeyValue.Editing.CURSOR_DOC_END -> send_key_down_up(
                 KeyEvent.KEYCODE_MOVE_END,
-                KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+                metaState or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
             )
             KeyValue.Editing.WORD_LEFT, KeyValue.Editing.WORD_RIGHT,
             KeyValue.Editing.SELECT_WORD_LEFT, KeyValue.Editing.SELECT_WORD_RIGHT,
