@@ -77,8 +77,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             return false
         }
         return try {
-            val formatter = SimpleDateFormat(pattern, Locale.getDefault())
-            val formatted = formatter.format(Date())
+            val formatted = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
             val committed = ic.commitText(formatted, 1)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed TIMESTAMP action: pattern='$pattern' -> '$formatted' (committed=$committed)")
             committed
@@ -526,5 +525,17 @@ class CustomShortSwipeExecutor(private val context: Context) {
 
     companion object {
         private const val TAG = "ShortSwipeExecutor"
+
+        /**
+         * A TIMESTAMP mapping's text: now, formatted with the SimpleDateFormat [pattern]; null for
+         * a pattern that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route
+         * the text into an open inline field; [execute] commits the same text to the app.
+         */
+        fun formatTimestamp(pattern: String): String? = try {
+            SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
+            null
+        }
     }
 }

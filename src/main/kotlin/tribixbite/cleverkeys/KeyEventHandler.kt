@@ -151,14 +151,21 @@ class KeyEventHandler(
                 }
             }
             KeyValue.Kind.Event -> {
-                // W5: the IME action (send/go/search/done) ends the typed word without ever
-                // passing through handle_text_typed — let the learn funnel see it first.
-                if (key.getEvent() == KeyValue.Event.ACTION) {
-                    learningHooks?.onEditorWordBoundary(recv.getCurrentInputConnection())
-                    // The action submits/advances the editor like Enter (terminals: see below).
-                    recv.handle_non_text_input()
+                if (key.getEvent() == KeyValue.Event.ACTION && isInlineFieldActive()) {
+                    // Behind an inline field the action (Go / Search / Send: the Enter key of a
+                    // single-line action field) never submits the app, never ends its typed word
+                    // and never disarms the rotation guard (pre-tag audit 2026-12-02).
+                    handleInlineFieldAction(InlineFieldKeyPolicy.forEditorAction(activeInlineField() ?: InlineField.CLIPBOARD_SEARCH))
+                } else {
+                    // W5: the IME action (send/go/search/done) ends the typed word without ever
+                    // passing through handle_text_typed — let the learn funnel see it first.
+                    if (key.getEvent() == KeyValue.Event.ACTION) {
+                        learningHooks?.onEditorWordBoundary(recv.getCurrentInputConnection())
+                        // The action submits/advances the editor like Enter (terminals: see below).
+                        recv.handle_non_text_input()
+                    }
+                    recv.handle_event_key(key.getEvent())
                 }
-                recv.handle_event_key(key.getEvent())
             }
             KeyValue.Kind.Keyevent -> {
                 // Audit A-5: backspace invalidates the double-space-to-period memory — the
@@ -214,6 +221,13 @@ class KeyEventHandler(
                 // field instead of sending them to the app behind the panel (Saga 2026-10-13).
                 } else if (isInlineFieldActive() && (metaState and SYSTEM_META) != 0) {
                     handleInlineShortcut(key.getKeyevent())
+                // Every other key event behind an inline field acts on that field or is swallowed;
+                // only system and media keys still go out (InlineFieldKeyPolicy, pre-tag audit
+                // 2026-12-02: Forward Delete, Tab, Esc, the page keys and, in the search fields,
+                // Enter and the arrows reached the app behind the panel).
+                } else if (isInlineFieldActive() && handleInlineFieldAction(
+                        InlineFieldKeyPolicy.forKey(activeInlineField() ?: InlineField.CLIPBOARD_SEARCH, key.getKeyevent()))) {
+                    // Consumed by the inline field, or swallowed.
                 } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && learningHooks?.undoSuffix() == true) {
                     // Suffix-only undo consumes even a failed edit; never fall through to word undo.
                 } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && handleBackspaceUndoSwipe()) {
@@ -1103,6 +1117,36 @@ class KeyEventHandler(
     }
 
     /**
+     * Carries out [action] ([InlineFieldKeyPolicy]) for a non-text key pressed while an inline
+     * field owns typing. False only for [InlineFieldKeyPolicy.Action.PASS_THROUGH] (the caller
+     * sends the key as before); every other action keeps the app behind the panel untouched.
+     */
+    private fun handleInlineFieldAction(action: InlineFieldKeyPolicy.Action): Boolean {
+        when (action) {
+            InlineFieldKeyPolicy.Action.PASS_THROUGH -> return false
+            InlineFieldKeyPolicy.Action.SWALLOW -> Unit
+            // The editor's own Enter (ClipboardHistoryView.dispatchKeyToEditText): one line break.
+            InlineFieldKeyPolicy.Action.LINE_BREAK -> recv.dispatchKeyToClipboardEdit(KeyEvent.KEYCODE_ENTER)
+            InlineFieldKeyPolicy.Action.INSERT_TAB -> recv.insertToClipboardEdit("\t")
+            InlineFieldKeyPolicy.Action.FORWARD_DELETE -> forwardDeleteInlineEdit()
+        }
+        return true
+    }
+
+    /**
+     * Forward Delete in the clipboard entry editor: the selection, else the character after the
+     * caret (a surrogate pair as one, [tribixbite.cleverkeys.clipboard.ClipboardEditCaret]), as
+     * one step of the editor's undo history (`replaceEditRange`). Nothing at the end of the text.
+     */
+    private fun forwardDeleteInlineEdit() {
+        val target = activeInlineTarget()?.takeIf { it.field == InlineField.CLIPBOARD_EDIT } ?: return
+        val state = target.state() ?: return
+        val end = if (state.hi > state.lo) state.hi else
+            tribixbite.cleverkeys.clipboard.ClipboardEditCaret.stepForward(state.text, state.lo)
+        if (end > state.lo) target.replace(state.lo, end, "")
+    }
+
+    /**
      * A Ctrl/Alt/Meta shortcut pressed while an inline field is active. In the clipboard entry
      * editor the standard text-field shortcuts act on the editor: Ctrl+V/X/C/A paste, cut, copy
      * and select all; Ctrl+Z undoes; Ctrl+Shift+Z and Ctrl+Y redo (Pixel 2026-10-14). In the other
@@ -1622,6 +1666,18 @@ class KeyEventHandler(
         return success
     }
 
+    /**
+     * A custom TEXT macro or TIMESTAMP short swipe while an inline field owns typing: [text] goes
+     * to that field through the [sendText] routing chain, literally (pre-tag audit 2026-12-02: the
+     * executor committed it on the app's connection behind the panel). False, and nothing done,
+     * when no inline field is active; the caller then commits it to the app as before.
+     */
+    override fun insert_inline_text(text: String): Boolean {
+        if (!isInlineFieldActive()) return false
+        sendText(text)
+        return true
+    }
+
     override fun canUseEditorActions(): Boolean = !(recv.isClipboardTagMode() || recv.isClipboardEditMode() || recv.isClipboardSearchMode() || recv.isEmojiPaneOpen() || recv.isGifPaneOpen())
 
     override fun execute_template(template: String): Boolean {
@@ -1708,6 +1764,10 @@ class KeyEventHandler(
             // sliders inside the clipboard edit field.
             return
         }
+        // The search and tag fields are append-only, with no caret of their own: a caret or
+        // selection slider moves nothing there, and never the app's caret behind the panel
+        // (pre-tag audit 2026-12-02).
+        if (isInlineFieldActive()) return
         // Cursor sliders move the target's caret (key events in terminals): the typed word ends.
         recv.handle_non_text_input()
         when (s) {

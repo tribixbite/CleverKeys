@@ -40,6 +40,8 @@ class InlineFieldShortcutTest {
 
     /** Which inline field is active; null = none (typing goes to the app). */
     private var mode: String? = null
+    /** What the clipboard entry editor reports as its text and selection (inlineFieldState). */
+    private var editState: InlineFieldState? = null
 
     private lateinit var handler: KeyEventHandler
 
@@ -80,6 +82,8 @@ class InlineFieldShortcutTest {
                 "isClipboardTagMode" -> mode == "tag"
                 "isEmojiPaneOpen" -> mode == "emoji"
                 "isGifPaneOpen" -> mode == "gif"
+                "inlineFieldState" -> if (mode == "edit") editState else null
+                "replaceInInlineField" -> true
                 else -> null
             }
         }
@@ -278,6 +282,104 @@ class InlineFieldShortcutTest {
         assertEquals(listOf("app.keyDownUp(${KeyEvent.KEYCODE_V})"), ctrl(KeyEvent.KEYCODE_V).filter { it.startsWith("app.keyDownUp") })
     }
 
+    // ------------------------------------ non-text keys behind an inline field (2026-12-02)
+
+    /** Press the layout key named [name] (`action`, a slider …) with no modifier. */
+    private fun press(key: KeyValue): List<String> {
+        log.clear()
+        handler.setField("metaState", 0)
+        handler.key_up(key, Pointers.Modifiers.EMPTY, false)
+        return log.filter { !it.startsWith("is") && !it.startsWith("get") && !it.startsWith("inlineFieldState") }
+    }
+
+    private fun keyEvent(keyCode: Int): List<String> = press(KeyValue.keyeventKey("k", keyCode, 0))
+
+    /**
+     * Pre-tag audit 2026-12-02: with the clipboard entry editor open, the IME action (Go /
+     * Search / Send: the Enter key of a single-line action field) ran performEditorAction on the
+     * app behind the panel, and Forward Delete, Tab, Esc and the page keys went to the app as key
+     * events. The editor is multi-line: the action and Enter break the line, Tab inserts a tab
+     * (as a multi-line EditText does), Delete removes the character after the caret (a surrogate
+     * pair as one) or the selection, and the keys with no meaning there are swallowed.
+     */
+    @Test
+    fun nonTextKeysInTheClipboardEditorActOnTheEditorOrAreSwallowed() {
+        mode = "edit"
+        assertEquals(listOf("dispatchKeyToClipboardEdit(${KeyEvent.KEYCODE_ENTER})"), press(KeyValue.getKeyByName("action")))
+        assertEquals(listOf("insertToClipboardEdit(\t)"), keyEvent(KeyEvent.KEYCODE_TAB))
+
+        editState = InlineFieldState("ab\uD83D\uDE00c", 2, 2, 7L)
+        assertEquals(listOf("replaceInInlineField(CLIPBOARD_EDIT,2,4,)"), keyEvent(KeyEvent.KEYCODE_FORWARD_DEL))
+        editState = InlineFieldState("abcd", 3, 1, 7L)
+        assertEquals(listOf("replaceInInlineField(CLIPBOARD_EDIT,1,3,)"), keyEvent(KeyEvent.KEYCODE_FORWARD_DEL))
+        editState = InlineFieldState("abcd", 4, 4, 7L)
+        assertEquals("Delete at the end deletes nothing", emptyList<String>(), keyEvent(KeyEvent.KEYCODE_FORWARD_DEL))
+        editState = null
+        assertEquals("no editor view: nothing", emptyList<String>(), keyEvent(KeyEvent.KEYCODE_FORWARD_DEL))
+
+        for (keyCode in SWALLOWED_IN_EVERY_FIELD) {
+            assertEquals("key $keyCode in the editor", emptyList<String>(), keyEvent(keyCode))
+        }
+    }
+
+    /**
+     * The clipboard search, tag entry and emoji / GIF search fields are one-line and append-only
+     * (no caret of their own) and have no submit: the action, Enter, Tab, Delete, the arrows,
+     * Home / End and the page keys do nothing there. Before, every one of them reached the app
+     * (Chrome's URL bar navigated, its caret moved, Delete removed a character of its text).
+     */
+    @Test
+    fun nonTextKeysInTheSearchAndTagFieldsNeverReachTheApp() {
+        for (field in listOf("search", "tag", "emoji", "gif")) {
+            mode = field
+            assertEquals("action in $field", emptyList<String>(), press(KeyValue.getKeyByName("action")))
+            for (keyCode in SWALLOWED_IN_EVERY_FIELD + listOf(
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_FORWARD_DEL,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END,
+            )) {
+                assertEquals("key $keyCode in $field", emptyList<String>(), keyEvent(keyCode))
+            }
+        }
+    }
+
+    /** The space-bar caret slider and the selection sliders move nothing in an append-only field. */
+    @Test
+    fun cursorSlidersInTheSearchAndTagFieldsMoveNothing() {
+        for (field in listOf("search", "tag", "emoji", "gif")) {
+            mode = field
+            for (slider in KeyValue.Slider.values()) {
+                assertEquals("$slider in $field", emptyList<String>(), press(KeyValue.sliderKey(slider, 2)))
+            }
+        }
+    }
+
+    /**
+     * Keys aimed at the system or the media session, not at a text field (media, volume,
+     * brightness, the app-launch keys), still go out behind an inline field: a play / pause key
+     * on the keyboard must keep working while the user searches the clipboard.
+     */
+    @Test
+    fun systemAndMediaKeysStillGoOutBehindAnInlineField() {
+        for (field in listOf("edit", "search", "tag", "emoji", "gif")) {
+            mode = field
+            for (keyCode in listOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_CALCULATOR)) {
+                assertEquals("key $keyCode in $field", listOf("app.keyDownUp($keyCode)"),
+                    keyEvent(keyCode).filter { it.startsWith("app.keyDownUp") })
+            }
+        }
+    }
+
+    /** With no inline field the same keys and the action still reach the app unchanged. */
+    @Test
+    fun withNoInlineFieldNonTextKeysStillGoToTheApp() {
+        mode = null
+        for (keyCode in SWALLOWED_IN_EVERY_FIELD + listOf(KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DPAD_LEFT)) {
+            assertEquals("key $keyCode", listOf("app.keyDownUp($keyCode)"), keyEvent(keyCode).filter { it.startsWith("app.keyDownUp") })
+        }
+        assertTrue(press(KeyValue.getKeyByName("action")).contains("handle_event_key(ACTION)"))
+    }
+
     /** A proxy that logs every call as `prefix + name(args)` and answers via [answer]. */
     @Suppress("UNCHECKED_CAST")
     private fun <T> recordingProxy(type: Class<T>, prefix: String, answer: (String) -> Any?): T =
@@ -305,5 +407,13 @@ class InlineFieldShortcutTest {
             }
         }
         error("no field $name")
+    }
+
+    private companion object {
+        /** Keys with no meaning in any inline field: swallowed in all five. */
+        val SWALLOWED_IN_EVERY_FIELD = listOf(
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_INSERT, KeyEvent.KEYCODE_F5, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SCROLL_LOCK,
+        )
     }
 }

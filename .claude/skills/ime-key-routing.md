@@ -334,9 +334,8 @@ These views live inside the IME's own view tree, so:
   Custom short-swipe / popover / palette COMMANDS `home`, `end`, the arrows, `backspace` … and
   legacy `CURSOR_*` are pressed as those layout keys (`CommandRouting.keyEventValue`, 2026-12-02),
   so they act on the editor exactly as the keys do; the executor sent them to the app before.
-  TODO (key path, layout keys and mappings alike): with the editor open, Delete (forward), Tab,
-  Esc and Page Up / Down still go to the app behind it (not in `EDIT_MODE_DISPATCH_KEYS`), and
-  Ctrl + Left / Right move one character there, not a word.
+  Delete, Tab, Esc, the page keys and the IME action: see "Non-text keys behind an inline field".
+  TODO: Ctrl + Left / Right move one character in the editor, not a word.
 - **Lifecycle**: `onEditModeEntered` / `onEditModeExited` callbacks to lock UI
 
 ### Tag Mode (modal, pane-level)
@@ -550,6 +549,36 @@ swallowed. `handleEditingKey` routes the editing keys the same way (UNDO/REDO/CO
 the editor) and, for the other fields, PASTE/PASTE_PLAIN via `sendText`, dropping every other
 command, never touching the app behind the panel. Pinned by `InlineFieldShortcutTest` (Saga:
 Ctrl+V leaked to the app; Pixel 2026-10-14: Ctrl+Z did nothing in the editor).
+
+## Non-text keys behind an inline field (pre-tag audit 2026-12-02)
+
+Before: only Backspace, the editor's `EDIT_MODE_DISPATCH_KEYS` and Ctrl/Alt chords stayed inline;
+every other key event and the IME action (`Event.ACTION` → `KeyboardReceiver` →
+`performEditorAction` + `onEditorSubmit`) reached the app behind the panel (Chrome's URL bar
+navigated; Forward Delete, the default layout's Backspace `ne` corner, deleted a character of its
+text; arrows and the space-bar slider moved its caret). Now `KeyEventHandler.key_up` asks the
+pure `InlineFieldKeyPolicy` after the existing inline branches (`handleInlineFieldAction`):
+
+| Key | Clipboard entry editor (multi-line, caret) | Search / tag / emoji / GIF (one line, append-only, no submit) |
+|---|---|---|
+| IME action (Go/Search/Send/Next/Done) | line break (`dispatchKeyToClipboardEdit(ENTER)`, like its Enter) | swallowed |
+| Enter | line break (unchanged, dispatch keys) | swallowed |
+| Forward Delete | selection, else the next code point (`ClipboardEditCaret.stepForward`) via `replaceInInlineField` = one undo step; nothing at the end | swallowed |
+| Tab (Shift+Tab too) | inserts `\t`, as a multi-line EditText does with a hardware Tab | swallowed |
+| Arrows, Home/End | editor (unchanged) | swallowed |
+| Cursor / selection sliders | editor (unchanged; selection sliders swallowed) | swallowed (`handleSlider`) |
+| Esc, Page Up/Down, Insert, Menu, Scroll Lock, F-keys, zoom, search, any other | swallowed | swallowed |
+| Media, volume, brightness, calculator/calendar/contacts/explorer/notification | still sent (system keys, not the field's) | still sent |
+
+The action never runs `onEditorWordBoundary` / `handle_non_text_input` / `onEditorSubmit` while
+inline. A custom-swipe `action` mapping is pressed through `key_up` (`Keyboard2View`), no longer
+`service.triggerKeyboardEvent`. Multi-character TEXT macros and TIMESTAMP short swipes go to the
+open inline field literally (`IKeyEventHandler.insert_inline_text` → `sendText`;
+`CustomShortSwipeExecutor.formatTimestamp`); with no inline field the executor's literal app
+commit is unchanged. Tests: `InlineFieldShortcutTest` (one row per key and field, incl. system
+keys passing and the no-field control), `Keyboard2ViewCustomSwipeDispatchTest`
+(`multiCharacterMacroGoesToTheOpenInlineFieldNotTheApp`, `timestampGoesToTheOpenClipboardEditorNotTheApp`,
+`actionMappingNeverSubmitsTheAppBehindAnInlineField`).
 
 **Inline editor undo is OUR history, not the platform's.** Every edit routed into the editor
 is `setText()` + `setSelection()` (IME-owned views), and `TextView.setText` calls

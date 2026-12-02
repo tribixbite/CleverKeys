@@ -269,6 +269,51 @@ class Keyboard2ViewCustomSwipeDispatchTest {
     }
 
     /**
+     * Pre-tag audit 2026-12-02: a multi-character TEXT macro and a TIMESTAMP short swipe were
+     * committed on the APP's InputConnection by the executor even with an inline field open, so
+     * `'s` or the date landed in the Chrome field behind the clipboard search. With an inline
+     * field they go to that field (the text stays literal: nothing is split into keys); with none
+     * the literal commit is unchanged (the test above).
+     */
+    @Test
+    fun multiCharacterMacroGoesToTheOpenInlineFieldNotTheApp() {
+        val text = apostropheEditor("Bowie ", autoSpacePending = true)
+        every { text.receiver.isClipboardSearchMode() } returns true
+
+        view.onCustomShortSwipe(textMapping("'s"))
+
+        assertEquals("Bowie ", text.editor.toString())
+        verify(exactly = 1) { text.receiver.appendToClipboardSearch("'s") }
+        verify(exactly = 0) { inputConnection.commitText(any(), any()) }
+        verify(exactly = 1) { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+    }
+
+    @Test
+    fun timestampGoesToTheOpenClipboardEditorNotTheApp() {
+        val text = apostropheEditor("Bowie ", autoSpacePending = false)
+        every { text.receiver.isClipboardEditMode() } returns true
+
+        view.onCustomShortSwipe(ShortSwipeMapping("t", SwipeDirection.N, "date", ActionType.TIMESTAMP, "'year'"))
+
+        assertEquals("Bowie ", text.editor.toString())
+        verify(exactly = 1) { text.receiver.insertToClipboardEdit("year") }
+        verify(exactly = 0) { inputConnection.commitText(any(), any()) }
+    }
+
+    /** The IME action mapping is pressed like the action key: behind an inline field it never submits the app. */
+    @Test
+    fun actionMappingNeverSubmitsTheAppBehindAnInlineField() {
+        val text = apostropheEditor("Bowie ", autoSpacePending = false)
+        every { text.receiver.isClipboardSearchMode() } returns true
+
+        view.onCustomShortSwipe(commandMapping("action"))
+
+        verify(exactly = 0) { service.triggerKeyboardEvent(KeyValue.Event.ACTION) }
+        verify(exactly = 0) { text.receiver.handle_event_key(KeyValue.Event.ACTION) }
+        verify(exactly = 0) { inputConnection.performEditorAction(any()) }
+    }
+
+    /**
      * Any single-character custom TEXT is typed through KeyEventHandler, like the key it
      * names — not only apostrophes (popover/palette audit, 2026-10-08). Before, a custom `"`
      * was committed raw and never reached typed-text bookkeeping.

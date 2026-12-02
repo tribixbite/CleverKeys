@@ -1305,6 +1305,19 @@ class Keyboard2View @JvmOverloads constructor(
             performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             return
         }
+        // A multi-character TEXT macro or a TIMESTAMP behind an open inline field goes to that field,
+        // literally (the executor commits on the APP's connection: pre-tag audit 2026-12-02).
+        // With no inline field the handler declines and the literal commit below is unchanged.
+        val inlineText = when {
+            typedValue != null -> null
+            mapping.actionType == ActionType.TEXT -> mapping.actionValue
+            mapping.actionType == ActionType.TIMESTAMP -> CustomShortSwipeExecutor.formatTimestamp(mapping.actionValue)
+            else -> null
+        }
+        if (inlineText != null && _config.handler?.insert_inline_text(inlineText) == true) {
+            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            return
+        }
         val executed = if (typedHandler != null && typedValue != null) {
             typedHandler.key_up(typedValue, Pointers.Modifiers.EMPTY)
             true
@@ -1346,7 +1359,15 @@ class Keyboard2View @JvmOverloads constructor(
                         // Event-type commands require keyboard service handling
                         val event = keyValue.getEvent()
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Keyboard2View", "Executing Event command via service: $actionValue -> $event")
-                        service.triggerKeyboardEvent(event)
+                        val handler = _config.handler
+                        if (event == KeyValue.Event.ACTION && handler != null) {
+                            // The IME action is pressed like the action key: the key handler keeps
+                            // it inside an open inline field and ends the typed word first
+                            // (pre-tag audit 2026-12-02; the service dispatch submitted the app).
+                            handler.key_up(keyValue, Pointers.Modifiers.EMPTY)
+                        } else {
+                            service.triggerKeyboardEvent(event)
+                        }
                         keyValueHandled = true
                     }
                     KeyValue.Kind.String -> {
