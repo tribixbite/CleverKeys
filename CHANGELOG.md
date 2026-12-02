@@ -790,6 +790,11 @@ editor that used to be listed here already ship in 2.0.)
   stays where you put it when the entry is redrawn, for example after a refused save.
 - Shift with the arrow keys, Home or End selects text in the clipboard entry editor; it only
   moved the cursor.
+- In the clipboard entry editor Home and End go to the start and end of the line you see, as in
+  other Android fields; they went to the ends of the whole entry. Document Start and End (the nav
+  key's corners) and Ctrl with Home or End go to the entry's start and end; they did nothing there.
+- Deleting a clipboard row no longer empties Android's clipboard when that row is the current
+  clip; the Clear Clipboard key still does.
 - Cut, Copy and Paste in the edited text's own toolbar now work as the keyboard's do: a private
   clipping asks before its text reaches Android's clipboard, and they can be undone. Text you cut
   or copy while editing stays on Android's clipboard and appears as a new clipping above the one

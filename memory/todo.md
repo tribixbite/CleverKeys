@@ -141,11 +141,13 @@ Before the tag: only these three.
 - **D3 keep** a typed space before `.` (never swallow what the user typed).
 - **D4 targetSdk:** raise it right after the 2.0 tag (first thing in 2.1, full instrumented run).
 - **D5 clip delete:** NEITHER a single-row delete nor a bulk delete empties Android's clipboard
-  (the Clear Clipboard key does that). → agent.
+  (the Clear Clipboard key does that). DONE `4d9868da6` (mock test, fail-first); device check in r47.
 - **D6 sentence un-learning:** correct as is.
 - **D7 Home/End in the clipboard entry editor:** the visual line, like Android fields (Shift
   selects to it); the nav key's Document Start/End corners (`doc_home`/`doc_end`, Ctrl+Home/End)
-  go to the whole entry's start/end there and select with Shift. → agent.
+  go to the whole entry's start/end there and select with Shift. DONE `fb5e29b72` (pure 9, mock,
+  instrumented 16/16 at API 34/37); device check in r47. Open: custom short-swipe commands
+  `home`/`end` still go to the app behind the editor (`CustomShortSwipeExecutor`); RTL untested.
 
 Decided, listed so they are not asked again: the To-dos default "Active only" filter keeps the
 tinted icon (2026-12-01); the space-bar caret slider is not changed for 2.0 (2026-11-29); the
@@ -260,7 +262,7 @@ linked block before starting one.
    `clipboardJsonInMemory`).
 8. CI: the CTC replay tests skip on x86 CI.
 9. Maintainer questions carried: a first-word name is stored lowercase (by design, bites German
-   nouns); the single-row clip delete (D5); the targetSdk bump (D4).
+   nouns) — D4 and D5 answered, see the decisions block.
 10. Word identity (multilingual lookup audit §4.B, 8–12 days): one `WordIdentity`/`Lexicon`
     service and one `TokenKey` replacing the ~31 normalising functions; one consumer per commit
     with `WordIdentityMatrixTest` as the safety net. Scope list in the 11-29 block.
