@@ -534,3 +534,16 @@ foreign language against the target's, without the `zc < 3.5` gate, length ≥ 2
 de/it/pt with an eval (the tap/swipe gates and next-word); (c) both. (a) is local and reversible;
 (b) also helps the slates (a French user never needs `the` offered as French) but is a full
 dictionary regeneration with eval cost.
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Swipe-engine changes surface dictionary data (2026-11-20)
+
+The CTC collision alternates (`ebef6234`, verified by pure tests and a FUTO replay) offer every form of a
+surface, so the dictionaries' unaccented web spellings (`francais`) reached the slate; only the full
+instrumented run (`CtcMultiLanguageInstrumentedTest`, real assets) caught it, two days later. After an
+engine change that widens what a swipe offers, run that class and audit the data it newly exposes
+(`scripts/accent_twin_audit.py`, `.claude/skills/dictionary-pipeline.md`).
+
+## Dictionary import allocations (2026-10-03)
+- Streaming ZIP extraction does not bound later trie/word-array allocations. GH #184 shares 100,000 canonical entries / 16 MiB CKDT limits through `CkdtDictionaryReader`; validate actual header counts at import and load, never manifest metadata. Archive caps/refusal/rollback are in `docs/specs/dictionary-and-language-system.md`.

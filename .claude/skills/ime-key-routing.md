@@ -806,3 +806,47 @@ position" must own the intermediate position too (`markAutoSpacePending(stamp, t
 ellipsis chain broke on Chrome while mock tests (no callbacks) passed. Mock such paths with the
 real tracker and queued callbacks. Clear a ranking change on a WHOLE human corpus: 400 of 2,291
 azerty traces showed 0 regressions where all of them showed 6.
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Blind fields and EditorInfo fixtures (2026-10-13)
+
+`TerminalUtils.editorKind` treats RustDesk and ANY `inputType == TYPE_NULL` editor as a blind
+REMOTE field (terminal-style input). An objenesis/relaxed-mock `EditorInfo` has inputType 0,
+so test fixtures modelling an ordinary editor must set `TYPE_CLASS_TEXT` (11 mock tests broke).
+
+## Explicit editor edits and composition
+
+`InputConnection.commitText` replaces an active composing span even when a different
+selection was verified. Finish composition, require acknowledgement, and revalidate
+exact editor/session readback before explicit template or suffix writes (2026-10-06).
+
+## Owned editor selection callbacks
+
+A suffix/separator callback accepted by SuggestionHandler's exact bounded ledger must
+also bypass manual-caret consumers in the service. Otherwise cursor sync clears the
+new auto-space stamp and continuous tracking cancels the phrase (2026-10-06).
+
+## IME-side InputConnection results (2026-10-21)
+
+Mutating calls (`performContextMenuAction`, `performEditorAction`, `commitText`, …) on the IME's
+connection return the IPC's success (AOSP `IRemoteInputConnectionInvoker`), never the editor's
+answer. A mock IC that returns false models nothing real; feedback built on it never fired.
+
+## Modifier key events and Flutter apps (2026-11-23)
+
+A modifier's own UP key event must carry the meta state AFTER release (a hardware keyboard's does).
+Ours carried the modifier's bit, and Flutter (RustDesk) keeps its modifier state in step with each
+event's meta state: it pressed Right-Ctrl/Shift itself and held it for all later input. Flutter's own
+virtual-keyboard exception (#185292) only landed 2026-04-29. Modifier events go through
+`KeyEventHandler.postKeyEvent`, not `sendKeyevent`, so auto-capitalisation does not read them as typing.
+`Pointers.getModifiers` skips a pressed, still-latchable modifier (v1.2.2: a finger resting on Shift
+must not capitalise the drawn keys), so a chord only works because `joinHeldModifiersToChord` strips
+LATCHABLE from held modifiers at the NEXT key's down; `clearLatched` did it only at that key's up,
+which missed the first key. A modifier double tap is timed (`DOUBLE_TAP_LOCK_MS`, from the first
+release to the second PRESS); accessibility clicks enter with pointer id −2
+(`Pointers.ACCESSIBILITY_POINTER_ID`) and, like TalkBack, lock on any second activation.
+
+## Compose/navigation tap lifecycle (GH #188, 2026-10-05)
+
+- **Compose/navigation tap lifecycle (GH #188, 2026-10-05):** the bottom-row Compose key also has arrow subkeys. A deferred tap must fall through to shared latch handling after key-down; early key-up plus clearLatched cancels its prefix immediately. State-machine-only tests miss this; pin the pointer release path.

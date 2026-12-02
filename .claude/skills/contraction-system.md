@@ -708,3 +708,9 @@ typed, an accent-less one is corrected. A language with no rule (en, es, de) is 
 the swipe commit's `isKnownContraction` (P4, no curly fold), `y'know`/`rock'n'roll`, de `so'n`.
 Pinned by `ElisionRuleTest` (pure), `TypedElisionTest`, `TypedContractionKeptTest` and
 `WordIdentityMatrixTest` (mock).
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Custom apostrophe routing (2026-10-05)
+
+- **Custom apostrophe routing (2026-10-05):** single ASCII/curly apostrophe TEXT flicks must use `KeyEventHandler` to preserve owned auto-space, inline search and bookkeeping; literal multi-character macros do not acquire suffix semantics. Possessive commands need an explicit verified-word transaction and suffix-only undo (roadmap §2.1).

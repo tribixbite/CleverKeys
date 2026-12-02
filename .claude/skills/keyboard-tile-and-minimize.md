@@ -286,3 +286,39 @@ via the LineageOS mirrors, Saga logs, a 2026-10-22 Saga run). The facts to carry
   `ar-XB` and per-app `fa` PASS (`c6fe3594`, 2026-10-07). Still owed: cross-app pass-through, the
   show/hide shade flow for shown / minimized / Back-dismissed / shade-hidden keyboards and the
   home-screen tap, the web-editor limitation on another browser.
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Keyboard hidden on rotation: compare IMEs before blaming the app (2026-11-19)
+
+An app that recreates its activity on rotation (the Google app) needs the system's
+`SHOW_RESTORE_IME_VISIBILITY`, which misses when the IME re-shows too early. The result was
+CleverKeys 0/8, Gboard 3/8, SwiftKey 8/8 (Pixel 8 Pro). A single Gboard run "also hides" is not
+evidence: run several trials per IME. `dumpsys input_method` mStartInputHistory (new target
+window per rotation) and mSoftInputShowHideHistory show who hid it. Fixed by `RotationShowGuard`.
+An app that keeps its window and calls `hide(ime())` itself (Discord) is the app's choice, with one
+exception (2026-11-20): Discord also hid it over a chat still on screen when a content pane made
+the keyboard taller than the new screen AT the rotation (0/20 without a pane, 0/5 with it closed
+just before). Its layout depends on dp width: reproduce a phone's case with `wm size` + `wm density`
+(then `reset`), and measure hide rates over 10+ trials with an old-build control; rates swung 0-9/10.
+A rotation resets the keyboard view 2-3 times (the IME restart, the `refresh_config` after it, and a
+recreated app's new input start), and each `Keyboard2View.reset` drops every modifier; held state
+goes through `RotationModifierCarry` (2026-11-23). Every preference write refreshes the config and
+resets the view twice (`ConfigPropagator.resetKeyboardView`, `PreferenceUIUpdateHandler`); on the main
+thread `apply()` runs the listeners synchronously, so a layout switch's `current_layout_*` write
+refreshes before its own `setKeyboard`. A reset that is not the user's layout or field choice must use
+`resetKeepingHeldModifiers` / `setKeyboardKeepingHeldModifiers`. At a rotation the window manager lays the screen out
+with the IME's last REQUESTED height and insets before the IME hears of it: the IME can only shorten
+that (an exact height set in `onConfigurationChanged`), not prevent it, and `super.onConfigurationChanged`'s
+restart resets the window to `WRAP_CONTENT` (`updateFullscreenMode` → `onConfigureWindow`), so a height
+set before it must be put back after it (`RotationClampHold`, N1 r42 2026-12-01). A long press locks the PRESSING
+pointer: with that key already latched, the release found the latch and removed both (fixed at the
+hold, `Pointers.handleLongPress`). To tell whether a rotation recreated an app's
+window, compare the `mCurrentFocus` `Window{hash}` before and after: the ActivityRecord id stays
+the same across a relaunch. Real rotation in instrumented tests: `settings put system
+accelerometer_rotation 0` then `user_rotation 1` rotates the emulator.wtf Pixel7 images (restore both).
+
+At a rotation the window manager lays the app out under the IME window's LAST REQUESTED (old
+orientation) height until the IME's first rotated draw; a window taller than the landscape screen gave
+Chrome a 0 px page that it blurred for good (N1, r41). Clamp the window for the new screen and post the
+restart so that layout goes first (`RotationHeightClamp`); grep Chrome's `invalid surface size …x0`.
