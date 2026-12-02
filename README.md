@@ -128,6 +128,8 @@ CleverKeys is the **only open-source keyboard with reliable swipe typing in Term
 
 <sub>*Recommended — Obtainium pulls directly from GitHub releases, avoiding F-Droid's typical 24-48 hour update delay.</sub>
 
+<sub>**Verify your install.** Every channel (F-Droid, Obtainium, GitHub) ships the same APK, signed by one key. Its certificate SHA-256 is<br><code>3c70de8852fca5bb279c9998d558ea7606131f1f937af35cc943eee1aedfb97e</code><br>Check it once after the first install with <a href="https://github.com/soupslurpr/AppVerifier">AppVerifier</a> (package <code>tribixbite.cleverkeys</code>) or <code>apksigner verify --print-certs CleverKeys-*.apk</code>. Android then refuses any update signed by a different key.</sub>
+
 # 🎨 Extensive Theme Engine
 
 </div>
