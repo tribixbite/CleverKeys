@@ -309,6 +309,22 @@ fr.cklm named `nt` and `ive`; no other model named a dropped word.
 | G4a same cells, new vs shipped model under the new lexicon | every cell +0.00 |
 | G5 other models byte-identical | yes |
 
+## Found, not fixed: a foreign contraction typed with ONE language active
+
+The junk entries had a side effect that goes with them. With only French active, a typed `im`
+used to be "a French word" and was kept; now it is an unknown word and autocorrect treats it as
+a typo: `im` → `il`, and `i'm` → `ibm`. With only English active, `cest` and `c'est` → `best`
+(`cest` used to be kept, and `c'est` became `cest`). Read from `WordIdentityMatrixTest`'s table
+(`build/eval/word-identity-matrix.tsv`, mock tier over the shipped files), not from a device.
+
+This is the existing behaviour for every other foreign contraction (French only: `cant` and
+`can't` → `tant` before and after this change); `im` and `cest` were exceptions only because of
+the junk. Neither result was right before (the apostrophe was lost) and neither is right now.
+The fix belongs to autocorrect, not to the lists: a typed word that contains an apostrophe and
+is no known contraction should be left as typed. Not in this agent's file fence; for the lead.
+With the other language active as primary or secondary the pairs behave as intended (en + fr
+`im` → `I'm`, fr + en `cest` → `c'est`).
+
 ## Device checks for the lead
 
 1. English + French: type `im` + space → `I'm`; `dont` + space stays `dont` (French *whose*).
@@ -319,3 +335,6 @@ fr.cklm named `nt` and `ive`; no other model named a dropped word.
    user could notice).
 5. Swedish: type and swipe `nt` (chat `inte`): still offered.
 6. Portuguese: type `whats` + space: kept.
+7. French only: type `I'm` + space, and English only: `c'est` + space, to see what a user
+   gets today (the matrix predicts `ibm` and `best`; section above).
+8. Swipe i-m in Italian or Swedish: `im` is no longer offered (`in`, `il`, `um` are).
