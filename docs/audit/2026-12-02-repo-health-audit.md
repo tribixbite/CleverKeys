@@ -194,19 +194,48 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H6 | agent | `ci.yml`: run `runMockTests`; upload runner output; APK size check fails | DONE (this commit; first CI run on push verifies the mock tier there) |
 | H7 | agent | `nightly.yml`: run the pure+mock suites | DONE (this commit) |
 | H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | DOING: `instrumented-full.yml` + `emulator-ci.sh full` committed; first dispatched run (API 34) verifies the orchestrator output parsing |
-| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | OPEN |
+| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | DOING: fix in the tree (uncommitted); top-level-only scan, `optInTools` allowlist; mutation re-run in a scratch worktree, then the full pure suite |
 | H10 | agent | Skipped-test count reported and capped | OPEN |
 | H11 | agent | JaCoCo agent on `runPureTests`/`runMockTests`, report only | OPEN |
-| H12 | agent | Delete dead code (top-level list, then re-verified members) and the 16 unused strings | OPEN |
-| H13 | agent | Dedupe: pinned/to-do DAO, shared `vlog`, `preserveCapitalization`, bar height, `dpToPx`, SHA-256 | OPEN |
+| H12 | agent | Delete dead code (top-level list, then re-verified members) and the 16 unused strings | DOING: deletions + 16 strings × 22 locales in the tree (uncommitted), compiled once (one bad import fixed); waiting on the full pure+mock run |
+| H13 | agent | Dedupe: pinned/to-do DAO, shared `vlog`, `preserveCapitalization`, bar height, `dpToPx`, SHA-256 | DOING: `Sha256.kt` (+ `Sha256Test`, registered in build.gradle) and `SuggestionBarPane.stripHeightPx` in the tree (uncommitted); pinned/to-do DAO, `vlog`, `preserveCapitalization`, `dpToPx` not started |
 | H14 | agent | Code TODOs visible from the task list | DONE (this commit), changed from the plan: tagging all 53 with a `todo.md` id would add 53 entries to a list meant for open one-liners, so `scripts/code-todos.sh` lists them by tag and `todo.md` points at it. No drift test: nothing to keep in step |
 | H15 | agent | Tests for the untested data-integrity files (§2) | OPEN |
-| H16 | agent | Move test-class lists out of `build.gradle` | OPEN |
+| H16 | agent | Move test-class lists out of `build.gradle` | BLOCKED while another session edits build.gradle (8 commits on 2026-12-02); do it in an agent worktree when it is idle |
 | H17 | agent | coroutines align; AGP 8.13.2 + Gradle 8.13 + configuration cache; Kotlin 2.3/2.4; test libs | OPEN |
-| H18 | agent | Split `SuggestionHandler` then `WordPredictor` (only while no other session is editing them) | OPEN |
+| H18 | agent | Split `SuggestionHandler` then `WordPredictor` (only while no other session is editing them) | BLOCKED while another session edits SuggestionHandler/WordPredictor (2026-12-02) |
 | H19 | agent + maintainer | Release workflow hardening: `environment: release`, keystore decoded in the sign step into `RUNNER_TEMP` and deleted on exit, `--ks-pass env:` | DONE in the workflow (this commit; `env:` signing tested locally). Maintainer: add a required reviewer to the `release` environment and move the four signing secrets into it (repo Settings → Environments) |
 | H20 | agent | Publish the signer fingerprint + AppVerifier note in README and site | DONE (this commit; site build 83 pages OK; also corrected the site's "no permissions" claim: RECORD_AUDIO is declared for voice input) |
 | H21 | maintainer | Remove `RELEASE_KEYSTORE*` from the Termux shell profile; consider offline signing | OPEN |
 | H22 | maintainer | Approve pruning the 7 stale worktrees and the untracked clutter | OPEN |
 | H23 | agent | One worktree per session (`scripts/agent-worktree.sh`), replacing the shared-index protocol | DONE (this commit; self-tested add → clean status → remove; the private-index rules stay for the shared checkout) |
 | H24 | agent, after 2.0 tag | targetSdk 36 (D4), Compose BOM + reorderable, AndroidX bumps, onnxruntime 1.32 A/B | BLOCKED (D4: after the tag) |
+| H25 | agent | Settings: move the ~150 `mutableStateOf` vars out of `SettingsActivity` into a `SettingsUiState` (open steps 1–5 of the archived `docs/history/task-lists/2026-08-settings-fix-roadmap.md`) | OPEN |
+| H26 | agent | `ci.yml` Maven Central 429s: cache via `setup-gradle` | DONE `c6593ad8c` (verify the next CI run is green) |
+
+## Found while fixing (2026-12-02)
+
+- `release.yml` could not have released since its last green run (2026-07-15): `setup-android`
+  v3's default packages include `tools`, which the SDK repository dropped. Fixed `1d6d46c1e`
+  (ci, nightly and release now install `platform-tools` only).
+- The site said "no permissions beyond the IME contract" while voice input declares
+  RECORD_AUDIO; corrected with H20.
+- `wiring/`, `gesture/` (tests) and others are directory-only groupings like `activities/`: a
+  file there can declare the root package (an import of `tribixbite.cleverkeys.wiring.X` fails;
+  the drift test's allowlist needed the root FQCN for `CtcRawTraceReplayExport`).
+
+## Resume state (2026-12-02 evening; update or delete when stale)
+
+- Helper: session scratchpad `pcommit.sh "<msg>" <paths>` commits only those paths from a
+  private index on the current HEAD (re-create it from CLAUDE.md "Shared git INDEX" if the
+  scratchpad is gone).
+- Uncommitted in the shared tree (mine): H9 drift test; H12 deletions (`PerformanceProfiler.kt`,
+  six declarations, 16 strings × 22 locales); H13 `Sha256.kt`, five call sites,
+  `Sha256Test.kt` + its `build.gradle` line, `SuggestionBarPane.stripHeightPx` + four call
+  sites. Commit them only after the full pure+mock run is green; commit `build.gradle` as
+  HEAD + the one `Sha256Test` line if another session has uncommitted hunks there.
+- In flight: full suites in the shared tree (log `full-suites.log` in the scratchpad); H9
+  mutation re-run in the scratchpad `wt-h9` worktree (`h9-mutation2.log`; expect exactly one
+  failure naming `SecondaryBypassEval`, then `git worktree remove` it); CI on `c6593ad8c`;
+  the dispatched `instrumented-full.yml` API 34 run (verify the orchestrator prints an
+  `OK (N tests)` line the script accepts).
