@@ -303,9 +303,15 @@ Review and numbers: `docs/eval/2026-12-01-foreign-leaks.md`. Pinned by `ForeignL
 - **After any drop**: rebuild in a scratch copy (below), `build_contraction_collisions.py`, the
   language packs, the model only if it names a dropped word (fr.cklm named `nt` and `ive`), and
   replay real swipe traces on both lexicons (the eval note has the harness and its numbers).
-- **One-letter words** are in the English list only (a–z and 17 accented letters, by carryover),
-  and nothing in either swipe engine filters them out (`CtcBeamDecoder` accepts depth 1,
-  `TemplateGenerator` builds a loop template). Reported 2026-12-01, not changed.
+- **One-letter words** are in the English list only (a–z and 17 accented letters, by carryover).
+  Both swipe engines can return one (`CtcBeamDecoder` accepts depth 1, `TemplateGenerator` builds
+  a loop template), so `swipe/SwipeOneKeyWordFilter` drops one-KEY words from every slate at the
+  top of `SuggestionHandler.handleSwipePredictionResults` (2026-12-01; one code point after NFC,
+  a letter, not a Hangul syllable or ideograph, so Bengali `কি` stays). Measured on the FUTO
+  replay: en top-1 93.58 → 93.60, top-3 98.09 → 98.10, and identical top threes to filtering
+  inside the decoder, which is why the decoders are untouched. Taps never pass the filter
+  (`SwipeOneKeyWordResultTest` pins the single call site). Do not "clean" the letters out of the
+  English list for swipe's sake: tap prediction and `I` use them.
 
 ## Accent misspellings: audit every accented Latin lexicon after a rebuild (2026-11-19/20)
 

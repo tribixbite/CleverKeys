@@ -1097,6 +1097,8 @@ tasks.register('runPureTests', JavaExec) {
     // task reads (PHASE_O §3.3 makes this a prerequisite for multi-script work).
     'tribixbite.cleverkeys.swipe.LayoutScriptDeclarationTest',
     'tribixbite.cleverkeys.swipe.ContractionOverlayTest',
+    // 2026-12-01: a swipe never offers a one-key word (`a`, `i`, `я`); the rule and its script cases.
+    'tribixbite.cleverkeys.swipe.SwipeOneKeyWordFilterTest',
     // 2026-09-26: geometric <-> CTC promotion parity (same en_enhanced.json base frequencies).
     'tribixbite.cleverkeys.swipe.PairingBaseFrequenciesTest',
     // 2026-10-07: EVALUATED, NOT SHIPPED — a static-LM previous-word chooser between two display
@@ -1843,6 +1845,9 @@ tasks.register('runMockTests', JavaExec) {
     // Sentence-start autocap on swipe commits (2026-09-03): when no shift state was latched
     // at swipe start, the commit consults the same getCursorCapsMode decision tap typing uses.
     'tribixbite.cleverkeys.SwipeAutocapCommitTest',
+    // 2026-12-01: one-key words are dropped from every engine's slate before the bar and the
+    // auto-insert (app path and inline fields); a tapped one-letter word still commits.
+    'tribixbite.cleverkeys.SwipeOneKeyWordResultTest',
     // its / it's context chooser on the real swipe path (round 3 shipped, 2026-11-04).
     'tribixbite.cleverkeys.SwipeContractionChoiceTest',
     // gh #151 (2026-09-03): suggestion tap replaces the typed partial in editors without

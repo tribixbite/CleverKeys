@@ -199,7 +199,7 @@ Two experiments on the own-corpus languages, the rebuilt list against itself min
 The English list has 43: `a`–`z`, sixteen accented letters (`à á â ã ä å æ è é í ð ó ö ø ü þ`)
 and `ʖ`.
 
-**Can a one-letter word be a swipe result? Yes, in both engines; nothing filters it.**
+**Could a one-letter word be a swipe result? Yes, in both engines; nothing filtered it (fixed below).**
 
 - A gesture is decoded as a swipe only after two distinct keys
   (`ImprovedSwipeGestureRecognizer.kt:382`, `if (_touchedKeys.size < 2) return false`), but that
@@ -213,19 +213,51 @@ and `ʖ`.
 - Geometric: no length filter in `CkdtDictionaryReader`, `GeometricUserWordMerge.kt:50` or
   `LayoutProjection.kt:58`; `TemplateGenerator.kt:69` (`if (collapsed.size == 1)`) builds a loop
   template for a single-key word.
-- Downstream: `SuggestionHandler.handleSwipePredictionResults` (`:1226`) has no length filter.
-- No test pins the behaviour either way. (Code read, not a device run; the replay figure above
-  is the CTC beam only.)
+- Downstream: `SuggestionHandler.handleSwipePredictionResults` had no length filter.
+- No test pinned the behaviour either way. (Code read, not a device run; the replay figures
+  below are the CTC beam only.)
 
-Proposed fix, NOT applied (swipe-engine code, reported first as asked): filter results shorter
-than two letters in `SuggestionHandler.handleSwipePredictionResults`, above the inline-field
-branch at `:1250`, dropping `predictions`, `scores` and `languages` together; or at the engines
-(`CtcBeamDecoder.kt:178` → `node.depth < 2`; a word-length check where `TemplateIndex` is built,
-by letters rather than collapsed keys so the two-letter single-key `её` survives). `a` and `I`
-are taps either way. Measured on the replay above (6,277 real English traces of words of two
-letters or more, shipped lexicon): a one-letter word is the top result of 2 traces (`a` for a
-swiped `as` and `at`), in the top three of 14 and in the top five of 20, nearly all `a` beside
-`as`, once `u` beside `up`.
+**Fixed 2026-12-01 (maintainer: "one letter words shouldnt be swipe targets"): a swipe never
+offers or commits a one-key word.** `swipe/SwipeOneKeyWordFilter` drops such words, with their
+scores and per-word languages, at the top of `SuggestionHandler.handleSwipePredictionResults`,
+the one seam every engine's slate passes: before the inline-field branch, the bar, the context
+rescorer and the auto-insert. A slate of nothing else is an empty slate (bar cleared, nothing
+committed). `a` and `I` are taps and nothing on the typing path calls the filter.
+
+*What "one key" means.* The slate does not carry the key sequence, so the test is on the word:
+exactly one code point after NFC, a letter. That is one key press in every alphabet the engines
+serve (Latin with accents, Cyrillic `я`/`в`, Greek, Hebrew, Arabic, kana, the Indic independent
+letters), and a gesture is only a swipe after two distinct keys, so such a word is never what
+was drawn. It is deliberately not "one user-perceived character": Bengali `কি` (what) and Hindi
+`की` are one grapheme typed with two keys and stay; a precomposed Hangul syllable (`나`, two jamo
+keys) and an ideograph stay; digits and symbols are not this rule's business.
+
+*Why the handler and not the decoders.* Both were measured on the replay above (same traces,
+same beam, shipped lexicon): arm "handler" drops one-letter words from the returned slate (top
+8, as `CtcEngineAdapter.TOP_K`), arm "decoder" removes them from the trie so the beam cannot end
+on one.
+
+| list | traces (targets) | top-1 base → handler / decoder | top-3 base → handler / decoder | top-5 | slates whose top 3 differ between the two arms |
+|---|---|---|---|---|---:|
+| en (own corpora) | 6,277 (2,574) | 93.58 → 93.60 / 93.60 | 98.09 → 98.10 / 98.10 | 98.79 → 98.79 / 98.79 | 0 |
+| fr, de, es, it, pt, sv | — | unchanged | unchanged | unchanged | — |
+
+The two arms give the same top three for every one of the 6,277 traces: the beam (width 100)
+and the returned slate are much wider than the bar, so a one-letter word never used a slot a
+longer word needed, and filtering in the decoder buys nothing. The handler filter also covers
+the geometric engine, the dual-language slate, user words and language packs with one line, so
+that is where it is. Gains: the two `a`-on-top traces, both the slate `[a, as, aa, at, an]`,
+once for a swiped `as` (top-1 gained) and once for `at` (now third: top-3 gained). No trace
+lost its top-1 or top-3. In the base arm a one-letter word was top-1 in 2 traces, in the top
+three in 14 and in the returned eight in 28. The six CKDT lexicons hold no one-letter word (the
+replay builds the same trie the adapter does, alias keys included), so for them the filter
+cannot change a CTC slate; it still guards a one-letter user word or pack word. Not measured:
+the geometric engine (no replay harness for it here) and a device run.
+
+Harness: session scratch `fable-apos/replay/oneletter_ab.py` (on top of `fable-dict/swipe_ab.py`;
+not committed, it needs the CleverKeys-ML checkout). Tests: `swipe.SwipeOneKeyWordFilterTest`
+(pure: the rule per script), `SwipeOneKeyWordResultTest` (mock: the real swipe-results entry
+point, app path and inline field, fail-first).
 
 **Two-letter words.** 407–547 per list. `scripts/list_audit.py` (below) queues those that the
 language's hunspell rejects in lowercase and Capitalised and its Wiktionary lacks:
@@ -338,3 +370,7 @@ With the other language active as primary or secondary the pairs behave as inten
 7. French only: type `I'm` + space, and English only: `c'est` + space, to see what a user
    gets today (the matrix predicts `ibm` and `best`; section above).
 8. Swipe i-m in Italian or Swedish: `im` is no longer offered (`in`, `il`, `um` are).
+9. English, CTC and geometric: short swipes a→s, a→t, u→p, i→n, i→t, twenty each: the bar
+   never shows a one-letter word and none is committed; tap `a` and `i`: still typed (`I`).
+   Same in an inline field (clipboard search). Russian or Greek layout (geometric): a two-key
+   swipe never commits a one-letter word (`я`, `в`); Bengali: swiping `কি` still works.

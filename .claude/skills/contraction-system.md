@@ -525,6 +525,7 @@ guard.
 | tap autocorrect obeys the typing mappings' cross-language demotion (fr + en `my`, en + de `im`, en + fr `dont` kept; monolingual rewrites unchanged); the component graph wires it | `CrossLanguageContractionAliasTest` (mock) |
 | an elision is known by rule (closed clitic set + a word of that language), accent-less elision corrected to its accented form, typed apostrophe and case kept | `ElisionRuleTest` (pure) + `TypedElisionTest`, `TypedContractionKeptTest` (mock) |
 | word-identity matrix: commit / dictionary / gate / known / prompt / chip / pair language per setup; gate-known never prompted; kept-and-gate-known never offered as unknown; key and display form commit alike (documented exceptions); language order never decides an elision | `WordIdentityMatrixTest` (mock) |
+| a swipe never offers or commits a one-key word (`a`, `i`, `я`); graphemes of several keys and Hangul syllables stay; only the swipe-results path calls the filter | `swipe.SwipeOneKeyWordFilterTest` (pure) + `SwipeOneKeyWordResultTest` (mock) |
 
 ---
 

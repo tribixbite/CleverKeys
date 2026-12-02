@@ -18,6 +18,7 @@ import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.BarHighlightPlanner
 import tribixbite.cleverkeys.autocorrect.SpaceCommit
 import tribixbite.cleverkeys.autocorrect.SpaceCommitResolver
+import tribixbite.cleverkeys.swipe.SwipeOneKeyWordFilter
 import tribixbite.cleverkeys.swipe.ContractionContextChooser
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
 import tribixbite.cleverkeys.swipe.SwipeContractionPolicy
@@ -1218,6 +1219,8 @@ class SuggestionHandler(
      *   routed engine differs per layout/language, so deriving from the MODE mislabeled e.g. a
      *   Dvorak geometric decode as CTC). Null falls back to the legacy mode-derived
      *   approximation ([SuggestionOrigin.forSwipeEngineMode]).
+     * @param predictions the engine's slate, best first. One-key words are dropped from it (with
+     *   their scores and languages) before anything else reads it ([SwipeOneKeyWordFilter]).
      * @param languages CK-150-024 — optional per-word source languages parallel to [predictions],
      *   supplied ONLY by the dual-language CTC decode (the one slate that mixes lexicons). It
      *   drives the possessive gate per word; null keeps the language-wide gate
@@ -1236,6 +1239,23 @@ class SuggestionHandler(
         languages: List<String>? = null,
         commitGuard: EditorCommitGuard? = null
     ) {
+        // A swipe never offers or commits a one-key word (`a`, `i`, `x`; maintainer 2026-12-01):
+        // the gesture crossed two keys or more, so such a word is never what was drawn, yet both
+        // engines return it (the CTC beam accepts a depth-1 word, the geometric engine builds a
+        // single-key template). Dropped here, the one seam every engine's slate passes, before
+        // any branch below reads it: the inline-field path, the bar, the rescorer and the
+        // auto-insert all see the slate without it. A slate of nothing else is an empty slate
+        // (the bar is cleared, nothing is committed). Taps never come this way.
+        // [SwipeOneKeyWordFilter] has the rule and why it is not in the decoders.
+        val slate = predictions?.let { SwipeOneKeyWordFilter.apply(it, scores, languages) }
+        if (slate != null && slate.removed > 0) {
+            sendDebugLog("SWIPE: dropped ${slate.removed} one-key word(s) from the slate\n")
+        }
+        // The engine's lists are not read again below: the names now mean the filtered slate.
+        @Suppress("NAME_SHADOWING") val predictions = slate?.words
+        @Suppress("NAME_SHADOWING") val scores = if (slate != null) slate.scores else scores
+        @Suppress("NAME_SHADOWING") val languages = if (slate != null) slate.languages else languages
+
         // Swipe results replace whatever the bar shows — any next-word display state ends here,
         // and so does any temporary message, undoable or plain (the user moved on; a plain one
         // would make the bar refuse the slate below, review 2026-11-14 M10).
