@@ -454,16 +454,26 @@ are unchanged. What changed is only what space may CORRECT TO.
 
 - **Data.** `src/main/assets/dictionaries/word_origins_<lang>.tsv` (`word<TAB>origin`, `#` comments;
   a word not listed is native; no file = all native, e.g. every imported pack). Built by
-  `python3 scripts/build_correction_origins.py` (`--check` verifies): candidates by the R2 rank gap
-  (the word ranks ≥ 64 steps better in English's list), minus every word with native evidence
-  (hunspell lowercase, de also Capitalised; kaikki.org Wiktionary for the language; allowlist;
-  the language's own contraction keys). `*_words_pure.txt` is shown but decides nothing: it holds
-  the same English text (fr `one`, `school`; it `children`). Overrides in the script:
-  `FOREIGN_DESPITE_EVIDENCE` (it/sv `the`, archaic tea spellings) and `NATIVE_BY_REVIEW`.
-  The English list is NOT tagged yet (TODO in the script: its band is full of abbreviations and
-  name particles, and kaikki's English extract lists foreign forms). Review table with evidence and
-  decision per row: `docs/eval/2026-12-02-correction-origins.tsv`. Counts: de 137, es 122, fr 149,
-  it 145, pt 194, sv 161 tagged.
+  `python3 scripts/build_correction_origins.py` (`--check` verifies; `--dump-review x.json` writes the
+  review sets). Rule v2 (2026-12-02, audit D1): a candidate is any list word that is an English
+  word of English's top 5,000 positions (≥ 2 letters, ≥ 20 lowercase uses in English Tatoeba, ≥ 40 %
+  of mid-sentence uses lowercase, so names like `paul`/`europe` are no candidates) OR ranks ≥ 64
+  byte steps better in English (`england`, `march`); its rank in the list does not matter. Native
+  evidence is CLEAN text only: lowercase use in the language's Tatoeba sentences (≥ 3 and ≥ 0.5 %
+  of the English rate), UD treebanks (≥ 3, ≥ 2 %), Leipzig news for sv/pt/de (≥ 5, ≥ 5 %), German
+  nouns (hunspell Capitalised + Tatoeba Capitalised mid-sentence not before another Capitalised
+  word: `New York` is no evidence for `new`), elisions whose written form occurs (`ten` → `t'en`),
+  and `scripts/dictionaries/<lang>/<lang>_origin_native.txt` (reader-written, Gemini-reviewed
+  allowlist with glosses). hunspell and kaikki are shown in the TSV's `dictionaries` column and
+  decide nothing: both accept English headwords (sv `the and is like`, fr `love man people`).
+  Hyphenated compounds count whole (`part-time` is no evidence for `time`). Corpus counts are cached
+  in `~/.cache/cleverkeys-corpora/origin-evidence/` (3 min to rebuild). Overrides:
+  `FOREIGN_DESPITE_EVIDENCE` (it/sv `the`, plus the review's list-C words: corpus hits that are
+  English phrases or elisions, it `all` from `all'`). Review of every disagreement:
+  `scripts/data/correction-origins-review-2026-12-02.tsv`; adjudication rule: a native reading that
+  is rare, regional or fixed-phrase only (fr `if` yew, `are` unit; sv `and` duck) stays tagged when the
+  spelling is a frequent English word. Counts: de 856, es 505, fr 655, it 771, pt 1,098, sv 903 tagged
+  (v1: 122-194). Review table: `docs/eval/2026-12-02-correction-origins.tsv`.
 - **Choke point.** `autocorrect/CorrectionTargets.kt`: `WordPredictor.autoCorrect` builds one
   `CorrectionTargets` per call (`correctionTargets()`) and reads EVERY target through it: the sweep
   (`gatedCandidates` walks `sweepEntries()` and asks `admits` after its length and prefix gates,
@@ -479,20 +489,22 @@ are unchanged. What changed is only what space may CORRECT TO.
   view is reused while the serving map, gate and user-word set are the same instances, and
   `correctionLanguages()` returns the gate's precomputed set (also the memo key). The table is read
   on the async dictionary-load thread; until it is published the gate is `CorrectionGate.OPEN`
-  (every word native). Memory: ≤ ~25 KB per loaded language (≤ 194 tags: origin map + blocked set).
+  (every word native). Memory: ~100-160 KB per loaded language (≤ 1,098 tags: origin map + blocked set, strings shared).
   Measurements: `docs/RELEASE_RECORD.md` "Additions 2026-12-02 (2)".
-- **Known gap.** Only words with the ≥ 64-step gap are tagged: English words ranked closer in a
-  list stay native and remain targets (es/it/pt `wiht` → `white`, fr/es/pt `yuo` → `yo`). Lowering
-  the gap needs a new review (the TSV shows the candidates at 64).
+- **Known gap.** English words below position 5,000 that the foreign list ranks close to English stay
+  native (90-300 more tags per language per 2,000 positions); web words rare in Tatoeba English (< 20
+  lowercase uses) are no candidates.
 - **English-only rules.** The I-word capital (`autocorrect/IWordCapital.kt`) needs English active
   (Italian `i` is an article). The space memo's key includes the active languages.
 - **Tests.** `CorrectionLanguageDriftTest` (mock): (a) every tag names another bundled language
   whose list ranks the word better; (b) every bundled language alone and beside English, typos of
   the top 40 words of each inactive list, every committed correction from an active language or
   the user; (c) a source scan: no raw dictionary read for a target inside `autoCorrect` and its
-  helpers. `InactiveLanguageCorrectionTest` (mock): the device round's words; `CorrectionTargetsTest` (pure).
+  helpers; (d) one foreign language alone, typos of every tag and of the audit's words never commit
+  English; (e) typos of allowlisted natives and each list's top 500 reach them at least as often as
+  with no table (`TOP_ENGLISH` pins the tagged top-500 words; a new one needs a reader). `InactiveLanguageCorrectionTest` (mock): the device round's words; `CorrectionTargetsTest` (pure).
 - **Add or change a tag:** after a list rebuild, rerun the script and commit the assets and the
-  review TSV; to keep a word native add evidence or a `NATIVE_BY_REVIEW` entry with its reason;
+  review TSV; to keep a word native add it with its gloss to `<lang>_origin_native.txt`;
   to tag despite evidence, `FOREIGN_DESPITE_EVIDENCE`. Tags gate correction targets only, so the
   swipe replay cannot move (no swipe code reads them).
 
