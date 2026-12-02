@@ -27,7 +27,14 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
+
+    # setup-gradle, not setup-java's `cache: gradle`: the latter keys on the hash of every
+    # Gradle file with no partial restore, so each build.gradle edit started from an empty
+    # cache and re-downloaded every dependency, which is when Maven Central answered 429
+    # (CI runs 46951957509 and 46954300397, 2026-12-02). setup-gradle restores the closest
+    # earlier cache. Same pinned action as nightly.yml and ui-testing.yml.
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
@@ -129,7 +136,14 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
+
+    # setup-gradle, not setup-java's `cache: gradle`: the latter keys on the hash of every
+    # Gradle file with no partial restore, so each build.gradle edit started from an empty
+    # cache and re-downloaded every dependency, which is when Maven Central answered 429
+    # (CI runs 46951957509 and 46954300397, 2026-12-02). setup-gradle restores the closest
+    # earlier cache. Same pinned action as nightly.yml and ui-testing.yml.
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
