@@ -863,10 +863,14 @@ class SuggestionHandler(
         /** Every ranking weight and step switch (2026-10-18); an immutable data class. */
         val tuning: AutocorrectTuning,
         /**
-         * The predictor's active languages: they decide which list words are correction targets
-         * (`CorrectionTargets`), so loading or dropping a secondary language is a memo miss.
+         * The predictor's active languages IN ORDER, primary first: they decide which list words
+         * are correction targets (`CorrectionTargets`), and the primary's list is the one swept,
+         * so loading or dropping a secondary and swapping primary and secondary (en+fr → fr+en,
+         * pre-tag audit P5: a set compared equal) are memo misses.
          */
-        val languages: Set<String>,
+        val languages: List<String>,
+        /** [Predictor.correctionStateToken]: any dictionary load or secondary publish is a miss. */
+        val correctionState: Any?,
     )
 
     private fun autocorrectSettings(predictor: Predictor) = AutocorrectSettings(
@@ -877,7 +881,8 @@ class SuggestionHandler(
         config.autocorrect_confidence_min_frequency,
         config.autocorrect_prefix_length,
         AutocorrectTuning.of(config),
-        predictor.correctionLanguages(),
+        predictor.correctionLanguages().toList(),
+        predictor.correctionStateToken(),
     )
 
     /**

@@ -3050,6 +3050,14 @@ class WordPredictor : Predictor {
     override fun correctionLanguages(): Set<String> = currentCorrectionGate().activeLanguages
 
     /**
+     * The published correction gate itself: [refreshCorrectionGate] builds a new one on every
+     * dictionary load ([setLanguage], after the maps are published) and every secondary publish.
+     * Null in a test double that never published one (it then derives a gate per call, and a
+     * per-call identity would make every memo read a miss).
+     */
+    override fun correctionStateToken(): Any? = correctionGate
+
+    /**
      * Rebuild [correctionGate] for the current origin table and language set. Runs on a dictionary
      * load ([setLanguage], after the origins are published) and on every secondary publish, so
      * the per-keystroke paths only read the field. Cost: one pass over the origin table (≤ 194
