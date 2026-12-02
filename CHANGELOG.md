@@ -691,6 +691,17 @@ editor that used to be listed here already ship in 2.0.)
   Filipino, Indonesian, Latvian, Persian, Portuguese, Romanian, Spanish, Turkish and Vietnamese.
   Swipe-setting descriptions that were cut short in up to 18 languages are complete (context
   ranking, the finger-offset unit, minimum and maximum swipe distance, slider distance).
+- With the clipboard editor or a clipboard, emoji or GIF search open, Go/Search/Send, forward Delete,
+  Tab, Esc and the page keys (and in searches Enter, the arrows and the space-bar slider) no longer
+  act on the app behind the panel. In the editor Go breaks the line, Delete deletes forward and Tab
+  inserts a tab. Text-macro and timestamp short swipes type into the open field.
+- Turning clipboard History back on records what is already on the clipboard; with History off,
+  copies are no longer read.
+- An entry being edited is no longer removed by the History limits (even after a Cut or Copy inside
+  the editor); clearing History or the entry's expiry deletes its saved draft. The editor's delete
+  button always deletes the entry being edited.
+- Restoring a 1.0–1.3 backup with a clipboard item size above 1024 KB keeps 1024 KB instead of
+  512 KB; a backup made before German was used no longer turns Swiss spelling off on restore.
 - With Shift on, the nav key's Document Start and End select to the start or end of the text in an
   app's field; they only moved the cursor.
 - With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
