@@ -89,6 +89,24 @@ class RotationHeightClampWiringTest {
             .that(invalidate).isLessThan(at(changed, """(?<![\w.])clampWindowForRotation\s*\(\s*newConfig\s*\)"""))
     }
 
+    /**
+     * Pre-tag audit 2026-12-02: a second configuration change before a clamped rotation's posted
+     * restart ran left both queued (a stale configuration applied, one more input restart), and
+     * the first one's run cleared the field that named the second, which onDestroy then could not
+     * remove. The posted restart is removed before a new change, and a run clears only its own.
+     */
+    @Test
+    fun aLaterChangeSupersedesAPostedRestart() {
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val remove = at(changed, """_pendingConfigChange\?\.also\s*\{\s*_handler\.removeCallbacks\s*\(\s*it\s*\)\s*\}""")
+        assertWithMessage("a posted restart is removed").that(remove).isAtLeast(0)
+        assertWithMessage("before this change posts its own").that(remove).isLessThan(at(changed, """_handler\.post\s*\(\s*apply\s*\)"""))
+        assertWithMessage("a run clears the field only when it still names this run")
+            .that(changed).containsMatch("""if\s*\(\s*_pendingConfigChange\s*===\s*apply\s*\)\s*_pendingConfigChange\s*=\s*null""")
+        assertWithMessage("a superseding rotation that needs no clamp ends the superseded one's hold")
+            .that(changed).containsMatch("""if\s*\(\s*superseded\s*&&\s*rotated\s*&&\s*!clampedNow\s*\)\s*endSupersededRotationClamp\s*\(""")
+    }
+
     @Test
     fun theClampIsReleasedAfterTheRestartAndAPendingRestartDiesWithTheService() {
         val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))

@@ -1890,10 +1890,21 @@ class CleverKeysService : InputMethodService(),
         val rotated = newConfig.orientation != _lastOrientation &&
             _lastOrientation != android.content.res.Configuration.ORIENTATION_UNDEFINED
         _lastOrientation = newConfig.orientation
+        // A clamped rotation's restart still posted is superseded by this change: run twice, the
+        // older one would apply its stale configuration and restart input once more, after or
+        // before this one (pre-tag audit 2026-12-02).
+        val superseded = _pendingConfigChange?.also { _handler.removeCallbacks(it) } != null
+        _pendingConfigChange = null
         // N1 (r41): a rotation while shown first gives the window a height the new screen allows.
-        val clamped = rotated && clampWindowForRotation(newConfig)
-        val apply = Runnable {
-            if (clamped) _pendingConfigChange = null
+        val clampedNow = rotated && clampWindowForRotation(newConfig)
+        // The superseded restart owned a clamp hold. A rotation that needs no clamp ends it; any
+        // other change keeps it (the screen is the clamped one) and takes over its restart.
+        if (superseded && rotated && !clampedNow) endSupersededRotationClamp()
+        val clamped = clampedNow || (superseded && !rotated)
+        lateinit var apply: Runnable
+        apply = Runnable {
+            // Only this change's own posted restart: a later one replaced the field.
+            if (_pendingConfigChange === apply) _pendingConfigChange = null
             super.onConfigurationChanged(newConfig)
             // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
             // Without this, landscape margins are never applied because Config.orientation_landscape
@@ -1935,6 +1946,15 @@ class CleverKeysService : InputMethodService(),
         } else {
             apply.run()
         }
+    }
+
+    /**
+     * A clamped rotation whose posted restart a later rotation superseded (onConfigurationChanged),
+     * when the later one needs no clamp: the pane taken out of the layout comes back and the window
+     * returns to WRAP_CONTENT, as the superseded restart's own release would have done.
+     */
+    private fun endSupersededRotationClamp() {
+        if (_rotationClampHold.isHeld) releaseRotationClamp() else _receiver?.resumeOpenPaneLayout()
     }
 
     /** Puts back what [_rotationModifiers] carries for [editor], if anything. */
