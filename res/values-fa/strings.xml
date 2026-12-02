@@ -541,7 +541,7 @@
     <string name="clipboard_private_copy_other_apps_desc">«کپی خصوصی» را به منوهای انتخاب متن برنامه‌های دیگر اضافه کنید. متن انتخاب‌شده را فقط در CleverKeys کپی می‌کند — هرگز در بریده‌دان سامانه. فعال‌سازی یک ورودی برنامه اضافه می‌کند که برنامه‌های دیگر می‌توانند ببینند.</string>
     <string name="clipboard_sanitize_links_title">پاک‌سازی پارامترهای ردگیری</string>
     <string name="clipboard_sanitize_links_desc">utm_*، fbclid و غیره را از URLهایی که کپی می‌کنید حذف کنید. با ClearURLs.</string>
-    <string name="clipboard_sanitize_system_title">همچنین بریده‌دان سامانه را پاک کنید</string>
+    <string name="clipboard_sanitize_system_title">بریده‌دان سامانه هم پاک‌سازی شود</string>
     <string name="clipboard_sanitize_system_desc">وقتی یک URL کپی‌شده پاک می‌شود، بریده‌دان سامانه را هم بازنویسی کنید تا الصاق در هر برنامه‌ای پاک‌سازی‌شده باشد — نه فقط پنل CleverKeys.</string>
     <string name="clipboard_embed_enrich_title">غنی‌سازی جاسازی‌ها برای اشتراک‌گذاری</string>
     <string name="clipboard_embed_enrich_desc">x.com را به fxtwitter.com، reddit.com را به rxddit.com و غیره بازنویسی کنید.</string>
@@ -659,7 +659,7 @@
     <string name="multilang_primary_desc">زبان اصلی برای پیش‌بینی‌ها و رمزگشایی کشیدن</string>
     <string name="multilang_secondary_title">زبان ثانویه</string>
     <string name="multilang_secondary_weight_title">وزن زبان ثانویه</string>
-    <string name="multilang_secondary_weight_desc">وزن پیش‌بینی برای واژه‌نامه ثانویه (۰٫۵ تا ۱٫۵)</string>
+    <string name="multilang_secondary_weight_desc">وزن پیش‌بینی برای واژه‌نامه ثانویه هنگام تایپ (۰٫۵ تا ۱٫۵). بر پیشنهادهای تایپ کشیدنی اثری ندارد.</string>
     <string name="multilang_auto_detect_title">تشخیص خودکار زبان</string>
     <string name="multilang_auto_detect_desc">هنگام تایپ، زبان را به‌طور خودکار تشخیص دهید و تعویض کنید</string>
     <string name="multilang_auto_detect_unavailable">تشخیص خودکار زبان برای این جفت زبان در دسترس نیست: فقط انگلیسی، اسپانیایی، فرانسوی، پرتغالی، آلمانی و سوئدی را تشخیص می‌دهد.</string>
@@ -1384,7 +1384,7 @@
     <string name="clipboard_url_handling_header">مدیریت URL</string>
     <string name="clipboard_custom_rules_browse">انتخاب فایل custom.substitutions.json</string>
     <string name="clipboard_custom_rules_replace">جایگزینی قواعد سفارشی</string>
-    <string name="clipboard_url_handling_note">توجه: پاک‌سازی هنگامی انجام می‌شود که CleverKeys یک کلیپ را در تاریخچهٔ خود ذخیره می‌کند، بنابراین چسباندن از پنل CleverKeys همیشه پاک‌سازی‌شده است. وقتی «همچنین بریده‌دان سامانه را پاک کنید» روشن باشد، بریده‌دان سامانهٔ اندروید نیز با URL پاک‌سازی‌شده بازنویسی می‌شود، بنابراین چسباندن در برنامه‌های دیگر هم پاک‌سازی‌شده است (با بیشترین تلاش — فقط تا زمانی که صفحه‌کلید به بریده‌دان دسترسی دارد). وقتی خاموش باشد، برنامه‌های دیگر همچنان URL اصلی را می‌بینند.</string>
+    <string name="clipboard_url_handling_note">توجه: پاک‌سازی هنگامی انجام می‌شود که CleverKeys یک کلیپ را در تاریخچهٔ خود ذخیره می‌کند، بنابراین چسباندن از پنل CleverKeys همیشه پاک‌سازی‌شده است. وقتی «بریده‌دان سامانه هم پاک‌سازی شود» روشن باشد، بریده‌دان سامانهٔ اندروید نیز با URL پاک‌سازی‌شده بازنویسی می‌شود، بنابراین چسباندن در برنامه‌های دیگر هم پاک‌سازی‌شده است (با بیشترین تلاش — فقط تا زمانی که صفحه‌کلید به بریده‌دان دسترسی دارد). وقتی خاموش باشد، برنامه‌های دیگر همچنان URL اصلی را می‌بینند.</string>
     <string name="input_context_source_both">داخلی + آموخته</string>
     <string name="input_context_source_learned_only">فقط آموخته</string>
     <string name="input_context_source_static_only">فقط داخلی</string>

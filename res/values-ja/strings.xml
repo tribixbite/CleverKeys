@@ -621,7 +621,7 @@
     <string name="multilang_primary_desc">予測とスワイプ解析に使う主要言語</string>
     <string name="multilang_secondary_title">副言語</string>
     <string name="multilang_secondary_weight_title">副言語の重み</string>
-    <string name="multilang_secondary_weight_desc">副辞書の予測ウェイト（0.5〜1.5）</string>
+    <string name="multilang_secondary_weight_desc">入力中の副辞書の予測ウェイト（0.5〜1.5）。スワイプ候補には影響しません。</string>
     <string name="multilang_auto_detect_title">言語の自動検出</string>
     <string name="multilang_auto_detect_desc">入力中に自動的に言語を検出して切り替えます</string>
     <string name="multilang_auto_detect_unavailable">この言語の組み合わせでは言語の自動検出を使用できません。認識できるのは英語、スペイン語、フランス語、ポルトガル語、ドイツ語、スウェーデン語のみです。</string>

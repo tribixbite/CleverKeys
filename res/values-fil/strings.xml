@@ -550,7 +550,7 @@
     <string name="gesture_sensitivity_preset_title">Preset ng Sensitivity</string>
     <string name="gesture_sensitivity_preset_desc">Mabilis na mga preset para sa pagtukoy ng swipe. Ang Custom ay lilitaw kapag naiiba ang mga halaga mula sa mga preset.</string>
     <string name="gesture_min_swipe_distance_title">Minimum na Distansya ng Swipe</string>
-    <string name="gesture_min_swipe_distance_desc">Minimum na natunton na landas (px) bago maging kwalipikado ang gesture bilang salitang na-swipe. Ang mas mababa ay nakatulong sa mga napakaikling salita na mairehistro; itaas kung ang mga pag-aaksidenteng haplos ay nagpapaputok bilang mga salita.</string>
+    <string name="gesture_min_swipe_distance_desc">Minimum na natunton na landas (px) bago maging kwalipikado ang gesture bilang salitang na-swipe. Nakakatulong ang mas mababang halaga para mairehistro ang napakaikling salita; itaas kung napagkakamalang salita ang mga di-sinasadyang pagpindot. (Ang maikli kumpara sa mahaba ay itinatakda ng Maximum na Distansya sa itaas.)</string>
     <string name="gesture_min_key_distance_title">Minimum na Distansya ng Key</string>
     <string name="gesture_min_key_distance_desc">Distansya sa pagitan ng mga key sa panahon ng swipe (px). Ang mas mababa ay kumukuha ng mas maraming key ngunit maaaring magdagdag ng ingay.</string>
     <string name="gesture_min_key_dwell_title">Minimum na Oras ng Dwell sa Key</string>
@@ -633,7 +633,7 @@
     <string name="multilang_primary_desc">Pangunahing wika para sa mga prediksyon at pag-decode ng swipe</string>
     <string name="multilang_secondary_title">Pangalawang Wika</string>
     <string name="multilang_secondary_weight_title">Timbang ng Pangalawang Wika</string>
-    <string name="multilang_secondary_weight_desc">Timbang ng prediction para sa secondary na diksyunaryo (0.5–1.5)</string>
+    <string name="multilang_secondary_weight_desc">Timbang ng prediction para sa secondary na diksyunaryo habang nagtatype (0.5–1.5). Hindi naaapektuhan ang mga mungkahi sa swipe.</string>
     <string name="multilang_auto_detect_title">Auto-Detect ng Wika</string>
     <string name="multilang_auto_detect_desc">Awtomatikong tuklasin at palitan ang mga wika habang nagtatype</string>
     <string name="multilang_auto_detect_unavailable">Hindi available ang Auto-Detect ng Wika para sa pares na ito: Ingles, Espanyol, Pranses, Portuges, Aleman at Swedish lang ang nakikilala nito.</string>

@@ -24,7 +24,7 @@
     <string name="key_descr_capslock">CapsLock</string>
     <string name="key_descr_ctrl_lock">Ctrl kilidi</string>
     <string name="key_descr_compose">Oluştur</string>
-    <string name="key_descr_switch_greekmath">Greek &amp; math sembolleri</string>
+    <string name="key_descr_switch_greekmath">Yunan harfleri ve matematik sembolleri</string>
     <string name="key_descr_switch_forward">Sonraki klavye düzenine geç</string>
     <string name="key_descr_switch_backward">Önceki klavye düzenine geç</string>
     <string name="key_descr_change_method">Klavye değiştir</string>
@@ -89,7 +89,7 @@
     <string name="key_descr_switch_numeric">Sayı ve sembol klavyesi</string>
     <string name="key_descr_switch_emoji">Emoji klavyesi</string>
     <string name="key_descr_switch_gif">GIF klavyesi</string>
-    <string name="clipboard_remove_confirm">Bu panodan silinsin mi?</string>
+    <string name="clipboard_remove_confirm">Bu pano öğesi kaldırılsın mı?</string>
     <string name="clipboard_remove_confirmed">Evet</string>
     <string name="toast_no_voice_input">Yüklü sesle yazma uygulaması yok</string>
 
@@ -632,7 +632,7 @@
     <string name="multilang_primary_desc">Tahminler ve kaydırma çözümlemesi için ana dil</string>
     <string name="multilang_secondary_title">İkincil Dil</string>
     <string name="multilang_secondary_weight_title">İkincil Dil Ağırlığı</string>
-    <string name="multilang_secondary_weight_desc">İkincil sözlük için tahmin ağırlığı (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Yazarken ikincil sözlük için tahmin ağırlığı (0,5–1,5). Kaydırma önerilerini etkilemez.</string>
     <string name="multilang_auto_detect_title">Dili Otomatik Algıla</string>
     <string name="multilang_auto_detect_desc">Yazarken dilleri otomatik algıla ve değiştir</string>
     <string name="multilang_auto_detect_unavailable">Dili otomatik algılama bu dil çifti için kullanılamaz: yalnızca İngilizce, İspanyolca, Fransızca, Portekizce, Almanca ve İsveççe tanınır.</string>

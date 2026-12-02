@@ -638,7 +638,7 @@
     <string name="multilang_primary_desc">Główny język przewidywań i rozpoznawania gestów</string>
     <string name="multilang_secondary_title">Język pomocniczy</string>
     <string name="multilang_secondary_weight_title">Waga języka pomocniczego</string>
-    <string name="multilang_secondary_weight_desc">Waga przewidywań dla słownika pomocniczego (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Waga przewidywań dla słownika pomocniczego podczas pisania (0,5–1,5). Nie wpływa na podpowiedzi pisania gestem.</string>
     <string name="multilang_auto_detect_title">Automatyczne wykrywanie języka</string>
     <string name="multilang_auto_detect_desc">Automatycznie wykrywaj i przełączaj język podczas pisania</string>
     <string name="multilang_auto_detect_unavailable">Automatyczne wykrywanie języka nie jest dostępne dla tej pary: rozpoznaje tylko angielski, hiszpański, francuski, portugalski, niemiecki i szwedzki.</string>

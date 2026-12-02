@@ -631,7 +631,7 @@
     <string name="multilang_primary_desc">Langue principale pour les prédictions et le décodage des glissés</string>
     <string name="multilang_secondary_title">Langue secondaire</string>
     <string name="multilang_secondary_weight_title">Poids de la langue secondaire</string>
-    <string name="multilang_secondary_weight_desc">Poids de prédiction pour le dictionnaire secondaire (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Poids de prédiction pour le dictionnaire secondaire lors de la frappe (0,5–1,5). Les suggestions de glissé ne sont pas affectées.</string>
     <string name="multilang_auto_detect_title">Détecter automatiquement la langue</string>
     <string name="multilang_auto_detect_desc">Détecter et changer automatiquement de langue lors de la saisie</string>
     <string name="multilang_auto_detect_unavailable">La détection automatique de la langue n\'est pas disponible pour cette paire : elle ne reconnaît que l\'anglais, l\'espagnol, le français, le portugais, l\'allemand et le suédois.</string>

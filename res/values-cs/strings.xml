@@ -511,7 +511,7 @@
     <string name="clipboard_sanitize_links_title">Odstranit parametry sledování</string>
     <string name="clipboard_sanitize_links_desc">Odstraňovat utm_*, fbclid atd. z kopírovaných URL. Využívá ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Čistit také systémovou schránku</string>
-    <string name="clipboard_sanitize_system_desc">Pokud je zkopírovaná URL vyčištěna, přepsat i systémovou schránku, aby byly přílohy v jakékoli aplikaci očištěné — nejen v panelu CleverKeys.</string>
+    <string name="clipboard_sanitize_system_desc">Pokud je zkopírovaná URL vyčištěna, přepsat i systémovou schránku, aby se v jakékoli aplikaci vkládala vyčištěná URL — nejen z panelu CleverKeys.</string>
     <string name="clipboard_embed_enrich_title">Obohatit vložení pro sdílení</string>
     <string name="clipboard_embed_enrich_desc">Přepisovat x.com → fxtwitter.com, reddit.com → rxddit.com atd.</string>
     <string name="clipboard_custom_rules_title">Použít vlastní pravidla</string>
@@ -628,7 +628,7 @@
     <string name="multilang_primary_desc">Hlavní jazyk pro předpovědi a rozpoznávání tahů</string>
     <string name="multilang_secondary_title">Sekundární jazyk</string>
     <string name="multilang_secondary_weight_title">Váha sekundárního jazyka</string>
-    <string name="multilang_secondary_weight_desc">Váha předpovědí pro sekundární slovník (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Váha předpovědí pro sekundární slovník při psaní (0,5–1,5). Na návrhy při psaní tahem nemá vliv.</string>
     <string name="multilang_auto_detect_title">Automaticky rozpoznávat jazyk</string>
     <string name="multilang_auto_detect_desc">Automaticky rozpoznávat a přepínat jazyk při psaní</string>
     <string name="multilang_auto_detect_unavailable">Automatické rozpoznávání jazyka není pro tuto dvojici k dispozici: rozpozná pouze angličtinu, španělštinu, francouzštinu, portugalštinu, němčinu a švédštinu.</string>

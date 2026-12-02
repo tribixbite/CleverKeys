@@ -620,7 +620,7 @@
     <string name="multilang_primary_desc">用于预测和滑动解码的主要语言</string>
     <string name="multilang_secondary_title">次要语言</string>
     <string name="multilang_secondary_weight_title">次要语言权重</string>
-    <string name="multilang_secondary_weight_desc">次要词典的预测权重（0.5~1.5）。</string>
+    <string name="multilang_secondary_weight_desc">打字时次要词典的预测权重（0.5~1.5）。不影响滑动输入的候选词。</string>
     <string name="multilang_auto_detect_title">自动检测语言</string>
     <string name="multilang_auto_detect_desc">输入时自动检测并切换语言。</string>
     <string name="multilang_auto_detect_unavailable">此语言组合无法使用自动检测语言：仅能识别英语、西班牙语、法语、葡萄牙语、德语和瑞典语。</string>

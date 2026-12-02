@@ -639,7 +639,7 @@
     <string name="multilang_primary_desc">Основна мова для підказок і розпізнавання жестів</string>
     <string name="multilang_secondary_title">Додаткова мова</string>
     <string name="multilang_secondary_weight_title">Вага додаткової мови</string>
-    <string name="multilang_secondary_weight_desc">Вага передбачення для додаткового словника (0.5–1.5)</string>
+    <string name="multilang_secondary_weight_desc">Вага передбачення для додаткового словника під час набору (0.5–1.5). На підказки свайпу не впливає.</string>
     <string name="multilang_auto_detect_title">Автовизначення мови</string>
     <string name="multilang_auto_detect_desc">Автоматично визначати та перемикати мови під час набору</string>
     <string name="multilang_auto_detect_unavailable">Автовизначення мови недоступне для цієї пари: розпізнаються лише англійська, іспанська, французька, португальська, німецька та шведська.</string>

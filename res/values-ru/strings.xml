@@ -628,7 +628,7 @@
     <string name="multilang_primary_desc">Основной язык для подсказок и распознавания жестов</string>
     <string name="multilang_secondary_title">Дополнительный язык</string>
     <string name="multilang_secondary_weight_title">Вес дополнительного языка</string>
-    <string name="multilang_secondary_weight_desc">Вес предсказания для дополнительного словаря (0.5–1.5)</string>
+    <string name="multilang_secondary_weight_desc">Вес предсказания для дополнительного словаря при наборе (0.5–1.5). На подсказки свайпа не влияет.</string>
     <string name="multilang_auto_detect_title">Автоопределение языка</string>
     <string name="multilang_auto_detect_desc">Автоматически определять и переключать языки при наборе</string>
     <string name="multilang_auto_detect_unavailable">Автоопределение языка недоступно для этой пары: распознаются только английский, испанский, французский, португальский, немецкий и шведский.</string>

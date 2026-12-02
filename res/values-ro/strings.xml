@@ -464,7 +464,7 @@
     <string name="appearance_look_scene_true_black_desc">Afișează scenele pictate ca imagini de noapte pe negru pur: lumina, detaliile și culorile rămân, iar părțile negre ale unui ecran OLED sunt stinse, consumând mai puțină baterie</string>
     <string name="appearance_custom_border_title">Chenar personalizat</string>
     <string name="appearance_custom_border_desc">Activează stilul de chenar personalizat pentru taste</string>
-    <string name="appearance_border_radius_title">Raza bordei</string>
+    <string name="appearance_border_radius_title">Raza colțurilor</string>
     <string name="appearance_border_radius_desc" formatted="false">Raza colțurilor pentru taste, ca % din lățimea tastei</string>
     <string name="appearance_border_line_width_title">Grosime linie chenar</string>
     <string name="appearance_border_line_width_desc">Lățimea chenarelor tastelor (dp)</string>
@@ -648,7 +648,7 @@
     <string name="multilang_primary_desc">Limba principală pentru predicții și decodarea glisărilor</string>
     <string name="multilang_secondary_title">Limbă secundară</string>
     <string name="multilang_secondary_weight_title">Pondere limbă secundară</string>
-    <string name="multilang_secondary_weight_desc">Ponderea predicției pentru dicționarul secundar (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Ponderea predicției pentru dicționarul secundar în timp ce scrieți (0,5–1,5). Sugestiile pentru glisare nu sunt afectate.</string>
     <string name="multilang_auto_detect_title">Detectare automată limbă</string>
     <string name="multilang_auto_detect_desc">Detectează și comută automat limbile în timp ce scrieți</string>
     <string name="multilang_auto_detect_unavailable">Detectarea automată a limbii nu este disponibilă pentru această pereche: recunoaște doar engleza, spaniola, franceza, portugheza, germana și suedeza.</string>

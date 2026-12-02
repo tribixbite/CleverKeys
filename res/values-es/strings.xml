@@ -643,7 +643,7 @@
     <string name="multilang_primary_desc">Idioma principal para predicciones y decodificación de deslizamientos</string>
     <string name="multilang_secondary_title">Idioma secundario</string>
     <string name="multilang_secondary_weight_title">Peso del idioma secundario</string>
-    <string name="multilang_secondary_weight_desc">Peso de predicción para el diccionario secundario (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Peso de predicción para el diccionario secundario al escribir (0,5–1,5). No afecta a las sugerencias al deslizar.</string>
     <string name="multilang_auto_detect_title">Detectar idioma automáticamente</string>
     <string name="multilang_auto_detect_desc">Detecta y cambia automáticamente de idioma al escribir</string>
     <string name="multilang_auto_detect_unavailable">La detección automática de idioma no está disponible para este par: solo reconoce inglés, español, francés, portugués, alemán y sueco.</string>
@@ -720,7 +720,7 @@
     <string name="dict_word_too_long_for_swipe_title">Añadida, pero demasiado larga para deslizar</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" se añadió para escribir por toque, pero CTC necesita %2$d pasos y solo admite %3$d paso. No se ofrecerá al deslizar.</item><item quantity="many">\"%1$s\" se añadió para escribir por toque, pero CTC necesita %2$d pasos y solo admite %3$d pasos. No se ofrecerá al deslizar.</item><item quantity="other">\"%1$s\" se añadió para escribir por toque, pero CTC necesita %2$d pasos y solo admite %3$d pasos. No se ofrecerá al deslizar.</item></plurals>
     <string name="gesture_finger_occlusion_title">Corrección del desplazamiento táctil</string>
-    <string name="gesture_finger_occlusion_desc">Desplaza la lectura del gesto respecto a la yema del dedo. Usa un valor positivo si el trazo queda por encima de las teclas y negativo si queda por debajo. Desactivado de forma predeterminada.</string>
+    <string name="gesture_finger_occlusion_desc">Desplaza la lectura del gesto respecto a la yema del dedo, como porcentaje de una fila de teclas. Usa un valor positivo si el trazo queda por encima de las teclas que buscas y negativo si queda por debajo. Desactivado de forma predeterminada.</string>
     <string name="gesture_touch_smoothing_title">Suavizado táctil</string>
     <string name="gesture_touch_smoothing_desc">Puntos usados para suavizar el trazo con una media móvil. 1 = entrada directa, 3 = recomendado. Se aplica a ambos motores.</string>
     <string name="swipe_engine_fallback_title">Se usará el motor geométrico</string>
@@ -820,7 +820,7 @@
     <string name="backup_password_remove">Quitar</string>
     <string name="backup_password_allow_intent_title">Permitir la contraseña vía intent de automatización</string>
     <string name="backup_password_allow_intent_desc">Desactivado por defecto. Si se activa, IMPORT vía am start puede pasar --es passphrase. Puede filtrarse por el historial del shell — usa HISTIGNORE o un espacio inicial.</string>
-    <string name="backup_password_set_dialog_title">Contraseña de copia de seguridad</string>
+    <string name="backup_password_set_dialog_title">Definir contraseña de copia de seguridad</string>
     <string name="backup_password_change_dialog_title">Cambiar contraseña de copia de seguridad</string>
     <string name="backup_password_remove_dialog_title">Quitar contraseña de copia de seguridad</string>
     <string name="backup_password_remove_dialog_body">La copia/restauración por automatización dejará de funcionar, y las nuevas exportaciones solo serán sin cifrar mediante la exclusión manual. Introduce la contraseña actual para confirmar.</string>

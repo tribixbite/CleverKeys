@@ -629,7 +629,7 @@
     <string name="multilang_primary_desc">Fő nyelv az előrejelzésekhez és a csúsztatás felismeréséhez</string>
     <string name="multilang_secondary_title">Másodlagos nyelv</string>
     <string name="multilang_secondary_weight_title">Másodlagos nyelv súlya</string>
-    <string name="multilang_secondary_weight_desc">Előrejelzési súly a másodlagos szótárhoz (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Előrejelzési súly a másodlagos szótárhoz gépelés közben (0,5–1,5). A csúsztatásos javaslatokat nem befolyásolja.</string>
     <string name="multilang_auto_detect_title">Automatikus nyelvfelismerés</string>
     <string name="multilang_auto_detect_desc">Automatikus nyelvfelismerés és -váltás gépelés közben</string>
     <string name="multilang_auto_detect_unavailable">Az automatikus nyelvfelismerés ehhez a nyelvpárhoz nem érhető el: csak az angol, spanyol, francia, portugál, német és svéd nyelvet ismeri fel.</string>

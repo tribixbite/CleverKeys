@@ -625,7 +625,7 @@
     <string name="multilang_primary_desc">Idioma principal para previsões e reconhecimento de deslize</string>
     <string name="multilang_secondary_title">Idioma secundário</string>
     <string name="multilang_secondary_weight_title">Peso do idioma secundário</string>
-    <string name="multilang_secondary_weight_desc">Peso de previsão para o dicionário secundário (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Peso de previsão para o dicionário secundário ao digitar (0,5–1,5). Não afeta as sugestões por deslize.</string>
     <string name="multilang_auto_detect_title">Detecção automática de idioma</string>
     <string name="multilang_auto_detect_desc">Detectar e alternar idiomas automaticamente durante a digitação</string>
     <string name="multilang_auto_detect_unavailable">A detecção automática de idioma não está disponível para este par: ela reconhece apenas inglês, espanhol, francês, português, alemão e sueco.</string>
@@ -702,7 +702,7 @@
     <string name="dict_word_too_long_for_swipe_title">Adicionada, mas demasiado longa para deslizar</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passo. A digitação por deslize não a oferecerá.</item><item quantity="many">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item><item quantity="other">\"%1$s\" foi adicionada para digitação por toque, mas o CTC precisa de %2$d passos e só consegue decodificar %3$d passos. A digitação por deslize não a oferecerá.</item></plurals>
     <string name="gesture_finger_occlusion_title">Correção do desvio do toque</string>
-    <string name="gesture_finger_occlusion_desc">Desloca a leitura do gesto em relação à ponta do dedo. Use positivo se os gestos ficam acima das teclas e negativo se ficam abaixo. Desativado por predefinição.</string>
+    <string name="gesture_finger_occlusion_desc">Desloca a leitura do deslize em relação à ponta do dedo, como porcentagem de uma linha de teclas. Use positivo se os deslizes ficam acima das teclas desejadas e negativo se ficam abaixo. Desativado por padrão.</string>
     <string name="gesture_touch_smoothing_title">Suavização do toque</string>
     <string name="gesture_touch_smoothing_desc">Pontos usados na média móvel do trajeto. 1 = entrada bruta, 3 = recomendado. Aplica-se aos dois motores.</string>
     <string name="swipe_engine_fallback_title">Será usado o motor geométrico</string>
@@ -711,7 +711,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d atalho de um pacote importado teria substituído uma palavra real no outro idioma ativo (%2$s). Agora é uma sugestão opcional.</item><item quantity="many">%1$d atalhos de um pacote importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais.</item><item quantity="other">%1$d atalhos de um pacote importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais.</item></plurals>
     <string name="collision_warning_examples">Atalhos afetados:</string>
     <string name="swipe_context_rescoring_title">Usar contexto para ordenar gestos</string>
-    <string name="swipe_context_rescoring_desc">Reordena sugestões usando pares de palavras já digitados neste dispositivo. Só altera resultados próximos e nunca substitui um gesto claro. Requer aprendizagem no dispositivo.</string>
+    <string name="swipe_context_rescoring_desc">Reordena as sugestões de deslize usando os pares de palavras que você já digitou neste dispositivo. Só desempata resultados muito próximos — um deslize decodificado com clareza nunca é substituído. Não faz nada até que o teclado tenha aprendido com a sua digitação, o que exige o aprendizado no dispositivo ativado.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">O pacote de idioma %1$s que você importou não pode ser decodificado pelo CTC: apenas %2$d%% das palavras podem ser escritas com as teclas a–z. Letras como ı, ł e đ não têm forma a–z, então essas palavras não poderiam ser digitadas por deslize. O motor geométrico as decodifica em vez disso.</string>
     <string name="swipe_engine_pack_head_not_typeable">O pacote de idioma %1$s que você importou não pode ser decodificado pelo CTC: muitas das palavras mais comuns usam letras sem forma a–z, então elas não poderiam ser digitadas por deslize. O motor geométrico as decodifica em vez disso.</string>

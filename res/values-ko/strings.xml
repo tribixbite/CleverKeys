@@ -622,7 +622,7 @@
     <string name="multilang_primary_desc">예측 및 스와이프 해석에 사용할 주 언어</string>
     <string name="multilang_secondary_title">보조 언어</string>
     <string name="multilang_secondary_weight_title">보조 언어 가중치</string>
-    <string name="multilang_secondary_weight_desc">보조 사전의 예측 가중치（0.5~1.5）</string>
+    <string name="multilang_secondary_weight_desc">입력 중 보조 사전의 예측 가중치（0.5~1.5）. 스와이프 추천에는 영향을 주지 않습니다.</string>
     <string name="multilang_auto_detect_title">언어 자동 감지</string>
     <string name="multilang_auto_detect_desc">입력 중 자동으로 언어를 감지하고 전환합니다</string>
     <string name="multilang_auto_detect_unavailable">이 언어 조합에서는 언어 자동 감지를 사용할 수 없습니다. 영어, 스페인어, 프랑스어, 포르투갈어, 독일어, 스웨덴어만 인식합니다.</string>
