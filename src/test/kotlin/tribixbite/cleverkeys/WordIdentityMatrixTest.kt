@@ -99,7 +99,9 @@ class WordIdentityMatrixTest {
          * keyed by `input` → (setup label → commit). A setup not listed is reported, not asserted.
          */
         private val EXPECTED_COMMIT: Map<String, Map<String, String>> = mapOf(
-            "teh" to all("the"),
+            // French alone: `the` is an English word of the French list and no correction target
+            // without English (CorrectionTargets, 2026-12-02); the French elision key `ten` (h→n) is.
+            "teh" to all("the") + mapOf("fr" to "t'en"),
             "the" to all("the"),
             "dont" to mapOf("en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't", "en+fr" to "dont"),
             "don't" to all("don't"),

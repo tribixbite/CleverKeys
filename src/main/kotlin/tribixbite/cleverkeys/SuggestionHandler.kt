@@ -14,6 +14,7 @@ import tribixbite.cleverkeys.ml.PlaygroundTraceRecorder
 import tribixbite.cleverkeys.ml.SwipeMLData
 import tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
+import tribixbite.cleverkeys.autocorrect.IWordCapital
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.BarHighlightPlanner
 import tribixbite.cleverkeys.autocorrect.SpaceCommit
@@ -159,12 +160,6 @@ class SuggestionHandler(
          * the separator typed after the word, the previous sentence's end and its spacing.
          */
         private const val USER_WORD_CASING_CONTEXT_CHARS = 48
-
-        /**
-         * Issue #72: Words that should always be capitalized.
-         * Includes "I" and all its contractions.
-         */
-        private val I_WORDS = setOf("i", "i'm", "i'll", "i'd", "i've")
 
         /**
          * Apply shift/caps-lock-at-swipe-start transformation to a prediction.
@@ -509,18 +504,16 @@ class SuggestionHandler(
         return if (dictionaries.isUserWordIgnoringCase(word)) null else mapping
     }
 
-    private fun capitalizeIWord(word: String): String {
-        // v1.2.8: Use globalConfig to ensure setting is always current
-        if (!Config.globalConfig().autocapitalize_i_words) return word
-
-        val lower = word.lowercase()
-        return if (lower in I_WORDS) {
-            // Capitalize the first letter (I)
-            word.replaceFirstChar { it.uppercaseChar() }
-        } else {
-            word
-        }
-    }
+    /**
+     * Issue #72's English I-word capital, only while English is one of the user's languages
+     * ([IWordCapital]: with only Italian active the article `i` stays `i`). v1.2.8: the setting is
+     * read from globalConfig so it is always current.
+     */
+    private fun capitalizeIWord(word: String): String = IWordCapital.apply(
+        word,
+        Config.globalConfig().autocapitalize_i_words,
+        predictionCoordinator.getWordPredictor()?.correctionLanguages() ?: emptySet(),
+    )
 
     /**
      * Preserve the capitalization pattern from the original word in the corrected word.
@@ -869,9 +862,14 @@ class SuggestionHandler(
         val prefixLength: Int,
         /** Every ranking weight and step switch (2026-10-18); an immutable data class. */
         val tuning: AutocorrectTuning,
+        /**
+         * The predictor's active languages: they decide which list words are correction targets
+         * (`CorrectionTargets`), so loading or dropping a secondary language is a memo miss.
+         */
+        val languages: Set<String>,
     )
 
-    private fun autocorrectSettings() = AutocorrectSettings(
+    private fun autocorrectSettings(predictor: Predictor) = AutocorrectSettings(
         config.autocorrect_enabled,
         config.autocorrect_min_word_length,
         config.autocorrect_char_match_threshold,
@@ -879,6 +877,7 @@ class SuggestionHandler(
         config.autocorrect_confidence_min_frequency,
         config.autocorrect_prefix_length,
         AutocorrectTuning.of(config),
+        predictor.correctionLanguages(),
     )
 
     /**
@@ -932,7 +931,7 @@ class SuggestionHandler(
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
     private fun memoizedAutoCorrect(predictor: Predictor?, word: String): String =
         if (predictor == null) word
-        else autocorrectMemo.get(word, predictor, autocorrectSettings()) { predictor.autoCorrect(it) }
+        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor)) { predictor.autoCorrect(it) }
 
     /** W7: [word] is only the tail after a held joiner stem ("don'" + "t"), not a whole word. */
     private fun isStemUnmerged(word: String): Boolean =

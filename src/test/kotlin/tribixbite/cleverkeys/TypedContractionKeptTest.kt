@@ -155,6 +155,8 @@ class TypedContractionKeptTest {
         every { predictor.isInDictionary(any(), any()) } answers { real.isInDictionary(firstArg<String>()) }
         every { predictor.isInCombinedDictionary(any()) } answers { real.isInCombinedDictionary(firstArg<String>()) }
         every { predictor.isKnownElision(any()) } answers { real.isKnownElision(firstArg<String>()) }
+        // The active languages gate the I-word capital and are part of the memo key (2026-12-02).
+        every { predictor.correctionLanguages() } answers { real.correctionLanguages() }
         every { predictor.isWordDisabled(any()) } returns false
         every { predictor.applyUserWordCaseToList(any()) } answers { firstArg() }
         val coordinator = mockk<PredictionCoordinator>(relaxed = true)
@@ -380,11 +382,15 @@ class TypedContractionKeptTest {
         // `she's` and `geht's`: a final `'s` is no possessive in French, so the base is not
         // corrected either (they were `se's` and `gent's`).
         for (w in listOf("can't", "don't", "Can't", "that's", "she's", "geht's")) assertLeftAsTyped("fr", w)
-        // The I-word capital is the handler's own step and comes first, in every language.
-        assertWithMessage("fr: i'm + space").that(typeThenSpace("i'm").first).isEqualTo("I'm ")
+        // The I-word capital is English's (2026-12-02, IWordCapital): with only French active the
+        // English `i'm` is a foreign contraction like the others, left as typed, setting on or off.
+        assertLeftAsTyped("fr", "i'm")
         config.autocapitalize_i_words = false
         assertLeftAsTyped("fr (I-word capital off)", "i'm")
         config.autocapitalize_i_words = true
+        // With English active it is capitalised, as always.
+        lab(frEn, "fr", "en")
+        assertWithMessage("fr+en: i'm + space").that(typeThenSpace("i'm").first).isEqualTo("I'm ")
 
         lab(enOnly, "en", null)
         for (w in listOf("c'est", "j'ai", "qu'il", "l'homme", "C'est", "c’est", "d'accord", "qu'elle")) assertLeftAsTyped("en", w)
