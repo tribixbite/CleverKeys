@@ -71,6 +71,8 @@ Before the tag: only these three.
 - **H** agent: repo health audit, work queue H1–H24 (todo/memory cleanup first, then CI, dead
   code, dedupes, dependency bumps, god-file splits). Resume at the first row not DONE.
   [audit](../docs/audit/2026-12-02-repo-health-audit.md#work-queue)
+- **Code TODOs** (53 on 2026-12-02, 26 untagged): `scripts/code-todos.sh` lists them by tag. They
+  are the record of deliberately deferred code work; this file does not copy them.
 
 ### Maintainer decisions (answered 2026-12-01 evening)
 

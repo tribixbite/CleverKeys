@@ -199,7 +199,7 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H11 | agent | JaCoCo agent on `runPureTests`/`runMockTests`, report only | OPEN |
 | H12 | agent | Delete dead code (top-level list, then re-verified members) and the 16 unused strings | OPEN |
 | H13 | agent | Dedupe: pinned/to-do DAO, shared `vlog`, `preserveCapitalization`, bar height, `dpToPx`, SHA-256 | OPEN |
-| H14 | agent | Tag code TODOs `TODO(<todo id>)` + a drift test | OPEN |
+| H14 | agent | Code TODOs visible from the task list | DONE (this commit), changed from the plan: tagging all 53 with a `todo.md` id would add 53 entries to a list meant for open one-liners, so `scripts/code-todos.sh` lists them by tag and `todo.md` points at it. No drift test: nothing to keep in step |
 | H15 | agent | Tests for the untested data-integrity files (§2) | OPEN |
 | H16 | agent | Move test-class lists out of `build.gradle` | OPEN |
 | H17 | agent | coroutines align; AGP 8.13.2 + Gradle 8.13 + configuration cache; Kotlin 2.3/2.4; test libs | OPEN |
