@@ -678,6 +678,10 @@ editor that used to be listed here already ship in 2.0.)
   typing `the` are unchanged; with English active as well, `teh` still becomes `the`.
 - `i` is capitalised to `I` (and `i'm` to `I'm`) only when English is one of your languages; with
   only Italian active, the article `i` stays as typed.
+- With English and French both active, a typo of a contraction typed with its apostrophe is
+  corrected again whichever language it belongs to: `dom't` becomes `don't` and `c'esst` becomes
+  `c'est` (both had been left as typed since the fix above).
+- German no longer offers `ber`, a fragment of `über` from broken web text.
 - A custom short swipe set to Home, End, an arrow, Backspace, Delete, Enter or another key now acts
   on the clipboard entry you are editing, like the keyboard's own keys; it moved the cursor of the
   app behind the clipboard. From a custom swipe these keys also behave as they do elsewhere
