@@ -42,6 +42,18 @@ jobs:
     - name: Build debug APK
       run: ./gradlew assembleDebug --stacktrace
 
+    # A nightly APK is published below, so the unit tiers gate it (audit H7).
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+    # runMockTests resolves android.jar from platforms/android-34 for the stubs.
+    - name: Install android.jar for the mock tier
+      run: sdkmanager "platforms;android-34"
+
+    - name: Run pure JVM and MockK tests
+      timeout-minutes: 60
+      run: ./gradlew runPureTests runMockTests --stacktrace
+
     - name: Get version info
       id: version
       run: |
