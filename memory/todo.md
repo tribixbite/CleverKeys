@@ -315,6 +315,12 @@ linked block before starting one.
       ([11-24 later](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-24-later));
     - Alt, Fn and Meta keep the locking hold (only Shift and Ctrl were asked for)
       ([11-23 afternoon](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-23-afternoon)).
+13. Build: `android.r8.optimizedResourceShrinking=true` together with the AGP 8.13 / Gradle 8.13
+    bump (maintainer 2026-12-02: deferred from 2.0). Measured at `fcb4c7eb7`: no-op on AGP 8.8.2;
+    on 8.13.2 the arm64 APK drops 388 KB (−1.47%, 1,046 mostly AndroidX/Material resources),
+    reproducible across two clone paths (`apksigcopier compare` 0), `tools:keep` symbol panes and
+    all 93 raw layouts kept. After the bump: full ew-cli run plus a release device round over
+    settings, symbol panes, Extra Keys, clipboard dialogs and the command palette.
 
 ### Test phones
 
