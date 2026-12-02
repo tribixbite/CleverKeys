@@ -162,8 +162,12 @@ Before the tag: only these three.
   except item 4; Pixel C PASS 3/3 and D PASS except `IVe`. Found and fixed: Shift + Document
   Start/End in an app only moved (`ed8a732ec`); French-only `IVe` → `Vie` (`d2668e051`); `NT` →
   `NE`/`MT`/`NY` (fr/it/pt/es) and `N'T` (en) (two-letter acronym rule, this round). Evidence
-  `build/dec01-r47-{note10,saga83,pixel}/`. Not run: item 9 on Russian/Greek/Bengali layouts. r48 re-checks
-  the three fixes.
+  `build/dec01-r47-{note10,saga83,pixel}/`. Not run: item 9 on Russian/Greek/Bengali layouts.
+- **r48 (APK `f4317673`, HEAD `f2c4bf5a7`):** Note10+ and Saga .83 K1–K4 all PASS: Shift + Document
+  Start/End selects in Chrome (3/3 each), Roman numerals/ordinals kept (fr `IVe` `XIXe` `Ier` `XIX`,
+  en `XIX` `IVth`), `NT` kept in fr/it/pt/es/en, `TV`/`UK` kept, `TEH` → `THE`, English regressions
+  pass. Open (seen, not decided): with only fr/it/pt/es active `TEH` + space still commits English
+  `THE` (English base corrections reach a non-English primary?); evidence `build/dec01-r48-*/`.
 
 Decided, listed so they are not asked again: the To-dos default "Active only" filter keeps the
 tinted icon (2026-12-01); the space-bar caret slider is not changed for 2.0 (2026-11-29); the
