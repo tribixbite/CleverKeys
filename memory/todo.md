@@ -126,6 +126,9 @@ Before the tag: only these three.
 - **A5** lead: CHANGELOG has no entry for `4804f299e` and `31476ed8f`, and
   `docs/RELEASE_RECORD.md` has no row for anything after "Additions 2026-11-29 (2)"; list in the
   2026-12-01 docs-pass report.
+- **H** agent: repo health audit, work queue H1–H24 (todo/memory cleanup first, then CI, dead
+  code, dedupes, dependency bumps, god-file splits). Resume at the first row not DONE.
+  [audit](../docs/audit/2026-12-02-repo-health-audit.md#work-queue)
 
 ### Maintainer decisions (answered 2026-12-01 evening; work in progress)
 
