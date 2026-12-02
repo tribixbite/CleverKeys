@@ -341,21 +341,86 @@ fr.cklm named `nt` and `ive`; no other model named a dropped word.
 | G4a same cells, new vs shipped model under the new lexicon | every cell +0.00 |
 | G5 other models byte-identical | yes |
 
-## Found, not fixed: a foreign contraction typed with ONE language active
+## A foreign contraction typed with ONE language active (found here, fixed 2026-12-01)
 
-The junk entries had a side effect that goes with them. With only French active, a typed `im`
+The junk entries had a side effect that went with them. With only French active, a typed `im`
 used to be "a French word" and was kept; now it is an unknown word and autocorrect treats it as
 a typo: `im` → `il`, and `i'm` → `ibm`. With only English active, `cest` and `c'est` → `best`
 (`cest` used to be kept, and `c'est` became `cest`). Read from `WordIdentityMatrixTest`'s table
 (`build/eval/word-identity-matrix.tsv`, mock tier over the shipped files), not from a device.
 
-This is the existing behaviour for every other foreign contraction (French only: `cant` and
-`can't` → `tant` before and after this change); `im` and `cest` were exceptions only because of
-the junk. Neither result was right before (the apostrophe was lost) and neither is right now.
-The fix belongs to autocorrect, not to the lists: a typed word that contains an apostrophe and
-is no known contraction should be left as typed. Not in this agent's file fence; for the lead.
-With the other language active as primary or secondary the pairs behave as intended (en + fr
-`im` → `I'm`, fr + en `cest` → `c'est`).
+This was the behaviour for every other foreign contraction (French only: `can't` → `tant`,
+`don't` → `dont`; English only: `qu'il` → `quill`, `j'ai` → `jai`, `l'homme` → `homme`); `im`
+and `cest` were exceptions only because of the junk. The cause is in autocorrect, not the lists:
+a contraction of a language that is not active is in no table, every list stores contractions
+apostrophe-free, so the sweep's candidates for `c'est` are apostrophe-free words and the result
+is the word minus its apostrophe or a neighbour of that.
+
+**Fix: a word typed with an apostrophe keeps it** (`autocorrect/TypedApostropheGuard`, asked by
+`SpaceCommitResolver.resolve`, the one decision behind the space commit and the bar highlight).
+When the typed word carries `'` or `’` and is no contraction or elision of an active language,
+autocorrect's answer is accepted only if
+
+1. it is itself a contraction or elision of an active language (a typo around the apostrophe:
+   `dom't` → `don't`, `c'esst` → `c'est`, `l'universita` → `l'università`), or
+2. the typing language is English and it is the same possessive with the base corrected and
+   the suffix kept (`embeer's` → `ember's`, autocorrect's step 1.6).
+
+Otherwise the word is left exactly as typed. Nothing changes for a word typed without an
+apostrophe (`dont` → `don't`, `cest` → `c'est`, `teh` → `the`), for a contraction of an active
+language (kept before autocorrect is asked, r37), or for the I-words (`i'm` → `I'm` is the
+handler's own step and comes first in every language, so on a device French-only `i'm` commits
+`I'm` while "Capitalize I" is on; the matrix does not model that step).
+
+**The apostrophe-free `im` typed French-only still becomes `il`.** Left alone on purpose: without
+an apostrophe it is a two-letter non-word one key from a very common word, and the keyboard cannot
+tell it from a slip. A person who writes English `im` in French text with only French active can
+undo the correction (backspace) or add English.
+
+### The matrix, before and after
+
+`WordIdentityMatrixTest` gained eight rows (typos around an apostrophe, a typo'd possessive,
+English `'s` forms) and invariant 5 ("a typed apostrophe word keeps its apostrophe"). Of the
+497 cells (71 inputs × 7 setups), 72 changed, all in the commit column of an input typed WITH an
+apostrophe (the "before" table is the same test with the guard switched off, so it has the new
+rows too); `dict`, `gate`, `known`, `chip` and `pair` are identical in every cell, and `prompt`
+only gains a value where a word is now kept (it is computed for kept words only). A kept word
+the learning gate does not know is offered for the dictionary like any other unknown word
+(French only: "Add can't to dictionary?"), which is the existing rule for unknown words.
+
+| typed | setups | before → after | why |
+|---|---|---|---|
+| `i'm` | fr | `ibm` → `i'm` | English contraction, English not active (a device also capitalises it) |
+| `can't` | fr | `tant` → `can't` | same |
+| `don't` | fr | `dont` → `don't` | same; it lost its apostrophe to French `dont` |
+| `c'est`, `c’est` | en, en+es, en+de | `best` → as typed | French elision, French not active |
+| `j'ai` | en, en+es, en+de, en+it | `jai` → `j'ai` | same; the English list holds `jai` (a name) |
+| `qu'il` | same four | `quill` → `qu'il` | same |
+| `l'homme` | same four | `homme` → `l'homme` | same |
+| `t'es` | same four | `yes` → `t'es` | same |
+| `m'a`, `s'y`, `n'y` | same four | `ma`, `sy`, `ny` → as typed | same; the apostrophe was dropped |
+| `l'une` | en, en+es, en+de | `lune` → `l'une` | same (en+it already kept it: `une` is in the Italian list) |
+| `qu'elle` | same four | `quells` → `qu'elle` | same |
+| `qu'à` | same four | `qua` → `qu'à` | same |
+| `d'accord` | same four | `accord` → `d'accord` | same |
+| `l'ecole` | en, en+es, en+de, en+it | `ecole` → `l'ecole` | French not active, so no accent is put back either; with French active it is still `l'école` |
+| `geht's` | fr, fr+en | `gent's` → `geht's` | a final `'s` is a possessive in English only (rule 2) |
+| `she's` | fr | `se's` → `she's` | same (new row) |
+| `embeer's` | fr, fr+en | `amber's` → `embeer's` | same (new row); English primary still gives `ember's` |
+| `dom't`, `do'nt` | fr, en+fr, fr+en | `dont` → as typed | new rows. Autocorrect answers French `dont` (*whose*), which is not the typed contraction: refused. en, en+es, en+de, en+it still give `don't` |
+| `c'esst` | en, en+fr, en+es, en+de, en+it | `cess` → `c'esst` | new row. fr and fr+en still give `c'est` |
+
+Two costs, both stated in the guard's doc: en + fr `dom't` is no longer turned into a word at
+all (it was the wrong word, `dont`; the right one, `don't`, is not what autocorrect proposes
+there because `dont` is demoted to a French word for that pair), and en + fr `c'esst` is left as
+typed where French as the primary repairs it (the secondary has no alias map, audit D3). One
+residue: English only, `geht's` → `get's` (rule 2 reads it as a typo'd possessive).
+
+The matching handler test is `TypedContractionKeptTest` (mock, real lists, the cursor-sync
+harness): French only `can't`, `don't`, `that's`, `she's`, `geht's` and English only `c'est`,
+`j'ai`, `qu'il`, `l'homme`, `d'accord`, `qu'elle`, `c’est` are left as typed; `dom't`,
+`embeer's`, `dont`, `teh`, fr `cest`, `l'ecole` and `im` are corrected as before. The guard's
+own cases are `autocorrect.TypedApostropheGuardTest` (pure).
 
 ## Device checks for the lead
 
@@ -367,10 +432,13 @@ With the other language active as primary or secondary the pairs behave as inten
    user could notice).
 5. Swedish: type and swipe `nt` (chat `inte`): still offered.
 6. Portuguese: type `whats` + space: kept.
-7. French only: type `I'm` + space, and English only: `c'est` + space, to see what a user
-   gets today (the matrix predicts `ibm` and `best`; section above).
+7. French only: type `i'm`, `can't`, `don't`, `she's` + space, and English only: `c'est`,
+   `j'ai`, `qu'il`, `l'homme` + space: each stays as typed (`i'm` as `I'm` with "Capitalize I"
+   on), the bar highlights no other word for it, and backspace does not offer an autocorrect
+   undo. Before the fix: `ibm`, `tant`, `dont`, `se's`, `best`, `jai`, `quill`, `homme`.
 8. Swipe i-m in Italian or Swedish: `im` is no longer offered (`in`, `il`, `um` are).
 9. English, CTC and geometric: short swipes a→s, a→t, u→p, i→n, i→t, twenty each: the bar
    never shows a one-letter word and none is committed; tap `a` and `i`: still typed (`I`).
    Same in an inline field (clipboard search). Russian or Greek layout (geometric): a two-key
    swipe never commits a one-letter word (`я`, `в`); Bengali: swiping `কি` still works.
+10. English: `dom't` + space → `don't`, `embeer's` → `ember's`, `dont` → `don't` (unchanged).

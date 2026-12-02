@@ -525,6 +525,7 @@ guard.
 | tap autocorrect obeys the typing mappings' cross-language demotion (fr + en `my`, en + de `im`, en + fr `dont` kept; monolingual rewrites unchanged); the component graph wires it | `CrossLanguageContractionAliasTest` (mock) |
 | an elision is known by rule (closed clitic set + a word of that language), accent-less elision corrected to its accented form, typed apostrophe and case kept | `ElisionRuleTest` (pure) + `TypedElisionTest`, `TypedContractionKeptTest` (mock) |
 | word-identity matrix: commit / dictionary / gate / known / prompt / chip / pair language per setup; gate-known never prompted; kept-and-gate-known never offered as unknown; key and display form commit alike (documented exceptions); language order never decides an elision | `WordIdentityMatrixTest` (mock) |
+| a typed apostrophe word keeps its apostrophe: left as typed unless the correction is a known contraction/elision of an active language or (English) its possessive with the base corrected | `TypedApostropheGuardTest` (pure) + `TypedContractionKeptTest`, `WordIdentityMatrixTest` invariant 5 (mock) |
 | a swipe never offers or commits a one-key word (`a`, `i`, `я`); graphemes of several keys and Hangul syllables stay; only the swipe-results path calls the filter | `swipe.SwipeOneKeyWordFilterTest` (pure) + `SwipeOneKeyWordResultTest` (mock) |
 
 ---
@@ -638,10 +639,42 @@ still offered "Add c'est to dictionary?" after the space (`isInDictionary("c'est
 every language), as did en + it for `l'acqua`. The swipe/selection commit path has skipped
 autocorrect for a known contraction since v1.1.87 (`KNOWN CONTRACTION` in `onSuggestionSelected`).
 `LearnableWordPolicy` already counted `c'est` through its key, so the word is learned as `c'est`.
-A typed form that is not a shipped contraction (`c'esst`, `d'ont`) gets no protection. Spanish,
+A typed form that is not a shipped contraction (`c'esst`, `d'ont`) is not "known"; what happens
+to it is the next subsection. Spanish,
 Portuguese and the others ship no contraction file (§7), so nothing changes there. Pinned by
 `TypedContractionKeptTest` (mock, real typing mappings and dictionaries, cursor-sync harness:
 the device re-reads `c'est` as one word after the apostrophe, `synchronizeWithCursor`).
+
+### A typed apostrophe word that is NOT known keeps its apostrophe (2026-12-01)
+
+"Gets no protection" used to mean worse than uncorrected: a contraction of a language that is
+not active went to the sweep, whose candidates are apostrophe-free list words, and came back as
+a different word. French only: `i'm` → `ibm`, `can't` → `tant`, `don't` → `dont`, `she's` →
+`se's`. English only: `c'est` → `best`, `j'ai` → `jai`, `qu'il` → `quill`, `l'homme` → `homme`.
+`SpaceCommitResolver.resolve` now asks `autocorrect/TypedApostropheGuard.allows` about the
+RESULT: for a typed word with `'`/`’` that is not known, a correction stands only when it is
+itself a known contraction/elision of an active language (`dom't` → `don't`, `c'esst` → `c'est`
+with French primary, `l'ecole` → `l'école`), or, with English as the typing language
+(`shouldAugmentPossessives`, the same gate as the possessive suggestions), the same possessive
+with its base corrected (`embeer's` → `ember's`, autocorrect step 1.6). Otherwise the word is
+left as typed. Things to know before touching it:
+
+- The guard is on the resolver, not in `WordPredictor.autoCorrect`: it needs the typing
+  mappings' predicate, which the predictor does not have. A caller that asks `autoCorrect`
+  directly for a TYPED word bypasses it; there is none today (the swipe commit's final
+  autocorrect handles decoder output, which never carries an unknown apostrophe word).
+- Apostrophe-free input is not guarded: `dont` → `don't`, `cest` → `c'est`, and French-only
+  `im` → `il` (an ordinary two-letter typo since `im` left the French list).
+- The I-word capital runs before autocorrect in every language, so French-only `i'm` commits
+  `I'm` on a device with "Capitalize I" on; `WordIdentityMatrixTest` models the resolver with an
+  identity I-step and shows `i'm`.
+- Costs, accepted: en + fr `dom't` and `do'nt` stay as typed (autocorrect proposes French
+  `dont`, refused; the secondary has no alias route to `don't`), en + fr `c'esst` stays as typed
+  (French as the primary repairs it), and English-only `geht's` is still `get's` (it reads as a
+  typo'd possessive).
+- Pinned by `autocorrect.TypedApostropheGuardTest` (pure), `TypedContractionKeptTest` and
+  `WordIdentityMatrixTest` invariant 5 (mock). The before/after matrix is in
+  `docs/eval/2026-12-01-foreign-leaks.md`.
 
 ## Elisions are a rule, not only a table (audit A.4, 2026-11-30)
 

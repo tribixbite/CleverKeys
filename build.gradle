@@ -1099,6 +1099,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.swipe.ContractionOverlayTest',
     // 2026-12-01: a swipe never offers a one-key word (`a`, `i`, `я`); the rule and its script cases.
     'tribixbite.cleverkeys.swipe.SwipeOneKeyWordFilterTest',
+    // 2026-12-01: a typed apostrophe word keeps its apostrophe (fr only `i'm` became `ibm`, en only
+    // `c'est` became `best`); the guard and SpaceCommitResolver obeying it.
+    'tribixbite.cleverkeys.autocorrect.TypedApostropheGuardTest',
     // 2026-09-26: geometric <-> CTC promotion parity (same en_enhanced.json base frequencies).
     'tribixbite.cleverkeys.swipe.PairingBaseFrequenciesTest',
     // 2026-10-07: EVALUATED, NOT SHIPPED — a static-LM previous-word chooser between two display

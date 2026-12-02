@@ -906,6 +906,11 @@ class SuggestionHandler(
             isKnownContraction = ::isTypedKnownContraction,
             isNonProse = isNonProse,
             autoCorrect = { w -> memoizedAutoCorrect(predictor, w) },
+            // English `'s`: the same gate as the possessive suggestions. In any other typing
+            // language a typed `she's` / `geht's` is not a possessive whose base may be corrected.
+            possessiveLanguage = shouldAugmentPossessives(
+                predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
+            ),
         )
     }
 
