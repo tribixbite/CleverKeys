@@ -138,9 +138,11 @@ Before the tag: only these three.
   traces themselves. Held back (maintainer may overrule): en `jai` (name, jai alai; AOSP lists it),
   sv `nt` (chat `inte`, 27/29 tokens). Kept after web check: `ques`, pt `whats`. One-letter words
   WERE swipe results (`a` top-1 2/6,277): fixed `f7b78bc88`. The typed-apostrophe side effect
-  (French-only `i'm` → `ibm`, English-only `c'est` → `best`): fixed `53cd22514`. Open cost: en+fr
-  `dom't` / `c'esst` are now left as typed (needs a secondary alias route in `WordPredictor`).
-  Device checks 1–10: `docs/eval/2026-12-01-foreign-leaks.md` "Device checks for the lead" (r47).
+  (French-only `i'm` → `ibm`, English-only `c'est` → `best`): fixed `53cd22514`. Its cost (en+fr
+  `dom't` / `c'esst` left as typed) DONE 2026-12-02: `ApostropheContractionRoute` (en+fr and fr+en
+  `dom't`, `do'nt` → `don't`, `c'esst` → `c'est`). List-audit follow-up 2026-12-02: de `ber`
+  dropped; it `dall`/`sull` (elision clitics, like `dell`/`nell`) and `piú` (acute house style)
+  kept on review (foreign-leaks note, "List-audit follow-up"). Device checks 1–12: `docs/eval/2026-12-01-foreign-leaks.md` "Device checks for the lead" (r47).
 - **D2 leak filter: R1 (other languages' apostrophe-free contraction keys, English source) +
   `ForeignLeakDriftTest`**, with the frequency of every dropped word reviewed and sanity-tested by
   the agent. R2 not approved. **Junk queue `scripts/list_audit.py`: build now** (Hunspell AND
