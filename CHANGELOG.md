@@ -685,6 +685,8 @@ editor that used to be listed here already ship in 2.0.)
 - Translations: the secondary-language weight setting now says it applies only while typing, not to
   swipe suggestions, in every language; wrong or incomplete strings were corrected in Czech,
   Filipino, Indonesian, Latvian, Persian, Portuguese, Romanian, Spanish, Turkish and Vietnamese.
+  Swipe-setting descriptions that were cut short in up to 18 languages are complete (context
+  ranking, the finger-offset unit, minimum and maximum swipe distance, slider distance).
 - With Shift on, the nav key's Document Start and End select to the start or end of the text in an
   app's field; they only moved the cursor.
 - With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
