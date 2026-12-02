@@ -44,7 +44,7 @@ class CompletionScoringBenchmark {
 
     // The test classpath compiles against android.jar, which has no java.lang.management: reach the
     // host JVM's HotSpot ThreadMXBean reflectively (the tests run on a desktop JVM).
-    private val mx: Any = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+    private val mx: Any = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)!!
     private val sunMx = Class.forName("com.sun.management.ThreadMXBean")
     private val allocatedBytes = sunMx.getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
     private val cpuTime = Class.forName("java.lang.management.ThreadMXBean").getMethod("getCurrentThreadCpuTime")

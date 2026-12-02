@@ -4787,8 +4787,11 @@ class WordPredictor : Predictor {
             if (prefix != null && !dictWord.startsWith(prefix)) continue
 
             // THE target gate (CorrectionTargets): a word of an inactive language is no target.
-            // Tested after the two integer/prefix gates above, which drop most of the list, so
-            // the HashSet lookup runs for a few thousand words per sweep, not every entry.
+            // Tested after the length and prefix gates above. At the default
+            // `autocorrect_prefix_length` 0 only the length gate runs, so this is reached for
+            // every word within `autocorrect_max_length_diff` letters of the typed word: most of
+            // the list for a 3-8 letter word, not "a few thousand". It stays cheap: one isEmpty()
+            // check when no word is blocked, else one HashSet lookup.
             if (!targets.admits(dictWord)) continue
 
             // Never across the Persian half-space (decision (d), 2026-10-23): a candidate that
