@@ -208,5 +208,5 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H20 | agent | Publish the signer fingerprint + AppVerifier note in README and site | DONE (this commit; site build 83 pages OK; also corrected the site's "no permissions" claim: RECORD_AUDIO is declared for voice input) |
 | H21 | maintainer | Remove `RELEASE_KEYSTORE*` from the Termux shell profile; consider offline signing | OPEN |
 | H22 | maintainer | Approve pruning the 7 stale worktrees and the untracked clutter | OPEN |
-| H23 | agent | One worktree per session (`scripts/agent-worktree.sh`), replacing the shared-index protocol | OPEN |
+| H23 | agent | One worktree per session (`scripts/agent-worktree.sh`), replacing the shared-index protocol | DONE (this commit; self-tested add → clean status → remove; the private-index rules stay for the shared checkout) |
 | H24 | agent, after 2.0 tag | targetSdk 36 (D4), Compose BOM + reorderable, AndroidX bumps, onnxruntime 1.32 A/B | BLOCKED (D4: after the tag) |

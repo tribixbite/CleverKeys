@@ -11,6 +11,11 @@ committed coordination over working-tree edits.
 
 ## Shared git INDEX between sessions (2026-10-23)
 
+**Preferred (2026-12-02): work in your own worktree** — `scripts/agent-worktree.sh add <name>`
+(branch `agent/<name>` in `../cleverkeys-wt/<name>`, build files copied, test assets hard-linked;
+`list`, `remove <name>`). Its own index and tree make the rules below unnecessary; builds still
+queue on gradle-guard's lock. If you do work in this shared checkout:
+
 Never `git add` to the shared `.git/index`: another session's `git commit` takes everything
 staged (a Persian pack commit swept in a whole uncommitted feature). Commit from a private index
 (`GIT_INDEX_FILE=<scratch> git read-tree HEAD`, add, commit) and re-read HEAD right before
