@@ -1333,6 +1333,8 @@ tasks.register('runPureTests', JavaExec) {
     // N1 residual (r42 2026-12-01): the clamp lasts through the restart until the pane is capped.
     'tribixbite.cleverkeys.RotationClampHoldTest',
     'tribixbite.cleverkeys.RotationHeightClampWiringTest',
+    // Pre-tag latency audit (2026-12-02): the usable screen height is read once per configuration.
+    'tribixbite.cleverkeys.ScreenHeightCacheTest',
     'tribixbite.cleverkeys.TypedWordReconcileTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.
     'tribixbite.cleverkeys.clipboard.EditedClipFollowTest',

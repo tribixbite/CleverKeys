@@ -67,6 +67,28 @@ class RotationHeightClampWiringTest {
             .that(clampFun).containsMatch("""WindowLayoutUtils\.updateLayoutHeightOf\s*\(""")
     }
 
+    /**
+     * Pre-tag latency audit 2026-12-02: the pane cap read `WindowManager.maximumWindowMetrics` (a
+     * binder call) after every layout of the IME window. It is read once per screen configuration
+     * ([ScreenHeightCache], [ScreenHeightCacheTest]) and dropped at every configuration change,
+     * before the rotation clamp asks for the new screen's height.
+     */
+    @Test
+    fun theUsableScreenHeightIsReadOncePerScreenConfiguration() {
+        val usable = body(Regex("""\bprivate\s+fun\s+usableScreenHeight\s*\("""))
+        assertWithMessage("the height comes from the cache, keyed by the configuration")
+            .that(usable).containsMatch("""_usableScreenHeight\.get\s*\(\s*key\s*\)\s*\{\s*readUsableScreenHeight\s*\(\s*\)\s*\}""")
+        assertWithMessage("the key is read from the configuration only")
+            .that(usable).containsMatch("""ScreenHeightCache\.Key\s*\(\s*config\.orientation\s*,\s*config\.screenWidthDp\s*,\s*config\.screenHeightDp\s*,\s*config\.densityDpi\s*\)""")
+        val read = body(Regex("""\bprivate\s+fun\s+readUsableScreenHeight\s*\("""))
+        assertWithMessage("the window-metrics read is behind the cache").that(read).contains("usableScreenHeightApi30(")
+        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val invalidate = at(changed, """_usableScreenHeight\.invalidate\s*\(\s*\)""")
+        assertWithMessage("a configuration change drops it").that(invalidate).isAtLeast(0)
+        assertWithMessage("before the rotation clamp reads the new screen")
+            .that(invalidate).isLessThan(at(changed, """(?<![\w.])clampWindowForRotation\s*\(\s*newConfig\s*\)"""))
+    }
+
     @Test
     fun theClampIsReleasedAfterTheRestartAndAPendingRestartDiesWithTheService() {
         val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))

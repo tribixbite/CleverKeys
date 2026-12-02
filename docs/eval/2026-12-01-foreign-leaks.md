@@ -413,37 +413,14 @@ the learning gate does not know is offered for the dictionary like any other unk
 Two costs, both stated in the guard's doc: en + fr `dom't` is no longer turned into a word at
 all (it was the wrong word, `dont`; the right one, `don't`, is not what autocorrect proposes
 there because `dont` is demoted to a French word for that pair), and en + fr `c'esst` is left as
-typed where French as the primary repairs it (the secondary has no alias map, audit D3). Both
-closed 2026-12-02: `autocorrect/ApostropheContractionRoute.kt` reaches the contraction of either
-active language for a word typed with its apostrophe (en + fr and fr + en `dom't` → `don't`,
-`c'esst` → `c'est`, `do'nt` → `don't`), over the contractions an active language attests
-(`contraction_frequencies_<lang>.json`: English and French only; the unfiltered Italian table
-turned en + it `l'homme` into its junk entry `l'home`). One residue: English only, `geht's` → `get's` (rule 2 reads it as a typo'd possessive).
+typed where French as the primary repairs it (the secondary has no alias map, audit D3). One
+residue: English only, `geht's` → `get's` (rule 2 reads it as a typo'd possessive).
 
 The matching handler test is `TypedContractionKeptTest` (mock, real lists, the cursor-sync
 harness): French only `can't`, `don't`, `that's`, `she's`, `geht's` and English only `c'est`,
 `j'ai`, `qu'il`, `l'homme`, `d'accord`, `qu'elle`, `c’est` are left as typed; `dom't`,
 `embeer's`, `dont`, `teh`, fr `cest`, `l'ecole` and `im` are corrected as before. The guard's
 own cases are `autocorrect.TypedApostropheGuardTest` (pure).
-
-## List-audit follow-up (2026-12-02)
-
-A Gemini read of `docs/eval/2026-12-01-list-audit/it.tsv` named three Italian rows as junk; the
-German queue held `ber`. Reviewed here:
-
-| list | word | rank / zipf | judgement |
-|---|---|---|---|
-| it | `dall`, `sull` | 2,257 / 4.60; 4,907 / 4.23 | **Kept.** The clitics of `dall'`/`sull'` (`ElisionRule`: it `l un dell all nell sull dall quell quest c d`). Typed elisions do not need them (the rule parses `dall'altro` and the 22,238-entry table holds `dallaltro` → `dall'altro`), but the clitic as a list word is how a swipe or a bar tap produces `dall` before the apostrophe key, and `dell` (queue row 4), `nell`, `quell`, `quest`, French `jusqu`, `lorsqu`, `qu` are kept the same way. Dropping two of the eleven clitics would make `dell'` swipeable and `dall'` not. Pinned in `ForeignLeakDriftTest.QUEUE_KEPT`. |
-| it | `piú` | 2,864 / 4.49 | **Kept.** Not a misspelling: the acute on i/u (`piú`, `cosí`) is a typographic convention some publishers keep (Einaudi house style; terminologiaetc.it 2009-02-28, italian.stackexchange.com q. 2343), and the 2026-11-19 review kept it for that reason (`ItalianAccentSpellingDriftTest.KEPT`). `piu` is blocklisted and finds `più` (that test's `forms("piu")`); `più` ranks 6.63 against 4.49, so it leads. |
-| de | `ber` | 4,614 / 4.18 (en 2.85) | **Dropped** (`de_junk_blocklist.txt`). Leipzig deu-de_web_2021_300K: 18 tokens, every one broken text: `ber&uumlcksichtigt` (an entity-mangled `berücksichtigt`), `einen ber die` (`über` without its ü), `Novem- ber` and `Webseitenbetrei ber` (hyphenation), `S. 135 ber. S. 431` (the legal abbreviation *berichtigt*, typed with its period), the name `Joseph Ber Soloveitchik`. Hunspell de_DE_frami rejects it and kaikki has no German `ber`. de.cklm does not name it. |
-
-Rebuild: scratch copy, AOSP de snapshot at its PROVENANCE sha256; HEAD inputs reproduce
-`de_words.txt` and `de_enhanced.bin` byte for byte first. With `ber` blocked the list loses `ber`
-and the size cap admits `veranschaulichung`; `build_contraction_collisions.py` leaves every
-sidecar byte-identical; `langpack-de.zip` changes only its `dictionary.bin`, identical to the
-bundled one. Swipe replay (the harness above, de's own corpora): 3,386 traces (1,518 targets),
-top-1 83.55 → 83.55, top-3 93.33 → 93.33, 0 regressions, 0 slate changes (no trace's target was
-`ber`). The Italian list is unchanged, so no Italian replay was needed.
 
 ## Device checks for the lead
 
@@ -465,7 +442,3 @@ top-1 83.55 → 83.55, top-3 93.33 → 93.33, 0 regressions, 0 slate changes (no
    Same in an inline field (clipboard search). Russian or Greek layout (geometric): a two-key
    swipe never commits a one-letter word (`я`, `в`); Bengali: swiping `কি` still works.
 10. English: `dom't` + space → `don't`, `embeer's` → `ember's`, `dont` → `don't` (unchanged).
-11. English + French and French + English: `dom't` + space → `don't`, `c'esst` + space →
-    `c'est`, `do'nt` → `don't`; `dont` + space stays `dont`. French only `dom't`, English only
-    `c'esst` stay as typed.
-12. German: `ber` is no longer offered when typing or swiping b-e-r (`bei`, `der`, `über` are).

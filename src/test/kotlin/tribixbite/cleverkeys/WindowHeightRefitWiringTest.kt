@@ -86,7 +86,17 @@ class WindowHeightRefitWiringTest {
             .that(install).containsMatch("""\.viewTreeObserver\.addOnGlobalLayoutListener\s*\(\s*_windowRefitListener\s*\)""")
         val check = body(Regex("""\bprivate\s+fun\s+checkWindowHeight\s*\("""))
         assertWithMessage("the check reads the shown state, the content's wanted height and the height the window gives the view")
-            .that(check).containsMatch("""_windowRefit\.onLayout\s*\(\s*isTileWindowVisible\s*\(\s*\)\s*,\s*wantedHeight\s*\(\s*view\s*\)\s*,\s*heightInWindow\s*\(\s*view\s*\)\s*\)""")
+            .that(check).containsMatch("""_windowRefit\.onLayout\s*\(\s*isTileWindowVisible\s*\(\s*\)\s*,\s*wanted\s*,\s*inWindow\s*\)""")
+        assertWithMessage("measured from the shown view")
+            .that(check).containsMatch("""val\s+wanted\s*=\s*wantedHeight\s*\(\s*view\s*\)""")
+        assertWithMessage("measured from the shown view")
+            .that(check).containsMatch("""val\s+inWindow\s*=\s*heightInWindow\s*\(\s*view\s*\)""")
+        // Pre-tag latency audit 2026-12-02: the check runs on every layout pass; the two heights
+        // (a list and an IntArray each time) are measured only while a change armed it.
+        val armed = Regex("""if\s*\(\s*_windowRefit\.isArmed\s*\)""").find(check)?.range?.first ?: -1
+        assertWithMessage("the heights are measured only while the check is armed").that(armed).isAtLeast(0)
+        assertWithMessage("the heights are measured only while the check is armed")
+            .that(armed).isLessThan(Regex("""wantedHeight\s*\(\s*view\s*\)""").find(check)!!.range.first)
         assertWithMessage("a window shorter than its content gets a new layout of the shown view")
             .that(check).containsMatch("""view\.requestLayout\s*\(""")
     }

@@ -1204,10 +1204,17 @@ class CleverKeysService : InputMethodService(),
         val view = _shownInputView ?: return
         if (!view.isAttachedToWindow) return
         updatePaneHeightCap()
-        if (_windowRefit.onLayout(isTileWindowVisible(), wantedHeight(view), heightInWindow(view))) {
-            Log.i("CleverKeysService", "Window ${heightInWindow(view)} px for ${wantedHeight(view)} px of " +
-                "content after a configuration or inset change: laying it out again")
-            view.requestLayout()
+        // The two heights are measured only while a configuration or inset change armed the check:
+        // onLayout answers false without them otherwise, and this runs on every layout pass
+        // (pre-tag latency audit 2026-12-02).
+        if (_windowRefit.isArmed) {
+            val wanted = wantedHeight(view)
+            val inWindow = heightInWindow(view)
+            if (_windowRefit.onLayout(isTileWindowVisible(), wanted, inWindow)) {
+                Log.i("CleverKeysService", "Window $inWindow px for $wanted px of " +
+                    "content after a configuration or inset change: laying it out again")
+                view.requestLayout()
+            }
         }
         // The first shown layout at the height set before the show: back to WRAP_CONTENT, so panes
         // and the strip size the window again. Posted: not from inside the layout pass.
@@ -1271,6 +1278,20 @@ class CleverKeysService : InputMethodService(),
      * window bounds and their status-bar/cutout inset; older releases have only displayMetrics.
      */
     private fun usableScreenHeight(): Int {
+        val config = resources.configuration
+        val key = ScreenHeightCache.Key(config.orientation, config.screenWidthDp, config.screenHeightDp, config.densityDpi)
+        return _usableScreenHeight.get(key) { readUsableScreenHeight() }
+    }
+
+    /**
+     * [usableScreenHeight] once per screen configuration ([ScreenHeightCache]): its API 30 read is
+     * a window-manager binder call, and the pane cap asks it after every layout of the IME window.
+     * Dropped in onConfigurationChanged.
+     */
+    private val _usableScreenHeight = ScreenHeightCache()
+
+    /** The read behind [usableScreenHeight]. */
+    private fun readUsableScreenHeight(): Int {
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             val usable = usableScreenHeightApi30(landscape)
@@ -1835,6 +1856,8 @@ class CleverKeysService : InputMethodService(),
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         val changedAtMs = android.os.SystemClock.uptimeMillis()
+        // The screen may be another one now (a rotation, a size, a density, a fold).
+        _usableScreenHeight.invalidate()
         // Shown or hidden: the window's height comes from its last layout, so the next shown
         // layouts check it holds the content measured for this configuration (Saga r34).
         _windowRefit.onConfigurationChanged(isTileWindowVisible())
