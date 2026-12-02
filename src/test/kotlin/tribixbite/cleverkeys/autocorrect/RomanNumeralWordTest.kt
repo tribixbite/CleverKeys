@@ -28,6 +28,18 @@ class RomanNumeralWordTest {
         capitalizeI = { it }, isKnownContraction = { false }, isNonProse = { false }, autoCorrect = { correction },
     )
 
+    /**
+     * r47 Saga .83: `NT` + space became `NE` (fr, it), `MT` (pt), `NY` (es), `N'T` (en). A two-letter
+     * capitals word is an acronym ([TwoLetterAcronym]); three letters are still corrected.
+     */
+    @Test
+    fun spaceLeavesATwoLetterAcronymAsTyped() {
+        for ((typed, correction) in listOf("NT" to "ne", "NT" to "n't", "TV" to "to", "UK" to "us"))
+            assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, typed), resolve(typed, correction))
+        for (w in listOf("Nt", "nt", "N", "N1", "NTS")) assertFalse(w, TwoLetterAcronym.matches(w))
+        assertEquals("THE", resolve("TEH", "the").commit)
+    }
+
     @Test
     fun spaceLeavesARomanOrdinalAsTyped() {
         assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "IVe"), resolve("IVe", "vie"))

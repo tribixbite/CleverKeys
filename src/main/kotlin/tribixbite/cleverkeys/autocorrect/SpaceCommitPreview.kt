@@ -97,8 +97,9 @@ object SpaceCommitResolver {
         val iWord = capitalizeI(typed)
         if (iWord != typed) return SpaceCommit(SpaceCommit.Kind.CAPITALIZE_I, iWord)
 
-        // An upper-case Roman numeral or ordinal (`XIX`, `IVe`) is typed on purpose ([RomanNumeralWord]).
-        if (autocorrectEnabled && !isKnownContraction(typed) && !RomanNumeralWord.matches(typed)) {
+        // An upper-case Roman numeral or ordinal (`XIX`, `IVe`) and a two-letter acronym (`NT`,
+        // `TV`) are typed on purpose ([RomanNumeralWord], [TwoLetterAcronym]).
+        if (autocorrectEnabled && !isKnownContraction(typed) && !RomanNumeralWord.matches(typed) && !TwoLetterAcronym.matches(typed)) {
             val corrected = autoCorrect(typed)
             // A typed apostrophe word that is no contraction of an active language (`i'm` with
             // only French, `c'est` with only English) is left as typed unless the correction is

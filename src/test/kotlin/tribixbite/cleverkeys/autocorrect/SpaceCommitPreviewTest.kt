@@ -342,6 +342,14 @@ class SpaceCommitPreviewTest {
         assertEquals(1, reads)
     }
 
+    /** r47 Saga .83: English `NT` + space committed `N'T` (the contraction key `nt`); real predictor. */
+    @Test
+    fun aTwoLetterAcronymInCapitalsIsKeptByTheRealPredictor() {
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "NT"), resolve("NT"))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "IVe"), resolve("IVe"))
+        assertEquals("a three-letter caps typo is still fixed", "THE", resolve("TEH").commit)
+    }
+
     // ── I-word and contraction targets ────────────────────────────────────
 
     @Test
