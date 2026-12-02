@@ -1,0 +1,70 @@
+# list_audit.py --lang es: 68 of 5000 words rejected by hunspell (es_ES, es_MX, es_AR; lowercase and Capitalised) and absent from kaikki.org Spanish. A review queue, not a drop list.
+# word	zipf	position	zipf_en	notes
+the	5.42	301	7.73	en>
+of	5.10	665	7.40	en> 2char
+and	4.95	946	7.41	en>
+http	4.88	1135	4.81	
+john	4.86	1180	5.38	
+iii	4.70	1690	4.63	
+for	4.66	1856	7.01	en>
+new	4.66	1864	6.25	en>
+on	4.66	1865	6.91	en> 2char
+you	4.63	2019	6.98	en>
+michael	4.62	2043	5.08	
+paul	4.58	2216	5.03	
+iv	4.56	2306	4.38	2char
+by	4.55	2337	6.66	en> 2char
+george	4.53	2459	5.04	
+trump	4.53	2486	4.93	
+harry	4.52	2522	4.72	
+martin	4.50	2630	4.74	
+peter	4.48	2747	4.88	
+it	4.45	2888	6.95	en> 2char
+maria	4.44	2952	4.34	
+an	4.43	2983	6.53	en> 2char
+my	4.43	3018	6.57	en> 2char
+robert	4.43	3034	4.85	
+one	4.41	3150	6.47	en>
+per	4.41	3155	5.45	UPPER en>
+river	4.40	3239	5.03	
+xx	4.39	3324	3.74	2char
+ee	4.38	3346	3.61	2char
+https	4.37	3435	4.42	
+xix	4.37	3475	2.88	
+louis	4.36	3516	4.82	
+city	4.33	3710	5.61	en>
+jack	4.33	3739	4.82	
+jajajaja	4.33	3740	0.00	
+alex	4.32	3770	4.62	
+uu	4.32	3834	2.70	2char
+mark	4.31	3884	5.05	
+tom	4.31	3913	4.83	
+black	4.30	3930	5.46	en>
+kim	4.30	3965	4.59	
+park	4.29	4044	5.16	
+thomas	4.29	4067	4.84	
+min	4.28	4118	4.42	
+mr	4.28	4120	5.69	en> 2char
+love	4.27	4202	5.82	en>
+sa	4.27	4225	4.30	2char
+xvi	4.27	4236	3.40	
+all	4.25	4329	6.52	en>
+big	4.25	4336	5.67	en>
+frank	4.25	4366	4.75	
+xxi	4.25	4410	2.93	
+international	4.23	4551	5.36	en>
+or	4.23	4568	6.54	en> 2char
+street	4.23	4590	5.28	en>
+vii	4.23	4606	3.84	
+chris	4.22	4622	4.81	
+this	4.22	4688	6.82	en>
+mary	4.21	4740	4.78	
+ios	4.20	4846	4.12	UPPER
+king	4.20	4848	5.17	
+smith	4.20	4879	4.89	
+steve	4.20	4884	4.71	
+windows	4.20	4894	4.72	
+with	4.20	4895	6.85	en>
+com	4.19	4915	4.22	
+mac	4.19	4945	4.45	
+alan	4.18	4997	4.45	

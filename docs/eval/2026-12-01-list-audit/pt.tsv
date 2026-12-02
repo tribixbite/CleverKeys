@@ -1,0 +1,98 @@
+# list_audit.py --lang pt: 96 of 5000 words rejected by hunspell (pt_BR, pt_PT; lowercase and Capitalised) and absent from kaikki.org Portuguese. A review queue, not a drop list.
+# word	zipf	position	zipf_en	notes
+the	5.99	88	7.73	en>
+of	5.73	163	7.40	en> 2char
+and	5.48	289	7.41	en>
+on	5.17	653	6.91	en> 2char
+you	5.01	953	6.98	en>
+one	4.90	1189	6.47	en>
+new	4.86	1308	6.25	en>
+by	4.78	1562	6.66	en> 2char
+world	4.75	1694	5.89	en>
+love	4.71	1810	5.82	en>
+mail	4.71	1811	4.72	
+en	4.69	1881	4.50	UPPER 2char
+it	4.69	1893	6.95	en> 2char
+all	4.67	1959	6.52	en>
+from	4.67	1971	6.63	en>
+with	4.67	1987	6.85	en>
+up	4.66	2032	6.39	en> 2char
+ben	4.62	2175	4.69	
+will	4.62	2216	6.45	en>
+line	4.60	2286	5.49	
+luis	4.59	2339	3.99	
+day	4.56	2468	5.95	en>
+ed	4.56	2469	4.79	2char
+art	4.55	2509	5.29	UPPER
+chris	4.54	2576	4.81	
+fc	4.51	2730	4.06	UPPER 2char
+your	4.49	2870	6.53	en>
+news	4.48	2917	5.44	
+international	4.47	2969	5.36	
+jr	4.47	2972	4.55	2char
+lee	4.47	2973	4.73	
+life	4.47	2975	5.89	en>
+off	4.46	3044	5.93	en>
+baby	4.45	3073	5.26	
+little	4.45	3105	5.75	en>
+we	4.45	3126	6.54	en> 2char
+red	4.43	3233	5.32	
+this	4.43	3242	6.82	en>
+free	4.42	3280	5.63	en>
+open	4.42	3297	5.48	en>
+street	4.42	3310	5.28	
+joe	4.41	3364	4.78	
+lady	4.41	3366	4.95	
+ep	4.40	3421	4.21	2char
+les	4.40	3435	4.10	
+or	4.40	3453	6.54	en> 2char
+steve	4.40	3467	4.71	
+charlie	4.39	3484	4.43	
+di	4.38	3558	4.33	UPPER 2char
+that	4.38	3594	7.01	en>
+ray	4.36	3742	4.69	
+un	4.35	3812	4.62	2char
+girl	4.34	3849	5.38	en>
+not	4.34	3867	6.69	en>
+play	4.34	3872	5.61	en>
+power	4.34	3874	5.52	en>
+brian	4.33	3907	4.47	
+club	4.33	3911	5.20	
+back	4.32	3984	6.04	en>
+larry	4.32	4020	4.28	
+press	4.32	4040	5.16	
+junior	4.31	4098	4.49	
+android	4.30	4140	4.42	
+eric	4.30	4170	4.49	
+long	4.29	4260	5.81	en>
+st	4.29	4294	5.20	2char
+elizabeth	4.28	4329	4.47	
+green	4.28	4340	5.13	
+julia	4.28	4346	4.12	
+bbc	4.27	4389	4.57	UPPER
+what	4.27	4465	6.38	en>
+can	4.26	4475	6.46	en>
+emily	4.26	4497	4.14	
+good	4.26	4502	6.12	en>
+roger	4.26	4533	4.39	
+american	4.25	4552	5.49	en>
+last	4.25	4598	5.86	en>
+bad	4.24	4638	5.53	en>
+con	4.24	4650	4.28	
+kelly	4.24	4680	4.44	
+mix	4.24	4683	4.71	UPPER
+group	4.23	4760	5.57	en>
+music	4.23	4777	5.52	en>
+pdf	4.23	4783	3.84	UPPER
+andrew	4.22	4815	4.57	
+get	4.22	4851	6.28	en>
+il	4.22	4861	4.32	2char
+johnny	4.22	4867	4.35	
+justin	4.22	4868	4.32	
+sport	4.22	4896	4.73	
+way	4.22	4902	6.01	en>
+west	4.22	4903	5.29	en>
+old	4.21	4970	5.75	en>
+united	4.21	4986	5.47	en>
+who	4.21	4992	6.34	en>
+anne	4.20	4997	4.32	
