@@ -1,0 +1,53 @@
+# CleverKeys pt native-overlap allowlist for the correction-origin tables.
+# Words of the pt list that are ALSO common English words but are genuinely Portuguese words,
+# so autocorrect may correct to them with only Portuguese active. Read by
+# scripts/build_correction_origins.py: a word here is never tagged `en`, whatever the corpus
+# counts say. Written from knowledge of the language (2026-12-02), reviewed with Gemini
+# (docs/eval/2026-12-02-correction-origins.tsv, column `note`). One word per line, lowercase,
+# "#" starts the gloss. Add a word only with its gloss; a wrong entry blocks nothing but
+# lets an English word stay a correction target.
+actor  # actor (pt-PT, pre-1990 spelling)
+app  # established loanword for aplicativo/aplicação (review)
+apps  # plural of app (review)
+bit  # o bit
+box  # o box (shower stall; pit)
+complete  # completar, subj.
+continues  # 2nd sg present subjunctive of continuar (to continue) (review)
+cure  # curar, subj.
+factor  # factor (pt-PT, pre-1990 spelling)
+fitness  # established loanword in PT dictionaries (review)
+forces  # 2nd sg present subjunctive of forçar (to force) (review)
+hit  # established loanword for a musical hit (review)
+holding  # a holding
+inspector  # inspector (pt-PT, pre-1990 spelling)
+labor  # o labor
+light  # established loanword (e.g., low-calorie food/drink) (review)
+look  # established loanword for outfit/appearance (review)
+marine  # present subjunctive/imperative of marinar (to marinate) (review)
+mine  # present subjunctive/imperative of minar (to mine/undermine) (review)
+miss  # established loanword for beauty pageant winner (review)
+more  # morar, subj.
+notes  # notar, subj. 2 sg.
+okay  # established loanword variant of ok (review)
+plus  # established loanword meaning an extra/bonus (review)
+print  # o print (screenshot, pt-BR)
+prior  # o prior (religious superior)
+pub  # established loanword for British-style bar (review)
+rally  # established loanword (also spelled rali) (review)
+robot  # standard European Portuguese spelling of robô (review)
+role  # present subjunctive/imperative of rolar (to roll) (review)
+round  # established loanword for a boxing/combat round (review)
+serial  # serial, adj.
+short  # o short (shorts, pt-BR)
+single  # established loanword for a music single (review)
+slide  # established loanword for a presentation slide (review)
+some  # sumir, 3 sg. (disappears)
+spot  # established loanword for an ad spot or location (review)
+stand  # established loanword (estande / trade fair booth) (review)
+stock  # standard European Portuguese word for estoque (inventory) (review)
+stop  # standard European Portuguese word for stop sign (sinal de stop) (review)
+sue  # suar, subj.
+suicide  # present subjunctive/imperative of suicidar(-se) (review)
+swing  # established loanword for music/dance style (review)
+tape  # present subjunctive/imperative of tapar (to cover/plug) (review)
+uses  # usar, subj. 2 sg.

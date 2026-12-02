@@ -1,0 +1,252 @@
+# CleverKeys de native-overlap allowlist for the correction-origin tables.
+# Words of the de list that are ALSO common English words but are genuinely German words,
+# so autocorrect may correct to them with only German active. Read by
+# scripts/build_correction_origins.py: a word here is never tagged `en`, whatever the corpus
+# counts say. Written from knowledge of the language (2026-12-02), reviewed with Gemini
+# (docs/eval/2026-12-02-correction-origins.tsv, column `note`). One word per line, lowercase,
+# "#" starts the gloss. Add a word only with its gloss; a wrong entry blocks nothing but
+# lets an English word stay a correction target.
+account  # der Account (Benutzerkonto, Duden) (review)
+accounts  # die Accounts (Plural von Account) (review)
+action  # die Action
+administration  # die Administration
+administrative  # administrativ, inflected
+anger  # der Anger (village green)
+anime  # der Anime
+arrangement  # das Arrangement
+arrangements  # plural of Arrangement
+backup  # das Backup
+beat  # der Beat
+beats  # plural of Beat
+bike  # das Bike (Fahrrad/Motorrad, Duden) (review)
+bit  # das Bit
+body  # der Body (Kleidungsstück/Körper, Duden) (review)
+boom  # der Boom
+boots  # die Boots
+business  # das Business
+camp  # das Camp
+cap  # die/das Cap (Schirmmütze, Duden) (review)
+cash  # das Cash / cash (Bargeld, Duden) (review)
+cents  # plural of Cent
+charge  # die Charge (batch; rank)
+check  # der Check (Überprüfung/Scheck, Duden) (review)
+checks  # plural of Check
+client  # der Client (IT-Client/Kunde, Duden) (review)
+clients  # die Clients (Plural von Client) (review)
+clip  # der Clip
+cloud  # die Cloud (Datenwolke, Duden) (review)
+coaching  # das Coaching
+content  # der Content (Medieninhalt, Duden) (review)
+cop  # der Cop (Polizist, Duden) (review)
+copyright  # das Copyright (Urheberrecht, Duden) (review)
+cover  # das Cover
+crash  # der Crash
+cup  # der Cup (Pokal/BH-Größe, Duden) (review)
+cut  # der Cut (Schnitt, Duden) (review)
+dating  # das Dating (Partnersuche/Verabredungen, Duden) (review)
+deals  # plural of Deal
+defensive  # die Defensive; defensiv, inflected
+designs  # plural of Design
+dinner  # das Dinner
+distribution  # die Distribution
+domain  # die Domain (Internetadresse, Duden) (review)
+dominant  # dominant
+double  # das Double (Doppelgänger/Zweifachsieg, Duden) (review)
+download  # der Download
+dress  # der/das Dress (Sportkleidung, Duden) (review)
+dual  # der Dual (grammar)
+editor  # der Editor
+email  # das Email (enamel); E-Mail
+emails  # plural of E-Mail
+equipment  # das Equipment (Ausrüstung, Duden) (review)
+establishment  # das Establishment
+event  # das Event
+events  # plural of Event
+fake  # der/das Fake (Fälschung, Duden) (review)
+fantasy  # die Fantasy
+features  # plural of Feature
+feed  # der Feed (Nachrichten-/RSS-Feed, Duden) (review)
+feeling  # das Feeling (Gefühl/Stimmung, Duden) (review)
+fight  # der Fight (Kampf, Duden) (review)
+file  # das File (Computerdatei, Duden) (review)
+final  # final
+fitness  # die Fitness
+flash  # der Flash (Blitz/Rausch/Flashspeicher, Duden) (review)
+flat  # die Flat (Kurzform für Flatrate, Duden) (review)
+flow  # der Flow (Schaffensrausch/Fluss, Duden) (review)
+folk  # der Folk
+formation  # die Formation
+framework  # das Framework (IT-Rahmenwerk, Duden) (review)
+franchise  # das Franchise
+fundamental  # fundamental
+game  # das Game (Computerspiel/Tennisspiel, Duden) (review)
+games  # die Games (Plural von Game, Duden) (review)
+gaming  # das Gaming (Computerspielen, Duden) (review)
+gay  # gay
+gender  # das Gender
+guide  # der Guide (Leitfaden/Reiseführer, Duden) (review)
+hall  # der Hall (Nachhall/Akustik, genuin deutsches Wort) (review)
+highlights  # plural of Highlight
+hit  # der Hit
+hits  # plural of Hit
+holder  # der Holder (elder bush)
+holding  # die Holding
+hospital  # das Hospital
+host  # der Host (IT-Hostrechner, Duden) (review)
+human  # human (humane)
+images  # plural of Image
+input  # der Input
+investment  # das Investment
+investments  # plural of Investment
+joke  # der Joke (Witz/Scherz, Duden) (review)
+kick  # der Kick
+kids  # die Kids (Kinder/Jugendliche, Duden) (review)
+label  # das Label
+legislative  # die Legislative; legislativ, inflected
+letter  # die Letter (type)
+levels  # plural of Level
+likes  # die Likes (Plural von Like, Duden) (review)
+limits  # plural of Limit
+location  # die Location
+look  # der Look (Aussehen/Stil, Duden) (review)
+lot  # das Lot (plumb line)
+lover  # der Lover (Liebhaber, Duden) (review)
+lunch  # der Lunch
+made  # die Made (Insektenlarve, genuin deutsches Wort) (review)
+main  # der Main (river)
+mall  # die Mall (Einkaufszentrum, Duden) (review)
+manual  # das Manual (organ keyboard)
+mate  # der Mate (tea)
+matter  # matt, comparative
+message  # die Message (Botschaft, Duden) (review)
+metal  # der/das Metal (Musikrichtung, Duden) (review)
+mining  # das Mining (Krypto-/Data-Mining, Duden) (review)
+mix  # der Mix
+models  # plural of Model
+moderate  # moderat, inflected
+most  # der Most (cider)
+move  # der Move (Zug/Bewegung, Duden) (review)
+narrative  # das Narrativ / die Narrative
+national  # national
+native  # nativ, inflected
+noble  # nobel, inflected
+office  # das Office (Büro, Duden) (review)
+opera  # plural of Opus
+operator  # der Operator
+oral  # oral
+output  # der Output
+page  # der Page (Hotelpage/Edelknabe) sowie die Page (Webseite) (review)
+panel  # das Panel
+paper  # das Paper (wissenschaftliches Papier/Aufsatz, Duden) (review)
+part  # der Part (role, share)
+peak  # der Peak (Spitzenwert, Duden) (review)
+penalty  # der/das Penalty (Strafstoß/-schuss, Duden) (review)
+performance  # die Performance (Leistung/Darbietung, Duden) (review)
+pin  # der Pin (Anstecknadel/PIN, Duden) (review)
+plot  # der Plot
+police  # die Police (insurance policy)
+port  # der Port (IT-Anschluss/Hafen/Portwein, Duden) (review)
+portrait  # das Portrait
+posts  # die Posts (Social-Media-Beiträge, Duden) (review)
+power  # die Power (Kraft/Energie, Duden) (review)
+prior  # der Prior
+profile  # plural of Profil
+progressive  # progressiv, inflected
+prominent  # prominent
+push  # der Push (Schub/Impuls, Duden) (review)
+queen  # die Queen (britische Königin, Duden) (review)
+quote  # die Quote (quota)
+range  # die Range (Reichweite/Sortiment, Duden) (review)
+rapid  # rapid
+rare  # rar, inflected
+ratio  # die Ratio
+regional  # regional
+release  # das/der Release (Veröffentlichung/Softwareversion, Duden) (review)
+report  # der Report
+reports  # plural of Report
+resident  # der Resident
+resolution  # die Resolution
+resort  # das Resort
+review  # das/die Review (Rezension/Überprüfung, Duden) (review)
+royal  # royal (königlich, Duden) (review)
+run  # der Run (Ansturm, Duden) (review)
+sale  # der Sale (Ausverkauf/Rabattaktion, Duden) (review)
+sample  # das Sample
+screen  # der Screen (Bildschirm, Duden) (review)
+segment  # das Segment
+senior  # der Senior
+separate  # separat, inflected
+services  # die Services (Plural von Service, Duden) (review)
+session  # die Session
+sessions  # plural of Session
+set  # das Set
+sets  # plural of Set
+shirts  # plural of Shirt
+shooting  # das Shooting
+shop  # der Shop
+shopping  # das Shopping
+shops  # plural of Shop
+shows  # plural of Show
+site  # die Site (Website, Duden) (review)
+skills  # die Skills (Fähigkeiten, Duden) (review)
+skin  # der Skin (Skinhead/Software-Oberfläche, Duden) (review)
+solar  # solar
+sole  # die Sole (brine)
+solid  # solid
+sorry  # sorry
+soul  # der Soul
+sound  # der Sound
+sounds  # plural of Sound
+special  # das Special (Sondersendung/-ausgabe, Duden) (review)
+speed  # das/der Speed (Geschwindigkeit/Droge, Duden) (review)
+spin  # der Spin
+spirit  # der Spirit (Geist/Stimmung, Duden) (review)
+spot  # der Spot
+spots  # plural of Spot
+starts  # plural of Start
+statement  # das Statement
+statements  # plural of Statement
+step  # der Step (Schritt/Stepptanz, Duden) (review)
+stick  # der Stick
+store  # der Store (Gardine/Vorhang sowie Laden, Duden) (review)
+stores  # die Stores (Plural von Store, Duden) (review)
+story  # die Story
+stream  # der Stream (Datenstrom/Livestream, Duden) (review)
+streaming  # das Streaming
+string  # der String (Stringtanga/Zeichenkette, Duden) (review)
+stuck  # der Stuck (stucco)
+style  # der Style (Stil, Duden) (review)
+support  # der Support (Unterstützung/Kundendienst, Duden) (review)
+swing  # der Swing
+switch  # der Switch (Netzwerk-Switch, Duden) (review)
+talk  # der Talk (Gespräch/Talkrunde, Duden) (review)
+tanks  # plural of Tank
+tape  # das Tape (Klebeband/Tonband, Duden) (review)
+task  # die/der Task (Aufgabe/IT-Prozess, Duden) (review)
+term  # der Term
+thread  # der Thread (Diskussionsfaden, Duden) (review)
+timing  # das Timing
+tone  # plural of Ton (clay)
+tool  # das Tool (Werkzeug/Software-Tool, Duden) (review)
+tools  # plural of Tool
+touch  # der Touch (Hauch/Anflug, Duden) (review)
+track  # der Track (Musiktitel/Spur, Duden) (review)
+trailer  # der Trailer
+transfer  # der Transfer
+trash  # der Trash (Schund/Trash-Kultur, Duden) (review)
+trigger  # der Trigger
+trip  # der Trip
+triple  # das Triple (Dreifachsieg, Duden) (review)
+trips  # plural of Trip
+truck  # der Truck
+twist  # der Twist
+type  # die Type
+underground  # der Underground (Subkultur, Duden) (review)
+unit  # die Unit (Geschäftseinheit, Duden) (review)
+universal  # universal
+ups  # ups (Ausruf des Versehens, Duden) (review)
+urban  # urban
+user  # der User (Nutzer, Duden) (review)
+versus  # versus
+wave  # die Wave (Musikrichtung/Welle, Duden) (review)
+weekend  # das Weekend

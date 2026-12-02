@@ -1,0 +1,121 @@
+# CleverKeys it native-overlap allowlist for the correction-origin tables.
+# Words of the it list that are ALSO common English words but are genuinely Italian words,
+# so autocorrect may correct to them with only Italian active. Read by
+# scripts/build_correction_origins.py: a word here is never tagged `en`, whatever the corpus
+# counts say. Written from knowledge of the language (2026-12-02), reviewed with Gemini
+# (docs/eval/2026-12-02-correction-origins.tsv, column `note`). One word per line, lowercase,
+# "#" starts the gloss. Add a word only with its gloss; a wrong entry blocks nothing but
+# lets an English word stay a correction target.
+alone  # Italian noun: halo, ring, or stain (l'alone) (review)
+appeal  # established Italian loanword: charm, attractiveness (review)
+arena  # arena
+assist  # established Italian loanword: assist in sports (review)
+associate  # associato, fem. pl.; associare
+audience  # l'audience (TV ratings)
+backup  # established Italian loanword: data backup (review)
+bit  # il bit
+body  # established Italian loanword: bodysuit, onesie (review)
+bond  # established Italian loanword: financial bond (review)
+boom  # il boom economico
+brand  # established Italian loanword: commercial brand (review)
+break  # established Italian loanword: pause or tennis break (review)
+candidate  # candidato, fem. pl.
+card  # established Italian loanword: smart, loyalty, or payment card (review)
+cash  # established Italian loanword: in cash (in contanti) (review)
+cast  # il cast
+casual  # established Italian loanword: casual style/clothing (review)
+cave  # cava, pl. (quarries)
+celebrate  # celebrare, 2 pl. / past part. fem. pl.
+certificate  # certificare, 2 pl. / past part. fem. pl.
+clip  # established Italian loanword: video clip (review)
+compete  # competere, 3 sg.
+convention  # established Italian loanword: business convention (review)
+corner  # established Italian loanword: corner kick in football (review)
+cross  # established Italian loanword: cross pass in football or motocross (review)
+cute  # Italian noun: skin, dermis (la cute) (review)
+dark  # established Italian loanword: dark style or music genre (review)
+default  # established Italian loanword: by default or financial default (review)
+discount  # established Italian loanword: discount supermarket (review)
+divine  # divino, fem. pl.
+do  # dare, 1 sg. (I give)
+don  # Italian noun: title for Catholic priests and honorific (review)
+driver  # established Italian loanword: software driver or golf club (review)
+editor  # established Italian loanword: text editor or publishing editor (review)
+export  # established Italian loanword: exports (l'export) (review)
+fashion  # established Italian loanword: fashion industry or fashionable (review)
+favorite  # favorito, fem. pl.
+feeling  # established Italian loanword: rapport, chemistry (review)
+fiction  # la fiction (TV drama)
+focus  # established Italian loanword: focus, in-depth look (review)
+gap  # established Italian loanword: gap, disparity (review)
+generate  # generare, 2 pl. / past part. fem. pl.
+genuine  # genuino, fem. pl.
+hit  # established Italian loanword: hit song (la hit) (review)
+holding  # la holding
+immediate  # immediato, fem. pl.
+info  # info (informazioni)
+input  # established Italian loanword: input, stimulus (review)
+intelligence  # established Italian loanword: intelligence services (review)
+junior  # junior
+late  # lato (wide), fem. pl.
+led  # established Italian loanword: LED light (review)
+liberty  # lo stile liberty
+live  # established Italian loanword: live performance or broadcast (review)
+look  # il look
+loop  # established Italian loanword: repeating loop (in loop) (review)
+management  # established Italian loanword: corporate management (review)
+massive  # massivo, fem. pl.
+medium  # Italian noun: spiritualist medium or communication medium (review)
+meeting  # established Italian loanword: meeting or athletics meet (review)
+mine  # mina, pl.
+minute  # minuto (tiny), fem. pl.
+miss  # established Italian loanword: beauty queen (la miss) (review)
+moderate  # moderare, 2 pl. / moderato, fem. pl.
+more  # mora, pl. (blackberries)
+must  # established Italian loanword: a must-have (un must) (review)
+narrative  # narrativo, fem. pl.
+nature  # natura, pl.
+news  # established Italian loanword: news (le news) (review)
+none  # nono, fem. pl. (ninth)
+operate  # operare, 2 pl. / past part. fem. pl.
+output  # established Italian loanword: output (review)
+pin  # established Italian loanword: PIN code or map pin (review)
+pipe  # pipa, pl.
+plus  # un plus
+pool  # established Italian loanword: pool of experts (review)
+premium  # established Italian loanword: premium tier or quality (review)
+progressive  # progressivo, fem. pl.
+rally  # established Italian loanword: motorsport rally (review)
+random  # established Italian loanword: at random (a random) (review)
+range  # established Italian loanword: range, interval (review)
+ratio  # la ratio (della legge)
+reality  # il reality (show)
+reduce  # reduce (returning)
+residence  # established Italian loanword: serviced apartment building (review)
+senior  # senior
+share  # established Italian loanword: TV audience share (review)
+site  # sito (located), fem. pl.
+sound  # established Italian loanword: musical sound (review)
+speaker  # established Italian loanword: radio or stadium announcer (review)
+spider  # established Italian loanword: two-seater convertible car (review)
+spread  # lo spread (finance)
+stand  # lo stand
+stock  # established Italian loanword: stock of goods (review)
+stop  # lo stop
+suicide  # suicida, fem. pl.
+summit  # established Italian loanword: political summit (review)
+supreme  # supremo, fem. pl.
+tag  # established Italian loanword: social media or software tag (review)
+ticket  # il ticket (sanitario)
+trash  # established Italian loanword: trash TV or culture (review)
+trend  # il trend
+triple  # triplo, fem. pl.
+trust  # established Italian loanword: business or legal trust (review)
+tube  # tuba, pl.
+twist  # established Italian loanword: twist dance (review)
+uh  # interjection
+ultimate  # ultimato, fem. pl.
+underground  # established Italian loanword: underground culture or music (review)
+versus  # established Latinism used in Italian: against (review)
+water  # il water (toilet)
+welfare  # il welfare

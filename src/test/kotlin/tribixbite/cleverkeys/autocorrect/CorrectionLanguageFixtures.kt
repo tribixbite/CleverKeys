@@ -44,6 +44,16 @@ object CorrectionLanguageFixtures {
         return setup.predictor
     }
 
+    /**
+     * [p] with [origins] installed instead of its shipped table, the gate republished as a
+     * dictionary load does (the reachability baseline uses [WordOrigins.NONE]).
+     */
+    fun withOrigins(p: WordPredictor, origins: WordOrigins): WordPredictor {
+        WordPredictor::class.java.getDeclaredField("wordOrigins").apply { isAccessible = true }.set(p, origins)
+        WordPredictor::class.java.getDeclaredMethod("refreshCorrectionGate").apply { isAccessible = true }.invoke(p)
+        return p
+    }
+
     /** What space commits for [typed] with [p]: the production resolver, I-word rule included. */
     fun spaceCommit(p: WordPredictor, typed: String): SpaceCommit {
         val languages = p.correctionLanguages()
