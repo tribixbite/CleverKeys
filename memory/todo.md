@@ -137,8 +137,10 @@ Before the tag: only these three.
   `im` fr/es/it/pt/sv; `nt` de/es/fr/it/pt; fr `ive`. Replay: no top-1/top-3 drop except the `im`
   traces themselves. Held back (maintainer may overrule): en `jai` (name, jai alai; AOSP lists it),
   sv `nt` (chat `inte`, 27/29 tokens). Kept after web check: `ques`, pt `whats`. One-letter words
-  WERE swipe results (`a` top-1 2/6,277) → agent fixing, with the typed-apostrophe autocorrect
-  side effect (French-only `i'm` → `ibm`, English-only `c'est` → `best`).
+  WERE swipe results (`a` top-1 2/6,277): fixed `f7b78bc88`. The typed-apostrophe side effect
+  (French-only `i'm` → `ibm`, English-only `c'est` → `best`): fixed `53cd22514`. Open cost: en+fr
+  `dom't` / `c'esst` are now left as typed (needs a secondary alias route in `WordPredictor`).
+  Device checks 1–10: `docs/eval/2026-12-01-foreign-leaks.md` "Device checks for the lead" (r47).
 - **D2 leak filter: R1 (other languages' apostrophe-free contraction keys, English source) +
   `ForeignLeakDriftTest`**, with the frequency of every dropped word reviewed and sanity-tested by
   the agent. R2 not approved. **Junk queue `scripts/list_audit.py`: build now** (Hunspell AND

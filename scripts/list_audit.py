@@ -276,7 +276,7 @@ def main() -> None:
                 notes.append("allow")
             if w in own_keys:
                 notes.append("key")
-            f.write(f"{w}\t{zipf[w]:.2f}\t{position[w]}\t{z_en:.2f}\t{' '.join(notes)}\n")
+            f.write(f"{w}\t{zipf[w]:.2f}\t{position[w]}\t{z_en:.2f}\t{' '.join(notes) or '-'}\n")  # '-': an empty last column is trailing whitespace (SourceTextHygieneTest)
     top5k = sum(1 for w in queued if position[w] <= 5000)
     print(f"{lang}: {len(scope):,} words audited, {len(rejected):,} rejected by hunspell, "
           f"{len(queued):,} also absent from Wiktionary ({top5k} among the 5,000 most frequent) "
