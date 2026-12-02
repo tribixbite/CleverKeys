@@ -25,7 +25,7 @@ Preserve the existing compact, utilitarian Android keyboard and settings languag
 
 ## 1.1 Instruction and Skill Routing
 
-Before changing files, read `CLAUDE.md`, `memory/REPO_INSTRUCTIONS.md`, `memory/todo.md`, `docs/TABLE_OF_CONTENTS.md`, and the relevant feature spec. More-specific `AGENTS.md`/`CLAUDE.md` files override this file within their directory.
+Before changing files, read `CLAUDE.md`, `memory/todo.md`, `docs/TABLE_OF_CONTENTS.md`, and the relevant feature spec. More-specific `AGENTS.md`/`CLAUDE.md` files override this file within their directory.
 
 Repository skills under `.claude/skills/` are mandatory references when their topic matches:
 

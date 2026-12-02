@@ -200,7 +200,7 @@ data only) and saw zero real Cyrillic rows; a sealed twin puts the upper bound a
 produced one number and no bytes. The model arm is three seeds (85.30 ± 0.207) and the shipped
 s1234 bytes are the LOWEST of the three; the generator and the ceiling arms are single-seed.
 **Per-script LATENCY has never been measured** (ru/el; open in
-`memory/language-support-todo.md` §B). Memory is no longer unmeasured: the ARC-058 3-language
+`docs/history/task-lists/2026-09-language-support-todo.md` §B). Memory is no longer unmeasured: the ARC-058 3-language
 rotation test bounds the trie memo and the second ORT session with ru primary, and it ran green
 in the Wave J full ew-cli run (2026-09-02, Pixel7 API 34).
 λ = 2.0 carries a measured, unconfirmed −0.63 t1 shortfall; γ, β and the prune terms are E1's.
@@ -283,7 +283,7 @@ strong — but "Colemak ≥ geometric" is an inference, not a measurement. Say i
   API 34) executed the instrumented suite green, discharging the emulator-reachable steps
   below ((1)–(3), and the ARC-058 rotation memory bound). Still owed: the langpack-import
   device half (step 4, maintainer's device) and per-script LATENCY (step 5 — timed for no
-  script model yet; `memory/language-support-todo.md` §B). Original list, for the record:
+  script model yet; `docs/history/task-lists/2026-09-language-support-todo.md` §B). Original list, for the record:
   `da012ded` ships the Russian encoder and routes
   Cyrillic; the ew-cli run had to confirm, in this order: (1)
   `CtcEmissionModelParityTest` passes its NEW ru row, i.e. the packaged

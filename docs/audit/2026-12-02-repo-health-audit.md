@@ -186,10 +186,10 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 
 | ID | Owner | Task | Status |
 |---|---|---|---|
-| H1 | agent | `memory/todo.md`: close A1/A2/A5 per r45/r46 evidence, move the "Open now" narrative to `docs/history/`, add the H pointer | OPEN |
-| H2 | agent | Repo `CLAUDE.md`: move dated lessons into skills (new `device-testing.md`, `android-platform-lessons.md`), drop stale counts/status, fix `./gradlew` examples, emulator.wtf 402 | OPEN |
-| H3 | agent | Auto-memory: fix stale facts (counts, ew-cli, line refs, gradlew), drop duplicates of `CLAUDE.md`, reconcile the commit protocol | OPEN |
-| H4 | agent | Competing task lists and instruction files → `docs/history/` with a CLOSED banner; fold `memory/REPO_INSTRUCTIONS.md` and `memory/claude.md`; fix `docs/TABLE_OF_CONTENTS.md` | OPEN |
+| H1 | agent | `memory/todo.md`: close A1/A2/A5 per r45/r46 evidence, move the "Open now" narrative to `docs/history/`, add the H pointer | DONE `4a5bde7c7` |
+| H2 | agent | Repo `CLAUDE.md`: move dated lessons into skills (new `device-testing.md`, `android-platform-lessons.md`), drop stale counts/status, fix `./gradlew` examples, emulator.wtf 402 | DONE `fb96987f5` |
+| H3 | agent | Auto-memory: fix stale facts (counts, ew-cli, line refs, gradlew), drop duplicates of `CLAUDE.md`, reconcile the commit protocol | DONE (auto-memory lives outside git; backup in the session scratchpad) |
+| H4 | agent | Competing task lists and instruction files → `docs/history/` with a CLOSED banner; fold `memory/REPO_INSTRUCTIONS.md` and `memory/claude.md`; fix `docs/TABLE_OF_CONTENTS.md` | DONE (this commit; `REPO_INSTRUCTIONS.md` was stale: two key files gone, settings search now generated, so archived, not folded) |
 | H5 | agent | Global `~/.claude/CLAUDE.md`: move domain sections (Railway, Bazel/Mill, Shizuku, CFC, mypy, battery, sale-day…) into `~/.claude/skills/` with a trigger table | OPEN |
 | H6 | agent | `ci.yml`: run `runMockTests`; upload runner output; APK size check fails | OPEN |
 | H7 | agent | `nightly.yml`: run the pure+mock suites | OPEN |

@@ -7,7 +7,7 @@
 |---|---|
 | `docs/specs/ctc-architecture-and-multiscript-guide.md` | how the CTC engine works and why one model serves all Latin layouts |
 | `.claude/skills/dictionary-pipeline.md` | dictionary classifier internals (⚠ carries stale sections — see `memory/language-support-todo.md` §D) |
-| `memory/language-support-todo.md` | what is still outstanding, found by the 2026-09-02 audit |
+| `docs/history/task-lists/2026-09-language-support-todo.md` | the 2026-09-02 audit's list (CLOSED 2026-12-02; open language work is in `memory/todo.md`) |
 | `CleverKeys-ML/ctc/APP_WIRING_CHECKLIST.md` §2 | ML-side artifact hashes for the six trained scripts |
 
 ## 0. What "supporting a language" means here
@@ -264,7 +264,7 @@ margins against the English zero-shot control, never as accuracy levels.
 The pack must reach users. Today (2026-09-02) packs are **only** in the git tree at
 `scripts/dictionaries/langpack-*.zip` — no GitHub release has ever carried one (verified across
 all 509 releases). The outstanding tasks — create a langpacks release, update the README table,
-add in-app pointers — are tracked in `memory/language-support-todo.md` §A. When packs are
+add in-app pointers — are tracked in `docs/history/task-lists/2026-09-language-support-todo.md` §A (closed list). When packs are
 rebuilt, re-upload: the zips are deterministic, so a changed byte means changed content.
 
 ## 6. Final checklist

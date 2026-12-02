@@ -1,3 +1,7 @@
+> **CLOSED 2026-12-02** (repo health audit H4). Kept for provenance; do not work from it.
+> Open work: `memory/todo.md` "Open now"; GitHub issues: `docs/audit/gh-issue-resolution.md`;
+> rules: `CLAUDE.md` and `.claude/skills/`. Paths and facts below are as of its last edit.
+
 # Language & custom-layout support — outstanding work
 
 **Audit date 2026-09-02, app HEAD `a69a06cf`, ML HEAD `acbc96d`.** Produced by a four-way audit
