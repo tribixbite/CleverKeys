@@ -49,7 +49,21 @@ class ForeignLeakDriftTest {
             "it" to listOf("im", "nt"),
             "pt" to listOf("im", "nt"),
             "sv" to listOf("im"),
-            "de" to listOf("nt"),
+            // `ber` (2026-12-02, list-audit queue): über with its ü lost, hyphenation splits, `ber.`.
+            "de" to listOf("nt", "ber"),
+        )
+
+        /**
+         * Queue rows reviewed and KEPT on 2026-12-02 (`docs/eval/2026-12-01-foreign-leaks.md`,
+         * "List-audit follow-up"). Italian `dell`, `dall`, `sull`, `nell`, `quell`, `quest` are the
+         * clitics of the elided articulated prepositions and demonstratives (`ElisionRule`): a
+         * swipe or bar tap of the clitic followed by the apostrophe key is how `dall'` is typed
+         * without swiping the whole elision, and the French list keeps `jusqu`, `lorsqu`, `qu` the
+         * same way. `piú` is the acute-accent house style (Einaudi), kept by the 2026-11-19 review.
+         */
+        val QUEUE_KEPT: Map<String, List<String>> = mapOf(
+            "it" to listOf("dell", "dall", "sull", "nell", "quell", "quest", "piú", "più"),
+            "fr" to listOf("jusqu", "lorsqu", "qu"),
         )
 
         /**
@@ -174,6 +188,16 @@ class ForeignLeakDriftTest {
             val words = lexicon(lang)
             assertWithMessage("$lang: PAIRED English bases (not judged by the ghost rule)")
                 .that(PAIRED_BASES_KEPT.getValue(lang).filter { it !in words }).isEmpty()
+        }
+    }
+
+    @Test
+    fun `queue rows the review kept are still list words and not blocked`() {
+        for ((lang, words) in QUEUE_KEPT) {
+            assertWithMessage("$lang: words the list-audit review kept").that(words.filter { it !in lexicon(lang) }).isEmpty()
+            val blocked = curated("scripts/dictionaries/$lang/${lang}_junk_blocklist.txt").keys +
+                curated("scripts/dictionaries/$lang/${lang}_blocklist.txt").keys
+            assertWithMessage("$lang: kept words blocklisted").that(words.filter { it in blocked }).isEmpty()
         }
     }
 

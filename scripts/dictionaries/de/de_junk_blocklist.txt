@@ -4,3 +4,4 @@
 # blocklist; pinned by ForeignLeakDriftTest. Review: docs/eval/2026-12-01-foreign-leaks.md.
 nt  # en:n't (the tail of an English negation split off by the tokeniser; uppercase NT is an abbreviation)
 # `im` (in dem) is a German word and stays (MUST_INCLUDE).
+ber  # not a German word: über with its ü lost (broken entities `ber&uumlcksichtigt`, `einen ber die`), hyphenation splits (`Novem- ber`) and the legal abbreviation `ber.` (berichtigt); review in docs/eval/2026-12-01-foreign-leaks.md, "List-audit follow-up"

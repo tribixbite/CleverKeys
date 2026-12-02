@@ -291,6 +291,11 @@ Review and numbers: `docs/eval/2026-12-01-foreign-leaks.md`. Pinned by `ForeignL
   corpus of the LM (`~/.cache/cleverkeys-corpora/leipzig/`) and look at the case forms: an
   all-capitals token (`NT`, `IM`, `IVe`, `CEST`) is an abbreviation people type with Shift, not a
   lowercase list word.
+- **Elision clitics are list words on purpose** (2026-12-02): it `dell dall sull nell quell quest`,
+  fr `jusqu lorsqu qu` look like junk in the queue (hunspell and kaikki reject them) but a swipe or
+  bar tap of the clitic before the apostrophe key needs them; typed elisions do not
+  (`ElisionRule`, the tables). Keep all or none (`ForeignLeakDriftTest.QUEUE_KEPT`). it `piú` is
+  the acute house style, not junk. de `ber` was junk (broken `über`, `Novem- ber`, `ber.`).
 - **Paired bases are out of scope.** `well`, `hell`, `shell`, `were` in the de/fr/it/pt/sv lists
   are English words, not ghosts; dropping English words from other lists is the separate,
   unapproved "R2".
