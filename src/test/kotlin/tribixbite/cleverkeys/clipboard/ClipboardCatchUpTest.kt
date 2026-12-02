@@ -182,6 +182,25 @@ class ClipboardCatchUpTest {
         verify(exactly = 0) { service.addClip(any()) }
     }
 
+    /**
+     * Audit 2026-12-02 (regression from aae329923): with History off the listener used to mark
+     * every set event observed (and fetch its whole content over Binder) before `addClip`
+     * dropped it, so turning History back on ([ClipboardHistoryService.set_history_enabled] →
+     * `addCurrentClip`, the listener's own capture) was refused by the set-time pre-check and the
+     * current clip was never recorded. Off means not read and not marked.
+     */
+    @Test
+    fun historyOff_listenerNeitherReadsNorMarks_soReEnableRecordsTheCurrentClip() {
+        settings.values["clipboard_history_enabled"] = false
+        setClip(clip("copied while off", 1_000))
+        listenerFires()
+        verify(exactly = 0) { cm.primaryClip }
+        verify(exactly = 0) { cm.primaryClipDescription }
+        settings.values["clipboard_history_enabled"] = true
+        listenerFires()  // set_history_enabled(true) runs this same capture (addCurrentClip)
+        verify(exactly = 1) { service.addClip("copied while off") }
+    }
+
     @Test
     fun sensitiveClip_isSkippedAndStaysSkipped() {
         every { cm.primaryClip } returns clip("hunter2", 1_000, sensitive = true)

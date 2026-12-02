@@ -1107,7 +1107,8 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
     /**
      * Shared body of [addCurrentClip] (listener / registration) and the [onKeyboardShown]
-     * catch-up. Every read marks the clip OBSERVED in [lastSeenClip] before any filter runs;
+     * catch-up. With History off nothing is read or marked (see the first check). Otherwise
+     * every read marks the clip OBSERVED in [lastSeenClip] before any filter runs;
      * with [catchUp] (registration read and keyboard-shown catch-up) an already-observed clip is
      * left alone, checked from the description's set time first so that, on API 26+, an
      * unchanged clipboard costs one small description read and never a content fetch.
@@ -1116,6 +1117,13 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         try {
             // One stored-settings read per capture ([storedCapture]), never the in-memory Config.
             val capture = storedCapture()
+            // History off: nothing is read, recorded or marked observed (audit 2026-12-02,
+            // regression from aae329923). The mark made the set-time pre-check below refuse the
+            // clip that turning History on records ([set_history_enabled] → [addCurrentClip]),
+            // and every copy's whole content crossed Binder only for [addClip] to drop it.
+            // D5 still holds: a row deleted while History is off was marked when it was captured,
+            // and that mark is untouched here.
+            if (!capture.historyEnabled) return
             // Password-manager exclusion (#62, setting `clipboard_exclude_password_managers`)
             if (capture.excludePasswordManagers) {
                 val foregroundApp = getForegroundAppPackage()
