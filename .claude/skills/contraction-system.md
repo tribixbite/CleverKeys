@@ -99,9 +99,12 @@ typing mappings DEMOTED for the active pair (`ContractionManager.isDemoted`, the
 wired `KeyboardComponentGraph` → `PredictionCoordinator.setContractionDemotions` → each predictor).
 Before it, the sidecars guarded the bar only: fr + en typed `my`/`love`/`day`/`men` committed
 `m'y`/`l'ove`/`d'ay`/`m'en` (180 fr REPLACE keys are English list words), en + de `im` → `I'm`,
-en + fr `dont` → `don't`. Consequence to know: fr + en `cest`/`jai` are demoted too (the English
-list holds both), so with English active they are kept as typed and `c'est`/`j'ai` sit on the bar
-beside them; fr alone still rewrites them. A pack's `contractions.json` has no sidecar, so its keys
+en + fr `dont` → `don't`. Consequence to know: a key is demoted whenever the OTHER list holds it,
+junk or not (the criterion is membership), so the lists themselves had to be cleaned
+(2026-12-01, `ForeignLeakDriftTest`, `docs/eval/2026-12-01-foreign-leaks.md`): `im` left the
+fr/es/it/pt/sv lists and `cest` the English one, so en + fr `im` → `I'm` and fr + en `cest` →
+`c'est` again. fr + en `jai` is still demoted (the English list keeps `jai`, a name), so it is
+kept as typed with `j'ai` on the bar; fr alone rewrites it. A pack's `contractions.json` has no sidecar, so its keys
 are only demoted by the selection-time scan (§8). Pinned by `CrossLanguageContractionAliasTest`.
 
 **Cross-language collisions can only exist on the typing path.** The swipe adapters each own a
@@ -139,7 +142,9 @@ language (`loadLanguageContractions`); the bundled one is skipped entirely, not 
 | de + en | English `hats` | `hat's` | German curated clitic table |
 | en only | English `well`, `shell`, `hell`, `were`, `girls`, `states` (+8) | `we'll`, `she'll`, … | the re-add bug below |
 
-`im` was destroyed in **every** non-English bundled language.
+`im` was destroyed in **every** non-English bundled language. Since 2026-12-01 only the German
+list holds `im` (the other five held the English key as web-text noise), so `collisions_en` lists
+`im` → `de` alone.
 
 ### The re-add bug — the trap most likely to recur
 
@@ -625,7 +630,7 @@ over the TYPING mappings, which hold primary + secondary + English base; `’` r
 
 Why it broke (Note10+ en + fr secondary): `WordPredictor.autoCorrect` checks the typed word against
 the dictionaries, which store the elision apostrophe-free, so `c'est` went to the sweep, whose best
-candidate was the English list entry `cest` (the en list holds `cest`, `jai`; collisions_fr.json).
+candidate was the English list entry `cest` (the en list held `cest` until 2026-12-01 and still holds `jai`; collisions_fr.json).
 With French as the PRIMARY the sweep's alias re-route (`finalizeCorrection`: `cest` → `c'est`) hid
 it; the secondary has no alias map (its keys only, `addSecondaryContractionKey`). The French primary
 still offered "Add c'est to dictionary?" after the space (`isInDictionary("c'est")` is false for
