@@ -774,6 +774,8 @@ editor that used to be listed here already ship in 2.0.)
   buttons over its "Tags: …" title: the X cleared the title while the panel stayed open. In landscape
   the tag field and its Add button are at the top of the panel, where the short pane shows them (the
   field was cut off below the title).
+- In a clipboard entry's tag panel, "Tag already exists" and the empty-tag message go away as soon as
+  you edit the tag field or the tags change; they stayed on screen while you typed a different tag.
 - Opening a clipboard entry's edit field or the tag field no longer keeps the app's automatic capital:
   at the start of a sentence in Chrome, editing `one` and typing `x` gave `oneX` (also after a rotation).
 - With two languages, a contraction shortcut no longer rewrites a word of the other language:

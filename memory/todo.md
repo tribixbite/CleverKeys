@@ -31,8 +31,10 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 ## Open now
 
 **Status 2026-12-02.** v2.0.0 is code-complete and NOT tagged (versionCode 20000); the tag waits
-on the maintainer only (gates below). Last full results: pure 4,421 / mock 3,057 at the r43 fixes;
-instrumented 1,714 run, 0 failed, 2 skipped on Saga .144 at `3bc1f5856`. Device rounds r45–r48,
+on the maintainer only (gates below). Last full results: pure 4,509 (`532737cff`) / mock 3,124
+in 9 shards of 30 classes (`3987b4e1b`; the single-JVM run ran out of heap after 2.5 h, see 2.1
+item 15), 0 failed; instrumented 1,714 run, 0 failed, 2 skipped on Saga .144 at `3bc1f5856`
+(the pre-tag run T1 at `3987b4e1b` is in progress; r49 device round on three phones too). Device rounds r45–r48,
 the 2026-12-01 Fable results and the decisions' full text:
 [history](../docs/history/todo-status-2026-12-01-to-12-02.md).
 
@@ -64,8 +66,6 @@ Before the tag: only these three.
 - **A4** agent: the 2026-12-01 coverage gaps still open: `f9e3473d6` pinned by source text only;
   `c79e3520f` never seen red; `0b99cc3a6`/`b152d36bd` verify `scrollTo` on a mock.
   [list](../docs/history/todo-status-2026-12-01-to-12-02.md#status-2026-12-01-afternoon-fable-results-r45-r46)
-- **A5** lead: CHANGELOG has no entry for `4804f299e`, `31476ed8f` or `62567fdcc` (the
-  RELEASE_RECORD rows exist).
 - **A6** device: r46's caret/handle checks not run on Android 14+ (the Pixel, once unlocked); r48's
   correction-origin check (`TEH` alone in fr/es/it/pt never becomes `THE`) not run.
 - **H** agent: repo health audit, work queue H1–H24 (todo/memory cleanup first, then CI, dead
@@ -247,6 +247,11 @@ linked block before starting one.
     origin tables for English and imported packs, source-scan-only fixes, skipping release-record
     anchors) and the 11-25 review's §4 minors (`docs/audit/2026-11-25-pre-tag-review.md` §4, about
     45 items: GIF paging without `ORDER BY`, clipboard Toasts, `de_DE_frami` from `master` …).
+15. Test runner: `runMockTests` runs all 264 mock classes in one JVM with the default heap; on
+    2026-12-02 it hit `OutOfMemoryError` after 2.5 h (load 14) and was killed (exit 137) while
+    the same classes passed in 9 shards of 30 (3,124 tests). Shard the task (a fresh JVM per group
+    of classes) or find the class whose statics hold the heap. `ClipboardCatchUpTest`'s
+    "SDK_INT did not take 34" setup failure is order-dependent in the single JVM (green in its shard).
 
 ### Test phones
 
