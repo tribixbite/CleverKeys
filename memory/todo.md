@@ -157,6 +157,13 @@ Before the tag: only these three.
   go to the whole entry's start/end there and select with Shift. DONE `fb5e29b72` (pure 9, mock,
   instrumented 16/16 at API 34/37); device check in r47. Open: custom short-swipe commands
   `home`/`end` still go to the app behind the editor (`CustomShortSwipeExecutor`); RTL untested.
+- **r47 device round (2026-12-01 night, APK `0fff077c`, HEAD `38522631b`):** Note10+ E (editor
+  Home/End/doc keys, 3/3 each) and C (clip delete, 4 paths) PASS; Saga .83 E PASS 9/9 and D PASS
+  except item 4; Pixel C PASS 3/3 and D PASS except `IVe`. Found and fixed: Shift + Document
+  Start/End in an app only moved (`ed8a732ec`); French-only `IVe` → `Vie` (`d2668e051`); `NT` →
+  `NE`/`MT`/`NY` (fr/it/pt/es) and `N'T` (en) (two-letter acronym rule, this round). Evidence
+  `build/dec01-r47-{note10,saga83,pixel}/`. Not run: item 9 on Russian/Greek/Bengali layouts. r48 re-checks
+  the three fixes.
 
 Decided, listed so they are not asked again: the To-dos default "Active only" filter keeps the
 tinted icon (2026-12-01); the space-bar caret slider is not changed for 2.0 (2026-11-29); the

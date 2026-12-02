@@ -670,6 +670,8 @@ editor that used to be listed here already ship in 2.0.)
   `best`).
 - Upper-case Roman numerals and ordinals (`XIX`, French `IVe`, `XIXe`, `Ier`) are left as typed;
   autocorrect could turn them into words (`IVe` became `Vie`).
+- A two-letter word typed in capitals (`NT`, `TV`, `UK`) is left as typed; autocorrect changed
+  it (`NT` became `NE`, `NY` or `N'T`).
 - With Shift on, the nav key's Document Start and End select to the start or end of the text in an
   app's field; they only moved the cursor.
 - With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
