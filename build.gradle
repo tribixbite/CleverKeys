@@ -1442,6 +1442,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.ItalianAccentSpellingDriftTest',
     // 2026-11-20: accent misspellings out of the fr/es/pt/de dictionaries and models (same method).
     'tribixbite.cleverkeys.AccentSpellingDriftTest',
+    // 2026-12-01 (D1/D2): English contraction keys (`im`, `nt`, `ive`) out of the fr/es/it/pt/sv/de
+    // dictionaries and French `cest` out of the English one; the words kept on review stay.
+    'tribixbite.cleverkeys.ForeignLeakDriftTest',
     'tribixbite.cleverkeys.GermanSharpSDictionaryDriftTest',
     // D2 (2026-11-25): Swiss German spelling (ss for ß) — the load-time folds, the swipe memo
     // key, the next-word aliases, the locale seed; and that every loader calls them.
