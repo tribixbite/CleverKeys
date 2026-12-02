@@ -62,6 +62,13 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      */
     private var _lastCapturedSet: ClipboardCatchUp.CapturedSet? = null
 
+    /**
+     * The row the inline editor has open or a suspended edit draft holds ([EditDraftRow]), once
+     * known: null until then, when [editDraftRow] reads it from the draft's disk copy (a process
+     * restarted with a draft asleep on disk). Declared before `init`, which reads it.
+     */
+    @Volatile private var _editDraftRow: EditDraftRowState? = null
+
     /** Whether [_lastSeenClip] has been read from [LAST_SEEN_PREFS] in this process. */
     private var _lastSeenLoaded = false
 
@@ -154,12 +161,13 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             _database.rescueExpiredEntries()
         } else {
             // User has a finite duration — clean up expired entries and orphaned media
-            val (_, expiredMediaPaths) = _database.cleanupExpiredEntries()
+            val (expired, expiredMediaPaths) = _database.cleanupExpiredEntries()
             for (path in expiredMediaPaths) {
                 if (!_database.isMediaPathReferenced(path)) {
                     _mediaManager.deleteMedia(path)
                 }
             }
+            if (expired > 0) endHistoryEditDraftIfRowGone()
         }
 
         // Reconcile media files with DB on startup — delete orphan files not in any table
@@ -323,12 +331,13 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         // Only run time-based cleanup when user has a finite duration set
         val ttlMs = storedTtlMs()
         if (ttlMs != Long.MAX_VALUE) {
-            val (_, expiredMediaPaths) = _database.cleanupExpiredEntries()
+            val (expired, expiredMediaPaths) = _database.cleanupExpiredEntries()
             expiredMediaPaths.forEach { mediaPath ->
                 if (!_database.isMediaPathReferenced(mediaPath)) {
                     _mediaManager.deleteMedia(mediaPath)
                 }
             }
+            if (expired > 0) endHistoryEditDraftIfRowGone()
         }
         return try {
             val entries = _database.getActiveClipboardEntries()
@@ -381,7 +390,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      */
     internal fun pruneByCountAndCleanMedia(maxHistorySize: Int) {
         if (maxHistorySize <= 0) return
-        val (_, mediaPaths) = _database.applySizeLimit(maxHistorySize)
+        val (_, mediaPaths) = _database.applySizeLimit(maxHistorySize, editDraftHistoryRowId())
         for (path in mediaPaths) {
             if (!_database.isMediaPathReferenced(path)) _mediaManager.deleteMedia(path)
         }
@@ -575,7 +584,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             // Apply size-based limit (total MB — includes text + thumbnails + media files)
             val maxSizeMB = limits.totalSizeMb
             if (maxSizeMB > 0) {
-                val (_, mediaPaths) = _database.applySizeLimitBytes(maxSizeMB, _context.filesDir)
+                val (_, mediaPaths) = _database.applySizeLimitBytes(maxSizeMB, _context.filesDir, editDraftHistoryRowId())
                 // Delete media files of pruned entries (only if no other table references them)
                 for (path in mediaPaths) {
                     if (!_database.isMediaPathReferenced(path)) _mediaManager.deleteMedia(path)
@@ -705,6 +714,8 @@ class ClipboardHistoryService private constructor(ctx: Context) {
 
     fun clearHistory() {
         val result = _database.clearAllEntries()
+        // The edited text of a History draft must not outlive the rows it belonged to.
+        if (result.isSuccess) endHistoryEditDraft()
         // Clean up media files that are no longer referenced by any table
         result.getOrNull()?.second?.forEach { mediaPath ->
             if (!_database.isMediaPathReferenced(mediaPath)) {
@@ -712,6 +723,66 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             }
         }
         notifyHistoryChanged()
+    }
+
+    // ─── The inline editor's row (audit 2026-12-02) ───
+    // One row at a time is open in the pane's inline editor or held by a suspended edit draft
+    // (ClipboardEditDraftKeeper, its disk copy in noBackupFilesDir). The service keeps that row
+    // from count/size pruning: a capture — including a Cut or Copy made inside the editor —
+    // used to prune it, and the draft was then dropped without a word at the next opening, or a
+    // live edit's Save failed for good ("changed meanwhile"). Expiry still removes it (the user's
+    // Entry Duration is a retention promise), and clearing History or expiring the row deletes
+    // the draft's disk copy here, so its plaintext does not outlive the row.
+
+    /** Which row the editor or a draft holds: [tab] and its row id there. */
+    data class EditDraftRow(val tab: ClipboardTab, val rowId: Long)
+
+    /** [row] known (null = none), as opposed to a null [_editDraftRow] = not known yet. */
+    private class EditDraftRowState(val row: EditDraftRow?)
+
+    /**
+     * The pane's inline editor opened [rowId] on [tab], or a draft of it was kept; null [tab] or
+     * a row id of 0 means none (Save, Cancel, a delete, or a draft that ended).
+     */
+    fun setEditDraftRow(tab: ClipboardTab?, rowId: Long) {
+        _editDraftRow = EditDraftRowState(if (tab != null && rowId > 0) EditDraftRow(tab, rowId) else null)
+    }
+
+    /** The editor's row; read once from the draft's disk copy when this process has not been told. */
+    private fun editDraftRow(): EditDraftRow? {
+        _editDraftRow?.let { return it.row }
+        val row = editDraftStore()?.readRow()?.let { (tab, id) -> EditDraftRow(tab, id) }?.takeIf { it.rowId > 0 }
+        // A set made meanwhile (main thread) wins over this read.
+        if (_editDraftRow == null) _editDraftRow = EditDraftRowState(row)
+        return _editDraftRow?.row
+    }
+
+    /** The History row id pruning must keep, or 0. */
+    private fun editDraftHistoryRowId(): Long =
+        editDraftRow()?.takeIf { it.tab == ClipboardTab.HISTORY }?.rowId ?: 0L
+
+    /** The draft's disk copy, or null when storage is unavailable (or a test context has none). */
+    private fun editDraftStore(): tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore? = try {
+        _context.noBackupFilesDir?.takeIf { it.isDirectory }
+            ?.let { tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore(java.io.File(it, tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore.FILE_NAME)) }
+    } catch (e: RuntimeException) {
+        null
+    }
+
+    /**
+     * A History draft's row is gone: delete the draft's disk copy and stop keeping the row. The
+     * keeper's in-memory copy ends at the next pane opening, which no longer finds the row.
+     */
+    private fun endHistoryEditDraft() {
+        if (editDraftRow()?.tab != ClipboardTab.HISTORY) return
+        editDraftStore()?.clear()
+        setEditDraftRow(null, 0)
+    }
+
+    /** [endHistoryEditDraft] when the History draft's row no longer exists (after expiry). */
+    private fun endHistoryEditDraftIfRowGone() {
+        val row = editDraftRow()?.takeIf { it.tab == ClipboardTab.HISTORY } ?: return
+        if (!_database.historyRowExists(row.rowId)) endHistoryEditDraft()
     }
 
     /**

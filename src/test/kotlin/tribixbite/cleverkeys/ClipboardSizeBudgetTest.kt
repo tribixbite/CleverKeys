@@ -59,6 +59,20 @@ class ClipboardSizeBudgetTest {
         assertThat(ClipboardSizePolicy.idsOverSizeBudget(rows, mb)).containsExactly(8L, 7L).inOrder()
     }
 
+    /**
+     * Audit 2026-12-02: the row the inline editor has open (or a suspended draft holds) is kept
+     * whatever its age; its bytes still count, so the other rows share what is left.
+     */
+    @Test
+    fun theEditedRowStaysWhateverItsAgeAndItsBytesCount() {
+        // Newest first: 5 … 1, 400 KB each, under 1 MB; row 1 (the oldest) is being edited.
+        val rows = (5L downTo 1L).map { it to 400L * 1024 }
+        assertThat(ClipboardSizePolicy.idsOverSizeBudget(rows, mb, keepRowId = 1L)).containsExactly(4L, 3L, 2L).inOrder()
+        // Keeping the newest changes nothing; 0 keeps nothing extra.
+        assertThat(ClipboardSizePolicy.idsOverSizeBudget(rows, mb, keepRowId = 5L)).containsExactly(3L, 2L, 1L).inOrder()
+        assertThat(ClipboardSizePolicy.idsOverSizeBudget(rows, mb, keepRowId = 0L)).containsExactly(3L, 2L, 1L).inOrder()
+    }
+
     @Test
     fun aLoneClippingLargerThanTheLimitStays() {
         assertThat(ClipboardSizePolicy.idsOverSizeBudget(listOf(1L to 2 * mb), mb)).isEmpty()

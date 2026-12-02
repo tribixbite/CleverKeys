@@ -1104,10 +1104,22 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         loadDataAsync()
     }
 
-    /** Delete the specified entry from the current tab's backing store (position in current page). */
+    /**
+     * Delete the specified entry from the current tab's backing store (position in current page).
+     * In edit mode it is always the EDITED row, found by its id ([isEditingEntry]): the editor's
+     * trash button is bound with a position, and a Cut or Copy inside the editor inserts a row
+     * above the edited one, so that position named the new row (audit 2026-12-02).
+     */
     fun delete_entry(pos: Int) {
-        // D-10: bounds-guard stale click positions (see pin_entry).
-        val entry = paginatedHistory.getOrNull(pos) ?: return
+        val entry = if (isEditing()) {
+            paginatedHistory.firstOrNull(::isEditingEntry) ?: history.firstOrNull(::isEditingEntry) ?: run {
+                cancelEdit()  // the edited row is already gone: nothing else may be deleted for it
+                return
+            }
+        } else {
+            // D-10: bounds-guard stale click positions (see pin_entry).
+            paginatedHistory.getOrNull(pos) ?: return
+        }
         // Always exit edit mode when deleting — the entry being edited is removed,
         // and list positions shift. Without this, isEditing() stays true and blocks all UI.
         if (isEditing()) {
@@ -1139,6 +1151,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
         editingOriginalContent = entry.content
         editingRowId = entry.rowId
+        // The service keeps this row from count/size pruning while it is open or a draft.
+        service?.setEditDraftRow(currentTab, entry.rowId)
         pendingDraft = null
         pendingEditSelection = null
         val pages = if (ClipboardEditPages.needsPaging(entry.content)) ClipboardEditPages.Session(entry.content) else null
@@ -1197,6 +1211,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     fun cancelEdit() {
         if (editingOriginalContent == null) return
         clearEditState()
+        service?.setEditDraftRow(null, 0)  // the session is over: its row may be pruned again
         // Notify ClipboardManager to re-enable search/tabs/pagination UI
         onEditModeExited?.invoke()
         // ...and to forget the suspended copy of this session: only ✓ / ✕ (or the row going) end it.
@@ -1308,6 +1323,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         pendingDraft = null
         val entry = draft.locate(history)
         if (entry == null) {
+            service?.setEditDraftRow(null, 0)
             onEditDraftEnded?.invoke()
             return
         }
@@ -1316,6 +1332,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         onEditModeEntered?.invoke()
         editingOriginalContent = draft.originalContent
         editingRowId = entry.rowId
+        service?.setEditDraftRow(currentTab, entry.rowId)
         editingPages = draft.pages
         val text = draft.fieldText
         editingInProgressText = text

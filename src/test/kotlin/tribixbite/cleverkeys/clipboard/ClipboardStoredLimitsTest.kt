@@ -136,6 +136,101 @@ class ClipboardStoredLimitsTest {
             .containsExactly("e1", "e2", "e3", "e4", "e5").inOrder()
     }
 
+    // ── The inline editor's row (audit 2026-12-02) ────────────────────────────────────────────
+    //
+    // A capture (a Cut or Copy inside the editor among them) pruned the row being edited or
+    // held by a suspended draft: the draft was dropped silently at the next opening, or Save
+    // failed for good. Clearing History and expiry left the draft's plaintext file behind.
+    // `applySizeLimit(max, keepRowId)` / `historyRowExists` are reached by name so that these
+    // cases compile, and fail, against the code from before the fix.
+
+    /** A noBackupFilesDir holding a non-private draft of [rowId] on [tab]; the service's context. */
+    private fun draftOnDisk(tab: ClipboardTab, rowId: Long): java.io.File {
+        val dir = java.nio.file.Files.createTempDirectory("ck-draft").toFile()
+        val file = java.io.File(dir, ClipboardEditDraftStore.FILE_NAME)
+        ClipboardEditDraftStore(file).write(
+            ClipboardEditDraftStore.Persisted(tab, rowId, "opened text", "edited text", 0, 0), isPrivate = false,
+        )
+        assertThat(file.isFile).isTrue()
+        val context = mockk<Context>(relaxed = true)
+        every { context.noBackupFilesDir } returns dir
+        service.setField("_context", context)
+        return file
+    }
+
+    @Test
+    fun aDraftsHistoryRowIsKeptByTheCountLimit() {
+        draftOnDisk(ClipboardTab.HISTORY, 42)
+        every { database["applySizeLimit"](10, 42L) } returns Pair(0, emptyList<String>())
+        settings.values["clipboard_limit_type"] = "count"
+        settings.values["clipboard_history_limit"] = "10"
+
+        merge()
+
+        verify(exactly = 1) { database["applySizeLimit"](10, 42L) }
+    }
+
+    @Test
+    fun aDraftsHistoryRowIsKeptByTheSizeLimit() {
+        draftOnDisk(ClipboardTab.HISTORY, 42)
+        every { database["applySizeLimitBytes"](1, any<java.io.File>(), 42L) } returns Pair(0, emptyList<String>())
+        settings.values["clipboard_limit_type"] = "size"
+        settings.values["clipboard_size_limit_mb"] = 1
+
+        merge()
+
+        verify(exactly = 1) { database["applySizeLimitBytes"](1, any<java.io.File>(), 42L) }
+    }
+
+    /** A Pinned draft's row id is another table's: History pruning keeps nothing for it. */
+    @Test
+    fun aPinnedDraftKeepsNoHistoryRow() {
+        draftOnDisk(ClipboardTab.PINNED, 42)
+        every { database["applySizeLimit"](10, 0L) } returns Pair(0, emptyList<String>())
+        settings.values["clipboard_history_limit"] = "10"
+
+        merge()
+
+        verify(exactly = 1) { database["applySizeLimit"](10, 0L) }
+    }
+
+    @Test
+    fun clearingHistoryDeletesAHistoryDraftButNotAPinnedOne() {
+        every { database.clearAllEntries() } returns Result.success(Pair(3, emptyList()))
+        val history = draftOnDisk(ClipboardTab.HISTORY, 42)
+        service.clearHistory()
+        assertThat(history.exists()).isFalse()
+
+        service.setField("_editDraftRow", null)  // a fresh process: read from disk again
+        val pinned = draftOnDisk(ClipboardTab.PINNED, 7)
+        service.clearHistory()
+        assertThat(pinned.exists()).isTrue()
+    }
+
+    @Test
+    fun expiringTheDraftsRowDeletesTheDraft() {
+        settings.values["clipboard_history_duration"] = "60"
+        every { database.cleanupExpiredEntries() } returns Pair(1, emptyList())
+        every { database["historyRowExists"](42L) } returns false
+        val file = draftOnDisk(ClipboardTab.HISTORY, 42)
+
+        service.clearExpiredAndGetHistory()
+
+        assertThat(file.exists()).isFalse()
+    }
+
+    @Test
+    fun expiringOtherRowsKeepsTheDraft() {
+        settings.values["clipboard_history_duration"] = "60"
+        every { database.cleanupExpiredEntries() } returns Pair(1, emptyList())
+        every { database["historyRowExists"](42L) } returns true
+        val file = draftOnDisk(ClipboardTab.HISTORY, 42)
+
+        service.clearExpiredAndGetHistory()
+
+        assertThat(file.exists()).isTrue()
+    }
+
     @Test
     fun anEditLargerThanTheStoredItemLimitIsRefused() {
         settings.values["clipboard_max_item_size_kb"] = 64
