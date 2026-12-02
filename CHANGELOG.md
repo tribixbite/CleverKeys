@@ -672,6 +672,13 @@ editor that used to be listed here already ship in 2.0.)
   autocorrect could turn them into words (`IVe` became `Vie`).
 - A two-letter word typed in capitals (`NT`, `TV`, `UK`) is left as typed; autocorrect changed
   it (`NT` became `NE`, `NY` or `N'T`).
+- A custom short swipe set to Home, End, an arrow, Backspace, Delete, Enter or another key now acts
+  on the clipboard entry you are editing, like the keyboard's own keys; it moved the cursor of the
+  app behind the clipboard. From a custom swipe these keys also behave as they do elsewhere
+  (Backspace right after a swipe removes the swiped word).
+- Translations: the secondary-language weight setting now says it applies only while typing, not to
+  swipe suggestions, in every language; wrong or incomplete strings were corrected in Czech,
+  Filipino, Indonesian, Latvian, Persian, Portuguese, Romanian, Spanish, Turkish and Vietnamese.
 - With Shift on, the nav key's Document Start and End select to the start or end of the text in an
   app's field; they only moved the cursor.
 - With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
