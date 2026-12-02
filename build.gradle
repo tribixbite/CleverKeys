@@ -646,6 +646,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.SoftWrapTapTest',
     // 2026-11-26: one clipboard-editor caret step is one character (a surrogate pair whole).
     'tribixbite.cleverkeys.clipboard.ClipboardEditCaretTest',
+    // D7 2026-12-01: Home / End in the clipboard editor go to the ends of the VISUAL line.
+    'tribixbite.cleverkeys.clipboard.ClipboardEditLineJumpTest',
     // Pre-tag review 2026-11-25 S2: Settings imports outlive the activity (rotation).
     'tribixbite.cleverkeys.ui.settings.io.ImportTrackerTest',
     // 2026-11-26 (2.1): Dictionary Manager loads by tab order, Swiss spelling in its list; search

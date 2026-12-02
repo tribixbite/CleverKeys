@@ -1146,6 +1146,10 @@ class KeyboardReceiver(
         clipboardManager.extendSelectionInEdit(keyCode)
     }
 
+    override fun jumpClipboardEditToEdge(toEnd: Boolean, select: Boolean) {
+        clipboardManager.jumpToDocumentEdgeInEdit(toEnd, select)
+    }
+
     override fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean =
         clipboardManager.navigateInEdit(command)
 

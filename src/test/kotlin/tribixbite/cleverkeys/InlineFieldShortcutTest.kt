@@ -13,6 +13,7 @@ import io.mockk.spyk
 import io.mockk.unmockkAll
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
@@ -135,10 +136,56 @@ class InlineFieldShortcutTest {
         )
     }
 
-    /** Press the layout editing key named [name] (paste, undo, redo, copy …). */
-    private fun editingKey(name: String): List<String> {
+    /**
+     * Maintainer decision D7, 2026-12-01: the nav key's Document Start / End corners (`doc_home`,
+     * `doc_end`) go to the whole entry's start / end in the clipboard entry editor and select to
+     * it with Shift. They were swallowed there before (Ctrl+Home / Ctrl+End reach only the app).
+     */
+    @Test
+    fun documentStartAndEndInTheClipboardEditorJumpToTheEntrysEnds() {
+        mode = "edit"
+        assertEquals(listOf("jumpClipboardEditToEdge(false,false)"), editingKey("doc_home"))
+        assertEquals(listOf("jumpClipboardEditToEdge(true,false)"), editingKey("doc_end"))
+        assertEquals(listOf("jumpClipboardEditToEdge(false,true)"), editingKey("doc_home", shift = true))
+        assertEquals(listOf("jumpClipboardEditToEdge(true,true)"), editingKey("doc_end", shift = true))
+    }
+
+    /**
+     * Ctrl + Home / End (Ctrl with the Shift key's Home / End corners, or with Fn + an arrow) is
+     * the same jump: it was read as a plain Home / End, the line's ends.
+     */
+    @Test
+    fun ctrlHomeAndEndInTheClipboardEditorJumpToTheEntrysEnds() {
+        mode = "edit"
+        assertEquals(listOf("jumpClipboardEditToEdge(false,false)"), ctrl(KeyEvent.KEYCODE_MOVE_HOME))
+        assertEquals(listOf("jumpClipboardEditToEdge(true,false)"), ctrl(KeyEvent.KEYCODE_MOVE_END))
+        assertEquals(listOf("jumpClipboardEditToEdge(false,true)"), ctrl(KeyEvent.KEYCODE_MOVE_HOME, shift = true))
+        assertEquals(listOf("jumpClipboardEditToEdge(true,true)"), ctrl(KeyEvent.KEYCODE_MOVE_END, shift = true))
+        // Ctrl + an arrow is not a document jump.
+        assertEquals(
+            listOf("dispatchKeyToClipboardEdit(${KeyEvent.KEYCODE_DPAD_LEFT})"),
+            ctrl(KeyEvent.KEYCODE_DPAD_LEFT),
+        )
+    }
+
+    /** With no inline field the same keys still go to the app as Ctrl+Home / Ctrl+End. */
+    @Test
+    fun documentStartAndEndOutsideTheEditorStillGoToTheApp() {
+        mode = null
+        assertEquals(listOf("app.keyDownUp(${KeyEvent.KEYCODE_MOVE_HOME})"), editingKey("doc_home").filter { it.startsWith("app.keyDownUp") })
+        assertEquals(listOf("app.keyDownUp(${KeyEvent.KEYCODE_MOVE_END})"), editingKey("doc_end").filter { it.startsWith("app.keyDownUp") })
+        assertTrue(editingKey("doc_home").none { it.startsWith("jumpClipboardEditToEdge") })
+        // The other inline fields stay modal: nothing reaches the app or an editor.
+        for (field in listOf("search", "tag", "emoji", "gif")) {
+            mode = field
+            assertEquals("doc_home in $field", emptyList<String>(), editingKey("doc_home"))
+        }
+    }
+
+    /** Press the layout editing key named [name] (paste, undo, redo, copy …), Shift held or not. */
+    private fun editingKey(name: String, shift: Boolean = false): List<String> {
         log.clear()
-        handler.setField("metaState", 0)
+        handler.setField("metaState", if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0)
         handler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY, false)
         return log.filter { !it.startsWith("is") && !it.startsWith("get") }
     }

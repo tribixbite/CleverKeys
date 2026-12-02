@@ -198,7 +198,13 @@ class KeyEventHandler(
                     // dispatch carries no meta state, so Shift used to be dropped and the caret
                     // only moved (Saga .83 / Note10+, 2026-12-01; a Chrome textarea selected).
                     val shifted = (metaState and KeyEvent.META_SHIFT_ON) != 0
-                    if (shifted && key.getKeyevent() != KeyEvent.KEYCODE_ENTER) {
+                    val homeOrEnd = key.getKeyevent() == KeyEvent.KEYCODE_MOVE_HOME ||
+                        key.getKeyevent() == KeyEvent.KEYCODE_MOVE_END
+                    if (homeOrEnd && (metaState and KeyEvent.META_CTRL_ON) != 0) {
+                        // Ctrl + Home / End is the whole entry's start / end, as in an app's field
+                        // (D7, 2026-12-01); it used to be read as a plain Home / End here.
+                        recv.jumpClipboardEditToEdge(toEnd = key.getKeyevent() == KeyEvent.KEYCODE_MOVE_END, select = shifted)
+                    } else if (shifted && key.getKeyevent() != KeyEvent.KEYCODE_ENTER) {
                         recv.extendClipboardEditSelection(key.getKeyevent())
                     } else {
                         recv.dispatchKeyToClipboardEdit(key.getKeyevent())
@@ -1176,8 +1182,14 @@ class KeyEventHandler(
                         showFeedback(R.string.keyboard_text_menu_no_word)
                     }
                 }
-                // Other editing keys (share, replace, assist, cursor jumps …) have no inline
-                // editor equivalent — no-op, never sent to the app behind the panel.
+                // Document Start / End (the nav key's corners) are the whole entry's start / end;
+                // Shift selects to it (maintainer decision D7, 2026-12-01; a no-op before).
+                KeyValue.Editing.CURSOR_DOC_START, KeyValue.Editing.CURSOR_DOC_END -> recv.jumpClipboardEditToEdge(
+                    toEnd = ev == KeyValue.Editing.CURSOR_DOC_END,
+                    select = (metaState and KeyEvent.META_SHIFT_ON) != 0,
+                )
+                // Other editing keys (share, replace, assist …) have no inline editor
+                // equivalent — no-op, never sent to the app behind the panel.
                 else -> {}
             }
             return
@@ -2011,6 +2023,11 @@ class KeyEventHandler(
         fun dispatchKeyToClipboardEdit(keyCode: Int) {} // Arrow keys, Enter, etc.
         /** Shift + arrow / Home / End in the inline editor: move the selection's free end. */
         fun extendClipboardEditSelection(keyCode: Int) {}
+        /**
+         * Document Start / End and Ctrl + Home / End in the inline editor: the whole entry's
+         * start ([toEnd] false) or end; with [select] (Shift) the selection's free end goes there.
+         */
+        fun jumpClipboardEditToEdge(toEnd: Boolean, select: Boolean) {}
         /** Word/line move or selection in the inline editor; false when it had no target. */
         fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean = false
         // #41 v5: Emoji search routes typing to visible EditText (IME can't type into own views)

@@ -1054,7 +1054,24 @@ media row, no duplicate), and, instrumented and not run yet,
 well as its kind (a slide that turns back sends a negative repeat; zero moves nothing). Left /
 right step one code point (a surrogate pair whole, `ClipboardEditCaret`); up / down move one
 visual line with `Selection.moveUp/moveDown` over the field's Layout, the logical-line code (only
-`\n`) being the fallback for a field with no layout. Home / End stay logical-line.
+`\n`) being the fallback for a field with no layout.
+
+**Home, End and the document keys (maintainer decision D7, 2026-12-01).** Home / End go to the
+start / end of the VISUAL line, as in an Android text field, with or without Shift (Shift moves
+the selection's free end and keeps the anchor). Until then they went to the logical line's ends,
+the whole entry for a URL that wraps. One rule differs from the platform's: on a line that wraps
+inside a word End lands AFTER the line's last character (`Selection.moveToRightEdge` stops before
+it, on the same clamp a tap gets); on a line that wraps at a space or ends with a line break it
+lands before that character, and on the last line at the text's end (`ClipboardEditLineJump`,
+pure). The offset after a wrapped line's last character is also the next line's first, and
+TextView draws the caret there. The view therefore holds "this caret is the END of the line
+above" while the selection is unchanged and no new touch began: End again stays, Home returns to
+that line's start, up / down leave from that line. A tap or a caret drag that ends at a wrapped
+line's end sets the same hold; a tap at the next line's start does not. Start and end are logical
+offsets, also in a right-to-left paragraph. Document Start / End (`doc_home` / `doc_end`, the nav
+key's corners) and Ctrl + Home / End go to the whole entry's start / end and select to it with
+Shift; they did nothing in the editor before. Tests: `ClipboardEditLineJumpTest` (pure),
+`InlineFieldShortcutTest` (mock routing), `ClipboardSoftWrapEditTest` (instrumented: a real Layout).
 
 **Clipboard follow (`EditedClipFollow`).** The paste key and the paste short swipe ask the app to
 paste ANDROID's clipboard, so a saved edit of a History row is put there too when Android's clip

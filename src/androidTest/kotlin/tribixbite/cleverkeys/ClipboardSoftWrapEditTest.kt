@@ -569,6 +569,146 @@ class ClipboardSoftWrapEditTest {
         }
     }
 
+    /**
+     * Maintainer decision D7, 2026-12-01: Home / End go to the ends of the VISUAL line, like an
+     * Android text field (Note10+ and Saga .83, r46: they went to the whole entry's start / end,
+     * the logical line of a URL). On line 0, which wraps inside the URL, End lands AFTER the
+     * line's last character, not on the platform's clamp before it; that offset is also line 1's
+     * first, and it stays line 0's end for the keys that follow: End again stays, Home returns to
+     * line 0's start, Down leaves from line 0.
+     */
+    @Test
+    fun homeAndEndGoToTheEndsOfTheVisualLine() {
+        val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))
+        try {
+            val et = wrapAfterTheOrg(hosted)
+            val lineEnd = et.layout.getLineEnd(0)
+            fun key(keyCode: Int) = instrumentation.runOnMainSync { hosted.chv.dispatchKeyToEditText(keyCode) }
+            fun caretAt(offset: Int) = instrumentation.runOnMainSync { et.setSelection(offset) }
+
+            caretAt(lineEnd + 3)
+            key(KeyEvent.KEYCODE_MOVE_HOME)
+            assertEquals("Home on line 1 goes to line 1's start, not the entry's", lineEnd to lineEnd, selectionOf(et))
+            key(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("End from line 1's start goes to line 1's end", url.length to url.length, selectionOf(et))
+
+            caretAt(5)
+            key(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("End on line 0 goes after its last character, not to the entry's end", lineEnd to lineEnd, selectionOf(et))
+            key(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("End again stays at line 0's end", lineEnd to lineEnd, selectionOf(et))
+            key(KeyEvent.KEYCODE_MOVE_HOME)
+            assertEquals("Home from line 0's end returns to line 0's start", 0 to 0, selectionOf(et))
+
+            key(KeyEvent.KEYCODE_MOVE_END)
+            key(KeyEvent.KEYCODE_DPAD_DOWN)
+            val (down, _) = selectionOf(et)
+            assertTrue("Down from line 0's end lands on line 1 past its start, got $down", down > lineEnd)
+            key(KeyEvent.KEYCODE_MOVE_HOME)
+            key(KeyEvent.KEYCODE_DPAD_UP)
+            assertEquals("Up from line 1's start is line 0's start", 0 to 0, selectionOf(et))
+
+            // Typing at line 0's end edits after its last character.
+            key(KeyEvent.KEYCODE_MOVE_END)
+            instrumentation.runOnMainSync { hosted.chv.backspaceEditText() }
+            assertEquals(url.removeRange(lineEnd - 1, lineEnd), et.text.toString())
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
+    /** Shift + Home / End select to the visual line's ends and keep the anchor (D7). */
+    @Test
+    fun shiftWithHomeOrEndSelectsToTheEndsOfTheVisualLine() {
+        val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))
+        try {
+            val et = wrapAfterTheOrg(hosted)
+            val lineEnd = et.layout.getLineEnd(0)
+            fun shift(keyCode: Int) = instrumentation.runOnMainSync { hosted.chv.extendEditSelection(keyCode) }
+
+            instrumentation.runOnMainSync { et.setSelection(5) }
+            shift(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("Shift + End selects to line 0's end, its last character included", 5 to lineEnd, selectionOf(et))
+            shift(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("and stays there", 5 to lineEnd, selectionOf(et))
+            shift(KeyEvent.KEYCODE_MOVE_HOME)
+            assertEquals("Shift + Home takes the free end to line 0's start, past the anchor", 0 to 5, selectionOf(et))
+
+            instrumentation.runOnMainSync { et.setSelection(lineEnd + 3) }
+            shift(KeyEvent.KEYCODE_MOVE_HOME)
+            assertEquals("Shift + Home on line 1 stops at line 1's start", lineEnd to lineEnd + 3, selectionOf(et))
+            shift(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("Shift + End from there runs to line 1's end", lineEnd + 3 to url.length, selectionOf(et))
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
+    /**
+     * A caret a TAP put at wrapped line 0's end (offset 27, drawn at line 1's start) is line 0's
+     * for Home and End; the same offset reached by a tap at line 1's start is line 1's.
+     */
+    @Test
+    fun homeAndEndAfterATapAtAWrappedLinesEndActOnThatLine() {
+        val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))
+        try {
+            val et = wrapAfterTheOrg(hosted)
+            val layout = et.layout
+            val lineEnd = layout.getLineEnd(0)
+            fun key(keyCode: Int) = instrumentation.runOnMainSync { hosted.chv.dispatchKeyToEditText(keyCode) }
+
+            // Line 1's start first: the caret's handle (shown for some seconds after a tap) hangs
+            // below the caret, and after the Home below it would cover line 1's start.
+            tapInField(et, 1f, 1)
+            assertEquals("precondition: the tap is at line 1's start", lineEnd to lineEnd, selectionOf(et))
+            key(KeyEvent.KEYCODE_MOVE_HOME)
+            assertEquals("Home stays at line 1's start", lineEnd to lineEnd, selectionOf(et))
+            key(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("End goes to line 1's end", url.length to url.length, selectionOf(et))
+
+            tapInField(et, layout.getLineRight(0) - 2f, 0)
+            assertEquals("precondition: the tap is at line 0's end", lineEnd to lineEnd, selectionOf(et))
+            key(KeyEvent.KEYCODE_MOVE_END)
+            assertEquals("End stays at the tapped line's end", lineEnd to lineEnd, selectionOf(et))
+            key(KeyEvent.KEYCODE_MOVE_HOME)
+            assertEquals("Home goes to the tapped line's start", 0 to 0, selectionOf(et))
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
+    /**
+     * Document Start / End (the nav key's corners, and Ctrl + Home / End) go to the whole
+     * entry's start / end and select to it with Shift (D7; they did nothing in the editor).
+     */
+    @Test
+    fun documentStartAndEndGoToTheEntrysEnds() {
+        val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))
+        try {
+            val et = wrapAfterTheOrg(hosted)
+            val lineEnd = et.layout.getLineEnd(0)
+            fun jump(toEnd: Boolean, select: Boolean) =
+                instrumentation.runOnMainSync { hosted.chv.jumpEditToDocumentEdge(toEnd, select) }
+
+            instrumentation.runOnMainSync { et.setSelection(lineEnd + 3) }
+            jump(toEnd = false, select = false)
+            assertEquals("Document Start from line 1 is the entry's start", 0 to 0, selectionOf(et))
+            instrumentation.runOnMainSync { et.setSelection(5) }
+            jump(toEnd = true, select = false)
+            assertEquals("Document End from line 0 is the entry's end", url.length to url.length, selectionOf(et))
+
+            instrumentation.runOnMainSync { et.setSelection(5) }
+            jump(toEnd = true, select = true)
+            assertEquals("Shift + Document End selects to the entry's end", 5 to url.length, selectionOf(et))
+            jump(toEnd = false, select = true)
+            assertEquals("Shift + Document Start then selects back to its start, same anchor", 0 to 5, selectionOf(et))
+            jump(toEnd = false, select = false)
+            assertEquals("the plain jump collapses the selection", 0 to 0, selectionOf(et))
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
     @Test
     fun upAndDownMoveOneVisualLine() {
         val hosted = hostEditing(listOf(ClipboardEntry(content = url, timestamp = 1_700_000_000_000L)))

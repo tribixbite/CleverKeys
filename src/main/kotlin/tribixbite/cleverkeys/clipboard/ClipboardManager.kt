@@ -1121,6 +1121,11 @@ class ClipboardManager(
         clipboardHistoryView?.extendEditSelection(keyCode)
     }
 
+    /** Document Start / End (and Ctrl + Home / End): the editing entry's start or end; [select] keeps the anchor */
+    fun jumpToDocumentEdgeInEdit(toEnd: Boolean, select: Boolean) {
+        clipboardHistoryView?.jumpEditToDocumentEdge(toEnd, select)
+    }
+
     /** Word/line move or selection in the editing EditText; false when nothing was found. */
     fun navigateInEdit(command: tribixbite.cleverkeys.EditorTextNavigation.Command): Boolean =
         clipboardHistoryView?.navigateEditText(command) ?: false

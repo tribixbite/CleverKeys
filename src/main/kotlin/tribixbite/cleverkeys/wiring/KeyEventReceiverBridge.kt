@@ -178,6 +178,10 @@ class KeyEventReceiverBridge(
         receiver?.extendClipboardEditSelection(keyCode)
     }
 
+    override fun jumpClipboardEditToEdge(toEnd: Boolean, select: Boolean) {
+        receiver?.jumpClipboardEditToEdge(toEnd, select)
+    }
+
     override fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean =
         receiver?.navigateClipboardEdit(command) ?: false
 

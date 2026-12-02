@@ -317,6 +317,23 @@ These views live inside the IME's own view tree, so:
   move goes through `IReceiver.extendClipboardEditSelection(keyCode)` (KeyEventHandler ~:202 →
   bridge → `KeyboardReceiver` → `ClipboardManager` → `ClipboardHistoryView.extendEditSelection`,
   which keeps the anchor). Before `62567fdcc` (2026-12-01) Shift + arrow only moved the caret there.
+- **Home / End (maintainer D7, 2026-12-01)**: the VISUAL line's ends, with or without Shift
+  (`ClipboardEditLineJump`, pure; `lineJumpTarget` in the view; the logical line only for a field
+  with no layout). On a line that wraps inside a word End goes AFTER the last character (the
+  platform stops before it), which is also the next line's first offset and where TextView
+  draws the caret; the view holds "this caret is the line above's end" (`wrapEndSelection`)
+  while the selection is unchanged and no new touch began, so End again stays, Home returns to
+  that line's start and up / down leave from it. A tap or caret drag that ends at a wrapped
+  line's end sets the same hold (`holdTouchedLineEnd`: finger on the line above the caret's
+  Layout line); a handle's popup window does not. Sources of Home / End: the Shift key's nw / ne
+  corners, Fn + left / right, both key events through `EDIT_MODE_DISPATCH_KEYS`.
+- **Document Start / End**: `doc_home` / `doc_end` (the nav key's corners, Editing keys) and
+  Ctrl + Home / End (key events) go through `IReceiver.jumpClipboardEditToEdge(toEnd, select)`
+  → `ClipboardHistoryView.jumpEditToDocumentEdge`: the whole entry's start / end, Shift selects
+  to it. Before D7 the Editing keys were swallowed in the editor and Ctrl + Home was a plain Home.
+  TODO: the `home` / `end` / `selectToLineStart` … custom short-swipe COMMANDS are not Editing
+  keys; `CustomShortSwipeExecutor` sends them to the app's InputConnection even with the editor
+  open (not changed here).
 - **Lifecycle**: `onEditModeEntered` / `onEditModeExited` callbacks to lock UI
 
 ### Tag Mode (modal, pane-level)
