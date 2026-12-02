@@ -195,8 +195,9 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
 
     // ── Multi-language ──────────────────────────────────────────────
     LanguagePrefs.MULTILANG to PrefValue.Bool(Defaults.ENABLE_MULTILANG),
-    // D2: Swiss German spelling (ss for ß). A user choice, so it is exported and restored; a
-    // backup without it leaves the key absent and the device seeds it from its own languages.
+    // D2: Swiss German spelling (ss for ß). Seeded on first use ([SEEDED_WHEN_ABSENT_KEYS]): an
+    // export carries it only once stored (never this default), so a backup made before German
+    // was served leaves the key absent and the device seeds it from its own languages.
     LanguagePrefs.GERMAN_SWISS_SPELLING to PrefValue.Bool(Defaults.GERMAN_SWISS_SPELLING),
     LanguagePrefs.PRIMARY to PrefValue.Str(Defaults.PRIMARY_LANGUAGE),
     // ARC-100 reclassified these after preview-behavior tests; constants since audit M10.

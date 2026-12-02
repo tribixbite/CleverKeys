@@ -42,6 +42,7 @@ import tribixbite.cleverkeys.backup.ScreenMetrics
 import tribixbite.cleverkeys.backup.SettingsImportApplier
 import tribixbite.cleverkeys.backup.SettingsImportPlan
 import tribixbite.cleverkeys.backup.SETTINGS_DEFAULTS
+import tribixbite.cleverkeys.backup.SEEDED_WHEN_ABSENT_KEYS
 import tribixbite.cleverkeys.backup.SettingsImportPlanBuilder
 import tribixbite.cleverkeys.backup.SettingsValidation
 import tribixbite.cleverkeys.backup.toExportableValue
@@ -942,7 +943,13 @@ open class BackupRestoreManager(
      * backups).
      */
     private fun getAllDefaultPreferences(): Map<String, Any> =
-        SETTINGS_DEFAULTS.mapValues { (_, v) -> v.toExportableValue() }
+        // A key seeded on first use ([SEEDED_WHEN_ABSENT_KEYS]) is exported only once stored: its
+        // static default is not a choice, and an import always writes such a key, so seeding it
+        // here gave every 2.0 export `pref_german_swiss_spelling=false` and a de-CH user who
+        // restored it before German was first served got ß instead of the seeded ss (audit
+        // 2026-12-02).
+        SETTINGS_DEFAULTS.filterKeys { it !in SEEDED_WHEN_ABSENT_KEYS }
+            .mapValues { (_, v) -> v.toExportableValue() }
 
 
     /**
