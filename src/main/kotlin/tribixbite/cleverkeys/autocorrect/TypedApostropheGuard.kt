@@ -30,10 +30,11 @@ package tribixbite.cleverkeys.autocorrect
  * Everything else is refused and the typed word stands. Known residue of rule 2: with English
  * as the typing language a foreign `'s` word whose base is not a list word has its base corrected
  * like any unknown possessive (`geht's` → `get's`); the apostrophe and suffix are kept, and the
- * base typed alone would be corrected the same way. Known cost of the refusal: a typo of a
- * contraction whose apostrophe-free key is a WORD of the other active language is no longer
- * turned into that word and is not repaired either (en + fr `dom't` was `dont`, French *whose*;
- * now `dom't`).
+ * base typed alone would be corrected the same way. A typo of a contraction whose apostrophe-free
+ * key is a WORD of the other active language is no longer turned into that word (en + fr `dom't`
+ * was `dont`, French *whose*); since 2026-12-02 it is repaired instead, as is a typo of a
+ * contraction of the SECONDARY language (`c'esst` with English primary), by
+ * [ApostropheContractionRoute] in `WordPredictor.autoCorrect` (rule 1's target, reached).
  *
  * A typed word without an apostrophe is not this guard's business (`dont` → `don't`, `cest` →
  * `c'est`, `teh` → `the` are decided by autocorrect as before), nor is a typed contraction of an

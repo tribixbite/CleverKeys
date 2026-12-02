@@ -668,10 +668,19 @@ left as typed. Things to know before touching it:
 - The I-word capital runs before autocorrect in every language, so French-only `i'm` commits
   `I'm` on a device with "Capitalize I" on; `WordIdentityMatrixTest` models the resolver with an
   identity I-step and shows `i'm`.
-- Costs, accepted: en + fr `dom't` and `do'nt` stay as typed (autocorrect proposes French
-  `dont`, refused; the secondary has no alias route to `don't`), en + fr `c'esst` stays as typed
-  (French as the primary repairs it), and English-only `geht's` is still `get's` (it reads as a
-  typo'd possessive).
+- The apostrophe route (2026-12-02, `autocorrect/ApostropheContractionRoute.kt`): when the typed
+  word has one apostrophe and the pipeline left it as typed or returned an apostrophe-free form
+  (refused), `WordPredictor.autoCorrect` looks it up in `ContractionDemotions.apostropheForms()`:
+  the REPLACE table of EVERY active language, snapshotted in `loadTypingMappings` BEFORE the
+  demotion (so `dont` → `don't` survives en + fr), restricted to keys attested by
+  `contraction_frequencies_<lang>.json` (en 81, fr 5,406; none for it/de, so they get no route:
+  unfiltered, en + it French `l'homme` became Italian junk `l'home`), empty with one language
+  active. Exact
+  apostrophe-free key first (`do'nt`), then one edit on one side with the other side intact
+  (`dom't`, `c'esst`); an ambiguous edit class gives nothing. Lookups only (~300 for a 6-letter
+  side), measured in `ApostropheContractionRouteTest`. So en + fr and fr + en `dom't`, `do'nt` →
+  `don't`, `c'esst` → `c'est`; French-only `dom't` and English-only `c'esst` stay as typed.
+- Cost, accepted: English-only `geht's` is still `get's` (it reads as a typo'd possessive).
 - Pinned by `autocorrect.TypedApostropheGuardTest` (pure), `TypedContractionKeptTest` and
   `WordIdentityMatrixTest` invariant 5 (mock). The before/after matrix is in
   `docs/eval/2026-12-01-foreign-leaks.md`.

@@ -152,12 +152,13 @@ class WordIdentityMatrixTest {
             "s'y" to mapOf("en" to "s'y"),
             // The apostrophe-free `im` typed with French alone is an ordinary typo (it left the
             // French list on 2026-12-01): corrected to `il`, as any two-letter slip is.
-            // A typo AROUND the apostrophe still reaches the contraction of an active language;
-            // where the apostrophe-free key is a word of the other language (en+fr `dont`, French
-            // *whose*) autocorrect answers that word, which is refused: left as typed, not repaired.
-            "dom't" to mapOf("en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't", "en+fr" to "dom't", "fr" to "dom't", "fr+en" to "dom't"),
-            "do'nt" to mapOf("en" to "don't", "en+fr" to "do'nt", "fr" to "do'nt"),
-            "c'esst" to mapOf("fr" to "c'est", "fr+en" to "c'est", "en" to "c'esst", "en+fr" to "c'esst"),
+            // A typo AROUND the apostrophe reaches the contraction of either active language
+            // (2026-12-02, ApostropheContractionRoute): en+fr `dont` is French *whose* and `cest`
+            // a key of the secondary only, which left both as typed before. With the contraction's
+            // language inactive it stays as typed.
+            "dom't" to mapOf("en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't", "en+fr" to "don't", "fr" to "dom't", "fr+en" to "don't"),
+            "do'nt" to mapOf("en" to "don't", "en+fr" to "don't", "fr" to "do'nt"),
+            "c'esst" to mapOf("fr" to "c'est", "fr+en" to "c'est", "en" to "c'esst", "en+fr" to "c'est"),
             // A possessive's base is corrected where `'s` is a possessive (English primary) only.
             "embeer's" to mapOf("en" to "ember's", "en+fr" to "ember's", "fr" to "embeer's", "fr+en" to "embeer's"),
             "she's" to mapOf("en" to "she's", "fr" to "she's", "fr+en" to "she's"),

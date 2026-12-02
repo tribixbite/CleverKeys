@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import tribixbite.cleverkeys.autocorrect.ApostropheContractionRoute
 import tribixbite.cleverkeys.autocorrect.AutocorrectRanking
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.ChannelCandidate
@@ -4194,6 +4195,48 @@ class WordPredictor : Predictor {
         tuning: AutocorrectTuning,
         secondaryBypassMargin: Int = SECONDARY_BYPASS_MARGIN_STEPS,
         probe: ((ChannelProbe) -> Unit)? = null,
+    ): String {
+        val result = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, probe)
+        // [Int.MIN_VALUE] is the eval's "no secondary step" (the recursive primary-only reading):
+        // the apostrophe route is a multilingual step, so it is skipped there.
+        if (secondaryBypassMargin == Int.MIN_VALUE) return result
+        return apostropheContractionReading(typedWord, result) ?: result
+    }
+
+    /**
+     * The other active language's contraction for a word typed WITH an apostrophe that the
+     * pipeline left as typed or turned into a form [tribixbite.cleverkeys.autocorrect.TypedApostropheGuard]
+     * refuses (no apostrophe): en + fr `dom't` → `don't`, `c'esst` → `c'est`
+     * ([ApostropheContractionRoute]). Null when it does not apply. The common keystroke pays the
+     * one apostrophe scan; the forms table is the typing mappings' snapshot, built per language
+     * change and empty with one language active.
+     */
+    private fun apostropheContractionReading(typedWord: String, result: String): String? {
+        val apostrophe = typedWord.indexOfFirst { it == '\'' || it == '’' }
+        if (apostrophe < 0) return null
+        if (config?.autocorrect_enabled != true) return null
+        if (result != typedWord && result.any { it == '\'' || it == '’' }) return null
+        @Suppress("UNNECESSARY_SAFE_CALL")
+        val forms = contractionDemotions?.apostropheForms() ?: return null
+        if (forms.isEmpty()) return null
+        val lower = typedWord.lowercase()
+        // The user's own word stands, as for every alias rewrite (C-5 guard #4).
+        if (lower in customAndUserWords) return null
+        val display = ApostropheContractionRoute.find(lower, forms) { key ->
+            disabledWords.isNotEmpty() && isWordDisabled(key)
+        } ?: return null
+        val corrected = if (display.startsWith("i'")) display.replaceFirstChar { it.uppercase() }
+            else preserveCapitalization(typedWord, display)
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (apostrophe contraction): '$typedWord' → '$corrected'")
+        return corrected
+    }
+
+    /** [autoCorrect]'s pipeline, steps 0–5 (the apostrophe route runs on its result). */
+    private fun autoCorrectWord(
+        typedWord: String,
+        tuning: AutocorrectTuning,
+        secondaryBypassMargin: Int,
+        probe: ((ChannelProbe) -> Unit)?,
     ): String {
         if (config?.autocorrect_enabled != true || typedWord.isEmpty()) {
             return typedWord

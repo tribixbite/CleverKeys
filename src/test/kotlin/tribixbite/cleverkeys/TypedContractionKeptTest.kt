@@ -425,6 +425,36 @@ class TypedContractionKeptTest {
         assertWithMessage("fr: im").that(typeThenSpace("im").first).isEqualTo("il ")
     }
 
+    /**
+     * 2026-12-02 (D1 follow-up): a typo of a contraction typed WITH its apostrophe reaches the
+     * contraction of either active language. Before, with English and French both active,
+     * `dom't` and `c'esst` stayed as typed: the sweep's winner was the apostrophe-free key
+     * (`dont`, a French word, so the typing mappings demote the English alias; `cest`, a key of
+     * the secondary only), and [tribixbite.cleverkeys.autocorrect.TypedApostropheGuard] refuses
+     * an apostrophe-free result. The apostrophe the user typed says which reading is meant.
+     */
+    @Test
+    fun aTypoOfEitherActiveLanguagesContractionIsCorrected() {
+        lab(enFr, "en", "fr")
+        assertWithMessage("en+fr: dom't").that(typeThenSpace("dom't").first).isEqualTo("don't ")
+        assertWithMessage("en+fr: c'esst").that(typeThenSpace("c'esst").first).isEqualTo("c'est ")
+        lab(frEn, "fr", "en")
+        assertWithMessage("fr+en: dom't").that(typeThenSpace("dom't").first).isEqualTo("don't ")
+        assertWithMessage("fr+en: c'esst").that(typeThenSpace("c'esst").first).isEqualTo("c'est ")
+        // The apostrophe-free French word is still French with French active: no rewrite of `dont`.
+        assertKept("en+fr", "dont")
+        assertKept("fr+en", "dont")
+    }
+
+    /** The guard's protections stand: one active language never reaches the other's contraction. */
+    @Test
+    fun aTypoOfAnInactiveLanguagesContractionIsStillLeftAsTyped() {
+        lab(frOnly, "fr", null)
+        for (w in listOf("dom't", "i'm", "don't")) assertLeftAsTyped("fr", w)
+        lab(enOnly, "en", null)
+        for (w in listOf("c'esst", "c'est", "j'ai")) assertLeftAsTyped("en", w)
+    }
+
     private fun Any.setField(name: String, value: Any?) {
         var cls: Class<*>? = javaClass
         while (cls != null) {

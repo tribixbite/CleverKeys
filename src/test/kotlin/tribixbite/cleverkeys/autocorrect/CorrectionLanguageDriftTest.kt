@@ -207,7 +207,8 @@ class CorrectionLanguageDriftTest {
     fun autoCorrectReadsTargetsOnlyThroughTheView() {
         val source = File(WORD_PREDICTOR).readText()
         // Code only: comments may say "dictionary" freely.
-        val autoCorrect = code(body(source, "        tuning: AutocorrectTuning,\n        secondaryBypassMargin: Int"))
+        // The pipeline's body (`autoCorrect` runs it, then the apostrophe route on its result).
+        val autoCorrect = code(body(source, "private fun autoCorrectWord("))
         // One view per call, built by the one builder.
         assertWithMessage("autoCorrect builds the view once").that(Regex("""correctionTargets\(\)""").findAll(autoCorrect).count()).isEqualTo(1)
         // The raw dictionary is read once: step 1's "the typed word is already a word" check.
