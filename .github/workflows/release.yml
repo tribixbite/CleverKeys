@@ -173,6 +173,11 @@ jobs:
   release:
     needs: [test, device-gate, security-gate]
     runs-on: ubuntu-latest
+    # The signing job runs in the `release` environment (audit H19). GitHub creates it
+    # on first use with no rules; the maintainer then adds a required reviewer and moves
+    # SIGNING_KEY, KEY_STORE_PASSWORD, KEY_PASSWORD and ALIAS into it as environment
+    # secrets, after which no workflow on another branch can read them.
+    environment: release
     # REPRODUCIBILITY: Set deterministic locale and timezone for consistent builds
     env:
       TZ: UTC
@@ -265,11 +270,6 @@ jobs:
 
         echo "✅ Version match confirmed ($VERSION)"
 
-    # Decode keystore for later signing (do NOT set RELEASE_KEYSTORE env var here
-    # to ensure build.gradle builds unsigned APK)
-    - name: Decode signing keystore
-      run: echo "${{ secrets.SIGNING_KEY }}" | base64 -d > ${{ github.workspace }}/release.keystore
-
     - name: Print R8 Version
       run: ./gradlew printR8Version
 
@@ -334,20 +334,35 @@ jobs:
 
     # Sign the APKs with our release key after fixes
     # inplace-fix.py already did zipalign with -P 16
+    # The keystore exists only inside this step (repo health audit H19, 2026-12-02): it
+    # used to be decoded before the Gradle build, where any plugin, dependency or build
+    # script could read it. RELEASE_KEYSTORE stays unset so build.gradle builds unsigned
+    # APKs. Passwords reach apksigner through env:, not on its command line, where any
+    # process on the runner could read them from /proc/<pid>/cmdline. The keystore file
+    # lives in RUNNER_TEMP and is removed on every exit path.
     - name: Sign release APKs
+      env:
+        SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        KS_PASS: ${{ secrets.KEY_STORE_PASSWORD }}
+        KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.ALIAS }}
       run: |
+        set -euo pipefail
+        KS="$RUNNER_TEMP/release.keystore"
+        trap 'rm -f "$KS"' EXIT
+        ( umask 077; printf '%s' "$SIGNING_KEY" | base64 -d > "$KS" )
         cd build/outputs/apk/release
         for apk in *.apk; do
           echo "Signing $apk..."
           # Sign with apksigner (APK already zipaligned by inplace-fix.py)
-          $BUILD_TOOLS_DIR/apksigner sign \
-            --ks ${{ github.workspace }}/release.keystore \
-            --ks-pass pass:${{ secrets.KEY_STORE_PASSWORD }} \
-            --ks-key-alias ${{ secrets.ALIAS }} \
-            --key-pass pass:${{ secrets.KEY_PASSWORD }} \
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks "$KS" \
+            --ks-pass env:KS_PASS \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass env:KEY_PASS \
             "$apk"
           # Verify signature
-          $BUILD_TOOLS_DIR/apksigner verify "$apk" && echo "✅ $apk verified"
+          "$BUILD_TOOLS_DIR/apksigner" verify "$apk" && echo "✅ $apk verified"
         done
 
     - name: List release APKs

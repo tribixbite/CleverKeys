@@ -204,7 +204,7 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H16 | agent | Move test-class lists out of `build.gradle` | OPEN |
 | H17 | agent | coroutines align; AGP 8.13.2 + Gradle 8.13 + configuration cache; Kotlin 2.3/2.4; test libs | OPEN |
 | H18 | agent | Split `SuggestionHandler` then `WordPredictor` (only while no other session is editing them) | OPEN |
-| H19 | agent | Release workflow hardening: `environment: release`, keystore decoded in the sign step and deleted, `--ks-pass env:` | OPEN (environment needs maintainer: repo settings) |
+| H19 | agent + maintainer | Release workflow hardening: `environment: release`, keystore decoded in the sign step into `RUNNER_TEMP` and deleted on exit, `--ks-pass env:` | DONE in the workflow (this commit; `env:` signing tested locally). Maintainer: add a required reviewer to the `release` environment and move the four signing secrets into it (repo Settings → Environments) |
 | H20 | agent | Publish the signer fingerprint + AppVerifier note in README and site | DONE (this commit; site build 83 pages OK; also corrected the site's "no permissions" claim: RECORD_AUDIO is declared for voice input) |
 | H21 | maintainer | Remove `RELEASE_KEYSTORE*` from the Termux shell profile; consider offline signing | OPEN |
 | H22 | maintainer | Approve pruning the 7 stale worktrees and the untracked clutter | OPEN |
