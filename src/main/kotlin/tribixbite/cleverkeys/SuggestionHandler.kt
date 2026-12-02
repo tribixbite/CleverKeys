@@ -910,6 +910,8 @@ class SuggestionHandler(
             possessiveLanguage = shouldAugmentPossessives(
                 predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
             ),
+            // A one-capital Roman ordinal (`Ier`) is French only (pre-tag audit P2).
+            languages = predictor?.correctionLanguages() ?: emptySet(),
         )
     }
 

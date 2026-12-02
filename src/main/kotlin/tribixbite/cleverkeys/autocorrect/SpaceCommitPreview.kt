@@ -79,6 +79,9 @@ object SpaceCommitResolver {
      *   typed possessive may have its base corrected (`embeer's` → `ember's`,
      *   [TypedApostropheGuard] rule 2). The default is the behaviour before the guard; the
      *   handler passes the same English gate as its possessive suggestions.
+     * @param languages the active languages as base subtags (`Predictor.correctionLanguages`): a
+     *   one-capital Roman ordinal (`Ier`, `Ve`) is French only ([RomanNumeralWord]). Empty is "not
+     *   known", the behaviour before languages were consulted.
      */
     fun resolve(
         typed: String,
@@ -91,6 +94,7 @@ object SpaceCommitResolver {
         isNonProse: () -> Boolean,
         autoCorrect: (String) -> String,
         possessiveLanguage: Boolean = true,
+        languages: Set<String> = emptySet(),
     ): SpaceCommit {
         if (typed.isEmpty() || inTerminal || stemUnmerged || resumed) return SpaceCommit(SpaceCommit.Kind.KEEP, typed)
 
@@ -99,7 +103,7 @@ object SpaceCommitResolver {
 
         // An upper-case Roman numeral or ordinal (`XIX`, `IVe`) and a two-letter acronym (`NT`,
         // `TV`) are typed on purpose ([RomanNumeralWord], [TwoLetterAcronym]).
-        if (autocorrectEnabled && !isKnownContraction(typed) && !RomanNumeralWord.matches(typed) && !TwoLetterAcronym.matches(typed)) {
+        if (autocorrectEnabled && !isKnownContraction(typed) && !RomanNumeralWord.matches(typed, languages) && !TwoLetterAcronym.matches(typed)) {
             val corrected = autoCorrect(typed)
             // A typed apostrophe word that is no contraction of an active language (`i'm` with
             // only French, `c'est` with only English) is left as typed unless the correction is

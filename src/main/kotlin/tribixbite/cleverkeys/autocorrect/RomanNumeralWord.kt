@@ -11,9 +11,19 @@ package tribixbite.cleverkeys.autocorrect
  * the numeral. A numeral of letters (`XIX` → `SIX` is one edit) is just as exposed.
  *
  * The rule: the word's upper-case head is a VALID Roman numeral (standard subtractive form, 1 to
- * 3999) and its lower-case tail is empty or an ordinal suffix. A bare numeral needs two letters,
- * so a lone `I`, `V` or `X` is left to the existing rules (`I` is the pronoun). Lower-case or
- * Title-case words (`mix`, `Vie`) never match: only the deliberate capitals do.
+ * 3999) and its lower-case tail is empty or an ordinal suffix, and
+ *  - a bare numeral or an ordinal with a head of two or more capitals (`XIX`, `IVe`, `IIde`,
+ *    `IVth`, `XXIst`) matches in every language;
+ *  - a ONE-capital head is a sentence-start capital far more often than a numeral (pre-tag audit
+ *    P2, 2026-12-02: `Mst`, `Lrd`, `Ver`, `Ith`, `Cde` were never corrected), so it matches only
+ *    as the French ordinals of `I`, `V` and `X` (`Ier`, `Ire`, `Ière`, `Ve`, `Vème`, `Xe`) and
+ *    only while French is active. `Vth` / `Xth` are kept out: English writes them with digits
+ *    (`5th`), and `Ith` is a typo of `It`. `Le`, `Ce`, `De`, `Me` are words, not ordinals.
+ *
+ * A lone `I`, `V` or `X` is left to the existing rules (`I` is the pronoun). Lower-case words
+ * and every other Title-case word (`mix`, `Vie`, `Xix`) never match: only deliberate capitals do.
+ * An all-caps valid numeral that is also a typo (`LIV` for `LIVE`) is kept as typed: in capitals
+ * it is as likely the numeral (54, `Leo XIV`), and no clean rule separates the two.
  *
  * Pure: no Android imports.
  */
@@ -23,17 +33,34 @@ object RomanNumeralWord {
     private val NUMERAL = Regex("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
 
     /**
-     * Ordinal endings written after a Roman numeral: French `e`, `er`, `re`, `ère`, `ème` (and the
-     * unaccented `eme`, `ere`), `de`/`nd` (second); English `st`, `nd`, `rd`, `th`.
+     * Ordinal endings written after a numeral of two or more capitals: French `e`, `er`, `re`,
+     * `ère`, `ème` (and the unaccented `eme`, `ere`), `de`/`nd` (second); English `st`, `nd`,
+     * `rd`, `th`.
      */
     private val ORDINAL_SUFFIXES = setOf("e", "er", "re", "ère", "ere", "ème", "eme", "de", "nd", "st", "rd", "th")
 
-    /** True when [word] is an upper-case Roman numeral or a Roman ordinal (`XIX`, `IVe`, `Ier`, `IVth`). */
-    fun matches(word: String): Boolean {
+    /** French ordinals of a one-capital numeral: `I` is premier / première, `V` and `X` take `e`. */
+    private val ONE_CAPITAL_FRENCH_ORDINALS: Map<Char, Set<String>> = mapOf(
+        'I' to setOf("er", "re", "ère", "ere"),
+        'V' to setOf("e", "ème", "eme"),
+        'X' to setOf("e", "ème", "eme"),
+    )
+
+    /**
+     * True when [word] is an upper-case Roman numeral or a Roman ordinal (`XIX`, `IVe`, `IVth`;
+     * `Ier`, `Ve` only while French is active).
+     *
+     * @param languages the active languages as base subtags ([CorrectionLanguages.of]); empty is
+     *   "not known" and reads as French active, the behaviour before languages were consulted.
+     */
+    fun matches(word: String, languages: Set<String> = emptySet()): Boolean {
         val headEnd = word.indexOfFirst { !it.isUpperCase() }.let { if (it < 0) word.length else it }
         val head = word.substring(0, headEnd)
         val tail = word.substring(headEnd)
         if (head.isEmpty() || !NUMERAL.matches(head)) return false
-        return if (tail.isEmpty()) head.length >= 2 else tail in ORDINAL_SUFFIXES
+        if (head.length >= 2) return tail.isEmpty() || tail in ORDINAL_SUFFIXES
+        // One capital: a French ordinal of I, V or X, and only for a French user.
+        if (languages.isNotEmpty() && "fr" !in languages) return false
+        return ONE_CAPITAL_FRENCH_ORDINALS[head[0]]?.contains(tail) == true
     }
 }
