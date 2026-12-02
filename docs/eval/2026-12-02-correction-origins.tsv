@@ -1,0 +1,1561 @@
+lang	word	origin	list_rank	origin_rank	gap	evidence	decision	note
+en	de	es	94	0	94	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	der	de	135	0	135	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	di	it	128	0	128	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	die	de	100	0	100	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	und	de	143	2	141	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	och	sv	183	3	180	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	che	it	161	8	153	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	jag	sv	177	9	168	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	la	es	101	9	92	hunspell,allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	que	pt	147	9	138	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	en	sv	122	10	112	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	il	it	129	10	119	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	das	de	151	12	139	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	le	fr	122	12	110	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	som	sv	171	12	159	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	el	es	120	13	107	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	et	fr	116	14	102	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ich	de	170	15	155	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ist	de	165	15	150	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	med	sv	145	15	130	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	les	fr	137	16	121	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	non	it	92	16	76	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	un	it	117	16	101	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	per	it	86	17	69	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	den	de	140	18	122	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	est	fr	137	18	119	hunspell,allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	zu	de	171	18	153	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	av	sv	155	19	136	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mit	de	151	19	132	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	von	de	134	19	115	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	da	pt	120	20	100	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	des	fr	131	20	111	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	em	pt	119	20	99	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	om	sv	158	20	138	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	du	sv	133	21	112	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	es	de	143	21	122	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	till	sv	111	21	90	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	del	it	129	23	106	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	los	es	111	23	88	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	para	pt	146	23	123	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	um	pt	136	23	113	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	im	de	115	24	91	allowlist,contraction-key	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	pas	fr	156	25	131	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sie	de	176	25	151	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	una	it	162	25	137	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	com	pt	132	26	106	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	kan	sv	165	26	139	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	pour	fr	137	26	111	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	vi	sv	137	26	111	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	con	it	130	27	103	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	si	it	134	27	107	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	della	it	163	28	135	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dem	de	145	28	117	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	por	es	160	28	132	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	se	es	130	28	102	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	na	pt	125	29	96	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	als	de	165	30	135	allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	er	de	132	30	102	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	je	fr	155	30	125	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	las	es	130	30	100	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	os	pt	137	30	107	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	qui	fr	167	30	137	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	eu	pt	117	32	85	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	var	sv	154	32	122	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ma	it	117	33	84	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	au	fr	140	34	106	allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	aus	de	157	34	123	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ce	fr	147	34	113	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	como	pt	171	34	137	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ha	it	119	34	85	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	hat	de	121	34	87	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	lo	es	138	34	104	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sind	de	188	34	154	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ska	sv	177	34	143	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sur	fr	152	34	118	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	qu	fr	168	35	133	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nach	de	190	36	154	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	par	fr	135	36	99	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	wir	de	189	36	153	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dei	it	168	37	131	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ne	fr	139	37	102	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nu	sv	158	37	121	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	bara	sv	195	38	157	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	han	sv	143	38	105	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mig	sv	174	38	136	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	oder	de	186	38	148	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	plus	fr	105	38	67	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	su	es	144	38	106	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	wird	de	202	38	164	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mi	it	129	39	90	hunspell,allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	alla	it	183	41	142	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dos	pt	153	41	112	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mas	pt	159	41	118	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sig	sv	168	41	127	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	vara	sv	207	41	166	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	vill	sv	203	41	162	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ao	pt	164	42	122	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	bra	sv	146	43	103	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	finns	sv	183	43	140	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ho	it	132	44	88	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ci	it	159	45	114	allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	elle	fr	162	45	117	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	habe	de	201	45	156	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ja	de	152	45	107	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	min	sv	125	45	80	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mir	de	164	45	119	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ser	pt	160	45	115	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	tu	fr	150	45	105	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ut	sv	151	45	106	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ai	fr	132	46	86	allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dig	sv	132	46	86	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	hade	sv	214	46	168	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ju	sv	157	46	111	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	lite	sv	159	46	113	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ou	fr	150	46	104	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ad	it	112	47	65	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	fait	fr	186	47	139	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mal	de	158	47	111	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nous	fr	179	47	132	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	tout	fr	172	47	125	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	comme	fr	185	48	137	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dal	it	169	48	121	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mich	de	166	48	118	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	solo	it	118	48	70	hunspell,allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	te	es	138	48	90	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	bis	de	166	49	117	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	io	it	163	49	114	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mer	sv	168	49	119	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ti	it	146	49	97	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	bien	fr	175	50	125	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ils	fr	188	50	138	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ni	sv	143	50	93	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	aux	fr	162	51	111	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	era	it	115	51	64	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	faire	fr	173	51	122	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	hon	sv	145	51	94	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nos	pt	159	51	108	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sa	fr	129	51	78	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ta	sv	140	51	89	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	alle	de	186	52	134	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	tutti	it	191	52	139	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	cosa	it	193	53	140	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	este	es	182	53	129	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	muss	de	200	53	147	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ont	fr	174	53	121	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sus	es	177	53	124	allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	tra	it	175	53	122	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	vet	sv	145	53	92	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	anni	it	186	54	132	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	bin	de	132	54	78	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	gut	de	140	54	86	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	loro	it	205	54	151	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mot	sv	175	54	121	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	prima	it	166	54	112	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sia	it	174	54	120	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	vai	pt	196	54	142	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	fare	it	143	55	88	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sverige	sv	212	55	157	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	din	sv	157	56	101	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	lui	fr	179	56	123	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mon	fr	146	56	90	allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sen	sv	140	56	84	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sin	sv	127	56	71	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	uno	it	168	56	112	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	yo	es	124	56	68	hunspell,allowlist	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	moi	fr	169	57	112	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	poi	it	185	57	128	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	seine	de	172	57	115	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ancora	it	217	58	159	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	chi	it	143	58	85	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	fa	it	133	58	75	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	molto	it	204	58	146	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ab	de	139	59	80	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	agora	pt	189	59	130	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dir	de	157	59	98	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	entre	pt	185	59	126	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	hay	es	144	59	85	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mitt	sv	166	59	107	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sem	pt	169	59	110	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	très	fr	204	59	145	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dom	sv	149	60	89	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mai	it	159	60	99	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	ora	it	174	60	114	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sans	fr	157	60	97	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sedan	sv	158	60	98	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mein	de	168	61	107	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nas	pt	159	61	98	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nog	sv	193	61	132	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	seit	de	221	61	160	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	tar	sv	155	61	94	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	brasil	pt	172	62	110	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dich	de	207	62	145	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	dove	it	153	62	91	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	encore	fr	164	62	102	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	eso	es	187	62	125	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	hab	de	193	62	131	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	menschen	de	210	62	148	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	mia	it	146	62	84	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nun	de	154	62	92	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	sulla	it	198	62	136	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	tack	sv	165	62	103	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	tempo	it	151	62	89	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	va	fr	131	62	69	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	vita	it	159	62	97	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	wo	de	152	62	90	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	esse	pt	193	63	130	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	leben	de	199	63	136	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	nei	it	194	63	131	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	temps	fr	166	63	103	hunspell	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+en	vida	pt	174	63	111	-	NATIVE-REVIEW	en list not tagged yet: needs a reader (abbreviations, names, particles; module doc)
+de	that	en	114	27	87	wiktionary	NATIVE	-
+de	on	en	99	31	68	wiktionary	NATIVE	-
+de	be	en	108	35	73	wiktionary	NATIVE	-
+de	as	en	114	36	78	wiktionary	NATIVE	-
+de	are	en	125	37	88	wiktionary	NATIVE	-
+de	at	en	110	39	71	wiktionary	NATIVE	-
+de	he	en	122	39	83	hunspell-Cap,wiktionary	NATIVE	-
+de	not	en	110	39	71	hunspell-Cap,wiktionary	NATIVE	-
+de	my	en	113	43	70	wiktionary	NATIVE	-
+de	we	en	119	45	74	wiktionary	NATIVE	-
+de	his	en	139	46	93	wiktionary	NATIVE	-
+de	me	en	112	47	65	wiktionary	NATIVE	-
+de	just	en	128	49	79	hunspell,hunspell-Cap,wiktionary	NATIVE	-
+de	like	en	126	50	76	wiktionary	NATIVE	-
+de	more	en	127	51	76	wiktionary	NATIVE	-
+de	out	en	120	51	69	hunspell,hunspell-Cap,wiktionary	NATIVE	-
+de	get	en	132	54	78	wiktionary	NATIVE	-
+de	time	en	122	54	68	hunspell,hunspell-Cap,wiktionary	NATIVE	-
+de	our	en	140	60	80	hunspell-Cap	NATIVE	-
+de	than	en	149	60	89	wiktionary	NATIVE	-
+de	after	en	140	61	79	hunspell-Cap,wiktionary	NATIVE	-
+de	first	en	126	61	65	hunspell-Cap,wiktionary	NATIVE	-
+de	back	en	132	63	69	hunspell,hunspell-Cap,wiktionary	NATIVE	-
+de	these	en	127	63	64	hunspell-Cap,wiktionary	NATIVE	-
+de	want	en	147	63	84	wiktionary	NATIVE	-
+de	well	en	142	64	78	wiktionary	NATIVE	-
+de	most	en	147	65	82	hunspell-Cap,wiktionary	NATIVE	-
+de	may	en	131	66	65	hunspell-Cap	NATIVE	-
+de	made	en	137	68	69	hunspell-Cap,wiktionary	NATIVE	-
+de	same	en	146	73	73	hunspell-Cap,wiktionary	NATIVE	-
+de	things	en	150	75	75	hunspell-Cap,wiktionary	NATIVE	-
+de	thing	en	157	76	81	hunspell-Cap,wiktionary	NATIVE	-
+de	ever	en	150	78	72	wiktionary	NATIVE	-
+de	put	en	160	78	82	hunspell-Cap,wiktionary	NATIVE	-
+de	sure	en	158	78	80	hunspell-Cap,wiktionary	NATIVE	-
+de	lot	en	152	80	72	hunspell-Cap,wiktionary	NATIVE	-
+de	different	en	165	81	84	wiktionary	NATIVE	-
+de	tell	en	152	83	69	hunspell-Cap	NATIVE	-
+de	least	en	161	86	75	hunspell,hunspell-Cap,wiktionary	NATIVE	-
+de	almost	en	176	88	88	hunspell-Cap	NATIVE	-
+de	else	en	155	89	66	hunspell-Cap,wiktionary	NATIVE	-
+de	matter	en	158	89	69	hunspell,hunspell-Cap,wiktionary	NATIVE	-
+de	players	en	166	92	74	hunspell-Cap,wiktionary	NATIVE	-
+de	words	en	162	93	69	wiktionary	NATIVE	-
+de	term	en	165	94	71	hunspell-Cap,wiktionary	NATIVE	-
+de	military	en	169	95	74	hunspell-Cap	NATIVE	-
+de	share	en	162	95	67	wiktionary	NATIVE	-
+de	send	en	170	99	71	wiktionary	NATIVE	-
+de	terms	en	176	99	77	hunspell-Cap,wiktionary	NATIVE	-
+de	title	en	169	99	70	hunspell,hunspell-Cap,wiktionary	NATIVE	-
+de	charge	en	168	102	66	hunspell-Cap,wiktionary	NATIVE	-
+de	levels	en	169	104	65	hunspell-Cap,wiktionary	NATIVE	-
+de	claim	en	175	105	70	wiktionary	NATIVE	-
+de	letter	en	169	105	64	hunspell-Cap,wiktionary	NATIVE	-
+de	runs	en	176	109	67	hunspell-Cap,wiktionary	NATIVE	-
+de	the	en	73	0	73	-	TAG	-
+de	to	en	90	11	79	-	TAG	-
+de	and	en	88	12	76	-	TAG	-
+de	of	en	79	12	67	-	TAG	-
+de	for	en	102	27	75	-	TAG	-
+de	you	en	103	28	75	-	TAG	-
+de	it	en	100	29	71	-	TAG	-
+de	with	en	114	33	81	-	TAG	-
+de	this	en	116	34	82	-	TAG	-
+de	have	en	131	38	93	-	TAG	-
+de	by	en	108	40	68	-	TAG	-
+de	but	en	134	41	93	-	TAG	-
+de	from	en	121	41	80	-	TAG	-
+de	or	en	121	45	76	-	TAG	-
+de	your	en	121	45	76	-	TAG	-
+de	they	en	143	46	97	-	TAG	-
+de	if	en	130	47	83	-	TAG	-
+de	one	en	111	47	64	-	TAG	pure-list has it (contaminated, not evidence)
+de	can	en	128	48	80	-	TAG	-
+de	about	en	136	50	86	-	TAG	-
+de	has	en	143	51	92	-	TAG	-
+de	what	en	128	51	77	-	TAG	-
+de	when	en	140	51	89	-	TAG	-
+de	were	en	149	52	97	-	TAG	-
+de	who	en	128	52	76	-	TAG	-
+de	had	en	154	53	101	-	TAG	-
+de	their	en	146	53	93	-	TAG	-
+de	there	en	143	53	90	-	TAG	-
+de	which	en	148	54	94	-	TAG	-
+de	been	en	152	55	97	-	TAG	-
+de	she	en	147	55	92	-	TAG	-
+de	would	en	156	55	101	-	TAG	-
+de	how	en	129	56	73	-	TAG	-
+de	people	en	136	56	80	-	TAG	-
+de	now	en	135	58	77	-	TAG	-
+de	some	en	144	58	86	-	TAG	-
+de	them	en	154	58	96	-	TAG	-
+de	other	en	143	59	84	-	TAG	-
+de	good	en	129	60	69	-	TAG	-
+de	its	en	142	60	82	-	TAG	-
+de	only	en	139	60	79	-	TAG	-
+de	him	en	153	61	92	-	TAG	-
+de	into	en	148	61	87	-	TAG	-
+de	know	en	130	61	69	-	TAG	-
+de	two	en	138	61	77	-	TAG	pure-list has it (contaminated, not evidence)
+de	any	en	152	62	90	-	TAG	-
+de	make	en	130	62	68	-	TAG	-
+de	over	en	133	62	71	-	TAG	-
+de	then	en	156	62	94	-	TAG	-
+de	think	en	152	62	90	-	TAG	-
+de	because	en	151	64	87	-	TAG	-
+de	even	en	158	65	93	-	TAG	-
+de	much	en	146	65	81	-	TAG	-
+de	said	en	149	65	84	-	TAG	-
+de	very	en	149	65	84	-	TAG	-
+de	way	en	136	65	71	-	TAG	pure-list has it (contaminated, not evidence)
+de	where	en	150	65	85	-	TAG	-
+de	here	en	136	66	70	-	TAG	-
+de	need	en	149	66	83	-	TAG	-
+de	right	en	142	67	75	-	TAG	pure-list has it (contaminated, not evidence)
+de	too	en	147	67	80	-	TAG	-
+de	work	en	137	67	70	-	TAG	pure-list has it (contaminated, not evidence)
+de	year	en	150	67	83	-	TAG	pure-list has it (contaminated, not evidence)
+de	years	en	150	67	83	-	TAG	pure-list has it (contaminated, not evidence)
+de	before	en	156	68	88	-	TAG	-
+de	got	en	138	68	70	-	TAG	-
+de	never	en	142	68	74	-	TAG	-
+de	take	en	141	68	73	-	TAG	-
+de	why	en	147	68	79	-	TAG	-
+de	say	en	149	69	80	-	TAG	-
+de	great	en	140	70	70	-	TAG	-
+de	through	en	156	70	86	-	TAG	-
+de	use	en	147	72	75	-	TAG	pure-list has it (contaminated, not evidence)
+de	come	en	142	73	69	-	TAG	-
+de	three	en	152	73	79	-	TAG	pure-list has it (contaminated, not evidence)
+de	around	en	156	74	82	-	TAG	-
+de	better	en	154	74	80	-	TAG	pure-list has it (contaminated, not evidence)
+de	help	en	149	75	74	-	TAG	pure-list has it (contaminated, not evidence)
+de	under	en	147	75	72	-	TAG	-
+de	again	en	147	76	71	-	TAG	-
+de	give	en	153	76	77	-	TAG	-
+de	next	en	142	76	66	-	TAG	pure-list has it (contaminated, not evidence)
+de	place	en	147	76	71	-	TAG	pure-list has it (contaminated, not evidence)
+de	must	en	147	77	70	-	TAG	-
+de	without	en	156	77	79	-	TAG	-
+de	feel	en	153	78	75	-	TAG	-
+de	please	en	148	78	70	-	TAG	-
+de	away	en	154	79	75	-	TAG	pure-list has it (contaminated, not evidence)
+de	second	en	145	79	66	-	TAG	pure-list has it (contaminated, not evidence)
+de	days	en	145	80	65	-	TAG	pure-list has it (contaminated, not evidence)
+de	let	en	146	80	66	-	TAG	-
+de	god	en	149	81	68	-	TAG	pure-list has it (contaminated, not evidence)
+de	women	en	153	81	72	-	TAG	pure-list has it (contaminated, not evidence)
+de	care	en	147	82	65	-	TAG	pure-list has it (contaminated, not evidence)
+de	today	en	154	82	72	-	TAG	-
+de	week	en	151	82	69	-	TAG	pure-list has it (contaminated, not evidence)
+de	four	en	153	83	70	-	TAG	pure-list has it (contaminated, not evidence)
+de	states	en	152	83	69	-	TAG	pure-list has it (contaminated, not evidence)
+de	water	en	149	83	66	-	TAG	pure-list has it (contaminated, not evidence)
+de	far	en	155	84	71	-	TAG	pure-list has it (contaminated, not evidence)
+de	later	en	170	84	86	-	TAG	-
+de	small	en	149	84	65	-	TAG	-
+de	area	en	150	86	64	-	TAG	pure-list has it (contaminated, not evidence)
+de	court	en	152	87	65	-	TAG	pure-list has it (contaminated, not evidence)
+de	early	en	153	87	66	-	TAG	pure-list has it (contaminated, not evidence)
+de	guys	en	165	87	78	-	TAG	-
+de	coming	en	153	88	65	-	TAG	-
+de	large	en	163	88	75	-	TAG	pure-list has it (contaminated, not evidence)
+de	close	en	160	89	71	-	TAG	-
+de	pretty	en	156	89	67	-	TAG	pure-list has it (contaminated, not evidence)
+de	ask	en	160	90	70	-	TAG	-
+de	cause	en	167	90	77	-	TAG	-
+de	move	en	154	90	64	-	TAG	pure-list has it (contaminated, not evidence)
+de	buy	en	155	91	64	-	TAG	pure-list has it (contaminated, not evidence)
+de	works	en	162	92	70	-	TAG	pure-list has it (contaminated, not evidence)
+de	heard	en	173	93	80	-	TAG	-
+de	june	en	161	95	66	-	TAG	pure-list has it (contaminated, not evidence)
+de	takes	en	169	96	73	-	TAG	-
+de	worth	en	170	97	73	-	TAG	-
+de	countries	en	177	98	79	-	TAG	-
+de	forward	en	167	98	69	-	TAG	-
+de	tax	en	166	98	68	-	TAG	-
+de	upon	en	168	98	70	-	TAG	-
+de	property	en	172	99	73	-	TAG	-
+de	hair	en	164	100	64	-	TAG	pure-list has it (contaminated, not evidence)
+de	forget	en	176	101	75	-	TAG	-
+de	goal	en	170	101	69	-	TAG	-
+de	growth	en	170	102	68	-	TAG	-
+de	write	en	175	102	73	-	TAG	-
+de	treatment	en	170	103	67	-	TAG	-
+de	floor	en	173	105	68	-	TAG	-
+de	insurance	en	173	105	68	-	TAG	-
+de	opinion	en	176	105	71	-	TAG	-
+de	approach	en	176	106	70	-	TAG	-
+de	commercial	en	176	106	70	-	TAG	-
+de	agreement	en	174	107	67	-	TAG	-
+de	drug	en	175	108	67	-	TAG	-
+es	to	en	108	11	97	hunspell,wiktionary	NATIVE	-
+es	in	en	102	17	85	hunspell	NATIVE	-
+es	is	en	124	25	99	hunspell	NATIVE	-
+es	was	en	148	34	114	wiktionary	NATIVE	-
+es	be	en	134	35	99	hunspell,wiktionary	NATIVE	-
+es	as	en	117	36	81	hunspell,wiktionary	NATIVE	-
+es	are	en	140	37	103	hunspell,wiktionary	NATIVE	-
+es	at	en	135	39	96	wiktionary	NATIVE	-
+es	so	en	126	45	81	hunspell,wiktionary	NATIVE	-
+es	we	en	132	45	87	wiktionary	NATIVE	-
+es	can	en	137	48	89	hunspell,wiktionary	NATIVE	-
+es	like	en	138	50	88	wiktionary	NATIVE	-
+es	up	en	130	50	80	wiktionary	NATIVE	-
+es	more	en	143	51	92	hunspell,wiktionary	NATIVE	-
+es	out	en	141	51	90	wiktionary	NATIVE	-
+es	when	en	156	51	105	wiktionary	NATIVE	-
+es	do	en	118	52	66	hunspell,wiktionary	NATIVE	-
+es	her	en	156	54	102	hunspell,wiktionary	NATIVE	-
+es	time	en	134	54	80	hunspell,wiktionary	NATIVE	-
+es	after	en	158	61	97	wiktionary	NATIVE	-
+es	see	en	149	61	88	wiktionary	NATIVE	-
+es	go	en	129	64	65	wiktionary	NATIVE	-
+es	may	en	139	66	73	wiktionary	NATIVE	-
+es	right	en	151	67	84	wiktionary	NATIVE	-
+es	too	en	156	67	89	hunspell,wiktionary	NATIVE	-
+es	off	en	141	68	73	wiktionary	NATIVE	-
+es	down	en	147	70	77	wiktionary	NATIVE	-
+es	home	en	140	72	68	hunspell	NATIVE	-
+es	look	en	147	72	75	wiktionary	NATIVE	-
+es	use	en	138	72	66	hunspell,wiktionary	NATIVE	-
+es	game	en	147	76	71	wiktionary	NATIVE	-
+es	place	en	153	76	77	hunspell,wiktionary	NATIVE	-
+es	end	en	154	77	77	wiktionary	NATIVE	-
+es	done	en	172	81	91	hunspell,wiktionary	NATIVE	-
+es	god	en	159	81	78	wiktionary	NATIVE	-
+es	case	en	151	82	69	hunspell,wiktionary	NATIVE	-
+es	hard	en	156	83	73	wiktionary	NATIVE	-
+es	mean	en	171	83	88	hunspell,wiktionary	NATIVE	-
+es	stop	en	149	83	66	wiktionary	NATIVE	-
+es	water	en	160	83	77	wiktionary	NATIVE	-
+es	far	en	165	84	81	hunspell,wiktionary	NATIVE	-
+es	job	en	163	84	79	wiktionary	NATIVE	-
+es	run	en	159	84	75	wiktionary	NATIVE	-
+es	yes	en	158	84	74	hunspell,wiktionary	NATIVE	-
+es	country	en	151	85	66	wiktionary	NATIVE	-
+es	car	en	150	86	64	hunspell,wiktionary	NATIVE	-
+es	games	en	158	86	72	wiktionary	NATIVE	-
+es	hope	en	155	86	69	hunspell,wiktionary	NATIVE	-
+es	ago	en	156	87	69	wiktionary	NATIVE	-
+es	friends	en	159	87	72	wiktionary	NATIVE	-
+es	single	en	151	87	64	hunspell,wiktionary	NATIVE	-
+es	body	en	163	88	75	wiktionary	NATIVE	-
+es	fuck	en	157	88	69	wiktionary	NATIVE	-
+es	office	en	152	88	64	wiktionary	NATIVE	-
+es	true	en	156	88	68	hunspell	NATIVE	-
+es	bit	en	170	89	81	hunspell,wiktionary	NATIVE	-
+es	hit	en	158	89	69	wiktionary	NATIVE	-
+es	cause	en	159	90	69	hunspell,wiktionary	NATIVE	-
+es	human	en	154	90	64	hunspell,wiktionary	NATIVE	-
+es	age	en	156	91	65	wiktionary	NATIVE	-
+es	deal	en	175	91	84	wiktionary	NATIVE	-
+es	minutes	en	184	91	93	hunspell	NATIVE	-
+es	fine	en	166	94	72	hunspell,wiktionary	NATIVE	-
+es	break	en	160	96	64	wiktionary	NATIVE	-
+es	role	en	185	97	88	hunspell,wiktionary	NATIVE	-
+es	trust	en	163	98	65	wiktionary	NATIVE	-
+es	complete	en	166	99	67	hunspell,wiktionary	NATIVE	-
+es	figure	en	176	100	76	hunspell,wiktionary	NATIVE	-
+es	lose	en	181	100	81	hunspell,wiktionary	NATIVE	-
+es	cases	en	174	101	73	hunspell,wiktionary	NATIVE	-
+es	listen	en	182	101	81	hunspell,wiktionary	NATIVE	-
+es	mine	en	179	101	78	hunspell,wiktionary	NATIVE	-
+es	rules	en	183	101	82	hunspell,wiktionary	NATIVE	-
+es	culture	en	167	102	65	hunspell,wiktionary	NATIVE	-
+es	response	en	189	102	87	hunspell,wiktionary	NATIVE	-
+es	positive	en	193	103	90	wiktionary	NATIVE	-
+es	minute	en	184	104	80	hunspell	NATIVE	-
+es	rule	en	177	105	72	hunspell,wiktionary	NATIVE	-
+es	holding	en	177	107	70	hunspell,wiktionary	NATIVE	-
+es	camera	en	184	108	76	hunspell,wiktionary	NATIVE	-
+es	trial	en	175	108	67	hunspell	NATIVE	-
+es	grade	en	190	111	79	hunspell,wiktionary	NATIVE	-
+es	medicine	en	181	113	68	hunspell,wiktionary	NATIVE	-
+es	fuel	en	178	114	64	hunspell,wiktionary	NATIVE	-
+es	abuse	en	186	116	70	hunspell,wiktionary	NATIVE	-
+es	causes	en	192	117	75	hunspell,wiktionary	NATIVE	-
+es	faces	en	188	118	70	hunspell,wiktionary	NATIVE	-
+es	soviet	en	189	120	69	hunspell,wiktionary	NATIVE	-
+es	bread	en	190	122	68	hunspell,wiktionary	NATIVE	-
+es	tone	en	186	122	64	hunspell	NATIVE	-
+es	the	en	89	0	89	-	TAG	-
+es	and	en	107	12	95	-	TAG	-
+es	of	en	101	12	89	-	TAG	-
+es	for	en	117	27	90	-	TAG	-
+es	that	en	138	27	111	-	TAG	-
+es	you	en	119	28	91	-	TAG	-
+es	it	en	125	29	96	-	TAG	-
+es	on	en	117	31	86	-	TAG	-
+es	with	en	135	33	102	-	TAG	-
+es	this	en	134	34	100	-	TAG	-
+es	have	en	149	38	111	-	TAG	-
+es	not	en	141	39	102	-	TAG	-
+es	by	en	122	40	82	-	TAG	-
+es	but	en	152	41	111	-	TAG	-
+es	from	en	135	41	94	-	TAG	-
+es	my	en	126	43	83	-	TAG	-
+es	all	en	133	45	88	-	TAG	-
+es	an	en	126	45	81	-	TAG	-
+es	or	en	134	45	89	-	TAG	-
+es	your	en	140	45	95	-	TAG	-
+es	his	en	156	46	110	-	TAG	-
+es	they	en	157	46	111	-	TAG	-
+es	if	en	146	47	99	-	TAG	-
+es	one	en	127	47	80	-	TAG	-
+es	will	en	140	48	92	-	TAG	-
+es	just	en	147	49	98	-	TAG	-
+es	about	en	151	50	101	-	TAG	-
+es	what	en	143	51	92	-	TAG	-
+es	who	en	153	52	101	-	TAG	-
+es	there	en	156	53	103	-	TAG	-
+es	get	en	149	54	95	-	TAG	-
+es	how	en	151	56	95	-	TAG	-
+es	people	en	151	56	95	-	TAG	-
+es	now	en	147	58	89	-	TAG	-
+es	some	en	160	58	102	-	TAG	-
+es	other	en	160	59	101	-	TAG	-
+es	good	en	143	60	83	-	TAG	-
+es	only	en	159	60	99	-	TAG	-
+es	our	en	157	60	97	-	TAG	-
+es	first	en	151	61	90	-	TAG	-
+es	know	en	151	61	90	-	TAG	-
+es	two	en	160	61	99	-	TAG	-
+es	make	en	159	62	97	-	TAG	-
+es	over	en	156	62	94	-	TAG	-
+es	think	en	158	62	96	-	TAG	-
+es	back	en	145	63	82	-	TAG	-
+es	want	en	154	63	91	-	TAG	-
+es	much	en	161	65	96	-	TAG	-
+es	said	en	158	65	93	-	TAG	-
+es	way	en	153	65	88	-	TAG	-
+es	here	en	148	66	82	-	TAG	-
+es	day	en	137	67	70	-	TAG	-
+es	work	en	158	67	91	-	TAG	-
+es	got	en	153	68	85	-	TAG	-
+es	made	en	155	68	87	-	TAG	-
+es	never	en	157	68	89	-	TAG	-
+es	take	en	159	68	91	-	TAG	-
+es	why	en	160	68	92	-	TAG	-
+es	life	en	140	69	71	-	TAG	-
+es	say	en	159	69	90	-	TAG	-
+es	great	en	159	70	89	-	TAG	-
+es	last	en	159	70	89	-	TAG	-
+es	best	en	146	71	75	-	TAG	-
+es	long	en	146	72	74	-	TAG	-
+es	part	en	149	73	76	-	TAG	-
+es	state	en	152	73	79	-	TAG	-
+es	help	en	161	75	86	-	TAG	-
+es	high	en	150	75	75	-	TAG	-
+es	little	en	146	75	71	-	TAG	-
+es	old	en	152	75	77	-	TAG	-
+es	things	en	157	75	82	-	TAG	-
+es	again	en	157	76	81	-	TAG	-
+es	next	en	157	76	81	-	TAG	-
+es	school	en	146	76	70	-	TAG	-
+es	family	en	158	78	80	-	TAG	-
+es	please	en	157	78	79	-	TAG	-
+es	money	en	160	79	81	-	TAG	-
+es	company	en	150	80	70	-	TAG	-
+es	let	en	161	80	81	-	TAG	-
+es	night	en	154	80	74	-	TAG	-
+es	group	en	146	81	65	-	TAG	-
+es	public	en	157	81	76	-	TAG	-
+es	women	en	161	81	80	-	TAG	-
+es	business	en	152	82	70	-	TAG	-
+es	change	en	160	82	78	-	TAG	-
+es	point	en	152	82	70	-	TAG	-
+es	system	en	158	82	76	-	TAG	-
+es	today	en	158	82	76	-	TAG	-
+es	bad	en	147	83	64	-	TAG	-
+es	music	en	147	83	64	-	TAG	-
+es	call	en	149	84	65	-	TAG	-
+es	service	en	154	84	70	-	TAG	-
+es	side	en	157	84	73	-	TAG	-
+es	law	en	155	86	69	-	TAG	-
+es	war	en	152	86	66	-	TAG	-
+es	book	en	153	87	66	-	TAG	-
+es	mind	en	161	87	74	-	TAG	-
+es	talk	en	161	87	74	-	TAG	-
+es	death	en	158	88	70	-	TAG	-
+es	food	en	157	88	69	-	TAG	-
+es	history	en	157	88	69	-	TAG	-
+es	research	en	156	88	68	-	TAG	-
+es	win	en	160	88	72	-	TAG	-
+es	yeah	en	156	89	67	-	TAG	-
+es	community	en	158	90	68	-	TAG	-
+es	low	en	156	90	66	-	TAG	-
+es	north	en	154	90	64	-	TAG	-
+es	development	en	156	91	65	-	TAG	-
+es	report	en	158	91	67	-	TAG	-
+es	act	en	159	92	67	-	TAG	-
+es	fire	en	156	92	64	-	TAG	-
+es	fun	en	160	92	68	-	TAG	-
+es	march	en	157	93	64	-	TAG	-
+es	song	en	157	93	64	-	TAG	-
+es	price	en	158	94	64	-	TAG	-
+es	space	en	160	94	66	-	TAG	-
+es	summer	en	158	94	64	-	TAG	-
+es	town	en	160	94	66	-	TAG	-
+es	june	en	159	95	64	-	TAG	-
+es	site	en	159	95	64	-	TAG	-
+es	window	en	182	111	71	-	TAG	-
+es	championship	en	186	120	66	-	TAG	-
+fr	to	en	105	11	94	wiktionary	NATIVE	-
+fr	in	en	93	17	76	hunspell	NATIVE	-
+fr	is	en	120	25	95	wiktionary	NATIVE	-
+fr	for	en	117	27	90	hunspell,wiktionary	NATIVE	-
+fr	be	en	130	35	95	hunspell	NATIVE	-
+fr	are	en	138	37	101	hunspell,wiktionary	NATIVE	-
+fr	have	en	146	38	108	hunspell	NATIVE	-
+fr	he	en	139	39	100	wiktionary	NATIVE	-
+fr	my	en	124	43	81	contraction-key	NATIVE	-
+fr	so	en	130	45	85	wiktionary	NATIVE	-
+fr	we	en	131	45	86	wiktionary	NATIVE	-
+fr	if	en	141	47	94	hunspell,wiktionary	NATIVE	-
+fr	can	en	135	48	87	wiktionary	NATIVE	-
+fr	just	en	139	49	90	wiktionary	NATIVE	-
+fr	about	en	145	50	95	hunspell,wiktionary	NATIVE	-
+fr	like	en	136	50	86	hunspell,wiktionary	NATIVE	-
+fr	has	en	154	51	103	wiktionary	NATIVE	-
+fr	more	en	140	51	89	hunspell,wiktionary	NATIVE	-
+fr	out	en	129	51	78	hunspell	NATIVE	-
+fr	do	en	123	52	71	hunspell,wiktionary	NATIVE	-
+fr	people	en	138	56	82	hunspell,wiktionary	NATIVE	-
+fr	good	en	137	60	77	hunspell	NATIVE	-
+fr	after	en	153	61	92	hunspell	NATIVE	-
+fr	back	en	136	63	73	wiktionary	NATIVE	-
+fr	day	en	135	67	68	contraction-key	NATIVE	-
+fr	made	en	143	68	75	hunspell	NATIVE	-
+fr	off	en	134	68	66	hunspell	NATIVE	-
+fr	life	en	135	69	66	wiktionary	NATIVE	-
+fr	home	en	138	72	66	hunspell	NATIVE	-
+fr	use	en	149	72	77	hunspell,wiktionary	NATIVE	-
+fr	am	en	137	73	64	hunspell,wiktionary	NATIVE	-
+fr	same	en	162	73	89	hunspell,wiktionary	NATIVE	-
+fr	state	en	150	73	77	hunspell	NATIVE	-
+fr	must	en	160	77	83	hunspell,wiktionary	NATIVE	-
+fr	sure	en	144	78	66	hunspell,wiktionary	NATIVE	-
+fr	let	en	155	80	75	hunspell,wiktionary	NATIVE	-
+fr	care	en	164	82	82	wiktionary	NATIVE	-
+fr	system	en	147	82	65	wiktionary	NATIVE	-
+fr	once	en	153	83	70	hunspell,wiktionary	NATIVE	-
+fr	states	en	149	83	66	hunspell	NATIVE	-
+fr	tell	en	162	83	79	hunspell	NATIVE	-
+fr	water	en	159	83	76	hunspell,wiktionary	NATIVE	-
+fr	came	en	162	84	78	hunspell,wiktionary	NATIVE	-
+fr	far	en	155	84	71	hunspell,wiktionary	NATIVE	-
+fr	less	en	177	84	93	contraction-key	NATIVE	-
+fr	small	en	162	84	78	hunspell	NATIVE	-
+fr	shit	en	155	85	70	hunspell,wiktionary	NATIVE	-
+fr	able	en	184	87	97	hunspell,wiktionary	NATIVE	-
+fr	hand	en	159	87	72	wiktionary	NATIVE	-
+fr	body	en	155	88	67	hunspell,wiktionary	NATIVE	-
+fr	lost	en	159	88	71	contraction-key	NATIVE	-
+fr	bit	en	161	89	72	hunspell,wiktionary	NATIVE	-
+fr	hit	en	158	89	69	hunspell,wiktionary	NATIVE	-
+fr	looks	en	172	89	83	hunspell,wiktionary	NATIVE	-
+fr	building	en	157	92	65	hunspell,wiktionary	NATIVE	-
+fr	kids	en	157	92	65	wiktionary	NATIVE	-
+fr	living	en	167	92	75	hunspell,wiktionary	NATIVE	-
+fr	phone	en	158	92	66	hunspell,wiktionary	NATIVE	-
+fr	gave	en	164	93	71	hunspell,wiktionary	NATIVE	-
+fr	process	en	161	93	68	hunspell	NATIVE	-
+fr	running	en	159	94	65	hunspell,wiktionary	NATIVE	-
+fr	shows	en	162	94	68	hunspell,wiktionary	NATIVE	-
+fr	shot	en	159	95	64	hunspell,wiktionary	NATIVE	-
+fr	won	en	175	95	80	hunspell,wiktionary	NATIVE	-
+fr	gone	en	173	96	77	hunspell,wiktionary	NATIVE	-
+fr	training	en	167	96	71	hunspell	NATIVE	-
+fr	longer	en	180	97	83	hunspell,wiktionary	NATIVE	-
+fr	lives	en	165	98	67	hunspell,wiktionary	NATIVE	-
+fr	official	en	171	98	73	hunspell	NATIVE	-
+fr	step	en	162	98	64	hunspell	NATIVE	-
+fr	trust	en	162	98	64	hunspell,wiktionary	NATIVE	-
+fr	lose	en	181	100	81	wiktionary,contraction-key	NATIVE	-
+fr	loss	en	186	100	86	contraction-key	NATIVE	-
+fr	build	en	177	101	76	hunspell	NATIVE	-
+fr	goal	en	170	101	69	hunspell,wiktionary	NATIVE	-
+fr	percent	en	179	101	78	hunspell,wiktionary	NATIVE	-
+fr	computer	en	174	104	70	hunspell,wiktionary	NATIVE	-
+fr	christmas	en	173	106	67	wiktionary	NATIVE	-
+fr	finish	en	182	106	76	hunspell	NATIVE	-
+fr	none	en	182	106	76	hunspell	NATIVE	-
+fr	carry	en	177	107	70	hunspell,wiktionary	NATIVE	-
+fr	drink	en	183	107	76	hunspell,wiktionary	NATIVE	-
+fr	rates	en	172	107	65	hunspell,wiktionary	NATIVE	-
+fr	status	en	172	108	64	hunspell	NATIVE	-
+fr	trial	en	181	108	73	hunspell	NATIVE	-
+fr	partner	en	181	109	72	wiktionary	NATIVE	-
+fr	speech	en	176	109	67	hunspell,wiktionary	NATIVE	-
+fr	enter	en	185	110	75	hunspell,wiktionary	NATIVE	-
+fr	happening	en	187	111	76	hunspell,wiktionary	NATIVE	-
+fr	cultural	en	180	112	68	hunspell	NATIVE	-
+fr	buildings	en	182	115	67	hunspell,wiktionary	NATIVE	-
+fr	homes	en	182	115	67	hunspell	NATIVE	-
+fr	loves	en	186	116	70	hunspell,wiktionary	NATIVE	-
+fr	lights	en	184	117	67	hunspell	NATIVE	-
+fr	affect	en	183	118	65	hunspell,wiktionary	NATIVE	-
+fr	deals	en	182	118	64	hunspell,wiktionary	NATIVE	-
+fr	warning	en	182	118	64	hunspell,wiktionary	NATIVE	-
+fr	pattern	en	184	120	64	hunspell	NATIVE	-
+fr	soviet	en	184	120	64	hunspell,wiktionary	NATIVE	-
+fr	sample	en	185	121	64	hunspell,wiktionary	NATIVE	-
+fr	the	en	88	0	88	-	TAG	-
+fr	and	en	102	12	90	-	TAG	-
+fr	of	en	95	12	83	-	TAG	-
+fr	that	en	135	27	108	-	TAG	-
+fr	you	en	114	28	86	-	TAG	-
+fr	it	en	122	29	93	-	TAG	-
+fr	with	en	125	33	92	-	TAG	-
+fr	this	en	134	34	100	-	TAG	-
+fr	was	en	146	34	112	-	TAG	-
+fr	at	en	130	39	91	-	TAG	-
+fr	not	en	137	39	98	-	TAG	-
+fr	by	en	120	40	80	-	TAG	-
+fr	from	en	134	41	93	-	TAG	-
+fr	all	en	127	45	82	-	TAG	-
+fr	your	en	134	45	89	-	TAG	-
+fr	his	en	151	46	105	-	TAG	-
+fr	they	en	155	46	109	-	TAG	-
+fr	one	en	120	47	73	-	TAG	pure-list has it (contaminated, not evidence)
+fr	will	en	135	48	87	-	TAG	-
+fr	up	en	117	50	67	-	TAG	-
+fr	what	en	140	51	89	-	TAG	-
+fr	when	en	151	51	100	-	TAG	-
+fr	who	en	146	52	94	-	TAG	-
+fr	there	en	156	53	103	-	TAG	-
+fr	get	en	145	54	91	-	TAG	-
+fr	her	en	157	54	103	-	TAG	-
+fr	time	en	130	54	76	-	TAG	-
+fr	how	en	151	56	95	-	TAG	-
+fr	now	en	145	58	87	-	TAG	-
+fr	some	en	156	58	98	-	TAG	-
+fr	other	en	155	59	96	-	TAG	-
+fr	only	en	153	60	93	-	TAG	-
+fr	our	en	148	60	88	-	TAG	-
+fr	first	en	146	61	85	-	TAG	-
+fr	know	en	151	61	90	-	TAG	-
+fr	see	en	146	61	85	-	TAG	-
+fr	two	en	155	61	94	-	TAG	pure-list has it (contaminated, not evidence)
+fr	make	en	149	62	87	-	TAG	-
+fr	over	en	147	62	85	-	TAG	-
+fr	think	en	155	62	93	-	TAG	-
+fr	want	en	156	63	93	-	TAG	-
+fr	way	en	147	65	82	-	TAG	-
+fr	here	en	152	66	86	-	TAG	-
+fr	may	en	141	66	75	-	TAG	-
+fr	need	en	158	66	92	-	TAG	-
+fr	right	en	151	67	84	-	TAG	-
+fr	too	en	156	67	89	-	TAG	-
+fr	work	en	155	67	88	-	TAG	-
+fr	years	en	158	67	91	-	TAG	pure-list has it (contaminated, not evidence)
+fr	got	en	148	68	80	-	TAG	-
+fr	never	en	152	68	84	-	TAG	-
+fr	take	en	155	68	87	-	TAG	-
+fr	why	en	157	68	89	-	TAG	-
+fr	say	en	154	69	85	-	TAG	-
+fr	down	en	145	70	75	-	TAG	-
+fr	great	en	153	70	83	-	TAG	-
+fr	last	en	150	70	80	-	TAG	-
+fr	come	en	144	73	71	-	TAG	-
+fr	help	en	159	75	84	-	TAG	-
+fr	little	en	141	75	66	-	TAG	-
+fr	old	en	147	75	72	-	TAG	-
+fr	next	en	151	76	75	-	TAG	-
+fr	school	en	144	76	68	-	TAG	pure-list has it (contaminated, not evidence)
+fr	family	en	155	78	77	-	TAG	-
+fr	please	en	159	78	81	-	TAG	-
+fr	money	en	155	79	76	-	TAG	-
+fr	company	en	153	80	73	-	TAG	pure-list has it (contaminated, not evidence)
+fr	name	en	154	80	74	-	TAG	-
+fr	night	en	146	80	66	-	TAG	-
+fr	god	en	151	81	70	-	TAG	pure-list has it (contaminated, not evidence)
+fr	person	en	168	82	86	-	TAG	-
+fr	today	en	159	82	77	-	TAG	-
+fr	head	en	163	84	79	-	TAG	-
+fr	run	en	148	84	64	-	TAG	-
+fr	side	en	154	84	70	-	TAG	pure-list has it (contaminated, not evidence)
+fr	five	en	159	86	73	-	TAG	pure-list has it (contaminated, not evidence)
+fr	hope	en	154	86	68	-	TAG	pure-list has it (contaminated, not evidence)
+fr	law	en	153	86	67	-	TAG	pure-list has it (contaminated, not evidence)
+fr	means	en	186	86	100	-	TAG	-
+fr	war	en	151	86	65	-	TAG	pure-list has it (contaminated, not evidence)
+fr	ago	en	179	87	92	-	TAG	-
+fr	friends	en	158	87	71	-	TAG	pure-list has it (contaminated, not evidence)
+fr	level	en	157	87	70	-	TAG	pure-list has it (contaminated, not evidence)
+fr	talk	en	154	87	67	-	TAG	pure-list has it (contaminated, not evidence)
+fr	control	en	155	88	67	-	TAG	pure-list has it (contaminated, not evidence)
+fr	death	en	156	88	68	-	TAG	-
+fr	history	en	157	88	69	-	TAG	pure-list has it (contaminated, not evidence)
+fr	research	en	153	88	65	-	TAG	pure-list has it (contaminated, not evidence)
+fr	room	en	153	88	65	-	TAG	-
+fr	true	en	154	88	66	-	TAG	-
+fr	win	en	159	88	71	-	TAG	-
+fr	class	en	154	89	65	-	TAG	pure-list has it (contaminated, not evidence)
+fr	yeah	en	154	89	65	-	TAG	-
+fr	community	en	156	90	66	-	TAG	pure-list has it (contaminated, not evidence)
+fr	move	en	168	90	78	-	TAG	-
+fr	form	en	173	91	82	-	TAG	-
+fr	child	en	170	92	78	-	TAG	-
+fr	easy	en	156	92	64	-	TAG	-
+fr	list	en	157	92	65	-	TAG	pure-list has it (contaminated, not evidence)
+fr	market	en	158	92	66	-	TAG	pure-list has it (contaminated, not evidence)
+fr	players	en	180	92	88	-	TAG	-
+fr	march	en	166	93	73	-	TAG	pure-list has it (contaminated, not evidence)
+fr	program	en	175	93	82	-	TAG	-
+fr	energy	en	158	94	64	-	TAG	pure-list has it (contaminated, not evidence)
+fr	field	en	162	94	68	-	TAG	pure-list has it (contaminated, not evidence)
+fr	common	en	170	95	75	-	TAG	pure-list has it (contaminated, not evidence)
+fr	perfect	en	161	95	66	-	TAG	pure-list has it (contaminated, not evidence)
+fr	april	en	160	96	64	-	TAG	pure-list has it (contaminated, not evidence)
+fr	middle	en	169	96	73	-	TAG	pure-list has it (contaminated, not evidence)
+fr	player	en	162	96	66	-	TAG	pure-list has it (contaminated, not evidence)
+fr	church	en	170	97	73	-	TAG	pure-list has it (contaminated, not evidence)
+fr	director	en	185	97	88	-	TAG	-
+fr	movie	en	164	97	67	-	TAG	pure-list has it (contaminated, not evidence)
+fr	england	en	170	98	72	-	TAG	pure-list has it (contaminated, not evidence)
+fr	august	en	167	99	68	-	TAG	pure-list has it (contaminated, not evidence)
+fr	blood	en	163	99	64	-	TAG	pure-list has it (contaminated, not evidence)
+fr	brother	en	164	99	65	-	TAG	-
+fr	chief	en	173	99	74	-	TAG	-
+fr	hell	en	166	99	67	-	TAG	pure-list has it (contaminated, not evidence)
+fr	lower	en	184	99	85	-	TAG	-
+fr	add	en	170	100	70	-	TAG	pure-list has it (contaminated, not evidence)
+fr	choice	en	178	100	78	-	TAG	-
+fr	council	en	169	100	69	-	TAG	pure-list has it (contaminated, not evidence)
+fr	financial	en	167	100	67	-	TAG	pure-list has it (contaminated, not evidence)
+fr	modern	en	168	100	68	-	TAG	pure-list has it (contaminated, not evidence)
+fr	professional	en	180	101	79	-	TAG	-
+fr	cold	en	170	102	68	-	TAG	-
+fr	limited	en	167	102	65	-	TAG	pure-list has it (contaminated, not evidence)
+fr	california	en	172	103	69	-	TAG	-
+fr	committee	en	180	103	77	-	TAG	-
+fr	floor	en	183	105	78	-	TAG	-
+fr	indian	en	170	106	64	-	TAG	pure-list has it (contaminated, not evidence)
+fr	congress	en	180	107	73	-	TAG	-
+fr	germany	en	180	107	73	-	TAG	-
+fr	agency	en	172	108	64	-	TAG	-
+fr	drug	en	176	108	68	-	TAG	-
+fr	investment	en	177	109	68	-	TAG	-
+fr	memory	en	181	110	71	-	TAG	-
+fr	rise	en	176	110	66	-	TAG	-
+fr	movies	en	181	111	70	-	TAG	-
+fr	winner	en	179	111	68	-	TAG	-
+fr	alive	en	180	112	68	-	TAG	-
+fr	florida	en	182	112	70	-	TAG	-
+fr	host	en	180	112	68	-	TAG	-
+fr	command	en	181	114	67	-	TAG	-
+fr	ireland	en	182	116	66	-	TAG	-
+fr	minor	en	183	117	66	-	TAG	-
+fr	diet	en	187	119	68	-	TAG	-
+fr	frame	en	183	119	64	-	TAG	-
+it	on	en	100	31	69	hunspell	NATIVE	-
+it	be	en	116	35	81	hunspell,wiktionary	NATIVE	-
+it	are	en	130	37	93	hunspell,wiktionary	NATIVE	-
+it	by	en	111	40	71	hunspell	NATIVE	-
+it	my	en	116	43	73	wiktionary	NATIVE	-
+it	an	en	121	45	76	wiktionary	NATIVE	-
+it	or	en	123	45	78	hunspell,wiktionary	NATIVE	-
+it	can	en	129	48	81	wiktionary	NATIVE	-
+it	up	en	116	50	66	hunspell	NATIVE	-
+it	more	en	130	51	79	hunspell,wiktionary	NATIVE	-
+it	out	en	120	51	69	hunspell	NATIVE	-
+it	some	en	153	58	95	hunspell,wiktionary	NATIVE	-
+it	into	en	157	61	96	wiktionary	NATIVE	-
+it	know	en	141	61	80	hunspell	NATIVE	-
+it	over	en	130	62	68	wiktionary	NATIVE	-
+it	made	en	134	68	66	hunspell	NATIVE	-
+it	down	en	135	70	65	hunspell,wiktionary	NATIVE	-
+it	look	en	136	72	64	hunspell	NATIVE	-
+it	help	en	148	75	73	hunspell	NATIVE	-
+it	women	en	146	81	65	wiktionary	NATIVE	-
+it	start	en	147	82	65	hunspell	NATIVE	-
+it	once	en	154	83	71	hunspell,wiktionary	NATIVE	-
+it	job	en	151	84	67	wiktionary	NATIVE	-
+it	else	en	172	89	83	hunspell,wiktionary	NATIVE	-
+it	late	en	164	90	74	hunspell,wiktionary	NATIVE	-
+it	site	en	160	95	65	hunspell,wiktionary	NATIVE	-
+it	strong	en	159	95	64	hunspell	NATIVE	-
+it	director	en	165	97	68	hunspell	NATIVE	-
+it	agreement	en	178	107	71	wiktionary	NATIVE	-
+it	catch	en	180	108	72	hunspell	NATIVE	-
+it	labor	en	176	112	64	hunspell	NATIVE	-
+it	taste	en	177	113	64	hunspell	NATIVE	-
+it	massive	en	180	114	66	hunspell,wiktionary	NATIVE	-
+it	the	en	80	0	80	wiktionary	TAG	Wiktionary lists `the` as a variant spelling of `tè` (tea); the list rank (80) is English text
+it	to	en	99	11	88	-	TAG	-
+it	and	en	96	12	84	-	TAG	-
+it	of	en	89	12	77	-	TAG	-
+it	is	en	111	25	86	-	TAG	-
+it	for	en	105	27	78	-	TAG	-
+it	that	en	129	27	102	-	TAG	-
+it	you	en	111	28	83	-	TAG	-
+it	it	en	107	29	78	-	TAG	-
+it	with	en	124	33	91	-	TAG	-
+it	this	en	122	34	88	-	TAG	-
+it	was	en	141	34	107	-	TAG	-
+it	as	en	128	36	92	-	TAG	-
+it	have	en	138	38	100	-	TAG	-
+it	at	en	125	39	86	-	TAG	-
+it	he	en	138	39	99	-	TAG	-
+it	not	en	129	39	90	-	TAG	-
+it	but	en	142	41	101	-	TAG	-
+it	from	en	128	41	87	-	TAG	-
+it	we	en	126	45	81	-	TAG	-
+it	your	en	129	45	84	-	TAG	-
+it	his	en	151	46	105	-	TAG	-
+it	they	en	148	46	102	-	TAG	-
+it	if	en	139	47	92	-	TAG	-
+it	one	en	114	47	67	-	TAG	pure-list has it (contaminated, not evidence)
+it	will	en	129	48	81	-	TAG	-
+it	just	en	139	49	90	-	TAG	-
+it	about	en	141	50	91	-	TAG	-
+it	like	en	126	50	76	-	TAG	pure-list has it (contaminated, not evidence)
+it	has	en	153	51	102	-	TAG	-
+it	what	en	133	51	82	-	TAG	-
+it	when	en	149	51	98	-	TAG	-
+it	who	en	142	52	90	-	TAG	-
+it	there	en	150	53	97	-	TAG	-
+it	get	en	145	54	91	-	TAG	-
+it	her	en	156	54	102	-	TAG	-
+it	she	en	157	55	102	-	TAG	-
+it	how	en	140	56	84	-	TAG	-
+it	people	en	141	56	85	-	TAG	-
+it	now	en	140	58	82	-	TAG	-
+it	other	en	156	59	97	-	TAG	-
+it	good	en	136	60	76	-	TAG	-
+it	its	en	157	60	97	-	TAG	-
+it	only	en	152	60	92	-	TAG	-
+it	our	en	148	60	88	-	TAG	-
+it	than	en	152	60	92	-	TAG	-
+it	after	en	151	61	90	-	TAG	-
+it	first	en	135	61	74	-	TAG	pure-list has it (contaminated, not evidence)
+it	see	en	144	61	83	-	TAG	-
+it	two	en	151	61	90	-	TAG	pure-list has it (contaminated, not evidence)
+it	make	en	144	62	82	-	TAG	-
+it	think	en	156	62	94	-	TAG	-
+it	back	en	136	63	73	-	TAG	pure-list has it (contaminated, not evidence)
+it	want	en	147	63	84	-	TAG	-
+it	well	en	158	64	94	-	TAG	pure-list has it (contaminated, not evidence)
+it	said	en	153	65	88	-	TAG	-
+it	very	en	155	65	90	-	TAG	-
+it	way	en	145	65	80	-	TAG	pure-list has it (contaminated, not evidence)
+it	where	en	155	65	90	-	TAG	-
+it	here	en	143	66	77	-	TAG	-
+it	may	en	140	66	74	-	TAG	-
+it	need	en	157	66	91	-	TAG	-
+it	right	en	144	67	77	-	TAG	pure-list has it (contaminated, not evidence)
+it	too	en	152	67	85	-	TAG	-
+it	work	en	147	67	80	-	TAG	pure-list has it (contaminated, not evidence)
+it	got	en	143	68	75	-	TAG	-
+it	never	en	143	68	75	-	TAG	-
+it	still	en	156	68	88	-	TAG	-
+it	take	en	147	68	79	-	TAG	-
+it	why	en	150	68	82	-	TAG	-
+it	say	en	154	69	85	-	TAG	-
+it	great	en	152	70	82	-	TAG	-
+it	last	en	143	70	73	-	TAG	pure-list has it (contaminated, not evidence)
+it	long	en	138	72	66	-	TAG	-
+it	three	en	156	73	83	-	TAG	pure-list has it (contaminated, not evidence)
+it	better	en	152	74	78	-	TAG	pure-list has it (contaminated, not evidence)
+it	old	en	143	75	68	-	TAG	-
+it	things	en	152	75	77	-	TAG	pure-list has it (contaminated, not evidence)
+it	again	en	151	76	75	-	TAG	-
+it	next	en	145	76	69	-	TAG	pure-list has it (contaminated, not evidence)
+it	place	en	151	76	75	-	TAG	pure-list has it (contaminated, not evidence)
+it	must	en	152	77	75	-	TAG	-
+it	without	en	155	77	78	-	TAG	-
+it	ever	en	156	78	78	-	TAG	-
+it	feel	en	157	78	79	-	TAG	-
+it	please	en	144	78	66	-	TAG	-
+it	away	en	157	79	78	-	TAG	pure-list has it (contaminated, not evidence)
+it	money	en	152	79	73	-	TAG	pure-list has it (contaminated, not evidence)
+it	days	en	153	80	73	-	TAG	pure-list has it (contaminated, not evidence)
+it	let	en	150	80	70	-	TAG	-
+it	name	en	155	80	75	-	TAG	pure-list has it (contaminated, not evidence)
+it	god	en	152	81	71	-	TAG	pure-list has it (contaminated, not evidence)
+it	public	en	145	81	64	-	TAG	pure-list has it (contaminated, not evidence)
+it	change	en	152	82	70	-	TAG	pure-list has it (contaminated, not evidence)
+it	today	en	152	82	70	-	TAG	-
+it	states	en	151	83	68	-	TAG	pure-list has it (contaminated, not evidence)
+it	support	en	158	83	75	-	TAG	pure-list has it (contaminated, not evidence)
+it	head	en	158	84	74	-	TAG	pure-list has it (contaminated, not evidence)
+it	order	en	157	84	73	-	TAG	pure-list has it (contaminated, not evidence)
+it	run	en	150	84	66	-	TAG	pure-list has it (contaminated, not evidence)
+it	yes	en	148	84	64	-	TAG	-
+it	children	en	151	85	66	-	TAG	pure-list has it (contaminated, not evidence)
+it	five	en	153	86	67	-	TAG	pure-list has it (contaminated, not evidence)
+it	health	en	153	86	67	-	TAG	pure-list has it (contaminated, not evidence)
+it	court	en	155	87	68	-	TAG	pure-list has it (contaminated, not evidence)
+it	information	en	151	87	64	-	TAG	pure-list has it (contaminated, not evidence)
+it	mind	en	154	87	67	-	TAG	pure-list has it (contaminated, not evidence)
+it	lost	en	152	88	64	-	TAG	pure-list has it (contaminated, not evidence)
+it	pay	en	153	88	65	-	TAG	pure-list has it (contaminated, not evidence)
+it	problem	en	155	88	67	-	TAG	pure-list has it (contaminated, not evidence)
+it	win	en	153	88	65	-	TAG	pure-list has it (contaminated, not evidence)
+it	comes	en	170	89	81	-	TAG	-
+it	friend	en	161	89	72	-	TAG	pure-list has it (contaminated, not evidence)
+it	nice	en	156	89	67	-	TAG	pure-list has it (contaminated, not evidence)
+it	past	en	173	89	84	-	TAG	-
+it	yeah	en	155	89	66	-	TAG	pure-list has it (contaminated, not evidence)
+it	ask	en	163	90	73	-	TAG	-
+it	series	en	156	90	66	-	TAG	pure-list has it (contaminated, not evidence)
+it	stay	en	155	90	65	-	TAG	pure-list has it (contaminated, not evidence)
+it	deal	en	166	91	75	-	TAG	pure-list has it (contaminated, not evidence)
+it	form	en	156	91	65	-	TAG	pure-list has it (contaminated, not evidence)
+it	services	en	157	91	66	-	TAG	pure-list has it (contaminated, not evidence)
+it	education	en	156	92	64	-	TAG	pure-list has it (contaminated, not evidence)
+it	fun	en	156	92	64	-	TAG	pure-list has it (contaminated, not evidence)
+it	cut	en	162	94	68	-	TAG	pure-list has it (contaminated, not evidence)
+it	field	en	166	94	72	-	TAG	pure-list has it (contaminated, not evidence)
+it	moment	en	166	94	72	-	TAG	pure-list has it (contaminated, not evidence)
+it	common	en	163	95	68	-	TAG	pure-list has it (contaminated, not evidence)
+it	position	en	168	95	73	-	TAG	-
+it	county	en	166	96	70	-	TAG	pure-list has it (contaminated, not evidence)
+it	church	en	167	97	70	-	TAG	pure-list has it (contaminated, not evidence)
+it	worth	en	175	97	78	-	TAG	-
+it	production	en	171	98	73	-	TAG	-
+it	brother	en	163	99	64	-	TAG	-
+it	website	en	165	100	65	-	TAG	pure-list has it (contaminated, not evidence)
+it	funny	en	167	102	65	-	TAG	pure-list has it (contaminated, not evidence)
+it	regular	en	171	105	66	-	TAG	-
+it	commercial	en	172	106	66	-	TAG	-
+it	direction	en	170	106	64	-	TAG	-
+it	impact	en	170	106	64	-	TAG	-
+it	planning	en	175	107	68	-	TAG	-
+it	dude	en	181	110	71	-	TAG	-
+it	christ	en	179	111	68	-	TAG	-
+it	birth	en	177	112	65	-	TAG	-
+it	copy	en	176	112	64	-	TAG	-
+pt	in	en	82	17	65	hunspell,wiktionary	NATIVE	-
+pt	is	en	111	25	86	hunspell,wiktionary	NATIVE	-
+pt	are	en	128	37	91	hunspell,wiktionary	NATIVE	-
+pt	he	en	140	39	101	wiktionary	NATIVE	-
+pt	my	en	108	43	65	wiktionary	NATIVE	-
+pt	an	en	121	45	76	wiktionary	NATIVE	-
+pt	like	en	120	50	70	wiktionary	NATIVE	-
+pt	more	en	125	51	74	hunspell,wiktionary	NATIVE	-
+pt	out	en	122	51	71	hunspell	NATIVE	-
+pt	some	en	127	58	69	hunspell,wiktionary	NATIVE	-
+pt	after	en	143	61	82	wiktionary	NATIVE	-
+pt	make	en	133	62	71	wiktionary	NATIVE	-
+pt	here	en	136	66	70	hunspell	NATIVE	-
+pt	too	en	144	67	77	hunspell,wiktionary	NATIVE	-
+pt	made	en	146	68	78	hunspell	NATIVE	-
+pt	say	en	142	69	73	wiktionary	NATIVE	-
+pt	does	en	166	75	91	hunspell,wiktionary	NATIVE	-
+pt	own	en	152	75	77	wiktionary	NATIVE	-
+pt	give	en	150	76	74	wiktionary	NATIVE	-
+pt	start	en	152	82	70	wiktionary	NATIVE	-
+pt	states	en	149	83	66	wiktionary	NATIVE	-
+pt	came	en	169	84	85	wiktionary	NATIVE	-
+pt	far	en	149	84	65	hunspell,wiktionary	NATIVE	-
+pt	job	en	154	84	70	wiktionary	NATIVE	-
+pt	later	en	172	84	88	hunspell	NATIVE	-
+pt	yes	en	151	84	67	wiktionary	NATIVE	-
+pt	able	en	180	87	93	hunspell	NATIVE	-
+pt	pay	en	157	88	69	wiktionary	NATIVE	-
+pt	looks	en	154	89	65	wiktionary	NATIVE	-
+pt	remember	en	156	89	67	wiktionary	NATIVE	-
+pt	minutes	en	169	91	78	hunspell,wiktionary	NATIVE	-
+pt	players	en	161	92	69	wiktionary	NATIVE	-
+pt	clear	en	164	93	71	hunspell	NATIVE	-
+pt	include	en	183	95	88	hunspell	NATIVE	-
+pt	won	en	159	95	64	wiktionary	NATIVE	-
+pt	medical	en	161	97	64	hunspell	NATIVE	-
+pt	meeting	en	168	97	71	wiktionary	NATIVE	-
+pt	mom	en	176	98	78	hunspell	NATIVE	-
+pt	range	en	166	98	68	hunspell,wiktionary	NATIVE	-
+pt	rate	en	175	98	77	hunspell,wiktionary	NATIVE	-
+pt	football	en	167	99	68	wiktionary	NATIVE	-
+pt	figure	en	173	100	73	hunspell,wiktionary	NATIVE	-
+pt	safe	en	171	100	71	hunspell,wiktionary	NATIVE	-
+pt	cases	en	165	101	64	hunspell,wiktionary	NATIVE	-
+pt	rules	en	172	101	71	hunspell	NATIVE	-
+pt	straight	en	171	101	70	wiktionary	NATIVE	-
+pt	response	en	181	102	79	hunspell	NATIVE	-
+pt	forces	en	173	104	69	hunspell,wiktionary	NATIVE	-
+pt	includes	en	184	104	80	hunspell	NATIVE	-
+pt	minute	en	175	104	71	hunspell,wiktionary	NATIVE	-
+pt	rule	en	169	105	64	hunspell	NATIVE	-
+pt	approach	en	173	106	67	wiktionary	NATIVE	-
+pt	commercial	en	180	106	74	wiktionary	NATIVE	-
+pt	male	en	171	107	64	hunspell	NATIVE	-
+pt	uses	en	178	107	71	hunspell,wiktionary	NATIVE	-
+pt	interview	en	178	108	70	wiktionary	NATIVE	-
+pt	lie	en	176	109	67	hunspell,wiktionary	NATIVE	-
+pt	score	en	176	109	67	hunspell	NATIVE	-
+pt	budget	en	183	110	73	wiktionary	NATIVE	-
+pt	spread	en	176	110	66	wiktionary	NATIVE	-
+pt	bet	en	180	111	69	wiktionary	NATIVE	-
+pt	continues	en	184	111	73	hunspell,wiktionary	NATIVE	-
+pt	standards	en	175	111	64	hunspell	NATIVE	-
+pt	rare	en	183	112	71	hunspell	NATIVE	-
+pt	figures	en	179	113	66	hunspell,wiktionary	NATIVE	-
+pt	charges	en	180	115	65	hunspell,wiktionary	NATIVE	-
+pt	homes	en	184	115	69	wiktionary	NATIVE	-
+pt	secure	en	183	117	66	hunspell	NATIVE	-
+pt	the	en	64	0	64	-	TAG	-
+pt	and	en	83	12	71	-	TAG	-
+pt	that	en	125	27	98	-	TAG	-
+pt	you	en	101	28	73	-	TAG	-
+pt	it	en	114	29	85	-	TAG	-
+pt	on	en	95	31	64	-	TAG	-
+pt	with	en	114	33	81	-	TAG	-
+pt	this	en	124	34	90	-	TAG	-
+pt	was	en	140	34	106	-	TAG	-
+pt	be	en	122	35	87	-	TAG	-
+pt	have	en	140	38	102	-	TAG	-
+pt	at	en	109	39	70	-	TAG	-
+pt	not	en	127	39	88	-	TAG	-
+pt	by	en	110	40	70	-	TAG	-
+pt	but	en	140	41	99	-	TAG	-
+pt	from	en	114	41	73	-	TAG	-
+pt	all	en	114	45	69	-	TAG	-
+pt	or	en	125	45	80	-	TAG	-
+pt	we	en	123	45	78	-	TAG	-
+pt	your	en	121	45	76	-	TAG	-
+pt	his	en	142	46	96	-	TAG	-
+pt	they	en	149	46	103	-	TAG	-
+pt	if	en	133	47	86	-	TAG	-
+pt	can	en	130	48	82	-	TAG	-
+pt	will	en	116	48	68	-	TAG	-
+pt	just	en	133	49	84	-	TAG	-
+pt	about	en	137	50	87	-	TAG	-
+pt	up	en	115	50	65	-	TAG	-
+pt	has	en	153	51	102	-	TAG	-
+pt	what	en	130	51	79	-	TAG	-
+pt	when	en	138	51	87	-	TAG	-
+pt	were	en	154	52	102	-	TAG	-
+pt	who	en	132	52	80	-	TAG	-
+pt	had	en	160	53	107	-	TAG	-
+pt	their	en	141	53	88	-	TAG	-
+pt	there	en	146	53	93	-	TAG	-
+pt	get	en	132	54	78	-	TAG	-
+pt	her	en	146	54	92	-	TAG	-
+pt	been	en	156	55	101	-	TAG	-
+pt	she	en	144	55	89	-	TAG	-
+pt	how	en	135	56	79	-	TAG	-
+pt	people	en	140	56	84	-	TAG	-
+pt	also	en	158	58	100	-	TAG	-
+pt	now	en	132	58	74	-	TAG	-
+pt	other	en	141	59	82	-	TAG	-
+pt	good	en	130	60	70	-	TAG	-
+pt	its	en	150	60	90	-	TAG	-
+pt	only	en	142	60	82	-	TAG	-
+pt	our	en	141	60	81	-	TAG	-
+pt	than	en	153	60	93	-	TAG	-
+pt	first	en	133	61	72	-	TAG	pure-list has it (contaminated, not evidence)
+pt	into	en	147	61	86	-	TAG	-
+pt	know	en	137	61	76	-	TAG	-
+pt	see	en	143	61	82	-	TAG	-
+pt	two	en	135	61	74	-	TAG	pure-list has it (contaminated, not evidence)
+pt	any	en	154	62	92	-	TAG	-
+pt	over	en	137	62	75	-	TAG	-
+pt	think	en	153	62	91	-	TAG	-
+pt	back	en	128	63	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	could	en	159	63	96	-	TAG	-
+pt	want	en	139	63	76	-	TAG	-
+pt	well	en	154	64	90	-	TAG	pure-list has it (contaminated, not evidence)
+pt	even	en	166	65	101	-	TAG	-
+pt	most	en	154	65	89	-	TAG	-
+pt	said	en	153	65	88	-	TAG	-
+pt	very	en	156	65	91	-	TAG	-
+pt	way	en	132	65	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	where	en	148	65	83	-	TAG	-
+pt	may	en	133	66	67	-	TAG	-
+pt	need	en	148	66	82	-	TAG	-
+pt	really	en	147	66	81	-	TAG	-
+pt	going	en	158	67	91	-	TAG	-
+pt	right	en	140	67	73	-	TAG	pure-list has it (contaminated, not evidence)
+pt	work	en	136	67	69	-	TAG	pure-list has it (contaminated, not evidence)
+pt	year	en	141	67	74	-	TAG	pure-list has it (contaminated, not evidence)
+pt	years	en	144	67	77	-	TAG	pure-list has it (contaminated, not evidence)
+pt	before	en	154	68	86	-	TAG	-
+pt	got	en	133	68	65	-	TAG	-
+pt	never	en	136	68	68	-	TAG	-
+pt	still	en	152	68	84	-	TAG	-
+pt	take	en	140	68	72	-	TAG	-
+pt	why	en	148	68	80	-	TAG	-
+pt	great	en	142	70	72	-	TAG	-
+pt	through	en	150	70	80	-	TAG	-
+pt	something	en	156	72	84	-	TAG	-
+pt	every	en	157	73	84	-	TAG	-
+pt	same	en	154	73	81	-	TAG	pure-list has it (contaminated, not evidence)
+pt	three	en	143	73	70	-	TAG	pure-list has it (contaminated, not evidence)
+pt	always	en	151	74	77	-	TAG	-
+pt	around	en	152	74	78	-	TAG	-
+pt	better	en	151	74	77	-	TAG	pure-list has it (contaminated, not evidence)
+pt	between	en	151	74	77	-	TAG	-
+pt	find	en	145	74	71	-	TAG	-
+pt	another	en	154	75	79	-	TAG	pure-list has it (contaminated, not evidence)
+pt	help	en	146	75	71	-	TAG	pure-list has it (contaminated, not evidence)
+pt	under	en	144	75	69	-	TAG	-
+pt	again	en	141	76	65	-	TAG	-
+pt	next	en	143	76	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	place	en	141	76	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	thing	en	152	76	76	-	TAG	-
+pt	against	en	157	77	80	-	TAG	-
+pt	without	en	153	77	76	-	TAG	-
+pt	ever	en	144	78	66	-	TAG	-
+pt	feel	en	151	78	73	-	TAG	-
+pt	keep	en	156	78	78	-	TAG	-
+pt	please	en	146	78	68	-	TAG	-
+pt	away	en	143	79	64	-	TAG	pure-list has it (contaminated, not evidence)
+pt	left	en	150	79	71	-	TAG	pure-list has it (contaminated, not evidence)
+pt	number	en	154	79	75	-	TAG	pure-list has it (contaminated, not evidence)
+pt	second	en	149	79	70	-	TAG	pure-list has it (contaminated, not evidence)
+pt	company	en	148	80	68	-	TAG	pure-list has it (contaminated, not evidence)
+pt	lot	en	156	80	76	-	TAG	pure-list has it (contaminated, not evidence)
+pt	name	en	144	80	64	-	TAG	pure-list has it (contaminated, not evidence)
+pt	until	en	173	80	93	-	TAG	-
+pt	public	en	146	81	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	women	en	148	81	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	change	en	153	82	71	-	TAG	pure-list has it (contaminated, not evidence)
+pt	everything	en	150	82	68	-	TAG	-
+pt	making	en	153	82	71	-	TAG	-
+pt	nothing	en	152	82	70	-	TAG	-
+pt	week	en	152	82	70	-	TAG	pure-list has it (contaminated, not evidence)
+pt	four	en	150	83	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	once	en	151	83	68	-	TAG	pure-list has it (contaminated, not evidence)
+pt	support	en	167	83	84	-	TAG	pure-list has it (contaminated, not evidence)
+pt	based	en	161	84	77	-	TAG	pure-list has it (contaminated, not evidence)
+pt	believe	en	153	84	69	-	TAG	pure-list has it (contaminated, not evidence)
+pt	head	en	148	84	64	-	TAG	pure-list has it (contaminated, not evidence)
+pt	small	en	154	84	70	-	TAG	-
+pt	children	en	153	85	68	-	TAG	pure-list has it (contaminated, not evidence)
+pt	season	en	151	85	66	-	TAG	pure-list has it (contaminated, not evidence)
+pt	five	en	150	86	64	-	TAG	pure-list has it (contaminated, not evidence)
+pt	health	en	151	86	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	president	en	172	86	86	-	TAG	-
+pt	together	en	152	86	66	-	TAG	pure-list has it (contaminated, not evidence)
+pt	working	en	154	86	68	-	TAG	pure-list has it (contaminated, not evidence)
+pt	court	en	155	87	68	-	TAG	pure-list has it (contaminated, not evidence)
+pt	early	en	157	87	70	-	TAG	pure-list has it (contaminated, not evidence)
+pt	half	en	154	87	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	hand	en	154	87	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	level	en	154	87	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	coming	en	154	88	66	-	TAG	-
+pt	hours	en	169	88	81	-	TAG	pure-list has it (contaminated, not evidence)
+pt	win	en	156	88	68	-	TAG	pure-list has it (contaminated, not evidence)
+pt	else	en	165	89	76	-	TAG	pure-list has it (contaminated, not evidence)
+pt	friend	en	153	89	64	-	TAG	pure-list has it (contaminated, not evidence)
+pt	idea	en	169	89	80	-	TAG	pure-list has it (contaminated, not evidence)
+pt	playing	en	171	89	82	-	TAG	-
+pt	yeah	en	154	89	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	community	en	159	90	69	-	TAG	pure-list has it (contaminated, not evidence)
+pt	leave	en	157	90	67	-	TAG	-
+pt	saw	en	167	90	77	-	TAG	pure-list has it (contaminated, not evidence)
+pt	stay	en	156	90	66	-	TAG	pure-list has it (contaminated, not evidence)
+pt	buy	en	162	91	71	-	TAG	pure-list has it (contaminated, not evidence)
+pt	third	en	161	91	70	-	TAG	pure-list has it (contaminated, not evidence)
+pt	turn	en	156	91	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	fun	en	158	92	66	-	TAG	pure-list has it (contaminated, not evidence)
+pt	plan	en	158	92	66	-	TAG	pure-list has it (contaminated, not evidence)
+pt	works	en	168	92	76	-	TAG	pure-list has it (contaminated, not evidence)
+pt	heard	en	172	93	79	-	TAG	-
+pt	program	en	158	93	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	board	en	160	94	66	-	TAG	pure-list has it (contaminated, not evidence)
+pt	cost	en	167	94	73	-	TAG	pure-list has it (contaminated, not evidence)
+pt	lead	en	161	95	66	-	TAG	pure-list has it (contaminated, not evidence)
+pt	position	en	164	95	69	-	TAG	pure-list has it (contaminated, not evidence)
+pt	july	en	161	96	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	training	en	163	96	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	tax	en	180	98	82	-	TAG	-
+pt	sign	en	167	100	67	-	TAG	pure-list has it (contaminated, not evidence)
+pt	systems	en	165	100	65	-	TAG	pure-list has it (contaminated, not evidence)
+pt	district	en	181	101	80	-	TAG	-
+pt	tonight	en	166	102	64	-	TAG	pure-list has it (contaminated, not evidence)
+pt	sale	en	173	103	70	-	TAG	-
+pt	families	en	184	105	79	-	TAG	-
+pt	german	en	175	105	70	-	TAG	-
+pt	unit	en	169	105	64	-	TAG	pure-list has it (contaminated, not evidence)
+pt	christmas	en	175	106	69	-	TAG	-
+pt	holy	en	175	107	68	-	TAG	-
+pt	catch	en	172	108	64	-	TAG	-
+pt	begin	en	176	109	67	-	TAG	-
+pt	solution	en	178	109	69	-	TAG	-
+pt	sources	en	182	109	73	-	TAG	-
+pt	speech	en	179	109	70	-	TAG	-
+pt	seat	en	179	110	69	-	TAG	-
+pt	apart	en	176	111	65	-	TAG	-
+pt	chairman	en	185	111	74	-	TAG	-
+pt	engineering	en	185	111	74	-	TAG	-
+pt	nor	en	177	111	66	-	TAG	-
+pt	drugs	en	183	112	71	-	TAG	-
+pt	variety	en	178	112	66	-	TAG	-
+pt	fuel	en	182	114	68	-	TAG	-
+pt	warm	en	178	114	64	-	TAG	-
+pt	restaurant	en	181	115	66	-	TAG	-
+pt	younger	en	180	115	65	-	TAG	-
+pt	leads	en	184	116	68	-	TAG	-
+sv	and	en	91	12	79	hunspell,wiktionary	NATIVE	-
+sv	is	en	93	25	68	hunspell,wiktionary	NATIVE	-
+sv	for	en	100	27	73	hunspell,wiktionary	NATIVE	-
+sv	it	en	95	29	66	hunspell	NATIVE	-
+sv	on	en	101	31	70	wiktionary	NATIVE	-
+sv	as	en	111	36	75	hunspell,wiktionary	NATIVE	-
+sv	have	en	131	38	93	wiktionary	NATIVE	-
+sv	at	en	107	39	68	wiktionary	NATIVE	-
+sv	he	en	125	39	86	wiktionary	NATIVE	-
+sv	not	en	115	39	76	hunspell,wiktionary	NATIVE	-
+sv	from	en	119	41	78	hunspell,wiktionary	NATIVE	-
+sv	my	en	108	43	65	wiktionary	NATIVE	-
+sv	or	en	116	45	71	hunspell,wiktionary	NATIVE	-
+sv	so	en	120	45	75	hunspell,wiktionary	NATIVE	-
+sv	like	en	121	50	71	hunspell,wiktionary	NATIVE	-
+sv	has	en	145	51	94	hunspell,wiktionary	NATIVE	-
+sv	more	en	125	51	74	hunspell	NATIVE	-
+sv	do	en	116	52	64	wiktionary	NATIVE	-
+sv	who	en	131	52	79	hunspell,wiktionary	NATIVE	-
+sv	get	en	126	54	72	hunspell,wiktionary	NATIVE	-
+sv	her	en	145	54	91	wiktionary	NATIVE	-
+sv	time	en	120	54	66	wiktionary	NATIVE	-
+sv	then	en	147	62	85	wiktionary	NATIVE	-
+sv	think	en	148	62	86	hunspell	NATIVE	-
+sv	much	en	146	65	81	wiktionary	NATIVE	-
+sv	said	en	150	65	85	hunspell	NATIVE	-
+sv	here	en	134	66	68	wiktionary	NATIVE	-
+sv	may	en	137	66	71	wiktionary	NATIVE	-
+sv	got	en	136	68	68	hunspell,wiktionary	NATIVE	-
+sv	take	en	141	68	73	hunspell	NATIVE	-
+sv	look	en	147	72	75	hunspell	NATIVE	-
+sv	use	en	157	72	85	wiktionary	NATIVE	-
+sv	same	en	143	73	70	hunspell,wiktionary	NATIVE	-
+sv	give	en	150	76	74	wiktionary	NATIVE	-
+sv	must	en	143	77	66	hunspell,wiktionary	NATIVE	-
+sv	feel	en	147	78	69	hunspell	NATIVE	-
+sv	put	en	148	78	70	hunspell	NATIVE	-
+sv	sure	en	155	78	77	hunspell,wiktionary	NATIVE	-
+sv	away	en	144	79	65	hunspell	NATIVE	-
+sv	done	en	156	81	75	wiktionary	NATIVE	-
+sv	read	en	153	82	71	wiktionary	NATIVE	-
+sv	job	en	149	84	65	wiktionary	NATIVE	-
+sv	later	en	166	84	82	hunspell,wiktionary	NATIVE	-
+sv	try	en	154	84	70	wiktionary	NATIVE	-
+sv	kind	en	154	86	68	hunspell,wiktionary	NATIVE	-
+sv	makes	en	151	86	65	hunspell,wiktionary	NATIVE	-
+sv	guys	en	156	87	69	hunspell	NATIVE	-
+sv	single	en	154	87	67	wiktionary	NATIVE	-
+sv	late	en	162	90	72	hunspell,wiktionary	NATIVE	-
+sv	million	en	163	90	73	hunspell,wiktionary	NATIVE	-
+sv	taken	en	159	90	69	hunspell,wiktionary	NATIVE	-
+sv	report	en	162	91	71	hunspell	NATIVE	-
+sv	services	en	164	91	73	hunspell	NATIVE	-
+sv	gets	en	172	93	79	hunspell,wiktionary	NATIVE	-
+sv	students	en	177	93	84	hunspell,wiktionary	NATIVE	-
+sv	shows	en	179	94	85	hunspell,wiktionary	NATIVE	-
+sv	private	en	162	96	66	hunspell,wiktionary	NATIVE	-
+sv	problems	en	171	96	75	hunspell,wiktionary	NATIVE	-
+sv	step	en	164	98	66	hunspell	NATIVE	-
+sv	tax	en	169	98	71	hunspell,wiktionary	NATIVE	-
+sv	hospital	en	165	100	65	hunspell,wiktionary	NATIVE	-
+sv	legal	en	165	100	65	hunspell,wiktionary	NATIVE	-
+sv	parts	en	179	100	79	hunspell,wiktionary	NATIVE	-
+sv	simple	en	168	100	68	hunspell,wiktionary	NATIVE	-
+sv	listen	en	170	101	69	hunspell,wiktionary	NATIVE	-
+sv	visit	en	168	101	67	hunspell	NATIVE	-
+sv	gives	en	183	102	81	hunspell,wiktionary	NATIVE	-
+sv	addition	en	176	103	73	hunspell,wiktionary	NATIVE	-
+sv	focus	en	172	103	69	hunspell	NATIVE	-
+sv	plans	en	185	103	82	hunspell,wiktionary	NATIVE	-
+sv	sounds	en	170	104	66	hunspell,wiktionary	NATIVE	-
+sv	teams	en	176	104	72	hunspell,wiktionary	NATIVE	-
+sv	german	en	170	105	65	hunspell,wiktionary	NATIVE	-
+sv	letter	en	180	105	75	hunspell,wiktionary	NATIVE	-
+sv	stupid	en	178	105	73	hunspell	NATIVE	-
+sv	patients	en	184	106	78	hunspell,wiktionary	NATIVE	-
+sv	lots	en	176	107	69	hunspell,wiktionary	NATIVE	-
+sv	reports	en	185	107	78	hunspell	NATIVE	-
+sv	operations	en	179	108	71	hunspell,wiktionary	NATIVE	-
+sv	serve	en	176	109	67	hunspell,wiktionary	NATIVE	-
+sv	solution	en	184	109	75	hunspell	NATIVE	-
+sv	dollars	en	177	111	66	hunspell,wiktionary	NATIVE	-
+sv	happening	en	182	111	71	hunspell	NATIVE	-
+sv	standards	en	175	111	64	hunspell,wiktionary	NATIVE	-
+sv	dress	en	176	112	64	hunspell	NATIVE	-
+sv	file	en	179	112	67	hunspell,wiktionary	NATIVE	-
+sv	images	en	184	112	72	hunspell,wiktionary	NATIVE	-
+sv	excellent	en	179	113	66	hunspell	NATIVE	-
+sv	lies	en	184	113	71	hunspell,wiktionary	NATIVE	-
+sv	initial	en	183	114	69	hunspell	NATIVE	-
+sv	plane	en	183	114	69	wiktionary	NATIVE	-
+sv	proper	en	185	114	71	hunspell,wiktionary	NATIVE	-
+sv	artists	en	185	115	70	hunspell,wiktionary	NATIVE	-
+sv	task	en	185	116	69	hunspell,wiktionary	NATIVE	-
+sv	editor	en	182	117	65	hunspell	NATIVE	-
+sv	pages	en	181	117	64	hunspell,wiktionary	NATIVE	-
+sv	the	en	73	0	73	hunspell,wiktionary	TAG	Wiktionary lists `the` as an obsolete spelling of `te` (tea); the list rank is English text
+sv	to	en	94	11	83	-	TAG	-
+sv	of	en	84	12	72	-	TAG	-
+sv	that	en	118	27	91	-	TAG	-
+sv	you	en	98	28	70	-	TAG	-
+sv	with	en	117	33	84	-	TAG	-
+sv	this	en	118	34	84	-	TAG	-
+sv	was	en	137	34	103	-	TAG	-
+sv	are	en	121	37	84	-	TAG	-
+sv	but	en	130	41	89	-	TAG	-
+sv	we	en	123	45	78	-	TAG	-
+sv	your	en	122	45	77	-	TAG	-
+sv	his	en	141	46	95	-	TAG	-
+sv	they	en	144	46	98	-	TAG	-
+sv	one	en	113	47	66	-	TAG	-
+sv	can	en	130	48	82	-	TAG	-
+sv	will	en	124	48	76	-	TAG	-
+sv	about	en	134	50	84	-	TAG	-
+sv	out	en	120	51	69	-	TAG	-
+sv	what	en	122	51	71	-	TAG	-
+sv	when	en	141	51	90	-	TAG	-
+sv	were	en	151	52	99	-	TAG	-
+sv	had	en	149	53	96	-	TAG	-
+sv	their	en	151	53	98	-	TAG	-
+sv	there	en	135	53	82	-	TAG	-
+sv	been	en	150	55	95	-	TAG	-
+sv	she	en	143	55	88	-	TAG	-
+sv	would	en	155	55	100	-	TAG	-
+sv	how	en	133	56	77	-	TAG	-
+sv	people	en	136	56	80	-	TAG	-
+sv	also	en	151	58	93	-	TAG	-
+sv	now	en	135	58	77	-	TAG	-
+sv	some	en	143	58	85	-	TAG	-
+sv	them	en	151	58	93	-	TAG	-
+sv	other	en	146	59	87	-	TAG	-
+sv	good	en	124	60	64	-	TAG	-
+sv	its	en	150	60	90	-	TAG	-
+sv	only	en	137	60	77	-	TAG	-
+sv	our	en	145	60	85	-	TAG	-
+sv	than	en	148	60	88	-	TAG	-
+sv	after	en	144	61	83	-	TAG	-
+sv	first	en	131	61	70	-	TAG	-
+sv	into	en	150	61	89	-	TAG	-
+sv	know	en	134	61	73	-	TAG	-
+sv	see	en	136	61	75	-	TAG	-
+sv	two	en	143	61	82	-	TAG	-
+sv	these	en	157	63	94	-	TAG	-
+sv	want	en	145	63	82	-	TAG	-
+sv	well	en	132	64	68	-	TAG	-
+sv	even	en	156	65	91	-	TAG	-
+sv	most	en	148	65	83	-	TAG	-
+sv	very	en	151	65	86	-	TAG	-
+sv	way	en	131	65	66	-	TAG	-
+sv	where	en	150	65	85	-	TAG	-
+sv	need	en	147	66	81	-	TAG	-
+sv	really	en	152	66	86	-	TAG	-
+sv	did	en	154	67	87	-	TAG	-
+sv	going	en	152	67	85	-	TAG	-
+sv	too	en	141	67	74	-	TAG	-
+sv	work	en	145	67	78	-	TAG	-
+sv	year	en	142	67	75	-	TAG	-
+sv	years	en	147	67	80	-	TAG	-
+sv	made	en	148	68	80	-	TAG	-
+sv	never	en	138	68	70	-	TAG	-
+sv	why	en	145	68	77	-	TAG	-
+sv	say	en	142	69	73	-	TAG	-
+sv	down	en	135	70	65	-	TAG	-
+sv	great	en	138	70	68	-	TAG	-
+sv	something	en	157	72	85	-	TAG	-
+sv	come	en	141	73	68	-	TAG	-
+sv	every	en	155	73	82	-	TAG	-
+sv	three	en	154	73	81	-	TAG	-
+sv	always	en	155	74	81	-	TAG	-
+sv	better	en	154	74	80	-	TAG	-
+sv	help	en	151	75	76	-	TAG	-
+sv	things	en	149	75	74	-	TAG	-
+sv	again	en	143	76	67	-	TAG	-
+sv	next	en	147	76	71	-	TAG	-
+sv	place	en	143	76	67	-	TAG	-
+sv	thing	en	154	76	78	-	TAG	-
+sv	ever	en	145	78	67	-	TAG	-
+sv	family	en	148	78	70	-	TAG	-
+sv	keep	en	150	78	72	-	TAG	-
+sv	left	en	155	79	76	-	TAG	-
+sv	money	en	145	79	66	-	TAG	-
+sv	company	en	145	80	65	-	TAG	-
+sv	days	en	144	80	64	-	TAG	-
+sv	let	en	148	80	68	-	TAG	-
+sv	lot	en	153	80	73	-	TAG	-
+sv	name	en	147	80	67	-	TAG	-
+sv	women	en	147	81	66	-	TAG	-
+sv	care	en	157	82	75	-	TAG	-
+sv	change	en	154	82	72	-	TAG	-
+sv	enough	en	154	82	72	-	TAG	-
+sv	today	en	158	82	76	-	TAG	-
+sv	four	en	151	83	68	-	TAG	-
+sv	states	en	157	83	74	-	TAG	-
+sv	water	en	151	83	68	-	TAG	-
+sv	head	en	148	84	64	-	TAG	-
+sv	car	en	154	86	68	-	TAG	-
+sv	course	en	160	86	74	-	TAG	-
+sv	law	en	151	86	65	-	TAG	-
+sv	ago	en	165	87	78	-	TAG	-
+sv	court	en	163	87	76	-	TAG	-
+sv	half	en	156	87	69	-	TAG	-
+sv	local	en	169	87	82	-	TAG	-
+sv	history	en	152	88	64	-	TAG	-
+sv	office	en	152	88	64	-	TAG	-
+sv	room	en	153	88	65	-	TAG	-
+sv	class	en	156	89	67	-	TAG	-
+sv	close	en	158	89	69	-	TAG	-
+sv	friend	en	153	89	64	-	TAG	-
+sv	idea	en	173	89	84	-	TAG	-
+sv	future	en	154	90	64	-	TAG	-
+sv	move	en	156	90	66	-	TAG	-
+sv	short	en	154	90	64	-	TAG	-
+sv	development	en	155	91	64	-	TAG	-
+sv	act	en	157	92	65	-	TAG	-
+sv	living	en	157	92	65	-	TAG	-
+sv	players	en	177	92	85	-	TAG	-
+sv	works	en	165	92	73	-	TAG	-
+sv	father	en	178	93	85	-	TAG	-
+sv	march	en	160	93	67	-	TAG	-
+sv	words	en	159	93	66	-	TAG	-
+sv	department	en	170	94	76	-	TAG	-
+sv	lead	en	167	95	72	-	TAG	-
+sv	return	en	162	96	66	-	TAG	-
+sv	medical	en	165	97	68	-	TAG	-
+sv	groups	en	182	98	84	-	TAG	-
+sv	picture	en	169	98	71	-	TAG	-
+sv	production	en	168	98	70	-	TAG	-
+sv	council	en	168	100	68	-	TAG	-
+sv	popular	en	164	100	64	-	TAG	-
+sv	australia	en	169	101	68	-	TAG	-
+sv	professional	en	166	101	65	-	TAG	-
+sv	century	en	168	102	66	-	TAG	-
+sv	places	en	183	102	81	-	TAG	-
+sv	conference	en	175	103	72	-	TAG	-
+sv	favorite	en	173	104	69	-	TAG	-
+sv	forces	en	183	104	79	-	TAG	-
+sv	wide	en	168	104	64	-	TAG	-
+sv	judge	en	174	105	69	-	TAG	-
+sv	rule	en	170	105	65	-	TAG	-
+sv	australian	en	183	106	77	-	TAG	-
+sv	commission	en	179	106	73	-	TAG	-
+sv	fighting	en	174	106	68	-	TAG	-
+sv	congress	en	176	107	69	-	TAG	-
+sv	camera	en	174	108	66	-	TAG	-
+sv	saturday	en	178	108	70	-	TAG	-
+sv	animals	en	173	109	64	-	TAG	-
+sv	cities	en	176	109	67	-	TAG	-
+sv	count	en	175	109	66	-	TAG	-
+sv	investment	en	173	109	64	-	TAG	-
+sv	songs	en	179	109	70	-	TAG	-
+sv	dangerous	en	184	111	73	-	TAG	-
+sv	eastern	en	179	111	68	-	TAG	-
+sv	window	en	176	111	65	-	TAG	-
+sv	boat	en	178	114	64	-	TAG	-
+sv	communication	en	182	115	67	-	TAG	-
+sv	scientific	en	181	115	66	-	TAG	-
+sv	corporate	en	183	117	66	-	TAG	-
