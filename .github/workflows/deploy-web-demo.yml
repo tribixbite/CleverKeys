@@ -23,12 +23,17 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The deploy job only runs when Pages actually exists and is served from Actions;
+    # a fork that has not enabled Pages still builds the site and stays green.
+    outputs:
+      pages_enabled: ${{ steps.detect-pages.outputs.enabled }}
     defaults:
       run:
         working-directory: site
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # v5 = Node 24 (v4 runs on the deprecated Node 20 runtime).
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           lfs: true
 
@@ -73,7 +78,8 @@ jobs:
 
       - name: Setup Chrome for browser smoke
         id: setup-chrome
-        uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
+        # v2 = Node 24 (v1 runs on the deprecated Node 20 runtime).
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2
 
       - name: Run bounded browser harness
         working-directory: .
@@ -162,15 +168,47 @@ jobs:
           echo "---"
           echo "📦 Total size: $(du -sh site/dist | cut -f1)"
 
+      # A repository without Pages must not fail this workflow: the site is built (and the
+      # parity gates above still run) and only the deployment is skipped. configure-pages
+      # cannot create the site for us — `enablement: true` requires a PAT/App token, not the
+      # workflow's GITHUB_TOKEN — so probe the Pages API and let the job continue on 404.
+      #
+      # The probe also requires `build_type: workflow` (Source: GitHub Actions). A Pages site
+      # still built from a branch cannot be fed by upload/deploy-pages, which would otherwise
+      # fail at the last step of a 5-minute build.
+      - name: Detect GitHub Pages
+        id: detect-pages
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pages_json=$(curl -sS --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages" || true)
+          if printf '%s' "$pages_json" | grep -q '"build_type"[[:space:]]*:[[:space:]]*"workflow"'; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages is enabled for ${GITHUB_REPOSITORY} (build_type=workflow)"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GitHub Pages is not configured for GitHub Actions on ${GITHUB_REPOSITORY}; the site was built but not deployed. Enable it under Settings → Pages → Source: GitHub Actions."
+          fi
+
       - name: Configure Pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        if: steps.detect-pages.outputs.enabled == 'true'
+        # v6 = Node 24 (v5 runs on the deprecated Node 20 runtime).
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       - name: Upload Pages artifact
+        if: steps.detect-pages.outputs.enabled == 'true'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: ./site/dist
 
   deploy:
+    # Skipped (not failed) when build found no Actions-served Pages site.
+    if: needs.build.outputs.pages_enabled == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
