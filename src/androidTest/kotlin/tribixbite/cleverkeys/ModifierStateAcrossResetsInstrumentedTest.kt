@@ -335,7 +335,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
             if (!within(500L) { fingerOnKeyboard() }) {
                 touch(MotionEvent.ACTION_UP, downTime, x, y)
                 Log.i(TAG, "touch attempt $attempt did not reach the keyboard at ($x, $y); ${state()}")
-                Thread.sleep(SETTLE_MS)
+                settleKeyboard()
                 continue
             }
             if (holdMs > 0) Thread.sleep(holdMs)
@@ -359,7 +359,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
             if (!within(500L) { fingerOnKeyboard() }) {
                 touch(MotionEvent.ACTION_UP, downTime, first.first, first.second)
                 Log.i(TAG, "chord attempt $attempt did not reach the keyboard; ${state()}")
-                Thread.sleep(SETTLE_MS)
+                settleKeyboard()
                 continue
             }
             Thread.sleep(120L)
@@ -409,7 +409,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
     fun holdingShiftAtASentenceStartLocksIt() = withSubkeyPopover(on = false) {
         // With the popover off the hold still locks (a latched Shift included, 2026-11-23).
         launchAtASentenceStart {
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             touchShift(longPressTimeout() + 400L)
             val locked = within(2_000L) { has(KeyValue.Modifier.SHIFT) && keyboard()?.isShiftLocked() == true }
             assertTrue("a long press on Shift at a sentence start must turn caps lock on: ${state()}", locked)
@@ -420,7 +420,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
     fun holdingShiftOpensItsSubkeyPopover() = withSubkeyPopover(on = true) {
         // Maintainer 2026-11-23: "make it so holding ctrl and shift activate the subkey popup instead".
         launchAtASentenceStart {
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             var openDuringHold = false
             touchShift(longPressTimeout() + 400L) { openDuringHold = within(1_000L) { popoverOpen() } }
             assertTrue("holding Shift must open its subkey popover: ${state()}", openDuringHold)
@@ -432,7 +432,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
     @Test
     fun aQuickDoubleTapOnShiftAtASentenceStartIsCapsLock() = withSubkeyPopover(on = true) {
         launchAtASentenceStart {
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             touchShift(holdMs = 0) // releases auto-capitalisation's Shift
             Thread.sleep(80L)
             touchShift(holdMs = 0)
@@ -448,7 +448,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         // Maintainer 2026-11-23: "shouldnt Fn key follow suit?" Released in the middle: nothing.
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
             waitForKeyboard("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             var openDuringHold = false
             touchKey(context.getString(R.string.key_descr_fn), longPressTimeout() + 400L) {
                 openDuringHold = within(1_000L) { popoverOpen() }
@@ -465,7 +465,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         val label = context.getString(R.string.key_descr_ctrl)
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
             waitForKeyboard("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             touchKey(label, holdMs = 0)
             Thread.sleep(80L)
             touchKey(label, holdMs = 0)
@@ -484,7 +484,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         val label = context.getString(R.string.key_descr_ctrl)
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
             waitForKeyboard("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             touchKey(label, holdMs = 0)
             assertTrue("one tap on Ctrl latches it: ${state()}", within(2_000L) { has(KeyValue.Modifier.CTRL) })
             Thread.sleep(Pointers.DOUBLE_TAP_LOCK_MS + 800L)
@@ -502,7 +502,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
             lateinit var activity: ImeFieldTestActivity
             scenario.onActivity { activity = it }
             waitForKeyboard("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             touchKey("x", holdMs = 0) // a capital from the sentence start; the automatic Shift then lets go
             waitFor("X typed and Shift off") { fieldText(activity) == "X" && !has(KeyValue.Modifier.SHIFT) }
             chord(shift, "a")
@@ -519,7 +519,6 @@ class ModifierStateAcrossResetsInstrumentedTest {
      * whatever its case), from its accessibility node.
      */
     private fun keyCentreOnScreen(label: String): Pair<Float, Float> {
-        awaitKeyboardAtRest()
         var centre: Pair<Float, Float>? = null
         instrumentation.runOnMainSync {
             val kb = keyboard() ?: return@runOnMainSync
@@ -533,6 +532,19 @@ class ModifierStateAcrossResetsInstrumentedTest {
             }
         }
         return centre ?: throw AssertionError("no '$label' key on the keyboard (${state()})")
+    }
+
+    /**
+     * Before the first touch of a case: the show animation's time, the dictionary load, then
+     * [awaitKeyboardAtRest].
+     * Not between the taps of a double tap, whose gap is the point of the case.
+     */
+    private fun settleKeyboard() {
+        Thread.sleep(SETTLE_MS)
+        // The dictionary finishing its load after a fresh install (6.7 s on the CI emulator) can
+        // still change the keyboard's window; touch it only once that is behind it.
+        if (!ImeTestSupport.awaitPredictorReady()) Log.i(TAG, "the predictor did not load in 30 s; ${state()}")
+        awaitKeyboardAtRest()
     }
 
     /**
