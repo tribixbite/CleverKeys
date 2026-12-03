@@ -22,7 +22,9 @@ staged (a Persian pack commit swept in a whole uncommitted feature). Commit from
 committing — an index read before a foreign commit records that commit's files as deleted.
 After such a commit the SHARED index still holds the old blobs (`git status` shows `MM`/`AD`/`D `
 on your paths), so the next session's plain `git commit` would revert you: run
-`git restore --staged <your paths>` right after committing (2026-11-04).
+`git restore --staged <your paths>` right after committing (2026-11-04). Discarding work is the
+same: restore only an explicit list of YOUR paths, never `git diff --name-only`, `.` or
+`checkout -- .` (a whole-tree restore wiped another session's uncommitted line, 2026-12-02).
 
 ## Session startup
 

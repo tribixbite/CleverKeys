@@ -215,9 +215,19 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 
 ## Found while fixing (2026-12-02)
 
-- `release.yml` could not have released since its last green run (2026-07-15): `setup-android`
-  v3's default packages include `tools`, which the SDK repository dropped. Fixed `1d6d46c1e`
-  (ci, nightly and release now install `platform-tools` only).
+- `setup-android` v3's default packages include `tools`, which now fails on ubuntu-latest
+  (observed in ci run 46952677685, a step H6 had just ADDED to ci.yml; ci and nightly did not use
+  setup-android before H6). `release.yml` has used it since before v1.5.0 but has not run since
+  its last (green) tag run on 2026-07-15, so its failure is inferred, never observed. `1d6d46c1e`
+  sets `packages: platform-tools` in all three; the release.yml copy is untested until a tag.
+- **Pre-tag blocker (2026-12-03):** `release.yml` has gated the tag on `runMockTests` since
+  `21616bbb1` (2026-07-17), after the last tag, so that gate has never run on a tag. The first CI
+  run of the mock tier (H6, run 46955237350) fails 1 of 3,124:
+  `DebugLoggingManagerTest.getLogFilePath returns correct path` asserts `startsWith("/data/")`
+  on a path built from `java.io.tmpdir` (`/data/.../usr/tmp` on Termux, `/tmp` on a runner). The
+  release job would fail at that step. Since H6/H7, every ci run and the 2026-12-03 nightly are
+  red for the same test (nightly no longer publishes). The fix is test-only (assert the stubbed
+  `filesDir` prefix); it needs the maintainer's go-ahead under the freeze.
 - The site said "no permissions beyond the IME contract" while voice input declares
   RECORD_AUDIO; corrected with H20.
 - `wiring/`, `gesture/` (tests) and others are directory-only groupings like `activities/`: a
@@ -241,6 +251,12 @@ Allowed meanwhile: docs and agent-memory work only.
   scratchpad is gone).
 - Shared tree restored to HEAD on 2026-12-02 (release freeze); the H9/H12/H13 work is only in
   the held patch above.
-- In flight at the freeze: CI on `c6593ad8c` (first CI run of the mock tier) and the dispatched
-  `instrumented-full.yml` API 34 trial (shard 1 failed downloading the system image, a network
-  error; if downloads keep failing, cache the system image, after the tag).
+- CI on `c6593ad8c`: build and pure tier green (4,509), mock tier red on the one test above.
+- `instrumented-full.yml` API 34 trial (run 46955062476): the orchestrator path works; shards
+  0/2/3 ran 454 + 407 + 439 tests with 11 + 1 + 12 failures (e.g. `WebViewLearnWindow*`,
+  `ProcessTextResult*`, `DialogTruthComposeTest`), not yet triaged as product bug vs emulator
+  difference; shard 1 failed downloading the system image (network). H8 stays DOING.
+- Incident: the freeze restore ran `git restore --source=HEAD` on every file in `git diff`,
+  not only this session's, and discarded session 570ce074's uncommitted `ime F7` line in
+  `docs/audit/2026-12-02-pre-tag-audit.md` (written 39 s earlier). Restored verbatim from that
+  session's record in `5a04bd940`. That session wrote nothing else uncommitted in the window.
