@@ -137,6 +137,21 @@ class ClipboardDatabaseV5MigrationTest {
         assertEquals("com.a", source)  // most-recent-non-null → null incoming keeps existing
     }
 
+    @Test
+    fun privateMarker_aReadErrorCountsAsPrivate() {
+        // Baseline: a row that is simply absent is not private.
+        assertEquals(Pair(false, null), db.getPrivateMarker("never stored"))
+        // The last table read fails (no such table): the marker must fail closed, so a pinned or
+        // to-do copy made during the error cannot lose a private source's marker.
+        val w = db.writableDatabase
+        w.execSQL("ALTER TABLE todo_entries RENAME TO todo_entries_hidden")
+        try {
+            assertEquals(Pair(true, null), db.getPrivateMarker("never stored"))
+        } finally {
+            w.execSQL("ALTER TABLE todo_entries_hidden RENAME TO todo_entries")
+        }
+    }
+
     // ── Pin/todo COPY propagation ─────────────────────────────────────────────
 
     @Test

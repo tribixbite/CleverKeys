@@ -667,6 +667,8 @@ editor that used to be listed here already ship in 2.0.)
 - When Text assist or Replace text cannot put an app's result back (the text or field changed),
   the "copied to the clipboard" notice now stays on the suggestion bar, or shows as a Toast
   with the keyboard hidden; it was cleared the moment the field's keyboard came back.
+- Pinning a clipboard entry or adding it to To-dos keeps it private if the private marker cannot
+  be read; a read error used to make the copy an ordinary entry.
 - Swiping no longer offers web-text spellings of English contractions in other languages: `im`
   is gone from the French, Spanish, Italian, Portuguese and Swedish dictionaries, `nt` from all
   of them but Swedish (where it is chat for `inte`), French `ive`, and `cest` from English. With
