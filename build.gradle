@@ -627,7 +627,7 @@ tasks.register('extractOrtNative', Copy) {
   }
 }
 
-// Runs JUnitCore directly via JavaExec, no proot or shell script needed.
+// Runs JUnit (testsupport.SkipReportingRunner, a JUnitCore wrapper) directly via JavaExec, no proot or shell script needed.
 // Usage: ./gradlew runPureTests [-PtestClass=SwipeEngineRouterTest]
 tasks.register('runPureTests', JavaExec) {
   dependsOn 'compileDebugUnitTestKotlin', 'processDebugUnitTestJavaRes', 'extractOrtNative', 'generateLicenseAssets'
@@ -635,6 +635,8 @@ tasks.register('runPureTests', JavaExec) {
   description = 'Run pure JVM tests via JUnitCore (works on ARM64)'
 
   def pureTestClasses = [
+    // 2026-12-03 (audit H10): the runner of both tiers prints the skip count and the skipped tests.
+    'tribixbite.cleverkeys.testsupport.SkipReportingRunnerTest',
     // 2026-11-29: a clipboard edit in progress survives the pane closing (draft row identity, its
     // noBackupFilesDir copy, private drafts memory-only, one disk read per process).
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftTest',
@@ -1477,7 +1479,12 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.autocorrect.AutocorrectMemoOwnershipTest',
   ]
 
-  mainClass = 'org.junit.runner.JUnitCore'
+  // JUnitCore plus a count and the names of the tests that skipped (audit H10).
+  mainClass = 'tribixbite.cleverkeys.testsupport.SkipReportingRunner'
+  // -PmaxSkips=<n> fails the run when more tests than that skip; -PskipReport=<file> lists them.
+  ['maxSkips', 'skipReport'].each { knob ->
+    if (project.hasProperty(knob)) systemProperty "ck.${knob}", project.property(knob)
+  }
 
   // Build classpath from test + main compiled classes + all dependencies
   // The java-res output dir holds processed test resources (incl. files exposed
@@ -1544,6 +1551,11 @@ tasks.register('runMockTests', JavaExec) {
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
   def mockTestClasses = [
+    // 2026-12-03 coverage baseline, three gaps no JVM test executed: the age shown on clipboard
+    // rows, the Enter key's action label and id, and the pack contraction-collision scan.
+    'tribixbite.cleverkeys.ClipboardRelativeTimeTest',
+    'tribixbite.cleverkeys.EditorInfoActionInfoTest',
+    'tribixbite.cleverkeys.ContractionCollisionScanTest',
     // 2026-11-29: an inline clipboard edit is suspended when the pane goes and resumed (row, text,
     // caret, page, filters, list page) when it reopens; only Save / Cancel / the row going end it.
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftViewTest',
@@ -1815,6 +1827,17 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-12-02 pre-tag audit P5: the space-commit memo keys on the ordered languages and the
     // correction state, so a primary/secondary swap or a reload recomputes the correction.
     'tribixbite.cleverkeys.AutocorrectMemoLanguageSwapTest',
+    // 2026-12-02 coverage push (fix-test map, docs/eval/2026-12-02-fix-test-map.md): behavioural
+    // pins for fixes that had none in the JVM tiers. P1's cost (language decisions per
+    // prediction), P2's last link (the handler passes the active languages to the Roman-ordinal
+    // rule), P5's predictor half, the selection-toolbar Private copy's stored size cap (82bfb8a40, was a source scan),
+    // and a finished bar message leaving the bar (bf5d090b4, was device only).
+    'tribixbite.cleverkeys.CompletionScoringLanguageDecisionTest',
+    'tribixbite.cleverkeys.SpaceCommitRomanOrdinalLanguagesTest',
+    'tribixbite.cleverkeys.PrivateCopyToolbarCapTest',
+    'tribixbite.cleverkeys.SuggestionBarMessageTeardownJvmTest',
+    // P5's predictor half: the real WordPredictor's correction-state token feeds the memo.
+    'tribixbite.cleverkeys.AutocorrectMemoPredictorStateTest',
     // Pins c189b4846: a secondary published during reloadDisabledWords keeps its own list.
     'tribixbite.cleverkeys.SecondaryDisabledReloadRaceTest',
     // 2026-12-02 (r48): only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold
@@ -2134,7 +2157,12 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.EmojiKeywordIndexLazyLoadTest',
   ]
 
-  mainClass = 'org.junit.runner.JUnitCore'
+  // JUnitCore plus a count and the names of the tests that skipped (audit H10).
+  mainClass = 'tribixbite.cleverkeys.testsupport.SkipReportingRunner'
+  // -PmaxSkips=<n> fails the run when more tests than that skip; -PskipReport=<file> lists them.
+  ['maxSkips', 'skipReport'].each { knob ->
+    if (project.hasProperty(knob)) systemProperty "ck.${knob}", project.property(knob)
+  }
 
   // android.jar MUST come AFTER MockK on classpath so MockK intercepts first
   // Resolve SDK location: ANDROID_HOME (CI), ANDROID_SDK_ROOT, or ~/android-sdk (Termux)
@@ -2160,6 +2188,12 @@ tasks.register('runMockTests', JavaExec) {
   } else {
     args = mockTestClasses
   }
+}
+
+// Opt-in JaCoCo coverage of both tiers (`-Pcoverage`, driver: scripts/coverage-report.sh).
+// Applied after the two tasks above exist; without the flag no JaCoCo artifact is resolved.
+if (project.hasProperty('coverage')) {
+  apply from: 'gradle/coverage.gradle'
 }
 
 // Run all tests: pure + mock

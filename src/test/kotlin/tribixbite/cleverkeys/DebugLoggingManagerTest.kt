@@ -57,9 +57,12 @@ class DebugLoggingManagerTest {
 
     @Test
     fun `getLogFilePath returns correct path`() {
-        val path = manager.getLogFilePath()
-        assertThat(path).contains("swipe_log.txt")
-        assertThat(path).startsWith("/data/")
+        // The contract is "swipe_log.txt directly inside the app-private files dir the Context
+        // reports", wherever that dir is. The old assertion `startsWith("/data/")` only held on
+        // Termux, whose java.io.tmpdir happens to live under /data/; on a CI Linux runner
+        // (tmpdir = /tmp) it failed and blocked the release workflow's runMockTests gate.
+        val expected = java.io.File(mockContext.filesDir, "swipe_log.txt").absolutePath
+        assertThat(manager.getLogFilePath()).isEqualTo(expected)
     }
 
     // =========================================================================

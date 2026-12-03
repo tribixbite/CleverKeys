@@ -44,13 +44,18 @@ instrumented run at the release build. Also done with the fixes: ime P1 (`9c061c
   (`pt_BR`) look for `word_origins_pt_BR.tsv`.
 - **data F2:** borderline loanwords tagged English (it `planning`, `website`; de `goal`; fr `winner`).
 - **ime F3:** multi-character TEXT macros and TIMESTAMP short swipes type into the app behind an
-  inline field (the IME fix agent takes it if small).
+  inline field. DONE with I1 in `1e051eb53` (`IKeyEventHandler.insert_inline_text`); verified
+  2026-12-03: `Keyboard2ViewCustomSwipeDispatchTest` covers all five fields (tag, emoji and GIF
+  rows added) and goes red when `insert_inline_text` declines.
 - **ime F4:** a custom key swipe brackets a locked Ctrl/Alt with UP/DOWN (Flutter unchecked).
 - **ime F7 (r49, Saga .130):** with an inline field open, a modifier's own DOWN/UP pair
   (`KeyEventHandler.sendMetaKey`) still reaches the app behind (Chrome saw `Shift` keydown).
   Always a complete pair, so harmless in Chrome; a fix must remember which modifiers the app saw
   go down and still send their UP after the field opens, or the 11-23 Flutter stuck-modifier bug
-  returns.
+  returns. DONE 2026-12-03 (`KeyEventHandler.appMetaState`: the app gets a modifier's UP exactly
+  when it got its DOWN; a modifier still held when the field closes goes down before the next key;
+  `ModifierKeyEventMetaStateTest`, six new cases; `.claude/skills/ime-key-routing.md` "Modifiers
+  behind an inline field"). Not run on a phone or against a Flutter app.
 - **ime P1:** overlapping posted rotation restarts (the IME fix agent takes it); **P2:** blocking
   `getTextBeforeCursor` probe on the main thread at hide and rotation.
 - **clipui F3:** the editor's trash button deletes by list position (the clipboard agent takes it if

@@ -44,6 +44,18 @@ class KeyEventHandler(
      * events are sent for the modifier keys. */
     private var metaState = 0
 
+    /**
+     * The meta bits of the modifiers whose DOWN key event the APP has received and whose UP it
+     * has not. Equal to [metaState] except around an inline field (clipboard search / editor /
+     * tag entry, emoji and GIF search): a modifier pressed while such a field owns typing is the
+     * field's, so the app behind the panel gets neither its DOWN nor its UP and its bits are in
+     * [metaState] only (ime F7, r49: Chrome saw a `Shift` keydown from a capital typed into the
+     * clipboard search). Every modifier event sent to the app carries THIS state, never
+     * [metaState]: a Flutter app presses for good any modifier an event's meta state names that
+     * it never saw go down (see [sendMetaKey]).
+     */
+    private var appMetaState = 0
+
     /** Whether to force sending arrow keys to move the cursor when
      * [setSelection] could be used instead. */
     private var moveCursorForceFallback = false
@@ -401,6 +413,7 @@ class KeyEventHandler(
             sendMetaKeyForModifier(it.next(), true)
         }
         this.mods = mods
+        showAppTheHeldModifiers()
     }
 
     /**
@@ -412,50 +425,64 @@ class KeyEventHandler(
      * Not an edit, so auto-capitalisation is not told ([postKeyEvent]): with the bit cleared, the
      * Shift key's own UP would otherwise read as typing and latch its Shift again just after the
      * user tapped it off.
+     *
+     * While an inline field owns typing the DOWN stays in the keyboard ([appMetaState]; ime F7).
+     * The UP goes to the app exactly when the app saw the DOWN, whoever owns typing by then: a
+     * modifier pressed in the app and released after the field opened still gets its UP (the
+     * app would hold it for good otherwise, the 2026-11-23 bug by another road), and one pressed
+     * in the field and released after the field closed sends no orphan UP.
      */
-    private fun sendMetaKey(eventCode: Int, metaFlags: Int, down: Boolean) {
+    private fun sendMetaKey(key: MetaKey, down: Boolean) {
         if (down) {
-            metaState = metaState or metaFlags
-            postKeyEvent(KeyEvent.ACTION_DOWN, eventCode, metaState)
+            metaState = metaState or key.metaFlags
+            if (!isInlineFieldActive()) postMetaDownToApp(key)
         } else {
-            metaState = metaState and metaFlags.inv()
-            postKeyEvent(KeyEvent.ACTION_UP, eventCode, metaState)
+            metaState = metaState and key.metaFlags.inv()
+            if ((appMetaState and key.metaFlags) == 0) return
+            appMetaState = appMetaState and key.metaFlags.inv()
+            postKeyEvent(KeyEvent.ACTION_UP, key.eventCode, appMetaState)
+        }
+    }
+
+    /** Sends [key]'s DOWN to the app and records that it saw it (not recorded with no connection: nothing was seen). */
+    private fun postMetaDownToApp(key: MetaKey) {
+        val seen = appMetaState or key.metaFlags
+        if (postKeyEvent(KeyEvent.ACTION_DOWN, key.eventCode, seen)) appMetaState = seen
+    }
+
+    /**
+     * Once typing is the app's again, sends the DOWN of every modifier that is still held and
+     * that the app has not seen (pressed or locked while an inline field was open, or with no
+     * connection). Runs at each modifier change and before each key ([updateMetaState]), so the
+     * app never receives a key event whose meta state names a modifier it did not see go down,
+     * and that modifier's UP then goes out as usual.
+     */
+    private fun showAppTheHeldModifiers() {
+        if (metaState == appMetaState || isInlineFieldActive()) return
+        for (key in MetaKey.values()) {
+            if ((metaState and key.metaFlags) != 0 && (appMetaState and key.metaFlags) == 0) postMetaDownToApp(key)
         }
     }
 
     private fun sendMetaKeyForModifier(kv: KeyValue, down: Boolean) {
-        when (kv.getKind()) {
-            KeyValue.Kind.Modifier -> {
-                when (kv.getModifier()) {
-                    KeyValue.Modifier.CTRL -> sendMetaKey(
-                        KeyEvent.KEYCODE_CTRL_LEFT,
-                        KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CTRL_ON,
-                        down
-                    )
-                    KeyValue.Modifier.ALT -> sendMetaKey(
-                        KeyEvent.KEYCODE_ALT_LEFT,
-                        KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON,
-                        down
-                    )
-                    KeyValue.Modifier.SHIFT -> sendMetaKey(
-                        KeyEvent.KEYCODE_SHIFT_LEFT,
-                        KeyEvent.META_SHIFT_LEFT_ON or KeyEvent.META_SHIFT_ON,
-                        down
-                    )
-                    KeyValue.Modifier.META -> sendMetaKey(
-                        KeyEvent.KEYCODE_META_LEFT,
-                        KeyEvent.META_META_LEFT_ON or KeyEvent.META_META_ON,
-                        down
-                    )
-                    else -> {}
-                }
-            }
-            else -> {}
+        if (kv.getKind() != KeyValue.Kind.Modifier) return
+        val key = when (kv.getModifier()) {
+            KeyValue.Modifier.CTRL -> MetaKey.CTRL
+            KeyValue.Modifier.ALT -> MetaKey.ALT
+            KeyValue.Modifier.SHIFT -> MetaKey.SHIFT
+            KeyValue.Modifier.META -> MetaKey.META
+            else -> return
         }
+        sendMetaKey(key, down)
     }
 
+    /**
+     * A key event sent to the app with the modifiers held now. Behind an inline field (only
+     * system and media keys get this far there) it carries the modifiers the APP saw, not the
+     * field's.
+     */
     fun send_key_down_up(keyCode: Int) {
-        send_key_down_up(keyCode, metaState)
+        send_key_down_up(keyCode, if (isInlineFieldActive()) appMetaState else metaState)
     }
 
     /** Ignores currently pressed system modifiers. */
@@ -2159,6 +2186,14 @@ class KeyEventHandler(
                 shouldDisable -> recv.set_shift_state(false, false)
             }
         }
+    }
+
+    /** A system modifier as the app receives it: the left key's code and both of its meta bits. */
+    private enum class MetaKey(val eventCode: Int, val metaFlags: Int) {
+        CTRL(KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CTRL_ON),
+        ALT(KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON),
+        SHIFT(KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.META_SHIFT_LEFT_ON or KeyEvent.META_SHIFT_ON),
+        META(KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_LEFT_ON or KeyEvent.META_META_ON),
     }
 
     companion object {
