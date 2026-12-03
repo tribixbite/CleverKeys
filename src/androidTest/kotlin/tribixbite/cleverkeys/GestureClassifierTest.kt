@@ -196,28 +196,27 @@ class GestureClassifierTest {
         assertEquals("100f distance with 250f threshold should be TAP", GestureClassifier.GestureType.TAP, classifier.classify(gesture, config.snapshot))
     }
 
-    @Test
-    fun testGestureDataFields() {
-        val data = GestureClassifier.GestureData(
-            hasLeftStartingKey = true,
-            totalDistance = 123.45f,
-            timeElapsed = 500L,
-            keyWidth = 75f
-        )
-        assertTrue("hasLeftStartingKey should be true", data.hasLeftStartingKey)
-        assertEquals("totalDistance should match", 123.45f, data.totalDistance, 0.001f)
-        assertEquals("timeElapsed should match", 500L, data.timeElapsed)
-        assertEquals("keyWidth should match", 75f, data.keyWidth, 0.001f)
-    }
-
     // =========================================================================
     // Config integration tests
     // =========================================================================
 
     @Test
-    fun testTapDurationThresholdAccessible() {
-        val threshold = config.tap_duration_threshold
+    fun testTapDurationThresholdSeparatesTapFromSwipe() {
+        // Left the key but moved less than half its width: only the time decides, and the
+        // comparison is strict (time > threshold is a SWIPE, time == threshold is a TAP).
+        val threshold = config.snapshot.tap_duration_threshold.toLong()
         assertTrue("Tap duration threshold should be positive", threshold > 0)
+        fun at(time: Long) = classifier.classify(
+            GestureClassifier.GestureData(
+                hasLeftStartingKey = true,
+                totalDistance = 10f,
+                timeElapsed = time,
+                keyWidth = 100f
+            ),
+            config.snapshot
+        )
+        assertEquals("time == threshold", GestureClassifier.GestureType.TAP, at(threshold))
+        assertEquals("time == threshold + 1", GestureClassifier.GestureType.SWIPE, at(threshold + 1))
     }
 
     @Test

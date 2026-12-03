@@ -73,7 +73,7 @@ class GeometricSwipeOracleTest {
         Handler(Looper.getMainLooper()).post {
             try { block() } catch (t: Throwable) { thrown = t } finally { latch.countDown() }
         }
-        latch.await(10, TimeUnit.SECONDS)
+        assertTrue("main-thread block did not run within 10 s", latch.await(10, TimeUnit.SECONDS))
         thrown?.let { throw it }
     }
 
@@ -257,7 +257,7 @@ class GeometricSwipeOracleTest {
     private fun drainMainThread() {
         val latch = CountDownLatch(1)
         Handler(Looper.getMainLooper()).post { latch.countDown() }
-        latch.await(2, TimeUnit.SECONDS)
+        assertTrue("main thread did not drain within 2 s", latch.await(2, TimeUnit.SECONDS))
     }
 
     // ═════════════════════════════════ tests ═════════════════════════════════

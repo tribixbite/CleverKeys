@@ -105,8 +105,10 @@ class EmojiSearchTest {
         val upperResults = Emoji.searchByName("SMILE")
         val mixedResults = Emoji.searchByName("SmIlE")
 
-        assertEquals("Case shouldn't affect results count", lowerResults.size, upperResults.size)
-        assertEquals("Case shouldn't affect results count", lowerResults.size, mixedResults.size)
+        assertTrue("'smile' must find emojis", lowerResults.isNotEmpty())
+        val lower = lowerResults.map { it.kv().getString() }
+        assertEquals("Case must not affect results", lower, upperResults.map { it.kv().getString() })
+        assertEquals("Case must not affect results", lower, mixedResults.map { it.kv().getString() })
     }
 
     @Test
@@ -282,8 +284,10 @@ class EmojiSearchTest {
 
     @Test
     fun testKeywordIndexSearchLimit() {
+        // "face" alone maps to more than 20 emojis, so the limit is what stops the list.
         val limitedResults = EmojiKeywordIndex.search("face", limit = 5)
-        assertTrue("Limited search should return at most 5 results", limitedResults.size <= 5)
+        assertEquals("Limited search returns exactly the limit", 5, limitedResults.size)
+        assertEquals(EmojiKeywordIndex.search("face", limit = 20).take(5), limitedResults)
     }
 
     @Test
@@ -320,6 +324,7 @@ class EmojiSearchTest {
     @Test
     fun testSearchResultsLimitedTo100() {
         val results = Emoji.searchByName("a") // Common letter should have many matches
+        assertTrue("'a' must find emojis", results.size >= 20)
         assertTrue("Results should be limited to at most 100", results.size <= 100)
     }
 
@@ -329,17 +334,19 @@ class EmojiSearchTest {
 
     @Test
     fun testSearchFindsCommonEmojis() {
+        // Each expected emoji is listed under the keyword itself in emoji_keywords.tsv and is a
+        // single entry of res/raw/emojis.txt (no variation selector), so it must be returned.
         val commonEmojis = listOf(
             "smile" to "😄",
-            "heart" to "❤️",
+            "heart" to "💖",
             "fire" to "🔥",
-            "star" to "⭐",
-            "sun" to "☀️"
+            "star" to "🌟",
+            "sun" to "🌞"
         )
 
         for ((keyword, expectedEmoji) in commonEmojis) {
-            val results = Emoji.searchByName(keyword)
-            assertTrue("Search for '$keyword' should return results", results.isNotEmpty())
+            val results = Emoji.searchByName(keyword).map { it.kv().getString() }
+            assertTrue("'$keyword' -> $expectedEmoji, got $results", expectedEmoji in results)
         }
     }
 
@@ -363,29 +370,22 @@ class EmojiSearchTest {
 
     @Test
     fun testSearchWithUnicodeInput() {
-        val results = Emoji.searchByName("ö") // Swedish character
-        // Non-ASCII queries may match nothing, but must never crash and must
-        // only ever return real entries.
-        results.forEach {
-            assertNotNull(
-                "Unicode-query result must resolve through getEmojiByString",
-                Emoji.getEmojiByString(it.kv().getString())
-            )
-        }
+        // A non-ASCII keyword the index holds ("curaçao" -> 🇨🇼); the cedilla is what makes the
+        // prefix unique, so a query mangled to ASCII would not reach it this way.
+        val results = Emoji.searchByName("Curaç").map { it.kv().getString() }
+        assertTrue("'Curaç' -> 🇨🇼, got $results", "🇨🇼" in results)
+        // No keyword or legacy name contains "ö".
+        assertTrue(Emoji.searchByName("ö").isEmpty())
     }
 
     @Test
-    fun testRepeatedSearchesDontLeak() {
-        // Perform many searches to check for memory issues; each must respect
-        // the result cap and the no-duplicates guarantee.
+    fun testRepeatedSearchesAreStableAndDuplicateFree() {
+        // Searching is read-only: the same query gives the same duplicate-free list every time.
+        val first = Emoji.searchByName("face").map { it.kv().getString() }
+        assertTrue("'face' must find emojis", first.isNotEmpty())
+        assertEquals("duplicate-free", first.size, first.toSet().size)
         repeat(50) { i ->
-            val results = Emoji.searchByName("test$i")
-            assertTrue("Search $i must respect the 100-result cap", results.size <= 100)
-            val payloads = results.map { it.kv().getString() }
-            assertEquals(
-                "Search $i results must be duplicate-free",
-                payloads.size, payloads.toSet().size
-            )
+            assertEquals("search $i", first, Emoji.searchByName("face").map { it.kv().getString() })
         }
     }
 }
