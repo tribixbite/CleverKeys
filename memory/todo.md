@@ -34,7 +34,9 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 on the maintainer only (gates below). Last full results: pure 4,509 (`532737cff`) / mock 3,124
 in 9 shards of 30 classes (`3987b4e1b`; the single-JVM run ran out of heap after 2.5 h, see 2.1
 item 15), 0 failed; instrumented 1,714 run, 0 failed, 2 skipped on Saga .144 at `3bc1f5856`
-(the pre-tag run T1 at `3987b4e1b` is in progress; r49 device round on three phones too). Device rounds r45–r48,
+(pre-tag run T1 at `3987b4e1b`: 1,733 run, 2 real failures, both handled: a stale test and the
+one-key swipe filter, reverted; r49 on three phones PASS; [r49/T1](../docs/history/todo-status-2026-12-01-to-12-02.md#status-2026-12-02-night-r49-device-round-pre-tag-instrumented-run-t1)).
+Pre-tag coverage push in progress (lanes A–D, 2026-12-02 night). Device rounds r45–r48,
 the 2026-12-01 Fable results and the decisions' full text:
 [history](../docs/history/todo-status-2026-12-01-to-12-02.md).
 
@@ -66,8 +68,8 @@ Before the tag: only these three.
 - **A4** agent: the 2026-12-01 coverage gaps still open: `f9e3473d6` pinned by source text only;
   `c79e3520f` never seen red; `0b99cc3a6`/`b152d36bd` verify `scrollTo` on a mock.
   [list](../docs/history/todo-status-2026-12-01-to-12-02.md#status-2026-12-01-afternoon-fable-results-r45-r46)
-- **A6** device: r46's caret/handle checks not run on Android 14+ (the Pixel, once unlocked); r48's
-  correction-origin check (`TEH` alone in fr/es/it/pt never becomes `THE`) not run.
+- **A6** device: r46's caret/handle checks not run on Android 14+ (the Pixel was locked in r49; the
+  correction-origin check ran on Saga .130 in r49 and passed).
 - **H** agent: repo health audit, work queue H1–H24 (todo/memory cleanup first, then CI, dead
   code, dedupes, dependency bumps, god-file splits). Resume at the first row not DONE.
   [audit](../docs/audit/2026-12-02-repo-health-audit.md#work-queue)
