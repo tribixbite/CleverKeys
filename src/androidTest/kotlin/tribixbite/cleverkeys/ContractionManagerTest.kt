@@ -112,7 +112,8 @@ class ContractionManagerTest {
 
     @Test
     fun getNonPairedMappingCaseInsensitive() {
-        assertNotNull(manager.getNonPairedMapping("DONT"))
+        assertEquals("don't", manager.getNonPairedMapping("DONT"))
+        assertEquals("don't", manager.getNonPairedMapping("Dont"))
     }
 
     @Test
@@ -201,11 +202,17 @@ class ContractionManagerTest {
     // =========================================================================
 
     @Test
-    fun loadFrenchContractionsIfAvailable() {
+    fun loadFrenchContractionsAddsTheBundledMappings() {
         val initialCount = manager.getTotalKnownCount()
+        assertNull("fixture: the English base carries no French alias", manager.getNonPairedMapping("cest"))
         manager.loadLanguageContractions("fr")
-        // May or may not have French file — just ensure no crash
-        assertTrue(manager.getTotalKnownCount() >= initialCount)
+        // assets/dictionaries/contractions_fr.json ships, so the load must add its mappings.
+        assertTrue(
+            "the French load must add contractions (was $initialCount)",
+            manager.getTotalKnownCount() > initialCount
+        )
+        assertTrue(manager.isKnownContraction("c'est"))
+        assertEquals("c'est", manager.getNonPairedMapping("cest"))
     }
 
     @Test
