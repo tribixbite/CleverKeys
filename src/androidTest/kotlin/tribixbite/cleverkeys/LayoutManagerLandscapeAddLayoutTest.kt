@@ -25,7 +25,8 @@ import org.junit.runner.RunWith
 /**
  * Saga 2026-10-27: in landscape, Layout Manager's Add Layout dialog showed two entries of the
  * Predefined list and the rest could not be reached. Rotates the device to landscape, opens the
- * dialog, and requires (a) at least four entries on screen at once and (b) the LAST predefined
+ * dialog, and requires (a) at least four entries on screen at once (three on a landscape screen
+ * under 380 dp tall) and (b) the LAST predefined
  * layout reachable by finger swipes on the list (touch input, not a semantics scroll, which
  * would reach it even through a two-row window).
  */
@@ -51,11 +52,17 @@ class LayoutManagerLandscapeAddLayoutTest {
         try {
             compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
             compose.waitForIdle()
-            compose.onNodeWithContentDescription("Add Layout").performSemanticsAction(SemanticsActions.OnClick)
-            compose.onNode(hasText("Predefined") and hasAnyAncestor(isDialog())).performClick()
+            compose.onNodeWithContentDescription(res.getString(R.string.layout_manager_add)).performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNode(hasText(res.getString(R.string.layout_manager_tab_predefined)) and hasAnyAncestor(isDialog())).performClick()
             compose.waitForIdle()
             val onScreen = predefined.take(6).count(::displayed)
-            assertTrue("at least four predefined layouts on screen in landscape, saw $onScreen", onScreen >= 4)
+            // The bug showed two rows. How many more fit depends on the landscape height: four on
+            // a phone (Pixel 7: 411 dp), three on the 320 dp tall default CI AVD, where four could
+            // never be required (audit 2026-12-03 §3.3: "saw 3" on API 36). Either way two fails.
+            val heightDp = compose.activity.resources.configuration.screenHeightDp
+            val minimum = if (heightDp >= 380) 4 else 3
+            assertTrue("at least $minimum predefined layouts on screen in landscape (${heightDp} dp tall), saw $onScreen",
+                onScreen >= minimum)
             // The dialog's list (the Layout Manager list behind it scrolls too).
             val list = compose.onNode(hasScrollAction() and hasAnyAncestor(isDialog()))
             var swipes = 0

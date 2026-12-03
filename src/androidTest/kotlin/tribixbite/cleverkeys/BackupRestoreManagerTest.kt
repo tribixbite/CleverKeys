@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.gson.JsonParser
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +24,7 @@ class BackupRestoreManagerTest {
     private lateinit var context: Context
     private lateinit var manager: BackupRestoreManager
     private lateinit var testPrefs: SharedPreferences
+    private var savedPassphrase: CharArray? = null
 
     @Before
     fun setup() {
@@ -30,11 +32,29 @@ class BackupRestoreManagerTest {
         manager = BackupRestoreManager(context)
         // A backup passphrase persisted by the encryption suites survives across the
         // orchestrator's per-test processes (shared app data), which would make exportConfig
-        // emit CKENC bytes instead of the plain JSON these tests assert. Guarantee plaintext.
-        tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore(context).clear()
+        // emit CKENC bytes instead of the plain JSON these tests assert. Guarantee plaintext,
+        // and give a phone's own password back afterwards (audit 2026-12-03 §3: it was destroyed).
+        val store = tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore(context)
+        savedPassphrase = store.getPassphrase()
+        store.clear()
         testPrefs = context.getSharedPreferences("backup_test_prefs", Context.MODE_PRIVATE)
-        testPrefs.edit().clear().apply()
+        @Suppress("ApplySharedPref")
+        testPrefs.edit().clear().commit()
     }
+
+    @After
+    fun restorePassphrase() {
+        val store = tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore(context)
+        store.clear()
+        savedPassphrase?.let {
+            store.setPassphrase(it)
+            it.fill(' ')
+        }
+    }
+
+    /** The exported file's `preferences` object. */
+    private fun exportedPreferences(file: File) =
+        JsonParser.parseString(file.readText()).asJsonObject.getAsJsonObject("preferences")
 
     // =========================================================================
     // Config export
@@ -43,25 +63,33 @@ class BackupRestoreManagerTest {
     @Test
     fun exportConfigCreatesValidJson() {
         // Populate test prefs
+        // Keys the app reads (audit 2026-12-03 §2: `haptic_enabled` and the deprecated
+        // `keyboard_height_percent` are read by nothing).
         testPrefs.edit()
-            .putBoolean("haptic_enabled", true)
+            .putBoolean("vibration_enabled", true)
             .putInt("vibrate_duration", 25)
-            .putFloat("keyboard_height_percent", 35.0f)
+            .putInt("keyboard_height", 35)
             .putString("pref_primary_language", "en")
-            .apply()
+            .commit()
 
         val tempFile = File(context.cacheDir, "test_export.json")
         val uri = Uri.fromFile(tempFile)
 
         try {
             val count = manager.exportConfig(uri, testPrefs)
-            assertTrue("Export should write at least one preference", count > 0)
             assertTrue("File should exist", tempFile.exists())
 
             val json = tempFile.readText()
             val root = JsonParser.parseString(json).asJsonObject
             assertTrue("Should have metadata", root.has("metadata"))
             assertTrue("Should have preferences", root.has("preferences"))
+            // The seeded values are in the file, and the count is what was written (defaults are
+            // always written, so "count > 0" held for any export).
+            val preferences = root.getAsJsonObject("preferences")
+            assertEquals(25, preferences.get("vibrate_duration").asInt)
+            assertEquals(35, preferences.get("keyboard_height").asInt)
+            assertEquals("en", preferences.get("pref_primary_language").asString)
+            assertEquals("the count is the number of exported preferences", preferences.size(), count)
         } finally {
             tempFile.delete()
         }
@@ -69,7 +97,7 @@ class BackupRestoreManagerTest {
 
     @Test
     fun exportConfigIncludesMetadata() {
-        testPrefs.edit().putString("test_key", "test_value").apply()
+        testPrefs.edit().putString("test_key", "test_value").commit()
 
         val tempFile = File(context.cacheDir, "test_metadata.json")
         val uri = Uri.fromFile(tempFile)
@@ -97,7 +125,7 @@ class BackupRestoreManagerTest {
             .putInt("int_pref", 42)
             .putFloat("float_pref", 3.14f)
             .putString("string_pref", "hello")
-            .apply()
+            .commit()
 
         val tempFile = File(context.cacheDir, "test_types.json")
         val uri = Uri.fromFile(tempFile)
@@ -125,10 +153,10 @@ class BackupRestoreManagerTest {
     fun importConfigRestoresPreferences() {
         // Export first
         testPrefs.edit()
-            .putBoolean("haptic_enabled", true)
+            .putBoolean("vibration_enabled", true)
             .putInt("vibrate_duration", 30)
             .putString("pref_primary_language", "fr")
-            .apply()
+            .commit()
 
         val tempFile = File(context.cacheDir, "test_roundtrip.json")
         val uri = Uri.fromFile(tempFile)
@@ -137,7 +165,8 @@ class BackupRestoreManagerTest {
             manager.exportConfig(uri, testPrefs)
 
             // Clear prefs
-            testPrefs.edit().clear().apply()
+            @Suppress("ApplySharedPref")
+            testPrefs.edit().clear().commit()
             assertNull(testPrefs.getString("pref_primary_language", null))
 
             // Import
@@ -146,6 +175,7 @@ class BackupRestoreManagerTest {
 
             // Verify restored
             assertEquals("fr", testPrefs.getString("pref_primary_language", null))
+            assertEquals(30, testPrefs.getInt("vibrate_duration", -1))
         } finally {
             tempFile.delete()
         }
@@ -156,14 +186,14 @@ class BackupRestoreManagerTest {
         testPrefs.edit()
             .putString("key1", "value1")
             .putString("key2", "value2")
-            .apply()
+            .commit()
 
         val tempFile = File(context.cacheDir, "test_result.json")
         val uri = Uri.fromFile(tempFile)
 
         try {
             manager.exportConfig(uri, testPrefs)
-            testPrefs.edit().clear().apply()
+            testPrefs.edit().clear().commit()
 
             val result = manager.importConfig(uri, testPrefs)
             assertTrue("importedCount should be > 0", result.importedCount > 0)
@@ -184,34 +214,54 @@ class BackupRestoreManagerTest {
         val uri = Uri.fromFile(tempFile)
 
         try {
-            // Should not throw even with no custom words
             manager.exportDictionaries(uri)
             assertTrue("Dict export file should exist", tempFile.exists())
+            val root = JsonParser.parseString(tempFile.readText()).asJsonObject
+            assertTrue("the file carries the per-language custom words", root.has("custom_words_by_language"))
+            assertEquals("dictionaries", root.getAsJsonObject("metadata").get("type").asString)
         } finally {
             tempFile.delete()
         }
     }
 
+    /**
+     * Custom words go out and come back. The store is a JSON object word → frequency; the old
+     * fixture wrote a JSON ARRAY with `apply()` and removed it with `apply()`, and when the
+     * orchestrator's process kill lost the removal the array was left on the device, where the
+     * store refuses to overwrite what it cannot read: the next dictionary tests failed with
+     * "The stored custom words (custom_words_en) are unreadable" (audit 2026-12-03 §3). The
+     * device's own list is put back with `commit()`.
+     */
     @Test
     fun dictionaryRoundTrip() {
-        // Set up some custom words in preferences
         val mainPrefs = DirectBootAwarePreferences.get_shared_preferences(context)
-        mainPrefs.edit().putString("custom_words_en", "[\"testword1\",\"testword2\"]").apply()
+        val key = LanguagePreferenceKeys.customWordsKey("en")
+        val original = mainPrefs.getString(key, null)
+        @Suppress("ApplySharedPref")
+        assertTrue(mainPrefs.edit().putString(key, """{"testword1":5,"testword2":7}""").commit())
 
         val tempFile = File(context.cacheDir, "test_dict_rt.json")
         val uri = Uri.fromFile(tempFile)
 
         try {
-            manager.exportDictionaries(uri)
-            assertTrue("Export should create file", tempFile.exists())
+            val summary = manager.exportDictionaries(uri)
             assertTrue("File should have content", tempFile.length() > 0)
+            assertTrue("both words exported (${summary.customWordsCount})", summary.customWordsCount >= 2)
 
-            // Import back
+            // Gone from the device, then imported back from the file.
+            @Suppress("ApplySharedPref")
+            assertTrue(mainPrefs.edit().remove(key).commit())
             val result = manager.importDictionaries(uri)
-            assertTrue("Should import words", result.userWordsImported >= 0)
+            assertEquals("both words imported", 2, result.userWordsImported)
+            val stored = JsonParser.parseString(mainPrefs.getString(key, null) ?: "{}").asJsonObject
+            assertEquals(5, stored.get("testword1")?.asInt)
+            assertEquals(7, stored.get("testword2")?.asInt)
         } finally {
             tempFile.delete()
-            mainPrefs.edit().remove("custom_words_en").apply()
+            val edit = mainPrefs.edit()
+            if (original == null) edit.remove(key) else edit.putString(key, original)
+            @Suppress("ApplySharedPref")
+            edit.commit()
         }
     }
 
@@ -226,8 +276,15 @@ class BackupRestoreManagerTest {
 
         try {
             val result = manager.exportClipboardHistory(uri)
-            // May be 0 if no clipboard history — just verify no crash
-            assertTrue(result.exportedCount >= 0)
+            // The count is the file's rows, whatever the device's history holds (seeding a row
+            // here would touch a phone's real clipboard history).
+            val json = org.json.JSONObject(tempFile.readText())
+            for (section in listOf("active", "pinned", "todo")) {
+                assertEquals("$section count matches its rows",
+                    json.getJSONArray("${section}_entries").length(), json.getInt("total_$section"))
+            }
+            assertEquals("exportedCount is every row in the file",
+                json.getInt("total_active") + json.getInt("total_pinned") + json.getInt("total_todo"), result.exportedCount)
         } finally {
             tempFile.delete()
         }
@@ -240,15 +297,18 @@ class BackupRestoreManagerTest {
     @Test
     fun exportEmptyPreferences() {
         // Ensure prefs are empty
-        testPrefs.edit().clear().apply()
+        @Suppress("ApplySharedPref")
+        testPrefs.edit().clear().commit()
 
         val tempFile = File(context.cacheDir, "test_empty.json")
         val uri = Uri.fromFile(tempFile)
 
         try {
             val count = manager.exportConfig(uri, testPrefs)
-            // Defaults are still written even when prefs is empty.
-            assertTrue("Should succeed even with empty prefs", count >= 0)
+            // Defaults are still written even when prefs is empty, and counted.
+            val preferences = exportedPreferences(tempFile)
+            assertTrue("defaults are exported for empty prefs", preferences.size() > 0)
+            assertEquals("the count is what was written", preferences.size(), count)
         } finally {
             tempFile.delete()
         }
@@ -256,14 +316,14 @@ class BackupRestoreManagerTest {
 
     @Test
     fun importScreenSizeMismatchDetection() {
-        testPrefs.edit().putString("test", "value").apply()
+        testPrefs.edit().putString("test", "value").commit()
 
         val tempFile = File(context.cacheDir, "test_screen.json")
         val uri = Uri.fromFile(tempFile)
 
         try {
             manager.exportConfig(uri, testPrefs)
-            testPrefs.edit().clear().apply()
+            testPrefs.edit().clear().commit()
             val result = manager.importConfig(uri, testPrefs)
             // Importing on same device: no mismatch
             assertFalse("Same device should not have screen mismatch",

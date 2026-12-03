@@ -2,11 +2,11 @@
 
 Use this skill when running instrumented tests on emulator.wtf cloud infrastructure.
 
-> **Status (2026-12-02): emulator.wtf is out of credits** (HTTP 402 since 2026-11-25; billing is
-> the maintainer's). Instrumented runs go to the LAN phones (`.claude/skills/device-testing.md`,
-> `memory/todo.md` "Test phones"). Replacement plan: GitHub Actions `android-emulator-runner`,
-> sharded (`docs/audit/2026-12-02-repo-health-audit.md` §4, H8). The flags below still apply
-> if credits return.
+> **Status (2026-12-03): emulator.wtf access is restored** under an open-source grant (it was
+> out of credits, HTTP 402, 2026-11-25 to 2026-12-02). Stay minutes-frugal: ONE batched
+> `--test-targets "class A,B,…"` run per iteration, never one run per class. The full suite also
+> runs on GitHub's emulators (`.github/workflows/instrumented-full.yml`, nightly and on dispatch,
+> with a `test-class` input for targeted runs); see "Keyboard tests on CI emulators" below.
 
 ## Critical Defaults — ALWAYS USE THESE
 
@@ -276,6 +276,39 @@ Rules:
    requests the start orientation, waits up to 10 s, then UNSPECIFIED; logs at error level, never
    throws). Tests that rotate through `user_rotation` use `UserRotation.restore()`, which already
    restores both settings and waits for portrait.
+
+## Keyboard tests on CI emulators (2026-12-03)
+
+Tests that need the real keyboard on screen timed out on the GitHub emulators with
+`CleverKeysService.getInstance()` null for the whole wait (`shown=null`, `<no connection>`):
+the request never reached CleverKeys. Causes found, and what handles each:
+
+1. **CleverKeys left as the default IME.** The orchestrator force-stops the app (the IME's
+   process) before every test; `ime set` to the IME that is already the default changes
+   nothing, so the system kept a binding to the dead process. `emulator-ci.sh full` now leaves
+   the stock IME as default, and every test selects CleverKeys through
+   `ImeTestSupport.selectCleverKeys()`, which switches to another enabled IME first when
+   CleverKeys is already selected and fails if `ime set` does not report the selection.
+2. **A show request lost before the IME process exists** (`ImeTracker … onFailed at
+   PHASE_CLIENT_VIEW_SERVED`). `ImeTestSupport.awaitKeyboard` asks the focused field once more
+   (restartInput + showSoftInput) only while the service is still null after 4 s, logs it
+   (`ImeTestSupport … re-requested once`), and keeps the caller's condition and deadline. It
+   never re-requests once the service exists, so a keyboard that is bound but does not show
+   still fails. Its timeout messages end with `dumpsys window`/`input_method` state.
+3. **A typed word before the dictionary loads.** With `clearPackageData` the main dictionary
+   loads in the background after the keyboard shows (6.7 s on the API 34 emulator); words typed
+   before that are unknown (`dictSize=0`): no suggestions, no learned pair. Tests that type and
+   expect suggestions or learning wait for `ImeTestSupport.awaitPredictorReady()` first.
+4. **An emulator that gives no window focus at all** (one API 34 shard of run 47194745260: every
+   IME test AND every injected tap failed, the other shards of the same image passed).
+   `emulator-ci.sh full` now waits for `am wait-for-broadcast-idle`, then launches
+   SettingsActivity and requires it to take focus before any test runs (one recovery attempt,
+   then a clear `::error::`), and prints the focus/IME state before and after the run plus the
+   `SKIPPED:` lines and re-request count from logcat.
+
+Density: write view sizes and touch offsets in dp or relative to measured glyphs. The GitHub
+runner's default AVD is 320x640 mdpi (the workflow now uses `profile: pixel_7`), where a fixed
+1080 px bar is 1080 dp wide and "2 px inside the line end" is a third of a glyph.
 
 ## Writing New Tests
 

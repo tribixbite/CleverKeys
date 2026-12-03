@@ -68,7 +68,7 @@ class ProcessTextResultInstrumentedTest {
     private val context: Context = instrumentation.targetContext
     private val testPackage: String = instrumentation.context.packageName
     private val device: UiDevice = UiDevice.getInstance(instrumentation)
-    private val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
+    private val component = ImeTestSupport.component
     private var originalIme = ""
     private var wasEnabled = false
     private var originalOverlay = ""
@@ -80,10 +80,8 @@ class ProcessTextResultInstrumentedTest {
 
     @Before
     fun setUp() {
-        originalIme = shell("settings get secure default_input_method")
         wasEnabled = component in shell("ime list -s").lines()
-        shell("ime enable $component")
-        shell("ime set $component")
+        originalIme = ImeTestSupport.selectCleverKeys()
         // SystemUI's clipboard overlay (API 33+) would cover the chooser's first target after
         // every clip write; switch it off for the test and restore the setting afterwards.
         originalOverlay = shell("device_config get systemui $OVERLAY_FLAG")
@@ -97,7 +95,7 @@ class ProcessTextResultInstrumentedTest {
         shell("am force-stop $testPackage")
         if (originalOverlay.isBlank() || originalOverlay == "null") shell("device_config delete systemui $OVERLAY_FLAG")
         else shell("device_config put systemui $OVERLAY_FLAG $originalOverlay")
-        if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+        ImeTestSupport.restoreIme(originalIme)
         if (!wasEnabled) shell("ime disable $component")
     }
 
@@ -117,7 +115,7 @@ class ProcessTextResultInstrumentedTest {
             Thread.sleep(100L)
         }
         dumpWindows("timeout: $what")
-        throw AssertionError("Timed out waiting for: $what")
+        throw AssertionError("Timed out waiting for: $what${ImeTestSupport.diagnostics()}")
     }
 
     private fun dumpWindows(stage: String) {
@@ -250,6 +248,42 @@ class ProcessTextResultInstrumentedTest {
         target.click()
     }
 
+    /**
+     * Polls the suggestion bar for [message] every 20 ms on its own thread until [stop]; records
+     * whether it was seen and which `isInputViewShown` values the keyboard had meanwhile.
+     */
+    private inner class BarMessageWatch(private val message: String) {
+        @Volatile var seen = false
+            private set
+        @Volatile private var running = true
+        private val shownStates = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        private var polls = 0
+        private val thread = Thread {
+            while (running && !seen) {
+                if (message in barTexts()) seen = true
+                var shown: Boolean? = null
+                instrumentation.runOnMainSync { shown = CleverKeysService.getInstance()?.isInputViewShown }
+                shownStates.add("$shown")
+                polls++
+                Thread.sleep(20L)
+            }
+        }.apply { name = "bar-message-watch"; isDaemon = true }
+
+        fun start() = thread.start()
+
+        fun awaitSeen(timeoutMs: Long) {
+            val deadline = SystemClock.uptimeMillis() + timeoutMs
+            while (!seen && SystemClock.uptimeMillis() < deadline) Thread.sleep(20L)
+        }
+
+        fun stop() {
+            running = false
+            thread.join(2_000L)
+        }
+
+        fun summary(): String = "seen=$seen polls=$polls inputViewShown=$shownStates"
+    }
+
     private fun barTexts(): List<String> {
         val texts = mutableListOf<String>()
         instrumentation.runOnMainSync {
@@ -361,25 +395,28 @@ class ProcessTextResultInstrumentedTest {
         val request = reachProcessor()
         assertEquals("$INPUT_PREFIX${ORIGINAL.substring(SEL_START, SEL_END)}|readonly=false", request)
         val message = context.getString(R.string.process_text_result_copied)
-        press(BUTTON_EDIT_THEN_RETURN)
 
-        // The bar message is transient (1.5 s): watch for it while the delivery runs.
-        var sawMessage = false
-        waitFor("result on the clipboard") {
-            if (message in barTexts()) sawMessage = true
-            primaryClipText() == RESULT
+        // The bar message is transient (1.5 s, KeyEventHandler → showFeedback). It used to be
+        // looked for only after the button's UiAutomator click returned, in a loop that also read
+        // the clipboard through the shell identity each turn, and was missed on both CI API
+        // levels with everything else correct (audit 2026-12-03 §3.3). A watcher thread started
+        // BEFORE the press polls the bar alone; it also records whether the input view was shown
+        // while it watched, so a miss says whether the bar was on screen at all.
+        val watch = BarMessageWatch(message).also { it.start() }
+        try {
+            press(BUTTON_EDIT_THEN_RETURN)
+            waitFor("result on the clipboard") { primaryClipText() == RESULT }
+            watch.awaitSeen(3_000L)
+        } finally {
+            watch.stop()
         }
-        val deadline = SystemClock.uptimeMillis() + 3_000L
-        while (!sawMessage && SystemClock.uptimeMillis() < deadline) {
-            if (message in barTexts()) sawMessage = true
-            Thread.sleep(50L)
-        }
+        val sawMessage = watch.seen
         val changed = ORIGINAL + EDIT_SUFFIX
         val state = hostState()
-        Log.i(TAG, "changed final=$state clip=${primaryClipText()} sawMessage=$sawMessage")
+        Log.i(TAG, "changed final=$state clip=${primaryClipText()} sawMessage=$sawMessage watch=${watch.summary()}")
         assertEquals("field untouched beyond the user's own change", HostState(SEL_START, SEL_END, changed), state)
         assertEquals("result is on the clipboard", RESULT, primaryClipText())
-        assertTrue("the bar says why the result went to the clipboard", sawMessage)
+        assertTrue("the bar says why the result went to the clipboard (${watch.summary()})", sawMessage)
         assertFalse("the result was consumed", ProcessTextReturn.hasResult())
         assertTrampolineGone()
     }

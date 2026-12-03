@@ -116,6 +116,8 @@ class WebViewLearnWindowInstrumentedTest {
                 editorInfo().let { it != null && it !== infoBefore } &&
                 textOf(id)?.let { live.editorText() == it } == true
         }
+        // Words typed before the dictionary loads are not learned ([RealServiceLearning.awaitPredictorReady]).
+        live.awaitPredictorReady()
     }
 
     @Test
@@ -129,16 +131,12 @@ class WebViewLearnWindowInstrumentedTest {
         live.type("red fix ")
         // Positive control in a (M4): a pair in one textarea IS learned, so the cross-field
         // check below cannot pass with learning off.
-        live.waitFor("red → fix learned in a (baseline $sameFieldBaseline)", 5_000L) {
-            live.bigram("red", "fix") == sameFieldBaseline + 1
-        }
+        live.waitForBigram("red", "fix", sameFieldBaseline + 1, " in a")
         tapInto(TEXTAREA_B)
         live.type("toy box ")
         // And in b: `toy → box` is learned at `box`'s commit, after `toy`'s (the one that
         // would pair it with a's `fix`), so once it is there that pair has been decided.
-        live.waitFor("toy → box learned in b (baseline $controlBaseline)", 5_000L) {
-            live.bigram("toy", "box") == controlBaseline + 1
-        }
+        live.waitForBigram("toy", "box", controlBaseline + 1, " in b")
 
         assertEquals("no fix → toy across two textareas", baseline, live.bigram("fix", "toy"))
     }
@@ -152,9 +150,7 @@ class WebViewLearnWindowInstrumentedTest {
         val controlBaseline = live.bigram("now", "here")
         live.type("blue car ")
         // Positive control before the clear (M4): this textarea learns.
-        live.waitFor("blue → car learned (baseline $sameFieldBaseline)", 5_000L) {
-            live.bigram("blue", "car") == sameFieldBaseline + 1
-        }
+        live.waitForBigram("blue", "car", sameFieldBaseline + 1)
         sendToPage(WebViewTextareaTestActivity.ACTION_CLEAR) {
             putExtra(WebViewTextareaTestActivity.EXTRA_TEXTAREA_ID, TEXTAREA_A)
         }
@@ -166,9 +162,7 @@ class WebViewLearnWindowInstrumentedTest {
         live.type("now here ")
         // And after it: `now → here` is learned at `here`'s commit, after `now`'s (the one
         // that would pair `now` with a cleared word), so those pairs have been decided.
-        live.waitFor("now → here learned (baseline $controlBaseline)", 5_000L) {
-            live.bigram("now", "here") == controlBaseline + 1
-        }
+        live.waitForBigram("now", "here", controlBaseline + 1)
 
         for ((word, baseline) in baselines) {
             assertEquals("no $word → now after the page cleared the textarea", baseline, live.bigram(word, "now"))

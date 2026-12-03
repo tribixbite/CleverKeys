@@ -33,11 +33,23 @@ class DictionaryDataSourceTest {
     // Restore the exact prior state, including an absent key, across orchestrator processes.
     private var originalDisabledWords: Set<String>? = null
 
+    /**
+     * The device's own `custom_words_en`, put back after the test. Each test starts with the key
+     * absent: the custom source refuses to overwrite a stored value it cannot read ("The stored
+     * custom words (custom_words_en) are unreadable"), so a value another test left there (a JSON
+     * array from BackupRestoreManagerTest, audit 2026-12-03 §3) failed customSourceUpdateModifiesWord.
+     */
+    private var originalCustomWords: String? = null
+    private val customKey = LanguagePreferenceKeys.customWordsKey("en")
+
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         prefs = DirectBootAwarePreferences.get_shared_preferences(context)
         originalDisabledWords = prefs.getStringSet(LanguagePreferenceKeys.disabledWordsKey("en"), null)?.toSet()
+        originalCustomWords = prefs.getString(customKey, null)
+        @Suppress("ApplySharedPref")
+        assertTrue("custom words cleared for the test", prefs.edit().remove(customKey).commit())
         // Invalidate shared cache before each test so we get clean state
         MainDictionarySource.invalidateCache()
     }
@@ -50,6 +62,7 @@ class DictionaryDataSourceTest {
         val editor = prefs.edit()
         val original = originalDisabledWords
         if (original == null) editor.remove(key) else editor.putStringSet(key, original)
+        originalCustomWords.let { if (it == null) editor.remove(customKey) else editor.putString(customKey, it) }
         @Suppress("ApplySharedPref")
         val restored = editor.commit()
         assertTrue("Original disabled-word state must reach disk before process exit", restored)
@@ -240,12 +253,11 @@ class DictionaryDataSourceTest {
         val warmTime = System.nanoTime() - startWarm
 
         assertEquals("Both instances should return same word count", words1.size, words2.size)
-        // Warm load should be significantly faster (cache hit vs binary dict parse)
-        // Use 10x as threshold — cold is typically 100-500ms, warm is <1ms
-        assertTrue(
-            "Warm load (${warmTime/1000}µs) should be much faster than cold (${coldTime/1000}µs)",
-            warmTime < coldTime / 2
-        )
+        // A cache hit hands back the shared list itself (concurrentLoadsOfOneLanguageParseItOnce
+        // relies on the same identity); a second parse would build a new one. Identity, not
+        // timing: a loaded emulator made "warm < cold / 2" a coin toss (audit 2026-12-03 §1).
+        assertSame("the second instance reuses the shared list (cold ${coldTime / 1000}µs, warm ${warmTime / 1000}µs)",
+            words1, words2)
     }
 
     /**
@@ -329,9 +341,9 @@ class DictionaryDataSourceTest {
         val reloadTime = System.nanoTime() - startReload
 
         assertEquals("Reloaded data should have same count", words1.size, words2.size)
-        // After invalidation, load should take measurable time (>1ms for 50k words)
-        assertTrue("Reload after invalidation should take >1ms (took ${reloadTime/1000}µs)",
-            reloadTime > 1_000_000) // 1ms
+        // After invalidation the list is parsed again: a new instance, not the cached one.
+        // (Proving it by "took > 1 ms" passed with invalidateCache a no-op on a slow emulator.)
+        assertNotSame("a reload after invalidation builds a new list (took ${reloadTime / 1000}µs)", words1, words2)
     }
 
     // =========================================================================

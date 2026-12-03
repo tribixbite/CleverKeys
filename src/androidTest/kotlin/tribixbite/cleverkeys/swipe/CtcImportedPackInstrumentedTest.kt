@@ -20,6 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.ContractionCollisionScanner
+import tribixbite.cleverkeys.ImeTestSupport
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
 import tribixbite.cleverkeys.PredictionResult
@@ -577,18 +578,31 @@ class CtcImportedPackInstrumentedTest {
             Log.i("CtcHeapLifecycle", "$stage javaBytes=$used pssKb=$pss")
             return used
         }
-        fun waitForShown(shown: Boolean) {
-            val deadline = android.os.SystemClock.uptimeMillis() + 15_000L
+        /** Polls [condition] on the main thread every 100 ms; false at the deadline. */
+        fun within(timeoutMs: Long, condition: () -> Boolean): Boolean {
+            val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
             while (android.os.SystemClock.uptimeMillis() < deadline) {
                 var matches = false
-                instrumentation.runOnMainSync {
-                    matches = tribixbite.cleverkeys.CleverKeysService.getInstance()
-                        ?.isInputViewShown == shown
-                }
-                if (matches) return
+                instrumentation.runOnMainSync { matches = condition() }
+                if (matches) return true
                 Thread.sleep(100L)
             }
-            throw AssertionError("IME did not reach shown=$shown")
+            return false
+        }
+        fun shownState(): String {
+            var shown: Boolean? = null
+            instrumentation.runOnMainSync { shown = tribixbite.cleverkeys.CleverKeysService.getInstance()?.isInputViewShown }
+            return "shown=$shown"
+        }
+        fun waitForShown(shown: Boolean) {
+            val reached = { tribixbite.cleverkeys.CleverKeysService.getInstance()?.isInputViewShown == shown }
+            // Showing goes through the shared wait (one logged re-request while no service
+            // exists, diagnostics on timeout); hiding is the keyboard's own and is not retried.
+            if (shown) {
+                ImeTestSupport.awaitKeyboard("IME shown=true", within = ::within, state = ::shownState, condition = reached)
+            } else if (!within(15_000L, reached)) {
+                throw AssertionError("IME did not reach shown=false (${shownState()})${ImeTestSupport.diagnostics()}")
+            }
         }
         /** Whether `default_input_method` names [ime] (either flattened component form). */
         fun selectedImeIs(ime: String): Boolean {
@@ -623,12 +637,16 @@ class CtcImportedPackInstrumentedTest {
             }
             return false
         }
-        val originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
+        val component = ImeTestSupport.component
         val wasEnabled = component in shell("ime list -s").lines()
         measure("beforeService")
-        shell("ime enable $component")
-        shell("ime set $component")
+        val originalIme = ImeTestSupport.selectCleverKeys()
+        // The IME the replacement loop switches to: the original one, or any other enabled IME
+        // when CleverKeys was already the default (CI images, audit 2026-12-03 §3.3: the old
+        // "requires a distinct original IME" assertion failed there by construction).
+        val otherIme = originalIme.ifBlank {
+            shell("ime list -s").lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && it != component }.orEmpty()
+        }
         try {
             androidx.test.core.app.ActivityScenario.launch(
                 tribixbite.cleverkeys.ClipboardEditTestActivity::class.java
@@ -665,7 +683,8 @@ class CtcImportedPackInstrumentedTest {
                 assertTrue("show/hide cycles retained more than 16 MiB", cycled - baseline < 16L * 1024 * 1024)
                 // Switching IMEs destroys the service, unlike hiding its input view.
                 // Keep only weak references so the diagnostic cannot itself retain old engines.
-                assertTrue("test requires a distinct original IME", originalIme != component)
+                if (otherIme.isEmpty()) Log.e("CtcHeapLifecycle", "SKIPPED: no second enabled IME to switch to")
+                org.junit.Assume.assumeTrue("needs a second enabled IME to switch to", otherIme.isNotEmpty())
                 val retired = mutableListOf<java.lang.ref.WeakReference<tribixbite.cleverkeys.CleverKeysService>>()
                 repeat(5) { index ->
                     instrumentation.runOnMainSync {
@@ -683,9 +702,9 @@ class CtcImportedPackInstrumentedTest {
                         return absent
                     }
                     // Settled on the other IME before switching back (setImeAndSettle's KDoc).
-                    val away = setImeAndSettle(originalIme) { serviceAbsent() }
+                    val away = setImeAndSettle(otherIme) { serviceAbsent() }
                     assertTrue("old service must be destroyed", serviceAbsent())
-                    assertTrue("default_input_method settles on $originalIme (now " +
+                    assertTrue("default_input_method settles on $otherIme (now " +
                         "${shell("settings get secure default_input_method")})", away)
                     val back = setImeAndSettle(component) { !serviceAbsent() }
                     assertTrue("CleverKeys stays the selected IME (default_input_method=" +
@@ -700,7 +719,10 @@ class CtcImportedPackInstrumentedTest {
                         retiredAlive = retired.count { it.get() != null }
                     }
                     Log.i("CtcHeapLifecycle", "retiredAlive=$retiredAlive total=${retired.size}")
-                    if (index == 1) {
+                    // A full heap dump only on request (`-e ctcHeapDump 1`): written on every run
+                    // it left a ~100 MB file in the app's external files dir (audit 2026-12-03).
+                    if (index == 1 && androidx.test.platform.app.InstrumentationRegistry.getArguments()
+                            .getString("ctcHeapDump") == "1") {
                         val dump = File(requireNotNull(context.getExternalFilesDir(null)), "retired-services.hprof")
                         Debug.dumpHprofData(dump.absolutePath)
                         Log.i("CtcHeapLifecycle", "heapDump=${dump.absolutePath} bytes=${dump.length()}")
@@ -738,14 +760,18 @@ class CtcImportedPackInstrumentedTest {
                     touch(android.view.MotionEvent.ACTION_MOVE, fraction)
                     Thread.sleep(16L)
                 }
-                measure("held15Seconds")
+                val held = measure("held15Seconds")
                 touch(android.view.MotionEvent.ACTION_UP, 0.5f)
                 Thread.sleep(2_000L)
-                measure("releasedSwipe")
+                val released = measure("releasedSwipe")
+                // The half of the test its name promises (audit 2026-12-03 §1): a 15 s held swipe,
+                // once released, leaves no more retained heap than the show/hide cycles allow.
+                assertTrue("a released 15 s swipe retained ${released - baseline} bytes (held: ${held - baseline})",
+                    released - baseline < 16L * 1024 * 1024)
             }
             measure("activityClosed")
         } finally {
-            if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+            ImeTestSupport.restoreIme(originalIme)
             if (!wasEnabled) shell("ime disable $component")
         }
     }

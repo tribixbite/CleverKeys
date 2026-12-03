@@ -69,9 +69,13 @@ class ModifierStateAcrossResetsInstrumentedTest {
         return false
     }
 
-    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) {
-        if (!within(timeoutMs, condition)) throw AssertionError("timed out waiting for $what (${state()})")
-    }
+    /** A wait on the shown keyboard; the timeout message carries [ImeTestSupport.diagnostics]. */
+    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, timeoutMs, ::within, ::state, rerequest = false, condition = condition)
+
+    /** The keyboard's first show in a test: may re-request once while no service exists ([ImeTestSupport]). */
+    private fun waitForKeyboard(what: String, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, 15_000L, ::within, ::state, condition = condition)
 
     private fun keyboardIn(view: View): Keyboard2View? {
         if (view is Keyboard2View) return view
@@ -111,23 +115,20 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     @Before
     fun setUp() {
-        originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
-        shell("ime enable $component")
-        shell("ime set $component")
+        originalIme = ImeTestSupport.selectCleverKeys()
     }
 
     @After
     fun tearDown() {
         rotation.restore()
-        if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+        ImeTestSupport.restoreIme(originalIme)
     }
 
 
     @Test
     fun autoCapitalisedShiftIsBackAfterTheNumberPane() {
         ActivityScenario.launch(ImeFieldTestActivity::class.java).use {
-            waitFor("the keyboard with auto-capitalisation's Shift in the empty field") {
+            waitForKeyboard("the keyboard with auto-capitalisation's Shift in the empty field") {
                 shown() && onLetters() && has(KeyValue.Modifier.SHIFT)
             }
             instrumentation.runOnMainSync { service()!!.triggerKeyboardEvent(KeyValue.Event.SWITCH_NUMERIC) }
@@ -155,7 +156,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     private fun <A : Activity> heldModifiersSurviveARotation(activity: Class<A>) {
         ActivityScenario.launch(activity).use {
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             // Read the orientation only once the keyboard service exists: before the field is
             // focused there may be no service yet, which reads as ORIENTATION_UNDEFINED and
             // skipped both cases under the orchestrator (Note10+ r28 A2, 2026-11-28).
@@ -182,7 +183,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     /** The keyboard shown in a field that keeps its window, with caps lock on and Ctrl latched. */
     private fun holdCtrlAndCapsLock() {
-        waitFor("the keyboard") { shown() && onLetters() }
+        waitForKeyboard("the keyboard") { shown() && onLetters() }
         instrumentation.runOnMainSync { service()!!.triggerKeyboardEvent(KeyValue.Event.CAPS_LOCK) }
         latchCtrlLikeAUser()
         waitFor("Ctrl latched and caps lock on", 5_000L) {
@@ -271,7 +272,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         // pressing shift twice = capslock)?" With the double-tap setting on (the default).
         val ctrl = KeyValue.getKeyByName("ctrl")
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             latchCtrlLikeAUser()
             latchCtrlLikeAUser()
             assertTrue("two taps on Ctrl must lock it: ${state()}", within(2_000L) {
@@ -303,7 +304,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     private fun launchAtASentenceStart(body: () -> Unit) {
         ActivityScenario.launch(ImeFieldTestActivity::class.java).use {
-            waitFor("the keyboard with auto-capitalisation's Shift in the empty field") {
+            waitForKeyboard("the keyboard with auto-capitalisation's Shift in the empty field") {
                 shown() && onLetters() && has(KeyValue.Modifier.SHIFT) && keyboard()?.isShiftLocked() == false
             }
             body()
@@ -446,7 +447,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
     fun holdingFnOpensItsSubkeyPopover() = withSubkeyPopover(on = true) {
         // Maintainer 2026-11-23: "shouldnt Fn key follow suit?" Released in the middle: nothing.
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             Thread.sleep(SETTLE_MS)
             var openDuringHold = false
             touchKey(context.getString(R.string.key_descr_fn), longPressTimeout() + 400L) {
@@ -463,7 +464,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         val ctrl = KeyValue.getKeyByName("ctrl")
         val label = context.getString(R.string.key_descr_ctrl)
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             Thread.sleep(SETTLE_MS)
             touchKey(label, holdMs = 0)
             Thread.sleep(80L)
@@ -482,7 +483,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         // other keyboards, where it used to lock it (Pointers.DOUBLE_TAP_LOCK_MS).
         val label = context.getString(R.string.key_descr_ctrl)
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             Thread.sleep(SETTLE_MS)
             touchKey(label, holdMs = 0)
             assertTrue("one tap on Ctrl latches it: ${state()}", within(2_000L) { has(KeyValue.Modifier.CTRL) })
@@ -500,7 +501,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         ActivityScenario.launch(ImeFieldTestActivity::class.java).use { scenario ->
             lateinit var activity: ImeFieldTestActivity
             scenario.onActivity { activity = it }
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             Thread.sleep(SETTLE_MS)
             touchKey("x", holdMs = 0) // a capital from the sentence start; the automatic Shift then lets go
             waitFor("X typed and Shift off") { fieldText(activity) == "X" && !has(KeyValue.Modifier.SHIFT) }
