@@ -709,6 +709,14 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.BeamSearchModelsTest',
     'tribixbite.cleverkeys.ConfigDefaultsTest',
     'tribixbite.cleverkeys.DictionaryBinFormatTest',
+    // Audit 2026-12-02 H15: the shipped data itself, loaded by the production parsers. Every
+    // bundled list against its source list, the word-origin tables through the correction gate,
+    // every published pack against its manifest and the bundled list it shadows, and
+    // export → import of every default setting.
+    'tribixbite.cleverkeys.ShippedDictionaryIntegrityTest',
+    'tribixbite.cleverkeys.autocorrect.WordOriginsAssetIntegrityTest',
+    'tribixbite.cleverkeys.langpack.PublishedPackDataIntegrityTest',
+    'tribixbite.cleverkeys.backup.SettingsDefaultsImportIdentityTest',
     'tribixbite.cleverkeys.AutocorrectDefaultsDriftTest',
     'tribixbite.cleverkeys.ShortSwipeIntentTest',
     'tribixbite.cleverkeys.SafOutputTest',
