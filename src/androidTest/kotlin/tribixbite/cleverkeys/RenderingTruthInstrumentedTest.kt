@@ -122,9 +122,10 @@ class RenderingTruthInstrumentedTest {
     @Test
     fun suggestionBar_dedupesIdenticalUpdates() {
         // Regression guard for the contraction-flicker dedup logic: a second
-        // setSuggestionsWithScores call with identical content must not change
-        // observable state (no flicker). This mirrors what
-        // ContractionFlickerIntegrationTest verifies, but in isolation.
+        // setSuggestionsWithScores call with identical content must not re-render (no flicker).
+        // The bar's content generation bumps on every applied change, after the guard, so it
+        // must stay put; a differing update moves it (control). Comparing the lists alone held
+        // with the guard removed (test audit 2026-12-03).
         val bar = makeSuggestionBarOnMainThread()
         val words = listOf("a", "b", "c")
         val scores = listOf(10, 9, 8)
@@ -132,12 +133,17 @@ class RenderingTruthInstrumentedTest {
         runOnMain { bar.setSuggestionsWithScores(words, scores) }
         drainMainThread()
         val first = bar.getCurrentSuggestions().toList()
+        val generation = bar.contentGeneration()
 
         runOnMain { bar.setSuggestionsWithScores(words, scores) }
         drainMainThread()
-        val second = bar.getCurrentSuggestions().toList()
 
-        assertEquals("Identical re-set must produce identical state", first, second)
+        assertEquals("Identical re-set must produce identical state", first, bar.getCurrentSuggestions().toList())
+        assertEquals("Identical re-set must not re-render", generation, bar.contentGeneration())
+
+        runOnMain { bar.setSuggestionsWithScores(listOf("a", "b", "d"), scores) }
+        drainMainThread()
+        assertEquals("A changed set re-renders", generation + 1, bar.contentGeneration())
     }
 
     @Test

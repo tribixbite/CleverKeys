@@ -269,6 +269,22 @@ class PipelineCharacterizationTest {
     }
 
     /** Drain pending main-thread posts so SuggestionBar / commit runnables are applied. */
+    /**
+     * Polls [condition] (draining the main looper each turn) until it holds or [timeoutMs]
+     * passes; the assertion after it then reads the settled state. Replaces fixed 300-1200 ms
+     * sleeps before reading async prediction results, which a slow emulator turned into false
+     * reds (test audit 2026-12-03). The one wait that must let time pass (scenario 18 step 2, the
+     * prompt surviving a sync) keeps its sleep: a poll would pass before the sync ran.
+     */
+    private fun awaitMain(timeoutMs: Long = 5_000, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            drainMainThread()
+            if (condition() || System.currentTimeMillis() > deadline) return
+            Thread.sleep(50)
+        }
+    }
+
     private fun drainMainThread() {
         val latch = CountDownLatch(1)
         Handler(Looper.getMainLooper()).post { latch.countDown() }
@@ -424,9 +440,9 @@ class PipelineCharacterizationTest {
         assertEquals("hello", h.contextTracker.getLastAutoInsertedWord())
     }
 
-    /** Scenario 5: swipe replacing a previous swipe → old word+space deleted, new committed. */
+    /** Scenario 5: a second swipe after a swipe appends; it does not replace the first. */
     @Test
-    fun oracle_swipe_replacingPreviousSwipe_deletesOldWordAndSpace() {
+    fun oracle_swipe_consecutiveSwipesAppend() {
         val h = harness(initialText = "")
         swipeResults(h, listOf("hello"), listOf(300), textEditor())
         drainMainThread()
@@ -596,7 +612,7 @@ class PipelineCharacterizationTest {
             h.suggestionHandler.handleRegularTyping("t", null, textEditor())
             h.suggestionHandler.handleRegularTyping("s", null, textEditor())
         }
-        Thread.sleep(1000)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().any { it == "it's" } }
         drainMainThread()
 
         assertTrue(
@@ -610,7 +626,7 @@ class PipelineCharacterizationTest {
     fun oracle_tap_singleCharPrefix_noPairedInjection() {
         val h = harness()
         onMain { h.suggestionHandler.handleRegularTyping("t", null, textEditor()) }
-        Thread.sleep(1000)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().isNotEmpty() }
         drainMainThread()
 
         assertFalse(
@@ -627,7 +643,7 @@ class PipelineCharacterizationTest {
         onMain {
             listOf("x", "y", "z", "q").forEach { h.suggestionHandler.handleRegularTyping(it, null, textEditor()) }
         }
-        Thread.sleep(1000)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().any { it.startsWith(Suggestion.EXACT_ADD_PREFIX) } }
         drainMainThread()
 
         assertTrue(
@@ -686,7 +702,7 @@ class PipelineCharacterizationTest {
         // Production order: chars + the completing space are committed to the editor, then the
         // handler runs per keystroke. The space keystroke triggers the autocorrect branch.
         typeInto(h, "teh ", textEditor())
-        Thread.sleep(500)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().firstOrNull() == "teh" }
         drainMainThread()
 
         // INVARIANT: after autocorrect, the ORIGINAL word appears first (for undo) and the
@@ -793,7 +809,7 @@ class PipelineCharacterizationTest {
         // the handler runs per keystroke. The space triggers autocorrect, which preserves the
         // typed word's title-case onto the correction.
         typeInto(h, "Teh ", textEditor())
-        Thread.sleep(300)
+        awaitMain { bufferOf(h) != "Teh " }
         drainMainThread()
 
         // INVARIANT: title-case of the typed word is preserved onto the correction.
@@ -817,7 +833,7 @@ class PipelineCharacterizationTest {
             h.inputCoordinator.onCursorMoved(9, h.inputConnection, "en", textEditor())
         }
         // Debounce (100ms) + async prediction.
-        Thread.sleep(1200)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().any { it == "it's" } }
         drainMainThread()
 
         assertTrue(
@@ -846,7 +862,7 @@ class PipelineCharacterizationTest {
         onMain { h.inputConnection.setSelection(4, 4) }
         drainMainThread()
         onMain { h.inputCoordinator.onCursorMoved(4, h.inputConnection, "en", textEditor()) }
-        Thread.sleep(1200)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().any { it == "book's" } }
         drainMainThread()
 
         assertTrue(
@@ -876,7 +892,7 @@ class PipelineCharacterizationTest {
         onMain { h.inputConnection.setSelection(4, 4) }
         drainMainThread()
         onMain { h.inputCoordinator.onCursorMoved(4, h.inputConnection, "en", textEditor()) }
-        Thread.sleep(1200)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().any { it.startsWith(Suggestion.EXACT_ADD_PREFIX) } }
         drainMainThread()
 
         assertTrue(
@@ -900,7 +916,7 @@ class PipelineCharacterizationTest {
             h.inputCoordinator.onCursorMoved(9, h.inputConnection, "en", textEditor())
             h.inputCoordinator.onCursorMoved(9, h.inputConnection, "en", textEditor())
         }
-        Thread.sleep(1200)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().any { it == "it's" } }
         drainMainThread()
 
         // INVARIANT: the debounce still yields a coherent single result set (contraction present),
@@ -936,7 +952,7 @@ class PipelineCharacterizationTest {
 
         // (1) Raise the SH autocorrect-undo prompt; sets specialPromptActive.
         typeInto(h, "teh ", textEditor())
-        Thread.sleep(500)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().firstOrNull() == "teh" }
         drainMainThread()
         assertEquals(
             "undo prompt must lead with original 'teh'. Got: ${h.suggestionBar.getCurrentSuggestions()}",
@@ -960,7 +976,7 @@ class PipelineCharacterizationTest {
         onMain { h.inputConnection.setSelection(3, 3) }
         drainMainThread()
         onMain { h.inputCoordinator.onCursorMoved(3, h.inputConnection, "en", textEditor()) }
-        Thread.sleep(1200)
+        awaitMain { h.suggestionBar.getCurrentSuggestions().any { it == "it's" } }
         drainMainThread()
         assertTrue(
             "a caret moved to another word shows that word's candidates. " +
@@ -973,7 +989,12 @@ class PipelineCharacterizationTest {
     // CROSS-PATH INVARIANTS
     // =========================================================================
 
-    /** Scenario 28: SuggestionBar dedup — an identical repost is a no-op (no content change). */
+    /**
+     * Scenario 28: SuggestionBar dedup — an identical repost is a no-op: the bar's content
+     * generation does not move (it bumps on every applied change, after the dedup guard), while a
+     * differing post moves it (the control). Test audit 2026-12-03: comparing the list before and
+     * after held with the guard removed.
+     */
     @Test
     fun oracle_bar_dedupIdenticalRepost() {
         val h = harness()
@@ -981,15 +1002,18 @@ class PipelineCharacterizationTest {
         val scores = listOf(5000, 4000, 3000)
         onMain { h.suggestionBar.setSuggestionsWithScores(words, scores) }
         drainMainThread()
-        val before = h.suggestionBar.getCurrentSuggestions()
+        val generation = h.suggestionBar.contentGeneration()
 
         onMain { h.suggestionBar.setSuggestionsWithScores(words, scores) }
         drainMainThread()
-        val after = h.suggestionBar.getCurrentSuggestions()
 
-        // INVARIANT: identical content → same list (the SB dedup guard skips the re-render).
-        assertEquals(before, after)
-        assertEquals("it's", after.firstOrNull())
+        // INVARIANT: identical content → the SB dedup guard skips the re-render.
+        assertEquals("an identical repost re-rendered the bar", generation, h.suggestionBar.contentGeneration())
+        assertEquals(words, h.suggestionBar.getCurrentSuggestions())
+
+        onMain { h.suggestionBar.setSuggestionsWithScores(listOf("its", "it's", "itself"), scores) }
+        drainMainThread()
+        assertEquals("a differing post re-renders", generation + 1, h.suggestionBar.contentGeneration())
     }
 
     /** Scenario 29: last-post-wins — a later differing post replaces the earlier bar state. */

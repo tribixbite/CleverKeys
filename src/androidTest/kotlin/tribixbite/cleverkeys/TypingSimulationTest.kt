@@ -28,9 +28,13 @@ import org.junit.runner.RunWith
  * - REAL_WORD_CONTRACTION_BASES — real words not autocorrected
  * - Extended contraction autocorrect (doesnt, shouldnt, etc.)
  *
- * Uses a shared singleton WordPredictor to load the 50k-word dictionary ONCE,
- * avoiding OOM from repeated loading on emulator.wtf's 200MB heap limit.
- * If initialization OOMs, every test FAILS (assertNotNull): a skip hid regressions (test-gap audit 2026-11-28).
+ * Uses a shared WordPredictor that loads the 50k-word dictionary once per process (under the
+ * orchestrator every test has its own process, so that is once per test).
+ * If initialization fails, every test FAILS (assertNotNull): a skip hid regressions (test-gap audit 2026-11-28).
+ *
+ * Writes custom and disabled words into the app's REAL preferences and removes them in tearDown
+ * with commit(): the orchestrator kills the process when the test ends, so an apply() could be
+ * lost and leave the words behind (test audit 2026-12-03).
  *
  * Runs on emulator.wtf via: ew-cli --app app.apk --test test.apk ...
  */
@@ -48,9 +52,8 @@ class TypingSimulationTest {
     private val testDisabledWords = mutableListOf<String>()
 
     companion object {
-        // Lazily initialized once, shared across all tests.
-        // Avoids 60+ WordPredictor + 50k dictionary loads that OOM the 200MB heap.
-        // If init OOMs, sharedPredictor stays null and every test fails at assertNotNull.
+        // Lazily initialized once per process, shared by the tests that run in it.
+        // If init fails, sharedPredictor stays null and every test fails at assertNotNull.
         private var sharedPredictor: WordPredictor? = null
         private var sharedContractionManager: ContractionManager? = null
         private var sharedConfig: Config? = null
@@ -85,8 +88,7 @@ class TypingSimulationTest {
             }
         }
 
-        // Skip all tests if dictionary couldn't load (200MB heap emulator)
-        assertNotNull("WordPredictor required (may OOM on small heap)", sharedPredictor)
+        assertNotNull("WordPredictor required (init failed)", sharedPredictor)
 
         predictor = sharedPredictor!!
         contractionManager = sharedContractionManager!!
@@ -97,6 +99,7 @@ class TypingSimulationTest {
 
     @After
     fun cleanup() {
+        if (!::prefs.isInitialized) return // setUp failed before touching the preferences
         // Remove any custom words added during tests
         if (testCustomWords.isNotEmpty()) {
             val key = LanguagePreferenceKeys.customWordsKey("en")
@@ -106,8 +109,10 @@ class TypingSimulationTest {
                 for (word in testCustomWords) {
                     obj.remove(word)
                 }
-                prefs.edit().putString(key, obj.toString()).apply()
-            } catch (_: Exception) {}
+                assertTrue(prefs.edit().putString(key, obj.toString()).commit())
+            } catch (e: org.json.JSONException) {
+                fail("custom words ($key) unreadable in cleanup: ${e.message}")
+            }
         }
 
         // Remove any disabled words added during tests
@@ -115,8 +120,15 @@ class TypingSimulationTest {
             val key = LanguagePreferenceKeys.disabledWordsKey("en")
             val disabled = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
             disabled.removeAll(testDisabledWords.toSet())
-            prefs.edit().putStringSet(key, disabled).apply()
+            assertTrue(prefs.edit().putStringSet(key, disabled).commit())
+            // The predictor is shared within the process: forget the disabled words there too.
+            predictor.reloadDisabledWords()
         }
+
+        // The dictionary-toggle tests restore through MainDictionarySource, which may write with
+        // apply(): an empty commit() on the same file returns once every earlier apply() of it is
+        // on disk, before the orchestrator kills the process.
+        assertTrue(prefs.edit().commit())
     }
 
     // =========================================================================
@@ -321,25 +333,37 @@ class TypingSimulationTest {
         predictor.reloadDisabledWords()
         predictor.reloadCustomAndUserWords()
 
-        // 4. Verify word is NOT disabled (custom overrides disabled)
+        // 4. Verify word is NOT disabled (custom overrides disabled): it is a dictionary word and
+        // it is offered for its prefix (the predictions used to be computed and never read).
         val result = predictor.predictWordsWithContext(testWord.substring(0, 3), emptyList())
-        // The custom word should be findable via isInDictionary
-        val isInDict = predictor.isInDictionary(testWord)
-        assertTrue("Custom word should be in dictionary even if base is disabled", isInDict)
+        assertTrue("Custom word should be in dictionary even if base is disabled", predictor.isInDictionary(testWord))
+        assertTrue(
+            "Custom word must be predicted for its prefix. Got: ${result.words}",
+            result.words.any { it.equals(testWordCapital, ignoreCase = true) }
+        )
     }
 
+    /**
+     * A disabled dictionary word leaves the predictions. The word is taken from the live
+     * predictions first (the control), so it is a real word the predictor offered: `xyzonly`,
+     * used before, was in no dictionary and could never appear (test audit 2026-12-03).
+     */
     @Test
     fun disabledWordWithoutCustomStaysDisabled() {
-        val testWord = "xyzonly"
+        val prefix = "hel"
+        val before = predictor.predictWordsWithContext(prefix, emptyList()).words
+        val testWord = before.firstOrNull { it.length > prefix.length && it.all(Char::isLetter) }
+        assertNotNull("a dictionary word is predicted for '$prefix': $before", testWord)
 
         // Disable without adding as custom
-        disableWord(testWord)
+        disableWord(testWord!!)
         predictor.reloadDisabledWords()
 
-        // Should not appear in predictions
-        val result = predictor.predictWordsWithContext("xyz", emptyList())
-        val hasWord = result?.words?.any { it.equals(testWord, ignoreCase = true) } ?: false
-        assertFalse("Disabled word without custom override should not appear", hasWord)
+        val result = predictor.predictWordsWithContext(prefix, emptyList())
+        assertFalse(
+            "Disabled word '$testWord' without custom override should not appear: ${result.words}",
+            result.words.any { it.equals(testWord, ignoreCase = true) }
+        )
     }
 
     // =========================================================================
@@ -361,17 +385,19 @@ class TypingSimulationTest {
             val targetWord = allWords.first { it.enabled }
             val wordText = targetWord.word
 
-            // Toggle it off
-            mainSource.toggleWord(wordText, false)
+            try {
+                // Toggle it off (in the app's real disabled-words preference)
+                mainSource.toggleWord(wordText, false)
 
-            // Re-fetch without reloading — cache should be updated
-            val afterToggle = mainSource.getAllWords()
-            val toggledWord = afterToggle.find { it.word == wordText }
-            assertNotNull("Word should still exist in list", toggledWord)
-            assertFalse("Word should be disabled after toggle", toggledWord!!.enabled)
-
-            // Toggle back on
-            mainSource.toggleWord(wordText, true)
+                // Re-fetch without reloading — cache should be updated
+                val afterToggle = mainSource.getAllWords()
+                val toggledWord = afterToggle.find { it.word == wordText }
+                assertNotNull("Word should still exist in list", toggledWord)
+                assertFalse("Word should be disabled after toggle", toggledWord!!.enabled)
+            } finally {
+                // Toggle back on, also when an assertion above failed
+                mainSource.toggleWord(wordText, true)
+            }
 
             val afterRestore = mainSource.getAllWords()
             val restoredWord = afterRestore.find { it.word == wordText }
@@ -389,18 +415,19 @@ class TypingSimulationTest {
             val targetWord = allWords.first { it.enabled && it.word.length >= 3 }
             val searchPrefix = targetWord.word.substring(0, 3)
 
-            // Toggle off
-            mainSource.toggleWord(targetWord.word, false)
+            try {
+                // Toggle off (in the app's real disabled-words preference)
+                mainSource.toggleWord(targetWord.word, false)
 
-            // Search should reflect updated state (uses same cached objects via prefixIndex)
-            val searchResults = mainSource.searchWords(searchPrefix)
-            val found = searchResults.find { it.word == targetWord.word }
-            if (found != null) {
-                assertFalse("Search result should show disabled state", found.enabled)
+                // Search should reflect updated state (uses same cached objects via prefixIndex)
+                val searchResults = mainSource.searchWords(searchPrefix)
+                val found = searchResults.find { it.word == targetWord.word }
+                assertNotNull("search for '$searchPrefix' must return '${targetWord.word}'", found)
+                assertFalse("Search result should show disabled state", found!!.enabled)
+            } finally {
+                // Restore, also when an assertion above failed
+                mainSource.toggleWord(targetWord.word, true)
             }
-
-            // Restore
-            mainSource.toggleWord(targetWord.word, true)
         }
     }
 
@@ -422,11 +449,10 @@ class TypingSimulationTest {
 
     @Test
     fun iContractionId() {
-        // "id" might be a valid word (identification), check if contraction alias exists
-        val result = predictor.autoCorrect("id")
-        // If "id" is a contraction alias → "I'd", otherwise stays "id"
-        // This test documents the current behavior
-        assertTrue("Should be 'I'd' or 'id'", result == "I'd" || result == "id")
+        // "id" is a PAIRED contraction base (ContractionInjectionPolicy): the real word keeps its
+        // slot and is never autocorrected; "I'd" is offered beside it, not substituted. Pinned
+        // (test audit 2026-12-03: accepted either outcome).
+        assertEquals("id", predictor.autoCorrect("id"))
     }
 
     // =========================================================================
@@ -657,7 +683,7 @@ class TypingSimulationTest {
         val json = prefs.getString(key, "{}") ?: "{}"
         val obj = try { org.json.JSONObject(json) } catch (_: Exception) { org.json.JSONObject() }
         obj.put(word, frequency)
-        prefs.edit().putString(key, obj.toString()).apply()
+        assertTrue(prefs.edit().putString(key, obj.toString()).commit())
         testCustomWords.add(word) // Track for cleanup
     }
 
@@ -665,7 +691,7 @@ class TypingSimulationTest {
         val key = LanguagePreferenceKeys.disabledWordsKey("en")
         val disabled = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
         disabled.add(word.lowercase())
-        prefs.edit().putStringSet(key, disabled).apply()
+        assertTrue(prefs.edit().putStringSet(key, disabled).commit())
         testDisabledWords.add(word.lowercase()) // Track for cleanup
     }
 }
