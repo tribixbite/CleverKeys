@@ -14,6 +14,7 @@ import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +51,18 @@ class ClipboardLongEntryEditTest {
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         TestConfigHelper.ensureConfigInitialized(context)
+        clearTables()
+    }
+
+    @After
+    fun teardown() = clearTables()
+
+    /** The hosted view's attach-time load reads the REAL tables, so each test starts empty. */
+    private fun clearTables() {
+        val db = ClipboardDatabase.getInstance(context).writableDatabase
+        db.delete("clipboard_entries", null, null)
+        db.delete("pinned_entries", null, null)
+        db.delete("todo_entries", null, null)
     }
 
     private fun setField(obj: Any, fieldName: String, value: Any?) {
@@ -90,8 +103,8 @@ class ClipboardLongEntryEditTest {
                 FrameLayout.LayoutParams.MATCH_PARENT, PANE_HEIGHT_PX
             ))
         }
-        // Attaching starts the view's own async load (empty here: no service, no DB rows),
-        // which replaces the rows; let it finish, then show the test rows.
+        // Attaching starts the view's own async load of the real (cleared) tables, which
+        // replaces the rows; let it finish, then show the test rows.
         settle()
         instr.runOnMainSync {
             setField(chv, "paginatedHistory", entries)
@@ -265,8 +278,18 @@ class ClipboardLongEntryEditTest {
         settle()
     }
 
-    private fun assertEditButtonEndsEditMode(id: Int, content: String) {
-        val entry = ClipboardEntry(content = content, timestamp = 1_700_000_000_000L)
+    /**
+     * Edit the stored History row [content], tap button [id] in the editor, and require edit
+     * mode to end; [deletes] says whether the row must then be gone from the database (the
+     * trash button) or still there (cancel). The row comes from the real service, so it carries
+     * the row id the editor's delete looks the edited row up by.
+     */
+    private fun assertEditButtonEndsEditMode(id: Int, content: String, deletes: Boolean) {
+        val db = ClipboardDatabase.getInstance(context)
+        assertTrue(db.addClipboardEntry(content, System.currentTimeMillis() + 3_600_000L))
+        val entry = requireNotNull(
+            ClipboardHistoryService.get_service(context)!!.clearExpiredAndGetHistory().singleOrNull { it.content == content }
+        ) { "the stored row must load" }
         val hosted = host(listOf(entry), ClipboardTab.HISTORY)
         val instr = InstrumentationRegistry.getInstrumentation()
         try {
@@ -278,21 +301,25 @@ class ClipboardLongEntryEditTest {
             tapCentreOf(id, hosted)
             instr.runOnMainSync { editing = hosted.chv.isEditing() }
             assertFalse("a tap on ${context.resources.getResourceEntryName(id)} must leave edit mode", editing)
+            val stored = db.getActiveClipboardEntries().any { it.content == content }
+            if (deletes) assertFalse("the trash button must delete the edited row", stored)
+            else assertTrue("cancel must keep the row", stored)
         } finally {
             hosted.scenario.close()
         }
     }
 
     @Test
-    fun aTapOnCancelLeavesEditMode() = assertEditButtonEndsEditMode(R.id.clipboard_entry_cancel, "short entry")
+    fun aTapOnCancelLeavesEditMode() =
+        assertEditButtonEndsEditMode(R.id.clipboard_entry_cancel, "short entry", deletes = false)
 
     @Test
     fun aTapOnDeleteInTheEditorReachesTheButtonForAShortEntry() =
-        assertEditButtonEndsEditMode(R.id.clipboard_entry_delete, "short entry")
+        assertEditButtonEndsEditMode(R.id.clipboard_entry_delete, "short entry", deletes = true)
 
     @Test
     fun aTapOnDeleteInTheEditorReachesTheButtonForALongEntry() =
-        assertEditButtonEndsEditMode(R.id.clipboard_entry_delete, longEntry)
+        assertEditButtonEndsEditMode(R.id.clipboard_entry_delete, longEntry, deletes = true)
 
     /**
      * Persistent edits (maintainer 2026-11-29): an edit suspended when the pane went away

@@ -38,7 +38,8 @@ import org.junit.runner.RunWith
  *          recreation that overwrote in-progress edits with DB content.
  *
  * These tests exercise the REAL adapter getView() lifecycle — inflating the
- * actual clipboard_history_entry.xml layout with inputType="none" EditText,
+ * actual clipboard_history_entry.xml layout (its edit field is
+ * textMultiLine|textNoSuggestions),
  * wiring up the real TextWatcher, and testing through the real code path.
  */
 @RunWith(AndroidJUnit4::class)
@@ -107,7 +108,7 @@ class ClipboardEditBugTest {
 
         // Call adapter.getView() to inflate the REAL clipboard_history_entry.xml
         // This is what happens when ListView renders the cell — it inflates the
-        // EditText with inputType="none" and wires up the TextWatcher.
+        // edit field and wires up the TextWatcher.
         val adapter = getField<BaseAdapter>(chv, "clipboardAdapter")!!
         val parent = FrameLayout(context) // dummy parent for inflation
         adapter.getView(editPos, null, parent)
@@ -259,105 +260,112 @@ class ClipboardEditBugTest {
         Thread.sleep(50)
         db.addClipboardEntry("Second", futureExpiry)
         val entries = db.getActiveClipboardEntries()
+        assertEquals(listOf("Second", "First"), entries.map { it.content })
 
-        var originalContentAfterShift: String? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val chv = ClipboardHistoryView(context, null)
+            val chv = ClipboardHistoryView(themedContext(), null)
             setField(chv, "paginatedHistory", entries)
 
             // Start editing "First" (at position 1)
             chv.edit_entry(1)
             assertEquals("First", getField<String>(chv, "editingOriginalContent"))
 
-            // Simulate list shift: new "Cut text" entry added at position 0
+            // List shift: a new "Cut text" row lands at position 0, so "First" is now row 2.
             val shiftedEntries = listOf(
-                ClipboardEntry(
-                    content = "Cut text",
-                    timestamp = System.currentTimeMillis() + 100
-                )
+                ClipboardEntry(content = "Cut text", timestamp = System.currentTimeMillis() + 100)
             ) + entries
             setField(chv, "paginatedHistory", shiftedEntries)
 
-            // "First" is now at position 2, not 1
-            assertEquals("First", shiftedEntries[2].content)
-
-            // editingOriginalContent must still be "First" — NOT shifted to "Second"
-            originalContentAfterShift = getField(chv, "editingOriginalContent")
+            // The real adapter must render the editor on "First"'s row and on no other.
+            val adapter = getField<BaseAdapter>(chv, "clipboardAdapter")!!
+            val parent = FrameLayout(context)
+            fun editorShown(pos: Int): Boolean =
+                adapter.getView(pos, null, parent)
+                    .findViewById<View>(R.id.clipboard_entry_edit_field).visibility == View.VISIBLE
+            assertFalse("the new top row is not in edit mode", editorShown(0))
+            assertFalse("\"Second\" is not in edit mode", editorShown(1))
+            assertTrue("the editor follows \"First\" to row 2", editorShown(2))
+            assertEquals("First", getField<String>(chv, "editingOriginalContent"))
         }
-        assertEquals(
-            "Edit target must survive list shifts (content identity, not position)",
-            "First", originalContentAfterShift
-        )
+    }
+
+    /**
+     * Host [content] in an attached view (its own load fills the rows), wait until that load
+     * has landed, enter edit mode on row 0, and return the scenario and view.
+     */
+    private fun hostLoadedAndEditing(content: String): Pair<ActivityScenario<ClipboardEditTestActivity>, ClipboardHistoryView> {
+        db.addClipboardEntry(content, futureExpiry)
+        val scenario = ActivityScenario.launch(ClipboardEditTestActivity::class.java)
+        val instr = InstrumentationRegistry.getInstrumentation()
+        lateinit var chv: ClipboardHistoryView
+        scenario.onActivity { activity ->
+            chv = ClipboardHistoryView(ContextThemeWrapper(activity, R.style.Dark), null)
+            activity.container.addView(chv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 800))
+        }
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (true) {
+            instr.waitForIdleSync()
+            var ready = false
+            instr.runOnMainSync { ready = getField<Boolean>(chv, "dataReady") == true }
+            if (ready) break
+            assertTrue("the view's load did not land in 10 s", android.os.SystemClock.elapsedRealtime() < deadline)
+            Thread.sleep(25)
+        }
+        instr.runOnMainSync { chv.edit_entry(0) }
+        instr.waitForIdleSync()
+        return scenario to chv
     }
 
     @Test
     fun bug2_onClipboardHistoryChangeSuppressedDuringEdit() {
-        db.addClipboardEntry("Edit me", futureExpiry)
-        val entries = db.getActiveClipboardEntries()
+        // Attached, so the reload is live (viewScope set): without the isEditing() guard the
+        // call starts loadDataAsync, which marks the rows not ready and replaces the load job.
+        val (scenario, chv) = hostLoadedAndEditing("Edit me")
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                assertTrue("Precondition: should be editing", chv.isEditing())
+                val jobBefore = getField<Any>(chv, "loadJob")
+                val fieldBefore = getField<EditText>(chv, "editingEditText")
 
-        var isEditingAfterChange = false
-        var originalContentAfterChange: String? = null
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val chv = ClipboardHistoryView(context, null)
-            setField(chv, "paginatedHistory", entries)
+                chv.on_clipboard_history_change()
 
-            // Enter edit mode
-            chv.edit_entry(0)
-            assertTrue("Precondition: should be editing", chv.isEditing())
-
-            // Fire on_clipboard_history_change — must be suppressed during edit
-            // to prevent view recreation that overwrites in-progress edits
-            chv.on_clipboard_history_change()
-
-            isEditingAfterChange = chv.isEditing()
-            originalContentAfterChange = getField(chv, "editingOriginalContent")
+                assertEquals("no reload may start during an edit", true, getField<Boolean>(chv, "dataReady"))
+                assertSame("the load job is untouched", jobBefore, getField<Any>(chv, "loadJob"))
+                assertSame("the edit field is the same widget", fieldBefore, getField<EditText>(chv, "editingEditText"))
+                assertTrue("Edit mode must survive on_clipboard_history_change()", chv.isEditing())
+                assertEquals("Edit me", getField<String>(chv, "editingOriginalContent"))
+            }
+        } finally {
+            scenario.close()
         }
-        assertTrue(
-            "Edit mode must survive on_clipboard_history_change()",
-            isEditingAfterChange
-        )
-        assertEquals(
-            "editingOriginalContent must survive on_clipboard_history_change()",
-            "Edit me", originalContentAfterChange
-        )
     }
 
     @Test
     fun bug2_onWindowVisibilityChangeSuppressedDuringEdit() {
-        // onWindowVisibilityChanged(VISIBLE) calls loadDataAsync() which triggers
-        // notifyDataSetChanged() → getView() view recreation. Must be suppressed
-        // during edit to prevent cursor reset and TextWatcher accumulation.
-        db.addClipboardEntry("Window test", futureExpiry)
-        val entries = db.getActiveClipboardEntries()
+        // onWindowVisibilityChanged(VISIBLE) calls loadDataAsync(), whose rows replace the list
+        // and recreate the row views. Must be suppressed during edit to prevent cursor reset
+        // and TextWatcher accumulation.
+        val (scenario, chv) = hostLoadedAndEditing("Window test")
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                assertTrue("Precondition: should be editing", chv.isEditing())
+                setField(chv, "editingInProgressText", "Window test modified")
+                val jobBefore = getField<Any>(chv, "loadJob")
 
-        var isEditingAfterVisChange = false
-        var inProgressAfterVisChange: String? = null
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val chv = ClipboardHistoryView(context, null)
-            setField(chv, "paginatedHistory", entries)
+                val method = ClipboardHistoryView::class.java.getDeclaredMethod(
+                    "onWindowVisibilityChanged", Int::class.javaPrimitiveType
+                )
+                method.isAccessible = true
+                method.invoke(chv, View.VISIBLE)
 
-            chv.edit_entry(0)
-            // Simulate user typing (set in-progress text)
-            setField(chv, "editingInProgressText", "Window test modified")
-
-            // Fire onWindowVisibilityChanged via reflection (protected method)
-            val method = ClipboardHistoryView::class.java.getDeclaredMethod(
-                "onWindowVisibilityChanged", Int::class.javaPrimitiveType
-            )
-            method.isAccessible = true
-            method.invoke(chv, android.view.View.VISIBLE)
-
-            isEditingAfterVisChange = chv.isEditing()
-            inProgressAfterVisChange = getField(chv, "editingInProgressText")
+                assertEquals("no reload may start during an edit", true, getField<Boolean>(chv, "dataReady"))
+                assertSame("the load job is untouched", jobBefore, getField<Any>(chv, "loadJob"))
+                assertTrue("Edit mode must survive onWindowVisibilityChanged(VISIBLE)", chv.isEditing())
+                assertEquals("Window test modified", getField<String>(chv, "editingInProgressText"))
+            }
+        } finally {
+            scenario.close()
         }
-        assertTrue(
-            "Edit mode must survive onWindowVisibilityChanged(VISIBLE)",
-            isEditingAfterVisChange
-        )
-        assertEquals(
-            "editingInProgressText must survive visibility change during edit",
-            "Window test modified", inProgressAfterVisChange
-        )
     }
 
     // =========================================================================
@@ -365,11 +373,11 @@ class ClipboardEditBugTest {
     //
     // These tests exercise the REAL adapter getView() lifecycle: they call
     // adapter.getView() to inflate clipboard_history_entry.xml (with the real
-    // EditText that has inputType="none"), wire up the TextWatcher, and then
+    // edit field), wire up the TextWatcher, and then
     // test the backspace-to-empty + insert scenario through the actual code path.
     //
     // The previous version of these tests used EditText(context) — a programmatic
-    // EditText that bypasses the XML layout inflation and inputType="none".
+    // EditText that bypasses the XML layout inflation.
     // Those tests always passed even when the bug was present on device.
     // =========================================================================
 
@@ -789,8 +797,8 @@ class ClipboardEditBugTest {
     // waitForIdleSync() between operations allows layout passes to run
     // between user actions — this is the realistic device scenario.
     //
-    // Uses PINNED tab because it reads from DB directly (no ClipboardHistoryService
-    // dependency — service is null in test).
+    // Uses PINNED tab because it reads the pinned table directly. The real
+    // ClipboardHistoryService is present in-process (never null), so saves write the DB.
     // =========================================================================
 
     /**
@@ -1300,15 +1308,11 @@ class ClipboardEditBugTest {
     }
 
     // =========================================================================
-    // save_edit() integration — full lifecycle with real database
+    // save_edit() integration — full lifecycle with the real database
     //
-    // Uses PINNED tab via Activity-hosted test because pinned entries
-    // read from DB directly (no ClipboardHistoryService dependency).
-    // save_edit() calls service?.editEntryContent() — service is null in
-    // test, so we test the CHV-side behavior (state cleanup, cancelEdit).
-    //
-    // For service-integrated save, see ClipboardHistoryTest.
-    // Direct DB update tests are in ClipboardDatabaseTest.
+    // save_edit() calls the REAL in-process ClipboardHistoryService (it is never null):
+    // a successful edit writes the row and ends the session; a refused one (blank text)
+    // keeps the edit alive with an inline error (D-7). Each test checks what was saved.
     // =========================================================================
 
     @Test
@@ -1323,12 +1327,26 @@ class ClipboardEditBugTest {
             // Type some changes
             chv.insertEditText(" changed")
 
-            // save_edit() — service is null so result is null (shows error toast),
-            // but cancelEdit() is always called at the end
             chv.save_edit()
             isEditingAfterSave = chv.isEditing()
         }
         assertFalse("save_edit() must exit edit mode", isEditingAfterSave)
+        assertEquals("the edit is written", listOf("Save test changed"), db.getActiveClipboardEntries().map { it.content })
+    }
+
+    @Test
+    fun saveEdit_refusedBlankEditKeepsTheSession() {
+        db.addClipboardEntry("Keep me", futureExpiry)
+        val entries = db.getActiveClipboardEntries()
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val (chv, _) = setupEditWithRealGetView(entries)
+            chv.selectAllEditText()
+            chv.insertEditText(" ")
+            chv.save_edit()
+            assertTrue("a refused save must keep the edit alive (D-7)", chv.isEditing())
+        }
+        assertEquals("nothing was written", listOf("Keep me"), db.getActiveClipboardEntries().map { it.content })
     }
 
     @Test
@@ -1342,6 +1360,7 @@ class ClipboardEditBugTest {
             chv.insertEditText("!")
             chv.save_edit()
 
+            assertEquals("the edit is written", listOf("Cleanup test!"), db.getActiveClipboardEntries().map { it.content })
             assertNull("editingOriginalContent must be null after save",
                 getField<String>(chv, "editingOriginalContent"))
             assertNull("editingInProgressText must be null after save",
@@ -1391,8 +1410,7 @@ class ClipboardEditBugTest {
             }
             assertEquals("EditText should have modified content", "Modified pinned", editText)
 
-            // Save — calls service?.editEntryContent() which is null in test,
-            // but cancelEdit() always fires. Verify edit mode exits cleanly.
+            // Save through the real service: the pinned row is rewritten and the session ends.
             instr.runOnMainSync { chv.save_edit() }
             instr.waitForIdleSync()
 
@@ -1407,6 +1425,7 @@ class ClipboardEditBugTest {
             assertFalse("Edit mode must exit after save", isEditingAfterSave)
             assertNull("editingEditText must be null after save", editTextAfterSave)
             assertNull("editingOriginalContent must be null after save", originalAfterSave)
+            assertEquals("the pinned row holds the edit", listOf("Modified pinned"), db.getPinnedEntries().map { it.content })
         } finally {
             scenario.close()
         }

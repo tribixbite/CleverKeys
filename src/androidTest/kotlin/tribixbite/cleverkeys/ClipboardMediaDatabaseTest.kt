@@ -168,6 +168,8 @@ class ClipboardMediaDatabaseTest {
             contentHash = "same_hash"
         )
         Thread.sleep(50)
+        db.addClipboardEntry("text in between", futureExpiry)
+        Thread.sleep(50)
         // Same contentHash = duplicate — should update timestamp, not create new row
         val result = db.addMediaClipboardEntry(
             content = "photo.jpg",
@@ -178,7 +180,8 @@ class ClipboardMediaDatabaseTest {
             contentHash = "same_hash"
         )
         assertTrue("Duplicate media should succeed (moved to top)", result)
-        assertEquals("Should still have 1 entry", 1, db.getActiveClipboardEntries().size)
+        val rows = db.getActiveClipboardEntries().map { it.content }
+        assertEquals("one media row, moved above the newer text row", listOf("photo.jpg", "text in between"), rows)
     }
 
     @Test
@@ -432,22 +435,22 @@ class ClipboardMediaDatabaseTest {
 
     @Test
     fun testApplySizeLimitBytesIncludesThumbnailBlobSize() {
-        // Add a text entry (small) and a media entry with large thumbnail
-        // The media entry's thumbnail should count toward the size limit
-        db.addClipboardEntry("tiny text", futureExpiry)
+        // Two media rows with tiny content and 700 KB thumbnails: only the thumbnails can take
+        // them over a 1 MB limit, so the older one goes only if thumbnails are counted.
+        val bigThumb = ByteArray(700 * 1024) { 1 }
+        db.addMediaClipboardEntry(
+            content = "old.jpg", expiryTimestamp = futureExpiry, mimeType = "image/jpeg",
+            thumbnailBlob = bigThumb, mediaPath = "clipboard_media/0/old.jpg", contentHash = "sha256_thumb_old"
+        )
         Thread.sleep(10)
         db.addMediaClipboardEntry(
-            content = "photo.jpg",
-            expiryTimestamp = futureExpiry,
-            mimeType = "image/jpeg",
-            thumbnailBlob = testThumbnail,
-            mediaPath = "clipboard_media/0/abc.jpg",
-            contentHash = "sha256_thumb_test"
+            content = "new.jpg", expiryTimestamp = futureExpiry, mimeType = "image/jpeg",
+            thumbnailBlob = bigThumb, mediaPath = "clipboard_media/0/new.jpg", contentHash = "sha256_thumb_new"
         )
 
-        // Both entries under 1MB → no deletions
-        val (removed, _) = db.applySizeLimitBytes(1)
-        assertEquals("Under limit, no deletions", 0, removed)
+        val (removed, paths) = db.applySizeLimitBytes(1)
+        assertEquals("the thumbnails put the pair over 1 MB: the older row goes", 1, removed)
+        assertEquals(listOf("clipboard_media/0/old.jpg"), paths)
     }
 
     @Test
@@ -530,66 +533,51 @@ class ClipboardMediaDatabaseTest {
 
     @Test
     fun testApplySizeLimitBytesNullFilesDirSkipsMediaFileSize() {
-        // With filesDir=null (default), only DB-resident sizes are counted
-        // (text content + thumbnail BLOB), not media files on disk
-        db.addMediaClipboardEntry(
-            content = "disk_photo.jpg",
-            expiryTimestamp = futureExpiry,
-            mimeType = "image/jpeg",
-            thumbnailBlob = testThumbnail,
-            mediaPath = "clipboard_media/0/disk_photo.jpg",
-            contentHash = "sha256_disk"
-        )
-
-        // null filesDir → media file size not counted, only DB content + thumbnail
-        val (removed, _) = db.applySizeLimitBytes(1, null)
-        assertEquals("Small DB-only entry under 1MB, no deletion", 0, removed)
-    }
-
-    @Test
-    fun testApplySizeLimitBytesWithFilesDirCountsMediaFiles() {
-        // Create an actual media file on disk, then verify it's counted in size limit
-        val filesDir = context.filesDir
-        val mediaDir = java.io.File(filesDir, "clipboard_media/test_partition")
-        mediaDir.mkdirs()
-        val mediaFile = java.io.File(mediaDir, "large_media.jpg")
+        // With filesDir=null (default), only DB-resident sizes are counted (text content +
+        // thumbnail BLOB), not media files on disk: a 1.5 MB file on the older row is ignored.
+        val mediaPath = "clipboard_media/test_partition/null_dir_media.jpg"
+        val mediaFile = java.io.File(context.filesDir, mediaPath)
+        mediaFile.parentFile!!.mkdirs()
         try {
-            // Write a 512KB file to disk
-            mediaFile.writeBytes(ByteArray(512 * 1024))
-
+            mediaFile.writeBytes(ByteArray(1536 * 1024))
             db.addMediaClipboardEntry(
-                content = "large_media.jpg",
-                expiryTimestamp = futureExpiry,
-                mimeType = "image/jpeg",
-                thumbnailBlob = testThumbnail,
-                mediaPath = "clipboard_media/test_partition/large_media.jpg",
-                contentHash = "sha256_large_media"
+                content = "disk_photo.jpg", expiryTimestamp = futureExpiry, mimeType = "image/jpeg",
+                thumbnailBlob = testThumbnail, mediaPath = mediaPath, contentHash = "sha256_disk"
             )
             Thread.sleep(10)
-            // Add another smaller entry (newer, should survive)
-            db.addClipboardEntry("survive", futureExpiry)
+            db.addClipboardEntry("newer text", futureExpiry)
 
-            // With filesDir: 512KB media file + ~14 bytes text + ~26 bytes thumbnail
-            // Total > 0.5MB. Set limit below total to trigger deletion.
-            // Actually 512KB < 1MB, so let's not rely on deletion.
-            // Instead verify it doesn't crash and returns valid Pair
-            val (removed, mediaPaths) = db.applySizeLimitBytes(1, filesDir)
-            assertEquals("Under 1MB total, no deletions", 0, removed)
-            assertTrue("Empty media paths when no deletions", mediaPaths.isEmpty())
+            val (removed, _) = db.applySizeLimitBytes(1, null)
+            assertEquals("the file on disk is not counted without filesDir", 0, removed)
         } finally {
             mediaFile.delete()
-            mediaDir.delete()
         }
     }
 
     @Test
-    fun testApplySizeLimitBytesReturnsPairStructure() {
-        // Verify the return type is Pair<Int, List<String>>
-        db.addClipboardEntry("content", futureExpiry)
-        val result = db.applySizeLimitBytes(1)
-        val (count, paths) = result
-        assertEquals("No deletions", 0, count)
-        assertTrue("Empty media paths", paths.isEmpty())
+    fun testApplySizeLimitBytesWithFilesDirCountsMediaFiles() {
+        // A 1.5 MB file on disk behind the OLDER row: with filesDir it counts, the row goes and
+        // its path comes back for file cleanup; the newer text row stays.
+        val filesDir = context.filesDir
+        val mediaPath = "clipboard_media/test_partition/large_media.jpg"
+        val mediaFile = java.io.File(filesDir, mediaPath)
+        mediaFile.parentFile!!.mkdirs()
+        try {
+            mediaFile.writeBytes(ByteArray(1536 * 1024))
+            db.addMediaClipboardEntry(
+                content = "large_media.jpg", expiryTimestamp = futureExpiry, mimeType = "image/jpeg",
+                thumbnailBlob = testThumbnail, mediaPath = mediaPath, contentHash = "sha256_large_media"
+            )
+            Thread.sleep(10)
+            db.addClipboardEntry("survive", futureExpiry)
+
+            val (removed, mediaPaths) = db.applySizeLimitBytes(1, filesDir)
+            assertEquals(1, removed)
+            assertEquals(listOf(mediaPath), mediaPaths)
+            assertEquals(listOf("survive"), db.getActiveClipboardEntries().map { it.content })
+        } finally {
+            mediaFile.delete()
+        }
     }
 
     @Test

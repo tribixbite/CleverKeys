@@ -6,7 +6,11 @@ import android.view.View
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.*
@@ -28,7 +32,7 @@ import org.junit.runner.RunWith
  *
  * Mirrors ClipboardEditBugTest's real-getView harness (inflates the actual XML layout).
  *
- * FLAGGED: androidTest — run via ew-cli (Pixel7 API 34, debug APK, --use-orchestrator).
+ * Instrumented (LAN phones or GitHub's emulator; ew-cli when it has credits).
  */
 @RunWith(AndroidJUnit4::class)
 class ClipboardPanelPrivateBadgeTest {
@@ -61,17 +65,6 @@ class ClipboardPanelPrivateBadgeTest {
         val field = obj::class.java.getDeclaredField(fieldName)
         field.isAccessible = true
         field.set(obj, value)
-    }
-
-    /**
-     * Invoke the PRIVATE [ClipboardHistoryView.writeToSystemClipboard] — the exact action the
-     * confirm dialog's positive button runs. Driving the real AlertDialog button is impractical in a
-     * bare-view harness (no window token), so we exercise the confirmed-write action directly.
-     */
-    private fun invokeWriteToSystemClipboard(chv: ClipboardHistoryView, text: String) {
-        val m = ClipboardHistoryView::class.java.getDeclaredMethod("writeToSystemClipboard", String::class.java)
-        m.isAccessible = true
-        m.invoke(chv, text)
     }
 
     /** Inflate row [pos] of [entries] via the REAL adapter.getView() and return the row View. */
@@ -322,44 +315,55 @@ class ClipboardPanelPrivateBadgeTest {
 
     @Test
     fun privateEntry_copyToSystemClipboard_showsConfirm_doesNotWriteUntilConfirmed() {
-        // Seed a known baseline; a PRIVATE copy is gated by a confirm dialog, so the immediate path
-        // must NOT write — the OS clipboard must still hold the baseline. Then invoke the exact
-        // confirmed-write action (positive-button handler) and assert the content is written.
+        // Seed a known baseline; a PRIVATE copy is gated by a confirm dialog, so nothing may be
+        // written until the user confirms. Hosted in an Activity so the view has the window
+        // token the IME dialog attaches to, and the real dialog's positive button is clicked.
         val baseline = "baseline-${System.nanoTime()}"
         val content = "private copy ${System.nanoTime()}"
         clipboardHelper.setPrimaryClip("baseline", baseline)
-
         val instr = InstrumentationRegistry.getInstrumentation()
-        instr.runOnMainSync {
-            val chv = ClipboardHistoryView(themedContext(), null)
-            // Private → copyEntryToSystemClipboard builds a confirm dialog instead of writing.
-            // Building/showing the AlertDialog may throw (no window token in this bare-view harness);
-            // catching it is acceptable — what matters is that NO immediate OS write happened.
-            try {
-                chv.copyEntryToSystemClipboard(ClipboardEntry(content, System.currentTimeMillis(), isPrivate = true, sourcePackage = "com.src"))
-            } catch (_: Exception) {
-                // Missing window token when showing the dialog — no clipboard write on this path.
+        val device = UiDevice.getInstance(instr)
+
+        ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
+            lateinit var chv: ClipboardHistoryView
+            scenario.onActivity { activity ->
+                chv = ClipboardHistoryView(ContextThemeWrapper(activity, R.style.Dark), null)
+                activity.container.addView(chv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 400))
             }
-        }
-        clipboardHelper.waitForIdle()
+            instr.waitForIdleSync()
+            instr.runOnMainSync {
+                chv.copyEntryToSystemClipboard(
+                    ClipboardEntry(content, System.currentTimeMillis(), isPrivate = true, sourcePackage = "com.src")
+                )
+            }
 
-        // SECURITY INVARIANT (non-vacuous): before confirmation the clip is UNCHANGED (still baseline).
-        assertEquals(
-            "private entry must not be written to the OS clipboard before confirm",
-            baseline,
-            clipboardHelper.readPrimaryClipText()
-        )
+            // The confirmation is showing (its title), and nothing was written yet.
+            assertNotNull(
+                "the private-exposure confirmation must be shown",
+                device.wait(Until.findObject(By.text(context.getString(R.string.private_copy_expose_dialog_title))), 5_000)
+            )
+            assertEquals(
+                "private entry must not be written to the OS clipboard before confirm",
+                baseline,
+                clipboardHelper.readPrimaryClipText()
+            )
 
-        // Now run the confirmed-write action the positive button invokes; the content is written.
-        instr.runOnMainSync {
-            val chv = ClipboardHistoryView(themedContext(), null)
-            invokeWriteToSystemClipboard(chv, content)
+            // Confirm through the dialog's own positive button (android:id/button1).
+            val confirm = requireNotNull(device.wait(Until.findObject(By.res("android", "button1")), 5_000)) {
+                "confirm button missing"
+            }
+            assertEquals(
+                context.getString(R.string.private_copy_expose_dialog_confirm).lowercase(),
+                confirm.text.lowercase()
+            )
+            confirm.click()
+            device.wait(Until.gone(By.res("android", "button1")), 5_000)
+            clipboardHelper.waitForIdle()
+            assertEquals(
+                "after confirmation the private entry's content is written to the OS clipboard",
+                content,
+                clipboardHelper.readPrimaryClipText()
+            )
         }
-        clipboardHelper.waitForIdle()
-        assertEquals(
-            "after confirmation the private entry's content is written to the OS clipboard",
-            content,
-            clipboardHelper.readPrimaryClipText()
-        )
     }
 }

@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +44,18 @@ class ClipboardPaneScrollRealViewTest {
     fun setup() {
         context = instrumentation.targetContext
         TestConfigHelper.ensureConfigInitialized(context)
+        clearTables()
+    }
+
+    @After
+    fun teardown() = clearTables()
+
+    /** A hosted view's attach-time load reads the REAL tables, so each test starts empty. */
+    private fun clearTables() {
+        val db = ClipboardDatabase.getInstance(context).writableDatabase
+        db.delete("clipboard_entries", null, null)
+        db.delete("pinned_entries", null, null)
+        db.delete("todo_entries", null, null)
     }
 
     private fun settle() {
