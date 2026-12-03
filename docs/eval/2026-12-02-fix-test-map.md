@@ -115,8 +115,8 @@ every direct JUnitCore run of this pass, also with no mutation, with
 `Build.VERSION.SDK_INT did not take 34 (reads 0)` (`ForcedSdkInt`, the Unsafe write the helper's
 own comment calls unreliable). The other 22 tests of the class passed, the fix's own
 (`historyOff_…`) among them. Through `scripts/gradle-guard.sh runMockTests` the whole class is
-green (final run below), so the failure belongs to the direct runner, which did not carry the
-task's `-XX:+EnableDynamicAgentLoading`; it is not a product or test defect.
+green (final run below), so the failure belongs to the direct runner (it ran without the
+task's `-XX:+EnableDynamicAgentLoading`; whether that is the cause was not investigated).
 
 ## Run lists
 
