@@ -88,7 +88,7 @@ class ThemeCreatorBarArrangementComposeTest {
                 compose.onNodeWithText(context.getString(R.string.common_save)).performClick()
                 compose.waitForIdle()
                 val saved = manager.getCustomTheme(theme.id)?.extension
-                assertNotNull("the edited theme is still stored", saved)
+                assertNotNull("the edited theme is stored with its look extension", saved)
                 assertEquals("Dim side words = CENTRE emphasis", BarEmphasis.CENTRE, saved!!.bar?.emphasis)
                 assertEquals("Hide = transparent separators", ThemeSpecEdits.Separators.HIDE, ThemeSpecEdits.separators(saved))
                 assertEquals("untouched arrangement is kept", 3, saved.bar?.slots)
