@@ -165,7 +165,11 @@ the classes you touched (`-PtestClass=<names relative to tribixbite.cleverkeys>`
 read the result: `gh run list -w CI -L 3` and `gh run view <id> --log | rg 'OK \(|Skipped tests|FAILURES'`
 (poll with `gh run view <id> --json status,conclusion`; `gh run watch | grep` breaks here).
 Local full runs only when CI cannot run the code (instrumented tests: phones) or for coverage
-(`scripts/coverage-report.sh`). CI's `build-apk.yml` makes debug APKs only; the user's release
+(`scripts/coverage-report.sh`). **CI does NOT run the swipe replay tests:** 38 CTC `*ReplayTest`s
+skip there ("ONNX natives absent": `extractOrtNative` unpacks the Android arm64 ONNX Runtime
+library, which an x86_64 Linux runner cannot load), and the run still says OK. Read the
+`Skipped tests:` line (pure 57 / mock 3 on 2026-12-03); after a swipe, CTC, dictionary or
+contraction change run `rg -l 'ONNX natives absent' src/test` classes locally too. CI's `build-apk.yml` makes debug APKs only; the user's release
 copy is still `./build-on-termux.sh release --no-install`.
 
 ### **IMPORTANT: Always Install RELEASE APK**
