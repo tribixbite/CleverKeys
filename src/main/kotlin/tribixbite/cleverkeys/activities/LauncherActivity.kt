@@ -179,7 +179,8 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
-    private fun isCleverKeysEnabledCompat(): Boolean = try {
+    /** Whether CleverKeys is an enabled IME; `internal` for LauncherSelectKeyboardSafetyTest. */
+    internal fun isCleverKeysEnabledCompat(): Boolean = try {
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.enabledInputMethodList.any { it.packageName == packageName }
     } catch (e: Exception) {

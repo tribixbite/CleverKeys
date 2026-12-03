@@ -1,12 +1,19 @@
 package tribixbite.cleverkeys
 
+import android.app.Instrumentation
 import android.content.Context
+import android.content.IntentFilter
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -20,8 +27,14 @@ import org.junit.runner.RunWith
  * crashes InputMethodManagerService when issued from an unfocused window or before
  * the IME is enabled. LauncherActivity.launchInputMethodPicker() therefore must
  * never issue the call in those states — it routes to the IME settings Activity
- * instead. These tests drive the real button through the real click path on an
- * emulator (where the picker is safe) and assert the activity survives.
+ * instead.
+ *
+ * The test leaves the device's IME state alone and pins the branch that state selects:
+ * not enabled (or unfocused) → the IME settings intent, caught by a blocking
+ * [Instrumentation.ActivityMonitor] so Settings never opens; enabled and focused → the
+ * picker, observed as the activity losing window focus to the system dialog (dismissed with
+ * Back). CI and the phones enable CleverKeys before a run, so there the picker branch runs;
+ * the settings branch runs on an image where CleverKeys is installed but not enabled.
  */
 @RunWith(AndroidJUnit4::class)
 class LauncherSelectKeyboardSafetyTest {
@@ -29,35 +42,55 @@ class LauncherSelectKeyboardSafetyTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<LauncherActivity>()
 
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
     @Test
-    fun selectKeyboard_tap_doesNotCrashActivity() {
+    fun selectKeyboard_tap_takesTheBranchTheGuardSelects() {
         // The launcher screen animates continuously (matrix background), so Compose
         // never reaches idle — idle-synced interaction throws ComposeNotIdleException.
         // Take manual clock control and advance past initial composition instead.
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.mainClock.advanceTimeBy(2_000)
-        // On the test emulator CleverKeys is installed but NOT an enabled IME, so
-        // this exercises the guarded fallback path (IME settings intent), which is
-        // exactly the state the reporting device was in on first run.
-        composeTestRule.onNodeWithText("Select Keyboard").performScrollTo().performClick()
-        composeTestRule.mainClock.advanceTimeBy(1_000)
-        // Activity must still be alive and composed — a crash would fail the rule.
-        assertFalse(composeTestRule.activity.isDestroyed)
+        val activity = composeTestRule.activity
+        val enabled = activity.isCleverKeysEnabledCompat()
+        val focusedAtClick = activity.hasWindowFocus()
+        // Blocking monitor: a matching startActivity is counted and NOT launched.
+        val settingsMonitor = instrumentation.addMonitor(
+            IntentFilter(Settings.ACTION_INPUT_METHOD_SETTINGS), null, true
+        )
+        try {
+            composeTestRule.onNodeWithText("Select Keyboard").performScrollTo().performClick()
+            if (!enabled || !focusedAtClick) {
+                val deadline = SystemClock.uptimeMillis() + 5_000
+                while (settingsMonitor.hits == 0 && SystemClock.uptimeMillis() < deadline) {
+                    SystemClock.sleep(100)
+                }
+                assertEquals(
+                    "enabled=$enabled focused=$focusedAtClick: IME settings must be opened instead of the picker",
+                    1, settingsMonitor.hits
+                )
+            } else {
+                // The picker is a system_server dialog: it takes window focus from the activity.
+                val deadline = SystemClock.uptimeMillis() + 5_000
+                while (activity.hasWindowFocus() && SystemClock.uptimeMillis() < deadline) {
+                    SystemClock.sleep(100)
+                }
+                val pickerShown = !activity.hasWindowFocus()
+                if (pickerShown) UiDevice.getInstance(instrumentation).pressBack()
+                assertTrue("enabled and focused: the input method picker must be shown", pickerShown)
+                assertEquals("the picker branch must not open IME settings", 0, settingsMonitor.hits)
+            }
+            assertFalse(activity.isDestroyed)
+        } finally {
+            instrumentation.removeMonitor(settingsMonitor)
+        }
     }
 
     @Test
-    fun selectKeyboard_guard_checksEnabledStateBeforePicker() {
-        // The guard must agree with InputMethodManager about enablement; if the
-        // IME is not enabled the picker binder call must not be reachable.
+    fun selectKeyboard_guard_agreesWithInputMethodManager() {
         val activity = composeTestRule.activity
         val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val actuallyEnabled = imm.enabledInputMethodList.any { it.packageName == activity.packageName }
-        // Mirror of LauncherActivity.isCleverKeysEnabledCompat()
-        val guardResult = try {
-            imm.enabledInputMethodList.any { it.packageName == activity.packageName }
-        } catch (e: Exception) {
-            false
-        }
-        assertTrue("guard must match real IME enablement", guardResult == actuallyEnabled)
+        assertEquals("guard must match real IME enablement", actuallyEnabled, activity.isCleverKeysEnabledCompat())
     }
 }

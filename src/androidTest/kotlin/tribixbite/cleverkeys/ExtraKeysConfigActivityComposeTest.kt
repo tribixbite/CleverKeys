@@ -68,8 +68,13 @@ class ExtraKeysConfigActivityComposeTest {
     @Test
     fun searchField_acceptsInput() {
         composeTestRule.onNodeWithText("Search extra keys", substring = true)
-            .performTextInput("emoji")
-        composeTestRule.waitForIdle()
+            .performTextInput("voice_input")
+        composeTestRule.onNode(hasSetTextAction()).assertTextEquals("voice_input")
+        // The filter keeps the matching row (found by its title and description).
+        composeTestRule.onNode(hasText(VOICE_TITLE) and !hasSetTextAction(), useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+        composeTestRule.onNode(hasText(VOICE_DESC) and !hasSetTextAction(), useUnmergedTree = true)
+            .assertIsDisplayed()
     }
 
     @Test
