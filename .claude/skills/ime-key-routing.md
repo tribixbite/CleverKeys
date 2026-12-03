@@ -847,6 +847,22 @@ which missed the first key. A modifier double tap is timed (`DOUBLE_TAP_LOCK_MS`
 release to the second PRESS); accessibility clicks enter with pointer id −2
 (`Pointers.ACCESSIBILITY_POINTER_ID`) and, like TalkBack, lock on any second activation.
 
+**Modifiers behind an inline field (ime F7, 2026-12-03).** A modifier pressed while an inline
+field owns typing is the field's: `sendMetaKey` keeps its DOWN in the keyboard (`metaState` still
+gets the bit, so the field's own chords and Shift+arrow selection work) and the app behind the
+panel sees nothing (r49: Chrome logged a `Shift` keydown for a capital typed into the clipboard
+search). `appMetaState` holds the bits of the modifiers whose DOWN the APP received. Rules, each
+pinned in `ModifierKeyEventMetaStateTest`:
+- the app gets a modifier's UP exactly when it got that modifier's DOWN, whoever owns typing at
+  release (pressed in the app, released after the field opened: UP is sent; pressed in the field,
+  released after it closed: nothing). Never "swallow every modifier event while inline": that
+  strands a held modifier in the app, the 2026-11-23 bug again;
+- every modifier event sent to the app carries `appMetaState`, never `metaState` (an UP that names
+  a Shift pressed in the field makes Flutter press Shift itself);
+- a modifier still held or locked when the field closes goes DOWN to the app before the next key
+  (`showAppTheHeldModifiers`, run by `updateMetaState` at each modifier change and key);
+- a system or media key sent from behind the field carries `appMetaState`.
+
 ## Compose/navigation tap lifecycle (GH #188, 2026-10-05)
 
 - **Compose/navigation tap lifecycle (GH #188, 2026-10-05):** the bottom-row Compose key also has arrow subkeys. A deferred tap must fall through to shared latch handling after key-down; early key-up plus clearLatched cancels its prefix immediately. State-machine-only tests miss this; pin the pointer release path.

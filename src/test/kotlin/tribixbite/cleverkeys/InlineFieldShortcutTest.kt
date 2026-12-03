@@ -104,11 +104,23 @@ class InlineFieldShortcutTest {
         unmockkAll()
     }
 
+    /**
+     * Plants the state `updateMetaState` leaves behind while [meta]'s modifiers are held. With no
+     * inline field the app saw them go down, so `appMetaState` holds them too; with a field open
+     * they were pressed in the field and the app saw nothing (ime F7, 2026-12-03). Setting
+     * `metaState` alone is a state the handler cannot reach, and it would now send the app the
+     * modifiers' DOWN before the key.
+     */
+    private fun holdModifiers(meta: Int) {
+        handler.setField("metaState", meta)
+        handler.setField("appMetaState", if (mode == null) meta else 0)
+    }
+
     /** Press [keyCode]'s key event with Ctrl held (the state `updateMetaState` leaves behind). */
     private fun ctrl(keyCode: Int, shift: Boolean = false): List<String> {
         log.clear()
         val shiftMeta = if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
-        handler.setField("metaState", KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or shiftMeta)
+        holdModifiers(KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or shiftMeta)
         handler.key_up(KeyValue.keyeventKey("k", keyCode, 0), Pointers.Modifiers.EMPTY, false)
         return log.filter { !it.startsWith("is") && !it.startsWith("get") }
     }
@@ -118,7 +130,7 @@ class InlineFieldShortcutTest {
     /** Press [keyCode]'s key event with Shift latched or held, or with no modifier. */
     private fun navigationKey(keyCode: Int, shift: Boolean): List<String> {
         log.clear()
-        handler.setField("metaState", if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0)
+        holdModifiers(if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0)
         handler.key_up(KeyValue.keyeventKey("k", keyCode, 0), Pointers.Modifiers.EMPTY, false)
         return log.filter { !it.startsWith("is") && !it.startsWith("get") }
     }
@@ -216,7 +228,7 @@ class InlineFieldShortcutTest {
     /** Press the layout editing key named [name] (paste, undo, redo, copy …), Shift held or not. */
     private fun editingKey(name: String, shift: Boolean = false): List<String> {
         log.clear()
-        handler.setField("metaState", if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0)
+        holdModifiers(if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0)
         handler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY, false)
         return log.filter { !it.startsWith("is") && !it.startsWith("get") }
     }
@@ -287,7 +299,7 @@ class InlineFieldShortcutTest {
     /** Press the layout key named [name] (`action`, a slider …) with no modifier. */
     private fun press(key: KeyValue): List<String> {
         log.clear()
-        handler.setField("metaState", 0)
+        holdModifiers(0)
         handler.key_up(key, Pointers.Modifiers.EMPTY, false)
         return log.filter { !it.startsWith("is") && !it.startsWith("get") && !it.startsWith("inlineFieldState") }
     }
