@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-12-02. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-12-03. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -36,7 +36,7 @@ in 9 shards of 30 classes (`3987b4e1b`; the single-JVM run ran out of heap after
 item 15), 0 failed; instrumented 1,714 run, 0 failed, 2 skipped on Saga .144 at `3bc1f5856`
 (pre-tag run T1 at `3987b4e1b`: 1,733 run, 2 real failures, both handled: a stale test and the
 one-key swipe filter, reverted; r49 on three phones PASS; [r49/T1](../docs/history/todo-status-2026-12-01-to-12-02.md#status-2026-12-02-night-r49-device-round-pre-tag-instrumented-run-t1)).
-Pre-tag coverage push in progress (lanes A–D, 2026-12-02 night). Device rounds r45–r48,
+Pre-tag coverage push DONE 2026-12-03 (lanes A–D merged; CI now runs the ONNX swipe replay tests, `643db878b`); candidate verified: CI pure 4,532 / mock 3,167, instrumented T2 1,733 run, 0 failed on Saga .144 at `0c6d871f5`, ime F7 PASS on Saga .130 incl. RustDesk. **Final pre-tag checklist: [`docs/audit/2026-12-03-final-pre-tag-checklist.md`](../docs/audit/2026-12-03-final-pre-tag-checklist.md).** Device rounds r45–r48,
 the 2026-12-01 Fable results and the decisions' full text:
 [history](../docs/history/todo-status-2026-12-01-to-12-02.md).
 
@@ -88,8 +88,8 @@ Full text and round evidence: [history](../docs/history/todo-status-2026-12-01-t
 - **D3** keep a typed space before `.`. **D4** targetSdk right after the 2.0 tag. **D6** sentence
   un-learning correct as is.
 - **D5 clip delete** never empties Android's clipboard: DONE `4d9868da6`, r47 PASS.
-- **D7 editor Home/End** = the visual line: DONE `fb5e29b72`, r47 PASS. Open: custom short-swipe
-  `home`/`end` still reach the app behind the editor (`CustomShortSwipeExecutor`); RTL untested.
+- **D7 editor Home/End** = the visual line: DONE `fb5e29b72`, r47 PASS. Custom short-swipe `home`/`end` in
+  the editor DONE `c5331c15f`. Open: RTL untested.
 - **Correction origins (r48):** DONE (`docs/RELEASE_RECORD.md` "Additions 2026-12-02 (2)"). Open
   (maintainer): review `docs/eval/2026-12-02-correction-origins.tsv` and the
   `TODO(maintainer review)` at `scripts/build_correction_origins.py:245`.
