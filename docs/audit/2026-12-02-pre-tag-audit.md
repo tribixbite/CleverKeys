@@ -46,6 +46,11 @@ instrumented run at the release build. Also done with the fixes: ime P1 (`9c061c
 - **ime F3:** multi-character TEXT macros and TIMESTAMP short swipes type into the app behind an
   inline field (the IME fix agent takes it if small).
 - **ime F4:** a custom key swipe brackets a locked Ctrl/Alt with UP/DOWN (Flutter unchecked).
+- **ime F7 (r49, Saga .130):** with an inline field open, a modifier's own DOWN/UP pair
+  (`KeyEventHandler.sendMetaKey`) still reaches the app behind (Chrome saw `Shift` keydown).
+  Always a complete pair, so harmless in Chrome; a fix must remember which modifiers the app saw
+  go down and still send their UP after the field opens, or the 11-23 Flutter stuck-modifier bug
+  returns.
 - **ime P1:** overlapping posted rotation restarts (the IME fix agent takes it); **P2:** blocking
   `getTextBeforeCursor` probe on the main thread at hide and rotation.
 - **clipui F3:** the editor's trash button deletes by list position (the clipboard agent takes it if
