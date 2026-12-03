@@ -177,7 +177,7 @@ class ConfigIntegrationTest {
     fun testLongpressInterval() {
         withPrefs({ putInt("longpress_interval", 77) }) { assertEquals(77, it.longPressInterval) }
         withPrefs({ remove("longpress_interval") }) {
-            assertEquals(Defaults.LONGPRESS_INTERVAL, it.longPressInterval)
+            assertEquals(Defaults.LONGPRESS_INTERVAL.toLong(), it.longPressInterval)
         }
     }
 

@@ -116,10 +116,16 @@ class CrashGuardInstrumentedTest {
      */
     private inner class CountingViewProvider : () -> Keyboard2View {
         var calls = 0
+        // Built on the main thread; the propagator asks for it from inside onMain, where a
+        // nested runOnMainSync would throw, so build it in place when already there.
         private val view: Keyboard2View by lazy {
-            lateinit var v: Keyboard2View
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { v = Keyboard2View(context) }
-            v
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                Keyboard2View(context)
+            } else {
+                lateinit var v: Keyboard2View
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { v = Keyboard2View(context) }
+                v
+            }
         }
         override fun invoke(): Keyboard2View {
             calls++

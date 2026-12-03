@@ -16,6 +16,8 @@ import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,10 +61,16 @@ class LauncherSelectKeyboardSafetyTest {
             IntentFilter(Settings.ACTION_INPUT_METHOD_SETTINGS), null, true
         )
         try {
-            composeTestRule.onNodeWithText("Select Keyboard").performScrollTo().performClick()
+            // The card's own click action (the Card merges its text into one clickable node).
+            // Invoked through semantics, not an injected touch: under the manual clock the
+            // scroll and the touch position could disagree, and the touch then lands elsewhere.
+            composeTestRule.onNodeWithText("Select Keyboard").performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeTestRule.mainClock.advanceTimeBy(500)
             if (!enabled || !focusedAtClick) {
                 val deadline = SystemClock.uptimeMillis() + 5_000
                 while (settingsMonitor.hits == 0 && SystemClock.uptimeMillis() < deadline) {
+                    composeTestRule.mainClock.advanceTimeBy(100)
                     SystemClock.sleep(100)
                 }
                 assertEquals(
@@ -73,6 +81,7 @@ class LauncherSelectKeyboardSafetyTest {
                 // The picker is a system_server dialog: it takes window focus from the activity.
                 val deadline = SystemClock.uptimeMillis() + 5_000
                 while (activity.hasWindowFocus() && SystemClock.uptimeMillis() < deadline) {
+                    composeTestRule.mainClock.advanceTimeBy(100)
                     SystemClock.sleep(100)
                 }
                 val pickerShown = !activity.hasWindowFocus()

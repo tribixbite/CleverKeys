@@ -38,7 +38,11 @@ class AutocapitalizationTest {
     }
 
     /** Every update_shift_state call [started] makes, as (shouldEnable, shouldDisable). */
-    private fun startedCalls(info: EditorInfo, autocapSetting: Boolean = true): List<Pair<Boolean, Boolean>> {
+    private fun startedCalls(
+        info: EditorInfo,
+        autocapSetting: Boolean = true,
+        cursorCapsMode: (Int) -> Int = { it },
+    ): List<Pair<Boolean, Boolean>> {
         val calls = mutableListOf<Pair<Boolean, Boolean>>()
         val config = Config.globalConfig()
         val original = config.autocapitalisation
@@ -46,7 +50,7 @@ class AutocapitalizationTest {
             config.autocapitalisation = autocapSetting
             try {
                 val ic = object : BaseInputConnection(View(context), false) {
-                    override fun getCursorCapsMode(reqModes: Int): Int = reqModes
+                    override fun getCursorCapsMode(reqModes: Int): Int = cursorCapsMode(reqModes)
                 }
                 Autocapitalisation(Handler(Looper.getMainLooper())) { enable, disable ->
                     calls += enable to disable
@@ -73,12 +77,29 @@ class AutocapitalizationTest {
     }
 
     @Test
-    fun testEditorInfoWithCapWords() {
+    fun testEditorInfoWithCapSentencesMidSentence() {
+        // A normal text field asks the editor at the cursor: mid-sentence it answers 0, so the
+        // first letter is not shifted even though the field declares CAP_SENTENCES.
         val info = EditorInfo().apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        assertEquals(listOf(false to true), startedCalls(info, cursorCapsMode = { 0 }))
+    }
+
+    @Test
+    fun testEditorInfoWithCapWords() {
+        // A postal-address field is not re-queried at the cursor (started_should_update_state),
+        // so its EditorInfo.initialCapsMode alone decides the first Shift; the cursor answer
+        // is forced to 0 to prove it is not consulted.
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or
+                InputType.TYPE_TEXT_FLAG_CAP_WORDS
             initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_WORDS
         }
-        assertEquals(listOf(true to true), startedCalls(info))
+        assertEquals(listOf(true to true), startedCalls(info, cursorCapsMode = { 0 }))
+        info.initialCapsMode = 0
+        assertEquals(listOf(false to true), startedCalls(info, cursorCapsMode = { 0 }))
     }
 
     @Test
