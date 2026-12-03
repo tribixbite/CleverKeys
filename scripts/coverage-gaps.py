@@ -109,7 +109,12 @@ def commits_per_file(since: str) -> dict[str, int]:
     return counts
 
 
-def read_report(xml_path: str) -> list[FileCoverage]:
+def read_report(xml_path: str) -> tuple[list[FileCoverage], list[FileCoverage]]:
+    """(files tracked under the main source roots, everything else in the report).
+
+    The second list is not production source: the debug source set's test activities, and
+    library code the compiler inlined under its own file name (Compose's `LazyDsl.kt`).
+    """
     by_name = tracked_sources()
     rows: list[FileCoverage] = []
     for package in ET.parse(xml_path).getroot().iter("package"):
@@ -121,7 +126,7 @@ def read_report(xml_path: str) -> list[FileCoverage]:
             name = source.get("name", "")
             rows.append(FileCoverage(dotted, name, resolve_path(dotted, name, by_name),
                                      missed_lines, covered_lines, missed_branches, covered_branches))
-    return rows
+    return [r for r in rows if r.path], [r for r in rows if not r.path]
 
 
 def pct(covered: int, total: int) -> str:
@@ -186,7 +191,10 @@ def main() -> int:
     if not os.path.exists(args.xml):
         print(f"coverage-gaps: {args.xml} not found; run scripts/coverage-report.sh first", file=sys.stderr)
         return 2
-    rows = read_report(args.xml)
+    rows, outside = read_report(args.xml)
+    if outside:
+        print(f"coverage-gaps: left out {len(outside)} report entries with no source under src/main "
+              f"({sum(r.lines for r in outside)} lines): " + ", ".join(sorted(r.name for r in outside)))
     touched = commits_per_file(args.since)
     for row in rows:
         row.commits_since = touched.get(row.path, 0)
