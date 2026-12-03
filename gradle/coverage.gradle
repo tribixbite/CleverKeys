@@ -75,7 +75,8 @@ def shardSize = (project.findProperty('coverageShardSize') ?: '30').toString().t
   }
 }
 
-// Prints `<tier> <classes> <shards>` per tier; scripts/coverage-report.sh reads it to plan.
+// Prints `coverage-shards <tier> <classes> <shards>` per tier; scripts/coverage-report.sh reads
+// the class counts to plan its shards (it applies its own per-tier shard size).
 tasks.register('coverageShards') {
   group = 'verification'
   description = 'Print the number of coverage shards per test tier'

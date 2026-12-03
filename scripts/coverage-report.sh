@@ -21,8 +21,12 @@
 # run again (state in build/coverage/state/), so an interrupted measurement resumes; pass --fresh
 # to start over. Source edits between shards make the report inconsistent: use --fresh after one.
 #
-# Usage: scripts/coverage-report.sh [--tier pure|mock|all] [--shard-size N] [--since COMMIT]
-#                                   [--fresh] [--report-only]
+# Shard sizes differ per tier: the mock tier must stay at 30 classes per JVM or fewer; the pure
+# tier runs whole in one JVM in a normal build, so its shards are larger (fewer Gradle start-ups
+# and fewer waits on the build lock). Changing a size invalidates finished shards: use --fresh.
+#
+# Usage: scripts/coverage-report.sh [--tier pure|mock|all] [--mock-shard-size N]
+#                                   [--pure-shard-size N] [--since COMMIT] [--fresh] [--report-only]
 # Env:   GRADLE_GUARD_XMX / GRADLE_GUARD_METASPACE are passed through to gradle-guard.sh
 #        (1536m / 384m are used here unless set: the report task parses every class file).
 
@@ -37,14 +41,16 @@ export GRADLE_GUARD_XMX="${GRADLE_GUARD_XMX:-1536m}"
 export GRADLE_GUARD_METASPACE="${GRADLE_GUARD_METASPACE:-384m}"
 
 tier=all
-shard_size=30
+mock_shard_size=30
+pure_shard_size=140
 since=baa75be8
 fresh=0
 report_only=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --tier) tier="$2"; shift 2 ;;
-        --shard-size) shard_size="$2"; shift 2 ;;
+        --mock-shard-size) mock_shard_size="$2"; shift 2 ;;
+        --pure-shard-size) pure_shard_size="$2"; shift 2 ;;
         --since) since="$2"; shift 2 ;;
         --fresh) fresh=1; shift ;;
         --report-only) report_only=1; shift ;;
@@ -62,9 +68,9 @@ mkdir -p "$COV/logs" "$COV/state"
 
 failed_shards=()
 
-# One shard = one Gradle call. $1 tier (pure|mock), $2 Gradle task, $3 shard index.
+# One shard = one Gradle call. $1 tier (pure|mock), $2 Gradle task, $3 shard index, $4 size.
 run_shard() {
-    local t="$1" task="$2" k="$3" label log state rc
+    local t="$1" task="$2" k="$3" shard_size="$4" label log state rc
     label="$(printf '%s-shard%02d' "$t" "$k")"
     log="$COV/logs/$label.log"
     state="$COV/state/$label.rc"
@@ -90,16 +96,22 @@ run_shard() {
 
 if [ "$report_only" -eq 0 ]; then
     plan="$COV/state/shards.txt"
-    "$GUARD" coverageShards -q -Pcoverage -PcoverageShardSize="$shard_size" > "$COV/logs/plan.log" 2>&1 \
+    # The class lists live in build.gradle; ask Gradle for their sizes instead of parsing it.
+    "$GUARD" coverageShards -q -Pcoverage > "$COV/logs/plan.log" 2>&1 \
         || { echo "coverage-report: could not read the shard plan, see $COV/logs/plan.log" >&2; exit 1; }
-    awk '$1 == "coverage-shards" {print $2, $3, $4}' "$COV/logs/plan.log" > "$plan"
+    awk '$1 == "coverage-shards" {print $2, $3}' "$COV/logs/plan.log" > "$plan"
     [ -s "$plan" ] || { echo "coverage-report: empty shard plan, see $COV/logs/plan.log" >&2; exit 1; }
-    while read -r t classes shards; do
+    while read -r t classes; do
         [ "$tier" = all ] || [ "$tier" = "$t" ] || continue
-        case "$t" in pure) task=runPureTests ;; mock) task=runMockTests ;; *) continue ;; esac
-        echo "coverage-report: $t tier: $classes classes in $shards shards of $shard_size"
+        case "$t" in
+            pure) task=runPureTests; size="$pure_shard_size" ;;
+            mock) task=runMockTests; size="$mock_shard_size" ;;
+            *) continue ;;
+        esac
+        shards=$(( (classes + size - 1) / size ))
+        echo "coverage-report: $t tier: $classes classes in $shards shards of $size"
         for ((k = 0; k < shards; k++)); do
-            run_shard "$t" "$task" "$k"
+            run_shard "$t" "$task" "$k" "$size"
         done
     done < "$plan"
 fi
