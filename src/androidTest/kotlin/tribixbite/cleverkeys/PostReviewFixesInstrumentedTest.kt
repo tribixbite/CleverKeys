@@ -1,12 +1,6 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
-import android.database.ContentObserver
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.UserManager
-import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -14,18 +8,24 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * Instrumented tests for post-v1.3.0 review fixes.
  *
  * Covers:
- * - Item 10: ClipboardMediaManager Direct Boot guard (isDeviceUnlocked)
- * - Item 6:  ContentObserver for IME status (replaces 500ms polling)
+ * - Item 10: ClipboardMediaManager on an unlocked device (its Direct Boot guard lets the file
+ *   operations run): each operation is checked against real files under `clipboard_media/`
  * - Item 8:  Timestamp-based expand state keying (ClipboardEntry.timestamp uniqueness)
- * - Item 11: Build task deduplication (compilation-level — verified by build success)
- * - Item 5:  SparkleMagicBackground rename (compilation-level — verified by build success)
+ * - Item 3:  applySizeLimitBytes counts the media file on disk
+ *
+ * DESTRUCTIVE on a phone in use: the clipboard tests delete every row of the app's real
+ * `clipboard_entries` table, and the media tests run `clearAll()` / `cleanupOrphans()` on the real
+ * `clipboard_media/` directory, which deletes every saved clipboard image. Fine on an emulator.
+ *
+ * Test audit 2026-12-03: four tests that called only platform APIs (UserManager, a
+ * ContentObserver whose latch was never awaited, `Settings.Secure.getUriFor`,
+ * InputMethodManager) are gone, as is a duplicate of [testTimestampSurvivesContentEdit]; the
+ * media-manager tests used to call and return, or assert `>= 0`.
  */
 @RunWith(AndroidJUnit4::class)
 class PostReviewFixesInstrumentedTest {
@@ -43,18 +43,6 @@ class PostReviewFixesInstrumentedTest {
     // =========================================================================
 
     @Test
-    fun testDeviceIsUnlockedDuringTest() {
-        // During instrumented tests, the device is always unlocked.
-        // Verify the guard returns true so all operations proceed normally.
-        if (Build.VERSION.SDK_INT >= 24) {
-            val um = context.getSystemService(Context.USER_SERVICE) as? UserManager
-            assertNotNull("UserManager should be available", um)
-            assertTrue("Device should be unlocked during tests", um!!.isUserUnlocked)
-        }
-        // Pre-24: no Direct Boot, always "unlocked"
-    }
-
-    @Test
     fun testClipboardMediaManagerSaveMediaOnUnlockedDevice() {
         // Verify that ClipboardMediaManager doesn't throw on an unlocked device.
         // saveMedia with a bogus URI should return null (no crash from Direct Boot guard).
@@ -67,88 +55,64 @@ class PostReviewFixesInstrumentedTest {
         assertNull("Should return null for invalid URI, not crash", result)
     }
 
+    /** A file strictly inside `clipboard_media/<partition>/` under the app's files dir. */
+    private fun mediaFile(partition: String, name: String, bytes: Int = 16): File =
+        File(context.filesDir, "${ClipboardMediaManager.MEDIA_DIR}/$partition/$name").apply {
+            parentFile!!.mkdirs()
+            writeBytes(ByteArray(bytes))
+        }
+
     @Test
     fun testClipboardMediaManagerDeleteMediaOnUnlockedDevice() {
-        // deleteMedia should not throw on unlocked device (even for nonexistent path)
         val manager = ClipboardMediaManager(context)
-        // Should be a no-op (file doesn't exist), not a crash
-        manager.deleteMedia("clipboard_media/nonexistent/file.jpg")
+        val file = mediaFile("t01", "delete.jpg")
+        manager.deleteMedia("${ClipboardMediaManager.MEDIA_DIR}/t01/delete.jpg")
+        assertFalse("deleteMedia removes the file", file.exists())
+        assertFalse("and its now-empty partition directory", file.parentFile!!.exists())
+        // A missing file is a no-op, not a crash.
+        manager.deleteMedia("${ClipboardMediaManager.MEDIA_DIR}/t01/delete.jpg")
     }
 
     @Test
     fun testClipboardMediaManagerClearAllOnUnlockedDevice() {
-        // clearAll should work on unlocked device
         val manager = ClipboardMediaManager(context)
-        manager.clearAll() // Should not throw
+        val a = mediaFile("t02", "a.jpg")
+        val b = mediaFile("t03", "b.png")
+        manager.clearAll()
+        assertFalse(a.exists())
+        assertFalse(b.exists())
+        val base = File(context.filesDir, ClipboardMediaManager.MEDIA_DIR)
+        assertTrue("the media directory is recreated, empty", base.isDirectory && base.listFiles()!!.isEmpty())
     }
 
     @Test
     fun testClipboardMediaManagerCleanupOrphansOnUnlockedDevice() {
-        // cleanupOrphans should work on unlocked device
         val manager = ClipboardMediaManager(context)
-        manager.cleanupOrphans(emptySet()) // Should not throw
+        val kept = mediaFile("t04", "kept.jpg")
+        val orphan = mediaFile("t04", "orphan.jpg")
+        val orphanAlone = mediaFile("t05", "alone.jpg")
+        manager.cleanupOrphans(setOf("${ClipboardMediaManager.MEDIA_DIR}/t04/kept.jpg"))
+        assertTrue("a referenced file stays", kept.exists())
+        assertFalse("an unreferenced file goes", orphan.exists())
+        assertFalse(orphanAlone.exists())
+        assertFalse("an emptied partition directory goes", orphanAlone.parentFile!!.exists())
+        kept.delete()
+        kept.parentFile!!.delete()
     }
 
     @Test
     fun testClipboardMediaManagerStorageStatsOnUnlockedDevice() {
-        // getStorageStats should return valid (possibly zero) values
         val manager = ClipboardMediaManager(context)
-        val (fileCount, totalSize) = manager.getStorageStats()
-        assertTrue("File count should be >= 0", fileCount >= 0)
-        assertTrue("Total size should be >= 0", totalSize >= 0)
-    }
-
-    // =========================================================================
-    // Item 6: ContentObserver for IME settings (replaces 500ms polling)
-    // =========================================================================
-
-    @Test
-    fun testContentObserverRegistrationDoesNotThrow() {
-        // Verify that registering ContentObserver on Settings.Secure URIs works
-        val latch = CountDownLatch(1)
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                latch.countDown()
-            }
+        val (countBefore, sizeBefore) = manager.getStorageStats()
+        val file = mediaFile("t06", "stats.bin", bytes = 10 * 1024)
+        try {
+            val (count, size) = manager.getStorageStats()
+            assertEquals("one more file", countBefore + 1, count)
+            assertEquals("10 KB more", sizeBefore + 10 * 1024, size)
+        } finally {
+            file.delete()
+            file.parentFile!!.delete()
         }
-
-        // Register — should not throw
-        context.contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS),
-            false, observer
-        )
-        context.contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD),
-            false, observer
-        )
-
-        // Unregister — should not throw
-        context.contentResolver.unregisterContentObserver(observer)
-    }
-
-    @Test
-    fun testSettingsSecureUriResolution() {
-        // Verify that the Settings.Secure URIs we observe are valid
-        val enabledUri = Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS)
-        assertNotNull("ENABLED_INPUT_METHODS URI should resolve", enabledUri)
-        assertTrue("URI should be content:// scheme",
-            enabledUri.toString().startsWith("content://"))
-
-        val defaultUri = Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD)
-        assertNotNull("DEFAULT_INPUT_METHOD URI should resolve", defaultUri)
-        assertTrue("URI should be content:// scheme",
-            defaultUri.toString().startsWith("content://"))
-    }
-
-    @Test
-    fun testEnabledInputMethodsViaIMM() {
-        // API 34+ blocks direct Settings.Secure.getString for ENABLED_INPUT_METHODS.
-        // The real code (LauncherActivity) uses InputMethodManager.enabledInputMethodList.
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE)
-            as android.view.inputmethod.InputMethodManager
-        val enabledMethods = imm.enabledInputMethodList
-        assertNotNull("enabledInputMethodList should not be null", enabledMethods)
-        assertTrue("Should have at least one enabled IME", enabledMethods.isNotEmpty())
     }
 
     // =========================================================================
@@ -174,25 +138,6 @@ class PostReviewFixesInstrumentedTest {
         // All timestamps should be unique
         val timestamps = entries.map { it.timestamp }.toSet()
         assertEquals("All timestamps should be unique", 3, timestamps.size)
-
-        // Clean up
-        db.writableDatabase.delete("clipboard_entries", null, null)
-    }
-
-    @Test
-    fun testClipboardEntryTimestampStableAcrossReads() {
-        // Verify that re-reading entries returns the same timestamps
-        val db = ClipboardDatabase.getInstance(context)
-        db.writableDatabase.delete("clipboard_entries", null, null)
-
-        val futureExpiry = System.currentTimeMillis() + 3600_000L
-        db.addClipboardEntry("Stable timestamp", futureExpiry)
-
-        val read1 = db.getActiveClipboardEntries()
-        val read2 = db.getActiveClipboardEntries()
-
-        assertEquals("Timestamp should be identical across reads",
-            read1[0].timestamp, read2[0].timestamp)
 
         // Clean up
         db.writableDatabase.delete("clipboard_entries", null, null)
@@ -246,42 +191,48 @@ class PostReviewFixesInstrumentedTest {
         db.writableDatabase.delete("clipboard_entries", null, null)
     }
 
+    /**
+     * The media file on disk counts toward the size limit when `filesDir` is given: two media
+     * rows whose rows are a few KB but whose files are 600 KB each go over 1 MB together, so the
+     * older one is removed and its media path returned. The same rows without `filesDir` fit
+     * (the control), so the result can only come from reading the files. The newest row is
+     * always kept ([ClipboardSizePolicy.idsOverSizeBudget]), so one row could never show it.
+     */
     @Test
     fun testApplySizeLimitBytesWithActualMediaFileOnDisk() {
-        // Create a real media file, add a DB entry referencing it,
-        // verify applySizeLimitBytes with filesDir counts the file
         val db = ClipboardDatabase.getInstance(context)
         db.writableDatabase.delete("clipboard_entries", null, null)
 
-        val filesDir = context.filesDir
-        val testDir = File(filesDir, "clipboard_media/test_aslb")
-        testDir.mkdirs()
-        val testFile = File(testDir, "counted.jpg")
-
+        val olderPath = "${ClipboardMediaManager.MEDIA_DIR}/test_aslb/older.jpg"
+        val newerPath = "${ClipboardMediaManager.MEDIA_DIR}/test_aslb/newer.jpg"
+        val older = mediaFile("test_aslb", "older.jpg", bytes = 600 * 1024)
+        val newer = mediaFile("test_aslb", "newer.jpg", bytes = 600 * 1024)
         try {
-            // Write a 100KB file
-            testFile.writeBytes(ByteArray(100 * 1024))
-
             val futureExpiry = System.currentTimeMillis() + 3600_000L
-            db.addMediaClipboardEntry(
-                content = "counted.jpg",
-                expiryTimestamp = futureExpiry,
-                mimeType = "image/jpeg",
-                thumbnailBlob = ByteArray(5000), // 5KB thumbnail
-                mediaPath = "clipboard_media/test_aslb/counted.jpg",
-                contentHash = "sha256_counted_test"
-            )
+            for ((name, path) in listOf("older.jpg" to olderPath, "newer.jpg" to newerPath)) {
+                db.addMediaClipboardEntry(
+                    content = name,
+                    expiryTimestamp = futureExpiry,
+                    mimeType = "image/jpeg",
+                    thumbnailBlob = ByteArray(5000),
+                    mediaPath = path,
+                    contentHash = "sha256_$name"
+                )
+                Thread.sleep(5) // distinct timestamps: the limit keeps rows newest first
+            }
+            assertEquals(2, db.getActiveClipboardEntries().size)
 
-            // With filesDir: 100KB file + 5KB thumbnail + ~11 bytes content < 1MB
-            val (removed, _) = db.applySizeLimitBytes(1, filesDir)
-            assertEquals("Entry under 1MB, should not be deleted", 0, removed)
+            val (removedWithoutFiles, _) = db.applySizeLimitBytes(1)
+            assertEquals("rows alone are ~10 KB: nothing goes without filesDir", 0, removedWithoutFiles)
 
-            // Verify total would include file: read what the query sees
-            val entries = db.getActiveClipboardEntries()
-            assertEquals("Entry should still exist", 1, entries.size)
+            val (removed, mediaPaths) = db.applySizeLimitBytes(1, context.filesDir)
+            assertEquals("1.2 MB of files over a 1 MB limit: the older row goes", 1, removed)
+            assertEquals(listOf(olderPath), mediaPaths)
+            assertEquals(listOf("newer.jpg"), db.getActiveClipboardEntries().map { it.content })
         } finally {
-            testFile.delete()
-            testDir.delete()
+            older.delete()
+            newer.delete()
+            older.parentFile!!.delete()
             db.writableDatabase.delete("clipboard_entries", null, null)
         }
     }
@@ -293,7 +244,7 @@ class PostReviewFixesInstrumentedTest {
 
     @Test
     fun testClipboardEntryIsMediaProperty() {
-        // Verify ClipboardEntry.isMedia works correctly (v4 schema support)
+        // ClipboardEntry.isMedia (media columns since schema v4; the schema is v5)
         val textEntry = ClipboardEntry("hello", System.currentTimeMillis())
         assertFalse("Text entry should not be media", textEntry.isMedia)
 
