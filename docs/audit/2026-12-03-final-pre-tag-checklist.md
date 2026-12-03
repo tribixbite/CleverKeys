@@ -14,7 +14,7 @@ what is knowingly left for after the tag. Candidate: `643db878b` on `main` (app 
 | ONNX swipe replay tests | run on CI since `643db878b` (were all skipped: 57 → 18 pure skips); also OK here, 53 run | same run; local `runPureTests` 2026-12-03 |
 | Release mock gate (`DebugLoggingManagerTest` on Linux) | fixed `6d27a602f`, green on CI 3 times | the blocker of the pre-tag audit |
 | Instrumented suite, Saga .144 (T2) | OK (1,733 run): 1,731 pass, 0 fail, 2 expected skips (§6) | `build/dec03-t2-saga144/` |
-| Instrumented suite, CI emulators API 34–36 | 38 fail, all "keyboard never shown" on the emulator; not a gate (§4) | CI run 47101442454 |
+| Instrumented suite, CI emulators API 34–36 | 38 fail, none an app bug: keyboard-binding stall, app data leaking between tests, the debug IME left as default, a 320×640 AVD (§4); being fixed 2026-12-03 | CI runs 47101442454, 47194745260 |
 | ime F7 fix on a phone (Saga .130, Android 14) | PASS: clipboard and emoji search send the app no modifier events; Ctrl locked across a pane opening/closing never sticks, in Chrome and in RustDesk (Flutter) | `build/dec03-r50-saga130/` |
 | r49 device round (three phones) | PASS | `docs/history/todo-status-2026-12-01-to-12-02.md` |
 | Release APK, user's copy | built at `0c6d871f5`, installed on the dev phone (sha256 `bbd1a10f…471c`) | session scratch `r50/` |
@@ -58,9 +58,15 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
 
 ## 4. Known gaps, accepted for 2.0.0
 
-- **Instrumented on CI is not a gate yet.** Every one of the 38 emulator failures times out waiting
-  for the keyboard (`view=false`, `<no connection>`): the workflow never gets the IME attached for
-  those classes. Fix in `instrumented-full.yml` after the tag; until then the phone run is the gate.
+- **Instrumented on CI is not a gate yet** (being fixed 2026-12-03). The 38 emulator failures
+  of run 47101442454 were not all "keyboard never shown" as first written here. Causes: the
+  debug CleverKeys left as the default IME, so a test's `ime set` changed nothing after the
+  orchestrator killed the process ("requires a distinct original IME", `<no connection>`); app
+  data leaking between tests without `clearPackageData`; a 320×640 default AVD (landscape lists,
+  dialog buttons, text sizes); rotation unlocked. `18885de43` prepares the emulator like the phone
+  run; a targeted rerun (47194745260) fixed the data and screen failures, and the keyboard stall
+  remains intermittent (9 of 14 modifier tests pass). Test-side fix and the suite audit:
+  `docs/audit/2026-12-03-instrumented-test-audit-part0.md` and `-part1.md`.
 - **Two swipe smoke tests need the local trace pool** (`~/.cache/cleverkeys-test/`, never
   committed) and skip on CI; they run on this box. (The ONNX replay gap itself is closed,
   `643db878b`, guarded by `swipe.OrtLoadsOnCiTest`.)

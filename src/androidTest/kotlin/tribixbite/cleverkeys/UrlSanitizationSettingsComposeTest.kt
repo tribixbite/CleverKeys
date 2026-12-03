@@ -1,12 +1,17 @@
 package tribixbite.cleverkeys
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +63,18 @@ class UrlSanitizationSettingsComposeTest {
         composeRule.waitForIdle()
     }
 
+    /** The browse case turns "Use custom rules" on in the real prefs: clear them again. */
+    @After
+    fun restoreSanitizationPrefs() {
+        DirectBootAwarePreferences.get_shared_preferences(InstrumentationRegistry.getInstrumentation().targetContext)
+            .edit()
+            .remove("clipboard_sanitize_links_enabled")
+            .remove("clipboard_embed_enrich_enabled")
+            .remove("clipboard_custom_rules_enabled")
+            .remove("clipboard_custom_rules_uri")
+            .commit()
+    }
+
     @Test
     fun urlHandling_subsectionVisibleAfterExpandingClipboard() {
         composeRule.onNodeWithText("Clipboard", substring = true)
@@ -84,8 +101,13 @@ class UrlSanitizationSettingsComposeTest {
         composeRule.onNodeWithText("Use custom rules")
             .performScrollTo()
             .assertIsDisplayed()
-        // Switches default OFF — verified indirectly: Browse button (which only
-        // appears when "Use custom rules" is on) must not exist yet.
+        // Each switch reads OFF (test audit 2026-12-03: only "Use custom rules" was checked,
+        // indirectly, through the Browse button it reveals).
+        for (title in listOf("Sanitize tracking parameters", "Enrich embeds for sharing", "Use custom rules")) {
+            composeRule.onNode(isToggleable() and hasAnyAncestor(hasText(title)))
+                .performScrollTo()
+                .assertIsOff()
+        }
         composeRule.onNodeWithText("Browse for custom.substitutions.json")
             .assertDoesNotExist()
     }

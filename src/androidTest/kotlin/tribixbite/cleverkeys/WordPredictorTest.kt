@@ -58,8 +58,10 @@ class WordPredictorTest {
     }
 
     /**
-     * Inject TestDictionaryHelper words into WordPredictor's private fields
-     * via reflection, avoiding the full binary dictionary load that causes OOM.
+     * Inject TestDictionaryHelper words into WordPredictor's private fields via reflection, so
+     * every expectation below is about the small known word list. A failed reflection (a renamed
+     * field) throws and fails the test: it used to fall back to loading the full dictionary
+     * silently, which only two tests noticed (test audit 2026-12-03).
      */
     private fun injectTestDictionary() {
         val testWords = TestDictionaryHelper.getTestWords().toMutableMap()
@@ -75,22 +77,17 @@ class WordPredictorTest {
         }
 
         // Inject via reflection into AtomicReference fields
-        try {
-            val dictField = WordPredictor::class.java.getDeclaredField("dictionary")
-            dictField.isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            val dictRef = dictField.get(predictor) as AtomicReference<MutableMap<String, Int>>
-            dictRef.set(testWords)
+        val dictField = WordPredictor::class.java.getDeclaredField("dictionary")
+        dictField.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val dictRef = dictField.get(predictor) as AtomicReference<MutableMap<String, Int>>
+        dictRef.set(testWords)
 
-            val indexField = WordPredictor::class.java.getDeclaredField("prefixIndex")
-            indexField.isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            val indexRef = indexField.get(predictor) as AtomicReference<MutableMap<String, MutableSet<String>>>
-            indexRef.set(testPrefixIndex)
-        } catch (e: Exception) {
-            // Fallback: try loading normally (will OOM on small heaps)
-            predictor.loadDictionary(context, "en")
-        }
+        val indexField = WordPredictor::class.java.getDeclaredField("prefixIndex")
+        indexField.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val indexRef = indexField.get(predictor) as AtomicReference<MutableMap<String, MutableSet<String>>>
+        indexRef.set(testPrefixIndex)
     }
 
     // =========================================================================
@@ -111,9 +108,14 @@ class WordPredictorTest {
 
     @Test
     fun testSetContext() {
-        // Must be idempotent — production calls it on every service rebind
+        // Must be idempotent — production calls it on every service rebind — and must not
+        // reload or drop the dictionary it already has.
         predictor.setContext(context)
-        assertTrue("Predictor must remain ready after re-setting context", predictor.isReady())
+        assertEquals(
+            "setContext must keep the loaded dictionary",
+            TestDictionaryHelper.getTestWords().size, predictor.getDictionarySize()
+        )
+        assertTrue(predictor.predictWords("hel").any { it.equals("hello", ignoreCase = true) })
     }
 
     @Test
@@ -124,23 +126,16 @@ class WordPredictorTest {
 
     @Test
     fun testGetCurrentLanguage() {
-        val language = predictor.getCurrentLanguage()
-        assertTrue("Language must be a non-blank code", language.isNotBlank())
-        assertEquals(
-            "Language must be stable across reads",
-            language, predictor.getCurrentLanguage()
-        )
+        // A fresh predictor's next-word model starts in English.
+        assertEquals("en", predictor.getCurrentLanguage())
     }
 
     @Test
-    fun testIsLanguageSupportedDoesNotCrash() {
-        // isLanguageSupported depends on BigramModel, not dictionary —
-        // may return false when BigramModel has no data loaded
-        val result = predictor.isLanguageSupported("en")
-        assertEquals(
-            "isLanguageSupported must be deterministic for the same input",
-            result, predictor.isLanguageSupported("en")
-        )
+    fun testIsLanguageSupported() {
+        // The next-word model carries hardcoded tables for en, es, fr and de.
+        for (language in listOf("en", "es", "fr", "de")) {
+            assertTrue("$language has next-word tables", predictor.isLanguageSupported(language))
+        }
         assertFalse(
             "A nonsense language code must never be supported",
             predictor.isLanguageSupported("zz-nonexistent")
@@ -264,6 +259,16 @@ class WordPredictorTest {
         assertEquals("Valid word should not be corrected", "the", correction)
     }
 
+    /**
+     * The positive case (test audit 2026-12-03: every other autocorrect case here expects NO
+     * change, so all of them held for an autoCorrect that returned its input). `keyboarf` is one
+     * adjacent-key slip (f for d) from `keyboard`, the only test word within one edit.
+     */
+    @Test
+    fun testAutoCorrectFixesAnAdjacentKeySlip() {
+        assertEquals("keyboard", predictor.autoCorrect("keyboarf"))
+    }
+
     @Test
     fun testAutoCorrectReturnsInputOrKnownWord() {
         // Structural invariant of the sweep: the output is either the typed
@@ -372,15 +377,11 @@ class WordPredictorTest {
     // =========================================================================
 
     @Test
-    fun testIsLoading() {
-        val loading = predictor.isLoading()
-        assertFalse("Should not be loading after sync load", loading)
-    }
-
-    @Test
     fun testIsReady() {
-        val ready = predictor.isReady()
-        assertTrue("Should be ready after dictionary load", ready)
+        assertTrue("Should be ready after dictionary load", predictor.isReady())
+        assertFalse("and not loading", predictor.isLoading())
+        // Control: a predictor with no dictionary is not ready.
+        assertFalse("an empty predictor must not report ready", WordPredictor().isReady())
     }
 
     // =========================================================================
@@ -420,12 +421,7 @@ class WordPredictorTest {
         // No test word starts with "don" — the apostrophe input must not crash
         // and must not invent candidates outside the dictionary
         val predictions = predictor.predictWords("don't")
-        predictions.forEach {
-            assertTrue(
-                "Any prediction for \"don't\" must extend the typed prefix",
-                it.lowercase().startsWith("don")
-            )
-        }
+        assertTrue("no test word extends \"don't\": $predictions", predictions.isEmpty())
     }
 
     @Test

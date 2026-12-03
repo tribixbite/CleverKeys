@@ -27,8 +27,12 @@ import tribixbite.cleverkeys.customization.SwipeDirection
  * - paste_pinned commands are searchable by keyword "pin"
  * - ShortSwipeMapping.MAX_ACTION_LENGTH == 4096
  * - Text actions longer than 100 chars (but under 4096) are accepted
- * - executePastePinned returns false (no crash) when pinned entries are missing
- * - executePastePinned inserts the correct pinned entry text
+ * - executePastePinned returns false (no crash) when pinned entries are missing, and true for
+ *   the same command once the entry exists (so the false is the command's, not "unknown command")
+ * - paste_pinned_N inserts the Nth pinned entry in `position` order, for N = 1..5
+ *
+ * DESTRUCTIVE on a phone in use: setUp and tearDown delete every row of the app's real clipboard,
+ * pinned and to-do tables. Fine on an emulator.
  */
 @RunWith(AndroidJUnit4::class)
 @SmallTest
@@ -53,7 +57,7 @@ class PastePinnedCommandTest {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         db = ClipboardDatabase.getInstance(context)
         executor = CustomShortSwipeExecutor(context)
-        // Clear ALL tables for test isolation (v3 uses independent pinned/todo tables)
+        // Clear ALL tables for test isolation (history, pinned and to-dos are independent tables)
         db.writableDatabase.delete("clipboard_entries", null, null)
         db.writableDatabase.delete("pinned_entries", null, null)
         db.writableDatabase.delete("todo_entries", null, null)
@@ -64,6 +68,29 @@ class PastePinnedCommandTest {
         db.writableDatabase.delete("clipboard_entries", null, null)
         db.writableDatabase.delete("pinned_entries", null, null)
         db.writableDatabase.delete("todo_entries", null, null)
+    }
+
+    private fun pastePinnedMapping(index: Int) = ShortSwipeMapping(
+        keyCode = "a",
+        direction = SwipeDirection.NE,
+        displayText = "P$index",
+        actionType = ActionType.COMMAND,
+        actionValue = "paste_pinned_$index"
+    )
+
+    /** Runs `paste_pinned_[index]` into a fresh EditText; returns (result, the field's text). */
+    private fun pasteInto(index: Int): Pair<Boolean, String> {
+        var result = false
+        var text = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val editText = EditText(context)
+            val editorInfo = EditorInfo()
+            // The EditText's own InputConnection, so commitText writes to its buffer.
+            val ic = editText.onCreateInputConnection(editorInfo)!!
+            result = executor.execute(pastePinnedMapping(index), ic, editorInfo)
+            text = editText.text.toString()
+        }
+        return result to text
     }
 
     // =========================================================================
@@ -191,32 +218,19 @@ class PastePinnedCommandTest {
     // =========================================================================
 
     @Test
-    fun pastePinnedReturnsFlaseWhenNoPinnedEntries() {
-        // DB is empty — no pinned entries
-        val pinnedEntries = db.getPinnedEntries()
-        assertTrue("Precondition: no pinned entries", pinnedEntries.isEmpty())
+    fun pastePinnedReturnsFalseWhenNoPinnedEntries() {
+        assertTrue("Precondition: no pinned entries", db.getPinnedEntries().isEmpty())
+        assertEquals("no pin: nothing inserted", false to "", pasteInto(1))
 
-        // Build a mapping for paste_pinned_1
-        val mapping = ShortSwipeMapping(
-            keyCode = "a",
-            direction = SwipeDirection.NE,
-            displayText = "P1",
-            actionType = ActionType.COMMAND,
-            actionValue = "paste_pinned_1"
-        )
-
-        // Create a real InputConnection via EditText on the main thread
-        var result = false
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val editText = EditText(context)
-            val ic = BaseInputConnection(editText, true)
-            result = executor.execute(mapping, ic, null)
-        }
-        assertFalse("Should return false when no pinned entries exist", result)
+        // Control: the same command succeeds once the entry exists, so the false above is the
+        // command's answer, not what an unregistered command name also returns.
+        db.addClipboardEntry("Now pinned", futureExpiry)
+        db.pinEntry("Now pinned")
+        assertEquals(true to "Now pinned", pasteInto(1))
     }
 
     @Test
-    fun pastePinnedReturnsFlaseWhenIndexExceedsPinCount() {
+    fun pastePinnedReturnsFalseWhenIndexExceedsPinCount() {
         // Pin 2 entries but request #3
         db.addClipboardEntry("Pin A", futureExpiry)
         db.pinEntry("Pin A")
@@ -239,32 +253,6 @@ class PastePinnedCommandTest {
             result = executor.execute(mapping, ic, null)
         }
         assertFalse("Should return false when index exceeds pinned count", result)
-    }
-
-    @Test
-    fun pastePinnedDoesNotCrashForAllIndices() {
-        // No pinned entries — confirm none of paste_pinned_1..5 throws
-        for (i in 1..5) {
-            val mapping = ShortSwipeMapping(
-                keyCode = "a",
-                direction = SwipeDirection.NE,
-                displayText = "P$i",
-                actionType = ActionType.COMMAND,
-                actionValue = "paste_pinned_$i"
-            )
-
-            var threw = false
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                try {
-                    val editText = EditText(context)
-                    val ic = BaseInputConnection(editText, true)
-                    executor.execute(mapping, ic, null)
-                } catch (e: Exception) {
-                    threw = true
-                }
-            }
-            assertFalse("paste_pinned_$i should not crash when no pins exist", threw)
-        }
     }
 
     // =========================================================================
@@ -299,59 +287,37 @@ class PastePinnedCommandTest {
         assertEquals("Inserted text should match pinned content", "Hello from pin", insertedText)
     }
 
+    /**
+     * paste_pinned_1..5 each insert their entry, in the pinned list's `position` order (schema
+     * v5's REAL column, which drag-and-drop rewrites), not in pin time order: the first pin is
+     * moved to the end before pasting, so time order would put it first.
+     */
     @Test
-    fun pastePinnedInsertCorrectEntryByIndex() {
-        // Pin 3 entries. getPinnedEntries returns oldest first (timestamp ASC).
-        db.addClipboardEntry("First pin", futureExpiry)
-        db.pinEntry("First pin")
-        Thread.sleep(50) // Ensure distinct timestamps
-        db.addClipboardEntry("Second pin", futureExpiry)
-        db.pinEntry("Second pin")
-        Thread.sleep(50)
-        db.addClipboardEntry("Third pin", futureExpiry)
-        db.pinEntry("Third pin")
-
-        // Oldest first ordering: First, Second, Third
-        val pinned = db.getPinnedEntries()
-        assertEquals("First pin", pinned[0].content)
-        assertEquals("Second pin", pinned[1].content)
-        assertEquals("Third pin", pinned[2].content)
-
-        // paste_pinned_2 should insert the 2nd entry ("Second pin")
-        val mapping = ShortSwipeMapping(
-            keyCode = "a",
-            direction = SwipeDirection.NE,
-            displayText = "P2",
-            actionType = ActionType.COMMAND,
-            actionValue = "paste_pinned_2"
-        )
-
-        var insertedText = ""
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val editText = EditText(context)
-            val editorInfo = EditorInfo()
-            val ic = editText.onCreateInputConnection(editorInfo)!!
-            executor.execute(mapping, ic, editorInfo)
-            insertedText = editText.text.toString()
+    fun pastePinnedInsertsTheNthEntryForEveryIndex() {
+        val contents = (1..5).map { "Pin number $it" }
+        for (content in contents) {
+            db.addClipboardEntry(content, futureExpiry)
+            assertTrue(db.pinEntry(content))
+            Thread.sleep(5) // distinct pin times, so time order and position order differ below
         }
-        assertEquals("paste_pinned_2 should insert the 2nd pinned entry", "Second pin", insertedText)
+        val pinned = db.getPinnedEntries()
+        assertEquals(contents, pinned.map { it.content })
+        assertTrue(db.moveEntry(ClipboardTab.PINNED, pinned[0].rowId, pinned[4].rowId, null))
+
+        val expected = contents.drop(1) + contents[0]
+        assertEquals(expected, db.getPinnedEntries().map { it.content })
+        for (i in 1..5) {
+            assertEquals("paste_pinned_$i", true to expected[i - 1], pasteInto(i))
+        }
     }
 
     @Test
     fun pastePinnedNullInputConnectionReturnsFalse() {
         db.addClipboardEntry("Has pin", futureExpiry)
         db.pinEntry("Has pin")
-
-        val mapping = ShortSwipeMapping(
-            keyCode = "a",
-            direction = SwipeDirection.NE,
-            displayText = "P1",
-            actionType = ActionType.COMMAND,
-            actionValue = "paste_pinned_1"
-        )
-
-        // null InputConnection should be handled gracefully
-        val result = executor.execute(mapping, null, null)
-        assertFalse("Should return false with null InputConnection", result)
+        // Control: with a connection the entry pastes.
+        assertEquals(true to "Has pin", pasteInto(1))
+        // null InputConnection is handled gracefully
+        assertFalse("Should return false with null InputConnection", executor.execute(pastePinnedMapping(1), null, null))
     }
 }

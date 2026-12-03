@@ -34,8 +34,8 @@ import java.util.concurrent.TimeUnit
  *   - clearAll → state reset
  *
  * Patterns mirror ContractionFlickerIntegrationTest:
- *   - Companion-object cached WordPredictor (heavy init OOM-resilient)
- *   - assertNotNull guard: an OOM FAILS the test (a skip hid regressions, test-gap audit 2026-11-28)
+ *   - Companion-object cached WordPredictor (loaded once per process)
+ *   - assertNotNull guard: a failed init FAILS the test (a skip hid regressions, test-gap audit 2026-11-28)
  *   - drainMainThread() helper for async result delivery
  */
 @RunWith(AndroidJUnit4::class)
@@ -156,12 +156,14 @@ class SuggestionStateMachineIntegrationTest {
 
     @Test
     fun typing_thenBackspaceToEmpty_clearsSuggestions() {
-        // Type "abc" → currentWord = "abc"
-        suggestionHandler.handleRegularTyping("a", inputConnection, editorInfo)
-        suggestionHandler.handleRegularTyping("b", inputConnection, editorInfo)
-        suggestionHandler.handleRegularTyping("c", inputConnection, editorInfo)
-        Thread.sleep(800)
-        drainMainThread()
+        // Type "hel" → currentWord = "hel", the bar fills (hello, help, …)
+        suggestionHandler.handleRegularTyping("h", inputConnection, editorInfo)
+        suggestionHandler.handleRegularTyping("e", inputConnection, editorInfo)
+        suggestionHandler.handleRegularTyping("l", inputConnection, editorInfo)
+        assertTrue(
+            "Pre-condition: predictions for 'hel' arrive. Got: ${suggestionBar.getCurrentSuggestions()}",
+            awaitMain { leads("hel") }
+        )
 
         assertEquals("Pre-condition: 3-char word", 3, contextTracker.getCurrentWordLength())
 
@@ -184,14 +186,15 @@ class SuggestionStateMachineIntegrationTest {
         suggestionHandler.handleRegularTyping("t", inputConnection, editorInfo)
         suggestionHandler.handleRegularTyping("h", inputConnection, editorInfo)
         suggestionHandler.handleRegularTyping("i", inputConnection, editorInfo)
-        Thread.sleep(800)
-        drainMainThread()
+        assertTrue(
+            "predictions for 'thi' arrive. Got: ${suggestionBar.getCurrentSuggestions()}",
+            awaitMain { leads("thi") }
+        )
         val before = suggestionBar.getCurrentSuggestions()
 
         // Backspace once → currentWord becomes "th", predictions update
         suggestionHandler.handleBackspace()
-        Thread.sleep(800)
-        drainMainThread()
+        awaitMain { suggestionBar.getCurrentSuggestions() != before }
 
         assertEquals("currentWord = 'th'", "th", contextTracker.getCurrentWord())
         val after = suggestionBar.getCurrentSuggestions()
@@ -211,7 +214,6 @@ class SuggestionStateMachineIntegrationTest {
     fun selectSuggestion_commitsWordAndClearsCurrentWord() {
         suggestionHandler.handleRegularTyping("h", inputConnection, editorInfo)
         suggestionHandler.handleRegularTyping("e", inputConnection, editorInfo)
-        Thread.sleep(500)
         drainMainThread()
         assertTrue(contextTracker.getCurrentWordLength() > 0)
 
@@ -306,9 +308,16 @@ class SuggestionStateMachineIntegrationTest {
         )
     }
 
+    /**
+     * DESTRUCTIVE-safe: the word goes into the app's real user dictionary, so the `finally`
+     * removes it through the same DictionaryManager the handler wrote with (it used to stay
+     * behind, one fresh `qwzqwz####` per run).
+     */
     @Test
     fun selectExactAddPrefix_addsToUserDictionary() {
         val novel = "qwzqwz" + System.currentTimeMillis().toString().takeLast(4)
+        val dictionary = sharedPredictionCoordinator!!.getDictionaryManager()
+        assertNotNull("the handler writes user words through the coordinator's DictionaryManager", dictionary)
 
         // Pre-condition: word is NOT in dictionary
         assertFalse(
@@ -316,46 +325,74 @@ class SuggestionStateMachineIntegrationTest {
             sharedPredictor!!.isInDictionary(novel)
         )
 
-        sharedConfig!!.show_exact_typed_word = true
-        // Type the novel word so handleExactWordAdd has a currentWord to delete.
-        novel.forEach { suggestionHandler.handleRegularTyping(it.toString(), inputConnection, editorInfo) }
-        Thread.sleep(500)
-        drainMainThread()
+        try {
+            sharedConfig!!.show_exact_typed_word = true
+            // Type the novel word so handleExactWordAdd has a currentWord to delete.
+            novel.forEach { suggestionHandler.handleRegularTyping(it.toString(), inputConnection, editorInfo) }
+            drainMainThread()
 
-        suggestionHandler.onSuggestionSelected(
-            "exact_add:$novel", inputConnection, editorInfo, context.resources
-        )
-        drainMainThread()
-        Thread.sleep(300) // refreshCustomWords is async on some paths
+            suggestionHandler.onSuggestionSelected(
+                "exact_add:$novel", inputConnection, editorInfo, context.resources
+            )
 
-        // Post-condition: word now in user dictionary
-        assertTrue(
-            "exact_add: must add the word to the user dictionary. word=$novel",
-            sharedPredictor!!.isInDictionary(novel)
-        )
-        // currentWord must be cleared
-        assertEquals(0, contextTracker.getCurrentWordLength())
+            // Post-condition: word now in user dictionary (refreshCustomWords is async on some paths)
+            assertTrue(
+                "exact_add: must add the word to the user dictionary. word=$novel",
+                awaitMain { sharedPredictor!!.isInDictionary(novel) }
+            )
+            assertTrue("stored as a user word", dictionary!!.isUserWord(novel, "en"))
+            // currentWord must be cleared
+            assertEquals(0, contextTracker.getCurrentWordLength())
+        } finally {
+            dictionary!!.removeUserWord(novel, "en")
+            sharedPredictionCoordinator!!.refreshCustomWords()
+        }
+        assertFalse("cleanup removed the test word", dictionary.isUserWord(novel, "en"))
     }
 
     // =========================================================================
     // Manual selection (#63) and known contraction skip-autocorrect
     // =========================================================================
 
+    /**
+     * #63: a manual tap commits the word as chosen, while the same word auto-inserted
+     * (isManualSelection = false) goes through final autocorrect (the control, so the manual
+     * result can only come from honouring the flag). `keyboarf` is one adjacent-key slip from
+     * `keyboard` and no contraction key. Test audit 2026-12-03: this selected `hello`, which
+     * autocorrect never changes, and compared case-insensitively.
+     */
     @Test
     fun manualSelection_doesNotMutateWord() {
-        // With isManualSelection=true, autocorrect must NOT silently change the
-        // user's chosen word. Pick a real dictionary word so autocorrect could
-        // theoretically nudge it but won't.
-        suggestionHandler.onSuggestionSelected(
-            "hello", inputConnection, editorInfo, context.resources, isManualSelection = true
-        )
-        drainMainThread()
+        val config = sharedConfig!!
+        val savedFinal = config.swipe_final_autocorrect_enabled
+        config.swipe_final_autocorrect_enabled = true
+        try {
+            val typo = "keyboarf"
+            val corrected = sharedPredictor!!.autoCorrect(typo)
+            assertEquals("fixture: final autocorrect fixes the typo", "keyboard", corrected)
 
-        val ctx = contextTracker.getContextWords()
-        assertTrue(
-            "Manual selection of 'hello' must commit exactly 'hello'. Got: $ctx",
-            ctx.any { it.equals("hello", ignoreCase = true) }
-        )
+            val (_, manualIc) = freshEditorAndIc()
+            runOnMain {
+                suggestionHandler.onSuggestionSelected(
+                    typo, manualIc, editorInfo, context.resources, isManualSelection = true
+                )
+            }
+            drainMainThread()
+            assertEquals("a manual tap commits exactly the chosen word", "$typo ", textOf(manualIc))
+            assertEquals(typo, contextTracker.getContextWords().last())
+
+            contextTracker.clearAll()
+            val (_, autoIc) = freshEditorAndIc()
+            runOnMain {
+                suggestionHandler.onSuggestionSelected(
+                    typo, autoIc, editorInfo, context.resources, isManualSelection = false
+                )
+            }
+            drainMainThread()
+            assertEquals("the same word auto-inserted is autocorrected", "$corrected ", textOf(autoIc))
+        } finally {
+            config.swipe_final_autocorrect_enabled = savedFinal
+        }
     }
 
     @Test
@@ -418,6 +455,35 @@ class SuggestionStateMachineIntegrationTest {
     // =========================================================================
     // Helper
     // =========================================================================
+
+    /**
+     * The bar shows predictions for [prefix] (its first entry extends it), not an earlier
+     * keystroke's result still being replaced.
+     */
+    private fun leads(prefix: String): Boolean =
+        suggestionBar.getCurrentSuggestions().firstOrNull()?.lowercase()?.startsWith(prefix) == true
+
+    /** The text an [ic] built by [freshEditorAndIc] holds, read on the main thread. */
+    private fun textOf(ic: BaseInputConnection): String {
+        var text = ""
+        runOnMain { text = ic.editable.toString() }
+        return text
+    }
+
+    /**
+     * Polls [condition] (draining the main looper each turn) until it holds or [timeoutMs]
+     * passes, and returns whether it held. Replaces the fixed sleeps that waited for async
+     * prediction results: a slow emulator turned them into false reds (test audit 2026-12-03).
+     */
+    private fun awaitMain(timeoutMs: Long = 5_000, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            drainMainThread()
+            if (condition()) return true
+            if (System.currentTimeMillis() > deadline) return false
+            Thread.sleep(50)
+        }
+    }
 
     private fun drainMainThread() {
         val latch = CountDownLatch(1)

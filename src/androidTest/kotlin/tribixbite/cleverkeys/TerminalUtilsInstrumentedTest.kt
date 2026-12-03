@@ -259,31 +259,10 @@ class TerminalUtilsInstrumentedTest {
             Defaults.BACKSPACE_UNDO_SWIPE)
     }
 
+    /** The pref Settings writes is what sets the field (test audit 2026-12-03: was field write/read-back). */
     @Test
-    fun backspaceUndoSwipe_configToggle() {
+    fun backspaceUndoSwipe_prefSetsConfig() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertTrue("Config must initialize before testing its toggle", TestConfigHelper.ensureConfigInitialized(context))
-        val config = Config.globalConfig()
-        val original = config.backspace_undo_swipe
-        try {
-            config.backspace_undo_swipe = true
-            assertTrue("backspace_undo_swipe should be true after setting", config.backspace_undo_swipe)
-            config.backspace_undo_swipe = false
-            assertFalse("backspace_undo_swipe should be false after setting", config.backspace_undo_swipe)
-        } finally {
-            config.backspace_undo_swipe = original
-        }
-    }
-
-    @Test
-    fun backspaceUndoSwipe_prefsKey() {
-        val prefs = InstrumentationRegistry.getInstrumentation().targetContext
-            .getSharedPreferences("terminal_undo_instrumented", android.content.Context.MODE_PRIVATE)
-        try {
-            assertTrue(prefs.edit().putBoolean("backspace_undo_swipe", false).commit())
-            assertFalse("SharedPreferences should store false value", prefs.getBoolean("backspace_undo_swipe", true))
-        } finally {
-            assertTrue(prefs.edit().clear().commit())
-        }
+        TestConfigHelper.assertBooleanPrefDrives(context, "backspace_undo_swipe") { it.backspace_undo_swipe }
     }
 }

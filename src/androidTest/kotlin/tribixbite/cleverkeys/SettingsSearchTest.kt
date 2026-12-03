@@ -72,15 +72,10 @@ class SettingsSearchTest {
 
     /** Click the search field and type a query */
     private fun searchFor(query: String) {
-        // Find the search field by its placeholder text or by description
+        // The field's label is the string resource (WP8 normalised "..." to "…"; the literal
+        // "Search settings..." matched nothing and every lookup waited out its timeout first).
         val searchField = device.wait(
-            Until.findObject(By.text("Search settings...")),
-            UI_TIMEOUT
-        ) ?: device.wait(
-            Until.findObject(By.desc("Search settings...")),
-            UI_TIMEOUT
-        ) ?: device.wait(
-            Until.findObject(By.textContains("Search")),
+            Until.findObject(By.text(context.getString(R.string.settings_search_hint))),
             UI_TIMEOUT
         )
         assertNotNull("Search field should be found", searchField)
@@ -89,6 +84,19 @@ class SettingsSearchTest {
         Thread.sleep(500) // Wait for focus + keyboard
         typeKeys(query)
         Thread.sleep(1000) // Wait for search results to filter
+    }
+
+    /**
+     * The tapped result's control is on screen: its description text exists only in the control
+     * row, which is composed once its collapsed section is opened (test audit 2026-12-03: these
+     * cases asserted the foreground package, which is the app under test whatever happens).
+     */
+    private fun assertLandedOn(descriptionRes: Int) {
+        val description = context.getString(descriptionRes)
+        assertNotNull(
+            "the search landed on the control described '$description'",
+            device.wait(Until.findObject(By.text(description)), UI_TIMEOUT)
+        )
     }
 
     // =========================================================================
@@ -132,13 +140,7 @@ class SettingsSearchTest {
         result.click()
         Thread.sleep(1500)
 
-        // No crash = pass. Header may scroll off-screen so check package is still foreground.
-        // startsWith covers both release (tribixbite.cleverkeys) and debug (.debug suffix).
-        val pkg = device.currentPackageName ?: ""
-        assertTrue(
-            "Settings activity should still be running, got pkg=$pkg",
-            pkg.startsWith("tribixbite.cleverkeys")
-        )
+        assertLandedOn(R.string.input_key_repeat_desc)
     }
 
     @Test
@@ -157,11 +159,7 @@ class SettingsSearchTest {
         result.click()
         Thread.sleep(1500)
 
-        val pkg = device.currentPackageName ?: ""
-        assertTrue(
-            "Settings activity should still be running after gated search tap, got pkg=$pkg",
-            pkg.startsWith("tribixbite.cleverkeys")
-        )
+        assertLandedOn(R.string.swipe_engine_mode_desc)
     }
 
     // =========================================================================
@@ -246,10 +244,6 @@ class SettingsSearchTest {
         // Tapping expands the correct section and scrolls toward the control.
         result.click()
         Thread.sleep(1500)
-        val pkg = device.currentPackageName ?: ""
-        assertTrue(
-            "Settings should remain foreground after tapping an auto-indexed result, got pkg=$pkg",
-            pkg.startsWith("tribixbite.cleverkeys")
-        )
+        assertLandedOn(R.string.autocorrect_typo_forgiveness_desc)
     }
 }
