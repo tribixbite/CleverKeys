@@ -271,6 +271,27 @@ class ClipboardMediaManager(private val context: Context) {
     }
 
     /**
+     * The system-clipboard form of a stored media row: its file as a `content://` URI from the
+     * app's FileProvider, labelled with [mediaPath] and carrying [mimeType] in the description
+     * extras. The same clip the media paste falls back to when the editor refuses
+     * `commitContent`, and what a long-press on a media row copies. Null when the file is gone.
+     *
+     * @throws SecurityException if [mediaPath] escapes the media directory ([getMediaFile]).
+     */
+    fun systemClipFor(mediaPath: String, mimeType: String): android.content.ClipData? {
+        val file = getMediaFile(mediaPath)
+        if (!file.exists()) return null
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context, "${context.packageName}.fileprovider", file
+        )
+        val clip = android.content.ClipData.newUri(context.contentResolver, mediaPath, uri)
+        clip.description.extras = android.os.PersistableBundle().apply {
+            putString("android.content.extra.MIME_TYPES", mimeType)
+        }
+        return clip
+    }
+
+    /**
      * Delete orphan media files not referenced by any DB table.
      * Call on service startup and after import to reconcile file system with DB.
      */

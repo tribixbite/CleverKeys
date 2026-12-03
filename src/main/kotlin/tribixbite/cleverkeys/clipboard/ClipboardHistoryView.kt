@@ -2119,31 +2119,55 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      * confirm-if-private branch so any future "copy entry" affordance inherits the rule.
      */
     fun copyEntryToSystemClipboard(entry: ClipboardEntry) {
+        val clip = systemClipFor(entry) ?: return
         if (entry.isPrivate) {
-            confirmPrivateExposure(entry.content)
+            confirmPrivateExposure(clip)
         } else {
-            writeToSystemClipboard(entry.content)
+            writeToSystemClipboard(clip)
         }
     }
 
+    /**
+     * What copying [entry] puts on the OS clipboard. A media row copies its FILE as a content
+     * URI ([ClipboardMediaManager.systemClipFor], the clip the media paste falls back to); its
+     * text is only the file-name label, which a long-press used to copy as text/plain (audit
+     * 2026-12-03). Null (with a message) when the media file is gone.
+     */
+    private fun systemClipFor(entry: ClipboardEntry): ClipData? {
+        val mediaPath = entry.mediaPath
+        if (!entry.isMedia || mediaPath == null) return ClipData.newPlainText("CleverKeys", entry.content)
+        val clip = try {
+            ClipboardMediaManager(context).systemClipFor(mediaPath, entry.mimeType)
+        } catch (e: Exception) {
+            android.util.Log.w("ClipboardHistoryView", "Media copy failed: ${e.message}")
+            null
+        }
+        if (clip == null) Toast.makeText(context, R.string.io_error_file_not_found, Toast.LENGTH_SHORT).show()
+        return clip
+    }
+
     /** Ask before putting private [text] on the OS clipboard; writes it only on confirmation. */
-    private fun confirmPrivateExposure(text: String) {
+    private fun confirmPrivateExposure(text: String) =
+        confirmPrivateExposure(ClipData.newPlainText("CleverKeys", text))
+
+    /** Ask before putting a private [clip] on the OS clipboard; writes it only on confirmation. */
+    private fun confirmPrivateExposure(clip: ClipData) {
         val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.private_copy_expose_dialog_title)
             .setMessage(R.string.private_copy_expose_dialog_message)
             .setPositiveButton(R.string.private_copy_expose_dialog_confirm) { _, _ ->
-                writeToSystemClipboard(text)
+                writeToSystemClipboard(clip)
             }
             .setNegativeButton(R.string.private_copy_expose_dialog_cancel, null)
             .create()
         Utils.show_dialog_on_ime(dialog, windowToken)
     }
 
-    /** Actually place [text] on the OS clipboard + confirm to the user. Only reached after the
+    /** Actually place [clip] on the OS clipboard + confirm to the user. Only reached after the
      *  private-entry confirmation (or directly for non-private entries). */
-    private fun writeToSystemClipboard(text: String) {
+    private fun writeToSystemClipboard(clip: ClipData) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as SystemClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("CleverKeys", text))
+        clipboard.setPrimaryClip(clip)
         Toast.makeText(context, R.string.common_copied_to_clipboard, Toast.LENGTH_SHORT).show()
     }
 
@@ -3383,7 +3407,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 notifyDataSetChanged()
             }
 
-            // Long-press copies entry text to system clipboard.
+            // Long-press copies the entry to the system clipboard (a media row: its file).
             // #156: routed through copyEntryToSystemClipboard, which confirms first for private
             // entries so the user can't accidentally leak a privately-copied clip to the OS.
             textView.setOnLongClickListener {

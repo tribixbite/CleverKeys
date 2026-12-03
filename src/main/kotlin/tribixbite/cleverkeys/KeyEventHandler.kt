@@ -379,17 +379,9 @@ class KeyEventHandler(
                 return false
             }
 
-            // Fallback: place media URI on system clipboard with read permission
-            val clip = android.content.ClipData.newUri(
-                context.contentResolver, mediaPath, contentUri
-            )
-            // ClipDescription#setExtras requires API 24 — always available since minSdk 24
-            // (ARC-113), so the guard below is vestigial (always true) and retained as-is.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                clip.description.extras = android.os.PersistableBundle().apply {
-                    putString("android.content.extra.MIME_TYPES", mimeType)
-                }
-            }
+            // Fallback: place media URI on system clipboard with read permission (the same
+            // clip a long-press on the media row copies).
+            val clip = mediaManager.systemClipFor(mediaPath, mimeType) ?: return false
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(clip)
             Log.d(TAG, "Media placed on system clipboard as fallback")
