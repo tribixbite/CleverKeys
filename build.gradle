@@ -1821,6 +1821,10 @@ tasks.register('runMockTests', JavaExec) {
     // `the`); origin tables + one correction-target view. Shipped lists, real resolver.
     'tribixbite.cleverkeys.autocorrect.InactiveLanguageCorrectionTest',
     'tribixbite.cleverkeys.autocorrect.CorrectionLanguageDriftTest',
+    // Audit 2026-12-02 H15: the shipped emoji keyword table through the real index, and
+    // contractions.bin against the JSON files it is generated from.
+    'tribixbite.cleverkeys.EmojiKeywordAssetIntegrityTest',
+    'tribixbite.cleverkeys.ContractionBinaryParityTest',
     // 2026-10-12: tap harnesses ran on en_enhanced.json (the CTC swipe scale), not the .bin the
     // device's tap predictor loads. Pins ShippedTapDictionary == the production asset load.
     'tribixbite.cleverkeys.ShippedTapDictionaryDriftTest',
