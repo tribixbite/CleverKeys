@@ -663,8 +663,6 @@ editor that used to be listed here already ship in 2.0.)
   is gone from the French, Spanish, Italian, Portuguese and Swedish dictionaries, `nt` from all
   of them but Swedish (where it is chat for `inte`), French `ive`, and `cest` from English. With
   English and French both active, `im` still becomes I'm and `cest` c'est.
-- A swipe no longer offers or inserts a one-letter word such as `a` or `I`; tapping them is
-  unchanged.
 - A word typed with an apostrophe that is not a contraction of an active language (French only
   `can't`, English only `c'est`) is left as typed; autocorrect turned it into another word (`tant`,
   `best`).

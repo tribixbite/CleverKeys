@@ -526,7 +526,6 @@ guard.
 | an elision is known by rule (closed clitic set + a word of that language), accent-less elision corrected to its accented form, typed apostrophe and case kept | `ElisionRuleTest` (pure) + `TypedElisionTest`, `TypedContractionKeptTest` (mock) |
 | word-identity matrix: commit / dictionary / gate / known / prompt / chip / pair language per setup; gate-known never prompted; kept-and-gate-known never offered as unknown; key and display form commit alike (documented exceptions); language order never decides an elision | `WordIdentityMatrixTest` (mock) |
 | a typed apostrophe word keeps its apostrophe: left as typed unless the correction is a known contraction/elision of an active language or (English) its possessive with the base corrected | `TypedApostropheGuardTest` (pure) + `TypedContractionKeptTest`, `WordIdentityMatrixTest` invariant 5 (mock) |
-| a swipe never offers or commits a one-key word (`a`, `i`, `я`); graphemes of several keys and Hangul syllables stay; only the swipe-results path calls the filter | `swipe.SwipeOneKeyWordFilterTest` (pure) + `SwipeOneKeyWordResultTest` (mock) |
 
 ---
 

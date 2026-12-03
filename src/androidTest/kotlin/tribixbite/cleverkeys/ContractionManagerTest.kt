@@ -516,7 +516,14 @@ class ContractionManagerTest {
     @Test
     fun loadTypingMappingsActuallyAppliesTheDemotionRatherThanJustShippingTheData() {
         manager.loadTypingMappings("fr", "en")
-        val demotedKeys = listOf("dont", "im", "ive", "rendezvous")
+        // `im` and `ive` were demoted here until `f3b74626f` dropped them from the French list
+        // (English web text, no native use); with no French word left they stay English REPLACE
+        // keys, `im` -> `i'm` (pure: CrossLanguageContractionAliasTest).
+        val demotedKeys = listOf("dont", "rendezvous")
+        for (key in listOf("im", "ive")) {
+            assertNotNull("'$key' must stay a REPLACE key for fr+en (no French word since f3b74626f)",
+                manager.getNonPairedMapping(key))
+        }
 
         for (key in demotedKeys) {
             assertNull(
