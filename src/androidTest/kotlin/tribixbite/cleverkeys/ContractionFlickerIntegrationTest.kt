@@ -9,6 +9,7 @@ import android.view.inputmethod.InputConnection
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -48,6 +49,13 @@ class ContractionFlickerIntegrationTest {
         @Volatile private var initAttempted = false
     }
 
+    private var exactTypedWordBefore = false
+
+    @After
+    fun restoreSharedConfig() {
+        sharedConfig?.show_exact_typed_word = exactTypedWordBefore
+    }
+
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -81,6 +89,9 @@ class ContractionFlickerIntegrationTest {
         }
 
         assertNotNull("WordPredictor required", sharedPredictor)
+        // Two exact_add tests turn show_exact_typed_word on in the shared in-memory Config; put it
+        // back after each test so a later test in the same process sees the real value.
+        exactTypedWordBefore = sharedConfig!!.show_exact_typed_word
 
         contractionManager = sharedContractionManager!!
 
