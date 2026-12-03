@@ -158,6 +158,16 @@ scripts/gradle-guard.sh compileDebugKotlin
 scripts/gradle-guard.sh test
 ```
 
+**Full test suite = GitHub CI, not this box (maintainer, 2026-12-03).** `ci.yml` runs every pure
+and mock test on each push to `main` in about 22 min; the same run here takes over 40 min, mock
+must be sharded, and it holds gradle-guard's lock against every other session. Locally run only
+the classes you touched (`-PtestClass=<names relative to tribixbite.cleverkeys>`), push, then
+read the result: `gh run list -w CI -L 3` and `gh run view <id> --log | rg 'OK \(|Skipped tests|FAILURES'`
+(poll with `gh run view <id> --json status,conclusion`; `gh run watch | grep` breaks here).
+Local full runs only when CI cannot run the code (instrumented tests: phones) or for coverage
+(`scripts/coverage-report.sh`). CI's `build-apk.yml` makes debug APKs only; the user's release
+copy is still `./build-on-termux.sh release --no-install`.
+
 ### **IMPORTANT: Always Install RELEASE APK**
 **NEVER install debug APK for testing.** Always use release builds:
 - `build/outputs/apk/release/CleverKeys-v*.apk` ✅
