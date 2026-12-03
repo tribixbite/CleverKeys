@@ -43,6 +43,10 @@ import org.junit.runner.RunWith
  *  2. **The builder's fluent contract.** Every setter returns the same builder
  *     instance, `builder()` hands out a fresh one per call, and `build()` mints a
  *     new propagator each time — the properties callers rely on when they chain.
+ *  3. **The push runs to its end.** A real [Keyboard2View] behind a counting provider
+ *     shows the last step (the view reset) runs once per propagation, that `build()`
+ *     passes the chained provider through, and that a caught [Error] stops the push
+ *     before it. With only null managers, an empty `propagateConfig` body passed 1 and 2.
  *
  * The snapshot is a before/after DELTA, never an absolute value: instrumented
  * classes that run earlier under the orchestrator legitimately mutate the global
@@ -105,60 +109,79 @@ class CrashGuardInstrumentedTest {
 
     private fun nullPropagator() = ConfigPropagator(null, null, null, null, null, null, null)
 
+    /**
+     * A real [Keyboard2View] behind a provider that counts how often the propagator asks for
+     * it. `propagateConfig` pushes to every manager and then resets the view LAST, so a count
+     * of one per call proves the whole push sequence ran to its end.
+     */
+    private inner class CountingViewProvider : () -> Keyboard2View {
+        var calls = 0
+        private val view: Keyboard2View by lazy {
+            lateinit var v: Keyboard2View
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { v = Keyboard2View(context) }
+            v
+        }
+        override fun invoke(): Keyboard2View {
+            calls++
+            return view
+        }
+    }
+
+    /** Runs [block] on the main thread, which owns the keyboard view the propagator resets. */
+    private fun onMain(block: () -> Unit) =
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
     // =========================================================================
     // ConfigPropagator — null managers should not crash
     // =========================================================================
 
+    /**
+     * With every manager null the propagator has nothing to push to, so the only observable
+     * contract is that it never writes back to the Config — across a single call, the
+     * resources overload (subtype-refresh branch), `resetKeyboardView()` repeats, ten
+     * repeats and the with/without-resources alternation. (These were five tests asserting
+     * the same delta.)
+     */
     @Test
-    fun configPropagator_allNullManagersSurvives() {
-        // ConfigPropagator with all null managers should propagate without throwing.
-        // This exercises the null-safe ?. calls on each manager.
+    fun configPropagator_allNullManagersNeverMutateConfig() {
         val propagator = nullPropagator()
         val config = Config.globalConfig()
         val before = snapshot(config)
         assertSnapshotIsSubstantial(before)
 
         propagator.propagateConfig(config)
-
         assertUnchanged(before, config, "propagateConfig(config)")
-        assertSame(
-            "propagation must not re-initialize the global Config singleton",
-            config, Config.globalConfig()
-        )
-    }
-
-    @Test
-    fun configPropagator_allNullManagersWithResources() {
-        // Same but with resources provided (exercises subtypeManager?.refreshSubtype path)
-        val propagator = nullPropagator()
-        val config = Config.globalConfig()
-        val before = snapshot(config)
-        assertSnapshotIsSubstantial(before)
-
         propagator.propagateConfig(config, context.resources)
-
-        // The resources overload takes the subtype-refresh branch first; with a null
-        // SubtypeManager it must still leave the config exactly as handed in.
         assertUnchanged(before, config, "propagateConfig(config, resources)")
+        repeat(3) { propagator.resetKeyboardView() }
+        assertUnchanged(before, config, "resetKeyboardView() ×3")
+        repeat(10) { i ->
+            propagator.propagateConfig(config, if (i % 2 == 0) null else context.resources)
+            // Checked EVERY iteration: a mutation a later pass undoes would be invisible to
+            // a single trailing assertion.
+            assertUnchanged(before, config, "propagateConfig repeat #${i + 1}")
+        }
         assertSame(
             "propagation must not re-initialize the global Config singleton",
             config, Config.globalConfig()
         )
     }
 
+    /** The push reaches its last step, the keyboard-view reset, once per propagation. */
     @Test
-    fun configPropagator_resetKeyboardViewWithNull() {
-        val propagator = nullPropagator()
+    fun configPropagator_propagationResetsTheKeyboardView() {
+        val provider = CountingViewProvider()
+        val propagator = ConfigPropagator(null, null, null, null, null, provider, null)
         val config = Config.globalConfig()
         val before = snapshot(config)
 
-        // `keyboardView?.reset()` with a null view is a no-op, and repeating it must stay one.
-        repeat(3) { propagator.resetKeyboardView() }
-
-        assertUnchanged(before, config, "resetKeyboardView() ×3")
-        // Still usable afterwards — resetKeyboardView must not leave the propagator broken.
-        propagator.propagateConfig(config)
-        assertUnchanged(before, config, "propagateConfig after resetKeyboardView()")
+        onMain { propagator.propagateConfig(config) }
+        assertEquals("propagateConfig must reset the keyboard view once", 1, provider.calls)
+        onMain { propagator.propagateConfig(config, context.resources) }
+        assertEquals("the resources overload must reset it too", 2, provider.calls)
+        onMain { propagator.resetKeyboardView() }
+        assertEquals("resetKeyboardView must ask for the view", 3, provider.calls)
+        assertUnchanged(before, config, "propagation with a real keyboard view")
     }
 
     @Test
@@ -171,7 +194,8 @@ class CrashGuardInstrumentedTest {
         assertSame("setInputCoordinator must return this", builder, builder.setInputCoordinator(null))
         assertSame("setSuggestionHandler must return this", builder, builder.setSuggestionHandler(null))
         assertSame("setLayoutManager must return this", builder, builder.setLayoutManager(null))
-        assertSame("setKeyboardViewProvider must return this", builder, builder.setKeyboardViewProvider(null))
+        val provider = CountingViewProvider()
+        assertSame("setKeyboardViewProvider must return this", builder, builder.setKeyboardViewProvider(provider))
         assertSame("setSubtypeManager must return this", builder, builder.setSubtypeManager(null))
 
         // `builder()` is a factory, not a shared singleton — two callers configuring
@@ -190,8 +214,12 @@ class CrashGuardInstrumentedTest {
         val config = Config.globalConfig()
         val before = snapshot(config)
         assertSnapshotIsSubstantial(before)
-        propagator.propagateConfig(config)
+        onMain { propagator.propagateConfig(config) }
         assertUnchanged(before, config, "builder-built propagateConfig")
+        assertEquals(
+            "build() must hand the chained view provider to the propagator",
+            1, provider.calls
+        )
     }
 
     // =========================================================================
@@ -203,8 +231,9 @@ class CrashGuardInstrumentedTest {
         val config = Config.globalConfig()
         val before = snapshot(config)
         var probeInvoked = false
+        val provider = CountingViewProvider()
         val propagator = ConfigPropagator(
-            null, null, null, null, null, null, null,
+            null, null, null, null, null, provider, null,
             ConfigPropagationProbe {
                 probeInvoked = true
                 throw DeliberatePropagationError()
@@ -218,42 +247,7 @@ class CrashGuardInstrumentedTest {
         }
 
         assertTrue("failure probe must run inside the guarded region", probeInvoked)
+        assertEquals("the Error aborts the push before the view reset", 0, provider.calls)
         assertUnchanged(before, config, "propagateConfig after caught Error")
-    }
-
-    @Test
-    fun configPropagator_propagateConfigMultipleTimes() {
-        // Verify repeated propagation doesn't accumulate state or crash.
-        val propagator = nullPropagator()
-        val config = Config.globalConfig()
-        val before = snapshot(config)
-        assertSnapshotIsSubstantial(before)
-        repeat(10) { i ->
-            propagator.propagateConfig(config)
-            // Checked EVERY iteration, not just at the end: a mutation that a later
-            // pass undoes would be invisible to a single trailing assertion.
-            assertUnchanged(before, config, "propagateConfig repeat #${i + 1}")
-        }
-    }
-
-    @Test
-    fun configPropagator_propagateConfigWithAndWithoutResources() {
-        // Verify alternating calls with/without resources works.
-        val propagator = nullPropagator()
-        val config = Config.globalConfig()
-        val before = snapshot(config)
-        assertSnapshotIsSubstantial(before)
-
-        propagator.propagateConfig(config)
-        assertUnchanged(before, config, "alternation step 1 (no resources)")
-        propagator.propagateConfig(config, context.resources)
-        assertUnchanged(before, config, "alternation step 2 (with resources)")
-        propagator.propagateConfig(config)
-        assertUnchanged(before, config, "alternation step 3 (no resources)")
-
-        assertSame(
-            "the alternation must not re-initialize the global Config singleton",
-            config, Config.globalConfig()
-        )
     }
 }

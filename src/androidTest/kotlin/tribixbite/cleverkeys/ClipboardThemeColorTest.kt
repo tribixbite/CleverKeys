@@ -45,15 +45,32 @@ class ClipboardThemeColorTest {
     fun decorativeThemeIsRuntimeTheme() {
         // Decorative themes must be classified as runtime so the clipboard
         // fix path (Config.isRuntimeTheme + applyRuntimeThemeColors) engages.
+        val provider = ThemeProvider.getInstance(context)
         assertTrue(
             "decorative_ ids must be runtime themes",
-            "decorative_gemstone_ruby".startsWith("decorative_")
+            provider.isRuntimeTheme("decorative_gemstone_ruby")
         )
+        // Control: a built-in XML theme is not runtime (its colours come from its style).
+        assertFalse("built-in 'dark' is an XML theme", provider.isRuntimeTheme("dark"))
+    }
+
+    /**
+     * [ThemeProvider.getTheme] answers an unknown decorative id with a fallback theme whose
+     * colours are also non-zero, so every colour check below first pins that the ruby theme
+     * really exists — otherwise a removed or renamed theme would pass them all.
+     */
+    private fun rubyTheme(): Theme {
+        val provider = ThemeProvider.getInstance(context)
+        assertTrue(
+            "decorative_gemstone_ruby must be a real decorative theme",
+            provider.isAvailable("decorative_gemstone_ruby")
+        )
+        return provider.getTheme("decorative_gemstone_ruby")
     }
 
     @Test
     fun runtimeThemeExposesDistinctClipboardColors() {
-        val theme = ThemeProvider.getInstance(context).getTheme("decorative_gemstone_ruby")
+        val theme = rubyTheme()
 
         // The four colors ClipboardManager.applyRuntimeThemeColors() applies to
         // the pane chrome must all be populated (non-zero) so the programmatic
@@ -68,7 +85,7 @@ class ClipboardThemeColorTest {
     fun runtimeThemeBackgroundDiffersFromCleverKeysDark() {
         // The whole point of #130: the clipboard background must NOT be the
         // CleverKeysDark purple for a runtime theme.
-        val theme = ThemeProvider.getInstance(context).getTheme("decorative_gemstone_ruby")
+        val theme = rubyTheme()
         assertNotEquals(
             "Runtime theme keyboard background must differ from CleverKeysDark purple",
             cleverKeysDarkPurple, theme.colorKeyboardBackground
@@ -80,6 +97,8 @@ class ClipboardThemeColorTest {
         // Sanity: different decorative themes produce different backgrounds, so
         // the clipboard will visibly track whichever the user selected.
         val provider = ThemeProvider.getInstance(context)
+        assertTrue(provider.isAvailable("decorative_gemstone_ruby"))
+        assertTrue(provider.isAvailable("decorative_gemstone_sapphire"))
         val ruby = provider.getTheme("decorative_gemstone_ruby").colorKeyboardBackground
         val sapphire = provider.getTheme("decorative_gemstone_sapphire").colorKeyboardBackground
         assertNotEquals(

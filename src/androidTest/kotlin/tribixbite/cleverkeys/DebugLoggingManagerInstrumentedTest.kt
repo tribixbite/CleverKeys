@@ -47,35 +47,52 @@ class DebugLoggingManagerInstrumentedTest {
     // BroadcastReceiver registration — android framework dependent
     // =========================================================================
 
+    /** Broadcasts the debug-mode toggle the way the playground does, then lets it land. */
+    private fun sendDebugModeBroadcast(enabled: Boolean) {
+        val intent = Intent("tribixbite.cleverkeys.SET_DEBUG_MODE")
+        intent.setPackage(context.packageName)
+        intent.putExtra("debug_enabled", enabled)
+        context.sendBroadcast(intent)
+        Thread.sleep(500)
+    }
+
     @Test
     fun registerDebugModeReceiverDoesNotThrow() {
-        // Registering a real BroadcastReceiver requires android framework
+        // Before registration nothing listens: the toggle must not reach the manager.
+        sendDebugModeBroadcast(true)
+        assertFalse("an unregistered manager must ignore the toggle", manager.isDebugMode())
+
         manager.registerDebugModeReceiver(context)
-        // Should complete without exception
-        assertTrue("Debug mode should start as false", !manager.isDebugMode())
+        sendDebugModeBroadcast(true)
+        assertTrue("the registered receiver must deliver the toggle", manager.isDebugMode())
     }
 
     @Test
     fun registerDebugModeReceiverIsIdempotent() {
         manager.registerDebugModeReceiver(context)
         manager.registerDebugModeReceiver(context) // Second call should be no-op
-        // No exception means idempotent registration works
-        assertFalse(manager.isDebugMode())
+        // One unregister must remove THE receiver: a second registered receiver would still
+        // deliver the toggle below.
+        manager.unregisterDebugModeReceiver(context)
+        sendDebugModeBroadcast(true)
+        assertFalse("a second register must not have added a second receiver", manager.isDebugMode())
     }
 
     @Test
     fun unregisterDebugModeReceiverSafeWhenNotRegistered() {
-        // Should not throw when no receiver was registered
+        // Should not throw when no receiver was registered, and must leave registration usable.
         manager.unregisterDebugModeReceiver(context)
-        assertFalse(manager.isDebugMode())
+        manager.registerDebugModeReceiver(context)
+        sendDebugModeBroadcast(true)
+        assertTrue("register after a no-op unregister must still work", manager.isDebugMode())
     }
 
     @Test
     fun unregisterDebugModeReceiverAfterRegister() {
         manager.registerDebugModeReceiver(context)
         manager.unregisterDebugModeReceiver(context)
-        // Should complete without exception
-        assertFalse(manager.isDebugMode())
+        sendDebugModeBroadcast(true)
+        assertFalse("an unregistered receiver must not deliver the toggle", manager.isDebugMode())
     }
 
     @Test
@@ -148,10 +165,23 @@ class DebugLoggingManagerInstrumentedTest {
 
     @Test
     fun sendDebugLogDoesNothingWhenDebugModeOff() {
-        // Should silently return when debug mode is off
-        manager.sendDebugLog("test message")
-        // No crash = success
-        assertFalse(manager.isDebugMode())
+        // The keyboard editing CleverKeys' own field: the one logger that DOES forward lines
+        // once debug mode is on (sendDebugLogBroadcastsWhenDebugModeOn). With it off, nothing.
+        val logger = imeLogger(context.packageName)
+        assertFalse(logger.isDebugMode())
+        val latch = CountDownLatch(1)
+        val logReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                if (SwipeDebugActivity.ACTION_DEBUG_LOG == intent.action) latch.countDown()
+            }
+        }
+        context.registerReceiver(logReceiver, IntentFilter(SwipeDebugActivity.ACTION_DEBUG_LOG), Context.RECEIVER_NOT_EXPORTED)
+        try {
+            logger.sendDebugLog("test message")
+            assertFalse("no line may be broadcast while debug mode is off", latch.await(1, TimeUnit.SECONDS))
+        } finally {
+            context.unregisterReceiver(logReceiver)
+        }
     }
 
     /**
@@ -225,20 +255,34 @@ class DebugLoggingManagerInstrumentedTest {
 
     @Test
     fun sendDebugLogIncludesPackageName() {
-        manager.registerDebugModeReceiver(context)
+        val logger = imeLogger(context.packageName)
+        logger.registerDebugModeReceiver(context)
+        sendDebugModeBroadcast(true)
+        assertTrue("Debug mode should be on", logger.isDebugMode())
 
-        // Enable debug mode
-        val enableIntent = Intent("tribixbite.cleverkeys.SET_DEBUG_MODE")
-        enableIntent.setPackage(context.packageName)
-        enableIntent.putExtra("debug_enabled", true)
-        context.sendBroadcast(enableIntent)
-        Thread.sleep(500)
-
-        assertTrue("Debug mode should be on", manager.isDebugMode())
-
-        // sendDebugLog should not throw (Intent construction works on real device)
-        manager.sendDebugLog("package_test")
-        // No exception = Intent was constructed and broadcast sent successfully
+        val latch = CountDownLatch(1)
+        var received: Intent? = null
+        val logReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                if (SwipeDebugActivity.ACTION_DEBUG_LOG == intent.action &&
+                    intent.getStringExtra(SwipeDebugActivity.EXTRA_LOG_MESSAGE) == "package_test"
+                ) {
+                    received = intent
+                    latch.countDown()
+                }
+            }
+        }
+        context.registerReceiver(logReceiver, IntentFilter(SwipeDebugActivity.ACTION_DEBUG_LOG), Context.RECEIVER_NOT_EXPORTED)
+        try {
+            logger.sendDebugLog("package_test")
+            assertTrue("the log line must be broadcast", latch.await(2, TimeUnit.SECONDS))
+            // Explicit package: the line (which can carry text around the cursor) must never be
+            // an implicit broadcast another app could receive.
+            assertEquals(context.packageName, received!!.`package`)
+        } finally {
+            context.unregisterReceiver(logReceiver)
+            logger.unregisterDebugModeReceiver(context)
+        }
     }
 
     // =========================================================================

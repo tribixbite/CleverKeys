@@ -8,6 +8,8 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import tribixbite.cleverkeys.customization.ShortSwipeMapping
+import tribixbite.cleverkeys.prefs.LayoutsPreference
 
 /**
  * Tests for issue #104: Turning off compose key breaks touchpad/arrow keys.
@@ -114,109 +116,150 @@ class ComposeKeyNavTest {
         assertEquals("Index 8 should be down arrow", down, key.keys[8])
     }
 
-    @Test
-    fun testNullKey0DoesNotPreventSubkeyIteration() {
-        // When iterating subkeys 1-8 for rendering or detection,
-        // null key0 should not block access to other indices
-        val up = KeyValue.getKeyByName("up")!!
-        val down = KeyValue.getKeyByName("down")!!
-
-        var key = KeyboardData.Key.EMPTY
-        key = key.withKeyValue(7, up)
-        key = key.withKeyValue(8, down)
-
-        // Simulate what Keyboard2View.onDraw does: iterate 1..8 for sublabels
-        var navKeyCount = 0
-        for (i in 1..8) {
-            if (key.keys[i] != null) {
-                navKeyCount++
-            }
-        }
-        assertEquals("Should find 2 nav subkeys even with null key0", 2, navKeyCount)
-    }
-
     // ── Navigation subkey detection ─────────────────────────────────────
 
-    @Test
-    fun testComposeKeyBottomRowStructure() {
-        // Verify the bottom_row.xml compose key cell structure:
-        // key0="loc compose" key7="up" key6="right" key5="left" key8="down"
-        // key1="doc_home" key2="loc page_up" key3="doc_end" key4="loc page_down"
-        val compose = KeyValue.getKeyByName("compose")
-        val left = KeyValue.getKeyByName("left")!!
-        val right = KeyValue.getKeyByName("right")!!
-        val up = KeyValue.getKeyByName("up")!!
-        val down = KeyValue.getKeyByName("down")!!
+    /** The bottom-row cell carrying the four arrows, or fails. */
+    private fun arrowCell(kw: KeyboardData): KeyboardData.Key = arrowCell(kw.rows.flatMap { it.keys })
 
-        // Build the key as defined in bottom_row.xml
-        var key = KeyboardData.Key.EMPTY
-        if (compose != null) {
-            key = key.withKeyValue(0, compose)
+    private fun arrowCell(cells: List<KeyboardData.Key>): KeyboardData.Key {
+        val left = KeyValue.getKeyByName("left")
+        val right = KeyValue.getKeyByName("right")
+        val up = KeyValue.getKeyByName("up")
+        val down = KeyValue.getKeyByName("down")
+        val cell = cells.singleOrNull {
+            it.keys[5] == left && it.keys[6] == right && it.keys[7] == up && it.keys[8] == down
         }
-        key = key.withKeyValue(5, left)
-        key = key.withKeyValue(6, right)
-        key = key.withKeyValue(7, up)
-        key = key.withKeyValue(8, down)
-
-        // Now simulate compose being disabled (locale filter nulls key0)
-        val disabledKeys = arrayOfNulls<KeyValue>(9)
-        // key0 becomes null, but 5-8 remain
-        for (i in 1..8) {
-            disabledKeys[i] = key.keys[i]
-        }
-
-        // Verify arrow keys survive key0 nullification
-        assertNull("key0 should be null after compose disabled", disabledKeys[0])
-        assertEquals("left should survive at index 5", left, disabledKeys[5])
-        assertEquals("right should survive at index 6", right, disabledKeys[6])
-        assertEquals("up should survive at index 7", up, disabledKeys[7])
-        assertEquals("down should survive at index 8", down, disabledKeys[8])
+        assertNotNull("exactly one cell must carry left/right/up/down at 5/6/7/8", cell)
+        return cell!!
     }
 
+    /**
+     * The real `res/xml/bottom_row.xml` compose cell (key0="loc compose", arrows at 5-8), and
+     * the real locale filter ([LayoutModifier.modify_layout]): with compose not among the
+     * extra keys the `loc` key0 goes, the arrows stay — the #104 state; with it, compose stays.
+     */
     @Test
-    fun testArrowKeyValuesHaveCorrectKeycodes() {
-        // Verify arrow keys map to correct Android keycodes
+    fun testComposeKeyBottomRowStructure() {
+        val compose = KeyValue.getKeyByName("compose")
+        val raw = arrowCell(KeyboardData.load_row(context.resources, R.xml.bottom_row).keys)
+        assertEquals("bottom_row.xml: the arrow cell's key0 is compose", compose, raw.keys[0])
+
+        val cfg = Config.globalConfig()
+        val savedParam = cfg.extra_keys_param
+        val savedCustom = cfg.extra_keys_custom
+        val savedSubtype = cfg.extra_keys_subtype
+        try {
+            cfg.extra_keys_custom = emptyMap()
+            cfg.extra_keys_subtype = null
+
+            // Compose unchecked in Extra Keys (or not offered by the locale): filtered out.
+            cfg.extra_keys_param = savedParam - compose
+            cfg.version++ // modify_layout memoizes per config version
+            val off = arrowCell(LayoutModifier.modify_layout(qwerty()))
+            assertNotEquals("the filter must drop the loc compose key", compose, off.keys[0])
+
+            // Compose checked: the same cell keeps it.
+            cfg.extra_keys_param = savedParam + (compose to KeyboardData.PreferredPos.ANYWHERE)
+            cfg.version++
+            val on = arrowCell(LayoutModifier.modify_layout(qwerty()))
+            assertEquals("a checked compose key must stay on its cell", compose, on.keys[0])
+        } finally {
+            cfg.extra_keys_param = savedParam
+            cfg.extra_keys_custom = savedCustom
+            cfg.extra_keys_subtype = savedSubtype
+            cfg.version++
+        }
+    }
+
+    private fun qwerty(): KeyboardData {
+        val kw = LayoutsPreference.layoutOfString(context.resources, "latn_qwerty_us")
+        assertNotNull("latn_qwerty_us must load", kw)
+        assertTrue("QWERTY takes the shared bottom row", kw!!.bottom_row)
+        return kw
+    }
+
+    /**
+     * #104's behaviour: a short swipe on the compose cell with key0 removed must still type its
+     * arrow. Drives the real [Pointers] (down / move west / up) on that cell.
+     */
+    @Test
+    fun testShortSwipeOnNullKey0CellTypesItsArrow() {
         val left = KeyValue.getKeyByName("left")!!
-        val right = KeyValue.getKeyByName("right")!!
-        val up = KeyValue.getKeyByName("up")!!
-        val down = KeyValue.getKeyByName("down")!!
+        var cell = KeyboardData.Key.EMPTY
+        cell = cell.withKeyValue(5, left)
+        cell = cell.withKeyValue(6, KeyValue.getKeyByName("right")!!)
+        cell = cell.withKeyValue(7, KeyValue.getKeyByName("up")!!)
+        cell = cell.withKeyValue(8, KeyValue.getKeyByName("down")!!)
+        assertNull(cell.keys[0])
 
-        // All are Keyevent type (generates Android KeyEvent)
-        assertEquals(KeyValue.Kind.Keyevent, left.getKind())
-        assertEquals(KeyValue.Kind.Keyevent, right.getKind())
-        assertEquals(KeyValue.Kind.Keyevent, up.getKind())
-        assertEquals(KeyValue.Kind.Keyevent, down.getKind())
+        val upValues = mutableListOf<KeyValue?>()
+        val handler = object : Pointers.IPointerEventHandler {
+            override fun modifyKey(k: KeyValue?, mods: Pointers.Modifiers): KeyValue? = k
+            override fun onPointerDown(k: KeyValue?, isSwipe: Boolean) {}
+            override fun onPointerUp(k: KeyValue?, mods: Pointers.Modifiers) { upValues.add(k) }
+            override fun onPointerFlagsChanged(hapticEvent: HapticEvent?) {}
+            override fun onPointerHold(k: KeyValue, mods: Pointers.Modifiers) {}
+            override fun onSwipeMove(x: Float, y: Float, recognizer: ImprovedSwipeGestureRecognizer) {}
+            override fun onSwipeEnd(recognizer: ImprovedSwipeGestureRecognizer) {}
+            override fun isShiftLocked(): Boolean = false
+            override fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean =
+                x in 0f..120f && y in 0f..160f
+            override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float): Boolean =
+                isPointWithinKey(x, y, key)
+            override fun getKeyHypotenuse(key: KeyboardData.Key): Float = 200f
+            override fun getKeyWidth(key: KeyboardData.Key): Float = 120f
+            override fun onCustomShortSwipe(mapping: ShortSwipeMapping) {}
+        }
 
-        // Verify keycodes via getKeyevent()
-        assertEquals("Left keycode", KeyEvent.KEYCODE_DPAD_LEFT, left.getKeyevent())
-        assertEquals("Right keycode", KeyEvent.KEYCODE_DPAD_RIGHT, right.getKeyevent())
-        assertEquals("Up keycode", KeyEvent.KEYCODE_DPAD_UP, up.getKeyevent())
-        assertEquals("Down keycode", KeyEvent.KEYCODE_DPAD_DOWN, down.getKeyevent())
+        val config = Config.globalConfig()
+        val saved = listOf(config.short_gestures_enabled, config.keyrepeat_enabled)
+        val savedMin = config.short_gesture_min_distance
+        val savedMax = config.short_gesture_max_distance
+        val inst = InstrumentationRegistry.getInstrumentation()
+        var pointers: Pointers? = null
+        try {
+            // Nav-subkey deferral (the #104 branch) needs key repeat on; 28% of a 200 px key
+            // diagonal = 56 px minimum, 141% = 282 px maximum short-swipe displacement.
+            config.edit {
+                short_gestures_enabled = true
+                keyrepeat_enabled = true
+                short_gesture_min_distance = PercentOfKey(28)
+                short_gesture_max_distance = PercentOfKey(141)
+            }
+            inst.runOnMainSync { pointers = Pointers(handler, config, context) }
+            val p = pointers!!
+            inst.runOnMainSync { p.onTouchDown(60f, 80f, 0, cell) }
+            for (x in listOf(45f, 30f, 15f, 0f)) {
+                Thread.sleep(12)
+                inst.runOnMainSync { p.onTouchMove(x, 80f, 0) }
+            }
+            Thread.sleep(12)
+            inst.runOnMainSync { p.onTouchUp(0) }
+
+            assertEquals("a west short swipe on the null-key0 cell must type left", listOf<KeyValue?>(left), upValues)
+        } finally {
+            inst.runOnMainSync { pointers?.close() }
+            config.edit {
+                short_gestures_enabled = saved[0]
+                keyrepeat_enabled = saved[1]
+                short_gesture_min_distance = savedMin
+                short_gesture_max_distance = savedMax
+            }
+        }
     }
 
     @Test
     fun testDirectionToIndexMapping() {
-        // The direction-to-index mapping used by Pointers.getKeyAtDirection():
-        // Directions 0-15 represent 16 sectors of a circle (clockwise from north)
-        // Index mapping: 1=NW 7=N 2=NE 5=W 0=center 6=E 3=SW 8=S 4=SE
-        //
-        // For the compose/arrow key, arrow subkeys are at:
-        //   index 5 = W (left)  → directions ~12 (W)
-        //   index 6 = E (right) → directions ~4  (E)
-        //   index 7 = N (up)    → directions ~0  (N)
-        //   index 8 = S (down)  → directions ~8  (S)
-
-        // Verify the DIRECTION_TO_INDEX constant mapping (from Pointers.kt)
-        // Expected: direction 0 → index 7 (N=up)
-        //           direction 4 → index 6 (E=right)
-        //           direction 8 → index 8 (S=down)
-        //           direction 12 → index 5 (W=left)
-        val directionToIndex = intArrayOf(7, 7, 2, 6, 6, 6, 4, 8, 8, 8, 3, 5, 5, 5, 1, 7)
-
-        assertEquals("Direction 0 (N) should map to index 7", 7, directionToIndex[0])
-        assertEquals("Direction 4 (E) should map to index 6", 6, directionToIndex[4])
-        assertEquals("Direction 8 (S) should map to index 8", 8, directionToIndex[8])
-        assertEquals("Direction 12 (W) should map to index 5", 5, directionToIndex[12])
+        // The production table Pointers.getKeyAtDirection() reads: 16 sectors clockwise from
+        // north onto the 9 key positions (c=0 nw=1 ne=2 sw=3 se=4 w=5 e=6 n=7 s=8).
+        val table = Pointers.DIRECTION_TO_INDEX
+        assertEquals("16 directions", 16, table.size)
+        assertEquals("Direction 0 (N) should map to index 7 (up)", 7, table[0])
+        assertEquals("Direction 4 (E) should map to index 6 (right)", 6, table[4])
+        assertEquals("Direction 8 (S) should map to index 8 (down)", 8, table[8])
+        assertEquals("Direction 12 (W) should map to index 5 (left)", 5, table[12])
+        // v1.2.2: the sector just before east is east again, not the NE subkey.
+        assertEquals("Direction 3 must map to E", 6, table[3])
     }
 
     @Test
