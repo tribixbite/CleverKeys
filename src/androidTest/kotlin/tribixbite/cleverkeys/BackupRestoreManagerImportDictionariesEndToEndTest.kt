@@ -75,6 +75,12 @@ class BackupRestoreManagerImportDictionariesEndToEndTest {
         val result = manager.importDictionaries(writeImportFile(json))
 
         assertEquals(1, result.userWordsImported)
+        // The legacy (language-less) section lands in the ENGLISH store with its frequency.
+        val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+        val type = object : TypeToken<Map<String, Int>>() {}.type
+        val storedEn: Map<String, Int> =
+            Gson().fromJson(prefs.getString(LanguagePreferenceKeys.customWordsKey("en"), "{}"), type)
+        assertEquals(42, storedEn["legacy"])
     }
 
     @Test

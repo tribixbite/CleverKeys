@@ -43,32 +43,28 @@ class BackupRestoreManagerExportEndToEndTest {
         prefs.edit().clear()
             .putInt("keyboard_height", 50)
             .putBoolean("swipe_typing_enabled", true)
-            .putString("primary_language", "en")
+            .putString("pref_primary_language", "de")
             .putInt("version", 99)  // internal — must NOT count toward returned tally
             .commit()
         val outFile = File(tmpDir, "out.json")
 
         val count = manager.exportConfig(android.net.Uri.fromFile(outFile), prefs)
 
-        // The returned count is the number of entries in the `preferences` JSON
-        // object — defaults + non-internal stored keys. The "version" key is
-        // filtered out by `isInternalPreference`, so it must not contribute.
-        assertTrue("Count must include user-set keys: was $count", count >= 3)
-        // File should exist + contain expected user keys.
         assertTrue(outFile.exists())
-        val text = outFile.readText()
-        assertTrue(text.contains("keyboard_height"))
-        assertTrue(text.contains("swipe_typing_enabled"))
-        assertTrue(text.contains("primary_language"))
-        // The internal "version" key must not appear inside the `preferences`
-        // block. Metadata is allowed to have its own keys (export_date etc.).
-        // Walk the JSON to confirm `preferences` does not include "version".
-        val root = com.google.gson.JsonParser.parseString(text).asJsonObject
+        val root = com.google.gson.JsonParser.parseString(outFile.readText()).asJsonObject
         val preferences = root.getAsJsonObject("preferences")
+        // The returned count is the number of entries in the `preferences` JSON object
+        // (defaults + non-internal stored keys); the internal "version" key is filtered out by
+        // `isInternalPreference`, so it is neither written nor counted.
+        assertEquals("returned count = entries written", preferences.size(), count)
         assertFalse(
             "internal 'version' key must be filtered from preferences block",
             preferences.has("version")
         )
+        // The stored values win over the defaults.
+        assertEquals(50, preferences.get("keyboard_height").asInt)
+        assertTrue(preferences.get("swipe_typing_enabled").asBoolean)
+        assertEquals("de", preferences.get("pref_primary_language").asString)
     }
 
     @Test

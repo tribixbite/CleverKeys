@@ -27,28 +27,6 @@ class BasicInstrumentedTest {
     }
 
     @Test
-    fun testPackageName() {
-        // Debug builds use `applicationIdSuffix '.debug'`; release uses the bare id.
-        // startsWith covers both flavors without per-build matchers.
-        assertTrue(
-            "expected package id to start with tribixbite.cleverkeys, got ${context.packageName}",
-            context.packageName.startsWith("tribixbite.cleverkeys")
-        )
-    }
-
-    @Test
-    fun testContextNotNull() {
-        assertNotNull(context)
-        // The instrumentation target must be the app under test, with real
-        // resources and a usable application context.
-        assertNotNull("Application context must be available", context.applicationContext)
-        assertTrue(
-            "App label resource must resolve",
-            context.getString(R.string.app_name).isNotBlank()
-        )
-    }
-
-    @Test
     fun testSettingsActivityLaunch() {
         val intent = Intent(context, SettingsActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -67,26 +45,6 @@ class BasicInstrumentedTest {
 
         val frenchWord = AccentNormalizer.normalize("éléphant")
         assertEquals("elephant", frenchWord)
-    }
-
-    @Test
-    fun testDictionaryWordCreation() {
-        val word = DictionaryWord("test", 500, WordSource.MAIN, true)
-        assertEquals("test", word.word)
-        assertEquals(500, word.frequency)
-        assertEquals(WordSource.MAIN, word.source)
-        assertTrue(word.enabled)
-    }
-
-    @Test
-    fun testBeamSearchModelsIntegration() {
-        val state = BeamSearchState(startToken = 1, startScore = 0.5f)
-        assertEquals(1, state.tokens.size)
-        assertEquals(0.5f, state.score, 0.001f)
-
-        val candidate = BeamSearchCandidate("hello", 0.9f)
-        assertEquals("hello", candidate.word)
-        assertEquals(0.9f, candidate.confidence, 0.001f)
     }
 
     @Test

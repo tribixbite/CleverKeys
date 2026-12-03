@@ -19,7 +19,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Instrumented (ew-cli, Pixel7 API 34) coverage of the exported-activity
+ * Instrumented coverage (LAN phones / GitHub emulator job) of the exported-activity
  * enforcement policy (design §4.3 / §8.3). NOT runnable on the ARM64 Termux
  * device — instrumented only.
  *
@@ -158,34 +158,42 @@ class BackupRestoreActivityHeadlessEncryptionTest {
         assertEquals("plaintext headless import must be rejected", 0, importCalls.get())
     }
 
+    /**
+     * TOCTOU closure at the MANAGER seam: the real [BackupRestoreManager] under HEADLESS_MANDATORY
+     * refuses a plaintext file at the same read that hands bytes to the parser
+     * (`enforceHeadlessEncryptionPolicy`), independently of the Activity's up-front sniff (which
+     * [headlessImport_plaintextBase64_isRejected] covers). Called directly, because through the
+     * Activity the sniff rejects first and the manager is never reached.
+     *
+     * Control: the same file under the interactive UI_DEFAULT policy builds a plan, so the refusal
+     * is the headless policy's doing and not a parse failure of the fixture.
+     */
     @Test
-    fun headlessImport_realManager_plaintextBase64_rejectedAtManagerSeam() {
-        // TOCTOU-closure end-to-end: use the REAL BackupRestoreManager (not the
-        // recording fake) so the plaintext rejection is decided at readJsonFromUri —
-        // the same bytes the parser would see — not only by the Activity's up-front
-        // sniff. Under HEADLESS_MANDATORY the manager throws BackupDecryptException,
-        // the Activity catches it, toasts, and applies nothing.
-        val store = FakeStore(present = true)
-        BackupRestoreActivity.testPassphraseStoreOverride = store
-        BackupRestoreActivity.testManagerOverride = BackupRestoreManager(context, passphraseStore = store)
-
-        val plaintextJson = """{"metadata":{},"preferences":{"keyboard_height":50}}"""
-        val b64 = android.util.Base64.encodeToString(
-            plaintextJson.toByteArray(Charsets.UTF_8), android.util.Base64.DEFAULT
-        )
-        val intent = Intent(context, BackupRestoreActivity::class.java).apply {
-            action = BackupRestoreActivity.ACTION_IMPORT_SETTINGS
-            putExtra("json_base64", b64)
+    fun realManager_headlessMandatory_rejectsPlaintextAtReadSeam() {
+        val plain = File(tmpDir, "plain-${System.nanoTime()}.json").apply {
+            writeText("""{"metadata":{},"preferences":{"keyboard_height":50}}""")
         }
-        ActivityScenario.launch<BackupRestoreActivity>(intent).use { }
-        Thread.sleep(800)
+        val scratch = context.getSharedPreferences("headless_seam_scratch", Context.MODE_PRIVATE)
+        scratch.edit().clear().commit()
+        try {
+            val mgr = BackupRestoreManager(context, passphraseStore = FakeStore(present = true)).apply {
+                encryptionPolicy = BackupRestoreManager.EncryptionPolicy.HEADLESS_MANDATORY
+            }
+            assertThrows(BackupRestoreManager.BackupDecryptException::class.java) {
+                mgr.buildSettingsImportPlan(Uri.fromFile(plain), scratch)
+            }
+            assertTrue("nothing may be written by a refused import", scratch.all.isEmpty())
 
-        // The real manager never applied anything: prefs unchanged for our sentinel key.
-        val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
-        assertFalse(
-            "plaintext headless import must not have applied keyboard_height",
-            prefs.contains("keyboard_height"),
-        )
+            mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_DEFAULT
+            val plan = mgr.buildSettingsImportPlan(Uri.fromFile(plain), scratch)
+            assertTrue(
+                "the interactive policy accepts the same plaintext file",
+                plan.changes.any { it.key == "keyboard_height" },
+            )
+        } finally {
+            scratch.edit().clear().commit()
+            plain.delete()
+        }
     }
 
     /** Cache files this invocation's `json_base64` decode may have left behind. */

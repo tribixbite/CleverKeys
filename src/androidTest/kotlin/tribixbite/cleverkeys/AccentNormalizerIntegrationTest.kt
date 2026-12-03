@@ -67,9 +67,9 @@ class AccentNormalizerIntegrationTest {
 
     @Test
     fun testSpanishInvertedMarks() {
-        // Inverted question/exclamation should be preserved or handled
-        val result = AccentNormalizer.normalize("¿Cómo estás?")
-        assertTrue(result.contains("como") || result.contains("Como"))
+        // Lowercased and stripped of accents; the inverted marks are punctuation and are kept.
+        assertEquals("¿como estas?", AccentNormalizer.normalize("¿Cómo estás?"))
+        assertEquals("¡hola!", AccentNormalizer.normalize("¡Hola!"))
     }
 
     // =========================================================================
@@ -85,9 +85,8 @@ class AccentNormalizerIntegrationTest {
 
     @Test
     fun testGermanEszett() {
-        // ß -> ss or s
-        val result = AccentNormalizer.normalize("straße")
-        assertTrue(result == "strasse" || result == "strase")
+        // ß has no NFD decomposition; the special-letter table maps it to "ss".
+        assertEquals("strasse", AccentNormalizer.normalize("straße"))
     }
 
     // =========================================================================
@@ -113,27 +112,19 @@ class AccentNormalizerIntegrationTest {
 
     @Test
     fun testMixedAccentedText() {
-        val input = "Café résumé naïve"
-        val result = AccentNormalizer.normalize(input)
-
-        assertTrue(result.contains("cafe") || result.contains("Cafe"))
-        assertTrue(result.contains("resume"))
-        assertTrue(result.contains("naive"))
+        assertEquals("cafe resume naive", AccentNormalizer.normalize("Café résumé naïve"))
     }
 
     @Test
     fun testNonAccentedText() {
-        val input = "Hello World"
-        val result = AccentNormalizer.normalize(input)
-        // Normalizer may convert to lowercase
-        assertTrue(result.equals("Hello World", ignoreCase = true))
+        // ASCII input takes the fast path: lowercased only.
+        assertEquals("hello world", AccentNormalizer.normalize("Hello World"))
     }
 
     @Test
     fun testAccentedUppercase() {
-        val result = AccentNormalizer.normalize("CAFÉ")
-        // May be uppercase or lowercase depending on implementation
-        assertTrue(result.equals("cafe", ignoreCase = true))
+        // normalize() always lowercases (its contract), accented capitals included.
+        assertEquals("cafe", AccentNormalizer.normalize("CAFÉ"))
     }
 
     // =========================================================================
