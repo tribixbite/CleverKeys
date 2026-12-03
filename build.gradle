@@ -637,6 +637,8 @@ tasks.register('runPureTests', JavaExec) {
   def pureTestClasses = [
     // 2026-12-03 (audit H10): the runner of both tiers prints the skip count and the skipped tests.
     'tribixbite.cleverkeys.testsupport.SkipReportingRunnerTest',
+    // 2026-12-03: on CI, ONNX Runtime must load, or the CTC swipe replay tests skip silently.
+    'tribixbite.cleverkeys.swipe.OrtLoadsOnCiTest',
     // 2026-11-29: a clipboard edit in progress survives the pane closing (draft row identity, its
     // noBackupFilesDir copy, private drafts memory-only, one disk read per process).
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftTest',
@@ -1525,8 +1527,16 @@ tasks.register('runPureTests', JavaExec) {
   // pointing it at those makes the real encoder run in `runPureTests`.
   //
   // Auto-resolved from the AAR in the Gradle cache; override with -PortNative=<dir> if needed.
-  def ortNativeDir = project.findProperty('ortNative') ?: "${buildDir}/ort-native/arm64-v8a"
-  systemProperty 'onnxruntime.native.path', ortNativeDir
+  //
+  // Only on a bionic (Android/Termux) host. On a glibc host (CI's ubuntu runner, a desktop) the
+  // JAR's own bundled native IS the right one, and pointing ORT at the Android .so made every
+  // ONNX test skip there with "ONNX natives absent" while the run still printed OK: CI never ran
+  // the 53 CTC swipe replay tests (2026-12-03). The Android dynamic linker is the host marker.
+  def bionicHost = new File('/system/bin/linker64').exists() || new File('/system/bin/linker').exists()
+  if (project.hasProperty('ortNative') || bionicHost) {
+    def ortNativeDir = project.findProperty('ortNative') ?: "${buildDir}/ort-native/arm64-v8a"
+    systemProperty 'onnxruntime.native.path', ortNativeDir
+  }
 
   // Allow single test via -PtestClass=ClassName (or several: -PtestClass=A,sub.B)
   if (project.hasProperty('testClass')) {
