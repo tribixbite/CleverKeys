@@ -1,0 +1,125 @@
+#!/data/data/com.termux/files/usr/bin/bash
+#
+# coverage-report.sh — line and branch coverage of src/main from the pure and mock JVM tiers.
+#
+# Runs both tiers with the JaCoCo agent attached (gradle/coverage.gradle, enabled by -Pcoverage),
+# one Gradle call per shard, then merges every shard's execution data into one report:
+#
+#   build/coverage/report/html/index.html   browsable, per line
+#   build/coverage/report/jacoco.xml|csv    machine-readable
+#   build/coverage/report/gaps.tsv          source files ranked by risk (scripts/coverage-gaps.py)
+#   build/coverage/report/summary.md        package table and top lists
+#   build/coverage/logs/<tier>-shardNN.log  each shard's test output
+#   build/coverage/skips/<tier>-shardNN.tsv each shard's skipped tests
+#
+# Why shards: the whole mock tier in one JVM runs out of heap after 2.5 h (memory/todo.md 2.1
+# item 15). One Gradle call per shard also releases gradle-guard's device-wide lock between
+# shards, so another session's build is never queued behind the whole measurement.
+#
+# A failing shard does not stop the run: its coverage data is still written at JVM exit, the
+# failure is listed in the summary, and the script exits 1 at the end. A finished shard is not
+# run again (state in build/coverage/state/), so an interrupted measurement resumes; pass --fresh
+# to start over. Source edits between shards make the report inconsistent: use --fresh after one.
+#
+# Usage: scripts/coverage-report.sh [--tier pure|mock|all] [--shard-size N] [--since COMMIT]
+#                                   [--fresh] [--report-only]
+# Env:   GRADLE_GUARD_XMX / GRADLE_GUARD_METASPACE are passed through to gradle-guard.sh
+#        (1536m / 384m are used here unless set: the report task parses every class file).
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(dirname "$SCRIPT_DIR")"
+GUARD="$SCRIPT_DIR/gradle-guard.sh"
+COV="$REPO_DIR/build/coverage"
+
+export GRADLE_GUARD_XMX="${GRADLE_GUARD_XMX:-1536m}"
+export GRADLE_GUARD_METASPACE="${GRADLE_GUARD_METASPACE:-384m}"
+
+tier=all
+shard_size=30
+since=baa75be8
+fresh=0
+report_only=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --tier) tier="$2"; shift 2 ;;
+        --shard-size) shard_size="$2"; shift 2 ;;
+        --since) since="$2"; shift 2 ;;
+        --fresh) fresh=1; shift ;;
+        --report-only) report_only=1; shift ;;
+        -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/, ""); print; next} NR>2 {exit}' "$0"; exit 0 ;;
+        *) echo "coverage-report: unknown argument '$1' (see --help)" >&2; exit 2 ;;
+    esac
+done
+case "$tier" in pure|mock|all) ;; *) echo "coverage-report: --tier must be pure, mock or all" >&2; exit 2 ;; esac
+
+cd "$REPO_DIR" || exit 1
+if [ "$fresh" -eq 1 ] && [ "$report_only" -eq 0 ]; then
+    rm -rf "$COV/exec" "$COV/logs" "$COV/skips" "$COV/state" "$COV/report"
+fi
+mkdir -p "$COV/logs" "$COV/state"
+
+failed_shards=()
+
+# One shard = one Gradle call. $1 tier (pure|mock), $2 Gradle task, $3 shard index.
+run_shard() {
+    local t="$1" task="$2" k="$3" label log state rc
+    label="$(printf '%s-shard%02d' "$t" "$k")"
+    log="$COV/logs/$label.log"
+    state="$COV/state/$label.rc"
+    if [ -f "$state" ]; then
+        rc="$(cat "$state")"
+        echo "coverage-report: $label already ran (exit $rc), keeping its data"
+    else
+        echo "coverage-report: $label starting $(date '+%H:%M:%S')"
+        "$GUARD" "$task" -Pcoverage -PcoverageShard="$k" -PcoverageShardSize="$shard_size" > "$log" 2>&1
+        rc=$?
+        # 75 = lock timeout, 76 = low memory: the shard never ran, so leave it to be retried.
+        if [ "$rc" -eq 75 ] || [ "$rc" -eq 76 ]; then
+            echo "coverage-report: $label did not run (gradle-guard exit $rc); rerun the script to retry it" >&2
+            failed_shards+=("$label(not run, exit $rc)")
+            return
+        fi
+        echo "$rc" > "$state"
+    fi
+    [ "$rc" -eq 0 ] || failed_shards+=("$label(exit $rc)")
+    # The runner's own lines: JUnit's result and the skip count.
+    awk '/^OK \(|^Tests run:|^Skipped tests:/ {print "    " $0}' "$log"
+}
+
+if [ "$report_only" -eq 0 ]; then
+    plan="$COV/state/shards.txt"
+    "$GUARD" coverageShards -q -Pcoverage -PcoverageShardSize="$shard_size" > "$COV/logs/plan.log" 2>&1 \
+        || { echo "coverage-report: could not read the shard plan, see $COV/logs/plan.log" >&2; exit 1; }
+    awk '$1 == "coverage-shards" {print $2, $3, $4}' "$COV/logs/plan.log" > "$plan"
+    [ -s "$plan" ] || { echo "coverage-report: empty shard plan, see $COV/logs/plan.log" >&2; exit 1; }
+    while read -r t classes shards; do
+        [ "$tier" = all ] || [ "$tier" = "$t" ] || continue
+        case "$t" in pure) task=runPureTests ;; mock) task=runMockTests ;; *) continue ;; esac
+        echo "coverage-report: $t tier: $classes classes in $shards shards of $shard_size"
+        for ((k = 0; k < shards; k++)); do
+            run_shard "$t" "$task" "$k"
+        done
+    done < "$plan"
+fi
+
+echo "coverage-report: merging execution data"
+"$GUARD" coverageReport -Pcoverage > "$COV/logs/report.log" 2>&1 \
+    || { echo "coverage-report: report failed, see $COV/logs/report.log" >&2; exit 1; }
+python3 "$SCRIPT_DIR/coverage-gaps.py" --xml "$COV/report/jacoco.xml" --since "$since" \
+    --out "$COV/report/gaps.tsv" --markdown "$COV/report/summary.md" || exit 1
+
+# Test and skip totals over every shard log present (JUnit prints one result line per JVM).
+awk '
+    /^OK \(/                { gsub(/[^0-9]/, "", $2); run += $2 }
+    /^Tests run:/           { gsub(/,/, ""); run += $3; failures += $5 }
+    /^Skipped tests:/       { skipped += $3 }
+    END { printf "coverage-report: %d tests run, %d failed, %d skipped (names: build/coverage/skips/*.tsv)\n", run, failures, skipped }
+' "$COV"/logs/pure-shard*.log "$COV"/logs/mock-shard*.log 2>/dev/null
+echo "coverage-report: report in $COV/report (html/index.html, gaps.tsv, summary.md)"
+
+if [ "${#failed_shards[@]}" -gt 0 ]; then
+    echo "coverage-report: shards with failures: ${failed_shards[*]} (logs in $COV/logs)" >&2
+    exit 1
+fi

@@ -627,7 +627,7 @@ tasks.register('extractOrtNative', Copy) {
   }
 }
 
-// Runs JUnitCore directly via JavaExec, no proot or shell script needed.
+// Runs JUnit (testsupport.SkipReportingRunner, a JUnitCore wrapper) directly via JavaExec, no proot or shell script needed.
 // Usage: ./gradlew runPureTests [-PtestClass=SwipeEngineRouterTest]
 tasks.register('runPureTests', JavaExec) {
   dependsOn 'compileDebugUnitTestKotlin', 'processDebugUnitTestJavaRes', 'extractOrtNative', 'generateLicenseAssets'
@@ -635,6 +635,8 @@ tasks.register('runPureTests', JavaExec) {
   description = 'Run pure JVM tests via JUnitCore (works on ARM64)'
 
   def pureTestClasses = [
+    // 2026-12-03 (audit H10): the runner of both tiers prints the skip count and the skipped tests.
+    'tribixbite.cleverkeys.testsupport.SkipReportingRunnerTest',
     // 2026-11-29: a clipboard edit in progress survives the pane closing (draft row identity, its
     // noBackupFilesDir copy, private drafts memory-only, one disk read per process).
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftTest',
@@ -1469,7 +1471,12 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.autocorrect.AutocorrectMemoOwnershipTest',
   ]
 
-  mainClass = 'org.junit.runner.JUnitCore'
+  // JUnitCore plus a count and the names of the tests that skipped (audit H10).
+  mainClass = 'tribixbite.cleverkeys.testsupport.SkipReportingRunner'
+  // -PmaxSkips=<n> fails the run when more tests than that skip; -PskipReport=<file> lists them.
+  ['maxSkips', 'skipReport'].each { knob ->
+    if (project.hasProperty(knob)) systemProperty "ck.${knob}", project.property(knob)
+  }
 
   // Build classpath from test + main compiled classes + all dependencies
   // The java-res output dir holds processed test resources (incl. files exposed
@@ -2122,7 +2129,12 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.EmojiKeywordIndexLazyLoadTest',
   ]
 
-  mainClass = 'org.junit.runner.JUnitCore'
+  // JUnitCore plus a count and the names of the tests that skipped (audit H10).
+  mainClass = 'tribixbite.cleverkeys.testsupport.SkipReportingRunner'
+  // -PmaxSkips=<n> fails the run when more tests than that skip; -PskipReport=<file> lists them.
+  ['maxSkips', 'skipReport'].each { knob ->
+    if (project.hasProperty(knob)) systemProperty "ck.${knob}", project.property(knob)
+  }
 
   // android.jar MUST come AFTER MockK on classpath so MockK intercepts first
   // Resolve SDK location: ANDROID_HOME (CI), ANDROID_SDK_ROOT, or ~/android-sdk (Termux)
@@ -2148,6 +2160,12 @@ tasks.register('runMockTests', JavaExec) {
   } else {
     args = mockTestClasses
   }
+}
+
+// Opt-in JaCoCo coverage of both tiers (`-Pcoverage`, driver: scripts/coverage-report.sh).
+// Applied after the two tasks above exist; without the flag no JaCoCo artifact is resolved.
+if (project.hasProperty('coverage')) {
+  apply from: 'gradle/coverage.gradle'
 }
 
 // Run all tests: pure + mock
