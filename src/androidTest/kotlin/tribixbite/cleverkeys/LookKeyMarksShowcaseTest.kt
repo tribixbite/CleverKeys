@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import tribixbite.cleverkeys.prefs.LayoutsPreference
 import tribixbite.cleverkeys.theme.BarEmphasis
 import tribixbite.cleverkeys.theme.KeyboardLooks
+import tribixbite.cleverkeys.theme.LookLabelSizing
 import tribixbite.cleverkeys.theme.LookBar
 import tribixbite.cleverkeys.theme.ThemeColorRole
 import tribixbite.cleverkeys.theme.ThemeKeyboardPreviewView
@@ -62,9 +63,8 @@ class LookKeyMarksShowcaseTest {
         val prefs = context.getSharedPreferences("cleverkeys_look_marks_test_prefs", Context.MODE_PRIVATE)
         prefs.edit().clear()
             .putBoolean("swipe_typing_enabled", false)
-            .putBoolean("haptic_enabled", false)
-            .putInt("margin_left", 0)
-            .putInt("margin_right", 0)
+            .putBoolean(TestConfigHelper.VIBRATION_ENABLED, false)
+            .let(TestConfigHelper::putZeroMargins)
             .commit()
         Config.initGlobalConfig(prefs, context.resources, NoopHandler(), null)
         ComposeKeyData.initialize(context)
@@ -199,12 +199,51 @@ class LookKeyMarksShowcaseTest {
         assertEquals(KeyboardLooks.swiftkeyLook.keyLegends, lookTheme(KeyboardLooks.SWIFTKEY, true).lookKeyLegends)
     }
 
+    /** [layout] drawn with [theme] at [WIDTH] px into a [BoundsCanvas]: every string painted. */
+    private fun drawnTexts(theme: Theme, layout: KeyboardData): List<Drawn> {
+        lateinit var canvas: BoundsCanvas
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val keyboard = Keyboard2View(context).apply { enterThemePreviewMode() }
+            keyboard.setKeyboard(layout)
+            keyboard.applyPreviewTheme(theme, theme.swipeTrailColor)
+            keyboard.measure(
+                View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST),
+            )
+            keyboard.layout(0, 0, keyboard.measuredWidth, keyboard.measuredHeight)
+            canvas = BoundsCanvas(Bitmap.createBitmap(keyboard.measuredWidth, keyboard.measuredHeight, Bitmap.Config.ARGB_8888))
+            keyboard.draw(canvas)
+        }
+        return canvas.drawn
+    }
+
+    /**
+     * Samsung-style draws its function keys' TEXT ("!#1" on the letters, "1/2" and "ABC" on
+     * symbols page 1) at 0.75 × the look's functionLabelScale (1.25) of a main label, as One UI
+     * does (LookLabelSizing). The main size is the largest single-character label. Test audit
+     * 2026-12-03: this case saved four PNGs and asserted nothing.
+     */
     @Test
     fun samsungStyleFunctionKeyText() {
+        val scale = checkNotNull(KeyboardLooks.samsungLook.geometry.functionLabelScale) { "Samsung-style sets a function-label scale" }
+        assertTrue("the look enlarges function text", scale > 1f)
+        val expected = LookLabelSizing.SMALLER_FONT * scale
         for (light in listOf(true, false)) {
             val theme = lookTheme(KeyboardLooks.SAMSUNG, light)
             save(render(theme, layoutNamed("latn_qwerty_us_samsung_style")), "samsung-letters-${mode(light)}")
             save(render(theme, layoutNamed("symbols_samsung_1")), "samsung-symbols1-${mode(light)}")
+            for ((layout, labels) in listOf(
+                "latn_qwerty_us_samsung_style" to listOf("!#1"),
+                "symbols_samsung_1" to listOf("1/2", "ABC"),
+            )) {
+                val drawn = drawnTexts(theme, layoutNamed(layout))
+                val main = drawn.filter { it.text.length == 1 && it.text[0].isLetterOrDigit() }.maxOf { it.size }
+                for (label in labels) {
+                    val size = drawn.firstOrNull { it.text == label }?.size
+                    assertNotNull("${mode(light)} $layout draws '$label': ${drawn.map { it.text }}", size)
+                    assertEquals("${mode(light)} $layout '$label' size / main size", expected, size!! / main, 0.02f)
+                }
+            }
         }
     }
 
