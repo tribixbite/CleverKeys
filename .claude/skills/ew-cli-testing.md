@@ -299,12 +299,23 @@ the request never reached CleverKeys. Causes found, and what handles each:
    loads in the background after the keyboard shows (6.7 s on the API 34 emulator); words typed
    before that are unknown (`dictSize=0`): no suggestions, no learned pair. Tests that type and
    expect suggestions or learning wait for `ImeTestSupport.awaitPredictorReady()` first.
-4. **An emulator that gives no window focus at all** (one API 34 shard of run 47194745260: every
-   IME test AND every injected tap failed, the other shards of the same image passed).
+4. **A launcher ANR dialog holding focus on a fresh boot** (one API 34 shard of run 47194745260:
+   every IME test AND every injected tap failed; run 47205378791's probe showed
+   `mCurrentFocus=… Application Not Responding: com.google.android.apps.nexuslauncher`).
    `emulator-ci.sh full` now waits for `am wait-for-broadcast-idle`, then launches
-   SettingsActivity and requires it to take focus before any test runs (one recovery attempt,
-   then a clear `::error::`), and prints the focus/IME state before and after the run plus the
+   SettingsActivity and requires it to take focus before any test runs (one recovery attempt:
+   Back, wake, unlock, collapse the shade, Home; then a clear `::error::`), and prints the focus/IME state before and after the run plus the
    `SKIPPED:` lines and re-request count from logcat.
+
+5. **Touches while the IME window still moves.** Frames take ~800 ms on the swiftshader
+   emulator; a key located right after the keyboard showed was a row off when the touch landed
+   (Shift typed "A", x typed "d"). ModifierState waits for the dictionary load and a still view
+   before a case's first touch, never between the taps of a double tap.
+
+Also: the process-text "copied to the clipboard" bar message is set and cleared within 1 ms
+(onStartInput posts the delivery, onStartInputView then clears the bar), so
+`ProcessTextResultInstrumentedTest.replaceText_fieldChangedWhileAway…` fails on every emulator.
+That is an app bug (reported 2026-12-03), not a flake: do not loosen the test.
 
 Density: write view sizes and touch offsets in dp or relative to measured glyphs. The GitHub
 runner's default AVD is 320x640 mdpi (the workflow now uses `profile: pixel_7`), where a fixed

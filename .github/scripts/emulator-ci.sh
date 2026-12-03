@@ -76,8 +76,10 @@ focus_state() {
 # Launches an exported activity of the app and waits until the window manager gives it focus.
 # On one API 34 shard of run 47194745260 no test window ever took focus: every IME test timed out
 # with the service never created and every injected tap was lost (the field's caret never moved),
-# while the other shards of the same image passed. That state is the emulator's, not a test's, so
-# it is checked here, once, before any test runs, instead of surfacing as 17 unrelated failures.
+# while the other shards of the same image passed. The cause, seen by this probe in run
+# 47205378791: a freshly booted image showing "Application Not Responding: …nexuslauncher", a
+# system dialog that holds focus and swallows touches over every test window. That state is the
+# emulator's, not a test's, so it is checked and cleared here, once, before any test runs.
 probe_focus() {
   adb shell am start -W -n "$PKG/tribixbite.cleverkeys.SettingsActivity" >/dev/null 2>&1 || true
   for _ in $(seq 1 30); do
@@ -202,8 +204,10 @@ case "$MODE" in
     timeout 180 adb shell am wait-for-broadcast-idle || echo "wait-for-broadcast-idle did not finish (continuing)"
     focus_state "before the focus probe"
     if ! probe_focus; then
-      echo "::warning::no window took focus on the first try; waking, unlocking and collapsing the shade"
+      echo "::warning::no window took focus on the first try (a launcher ANR dialog on a fresh boot is the known case); dismissing, waking, unlocking and collapsing the shade"
       focus_state "focus probe failed"
+      # An ANR dialog closes on Back ("Wait" is its default); a later HOME leaves the launcher.
+      adb shell input keyevent KEYCODE_BACK
       adb shell input keyevent KEYCODE_WAKEUP
       adb shell wm dismiss-keyguard || true
       adb shell input keyevent KEYCODE_MENU

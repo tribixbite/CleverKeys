@@ -338,12 +338,24 @@ class ModifierStateAcrossResetsInstrumentedTest {
                 settleKeyboard()
                 continue
             }
+            // Where the finger landed in the keyboard view, against where the key's bounds said
+            // it would. While the IME window's surface still slides in (800 ms frames on the CI
+            // emulator) the view's reported place is its final one and the touch lands a row
+            // higher: a tap meant for x typed d. Such a touch is CANCELLED (nothing typed, no
+            // modifier changed) and tried again once the window has come to rest.
+            val miss = landingMiss(x, y)
+            if (miss != null) {
+                touch(MotionEvent.ACTION_CANCEL, downTime, x, y)
+                Log.i(TAG, "touch attempt $attempt on $label landed off the key ($miss); ${state()}")
+                settleKeyboard()
+                continue
+            }
             if (holdMs > 0) Thread.sleep(holdMs)
             whileDown()
             touch(MotionEvent.ACTION_UP, downTime, x, y)
             return
         }
-        throw AssertionError("no touch on $label reached the keyboard in 3 attempts: ${state()}")
+        throw AssertionError("no touch on $label reached it on the keyboard in 3 attempts: ${state()}")
     }
 
     /**
@@ -570,6 +582,30 @@ class ModifierStateAcrossResetsInstrumentedTest {
             Thread.sleep(100L)
         }
         if (still < 3) Log.i(TAG, "the keyboard did not come to rest in 5 s (last $last); ${state()}")
+    }
+
+    /**
+     * Null when the finger now on the keyboard went down where screen point ([x], [y]) is in the
+     * view (within a third of a row); otherwise how far off it was. Reads the bound pointer's
+     * `downX`/`downY` (view coordinates) by reflection.
+     */
+    private fun landingMiss(x: Float, y: Float): String? {
+        var miss: String? = null
+        instrumentation.runOnMainSync {
+            val kb = keyboard() ?: return@runOnMainSync
+            val at = IntArray(2).also(kb::getLocationOnScreen)
+            val pointers = Keyboard2View::class.java.getDeclaredField("_pointers").apply { isAccessible = true }.get(kb)
+            val ptrs = pointers.javaClass.getDeclaredField("_ptrs").apply { isAccessible = true }.get(pointers) as List<*>
+            val finger = ptrs.firstOrNull { p ->
+                p != null && p.javaClass.getDeclaredField("pointerId").apply { isAccessible = true }.getInt(p) >= 0
+            } ?: return@runOnMainSync
+            fun coord(name: String) = finger.javaClass.getDeclaredField(name).apply { isAccessible = true }.getFloat(finger)
+            val dx = coord("downX") - (x - at[0])
+            val dy = coord("downY") - (y - at[1])
+            val tolerance = (kb.geometryParams()?.rowHeight ?: return@runOnMainSync) / 3f
+            if (kotlin.math.abs(dx) > tolerance || kotlin.math.abs(dy) > tolerance) miss = "dx=$dx dy=$dy tolerance=$tolerance"
+        }
+        return miss
     }
 
     /** Whether a finger is on the keyboard now: a pointer bound to a touch, not a latch (main thread). */
