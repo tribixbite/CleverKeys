@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import tribixbite.cleverkeys.autocorrect.SecondaryBypassEval
+import tribixbite.cleverkeys.autocorrect.WordOrigins
 import tribixbite.cleverkeys.langpack.LanguagePackManager
 import java.io.File
 import java.io.FileInputStream
@@ -16,8 +17,9 @@ import java.io.FileInputStream
  * The tap-typing language setups of the multilingual lookup audit (2026-11-30) over the SHIPPED
  * assets: a [WordPredictor] loaded as `PredictionCoordinator` loads it (primary dictionary with
  * its contraction alias keys merged as `loadContractionKeysIntoMaps` does, the secondary index
- * with its keys through [WordPredictor.addSecondaryContractionKey]) and the typing
- * [ContractionManager] for the same pair, wired together as `KeyboardComponentGraph` wires them.
+ * with its keys through [WordPredictor.addSecondaryContractionKey], the primary's word origins
+ * from `word_origins_<lang>.tsv`) and the typing [ContractionManager] for the same pair, wired
+ * together as `KeyboardComponentGraph` wires them.
  *
  * Mock tier: callers run [SecondaryBypassEval.setUpClass] first (android.util.Log, Trace, the
  * shared autocorrect Config) and [SecondaryBypassEval.tearDownClass] after; [contractionManager]
@@ -70,7 +72,18 @@ internal object MultilingualTypingFixture {
             val index = indexField.get(p) as NormalizedPrefixIndex
             for (key in aliases(secondary).keys) WordPredictor.addSecondaryContractionKey(index, key)
         }
+        // The primary list's origin table, as the dictionary load publishes it (readWordOrigins).
+        WordPredictor::class.java.getDeclaredField("wordOrigins").apply { isAccessible = true }.set(p, origins(primary))
+        // Publish the correction gate as setLanguage / publishSecondary do in production, so the
+        // per-call path is the production one (cached gate and view), not the test-double fallback.
+        WordPredictor::class.java.getDeclaredMethod("refreshCorrectionGate").apply { isAccessible = true }.invoke(p)
         return p
+    }
+
+    /** [language]'s shipped `word_origins_<lang>.tsv`, or [WordOrigins.NONE] when it ships none. */
+    fun origins(language: String): WordOrigins {
+        val file = File("$DICT/word_origins_$language.tsv")
+        return if (file.isFile) file.bufferedReader().use { WordOrigins.parse(it) } else WordOrigins.NONE
     }
 
     /** The typing ContractionManager over the shipped files for [primary] + [secondary]. */

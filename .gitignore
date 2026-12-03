@@ -162,6 +162,7 @@ scripts/dictionaries/he/*
 !scripts/dictionaries/*/*_words.txt
 !scripts/dictionaries/*/*_allowlist.txt
 !scripts/dictionaries/*/*_blocklist.txt
+!scripts/dictionaries/*/*_origin_native.txt
 scripts/norvig_missing.txt
 scripts/opensub_missing.txt
 

@@ -264,18 +264,27 @@ object ClipboardSizePolicy {
      * newest row. Everything older goes in that case, since nothing else fits beside it. Refusing
      * an oversized text clip at copy time is the job of the per-clipping cap
      * (`clipboard_max_item_size_kb`, when set); this budget only decides which older rows stay.
+     *
+     * [keepRowId] (0 = none) is kept the same way, whatever its age: the row being edited.
      */
-    fun idsOverSizeBudget(newestFirst: List<Pair<Long, Long>>, maxBytes: Long): List<Long> {
-        var total = 0L
-        val firstOver = newestFirst.indexOfFirst { (_, bytes) ->
-            total += bytes
-            total > maxBytes
+    fun idsOverSizeBudget(newestFirst: List<Pair<Long, Long>>, maxBytes: Long, keepRowId: Long = 0): List<Long> {
+        // Always kept: the newest clipping and [keepRowId] (the row the inline editor has open or
+        // a suspended draft holds; audit 2026-12-02). Their bytes count first; every other row
+        // stays, newest first, while the total fits, and from the first that does not, all go.
+        val newestId = newestFirst.firstOrNull()?.first ?: return emptyList()
+        fun alwaysKept(id: Long) = id == newestId || (keepRowId > 0 && id == keepRowId)
+        var total = newestFirst.sumOf { (id, bytes) -> if (alwaysKept(id)) bytes else 0L }
+        var over = false
+        val removed = mutableListOf<Long>()
+        for ((id, bytes) in newestFirst) {
+            if (alwaysKept(id)) continue
+            if (!over) {
+                total += bytes
+                over = total > maxBytes
+            }
+            if (over) removed += id
         }
-        if (firstOver < 0) return emptyList()
-        // Index 0 is the newest clipping; it stays whatever its size.
-        val firstRemoved = maxOf(firstOver, 1)
-        if (firstRemoved >= newestFirst.size) return emptyList()
-        return newestFirst.subList(firstRemoved, newestFirst.size).map { it.first }
+        return removed
     }
 }
 

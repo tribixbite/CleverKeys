@@ -117,8 +117,14 @@ import { site, features, bundledLanguages, downloadableLanguages, stats } from '
         <ul class="mt-6 space-y-2.5 text-sm">
           <li class="flex items-start gap-2"><Icon name="check" class="mt-0.5 h-4 w-4 text-[color:var(--color-teal)]" /> Signed, reproducible release APK</li>
           <li class="flex items-start gap-2"><Icon name="check" class="mt-0.5 h-4 w-4 text-[color:var(--color-teal)]" /> Works offline immediately after install</li>
-          <li class="flex items-start gap-2"><Icon name="check" class="mt-0.5 h-4 w-4 text-[color:var(--color-teal)]" /> No permissions beyond the Android IME contract</li>
+          <li class="flex items-start gap-2"><Icon name="check" class="mt-0.5 h-4 w-4 text-[color:var(--color-teal)]" /> No internet permission; the microphone is asked for only if you turn on voice input</li>
         </ul>
+        <div class="mt-6 rounded-lg border border-white/10 bg-white/5 p-4 text-xs text-white/65">
+          <p class="font-semibold text-white/80">Verify your install</p>
+          <p class="mt-1">Every channel ships the same APK, signed by one key. Its certificate SHA-256:</p>
+          <p class="mt-2 break-all font-mono text-[11px] text-white/80 select-all">{site.signerSha256}</p>
+          <p class="mt-2">Check it once after the first install with <a class="underline" href={site.appVerifier} target="_blank" rel="noopener noreferrer">AppVerifier</a> (package <span class="font-mono">tribixbite.cleverkeys</span>); Android then refuses any update signed by a different key.</p>
+        </div>
       </div>
 
       <div class="min-w-0 lg:col-span-7">

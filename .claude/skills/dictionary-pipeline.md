@@ -86,7 +86,8 @@ Case forms: UPPER−Cap−lower = true initialisms (raw UPPER acceptance leaks
 every proper noun); `plain` languages use Cap−lower as name-rescue evidence.
 One-letter words survive only by carryover (`len(w)==1` keeps a word only if already shipped), so no non-en dictionary has any (it `è`, fr `à`, es `y`); adding them is a maintainer decision (it attempt failed the tap gate, `docs/eval/2026-11-19-italian-accent-spellings.md`). Curation files accept accented Latin since 2026-11-19 and refuse a malformed line (they used to skip it silently).
 Curation: `scripts/dictionaries/<lang>/<lang>_allowlist.txt` (force-keep,
-delete-to-exclude) and `<lang>_blocklist.txt` (force-drop; en's includes the
+delete-to-exclude), `<lang>_junk_blocklist.txt` (force-drop of reviewed non-words that are not
+accent spellings, `word  # reason`; § Foreign leaks) and `<lang>_blocklist.txt` (force-drop; en's includes the
 AutocorrectTest inputs tge/broight/questin/… which must NEVER become dict
 words). Bands: rank<band conservative, band..top requires a positive oracle.
 Guards hard-fail the build. Held-out eval: `en_user_export_eval.txt`
@@ -194,7 +195,7 @@ See `docs/specs/english-dictionary-pipeline.md` "Misspelling Detection Pipeline"
 ## Supported Languages
 
 ### Bundled in App
-en (98,099 since 2026-11-29; was 98,140), es (50k), fr/de/it/pt/sv (40k each) — dictionaries only (prefix
+en (98,098 since 2026-12-01; 98,099 since 2026-11-29; was 98,140), es (50k), fr/de/it/pt/sv (40k each) — dictionaries only (prefix
 boosts are dead; see Pitfalls). Note: 98,140 is the dictionary record count
 (all distinct, verified); the CTC a–z trie holds 98,122 distinct SURFACES
 after the strip-policy dedupe (`CtcBundledLexiconEmitBudgetTest`) — different
@@ -255,13 +256,67 @@ add-to-dictionary offers:
 2. **`build_langpack.py` requires `--input` or `--dict`** — it cannot generate words from nothing.
 3. **`contractions_en.json` and `contractions_non_paired.json` are NOT mirrors** (119 vs 120 keys, 2026-10-23). `en.json` keeps the tap alias `lets` on purpose (`contraction-system.md` §6c.7); `non_paired` carries `etoo` and `high-falutin`. Both load; "sync them" would re-break `lets`.
 4. **Prefix boosts are DEAD — do not regenerate them.** Their only consumer (the neural beam search) was deleted with the neural engine on 2026-08-18 (ADR-011); `src/main/assets/prefix_boosts/` no longer exists, and every `boost` flag in `build_all_languages.py` is `False` (2026-09-03) so a bulk rebuild cannot resurrect the tree. `LanguagePackManager` still ACCEPTS a pack-side `prefix_boost.bin` and copies it on import (so old packs install cleanly) but nothing reads it back.
-5. **`build_all_languages.py` refuses to regenerate en in bulk runs** — the English dict is frozen at 98,099 words; rebuild it only deliberately via `build_wordlist.py --lang en --write`.
+5. **`build_all_languages.py` refuses to regenerate en in bulk runs** — the English dict is frozen at 98,098 words; rebuild it only deliberately via `build_wordlist.py --lang en --write`.
 6. **Removing an English word = `en_blocklist.txt` + `build_wordlist.py --lang en --write`** (2026-11-29: `youl`, then a
    41-word junk pass; method, removed list and the borderline words KEPT: `docs/audit/2026-11-29-english-junk-words.md`).
    The build reproduces HEAD exactly except that it re-adds `etoo` (a contraction key, force-kept as `func`),
    which is an injected-only alias by design, so `etoo` is blocklisted too. Diff the json (one line) and the
    CKDT canonical list before committing; copy `en_enhanced.json` to `web_demo/` (byte copy).
    Pinned by `EnglishJunkWordDriftTest` (every blocklisted word absent from bin + json).
+
+## Foreign leaks, the ghost rule and the junk queue (2026-12-01)
+
+Review and numbers: `docs/eval/2026-12-01-foreign-leaks.md`. Pinned by `ForeignLeakDriftTest`.
+
+- **What leaked.** Web text in every language holds English, and wordfreq counts `I'm` typed without
+  its apostrophe as `im`, the split-off tail of `don't` as `nt`. Band 1 kept them: fr/es/it/pt/sv
+  listed `im` (rank 140-151), six lists `nt`, fr `ive`, en French `cest`. The collision guard is
+  membership-only (`ContractionCollisionDemotion`, `build_contraction_collisions.py`), so en + fr
+  kept a typed `im` instead of writing `I'm`.
+- **Reviewed drops** live in `<lang>_junk_blocklist.txt` (en: `en_blocklist.txt`), NOT in
+  `<lang>_blocklist.txt`: every entry of that file names an accented twin and
+  `AccentSpellingDriftTest` holds it to that. The builder reads both.
+- **Ghost rule** (`build_wordlist.py`, `GHOST_*`, `english_replace_keys`): a candidate that is an
+  English REPLACE key (non-paired tables minus pairing bases) is dropped (`ghost:en:i'm` in the
+  review artifacts) when the contraction is common in English (zipf ≥ 3.5), at least 1.0 zipf rarer
+  in the target language, and the target has NO STRICT attestation of the key: the case-probing
+  spellchecker's lowercase/Capitalised acceptance (fr hunspell, de/es aspell), else the UNFLAGGED
+  AOSP headwords (it/pt/sv; AOSP flags `im` and `NT` as abbreviations). It also stops new ones
+  entering at the size cap (`dont`, `cant`, `thats`, `whats` sat just below it in five lists).
+  Exempt: the language's own contraction keys and its allowlist. Guards (`must_include`): de `im`,
+  fr `dont`, sv `hed`, en `lamour`.
+- **Check native use before dropping a short token.** Kept on review: sv `nt` (chat Swedish for
+  `inte`: 27 of 29 corpus tokens; sv_allowlist), pt `whats` (WhatsApp; pt_allowlist), en `jai` (the
+  name, jai alai; AOSP) and `ques` (hunspell accepts it). The check: sample the Leipzig
+  corpus of the LM (`~/.cache/cleverkeys-corpora/leipzig/`) and look at the case forms: an
+  all-capitals token (`NT`, `IM`, `IVe`, `CEST`) is an abbreviation people type with Shift, not a
+  lowercase list word.
+- **Elision clitics are list words on purpose** (2026-12-02): it `dell dall sull nell quell quest`,
+  fr `jusqu lorsqu qu` look like junk in the queue (hunspell and kaikki reject them) but a swipe or
+  bar tap of the clitic before the apostrophe key needs them; typed elisions do not
+  (`ElisionRule`, the tables). Keep all or none (`ForeignLeakDriftTest.QUEUE_KEPT`). it `piú` is
+  the acute house style, not junk. de `ber` was junk (broken `über`, `Novem- ber`, `ber.`).
+- **Paired bases are out of scope.** `well`, `hell`, `shell`, `were` in the de/fr/it/pt/sv lists
+  are English words, not ghosts; dropping English words from other lists is the separate,
+  unapproved "R2".
+- **Junk queue.** `python3 scripts/list_audit.py --lang <l> --out <tsv>` lists the words that
+  hunspell rejects (lowercase and Capitalised) AND the kaikki.org Wiktionary extract lacks for
+  that language, most frequent first. It decides nothing: about half of the frequent rows are
+  junk, the rest abbreviations, brands and slang. First queues (the 5,000 most frequent words of
+  each list): `docs/eval/2026-12-01-list-audit/`. Oracles are cached in
+  `~/.cache/cleverkeys-corpora/hunspell/`, the Wiktionary word sets in `…/kaikki/`.
+- **After any drop**: rebuild in a scratch copy (below), `build_contraction_collisions.py`, the
+  language packs, the model only if it names a dropped word (fr.cklm named `nt` and `ive`), and
+  replay real swipe traces on both lexicons (the eval note has the harness and its numbers).
+- **One-letter words** are in the English list only (a–z and 17 accented letters, by carryover),
+  and nothing in either swipe engine filters them out (`CtcBeamDecoder` accepts depth 1,
+  `TemplateGenerator` builds a loop template). A filter dropping one-key words from every swipe
+  slate (`f7b78bc88`, 2026-12-01) was reverted before the 2.0 tag (maintainer, 2026-12-02): the
+  measured gain was one FUTO trace in 6,277 (en top-1 93.58 → 93.60), and it removed `a` and `I`
+  for a finger that slips onto a neighbouring key while aiming for them, and for a continuous-swipe
+  segment that dwells on `i` or `a` (r49 device test `SmartAutoSpaceTest`
+  `oneLetterContinuousRoute…`). Revisit only with real-user evidence that one-letter words
+  displace the intended word, and keep continuous swipe's one-key segments out of any filter.
 
 ## Accent misspellings: audit every accented Latin lexicon after a rebuild (2026-11-19/20)
 
@@ -391,11 +446,73 @@ read the JSON measured the wrong dictionary; DD-M's M=32 failed on the Pixel (20
   English is active; rollbacks undo the store the record chose. Tests:
   `ContextModelLanguageTest` (pure), `WordPredictorSecondaryLexiconTest.learnedNgramsAreFiled…`.
 
+## Correction origins: no correction into an inactive language (2026-12-02)
+
+r48: with only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold `the`, rank 64-89).
+R2 (dropping the English words) stays rejected; the lists, ranks, swipe lexicons and completions
+are unchanged. What changed is only what space may CORRECT TO.
+
+- **Data.** `src/main/assets/dictionaries/word_origins_<lang>.tsv` (`word<TAB>origin`, `#` comments;
+  a word not listed is native; no file = all native, e.g. every imported pack). Built by
+  `python3 scripts/build_correction_origins.py` (`--check` verifies; `--dump-review x.json` writes the
+  review sets). Rule v2 (2026-12-02, audit D1): a candidate is any list word that is an English
+  word of English's top 5,000 positions (≥ 2 letters, ≥ 20 lowercase uses in English Tatoeba, ≥ 40 %
+  of mid-sentence uses lowercase, so names like `paul`/`europe` are no candidates) OR ranks ≥ 64
+  byte steps better in English (`england`, `march`); its rank in the list does not matter. Native
+  evidence is CLEAN text only: lowercase use in the language's Tatoeba sentences (≥ 3 and ≥ 0.5 %
+  of the English rate), UD treebanks (≥ 3, ≥ 2 %), Leipzig news for sv/pt/de (≥ 5, ≥ 5 %), German
+  nouns (hunspell Capitalised + Tatoeba Capitalised mid-sentence not before another Capitalised
+  word: `New York` is no evidence for `new`), elisions whose written form occurs (`ten` → `t'en`),
+  and `scripts/dictionaries/<lang>/<lang>_origin_native.txt` (reader-written, Gemini-reviewed
+  allowlist with glosses). hunspell and kaikki are shown in the TSV's `dictionaries` column and
+  decide nothing: both accept English headwords (sv `the and is like`, fr `love man people`).
+  Hyphenated compounds count whole (`part-time` is no evidence for `time`). Corpus counts are cached
+  in `~/.cache/cleverkeys-corpora/origin-evidence/` (3 min to rebuild). Overrides:
+  `FOREIGN_DESPITE_EVIDENCE` (it/sv `the`, plus the review's list-C words: corpus hits that are
+  English phrases or elisions, it `all` from `all'`). Review of every disagreement:
+  `scripts/data/correction-origins-review-2026-12-02.tsv`; adjudication rule: a native reading that
+  is rare, regional or fixed-phrase only (fr `if` yew, `are` unit; sv `and` duck) stays tagged when the
+  spelling is a frequent English word. Counts: de 856, es 505, fr 655, it 771, pt 1,098, sv 903 tagged
+  (v1: 122-194). Review table: `docs/eval/2026-12-02-correction-origins.tsv`.
+- **Choke point.** `autocorrect/CorrectionTargets.kt`: `WordPredictor.autoCorrect` builds one
+  `CorrectionTargets` per call (`correctionTargets()`) and reads EVERY target through it: the sweep
+  (`gatedCandidates` walks `sweepEntries()` and asks `admits` after its length and prefix gates,
+  so the lookup runs only for the words that survive them), the `ss`→`ß` reading, the elongation collapse, the
+  dropped double, the channel winner and rule C7's committed completion. A word is admitted when it
+  is the user's own word, native, or of an active origin (primary or secondary,
+  `correctionLanguages()`). Keep-decisions (step 1's typed-word check, the inflection stem, the
+  possessive base, rule ρ, guard G's stem) read the whole list (`isListWord`, `listFrequency`), so
+  typing `the` in French keeps `the`. `CorrectionSource` (Lexicon / Alias / UserData) is on each
+  candidate; `correctionSourceOf` answers it for a committed word.
+- **Cost.** No per-keystroke work beyond HashSet lookups: the blocked set is a `CorrectionGate` built
+  once per dictionary load / secondary load or unload (`WordPredictor.refreshCorrectionGate`), the
+  view is reused while the serving map, gate and user-word set are the same instances, and
+  `correctionLanguages()` returns the gate's precomputed set (also the memo key). The table is read
+  on the async dictionary-load thread; until it is published the gate is `CorrectionGate.OPEN`
+  (every word native). Memory: ~100-160 KB per loaded language (≤ 1,098 tags: origin map + blocked set, strings shared).
+  Measurements: `docs/RELEASE_RECORD.md` "Additions 2026-12-02 (2)".
+- **Known gap.** English words below position 5,000 that the foreign list ranks close to English stay
+  native (90-300 more tags per language per 2,000 positions); web words rare in Tatoeba English (< 20
+  lowercase uses) are no candidates.
+- **English-only rules.** The I-word capital (`autocorrect/IWordCapital.kt`) needs English active
+  (Italian `i` is an article). The space memo's key includes the active languages.
+- **Tests.** `CorrectionLanguageDriftTest` (mock): (a) every tag names another bundled language
+  whose list ranks the word better; (b) every bundled language alone and beside English, typos of
+  the top 40 words of each inactive list, every committed correction from an active language or
+  the user; (c) a source scan: no raw dictionary read for a target inside `autoCorrect` and its
+  helpers; (d) one foreign language alone, typos of every tag and of the audit's words never commit
+  English; (e) typos of allowlisted natives and each list's top 500 reach them at least as often as
+  with no table (`TOP_ENGLISH` pins the tagged top-500 words; a new one needs a reader). `InactiveLanguageCorrectionTest` (mock): the device round's words; `CorrectionTargetsTest` (pure).
+- **Add or change a tag:** after a list rebuild, rerun the script and commit the assets and the
+  review TSV; to keep a word native add it with its gloss to `<lang>_origin_native.txt`;
+  to tag despite evidence, `FOREIGN_DESPITE_EVIDENCE`. Tags gate correction targets only, so the
+  swipe replay cannot move (no swipe code reads them).
+
 ## Cross-language overlap of the bundled lists (measured 2026-11-30, r37; no data changed)
 
 The Latin lists hold each other's function words: fr ranks `the` 88, `of` 95, `and` 102, `you` 114
 (0 = most common … 255); es ranks them 89–119; en ranks `cest` 199, `jai` 165, `très` 204, `bien`
-175, `que` 147, `para` 146, `mañana` 209. Of en's 100 most frequent words 75 are in the fr list and
+175, `que` 147, `para` 146, `mañana` 209 (`cest` left the English list on 2026-12-01, § Foreign leaks). Of en's 100 most frequent words 75 are in the fr list and
 77 in the es list (2 of them in the other list's common band, rank ≤ 64); of fr's top 100, 64 are
 in en. Shared words with a rank gap ≥ 64 steps: en/fr 249 clearly English (`the to and of in is
 that for you it with this`) and 837 clearly French (`de la le et les est en des un que pas il`);
@@ -417,3 +534,16 @@ foreign language against the target's, without the `zc < 3.5` gate, length ≥ 2
 de/it/pt with an eval (the tap/swipe gates and next-word); (c) both. (a) is local and reversible;
 (b) also helps the slates (a French user never needs `the` offered as French) but is a full
 dictionary regeneration with eval cost.
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Swipe-engine changes surface dictionary data (2026-11-20)
+
+The CTC collision alternates (`ebef6234`, verified by pure tests and a FUTO replay) offer every form of a
+surface, so the dictionaries' unaccented web spellings (`francais`) reached the slate; only the full
+instrumented run (`CtcMultiLanguageInstrumentedTest`, real assets) caught it, two days later. After an
+engine change that widens what a swipe offers, run that class and audit the data it newly exposes
+(`scripts/accent_twin_audit.py`, `.claude/skills/dictionary-pipeline.md`).
+
+## Dictionary import allocations (2026-10-03)
+- Streaming ZIP extraction does not bound later trie/word-array allocations. GH #184 shares 100,000 canonical entries / 16 MiB CKDT limits through `CkdtDictionaryReader`; validate actual header counts at import and load, never manifest metadata. Archive caps/refusal/rollback are in `docs/specs/dictionary-and-language-system.md`.

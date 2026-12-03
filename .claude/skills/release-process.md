@@ -406,13 +406,77 @@ done
   writes both by copying the previous block. Upstream's `commit:` hashes predate the history
   rewrite and are not in the local clone (GitHub still serves them; their trees equal the local
   tags'). `ReleasePackagingDriftTest` parses this copy (ABI slots, `PREFIX_BOOST_ERA_VERSIONS`);
-  when 2.0.0 lands upstream, its blocks must NOT carry the `prefix_boosts` or the
-  `scripts/langpack-sv.zip` scanignore (both deleted after 1.5.0) — fdroidserver counts a
-  missing or unused scanignore path as a scanner ERROR (`scanner.py`, "Non-exist scanignore path"
-  / "Unused scanignore path", checked 2026-11-29), so a copied 1.5.0 block fails the 2.0.0 build.
-  If checkupdates copies them, the sync turns that test red for `prefix_boosts` (the test does not
-  check `langpack-sv.zip`), which is the cue to get both removed in fdroiddata (a GitLab MR: the
-  maintainer's call).
+  see "Stale scanignore lines" below for what its 2.0.0 blocks may carry.
+
+### Stale scanignore lines: keep a placeholder, do not wait for an fdroiddata MR (2026-11-29)
+- checkupdates writes a new version's `Builds:` blocks by copying the previous ones, `scanignore`
+  included. fdroidserver counts a scanignore entry that matches no file ("Non-exist scanignore
+  path") or that suppresses nothing ("Unused scanignore path") as a scanner ERROR, and `fdroid
+  build` refuses to build on any error (`build.py`: "Can't build due to N errors while
+  scanning"). So DELETING a file that an upstream scanignore line names breaks the next F-Droid
+  build, with nothing red locally. After 1.5.0 that happened twice: `scripts/langpack-sv.zip` and
+  `src/main/assets/prefix_boosts/*.bin`.
+- Fix used for 2.0.0 (`a9e4a6c14`), no GitLab post needed: one placeholder per stale line.
+  `scripts/langpack-sv.zip` is empty (a `.zip` is flagged by NAME). `src/main/assets/prefix_boosts/
+  placeholder.bin` is the single byte `0x00` (a `.bin` is flagged by CONTENT: an empty file is not
+  flagged, which leaves the line "unused"). `build.gradle`'s `ignoreAssetsPattern` ends in
+  `!prefix_boosts`, so the byte never ships. `ReleasePackagingDriftTest` pins all of it.
+- The placeholders and the two upstream lines are a pair. With the lines dropped and the
+  placeholders still in the tree the scanner counts 2 errors (the zip and the `.bin` themselves;
+  run 2026-12-01). An fdroiddata MR dropping the lines is optional and the maintainer's call; if
+  one is made, remove the zip, the `.bin`, the `!prefix_boosts` pattern and the drift test's
+  placeholder case in the commit of the first version built without the lines.
+- Before deleting or renaming any tracked `.zip`, `.bin`, `.gz`, `.jar`, `.so`, `.wasm`, … check
+  the newest upstream blocks' `scanignore`/`scandelete` for a line that names it. A NEW such file
+  needs the opposite check: is it covered by a cloned line, or can it stay out of the tree
+  (the onnxruntime-web `.wasm` is fetched at deploy time, `caf60f7ce`)?
+- **Recheck with the real scanner** (not a reading of `scanner.py`; the 2026-10-31 audit read it
+  and missed the `.wasm`). No `fdroid` install is needed; optional imports are mocked:
+  ```bash
+  W=<scratch dir>; mkdir -p "$W/tree" "$W/run"
+  git clone --depth 1 https://gitlab.com/fdroid/fdroidserver.git "$W/fdroidserver"
+  git archive HEAD | tar -x -C "$W/tree"      # the scan deletes `docs`: use a fresh export per run
+  cat > "$W/run/run_scan.py" <<'PY'
+  """Run fdroidserver's real scanner.scan_source on an exported tree; missing optional deps are mocked."""
+  import argparse, importlib.abc, importlib.machinery, logging, sys
+  from unittest import mock
+  fds, tree, recipe = sys.argv[1:4]
+  sys.path.insert(0, fds)
+  MOCKED = set()
+  class Loader(importlib.abc.Loader):
+      def create_module(self, spec):
+          m = mock.MagicMock(); m.__path__ = []; m.__spec__ = spec; return m
+      def exec_module(self, m): pass
+  class Finder(importlib.abc.MetaPathFinder):
+      def find_spec(self, name, path, target=None):
+          if name.split('.')[0] in MOCKED:
+              return importlib.machinery.ModuleSpec(name, Loader(), is_package=True)
+  sys.meta_path.insert(0, Finder())
+  for _ in range(40):
+      try:
+          import fdroidserver.scanner as scanner, fdroidserver.metadata as metadata, fdroidserver.common as common
+          break
+      except ModuleNotFoundError as e:
+          MOCKED.add(e.name.split('.')[0])
+          for k in [k for k in sys.modules if k.startswith('fdroidserver')]: del sys.modules[k]
+  print("mocked modules:", sorted(MOCKED))
+  logging.basicConfig(level=logging.WARNING, format='%(levelname)s: %(message)s')
+  common.get_options = lambda: argparse.Namespace(verbose=True, json=False)
+  # The scanignore of the NEWEST block in the recipe: what checkupdates will copy.
+  lines, ign = open(recipe).read().splitlines(), []
+  for line in lines[max(i for i, l in enumerate(lines) if l.strip() == 'scanignore:'):][1:]:
+      if not line.startswith('      - '): break
+      ign.append(line[8:].strip())
+  print("scanignore:", ign)
+  b = metadata.Build(); b.scanignore = ign; b.scandelete = ['docs']; b.gradle = ['yes']
+  print("count =", scanner.scan_source(tree, b))
+  PY
+  python3 "$W/run/run_scan.py" "$W/fdroidserver" "$W/tree" metadata/fdroid/tribixbite.cleverkeys.yml
+  ```
+  `count = 0` is a pass; every error is logged above it. Sync the local recipe from upstream
+  first (the `curl` above), and check its last block's `scandelete` is still `docs`. Result at
+  `5fc7e6de8` (2026-12-01, fdroidserver `fa7b54e6`): count 0; mocked `asn1crypto`, `defusedxml`,
+  `git`, `puremagic`, `ruamel`, none of which the scan uses on this tree.
 
 ### Don't undercount work
 - 100+ commits with mostly `fix:` titles can still be a MINOR release if those fixes ship a new tab, new schema, or new modal. Read commit *bodies* and *file diffs*, not just titles. If in doubt, spawn an audit subagent — it's faster and avoids context bloat.

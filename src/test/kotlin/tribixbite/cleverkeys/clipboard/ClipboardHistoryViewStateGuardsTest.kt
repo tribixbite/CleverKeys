@@ -148,6 +148,66 @@ class ClipboardHistoryViewStateGuardsTest {
         verify(exactly = 1) { service.removeHistoryEntry("victim") }
     }
 
+    /**
+     * Audit 2026-12-02: the editor's trash button is bound with the row's LIST POSITION. A Cut or
+     * Copy inside the editor inserts a History row above the edited one and the list reloads, so
+     * the position the button captured named the new row: trash deleted the fragment, not the
+     * entry being edited. In edit mode the delete targets the edited row by its id.
+     */
+    @Test
+    fun deleteWhileEditing_deletesTheEditedRowEvenAfterTheListShifted() {
+        val edited = ClipboardEntry(content = "edited entry", timestamp = 1L, rowId = 7)
+        buildView(entries = listOf(edited), tab = ClipboardTab.HISTORY)
+        view.edit_entry(0)
+        // A cut fragment became the newest row; the edited row moved to position 1.
+        val fragment = ClipboardEntry(content = "cut fragment", timestamp = 2L, rowId = 8)
+        view.setField("paginatedHistory", listOf(fragment, edited))
+        view.setField("history", listOf(fragment, edited))
+
+        view.delete_entry(0)  // the position the trash button was bound with
+
+        verify(exactly = 1) { service.removeHistoryEntry("edited entry") }
+        verify(exactly = 0) { service.removeHistoryEntry("cut fragment") }
+        assertThat(view.isEditing()).isFalse()
+    }
+
+    /**
+     * Audit 2026-12-02 (240668938): the service keeps the row being edited out of the count and
+     * size limits (`ClipboardStoredLimitsTest` pins that, given the row), but only this view knows
+     * which row that is. Opening the editor names it to the service, and the end of the session
+     * (Cancel here; Save and the trash button end through the same `cancelEdit`) releases it, so
+     * the row is prunable again and never kept for good. Without the first call a Cut inside the
+     * editor could prune the row under the live edit; nothing in the JVM tiers failed when the
+     * call was taken out (fix-test map 2026-12-02).
+     */
+    @Test
+    fun openingTheEditorNamesItsRowToTheService_andEndingTheEditReleasesIt() {
+        val edited = ClipboardEntry(content = "edited entry", timestamp = 1L, rowId = 42)
+        buildView(entries = listOf(edited), tab = ClipboardTab.HISTORY)
+
+        view.edit_entry(0)
+
+        verify(exactly = 1) { service.setEditDraftRow(ClipboardTab.HISTORY, 42) }
+        verify(exactly = 0) { service.setEditDraftRow(null, any()) }
+
+        view.cancelEdit()
+
+        verify(exactly = 1) { service.setEditDraftRow(null, 0) }
+        assertThat(view.isEditing()).isFalse()
+    }
+
+    @Test
+    fun aMediaRowOpensNoEditorAndNamesNoRow() {
+        // Media cannot be edited inline: no session starts, so no row may be held from pruning.
+        val media = ClipboardEntry(content = "image", timestamp = 1L, rowId = 9, mimeType = "image/png", mediaPath = "m/1.png")
+        buildView(entries = listOf(media), tab = ClipboardTab.HISTORY)
+
+        view.edit_entry(0)
+
+        assertThat(view.isEditing()).isFalse()
+        verify(exactly = 0) { service.setEditDraftRow(any(), any()) }
+    }
+
     // ────────────────────────────────── D-3: status-filter tint tells the truth
 
     private fun buildTodoViewWithStatusFilter(active: Boolean, planned: Boolean, completed: Boolean) {

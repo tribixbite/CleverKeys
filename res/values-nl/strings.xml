@@ -541,7 +541,7 @@
     <string name="gesture_sensitivity_preset_title">Gevoeligheidsvoorinstelling</string>
     <string name="gesture_sensitivity_preset_desc">Snelle voorinstellingen voor veegherkenning. Aangepast wordt getoond als waarden afwijken van voorinstellingen.</string>
     <string name="gesture_min_swipe_distance_title">Minimale veegafstand</string>
-    <string name="gesture_min_swipe_distance_desc">Minimale geregistreerde padlengte (px) voordat een gebaar als veeggetypt woord kan worden gekwalificeerd. Lager helpt zeer korte woorden te registreren; verhoog als onbedoelde aanrakingen als woorden worden herkend.</string>
+    <string name="gesture_min_swipe_distance_desc">Minimale geregistreerde padlengte (px) voordat een gebaar als veeggetypt woord kan worden gekwalificeerd. Lager helpt zeer korte woorden te registreren; verhoog als onbedoelde aanrakingen als woorden worden herkend. (Kort of lang wordt bepaald door Maximumafstand hierboven.)</string>
     <string name="gesture_min_key_distance_title">Minimale toetsafstand</string>
     <string name="gesture_min_key_distance_desc">Afstand tussen toetsen tijdens vegen (px). Lager registreert meer toetsen maar kan ruis toevoegen.</string>
     <string name="gesture_min_key_dwell_title">Minimale verblijftijd op toets</string>
@@ -591,7 +591,7 @@
     <string name="input_space_before_opening_punctuation_title">Spatie vóór openende leestekens</string>
     <string name="input_space_before_opening_punctuation_desc">Na een geveegd woord een spatie vóór ( \" \' $ @ en dergelijke; sluitende tekens blijven aan het woord vast</string>
     <string name="input_swipe_distance_threshold_title">Veegafstandsdrempelwaarde</string>
-    <string name="input_swipe_distance_threshold_desc">Afstand (apparaatgeschaalde eenheden) om schuifknop/event-subtoetsen te activeren tijdens het vegen (bijv. spatiebalk-cursorschuifregelaar). Beperkt ook het minimale korte-vegen op brede toetsen zoals backspace.</string>
+    <string name="input_swipe_distance_threshold_desc">Afstand (apparaatgeschaalde eenheden) om schuifknop/event-subtoetsen te activeren tijdens het vegen (bijv. spatiebalk-cursorschuifregelaar). Beperkt ook het minimale korte-vegen op brede toetsen zoals backspace, zodat hun korte vegen makkelijk blijven.</string>
     <string name="input_circle_gesture_title">Gevoeligheid cirkelvormig gebaar</string>
     <string name="input_circle_gesture_desc">Gevoeligheid voor lus-/cirkelgebaren</string>
     <string name="input_space_slider_title">Gevoeligheid spatiebalkschuifregelaar</string>
@@ -624,7 +624,7 @@
     <string name="multilang_primary_desc">Hoofdtaal voor voorspellingen en veegherkenning</string>
     <string name="multilang_secondary_title">Secundaire taal</string>
     <string name="multilang_secondary_weight_title">Gewicht secundaire taal</string>
-    <string name="multilang_secondary_weight_desc">Voorspellingsgewicht voor secundair woordenboek (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Voorspellingsgewicht voor het secundaire woordenboek tijdens het typen (0,5–1,5). Veegsuggesties worden niet beïnvloed.</string>
     <string name="multilang_auto_detect_title">Taal automatisch detecteren</string>
     <string name="multilang_auto_detect_desc">Automatisch taal detecteren en wisselen tijdens het typen</string>
     <string name="multilang_auto_detect_unavailable">Taal automatisch detecteren is niet beschikbaar voor dit paar: alleen Engels, Spaans, Frans, Portugees, Duits en Zweeds worden herkend.</string>

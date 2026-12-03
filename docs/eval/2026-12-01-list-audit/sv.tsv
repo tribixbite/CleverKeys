@@ -1,0 +1,69 @@
+# list_audit.py --lang sv: 67 of 5000 words rejected by hunspell (sv_SE; lowercase and Capitalised) and absent from kaikki.org Swedish. A review queue, not a drop list.
+# word	zipf	position	zipf_en	notes
+of	5.35	404	7.40	en> 2char
+to	5.10	658	7.43	en> 2char
+you	4.99	829	6.98	en>
+up	4.68	1609	6.39	en> 2char
+big	4.64	1718	5.67	en>
+one	4.62	1804	6.47	en>
+mr	4.53	2148	5.69	UPPER en> 2char
+life	4.52	2181	5.89	en>
+with	4.52	2205	6.85	en>
+that	4.50	2277	7.01	en>
+this	4.48	2358	6.82	en>
+high	4.43	2611	5.75	en>
+out	4.43	2627	6.38	en>
+are	4.42	2658	6.74	en>
+fuck	4.42	2668	5.39	-
+lol	4.41	2731	5.05	-
+vs	4.40	2816	4.85	2char
+your	4.40	2818	6.53	en>
+nhl	4.39	2859	4.02	UPPER
+top	4.39	2875	5.57	en>
+eh	4.38	2893	4.26	2char
+what	4.38	2938	6.38	en>
+we	4.36	3064	6.54	en> 2char
+play	4.35	3116	5.61	en>
+good	4.34	3154	6.12	en>
+ii	4.34	3159	5.02	UPPER 2char
+girl	4.33	3209	5.38	en>
+off	4.33	3240	5.93	en>
+will	4.33	3263	6.45	en>
+fyfan	4.30	3414	0.00	-
+us	4.30	3452	6.04	UPPER en> 2char
+school	4.29	3509	5.71	en>
+co	4.28	3529	5.21	2char
+ev	4.28	3536	3.65	2char
+ff	4.28	3540	3.78	UPPER 2char
+hotel	4.28	3545	4.95	-
+op	4.27	3625	4.42	2char
+club	4.26	3668	5.20	-
+åriga	4.26	3731	0.00	-
+anti	4.25	3735	5.01	-
+right	4.24	3840	5.96	en>
+random	4.22	3984	4.58	-
+fp	4.20	4105	3.17	UPPER 2char
+group	4.20	4112	5.57	en>
+ma	4.20	4136	4.63	2char
+blue	4.18	4254	5.13	-
+can	4.18	4257	6.46	en>
+fr	4.18	4263	4.09	2char
+uk	4.18	4322	5.12	2char
+but	4.17	4339	6.63	en>
+hp	4.17	4352	4.13	UPPER 2char
+little	4.17	4374	5.75	en>
+sv	4.17	4395	3.19	2char
+first	4.15	4514	6.11	en>
+free	4.15	4515	5.63	en>
+power	4.15	4553	5.52	en>
+pride	4.15	4554	4.49	-
+way	4.15	4588	6.01	en>
+happy	4.14	4613	5.35	en>
+night	4.13	4731	5.61	en>
+fc	4.12	4786	4.06	UPPER 2char
+well	4.12	4853	6.03	en> en-key:we'll
+xd	4.12	4854	3.87	UPPER 2char
+fb	4.11	4878	3.76	UPPER 2char
+how	4.11	4888	6.24	en>
+state	4.11	4930	5.78	en>
+boy	4.10	4962	5.17	en>

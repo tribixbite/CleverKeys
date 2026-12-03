@@ -117,4 +117,14 @@ object ContractionCollisionDemotion {
 fun interface ContractionDemotions {
     /** True when [aliasKey] (apostrophe-free, any case) was demoted to PAIRED for the active languages. */
     fun isDemoted(aliasKey: String): Boolean
+
+    /**
+     * Apostrophe-free key → display form of every ACTIVE language's REPLACE entry that the
+     * language's `contraction_frequencies_<lang>.json` attests (en, fr), the demoted keys included
+     * (`dont` → `don't` with French active too), for the correction of a word typed
+     * WITH an apostrophe ([tribixbite.cleverkeys.autocorrect.ApostropheContractionRoute]). Empty
+     * with one language active, where the primary list's own aliases already cover it. An
+     * immutable snapshot built once per language change, never per keystroke.
+     */
+    fun apostropheForms(): Map<String, String> = emptyMap()
 }

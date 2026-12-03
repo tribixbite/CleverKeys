@@ -179,6 +179,7 @@ LANG_CONFIG: "dict[str, LangConfig]" = {
             "dont", "cant", "im", "theyre",               # contraction keys (FUNC)
             "json",                                       # tech register (allowlist)
             "a", "i",                                     # single letters (carryover)
+            "lamour",                                     # a name; the ghost rule never runs on en
         ),
     ),
     # ── Tier A: spellchecker(s) + AOSP ────────────────────────────────────────
@@ -196,7 +197,8 @@ LANG_CONFIG: "dict[str, LangConfig]" = {
         foreign=("en", "es", "pt", "it", "de", "nl", "ro"),
         top=80_000, band=40_000, limit=40_000, bundle=True,
         contractions="contractions_fr.json",
-        must_include=("être", "été", "français", "même"),
+        # `dont` (whose) is also the key of English `don't`: the ghost rule must keep it.
+        must_include=("être", "été", "français", "même", "dont"),
     ),
     "de": LangConfig(
         # wordfreq casefolds ß→ss, so its stream spells "strasse"/"grösse" and the dictionary
@@ -208,7 +210,8 @@ LANG_CONFIG: "dict[str, LangConfig]" = {
         foreign=("en", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "pl", "cs"),
         top=80_000, band=40_000, limit=40_000, bundle=True,
         contractions="contractions_de.json",
-        must_include=("über", "größe", "straße", "weiß", "dass", "muss", "nicht"),
+        # `im` (in dem) is also the key of English `I'm`: the ghost rule must keep it.
+        must_include=("über", "größe", "straße", "weiß", "dass", "muss", "nicht", "im"),
         sharp_s="de_DE_frami",
     ),
     "nl": LangConfig(
@@ -251,7 +254,8 @@ LANG_CONFIG: "dict[str, LangConfig]" = {
         foreign=("en", "de", "nl", "da", "nb", "fi"),
         top=80_000, band=40_000, limit=40_000, bundle=True,
         contractions="contractions_sv.json",
-        must_include=("på", "över", "många", "går"),
+        # `hed` (heath) is also the key of English `he'd`: the ghost rule must keep it.
+        must_include=("på", "över", "många", "går", "hed"),
     ),
     "el": LangConfig(
         name="Greek",
@@ -366,6 +370,19 @@ ZWNJ_ARTEFACT_GAP = 1.0
 # the spell oracle accepts W (چونکه, کندو) or the allowlist holds it (وقتیکه).
 GLUED_HEAD = 2_000
 GLUED_RATIO = 200.0
+
+# Contraction ghosts (2026-12-01, maintainer decision D2 "R1"): web text in every language holds
+# English, and wordfreq's tokeniser turns `I'm` typed without its apostrophe into the token `im`
+# (and splits `don't` into `don` + `nt` in some sources). Such a token is the apostrophe-free KEY
+# of an English contraction, not a word of the target language, yet band 1 kept it: fr/es/it/pt/sv
+# all listed `im` at rank 140-151, and with English as the other active language the collision
+# guard then refused to rewrite a typed `im` to `I'm` (docs/eval/2026-12-01-foreign-leaks.md).
+# A candidate is a ghost when it is an English REPLACE key (GHOST_SOURCE), the contraction it
+# stands for is common in English (GHOST_MIN_ZIPF) and at least GHOST_GAP zipf rarer in the
+# target language, and the target language has no strict attestation of the key itself.
+GHOST_SOURCE = "en"
+GHOST_MIN_ZIPF = 3.5
+GHOST_GAP = 1.0
 
 # Valid-seed words (typo-drop-rescue spec, ENGLISH-ONLY): must never be
 # silently lost when present in the candidate stream AND carrying positive
@@ -544,6 +561,46 @@ def load_aosp(path: Path, script: str) -> "set[str]":
     return out
 
 
+def load_aosp_unflagged(path: Path, script: str) -> "set[str]":
+    """AOSP LatinIME headwords that carry NO flag (lowercased): ordinary words only.
+
+    [load_aosp] keeps every headword except `nonword`, which is right for a keep-oracle (an
+    `abbreviation` is typed too). As ATTESTATION that a string is a word of the language it is
+    too weak: the sv/pt lists flag `im` as an abbreviation and every list flags `NT`. The ghost
+    rule uses this stricter set for languages without a spellchecker (it, pt, sv).
+    """
+    out: "set[str]" = set()
+    with gzip.open(path, "rt", encoding="utf-8") as fp:
+        for line in fp:
+            parts = line.rstrip("\n").split("\t")
+            w, flags = parts[0], (parts[1] if len(parts) > 1 else "")
+            lw = w.lower()
+            if not flags and lw.isalpha() and _is_script_word(lw, script):
+                out.add(lw)
+    return out
+
+
+def english_replace_keys() -> "dict[str, str]":
+    """Apostrophe-free key -> display form of the English contractions the app REPLACES.
+
+    The effective REPLACE set, as `ContractionManager.loadEnglishBase` and
+    `build_contraction_collisions.replace_keys("en")` hold it: `contractions_non_paired.json`
+    and `contractions_en.json` entries whose display form has an apostrophe, minus every key
+    that is a base in `contraction_pairings.json`. A paired base (`well`, `hell`, `shell`,
+    `were`, `wed`, and the possessive bases `girls`, `states`) is an English word in its own
+    right; whether another language's list should hold English words is a separate question
+    (the unapproved "R2"), so the ghost rule never judges them.
+    """
+    paired = {k.lower() for k in json.loads((ASSETS / "contraction_pairings.json").read_text(encoding="utf-8"))}
+    out: "dict[str, str]" = {}
+    for name in ("contractions_non_paired.json", "contractions_en.json"):
+        for key, form in json.loads((ASSETS / name).read_text(encoding="utf-8")).items():
+            k = key.lower()
+            if "'" in form and k.isalpha() and k not in paired:
+                out.setdefault(k, form)
+    return out
+
+
 def read_ckdt_words(data: bytes, origin: str) -> "set[str]":
     """Parse the canonical-word section of a CKDT V2 binary → lowercase word set.
 
@@ -684,6 +741,11 @@ def main() -> None:
     # ---------------- Stage A: resources ----------------
     allow = read_list_file(lang_dir / f"{lang}_allowlist.txt", script, strict=True)
     block = read_list_file(lang_dir / f"{lang}_blocklist.txt", script, strict=True)
+    # Reviewed non-words that are not accent spellings (foreign contraction keys, tokeniser
+    # fragments). A file of its own: every `<lang>_blocklist.txt` entry of fr/es/pt/de/sv names
+    # the accented spelling it stands for, and `AccentSpellingDriftTest` holds the file to that.
+    # en keeps its single blocklist (`EnglishJunkWordDriftTest` reads it whole).
+    block |= read_list_file(lang_dir / f"{lang}_junk_blocklist.txt", script, strict=True)
     eval_set = read_list_file(args.eval, script) if args.eval and args.eval.exists() else set()
     if args.eval_blind:
         contaminated = allow & eval_set
@@ -862,6 +924,28 @@ def main() -> None:
                 best_l, best_z = fl, fz
         if best_z > 3.0 and best_z > zc[w] + 1.0:
             foreign[w] = (best_l, best_z)
+    # Contraction ghosts (see GHOST_SOURCE): English REPLACE keys with no strict attestation in
+    # this language. Strict = the case-probing spellchecker's lowercase or Capitalised
+    # acceptance where the language has one (fr hunspell; de/es aspell), else the unflagged AOSP
+    # headwords (it, pt, sv). Deliberately NOT `spell`/`aosp` as used for keeping: pyspellchecker
+    # lists `nt` for German and AOSP flags `im` as a Swedish abbreviation. The language's own
+    # contraction keys and its allowlist are exempt (fr `dont`, de `im`, sv `hed` are attested
+    # anyway and guarded by MUST_INCLUDE; pt `whats` is allowlisted: WhatsApp).
+    ghost: "dict[str, str]" = {}
+    if lang != GHOST_SOURCE and script == "latin":
+        if hun_dict or cfg.aspell:
+            strict = lower_ok | cap_ok
+        elif cfg.aosp:
+            strict = load_aosp_unflagged(DATA_DIR / cfg.aosp, script)
+        else:
+            strict = None   # no attestation source: the rule cannot tell a word from a ghost
+        if strict is not None:
+            for w, form in english_replace_keys().items():
+                if w not in universe_set or w in func or w in allow or w in strict:
+                    continue
+                z_src, z_here = zipf_frequency(form, GHOST_SOURCE), zipf_frequency(form, lang)
+                if z_src >= GHOST_MIN_ZIPF and z_src >= z_here + GHOST_GAP:
+                    ghost[w] = f"{GHOST_SOURCE}:{form}"
     # ZWNJ-stripping artefacts (joiner profiles only): a JOINED spelling whose every attested
     # half-space twin puts a ZWNJ right after ه (شدهاند ← شده‌اند, پالایشگاههای ← پالایشگاه‌های).
     # Writers who skip the half-space type a full space there, because ه would join the next
@@ -900,7 +984,11 @@ def main() -> None:
                     glued[w] = f"{x}+{sfx}"
                     break
     print(f"negatives: at_risk={len(at_risk)} typo={len(typo)} foreign={len(foreign)} "
-          f"zwnj-artefact={len(zwnj_artefact)} glued={len(glued)} ({time.time()-t0:.0f}s)")
+          f"zwnj-artefact={len(zwnj_artefact)} glued={len(glued)} ghost={len(ghost)} "
+          f"({time.time()-t0:.0f}s)")
+    for w in sorted(ghost):
+        print(f"  ghost {w} ({ghost[w]}) zipf={zc[w]:.2f} "
+              f"{'shipped' if w in shipped else 'not shipped'}")
 
     # ---------------- Stage E: decision ----------------
     keep: "dict[str, str]" = {}     # word -> keep-reason
@@ -924,6 +1012,11 @@ def main() -> None:
         rank = rank_of.get(w)
         if len(w) == 1:
             (keep if w in shipped else drop)[w] = "carryover-1char" if w in shipped else "1char"
+            continue
+        if w in ghost:
+            # Before the 2-char rule and the bands: a ghost is frequent (band 1) and, as `nt`,
+            # often two letters long, so neither would shed it.
+            drop[w] = f"ghost:{ghost[w]}"
             continue
         if len(w) == 2:
             # Casual 2-char tokens (gf, jk, ew, ol, tf) rarely have spell-oracle

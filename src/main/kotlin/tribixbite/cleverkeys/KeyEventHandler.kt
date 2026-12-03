@@ -44,6 +44,18 @@ class KeyEventHandler(
      * events are sent for the modifier keys. */
     private var metaState = 0
 
+    /**
+     * The meta bits of the modifiers whose DOWN key event the APP has received and whose UP it
+     * has not. Equal to [metaState] except around an inline field (clipboard search / editor /
+     * tag entry, emoji and GIF search): a modifier pressed while such a field owns typing is the
+     * field's, so the app behind the panel gets neither its DOWN nor its UP and its bits are in
+     * [metaState] only (ime F7, r49: Chrome saw a `Shift` keydown from a capital typed into the
+     * clipboard search). Every modifier event sent to the app carries THIS state, never
+     * [metaState]: a Flutter app presses for good any modifier an event's meta state names that
+     * it never saw go down (see [sendMetaKey]).
+     */
+    private var appMetaState = 0
+
     /** Whether to force sending arrow keys to move the cursor when
      * [setSelection] could be used instead. */
     private var moveCursorForceFallback = false
@@ -151,14 +163,21 @@ class KeyEventHandler(
                 }
             }
             KeyValue.Kind.Event -> {
-                // W5: the IME action (send/go/search/done) ends the typed word without ever
-                // passing through handle_text_typed — let the learn funnel see it first.
-                if (key.getEvent() == KeyValue.Event.ACTION) {
-                    learningHooks?.onEditorWordBoundary(recv.getCurrentInputConnection())
-                    // The action submits/advances the editor like Enter (terminals: see below).
-                    recv.handle_non_text_input()
+                if (key.getEvent() == KeyValue.Event.ACTION && isInlineFieldActive()) {
+                    // Behind an inline field the action (Go / Search / Send: the Enter key of a
+                    // single-line action field) never submits the app, never ends its typed word
+                    // and never disarms the rotation guard (pre-tag audit 2026-12-02).
+                    handleInlineFieldAction(InlineFieldKeyPolicy.forEditorAction(activeInlineField() ?: InlineField.CLIPBOARD_SEARCH))
+                } else {
+                    // W5: the IME action (send/go/search/done) ends the typed word without ever
+                    // passing through handle_text_typed — let the learn funnel see it first.
+                    if (key.getEvent() == KeyValue.Event.ACTION) {
+                        learningHooks?.onEditorWordBoundary(recv.getCurrentInputConnection())
+                        // The action submits/advances the editor like Enter (terminals: see below).
+                        recv.handle_non_text_input()
+                    }
+                    recv.handle_event_key(key.getEvent())
                 }
-                recv.handle_event_key(key.getEvent())
             }
             KeyValue.Kind.Keyevent -> {
                 // Audit A-5: backspace invalidates the double-space-to-period memory — the
@@ -194,12 +213,33 @@ class KeyEventHandler(
                     recv.backspaceGifSearch()
                 // Arrow keys and Enter in clipboard edit mode — dispatch to inline EditText
                 } else if (recv.isClipboardEditMode() && key.getKeyevent() in EDIT_MODE_DISPATCH_KEYS) {
-                    recv.dispatchKeyToClipboardEdit(key.getKeyevent())
+                    // Shift + an arrow, Home or End selects, as in an app's field. The plain
+                    // dispatch carries no meta state, so Shift used to be dropped and the caret
+                    // only moved (Saga .83 / Note10+, 2026-12-01; a Chrome textarea selected).
+                    val shifted = (metaState and KeyEvent.META_SHIFT_ON) != 0
+                    val homeOrEnd = key.getKeyevent() == KeyEvent.KEYCODE_MOVE_HOME ||
+                        key.getKeyevent() == KeyEvent.KEYCODE_MOVE_END
+                    if (homeOrEnd && (metaState and KeyEvent.META_CTRL_ON) != 0) {
+                        // Ctrl + Home / End is the whole entry's start / end, as in an app's field
+                        // (D7, 2026-12-01); it used to be read as a plain Home / End here.
+                        recv.jumpClipboardEditToEdge(toEnd = key.getKeyevent() == KeyEvent.KEYCODE_MOVE_END, select = shifted)
+                    } else if (shifted && key.getKeyevent() != KeyEvent.KEYCODE_ENTER) {
+                        recv.extendClipboardEditSelection(key.getKeyevent())
+                    } else {
+                        recv.dispatchKeyToClipboardEdit(key.getKeyevent())
+                    }
                 // A Ctrl/Alt/Meta-modified letter arrives as a key event (KeyModifier.applyCtrl),
                 // so the text routing chain never sees it: keep shortcuts inside an active inline
                 // field instead of sending them to the app behind the panel (Saga 2026-10-13).
                 } else if (isInlineFieldActive() && (metaState and SYSTEM_META) != 0) {
                     handleInlineShortcut(key.getKeyevent())
+                // Every other key event behind an inline field acts on that field or is swallowed;
+                // only system and media keys still go out (InlineFieldKeyPolicy, pre-tag audit
+                // 2026-12-02: Forward Delete, Tab, Esc, the page keys and, in the search fields,
+                // Enter and the arrows reached the app behind the panel).
+                } else if (isInlineFieldActive() && handleInlineFieldAction(
+                        InlineFieldKeyPolicy.forKey(activeInlineField() ?: InlineField.CLIPBOARD_SEARCH, key.getKeyevent()))) {
+                    // Consumed by the inline field, or swallowed.
                 } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && learningHooks?.undoSuffix() == true) {
                     // Suffix-only undo consumes even a failed edit; never fall through to word undo.
                 } else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && handleBackspaceUndoSwipe()) {
@@ -373,6 +413,7 @@ class KeyEventHandler(
             sendMetaKeyForModifier(it.next(), true)
         }
         this.mods = mods
+        showAppTheHeldModifiers()
     }
 
     /**
@@ -384,50 +425,64 @@ class KeyEventHandler(
      * Not an edit, so auto-capitalisation is not told ([postKeyEvent]): with the bit cleared, the
      * Shift key's own UP would otherwise read as typing and latch its Shift again just after the
      * user tapped it off.
+     *
+     * While an inline field owns typing the DOWN stays in the keyboard ([appMetaState]; ime F7).
+     * The UP goes to the app exactly when the app saw the DOWN, whoever owns typing by then: a
+     * modifier pressed in the app and released after the field opened still gets its UP (the
+     * app would hold it for good otherwise, the 2026-11-23 bug by another road), and one pressed
+     * in the field and released after the field closed sends no orphan UP.
      */
-    private fun sendMetaKey(eventCode: Int, metaFlags: Int, down: Boolean) {
+    private fun sendMetaKey(key: MetaKey, down: Boolean) {
         if (down) {
-            metaState = metaState or metaFlags
-            postKeyEvent(KeyEvent.ACTION_DOWN, eventCode, metaState)
+            metaState = metaState or key.metaFlags
+            if (!isInlineFieldActive()) postMetaDownToApp(key)
         } else {
-            metaState = metaState and metaFlags.inv()
-            postKeyEvent(KeyEvent.ACTION_UP, eventCode, metaState)
+            metaState = metaState and key.metaFlags.inv()
+            if ((appMetaState and key.metaFlags) == 0) return
+            appMetaState = appMetaState and key.metaFlags.inv()
+            postKeyEvent(KeyEvent.ACTION_UP, key.eventCode, appMetaState)
+        }
+    }
+
+    /** Sends [key]'s DOWN to the app and records that it saw it (not recorded with no connection: nothing was seen). */
+    private fun postMetaDownToApp(key: MetaKey) {
+        val seen = appMetaState or key.metaFlags
+        if (postKeyEvent(KeyEvent.ACTION_DOWN, key.eventCode, seen)) appMetaState = seen
+    }
+
+    /**
+     * Once typing is the app's again, sends the DOWN of every modifier that is still held and
+     * that the app has not seen (pressed or locked while an inline field was open, or with no
+     * connection). Runs at each modifier change and before each key ([updateMetaState]), so the
+     * app never receives a key event whose meta state names a modifier it did not see go down,
+     * and that modifier's UP then goes out as usual.
+     */
+    private fun showAppTheHeldModifiers() {
+        if (metaState == appMetaState || isInlineFieldActive()) return
+        for (key in MetaKey.values()) {
+            if ((metaState and key.metaFlags) != 0 && (appMetaState and key.metaFlags) == 0) postMetaDownToApp(key)
         }
     }
 
     private fun sendMetaKeyForModifier(kv: KeyValue, down: Boolean) {
-        when (kv.getKind()) {
-            KeyValue.Kind.Modifier -> {
-                when (kv.getModifier()) {
-                    KeyValue.Modifier.CTRL -> sendMetaKey(
-                        KeyEvent.KEYCODE_CTRL_LEFT,
-                        KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CTRL_ON,
-                        down
-                    )
-                    KeyValue.Modifier.ALT -> sendMetaKey(
-                        KeyEvent.KEYCODE_ALT_LEFT,
-                        KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON,
-                        down
-                    )
-                    KeyValue.Modifier.SHIFT -> sendMetaKey(
-                        KeyEvent.KEYCODE_SHIFT_LEFT,
-                        KeyEvent.META_SHIFT_LEFT_ON or KeyEvent.META_SHIFT_ON,
-                        down
-                    )
-                    KeyValue.Modifier.META -> sendMetaKey(
-                        KeyEvent.KEYCODE_META_LEFT,
-                        KeyEvent.META_META_LEFT_ON or KeyEvent.META_META_ON,
-                        down
-                    )
-                    else -> {}
-                }
-            }
-            else -> {}
+        if (kv.getKind() != KeyValue.Kind.Modifier) return
+        val key = when (kv.getModifier()) {
+            KeyValue.Modifier.CTRL -> MetaKey.CTRL
+            KeyValue.Modifier.ALT -> MetaKey.ALT
+            KeyValue.Modifier.SHIFT -> MetaKey.SHIFT
+            KeyValue.Modifier.META -> MetaKey.META
+            else -> return
         }
+        sendMetaKey(key, down)
     }
 
+    /**
+     * A key event sent to the app with the modifiers held now. Behind an inline field (only
+     * system and media keys get this far there) it carries the modifiers the APP saw, not the
+     * field's.
+     */
     fun send_key_down_up(keyCode: Int) {
-        send_key_down_up(keyCode, metaState)
+        send_key_down_up(keyCode, if (isInlineFieldActive()) appMetaState else metaState)
     }
 
     /** Ignores currently pressed system modifiers. */
@@ -1089,6 +1144,36 @@ class KeyEventHandler(
     }
 
     /**
+     * Carries out [action] ([InlineFieldKeyPolicy]) for a non-text key pressed while an inline
+     * field owns typing. False only for [InlineFieldKeyPolicy.Action.PASS_THROUGH] (the caller
+     * sends the key as before); every other action keeps the app behind the panel untouched.
+     */
+    private fun handleInlineFieldAction(action: InlineFieldKeyPolicy.Action): Boolean {
+        when (action) {
+            InlineFieldKeyPolicy.Action.PASS_THROUGH -> return false
+            InlineFieldKeyPolicy.Action.SWALLOW -> Unit
+            // The editor's own Enter (ClipboardHistoryView.dispatchKeyToEditText): one line break.
+            InlineFieldKeyPolicy.Action.LINE_BREAK -> recv.dispatchKeyToClipboardEdit(KeyEvent.KEYCODE_ENTER)
+            InlineFieldKeyPolicy.Action.INSERT_TAB -> recv.insertToClipboardEdit("\t")
+            InlineFieldKeyPolicy.Action.FORWARD_DELETE -> forwardDeleteInlineEdit()
+        }
+        return true
+    }
+
+    /**
+     * Forward Delete in the clipboard entry editor: the selection, else the character after the
+     * caret (a surrogate pair as one, [tribixbite.cleverkeys.clipboard.ClipboardEditCaret]), as
+     * one step of the editor's undo history (`replaceEditRange`). Nothing at the end of the text.
+     */
+    private fun forwardDeleteInlineEdit() {
+        val target = activeInlineTarget()?.takeIf { it.field == InlineField.CLIPBOARD_EDIT } ?: return
+        val state = target.state() ?: return
+        val end = if (state.hi > state.lo) state.hi else
+            tribixbite.cleverkeys.clipboard.ClipboardEditCaret.stepForward(state.text, state.lo)
+        if (end > state.lo) target.replace(state.lo, end, "")
+    }
+
+    /**
      * A Ctrl/Alt/Meta shortcut pressed while an inline field is active. In the clipboard entry
      * editor the standard text-field shortcuts act on the editor: Ctrl+V/X/C/A paste, cut, copy
      * and select all; Ctrl+Z undoes; Ctrl+Shift+Z and Ctrl+Y redo (Pixel 2026-10-14). In the other
@@ -1168,8 +1253,14 @@ class KeyEventHandler(
                         showFeedback(R.string.keyboard_text_menu_no_word)
                     }
                 }
-                // Other editing keys (share, replace, assist, cursor jumps …) have no inline
-                // editor equivalent — no-op, never sent to the app behind the panel.
+                // Document Start / End (the nav key's corners) are the whole entry's start / end;
+                // Shift selects to it (maintainer decision D7, 2026-12-01; a no-op before).
+                KeyValue.Editing.CURSOR_DOC_START, KeyValue.Editing.CURSOR_DOC_END -> recv.jumpClipboardEditToEdge(
+                    toEnd = ev == KeyValue.Editing.CURSOR_DOC_END,
+                    select = (metaState and KeyEvent.META_SHIFT_ON) != 0,
+                )
+                // Other editing keys (share, replace, assist …) have no inline editor
+                // equivalent — no-op, never sent to the app behind the panel.
                 else -> {}
             }
             return
@@ -1232,13 +1323,16 @@ class KeyEventHandler(
             )
             KeyValue.Editing.SELECTION_CANCEL -> cancelSelection()
             KeyValue.Editing.DELETE_LAST_WORD -> recv.handle_delete_last_word()
+            // Ctrl + Home / End, with any held modifier (Shift) riding along: the app then selects
+            // to the document's edge as for a hardware Shift+Ctrl+Home. The Ctrl bits alone only
+            // moved the caret with Shift latched (r47 Note10+, Chrome, 2026-12-01).
             KeyValue.Editing.CURSOR_DOC_START -> send_key_down_up(
                 KeyEvent.KEYCODE_MOVE_HOME,
-                KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+                metaState or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
             )
             KeyValue.Editing.CURSOR_DOC_END -> send_key_down_up(
                 KeyEvent.KEYCODE_MOVE_END,
-                KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+                metaState or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
             )
             KeyValue.Editing.WORD_LEFT, KeyValue.Editing.WORD_RIGHT,
             KeyValue.Editing.SELECT_WORD_LEFT, KeyValue.Editing.SELECT_WORD_RIGHT,
@@ -1599,6 +1693,18 @@ class KeyEventHandler(
         return success
     }
 
+    /**
+     * A custom TEXT macro or TIMESTAMP short swipe while an inline field owns typing: [text] goes
+     * to that field through the [sendText] routing chain, literally (pre-tag audit 2026-12-02: the
+     * executor committed it on the app's connection behind the panel). False, and nothing done,
+     * when no inline field is active; the caller then commits it to the app as before.
+     */
+    override fun insert_inline_text(text: String): Boolean {
+        if (!isInlineFieldActive()) return false
+        sendText(text)
+        return true
+    }
+
     override fun canUseEditorActions(): Boolean = !(recv.isClipboardTagMode() || recv.isClipboardEditMode() || recv.isClipboardSearchMode() || recv.isEmojiPaneOpen() || recv.isGifPaneOpen())
 
     override fun execute_template(template: String): Boolean {
@@ -1685,6 +1791,10 @@ class KeyEventHandler(
             // sliders inside the clipboard edit field.
             return
         }
+        // The search and tag fields are append-only, with no caret of their own: a caret or
+        // selection slider moves nothing there, and never the app's caret behind the panel
+        // (pre-tag audit 2026-12-02).
+        if (isInlineFieldActive()) return
         // Cursor sliders move the target's caret (key events in terminals): the typed word ends.
         recv.handle_non_text_input()
         when (s) {
@@ -2001,6 +2111,13 @@ class KeyEventHandler(
         fun redoClipboardEdit() {}     // Redo the last undone edit in the inline editor
         fun copyFromClipboardEdit() {} // Copy the inline editor's selection to the system clipboard
         fun dispatchKeyToClipboardEdit(keyCode: Int) {} // Arrow keys, Enter, etc.
+        /** Shift + arrow / Home / End in the inline editor: move the selection's free end. */
+        fun extendClipboardEditSelection(keyCode: Int) {}
+        /**
+         * Document Start / End and Ctrl + Home / End in the inline editor: the whole entry's
+         * start ([toEnd] false) or end; with [select] (Shift) the selection's free end goes there.
+         */
+        fun jumpClipboardEditToEdge(toEnd: Boolean, select: Boolean) {}
         /** Word/line move or selection in the inline editor; false when it had no target. */
         fun navigateClipboardEdit(command: EditorTextNavigation.Command): Boolean = false
         // #41 v5: Emoji search routes typing to visible EditText (IME can't type into own views)
@@ -2069,6 +2186,14 @@ class KeyEventHandler(
                 shouldDisable -> recv.set_shift_state(false, false)
             }
         }
+    }
+
+    /** A system modifier as the app receives it: the left key's code and both of its meta bits. */
+    private enum class MetaKey(val eventCode: Int, val metaFlags: Int) {
+        CTRL(KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CTRL_ON),
+        ALT(KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON),
+        SHIFT(KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.META_SHIFT_LEFT_ON or KeyEvent.META_SHIFT_ON),
+        META(KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_LEFT_ON or KeyEvent.META_META_ON),
     }
 
     companion object {

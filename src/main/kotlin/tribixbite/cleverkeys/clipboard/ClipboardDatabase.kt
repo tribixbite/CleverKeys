@@ -647,6 +647,16 @@ class ClipboardDatabase private constructor(context: Context) :
      * Remove expired history entries. Pinned/todo are in separate tables and never expire.
      * Returns a pair of (deletedCount, mediaPaths) so caller can clean up associated media files.
      */
+    /** Whether the History row [rowId] still exists (true when the database cannot answer). */
+    fun historyRowExists(rowId: Long): Boolean = try {
+        readableDatabase.rawQuery(
+            "SELECT 1 FROM $TABLE_CLIPBOARD WHERE $COLUMN_ID = ? LIMIT 1", arrayOf(rowId.toString())
+        ).use { it.moveToFirst() }
+    } catch (e: Exception) {
+        Log.e(TAG, "Error checking history row: ${e.message}")
+        true
+    }
+
     fun cleanupExpiredEntries(): Pair<Int, List<String>> {
         val currentTime = System.currentTimeMillis()
         return try {
@@ -1504,9 +1514,13 @@ class ClipboardDatabase private constructor(context: Context) :
      * DELETE-by-subquery dropped rows without reporting them, so count-mode pruning (the
      * DEFAULT limit type) orphaned on-disk media until the next process start.
      *
+     * [keepRowId] (0 = none) is never pruned but still counts toward [maxSize]: the row the
+     * inline editor has open or a suspended draft holds (audit 2026-12-02: a Cut inside the
+     * editor inserts a row, which pruned the edited one and left its Save failing for good).
+     *
      * @return Pair of (entries deleted, media paths of deleted entries for file cleanup)
      */
-    fun applySizeLimit(maxSize: Int): Pair<Int, List<String>> {
+    fun applySizeLimit(maxSize: Int, keepRowId: Long = 0): Pair<Int, List<String>> {
         if (maxSize <= 0) return Pair(0, emptyList())
         return try {
             val db = writableDatabase
@@ -1521,9 +1535,9 @@ class ClipboardDatabase private constructor(context: Context) :
             val mediaPaths = mutableListOf<String>()
             db.rawQuery("""
                 SELECT $COLUMN_ID, $COLUMN_MEDIA_PATH FROM $TABLE_CLIPBOARD
-                WHERE $COLUMN_EXPIRY_TIMESTAMP > ?
+                WHERE $COLUMN_EXPIRY_TIMESTAMP > ? AND $COLUMN_ID != ?
                 ORDER BY $COLUMN_TIMESTAMP ASC LIMIT ?
-            """.trimIndent(), arrayOf(currentTime.toString(), entriesToDelete.toString())).use { cursor ->
+            """.trimIndent(), arrayOf(currentTime.toString(), keepRowId.toString(), entriesToDelete.toString())).use { cursor ->
                 while (cursor.moveToNext()) {
                     idsToDelete.add(cursor.getLong(0))
                     if (!cursor.isNull(1)) mediaPaths.add(cursor.getString(1))
@@ -1552,9 +1566,10 @@ class ClipboardDatabase private constructor(context: Context) :
      *
      * @param maxSizeMB Maximum total size in megabytes (text + thumbnails + media files)
      * @param filesDir App's filesDir for measuring media file sizes (null = DB-only measurement)
+     * @param keepRowId a row never pruned (0 = none), as in [applySizeLimit]
      * @return Pair of (entries deleted, media paths of deleted entries for file cleanup)
      */
-    fun applySizeLimitBytes(maxSizeMB: Int, filesDir: java.io.File? = null): Pair<Int, List<String>> {
+    fun applySizeLimitBytes(maxSizeMB: Int, filesDir: java.io.File? = null, keepRowId: Long = 0): Pair<Int, List<String>> {
         if (maxSizeMB <= 0) return Pair(0, emptyList())
         val maxSizeBytes = maxSizeMB * 1024L * 1024L
         return try {
@@ -1585,7 +1600,7 @@ class ClipboardDatabase private constructor(context: Context) :
                     if (mediaPath != null) mediaPathById[id] = mediaPath
                 }
             }
-            val idsToDelete = ClipboardSizePolicy.idsOverSizeBudget(rows, maxSizeBytes)
+            val idsToDelete = ClipboardSizePolicy.idsOverSizeBudget(rows, maxSizeBytes, keepRowId)
             if (idsToDelete.isEmpty()) return Pair(0, emptyList())
             val mediaPaths = idsToDelete.mapNotNull { mediaPathById[it] }
             for (chunk in idsToDelete.chunked(500)) {

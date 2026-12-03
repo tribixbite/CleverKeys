@@ -386,6 +386,23 @@ CONFIGS: dict[str, LangConfig] = {
             # 11.85 / 19.75; tap eval end to end: worst lm_static cell -0.01 pt (OOD prefix-3
             # top-3), best +0.41 (OOD next-word top-3); G4a worst +0.02. Tatoeba weight 0.05 again
             # chosen on OOD dev.
+            # Rebuilt 2026-12-01, same pinned corpora and code: fr_enhanced.bin no longer holds the
+            # English contraction keys `im`, `nt`, `ive` (scripts/dictionaries/fr/fr_junk_blocklist.txt,
+            # docs/eval/2026-12-01-foreign-leaks.md), and the shipped model named two of them (`nt`,
+            # `ive`). HEAD inputs (85ad78bb8) first reproduced the shipped file byte-for-byte
+            # (sha256 85b16d28…; 470,952 B, OOD-test next-word 11.85 / 19.75). Pre-registered gate,
+            # written before the candidate was built: G1 the model names none of the three dropped
+            # words, and any OTHER word it stops naming is listed in the result; G2 size <= 1.10 x
+            # 470,952 B and the drift-test budget; G3 OOD-test next-word top1/top3 >= 11.75 / 19.65
+            # (shipped - 0.10 pt); G4 StaticLmTapEvalTest fr end to end (new lexicon + new model vs
+            # the shipped pair), every lm_static cell (OOD + in-domain) >= shipped - 0.10 pt; G4a the
+            # same cells, new vs shipped model under the NEW lexicon, same bar; G5 the other
+            # languages' models byte-identical; G6 drift/contraction tests green.
+            # Result: all pass. 470,928 B (-24), vocab 17,417 -> 17,415 (exactly `nt` and `ive`
+            # leave; `im` was never named), OOD-test next-word 11.85 / 19.75 (unchanged); tap eval
+            # end to end: worst lm_static cell +0.00, best +0.03 (OOD prefix-2: a two-letter prefix
+            # no longer spends a slot on `im`/`nt`/`ive`); G4a every cell +0.00. Tatoeba weight
+            # 0.05 again chosen on OOD dev.
             lexicon="fr_enhanced.bin",
             # REPLACE (c'est, j'ai, aujourd'hui …) + PAIRED (l'une, est-elle …) display forms.
             contraction_files=("contractions_fr.json", "contraction_pairs_fr.json"),

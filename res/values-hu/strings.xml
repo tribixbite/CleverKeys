@@ -629,7 +629,7 @@
     <string name="multilang_primary_desc">Fő nyelv az előrejelzésekhez és a csúsztatás felismeréséhez</string>
     <string name="multilang_secondary_title">Másodlagos nyelv</string>
     <string name="multilang_secondary_weight_title">Másodlagos nyelv súlya</string>
-    <string name="multilang_secondary_weight_desc">Előrejelzési súly a másodlagos szótárhoz (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Előrejelzési súly a másodlagos szótárhoz gépelés közben (0,5–1,5). A csúsztatásos javaslatokat nem befolyásolja.</string>
     <string name="multilang_auto_detect_title">Automatikus nyelvfelismerés</string>
     <string name="multilang_auto_detect_desc">Automatikus nyelvfelismerés és -váltás gépelés közben</string>
     <string name="multilang_auto_detect_unavailable">Az automatikus nyelvfelismerés ehhez a nyelvpárhoz nem érhető el: csak az angol, spanyol, francia, portugál, német és svéd nyelvet ismeri fel.</string>
@@ -705,7 +705,7 @@
     <string name="dict_word_too_long_for_swipe_title">Hozzáadva, de csúsztatáshoz túl hosszú</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">A(z) „%1$s” hozzáadva a koppintásos gépeléshez, de a CTC %2$d lépést igényel, és csak %3$d lépést tud dekódolni. Csúsztatáskor nem lesz felajánlva.</item><item quantity="other">A(z) „%1$s” hozzáadva a koppintásos gépeléshez, de a CTC %2$d lépést igényel, és csak %3$d lépést tud dekódolni. Csúsztatáskor nem lesz felajánlva.</item></plurals>
     <string name="gesture_finger_occlusion_title">Érintési eltolás javítása</string>
-    <string name="gesture_finger_occlusion_desc">A csúsztatás érzékelését az ujjbegyhez képest tolja el. Pozitív, ha a nyomvonal túl magas, negatív, ha túl alacsony. Alapból kikapcsolva.</string>
+    <string name="gesture_finger_occlusion_desc">A csúsztatás érzékelését az ujjbegyhez képest tolja el, egy billentyűsor százalékában. Pozitív, ha a nyomvonal túl magas, negatív, ha túl alacsony. Alapból kikapcsolva.</string>
     <string name="gesture_touch_smoothing_title">Érintés simítása</string>
     <string name="gesture_touch_smoothing_desc">A mozgóátlaghoz használt pontok száma. 1 = nyers, 3 = ajánlott. Mindkét motorra érvényes.</string>
     <string name="swipe_engine_fallback_title">A geometriai motor lesz használva</string>
@@ -714,7 +714,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d importált gyorsparancs valódi szót írt volna felül a másik aktív nyelvben (%2$s). Mostantól választható javaslat.</item><item quantity="other">%1$d importált gyorsparancs valódi szavakat írt volna felül a másik aktív nyelvben (%2$s). Mostantól választható javaslatok.</item></plurals>
     <string name="collision_warning_examples">Érintett gyorsparancsok:</string>
     <string name="swipe_context_rescoring_title">Kontextus használata a rangsoroláshoz</string>
-    <string name="swipe_context_rescoring_desc">A készüléken korábban beírt szópárok alapján rendezi át a javaslatokat. Csak közeli eredményeket módosít, egyértelmű csúsztatást nem. Helyi tanulást igényel.</string>
+    <string name="swipe_context_rescoring_desc">A készüléken már beírt szópárok alapján rendezi át a csúsztatási javaslatokat. Csak a szinte egyforma eredmények között dönt — az egyértelműen felismert csúsztatást soha nem írja felül. Addig nincs hatása, amíg a billentyűzet nem tanult a gépeléséből; ehhez be kell kapcsolni az eszközön való tanulást.</string>
 
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Az importált %1$s nyelvi csomagot a CTC nem tudja dekódolni: a szavainak csak %2$d%%-a írható le az a–z billentyűkkel. Az olyan betűknek, mint az ı, ł és đ, nincs a–z alakjuk, így ezeket a szavakat egyáltalán nem lehetne csúsztatni. Helyettük a geometriai motor dekódol.</string>

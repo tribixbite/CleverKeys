@@ -1,0 +1,146 @@
+# CleverKeys fr native-overlap allowlist for the correction-origin tables.
+# Words of the fr list that are ALSO common English words but are genuinely French words,
+# so autocorrect may correct to them with only French active. Read by
+# scripts/build_correction_origins.py: a word here is never tagged `en`, whatever the corpus
+# counts say. Written from knowledge of the language (2026-12-02), reviewed with Gemini
+# (docs/eval/2026-12-02-correction-origins.tsv, column `note`). One word per line, lowercase,
+# "#" starts the gloss. Add a word only with its gloss; a wrong entry blocks nothing but
+# lets an English word stay a correction target.
+affect  # French noun (un affect, emotion/affect in psychology) (review)
+attractive  # attractif, fem.
+ban  # le ban (proclamation; applause)
+bit  # French noun (un bit, computing binary digit) (review)
+body  # French noun (un body, bodysuit garment) (review)
+boom  # un boom économique
+box  # French noun (une box internet, un box de garage) (review)
+break  # French noun (un break, station wagon or tennis break) (review)
+bridge  # le bridge (card game; dental)
+building  # un building
+buildings  # plural of building
+challenge  # un challenge
+coaching  # French noun (le coaching) (review)
+confident  # confident (confidant)
+copyright  # French noun (le copyright) (review)
+corner  # un corner (football)
+corporation  # une corporation (guild)
+cross  # French noun (un cross, cross-country race) (review)
+dancing  # French noun (un dancing, dance hall) (review)
+deal  # French noun (un deal, agreement or drug deal) (review)
+digital  # digital, fingers (empreinte digitale)
+discount  # French noun (un discount, discount store) (review)
+distinct  # distinct, adj.
+districts  # French plural noun (plural of un district) (review)
+diverse  # divers, fem.
+do  # do, the musical note
+drive  # French noun (un drive, drive-through pickup) (review)
+effective  # effectif, fem.
+exhibition  # une exhibition
+extensive  # extensif, fem.
+feeling  # French noun (le feeling) (review)
+finish  # French noun (le finish, sports finish) (review)
+fitness  # French noun (le fitness) (review)
+flow  # French noun (le flow, rap/musical flow) (review)
+focus  # French noun (le focus) (review)
+folk  # French noun and adjective (le folk, musique folk) (review)
+forcing  # French noun (faire le forcing) (review)
+fuel  # French noun (le fuel, heating oil) (review)
+fun  # French adjective and noun (c'est fun, le fun) (review)
+goal  # French noun (le goal, goalkeeper) (review)
+grades  # plural of grade (rank)
+happening  # French noun (un happening) (review)
+hardware  # French noun (le hardware) (review)
+hit  # French noun (un hit, hit song) (review)
+hits  # French plural noun (plural of un hit) (review)
+holding  # un holding
+instance  # une instance
+interviews  # plural of interview
+item  # French noun (un item) (review)
+items  # French plural noun (plural of un item) (review)
+jobs  # plural of job
+junior  # junior, adj./noun
+kit  # un kit
+lady  # French noun (une lady) (review)
+led  # French noun (une led, light-emitting diode) (review)
+lies  # French verb form (tu lies, from lier) and plural noun (les lies, dregs) (review)
+live  # French noun and adverb (un live, en live) (review)
+locations  # plural of location (rental)
+longer  # longer, to walk along
+looks  # French plural noun (plural of un look) (review)
+lunch  # French noun (un lunch) (review)
+managers  # plural of manager
+masters  # plural of master (degree)
+meeting  # un meeting (rally)
+meetings  # plural of meeting
+mini  # French adjective and noun (format mini, une mini) (review)
+miss  # French noun (une miss, beauty queen or young lady) (review)
+mix  # French noun (un mix) (review)
+monitoring  # French noun (le monitoring) (review)
+must  # French noun (un must) (review)
+native  # natif, fem.
+news  # French noun (les news, une news) (review)
+off  # French adjective and adverb (voix off, en off) (review)
+offices  # plural of office
+okay  # French interjection and adjective (variant of ok) (review)
+package  # French noun (un package) (review)
+panel  # un panel
+pass  # French noun (un pass, entry/health pass) (review)
+pat  # French noun and adjective (faire pat, chess stalemate) (review)
+people  # French noun and adjective (les people, presse people) (review)
+pitch  # French noun (un pitch) (review)
+plant  # un plant (seedling)
+plastic  # French noun (le plastic, plastic explosive) (review)
+plot  # un plot (stud, pad)
+pool  # French noun (un pool) (review)
+posts  # French plural noun (plural of un post) (review)
+process  # French noun (un process) (review)
+punch  # le punch (drink)
+racial  # racial, adj.
+rangers  # French plural noun (des rangers, combat boots) (review)
+ratio  # un ratio
+relax  # French adjective (être relax) (review)
+reporting  # French noun (le reporting) (review)
+reports  # French plural noun (plural of un report) (review)
+rounds  # French plural noun (plural of un round) (review)
+running  # French noun (le running) (review)
+rush  # le rush
+sample  # French noun (un sample) (review)
+scores  # plural of score
+seconds  # French plural adjective and noun (plural of second) (review)
+senior  # senior, adj./noun
+set  # French noun (un set, tennis/tableware/DJ) (review)
+sets  # French plural noun (plural of un set) (review)
+shoot  # French noun (un shoot) (review)
+shot  # French noun (un shot) (review)
+shots  # French plural noun (plural of un shot) (review)
+show  # French noun (un show) (review)
+shows  # plural of show
+slow  # French noun (un slow, slow dance) (review)
+sole  # la sole (fish)
+speaker  # French noun (un speaker, announcer) (review)
+speech  # French noun (un speech) (review)
+speed  # French adjective and noun (être speed) (review)
+spot  # un spot (advert; light)
+spots  # plural of spot
+staff  # French noun (le staff) (review)
+stands  # plural of stand
+step  # French noun (un step, fitness step) (review)
+stick  # French noun (un stick) (review)
+store  # un store (window blind)
+string  # French noun (un string, thong) (review)
+switch  # French noun (un switch, networking/gaming) (review)
+tag  # un tag (graffiti)
+tank  # un tank
+tanks  # plural of tank
+timing  # French noun (le timing) (review)
+trading  # French noun (le trading) (review)
+trail  # French noun (le trail, trail running) (review)
+training  # French noun (un training, tracksuit/training) (review)
+translation  # une translation (geometry)
+trash  # French adjective (c'est trash) (review)
+trip  # French noun (un trip) (review)
+trust  # un trust (economics)
+twist  # French noun (le twist) (review)
+underground  # French noun and adjective (l'underground) (review)
+unions  # plural of union
+versus  # French preposition (versus) (review)
+yard  # French noun (un yard, unit of length) (review)

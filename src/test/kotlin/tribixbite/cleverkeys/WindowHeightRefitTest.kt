@@ -53,9 +53,55 @@ class WindowHeightRefitTest {
     @Test
     fun withoutAConfigurationChangeNothingIsAsked() {
         // A window shorter than its content for another reason (split screen, a content pane
-        // taller than the screen) is left to the system: only a configuration change arms this.
+        // taller than the screen) is left to the system: only a configuration change or a
+        // change of the keyboard's insets arms this.
         val refit = WindowHeightRefit()
         assertThat(refit.onLayout(windowVisible = true, wantedHeight = wanted, actualHeight = stale)).isFalse()
+    }
+
+    // ── Note10+ first show: the navigation bar inset arrives after the window was sized ────────
+
+    /**
+     * Samsung gesture navigation with the hint off, first show after the keyboard's process
+     * started (r42 to r44, 2026-12-01): no configuration change, the window requested at 727 px
+     * (105 px strip + 622 px of keys, no inset yet), then the 126 px navigation bar inset arrives
+     * and the content is 853 px in the 727 px window. The inset change arms the check.
+     */
+    @Test
+    fun aWindowSizedBeforeItsNavigationBarInsetArrivedIsLaidOutAgain() {
+        val refit = WindowHeightRefit()
+        // The first measure, without the inset: the window fits and nothing is armed.
+        assertThat(refit.onLayout(windowVisible = true, wantedHeight = 727, actualHeight = 727)).isFalse()
+        refit.onInsetsChanged()
+        assertThat(refit.isArmed).isTrue()
+        assertThat(refit.onLayout(windowVisible = true, wantedHeight = 853, actualHeight = 727)).isTrue()
+        // The new layout holds the content: done.
+        assertThat(refit.onLayout(windowVisible = true, wantedHeight = 853, actualHeight = 853)).isFalse()
+        assertThat(refit.isArmed).isFalse()
+        assertThat(refit.onLayout(windowVisible = true, wantedHeight = 853, actualHeight = 727)).isFalse()
+    }
+
+    @Test
+    fun anInsetChangeWhileHiddenIsCheckedAtTheNextShownLayoutAndSetsNoHeightBeforeTheShow() {
+        val refit = WindowHeightRefit()
+        refit.onInsetsChanged()
+        assertThat(refit.onLayout(windowVisible = false, wantedHeight = 853, actualHeight = 727)).isFalse()
+        // Not a configuration change made while hidden: the old frame is of the same configuration.
+        assertThat(refit.heightToSetBeforeShow(wantedHeight = 853, windowHeight = 727)).isNull()
+        assertThat(refit.isHeightSet).isFalse()
+        assertThat(refit.onLayout(windowVisible = true, wantedHeight = 853, actualHeight = 727)).isTrue()
+    }
+
+    @Test
+    fun anInsetChangeStartsAFreshBoundedCheck() {
+        val refit = WindowHeightRefit()
+        refit.onConfigurationChanged()
+        repeat(WindowHeightRefit.MAX_ATTEMPTS) { refit.onLayout(true, wanted, stale) }
+        assertThat(refit.onLayout(true, wanted, stale)).isFalse()
+        refit.onInsetsChanged()
+        val asked = (1..10).count { refit.onLayout(windowVisible = true, wantedHeight = wanted, actualHeight = stale) }
+        assertThat(asked).isEqualTo(WindowHeightRefit.MAX_ATTEMPTS)
+        assertThat(refit.isArmed).isFalse()
     }
 
     @Test

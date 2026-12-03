@@ -545,7 +545,7 @@
     <string name="gesture_sensitivity_preset_title">Пресет чувствительности</string>
     <string name="gesture_sensitivity_preset_desc">Быстрые пресеты распознавания свайпов. «Пользовательский» отображается, когда значения отличаются от пресетов.</string>
     <string name="gesture_min_swipe_distance_title">Минимальная длина свайпа</string>
-    <string name="gesture_min_swipe_distance_desc">Минимальный путь (пикс.) для квалификации жеста как слова. Ниже = легче короткие слова; выше = меньше ложных срабатываний.</string>
+    <string name="gesture_min_swipe_distance_desc">Минимальный путь (пикс.) для квалификации жеста как слова. Ниже = легче короткие слова; выше = меньше ложных срабатываний. (Короткий или длинный свайп определяется параметром «Максимальное расстояние» выше.)</string>
     <string name="gesture_min_key_distance_title">Минимальное расстояние между клавишами</string>
     <string name="gesture_min_key_distance_desc">Расстояние между клавишами при свайпе (пикс.). Меньше = больше клавиш, но больше шума.</string>
     <string name="gesture_min_key_dwell_title">Минимальное время задержки на клавише</string>
@@ -595,7 +595,7 @@
     <string name="input_space_before_opening_punctuation_title">Пробел перед открывающими знаками</string>
     <string name="input_space_before_opening_punctuation_desc">После слова, введённого свайпом, ставит пробел перед ( \" \' $ @ и подобными; закрывающие знаки по-прежнему прилипают к слову</string>
     <string name="input_swipe_distance_threshold_title">Порог расстояния свайпа</string>
-    <string name="input_swipe_distance_threshold_desc">Расстояние (в единицах устройства) для активации слайдера/подклавиш в середине свайпа. Также ограничивает минимум коротких свайпов на широких клавишах.</string>
+    <string name="input_swipe_distance_threshold_desc">Расстояние (в единицах устройства) для активации слайдера/подклавиш в середине свайпа (напр., слайдер курсора на пробеле). Также ограничивает минимум коротких свайпов на широких клавишах, таких как Backspace, чтобы их короткие движения оставались лёгкими.</string>
     <string name="input_circle_gesture_title">Чувствительность кругового жеста</string>
     <string name="input_circle_gesture_desc">Чувствительность жестов петли/круга</string>
     <string name="input_space_slider_title">Чувствительность слайдера пробела</string>
@@ -628,7 +628,7 @@
     <string name="multilang_primary_desc">Основной язык для подсказок и распознавания жестов</string>
     <string name="multilang_secondary_title">Дополнительный язык</string>
     <string name="multilang_secondary_weight_title">Вес дополнительного языка</string>
-    <string name="multilang_secondary_weight_desc">Вес предсказания для дополнительного словаря (0.5–1.5)</string>
+    <string name="multilang_secondary_weight_desc">Вес предсказания для дополнительного словаря при наборе (0.5–1.5). На подсказки свайпа не влияет.</string>
     <string name="multilang_auto_detect_title">Автоопределение языка</string>
     <string name="multilang_auto_detect_desc">Автоматически определять и переключать языки при наборе</string>
     <string name="multilang_auto_detect_unavailable">Автоопределение языка недоступно для этой пары: распознаются только английский, испанский, французский, португальский, немецкий и шведский.</string>
@@ -704,7 +704,7 @@
     <string name="dict_word_too_long_for_swipe_title">Добавлено, но слово слишком длинное для свайпа</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступен только %3$d шаг. Свайп не будет его предлагать.</item><item quantity="few">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступно только %3$d шага. Свайп не будет его предлагать.</item><item quantity="many">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступно только %3$d шагов. Свайп не будет его предлагать.</item><item quantity="other">«%1$s» добавлено для обычного ввода, но CTC требуется шагов: %2$d, а доступно только %3$d шага. Свайп не будет его предлагать.</item></plurals>
     <string name="gesture_finger_occlusion_title">Коррекция смещения касания</string>
-    <string name="gesture_finger_occlusion_desc">Смещает распознавание свайпа относительно кончика пальца. Положительное значение — если след выше клавиш, отрицательное — если ниже. По умолчанию выключено.</string>
+    <string name="gesture_finger_occlusion_desc">Смещает распознавание свайпа относительно кончика пальца, в процентах от одного ряда клавиш. Положительное значение — если след выше клавиш, отрицательное — если ниже. По умолчанию выключено.</string>
     <string name="gesture_touch_smoothing_title">Сглаживание касаний</string>
     <string name="gesture_touch_smoothing_desc">Число точек для скользящего среднего траектории. 1 = без обработки, 3 = рекомендуется. Для обоих движков.</string>
     <string name="swipe_engine_fallback_title">Будет использован геометрический движок</string>
@@ -713,7 +713,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d сокращение из импортированного пакета заменило бы настоящее слово другого активного языка (%2$s). Теперь это необязательная подсказка.</item><item quantity="few">%1$d сокращения из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки.</item><item quantity="many">%1$d сокращений из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки.</item><item quantity="other">%1$d сокращений из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки.</item></plurals>
     <string name="collision_warning_examples">Затронутые сокращения:</string>
     <string name="swipe_context_rescoring_title">Учитывать контекст при ранжировании</string>
-    <string name="swipe_context_rescoring_desc">Меняет порядок подсказок по парам слов, введённым на этом устройстве. Разрешает только близкие результаты и не заменяет уверенный свайп. Требует локального обучения.</string>
+    <string name="swipe_context_rescoring_desc">Меняет порядок подсказок для свайпа по парам слов, уже введённым на этом устройстве. Решает только почти равные случаи — чётко распознанный свайп никогда не заменяется. Ничего не делает, пока клавиатура не научится на вашем наборе, а для этого должно быть включено обучение на устройстве.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Импортированный языковой пакет %1$s не может быть декодирован CTC: только %2$d%% его слов можно набрать клавишами a–z. Буквы вроде ı, ł и đ не имеют формы a–z, поэтому такие слова вообще нельзя было бы ввести свайпом. Вместо этого их декодирует геометрический движок.</string>
     <string name="swipe_engine_pack_head_not_typeable">Импортированный языковой пакет %1$s не может быть декодирован CTC: слишком многие из его самых частых слов используют буквы без формы a–z, поэтому их вообще нельзя было бы ввести свайпом. Вместо этого их декодирует геометрический движок.</string>

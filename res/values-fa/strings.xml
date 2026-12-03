@@ -541,7 +541,7 @@
     <string name="clipboard_private_copy_other_apps_desc">«کپی خصوصی» را به منوهای انتخاب متن برنامه‌های دیگر اضافه کنید. متن انتخاب‌شده را فقط در CleverKeys کپی می‌کند — هرگز در بریده‌دان سامانه. فعال‌سازی یک ورودی برنامه اضافه می‌کند که برنامه‌های دیگر می‌توانند ببینند.</string>
     <string name="clipboard_sanitize_links_title">پاک‌سازی پارامترهای ردگیری</string>
     <string name="clipboard_sanitize_links_desc">utm_*، fbclid و غیره را از URLهایی که کپی می‌کنید حذف کنید. با ClearURLs.</string>
-    <string name="clipboard_sanitize_system_title">همچنین بریده‌دان سامانه را پاک کنید</string>
+    <string name="clipboard_sanitize_system_title">بریده‌دان سامانه هم پاک‌سازی شود</string>
     <string name="clipboard_sanitize_system_desc">وقتی یک URL کپی‌شده پاک می‌شود، بریده‌دان سامانه را هم بازنویسی کنید تا الصاق در هر برنامه‌ای پاک‌سازی‌شده باشد — نه فقط پنل CleverKeys.</string>
     <string name="clipboard_embed_enrich_title">غنی‌سازی جاسازی‌ها برای اشتراک‌گذاری</string>
     <string name="clipboard_embed_enrich_desc">x.com را به fxtwitter.com، reddit.com را به rxddit.com و غیره بازنویسی کنید.</string>
@@ -576,7 +576,7 @@
     <string name="gesture_sensitivity_preset_title">پیش‌تنظیم حساسیت</string>
     <string name="gesture_sensitivity_preset_desc">پیش‌تنظیم‌های سریع برای تشخیص کشیدن. سفارشی نشان داده می‌شود وقتی مقادیر با پیش‌تنظیم‌ها تفاوت دارند.</string>
     <string name="gesture_min_swipe_distance_title">حداقل فاصله کشیدن</string>
-    <string name="gesture_min_swipe_distance_desc">حداقل مسیر ردیابی‌شده (px) قبل از اینکه اشاره بتواند به‌عنوان واژه تایپ‌شده با کشیدن واجد شرایط شود. پایین‌تر به واژه‌های بسیار کوتاه کمک می‌کند ثبت شوند؛ اگر لمس‌های تصادفی به‌عنوان واژه فعال می‌شوند بالاتر بیاورید.</string>
+    <string name="gesture_min_swipe_distance_desc">حداقل مسیر ردیابی‌شده (px) قبل از اینکه اشاره بتواند به‌عنوان واژه تایپ‌شده با کشیدن واجد شرایط شود. پایین‌تر به واژه‌های بسیار کوتاه کمک می‌کند ثبت شوند؛ اگر لمس‌های تصادفی به‌عنوان واژه فعال می‌شوند بالاتر بیاورید. (کوتاه یا بلند بودن را حداکثر فاصله در بالا تعیین می‌کند.)</string>
     <string name="gesture_min_key_distance_title">حداقل فاصله کلید</string>
     <string name="gesture_min_key_distance_desc">فاصله بین کلیدها در طول کشیدن (px). پایین‌تر کلیدهای بیشتری را می‌گیرد اما ممکن است نویز اضافه کند.</string>
     <string name="gesture_min_key_dwell_title">حداقل زمان ماندن روی کلید</string>
@@ -626,7 +626,7 @@
     <string name="input_space_before_opening_punctuation_title">فاصله پیش از علامت‌های بازکننده</string>
     <string name="input_space_before_opening_punctuation_desc">پس از واژهٔ کشیده‌شده، پیش از ( \" \' $ @ و مانند آن‌ها فاصله می‌گذارد؛ علامت‌های بسته همچنان به واژه می‌چسبند</string>
     <string name="input_swipe_distance_threshold_title">آستانه فاصله کشیدن</string>
-    <string name="input_swipe_distance_threshold_desc">فاصله (واحدهای مقیاس‌بندی‌شده دستگاه) برای فعال‌سازی اسلایدر/کلیدهای فرعی رویداد در میانه کشیدن (مانند اسلایدر مکان‌نما نوار فاصله). همچنین حداقل کشیدن کوتاه روی کلیدهای عریض مانند Backspace را محدود می‌کند.</string>
+    <string name="input_swipe_distance_threshold_desc">فاصله (واحدهای مقیاس‌بندی‌شده دستگاه) برای فعال‌سازی اسلایدر/کلیدهای فرعی رویداد در میانه کشیدن (مانند اسلایدر مکان‌نما نوار فاصله). همچنین حداقل کشیدن کوتاه روی کلیدهای عریض مانند Backspace را محدود می‌کند تا کشیدن‌های کوتاه روی آن‌ها آسان بماند.</string>
     <string name="input_circle_gesture_title">حساسیت اشاره دایره‌ای</string>
     <string name="input_circle_gesture_desc">حساسیت برای اشاره‌های حلقه/دایره</string>
     <string name="input_space_slider_title">حساسیت اسلایدر نوار فاصله</string>
@@ -659,7 +659,7 @@
     <string name="multilang_primary_desc">زبان اصلی برای پیش‌بینی‌ها و رمزگشایی کشیدن</string>
     <string name="multilang_secondary_title">زبان ثانویه</string>
     <string name="multilang_secondary_weight_title">وزن زبان ثانویه</string>
-    <string name="multilang_secondary_weight_desc">وزن پیش‌بینی برای واژه‌نامه ثانویه (۰٫۵ تا ۱٫۵)</string>
+    <string name="multilang_secondary_weight_desc">وزن پیش‌بینی برای واژه‌نامه ثانویه هنگام تایپ (۰٫۵ تا ۱٫۵). بر پیشنهادهای تایپ کشیدنی اثری ندارد.</string>
     <string name="multilang_auto_detect_title">تشخیص خودکار زبان</string>
     <string name="multilang_auto_detect_desc">هنگام تایپ، زبان را به‌طور خودکار تشخیص دهید و تعویض کنید</string>
     <string name="multilang_auto_detect_unavailable">تشخیص خودکار زبان برای این جفت زبان در دسترس نیست: فقط انگلیسی، اسپانیایی، فرانسوی، پرتغالی، آلمانی و سوئدی را تشخیص می‌دهد.</string>
@@ -735,7 +735,7 @@
     <string name="dict_word_too_long_for_swipe_title">افزوده شد، اما برای کشیدن بیش از حد بلند است</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">«%1$s» برای تایپ ضربه‌ای افزوده شد، اما CTC به %2$d گام نیاز دارد و فقط می‌تواند %3$d گام را رمزگشایی کند. در تایپ کشیدنی پیشنهاد نخواهد شد.</item><item quantity="other">«%1$s» برای تایپ ضربه‌ای افزوده شد، اما CTC به %2$d گام نیاز دارد و فقط می‌تواند %3$d گام را رمزگشایی کند. در تایپ کشیدنی پیشنهاد نخواهد شد.</item></plurals>
     <string name="gesture_finger_occlusion_title">اصلاح جابه‌جایی لمس</string>
-    <string name="gesture_finger_occlusion_desc">محل خواندن حرکت را نسبت به نوک انگشت جابه‌جا می‌کند. اگر رد حرکت بالاتر از کلیدهاست مقدار مثبت و اگر پایین‌تر است مقدار منفی بگذارید. پیش‌فرض خاموش است.</string>
+    <string name="gesture_finger_occlusion_desc">محل خواندن حرکت را نسبت به نوک انگشت، به‌صورت درصدی از یک ردیف کلید، جابه‌جا می‌کند. اگر رد حرکت بالاتر از کلیدهاست مقدار مثبت و اگر پایین‌تر است مقدار منفی بگذارید. پیش‌فرض خاموش است.</string>
     <string name="gesture_touch_smoothing_title">هموارسازی لمس</string>
     <string name="gesture_touch_smoothing_desc">تعداد نقاط میانگین متحرک مسیر. ۱ = ورودی خام، ۳ = پیشنهادی. برای هر دو موتور اعمال می‌شود.</string>
     <string name="swipe_engine_fallback_title">موتور هندسی استفاده خواهد شد</string>
@@ -744,7 +744,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d میانبر از بستهٔ واردشده ممکن بود واژه‌ای واقعی را در زبان فعال دیگر (%2$s) بازنویسی کند. اکنون پیشنهاد اختیاری است.</item><item quantity="other">%1$d میانبر از بستهٔ واردشده ممکن بود واژه‌های واقعی را در زبان فعال دیگر (%2$s) بازنویسی کنند. اکنون پیشنهادهای اختیاری هستند.</item></plurals>
     <string name="collision_warning_examples">میانبرهای تحت تأثیر:</string>
     <string name="swipe_context_rescoring_title">استفاده از زمینه برای رتبه‌بندی</string>
-    <string name="swipe_context_rescoring_desc">پیشنهادهای حرکت را با جفت‌واژه‌های تایپ‌شده در این دستگاه مرتب می‌کند. فقط نتیجه‌های نزدیک تغییر می‌کنند و حرکت روشن جایگزین نمی‌شود. نیازمند یادگیری روی دستگاه است.</string>
+    <string name="swipe_context_rescoring_desc">پیشنهادهای کشیدن را با جفت‌واژه‌هایی که پیش‌تر در این دستگاه تایپ کرده‌اید دوباره مرتب می‌کند. فقط نتیجه‌های تقریباً برابر را جابه‌جا می‌کند — کشیدنی که به‌روشنی تشخیص داده شده هرگز کنار گذاشته نمی‌شود. تا وقتی صفحه‌کلید از تایپ شما یاد نگرفته باشد کاری نمی‌کند، و برای این کار یادگیری روی دستگاه باید روشن باشد.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">بستهٔ زبان %1$s که وارد کرده‌اید با CTC قابل رمزگشایی نیست: فقط %2$d%% از واژه‌های آن با کلیدهای a–z قابل نوشتن است. حروفی مانند ı، ł و đ شکل a–z ندارند، بنابراین آن واژه‌ها اصلاً قابل کشیدن نبودند. موتور هندسی به‌جای آن رمزگشایی می‌کند.</string>
     <string name="swipe_engine_pack_head_not_typeable">بستهٔ زبان %1$s که وارد کرده‌اید با CTC قابل رمزگشایی نیست: بسیاری از رایج‌ترین واژه‌های آن از حروفی بدون شکل a–z استفاده می‌کنند، بنابراین اصلاً قابل کشیدن نبودند. موتور هندسی به‌جای آن رمزگشایی می‌کند.</string>
@@ -1343,7 +1343,7 @@
     <string name="autocorrect_unfinished_word_mode_keep_desc">کلید فاصله tomorr را همان‌طور که تایپ شده نگه می‌دارد و آن را به واژه‌ای دیگر (timor) تبدیل نمی‌کند. نوار همچنان tomorrow را پیشنهاد می‌دهد.</string>
     <string name="autocorrect_unfinished_word_mode_off_desc">کلید فاصله با tomorr مانند هر غلط تایپی رفتار می‌کند و ممکن است آن را به واژه‌ای دیگر (timor) تبدیل کند.</string>
     <string name="autocorrect_max_correction_cost_off">خاموش</string>
-    <string name="autocorrect_short_deletion_scope_title">هزینهٔ حذف برای</string>
+    <string name="autocorrect_short_deletion_scope_title">هزینهٔ حذف تا واژهٔ کوتاه برای</string>
     <string name="autocorrect_short_deletion_scope_desc">پیشوندهای یک‌حرفی عبری این هزینه را آنجا سودمند می‌کنند؛ در انگلیسی یک حرف اضافه کنار واژهٔ دوحرفی (tpo → to) غلط تایپی واقعی است، پس برای خط‌های دیگر به‌طور پیش‌فرض خاموش است.</string>
     <string name="autocorrect_short_deletion_scope_hebrew">فقط خط عبری</string>
     <string name="autocorrect_short_deletion_scope_all">همهٔ زبان‌ها</string>
@@ -1384,7 +1384,7 @@
     <string name="clipboard_url_handling_header">مدیریت URL</string>
     <string name="clipboard_custom_rules_browse">انتخاب فایل custom.substitutions.json</string>
     <string name="clipboard_custom_rules_replace">جایگزینی قواعد سفارشی</string>
-    <string name="clipboard_url_handling_note">توجه: پاک‌سازی هنگامی انجام می‌شود که CleverKeys یک کلیپ را در تاریخچهٔ خود ذخیره می‌کند، بنابراین چسباندن از پنل CleverKeys همیشه پاک‌سازی‌شده است. وقتی «همچنین بریده‌دان سامانه را پاک کنید» روشن باشد، بریده‌دان سامانهٔ اندروید نیز با URL پاک‌سازی‌شده بازنویسی می‌شود، بنابراین چسباندن در برنامه‌های دیگر هم پاک‌سازی‌شده است (با بیشترین تلاش — فقط تا زمانی که صفحه‌کلید به بریده‌دان دسترسی دارد). وقتی خاموش باشد، برنامه‌های دیگر همچنان URL اصلی را می‌بینند.</string>
+    <string name="clipboard_url_handling_note">توجه: پاک‌سازی هنگامی انجام می‌شود که CleverKeys یک کلیپ را در تاریخچهٔ خود ذخیره می‌کند، بنابراین چسباندن از پنل CleverKeys همیشه پاک‌سازی‌شده است. وقتی «بریده‌دان سامانه هم پاک‌سازی شود» روشن باشد، بریده‌دان سامانهٔ اندروید نیز با URL پاک‌سازی‌شده بازنویسی می‌شود، بنابراین چسباندن در برنامه‌های دیگر هم پاک‌سازی‌شده است (با بیشترین تلاش — فقط تا زمانی که صفحه‌کلید به بریده‌دان دسترسی دارد). وقتی خاموش باشد، برنامه‌های دیگر همچنان URL اصلی را می‌بینند.</string>
     <string name="input_context_source_both">داخلی + آموخته</string>
     <string name="input_context_source_learned_only">فقط آموخته</string>
     <string name="input_context_source_static_only">فقط داخلی</string>

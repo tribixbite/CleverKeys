@@ -30,7 +30,7 @@
 # each child, along with ANDROID_SERIAL, so bare `adb` targets the right device.
 set -euo pipefail
 
-MODE="${1:?usage: emulator-ci.sh gate|capture|a11y}"
+MODE="${1:?usage: emulator-ci.sh gate|capture|a11y|full}"
 
 # The debug build applies applicationIdSuffix '.debug'; component classes keep their
 # original (non-suffixed) fully-qualified names.
@@ -133,8 +133,56 @@ case "$MODE" in
     run_instrumentation "$CLASSES"
     ;;
 
+  full)
+    # ── The full instrumented suite, one shard (repo health audit H8, 2026-12-02) ──────────
+    # Replaces the emulator.wtf full runs (out of credits since 2026-11-25). Runs under the
+    # AndroidX Test Orchestrator, as ew-cli's --use-orchestrator did: each test in its own
+    # instrumentation process, so one crash or OOM cannot take the rest of the shard with it.
+    # Not clearPackageData: that resets the default IME before every test; the tests that need
+    # the IME select it themselves (device runs, 2026-11-30).
+    # Env: SHARD_COUNT / SHARD_INDEX (AndroidJUnitRunner numShards / shardIndex).
+    : "${SHARD_COUNT:?SHARD_COUNT not set}" "${SHARD_INDEX:?SHARD_INDEX not set}"
+    # Pinned by SHA-256 (fetched 2026-12-02 from Google's Maven; Google signs these with the
+    # Android debug certificate, so the hash, not the signature, is what we can check).
+    ORCH_URL=https://dl.google.com/android/maven2/androidx/test/orchestrator/1.6.1/orchestrator-1.6.1.apk
+    ORCH_SHA=0a8aa1f18da0613d863be7be26e2a5c8de2f6892660b86577848a122ff7df6c5
+    SVC_URL=https://dl.google.com/android/maven2/androidx/test/services/test-services/1.6.0/test-services-1.6.0.apk
+    SVC_SHA=3369693a0d79965888e674f0d05a3474d647ff46c4a62a5c8ea410a0126a20bf
+    curl -fsSL -o orchestrator.apk "$ORCH_URL"
+    curl -fsSL -o test-services.apk "$SVC_URL"
+    echo "$ORCH_SHA  orchestrator.apk" | sha256sum -c -
+    echo "$SVC_SHA  test-services.apk" | sha256sum -c -
+    # --force-queryable as AGP installs them: without it package visibility hides the
+    # orchestrator from the app process ("Cannot connect to OrchestratorService", OK (0 tests)).
+    adb install --force-queryable orchestrator.apk
+    adb install --force-queryable test-services.apk
+    echo "Installing androidTest APK: ${TEST_APK_FILE:?TEST_APK_FILE not set}"
+    adb install -r "$TEST_APK_FILE"
+    TARGET_RUNNER=$(adb shell pm list instrumentation | tr -d '\r' \
+      | sed -n "s#^instrumentation:\([^ ]*\) (target=$PKG)\$#\1#p" | head -1)
+    [ -n "$TARGET_RUNNER" ] || { echo "::error::no instrumentation registered for $PKG"; exit 1; }
+    # CtcOnnxLatencyBenchmarkTest needs the git-ignored ctc_bench encoders, which CI does not
+    # have (CLAUDE.md "unfiltered ew-cli run"); the voice-pack tests assume-skip on their own.
+    NOT_CLASSES="tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"
+    set +e
+    adb shell "CLASSPATH=\$(pm path androidx.test.services) app_process / \
+      androidx.test.services.shellexecutor.ShellMain am instrument -w \
+      -e targetInstrumentation $TARGET_RUNNER \
+      -e numShards $SHARD_COUNT -e shardIndex $SHARD_INDEX \
+      -e notClass $NOT_CLASSES -e disableAnalytics true \
+      androidx.test.orchestrator/.AndroidTestOrchestrator" 2>&1 | tee instrumentation.log
+    set -e
+    if grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_ABORTED|INSTRUMENTATION_FAILED" instrumentation.log; then
+      echo "::error::Instrumented tests failed (shard $SHARD_INDEX of $SHARD_COUNT)"
+      exit 1
+    fi
+    # Same non-zero rule as the gate: `OK (0 tests)` means the shard ran nothing.
+    grep -qE "^OK \([1-9][0-9]* tests?\)" instrumentation.log \
+      || { echo "::error::No OK line with a non-zero test count — the shard ran nothing or did not complete"; exit 1; }
+    ;;
+
   *)
-    echo "::error::unknown mode '$MODE' (expected gate|capture|a11y)"
+    echo "::error::unknown mode '$MODE' (expected gate|capture|a11y|full)"
     exit 1
     ;;
 esac

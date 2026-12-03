@@ -6,6 +6,7 @@ import android.util.Log
 import org.json.JSONObject
 import tribixbite.cleverkeys.langpack.LanguagePackManager
 import tribixbite.cleverkeys.swipe.SwipeContractionPolicy
+import tribixbite.cleverkeys.swipe.ctc.CtcContractionKeys
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStream
@@ -69,6 +70,15 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
      */
     @Volatile
     private var packContractionLanguages: MutableMap<String, String>? = mutableMapOf()
+
+    /**
+     * [apostropheForms]: the ATTESTED REPLACE entries of every active language as loaded, taken
+     * BEFORE the cross-language demotion, so a demoted key keeps its display form here (`dont` →
+     * `don't` for en + fr). Built only when two languages are active (empty otherwise); one HashMap
+     * (≤ 5,487 entries for en + fr) sharing the loaded Strings, published once per load.
+     */
+    @Volatile
+    private var crossLanguageApostropheForms: Map<String, String> = emptyMap()
 
     private val assetManager: AssetManager = context.assets
 
@@ -267,6 +277,9 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
             secondary?.let { add(SwipeContractionPolicy.baseSubtag(it)) }
             if (wantsEnglish) add(SwipeContractionPolicy.ENGLISH)
         }
+        // Snapshot before the demotion removes the colliding keys from the REPLACE map.
+        crossLanguageApostropheForms =
+            if (activeLanguages.size >= 2) attestedApostropheForms(activeLanguages) else emptyMap()
         val demotedKeys = HashSet<String>()
         val demoted = ContractionCollisionDemotion.demote(
             nonPaired = nonPairedContractions,
@@ -594,6 +607,34 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
     @Suppress("UNNECESSARY_SAFE_CALL")
     override fun isDemoted(aliasKey: String): Boolean =
         crossLanguageDemotedKeys?.contains(aliasKey.lowercase()) == true
+
+    /**
+     * The REPLACE entries (as loaded now) whose key one of [activeLanguages] ATTESTS:
+     * `contraction_frequencies_<lang>.json`, the gated table of how often the contraction itself
+     * is written (en 81 keys, fr 5,406; no other language ships one). The full tables are mostly
+     * productive elisions with no evidence of use, and some are junk (Italian `lhome` → `l'home`):
+     * unfiltered, en + it French `l'homme` became `l'home`. Read once per language change.
+     */
+    private fun attestedApostropheForms(activeLanguages: Set<String>): Map<String, String> {
+        val attested = HashSet<String>()
+        for (lang in activeLanguages) {
+            try {
+                assetManager.open("dictionaries/contraction_frequencies_$lang.json").use {
+                    attested.addAll(CtcContractionKeys.parseAttestedFrequencies(it).keys)
+                }
+            } catch (_: java.io.IOException) {
+                // No table for this language: none of its keys is attested.
+            }
+        }
+        if (attested.isEmpty()) return emptyMap()
+        val out = HashMap<String, String>()
+        for ((key, display) in nonPairedContractions) if (key in attested) out[key] = display
+        return out
+    }
+
+    /** See [ContractionDemotions.apostropheForms]; null-tolerant for an Objenesis double. */
+    @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
+    override fun apostropheForms(): Map<String, String> = crossLanguageApostropheForms ?: emptyMap()
 
     /**
      * Checks if a word is a contraction key (apostrophe-free form that maps to contraction).

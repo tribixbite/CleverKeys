@@ -22,8 +22,10 @@ import java.util.concurrent.Executors
  *    database rows and preferences, not files. Drafts are therefore never in a backup.
  *  - Only the row identity, the text and the selection are stored, never the undo history.
  *  - It is deleted on Save, Cancel and whenever the draft is found to be gone (row deleted,
- *    expired, cleared, or its tab disabled). A row deleted while the draft sleeps on disk is
- *    detected at the next pane opening, which deletes the file.
+ *    expired, cleared, or its tab disabled). The clipboard service deletes it itself when it
+ *    clears History or expires the draft's History row (audit 2026-12-02); anything else that
+ *    removes the row while the draft sleeps is detected at the next pane opening, which deletes
+ *    the file. The service also keeps the row from count/size pruning (`setEditDraftRow`).
  *
  * Format (version 1): magic, version, tab name, row id, opened text, full edited text, selection
  * start and end as offsets in the full text. Strings are a byte length + UTF-8 (DataOutput's
@@ -113,6 +115,28 @@ class ClipboardEditDraftStore(private val file: File) {
             clear(); null
         } catch (e: IllegalArgumentException) {  // an unknown tab name
             clear(); null
+        } catch (e: SecurityException) {
+            null
+        }
+    }
+
+    /**
+     * Only the draft's tab and row id (null when there is none or it does not parse), without
+     * reading its text: what the clipboard service needs to keep the row from being pruned and
+     * to notice it is gone. A file that does not parse is left for [read] to delete.
+     */
+    fun readRow(): Pair<ClipboardTab, Long>? {
+        if (!file.isFile) return null
+        return try {
+            DataInputStream(file.inputStream().buffered()).use { input ->
+                if (input.readInt() != MAGIC || input.readInt() != VERSION) return null
+                val tab = ClipboardTab.valueOf(input.readString(file.length()))
+                tab to input.readLong()
+            }
+        } catch (e: IOException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
         } catch (e: SecurityException) {
             null
         }

@@ -275,14 +275,17 @@ Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-ro
 5. ~~A History edit whose new text is already another History row: refuse or merge?~~ Decided
    2026-11-26 by the maintainer: it merges into that row ("Editing a clipping in the pane" →
    "A History edit into another row's text merges"). Pinned and To-dos still refuse.
-6. ~~Single delete vs bulk delete of the current clip.~~ Decided 2026-11-27 by the maintainer:
-   the difference stays ("ok for system to have diff sometimes"). **Deleting the current clip:**
-   deleting ONE History row (its delete button or a swipe, `ClipboardHistoryService.removeHistoryEntry`)
-   whose text is exactly Android's current clip also clears Android's clipboard (since 2025-09-21;
-   audit D-4, `ac382bf00`: compared with the real clip, never for a private row, and a refused
-   clipboard read clears nothing). Deleting one row is a statement about that text, so it should not
-   stay pasteable. A bulk "Delete results" / Select delete leaves Android's clipboard untouched: it is
-   a cleanup of many rows, and wiping the clip the user is still working with would surprise them.
+6. ~~Single delete vs bulk delete of the current clip.~~ Decided 2026-12-01 by the maintainer
+   (D5), replacing the 2026-11-27 answer that the difference could stay. **Deleting the current
+   clip:** no delete in the pane empties Android's clipboard. Deleting ONE History row (its
+   delete button, the editor's trash icon or a swipe, `ClipboardHistoryService.removeHistoryEntry`)
+   whose text is Android's current clip leaves the clipboard as it is, exactly like a bulk
+   "Delete results" / Select delete; the text stays pasteable with the paste key until something
+   else is copied, Android's hourly auto-clear runs, or the user presses the Clear Clipboard key
+   (`clear_clipboard`, the one command that empties it). The deleted row does not come back while
+   its text stays on the clipboard ("Deleted clips across restarts"). History: from 2025-09-21 to
+   2026-12-01 a single-row delete of the current clip also cleared Android's clipboard (audit D-4,
+   `ac382bf00`, had narrowed it to the real clip and never a private row).
 
 ## Future Enhancements
 
@@ -843,7 +846,7 @@ own SharedPreferences file, `clipboard_last_seen` (one string: `t:<timestamp>` o
 settings export; unreadable while the device is locked, when the clipboard is too). Before
 this it lived only in memory, and the registration read that runs on every `on_startup` (IME
 switch-back, process restart) re-recorded whatever was on the clipboard — so a clip deleted
-from History (a bulk delete leaves the OS clipboard untouched; see "Deleting the current clip" below) came back after the
+from History (no delete in the pane empties the OS clipboard; see "Deleting the current clip" above) came back after the
 service restarted. Now an observed clip is not re-recorded by registration or catch-up while
 it stays on the clipboard. Limits, by design: on API 24–25 copying the same text again while
 CleverKeys was not listening cannot be told apart from the earlier copy; turning clipboard
@@ -1051,7 +1054,24 @@ media row, no duplicate), and, instrumented and not run yet,
 well as its kind (a slide that turns back sends a negative repeat; zero moves nothing). Left /
 right step one code point (a surrogate pair whole, `ClipboardEditCaret`); up / down move one
 visual line with `Selection.moveUp/moveDown` over the field's Layout, the logical-line code (only
-`\n`) being the fallback for a field with no layout. Home / End stay logical-line.
+`\n`) being the fallback for a field with no layout.
+
+**Home, End and the document keys (maintainer decision D7, 2026-12-01).** Home / End go to the
+start / end of the VISUAL line, as in an Android text field, with or without Shift (Shift moves
+the selection's free end and keeps the anchor). Until then they went to the logical line's ends,
+the whole entry for a URL that wraps. One rule differs from the platform's: on a line that wraps
+inside a word End lands AFTER the line's last character (`Selection.moveToRightEdge` stops before
+it, on the same clamp a tap gets); on a line that wraps at a space or ends with a line break it
+lands before that character, and on the last line at the text's end (`ClipboardEditLineJump`,
+pure). The offset after a wrapped line's last character is also the next line's first, and
+TextView draws the caret there. The view therefore holds "this caret is the END of the line
+above" while the selection is unchanged and no new touch began: End again stays, Home returns to
+that line's start, up / down leave from that line. A tap or a caret drag that ends at a wrapped
+line's end sets the same hold; a tap at the next line's start does not. Start and end are logical
+offsets, also in a right-to-left paragraph. Document Start / End (`doc_home` / `doc_end`, the nav
+key's corners) and Ctrl + Home / End go to the whole entry's start / end and select to it with
+Shift; they did nothing in the editor before. Tests: `ClipboardEditLineJumpTest` (pure),
+`InlineFieldShortcutTest` (mock routing), `ClipboardSoftWrapEditTest` (instrumented: a real Layout).
 
 **Clipboard follow (`EditedClipFollow`).** The paste key and the paste short swipe ask the app to
 paste ANDROID's clipboard, so a saved edit of a History row is put there too when Android's clip

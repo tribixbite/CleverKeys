@@ -22,6 +22,9 @@ import tribixbite.cleverkeys.ClipboardMediaManager
  * 2026-09-06 comprehensive-audit fixes D-4 and D-5 — service-tier hygiene around
  * removal and pruning (Objenesis + MockK, the ClipboardMediaDeletionCleanupTest idiom).
  *
+ * D5 (maintainer, 2026-12-01) — deleting a History row never empties Android's clipboard; the
+ *   D-4 cases below now hold for every row, and the positive control became the opposite.
+ *
  * D-4 — `removeHistoryEntry` used to decide "this is the current OS clip" by comparing the
  *   deleted content against history[0] instead of the ACTUAL `ClipboardManager.primaryClip`.
  *   Two real losses followed: deleting a #156 private entry (whose text never touched the
@@ -127,10 +130,14 @@ class ClipboardServiceHygieneTest {
     }
 
     @Test
-    fun deletingTheEntryActuallyOnTheOsClipboardClearsIt() {
-        // Positive control: the clear-on-delete feature still works when the deleted entry
-        // IS the current OS clip. (android.jar stub SDK_INT == 0 → the setPrimaryClip
-        // clear path; ClipData.newPlainText is stubbed.)
+    fun deletingTheEntryThatIsAndroidsCurrentClipLeavesTheClipboardAlone() {
+        // Maintainer decision D5, 2026-12-01: "NEITHER a single-row delete nor a bulk delete
+        // empties Android's clipboard (the Clear Clipboard key does that)". Until then deleting
+        // one History row whose text was Android's current clip cleared the clipboard (since
+        // 2025-09-21), while a bulk delete left it: the same row gone, two different clipboards.
+        // The row's delete button, the editor's trash icon and a swipe all end here (removeFromTab).
+        // (android.jar stub SDK_INT == 0 → the old clear went through setPrimaryClip with an
+        // empty clip; ClipData.newPlainText is stubbed so that path would be seen here.)
         mockkStatic(ClipData::class)
         every { ClipData.newPlainText(any(), any()) } returns mockk()
         historyOf(ClipboardEntry(content = "current", timestamp = 2L))
@@ -138,7 +145,10 @@ class ClipboardServiceHygieneTest {
 
         service.removeHistoryEntry("current")
 
-        verify(exactly = 1) { cm.setPrimaryClip(any()) }
+        verify(exactly = 0) { cm.clearPrimaryClip() }
+        verify(exactly = 0) { cm.setPrimaryClip(any()) }
+        // The row itself still goes.
+        verify(exactly = 1) { database.removeClipboardEntry("current") }
     }
 
     @Test

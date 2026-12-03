@@ -1,0 +1,121 @@
+// Opt-in JaCoCo coverage for the pure and mock JVM test tiers (repo-health audit H11).
+//
+// Applied from build.gradle ONLY when `-Pcoverage` is set, so a normal build resolves no JaCoCo
+// artifact and runs the test JVMs without an agent. Driver: scripts/coverage-report.sh.
+//
+// Why not the `jacoco` Gradle plugin: it attaches to `Test` tasks. This project's tiers are
+// JavaExec tasks around a JUnit runner (AGP's `testDebugUnitTest` cannot run on the ARM64 Termux
+// dev box), so the agent is attached by hand and the report is produced with the JaCoCo CLI.
+//
+//   -Pcoverage                       attach the agent to runPureTests / runMockTests
+//   -PcoverageShard=<k>              run only the k-th slice (0-based) of the tier's class list
+//   -PcoverageShardSize=<n>          classes per slice (default 30: the whole mock tier in one
+//                                    JVM runs out of heap, see memory/todo.md 2.1 item 15)
+//   -PcoverageLabel=<name>           exec-file label when -PtestClass picks the classes
+//
+// Each run writes build/coverage/exec/<tier>-<label>.exec; `coverageReport` merges every exec
+// file there into build/coverage/report/{jacoco.xml,jacoco.csv,html/}.
+
+def jacocoVersion = '0.8.12' // reads Java 21 class files (the Termux JDK) and Kotlin 2.0 output
+
+configurations {
+  // Tooling only: resolvable, never consumed, and not in the locked set (gradle.lockfile holds
+  // shipped-or-installed bytes only, see the dependency-locking note in build.gradle).
+  coverageAgent { canBeConsumed = false; transitive = false }
+  coverageCli { canBeConsumed = false; transitive = false }
+}
+
+dependencies {
+  coverageAgent "org.jacoco:org.jacoco.agent:${jacocoVersion}:runtime"
+  coverageCli "org.jacoco:org.jacoco.cli:${jacocoVersion}:nodeps"
+}
+
+def coverageDir = layout.buildDirectory.dir('coverage').get().asFile
+def execDir = new File(coverageDir, 'exec')
+def shardSize = (project.findProperty('coverageShardSize') ?: '30').toString().toInteger()
+
+['runPureTests': 'pure', 'runMockTests': 'mock'].each { taskName, tier ->
+  tasks.named(taskName) { task ->
+    // build.gradle has already set `args` to the tier's whole class list (or to -PtestClass).
+    // Slice it here so the driver script needs no copy of the lists.
+    def label
+    if (project.hasProperty('testClass')) {
+      label = (project.findProperty('coverageLabel') ?: 'adhoc').toString()
+    } else if (project.hasProperty('coverageShard')) {
+      def shard = project.property('coverageShard').toString().toInteger()
+      def slices = task.args.collate(shardSize)
+      if (shard < 0 || shard >= slices.size()) {
+        throw new GradleException("coverageShard=${shard} is outside 0..${slices.size() - 1} for ${taskName} (${task.args.size()} classes, ${shardSize} per shard)")
+      }
+      task.args = slices[shard]
+      label = String.format('shard%02d', shard)
+    } else {
+      label = 'all'
+    }
+    def execFile = new File(execDir, "${tier}-${label}.exec")
+    // Skipped tests of this run, for the driver to sum (the runner prints them as well).
+    task.systemProperty 'ck.skipReport', new File(coverageDir, "skips/${tier}-${label}.tsv").absolutePath
+
+    task.doFirst {
+      execDir.mkdirs()
+      // append=false below already truncates; delete as well so a JVM that dies before its
+      // exit dump cannot leave the previous run's data looking like this run's.
+      execFile.delete()
+    }
+    // Resolved when the task runs, not at configuration time.
+    task.jvmArgumentProviders.add({
+      def agent = configurations.coverageAgent.singleFile
+      // includes: production and test code share `tribixbite.cleverkeys`; instrumenting only that
+      // package keeps MockK, the android.jar stubs and the Kotlin runtime untouched. The report
+      // reads class files from the main output only, so test classes never appear in it; the
+      // excludes just spare the agent the work of instrumenting them.
+      ["-javaagent:${agent}=destfile=${execFile.absolutePath},append=false,dumponexit=true," +
+        "includes=tribixbite.cleverkeys.*,excludes=*Test:*Test\$*:*Eval:*Eval\$*"]
+    } as CommandLineArgumentProvider)
+  }
+}
+
+// Prints `coverage-shards <tier> <classes> <shards>` per tier; scripts/coverage-report.sh reads
+// the class counts to plan its shards (it applies its own per-tier shard size).
+tasks.register('coverageShards') {
+  group = 'verification'
+  description = 'Print the number of coverage shards per test tier'
+  def tiers = ['pure': tasks.named('runPureTests'), 'mock': tasks.named('runMockTests')]
+  doLast {
+    tiers.each { tier, provider ->
+      def count = provider.get().args.size()
+      println "coverage-shards ${tier} ${count} ${(int) Math.ceil(count / (double) shardSize)}"
+    }
+  }
+}
+
+// Merges every exec file into one report. It does not depend on the compile tasks on purpose:
+// JaCoCo matches execution data to class files by class id, so the report must read exactly the
+// class files the test JVMs loaded, i.e. the ones already in build/.
+tasks.register('coverageReport', JavaExec) {
+  group = 'verification'
+  description = 'Merge build/coverage/exec/*.exec into XML/CSV/HTML line and branch coverage of src/main'
+  classpath = configurations.coverageCli
+  mainClass = 'org.jacoco.cli.internal.Main'
+  def reportDir = new File(coverageDir, 'report')
+  // Kotlin output only: src/main has no Java, and the javac output dir holds just the generated
+  // R and BuildConfig classes, which would count as uncovered production code.
+  def classDirs = [layout.buildDirectory.dir('tmp/kotlin-classes/debug').get().asFile]
+  doFirst {
+    def execFiles = (execDir.listFiles() ?: []).findAll { it.name.endsWith('.exec') && it.length() > 0 }.sort()
+    if (execFiles.isEmpty()) {
+      throw new GradleException("no execution data in ${execDir}: run the tiers with -Pcoverage first (scripts/coverage-report.sh)")
+    }
+    reportDir.mkdirs()
+    def cli = ['report'] + execFiles.collect { it.absolutePath }
+    classDirs.findAll { it.exists() }.each { cli += ['--classfiles', it.absolutePath] }
+    cli += [
+      '--sourcefiles', file('src/main/kotlin').absolutePath,
+      '--xml', new File(reportDir, 'jacoco.xml').absolutePath,
+      '--csv', new File(reportDir, 'jacoco.csv').absolutePath,
+      '--html', new File(reportDir, 'html').absolutePath,
+      '--name', 'CleverKeys pure + mock JVM tiers',
+    ]
+    args = cli
+  }
+}

@@ -113,8 +113,9 @@ class CommandRoutingTest {
     /** No catalogue command may land on a key kind that neither path performs. */
     @Test
     fun everyCatalogueKeyKindHasAPath() {
-        // Performed by the executor (Char/String/Keyevent), Keyboard2View (Event) or
-        // KeyEventHandler.handleEditingKey via Keyboard2View (Editing, everyEditingCatalogue…);
+        // Performed by the executor (Char/String), Keyboard2View (Event) or
+        // KeyEventHandler.key_up via Keyboard2View (Editing, everyEditingCatalogue…; Keyevent,
+        // everyKeyEventCatalogueCommand…);
         // Placeholder is the `removed` blank, which deliberately does nothing.
         val executorKinds = setOf(
             KeyValue.Kind.Char, KeyValue.Kind.String, KeyValue.Kind.Keyevent,
@@ -150,5 +151,44 @@ class CommandRoutingTest {
         assertThat(CommandRouting.editingValue("WORD_RIGHT")).isEqualTo(KeyValue.getKeyByName("word_right"))
         assertThat(CommandRouting.editingValue("CURSOR_LEFT")).isNull()
         assertThat(CommandRouting.editingValue("switch_forward")).isNull()
+    }
+
+    /**
+     * 2026-12-02: every Keyevent-kind catalogue command (home, end, arrows, backspace, delete …),
+     * each legacy cursor spelling (CURSOR_LEFT … CURSOR_END, any case) and a raw KEY_EVENT
+     * mapping's code is pressed into the key handler as that layout key, never sent by the
+     * executor to the app's InputConnection (which bypassed the clipboard entry editor).
+     */
+    @Test
+    fun everyKeyEventCatalogueCommandRoutesToTheKeyHandler() {
+        val keyEvents = CommandRegistry.ALL_COMMANDS.map { it.name }
+            .filter { KeyValue.getKeyByName(it).getKind() == KeyValue.Kind.Keyevent }
+        assertWithMessage("the catalogue has key-event commands").that(keyEvents)
+            .containsAtLeast("home", "end", "left", "right", "up", "down", "backspace", "delete")
+        for (name in keyEvents) {
+            assertWithMessage(name).that(CommandRouting.keyEventValue(command(name)))
+                .isEqualTo(KeyValue.getKeyByName(name))
+        }
+        for ((legacy, key) in listOf(
+            "CURSOR_LEFT" to "left", "CURSOR_RIGHT" to "right", "CURSOR_UP" to "up",
+            "CURSOR_DOWN" to "down", "CURSOR_HOME" to "home", "cursor_end" to "end",
+        )) {
+            assertWithMessage(legacy).that(CommandRouting.keyEventValue(command(legacy)))
+                .isEqualTo(KeyValue.getKeyByName(key))
+        }
+        val raw = CommandRouting.keyEventValue(
+            ShortSwipeMapping("g", SwipeDirection.W, "x", ActionType.KEY_EVENT, "122"))
+        assertThat(raw?.getKind()).isEqualTo(KeyValue.Kind.Keyevent)
+        assertThat(raw?.getKeyevent()).isEqualTo(122)
+        // Not key events: editing keys, events, typed keys, unknown names, a malformed key code,
+        // TEXT that spells a key name, and the removal placeholder.
+        for (name in listOf("doc_home", "word_left", "copy", "switch_forward", "space", "nbsp", "SWITCH_IME", "nope")) {
+            assertWithMessage(name).that(CommandRouting.keyEventValue(command(name))).isNull()
+        }
+        assertThat(CommandRouting.keyEventValue(
+            ShortSwipeMapping("g", SwipeDirection.W, "x", ActionType.KEY_EVENT, "home"))).isNull()
+        assertThat(CommandRouting.keyEventValue(
+            ShortSwipeMapping("g", SwipeDirection.W, "x", ActionType.TEXT, "home"))).isNull()
+        assertThat(CommandRouting.keyEventValue(ShortSwipeMapping.removal("g", SwipeDirection.W))).isNull()
     }
 }

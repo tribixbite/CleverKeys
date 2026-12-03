@@ -204,13 +204,13 @@ object WindowLayoutUtils {
      * - API 29: `systemWindowInsets` (deprecated but the only aggregate on Q).
      * - API 24-28: the per-side deprecated getters (`getSystemWindowInsets()` unavailable).
      */
-    // TODO(2.1, final Fable audit M1, 2026-11-28): Samsung gesture navigation with the gesture
-    //  hint off HIDES the bar, yet the IME window is still given its 126 px navigationBars()
-    //  inset. The view reserves it, but the window's bottom then lies off-screen, so the keys end
-    //  at the screen edge, inside the home-gesture zone. When the bar is hidden
-    //  (`!wi.isVisible(WindowInsets.Type.navigationBars())`, API 30+), pad by
-    //  `WindowInsets.Type.mandatorySystemGestures()` bottom instead. Needs the phone to verify
-    //  (NightModeKeyboardHeightInstrumentedTest skips that state); CHANGELOG 2.0.0 Known issues.
+    // Samsung gesture navigation with the gesture hint off (final Fable audit M1, 2026-11-28;
+    // resolved 2026-12-01): the bar is hidden until a keyboard shows, then the system shows a
+    // 126 px bar with the hide-keyboard button and gives the IME window that height as its
+    // navigationBars() inset (visible; the app's own navigation bar source stays 0 px tall, and
+    // mandatorySystemGestures() is 52 px). systemBars() is therefore the right inset here too:
+    // the keys belong above that bar. What put the bottom row at the screen edge was the window's
+    // height, sized before the inset arrived; see WindowHeightRefit.onInsetsChanged.
     @JvmStatic
     fun readSystemBarInsets(wi: WindowInsets): SystemBarInsets {
         if (Build.VERSION.SDK_INT >= 30) {

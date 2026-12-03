@@ -124,3 +124,10 @@ broight
 thoight
 donr
 hadnr
+
+## Other languages' contraction keys (maintainer decision D1, 2026-12-01;
+## docs/eval/2026-12-01-foreign-leaks.md). `cest` is French `c'est` typed without its
+## apostrophe: with French as the other active language the English entry kept a typed
+## `cest` from becoming `c'est`. English text has it only as the time zone CEST, typed in
+## capitals. (`jai` was reviewed with it and KEPT: the name Jai, jai alai, AOSP lists it.)
+cest

@@ -1,0 +1,62 @@
+# CleverKeys es native-overlap allowlist for the correction-origin tables.
+# Words of the es list that are ALSO common English words but are genuinely Spanish words,
+# so autocorrect may correct to them with only Spanish active. Read by
+# scripts/build_correction_origins.py: a word here is never tagged `en`, whatever the corpus
+# counts say. Written from knowledge of the language (2026-12-02), reviewed with Gemini
+# (docs/eval/2026-12-02-correction-origins.tsv, column `note`). One word per line, lowercase,
+# "#" starts the gloss. Add a word only with its gloss; a wrong entry blocks nothing but
+# lets an English word stay a correction target.
+abuse  # abusar, subj.
+active  # 1st/3rd sg present subjunctive and formal imperative of activar (to activate) (review)
+as  # el as (ace)
+ate  # atar, subj.
+bit  # el bit
+blues  # established loanword for the musical genre (in DLE) (review)
+boom  # el boom
+box  # el box (stall; pit)
+cave  # cavar, subj.
+centre  # 1st/3rd sg present subjunctive and formal imperative of centrar (to center/focus) (review)
+clip  # el clip
+complete  # completar, subj.
+concrete  # concretar, subj.
+determine  # determinar, subj.
+diagnosis  # la diagnosis
+do  # do, the musical note
+done  # donar, subj.
+dual  # dual, adj.
+elite  # la elite
+explore  # explorar, subj.
+faces  # plural of faz (face, side, surface) (review)
+fallen  # fallar, subj. 3 pl.
+flash  # established loanword for camera/news flash (review)
+formula  # 3rd sg present indicative and 2nd sg imperative of formular (to formulate) (review)
+holding  # el holding
+ice  # 1st/3rd sg present subjunctive and formal imperative of izar (to hoist) (review)
+imagine  # imaginar, subj.
+kit  # el kit
+logo  # el logo
+marine  # 1st/3rd sg present subjunctive and formal imperative of marinar (to marinate) (review)
+mine  # minar, subj.
+mini  # Spanish noun/adjective for small/miniature or miniskirt (in DLE) (review)
+mutual  # mutual, adj.
+naval  # naval, adj.
+notes  # notar, subj. 2 sg.
+novel  # novel (novice), adj.
+pace  # pacer, subj.
+plus  # un plus
+prime  # 1st/3rd sg present subjunctive and formal imperative of primar (to prevail/prioritize) (review)
+prior  # el prior (religious superior)
+rally  # established loanword for motorsport rally (review)
+rape  # el rape (monkfish)
+ratio  # la ratio
+re  # re, the musical note
+relax  # el relax
+reserve  # reservar, subj.
+serial  # el serial; serial, adj.
+so  # so (so pena de; ¡so tonto!)
+stop  # el stop
+suicide  # suicidarse, subj.
+tape  # tapar, subj.
+uh  # interjection
+versus  # standard Spanish preposition meaning against (in DLE) (review)
+vote  # votar, subj.

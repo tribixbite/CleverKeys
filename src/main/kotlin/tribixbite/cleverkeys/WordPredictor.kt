@@ -4,12 +4,18 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import tribixbite.cleverkeys.autocorrect.ApostropheContractionRoute
 import tribixbite.cleverkeys.autocorrect.AutocorrectRanking
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.ChannelCandidate
 import tribixbite.cleverkeys.autocorrect.ChannelEditCost
 import tribixbite.cleverkeys.autocorrect.ChannelRanker
 import tribixbite.cleverkeys.autocorrect.ChannelWeights
+import tribixbite.cleverkeys.autocorrect.CorrectionGate
+import tribixbite.cleverkeys.autocorrect.CorrectionLanguages
+import tribixbite.cleverkeys.autocorrect.CorrectionSource
+import tribixbite.cleverkeys.autocorrect.CorrectionTargets
+import tribixbite.cleverkeys.autocorrect.WordOrigins
 import tribixbite.cleverkeys.autocorrect.FrequencyFloor
 import tribixbite.cleverkeys.autocorrect.FuzzyPrefixMatcher
 import tribixbite.cleverkeys.autocorrect.isDoubleReduction
@@ -517,15 +523,6 @@ class WordPredictor : Predictor {
     @Volatile private var autocorrectBucketsGeneration: Long = 0L
     private var autocorrectBucketsLock: Any? = Any()
 
-    /**
-     * Test seam for the ±length pre-filter in [gatedCandidates]. The filter is a NECESSARY
-     * condition, so a predictor with it disabled must return exactly the same corrections;
-     * [AutocorrectSweepIndexTest] compares both paths over a mixed corpus. Stored as the
-     * DISABLED flag because Objenesis-built test doubles never run field initializers, so the
-     * default value must be the production behaviour (false = filter on).
-     */
-    @Volatile internal var autocorrectPrefilterDisabled: Boolean = false
-
     private fun invalidateAutocorrectBuckets() {
         autocorrectBucketsGeneration++
         autocorrectBuckets = null
@@ -818,6 +815,29 @@ class WordPredictor : Predictor {
     private var secondaryDisabledWords: Set<String> = emptySet()
 
     /**
+     * The primary list's word origins ([WordOrigins], `assets/dictionaries/word_origins_<lang>.tsv`),
+     * published with the dictionary. [autoCorrect] corrects only to words whose origin language is
+     * active ([correctionTargets]). Nullable: an Objenesis-built test double never ran this
+     * initializer, and null reads as [WordOrigins.NONE] (every word native).
+     */
+    @Volatile
+    private var wordOrigins: WordOrigins? = WordOrigins.NONE
+
+    /**
+     * The blocked correction targets for the current origin table and language set, rebuilt only
+     * by [refreshCorrectionGate] (dictionary load, secondary load/unload, shutdown), never per
+     * keystroke. Until a load publishes origins it is [CorrectionGate.OPEN]: absent-until-loaded
+     * reads as every word native, so a keystroke never waits on the table. Null only in an
+     * Objenesis-built test double (initializer skipped); [currentCorrectionGate] then derives it.
+     */
+    @Volatile
+    private var correctionGate: CorrectionGate? = CorrectionGate.OPEN
+
+    /** The last [correctionTargets] view, reused while its lexicon, gate and user words are the same. */
+    @Volatile
+    private var correctionTargetsCache: CorrectionTargets? = null
+
+    /**
      * THE combined-dictionary predicate (D2/D5, 2026-11-29) over the LIVE lexicons — see
      * [LearnableWordPolicy] for the definition, the token rules and the table of consumers.
      */
@@ -915,7 +935,10 @@ class WordPredictor : Predictor {
         // Phase 7.1: Initialize ContextModel for dynamic N-gram predictions
         // (language-keyed view over the singleton BigramStore — 2026-08-06 persistence fix)
         if (contextModel == null) {
-            contextModel = ContextModel(context, currentLanguage).also { it.ngramLanguage = ::ngramLanguageOf }
+            contextModel = ContextModel(context, currentLanguage).also {
+                it.ngramLanguage = ::ngramLanguageOf
+                it.ngramLanguages = ::ngramStoreLanguages
+            }
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "ContextModel initialized for dynamic N-gram predictions (lang=$currentLanguage)")
         }
 
@@ -1000,6 +1023,9 @@ class WordPredictor : Predictor {
         customAndUserWords = emptySet()
         contractionAliases = emptyMap()
         realWordContractionKeys = emptySet()
+        wordOrigins = WordOrigins.NONE
+        correctionGate = CorrectionGate.OPEN
+        correctionTargetsCache = null
         userWordOriginalCase.clear()
         shadowedBaseFrequencies.clear()
         disabledWords = mutableSetOf()
@@ -1166,6 +1192,7 @@ class WordPredictor : Predictor {
             secondaryIndex = index
             secondaryLanguageCode = language
             secondaryDisabledWords = disabled
+            refreshCorrectionGate()
         }
     }
 
@@ -1363,6 +1390,7 @@ class WordPredictor : Predictor {
      */
     fun setLanguage(language: String) {
         dictionaryLanguageOrNull = language
+        refreshCorrectionGate()
         switchNextWordLanguage(language)
 
         // v1.1.91: Update observer to filter by new language
@@ -1471,6 +1499,16 @@ class WordPredictor : Predictor {
             inPrimary = { membership.getValue(it).first },
             inSecondary = { membership.getValue(it).second },
         )
+    }
+
+    /**
+     * Every language [ngramLanguageOf] can return right now: the dictionary's and, when one is
+     * loaded, the secondary's. `ContextModel.contextBoostFor` reads only these stores (and the
+     * active one) to find a context's learned followers once per prediction.
+     */
+    internal fun ngramStoreLanguages(): List<String> {
+        val secondary = secondaryLanguageCode.takeIf { secondaryIndex != null && it != "none" }
+        return if (secondary == null) listOf(dictionaryLanguage) else listOf(dictionaryLanguage, secondary)
     }
 
     /**
@@ -2516,8 +2554,35 @@ class WordPredictor : Predictor {
         foldLoadedKeys(dictionary.get(), prefixIndex.get(), language)
         customAndUserWords = customAndUserWords.mapTo(HashSet()) { ArabicScriptFold.fold(it, language) }
 
+        // Which list words are another language's: autocorrect never corrects to them unless that
+        // language is active too (CorrectionTargets).
+        wordOrigins = readWordOrigins(context, language)
+
         // Set the N-gram model language to match the dictionary
         setLanguage(language)
+    }
+
+    /**
+     * [language]'s bundled origin table, or [WordOrigins.NONE] when it ships none (every imported
+     * language pack) or the asset cannot be read (logged: corrections then behave as before).
+     */
+    private fun readWordOrigins(context: Context, language: String): WordOrigins {
+        val stream = try {
+            context.assets.open(WordOrigins.assetName(language))
+        } catch (e: java.io.FileNotFoundException) {
+            return WordOrigins.NONE
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "Word origins for '$language' unreadable", e)
+            return WordOrigins.NONE
+        }
+        return try {
+            stream.bufferedReader().use { WordOrigins.parse(it) }
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Word origins for '$language' malformed; every word treated as native", e)
+            WordOrigins.NONE
+        }
     }
 
     /**
@@ -2547,6 +2612,8 @@ class WordPredictor : Predictor {
             private val loadedAliases = mutableMapOf<String, String>()
             private val loadedRealWordAliases = mutableSetOf<String>()
             private var loadedCustomWords: Set<String> = emptySet()
+            /** The list's word origins, read beside it and published with it ([wordOrigins]). */
+            private var loadedOrigins: WordOrigins = WordOrigins.NONE
             /** D2: whether this load respelled the list ([primarySwissSpelling] once published). */
             private var loadedSwissSpelling = false
 
@@ -2588,6 +2655,7 @@ class WordPredictor : Predictor {
                 foldLoadedKeys(dictionary, prefixIndex, language)
                 val foldedCustomWords = customWords.mapTo(HashSet()) { ArabicScriptFold.fold(it, language) }
                 loadedCustomWords = foldedCustomWords
+                loadedOrigins = readWordOrigins(ctx, language)
 
                 return foldedCustomWords
             }
@@ -2615,6 +2683,7 @@ class WordPredictor : Predictor {
                 shadowedBaseFrequencies.putAll(loadedBaseFrequencies)
                 contractionAliases = loadedAliases
                 realWordContractionKeys = loadedRealWordAliases
+                wordOrigins = loadedOrigins
 
                 // Set the N-gram model language
                 setLanguage(language)
@@ -3125,6 +3194,82 @@ class WordPredictor : Predictor {
     }
 
     /**
+     * The languages a correction may come from: the loaded dictionary's and the loaded secondary's
+     * (base subtags). [autoCorrect]'s targets and the I-word capital are gated on it, and it is part
+     * of the space-commit memo's key.
+     */
+    override fun correctionLanguages(): Set<String> = currentCorrectionGate().activeLanguages
+
+    /**
+     * The published correction gate itself: [refreshCorrectionGate] builds a new one on every
+     * dictionary load ([setLanguage], after the maps are published) and every secondary publish.
+     * Null in a test double that never published one (it then derives a gate per call, and a
+     * per-call identity would make every memo read a miss).
+     */
+    override fun correctionStateToken(): Any? = correctionGate
+
+    /**
+     * Rebuild [correctionGate] for the current origin table and language set. Runs on a dictionary
+     * load ([setLanguage], after the origins are published) and on every secondary publish, so
+     * the per-keystroke paths only read the field. Cost: one pass over the origin table (≤ 194
+     * words).
+     */
+    private fun refreshCorrectionGate() {
+        correctionGate = deriveCorrectionGate()
+    }
+
+    private fun deriveCorrectionGate(): CorrectionGate {
+        // Both are null only in an Objenesis-built test double (initializers skipped): unknown.
+        @Suppress("USELESS_ELVIS")
+        val primary: String = dictionaryLanguageOrNull ?: currentLanguage ?: return CorrectionGate.OPEN
+        @Suppress("UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
+        val secondary = secondaryLanguageCode?.takeIf { secondaryIndex != null }
+        val active = CorrectionLanguages.of(primary, secondary)
+        @Suppress("USELESS_ELVIS")
+        return CorrectionGate(CorrectionLanguages.base(primary), wordOrigins ?: WordOrigins.NONE, active)
+    }
+
+    /**
+     * The published gate. A test double built by Objenesis never ran [setLanguage] (its fields are
+     * set by reflection), so it derives one per call; production never takes that branch.
+     */
+    private fun currentCorrectionGate(): CorrectionGate = correctionGate ?: deriveCorrectionGate()
+
+    /**
+     * THE correction-target view for [autoCorrect] (see [CorrectionTargets]): the primary list,
+     * admitting a word only when it is native, of an active origin language, or the user's. Reused
+     * while the serving map, the gate and the user-word set are the same instances (each is
+     * replaced, never mutated in place, when it changes), so a keystroke allocates nothing here.
+     */
+    private fun correctionTargets(): CorrectionTargets {
+        val lexicon = dictionary.get()
+        val gate = currentCorrectionGate()
+        val userWords = liveUserWords()
+        correctionTargetsCache?.let { cached ->
+            if (cached.lexicon === lexicon && cached.gate === gate && cached.userWords === userWords) return cached
+        }
+        return CorrectionTargets(
+            lexicon = lexicon,
+            gate = gate,
+            userWords = userWords,
+            isAlias = { replaceAliasFor(it) != null },
+            maxFrequencyOf = { dictMaxFrequency(lexicon) },
+        ).also { correctionTargetsCache = it }
+    }
+
+    /**
+     * Where a committed correction [word] comes from (`CorrectionLanguageDriftTest`): the primary
+     * list through [correctionTargets], else the loaded secondary list. Null when neither holds it.
+     */
+    internal fun correctionSourceOf(word: String): CorrectionSource? {
+        val key = lookupKey(word)
+        correctionTargets().sourceOf(key)?.let { return it }
+        return if (isInSecondaryLexiconExactly(key)) {
+            CorrectionSource.Lexicon(CorrectionLanguages.base(secondaryLanguageCode))
+        } else null
+    }
+
+    /**
      * Build prefix index for fast word lookup during predictions
      * Creates mapping from prefixes (1-3 chars) to sets of matching words
      * Performance: Reduces 50k iterations per keystroke to ~100-500
@@ -3444,12 +3589,12 @@ class WordPredictor : Predictor {
      * inverse of [sharpSDictionaryKey], for a list that spells `ß` (the bundled German one since
      * 2026-11-25). A list without `ß` words never matches, so no language check is needed.
      */
-    private fun sharpSReading(lowerKey: String, dict: Map<String, Int>): String? {
+    private fun sharpSReading(lowerKey: String, targets: CorrectionTargets): String? {
         if (!lowerKey.contains("ss")) return null
         var best: String? = null
         var bestFreq = -1
         for (reading in sharpSReadings(lowerKey)) {
-            val freq = dict[reading] ?: continue
+            val freq = targets[reading] ?: continue
             if (disabledWords.isNotEmpty() && isWordDisabled(reading)) continue
             if (freq > bestFreq) {
                 best = reading
@@ -3526,7 +3671,12 @@ class WordPredictor : Predictor {
      * candidates (direct-match prefix score, same unified scorer), skipping disabled words and
      * words already present.
      */
-    private fun addHalfSpaceVariants(seq: String, context: List<String>, candidates: MutableList<WordCandidate>) {
+    private fun addHalfSpaceVariants(
+        seq: String,
+        context: List<String>,
+        candidates: MutableList<WordCandidate>,
+        scoring: CompletionScoring,
+    ) {
         // TODO: offer half-space completions for a joined PREFIX (`میش` → `می‌شود`) and for the
         //  secondary dictionary; today only the whole typed word of the primary is matched.
         val dict = dictionary.get()
@@ -3536,7 +3686,7 @@ class WordPredictor : Predictor {
         for (variant in variants) {
             if (variant in present || isWordDisabled(variant)) continue
             val frequency = dict[variant] ?: continue
-            val score = resolveScoreBreakdown(variant, seq, frequency, context, DIRECT_MATCH_PREFIX_SCORE)?.finalScore ?: 0
+            val score = resolveScoreBreakdown(variant, seq, frequency, context, DIRECT_MATCH_PREFIX_SCORE, scoring)?.finalScore ?: 0
             if (score > 0) candidates.add(WordCandidate(variant, score, prefixScoreOverride = DIRECT_MATCH_PREFIX_SCORE))
         }
     }
@@ -3631,6 +3781,9 @@ class WordPredictor : Predictor {
             // Get candidate words from prefix index (only words starting with typed prefix)
             val candidateWords = getPrefixCandidates(lowerSequence)
 
+            // The context's learned inputs, once for the whole pass (pre-tag audit P1).
+            val scoring = completionScoring(context)
+
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                 Log.d(TAG, "Prefix index lookup: ${candidateWords.size} candidates for prefix '$lowerSequence'")
             }
@@ -3652,7 +3805,7 @@ class WordPredictor : Predictor {
                 val frequency = dictionary.get()[word] ?: continue // Should not happen, but safe guard
 
                 // UNIFIED SCORING: Combine ALL signals into one score BEFORE selection
-                val score = calculateUnifiedScore(word, lowerSequence, frequency, context)
+                val score = calculateUnifiedScore(word, lowerSequence, frequency, context, scoring)
 
                 if (score > 0) {
                     candidates.add(WordCandidate(word, score))
@@ -3664,7 +3817,7 @@ class WordPredictor : Predictor {
             // — `می‌شود` for typed `میشود`, `میشود` for typed `می‌شود` — are offered as whole-word
             // matches. Autocorrect never commits them (see [gatedCandidates]); space keeps the
             // typed word, so these are bar candidates only.
-            addHalfSpaceVariants(lowerSequence, context, candidates)
+            addHalfSpaceVariants(lowerSequence, context, candidates, scoring)
 
             // v1.1.93: SECONDARY DICTIONARY LOOKUP for bilingual touch typing
             val secIndex = secondaryIndex
@@ -3688,7 +3841,7 @@ class WordPredictor : Predictor {
                     val frequency = secondaryRankToFrequency(result.bestFrequencyRank)
 
                     // Calculate score with secondary penalty (configurable, default 0.9x)
-                    val baseScore = calculateUnifiedScore(result.bestCanonical, lowerSequence, frequency, context)
+                    val baseScore = calculateUnifiedScore(result.bestCanonical, lowerSequence, frequency, context, scoring)
                     val secondaryWeight = config?.secondary_prediction_weight ?: Defaults.SECONDARY_PREDICTION_WEIGHT
                     val score = (baseScore * secondaryWeight).toInt()
 
@@ -3708,7 +3861,7 @@ class WordPredictor : Predictor {
             // exact completions of similar frequency (see FUZZY_PENALTY_PER_EDIT).
             val fuzzySearched = shouldSearchFuzzy(lowerSequence, candidates.size, bestExactFrequency)
             if (fuzzySearched) {
-                addFuzzyCandidates(lowerSequence, context, candidates)
+                addFuzzyCandidates(lowerSequence, context, candidates, scoring)
             }
 
             // Sort all candidates by score (descending). Stable: on a score tie the exact
@@ -3740,7 +3893,7 @@ class WordPredictor : Predictor {
                     SuggestionMeta(
                         origin = SuggestionOrigin.TYPO_CORRECTION,
                         breakdown = if (candidate.fromSecondary) null else dictionary.get()[lower]?.let { freq ->
-                            resolveScoreBreakdown(lower, lowerSequence, freq, context, fuzzyPrefix)
+                            resolveScoreBreakdown(lower, lowerSequence, freq, context, fuzzyPrefix, scoring)
                         },
                         note = ProvenanceNote.TypoCorrectionOf(keySequence)
                     )
@@ -3748,7 +3901,7 @@ class WordPredictor : Predictor {
                     SuggestionMeta(
                         origin = SuggestionOrigin.DICTIONARY_PREFIX,
                         breakdown = dictionary.get()[lower]?.let { freq ->
-                            resolveScoreBreakdown(lower, lowerSequence, freq, context, candidate.prefixScoreOverride)
+                            resolveScoreBreakdown(lower, lowerSequence, freq, context, candidate.prefixScoreOverride, scoring)
                         }
                     )
                 }
@@ -3780,8 +3933,58 @@ class WordPredictor : Predictor {
      * @param context Previous words for contextual prediction (can be empty)
      * @return Combined score
      */
-    private fun calculateUnifiedScore(word: String, keySequence: String, frequency: Int, context: List<String>): Int {
-        return resolveScoreBreakdown(word, keySequence, frequency, context)?.finalScore ?: 0
+    private fun calculateUnifiedScore(
+        word: String,
+        keySequence: String,
+        frequency: Int,
+        context: List<String>,
+        scoring: CompletionScoring,
+    ): Int = resolveScoreBreakdown(word, keySequence, frequency, context, scoring = scoring)?.finalScore ?: 0
+
+    /**
+     * The context-dependent inputs of one completion pass, resolved ONCE per [predictInternal]
+     * call rather than per candidate (pre-tag audit P1, 2026-12-02). They depend only on the
+     * context and the read gate, which are the same for every candidate of the pass:
+     *  - [canReadLearned]: the G3 completions read gate ([canReadLearnedForCompletions]);
+     *  - [contextBoost]: the learned context boost for a candidate, over the context's
+     *    combined-dictionary tail ([learnedContextOf]) through `ContextModel.contextBoostFor`, which
+     *    finds the context's learned followers once, so a candidate with none (nearly all of a
+     *    first-letter bucket) costs one set lookup instead of a language decision per n-gram.
+     *    Null when nothing can be boosted (gate closed, no context, no model, no dictionary word
+     *    in the context).
+     */
+    private class CompletionScoring(
+        val canReadLearned: Boolean,
+        val contextBoost: ((String) -> Float)?,
+    )
+
+    private fun completionScoring(context: List<String>): CompletionScoring {
+        // The test reference resolves everything per candidate instead.
+        if (perCandidateContextScoring) return CompletionScoring(false, null)
+        val canRead = canReadLearnedForCompletions()
+        val model = contextModel
+        if (!canRead || model == null || context.isEmpty()) return CompletionScoring(canRead, null)
+        val learnedContext = learnedContextOf(context)
+        if (learnedContext.isEmpty()) return CompletionScoring(canRead, null)
+        return CompletionScoring(canRead, model.contextBoostFor(learnedContext))
+    }
+
+    /**
+     * Test reference: score every candidate the way it was scored before [CompletionScoring] (the
+     * read gate, the learned context tail and `ContextModel.getContextBoost` per candidate), for
+     * `CompletionScoringEquivalenceTest` and `CompletionScoringBenchmark`. Never set in production.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var perCandidateContextScoring = false
+
+    /** The per-candidate learned context boost of [perCandidateContextScoring]. */
+    private fun perCandidateContextBoost(word: String, context: List<String>): Float {
+        val learnedContext = if (context.isNotEmpty()) learnedContextOf(context) else emptyList()
+        return if (contextModel != null && learnedContext.isNotEmpty()) {
+            contextModel?.getContextBoost(word, learnedContext) ?: 1.0f
+        } else {
+            1.0f
+        }
     }
 
     /**
@@ -3805,6 +4008,8 @@ class WordPredictor : Predictor {
      * @param prefixScoreOverride the prefix-match quality to use instead of
      *   [calculatePrefixScore] — the typo-tolerant path passes its penalized
      *   [fuzzyPrefixScore] (a fuzzy candidate does not prefix-match the sequence)
+     * @param scoring the pass's context inputs ([completionScoring]), resolved once by
+     *   [predictInternal] for all its candidates; a one-off caller ([explainScore]) resolves its own
      * @return null when the word does not prefix-match the sequence (score 0)
      */
     private fun resolveScoreBreakdown(
@@ -3812,7 +4017,8 @@ class WordPredictor : Predictor {
         keySequence: String,
         frequency: Int,
         context: List<String>,
-        prefixScoreOverride: Int? = null
+        prefixScoreOverride: Int? = null,
+        scoring: CompletionScoring = completionScoring(context),
     ): ScoreBreakdown? {
         val prefixScore = prefixScoreOverride ?: calculatePrefixScore(word, keySequence)
         if (prefixScore == 0) return null // Should not happen if caller does prefix check
@@ -3821,8 +4027,11 @@ class WordPredictor : Predictor {
         // when the completions switch is closed for this field or config is absent.
         // D2 use gate (2026-11-29): learned data counts for a candidate only while it is a word
         // of the combined dictionary, and a learned pair only through such context words.
-        val knownWord = isInCombinedDictionary(word)
-        val adaptationMultiplier = if (knownWord && canUseAdaptation()) {
+        // G3 (2026-11-29): one completions read gate (adaptation, the learned boosts below); null
+        // config fails CLOSED (M2). The membership test only matters when the gate is open.
+        val readGate = if (perCandidateContextScoring) canUseAdaptation() else scoring.canReadLearned
+        val knownWord = readGate && isInCombinedDictionary(word)
+        val adaptationMultiplier = if (knownWord) {
             adaptationManager?.getAdaptationMultiplier(word) ?: 1.0f
         } else {
             1.0f
@@ -3834,14 +4043,11 @@ class WordPredictor : Predictor {
             1.0f
         }
 
-        // G3 (2026-11-29): one completions read gate for the learned boosts below; null config
-        // fails CLOSED (M2).
-        val canUseLearned = canReadLearnedForCompletions() && knownWord
-        val learnedContext = if (canUseLearned && context.isNotEmpty()) learnedContextOf(context) else emptyList()
-        val dynamicContextBoost = if (canUseLearned && contextModel != null && learnedContext.isNotEmpty()) {
-            contextModel?.getContextBoost(word, learnedContext) ?: 1.0f
-        } else {
-            1.0f
+        val canUseLearned = knownWord
+        val dynamicContextBoost = when {
+            !canUseLearned -> 1.0f
+            perCandidateContextScoring -> perCandidateContextBoost(word, context)
+            else -> scoring.contextBoost?.invoke(word) ?: 1.0f
         }
 
         val personalizationBoost = if (canUseLearned && personalizationEngine != null) {
@@ -4009,7 +4215,12 @@ class WordPredictor : Predictor {
      * prefix score in place of the exact prefix score. Words already among [candidates] are
      * skipped; disabled words are never offered.
      */
-    private fun addFuzzyCandidates(seq: String, context: List<String>, candidates: MutableList<WordCandidate>) {
+    private fun addFuzzyCandidates(
+        seq: String,
+        context: List<String>,
+        candidates: MutableList<WordCandidate>,
+        scoring: CompletionScoring,
+    ) {
         val budget = FuzzyPrefixMatcher.budgetFor(seq.length)
         val present = HashSet<String>(candidates.size * 2 + 8)
         for (c in candidates) present.add(c.word.lowercase())
@@ -4024,7 +4235,7 @@ class WordPredictor : Predictor {
         for ((word, cost) in poolFuzzyMatches(seq.length, primaryMatches, present, frequencyScale) { dict[it] }) {
             val frequency = dict[word] ?: continue
             val prefixScore = fuzzyPrefixScoreFor(seq, word, cost, budget)
-            val score = resolveScoreBreakdown(word, seq, frequency, context, prefixScore)?.finalScore ?: 0
+            val score = resolveScoreBreakdown(word, seq, frequency, context, prefixScore, scoring)?.finalScore ?: 0
             if (score > 0) {
                 candidates.add(WordCandidate(word, score, fuzzyPrefixScore = prefixScore))
                 present.add(word)
@@ -4049,7 +4260,7 @@ class WordPredictor : Predictor {
             if (isSecondaryWordDisabled(canonical)) continue
             val frequency = secondaryRankToFrequency(hit.bestFrequencyRank)
             val prefixScore = fuzzyPrefixScoreFor(normalizedSeq, normalized, cost, secondaryBudget)
-            val base = resolveScoreBreakdown(canonical, seq, frequency, context, prefixScore)?.finalScore ?: 0
+            val base = resolveScoreBreakdown(canonical, seq, frequency, context, prefixScore, scoring)?.finalScore ?: 0
             val score = (base * secondaryWeight).toInt()
             if (score > 0) {
                 candidates.add(WordCandidate(canonical, score, fuzzyPrefixScore = prefixScore, fromSecondary = true))
@@ -4223,6 +4434,48 @@ class WordPredictor : Predictor {
         secondaryBypassMargin: Int = SECONDARY_BYPASS_MARGIN_STEPS,
         probe: ((ChannelProbe) -> Unit)? = null,
     ): String {
+        val result = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, probe)
+        // [Int.MIN_VALUE] is the eval's "no secondary step" (the recursive primary-only reading):
+        // the apostrophe route is a multilingual step, so it is skipped there.
+        if (secondaryBypassMargin == Int.MIN_VALUE) return result
+        return apostropheContractionReading(typedWord, result) ?: result
+    }
+
+    /**
+     * The other active language's contraction for a word typed WITH an apostrophe that the
+     * pipeline left as typed or turned into a form [tribixbite.cleverkeys.autocorrect.TypedApostropheGuard]
+     * refuses (no apostrophe): en + fr `dom't` → `don't`, `c'esst` → `c'est`
+     * ([ApostropheContractionRoute]). Null when it does not apply. The common keystroke pays the
+     * one apostrophe scan; the forms table is the typing mappings' snapshot, built per language
+     * change and empty with one language active.
+     */
+    private fun apostropheContractionReading(typedWord: String, result: String): String? {
+        val apostrophe = typedWord.indexOfFirst { it == '\'' || it == '’' }
+        if (apostrophe < 0) return null
+        if (config?.autocorrect_enabled != true) return null
+        if (result != typedWord && result.any { it == '\'' || it == '’' }) return null
+        @Suppress("UNNECESSARY_SAFE_CALL")
+        val forms = contractionDemotions?.apostropheForms() ?: return null
+        if (forms.isEmpty()) return null
+        val lower = typedWord.lowercase()
+        // The user's own word stands, as for every alias rewrite (C-5 guard #4).
+        if (lower in customAndUserWords) return null
+        val display = ApostropheContractionRoute.find(lower, forms) { key ->
+            disabledWords.isNotEmpty() && isWordDisabled(key)
+        } ?: return null
+        val corrected = if (display.startsWith("i'")) display.replaceFirstChar { it.uppercase() }
+            else preserveCapitalization(typedWord, display)
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (apostrophe contraction): '$typedWord' → '$corrected'")
+        return corrected
+    }
+
+    /** [autoCorrect]'s pipeline, steps 0–5 (the apostrophe route runs on its result). */
+    private fun autoCorrectWord(
+        typedWord: String,
+        tuning: AutocorrectTuning,
+        secondaryBypassMargin: Int,
+        probe: ((ChannelProbe) -> Unit)?,
+    ): String {
         if (config?.autocorrect_enabled != true || typedWord.isEmpty()) {
             return typedWord
         }
@@ -4353,7 +4606,11 @@ class WordPredictor : Predictor {
             }
         }
 
-        val dict = dictionary.get()
+        // THE correction-target view (CorrectionTargets, r48 2026-12-02): every word a step below
+        // may CORRECT TO is read through it, so a list word of an inactive language (`the` in the
+        // French list) is never a target. Keep-decisions (steps 1.5, 1.6) read `isListWord`.
+        // Pinned by CorrectionLanguageDriftTest's source scan.
+        val targets = correctionTargets()
 
         // 1.3. `ss` typed for `ß` (the German list spells ß since 2026-11-25, scripts/sharp_s.py):
         // `gross`, `strasse` typed without a ß key are `groß`, `straße`, the same word as `fur` is
@@ -4362,7 +4619,7 @@ class WordPredictor : Predictor {
         if (lowerTypedWord.length > (config?.autocorrect_min_word_length ?: Defaults.AUTOCORRECT_MIN_WORD_LENGTH) &&
             (config?.autocorrect_max_length_diff ?: Defaults.AUTOCORRECT_MAX_LENGTH_DIFF) >= 1
         ) {
-            sharpSReading(lowerTypedWord, dict)?.let { reading ->
+            sharpSReading(lowerTypedWord, targets)?.let { reading ->
                 val corrected = finalizeCorrection(typedWord, reading)
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (ss as ß): '$typedWord' → '$corrected'")
                 return corrected
@@ -4397,7 +4654,7 @@ class WordPredictor : Predictor {
                     !(lowerTypedWord[i].isLetter() || WordChars.isAttachedSpellingMarkAt(lowerTypedWord, i))
                 ) continue
                 val collapsed = lowerTypedWord.removeRange(i, i + 1)
-                val freq = dict[collapsed] ?: continue
+                val freq = targets[collapsed] ?: continue
                 if (disabledWords.isNotEmpty() && isWordDisabled(collapsed)) continue
                 if (freq > collapseBestFreq) {
                     collapseBest = collapsed
@@ -4417,7 +4674,7 @@ class WordPredictor : Predictor {
         // Shared sweep inputs, hoisted so step 1.45 can run the same sweep as step 4.
         val configFloor = config?.autocorrect_confidence_min_frequency
             ?: Defaults.AUTOCORRECT_MIN_FREQUENCY
-        val frequencyFloor = FrequencyFloor.effective(configFloor, dictMaxFrequency(dict))
+        val frequencyFloor = FrequencyFloor.effective(configFloor, targets.maxFrequency)
         val diagnosticsEnabled = config?.swipe_debug_detailed_logging == true
         val rejectionLog = mutableListOf<Pair<String, Float>>()  // (word, score) for top-N
         var sweepDone = false
@@ -4439,17 +4696,17 @@ class WordPredictor : Predictor {
         val channel = tuning.ranking == AutocorrectRanking.CHANNEL
         val droppedDoubleMarginSteps = tuning.droppedDoubleMarginSteps
         val insertion = if (!channel && tuning.droppedDoubleEnabled) {
-            droppedDoubleTarget(lowerTypedWord, dict, frequencyFloor)
+            droppedDoubleTarget(lowerTypedWord, targets, frequencyFloor)
         } else null
         if (insertion != null) {
-            sweepBest = autocorrectSweep(lowerTypedWord, dict, if (diagnosticsEnabled) rejectionLog else null, tuning)
+            sweepBest = autocorrectSweep(lowerTypedWord, targets, if (diagnosticsEnabled) rejectionLog else null, tuning)
             sweepDone = true
             val w = sweepBest?.takeIf { isCommittable(it, frequencyFloor) }
-            val insertionFreq = dict[insertion] ?: 0
+            val insertionFreq = targets[insertion] ?: 0
             val insertionWins = w == null ||
                 (w.word !in customAndUserWords &&
                     insertionFreq.toLong() * 255 >=
-                    w.frequency.toLong() * 255 - droppedDoubleMarginSteps.toLong() * dictMaxFrequency(dict))
+                    w.frequency.toLong() * 255 - droppedDoubleMarginSteps.toLong() * targets.maxFrequency)
             if (insertionWins) {
                 val corrected = finalizeCorrection(typedWord, insertion)
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (dropped double): '$typedWord' → '$corrected' " +
@@ -4479,8 +4736,8 @@ class WordPredictor : Predictor {
         var guardStem: String? = null
         if (tuning.inflectionGuardEnabled && !typedWordDisabled) {
             val stem = Morphology.inflectionStems(lowerTypedWord)
-                .filter { it.length >= tuning.inflectionGuardMinStem && dict.containsKey(it) }
-                .maxByOrNull { dict[it] ?: 0 }
+                .filter { it.length >= tuning.inflectionGuardMinStem && targets.isListWord(it) }
+                .maxByOrNull { targets.listFrequency(it) }
             if (stem != null) {
                 if (!channel || tuning.channel.inflectionCost == Float.POSITIVE_INFINITY) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT skip (valid inflection): '$typedWord'")
@@ -4524,7 +4781,7 @@ class WordPredictor : Predictor {
                 // custom-word override.
                 val baseDisabled = disabledWords.isNotEmpty() && isWordDisabled(base)
                 if (!baseDisabled &&
-                    (dict.containsKey(base) || customAndUserWords.contains(base))
+                    (targets.isListWord(base) || customAndUserWords.contains(base))
                 ) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT skip (possessive of '$base'): '$typedWord'")
                     return typedWord
@@ -4550,21 +4807,21 @@ class WordPredictor : Predictor {
         // 3.–4. Channel ranking (rule C): gated candidates, minimum edit cost +
         // λ · rank, then guard G and the frequency floor (channelDecide).
         if (channel) {
-            val candidates = gatedCandidates(lowerTypedWord, dict, if (diagnosticsEnabled) rejectionLog else null, tuning)
+            val candidates = gatedCandidates(lowerTypedWord, targets, if (diagnosticsEnabled) rejectionLog else null, tuning)
                 .map { ChannelCandidate(it.word, it.frequency, it.isAlias) }
-            val maxFrequency = dictMaxFrequency(dict)
+            val maxFrequency = targets.maxFrequency
             probe?.invoke(ChannelProbe(lowerTypedWord, candidates, guardStem, frequencyFloor, maxFrequency))
             val editCosts = FloatArray(candidates.size) {
                 ChannelEditCost.cost(lowerTypedWord, candidates[it].word, tuning.channel)
             }
             return channelDecide(typedWord, candidates, editCosts, guardStem,
-                tuning.channel, frequencyFloor, maxFrequency)
+                tuning.channel, frequencyFloor, maxFrequency, targets)
         }
 
         // 3.–4. Candidate sweep (see autocorrectSweep); reuse step 1.45's run.
         val bestCandidate: AutocorrectCandidate? =
             if (sweepDone) sweepBest
-            else autocorrectSweep(lowerTypedWord, dict, if (diagnosticsEnabled) rejectionLog else null, tuning)
+            else autocorrectSweep(lowerTypedWord, targets, if (diagnosticsEnabled) rejectionLog else null, tuning)
 
         // 5. Apply correction only if confident candidate found.
         // Custom/user-added words are injected at a low placeholder frequency
@@ -4581,7 +4838,7 @@ class WordPredictor : Predictor {
             val corrected = finalizeCorrection(typedWord, bestCandidate.word)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT: '$typedWord' → '$corrected' " +
                 "(winner=${bestCandidate.word} score=${"%.3f".format(bestCandidate.score)} " +
-                "freq=${bestCandidate.frequency})")
+                "freq=${bestCandidate.frequency} source=${bestCandidate.source})")
             return corrected
         }
 
@@ -4604,51 +4861,6 @@ class WordPredictor : Predictor {
     }
 
     /**
-     * Most exact character pairs reachable by aligning [shorter] into [longer] with exactly
-     * [d] skips in [longer] (`d == longer.length - shorter.length`), where a non-matching pair
-     * is an allowed substitution. Used only as a NECESSARY condition by [gatedCandidates]:
-     * a candidate that cannot preserve `n - allowed` positions cannot clear the threshold.
-     *
-     * `O(n · d)` integer comparisons — far cheaper than the weighted DP it guards, and it
-     * rejects the vast majority of unrelated ±length words before any float work.
-     */
-    private fun maxExactMatchesWithSkips(
-        shorter: String,
-        longer: String,
-        d: Int,
-        dp: IntArray,
-        next: IntArray,
-    ): Int {
-        val n = shorter.length
-        var cur = dp
-        var nxt = next
-        cur[0] = 0
-        for (k in 1..d) cur[k] = Int.MIN_VALUE
-        for (i in 0 until n) {
-            val c = shorter[i]
-            // The DP reads every char of both words (i plus k spans the longer word), so this
-            // is also the ASCII test: a non-ASCII char means a zero-cost accent substitution is
-            // possible and the substitution-count bound would not hold.
-            if (c.code > 0x7F) return -1
-            var runningMax = Int.MIN_VALUE
-            for (k in 0..d) {
-                if (cur[k] > runningMax) runningMax = cur[k]
-                if (runningMax == Int.MIN_VALUE) {
-                    nxt[k] = Int.MIN_VALUE
-                } else {
-                    val lc = longer[i + k]
-                    if (lc.code > 0x7F) return -1
-                    nxt[k] = runningMax + if (c == lc) 1 else 0
-                }
-            }
-            val swap = cur
-            cur = nxt
-            nxt = swap
-        }
-        return cur[d]
-    }
-
-    /**
      * Steps 3–4 of [autoCorrect] under the BAND ranking: the pairwise band fold over
      * [gatedCandidates], in the order the sweep met them. Returns the best candidate by the
      * score / structural / frequency tiebreak, or null when nothing clears
@@ -4658,26 +4870,27 @@ class WordPredictor : Predictor {
      */
     private fun autocorrectSweep(
         lowerTypedWord: String,
-        dict: Map<String, Int>,
+        targets: CorrectionTargets,
         diagnostics: MutableList<Pair<String, Float>>?,
         tuning: AutocorrectTuning
     ): AutocorrectCandidate? {
         var best: AutocorrectCandidate? = null
-        for (c in gatedCandidates(lowerTypedWord, dict, diagnostics, tuning)) {
+        for (c in gatedCandidates(lowerTypedWord, targets, diagnostics, tuning)) {
             if (bandBeats(c, best, tuning)) best = c
         }
         return best
     }
 
     /**
-     * Steps 3–4's candidate set, shared by both rankings: every dictionary word that passes
-     * the prefix, length, disabled-word and dual gates and scores at least
-     * `autocorrect_char_match_threshold`, in dictionary iteration order. When [diagnostics] is
-     * non-null, every candidate scoring >= 0.4 is appended for rejection logging.
+     * Steps 3–4's candidate set, shared by both rankings: every admitted target ([targets], the
+     * active-language view of the dictionary) that passes the prefix, length, disabled-word and
+     * dual gates and scores at least `autocorrect_char_match_threshold`, in dictionary iteration
+     * order. When [diagnostics] is non-null, every candidate scoring >= 0.4 is appended for
+     * rejection logging.
      */
     private fun gatedCandidates(
         lowerTypedWord: String,
-        dict: Map<String, Int>,
+        targets: CorrectionTargets,
         diagnostics: MutableList<Pair<String, Float>>?,
         tuning: AutocorrectTuning
     ): List<AutocorrectCandidate> {
@@ -4718,13 +4931,14 @@ class WordPredictor : Predictor {
         //    aligns with the typed word index-by-index. Levenshtein handles
         //    the harder case where one is a one-off insertion or deletion.
         //
-        //    PERFORMANCE (fork, 2026-08-30): the sweep only visits the length
-        //    band `autocorrect_max_length_diff` permits, using the lazy
-        //    length → first-char index [autocorrectBucketsFor]. When a prefix is
-        //    configured, only that first-char group is walked. The scored
-        //    candidate set is unchanged (same words, same lengthDiff, same
-        //    prefix check); only the unrelated lengths/groups are skipped. A
-        //    null index (Objenesis test instance) falls back to the full walk.
+        //    PERFORMANCE (fork, 2026-08-30; ported onto upstream's CorrectionTargets view):
+        //    the sweep only visits the length band `autocorrect_max_length_diff` permits, using
+        //    the lazy length → first-char index [autocorrectBucketsFor] built from the target
+        //    lexicon. When a prefix is configured, only that first-char group is walked. The
+        //    scored candidate set is unchanged (same words, same lengthDiff, same prefix check,
+        //    same `targets.admits` gate); only the unrelated lengths/groups are skipped. A null
+        //    index (Objenesis test instance) falls back to the full walk.
+        val dict = targets.lexicon
         val buckets = autocorrectBucketsFor(dict)
         val bandMin = (wordLength - maxLengthDiff).coerceAtLeast(1)
         val bandMax = wordLength + maxLengthDiff
@@ -4735,30 +4949,20 @@ class WordPredictor : Predictor {
         val editPrev = FloatArray(bandMax + 2)
         val editCurr = FloatArray(bandMax + 2)
 
-        // ±length pre-filter (2026-12). A candidate within `d + lengthEditBudget` of the typed
-        // word must use EXACTLY `d` indels (an extra insertion+deletion pair costs 2, more than
-        // the leftover budget), so the shorter word's `n` characters align one-to-one with the
-        // longer word's, and every aligned pair is either an exact match or a substitution.
-        // Each positive-cost substitution is thus worth at least `minPositive`, which caps how
-        // many aligned pairs may mismatch. [maxExactMatchesWithSkips] finds the most exact
-        // pairs reachable with exactly `d` skips; fewer than `n - allowed` means the DP cannot
-        // reach the threshold, so the DP is skipped. ASCII-only and only when distinct letters
-        // have distinct keys, so a zero-cost accent substitution can never fool the count.
-        val asciiBounds = KeyAdjacency.asciiSubstitutionBounds()
-        val asciiMinPositive = asciiBounds[0]
-        val asciiFilterEnabled = asciiBounds[1] == 1f && asciiMinPositive > 0f
-        val typedIsAscii = asciiFilterEnabled &&
-            lowerTypedWord.length == lowerTypedWord.count { it in 'a'..'z' }
-        // Scratch rows for the pre-filter's skip DP, reused per candidate like [editPrev].
-        val skipPrev = IntArray(bandMax + 2)
-        val skipNext = IntArray(bandMax + 2)
-
         fun consider(dictWord: String, candidateFrequency: Int) {
             val lengthDiff = kotlin.math.abs(dictWord.length - wordLength)
             if (lengthDiff > maxLengthDiff) return
 
             // Prefix match (when required by config).
             if (prefix != null && !dictWord.startsWith(prefix)) return
+
+            // THE target gate (CorrectionTargets): a word of an inactive language is no target.
+            // Tested after the length and prefix gates above. At the default
+            // `autocorrect_prefix_length` 0 only the length gate runs, so this is reached for
+            // every word within `autocorrect_max_length_diff` letters of the typed word: most of
+            // the list for a 3-8 letter word, not "a few thousand". It stays cheap: one isEmpty()
+            // check when no word is blocked, else one HashSet lookup.
+            if (!targets.admits(dictWord)) return
 
             // Never across the Persian half-space (decision (d), 2026-10-23): a candidate that
             // adds, removes or moves a U+200C is a different spelling, not a typo fix — the
@@ -4845,27 +5049,6 @@ class WordPredictor : Predictor {
                 val budget = minOf(maxEd, scoreBudget)
                 if (budget < lengthDiff) {
                     -1f
-                } else if (!autocorrectPrefilterDisabled && asciiFilterEnabled && typedIsAscii &&
-                    budget - lengthDiff < 2f
-                ) {
-                    val shorter = if (wordLength <= dictWord.length) lowerTypedWord else dictWord
-                    val longer = if (wordLength <= dictWord.length) dictWord else lowerTypedWord
-                    val allowedSubs = ((budget - lengthDiff) / asciiMinPositive + 1e-6f).toInt()
-                    val maxMatches = if (allowedSubs < shorter.length) {
-                        maxExactMatchesWithSkips(shorter, longer, lengthDiff, skipPrev, skipNext)
-                    } else {
-                        -1
-                    }
-                    // -1: the skip DP met a non-ASCII char, where a zero-cost accent
-                    // substitution would break the bound — fall through to the DP.
-                    if (maxMatches in 0 until shorter.length - allowedSubs) {
-                        -1f
-                    } else {
-                        val ed = KeyAdjacency.weightedEditDistance(
-                            lowerTypedWord, dictWord, budget, editPrev, editCurr,
-                        )
-                        if (ed <= budget) (1f - ed / maxLen).coerceAtLeast(0f) else -1f
-                    }
                 } else {
                     // Early-abandon budget: most dict words in the ±length band are
                     // unrelated and blow past the budget after 2-3 DP rows. When ed > budget
@@ -4883,9 +5066,14 @@ class WordPredictor : Predictor {
             }
 
             if (score >= charMatchThreshold) {
+                // One alias lookup for both the flag and the provenance (see
+                // CorrectionTargets.sourceOf(word, isAlias)); it is a lowercase + two probes.
+                val isAliasWord = replaceAliasFor(dictWord) != null
                 gated += AutocorrectCandidate(
                     dictWord, score, candidateFrequency,
-                    replaceAliasFor(dictWord) != null, isTransposition, isMultiSub
+                    isAliasWord, isTransposition, isMultiSub,
+                    // A shared instance (no allocation); a target here is admitted, so never null.
+                    targets.sourceOf(dictWord, isAliasWord) ?: targets.gate.nativeSource,
                 )
             }
         }
@@ -4990,11 +5178,12 @@ class WordPredictor : Predictor {
         weights: ChannelWeights,
         frequencyFloor: Int,
         maxFrequency: Int,
+        targets: CorrectionTargets = correctionTargets(),
     ): String {
         var index = ChannelRanker.pick(candidates, editCosts, maxFrequency, weights.frequencyWeight, weights.aliasBonus)
         if (index < 0) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT-REJECT (channel): '$typedWord' [no candidate]")
-            return completeUncorrected(typedWord, weights, frequencyFloor, maxFrequency)
+            return completeUncorrected(typedWord, weights, frequencyFloor, maxFrequency, targets)
         }
         // The user's own word outranks a re-doubling guess — the band path's DD-M rule ("a W the
         // user added by hand keeps it"): with `help` added by hand, `helo` stays `help` rather
@@ -5018,7 +5207,7 @@ class WordPredictor : Predictor {
         // Rule C2 (eval doc §3.1): a re-doubling ("spaming" → "spamming") bypasses guard G, as
         // DD-M ran before the guard in the band path.
         if (guardStem != null && !isDoubleReduction(lowerTyped, winner.word)) {
-            val stemFrequency = dictionary.get()[guardStem] ?: 0
+            val stemFrequency = targets.listFrequency(guardStem)  // a keep-decision: the whole list
             val keepCost = weights.inflectionCost +
                 weights.frequencyWeight * ChannelRanker.rankSteps(stemFrequency, maxFrequency)
             if (keepCost <= winnerCost) {
@@ -5046,7 +5235,7 @@ class WordPredictor : Predictor {
                         "keep=${"%.3f".format(keepCost)} <= ${winner.word}=${"%.3f".format(winnerCost)}): '$typedWord'")
                     // "Complete the word" (rule C7 case a): finish it when the completion is confident.
                     if (weights.unfinishedWordMode == UnfinishedWordMode.COMPLETE) {
-                        confidentCompletion(lowerTyped, weights, frequencyFloor, maxFrequency)?.let {
+                        confidentCompletion(lowerTyped, weights, frequencyFloor, maxFrequency, targets)?.let {
                             return finalizeCorrection(typedWord, it)
                         }
                     }
@@ -5058,16 +5247,16 @@ class WordPredictor : Predictor {
         if (editCosts[index] > weights.maxCorrectionCost) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT-REJECT (channel): '$typedWord' " +
                 "[best='${winner.word}' edit=${"%.3f".format(editCosts[index])} > max=${weights.maxCorrectionCost}]")
-            return completeUncorrected(typedWord, weights, frequencyFloor, maxFrequency)
+            return completeUncorrected(typedWord, weights, frequencyFloor, maxFrequency, targets)
         }
         if (winner.frequency < frequencyFloor && winner.word !in customAndUserWords) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT-REJECT (channel): '$typedWord' " +
                 "[best='${winner.word}' freq=${winner.frequency} < floor=$frequencyFloor]")
-            return completeUncorrected(typedWord, weights, frequencyFloor, maxFrequency)
+            return completeUncorrected(typedWord, weights, frequencyFloor, maxFrequency, targets)
         }
         // Rule C7 case c (flag W): the winner is a completion, but a confident, more frequent one wins.
         if (winnerCompletes && weights.unfinishedWordMode == UnfinishedWordMode.COMPLETE && weights.completeOverCompletion) {
-            confidentCompletion(lowerTyped, weights, frequencyFloor, maxFrequency)
+            confidentCompletion(lowerTyped, weights, frequencyFloor, maxFrequency, targets)
                 ?.takeIf { it != winner.word }
                 ?.let { return finalizeCorrection(typedWord, it) }
         }
@@ -5098,7 +5287,7 @@ class WordPredictor : Predictor {
      * [PREFIX_INDEX_MAX_LENGTH] letters; a predictor without an index (test fixtures built by
      * reflection) scans the dictionary.
      */
-    internal fun completionsOf(lowerTyped: String): Completions {
+    internal fun completionsOf(lowerTyped: String, targets: CorrectionTargets? = null): Completions {
         val dict = dictionary.get()
         // The field is null only on an Objenesis-built predictor (constructor skipped).
         @Suppress("USELESS_CAST")
@@ -5111,7 +5300,9 @@ class WordPredictor : Predictor {
         var second = 0
         for (word in bucket) {
             if (word.length <= lowerTyped.length || !word.startsWith(lowerTyped)) continue
-            val freq = dict[word] ?: continue
+            // A completion that is COMMITTED (rule C7) must be an admitted target; rule ρ's
+            // keep-decision passes no view and counts every list word.
+            val freq = (if (targets != null) targets[word] else dict[word]) ?: continue
             // Below the runner-up it can change nothing (skips the disabled-word lookup).
             if (freq <= 0 || freq < second) continue
             if (disabledWords.isNotEmpty() && isWordDisabled(word)) continue
@@ -5139,9 +5330,10 @@ class WordPredictor : Predictor {
         weights: ChannelWeights,
         frequencyFloor: Int,
         maxFrequency: Int,
+        targets: CorrectionTargets = correctionTargets(),
     ): String? {
         if (lowerTyped.length < weights.completeMinLength) return null
-        val c = completionsOf(lowerTyped)
+        val c = completionsOf(lowerTyped, targets)
         val best = c.best ?: return null
         if (best.length - lowerTyped.length > weights.completeMaxGap) return null
         if (c.bestFrequency < frequencyFloor && best !in customAndUserWords) return null
@@ -5161,9 +5353,10 @@ class WordPredictor : Predictor {
         weights: ChannelWeights,
         frequencyFloor: Int,
         maxFrequency: Int,
+        targets: CorrectionTargets,
     ): String {
         if (weights.unfinishedWordMode != UnfinishedWordMode.COMPLETE || !weights.completeWhenUncorrected) return typedWord
-        val completion = confidentCompletion(typedWord.lowercase(), weights, frequencyFloor, maxFrequency) ?: return typedWord
+        val completion = confidentCompletion(typedWord.lowercase(), weights, frequencyFloor, maxFrequency, targets) ?: return typedWord
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (complete, uncorrected): '$typedWord' → '$completion'")
         return finalizeCorrection(typedWord, completion)
     }
@@ -5198,7 +5391,7 @@ class WordPredictor : Predictor {
      * TODO: a Bangla doubled consonant is a conjunct (`ক্ক`, letter + hasanta + letter), not a
      * repeated letter; offering `পাকা` → `পাক্কা` needs its own insertion rule and an eval.
      */
-    private fun droppedDoubleTarget(lowerTypedWord: String, dict: Map<String, Int>, frequencyFloor: Int): String? {
+    private fun droppedDoubleTarget(lowerTypedWord: String, targets: CorrectionTargets, frequencyFloor: Int): String? {
         if (lowerTypedWord.length <= (config?.autocorrect_min_word_length ?: Defaults.AUTOCORRECT_MIN_WORD_LENGTH) ||
             (config?.autocorrect_max_length_diff ?: Defaults.AUTOCORRECT_MAX_LENGTH_DIFF) < 1 ||
             !WordChars.isSpelledWithLetters(lowerTypedWord)
@@ -5208,7 +5401,7 @@ class WordPredictor : Predictor {
         for (i in lowerTypedWord.indices) {
             if (!lowerTypedWord[i].isLetter()) continue
             val inserted = StringBuilder(lowerTypedWord).insert(i, lowerTypedWord[i]).toString()
-            val freq = dict[inserted] ?: continue
+            val freq = targets[inserted] ?: continue
             if (disabledWords.isNotEmpty() && isWordDisabled(inserted)) continue
             if (freq < frequencyFloor && inserted !in customAndUserWords) continue
             if (freq > bestFreq) {
@@ -5290,7 +5483,9 @@ class WordPredictor : Predictor {
         val frequency: Int,
         val isAlias: Boolean,
         val isTransposition: Boolean,
-        val isMultiSub: Boolean
+        val isMultiSub: Boolean,
+        /** Where the target comes from ([CorrectionTargets.sourceOf]); never an inactive language. */
+        val source: CorrectionSource,
     )
 
     /**

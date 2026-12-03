@@ -32,8 +32,8 @@ import java.io.FileInputStream
  * `build/nov30-r37-note10/logcat-r6-cest.txt`: `Secondary dictionary: 0 matches for 'c'est'`,
  * `AUTO-CORRECT (channel): 'c'est' → 'cest'`, `EXACT ADD: Added 'c'est'`).
  *
- * Every dictionary stores an elision apostrophe-free (`cest`); the English list holds `cest` and
- * `jai` too (contraction_collisions_fr.json), so with English active the typing path demotes them
+ * Every dictionary stores an elision apostrophe-free (`cest`); the English list held `cest` (until
+ * 2026-12-01, ForeignLeakDriftTest) and holds `jai` too (contraction_collisions_fr.json), so with English active the typing path demotes them
  * from REPLACE to PAIRED and the autocorrect sweep finds the English entry `cest`. With French as
  * the primary the sweep's alias re-route turned `cest` back into `c'est`; the secondary has no
  * alias map, so the apostrophe-free key was committed.
@@ -54,6 +54,7 @@ class TypedContractionKeptTest {
         private lateinit var enIt: WordPredictor
         private lateinit var enDe: WordPredictor
         private lateinit var enEs: WordPredictor
+        private lateinit var enOnly: WordPredictor
 
         /** A predictor as PredictionCoordinator loads it ([MultilingualTypingFixture.predictor]). */
         private fun predictor(primary: String, secondary: String?): WordPredictor =
@@ -69,6 +70,7 @@ class TypedContractionKeptTest {
             enIt = predictor("en", "it")
             enDe = predictor("en", "de")
             enEs = predictor("en", "es")
+            enOnly = predictor("en", null)
         }
 
         @JvmStatic
@@ -153,10 +155,16 @@ class TypedContractionKeptTest {
         every { predictor.isInDictionary(any(), any()) } answers { real.isInDictionary(firstArg<String>()) }
         every { predictor.isInCombinedDictionary(any()) } answers { real.isInCombinedDictionary(firstArg<String>()) }
         every { predictor.isKnownElision(any()) } answers { real.isKnownElision(firstArg<String>()) }
+        // The active languages gate the I-word capital and are part of the memo key (2026-12-02).
+        every { predictor.correctionLanguages() } answers { real.correctionLanguages() }
         every { predictor.isWordDisabled(any()) } returns false
         every { predictor.applyUserWordCaseToList(any()) } answers { firstArg() }
         val coordinator = mockk<PredictionCoordinator>(relaxed = true)
         every { coordinator.getWordPredictor() } returns predictor
+        // The active language, as the possessive gates read it (English `'s` only).
+        val dictionaries = mockk<DictionaryManager>(relaxed = true)
+        every { dictionaries.getCurrentLanguage() } returns primary
+        every { coordinator.getDictionaryManager() } returns dictionaries
 
         val bar = mockk<SuggestionBar>(relaxed = true)
         every { bar.getMetaForSuggestion(any()) } returns null
@@ -344,6 +352,107 @@ class TypedContractionKeptTest {
     fun typosAreStillCorrected() {
         lab(enFr, "en", "fr")
         assertWithMessage("en+fr: teh").that(typeThenSpace("teh").first).isEqualTo("the ")
+    }
+
+    // ------------------------------------------------------------------ a language that is not active
+
+    /**
+     * [word] + space leaves [word] in the editor, and the bar never highlighted another word for
+     * it (the highlight is what space commits). An unknown word may get the add chip and prompt.
+     */
+    private fun assertLeftAsTyped(setup: String, word: String) {
+        val (text, post, _) = typeThenSpace(word)
+        assertWithMessage("$setup: `$word` + space").that(text).isEqualTo("$word ")
+        val words = post?.first.orEmpty()
+        val highlighted = post?.second?.let { words[it] }
+        assertWithMessage("$setup: the bar highlights nothing but `$word` for it (bar $words)")
+            .that(highlighted == null || highlighted == word).isTrue()
+    }
+
+    /**
+     * 2026-12-01 (`docs/eval/2026-12-01-foreign-leaks.md`, "a foreign contraction typed with ONE
+     * language active"): a contraction of a language that is not active is in no table, so
+     * autocorrect read it as a typo of an apostrophe-free list word. French only: `can't` →
+     * `tant`, `don't` → `dont`, `i'm` → `ibm`. English only: `c'est` → `best`, `j'ai` → `jai`,
+     * `qu'il` → `quill`, `l'homme` → `homme`. A word typed with its apostrophe is left as typed.
+     */
+    @Test
+    fun aForeignContractionTypedWithOneLanguageActiveIsLeftAsTyped() {
+        lab(frOnly, "fr", null)
+        // `she's` and `geht's`: a final `'s` is no possessive in French, so the base is not
+        // corrected either (they were `se's` and `gent's`).
+        for (w in listOf("can't", "don't", "Can't", "that's", "she's", "geht's")) assertLeftAsTyped("fr", w)
+        // The I-word capital is English's (2026-12-02, IWordCapital): with only French active the
+        // English `i'm` is a foreign contraction like the others, left as typed, setting on or off.
+        assertLeftAsTyped("fr", "i'm")
+        config.autocapitalize_i_words = false
+        assertLeftAsTyped("fr (I-word capital off)", "i'm")
+        config.autocapitalize_i_words = true
+        // With English active it is capitalised, as always.
+        lab(frEn, "fr", "en")
+        assertWithMessage("fr+en: i'm + space").that(typeThenSpace("i'm").first).isEqualTo("I'm ")
+
+        lab(enOnly, "en", null)
+        for (w in listOf("c'est", "j'ai", "qu'il", "l'homme", "C'est", "c’est", "d'accord", "qu'elle")) assertLeftAsTyped("en", w)
+    }
+
+    /** With the other language active the same words are that language's, as before. */
+    @Test
+    fun theSameWordsAreStillKnownWhenTheirLanguageIsActive() {
+        lab(frEn, "fr", "en")
+        for (w in listOf("can't", "don't")) assertKept("fr+en", w)
+        lab(enFr, "en", "fr")
+        for (w in listOf("c'est", "qu'il", "d'accord")) assertKept("en+fr", w)
+    }
+
+    /**
+     * What a correction of an apostrophe word may still do: reach a contraction of an active
+     * language (the apostrophe typed, a letter wrong) or repair a possessive's base with the
+     * suffix kept. And the apostrophe-free typos and alias keys are autocorrect's as before.
+     */
+    @Test
+    fun typosAroundAnApostropheAndPlainTyposAreStillCorrected() {
+        lab(enOnly, "en", null)
+        assertWithMessage("en: dom't").that(typeThenSpace("dom't").first).isEqualTo("don't ")
+        assertWithMessage("en: embeer's").that(typeThenSpace("embeer's").first).isEqualTo("ember's ")
+        assertWithMessage("en: dont").that(typeThenSpace("dont").first).isEqualTo("don't ")
+        assertWithMessage("en: teh").that(typeThenSpace("teh").first).isEqualTo("the ")
+        assertKept("en", "don't")
+        lab(frOnly, "fr", null)
+        assertWithMessage("fr: cest").that(typeThenSpace("cest").first).isEqualTo("c'est ")
+        assertWithMessage("fr: l'ecole").that(typeThenSpace("l'ecole").first).isEqualTo("l'école ")
+        // `im` without an apostrophe is an ordinary French typo since it left the French list.
+        assertWithMessage("fr: im").that(typeThenSpace("im").first).isEqualTo("il ")
+    }
+
+    /**
+     * 2026-12-02 (D1 follow-up): a typo of a contraction typed WITH its apostrophe reaches the
+     * contraction of either active language. Before, with English and French both active,
+     * `dom't` and `c'esst` stayed as typed: the sweep's winner was the apostrophe-free key
+     * (`dont`, a French word, so the typing mappings demote the English alias; `cest`, a key of
+     * the secondary only), and [tribixbite.cleverkeys.autocorrect.TypedApostropheGuard] refuses
+     * an apostrophe-free result. The apostrophe the user typed says which reading is meant.
+     */
+    @Test
+    fun aTypoOfEitherActiveLanguagesContractionIsCorrected() {
+        lab(enFr, "en", "fr")
+        assertWithMessage("en+fr: dom't").that(typeThenSpace("dom't").first).isEqualTo("don't ")
+        assertWithMessage("en+fr: c'esst").that(typeThenSpace("c'esst").first).isEqualTo("c'est ")
+        lab(frEn, "fr", "en")
+        assertWithMessage("fr+en: dom't").that(typeThenSpace("dom't").first).isEqualTo("don't ")
+        assertWithMessage("fr+en: c'esst").that(typeThenSpace("c'esst").first).isEqualTo("c'est ")
+        // The apostrophe-free French word is still French with French active: no rewrite of `dont`.
+        assertKept("en+fr", "dont")
+        assertKept("fr+en", "dont")
+    }
+
+    /** The guard's protections stand: one active language never reaches the other's contraction. */
+    @Test
+    fun aTypoOfAnInactiveLanguagesContractionIsStillLeftAsTyped() {
+        lab(frOnly, "fr", null)
+        for (w in listOf("dom't", "i'm", "don't")) assertLeftAsTyped("fr", w)
+        lab(enOnly, "en", null)
+        for (w in listOf("c'esst", "c'est", "j'ai")) assertLeftAsTyped("en", w)
     }
 
     private fun Any.setField(name: String, value: Any?) {

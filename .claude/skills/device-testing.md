@@ -1,0 +1,101 @@
+# Device and instrumented testing
+
+Scope: ADB on the test phones (Seeker/Saga/Pixel rules), UIAutomator/IME pitfalls, ew-cli/emulator.wtf status, heap probes, test renames vs RELEASE_RECORD, APK layout and alignment checks.
+
+Sections moved verbatim from the repo `CLAUDE.md` on 2026-12-02 (repo health audit H2,
+`docs/audit/2026-12-02-repo-health-audit.md`). Read before matching work.
+
+## Testing-policy details (from CLAUDE.md "TESTING POLICY")
+
+- Clipboard panes appear ABOVE the unchanged keyboard; a bottom-only screenshot cannot
+  confirm opening/closing. UIAutomator may omit IME nodes, and pane coordinates move with
+  host scroll/focus. Crop the header first and verify the synthetic query/count before
+  capturing entry content or deleting (Seeker, 2026-10-06).
+- Seeker streamed APK install stalled uncommitted near 99% after Wi-Fi trouble;
+  `adb install --no-streaming -r <apk>` succeeded. Verify installed SHA before UI checks.
+- Default landscape content panes are only ~120dp tall: separate 40dp search,
+  48dp result and 32dp pagination rows leave no entries. Even 31dp clips entry text;
+  require a full 48dp entry viewport and share search/results horizontally on wide panes.
+- `am start` can launch behind expanded Quick Settings on Seeker; collapse it with
+  `cmd statusbar collapse` before UI tests, then restore the original shade afterward.
+- Extra-key filtering reused a row’s unkeyed `remember` labels, showing Greek/Math
+  for `clear_clipboard` on Seeker. Use stable lazy-item keys, derive labels from the
+  current key/resources, and include displayed titles in search (2026-10-06).
+- Terminal paste reads the OS clip and commits its text directly; old termux spec/Ctrl+V
+  comments were stale. Keep shared package routing independent of automatic-space policy.
+- Custom terminal additions must use exact validated IDs and immutable Config snapshots;
+  backup imports and settings Save share the parser, with no installed-app enumeration.
+- ADB Compose dumps can mark a disabled button’s TextView `enabled=true`; check its
+  clickable parent node for the actual button state (Seeker, 2026-10-06).
+- Extra Keys search/info/reset must share the rows' lazy viewport; fixed headers
+  starved landscape rows on Seeker. Keep search saveable across recreation.
+- Adding an extra key requires both `ExtraKeysPreference.EXTRA_KEYS` and the
+  shared `ExtraKeysPreference.categorizedKeys` catalog; an unclassified key is counted and
+  searchable in the data but silently absent from the UI (caught on Seeker, 2026-10-06).
+- `clear_clipboard` clears only Android’s current clip via the shared platform operation;
+  never route it to field CLEAR, history deletion or an InputConnection. API 21–27 keep
+  an empty item; saved history/pinned/todo entries stay.
+- Freeze source edits before Gradle validation: edits during a running incremental
+  compile left an older unit-test class in use (2026-10-06). Force that task with
+  `compileDebugUnitTestKotlin --rerun` and rerun tests after final source changes.
+- Host tests can leave `Build.VERSION.SDK_INT` nonzero after another class; do not
+  assume android.jar’s initial zero in routing assertions. Test both injected platform
+  branches explicitly and assert the actual SDK branch for end-to-end routing.
+- Forcing `SDK_INT` with Unsafe is unreliable late in the full mock run: once the JIT compiled
+  the code under test it folds the static final and ignores the write (passes alone, fails in
+  the suite). Give the code a platform-level seam instead (`EditorSelectionReader.platformSdk`).
+- `uiautomator dump` lists app nodes that the IME window covers (Short Swipe's Undo snackbar sat
+  under the real keyboard yet "was there"): confirm visibility with a screenshot. Guard scripted
+  tap chains on the ACTIVITY, not the package — one Back too many lands later taps on Settings
+  home (Saga, 2026-11-15).
+- Host `-PtestClass` is relative to `tribixbite.cleverkeys` (the runner always prepends it):
+  use `-PtestClass=clipboard.ClipboardHistoryViewStateGuardsTest`, not a fully qualified name.
+
+---
+
+## Orchestrator preference cleanup
+
+Native test processes can exit before `SharedPreferences.apply()` reaches disk.
+Snapshot and synchronously `commit()` exact prior preference state in teardown;
+a leaked disabled `because` broke an unrelated autocorrect test in the full suite.
+
+## Generated Android-test assets and lint
+
+Asset merge, `generate*AndroidTestLintModel` and `lintAnalyze*AndroidTest` all read
+generated language packs; make each depend on `copyScriptLatencyPacks`. Analysis
+reads them directly too; separate invocations hid these dependencies (2026-10-06).
+
+## Native APK alignment check
+
+The installed Termux `zipalign` accepts `-c -p 4`, but lacks the newer `-P 16`
+option. Record the check actually run; its success alone is not evidence of 16 KiB
+page compatibility (2026-10-06).
+
+## Heap-probe Java-local roots (2026-09-10)
+- Do not read service objects or WeakReference.get() in a long-lived instrumented memory-test frame: ART can retain those Java locals across GCs. Shark found a 41 MB destroyed IME rooted in the test thread. Read/count on runOnMainSync and return primitives; verify suspicious retention with a heap graph before attributing it to production.
+
+## Emulator.wtf authorization (2026-09-10)
+- The maintainer explicitly grants permanent ongoing approval to upload app/test APKs to emulator.wtf for this project's testing, including rebuilt diagnostics and synthetic emulator heap artifacts. Do not re-request this approval for routine test iterations. This does not authorize publishing releases or uploading the phone's personal data.
+- **Status 2026-11-25 onward:** emulator.wtf is out of credits (HTTP 402; billing is the
+  maintainer's). Instrumented runs go to the LAN phones; replacement plan in
+  `docs/audit/2026-12-02-repo-health-audit.md` §4 (H8).
+
+## Test-rename and mock-test traps (2026-09-30)
+- `docs/RELEASE_RECORD.md` anchors TEST METHOD NAMES (`File.kt#method`) and released sections are hash-pinned (`ReleaseRecordDriftTest.historyIsImmutable`): renaming an anchored test breaks the anchor, and editing the old row breaks the hash. Keep the old method name (note why in its KDoc) or add a superseding row in the current release. `rg -n '<method>' docs/RELEASE_RECORD.md` before renaming any test. Never `sed` a pattern across the whole file: the same anchor recurs in released sections (an `EmojiGridView.kt#EmojiGridView` edit hit two pinned v1.2 rows, 2026-11-20); edit only the current section's lines and check `git diff` shows additions only.
+- Adding `android.util.Log` to a handler path breaks `runMockTests` classes that drive it (`RuntimeException: Stub!`): mock it next to Toast (`mockkStatic(android.util.Log::class)`).
+
+## Release APK raw-layout verification (2026-10-02)
+- Minified release APKs shorten raw XML paths (e.g. res/-0.xml), so looking for res/raw/numeric.xml falsely suggests the layout is absent. Verify packaged layouts by matching source-byte SHA-256 against archive entries; do not rely on resource filenames.
+
+## Native editor and dialog test lessons (2026-10-06)
+
+- Editor fixtures must report both real selection endpoints. Cursor-start equality
+  alone does not permit removing a prior automatic space when replacing a range;
+  InputConnection offsets are UTF-16, and a batch edit is not an atomic transaction.
+- Nonfocusable IME dialogs need UIAutomator interactions, rather than Espresso's
+  focused-window assumption. Wait for AlertDialog dismissal before reopening.
+  Remeasure detached views after changing RTL; integer bounds can round by one pixel.
+
+- An unfiltered ew-cli run needs the four ignored experimental `ctc_bench` encoders
+  from the local CleverKeys-ML artifacts in the test APK. Preflight their presence and
+  hashes; absent assets fail two real benchmarks. Never substitute production weights.

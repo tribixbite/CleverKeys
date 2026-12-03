@@ -2,3 +2,6 @@
 # One word per line; "#" starts a comment. Words here are kept unconditionally
 # (blocklist still overrides). Add words rescued from the review artifacts
 # (cleverkeys-dictgen-pt-drops-review.txt) and re-run build_wordlist.py --lang pt.
+# 2026-12-01: `whats` is everyday Brazilian Portuguese for WhatsApp ("me chama no whats").
+# It is also the key of English `what's`, so the ghost rule would drop it without this line.
+whats

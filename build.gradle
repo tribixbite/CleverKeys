@@ -627,7 +627,7 @@ tasks.register('extractOrtNative', Copy) {
   }
 }
 
-// Runs JUnitCore directly via JavaExec, no proot or shell script needed.
+// Runs JUnit (testsupport.SkipReportingRunner, a JUnitCore wrapper) directly via JavaExec, no proot or shell script needed.
 // Usage: ./gradlew runPureTests [-PtestClass=SwipeEngineRouterTest]
 tasks.register('runPureTests', JavaExec) {
   dependsOn 'compileDebugUnitTestKotlin', 'processDebugUnitTestJavaRes', 'extractOrtNative', 'generateLicenseAssets'
@@ -635,6 +635,8 @@ tasks.register('runPureTests', JavaExec) {
   description = 'Run pure JVM tests via JUnitCore (works on ARM64)'
 
   def pureTestClasses = [
+    // 2026-12-03 (audit H10): the runner of both tiers prints the skip count and the skipped tests.
+    'tribixbite.cleverkeys.testsupport.SkipReportingRunnerTest',
     // 2026-11-29: a clipboard edit in progress survives the pane closing (draft row identity, its
     // noBackupFilesDir copy, private drafts memory-only, one disk read per process).
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftTest',
@@ -646,6 +648,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.SoftWrapTapTest',
     // 2026-11-26: one clipboard-editor caret step is one character (a surrogate pair whole).
     'tribixbite.cleverkeys.clipboard.ClipboardEditCaretTest',
+    // D7 2026-12-01: Home / End in the clipboard editor go to the ends of the VISUAL line.
+    'tribixbite.cleverkeys.clipboard.ClipboardEditLineJumpTest',
     // Pre-tag review 2026-11-25 S2: Settings imports outlive the activity (rotation).
     'tribixbite.cleverkeys.ui.settings.io.ImportTrackerTest',
     // 2026-11-26 (2.1): Dictionary Manager loads by tab order, Swiss spelling in its list; search
@@ -707,6 +711,14 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.BeamSearchModelsTest',
     'tribixbite.cleverkeys.ConfigDefaultsTest',
     'tribixbite.cleverkeys.DictionaryBinFormatTest',
+    // Audit 2026-12-02 H15: the shipped data itself, loaded by the production parsers. Every
+    // bundled list against its source list, the word-origin tables through the correction gate,
+    // every published pack against its manifest and the bundled list it shadows, and
+    // export → import of every default setting.
+    'tribixbite.cleverkeys.ShippedDictionaryIntegrityTest',
+    'tribixbite.cleverkeys.autocorrect.WordOriginsAssetIntegrityTest',
+    'tribixbite.cleverkeys.langpack.PublishedPackDataIntegrityTest',
+    'tribixbite.cleverkeys.backup.SettingsDefaultsImportIdentityTest',
     'tribixbite.cleverkeys.AutocorrectDefaultsDriftTest',
     'tribixbite.cleverkeys.ShortSwipeIntentTest',
     'tribixbite.cleverkeys.SafOutputTest',
@@ -761,6 +773,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.langpack.LanguagePackSwapTest',
     // Test-gap audit 2026-11-28 item 12: when a packs broadcast reloads the primary dictionary.
     'tribixbite.cleverkeys.langpack.PrimaryPackStampTest',
+    // Pre-tag coverage audit (2026-12-02): what a language-packs broadcast reloads.
+    'tribixbite.cleverkeys.LanguagePacksChangedTest',
     // 2026-10-29: on-device voice input (docs/specs/voice-input.md) — engine-neutral stt/ core,
     // voice-pack import over the language-pack swap, the modularity drift guard, and the real
     // Moonshine v2 model (skipped unless build/voicepacks/ + ~/.cache/cleverkeys-test/voice-samples exist).
@@ -1095,6 +1109,16 @@ tasks.register('runPureTests', JavaExec) {
     // task reads (PHASE_O §3.3 makes this a prerequisite for multi-script work).
     'tribixbite.cleverkeys.swipe.LayoutScriptDeclarationTest',
     'tribixbite.cleverkeys.swipe.ContractionOverlayTest',
+    // 2026-12-01: a typed apostrophe word keeps its apostrophe (fr only `i'm` became `ibm`, en only
+    // `c'est` became `best`); the guard and SpaceCommitResolver obeying it.
+    'tribixbite.cleverkeys.autocorrect.TypedApostropheGuardTest',
+    // 2026-12-02: en + fr `dom't` / `c'esst` reach the other active language's contraction.
+    'tribixbite.cleverkeys.autocorrect.ApostropheContractionRouteTest',
+    // r47 Pixel 2026-12-01: French-only `IVe` became `Vie`; Roman numerals and ordinals are kept.
+    'tribixbite.cleverkeys.autocorrect.RomanNumeralWordTest',
+    // 2026-12-02 (r48): a correction never targets a word of an inactive language (CorrectionTargets),
+    // and the English I-word capital needs English (IWordCapital).
+    'tribixbite.cleverkeys.autocorrect.CorrectionTargetsTest',
     // 2026-09-26: geometric <-> CTC promotion parity (same en_enhanced.json base frequencies).
     'tribixbite.cleverkeys.swipe.PairingBaseFrequenciesTest',
     // 2026-10-07: EVALUATED, NOT SHIPPED — a static-LM previous-word chooser between two display
@@ -1319,6 +1343,8 @@ tasks.register('runPureTests', JavaExec) {
     // N1 residual (r42 2026-12-01): the clamp lasts through the restart until the pane is capped.
     'tribixbite.cleverkeys.RotationClampHoldTest',
     'tribixbite.cleverkeys.RotationHeightClampWiringTest',
+    // Pre-tag latency audit (2026-12-02): the usable screen height is read once per configuration.
+    'tribixbite.cleverkeys.ScreenHeightCacheTest',
     'tribixbite.cleverkeys.TypedWordReconcileTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.
     'tribixbite.cleverkeys.clipboard.EditedClipFollowTest',
@@ -1440,6 +1466,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.ItalianAccentSpellingDriftTest',
     // 2026-11-20: accent misspellings out of the fr/es/pt/de dictionaries and models (same method).
     'tribixbite.cleverkeys.AccentSpellingDriftTest',
+    // 2026-12-01 (D1/D2): English contraction keys (`im`, `nt`, `ive`) out of the fr/es/it/pt/sv/de
+    // dictionaries and French `cest` out of the English one; the words kept on review stay.
+    'tribixbite.cleverkeys.ForeignLeakDriftTest',
     'tribixbite.cleverkeys.GermanSharpSDictionaryDriftTest',
     // D2 (2026-11-25): Swiss German spelling (ss for ß) — the load-time folds, the swipe memo
     // key, the next-word aliases, the locale seed; and that every loader calls them.
@@ -1450,7 +1479,12 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.autocorrect.AutocorrectMemoOwnershipTest',
   ]
 
-  mainClass = 'org.junit.runner.JUnitCore'
+  // JUnitCore plus a count and the names of the tests that skipped (audit H10).
+  mainClass = 'tribixbite.cleverkeys.testsupport.SkipReportingRunner'
+  // -PmaxSkips=<n> fails the run when more tests than that skip; -PskipReport=<file> lists them.
+  ['maxSkips', 'skipReport'].each { knob ->
+    if (project.hasProperty(knob)) systemProperty "ck.${knob}", project.property(knob)
+  }
 
   // Build classpath from test + main compiled classes + all dependencies
   // The java-res output dir holds processed test resources (incl. files exposed
@@ -1517,6 +1551,11 @@ tasks.register('runMockTests', JavaExec) {
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
   def mockTestClasses = [
+    // 2026-12-03 coverage baseline, three gaps no JVM test executed: the age shown on clipboard
+    // rows, the Enter key's action label and id, and the pack contraction-collision scan.
+    'tribixbite.cleverkeys.ClipboardRelativeTimeTest',
+    'tribixbite.cleverkeys.EditorInfoActionInfoTest',
+    'tribixbite.cleverkeys.ContractionCollisionScanTest',
     // 2026-11-29: an inline clipboard edit is suspended when the pane goes and resumed (row, text,
     // caret, page, filters, list page) when it reopens; only Save / Cancel / the row going end it.
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftViewTest',
@@ -1782,6 +1821,33 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-10-11 Pixel report: the bar highlighted `Hello` for `Helo`, space committed `Help`.
     // Real 98k dictionary: the highlighted bar entry is exactly what space commits.
     'tribixbite.cleverkeys.autocorrect.SpaceCommitPreviewTest',
+    // 2026-12-02 pre-tag audit P1: completion scoring resolves the context once per prediction;
+    // same bar and same breakdown for every bucket candidate as the per-candidate reference.
+    'tribixbite.cleverkeys.CompletionScoringEquivalenceTest',
+    // 2026-12-02 pre-tag audit P5: the space-commit memo keys on the ordered languages and the
+    // correction state, so a primary/secondary swap or a reload recomputes the correction.
+    'tribixbite.cleverkeys.AutocorrectMemoLanguageSwapTest',
+    // 2026-12-02 coverage push (fix-test map, docs/eval/2026-12-02-fix-test-map.md): behavioural
+    // pins for fixes that had none in the JVM tiers. P1's cost (language decisions per
+    // prediction), P2's last link (the handler passes the active languages to the Roman-ordinal
+    // rule), P5's predictor half, the selection-toolbar Private copy's stored size cap (82bfb8a40, was a source scan),
+    // and a finished bar message leaving the bar (bf5d090b4, was device only).
+    'tribixbite.cleverkeys.CompletionScoringLanguageDecisionTest',
+    'tribixbite.cleverkeys.SpaceCommitRomanOrdinalLanguagesTest',
+    'tribixbite.cleverkeys.PrivateCopyToolbarCapTest',
+    'tribixbite.cleverkeys.SuggestionBarMessageTeardownJvmTest',
+    // P5's predictor half: the real WordPredictor's correction-state token feeds the memo.
+    'tribixbite.cleverkeys.AutocorrectMemoPredictorStateTest',
+    // Pins c189b4846: a secondary published during reloadDisabledWords keeps its own list.
+    'tribixbite.cleverkeys.SecondaryDisabledReloadRaceTest',
+    // 2026-12-02 (r48): only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold
+    // `the`); origin tables + one correction-target view. Shipped lists, real resolver.
+    'tribixbite.cleverkeys.autocorrect.InactiveLanguageCorrectionTest',
+    'tribixbite.cleverkeys.autocorrect.CorrectionLanguageDriftTest',
+    // Audit 2026-12-02 H15: the shipped emoji keyword table through the real index, and
+    // contractions.bin against the JSON files it is generated from.
+    'tribixbite.cleverkeys.EmojiKeywordAssetIntegrityTest',
+    'tribixbite.cleverkeys.ContractionBinaryParityTest',
     // 2026-10-12: tap harnesses ran on en_enhanced.json (the CTC swipe scale), not the .bin the
     // device's tap predictor loads. Pins ShippedTapDictionary == the production asset load.
     'tribixbite.cleverkeys.ShippedTapDictionaryDriftTest',
@@ -2102,7 +2168,12 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.EmojiKeywordIndexLazyLoadTest',
   ]
 
-  mainClass = 'org.junit.runner.JUnitCore'
+  // JUnitCore plus a count and the names of the tests that skipped (audit H10).
+  mainClass = 'tribixbite.cleverkeys.testsupport.SkipReportingRunner'
+  // -PmaxSkips=<n> fails the run when more tests than that skip; -PskipReport=<file> lists them.
+  ['maxSkips', 'skipReport'].each { knob ->
+    if (project.hasProperty(knob)) systemProperty "ck.${knob}", project.property(knob)
+  }
 
   // android.jar MUST come AFTER MockK on classpath so MockK intercepts first
   // Resolve SDK location: ANDROID_HOME (CI), ANDROID_SDK_ROOT, or ~/android-sdk (Termux)
@@ -2128,6 +2199,12 @@ tasks.register('runMockTests', JavaExec) {
   } else {
     args = mockTestClasses
   }
+}
+
+// Opt-in JaCoCo coverage of both tiers (`-Pcoverage`, driver: scripts/coverage-report.sh).
+// Applied after the two tasks above exist; without the flag no JaCoCo artifact is resolved.
+if (project.hasProperty('coverage')) {
+  apply from: 'gradle/coverage.gradle'
 }
 
 // Run all tests: pure + mock

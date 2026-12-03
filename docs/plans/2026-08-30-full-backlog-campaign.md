@@ -78,7 +78,7 @@ New items found mid-campaign: append to the ledger with the next free ARC id and
 
 ## Round 2 (2026-09-03): language-support todo + maintainer decisions
 
-Mandate: implement ALL of `memory/language-support-todo.md`; maintainer decisions received:
+Mandate: implement ALL of `docs/history/task-lists/2026-09-language-support-todo.md`; maintainer decisions received:
 announce ru+el (ARC-054 → announce both at honest tiers), minSdk 21→24 APPROVED (unblocks
 ARC-113 ORT upgrade), ARC-060 ru geometry swap APPROVED as one atomic unit + two riders
 (ru frame-math verification like en; one ru real-probe decode, delta must sit inside the

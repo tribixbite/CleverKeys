@@ -39,6 +39,7 @@ import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
 import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraft
 import tribixbite.cleverkeys.clipboard.ClipboardEditField
+import tribixbite.cleverkeys.clipboard.ClipboardEditLineJump
 import tribixbite.cleverkeys.clipboard.ClipboardEditPages
 import tribixbite.cleverkeys.clipboard.ClipboardPreviewPolicy
 import tribixbite.cleverkeys.clipboard.ClipboardReorderPolicy
@@ -1103,10 +1104,22 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         loadDataAsync()
     }
 
-    /** Delete the specified entry from the current tab's backing store (position in current page). */
+    /**
+     * Delete the specified entry from the current tab's backing store (position in current page).
+     * In edit mode it is always the EDITED row, found by its id ([isEditingEntry]): the editor's
+     * trash button is bound with a position, and a Cut or Copy inside the editor inserts a row
+     * above the edited one, so that position named the new row (audit 2026-12-02).
+     */
     fun delete_entry(pos: Int) {
-        // D-10: bounds-guard stale click positions (see pin_entry).
-        val entry = paginatedHistory.getOrNull(pos) ?: return
+        val entry = if (isEditing()) {
+            paginatedHistory.firstOrNull(::isEditingEntry) ?: history.firstOrNull(::isEditingEntry) ?: run {
+                cancelEdit()  // the edited row is already gone: nothing else may be deleted for it
+                return
+            }
+        } else {
+            // D-10: bounds-guard stale click positions (see pin_entry).
+            paginatedHistory.getOrNull(pos) ?: return
+        }
         // Always exit edit mode when deleting — the entry being edited is removed,
         // and list positions shift. Without this, isEditing() stays true and blocks all UI.
         if (isEditing()) {
@@ -1138,6 +1151,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
         editingOriginalContent = entry.content
         editingRowId = entry.rowId
+        // The service keeps this row from count/size pruning while it is open or a draft.
+        service?.setEditDraftRow(currentTab, entry.rowId)
         pendingDraft = null
         pendingEditSelection = null
         val pages = if (ClipboardEditPages.needsPaging(entry.content)) ClipboardEditPages.Session(entry.content) else null
@@ -1196,6 +1211,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     fun cancelEdit() {
         if (editingOriginalContent == null) return
         clearEditState()
+        service?.setEditDraftRow(null, 0)  // the session is over: its row may be pruned again
         // Notify ClipboardManager to re-enable search/tabs/pagination UI
         onEditModeExited?.invoke()
         // ...and to forget the suspended copy of this session: only ✓ / ✕ (or the row going) end it.
@@ -1307,6 +1323,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         pendingDraft = null
         val entry = draft.locate(history)
         if (entry == null) {
+            service?.setEditDraftRow(null, 0)
             onEditDraftEnded?.invoke()
             return
         }
@@ -1315,6 +1332,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         onEditModeEntered?.invoke()
         editingOriginalContent = draft.originalContent
         editingRowId = entry.rowId
+        service?.setEditDraftRow(currentTab, entry.rowId)
         editingPages = draft.pages
         val text = draft.fieldText
         editingInProgressText = text
@@ -1742,6 +1760,179 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         }
     }
 
+    /**
+     * The end that stays put (the anchor) of the selection the last [extendEditSelection] made,
+     * and that selection. It is the anchor only while the field's selection is still that one.
+     */
+    private var shiftSelectionAnchor: Int? = null
+    private var shiftSelectionRange: Pair<Int, Int>? = null
+
+    /**
+     * The selection the last End key left with its free end ([wrapEndHead]) at the end of a line
+     * that wraps inside a word. That offset is also the next line's first, where the Layout puts
+     * it and TextView draws the caret; while the selection is still this one, the keyboard's
+     * Home, End, up and down treat it as the end of the line ABOVE ([ClipboardEditLineJump]).
+     */
+    private var wrapEndSelection: Pair<Int, Int>? = null
+    private var wrapEndHead: Int = -1
+
+    /** [offset] when it is the wrapped line end the last End key left in the selection [lo]..[hi]. */
+    private fun heldLineEnd(offset: Int, lo: Int, hi: Int): Int? =
+        offset.takeIf { wrapEndHead == offset && wrapEndSelection == (lo to hi) }
+
+    /** Remember (or forget) that [target], now the free end of [lo]..[hi], is a wrapped line's end. */
+    private fun holdLineEnd(target: ClipboardEditLineJump.Target?, lo: Int, hi: Int) {
+        if (target != null && target.endOfWrappedLine) {
+            wrapEndSelection = lo to hi
+            wrapEndHead = target.offset
+        } else {
+            wrapEndSelection = null
+            wrapEndHead = -1
+        }
+    }
+
+    /**
+     * The index of the visual line [offset] is on in the selection [lo]..[hi] (the line above for
+     * a held wrapped line end, [heldLineEnd]); null without a laid-out text.
+     */
+    private fun visualLineIndex(et: EditText, offset: Int, lo: Int, hi: Int): Int? {
+        val layout = et.layout ?: return null
+        val length = et.text?.length ?: return null
+        if (layout.lineCount <= 0 || offset < 0 || offset > length) return null
+        val layoutLine = layout.getLineForOffset(offset)
+        return ClipboardEditLineJump.lineOf(offset, layoutLine, layout.getLineStart(layoutLine), heldLineEnd(offset, lo, hi))
+    }
+
+    /**
+     * Where Home ([toEnd] false) or End takes the free end [offset] of the selection [lo]..[hi]:
+     * the start or end of its VISUAL line (maintainer decision D7, 2026-12-01; rules in
+     * [ClipboardEditLineJump]). A field with no layout yet falls back to the logical line.
+     */
+    private fun lineJumpTarget(et: EditText, text: String, offset: Int, lo: Int, hi: Int, toEnd: Boolean): ClipboardEditLineJump.Target {
+        val layout = et.layout
+        val line = visualLineIndex(et, offset, lo, hi)
+        if (layout == null || line == null) {
+            val logical = if (toEnd) text.indexOf('\n', offset).let { if (it == -1) text.length else it }
+            else text.lastIndexOf('\n', offset - 1) + 1
+            return ClipboardEditLineJump.Target(logical, endOfWrappedLine = false)
+        }
+        val start = layout.getLineStart(line).coerceIn(0, text.length)
+        val end = layout.getLineEnd(line).coerceIn(start, text.length)
+        val shape = ClipboardEditLineJump.Line(
+            start = start,
+            end = end,
+            isLast = line == layout.lineCount - 1,
+            lastChar = if (end > start) text[end - 1] else null,
+        )
+        return if (toEnd) ClipboardEditLineJump.end(shape) else ClipboardEditLineJump.home(shape)
+    }
+
+    /**
+     * Shift + an arrow, Home or End in the active edit field: the selection's free end moves and
+     * the other stays, as in an app's field (maintainer's phones 2026-12-01: Shift + arrow only
+     * moved the caret here, because [dispatchKeyToEditText] has no meta state). Left / right move
+     * by one character, up / down by one visual line, Home / End to the visual line's ends
+     * ([lineJumpTarget]; the logical line's until D7, 2026-12-01).
+     */
+    fun extendEditSelection(keyCode: Int) = moveSelectionHead { et, text, head, lo, hi ->
+        when (keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> ClipboardEditLineJump.Target(ClipboardEditCaret.stepBack(text, head), false)
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> ClipboardEditLineJump.Target(ClipboardEditCaret.stepForward(text, head), false)
+            android.view.KeyEvent.KEYCODE_DPAD_UP ->
+                visualLineNeighbour(et, head, up = true, lo, hi)?.let { ClipboardEditLineJump.Target(it, false) }
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN ->
+                visualLineNeighbour(et, head, up = false, lo, hi)?.let { ClipboardEditLineJump.Target(it, false) }
+            android.view.KeyEvent.KEYCODE_MOVE_HOME -> lineJumpTarget(et, text, head, lo, hi, toEnd = false)
+            android.view.KeyEvent.KEYCODE_MOVE_END -> lineJumpTarget(et, text, head, lo, hi, toEnd = true)
+            else -> null
+        }
+    }
+
+    /**
+     * Document Start / Document End (the nav key's corners, `doc_home` / `doc_end`) and Ctrl +
+     * Home / End in the active edit field: the caret goes to the whole entry's start or end;
+     * with [select] (Shift) the selection's free end goes there and the other end stays
+     * (maintainer decision D7, 2026-12-01; these keys did nothing in the editor before).
+     */
+    fun jumpEditToDocumentEdge(toEnd: Boolean, select: Boolean) {
+        if (select) {
+            moveSelectionHead { _, text, _, _, _ -> ClipboardEditLineJump.Target(if (toEnd) text.length else 0, false) }
+            return
+        }
+        val et = activeEditingEditText ?: return
+        val edge = if (toEnd) et.text?.length ?: return else 0
+        et.setSelection(edge)
+        holdLineEnd(null, edge, edge)
+        editingCursorPosition = edge
+    }
+
+    /**
+     * Move the free end of the active edit field's selection to where [target] says (null = no
+     * move) and keep the other end.
+     *
+     * The field's selection is always written lower end first (the rest of this class reads it
+     * so), so which end is free is remembered here: the end the last call moved, as long as the
+     * selection is still the one it left; for any other selection, and for a caret, the upper end.
+     */
+    private inline fun moveSelectionHead(
+        target: (et: EditText, text: String, head: Int, lo: Int, hi: Int) -> ClipboardEditLineJump.Target?,
+    ) {
+        val et = activeEditingEditText ?: return
+        val text = et.text?.toString() ?: return
+        val selStart = et.selectionStart
+        val selEnd = et.selectionEnd
+        if (selStart < 0 || selEnd < 0) return
+        val lo = minOf(selStart, selEnd).coerceIn(0, text.length)
+        val hi = maxOf(selStart, selEnd).coerceIn(0, text.length)
+        val anchor = shiftSelectionAnchor?.takeIf { shiftSelectionRange == (lo to hi) && (it == lo || it == hi) } ?: lo
+        val head = if (anchor == lo) hi else lo
+        val moved = target(et, text, head, lo, hi) ?: return
+        val newHead = moved.offset.coerceIn(0, text.length)
+        val newLo = minOf(anchor, newHead)
+        val newHi = maxOf(anchor, newHead)
+        et.setSelection(newLo, newHi)
+        shiftSelectionAnchor = anchor
+        shiftSelectionRange = newLo to newHi
+        holdLineEnd(moved.takeIf { it.offset == newHead }, newLo, newHi)
+        editingCursorPosition = newHi
+    }
+
+    /**
+     * The offset one visual line above or below [offset] (the free end of the selection
+     * [lo]..[hi]) at the same horizontal position; the text's start or end from the first or last
+     * line; null without a layout. From a held wrapped line end ([heldLineEnd]) the move leaves
+     * from that line's visible end, not from the start of the line below it.
+     */
+    private fun visualLineNeighbour(et: EditText, offset: Int, up: Boolean, lo: Int, hi: Int): Int? {
+        val layout = et.layout ?: return null
+        val line = visualLineIndex(et, offset, lo, hi) ?: return null
+        val target = if (up) line - 1 else line + 1
+        if (target < 0) return 0
+        if (target >= layout.lineCount) return et.text?.length ?: return null
+        val x = if (line == layout.getLineForOffset(offset)) {
+            layout.getPrimaryHorizontal(offset)
+        } else if (layout.getParagraphDirection(line) == android.text.Layout.DIR_RIGHT_TO_LEFT) {
+            layout.getLineLeft(line)
+        } else {
+            layout.getLineRight(line)
+        }
+        return layout.getOffsetForHorizontal(target, x)
+    }
+
+    /**
+     * Up / down for a caret the End key left at a wrapped line's end ([heldLineEnd]): one visual
+     * line from THAT line. False for any other caret or a selection (the platform's move runs).
+     */
+    private fun moveFromHeldLineEnd(et: EditText, up: Boolean): Boolean {
+        val caret = et.selectionStart
+        if (caret < 0 || caret != et.selectionEnd || heldLineEnd(caret, caret, caret) == null) return false
+        val target = visualLineNeighbour(et, caret, up, caret, caret) ?: return false
+        et.setSelection(target)
+        holdLineEnd(null, target, target)
+        editingCursorPosition = target
+        return true
+    }
+
     /** Handle arrow keys, Enter, Home, End in the active edit field.
      *  Manual cursor manipulation — dispatchKeyEvent() is a no-op on IME-owned EditText. */
     fun dispatchKeyToEditText(keyCode: Int) {
@@ -1774,7 +1965,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 // The logical-line fallback below only knows '\n': in a URL that wraps it sent up
                 // to offset 0 and down to the end (maintainer 2026-11-26). It stays for a field
                 // that has no layout yet.
-                android.view.KeyEvent.KEYCODE_DPAD_UP -> if (!moveByVisualLine(et, up = true)) {
+                android.view.KeyEvent.KEYCODE_DPAD_UP -> if (!moveFromHeldLineEnd(et, up = true) && !moveByVisualLine(et, up = true)) {
                     // Use cursor position (collapse selection if any)
                     val pos = if (hasSelection) minOf(start, end) else start
                     val lineStart = text.lastIndexOf('\n', pos - 1) + 1
@@ -1790,7 +1981,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                         editingCursorPosition = 0
                     }
                 }
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> if (!moveByVisualLine(et, up = false)) {
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> if (!moveFromHeldLineEnd(et, up = false) && !moveByVisualLine(et, up = false)) {
                     // Use cursor position (collapse selection if any)
                     val pos = if (hasSelection) maxOf(start, end) else start
                     var lineEnd = text.indexOf('\n', pos)
@@ -1811,18 +2002,19 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 android.view.KeyEvent.KEYCODE_ENTER -> {
                     insertEditText("\n")
                 }
-                android.view.KeyEvent.KEYCODE_MOVE_HOME -> {
-                    val pos = if (hasSelection) minOf(start, end) else start
-                    val lineStart = text.lastIndexOf('\n', pos - 1) + 1
-                    et.setSelection(lineStart)
-                    editingCursorPosition = lineStart
-                }
-                android.view.KeyEvent.KEYCODE_MOVE_END -> {
-                    val pos = if (hasSelection) maxOf(start, end) else start
-                    var lineEnd = text.indexOf('\n', pos)
-                    if (lineEnd == -1) lineEnd = text.length
-                    et.setSelection(lineEnd)
-                    editingCursorPosition = lineEnd
+                // Home / End go to the ends of the VISUAL line, as in an app's text field
+                // (maintainer decision D7, 2026-12-01; before, the logical line's, which is the
+                // whole entry for a URL that wraps). A selection collapses first: Home from its
+                // start, End from its end.
+                android.view.KeyEvent.KEYCODE_MOVE_HOME, android.view.KeyEvent.KEYCODE_MOVE_END -> {
+                    val toEnd = keyCode == android.view.KeyEvent.KEYCODE_MOVE_END
+                    val lo = minOf(start, end)
+                    val hi = maxOf(start, end)
+                    val target = lineJumpTarget(et, text, if (toEnd) hi else lo, lo, hi, toEnd)
+                    val newPos = target.offset.coerceIn(0, text.length)
+                    et.setSelection(newPos)
+                    holdLineEnd(target.takeIf { it.offset == newPos }, newPos, newPos)
+                    editingCursorPosition = newPos
                 }
             }
         }
@@ -2219,6 +2411,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // A drag on a row's reorder handle owns the whole gesture (no swipe, click or scroll).
         if (handleReorderTouch(ev)) return true
+        // A new touch decides anew which line a caret at a wrap belongs to ([holdTouchedLineEnd]).
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) holdLineEnd(null, 0, 0)
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> beginRowSwipe(ev)
             MotionEvent.ACTION_POINTER_DOWN ->
@@ -2243,7 +2437,37 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             abandonRowSwipe(springBack = false)
         }
+        if (action == MotionEvent.ACTION_UP) holdTouchedLineEnd(ev)
         return handled
+    }
+
+    /**
+     * A touch that ended on the edit field with the caret at the first offset of a line the text
+     * wrapped onto inside a word, and the finger on the line ABOVE: the user put the caret at
+     * that line's end (a tap or a caret drag there, `ClipboardEditField` / `SoftWrapTap`), so
+     * the keyboard's Home, End, up and down treat it as that line's ([heldLineEnd]). A finger on
+     * the caret's own line (a tap at that line's start) leaves it there.
+     */
+    private fun holdTouchedLineEnd(ev: MotionEvent) {
+        val et = activeEditingEditText ?: return
+        val layout = et.layout ?: return
+        val text = et.text ?: return
+        val caret = et.selectionStart
+        if (caret <= 0 || caret != et.selectionEnd || caret > text.length || layout.lineCount < 2) return
+        val location = IntArray(2).also { et.getLocationOnScreen(it) }
+        val x = ev.rawX - location[0]
+        val y = ev.rawY - location[1]
+        if (x < 0 || x > et.width || y < 0 || y > et.height) return
+        val caretLine = layout.getLineForOffset(caret)
+        val touchLine = layout.getLineForVertical((y - et.totalPaddingTop + et.scrollY).toInt())
+        val atLineEnd = ClipboardEditLineJump.touchLeftLineEnd(
+            caret = caret,
+            caretLine = caretLine,
+            caretLineStart = layout.getLineStart(caretLine),
+            touchLine = touchLine,
+            charBefore = text[caret - 1],
+        )
+        if (atLineEnd) holdLineEnd(ClipboardEditLineJump.Target(caret, endOfWrappedLine = true), caret, caret)
     }
 
     /** Start tracking a possible swipe on the row under the finger, if a swipe may start now. */

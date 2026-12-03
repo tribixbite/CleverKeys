@@ -14,10 +14,14 @@ import java.io.File
  *   - `runPureTests`  → `def pureTestClasses = [ … ]`
  *   - `runMockTests`  → `def mockTestClasses = [ … ]`
  *
- * Because those lists are literal arrays, a newly-added `*Test` class is
+ * Because those lists are literal arrays, a newly-added test class is
  * silently NEVER RUN until someone remembers to register it. This test scans
- * `src/test/` for every `*Test` class and asserts each is either registered in
- * one of the two runner lists or explicitly acknowledged as unrunnable.
+ * `src/test/` for every `*Test` class AND every other class that declares a
+ * `@Test` method, and asserts each is registered in one of the two runner
+ * lists, acknowledged as unrunnable, or listed as an opt-in tool. The `@Test`
+ * scan was added 2026-12-02 (repo health audit H9): six opt-in evals named
+ * `*Eval`/`*Benchmark`/`*Export` were invisible to the old `*Test`-only regex,
+ * so a regression test with such a name would have vanished the same way.
  *
  * **When this test fails**, fix the underlying registration — do not suppress
  * it by padding [knownUnrunnable]. The legitimate actions are:
@@ -43,6 +47,29 @@ class TestRunnerListDriftTest {
         // Robolectric-only reference material whose sole production subject is gone.
     )
 
+    // Measurement and replay tools: they declare `@Test` so `-PtestClass=` can run
+    // them on demand, and their names deliberately avoid `*Test` so no runner list
+    // picks them up (slow, need local corpora, or write files). Each one names the
+    // doc it feeds. Adding a class here is a decision that it must NOT gate builds.
+    private val optInTools = setOf(
+        // Per-keystroke completion scoring timing; manual perf measurement.
+        "tribixbite.cleverkeys.CompletionScoringBenchmark",
+        // Autocorrect A/B timing on the real 300k-word Italian pack (docs/specs/
+        // autocorrect-ranking.md §3.1). Slow by design (15 rounds x 120 words) and never a gate.
+        "tribixbite.cleverkeys.autocorrect.AutocorrectBenchmark",
+        // Exports CTC raw-trace replays for offline analysis (writes files). Its file sits in
+        // gesture/ but declares the root package (a directory-only grouping).
+        "tribixbite.cleverkeys.CtcRawTraceReplayExport",
+        // docs/eval/2026-10-18-channel-autocorrect-ranking.md
+        "tribixbite.cleverkeys.autocorrect.ChannelRankingEval",
+        // docs/eval/2026-10-11-dropped-double-autocorrect.md
+        "tribixbite.cleverkeys.autocorrect.DroppedDoubleAutocorrectEval",
+        // docs/eval/2026-10-11-dropped-double-margin.md
+        "tribixbite.cleverkeys.autocorrect.DroppedDoubleMarginEval",
+        // docs/eval/2026-11-26-secondary-bypass-gate.md
+        "tribixbite.cleverkeys.autocorrect.SecondaryBypassEval",
+    )
+
     // Matches an array literal element: a single-quoted FQCN in build.gradle.
     private val classLiteral = Regex("""'([\w.]+)'""")
 
@@ -62,7 +89,9 @@ class TestRunnerListDriftTest {
             .toSortedSet()
     }
 
-    // Walks src/test and returns the set of fully-qualified `*Test` class names.
+    // Walks src/test and returns the fully-qualified names of every `*Test` class
+    // plus every other class whose body (up to the next class declaration in the
+    // file) contains a `@Test` annotation.
     private fun scanTestClasses(): Set<String> {
         val testRoot = File("src/test")
         check(testRoot.exists()) {
@@ -71,6 +100,14 @@ class TestRunnerListDriftTest {
         val packagePattern = Regex("""^package ([\w.]+)""", RegexOption.MULTILINE)
         val classPattern = Regex(
             """^\s*(?:internal |private |open )?class (\w+Test)\b""",
+            RegexOption.MULTILINE,
+        )
+        // A TOP-LEVEL plain class declaration (column 0). Nested helper classes are
+        // indented and must not match: a nested class declared above more @Test methods
+        // would otherwise take those tests and cut its outer class's segment short.
+        // data/enum/sealed/annotation/abstract classes and interfaces never match.
+        val anyClassPattern = Regex(
+            """^(?:internal |open |public )?class (\w+)\b""",
             RegexOption.MULTILINE,
         )
 
@@ -83,6 +120,16 @@ class TestRunnerListDriftTest {
                 classPattern.findAll(text).forEach { match ->
                     val simpleName = match.groupValues[1]
                     found += if (pkg != null) "$pkg.$simpleName" else simpleName
+                }
+                if ("@Test" in text) {
+                    val decls = anyClassPattern.findAll(text).toList()
+                    decls.forEachIndexed { i, match ->
+                        val end = decls.getOrNull(i + 1)?.range?.first ?: text.length
+                        if ("@Test" in text.substring(match.range.last, end)) {
+                            val simpleName = match.groupValues[1]
+                            found += if (pkg != null) "$pkg.$simpleName" else simpleName
+                        }
+                    }
                 }
             }
 
@@ -98,7 +145,7 @@ class TestRunnerListDriftTest {
         val pure = runnerArray("pureTestClasses")
         val mock = runnerArray("mockTestClasses")
 
-        val unregistered = all - (pure + mock + knownUnrunnable)
+        val unregistered = all - (pure + mock + knownUnrunnable + optInTools)
 
         assertThat(unregistered).isEmpty()
     }
@@ -122,5 +169,10 @@ class TestRunnerListDriftTest {
         // runner lists (an entry can't be both "can't run" and "registered").
         assertThat(knownUnrunnable - onDisk).isEmpty()
         assertThat(knownUnrunnable intersect (pure + mock)).isEmpty()
+
+        // optInTools must exist (scan finds them through their @Test methods) and
+        // must not also be registered: a tool in a runner list gates every build.
+        assertThat(optInTools - onDisk).isEmpty()
+        assertThat(optInTools intersect (pure + mock)).isEmpty()
     }
 }

@@ -1,0 +1,150 @@
+# CleverKeys sv native-overlap allowlist for the correction-origin tables.
+# Words of the sv list that are ALSO common English words but are genuinely Swedish words,
+# so autocorrect may correct to them with only Swedish active. Read by
+# scripts/build_correction_origins.py: a word here is never tagged `en`, whatever the corpus
+# counts say. Written from knowledge of the language (2026-12-02), reviewed with Gemini
+# (docs/eval/2026-12-02-correction-origins.tsv, column `note`). One word per line, lowercase,
+# "#" starts the gloss. Add a word only with its gloss; a wrong entry blocks nothing but
+# lets an English word stay a correction target.
+access  # established loanword (access, åtkomst) (review)
+addition  # noun: addition (review)
+air  # established loanword (aura, manner: 'en air av') (review)
+alert  # adjective: awake, brisk, lively (review)
+android  # noun: android (review)
+anime  # established loanword (Japanese animation) (review)
+area  # noun: surface area (review)
+arrest  # en arrest
+as  # ett as (carcass)
+ask  # en ask (box; ash tree)
+association  # noun: association (review)
+back  # en back (football)
+backup  # established loanword (data backup) (review)
+best  # ett best (beast)
+body  # established loanword (baby bodysuit) (review)
+boost  # established loanword (boost) (review)
+boots  # established loanword (ankle/cowboy boots) (review)
+boss  # en boss
+box  # en box
+bridge  # established loanword (card game) (review)
+bus  # ett bus (prank)
+case  # established loanword (business/legal case) (review)
+cash  # established loanword (cash) (review)
+check  # noun: bank check; interjection (review)
+city  # en city (town centre)
+college  # established loanword (college; sweatshirt) (review)
+copyright  # established loanword (copyright) (review)
+country  # established loanword (country music) (review)
+cover  # established loanword (cover version of a song) (review)
+cricket  # established loanword (cricket sport) (review)
+cross  # established loanword (motocross) (review)
+deal  # established loanword (deal, agreement) (review)
+designer  # en designer
+display  # established loanword (screen display) (review)
+don  # ett don (tool)
+dragon  # noun: tarragon herb; dragoon (review)
+dress  # established loanword (outfit/suit/tracksuit) (review)
+drive  # established loanword (energy/drive; golf shot) (review)
+etc  # etc.
+evolution  # noun: evolution (review)
+examination  # noun: examination, graduation assessment (review)
+excellent  # adjective: excellent (review)
+express  # noun/adj/adv: express (review)
+fair  # established loanword (adjective: fair) (review)
+farm  # en farm
+fitness  # established loanword (fitness) (review)
+fix  # adjective: fixed ('en fix idé') (review)
+flat  # adjective: flat; spineless/lenient (review)
+flight  # established loanword (flight) (review)
+frank  # frank (candid)
+front  # en front
+fundamental  # fundamental
+gross  # noun: gross (144 units) (review)
+harm  # noun/adj: indignation / indignant (review)
+host  # en host (cough)
+house  # established loanword (house music) (review)
+human  # adjective: humane (review)
+image  # established loanword (public image) (review)
+immigration  # noun: immigration (review)
+is  # noun: ice (review)
+island  # Island (Iceland)
+juice  # en juice
+kind  # en kind (cheek)
+kiss  # kiss (pee)
+kit  # established loanword (kit, set) (review)
+lack  # ett lack (varnish)
+laptop  # established loanword (laptop) (review)
+last  # en last (load)
+legal  # legal
+light  # established loanword (diet/low-calorie product) (review)
+like  # en like (equal)
+list  # en list (cunning)
+live  # established loanword (live broadcast/performance) (review)
+lock  # ett lock (lid; curl)
+look  # established loanword (style, appearance) (review)
+loop  # established loanword (loop) (review)
+mall  # noun: template (review)
+manual  # noun: manual, handbook (review)
+master  # established loanword (master's degree; master recording) (review)
+maximum  # noun: maximum (review)
+miss  # en miss
+moment  # ett moment
+monitor  # noun: monitor (review)
+must  # en must (juice)
+not  # en not (musical note)
+ocean  # noun: ocean (review)
+officer  # en officer
+oral  # oral
+outfit  # established loanword (outfit) (review)
+overall  # en overall
+pack  # ett pack (rabble)
+palm  # en palm
+part  # en part (party)
+party  # ett party
+performance  # established loanword (performance art) (review)
+permission  # noun: military leave, furlough (review)
+plant  # plan, neuter (flat)
+pocket  # established loanword (paperback book) (review)
+population  # noun: population (review)
+premium  # established loanword (premium) (review)
+promotion  # noun: doctoral conferment ceremony (review)
+real  # real
+red  # rida, past tense (rode)
+release  # established loanword (record/press release) (review)
+relief  # noun: relief sculpture (review)
+river  # verb: present tense of riva (tears/grates) (review)
+rugby  # noun: rugby (review)
+ruin  # noun: ruin (review)
+server  # en server
+session  # noun: session (review)
+shopping  # shopping
+shot  # established loanword (shot drink) (review)
+sky  # ett sky (cloud)
+smoking  # en smoking (tuxedo)
+so  # en so (sow)
+socialist  # en socialist
+solar  # verb: present tense of sola (sunbathes) (review)
+sort  # en sort
+soul  # established loanword (soul music) (review)
+sound  # established loanword (musical sound) (review)
+speaker  # established loanword (announcer, narrator) (review)
+special  # noun: house special ('dagens special') (review)
+spy  # spy (vomit)
+store  # den store (the great)
+story  # established loanword (story) (review)
+streaming  # established loanword (streaming) (review)
+super  # supa, present tense
+support  # established loanword (customer/tech support) (review)
+swing  # established loanword (swing music; golf swing) (review)
+switch  # established loanword (network switch) (review)
+taken  # noun: definite plural of tak (the roofs) (review)
+tall  # en tall (pine)
+tanks  # noun: plural of tank (military tanks) (review)
+tax  # en tax (dachshund)
+television  # en television
+term  # en term
+touch  # established loanword (touch, personal touch) (review)
+trans  # established loanword (transgender) (review)
+transmission  # noun: transmission (review)
+truck  # noun: forklift (review)
+underground  # established loanword (underground culture) (review)
+visit  # noun: visit (review)

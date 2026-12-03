@@ -15,7 +15,7 @@ review counts are not a current full-tree audit.
 - **Current Tasks**: `memory/todo.md` - Active todo list
 - **Feature Roadmap**: `docs/plans/2026-10-05-recommended-features-and-gaps.md`
 - **Public Guides and Specs**: `docs/wiki/TABLE_OF_CONTENTS.md`
-- **History**: `docs/history/session_log_dec_2025.md` - December 2025 work log (later work: `memory/todo.md` dated sections, `CHANGELOG.md`)
+- **History**: `docs/history/session_log_dec_2025.md` - December 2025 work log (later work: `docs/history/todo-*.md` status files, `CHANGELOG.md`; closed task lists in `docs/history/task-lists/`; moved CLAUDE.md sections: `docs/history/claude-md-moved-sections.md`)
 
 ## 🗺️ Documentation Structure
 
@@ -142,6 +142,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-11-19-italian-accent-spellings.md` | Italian accent misspellings (`perche`, `piu`) out of the dictionary and the next-word model | ✅ Shipped |
 | `2026-11-20-accent-spellings.md` | The same for French, Spanish, Portuguese and German (1,145 spellings; fr/pt models rebuilt under gates) | ✅ Shipped |
 | `2026-11-22-swedish-accent-spellings.md` | Swedish pass: 33 dropped, 56 kept by measured English/ASCII shares; sv.cklm rebuilt under its gate | ✅ Shipped |
+| `2026-12-02-coverage-baseline.md` | First JaCoCo line/branch coverage of `src/main` from the pure and mock JVM tiers (49.8 % / 48.2 %), per package, top gaps, skipped tests, how to re-run | ✅ Complete |
 
 ### `/docs/research/` Research notes
 

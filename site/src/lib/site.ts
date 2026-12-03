@@ -8,6 +8,11 @@ export const site = {
   mlRepo: 'https://github.com/tribixbite/CleverKeys-ML',
   fdroid: 'https://f-droid.org/packages/tribixbite.cleverkeys',
   releases: 'https://github.com/tribixbite/CleverKeys/releases/latest',
+  // SHA-256 of the release signing certificate. F-Droid pins the same value
+  // (metadata/fdroid/tribixbite.cleverkeys.yml AllowedAPKSigningKeys); users check it
+  // once after the first install, after which Android enforces it on every update.
+  signerSha256: '3c70de8852fca5bb279c9998d558ea7606131f1f937af35cc943eee1aedfb97e',
+  appVerifier: 'https://github.com/soupslurpr/AppVerifier',
   // Obtainium tracks GitHub releases directly, so users get updates the moment
   // the release pipeline publishes — no 24–48h F-Droid lag.
   obtainium:

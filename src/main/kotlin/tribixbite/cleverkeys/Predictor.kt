@@ -192,6 +192,21 @@ interface Predictor {
      */
     fun isKnownElision(word: String): Boolean = false
 
+    /**
+     * The languages autocorrect may correct into: the loaded dictionary's and the loaded
+     * secondary's, as base subtags (`autocorrect/CorrectionTargets.kt`). Empty means "not known"
+     * (a predictor without dictionaries); callers read that as English, the behaviour before.
+     */
+    fun correctionLanguages(): Set<String> = emptySet()
+
+    /**
+     * An identity that changes whenever what [autoCorrect] corrects into may have changed: a
+     * dictionary load, a secondary load or unload (pre-tag audit P5, 2026-12-02). Part of the
+     * space-commit memo's key with [correctionLanguages] in order, so neither a primary/secondary
+     * swap nor a same-language reload serves an older correction. Null: not tracked.
+     */
+    fun correctionStateToken(): Any? = null
+
     /** A new input session started (a new field, or the app restarted its input). */
     fun onInputSessionChanged() {}
 

@@ -1168,9 +1168,19 @@ class CleverKeysService : InputMethodService(),
     }
 
     /**
-     * After a layout of the IME window: if a configuration change left the shown window shorter
-     * than its content (rotated while hidden, the window kept the landscape height), lay it out
-     * again; the new layout measures against the display and resizes the window.
+     * The keyboard view's system-bar insets changed (Keyboard2View): its height changed with them,
+     * so the next shown layouts check the window holds it ([WindowHeightRefit.onInsetsChanged];
+     * the Note10+ first show, where the navigation bar inset arrives after the window was sized).
+     */
+    fun onKeyboardInsetsChanged() {
+        _windowRefit.onInsetsChanged()
+    }
+
+    /**
+     * After a layout of the IME window: if a configuration change or a change of the keyboard's
+     * insets left the shown window shorter than its content (rotated while hidden, the window kept
+     * the landscape height; the navigation bar inset came after the window was sized), lay it
+     * out again; the new layout measures against the display and resizes the window.
      */
     private fun checkWindowHeight() {
         // The shown window's height, for the old height a later hidden-window check logs.
@@ -1194,10 +1204,17 @@ class CleverKeysService : InputMethodService(),
         val view = _shownInputView ?: return
         if (!view.isAttachedToWindow) return
         updatePaneHeightCap()
-        if (_windowRefit.onLayout(isTileWindowVisible(), wantedHeight(view), heightInWindow(view))) {
-            Log.i("CleverKeysService", "Window ${heightInWindow(view)} px for ${wantedHeight(view)} px of " +
-                "content after a configuration change: laying it out again")
-            view.requestLayout()
+        // The two heights are measured only while a configuration or inset change armed the check:
+        // onLayout answers false without them otherwise, and this runs on every layout pass
+        // (pre-tag latency audit 2026-12-02).
+        if (_windowRefit.isArmed) {
+            val wanted = wantedHeight(view)
+            val inWindow = heightInWindow(view)
+            if (_windowRefit.onLayout(isTileWindowVisible(), wanted, inWindow)) {
+                Log.i("CleverKeysService", "Window $inWindow px for $wanted px of " +
+                    "content after a configuration or inset change: laying it out again")
+                view.requestLayout()
+            }
         }
         // The first shown layout at the height set before the show: back to WRAP_CONTENT, so panes
         // and the strip size the window again. Posted: not from inside the layout pass.
@@ -1261,6 +1278,20 @@ class CleverKeysService : InputMethodService(),
      * window bounds and their status-bar/cutout inset; older releases have only displayMetrics.
      */
     private fun usableScreenHeight(): Int {
+        val config = resources.configuration
+        val key = ScreenHeightCache.Key(config.orientation, config.screenWidthDp, config.screenHeightDp, config.densityDpi)
+        return _usableScreenHeight.get(key) { readUsableScreenHeight() }
+    }
+
+    /**
+     * [usableScreenHeight] once per screen configuration ([ScreenHeightCache]): its API 30 read is
+     * a window-manager binder call, and the pane cap asks it after every layout of the IME window.
+     * Dropped in onConfigurationChanged.
+     */
+    private val _usableScreenHeight = ScreenHeightCache()
+
+    /** The read behind [usableScreenHeight]. */
+    private fun readUsableScreenHeight(): Int {
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             val usable = usableScreenHeightApi30(landscape)
@@ -1825,6 +1856,8 @@ class CleverKeysService : InputMethodService(),
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         val changedAtMs = android.os.SystemClock.uptimeMillis()
+        // The screen may be another one now (a rotation, a size, a density, a fold).
+        _usableScreenHeight.invalidate()
         // Shown or hidden: the window's height comes from its last layout, so the next shown
         // layouts check it holds the content measured for this configuration (Saga r34).
         _windowRefit.onConfigurationChanged(isTileWindowVisible())
@@ -1857,10 +1890,21 @@ class CleverKeysService : InputMethodService(),
         val rotated = newConfig.orientation != _lastOrientation &&
             _lastOrientation != android.content.res.Configuration.ORIENTATION_UNDEFINED
         _lastOrientation = newConfig.orientation
+        // A clamped rotation's restart still posted is superseded by this change: run twice, the
+        // older one would apply its stale configuration and restart input once more, after or
+        // before this one (pre-tag audit 2026-12-02).
+        val superseded = _pendingConfigChange?.also { _handler.removeCallbacks(it) } != null
+        _pendingConfigChange = null
         // N1 (r41): a rotation while shown first gives the window a height the new screen allows.
-        val clamped = rotated && clampWindowForRotation(newConfig)
-        val apply = Runnable {
-            if (clamped) _pendingConfigChange = null
+        val clampedNow = rotated && clampWindowForRotation(newConfig)
+        // The superseded restart owned a clamp hold. A rotation that needs no clamp ends it; any
+        // other change keeps it (the screen is the clamped one) and takes over its restart.
+        if (superseded && rotated && !clampedNow) endSupersededRotationClamp()
+        val clamped = clampedNow || (superseded && !rotated)
+        lateinit var apply: Runnable
+        apply = Runnable {
+            // Only this change's own posted restart: a later one replaced the field.
+            if (_pendingConfigChange === apply) _pendingConfigChange = null
             super.onConfigurationChanged(newConfig)
             // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
             // Without this, landscape margins are never applied because Config.orientation_landscape
@@ -1902,6 +1946,15 @@ class CleverKeysService : InputMethodService(),
         } else {
             apply.run()
         }
+    }
+
+    /**
+     * A clamped rotation whose posted restart a later rotation superseded (onConfigurationChanged),
+     * when the later one needs no clamp: the pane taken out of the layout comes back and the window
+     * returns to WRAP_CONTENT, as the superseded restart's own release would have done.
+     */
+    private fun endSupersededRotationClamp() {
+        if (_rotationClampHold.isHeld) releaseRotationClamp() else _receiver?.resumeOpenPaneLayout()
     }
 
     /** Puts back what [_rotationModifiers] carries for [editor], if anything. */
@@ -2122,15 +2175,16 @@ class CleverKeysService : InputMethodService(),
         val before = _config?.activeLanguages()?.secondary
         _configManager.refresh(resources)
         val after = _config?.activeLanguages()?.secondary
-        if (after != null && after == before) _predictionCoordinator?.reloadWordPredictorSecondaryDictionary(after)
         // The PRIMARY's pack re-imported or removed: its dictionary is reloaded from what is there
-        // now (a language change reloads through ActiveLanguageSync instead).
-        val primary = _config?.activeLanguages()?.primary ?: return
-        val stamp = primaryPackStamp(primary)
-        if (tribixbite.cleverkeys.langpack.PrimaryPackStamp.primaryNeedsReload(_primaryPackStamp, stamp)) {
-            _predictionCoordinator?.reloadWordPredictorDictionary(primary)
-        }
-        _primaryPackStamp = stamp
+        // now (a language change reloads through ActiveLanguageSync instead). The decision is
+        // LanguagePacksChangedPlan's (LanguagePacksChangedTest).
+        val primary = _config?.activeLanguages()?.primary
+        val plan = tribixbite.cleverkeys.langpack.LanguagePacksChangedPlan.plan(
+            before, after, primary, _primaryPackStamp, primary?.let { primaryPackStamp(it) },
+        )
+        plan.reloadSecondary?.let { _predictionCoordinator?.reloadWordPredictorSecondaryDictionary(it) }
+        if (primary != null && plan.reloadPrimary == primary) _predictionCoordinator?.reloadWordPredictorDictionary(primary)
+        plan.stamp?.let { _primaryPackStamp = it }
     }
 
     override fun onEvaluateFullscreenMode(): Boolean {

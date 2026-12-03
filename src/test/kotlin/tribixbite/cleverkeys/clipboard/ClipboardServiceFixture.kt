@@ -114,8 +114,8 @@ internal class ClipboardServiceFixture(initialHistory: List<String> = emptyList(
         }
         every { database.historyEntryIsPrivate(any()) } returns false
         // The History limits after a capture: nothing pruned.
-        every { database.applySizeLimit(any()) } returns Pair(0, emptyList())
-        every { database.applySizeLimitBytes(any(), any()) } returns Pair(0, emptyList())
+        every { database.applySizeLimit(any(), any()) } returns Pair(0, emptyList())
+        every { database.applySizeLimitBytes(any(), any(), any()) } returns Pair(0, emptyList())
 
         val identity = object : UrlSanitizer {
             override fun process(text: String): String = text

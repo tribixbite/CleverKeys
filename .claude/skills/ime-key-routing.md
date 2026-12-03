@@ -313,6 +313,29 @@ These views live inside the IME's own view tree, so:
 - **Activation**: Tap edit button → `edit_entry(pos)`
 - **Deactivation**: Save or cancel → `cancelEdit()`
 - **Text ops**: `insertEditText()`, `backspaceEditText()`, `pasteToEditText()`, etc.
+- **Shift + arrow / Home / End**: the editor's key dispatch carries no meta state, so a shifted
+  move goes through `IReceiver.extendClipboardEditSelection(keyCode)` (KeyEventHandler ~:202 →
+  bridge → `KeyboardReceiver` → `ClipboardManager` → `ClipboardHistoryView.extendEditSelection`,
+  which keeps the anchor). Before `62567fdcc` (2026-12-01) Shift + arrow only moved the caret there.
+- **Home / End (maintainer D7, 2026-12-01)**: the VISUAL line's ends, with or without Shift
+  (`ClipboardEditLineJump`, pure; `lineJumpTarget` in the view; the logical line only for a field
+  with no layout). On a line that wraps inside a word End goes AFTER the last character (the
+  platform stops before it), which is also the next line's first offset and where TextView
+  draws the caret; the view holds "this caret is the line above's end" (`wrapEndSelection`)
+  while the selection is unchanged and no new touch began, so End again stays, Home returns to
+  that line's start and up / down leave from it. A tap or caret drag that ends at a wrapped
+  line's end sets the same hold (`holdTouchedLineEnd`: finger on the line above the caret's
+  Layout line); a handle's popup window does not. Sources of Home / End: the Shift key's nw / ne
+  corners, Fn + left / right, both key events through `EDIT_MODE_DISPATCH_KEYS`.
+- **Document Start / End**: `doc_home` / `doc_end` (the nav key's corners, Editing keys) and
+  Ctrl + Home / End (key events) go through `IReceiver.jumpClipboardEditToEdge(toEnd, select)`
+  → `ClipboardHistoryView.jumpEditToDocumentEdge`: the whole entry's start / end, Shift selects
+  to it. Before D7 the Editing keys were swallowed in the editor and Ctrl + Home was a plain Home.
+  Custom short-swipe / popover / palette COMMANDS `home`, `end`, the arrows, `backspace` … and
+  legacy `CURSOR_*` are pressed as those layout keys (`CommandRouting.keyEventValue`, 2026-12-02),
+  so they act on the editor exactly as the keys do; the executor sent them to the app before.
+  Delete, Tab, Esc, the page keys and the IME action: see "Non-text keys behind an inline field".
+  TODO: Ctrl + Left / Right move one character in the editor, not a word.
 - **Lifecycle**: `onEditModeEntered` / `onEditModeExited` callbacks to lock UI
 
 ### Tag Mode (modal, pane-level)
@@ -443,7 +466,14 @@ the system clip, `recv.handle_non_text_input()` (typed-word end), copy/cut only 
 selection, and the text-action app chooser (`TextActionLauncher`; when the chooser cannot start,
 Replace text falls back to the `android.R.id.replaceText` context-menu id and Text assist shows
 "Action unavailable" — `e940262c`, because `android.R.id.textAssist` is handled by no editor).
-`CustomShortSwipeExecutor` returns false for any editing name and keeps no copy;
+Key-event COMMANDS (every catalogue command whose key is `Kind.Keyevent`: `home`, `end`, arrows,
+page keys, `backspace`, `delete`, `enter`, `tab`, `esc`, F-keys, media/volume/app keys), the legacy
+`CURSOR_LEFT` … `CURSOR_END` spellings and raw KEY_EVENT mappings take the same route
+(`CommandRouting.keyEventValue` → `key_up(keyeventKey)`, 2026-12-02): the executor's own
+`InputConnection.sendKeyEvent` copies sent a custom Home swipe to the app behind the open clipboard
+entry editor, and skipped Backspace's swipe/autocorrect undo. `EditingCommandParityTest` compares
+both surfaces for each of them too.
+`CustomShortSwipeExecutor` returns false for any editing or key-event name and keeps no copy;
 `Keyboard2View.executeEditingCommand` no longer exists. Suffix commands keep their own
 branch in `onCustomShortSwipe` only so the haptic fires on success; templates likewise.
 `EditingCommandParityTest` (mock) runs every Editing value through both entry points under
@@ -519,6 +549,36 @@ swallowed. `handleEditingKey` routes the editing keys the same way (UNDO/REDO/CO
 the editor) and, for the other fields, PASTE/PASTE_PLAIN via `sendText`, dropping every other
 command, never touching the app behind the panel. Pinned by `InlineFieldShortcutTest` (Saga:
 Ctrl+V leaked to the app; Pixel 2026-10-14: Ctrl+Z did nothing in the editor).
+
+## Non-text keys behind an inline field (pre-tag audit 2026-12-02)
+
+Before: only Backspace, the editor's `EDIT_MODE_DISPATCH_KEYS` and Ctrl/Alt chords stayed inline;
+every other key event and the IME action (`Event.ACTION` → `KeyboardReceiver` →
+`performEditorAction` + `onEditorSubmit`) reached the app behind the panel (Chrome's URL bar
+navigated; Forward Delete, the default layout's Backspace `ne` corner, deleted a character of its
+text; arrows and the space-bar slider moved its caret). Now `KeyEventHandler.key_up` asks the
+pure `InlineFieldKeyPolicy` after the existing inline branches (`handleInlineFieldAction`):
+
+| Key | Clipboard entry editor (multi-line, caret) | Search / tag / emoji / GIF (one line, append-only, no submit) |
+|---|---|---|
+| IME action (Go/Search/Send/Next/Done) | line break (`dispatchKeyToClipboardEdit(ENTER)`, like its Enter) | swallowed |
+| Enter | line break (unchanged, dispatch keys) | swallowed |
+| Forward Delete | selection, else the next code point (`ClipboardEditCaret.stepForward`) via `replaceInInlineField` = one undo step; nothing at the end | swallowed |
+| Tab (Shift+Tab too) | inserts `\t`, as a multi-line EditText does with a hardware Tab | swallowed |
+| Arrows, Home/End | editor (unchanged) | swallowed |
+| Cursor / selection sliders | editor (unchanged; selection sliders swallowed) | swallowed (`handleSlider`) |
+| Esc, Page Up/Down, Insert, Menu, Scroll Lock, F-keys, zoom, search, any other | swallowed | swallowed |
+| Media, volume, brightness, calculator/calendar/contacts/explorer/notification | still sent (system keys, not the field's) | still sent |
+
+The action never runs `onEditorWordBoundary` / `handle_non_text_input` / `onEditorSubmit` while
+inline. A custom-swipe `action` mapping is pressed through `key_up` (`Keyboard2View`), no longer
+`service.triggerKeyboardEvent`. Multi-character TEXT macros and TIMESTAMP short swipes go to the
+open inline field literally (`IKeyEventHandler.insert_inline_text` → `sendText`;
+`CustomShortSwipeExecutor.formatTimestamp`); with no inline field the executor's literal app
+commit is unchanged. Tests: `InlineFieldShortcutTest` (one row per key and field, incl. system
+keys passing and the no-field control), `Keyboard2ViewCustomSwipeDispatchTest`
+(`multiCharacterMacroGoesToTheOpenInlineFieldNotTheApp`, `timestampGoesToTheOpenClipboardEditorNotTheApp`,
+`actionMappingNeverSubmitsTheAppBehindAnInlineField`).
 
 **Inline editor undo is OUR history, not the platform's.** Every edit routed into the editor
 is `setText()` + `setSelection()` (IME-owned views), and `TextView.setText` calls
@@ -746,3 +806,63 @@ position" must own the intermediate position too (`markAutoSpacePending(stamp, t
 ellipsis chain broke on Chrome while mock tests (no callbacks) passed. Mock such paths with the
 real tracker and queued callbacks. Clear a ranking change on a WHOLE human corpus: 400 of 2,291
 azerty traces showed 0 regressions where all of them showed 6.
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Blind fields and EditorInfo fixtures (2026-10-13)
+
+`TerminalUtils.editorKind` treats RustDesk and ANY `inputType == TYPE_NULL` editor as a blind
+REMOTE field (terminal-style input). An objenesis/relaxed-mock `EditorInfo` has inputType 0,
+so test fixtures modelling an ordinary editor must set `TYPE_CLASS_TEXT` (11 mock tests broke).
+
+## Explicit editor edits and composition
+
+`InputConnection.commitText` replaces an active composing span even when a different
+selection was verified. Finish composition, require acknowledgement, and revalidate
+exact editor/session readback before explicit template or suffix writes (2026-10-06).
+
+## Owned editor selection callbacks
+
+A suffix/separator callback accepted by SuggestionHandler's exact bounded ledger must
+also bypass manual-caret consumers in the service. Otherwise cursor sync clears the
+new auto-space stamp and continuous tracking cancels the phrase (2026-10-06).
+
+## IME-side InputConnection results (2026-10-21)
+
+Mutating calls (`performContextMenuAction`, `performEditorAction`, `commitText`, …) on the IME's
+connection return the IPC's success (AOSP `IRemoteInputConnectionInvoker`), never the editor's
+answer. A mock IC that returns false models nothing real; feedback built on it never fired.
+
+## Modifier key events and Flutter apps (2026-11-23)
+
+A modifier's own UP key event must carry the meta state AFTER release (a hardware keyboard's does).
+Ours carried the modifier's bit, and Flutter (RustDesk) keeps its modifier state in step with each
+event's meta state: it pressed Right-Ctrl/Shift itself and held it for all later input. Flutter's own
+virtual-keyboard exception (#185292) only landed 2026-04-29. Modifier events go through
+`KeyEventHandler.postKeyEvent`, not `sendKeyevent`, so auto-capitalisation does not read them as typing.
+`Pointers.getModifiers` skips a pressed, still-latchable modifier (v1.2.2: a finger resting on Shift
+must not capitalise the drawn keys), so a chord only works because `joinHeldModifiersToChord` strips
+LATCHABLE from held modifiers at the NEXT key's down; `clearLatched` did it only at that key's up,
+which missed the first key. A modifier double tap is timed (`DOUBLE_TAP_LOCK_MS`, from the first
+release to the second PRESS); accessibility clicks enter with pointer id −2
+(`Pointers.ACCESSIBILITY_POINTER_ID`) and, like TalkBack, lock on any second activation.
+
+**Modifiers behind an inline field (ime F7, 2026-12-03).** A modifier pressed while an inline
+field owns typing is the field's: `sendMetaKey` keeps its DOWN in the keyboard (`metaState` still
+gets the bit, so the field's own chords and Shift+arrow selection work) and the app behind the
+panel sees nothing (r49: Chrome logged a `Shift` keydown for a capital typed into the clipboard
+search). `appMetaState` holds the bits of the modifiers whose DOWN the APP received. Rules, each
+pinned in `ModifierKeyEventMetaStateTest`:
+- the app gets a modifier's UP exactly when it got that modifier's DOWN, whoever owns typing at
+  release (pressed in the app, released after the field opened: UP is sent; pressed in the field,
+  released after it closed: nothing). Never "swallow every modifier event while inline": that
+  strands a held modifier in the app, the 2026-11-23 bug again;
+- every modifier event sent to the app carries `appMetaState`, never `metaState` (an UP that names
+  a Shift pressed in the field makes Flutter press Shift itself);
+- a modifier still held or locked when the field closes goes DOWN to the app before the next key
+  (`showAppTheHeldModifiers`, run by `updateMetaState` at each modifier change and key);
+- a system or media key sent from behind the field carries `appMetaState`.
+
+## Compose/navigation tap lifecycle (GH #188, 2026-10-05)
+
+- **Compose/navigation tap lifecycle (GH #188, 2026-10-05):** the bottom-row Compose key also has arrow subkeys. A deferred tap must fall through to shared latch handling after key-down; early key-up plus clearLatched cancels its prefix immediately. State-machine-only tests miss this; pin the pointer release path.

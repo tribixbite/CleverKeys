@@ -349,3 +349,13 @@ docs(specs): fix factual contradictions in selection-delete-spec
 - **Spec content rots faster than wiki content.** Wiki guides describe stable user-facing behavior; specs cite specific class names + line numbers that drift on every commit. When auditing, prioritize spec verification over wiki refresh.
 - **The remark plugin's `.md` → URL rewriting is path-sensitive.** Links inside `docs/wiki/<cat>/foo.md` rewrite differently than links inside `docs/wiki/specs/<cat>/foo-spec.md`. Test cross-references via `bun run build:termux` + grep the dist output before considering a link "working".
 - **Termux build (verified 2026-09-27, Astro 7.3.2):** `cd site && bun run build:termux` runs `node_modules/astro/bin/astro.mjs` under Bun throughout. The old `astro/astro.js` entry no longer exists. Mixing Bun-installed glibc bindings with bionic Node can fail on Sätteri; keeping the build under Bun passed all 84 pages without native-package patches.
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Local wiki build (2026-09-27)
+- `cd site && bun run build:termux` keeps Astro 7 and its native bindings under Bun; the entry is `astro/bin/astro.mjs`, not the removed `astro/astro.js`. Verified 84 pages. Legacy wiki HTML paths are generated redirects in deployment, not copies of their old bodies.
+
+## Rendered documentation link checks
+
+Normalize relative HTML hrefs against each page URL before checking targets; an absolute-only
+checker missed 29 broken engineering-note links. Run after the site build finishes (2026-10-06).

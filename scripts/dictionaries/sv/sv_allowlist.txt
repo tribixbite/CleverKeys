@@ -2,3 +2,7 @@
 # One word per line; "#" starts a comment. Words here are kept unconditionally
 # (blocklist still overrides). Add words rescued from the review artifacts
 # (cleverkeys-dictgen-sv-drops-review.txt) and re-run build_wordlist.py --lang sv.
+# 2026-12-01: `nt` is chat Swedish for `inte` ("kunde nt skriva", "oroa dig nt": 27 of its 29
+# tokens in the Leipzig Swedish web 2023 sample are that lowercase use; Wiktionary lists it).
+# It is also the key of English `n't`, so the ghost rule would drop it without this line.
+nt

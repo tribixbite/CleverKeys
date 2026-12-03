@@ -342,6 +342,27 @@ class SpaceCommitPreviewTest {
         assertEquals(1, reads)
     }
 
+    /** r47 Saga .83: English `NT` + space committed `N'T` (the contraction key `nt`); real predictor. */
+    @Test
+    fun aTwoLetterAcronymInCapitalsIsKeptByTheRealPredictor() {
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "NT"), resolve("NT"))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "IVe"), resolve("IVe"))
+        assertEquals("a three-letter caps typo is still fixed", "THE", resolve("TEH").commit)
+    }
+
+    /**
+     * Pre-tag audit P2 (2026-12-02): an auto-capitalised sentence-start typo of one capital and an
+     * ordinal-looking tail (`Lrd`, `Ver`, `Ith`, `Cde`) was read as a Roman ordinal and never
+     * corrected. (`Mst`, `Lst`, `Cst` are English list words, so the predictor keeps them anyway.)
+     */
+    @Test
+    fun aSentenceStartTypoIsNotARomanOrdinal() {
+        for ((typed, expected) in listOf("Lrd" to "Led", "Ver" to "Her", "Ith" to "It", "Cde" to "De"))
+            assertEquals(typed, SpaceCommit(SpaceCommit.Kind.AUTOCORRECT, expected), resolve(typed))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "XIX"), resolve("XIX"))
+        assertEquals(SpaceCommit(SpaceCommit.Kind.KEEP, "IVth"), resolve("IVth"))
+    }
+
     // ── I-word and contraction targets ────────────────────────────────────
 
     @Test

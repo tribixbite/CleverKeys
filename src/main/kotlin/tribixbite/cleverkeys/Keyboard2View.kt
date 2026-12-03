@@ -352,6 +352,21 @@ class Keyboard2View @JvmOverloads constructor(
         _insets_right = insets.right
         _insets_bottom = insets.bottom
         requestLayout()
+        noteInsetsChanged()
+    }
+
+    /**
+     * The insets this view pads its keys by changed, so its height did. Tells the service, whose
+     * window-height check then covers the layouts that follow
+     * ([CleverKeysService.onKeyboardInsetsChanged]). The [requestLayout] beside it is not enough
+     * when the insets arrive inside a layout pass of the window: a request made while the parents
+     * are still marked for layout stops at them, the pass measures this view again against the
+     * frame the window already has, and the window stays shorter than the keyboard, its bottom
+     * row at the screen edge (Note10+ first show, Samsung gesture navigation without the hint,
+     * 2026-12-01). Never from a theme preview, whose host is not the IME window.
+     */
+    private fun noteInsetsChanged() {
+        if (!_previewMode) _keyboard2?.onKeyboardInsetsChanged()
     }
 
     /**
@@ -1275,14 +1290,31 @@ class Keyboard2View @JvmOverloads constructor(
         // inline clipboard-editor routing, terminal paste and typed-word bookkeeping, which the
         // executor's own copies and the old executeEditingCommand skipped (todo 12, 2026-10-12;
         // EditingCommandParityTest). Like every executed custom swipe, it vibrates.
-        val editingValue = CommandRouting.editingValue(mapping)
-        if (editingValue != null) {
+        // Key-event commands (home, end, arrows, backspace, delete, enter …, legacy CURSOR_*, raw
+        // KEY_EVENT codes) are pressed the same way: the key handler sends them to the open
+        // clipboard entry editor (visual-line Home / End, D7) instead of the app behind it, which
+        // the executor's own InputConnection.sendKeyEvent did (2026-12-02).
+        val pressedValue = CommandRouting.editingValue(mapping) ?: CommandRouting.keyEventValue(mapping)
+        if (pressedValue != null) {
             val handler = _config.handler
             if (handler == null) {
-                Log.w("Keyboard2View", "Cannot execute editing command ${mapping.actionValue}: no key handler")
+                Log.w("Keyboard2View", "Cannot execute command ${mapping.actionValue}: no key handler")
                 return
             }
-            handler.key_up(editingValue, Pointers.Modifiers.EMPTY)
+            handler.key_up(pressedValue, Pointers.Modifiers.EMPTY)
+            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            return
+        }
+        // A multi-character TEXT macro or a TIMESTAMP behind an open inline field goes to that field,
+        // literally (the executor commits on the APP's connection: pre-tag audit 2026-12-02).
+        // With no inline field the handler declines and the literal commit below is unchanged.
+        val inlineText = when {
+            typedValue != null -> null
+            mapping.actionType == ActionType.TEXT -> mapping.actionValue
+            mapping.actionType == ActionType.TIMESTAMP -> CustomShortSwipeExecutor.formatTimestamp(mapping.actionValue)
+            else -> null
+        }
+        if (inlineText != null && _config.handler?.insert_inline_text(inlineText) == true) {
             performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             return
         }
@@ -1296,7 +1328,7 @@ class Keyboard2View @JvmOverloads constructor(
         if (!executed) {
             // Executor couldn't handle it - try KeyValue-based execution
             // This handles Event-type keys (settings, clipboard, voice, numeric) that require
-            // service/system handling. Editing-type keys never get here (see editingValue above).
+            // service/system handling. Editing and key-event keys never get here (see pressedValue above).
             val actionValue = mapping.actionValue
             val keyValue = KeyValue.getKeyByName(actionValue)
 
@@ -1327,7 +1359,15 @@ class Keyboard2View @JvmOverloads constructor(
                         // Event-type commands require keyboard service handling
                         val event = keyValue.getEvent()
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Keyboard2View", "Executing Event command via service: $actionValue -> $event")
-                        service.triggerKeyboardEvent(event)
+                        val handler = _config.handler
+                        if (event == KeyValue.Event.ACTION && handler != null) {
+                            // The IME action is pressed like the action key: the key handler keeps
+                            // it inside an open inline field and ends the typed word first
+                            // (pre-tag audit 2026-12-02; the service dispatch submitted the app).
+                            handler.key_up(keyValue, Pointers.Modifiers.EMPTY)
+                        } else {
+                            service.triggerKeyboardEvent(event)
+                        }
                         keyValueHandled = true
                     }
                     KeyValue.Kind.String -> {
@@ -1343,13 +1383,12 @@ class Keyboard2View @JvmOverloads constructor(
             // Fallback to legacy AvailableCommand handling for backward compatibility.
             // Only reached when neither the custom-command nor the KeyValue branch
             // handled the action (H-1: never after a successful Event/Editing dispatch).
-            // TODO(audit 2026-10-08): AvailableCommand dispatch is split between
-            // CustomShortSwipeExecutor.executeCommand (editing/navigation commands it can run on
-            // the InputConnection) and this block (the ones that need the service). Unifying
-            // them means one dispatcher with access to both the InputConnection and the
-            // service; not done here because every legacy name is pinned by
-            // Keyboard2ViewCustomSwipeDispatchTest/CommandRoutingTest and a merge risks
-            // re-introducing H-1's double execution for names present on both sides.
+            // Since 2026-12-02 CustomShortSwipeExecutor.executeCommand runs no AvailableCommand
+            // itself: the editing and cursor ones are pressed through the key handler above
+            // (pressedValue) and the rest need the service, here.
+            // TODO(audit 2026-10-08): fold this block into one dispatcher; not done because every
+            // legacy name is pinned by Keyboard2ViewCustomSwipeDispatchTest/CommandRoutingTest and
+            // a merge risks re-introducing H-1's double execution for names present on both sides.
             val command = if (customCommandHandled || keyValueHandled) null else mapping.getCommand()
             when (command) {
                 AvailableCommand.SWITCH_IME -> {
@@ -1882,9 +1921,13 @@ class Keyboard2View @JvmOverloads constructor(
         if (!_previewMode && _insets_bottom == 0 && android.os.Build.VERSION.SDK_INT >= 23) {
             rootWindowInsets?.let { wi ->
                 val insets = WindowLayoutUtils.readSystemBarInsets(wi)
+                val changed = insets.bottom != _insets_bottom || insets.left != _insets_left ||
+                    insets.right != _insets_right
                 _insets_bottom = insets.bottom
                 _insets_left = insets.left
                 _insets_right = insets.right
+                // Recovered inside a measure pass: the window may already be sized without them.
+                if (changed) noteInsetsChanged()
             }
         }
 

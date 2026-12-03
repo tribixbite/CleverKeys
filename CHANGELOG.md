@@ -25,7 +25,7 @@ editor that used to be listed here already ship in 2.0.)
 ## [2.0.0] - unreleased
 
 > Not tagged yet. The section was first drafted 2026-09-09; everything merged up to
-> 2026-11-28 is folded in, including on-device voice input (moved here from the
+> 2026-12-01 is folded in, including on-device voice input (moved here from the
 > proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
 > (2026-10-31).
 
@@ -294,7 +294,8 @@ editor that used to be listed here already ship in 2.0.)
 - **Learned-data manager** (Settings → 📝 Input Behavior → Learning & Data): per-language
   counts, browse and delete individual learned phrases and words, bulk forget, and an
   adjustable learned-word cap (default 5,000; range 1,000–20,000). Learned data is
-  included in Backup & Restore.
+  included in Backup & Restore; a restore gives each learned phrase the count in the backup and
+  each word its backed-up last use, so importing the same backup twice changes nothing.
 - **Next-word prediction, on by default**: after you finish a word, the bar offers likely
   next words from the built-in phrase data (static context models for English, German, French,
   Italian, Portuguese and Swedish, each shipped only after passing its own held-out gate;
@@ -658,6 +659,97 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- Swiping no longer offers web-text spellings of English contractions in other languages: `im`
+  is gone from the French, Spanish, Italian, Portuguese and Swedish dictionaries, `nt` from all
+  of them but Swedish (where it is chat for `inte`), French `ive`, and `cest` from English. With
+  English and French both active, `im` still becomes I'm and `cest` c'est.
+- A word typed with an apostrophe that is not a contraction of an active language (French only
+  `can't`, English only `c'est`) is left as typed; autocorrect turned it into another word (`tant`,
+  `best`).
+- Upper-case Roman numerals and ordinals (`XIX`, French `IVe`, `XIXe`, `Ier`) are left as typed;
+  autocorrect could turn them into words (`IVe` became `Vie`).
+- A two-letter word typed in capitals (`NT`, `TV`, `UK`) is left as typed; autocorrect changed
+  it (`NT` became `NE`, `NY` or `N'T`).
+- Autocorrect no longer corrects into a language you have not turned on: with only French,
+  Spanish, Italian or Portuguese active, `TEH` became `THE` and `wiht` became `with`, because
+  those dictionaries also hold common English words. They still hold them, so swiping and
+  typing `the` are unchanged; with English active as well, `teh` still becomes `the`.
+- `i` is capitalised to `I` (and `i'm` to `I'm`) only when English is one of your languages; with
+  only Italian active, the article `i` stays as typed.
+- With English and French both active, a typo of a contraction typed with its apostrophe is
+  corrected again whichever language it belongs to: `dom't` becomes `don't` and `c'esst` becomes
+  `c'est` (both had been left as typed since the fix above).
+- German no longer offers `ber`, a fragment of `über` from broken web text.
+- A custom short swipe set to Home, End, an arrow, Backspace, Delete, Enter or another key now acts
+  on the clipboard entry you are editing, like the keyboard's own keys; it moved the cursor of the
+  app behind the clipboard. From a custom swipe these keys also behave as they do elsewhere
+  (Backspace right after a swipe removes the swiped word).
+- Translations: the secondary-language weight setting now says it applies only while typing, not to
+  swipe suggestions, in every language; wrong or incomplete strings were corrected in Czech,
+  Filipino, Indonesian, Latvian, Persian, Portuguese, Romanian, Spanish, Turkish and Vietnamese.
+  Swipe-setting descriptions that were cut short in up to 18 languages are complete (context
+  ranking, the finger-offset unit, minimum and maximum swipe distance, slider distance).
+- With the clipboard editor or a clipboard, emoji or GIF search open, Go/Search/Send, forward Delete,
+  Tab, Esc and the page keys (and in searches Enter, the arrows and the space-bar slider) no longer
+  act on the app behind the panel. In the editor Go breaks the line, Delete deletes forward and Tab
+  inserts a tab. Text-macro and timestamp short swipes type into the open field.
+- Turning clipboard History back on records what is already on the clipboard; with History off,
+  copies are no longer read.
+- An entry being edited is no longer removed by the History limits (even after a Cut or Copy inside
+  the editor); clearing History or the entry's expiry deletes its saved draft. The editor's delete
+  button always deletes the entry being edited.
+- Restoring a 1.0–1.3 backup with a clipboard item size above 1024 KB keeps 1024 KB instead of
+  512 KB; a backup made before German was used no longer turns Swiss spelling off on restore.
+- With only French, German, Spanish, Italian, Portuguese or Swedish enabled, autocorrect no longer
+  corrects into common English words those lists also hold (`hvae` → `have`, `wrold` → `world`).
+- Sentence-start typos such as `Ver`, `Ith` and `Lrd` are corrected again; one-capital Roman
+  ordinals (`Ier`, `Ve`) are kept as typed only when French is enabled.
+- Completions after a word are about three times cheaper to compute with two languages enabled.
+- Swapping the primary and secondary language no longer lets space commit the old primary's
+  correction.
+- With Shift on, the nav key's Document Start and End select to the start or end of the text in an
+  app's field; they only moved the cursor.
+- With Samsung gesture navigation and the gesture hint off, the first keyboard shown after the
+  keyboard started had its bottom key row at the screen edge, under the system's hide-keyboard bar,
+  until the next layout.
+- After rotating to landscape and back while an app such as Chrome kept the keyboard closed, the
+  keyboard could come up at its landscape height: the bottom row was off the screen, or the whole
+  keyboard was drawn too low, until it was closed and opened again. It now has the right height
+  before it is shown.
+- A word you pasted, or one you only put the cursor after, keeps its spelling at the next space:
+  pasting `hello zorpf` and typing a space gave `hello corps `, and a pasted `i` became `I`.
+  Suggestions for the word still show and a tapped one replaces it; once you type or delete a
+  letter in it, it is your word and autocorrect applies again. A paste (also Ctrl+V) no longer
+  leaves a "+word" chip or an "Add … to dictionary?" prompt for the pasted word, and the chip is
+  never offered for a piece of text that holds digits or address characters (`r35pastetext`
+  offered `+pastetext`).
+- A contraction or elision typed in full, apostrophe included, is kept at the space. With English
+  first and French second, `c'est`, `j'ai` and `qu'il` became `cest`, `jai` and `quill`. A known
+  contraction no longer gets the "Add … to dictionary?" prompt either (French `c'est`, Italian
+  `l'acqua`).
+- Backspace right after a swipe no longer undoes an earlier autocorrection: with `teh` corrected
+  to `the` and then `world` swiped, Backspace gave `the the teh ` and the keyboard learned `teh`.
+  It now removes the swiped word (or one character, with "Backspace undoes swipe" off). A paste
+  also ends a pending autocorrect or swipe undo, which could "undo" the end of the pasted text.
+- The automatic capital at the start of a sentence no longer adds Shift to a shortcut. With Ctrl
+  locked, Ctrl+A in an empty Chrome field followed by Backspace was sent as Ctrl+Shift+Backspace,
+  which opens Chrome's "Delete browsing data". A Shift you pressed yourself, and caps lock, still
+  join the shortcut.
+- Clipboard filters stay as you set them until you clear them. The To-dos status filter went back
+  to Active, and the tag filter was dropped, at every tab switch and every time the pane closed.
+  Tag filters are kept for each tab, the filter dialog's Clear clears every tab, and a theme change
+  no longer drops the filters. They are not kept when the keyboard restarts.
+- The clipboard pane opens on the newest entry. After new copies it could reopen scrolled past
+  them.
+- With the GIF panel turned off in Settings, the Fn key no longer shows a GIF key that did
+  nothing. A custom short swipe or command that still asks for the panel says "GIF panel is off.
+  Turn it on in Settings → GIF Panel."
+- Tapping a Settings search result closes the keyboard, so the setting it scrolls to is not left
+  hidden behind it.
+- Settings → Extra Keys no longer prints each key's internal id under its name
+  (`f12_placeholder`, `accent_macron_below`, `pasteAsPlainText`); typing an id in the search box
+  still finds its key. Combining accents that have a dead-key twin use that accent's name
+  ("Acute", "Umlaut") instead of "Aigu" and "Trema".
 - Rotating the phone with the keyboard up in Chrome (most often with the clipboard or emoji pane
   open) no longer leaves typing going nowhere: for a moment the keyboard covered the whole rotated
   screen, Chrome shrank its page to nothing and stopped accepting text while the keyboard came back.
@@ -680,6 +772,8 @@ editor that used to be listed here already ship in 2.0.)
   buttons over its "Tags: …" title: the X cleared the title while the panel stayed open. In landscape
   the tag field and its Add button are at the top of the panel, where the short pane shows them (the
   field was cut off below the title).
+- In a clipboard entry's tag panel, "Tag already exists" and the empty-tag message go away as soon as
+  you edit the tag field or the tags change; they stayed on screen while you typed a different tag.
 - Opening a clipboard entry's edit field or the tag field no longer keeps the app's automatic capital:
   at the start of a sentence in Chrome, editing `one` and typing `x` gave `oneX` (also after a rotation).
 - With two languages, a contraction shortcut no longer rewrites a word of the other language:
@@ -743,8 +837,16 @@ editor that used to be listed here already ship in 2.0.)
 - Tapping the end of a line that wraps inside a word (a long URL or word, Chinese or Japanese
   text) puts the cursor after that line's last character; it landed before it, so Backspace
   deleted the wrong one. Android draws that cursor at the start of the next line, which is the
-  same place in the text. The cursor also stays where you put it when the entry is redrawn, for
-  example after a refused save.
+  same place in the text. Selecting up to the end of such a line, with the end selection handle or
+  by dragging the cursor or its handle there, takes in its last character too. The cursor also
+  stays where you put it when the entry is redrawn, for example after a refused save.
+- Shift with the arrow keys, Home or End selects text in the clipboard entry editor; it only
+  moved the cursor.
+- In the clipboard entry editor Home and End go to the start and end of the line you see, as in
+  other Android fields; they went to the ends of the whole entry. Document Start and End (the nav
+  key's corners) and Ctrl with Home or End go to the entry's start and end; they did nothing there.
+- Deleting a clipboard row no longer empties Android's clipboard when that row is the current
+  clip; the Clear Clipboard key still does.
 - Cut, Copy and Paste in the edited text's own toolbar now work as the keyboard's do: a private
   clipping asks before its text reaches Android's clipboard, and they can be undone. Text you cut
   or copy while editing stays on Android's clipboard and appears as a new clipping above the one
@@ -1066,7 +1168,9 @@ editor that used to be listed here already ship in 2.0.)
   over it. The keyboard itself still comes back if you keep typing while the phone rotates, but an
   app that closes it after you submit (the action key, or Enter where it runs the field's action,
   as in a search) keeps it closed; Enter that starts a new line in a chat or notes field is typing,
-  not a submit. A pane you close after rotating stays closed.
+  not a submit. A pane you close after rotating stays closed. When an app such as Chrome closes the
+  keyboard at the rotation, the latched keys are back when you tap the same field again within a
+  minute.
 - They also stay on when a setting or the theme changes while you type (a command such as True
   Black or the next theme, a word added to the dictionary, the system switching to dark mode);
   each of these used to drop them. Switching layouts yourself still starts with none.
@@ -1508,9 +1612,6 @@ editor that used to be listed here already ship in 2.0.)
 
 - Removing the language pack of the primary language leaves that language selected with no
   dictionary. Choose another primary language in Settings, or import the pack again.
-- With Samsung gesture navigation and the gesture hint turned off, the bottom key row sits at
-  the screen edge, inside the home-gesture area: the system still gives the keyboard the
-  hidden bar's height. A fix is planned for 2.1.
 - Sharing a ZIP file to CleverKeys, or opening one with it, imports it as a GIF pack straight
   away, without asking first. A confirmation is planned for 2.1.
 

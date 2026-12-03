@@ -103,6 +103,9 @@ class AutocorrectBenchmark {
             setField("config", config)
             setField("cachedMaxFreqForSize", -1)
             setField("dictionaryLanguageOrNull", "it")
+            // Production publishes the gate at dictionary load; set it so the harness measures the
+            // serving path (a null gate would re-derive one per autoCorrect call).
+            setField("correctionGate", CorrectionGate("it", WordOrigins.NONE, setOf("it")))
             setField("autocorrectBuckets", null)
             setField("autocorrectBucketsDict", null)
             setField("autocorrectBucketsSize", -1)

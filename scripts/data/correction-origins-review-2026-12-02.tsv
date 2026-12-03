@@ -1,0 +1,492 @@
+# Independent review (Gemini google/gemini-4-hydrogen via OpenRouter, 2026-12-02) of the correction-origin
+# decisions, and the decision taken on every disagreement. Read by scripts/build_correction_origins.py
+# (copied into the review table's note). Columns: lang, word, list (A = tagged, B = allowlist,
+# C = corpus-native), gemini (what Gemini said), decision, reason.
+lang	word	list	gemini	decision	reason
+de	account	A	native: der Account (Benutzerkonto, Duden)	NATIVE (allowlist)	agreed
+de	accounts	A	native: die Accounts (Plural von Account)	NATIVE (allowlist)	agreed
+de	bike	A	native: das Bike (Fahrrad/Motorrad, Duden)	NATIVE (allowlist)	agreed
+de	body	A	native: der Body (Kleidungsstück/Körper, Duden)	NATIVE (allowlist)	agreed
+de	call	A	native: der Call (Anruf/Option, Duden)	kept TAG	colloquial use only; a very common English word
+de	cap	A	native: die/das Cap (Schirmmütze, Duden)	NATIVE (allowlist)	agreed
+de	cash	A	native: das Cash / cash (Bargeld, Duden)	NATIVE (allowlist)	agreed
+de	check	A	native: der Check (Überprüfung/Scheck, Duden)	NATIVE (allowlist)	agreed
+de	clean	A	native: clean (sauber/drogenfrei, Duden)	kept TAG	colloquial use only; a very common English word
+de	client	A	native: der Client (IT-Client/Kunde, Duden)	NATIVE (allowlist)	agreed
+de	clients	A	native: die Clients (Plural von Client)	NATIVE (allowlist)	agreed
+de	cloud	A	native: die Cloud (Datenwolke, Duden)	NATIVE (allowlist)	agreed
+de	content	A	native: der Content (Medieninhalt, Duden)	NATIVE (allowlist)	agreed
+de	cop	A	native: der Cop (Polizist, Duden)	NATIVE (allowlist)	agreed
+de	copyright	A	native: das Copyright (Urheberrecht, Duden)	NATIVE (allowlist)	agreed
+de	cup	A	native: der Cup (Pokal/BH-Größe, Duden)	NATIVE (allowlist)	agreed
+de	cut	A	native: der Cut (Schnitt, Duden)	NATIVE (allowlist)	agreed
+de	dating	A	native: das Dating (Partnersuche/Verabredungen, Duden)	NATIVE (allowlist)	agreed
+de	domain	A	native: die Domain (Internetadresse, Duden)	NATIVE (allowlist)	agreed
+de	double	A	native: das Double (Doppelgänger/Zweifachsieg, Duden)	NATIVE (allowlist)	agreed
+de	down	A	native: down (niedergeschlagen/außer Betrieb, Duden)	kept TAG	colloquial use only; a very common English word
+de	dress	A	native: der/das Dress (Sportkleidung, Duden)	NATIVE (allowlist)	agreed
+de	easy	A	native: easy (einfach/locker, Duden)	kept TAG	colloquial use only; a very common English word
+de	equipment	A	native: das Equipment (Ausrüstung, Duden)	NATIVE (allowlist)	agreed
+de	fake	A	native: der/das Fake (Fälschung, Duden)	NATIVE (allowlist)	agreed
+de	feed	A	native: der Feed (Nachrichten-/RSS-Feed, Duden)	NATIVE (allowlist)	agreed
+de	feeling	A	native: das Feeling (Gefühl/Stimmung, Duden)	NATIVE (allowlist)	agreed
+de	fight	A	native: der Fight (Kampf, Duden)	NATIVE (allowlist)	agreed
+de	file	A	native: das File (Computerdatei, Duden)	NATIVE (allowlist)	agreed
+de	first	A	native: der First (Dachfirst, genuin deutsches Wort)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (First, ridge)
+de	flash	A	native: der Flash (Blitz/Rausch/Flashspeicher, Duden)	NATIVE (allowlist)	agreed
+de	flat	A	native: die Flat (Kurzform für Flatrate, Duden)	NATIVE (allowlist)	agreed
+de	flow	A	native: der Flow (Schaffensrausch/Fluss, Duden)	NATIVE (allowlist)	agreed
+de	framework	A	native: das Framework (IT-Rahmenwerk, Duden)	NATIVE (allowlist)	agreed
+de	game	A	native: das Game (Computerspiel/Tennisspiel, Duden)	NATIVE (allowlist)	agreed
+de	games	A	native: die Games (Plural von Game, Duden)	NATIVE (allowlist)	agreed
+de	gaming	A	native: das Gaming (Computerspielen, Duden)	NATIVE (allowlist)	agreed
+de	grant	A	native: der Grant (Ärger/Unmut, süddt./österr., Duden)	kept TAG	regional (Grant, grudge)
+de	guide	A	native: der Guide (Leitfaden/Reiseführer, Duden)	NATIVE (allowlist)	agreed
+de	hall	A	native: der Hall (Nachhall/Akustik, genuin deutsches Wort)	NATIVE (allowlist)	agreed
+de	happy	A	native: happy (glücklich/froh, Duden)	kept TAG	colloquial use only; a very common English word
+de	hi	A	native: hi (Grußformel, Duden)	kept TAG	colloquial use only; a very common English word
+de	high	A	native: high (berauscht, Duden)	kept TAG	colloquial use only; a very common English word
+de	hip	A	native: hip (modisch/angesagt, Duden)	kept TAG	colloquial use only; a very common English word
+de	host	A	native: der Host (IT-Hostrechner, Duden)	NATIVE (allowlist)	agreed
+de	joke	A	native: der Joke (Witz/Scherz, Duden)	NATIVE (allowlist)	agreed
+de	just	A	native: just (gerade eben/genau, genuin deutsches Adverb)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (archaic adverb)
+de	kids	A	native: die Kids (Kinder/Jugendliche, Duden)	NATIVE (allowlist)	agreed
+de	king	A	native: der King (König/Anführer, Duden)	kept TAG	colloquial use only; a very common English word
+de	lake	A	native: die Lake (Salzlake, genuin deutsches Wort)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (Lake, brine)
+de	like	A	native: das/der Like (Gefällt-mir-Angabe, Duden)	kept TAG	colloquial use only; a very common English word (das Like)
+de	likes	A	native: die Likes (Plural von Like, Duden)	NATIVE (allowlist)	agreed
+de	look	A	native: der Look (Aussehen/Stil, Duden)	NATIVE (allowlist)	agreed
+de	lover	A	native: der Lover (Liebhaber, Duden)	NATIVE (allowlist)	agreed
+de	made	A	native: die Made (Insektenlarve, genuin deutsches Wort)	NATIVE (allowlist)	agreed
+de	mall	A	native: die Mall (Einkaufszentrum, Duden)	NATIVE (allowlist)	agreed
+de	message	A	native: die Message (Botschaft, Duden)	NATIVE (allowlist)	agreed
+de	met	A	native: der Met (Honigwein, genuin deutsches Wort)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (Met, mead)
+de	metal	A	native: der/das Metal (Musikrichtung, Duden)	NATIVE (allowlist)	agreed
+de	mining	A	native: das Mining (Krypto-/Data-Mining, Duden)	NATIVE (allowlist)	agreed
+de	move	A	native: der Move (Zug/Bewegung, Duden)	NATIVE (allowlist)	agreed
+de	nice	A	native: nice (nett/schön, Duden)	kept TAG	colloquial use only; a very common English word
+de	office	A	native: das Office (Büro, Duden)	NATIVE (allowlist)	agreed
+de	out	A	native: out (unmodern / Aus im Sport, Duden)	kept TAG	colloquial use only; a very common English word
+de	page	A	native: der Page (Hotelpage/Edelknabe) sowie die Page (Webseite)	NATIVE (allowlist)	agreed
+de	paper	A	native: das Paper (wissenschaftliches Papier/Aufsatz, Duden)	NATIVE (allowlist)	agreed
+de	peak	A	native: der Peak (Spitzenwert, Duden)	NATIVE (allowlist)	agreed
+de	penalty	A	native: der/das Penalty (Strafstoß/-schuss, Duden)	NATIVE (allowlist)	agreed
+de	performance	A	native: die Performance (Leistung/Darbietung, Duden)	NATIVE (allowlist)	agreed
+de	pin	A	native: der Pin (Anstecknadel/PIN, Duden)	NATIVE (allowlist)	agreed
+de	port	A	native: der Port (IT-Anschluss/Hafen/Portwein, Duden)	NATIVE (allowlist)	agreed
+de	posts	A	native: die Posts (Social-Media-Beiträge, Duden)	NATIVE (allowlist)	agreed
+de	power	A	native: die Power (Kraft/Energie, Duden)	NATIVE (allowlist)	agreed
+de	push	A	native: der Push (Schub/Impuls, Duden)	NATIVE (allowlist)	agreed
+de	queen	A	native: die Queen (britische Königin, Duden)	NATIVE (allowlist)	agreed
+de	rain	A	native: der Rain (Feldrain/Grasstreifen, genuin deutsches Wort)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (Rain, balk)
+de	range	A	native: die Range (Reichweite/Sortiment, Duden)	NATIVE (allowlist)	agreed
+de	rank	A	native: rank (schlank, z. B. rank und schlank, genuin deutsch)	kept TAG	only in `rank und schlank`
+de	release	A	native: das/der Release (Veröffentlichung/Softwareversion, Duden)	NATIVE (allowlist)	agreed
+de	review	A	native: das/die Review (Rezension/Überprüfung, Duden)	NATIVE (allowlist)	agreed
+de	royal	A	native: royal (königlich, Duden)	NATIVE (allowlist)	agreed
+de	run	A	native: der Run (Ansturm, Duden)	NATIVE (allowlist)	agreed
+de	sale	A	native: der Sale (Ausverkauf/Rabattaktion, Duden)	NATIVE (allowlist)	agreed
+de	screen	A	native: der Screen (Bildschirm, Duden)	NATIVE (allowlist)	agreed
+de	services	A	native: die Services (Plural von Service, Duden)	NATIVE (allowlist)	agreed
+de	site	A	native: die Site (Website, Duden)	NATIVE (allowlist)	agreed
+de	skills	A	native: die Skills (Fähigkeiten, Duden)	NATIVE (allowlist)	agreed
+de	skin	A	native: der Skin (Skinhead/Software-Oberfläche, Duden)	NATIVE (allowlist)	agreed
+de	soft	A	native: soft (weich/sanft, Duden)	kept TAG	colloquial use only; a very common English word
+de	special	A	native: das Special (Sondersendung/-ausgabe, Duden)	NATIVE (allowlist)	agreed
+de	speed	A	native: das/der Speed (Geschwindigkeit/Droge, Duden)	NATIVE (allowlist)	agreed
+de	spirit	A	native: der Spirit (Geist/Stimmung, Duden)	NATIVE (allowlist)	agreed
+de	step	A	native: der Step (Schritt/Stepptanz, Duden)	NATIVE (allowlist)	agreed
+de	store	A	native: der Store (Gardine/Vorhang sowie Laden, Duden)	NATIVE (allowlist)	agreed
+de	stores	A	native: die Stores (Plural von Store, Duden)	NATIVE (allowlist)	agreed
+de	stream	A	native: der Stream (Datenstrom/Livestream, Duden)	NATIVE (allowlist)	agreed
+de	string	A	native: der String (Stringtanga/Zeichenkette, Duden)	NATIVE (allowlist)	agreed
+de	style	A	native: der Style (Stil, Duden)	NATIVE (allowlist)	agreed
+de	support	A	native: der Support (Unterstützung/Kundendienst, Duden)	NATIVE (allowlist)	agreed
+de	switch	A	native: der Switch (Netzwerk-Switch, Duden)	NATIVE (allowlist)	agreed
+de	take	A	native: der/das Take (Filmaufnahme, Duden)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (film take)
+de	talk	A	native: der Talk (Gespräch/Talkrunde, Duden)	NATIVE (allowlist)	agreed
+de	tape	A	native: das Tape (Klebeband/Tonband, Duden)	NATIVE (allowlist)	agreed
+de	task	A	native: die/der Task (Aufgabe/IT-Prozess, Duden)	NATIVE (allowlist)	agreed
+de	thread	A	native: der Thread (Diskussionsfaden, Duden)	NATIVE (allowlist)	agreed
+de	tool	A	native: das Tool (Werkzeug/Software-Tool, Duden)	NATIVE (allowlist)	agreed
+de	touch	A	native: der Touch (Hauch/Anflug, Duden)	NATIVE (allowlist)	agreed
+de	track	A	native: der Track (Musiktitel/Spur, Duden)	NATIVE (allowlist)	agreed
+de	trash	A	native: der Trash (Schund/Trash-Kultur, Duden)	NATIVE (allowlist)	agreed
+de	triple	A	native: das Triple (Dreifachsieg, Duden)	NATIVE (allowlist)	agreed
+de	underground	A	native: der Underground (Subkultur, Duden)	NATIVE (allowlist)	agreed
+de	unit	A	native: die Unit (Geschäftseinheit, Duden)	NATIVE (allowlist)	agreed
+de	ups	A	native: ups (Ausruf des Versehens, Duden)	NATIVE (allowlist)	agreed
+de	user	A	native: der User (Nutzer, Duden)	NATIVE (allowlist)	agreed
+de	wave	A	native: die Wave (Musikrichtung/Welle, Duden)	NATIVE (allowlist)	agreed
+de	main	B	not native: English word; in German only the river proper name (der Main)	kept NATIVE	der Main (river; Frankfurt am Main): a German proper noun people type
+de	stop	B	not native: English spelling; standard German spelling is Stopp/stopp	removed from allowlist, TAG	agreed
+de	tone	B	not native: English word; German is Ton/Töne (tonen is an obscure technical verb)	kept NATIVE	Tone, plural of Ton (clay)
+de	blue	C	not native: Pure English (German is blau); only in English names, titles, or phrases	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+de	bush	C	not native: Pure English (German is Busch); only in proper names or English quotes	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+de	com	C	not native: Not a German word; only appears in .com domains or English text	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+de	league	C	not native: Pure English (German is Liga); only in English league names or titles	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+de	moon	C	not native: Pure English (German is Mond); only in English titles, names, or quotes	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	active	A	native: 1st/3rd sg present subjunctive and formal imperative of activar (to activate)	NATIVE (allowlist)	agreed
+es	be	A	native: Spanish name of the letter B (la be)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (letter name)
+es	blues	A	native: established loanword for the musical genre (in DLE)	NATIVE (allowlist)	agreed
+es	can	A	native: Spanish noun for dog (el can)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (can, poetic dog)
+es	centre	A	native: 1st/3rd sg present subjunctive and formal imperative of centrar (to center/focus)	NATIVE (allowlist)	agreed
+es	faces	A	native: plural of faz (face, side, surface)	NATIVE (allowlist)	agreed
+es	flash	A	native: established loanword for camera/news flash	NATIVE (allowlist)	agreed
+es	formula	A	native: 3rd sg present indicative and 2nd sg imperative of formular (to formulate)	NATIVE (allowlist)	agreed
+es	ice	A	native: 1st/3rd sg present subjunctive and formal imperative of izar (to hoist)	NATIVE (allowlist)	agreed
+es	marine	A	native: 1st/3rd sg present subjunctive and formal imperative of marinar (to marinate)	NATIVE (allowlist)	agreed
+es	mini	A	native: Spanish noun/adjective for small/miniature or miniskirt (in DLE)	NATIVE (allowlist)	agreed
+es	prime	A	native: 1st/3rd sg present subjunctive and formal imperative of primar (to prevail/prioritize)	NATIVE (allowlist)	agreed
+es	rally	A	native: established loanword for motorsport rally	NATIVE (allowlist)	agreed
+es	versus	A	native: standard Spanish preposition meaning against (in DLE)	NATIVE (allowlist)	agreed
+es	app	C	not native: unadapted English clipping (application); not a standard Spanish word in DLE	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	apps	C	not native: English plural of app; not a standard Spanish word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	bug	C	not native: unadapted English computing term; not a standard Spanish word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	com	C	not native: not a Spanish word (appears in .com domains or foreign text)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	hot	C	not native: pure English adjective; not a Spanish word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	link	C	not native: unadapted English loanword (Spanish is enlace); not in DLE	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	mail	C	not native: unadapted English word (Spanish is correo); not in DLE	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	online	C	not native: unadapted English word (Spanish is en línea); not in DLE	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	per	C	not native: pure English preposition or Latin phrase element (Spanish uses por)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+es	super	C	not native: English spelling; the standalone Spanish word requires an accent (súper)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	affect	A	native: French noun (un affect, emotion/affect in psychology)	NATIVE (allowlist)	agreed
+fr	are	A	native: French noun (un are, metric unit of area = 100 m²)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (are, unit of area)
+fr	bit	A	native: French noun (un bit, computing binary digit)	NATIVE (allowlist)	agreed
+fr	body	A	native: French noun (un body, bodysuit garment)	NATIVE (allowlist)	agreed
+fr	book	A	native: French noun (un book, portfolio)	kept TAG	fashion jargon only
+fr	box	A	native: French noun (une box internet, un box de garage)	NATIVE (allowlist)	agreed
+fr	break	A	native: French noun (un break, station wagon or tennis break)	NATIVE (allowlist)	agreed
+fr	came	A	native: French noun (une came, mechanical cam; slang for drugs)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (came, cam)
+fr	coaching	A	native: French noun (le coaching)	NATIVE (allowlist)	agreed
+fr	copyright	A	native: French noun (le copyright)	NATIVE (allowlist)	agreed
+fr	cross	A	native: French noun (un cross, cross-country race)	NATIVE (allowlist)	agreed
+fr	dancing	A	native: French noun (un dancing, dance hall)	NATIVE (allowlist)	agreed
+fr	deal	A	native: French noun (un deal, agreement or drug deal)	NATIVE (allowlist)	agreed
+fr	discount	A	native: French noun (un discount, discount store)	NATIVE (allowlist)	agreed
+fr	districts	A	native: French plural noun (plural of un district)	NATIVE (allowlist)	agreed
+fr	drive	A	native: French noun (un drive, drive-through pickup)	NATIVE (allowlist)	agreed
+fr	feeling	A	native: French noun (le feeling)	NATIVE (allowlist)	agreed
+fr	finish	A	native: French noun (le finish, sports finish)	NATIVE (allowlist)	agreed
+fr	fitness	A	native: French noun (le fitness)	NATIVE (allowlist)	agreed
+fr	flow	A	native: French noun (le flow, rap/musical flow)	NATIVE (allowlist)	agreed
+fr	focus	A	native: French noun (le focus)	NATIVE (allowlist)	agreed
+fr	folk	A	native: French noun and adjective (le folk, musique folk)	NATIVE (allowlist)	agreed
+fr	for	A	native: French noun (dans son for intérieur)	kept TAG	only in `for intérieur`
+fr	forcing	A	native: French noun (faire le forcing)	NATIVE (allowlist)	agreed
+fr	fuel	A	native: French noun (le fuel, heating oil)	NATIVE (allowlist)	agreed
+fr	fun	A	native: French adjective and noun (c'est fun, le fun)	NATIVE (allowlist)	agreed
+fr	goal	A	native: French noun (le goal, goalkeeper)	NATIVE (allowlist)	agreed
+fr	happening	A	native: French noun (un happening)	NATIVE (allowlist)	agreed
+fr	hardware	A	native: French noun (le hardware)	NATIVE (allowlist)	agreed
+fr	hit	A	native: French noun (un hit, hit song)	NATIVE (allowlist)	agreed
+fr	hits	A	native: French plural noun (plural of un hit)	NATIVE (allowlist)	agreed
+fr	if	A	native: French noun (un if, yew tree)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (if, yew)
+fr	item	A	native: French noun (un item)	NATIVE (allowlist)	agreed
+fr	items	A	native: French plural noun (plural of un item)	NATIVE (allowlist)	agreed
+fr	lady	A	native: French noun (une lady)	NATIVE (allowlist)	agreed
+fr	led	A	native: French noun (une led, light-emitting diode)	NATIVE (allowlist)	agreed
+fr	lies	A	native: French verb form (tu lies, from lier) and plural noun (les lies, dregs)	NATIVE (allowlist)	agreed
+fr	live	A	native: French noun and adverb (un live, en live)	NATIVE (allowlist)	agreed
+fr	looks	A	native: French plural noun (plural of un look)	NATIVE (allowlist)	agreed
+fr	lunch	A	native: French noun (un lunch)	NATIVE (allowlist)	agreed
+fr	mini	A	native: French adjective and noun (format mini, une mini)	NATIVE (allowlist)	agreed
+fr	miss	A	native: French noun (une miss, beauty queen or young lady)	NATIVE (allowlist)	agreed
+fr	mix	A	native: French noun (un mix)	NATIVE (allowlist)	agreed
+fr	monitoring	A	native: French noun (le monitoring)	NATIVE (allowlist)	agreed
+fr	must	A	native: French noun (un must)	NATIVE (allowlist)	agreed
+fr	news	A	native: French noun (les news, une news)	NATIVE (allowlist)	agreed
+fr	off	A	native: French adjective and adverb (voix off, en off)	NATIVE (allowlist)	agreed
+fr	okay	A	native: French interjection and adjective (variant of ok)	NATIVE (allowlist)	agreed
+fr	package	A	native: French noun (un package)	NATIVE (allowlist)	agreed
+fr	pass	A	native: French noun (un pass, entry/health pass)	NATIVE (allowlist)	agreed
+fr	pat	A	native: French noun and adjective (faire pat, chess stalemate)	NATIVE (allowlist)	agreed
+fr	people	A	native: French noun and adjective (les people, presse people)	NATIVE (allowlist)	agreed
+fr	pitch	A	native: French noun (un pitch)	NATIVE (allowlist)	agreed
+fr	plain	A	native: French adjective (de plain-pied)	kept TAG	only in `de plain-pied`
+fr	plastic	A	native: French noun (le plastic, plastic explosive)	NATIVE (allowlist)	agreed
+fr	pool	A	native: French noun (un pool)	NATIVE (allowlist)	agreed
+fr	posts	A	native: French plural noun (plural of un post)	NATIVE (allowlist)	agreed
+fr	process	A	native: French noun (un process)	NATIVE (allowlist)	agreed
+fr	rangers	A	native: French plural noun (des rangers, combat boots)	NATIVE (allowlist)	agreed
+fr	relax	A	native: French adjective (être relax)	NATIVE (allowlist)	agreed
+fr	reporting	A	native: French noun (le reporting)	NATIVE (allowlist)	agreed
+fr	reports	A	native: French plural noun (plural of un report)	NATIVE (allowlist)	agreed
+fr	rounds	A	native: French plural noun (plural of un round)	NATIVE (allowlist)	agreed
+fr	running	A	native: French noun (le running)	NATIVE (allowlist)	agreed
+fr	sample	A	native: French noun (un sample)	NATIVE (allowlist)	agreed
+fr	seconds	A	native: French plural adjective and noun (plural of second)	NATIVE (allowlist)	agreed
+fr	set	A	native: French noun (un set, tennis/tableware/DJ)	NATIVE (allowlist)	agreed
+fr	sets	A	native: French plural noun (plural of un set)	NATIVE (allowlist)	agreed
+fr	shoot	A	native: French noun (un shoot)	NATIVE (allowlist)	agreed
+fr	shot	A	native: French noun (un shot)	NATIVE (allowlist)	agreed
+fr	shots	A	native: French plural noun (plural of un shot)	NATIVE (allowlist)	agreed
+fr	show	A	native: French noun (un show)	NATIVE (allowlist)	agreed
+fr	slow	A	native: French noun (un slow, slow dance)	NATIVE (allowlist)	agreed
+fr	speaker	A	native: French noun (un speaker, announcer)	NATIVE (allowlist)	agreed
+fr	speech	A	native: French noun (un speech)	NATIVE (allowlist)	agreed
+fr	speed	A	native: French adjective and noun (être speed)	NATIVE (allowlist)	agreed
+fr	staff	A	native: French noun (le staff)	NATIVE (allowlist)	agreed
+fr	step	A	native: French noun (un step, fitness step)	NATIVE (allowlist)	agreed
+fr	stick	A	native: French noun (un stick)	NATIVE (allowlist)	agreed
+fr	string	A	native: French noun (un string, thong)	NATIVE (allowlist)	agreed
+fr	switch	A	native: French noun (un switch, networking/gaming)	NATIVE (allowlist)	agreed
+fr	timing	A	native: French noun (le timing)	NATIVE (allowlist)	agreed
+fr	trading	A	native: French noun (le trading)	NATIVE (allowlist)	agreed
+fr	trail	A	native: French noun (le trail, trail running)	NATIVE (allowlist)	agreed
+fr	training	A	native: French noun (un training, tracksuit/training)	NATIVE (allowlist)	agreed
+fr	trash	A	native: French adjective (c'est trash)	NATIVE (allowlist)	agreed
+fr	trip	A	native: French noun (un trip)	NATIVE (allowlist)	agreed
+fr	twist	A	native: French noun (le twist)	NATIVE (allowlist)	agreed
+fr	underground	A	native: French noun and adjective (l'underground)	NATIVE (allowlist)	agreed
+fr	versus	A	native: French preposition (versus)	NATIVE (allowlist)	agreed
+fr	yard	A	native: French noun (un yard, unit of length)	NATIVE (allowlist)	agreed
+fr	ad	C	not native: English noun (advertisement) or Latin preposition only in fixed Latin phrases	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	da	C	not native: Not a standalone French word (only in hyphenated oui-da, Russian loan, or uppercase acronym)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	dare	C	not native: English word (French uses only hyphenated dare-dare)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	deep	C	not native: Pure English adjective/noun appearing in English compounds or names	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	edge	C	not native: Pure English noun appearing in English phrases or names	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	er	C	not native: Pure English hesitation/word, not a French word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	lane	C	not native: Pure English noun appearing in English phrases or names	kept NATIVE	contraction key of `l'âne` (76 Tatoeba uses)
+fr	men	C	not native: Pure English plural noun	kept NATIVE	contraction key of `m'en`
+fr	my	C	not native: Pure English possessive determiner	kept NATIVE	contraction key of `m'y`
+fr	roll	C	not native: Pure English word appearing in English phrases or names	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+fr	ten	C	not native: Pure English number	kept NATIVE	contraction key of `t'en` (fr TEH -> T'EN)
+fr	ya	C	not native: Not a standard French word (English slang or informal contraction of il y a)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	alone	A	native: Italian noun: halo, ring, or stain (l'alone)	NATIVE (allowlist)	agreed
+it	appeal	A	native: established Italian loanword: charm, attractiveness	NATIVE (allowlist)	agreed
+it	assist	A	native: established Italian loanword: assist in sports	NATIVE (allowlist)	agreed
+it	backup	A	native: established Italian loanword: data backup	NATIVE (allowlist)	agreed
+it	big	A	native: established Italian loanword: prominent figures (i big)	kept TAG	colloquial use only; a very common English word (i big)
+it	body	A	native: established Italian loanword: bodysuit, onesie	NATIVE (allowlist)	agreed
+it	bond	A	native: established Italian loanword: financial bond	NATIVE (allowlist)	agreed
+it	brand	A	native: established Italian loanword: commercial brand	NATIVE (allowlist)	agreed
+it	break	A	native: established Italian loanword: pause or tennis break	NATIVE (allowlist)	agreed
+it	card	A	native: established Italian loanword: smart, loyalty, or payment card	NATIVE (allowlist)	agreed
+it	cash	A	native: established Italian loanword: in cash (in contanti)	NATIVE (allowlist)	agreed
+it	casual	A	native: established Italian loanword: casual style/clothing	NATIVE (allowlist)	agreed
+it	clip	A	native: established Italian loanword: video clip	NATIVE (allowlist)	agreed
+it	convention	A	native: established Italian loanword: business convention	NATIVE (allowlist)	agreed
+it	corner	A	native: established Italian loanword: corner kick in football	NATIVE (allowlist)	agreed
+it	cross	A	native: established Italian loanword: cross pass in football or motocross	NATIVE (allowlist)	agreed
+it	cute	A	native: Italian noun: skin, dermis (la cute)	NATIVE (allowlist)	agreed
+it	dark	A	native: established Italian loanword: dark style or music genre	NATIVE (allowlist)	agreed
+it	default	A	native: established Italian loanword: by default or financial default	NATIVE (allowlist)	agreed
+it	discount	A	native: established Italian loanword: discount supermarket	NATIVE (allowlist)	agreed
+it	don	A	native: Italian noun: title for Catholic priests and honorific	NATIVE (allowlist)	agreed
+it	driver	A	native: established Italian loanword: software driver or golf club	NATIVE (allowlist)	agreed
+it	editor	A	native: established Italian loanword: text editor or publishing editor	NATIVE (allowlist)	agreed
+it	export	A	native: established Italian loanword: exports (l'export)	NATIVE (allowlist)	agreed
+it	fashion	A	native: established Italian loanword: fashion industry or fashionable	NATIVE (allowlist)	agreed
+it	feeling	A	native: established Italian loanword: rapport, chemistry	NATIVE (allowlist)	agreed
+it	focus	A	native: established Italian loanword: focus, in-depth look	NATIVE (allowlist)	agreed
+it	gap	A	native: established Italian loanword: gap, disparity	NATIVE (allowlist)	agreed
+it	hit	A	native: established Italian loanword: hit song (la hit)	NATIVE (allowlist)	agreed
+it	input	A	native: established Italian loanword: input, stimulus	NATIVE (allowlist)	agreed
+it	intelligence	A	native: established Italian loanword: intelligence services	NATIVE (allowlist)	agreed
+it	led	A	native: established Italian loanword: LED light	NATIVE (allowlist)	agreed
+it	like	A	native: established social media loanword: a like (mettere like)	kept TAG	colloquial use only; a very common English word (mettere like)
+it	live	A	native: established Italian loanword: live performance or broadcast	NATIVE (allowlist)	agreed
+it	loop	A	native: established Italian loanword: repeating loop (in loop)	NATIVE (allowlist)	agreed
+it	management	A	native: established Italian loanword: corporate management	NATIVE (allowlist)	agreed
+it	medium	A	native: Italian noun: spiritualist medium or communication medium	NATIVE (allowlist)	agreed
+it	meeting	A	native: established Italian loanword: meeting or athletics meet	NATIVE (allowlist)	agreed
+it	miss	A	native: established Italian loanword: beauty queen (la miss)	NATIVE (allowlist)	agreed
+it	must	A	native: established Italian loanword: a must-have (un must)	NATIVE (allowlist)	agreed
+it	news	A	native: established Italian loanword: news (le news)	NATIVE (allowlist)	agreed
+it	night	A	native: established Italian loanword: nightclub (il night)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (il night)
+it	output	A	native: established Italian loanword: output	NATIVE (allowlist)	agreed
+it	pin	A	native: established Italian loanword: PIN code or map pin	NATIVE (allowlist)	agreed
+it	pool	A	native: established Italian loanword: pool of experts	NATIVE (allowlist)	agreed
+it	premium	A	native: established Italian loanword: premium tier or quality	NATIVE (allowlist)	agreed
+it	rally	A	native: established Italian loanword: motorsport rally	NATIVE (allowlist)	agreed
+it	random	A	native: established Italian loanword: at random (a random)	NATIVE (allowlist)	agreed
+it	range	A	native: established Italian loanword: range, interval	NATIVE (allowlist)	agreed
+it	residence	A	native: established Italian loanword: serviced apartment building	NATIVE (allowlist)	agreed
+it	share	A	native: established Italian loanword: TV audience share	NATIVE (allowlist)	agreed
+it	sound	A	native: established Italian loanword: musical sound	NATIVE (allowlist)	agreed
+it	speaker	A	native: established Italian loanword: radio or stadium announcer	NATIVE (allowlist)	agreed
+it	spider	A	native: established Italian loanword: two-seater convertible car	NATIVE (allowlist)	agreed
+it	stock	A	native: established Italian loanword: stock of goods	NATIVE (allowlist)	agreed
+it	summit	A	native: established Italian loanword: political summit	NATIVE (allowlist)	agreed
+it	tag	A	native: established Italian loanword: social media or software tag	NATIVE (allowlist)	agreed
+it	trash	A	native: established Italian loanword: trash TV or culture	NATIVE (allowlist)	agreed
+it	trust	A	native: established Italian loanword: business or legal trust	NATIVE (allowlist)	agreed
+it	twist	A	native: established Italian loanword: twist dance	NATIVE (allowlist)	agreed
+it	underground	A	native: established Italian loanword: underground culture or music	NATIVE (allowlist)	agreed
+it	versus	A	native: established Latinism used in Italian: against	NATIVE (allowlist)	agreed
+it	all	C	not native: pure English; Italian uses all' with an apostrophe	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	art	C	not native: pure English (Italian is arte); only in foreign phrases like pop art	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	bell	C	not native: pure English; Italian uses bel or bell' with an apostrophe	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	blue	C	not native: pure English (Italian is blu); only in English phrases or titles	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	com	C	not native: not an Italian word; occurs in .com domains or English text	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	deep	C	not native: pure English; only in English phrases like deep web or deep learning	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	dog	C	not native: pure English (Italian is cane); only in compounds like hot dog	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	en	C	not native: not an Italian word; French/English/Spanish word or foreign phrase	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	fast	C	not native: pure English; only in English phrases like fast food or fast fashion	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	food	C	not native: pure English (Italian is cibo); only in English phrases like street food	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	pot	C	not native: pure English; not a standalone Italian word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	roll	C	not native: pure English; only in foreign phrases like rock and roll or sushi roll	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	root	C	not native: pure English; only in English IT jargon or titles	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	sex	C	not native: pure English (Italian is sesso); only in compounds like sex symbol	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	shop	C	not native: pure English (Italian is negozio); only in compounds like coffee shop	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+it	slow	C	not native: pure English; only in English phrases like slow food or slow motion	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	app	A	native: established loanword for aplicativo/aplicação	NATIVE (allowlist)	agreed
+pt	apps	A	native: plural of app	NATIVE (allowlist)	agreed
+pt	are	A	native: metric unit of area (100 m²) and subjunctive of arar (to plow)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (are, unit)
+pt	ate	A	native: present subjunctive/imperative of atar (to tie)	kept TAG	unaccented `até`; atar subj. rare
+pt	continues	A	native: 2nd sg present subjunctive of continuar (to continue)	NATIVE (allowlist)	agreed
+pt	does	A	native: 2nd sg present subjunctive of doar (to donate)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (doar subj.)
+pt	fitness	A	native: established loanword in PT dictionaries	NATIVE (allowlist)	agreed
+pt	forces	A	native: 2nd sg present subjunctive of forçar (to force)	NATIVE (allowlist)	agreed
+pt	hit	A	native: established loanword for a musical hit	NATIVE (allowlist)	agreed
+pt	light	A	native: established loanword (e.g., low-calorie food/drink)	NATIVE (allowlist)	agreed
+pt	look	A	native: established loanword for outfit/appearance	NATIVE (allowlist)	agreed
+pt	marine	A	native: present subjunctive/imperative of marinar (to marinate)	NATIVE (allowlist)	agreed
+pt	mine	A	native: present subjunctive/imperative of minar (to mine/undermine)	NATIVE (allowlist)	agreed
+pt	miss	A	native: established loanword for beauty pageant winner	NATIVE (allowlist)	agreed
+pt	off	A	native: established loanword (em off, discount off)	kept TAG	colloquial use only; a very common English word
+pt	okay	A	native: established loanword variant of ok	NATIVE (allowlist)	agreed
+pt	plus	A	native: established loanword meaning an extra/bonus	NATIVE (allowlist)	agreed
+pt	pub	A	native: established loanword for British-style bar	NATIVE (allowlist)	agreed
+pt	rally	A	native: established loanword (also spelled rali)	NATIVE (allowlist)	agreed
+pt	robot	A	native: standard European Portuguese spelling of robô	NATIVE (allowlist)	agreed
+pt	role	A	native: present subjunctive/imperative of rolar (to roll)	NATIVE (allowlist)	agreed
+pt	round	A	native: established loanword for a boxing/combat round	NATIVE (allowlist)	agreed
+pt	single	A	native: established loanword for a music single	NATIVE (allowlist)	agreed
+pt	slide	A	native: established loanword for a presentation slide	NATIVE (allowlist)	agreed
+pt	spot	A	native: established loanword for an ad spot or location	NATIVE (allowlist)	agreed
+pt	stand	A	native: established loanword (estande / trade fair booth)	NATIVE (allowlist)	agreed
+pt	stock	A	native: standard European Portuguese word for estoque (inventory)	NATIVE (allowlist)	agreed
+pt	stop	A	native: standard European Portuguese word for stop sign (sinal de stop)	NATIVE (allowlist)	agreed
+pt	suicide	A	native: present subjunctive/imperative of suicidar(-se)	NATIVE (allowlist)	agreed
+pt	swing	A	native: established loanword for music/dance style	NATIVE (allowlist)	agreed
+pt	tape	A	native: present subjunctive/imperative of tapar (to cover/plug)	NATIVE (allowlist)	agreed
+pt	uh	B	not native: English hesitation interjection; not a Portuguese word	removed from allowlist, TAG	agreed
+pt	ad	C	not native: English abbreviation or Latin preposition, not a Portuguese word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	art	C	not native: English; Portuguese is arte	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	arts	C	not native: English; Portuguese is artes	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	bin	C	not native: English word / foreign name element, not Portuguese	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	bull	C	not native: English (only in phrases like pit bull, Red Bull); Portuguese is touro	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	en	C	not native: Spanish/French/English preposition; Portuguese is em	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	fast	C	not native: English (only in phrases like fast food)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	food	C	not native: English (only in phrases like fast food)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	golf	C	not native: English/car model; Portuguese spelling of the sport is golfe	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	hip	C	not native: English (only in hip hop)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	hop	C	not native: English (only in hip hop)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	hot	C	not native: English (only in phrases like hot dog)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	per	C	not native: Latin/English preposition (only in Latin phrases like per capita); Portuguese is por	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	pit	C	not native: English (only in phrases like pit bull, pit stop)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	roll	C	not native: English (only in phrases like rock and roll)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	sex	C	not native: English (only in phrases like sex shop); Portuguese is sexo	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	sir	C	not native: English title, not a Portuguese word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	tie	C	not native: English (only in tie-break)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+pt	video	C	not native: English or unaccented misspelling; Portuguese requires accent (vídeo)	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+sv	access	A	native: established loanword (access, åtkomst)	NATIVE (allowlist)	agreed
+sv	addition	A	native: noun: addition	NATIVE (allowlist)	agreed
+sv	air	A	native: established loanword (aura, manner: 'en air av')	NATIVE (allowlist)	agreed
+sv	alert	A	native: adjective: awake, brisk, lively	NATIVE (allowlist)	agreed
+sv	and	A	native: noun: duck (en and)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (and, duck; `anka` is usual)
+sv	android	A	native: noun: android	NATIVE (allowlist)	agreed
+sv	anime	A	native: established loanword (Japanese animation)	NATIVE (allowlist)	agreed
+sv	area	A	native: noun: surface area	NATIVE (allowlist)	agreed
+sv	association	A	native: noun: association	NATIVE (allowlist)	agreed
+sv	backup	A	native: established loanword (data backup)	NATIVE (allowlist)	agreed
+sv	ball	A	native: colloquial adjective: cool (neuter 'ballt')	kept TAG	colloquial use only; a very common English word (ballt, cool)
+sv	body	A	native: established loanword (baby bodysuit)	NATIVE (allowlist)	agreed
+sv	boost	A	native: established loanword (boost)	NATIVE (allowlist)	agreed
+sv	boots	A	native: established loanword (ankle/cowboy boots)	NATIVE (allowlist)	agreed
+sv	bridge	A	native: established loanword (card game)	NATIVE (allowlist)	agreed
+sv	case	A	native: established loanword (business/legal case)	NATIVE (allowlist)	agreed
+sv	cash	A	native: established loanword (cash)	NATIVE (allowlist)	agreed
+sv	check	A	native: noun: bank check; interjection	NATIVE (allowlist)	agreed
+sv	college	A	native: established loanword (college; sweatshirt)	NATIVE (allowlist)	agreed
+sv	copyright	A	native: established loanword (copyright)	NATIVE (allowlist)	agreed
+sv	country	A	native: established loanword (country music)	NATIVE (allowlist)	agreed
+sv	cover	A	native: established loanword (cover version of a song)	NATIVE (allowlist)	agreed
+sv	cricket	A	native: established loanword (cricket sport)	NATIVE (allowlist)	agreed
+sv	cross	A	native: established loanword (motocross)	NATIVE (allowlist)	agreed
+sv	deal	A	native: established loanword (deal, agreement)	NATIVE (allowlist)	agreed
+sv	display	A	native: established loanword (screen display)	NATIVE (allowlist)	agreed
+sv	dragon	A	native: noun: tarragon herb; dragoon	NATIVE (allowlist)	agreed
+sv	dress	A	native: established loanword (outfit/suit/tracksuit)	NATIVE (allowlist)	agreed
+sv	drive	A	native: established loanword (energy/drive; golf shot)	NATIVE (allowlist)	agreed
+sv	dust	A	native: noun: bout, scuffle ('ta en dust')	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (dust, bout)
+sv	egg	A	native: noun: knife or blade edge	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (egg, blade edge)
+sv	evolution	A	native: noun: evolution	NATIVE (allowlist)	agreed
+sv	examination	A	native: noun: examination, graduation assessment	NATIVE (allowlist)	agreed
+sv	excellent	A	native: adjective: excellent	NATIVE (allowlist)	agreed
+sv	express	A	native: noun/adj/adv: express	NATIVE (allowlist)	agreed
+sv	fair	A	native: established loanword (adjective: fair)	NATIVE (allowlist)	agreed
+sv	fitness	A	native: established loanword (fitness)	NATIVE (allowlist)	agreed
+sv	fix	A	native: adjective: fixed ('en fix idé')	NATIVE (allowlist)	agreed
+sv	flat	A	native: adjective: flat; spineless/lenient	NATIVE (allowlist)	agreed
+sv	flight	A	native: established loanword (flight)	NATIVE (allowlist)	agreed
+sv	from	A	native: adjective: pious, gentle	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (from, pious; dated)
+sv	gap	A	native: noun: mouth/chasm/gap; imperative of gapa	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (imperative of gapa)
+sv	gross	A	native: noun: gross (144 units)	NATIVE (allowlist)	agreed
+sv	harm	A	native: noun/adj: indignation / indignant	NATIVE (allowlist)	agreed
+sv	house	A	native: established loanword (house music)	NATIVE (allowlist)	agreed
+sv	human	A	native: adjective: humane	NATIVE (allowlist)	agreed
+sv	image	A	native: established loanword (public image)	NATIVE (allowlist)	agreed
+sv	immigration	A	native: noun: immigration	NATIVE (allowlist)	agreed
+sv	is	A	native: noun: ice	NATIVE (allowlist)	agreed
+sv	kit	A	native: established loanword (kit, set)	NATIVE (allowlist)	agreed
+sv	lake	A	native: noun: brine; burbot fish	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (lake, burbot)
+sv	laptop	A	native: established loanword (laptop)	NATIVE (allowlist)	agreed
+sv	lie	A	native: noun: scythe	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (lie, scythe)
+sv	light	A	native: established loanword (diet/low-calorie product)	NATIVE (allowlist)	agreed
+sv	live	A	native: established loanword (live broadcast/performance)	NATIVE (allowlist)	agreed
+sv	look	A	native: established loanword (style, appearance)	NATIVE (allowlist)	agreed
+sv	loop	A	native: established loanword (loop)	NATIVE (allowlist)	agreed
+sv	mall	A	native: noun: template	NATIVE (allowlist)	agreed
+sv	manual	A	native: noun: manual, handbook	NATIVE (allowlist)	agreed
+sv	master	A	native: established loanword (master's degree; master recording)	NATIVE (allowlist)	agreed
+sv	maximum	A	native: noun: maximum	NATIVE (allowlist)	agreed
+sv	monitor	A	native: noun: monitor	NATIVE (allowlist)	agreed
+sv	ocean	A	native: noun: ocean	NATIVE (allowlist)	agreed
+sv	outfit	A	native: established loanword (outfit)	NATIVE (allowlist)	agreed
+sv	performance	A	native: established loanword (performance art)	NATIVE (allowlist)	agreed
+sv	permission	A	native: noun: military leave, furlough	NATIVE (allowlist)	agreed
+sv	pocket	A	native: established loanword (paperback book)	NATIVE (allowlist)	agreed
+sv	population	A	native: noun: population	NATIVE (allowlist)	agreed
+sv	premium	A	native: established loanword (premium)	NATIVE (allowlist)	agreed
+sv	promotion	A	native: noun: doctoral conferment ceremony	NATIVE (allowlist)	agreed
+sv	release	A	native: established loanword (record/press release)	NATIVE (allowlist)	agreed
+sv	relief	A	native: noun: relief sculpture	NATIVE (allowlist)	agreed
+sv	rid	A	native: verb: imperative of rida (ride)	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (imperative of rida)
+sv	river	A	native: verb: present tense of riva (tears/grates)	NATIVE (allowlist)	agreed
+sv	rugby	A	native: noun: rugby	NATIVE (allowlist)	agreed
+sv	ruin	A	native: noun: ruin	NATIVE (allowlist)	agreed
+sv	same	A	native: noun: Sami person	kept TAG	native reading rare or fixed-phrase only; the list rank is English text (same, Sami person)
+sv	session	A	native: noun: session	NATIVE (allowlist)	agreed
+sv	shot	A	native: established loanword (shot drink)	NATIVE (allowlist)	agreed
+sv	solar	A	native: verb: present tense of sola (sunbathes)	NATIVE (allowlist)	agreed
+sv	soul	A	native: established loanword (soul music)	NATIVE (allowlist)	agreed
+sv	sound	A	native: established loanword (musical sound)	NATIVE (allowlist)	agreed
+sv	speaker	A	native: established loanword (announcer, narrator)	NATIVE (allowlist)	agreed
+sv	special	A	native: noun: house special ('dagens special')	NATIVE (allowlist)	agreed
+sv	story	A	native: established loanword (story)	NATIVE (allowlist)	agreed
+sv	streaming	A	native: established loanword (streaming)	NATIVE (allowlist)	agreed
+sv	support	A	native: established loanword (customer/tech support)	NATIVE (allowlist)	agreed
+sv	swing	A	native: established loanword (swing music; golf swing)	NATIVE (allowlist)	agreed
+sv	switch	A	native: established loanword (network switch)	NATIVE (allowlist)	agreed
+sv	taken	A	native: noun: definite plural of tak (the roofs)	NATIVE (allowlist)	agreed
+sv	tanks	A	native: noun: plural of tank (military tanks)	NATIVE (allowlist)	agreed
+sv	touch	A	native: established loanword (touch, personal touch)	NATIVE (allowlist)	agreed
+sv	trans	A	native: established loanword (transgender)	NATIVE (allowlist)	agreed
+sv	transmission	A	native: noun: transmission	NATIVE (allowlist)	agreed
+sv	truck	A	native: noun: forklift	NATIVE (allowlist)	agreed
+sv	underground	A	native: established loanword (underground culture)	NATIVE (allowlist)	agreed
+sv	visit	A	native: noun: visit	NATIVE (allowlist)	agreed
+sv	host	B	not native: English word; Swedish for cough is 'hosta'	kept NATIVE	en host (cough), SAOL
+sv	island	B	not native: English word; Swedish for island is 'ö' and 'Island' (Iceland) is a capitalized proper noun	kept NATIVE	Island (Iceland), a name people type
+sv	like	B	not native: English word; Swedish uses 'lajk'/'lajka' or 'gilla'	kept NATIVE	en like (equal, match), SAOL
+sv	real	B	not native: English word; Swedish adjective is 'reell' and 'real-' is only a bound prefix	kept NATIVE	real, adj. (reala värden), SAOL
+sv	so	B	not native: English word; Swedish word is 'så'	kept NATIVE	en so (sow), SAOL
+sv	fame	C	not native: English word; Swedish uses 'berömmelse' or 'rykte'	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+sv	fuck	C	not native: English profanity; not a standard Swedish word	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+sv	tech	C	not native: English word; Swedish uses 'teknik'	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+sv	wars	C	not native: English plural; Swedish for war/wars is 'krig'	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+sv	wild	C	not native: English adjective; Swedish is 'vild'	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions
+sv	zone	C	not native: English spelling; Swedish is 'zon'	TAG (FOREIGN_DESPITE_EVIDENCE)	agreed: corpus hits are English phrases, names or elisions

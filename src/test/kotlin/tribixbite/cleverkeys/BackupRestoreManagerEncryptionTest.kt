@@ -356,6 +356,34 @@ class BackupRestoreManagerEncryptionTest {
         )
     }
 
+    /**
+     * Audit 2026-12-02: the export seeded every `SETTINGS_DEFAULTS` key, so a device that had
+     * never served German wrote `pref_german_swiss_spelling=false`, and an import always writes a
+     * seeded-when-absent key ([tribixbite.cleverkeys.backup.SEEDED_WHEN_ABSENT_KEYS]): a de-CH
+     * user who restored that file and then added German got ß instead of the seeded ss. Absent
+     * stays absent in the file; a stored choice is still exported.
+     */
+    @Test
+    fun export_omitsSeededWhenAbsentKeysUntilTheDeviceHoldsThem() {
+        val key = LanguagePrefs.GERMAN_SWISS_SPELLING
+        fun exportedPreferences(stored: Map<String, Any?>): com.google.gson.JsonObject {
+            every { prefs.all } returns stored
+            val mgr = newManager()
+            mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_PLAINTEXT_OPTOUT
+            val sink = ByteArrayOutputStream()
+            mgr.exportConfig(uriForOutput(sink), prefs)
+            return com.google.gson.JsonParser.parseString(sink.toString(Charsets.UTF_8.name()))
+                .asJsonObject.getAsJsonObject("preferences")
+        }
+        val absent = exportedPreferences(emptyMap())
+        assertFalse("an absent seeded key must not be exported as its static default", absent.has(key))
+        // Ordinary defaults are still seeded into the file.
+        assertTrue(absent.has("swipe_typing_enabled"))
+        for (choice in listOf(true, false)) {
+            assertEquals(choice, exportedPreferences(mapOf(key to choice)).get(key).asBoolean)
+        }
+    }
+
     @Test
     fun uiDefaultExport_encryptsWhenPassphraseSet() {
         val mgr = newManager()

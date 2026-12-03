@@ -99,9 +99,12 @@ typing mappings DEMOTED for the active pair (`ContractionManager.isDemoted`, the
 wired `KeyboardComponentGraph` → `PredictionCoordinator.setContractionDemotions` → each predictor).
 Before it, the sidecars guarded the bar only: fr + en typed `my`/`love`/`day`/`men` committed
 `m'y`/`l'ove`/`d'ay`/`m'en` (180 fr REPLACE keys are English list words), en + de `im` → `I'm`,
-en + fr `dont` → `don't`. Consequence to know: fr + en `cest`/`jai` are demoted too (the English
-list holds both), so with English active they are kept as typed and `c'est`/`j'ai` sit on the bar
-beside them; fr alone still rewrites them. A pack's `contractions.json` has no sidecar, so its keys
+en + fr `dont` → `don't`. Consequence to know: a key is demoted whenever the OTHER list holds it,
+junk or not (the criterion is membership), so the lists themselves had to be cleaned
+(2026-12-01, `ForeignLeakDriftTest`, `docs/eval/2026-12-01-foreign-leaks.md`): `im` left the
+fr/es/it/pt/sv lists and `cest` the English one, so en + fr `im` → `I'm` and fr + en `cest` →
+`c'est` again. fr + en `jai` is still demoted (the English list keeps `jai`, a name), so it is
+kept as typed with `j'ai` on the bar; fr alone rewrites it. A pack's `contractions.json` has no sidecar, so its keys
 are only demoted by the selection-time scan (§8). Pinned by `CrossLanguageContractionAliasTest`.
 
 **Cross-language collisions can only exist on the typing path.** The swipe adapters each own a
@@ -149,7 +152,9 @@ language (`loadLanguageContractions`); the bundled one is skipped entirely, not 
 | de + en | English `hats` | `hat's` | German curated clitic table |
 | en only | English `well`, `shell`, `hell`, `were`, `girls`, `states` (+8) | `we'll`, `she'll`, … | the re-add bug below |
 
-`im` was destroyed in **every** non-English bundled language.
+`im` was destroyed in **every** non-English bundled language. Since 2026-12-01 only the German
+list holds `im` (the other five held the English key as web-text noise), so `collisions_en` lists
+`im` → `de` alone.
 
 ### The re-add bug — the trap most likely to recur
 
@@ -530,6 +535,7 @@ guard.
 | tap autocorrect obeys the typing mappings' cross-language demotion (fr + en `my`, en + de `im`, en + fr `dont` kept; monolingual rewrites unchanged); the component graph wires it | `CrossLanguageContractionAliasTest` (mock) |
 | an elision is known by rule (closed clitic set + a word of that language), accent-less elision corrected to its accented form, typed apostrophe and case kept | `ElisionRuleTest` (pure) + `TypedElisionTest`, `TypedContractionKeptTest` (mock) |
 | word-identity matrix: commit / dictionary / gate / known / prompt / chip / pair language per setup; gate-known never prompted; kept-and-gate-known never offered as unknown; key and display form commit alike (documented exceptions); language order never decides an elision | `WordIdentityMatrixTest` (mock) |
+| a typed apostrophe word keeps its apostrophe: left as typed unless the correction is a known contraction/elision of an active language or (English) its possessive with the base corrected | `TypedApostropheGuardTest` (pure) + `TypedContractionKeptTest`, `WordIdentityMatrixTest` invariant 5 (mock) |
 
 ---
 
@@ -635,17 +641,58 @@ over the TYPING mappings, which hold primary + secondary + English base; `’` r
 
 Why it broke (Note10+ en + fr secondary): `WordPredictor.autoCorrect` checks the typed word against
 the dictionaries, which store the elision apostrophe-free, so `c'est` went to the sweep, whose best
-candidate was the English list entry `cest` (the en list holds `cest`, `jai`; collisions_fr.json).
+candidate was the English list entry `cest` (the en list held `cest` until 2026-12-01 and still holds `jai`; collisions_fr.json).
 With French as the PRIMARY the sweep's alias re-route (`finalizeCorrection`: `cest` → `c'est`) hid
 it; the secondary has no alias map (its keys only, `addSecondaryContractionKey`). The French primary
 still offered "Add c'est to dictionary?" after the space (`isInDictionary("c'est")` is false for
 every language), as did en + it for `l'acqua`. The swipe/selection commit path has skipped
 autocorrect for a known contraction since v1.1.87 (`KNOWN CONTRACTION` in `onSuggestionSelected`).
 `LearnableWordPolicy` already counted `c'est` through its key, so the word is learned as `c'est`.
-A typed form that is not a shipped contraction (`c'esst`, `d'ont`) gets no protection. Spanish,
+A typed form that is not a shipped contraction (`c'esst`, `d'ont`) is not "known"; what happens
+to it is the next subsection. Spanish,
 Portuguese and the others ship no contraction file (§7), so nothing changes there. Pinned by
 `TypedContractionKeptTest` (mock, real typing mappings and dictionaries, cursor-sync harness:
 the device re-reads `c'est` as one word after the apostrophe, `synchronizeWithCursor`).
+
+### A typed apostrophe word that is NOT known keeps its apostrophe (2026-12-01)
+
+"Gets no protection" used to mean worse than uncorrected: a contraction of a language that is
+not active went to the sweep, whose candidates are apostrophe-free list words, and came back as
+a different word. French only: `i'm` → `ibm`, `can't` → `tant`, `don't` → `dont`, `she's` →
+`se's`. English only: `c'est` → `best`, `j'ai` → `jai`, `qu'il` → `quill`, `l'homme` → `homme`.
+`SpaceCommitResolver.resolve` now asks `autocorrect/TypedApostropheGuard.allows` about the
+RESULT: for a typed word with `'`/`’` that is not known, a correction stands only when it is
+itself a known contraction/elision of an active language (`dom't` → `don't`, `c'esst` → `c'est`
+with French primary, `l'ecole` → `l'école`), or, with English as the typing language
+(`shouldAugmentPossessives`, the same gate as the possessive suggestions), the same possessive
+with its base corrected (`embeer's` → `ember's`, autocorrect step 1.6). Otherwise the word is
+left as typed. Things to know before touching it:
+
+- The guard is on the resolver, not in `WordPredictor.autoCorrect`: it needs the typing
+  mappings' predicate, which the predictor does not have. A caller that asks `autoCorrect`
+  directly for a TYPED word bypasses it; there is none today (the swipe commit's final
+  autocorrect handles decoder output, which never carries an unknown apostrophe word).
+- Apostrophe-free input is not guarded: `dont` → `don't`, `cest` → `c'est`, and French-only
+  `im` → `il` (an ordinary two-letter typo since `im` left the French list).
+- The I-word capital runs before autocorrect in every language, so French-only `i'm` commits
+  `I'm` on a device with "Capitalize I" on; `WordIdentityMatrixTest` models the resolver with an
+  identity I-step and shows `i'm`.
+- The apostrophe route (2026-12-02, `autocorrect/ApostropheContractionRoute.kt`): when the typed
+  word has one apostrophe and the pipeline left it as typed or returned an apostrophe-free form
+  (refused), `WordPredictor.autoCorrect` looks it up in `ContractionDemotions.apostropheForms()`:
+  the REPLACE table of EVERY active language, snapshotted in `loadTypingMappings` BEFORE the
+  demotion (so `dont` → `don't` survives en + fr), restricted to keys attested by
+  `contraction_frequencies_<lang>.json` (en 81, fr 5,406; none for it/de, so they get no route:
+  unfiltered, en + it French `l'homme` became Italian junk `l'home`), empty with one language
+  active. Exact
+  apostrophe-free key first (`do'nt`), then one edit on one side with the other side intact
+  (`dom't`, `c'esst`); an ambiguous edit class gives nothing. Lookups only (~300 for a 6-letter
+  side), measured in `ApostropheContractionRouteTest`. So en + fr and fr + en `dom't`, `do'nt` →
+  `don't`, `c'esst` → `c'est`; French-only `dom't` and English-only `c'esst` stay as typed.
+- Cost, accepted: English-only `geht's` is still `get's` (it reads as a typo'd possessive).
+- Pinned by `autocorrect.TypedApostropheGuardTest` (pure), `TypedContractionKeptTest` and
+  `WordIdentityMatrixTest` invariant 5 (mock). The before/after matrix is in
+  `docs/eval/2026-12-01-foreign-leaks.md`.
 
 ## Elisions are a rule, not only a table (audit A.4, 2026-11-30)
 
@@ -670,3 +717,9 @@ typed, an accent-less one is corrected. A language with no rule (en, es, de) is 
 the swipe commit's `isKnownContraction` (P4, no curly fold), `y'know`/`rock'n'roll`, de `so'n`.
 Pinned by `ElisionRuleTest` (pure), `TypedElisionTest`, `TypedContractionKeptTest` and
 `WordIdentityMatrixTest` (mock).
+
+## From CLAUDE.md (moved 2026-12-02)
+
+## Custom apostrophe routing (2026-10-05)
+
+- **Custom apostrophe routing (2026-10-05):** single ASCII/curly apostrophe TEXT flicks must use `KeyEventHandler` to preserve owned auto-space, inline search and bookkeeping; literal multi-character macros do not acquire suffix semantics. Possessive commands need an explicit verified-word transaction and suffix-only undo (roadmap §2.1).

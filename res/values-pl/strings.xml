@@ -605,7 +605,7 @@
     <string name="input_space_before_opening_punctuation_title">Spacja przed otwierającą interpunkcją</string>
     <string name="input_space_before_opening_punctuation_desc">Po słowie wpisanym gestem wstawia spację przed ( \" \' $ @ i podobnymi; znaki zamykające nadal dołączają do słowa</string>
     <string name="input_swipe_distance_threshold_title">Próg odległości gestu</string>
-    <string name="input_swipe_distance_threshold_desc">Odległość (jednostki skalowane urządzenia) do aktywacji suwaka/podklawiszy w trakcie gestu (np. suwak kursora na spacji). Ogranicza też minimum krótkiego gestu na szerokich klawiszach jak Backspace.</string>
+    <string name="input_swipe_distance_threshold_desc">Odległość (jednostki skalowane urządzenia) do aktywacji suwaka/podklawiszy w trakcie gestu (np. suwak kursora na spacji). Ogranicza też minimum krótkiego gestu na szerokich klawiszach jak Backspace, aby ich krótkie gesty pozostały łatwe.</string>
     <string name="input_circle_gesture_title">Czułość gestu koła</string>
     <string name="input_circle_gesture_desc">Czułość gestów pętli/koła</string>
     <string name="input_space_slider_title">Czułość suwaka spacji</string>
@@ -638,7 +638,7 @@
     <string name="multilang_primary_desc">Główny język przewidywań i rozpoznawania gestów</string>
     <string name="multilang_secondary_title">Język pomocniczy</string>
     <string name="multilang_secondary_weight_title">Waga języka pomocniczego</string>
-    <string name="multilang_secondary_weight_desc">Waga przewidywań dla słownika pomocniczego (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Waga przewidywań dla słownika pomocniczego podczas pisania (0,5–1,5). Nie wpływa na podpowiedzi pisania gestem.</string>
     <string name="multilang_auto_detect_title">Automatyczne wykrywanie języka</string>
     <string name="multilang_auto_detect_desc">Automatycznie wykrywaj i przełączaj język podczas pisania</string>
     <string name="multilang_auto_detect_unavailable">Automatyczne wykrywanie języka nie jest dostępne dla tej pary: rozpoznaje tylko angielski, hiszpański, francuski, portugalski, niemiecki i szwedzki.</string>
@@ -714,7 +714,7 @@
     <string name="dict_word_too_long_for_swipe_title">Dodano, ale słowo jest za długie do gestu</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d krok. Pisanie gestem go nie zaproponuje.</item><item quantity="few">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroki. Pisanie gestem go nie zaproponuje.</item><item quantity="many">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroków. Pisanie gestem go nie zaproponuje.</item><item quantity="other">„%1$s” dodano do pisania dotykiem, ale wymagana liczba kroków CTC to %2$d, a zdekodować może tylko %3$d kroków. Pisanie gestem go nie zaproponuje.</item></plurals>
     <string name="gesture_finger_occlusion_title">Korekta przesunięcia dotyku</string>
-    <string name="gesture_finger_occlusion_desc">Przesuwa odczyt gestu względem opuszka palca. Wartość dodatnia dla śladów nad klawiszami, ujemna dla śladów pod nimi. Domyślnie wyłączone.</string>
+    <string name="gesture_finger_occlusion_desc">Przesuwa odczyt gestu względem opuszka palca, jako procent jednego rzędu klawiszy. Wartość dodatnia dla śladów nad klawiszami, ujemna dla śladów pod nimi. Domyślnie wyłączone.</string>
     <string name="gesture_touch_smoothing_title">Wygładzanie dotyku</string>
     <string name="gesture_touch_smoothing_desc">Liczba punktów średniej kroczącej ścieżki. 1 = surowe dane, 3 = zalecane. Dotyczy obu silników.</string>
     <string name="swipe_engine_fallback_title">Zostanie użyty silnik geometryczny</string>
@@ -723,7 +723,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d skrót z importowanego pakietu zastąpiłby prawdziwe słowo w innym aktywnym języku (%2$s). Jest teraz opcjonalną sugestią.</item><item quantity="few">%1$d skróty z importowanego pakietu zastąpiłyby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi sugestiami.</item><item quantity="many">%1$d skrótów z importowanego pakietu zastąpiłoby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi sugestiami.</item><item quantity="other">%1$d skrótów z importowanego pakietu zastąpiłoby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi sugestiami.</item></plurals>
     <string name="collision_warning_examples">Skróty, których dotyczy problem:</string>
     <string name="swipe_context_rescoring_title">Używaj kontekstu do kolejności gestów</string>
-    <string name="swipe_context_rescoring_desc">Zmienia kolejność sugestii według par słów wpisanych na tym urządzeniu. Rozstrzyga tylko bliskie wyniki i nie zastępuje wyraźnego gestu. Wymaga lokalnego uczenia.</string>
+    <string name="swipe_context_rescoring_desc">Zmienia kolejność sugestii gestów według par słów, które już wpisano na tym urządzeniu. Rozstrzyga tylko niemal remisowe wyniki — wyraźnie rozpoznany gest nigdy nie zostaje zastąpiony. Nie działa, dopóki klawiatura nie nauczy się z Twojego pisania, co wymaga włączonej nauki na urządzeniu.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Zaimportowany pakiet językowy %1$s nie może być dekodowany przez CTC: tylko %2$d%% jego słów da się zapisać klawiszami a–z. Litery takie jak ı, ł i đ nie mają formy a–z, więc tych słów w ogóle nie dałoby się wpisać gestem. Zamiast tego dekoduje je silnik geometryczny.</string>
     <string name="swipe_engine_pack_head_not_typeable">Zaimportowany pakiet językowy %1$s nie może być dekodowany przez CTC: zbyt wiele jego najczęstszych słów używa liter bez formy a–z, więc w ogóle nie dałoby się ich wpisać gestem. Zamiast tego dekoduje je silnik geometryczny.</string>

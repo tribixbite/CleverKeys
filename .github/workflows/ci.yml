@@ -27,7 +27,14 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
+
+    # setup-gradle, not setup-java's `cache: gradle`: the latter keys on the hash of every
+    # Gradle file with no partial restore, so each build.gradle edit started from an empty
+    # cache and re-downloaded every dependency, which is when Maven Central answered 429
+    # (CI runs 46951957509 and 46954300397, 2026-12-02). setup-gradle restores the closest
+    # earlier cache. Same pinned action as nightly.yml and ui-testing.yml.
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
@@ -35,10 +42,38 @@ jobs:
     - name: Build with Gradle
       run: ./gradlew assembleDebug --stacktrace
 
+    # runPureTests/runMockTests are JUnitCore JavaExec tasks: they write no
+    # build/reports/tests, so their console output is the test report. tee it to
+    # build/test-logs/ (pipefail keeps the task's exit status) for the artifact below.
     - name: Run pure JVM tests
-      run: ./gradlew runPureTests --stacktrace
-      # MockK tests (runMockTests) require android.jar stubs + specific classpath
-      # ordering that can hang on CI runners. Run via ew-cli instrumented tests instead.
+      shell: bash
+      run: |
+        set -o pipefail
+        mkdir -p build/test-logs
+        ./gradlew runPureTests --stacktrace 2>&1 | tee build/test-logs/runPureTests.log
+
+    # The mock tier (MockK + android.jar stubs) used to run only in release.yml, i.e.
+    # first at tag time. It runs on the same ubuntu-latest there, so it gates every
+    # push/PR here too (repo health audit H6, 2026-12-02).
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      # The action's default `packages` is 'tools platform-tools'; the SDK repository no longer
+      # has 'tools', so the default fails the step (seen on CI 2026-12-02, and every release
+      # since the last green one on 2026-07-15 would have failed the same way).
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    # runMockTests resolves android.jar from platforms/android-34 for the stubs.
+    - name: Install android.jar for the mock tier
+      run: sdkmanager "platforms;android-34"
+
+    - name: Run MockK tests
+      timeout-minutes: 30
+      shell: bash
+      run: |
+        set -o pipefail
+        ./gradlew runMockTests --stacktrace 2>&1 | tee build/test-logs/runMockTests.log
 
     - name: Upload test results
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -46,6 +81,7 @@ jobs:
       with:
         name: test-results
         path: |
+          build/test-logs/
           build/reports/tests/
           build/test-results/
         retention-days: 7
@@ -100,7 +136,14 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
+
+    # setup-gradle, not setup-java's `cache: gradle`: the latter keys on the hash of every
+    # Gradle file with no partial restore, so each build.gradle edit started from an empty
+    # cache and re-downloaded every dependency, which is when Maven Central answered 429
+    # (CI runs 46951957509 and 46954300397, 2026-12-02). setup-gradle restores the closest
+    # earlier cache. Same pinned action as nightly.yml and ui-testing.yml.
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
@@ -227,5 +270,7 @@ jobs:
         echo "- **Package**: tribixbite.cleverkeys" >> $GITHUB_STEP_SUMMARY
 
         if [ $FAIL -eq 1 ]; then
-          echo "::warning::Some APKs exceed size thresholds"
+          # A size regression fails the build (it only warned before, audit H6).
+          echo "::error::Some APKs exceed size thresholds"
+          exit 1
         fi

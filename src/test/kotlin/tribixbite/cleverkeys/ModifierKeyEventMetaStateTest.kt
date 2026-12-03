@@ -31,6 +31,14 @@ import org.objenesis.ObjenesisStd
  * The modifier's own events are not edits, so auto-capitalisation is not told about them: with
  * the bit cleared, the Shift key's UP would otherwise read as typing and latch Shift again.
  *
+ * Inline fields (ime F7, pre-tag audit 2026-12-02, r49 Saga): a modifier used while the clipboard
+ * search / entry editor / tag entry or the emoji / GIF search owns typing belongs to that field,
+ * and the app behind the panel saw its DOWN/UP pair (Chrome logged a `Shift` keydown for a capital
+ * typed into the clipboard search). The pair now stays in the keyboard, with one hard exception
+ * that the tests below pin from both sides: the app gets a modifier's UP exactly when it got that
+ * modifier's DOWN, whichever of the two owned typing at each moment, and no event the app
+ * receives names a modifier it did not see go down.
+ *
  * Mock tier: [KeyEventHandler] allocated without its constructor, the private `postKeyEvent`
  * (the one place a KeyEvent is built and sent) replaced by a recorder (android.jar's KeyEvent
  * constructor is a stub).
@@ -42,6 +50,9 @@ class ModifierKeyEventMetaStateTest {
     private val sent = mutableListOf<Sent>()
     private lateinit var handler: KeyEventHandler
     private val autocap = mockk<Autocapitalisation>(relaxed = true)
+
+    /** Relaxed: every inline-field mode answers false until a test opens one. */
+    private val recv = mockk<KeyEventHandler.IReceiver>(relaxed = true)
 
     private val shift = KeyValue.getKeyByName("shift")
     private val ctrl = KeyValue.getKeyByName("ctrl")
@@ -59,6 +70,7 @@ class ModifierKeyEventMetaStateTest {
         handler = spyk(ObjenesisStd().newInstance(KeyEventHandler::class.java).apply {
             setField("mods", Pointers.Modifiers.EMPTY)
             setField("autocap", autocap)
+            setField("recv", recv)
         })
         every { handler["postKeyEvent"](any<Int>(), any<Int>(), any<Int>()) } answers {
             sent += Sent(arg(0), arg(1), arg(2))
@@ -124,6 +136,148 @@ class ModifierKeyEventMetaStateTest {
         handler.mods_changed(Pointers.Modifiers.EMPTY)
         verify(exactly = 1) { autocap.event_sent(KeyEvent.KEYCODE_A, any()) }
         verify(exactly = 0) { autocap.event_sent(KeyEvent.KEYCODE_SHIFT_LEFT, any()) }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Inline fields (ime F7)
+    // ---------------------------------------------------------------------------------------
+
+    /** The five inline fields, each as the receiver flag that says it owns typing. */
+    private val inlineFields: List<Pair<String, (Boolean) -> Unit>> = listOf(
+        "clipboard search" to { open -> every { recv.isClipboardSearchMode() } returns open },
+        "clipboard entry editor" to { open -> every { recv.isClipboardEditMode() } returns open },
+        "clipboard tag entry" to { open -> every { recv.isClipboardTagMode() } returns open },
+        "emoji search" to { open -> every { recv.isEmojiPaneOpen() } returns open },
+        "GIF search" to { open -> every { recv.isGifPaneOpen() } returns open },
+    )
+
+    private fun openClipboardSearch() = every { recv.isClipboardSearchMode() } returns true
+    private fun closeClipboardSearch() = every { recv.isClipboardSearchMode() } returns false
+
+    @Test
+    fun aModifierUsedInsideAnInlineFieldNeverReachesTheAppBehindIt() {
+        for ((field, setOpen) in inlineFields) {
+            setOpen(true)
+            for (kv in listOf(shift, ctrl, alt, meta)) {
+                // What a capital letter or a chord does: the modifier goes down before the key
+                // and up after it (KeyEventHandler.key_up brackets the key the same way).
+                handler.mods_changed(mods(kv))
+                handler.mods_changed(Pointers.Modifiers.EMPTY)
+                assertWithMessage("${kv.getString()} pressed and released in the $field must not send the app a key event")
+                    .that(sent).isEmpty()
+            }
+            setOpen(false)
+        }
+    }
+
+    /**
+     * The other half of F7, and the reason a plain "send nothing while a field is open" is wrong:
+     * Ctrl locked in the app, then the clipboard pane's search opened, then Ctrl released. Without
+     * its UP the app holds Ctrl for all later input (the 2026-11-23 stuck modifier).
+     */
+    @Test
+    fun aModifierTheAppSawGoDownStillGetsItsUpAfterAnInlineFieldOpens() {
+        for ((kv, code, bits) in listOf(
+            Triple(ctrl, KeyEvent.KEYCODE_CTRL_LEFT, CTRL_BITS),
+            Triple(shift, KeyEvent.KEYCODE_SHIFT_LEFT, SHIFT_BITS),
+            Triple(alt, KeyEvent.KEYCODE_ALT_LEFT, ALT_BITS),
+            Triple(meta, KeyEvent.KEYCODE_META_LEFT, META_BITS),
+        )) {
+            sent.clear()
+            handler.mods_changed(mods(kv))
+            openClipboardSearch()
+            handler.mods_changed(Pointers.Modifiers.EMPTY)
+            closeClipboardSearch()
+
+            assertWithMessage("${kv.getString()}: the app saw the DOWN, so it must get the UP although a field opened in between")
+                .that(sent.map { it.action to it.code })
+                .containsExactly(KeyEvent.ACTION_DOWN to code, KeyEvent.ACTION_UP to code).inOrder()
+            assertWithMessage("${kv.getString()} UP no longer names the modifier").that(sent.last().meta and bits).isEqualTo(0)
+        }
+    }
+
+    /**
+     * Ctrl held from the app, the field opens, Shift is pressed for a capital in the field, Ctrl
+     * is released. The app never saw Shift go down, so Ctrl's UP must not say Shift is held: a
+     * Flutter app would press Shift itself and nothing would release it.
+     */
+    @Test
+    fun anUpSentToTheAppNeverNamesAModifierPressedInsideTheField() {
+        handler.mods_changed(mods(ctrl))
+        openClipboardSearch()
+        handler.mods_changed(mods(ctrl, shift))
+        handler.mods_changed(mods(shift))
+        handler.mods_changed(Pointers.Modifiers.EMPTY)
+
+        assertWithMessage("only Ctrl's own pair reaches the app; Shift lived and died in the field")
+            .that(sent.map { it.action to it.code })
+            .containsExactly(
+                KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_CTRL_LEFT,
+                KeyEvent.ACTION_UP to KeyEvent.KEYCODE_CTRL_LEFT,
+            ).inOrder()
+        assertWithMessage("Ctrl's UP names a Shift the app never saw go down")
+            .that(up(KeyEvent.KEYCODE_CTRL_LEFT).meta).isEqualTo(0)
+    }
+
+    /** Pressed in the field, released after the pane closed: the app saw no DOWN, so it gets no UP. */
+    @Test
+    fun aModifierPressedInTheFieldAndReleasedAfterItClosedSendsNoOrphanUp() {
+        openClipboardSearch()
+        handler.mods_changed(mods(shift))
+        closeClipboardSearch()
+        handler.mods_changed(Pointers.Modifiers.EMPTY)
+
+        assertWithMessage("an UP without a DOWN reached the app").that(sent).isEmpty()
+    }
+
+    /**
+     * Ctrl locked while the field was open and still locked when the pane closes: the next key
+     * goes to the app with Ctrl in its meta state, so the app must first see Ctrl go down (else a
+     * Flutter app presses it itself and our later UP, which we would not send, never releases it).
+     */
+    @Test
+    fun aModifierStillHeldWhenTheFieldClosesGoesDownBeforeTheNextKeyAndUpAfterIt() {
+        openClipboardSearch()
+        handler.mods_changed(mods(ctrl))
+        assertThat(sent).isEmpty()
+        closeClipboardSearch()
+
+        // The next key press: key_up brings the modifiers up to date before it sends the key.
+        handler.mods_changed(mods(ctrl))
+        handler.send_key_down_up(KeyEvent.KEYCODE_A)
+        handler.mods_changed(Pointers.Modifiers.EMPTY)
+
+        assertWithMessage("Ctrl DOWN, the key with Ctrl, Ctrl UP: in that order, once each")
+            .that(sent.map { it.action to it.code })
+            .containsExactly(
+                KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_CTRL_LEFT,
+                KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_A,
+                KeyEvent.ACTION_UP to KeyEvent.KEYCODE_A,
+                KeyEvent.ACTION_UP to KeyEvent.KEYCODE_CTRL_LEFT,
+            ).inOrder()
+        assertThat(sent[0].meta and CTRL_BITS).isEqualTo(CTRL_BITS)
+        assertThat(sent[1].meta and KeyEvent.META_CTRL_ON).isEqualTo(KeyEvent.META_CTRL_ON)
+        assertThat(sent[3].meta).isEqualTo(0)
+    }
+
+    /**
+     * A system key (volume, media) still goes to the app from behind an inline field
+     * (InlineFieldKeyPolicy). It carries the modifiers the APP saw, not a Shift latched for the field.
+     */
+    @Test
+    fun aSystemKeySentFromBehindAnInlineFieldCarriesOnlyTheModifiersTheAppSaw() {
+        handler.mods_changed(mods(ctrl))
+        openClipboardSearch()
+        handler.mods_changed(mods(ctrl, shift))
+        sent.clear()
+
+        handler.send_key_down_up(KeyEvent.KEYCODE_VOLUME_UP)
+
+        assertThat(sent.map { it.code }).containsExactly(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_UP)
+        for (event in sent) {
+            assertWithMessage("Ctrl was pressed in the app and is still held").that(event.meta and CTRL_BITS).isEqualTo(CTRL_BITS)
+            assertWithMessage("Shift was pressed in the field: the app never saw it").that(event.meta and SHIFT_BITS).isEqualTo(0)
+        }
     }
 
     private fun Any.setField(name: String, value: Any?) {

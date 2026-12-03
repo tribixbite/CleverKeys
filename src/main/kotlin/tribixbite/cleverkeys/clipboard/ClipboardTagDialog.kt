@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -137,8 +139,7 @@ object ClipboardTagPanel {
 
         // D-7: inline error line for the Add button — Toasts are invisible in IME context
         // (they render behind the keyboard window, see ime-visual-feedback.md), so the two
-        // validation failures surface here instead. Hidden until the first failure; cleared
-        // on the next successful add.
+        // validation failures surface here instead. Hidden until the first failure.
         val errorLabel = TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(0xFFEF5350.toInt())
@@ -146,6 +147,16 @@ object ClipboardTagPanel {
             visibility = View.GONE
         }
         container.addView(errorLabel)
+        // A refusal is about the text the user tried to add: any edit of the field (the keyboard
+        // writes it directly) or a chip change makes it stale, so it goes then, not only on the
+        // next successful add (maintainer r44: "Tag already exists" stayed while typing another).
+        newTagInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                errorLabel.visibility = View.GONE
+            }
+        })
 
         // ── Entry preview (below the input row; the search box carries it too) ──
         val headerText = TextView(context).apply {
@@ -201,6 +212,7 @@ object ClipboardTagPanel {
 
         // ── Helper to refresh chip displays ──
         fun refreshChips() {
+            errorLabel.visibility = View.GONE
             val allTags = when (tab) {
                 ClipboardTab.PINNED -> service.getAllPinnedTags()
                 ClipboardTab.TODOS -> service.getAllTodoTags()

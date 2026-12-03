@@ -89,7 +89,7 @@
     <string name="key_descr_switch_numeric">Keyboard angka dan simbol</string>
     <string name="key_descr_switch_emoji">Keyboard emoji</string>
     <string name="key_descr_switch_gif">Keyboard GIF</string>
-    <string name="clipboard_remove_confirm">Hapus clipboard ini?</string>
+    <string name="clipboard_remove_confirm">Hapus entri clipboard ini?</string>
     <string name="clipboard_remove_confirmed">Ya</string>
     <string name="toast_no_voice_input">Tidak ada aplikasi pengetikan suara yang terpasang</string>
 
@@ -550,7 +550,7 @@
     <string name="gesture_sensitivity_preset_title">Preset Sensitivitas</string>
     <string name="gesture_sensitivity_preset_desc">Preset cepat untuk pengenalan geser. Kustom muncul saat nilai berbeda dari preset.</string>
     <string name="gesture_min_swipe_distance_title">Jarak Geser Minimum</string>
-    <string name="gesture_min_swipe_distance_desc">Jalur terlacak minimum (px) sebelum gestur dapat dikualifikasikan sebagai kata geser. Lebih rendah membantu kata pendek terdaftar; naikkan jika sentuhan tak sengaja menyala sebagai kata.</string>
+    <string name="gesture_min_swipe_distance_desc">Jalur terlacak minimum (px) sebelum gestur dapat dikualifikasikan sebagai kata geser. Nilai lebih rendah membantu kata yang sangat pendek terdaftar; naikkan jika sentuhan tak sengaja keliru dikenali sebagai kata. (Pendek atau panjang ditentukan oleh Jarak Maksimum di atas.)</string>
     <string name="gesture_min_key_distance_title">Jarak Tombol Minimum</string>
     <string name="gesture_min_key_distance_desc">Jarak antar tombol selama geser (px). Lebih rendah menangkap lebih banyak tombol tetapi mungkin menambah noise.</string>
     <string name="gesture_min_key_dwell_title">Waktu Tinggal Tombol Minimum</string>
@@ -600,7 +600,7 @@
     <string name="input_space_before_opening_punctuation_title">Spasi sebelum tanda baca pembuka</string>
     <string name="input_space_before_opening_punctuation_desc">Setelah kata yang digeser, tambahkan spasi sebelum ( \" \' $ @ dan sejenisnya; tanda penutup tetap menempel</string>
     <string name="input_swipe_distance_threshold_title">Ambang Jarak Geser</string>
-    <string name="input_swipe_distance_threshold_desc">Jarak (satuan skala perangkat) untuk mengaktifkan slider/subkey acara di tengah geser (mis. slider kursor bilah spasi). Juga membatasi minimum geser pendek pada tombol lebar seperti backspace.</string>
+    <string name="input_swipe_distance_threshold_desc">Jarak (satuan skala perangkat) untuk mengaktifkan subkey slider/peristiwa di tengah geser (mis. slider kursor bilah spasi). Juga membatasi minimum geser pendek pada tombol lebar seperti backspace agar geser pendeknya tetap mudah.</string>
     <string name="input_circle_gesture_title">Sensitivitas Gestur Lingkaran</string>
     <string name="input_circle_gesture_desc">Sensitivitas untuk gestur putaran/lingkaran</string>
     <string name="input_space_slider_title">Sensitivitas Slider Bilah Spasi</string>
@@ -633,7 +633,7 @@
     <string name="multilang_primary_desc">Bahasa utama untuk prediksi dan pengenalan gerakan geser</string>
     <string name="multilang_secondary_title">Bahasa Sekunder</string>
     <string name="multilang_secondary_weight_title">Bobot Bahasa Sekunder</string>
-    <string name="multilang_secondary_weight_desc">Bobot prediksi untuk kamus sekunder (0.5–1.5)</string>
+    <string name="multilang_secondary_weight_desc">Bobot prediksi untuk kamus sekunder saat mengetik (0.5–1.5). Saran geser tidak terpengaruh.</string>
     <string name="multilang_auto_detect_title">Deteksi Bahasa Otomatis</string>
     <string name="multilang_auto_detect_desc">Otomatis mendeteksi dan mengganti bahasa saat mengetik</string>
     <string name="multilang_auto_detect_unavailable">Deteksi Bahasa Otomatis tidak tersedia untuk pasangan ini: hanya mengenali bahasa Inggris, Spanyol, Prancis, Portugis, Jerman, dan Swedia.</string>
@@ -709,7 +709,7 @@
     <string name="dict_word_too_long_for_swipe_title">Ditambahkan, tetapi terlalu panjang untuk digeser</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">“%1$s” ditambahkan untuk pengetikan ketuk, tetapi CTC memerlukan %2$d langkah dan hanya dapat mendekode %3$d langkah. Kata ini tidak akan ditawarkan saat menggeser.</item></plurals>
     <string name="gesture_finger_occlusion_title">Koreksi offset sentuhan</string>
-    <string name="gesture_finger_occlusion_desc">Menggeser lokasi pembacaan gestur terhadap ujung jari. Gunakan nilai positif bila jejak berada di atas tombol dan negatif bila di bawah. Nonaktif secara default.</string>
+    <string name="gesture_finger_occlusion_desc">Menggeser lokasi pembacaan gestur terhadap ujung jari, dalam persen dari satu baris tombol. Gunakan nilai positif bila jejak berada di atas tombol dan negatif bila di bawah. Nonaktif secara default.</string>
     <string name="gesture_touch_smoothing_title">Penghalusan sentuhan</string>
     <string name="gesture_touch_smoothing_desc">Jumlah titik untuk rata-rata bergerak jalur. 1 = mentah, 3 = disarankan. Berlaku untuk kedua mesin.</string>
     <string name="swipe_engine_fallback_title">Mesin geometris akan digunakan</string>
@@ -718,7 +718,7 @@
     <plurals name="collision_warning_body"><item quantity="other">%1$d pintasan dari paket impor akan menimpa kata asli dalam bahasa aktif lain (%2$s). Kini menjadi saran opsional.</item></plurals>
     <string name="collision_warning_examples">Pintasan yang terpengaruh:</string>
     <string name="swipe_context_rescoring_title">Gunakan konteks untuk mengurutkan gestur</string>
-    <string name="swipe_context_rescoring_desc">Mengurutkan ulang saran dengan pasangan kata yang pernah diketik di perangkat ini. Hanya hasil yang berdekatan yang berubah; gestur yang jelas tidak diganti. Memerlukan pembelajaran lokal.</string>
+    <string name="swipe_context_rescoring_desc">Mengurutkan ulang saran gestur dengan pasangan kata yang sudah Anda ketik di perangkat ini. Hanya memutuskan hasil yang hampir seri — gestur yang terbaca jelas tidak pernah diganti. Tidak berpengaruh sampai keyboard belajar dari ketikan Anda, yang memerlukan pembelajaran di perangkat diaktifkan.</string>
 
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Paket bahasa %1$s yang Anda impor tidak dapat didekode oleh CTC: hanya %2$d%% katanya yang dapat dieja dengan tombol a–z. Huruf seperti ı, ł, dan đ tidak memiliki bentuk a–z, sehingga kata-kata itu sama sekali tidak dapat digeser. Sebagai gantinya, mesin geometris yang mendekodenya.</string>

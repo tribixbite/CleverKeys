@@ -1,0 +1,7 @@
+# CleverKeys fr junk blocklist: reviewed non-words that are NOT accent spellings
+# (those are in fr_blocklist.txt, each with its accented twin; AccentSpellingDriftTest).
+# One word per line, then `#` and the reason. Read by build_wordlist.py beside the
+# blocklist; pinned by ForeignLeakDriftTest. Review: docs/eval/2026-12-01-foreign-leaks.md.
+im  # en:i'm (English I'm typed without its apostrophe; no native use, uppercase IM is an abbreviation)
+nt  # en:n't (the tail of an English negation split off by the tokeniser; uppercase NT is an abbreviation)
+ive  # en:i've (English I've; French text has it as the ordinal IVe, typed in capitals; the plant name is rare)

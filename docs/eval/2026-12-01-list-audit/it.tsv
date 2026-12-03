@@ -1,0 +1,114 @@
+# list_audit.py --lang it: 112 of 5000 words rejected by hunspell (it_IT; lowercase and Capitalised) and absent from kaikki.org Italian. A review queue, not a drop list.
+# word	zipf	position	zipf_en	notes
+of	5.28	464	7.40	en> 2char
+dell	5.25	503	3.67	-
+all	5.13	674	6.52	en>
+and	5.10	715	7.41	en>
+to	5.02	890	7.43	en> 2char
+for	4.86	1282	7.01	en>
+it	4.82	1398	6.95	en> 2char
+news	4.77	1570	5.44	-
+is	4.70	1841	7.07	en> 2char
+you	4.70	1862	6.98	en>
+youtube	4.69	1896	4.66	-
+pp	4.68	1922	4.38	2char
+one	4.63	2144	6.47	en>
+dall	4.60	2257	2.44	-
+cit	4.57	2421	2.89	-
+james	4.57	2431	5.11	-
+en	4.56	2473	4.50	2char
+tom	4.55	2552	4.83	-
+vol	4.54	2603	4.41	-
+nick	4.53	2636	4.59	-
+black	4.52	2663	5.46	-
+world	4.52	2703	5.89	en>
+lol	4.51	2733	5.05	-
+louis	4.51	2734	4.82	-
+street	4.50	2822	5.28	-
+international	4.49	2853	5.36	-
+piú	4.49	2864	0.00	-
+pre	4.49	2867	4.95	-
+apple	4.48	2883	4.76	-
+harry	4.48	2912	4.72	-
+android	4.47	2949	4.42	-
+des	4.47	2967	4.25	-
+italy	4.47	2986	4.66	-
+trump	4.45	3155	4.93	-
+frank	4.43	3244	4.75	-
+mike	4.43	3251	4.80	-
+na	4.43	3253	4.42	2char
+st	4.43	3275	5.20	2char
+this	4.42	3349	6.82	en>
+henry	4.41	3380	4.74	-
+wow	4.41	3421	4.96	-
+daniel	4.40	3447	4.62	-
+mark	4.39	3541	5.05	-
+center	4.38	3580	5.19	-
+du	4.38	3591	4.21	2char
+joe	4.38	3607	4.78	-
+with	4.38	3645	6.85	en>
+charles	4.37	3655	4.77	-
+lee	4.37	3679	4.73	-
+windows	4.37	3712	4.72	-
+house	4.35	3829	5.71	en>
+mary	4.35	3836	4.78	-
+richard	4.35	3846	4.79	-
+sig	4.35	3851	3.27	-
+steve	4.35	3857	4.71	-
+at	4.34	3871	6.70	en> 2char
+food	4.34	3903	5.40	en>
+green	4.34	3909	5.13	-
+min	4.34	3923	4.42	-
+mr	4.34	3928	5.69	en> 2char
+sky	4.34	3955	4.72	-
+us	4.34	3962	6.04	en> 2char
+kim	4.33	4004	4.59	-
+like	4.33	4009	6.41	en>
+thomas	4.33	4051	4.84	-
+bill	4.32	4063	5.15	-
+les	4.32	4088	4.10	-
+off	4.32	4094	5.93	en>
+charlie	4.31	4140	4.43	-
+life	4.31	4166	5.89	en>
+we	4.31	4202	6.54	en> 2char
+der	4.30	4221	4.16	-
+sam	4.30	4265	4.64	-
+sti	4.30	4275	3.08	-
+university	4.30	4278	5.39	en>
+obama	4.29	4331	4.86	-
+que	4.29	4345	3.84	-
+chris	4.28	4376	4.81	-
+project	4.28	4417	5.22	-
+ss	4.28	4438	4.10	2char
+dott	4.27	4498	2.02	-
+juan	4.27	4513	4.12	-
+as	4.26	4562	6.77	en> 2char
+from	4.26	4594	6.63	en>
+hey	4.26	4597	5.12	-
+king	4.26	4602	5.17	-
+report	4.26	4616	5.32	en>
+sè	4.26	4626	0.00	2char key
+best	4.25	4641	5.84	en>
+carlos	4.25	4648	4.09	-
+https	4.25	4676	4.42	-
+league	4.25	4680	5.13	-
+national	4.25	4686	5.51	en>
+not	4.25	4689	6.69	en>
+william	4.25	4714	4.88	-
+kevin	4.24	4754	4.56	-
+that	4.24	4796	7.01	en>
+will	4.24	4807	6.45	en>
+your	4.24	4808	6.53	en>
+champions	4.23	4822	4.50	-
+community	4.23	4827	5.34	en>
+girl	4.23	4851	5.38	en>
+mac	4.23	4864	4.45	-
+maio	4.23	4865	1.86	-
+putin	4.23	4879	4.13	-
+simon	4.23	4898	4.48	-
+sull	4.23	4907	1.59	-
+amazon	4.22	4920	4.55	-
+island	4.22	4956	5.01	-
+pa	4.22	4969	4.46	2char
+scott	4.22	4986	4.72	-
+ste	4.22	4993	3.22	-

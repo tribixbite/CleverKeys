@@ -39,8 +39,12 @@ import java.io.File
  *  2. a token kept at space is never offered as unknown (prompt or chip) unless the gate does not
  *     know it either;
  *  3. the typed key and the typed display form of one contraction commit the same text in a setup,
- *     or [KEY_FORM_EXCEPTIONS] says why not;
+ *     or [KEY_FORM_EXCEPTIONS] says why not, or the form is no contraction of the setup's
+ *     languages and is left as typed (then the key is an unrelated word there: French only,
+ *     `im` → `il` while `i'm` stays);
  *  4. swapping primary and secondary (en+fr ↔ fr+en) never changes whether an elision is a word.
+ *  5. a word typed with an apostrophe keeps it: committed as typed, as a contraction/elision the
+ *     setup knows, or (English primary) as its possessive with the base corrected (2026-12-01).
  *
  * The whole table is written to `build/eval/word-identity-matrix.tsv` for review.
  *
@@ -57,6 +61,8 @@ class WordIdentityMatrixTest {
         val prompt: Boolean?,
         val chip: Boolean,
         val pair: String?,
+        /** The committed text is itself a known contraction/elision in the setup (not a TSV column). */
+        val commitKnown: Boolean,
     )
 
     companion object {
@@ -83,6 +89,9 @@ class WordIdentityMatrixTest {
             "tambien", "también", "como", "fuss", "geht's", "l'acqua", "dell'acqua", "l'universita",
             // possessive and compound (D8)
             "kids'", "well-known",
+            // 2026-12-01, a typed apostrophe word keeps its apostrophe: typos around the apostrophe
+            // of a known contraction, a possessive with a typo'd base, English `'s` forms
+            "dom't", "do'nt", "c'esst", "embeer's", "that's", "it's", "she's", "what's",
         )
 
         /**
@@ -90,26 +99,30 @@ class WordIdentityMatrixTest {
          * keyed by `input` → (setup label → commit). A setup not listed is reported, not asserted.
          */
         private val EXPECTED_COMMIT: Map<String, Map<String, String>> = mapOf(
-            "teh" to all("the"),
+            // French alone: `the` is an English word of the French list and no correction target
+            // without English (CorrectionTargets, 2026-12-02); the French elision key `ten` (h→n) is.
+            "teh" to all("the") + mapOf("fr" to "t'en"),
             "the" to all("the"),
             "dont" to mapOf("en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't", "en+fr" to "dont"),
-            "don't" to mapOf("en" to "don't", "en+fr" to "don't", "fr+en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't"),
-            // `im` is a list word of de (rank 24), and of fr/es/it (148/150/140): the sidecar demotes it
-            // whenever any of them is active (collisions_en), so only English alone rewrites it.
-            "im" to mapOf("en" to "I'm", "en+fr" to "im", "en+es" to "im", "en+it" to "im", "en+de" to "im"),
-            "c'est" to mapOf("fr" to "c'est", "en+fr" to "c'est", "fr+en" to "c'est"),
-            "cest" to mapOf("fr" to "c'est", "fr+en" to "cest"),
-            "j'ai" to mapOf("fr" to "j'ai", "en+fr" to "j'ai", "fr+en" to "j'ai"),
-            "qu'il" to mapOf("fr" to "qu'il", "en+fr" to "qu'il", "fr+en" to "qu'il"),
-            "t'es" to mapOf("fr" to "t'es", "en+fr" to "t'es", "fr+en" to "t'es"),
-            "l'une" to mapOf("fr" to "l'une", "en+fr" to "l'une", "fr+en" to "l'une"),
+            "don't" to all("don't"),
+            // `im` is a list word of de (rank 24) only. Until 2026-12-01 the fr/es/it lists held it too
+            // (148/150/140, the English key as web-text noise; ForeignLeakDriftTest), and the sidecar
+            // demoted it whenever any of them was active (collisions_en).
+            "im" to mapOf("en" to "I'm", "en+fr" to "I'm", "en+es" to "I'm", "en+it" to "I'm", "en+de" to "im", "fr" to "il"),
+            "c'est" to all("c'est"),
+            // The English list held `cest` until 2026-12-01, which demoted the French key for fr+en.
+            "cest" to mapOf("fr" to "c'est", "fr+en" to "c'est"),
+            "j'ai" to all("j'ai"),
+            "qu'il" to all("qu'il"),
+            "t'es" to all("t'es"),
+            "l'une" to all("l'une"),
             "tres" to mapOf("en+fr" to "très", "fr" to "très", "fr+en" to "très"),
             "fenetre" to mapOf("en+fr" to "fenêtre", "fr" to "fenêtre", "fr+en" to "fenêtre"),
             "l'ecole" to mapOf("fr" to "l'école", "en+fr" to "l'école", "fr+en" to "l'école"),
             "c'etait" to mapOf("fr" to "c'était", "en+fr" to "c'était", "fr+en" to "c'était"),
-            "qu'à" to mapOf("fr" to "qu'à", "en+fr" to "qu'à", "fr+en" to "qu'à"),
+            "qu'à" to all("qu'à"),
             "l'œil" to mapOf("fr" to "l'œil", "en+fr" to "l'œil", "fr+en" to "l'œil"),
-            "c’est" to mapOf("fr" to "c’est", "en+fr" to "c’est", "fr+en" to "c’est"),
+            "c’est" to all("c’est"),
             "my" to mapOf("fr" to "m'y", "fr+en" to "my", "en" to "my", "en+fr" to "my"),
             "love" to mapOf("fr+en" to "love", "en+fr" to "love"),
             "day" to mapOf("fr+en" to "day"),
@@ -119,8 +132,38 @@ class WordIdentityMatrixTest {
             "l'acqua" to mapOf("en+it" to "l'acqua"),
             "dell'acqua" to mapOf("en+it" to "dell'acqua"),
             "l'universita" to mapOf("en+it" to "l'università"),
-            "geht's" to mapOf("en+de" to "geht's"),
+            // German only knows `geht's` with German active. French only it is left as typed (a final
+            // `'s` is no possessive there; it was `gent's`). English only it reads as the possessive
+            // of a typo and the base is corrected, suffix kept: the documented residue of
+            // TypedApostropheGuard rule 2.
+            "geht's" to mapOf("en+de" to "geht's", "fr" to "geht's", "fr+en" to "geht's", "en" to "get's"),
             "fuss" to mapOf("en+de" to "fuss"),
+            // 2026-12-01: a typed apostrophe word that is no contraction of an active language is
+            // left as typed (TypedApostropheGuard). Each was a neighbour of its apostrophe-free
+            // spelling, or that spelling: fr `i'm` → `ibm`, `can't` → `tant`; en `qu'il` → `quill`,
+            // `l'homme` → `homme`, `t'es` → `yes`, `d'accord` → `accord`, `qu'elle` → `quells`.
+            // (`c'est`, `j'ai`, `don't`, `c’est` carry their new cells in their rows above.)
+            "i'm" to mapOf("fr" to "i'm"),
+            "can't" to mapOf("fr" to "can't", "en" to "can't"),
+            "l'homme" to mapOf("en" to "l'homme", "en+es" to "l'homme", "en+de" to "l'homme", "en+it" to "l'homme", "fr" to "l'homme"),
+            "d'accord" to mapOf("en" to "d'accord", "en+es" to "d'accord", "en+de" to "d'accord", "en+it" to "d'accord"),
+            "qu'elle" to mapOf("en" to "qu'elle", "en+es" to "qu'elle", "en+de" to "qu'elle", "en+it" to "qu'elle"),
+            "m'a" to mapOf("en" to "m'a"),
+            "s'y" to mapOf("en" to "s'y"),
+            // The apostrophe-free `im` typed with French alone is an ordinary typo (it left the
+            // French list on 2026-12-01): corrected to `il`, as any two-letter slip is.
+            // A typo AROUND the apostrophe reaches the contraction of either active language
+            // (2026-12-02, ApostropheContractionRoute): en+fr `dont` is French *whose* and `cest`
+            // a key of the secondary only, which left both as typed before. With the contraction's
+            // language inactive it stays as typed.
+            "dom't" to mapOf("en" to "don't", "en+es" to "don't", "en+de" to "don't", "en+it" to "don't", "en+fr" to "don't", "fr" to "dom't", "fr+en" to "don't"),
+            "do'nt" to mapOf("en" to "don't", "en+fr" to "don't", "fr" to "do'nt"),
+            "c'esst" to mapOf("fr" to "c'est", "fr+en" to "c'est", "en" to "c'esst", "en+fr" to "c'est"),
+            // A possessive's base is corrected where `'s` is a possessive (English primary) only.
+            "embeer's" to mapOf("en" to "ember's", "en+fr" to "ember's", "fr" to "embeer's", "fr+en" to "embeer's"),
+            "she's" to mapOf("en" to "she's", "fr" to "she's", "fr+en" to "she's"),
+            "that's" to all("that's"),
+            "it's" to all("it's"),
         )
 
         /** Expected known-contraction answers for elision rows, per setup (absent = not asserted). */
@@ -150,19 +193,17 @@ class WordIdentityMatrixTest {
             Triple("en+fr", "dont", "don't") to "French `dont` (whose) is a word of the active secondary: the key is demoted (audit A.1)",
             Triple("en+de", "im", "i'm") to "German `im` is a word of the active secondary: the key is demoted (A.1); the I-word capital of `i'm` is the handler's",
             Triple("en", "im", "i'm") to "`i'm` gets its capital from the handler's I-word step, not modelled here",
-            Triple("en+fr", "im", "i'm") to "`im` is a French list word (rank 148): demoted (A.1); the bar offers I'm beside it",
-            Triple("en+es", "im", "i'm") to "`im` is a Spanish list word (rank 150): demoted (A.1)",
-            Triple("en+it", "im", "i'm") to "`im` is an Italian list word (rank 140): demoted (A.1)",
+            Triple("en+fr", "im", "i'm") to "as English alone since `im` left the French list (2026-12-01): the I-word capital is the handler's",
+            Triple("en+es", "im", "i'm") to "as English alone since `im` left the Spanish list (2026-12-01)",
+            Triple("en+it", "im", "i'm") to "as English alone since `im` left the Italian list (2026-12-01)",
             Triple("fr+en", "dont", "don't") to "French `dont` is a French word; English is the secondary, whose keys have no display forms on the tap path (D3; 2.1 WordIdentity)",
-            Triple("fr+en", "im", "i'm") to "English secondary: no display forms for its keys (D3); `im` is also a French list word",
+            Triple("fr+en", "im", "i'm") to "English secondary: no display forms for its keys (D3), so the English list word `im` is kept as typed",
             Triple("fr+en", "cant", "can't") to "English secondary: no display forms for its keys (D3); `cant` is a French list word",
             Triple("fr+en", "lets", "let's") to "English secondary: no display forms for its keys (D3)",
-            Triple("fr", "lets", "let's") to "English is not active: `lets` is a typo of French `les`, `let's` is not corrected",
-            Triple("en+it", "cest", "c'est") to "the Italian list holds `est` (rank 103), so `c'est` reads as an Italian elision; `cest` is an English list word",
-            Triple("en+fr", "cest", "c'est") to "the English list holds `cest` (rank 199) and a secondary has no display forms (audit D3; 2.1 blocklist)",
-            Triple("en+fr", "jai", "j'ai") to "the English list holds `jai` (rank 165); same as `cest` (D3)",
-            Triple("fr+en", "cest", "c'est") to "`cest` collides with the English list (collisions_fr), so with English active it is PAIRED: kept, `c'est` on the bar (A.1)",
-            Triple("fr+en", "jai", "j'ai") to "same as `cest` (collisions_fr lists `en`)",
+            Triple("en+it", "cest", "c'est") to "the Italian list holds `est` (rank 103), so `c'est` reads as an Italian elision; `cest` is a word of neither list (English held it until 2026-12-01) and is corrected",
+            Triple("en+fr", "cest", "c'est") to "`cest` is a French list word and a secondary has no display forms (audit D3), so the key is kept as typed",
+            Triple("en+fr", "jai", "j'ai") to "the English list holds `jai` (rank 165) and a secondary has no display forms (D3)",
+            Triple("fr+en", "jai", "j'ai") to "`jai` collides with the English list (collisions_fr lists `en`: the name Jai, kept on review 2026-12-01), so with English active it is PAIRED: kept, `j'ai` on the bar (A.1)",
         )
 
         /** Contraction (key, display form) pairs for invariant 3. */
@@ -210,6 +251,7 @@ class WordIdentityMatrixTest {
                 isKnownContraction = { SuggestionHandler.typedFormIsKnownContraction(it, s.contractions, p) },
                 isNonProse = { false },
                 autoCorrect = { p.autoCorrect(it) },
+                possessiveLanguage = SuggestionHandler.shouldAugmentPossessives(s.primary),
             ).commit
             val dict = p.isInDictionary(input)
             val offersKnow = { w: String -> SuggestionHandler.isKnownForDictionaryOffers(w, p, { false }, s.contractions) }
@@ -227,6 +269,7 @@ class WordIdentityMatrixTest {
                 prompt = prompt,
                 chip = input.length >= 2 && !known && !offersKnow(input),
                 pair = p.ngramLanguageOf(listOf(input)),
+                commitKnown = SuggestionHandler.typedFormIsKnownContraction(commit, s.contractions, p),
             )
         }
     }
@@ -281,10 +324,40 @@ class WordIdentityMatrixTest {
             val a = cell(key, setup).commit
             val b = cell(form, setup).commit
             if (a.equals(b, ignoreCase = true)) continue
+            // The form is no contraction of the setup's languages: since 2026-12-01 it is left as
+            // typed (TypedApostropheGuard), and the key is an unrelated word or typo there.
+            if (!cell(form, setup).known && b == form) continue
             if (Triple(setup, key, form) in KEY_FORM_EXCEPTIONS) continue
             bad += "$setup: `$key` → `$a` but `$form` → `$b`"
         }
         assertWithMessage("undocumented key/form disagreements").that(bad).isEmpty()
+    }
+
+    /**
+     * Invariant 5 (2026-12-01): a word typed with an apostrophe keeps it. Space commits it as
+     * typed, or as a contraction/elision the setup knows (a typo of one: `dom't`, `l'ecole`), or
+     * with English as the primary as its own possessive with the base corrected and the suffix
+     * kept (`embeer's` → `ember's`). Before, a
+     * contraction of a language that was not active became a neighbour of its apostrophe-free
+     * spelling: fr `i'm` → `ibm`, `can't` → `tant`; en `c'est` → `best`, `j'ai` → `jai`.
+     */
+    @Test
+    fun aTypedApostropheWordKeepsItsApostrophe() {
+        fun tail(w: String) = w.substring(w.indexOfLast { it == '\'' || it == '’' })
+        val bad = ArrayList<String>()
+        for ((input, cells) in table) {
+            if ('\'' !in input && '’' !in input) continue
+            for ((setup, c) in cells) {
+                if (c.commit == input) continue
+                val hasApostrophe = '\'' in c.commit || '’' in c.commit
+                val possessive = hasApostrophe && setup.substringBefore('+') == "en" &&
+                    tail(input).lowercase().let { it.length == 1 || it.drop(1) == "s" } &&
+                    tail(input).equals(tail(c.commit), ignoreCase = true)
+                if (hasApostrophe && (c.commitKnown || possessive)) continue
+                bad += "$setup: `$input` → `${c.commit}`"
+            }
+        }
+        assertWithMessage("a typed apostrophe word rewritten into another word, or stripped").that(bad).isEmpty()
     }
 
     /** Invariant 4: the primary/secondary order ranks; it never decides whether an elision is a word. */

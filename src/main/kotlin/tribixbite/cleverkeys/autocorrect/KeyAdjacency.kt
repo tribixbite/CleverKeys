@@ -257,39 +257,6 @@ object KeyAdjacency {
     @Volatile
     private var azDist: Array<FloatArray> = buildAzDist(DEFAULT_POSITIONS, computeMaxDistance(DEFAULT_POSITIONS))
 
-    /** Identity of the table [asciiMinPositiveCache]/[asciiDistinctCache] were derived from. */
-    @Volatile private var asciiBoundsSource: Array<FloatArray>? = null
-    @Volatile private var asciiMinPositiveCache: Float = 1f
-    @Volatile private var asciiDistinctKeysCache: Boolean = false
-
-    /**
-     * Bounds the autocorrect sweep needs to reason about ASCII substitutions without running
-     * the full DP: `[0]` = smallest POSITIVE distance between two distinct a–z letters on the
-     * active layout, `[1]` = 1 when every distinct pair is positive (no two letters share a
-     * key). When `[1]` is 0 the ASCII pre-filter must not run: a zero-cost "substitution"
-     * breaks the substitution-count bound it relies on. Cached per table identity; layout
-     * changes install a new table and the next call recomputes.
-     */
-    fun asciiSubstitutionBounds(): FloatArray {
-        val table = azDist
-        if (asciiBoundsSource !== table) {
-            var minPositive = Float.MAX_VALUE
-            var distinct = true
-            for (i in 0 until 26) {
-                for (j in 0 until 26) {
-                    if (i == j) continue
-                    val d = table[i][j]
-                    if (d <= 0f) distinct = false
-                    else if (d < minPositive) minPositive = d
-                }
-            }
-            asciiMinPositiveCache = if (minPositive == Float.MAX_VALUE) 1f else minPositive
-            asciiDistinctKeysCache = distinct
-            asciiBoundsSource = table
-        }
-        return floatArrayOf(asciiMinPositiveCache, if (asciiDistinctKeysCache) 1f else 0f)
-    }
-
     private fun buildAzDist(p: Map<Char, Pair<Float, Float>>, maxD: Float): Array<FloatArray> =
         Array(26) { i ->
             val pa = p['a' + i]

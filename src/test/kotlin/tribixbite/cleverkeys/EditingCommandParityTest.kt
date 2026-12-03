@@ -397,6 +397,80 @@ class EditingCommandParityTest {
         }
     }
 
+    // ------------------------------------------------- key-event commands (2026-12-02)
+
+    /**
+     * Custom short-swipe COMMANDS that name a key event (`home`, `end`, the arrows, page keys,
+     * `backspace`, `delete`, `enter`, `tab`, `esc`, F-keys, media keys …) and the legacy
+     * AvailableCommand cursor names (`CURSOR_LEFT` … `CURSOR_END`) ran on the executor, which
+     * sent the key to the APP's InputConnection even with the clipboard entry editor open: a
+     * custom Home swipe moved the caret of the Chrome field hidden behind the panel, never the
+     * editor's (maintainer decision D7 follow-up, 2026-12-02). A mapping must have the layout
+     * key's effect, in every mode, as the editing commands do.
+     */
+    @Test
+    fun everyKeyEventCommandHasTheSameEffectFromALayoutKeyAndAMapping() {
+        assertTrue(
+            "the catalogue still names the caret and deletion keys: $KEY_EVENT_COMMANDS",
+            KEY_EVENT_COMMANDS.containsAll(listOf(
+                "home", "end", "left", "right", "up", "down", "page_up", "page_down",
+                "backspace", "delete", "enter", "tab", "esc",
+            )),
+        )
+        val mismatches = mutableListOf<String>()
+        for (name in KEY_EVENT_COMMANDS) compareSurfaces(name, name, mismatches)
+        assertTrue("Divergent key-event commands:\n" + mismatches.joinToString("\n"), mismatches.isEmpty())
+    }
+
+    /** Pre-catalogue mappings saved as CURSOR_LEFT … CURSOR_END press the same keys. */
+    @Test
+    fun legacyCursorCommandNamesHaveTheSameEffectAsTheirLayoutKey() {
+        val mismatches = mutableListOf<String>()
+        for ((legacy, name) in LEGACY_CURSOR_NAMES) compareSurfaces(legacy, name, mismatches)
+        assertTrue("Divergent legacy cursor commands:\n" + mismatches.joinToString("\n"), mismatches.isEmpty())
+    }
+
+    /**
+     * The reported case, pinned by its effect: with the clipboard entry editor open a Home / End /
+     * arrow mapping moves the EDITOR's caret (the visual-line Home / End of D7) and Backspace
+     * deletes there; nothing goes to the app.
+     */
+    @Test
+    fun caretMappingsActOnTheOpenClipboardEditorAndNeverOnTheApp() {
+        editMode = true
+        for ((name, code) in listOf(
+            "home" to android.view.KeyEvent.KEYCODE_MOVE_HOME, "end" to android.view.KeyEvent.KEYCODE_MOVE_END,
+            "left" to android.view.KeyEvent.KEYCODE_DPAD_LEFT, "right" to android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+            "up" to android.view.KeyEvent.KEYCODE_DPAD_UP, "down" to android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+            "CURSOR_HOME" to android.view.KeyEvent.KEYCODE_MOVE_HOME, "CURSOR_END" to android.view.KeyEvent.KEYCODE_MOVE_END,
+        )) {
+            assertEquals(name, listOf("dispatchKeyToClipboardEdit($code)"), mappingEffects(name))
+        }
+        assertEquals(listOf("backspaceClipboardEdit()"), mappingEffects("backspace"))
+        editMode = false
+    }
+
+    /** A raw KEY_EVENT mapping (a key code) is pressed like the layout key with that code. */
+    @Test
+    fun rawKeyEventMappingsHaveTheLayoutKeysEffect() {
+        for (code in listOf(android.view.KeyEvent.KEYCODE_MOVE_HOME, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DEL)) {
+            for (edit in listOf(false, true)) {
+                editMode = edit
+                log.clear()
+                handler.key_up(KeyValue.keyeventKey("k", code, 0), Pointers.Modifiers.EMPTY, false)
+                val key = log.toList()
+                log.clear()
+                view.onCustomShortSwipe(ShortSwipeMapping("q", SwipeDirection.NE, "x", ActionType.KEY_EVENT, code.toString()))
+                assertEquals("key code $code edit=$edit", key, log.toList())
+            }
+        }
+        editMode = true
+        log.clear()
+        view.onCustomShortSwipe(ShortSwipeMapping("q", SwipeDirection.NE, "x", ActionType.KEY_EVENT, "${android.view.KeyEvent.KEYCODE_MOVE_HOME}"))
+        assertEquals(listOf("dispatchKeyToClipboardEdit(${android.view.KeyEvent.KEYCODE_MOVE_HOME})"), log.toList())
+        editMode = false
+    }
+
     // ------------------------------------------------------------------ harness
 
     private fun compareSurfaces(mappingName: String, keyName: String, mismatches: MutableList<String>) {
@@ -500,6 +574,18 @@ class EditingCommandParityTest {
             "textAssistMenu", "replaceTextMenu",
             "word_left", "word_right", "select_word_left", "select_word_right", "select_word", "select_line",
             "case_cycle",
+        )
+
+        /** Every catalogue command whose key is a key event (Home, End, arrows, Backspace …). */
+        val KEY_EVENT_COMMANDS: List<String> by lazy {
+            tribixbite.cleverkeys.customization.CommandRegistry.ALL_COMMANDS.map { it.name }
+                .filter { KeyValue.getKeyByName(it).getKind() == KeyValue.Kind.Keyevent }
+        }
+
+        /** Legacy SCREAMING_SNAKE AvailableCommand cursor names, with the layout key each presses. */
+        val LEGACY_CURSOR_NAMES = listOf(
+            "CURSOR_LEFT" to "left", "CURSOR_RIGHT" to "right", "CURSOR_UP" to "up",
+            "CURSOR_DOWN" to "down", "CURSOR_HOME" to "home", "CURSOR_END" to "end",
         )
 
         /** Legacy SCREAMING_SNAKE AvailableCommand names that denote an editing command. */

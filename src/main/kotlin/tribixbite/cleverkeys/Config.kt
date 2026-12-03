@@ -2150,6 +2150,8 @@ class Config private constructor(
         fun canUseEditorActions(): Boolean = false
         fun execute_suffix(suffix: String): Boolean = false
         fun execute_template(template: String): Boolean = false
+        /** Text into the active inline field; false (nothing done) when none is active. */
+        fun insert_inline_text(text: String): Boolean = false
         fun mods_changed(mods: Pointers.Modifiers)
     }
 

@@ -588,7 +588,7 @@
     <string name="input_space_before_opening_punctuation_title">開き記号の前にスペース</string>
     <string name="input_space_before_opening_punctuation_desc">スワイプ入力した単語の後、( \" \' $ @ などの前にスペースを入れます。閉じ記号は引き続き単語に付きます</string>
     <string name="input_swipe_distance_threshold_title">スワイプ距離の閾値</string>
-    <string name="input_swipe_distance_threshold_desc">スワイプ中にスライダー/イベントサブキーを起動する距離（デバイス換算単位）。スペースバーカーソルスライダーなどに使用。バックスペースなど幅広キーのショートスワイプ最小値も制限します。</string>
+    <string name="input_swipe_distance_threshold_desc">スワイプ中にスライダー/イベントサブキーを起動する距離（デバイス換算単位）。スペースバーカーソルスライダーなどに使用。バックスペースなど幅広キーのショートスワイプ最小値も制限し、フリックしやすさを保ちます。</string>
     <string name="input_circle_gesture_title">円ジェスチャー感度</string>
     <string name="input_circle_gesture_desc">ループ/円ジェスチャーの感度</string>
     <string name="input_space_slider_title">スペースバースライダー感度</string>
@@ -621,7 +621,7 @@
     <string name="multilang_primary_desc">予測とスワイプ解析に使う主要言語</string>
     <string name="multilang_secondary_title">副言語</string>
     <string name="multilang_secondary_weight_title">副言語の重み</string>
-    <string name="multilang_secondary_weight_desc">副辞書の予測ウェイト（0.5〜1.5）</string>
+    <string name="multilang_secondary_weight_desc">入力中の副辞書の予測ウェイト（0.5〜1.5）。スワイプ候補には影響しません。</string>
     <string name="multilang_auto_detect_title">言語の自動検出</string>
     <string name="multilang_auto_detect_desc">入力中に自動的に言語を検出して切り替えます</string>
     <string name="multilang_auto_detect_unavailable">この言語の組み合わせでは言語の自動検出を使用できません。認識できるのは英語、スペイン語、フランス語、ポルトガル語、ドイツ語、スウェーデン語のみです。</string>
@@ -697,7 +697,7 @@
     <string name="dict_word_too_long_for_swipe_title">追加済みですが、スワイプには長すぎます</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="other">「%1$s」はタップ入力用に追加されましたが、CTC には %2$d ステップ必要で、デコードできる上限は %3$d ステップです。スワイプ入力では候補に表示されません。</item></plurals>
     <string name="gesture_finger_occlusion_title">タッチ位置の補正</string>
-    <string name="gesture_finger_occlusion_desc">指先に対するスワイプの読み取り位置をずらします。軌跡がキーより上なら正、下なら負にします。初期設定はオフです。</string>
+    <string name="gesture_finger_occlusion_desc">指先に対するスワイプの読み取り位置を、キー1行分の高さに対する割合でずらします。軌跡がキーより上なら正、下なら負にします。初期設定はオフです。</string>
     <string name="gesture_touch_smoothing_title">タッチの平滑化</string>
     <string name="gesture_touch_smoothing_desc">軌跡の移動平均に使う点数です。1 = 生データ、3 = 推奨。両方のエンジンに適用されます。</string>
     <string name="swipe_engine_fallback_title">幾何エンジンを使用します</string>
@@ -706,7 +706,7 @@
     <plurals name="collision_warning_body"><item quantity="other">インポートした言語パックの %1$d 件のショートカットが、別の有効な言語 (%2$s) の実在語を書き換える可能性がありました。現在は任意候補です。</item></plurals>
     <string name="collision_warning_examples">影響するショートカット:</string>
     <string name="swipe_context_rescoring_title">文脈でスワイプ候補を並べ替える</string>
-    <string name="swipe_context_rescoring_desc">この端末で入力済みの単語ペアを使って候補を並べ替えます。僅差だけを調整し、明確なスワイプは変更しません。端末内学習が必要です。</string>
+    <string name="swipe_context_rescoring_desc">この端末で入力済みの単語ペアを使ってスワイプ候補を並べ替えます。僅差のときだけ順位を決め、明確に認識されたスワイプは変更しません。キーボードが入力内容から学習するまでは効果がなく、学習には端末内学習を有効にする必要があります。</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">インポートした %1$s 言語パックは CTC でデコードできません: a–z キーで綴れる単語は %2$d%% しかありません。ı、ł、đ などの文字には a–z 形がなく、これらの単語はまったくスワイプ入力できません。代わりに幾何エンジンがデコードします。</string>
     <string name="swipe_engine_pack_head_not_typeable">インポートした %1$s 言語パックは CTC でデコードできません: 最頻出単語の多くが a–z 形のない文字を含むため、まったくスワイプ入力できません。代わりに幾何エンジンがデコードします。</string>

@@ -83,7 +83,6 @@ class AutocorrectSweepIndexTest {
     private fun predictor(
         dictionary: MutableMap<String, Int>,
         withBuckets: Boolean,
-        disablePrefilter: Boolean = false,
     ): WordPredictor {
         val p = org.objenesis.ObjenesisStd().newInstance(WordPredictor::class.java)
         setField(p, "dictionary", AtomicReference(dictionary))
@@ -96,7 +95,6 @@ class AutocorrectSweepIndexTest {
         setField(p, "config", config)
         setField(p, "cachedMaxFreqForSize", -1)
         setField(p, "dictionaryLanguageOrNull", "en")
-        setField(p, "autocorrectPrefilterDisabled", disablePrefilter)
         if (withBuckets) {
             setField(p, "autocorrectBuckets", null)
             setField(p, "autocorrectBucketsDict", null)
@@ -198,14 +196,13 @@ class AutocorrectSweepIndexTest {
     }
 
     /**
-     * The ±length pre-filter in `gatedCandidates` must only ever SKIP candidates the weighted
-     * DP would reject. A predictor with the filter disabled (the pre-2026-12 path: every
-     * candidate gets the DP) is the oracle for a corpus that mixes same-length typo classes,
-     * one- and two-char length diffs, accented and non-Latin words (which bypass the ASCII
-     * filter), short words (where the substitution allowance is widest) and unknowns.
+     * The length→first-char bucket walk in `gatedCandidates` must return exactly what the
+     * legacy full-dictionary walk returns: the index may only skip words no gate could keep.
+     * The corpus mixes same-length typo classes, one- and two-char length diffs (including a
+     * trailing junk letter), accented and non-Latin words, short words and unknowns.
      */
     @Test
-    fun prefilter_isExactlyEquivalentToTheFullWeightedSweep() {
+    fun bucketWalkIsExactlyEquivalentToTheFullDictionaryWalk() {
         val words = listOf(
             "casa", "case", "casi", "cassa", "casse", "casta", "cesto", "cesso", "città",
             "citta", "perché", "perche", "poiché", "poiche", "luna", "lune", "lunetta",
@@ -221,25 +218,26 @@ class AutocorrectSweepIndexTest {
             // same length, 1–2 substitutions / transpositions
             "caza", "caze", "cesa", "citta", "perche", "poiche", "lna", "sle", "solo", "salli",
             "bela", "banca", "bango", "banco", "qesto", "qusta", "queli",
-            // ±1 and ±2 (insertions/deletions)
+            // ±1 and ±2 (insertions/deletions), including a trailing junk letter (`teh` → `te`)
             "casaa", "cassaa", "cass", "cassa", "cestoo", "cest", "perch", "perchee",
             "lunettaa", "lunett", "sallire", "saliree", "mangiatoo", "mangiat", "mandatto",
-            // accents (non-ASCII: must bypass the ASCII pre-filter and still match)
+            "thez", "helloz", "questionz", "tomatoz",
+            // accents (non-ASCII)
             "città", "cittá", "perchè", "perchèe", "poichè", "poichèe",
-            // non-Latin (also bypasses the ASCII pre-filter)
+            // non-Latin
             "травы", "книгаа", "книг",
-            // short words, where the substitution allowance is widest
+            // short words
             "sl", "so", "bn", "cs", "tz",
             // unknown / no correction expected
             "zzzzzz", "qwrtp", "xkcd",
         )
-        val filtered = predictor(LinkedHashMap(dictionary), withBuckets = true)
-        val oracle = predictor(LinkedHashMap(dictionary), withBuckets = true, disablePrefilter = true)
+        val bucketed = predictor(LinkedHashMap(dictionary), withBuckets = true)
+        val fullWalk = predictor(LinkedHashMap(dictionary), withBuckets = false)
         var changed = 0
         for (input in corpus) {
-            val want = oracle.autoCorrect(input)
-            val got = filtered.autoCorrect(input)
-            assertWithMessage("pre-filter diverged for '$input'").that(got).isEqualTo(want)
+            val want = fullWalk.autoCorrect(input)
+            val got = bucketed.autoCorrect(input)
+            assertWithMessage("bucket walk diverged for '$input'").that(got).isEqualTo(want)
             if (want != input) changed++
         }
         assertWithMessage("corpus must exercise real corrections").that(changed).isAtLeast(5)

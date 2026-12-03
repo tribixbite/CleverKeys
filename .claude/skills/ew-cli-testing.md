@@ -2,6 +2,12 @@
 
 Use this skill when running instrumented tests on emulator.wtf cloud infrastructure.
 
+> **Status (2026-12-02): emulator.wtf is out of credits** (HTTP 402 since 2026-11-25; billing is
+> the maintainer's). Instrumented runs go to the LAN phones (`.claude/skills/device-testing.md`,
+> `memory/todo.md` "Test phones"). Replacement plan: GitHub Actions `android-emulator-runner`,
+> sharded (`docs/audit/2026-12-02-repo-health-audit.md` §4, H8). The flags below still apply
+> if credits return.
+
 ## Critical Defaults — ALWAYS USE THESE
 
 - **`--use-orchestrator`**: ALWAYS. Runs each test in its own process, preventing OOM cascades.

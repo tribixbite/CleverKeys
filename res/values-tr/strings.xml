@@ -24,7 +24,7 @@
     <string name="key_descr_capslock">CapsLock</string>
     <string name="key_descr_ctrl_lock">Ctrl kilidi</string>
     <string name="key_descr_compose">Oluştur</string>
-    <string name="key_descr_switch_greekmath">Greek &amp; math sembolleri</string>
+    <string name="key_descr_switch_greekmath">Yunan harfleri ve matematik sembolleri</string>
     <string name="key_descr_switch_forward">Sonraki klavye düzenine geç</string>
     <string name="key_descr_switch_backward">Önceki klavye düzenine geç</string>
     <string name="key_descr_change_method">Klavye değiştir</string>
@@ -89,7 +89,7 @@
     <string name="key_descr_switch_numeric">Sayı ve sembol klavyesi</string>
     <string name="key_descr_switch_emoji">Emoji klavyesi</string>
     <string name="key_descr_switch_gif">GIF klavyesi</string>
-    <string name="clipboard_remove_confirm">Bu panodan silinsin mi?</string>
+    <string name="clipboard_remove_confirm">Bu pano öğesi kaldırılsın mı?</string>
     <string name="clipboard_remove_confirmed">Evet</string>
     <string name="toast_no_voice_input">Yüklü sesle yazma uygulaması yok</string>
 
@@ -632,7 +632,7 @@
     <string name="multilang_primary_desc">Tahminler ve kaydırma çözümlemesi için ana dil</string>
     <string name="multilang_secondary_title">İkincil Dil</string>
     <string name="multilang_secondary_weight_title">İkincil Dil Ağırlığı</string>
-    <string name="multilang_secondary_weight_desc">İkincil sözlük için tahmin ağırlığı (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Yazarken ikincil sözlük için tahmin ağırlığı (0,5–1,5). Kaydırma önerilerini etkilemez.</string>
     <string name="multilang_auto_detect_title">Dili Otomatik Algıla</string>
     <string name="multilang_auto_detect_desc">Yazarken dilleri otomatik algıla ve değiştir</string>
     <string name="multilang_auto_detect_unavailable">Dili otomatik algılama bu dil çifti için kullanılamaz: yalnızca İngilizce, İspanyolca, Fransızca, Portekizce, Almanca ve İsveççe tanınır.</string>
@@ -708,7 +708,7 @@
     <string name="dict_word_too_long_for_swipe_title">Eklendi, ancak kaydırma için çok uzun</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">“%1$s” dokunarak yazma için eklendi, ancak CTC %2$d adım gerektiriyor ve yalnızca %3$d adımı çözebiliyor. Kaydırarak yazarken bu kelime önerilmeyecek.</item><item quantity="other">“%1$s” dokunarak yazma için eklendi, ancak CTC %2$d adım gerektiriyor ve yalnızca %3$d adımı çözebiliyor. Kaydırarak yazarken bu kelime önerilmeyecek.</item></plurals>
     <string name="gesture_finger_occlusion_title">Dokunma kayması düzeltmesi</string>
-    <string name="gesture_finger_occlusion_desc">Kaydırmanın parmak ucuna göre okunduğu yeri değiştirir. İzler tuşların üstündeyse pozitif, altındaysa negatif kullanın. Varsayılan olarak kapalıdır.</string>
+    <string name="gesture_finger_occlusion_desc">Kaydırmanın parmak ucuna göre okunduğu yeri, bir tuş sırasının yüzdesi olarak değiştirir. İzler tuşların üstündeyse pozitif, altındaysa negatif kullanın. Varsayılan olarak kapalıdır.</string>
     <string name="gesture_touch_smoothing_title">Dokunma yumuşatma</string>
     <string name="gesture_touch_smoothing_desc">Yolun hareketli ortalaması için kullanılan nokta sayısı. 1 = ham, 3 = önerilen. Her iki motor için geçerlidir.</string>
     <string name="swipe_engine_fallback_title">Geometrik motor kullanılacak</string>
@@ -717,7 +717,7 @@
     <plurals name="collision_warning_body"><item quantity="one">İçe aktarılan paketteki %1$d kısayol, diğer etkin dildeki (%2$s) gerçek bir sözcüğü değiştirecekti. Artık isteğe bağlı öneridir.</item><item quantity="other">İçe aktarılan paketteki %1$d kısayol, diğer etkin dildeki (%2$s) gerçek sözcükleri değiştirecekti. Artık isteğe bağlı önerilerdir.</item></plurals>
     <string name="collision_warning_examples">Etkilenen kısayollar:</string>
     <string name="swipe_context_rescoring_title">Kaydırmaları sıralamak için bağlamı kullan</string>
-    <string name="swipe_context_rescoring_desc">Bu cihazda yazılan sözcük çiftlerine göre önerileri yeniden sıralar. Yalnızca yakın sonuçları değiştirir; açık bir kaydırmayı geçersiz kılmaz. Yerel öğrenme gerekir.</string>
+    <string name="swipe_context_rescoring_desc">Kaydırma önerilerini bu cihazda daha önce yazdığınız sözcük çiftlerine göre yeniden sıralar. Yalnızca neredeyse eşit sonuçlar arasında karar verir — açıkça tanınan bir kaydırma asla geçersiz kılınmaz. Klavye yazdıklarınızdan öğrenene kadar etkisi yoktur; bunun için cihaz üzerinde öğrenmenin açık olması gerekir.</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">İçe aktardığınız %1$s dil paketi CTC tarafından çözülemiyor: sözcüklerinin yalnızca %%%2$d kadarı a–z tuşlarıyla yazılabiliyor. ı, ł ve đ gibi harflerin a–z karşılığı yok, bu yüzden o sözcükler kaydırmayla hiç yazılamazdı. Bunun yerine onları geometrik motor çözer.</string>
     <string name="swipe_engine_pack_head_not_typeable">İçe aktardığınız %1$s dil paketi CTC tarafından çözülemiyor: en sık kullanılan sözcüklerinin çoğu a–z karşılığı olmayan harfler içeriyor, bu yüzden kaydırmayla hiç yazılamazlardı. Bunun yerine onları geometrik motor çözer.</string>

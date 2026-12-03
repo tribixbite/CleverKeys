@@ -25,6 +25,14 @@ import tribixbite.cleverkeys.KeyValue
  * gets the layout key's inline-editor routing, terminal paste and typed-word bookkeeping
  * (todo 12, 2026-10-12; `EditingCommandParityTest`).
  *
+ * Key-event commands (`home`, `end`, the arrows, page keys, `backspace`, `delete`, `enter`, `tab`,
+ * `esc`, F-keys, media keys …), the legacy cursor names (`CURSOR_LEFT` … `CURSOR_END`) and raw
+ * KEY_EVENT mappings are pressed the same way ([keyEventValue]): `KeyEventHandler.key_up` owns the
+ * clipboard entry editor's routing (Home / End to the visual line's ends, maintainer decision D7)
+ * and Backspace's undo rules, which the executor's own `InputConnection.sendKeyEvent` copies
+ * bypassed: with the editor open a custom Home swipe moved the caret of the app behind the panel
+ * (2026-12-02; `EditingCommandParityTest`).
+ *
  * Multi-character TEXT mappings stay literal macros on the executor: splitting `'s` or a
  * signature into keys would change their semantics (CLAUDE.md "Custom apostrophe routing").
  */
@@ -83,7 +91,8 @@ object CommandRouting {
 
     /**
      * Legacy AvailableCommands that are editing keys, with the key's catalogue name. The other
-     * AvailableCommands (cursor/word moves, layout/IME switches …) stay on the executor/view.
+     * AvailableCommands are key events ([LEGACY_KEY_EVENT_NAMES]) or stay on the
+     * executor/view (layout/IME switches …).
      */
     private val LEGACY_EDITING_NAMES: Map<AvailableCommand, String> = mapOf(
         AvailableCommand.COPY to "copy",
@@ -101,6 +110,37 @@ object CommandRouting {
         // 2026-10-17: word moves have their own editing keys; the executor's Ctrl+Left copy is gone.
         AvailableCommand.WORD_LEFT to "word_left",
         AvailableCommand.WORD_RIGHT to "word_right",
+    )
+
+    /**
+     * The key-event key ([KeyValue.Kind.Keyevent]) a mapping presses, or null: a COMMAND naming one
+     * (catalogue name or legacy cursor spelling, see [keyEventValue] by name) or a raw KEY_EVENT
+     * mapping's key code. `Keyboard2View.onCustomShortSwipe` presses it through
+     * `KeyEventHandler.key_up`, exactly as the layout key with that code.
+     */
+    fun keyEventValue(mapping: ShortSwipeMapping): KeyValue? = when {
+        mapping.isRemoval -> null
+        mapping.actionType == ActionType.COMMAND -> keyEventValue(mapping.actionValue)
+        mapping.actionType == ActionType.KEY_EVENT ->
+            mapping.getKeyEventCode()?.let { KeyValue.keyeventKey(it.toString(), it, 0) }
+        else -> null
+    }
+
+    /** The key-event key the command named [commandName] denotes, or null (see [keyEventValue]). */
+    fun keyEventValue(commandName: String): KeyValue? {
+        // Legacy names match case-insensitively, exactly as the executor's AvailableCommand.fromString.
+        val name = AvailableCommand.fromString(commandName)?.let { LEGACY_KEY_EVENT_NAMES[it] } ?: commandName
+        return KeyValue.getKeyByName(name).takeIf { it.getKind() == KeyValue.Kind.Keyevent }
+    }
+
+    /** Legacy AvailableCommand cursor moves, with the layout key each one is. */
+    private val LEGACY_KEY_EVENT_NAMES: Map<AvailableCommand, String> = mapOf(
+        AvailableCommand.CURSOR_LEFT to "left",
+        AvailableCommand.CURSOR_RIGHT to "right",
+        AvailableCommand.CURSOR_UP to "up",
+        AvailableCommand.CURSOR_DOWN to "down",
+        AvailableCommand.CURSOR_HOME to "home",
+        AvailableCommand.CURSOR_END to "end",
     )
 
     /**

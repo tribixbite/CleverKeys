@@ -664,7 +664,7 @@
     <string name="multilang_primary_desc">Lingua principale per previsioni e decodifica dello scorrimento</string>
     <string name="multilang_secondary_title">Lingua secondaria</string>
     <string name="multilang_secondary_weight_title">Peso lingua secondaria</string>
-    <string name="multilang_secondary_weight_desc">Peso della previsione per il dizionario secondario (0,5–1,5)</string>
+    <string name="multilang_secondary_weight_desc">Peso della previsione per il dizionario secondario durante la digitazione (0,5–1,5). Non influisce sui suggerimenti dello scorrimento.</string>
     <string name="multilang_auto_detect_title">Rilevamento automatico lingua</string>
     <string name="multilang_auto_detect_desc">Rileva e cambia automaticamente lingua durante la digitazione</string>
     <string name="multilang_auto_detect_unavailable">Il rilevamento automatico della lingua non è disponibile per questa coppia: riconosce solo inglese, spagnolo, francese, portoghese, tedesco e svedese.</string>
@@ -741,7 +741,7 @@
     <string name="dict_word_too_long_for_swipe_title">Aggiunta, ma troppo lunga per lo scorrimento</string>
     <plurals name="dict_word_too_long_for_swipe_msg"><item quantity="one">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item><item quantity="many">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item><item quantity="other">\"%1$s\" è stata aggiunta per la digitazione, ma CTC richiede %2$d passaggi e può decodificarne solo %3$d. Lo scorrimento non la proporrà.</item></plurals>
     <string name="gesture_finger_occlusion_title">Correzione offset tocco</string>
-    <string name="gesture_finger_occlusion_desc">Sposta la lettura del gesto rispetto al polpastrello. Positivo se i gesti risultano sopra i tasti, negativo se sotto. Disattivato per impostazione predefinita.</string>
+    <string name="gesture_finger_occlusion_desc">Sposta la lettura del gesto rispetto al polpastrello, in percentuale di una fila di tasti. Positivo se i gesti risultano sopra i tasti, negativo se sotto. Disattivato per impostazione predefinita.</string>
     <string name="gesture_touch_smoothing_title">Smussamento del tocco</string>
     <string name="gesture_touch_smoothing_desc">Punti usati per la media mobile del percorso. 1 = input grezzo, 3 = consigliato. Vale per entrambi i motori.</string>
     <string name="swipe_engine_fallback_title">Verrà usato il motore geometrico</string>
@@ -750,7 +750,7 @@
     <plurals name="collision_warning_body"><item quantity="one">%1$d scorciatoia di un pacchetto importato avrebbe sostituito una parola reale nell’altra lingua attiva (%2$s). Ora è un suggerimento facoltativo.</item><item quantity="many">%1$d scorciatoie di un pacchetto importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi.</item><item quantity="other">%1$d scorciatoie di un pacchetto importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi.</item></plurals>
     <string name="collision_warning_examples">Scorciatoie interessate:</string>
     <string name="swipe_context_rescoring_title">Usa il contesto per ordinare</string>
-    <string name="swipe_context_rescoring_desc">Riordina i suggerimenti usando coppie di parole già digitate sul dispositivo. Interviene solo sui risultati vicini e non sostituisce un gesto chiaro. Richiede l’apprendimento locale.</string>
+    <string name="swipe_context_rescoring_desc">Riordina i suggerimenti di scorrimento usando le coppie di parole che hai già digitato su questo dispositivo. Interviene solo sui risultati quasi alla pari: un gesto riconosciuto con chiarezza non viene mai scavalcato. Non ha effetto finché la tastiera non ha imparato dalla tua digitazione, il che richiede l’apprendimento sul dispositivo attivo.</string>
 
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->
     <string name="swipe_engine_pack_not_typeable">Il pacchetto lingua %1$s importato non può essere decodificato da CTC: solo il %2$d%% delle sue parole può essere scritto con i tasti a–z. Lettere come ı, ł e đ non hanno una forma a–z, quindi quelle parole non potrebbero essere digitate a scorrimento. Le decodifica invece il motore geometrico.</string>

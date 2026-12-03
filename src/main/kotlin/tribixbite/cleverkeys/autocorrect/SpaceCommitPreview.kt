@@ -46,7 +46,9 @@ data class SpaceCommit(val kind: Kind, val commit: String) {
  * included (maintainer rule 2026-11-30, after Pixel r36 turned a pasted `zorpf` into `corps`; AOSP
  * LatinIME `Suggest` likewise never auto-corrects while `WordComposer.isResumed()`). The
  * predictor's own guards (min length, already-valid word, frequency floor, disabled/custom words,
- * morphology, possessives) live inside `autoCorrect` and are not duplicated here.
+ * morphology, possessives) live inside `autoCorrect` and are not duplicated here. One guard on the
+ * RESULT does live here, because it needs the contraction predicate the predictor does not have:
+ * a typed apostrophe word keeps its apostrophe ([TypedApostropheGuard]).
  */
 object SpaceCommitResolver {
 
@@ -65,11 +67,21 @@ object SpaceCommitResolver {
      *   typing mappings, primary, secondary and English base). Such a word is kept, as the swipe
      *   commit path already keeps it (r37, Note10+ en+fr: `c'est` became the English list's
      *   `cest`). The I-words still get their capital first (`i'm` → `I'm`).
+     *   Also asked of a CORRECTION: an apostrophe word that is not known is only replaced by one
+     *   that is, or by its own possessive with the base corrected ([TypedApostropheGuard],
+     *   2026-12-01: French only `i'm` became `ibm`, English only `c'est` became `best`).
      * @param isNonProse lazily reads the editor token at the cursor and reports a URL/email/path
      *   context ([AutocorrectContextGuard.isNonProseContext]). Only invoked when autocorrect
      *   would otherwise replace the word, so the common no-correction keystroke does no editor
      *   read.
      * @param autoCorrect the predictor's correction (returns its input when it would not correct).
+     * @param possessiveLanguage the typing language forms possessives with `'s` (English), so a
+     *   typed possessive may have its base corrected (`embeer's` → `ember's`,
+     *   [TypedApostropheGuard] rule 2). The default is the behaviour before the guard; the
+     *   handler passes the same English gate as its possessive suggestions.
+     * @param languages the active languages as base subtags (`Predictor.correctionLanguages`): a
+     *   one-capital Roman ordinal (`Ier`, `Ve`) is French only ([RomanNumeralWord]). Empty is "not
+     *   known", the behaviour before languages were consulted.
      */
     fun resolve(
         typed: String,
@@ -81,15 +93,22 @@ object SpaceCommitResolver {
         isKnownContraction: (String) -> Boolean,
         isNonProse: () -> Boolean,
         autoCorrect: (String) -> String,
+        possessiveLanguage: Boolean = true,
+        languages: Set<String> = emptySet(),
     ): SpaceCommit {
         if (typed.isEmpty() || inTerminal || stemUnmerged || resumed) return SpaceCommit(SpaceCommit.Kind.KEEP, typed)
 
         val iWord = capitalizeI(typed)
         if (iWord != typed) return SpaceCommit(SpaceCommit.Kind.CAPITALIZE_I, iWord)
 
-        if (autocorrectEnabled && !isKnownContraction(typed)) {
+        // An upper-case Roman numeral or ordinal (`XIX`, `IVe`) and a two-letter acronym (`NT`,
+        // `TV`) are typed on purpose ([RomanNumeralWord], [TwoLetterAcronym]).
+        if (autocorrectEnabled && !isKnownContraction(typed) && !RomanNumeralWord.matches(typed, languages) && !TwoLetterAcronym.matches(typed)) {
             val corrected = autoCorrect(typed)
-            if (corrected != typed && !isNonProse()) {
+            // A typed apostrophe word that is no contraction of an active language (`i'm` with
+            // only French, `c'est` with only English) is left as typed unless the correction is
+            // itself such a contraction or only repairs a possessive's base ([TypedApostropheGuard]).
+            if (corrected != typed && TypedApostropheGuard.allows(typed, corrected, possessiveLanguage, isKnownContraction) && !isNonProse()) {
                 // Same post-processing the space path always applied to a correction.
                 val committed = capitalizeI(preserveCapitalization(typed, corrected))
                 return SpaceCommit(SpaceCommit.Kind.AUTOCORRECT, committed)

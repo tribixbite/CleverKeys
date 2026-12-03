@@ -20,7 +20,9 @@ import tribixbite.cleverkeys.R
 
 /**
  * Executes custom short swipe actions.
- * Handles TEXT, COMMAND, and KEY_EVENT action types.
+ * Handles TEXT, COMMAND, INTENT and TIMESTAMP action types. Editing and key-event commands and
+ * raw KEY_EVENT mappings are pressed through `KeyEventHandler.key_up` by
+ * `Keyboard2View.onCustomShortSwipe` instead ([CommandRouting]).
  */
 class CustomShortSwipeExecutor(private val context: Context) {
 
@@ -45,7 +47,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
         return when (mapping.actionType) {
             ActionType.TEXT -> executeTextInput(mapping.actionValue, inputConnection)
             ActionType.COMMAND -> executeCommandByName(mapping.actionValue, inputConnection, editorInfo)
-            ActionType.KEY_EVENT -> executeKeyEvent(mapping.getKeyEventCode(), inputConnection)
+            // A raw key code is pressed through KeyEventHandler.key_up by
+            // Keyboard2View.onCustomShortSwipe (CommandRouting.keyEventValue), like the layout key
+            // with that code; a direct caller gets a refusal, never a copy that bypasses the
+            // clipboard entry editor's routing (2026-12-02).
+            ActionType.KEY_EVENT -> false
             ActionType.INTENT -> executeIntent(mapping.actionValue)
             ActionType.TIMESTAMP -> executeTimestamp(mapping.actionValue, inputConnection)
             // Templates require the shared router’s current session and inline-mode guard, so
@@ -71,8 +77,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             return false
         }
         return try {
-            val formatter = SimpleDateFormat(pattern, Locale.getDefault())
-            val formatted = formatter.format(Date())
+            val formatted = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
             val committed = ic.commitText(formatted, 1)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed TIMESTAMP action: pattern='$pattern' -> '$formatted' (committed=$committed)")
             committed
@@ -98,8 +103,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
         // here: their one implementation is KeyEventHandler.handleEditingKey, which
         // Keyboard2View.onCustomShortSwipe reaches before this executor (todo 12, 2026-10-12).
         // A direct caller gets false — "needs keyboard-level handling" — never a second copy.
-        if (CommandRouting.editingValue(commandName) != null) {
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Editing command $commandName - requires key handler")
+        // Key-event commands (home, end, arrows, backspace, delete, enter …, legacy CURSOR_*) are
+        // pressed the same way (CommandRouting.keyEventValue): this executor sent them to the
+        // app's InputConnection even with the clipboard entry editor open (2026-12-02).
+        if (CommandRouting.editingValue(commandName) != null || CommandRouting.keyEventValue(commandName) != null) {
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Key command $commandName - requires key handler")
             return false
         }
 
@@ -270,97 +278,15 @@ class CustomShortSwipeExecutor(private val context: Context) {
                     executePastePinned(command.name, inputConnection)
                 }
 
-                // Cursor movement - character
-                "left" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_LEFT)
-                "right" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_RIGHT)
-                "up" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_UP)
-                "down" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_DOWN)
+                // Key-event commands (left … scroll_lock: arrows, Home/End, page keys, Backspace,
+                // Delete, Enter, Tab, Esc, F-keys, media, volume, brightness, zoom, app keys) never
+                // reach this `when`: see the CommandRouting.keyEventValue guard in
+                // executeCommandByName. (The old selectLeft … selectToLineEnd and delete_line
+                // branches named no catalogue command and could not be reached.)
 
-                // Cursor movement - line
-                "home" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MOVE_HOME)
-                "end" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MOVE_END)
-
-                // word_left / word_right are editing keys since 2026-10-17 (handleEditingKey).
-
-                // Page navigation
-                "page_up" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_PAGE_UP)
-                "page_down" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_PAGE_DOWN)
-
-                // Delete operations
-                "backspace" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DEL)
-                "delete" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_FORWARD_DEL)
-                "delete_line" -> {
-                    // Select to beginning of line, then delete
-                    sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_SHIFT_ON)
-                    sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DEL)
-                }
-
-                // Special keys
-                "enter" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_ENTER)
-                "tab" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_TAB)
-                "esc" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_ESCAPE)
+                // `space` is typed through the key pipeline (CommandRouting.keyPipelineValue);
+                // this branch serves only a direct caller.
                 "space" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_SPACE)
-
-                // Function keys
-                "f1" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F1)
-                "f2" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F2)
-                "f3" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F3)
-                "f4" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F4)
-                "f5" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F5)
-                "f6" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F6)
-                "f7" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F7)
-                "f8" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F8)
-                "f9" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F9)
-                "f10" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F10)
-                "f11" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F11)
-                "f12" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_F12)
-
-                // Selection with shift
-                "selectLeft" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_SHIFT_ON)
-                "selectRight" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_SHIFT_ON)
-                "selectUp" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.META_SHIFT_ON)
-                "selectDown" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_SHIFT_ON)
-                "selectWordLeft" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
-                "selectWordRight" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
-                "selectToLineStart" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_SHIFT_ON)
-                "selectToLineEnd" -> sendKeyEventWithModifier(inputConnection, KeyEvent.KEYCODE_MOVE_END, KeyEvent.META_SHIFT_ON)
-
-                // Media controls
-                "media_play_pause" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-                "media_play" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_PLAY)
-                "media_pause" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_PAUSE)
-                "media_stop" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_STOP)
-                "media_next" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_NEXT)
-                "media_previous" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                "media_rewind" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_REWIND)
-                "media_fast_forward" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
-                "media_record" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MEDIA_RECORD)
-
-                // Volume controls
-                "volume_up" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_VOLUME_UP)
-                "volume_down" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_VOLUME_DOWN)
-                "volume_mute" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_VOLUME_MUTE)
-
-                // Brightness
-                "brightness_up" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_BRIGHTNESS_UP)
-                "brightness_down" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_BRIGHTNESS_DOWN)
-
-                // Zoom
-                "zoom_in" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_ZOOM_IN)
-                "zoom_out" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_ZOOM_OUT)
-
-                // System/app keys
-                "search" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_SEARCH)
-                "calculator" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_CALCULATOR)
-                "calendar" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_CALENDAR)
-                "contacts" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_CONTACTS)
-                "explorer" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_EXPLORER)
-                "notification" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_NOTIFICATION)
-
-                // Menu key
-                "menu" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MENU)
-                "insert" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_INSERT)
-                "scroll_lock" -> sendKeyEvent(inputConnection, KeyEvent.KEYCODE_SCROLL_LOCK)
 
                 // Language toggle commands (v1.2.0) - handled via KeyValue
                 "primaryLangToggle", "secondaryLangToggle",
@@ -402,9 +328,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
                             KeyValue.Kind.String -> {
                                 inputConnection.commitText(keyValue.getString(), 1)
                             }
-                            KeyValue.Kind.Keyevent -> {
-                                sendKeyEvent(inputConnection, keyValue.getKeyevent())
-                            }
+                            // Key-event keys never get here (CommandRouting.keyEventValue guard).
                             else -> {
                                 Log.w(TAG, "Unsupported KeyValue kind for command: ${command.name}")
                                 false
@@ -467,27 +391,14 @@ class CustomShortSwipeExecutor(private val context: Context) {
                 AvailableCommand.TEXT_ASSIST, AvailableCommand.REPLACE_TEXT,
                 AvailableCommand.WORD_LEFT, AvailableCommand.WORD_RIGHT -> false
 
-                // Cursor movement - character
-                AvailableCommand.CURSOR_LEFT -> {
-                    sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_LEFT)
-                }
-                AvailableCommand.CURSOR_RIGHT -> {
-                    sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_RIGHT)
-                }
-                AvailableCommand.CURSOR_UP -> {
-                    sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_UP)
-                }
-                AvailableCommand.CURSOR_DOWN -> {
-                    sendKeyEvent(inputConnection, KeyEvent.KEYCODE_DPAD_DOWN)
-                }
-
-                // Cursor movement - line
-                AvailableCommand.CURSOR_HOME -> {
-                    sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MOVE_HOME)
-                }
-                AvailableCommand.CURSOR_END -> {
-                    sendKeyEvent(inputConnection, KeyEvent.KEYCODE_MOVE_END)
-                }
+                // Cursor moves: the layout keys left … end, pressed through KeyEventHandler.key_up
+                // by Keyboard2View.onCustomShortSwipe (CommandRouting.keyEventValue), so they reach
+                // the open clipboard entry editor (2026-12-02). Unreachable via
+                // executeCommandByName's guard; false keeps a direct caller off a copy that sent
+                // them to the app behind it.
+                AvailableCommand.CURSOR_LEFT, AvailableCommand.CURSOR_RIGHT,
+                AvailableCommand.CURSOR_UP, AvailableCommand.CURSOR_DOWN,
+                AvailableCommand.CURSOR_HOME, AvailableCommand.CURSOR_END -> false
 
                 // System commands - these return KeyValue for special handling
                 AvailableCommand.SWITCH_IME -> {
@@ -535,50 +446,12 @@ class CustomShortSwipeExecutor(private val context: Context) {
     }
 
     /**
-     * Execute a raw key event action.
-     */
-    private fun executeKeyEvent(keyCode: Int?, inputConnection: InputConnection): Boolean {
-        if (keyCode == null) {
-            Log.w(TAG, "Cannot execute null key event code")
-            return false
-        }
-
-        return try {
-            sendKeyEvent(inputConnection, keyCode)
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed KEY_EVENT action: $keyCode")
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to execute KEY_EVENT action", e)
-            false
-        }
-    }
-
-    /**
      * Send a simple key event (down + up).
      */
     private fun sendKeyEvent(inputConnection: InputConnection, keyCode: Int): Boolean {
         val downTime = System.currentTimeMillis()
         val downEvent = KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0)
         val upEvent = KeyEvent(downTime, downTime, KeyEvent.ACTION_UP, keyCode, 0)
-
-        return inputConnection.sendKeyEvent(downEvent) && inputConnection.sendKeyEvent(upEvent)
-    }
-
-    /**
-     * Send a key event with modifier keys (e.g., Ctrl, Shift).
-     */
-    private fun sendKeyEventWithModifier(
-        inputConnection: InputConnection,
-        keyCode: Int,
-        metaState: Int
-    ): Boolean {
-        val downTime = System.currentTimeMillis()
-        val downEvent = KeyEvent(
-            downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0, metaState
-        )
-        val upEvent = KeyEvent(
-            downTime, downTime, KeyEvent.ACTION_UP, keyCode, 0, metaState
-        )
 
         return inputConnection.sendKeyEvent(downEvent) && inputConnection.sendKeyEvent(upEvent)
     }
@@ -652,5 +525,17 @@ class CustomShortSwipeExecutor(private val context: Context) {
 
     companion object {
         private const val TAG = "ShortSwipeExecutor"
+
+        /**
+         * A TIMESTAMP mapping's text: now, formatted with the SimpleDateFormat [pattern]; null for
+         * a pattern that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route
+         * the text into an open inline field; [execute] commits the same text to the app.
+         */
+        fun formatTimestamp(pattern: String): String? = try {
+            SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
+            null
+        }
     }
 }
