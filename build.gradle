@@ -1543,6 +1543,11 @@ tasks.register('runMockTests', JavaExec) {
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
   def mockTestClasses = [
+    // 2026-12-03 coverage baseline, three gaps no JVM test executed: the age shown on clipboard
+    // rows, the Enter key's action label and id, and the pack contraction-collision scan.
+    'tribixbite.cleverkeys.ClipboardRelativeTimeTest',
+    'tribixbite.cleverkeys.EditorInfoActionInfoTest',
+    'tribixbite.cleverkeys.ContractionCollisionScanTest',
     // 2026-11-29: an inline clipboard edit is suspended when the pane goes and resumed (row, text,
     // caret, page, filters, list page) when it reopens; only Save / Cancel / the row going end it.
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftViewTest',
