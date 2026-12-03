@@ -601,6 +601,15 @@ class ClipboardFeatureTest {
         val file = java.io.File(context.filesDir, mediaPath)
         file.parentFile!!.mkdirs()
         file.writeBytes(ByteArray(64) { it.toByte() })
+        // A stored row references the file: building the view runs the orphan-media sweep,
+        // which deletes any clipboard_media file no table names (seen on emulator.wtf run
+        // 3c1b816e: "Cleaned up 1 orphan media files", then nothing to copy).
+        assertTrue(db.addMediaClipboardEntry("photo_abc123.jpg", System.currentTimeMillis() + 3_600_000,
+            "image/jpeg", null, mediaPath, "longpress-${System.nanoTime()}"))
+        val expected = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        // The clip the row builds (shared with the media paste fallback) must carry the file.
+        val built = ClipboardMediaManager(context).systemClipFor(mediaPath, "image/jpeg")
+        assertEquals("systemClipFor must build a content-URI clip", expected, built?.getItemAt(0)?.uri)
         clipboardHelper.adopt()
         try {
             clipboardHelper.setPrimaryClip("baseline", "baseline-${System.nanoTime()}")
@@ -613,8 +622,7 @@ class ClipboardFeatureTest {
 
             val clip = requireNotNull(readPrimaryClip()) { "long-press must put a clip on the OS clipboard" }
             val item = clip.getItemAt(0)
-            val expected = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            assertEquals("the clip must carry the media file's content URI", expected, item.uri)
+            assertEquals("the clip must carry the media file's content URI (read back: $clip)", expected, item.uri)
             assertEquals("the clip's type is the file's, not text/plain", "image/jpeg", clip.description.getMimeType(0))
             assertNull("the file-name label must not be copied as text", item.text)
         } finally {
