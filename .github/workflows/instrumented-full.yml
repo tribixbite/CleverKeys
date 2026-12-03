@@ -18,6 +18,10 @@ on:
         description: 'JSON list of API levels'
         required: false
         default: '[34, 35, 36]'
+      test-class:
+        description: 'Optional `-e class` filter (Class or Class#method, comma-separated) for a quick targeted run'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -107,10 +111,15 @@ jobs:
       env:
         SHARD_COUNT: '4'
         SHARD_INDEX: ${{ matrix.shard }}
+        TEST_CLASS: ${{ github.event.inputs.test-class }}
       with:
         api-level: ${{ matrix.api-level }}
         target: google_apis
         arch: x86_64
+        # A phone-sized screen, as the tests assume (the runner's default AVD is a small
+        # 320x640 mdpi device: landscape lists, dialog buttons and text sizes then differ from
+        # every real phone and ew-cli's Pixel 7). pixel_7 matches ew-cli's model.
+        profile: pixel_7
         ram-size: 4096M
         emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
         disable-animations: true
@@ -121,6 +130,8 @@ jobs:
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: instrumentation-full-api${{ matrix.api-level }}-shard${{ matrix.shard }}
-        path: instrumentation.log
+        path: |
+          instrumentation.log
+          logcat.txt
         retention-days: 14
         if-no-files-found: warn

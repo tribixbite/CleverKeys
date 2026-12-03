@@ -138,10 +138,43 @@ case "$MODE" in
     # Replaces the emulator.wtf full runs (out of credits since 2026-11-25). Runs under the
     # AndroidX Test Orchestrator, as ew-cli's --use-orchestrator did: each test in its own
     # instrumentation process, so one crash or OOM cannot take the rest of the shard with it.
-    # Not clearPackageData: that resets the default IME before every test; the tests that need
-    # the IME select it themselves (device runs, 2026-11-30).
-    # Env: SHARD_COUNT / SHARD_INDEX (AndroidJUnitRunner numShards / shardIndex).
+    #
+    # The device is prepared the way the phone run that passes all of it is (T2, Saga,
+    # 2026-12-03; docs/audit/2026-12-03-final-pre-tag-checklist.md §6). The first CI runs
+    # (2026-12-02/03) skipped that and failed 38 tests, none of them an app bug:
+    #  - The debug CleverKeys was left as the DEFAULT IME (the `ime set` above). The keyboard
+    #    tests select it themselves and wait for it to bind; the orchestrator starts each test
+    #    by killing the app process, which is the IME's process too, and `ime set` to the IME
+    #    that is already the default changes nothing, so no new input connection was started:
+    #    "timed out waiting for the keyboard (view=false … '<no connection>')". On the phone the
+    #    default is another IME and the switch binds. CtcImportedPackInstrumentedTest says so
+    #    directly: "test requires a distinct original IME". So the stock IME goes back here.
+    #  - No clearPackageData: one test's stored custom words were read by the next
+    #    (DictionaryDataSourceTest "stored custom words are unreadable"). The phone run clears
+    #    the app's data before every test; with the stock IME as the default, clearing the
+    #    CleverKeys data no longer resets the default IME.
+    #  - Rotation not locked, the screen allowed to sleep and lock during a 30-minute shard, and
+    #    the emulator's hardware keyboard hiding soft keyboards (show_ime_with_hard_keyboard).
+    # Env: SHARD_COUNT / SHARD_INDEX (AndroidJUnitRunner numShards / shardIndex); optional
+    # TEST_CLASS (a `-e class` filter, for a quick targeted dispatch).
     : "${SHARD_COUNT:?SHARD_COUNT not set}" "${SHARD_INDEX:?SHARD_INDEX not set}"
+    STOCK_IME=$(adb shell ime list -a -s | tr -d '\r' | grep -v "^$PKG/" | head -1)
+    [ -n "$STOCK_IME" ] || { echo "::error::no IME other than CleverKeys on this image"; exit 1; }
+    echo "Default IME for the run: $STOCK_IME (CleverKeys stays enabled; tests select it)"
+    adb shell ime set "$STOCK_IME"
+    adb shell settings put secure show_ime_with_hard_keyboard 1
+    adb shell settings put system accelerometer_rotation 0
+    adb shell settings put system user_rotation 0
+    adb shell settings put system screen_off_timeout 2147483647
+    adb shell svc power stayon true
+    adb shell locksettings set-disabled true || true
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell wm dismiss-keyguard || true
+    # The whole shard's logcat, for diagnosing a failure after the emulator is gone.
+    adb logcat -c || true
+    adb logcat -v threadtime > logcat.txt 2>&1 &
+    LOGCAT_PID=$!
+    trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
     # Pinned by SHA-256 (fetched 2026-12-02 from Google's Maven; Google signs these with the
     # Android debug certificate, so the hash, not the signature, is what we can check).
     ORCH_URL=https://dl.google.com/android/maven2/androidx/test/orchestrator/1.6.1/orchestrator-1.6.1.apk
@@ -164,12 +197,15 @@ case "$MODE" in
     # CtcOnnxLatencyBenchmarkTest needs the git-ignored ctc_bench encoders, which CI does not
     # have (CLAUDE.md "unfiltered ew-cli run"); the voice-pack tests assume-skip on their own.
     NOT_CLASSES="tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"
+    FILTER="-e notClass $NOT_CLASSES"
+    [ -z "${TEST_CLASS:-}" ] || FILTER="-e class $TEST_CLASS"
     set +e
     adb shell "CLASSPATH=\$(pm path androidx.test.services) app_process / \
       androidx.test.services.shellexecutor.ShellMain am instrument -w \
       -e targetInstrumentation $TARGET_RUNNER \
+      -e clearPackageData true \
       -e numShards $SHARD_COUNT -e shardIndex $SHARD_INDEX \
-      -e notClass $NOT_CLASSES -e disableAnalytics true \
+      $FILTER -e disableAnalytics true \
       androidx.test.orchestrator/.AndroidTestOrchestrator" 2>&1 | tee instrumentation.log
     set -e
     if grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_ABORTED|INSTRUMENTATION_FAILED" instrumentation.log; then
