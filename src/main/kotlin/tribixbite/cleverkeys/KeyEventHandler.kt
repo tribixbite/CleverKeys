@@ -1644,7 +1644,9 @@ class KeyEventHandler(
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CleverKeys", ready.result))
             true
         }.getOrDefault(false)
-        showFeedback(if (copied) R.string.process_text_result_copied else R.string.dynamic_action_unavailable)
+        // Delivered from onStartInput: a plain bar message would be dropped by the same field's
+        // onStartInputView a moment later (2026-12-03), so the notice is deferred to it.
+        recv.showProcessTextNotice(ctx.getString(if (copied) R.string.process_text_result_copied else R.string.dynamic_action_unavailable))
     }
 
     /**
@@ -2164,6 +2166,11 @@ class KeyEventHandler(
          * is on screen; false when it was not shown, and the caller uses a Toast instead.
          */
         fun showClipboardBarMessage(message: String): Boolean = false
+        /**
+         * The process-text "copied to the clipboard" notice: shown on the bar of the field whose
+         * input view starts next, else on the bar or as a Toast ([DeferredBarNotice]).
+         */
+        fun showProcessTextNotice(message: String) { showPrivateCopyFeedback(message) }
     }
 
     private inner class AutocapitalisationCallback : Autocapitalisation.Callback {

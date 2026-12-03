@@ -132,6 +132,9 @@ class EditorTextCommandsTest {
             }
             if (READ_PREFIXES.none { method.name.startsWith(it) }) {
                 log += if (method.name == "showPrivateCopyFeedback") "feedback(${args!![0]})"
+                // The process-text result notice is deferred to the field's input-view start
+                // (DeferredBarNotice), so it has its own receiver call.
+                else if (method.name == "showProcessTextNotice") "notice(${args!![0]})"
                 else "${method.name}(${args.orEmpty().joinToString(",")})"
             }
             when {
@@ -595,7 +598,7 @@ class EditorTextCommandsTest {
         press("replaceText")
         text.append("!")
         ProcessTextReturn.complete(launches.last().first, "hello")
-        assertEquals(listOf("clip(hello)", "setPrimaryClip", "feedback(str#${R.string.process_text_result_copied})"), deliver())
+        assertEquals(listOf("clip(hello)", "setPrimaryClip", "notice(str#${R.string.process_text_result_copied})"), deliver())
         assertEquals("say hola there!", text.toString())
         // Another field of the same app has the focus now.
         editor("say hola there", 4, 8)
