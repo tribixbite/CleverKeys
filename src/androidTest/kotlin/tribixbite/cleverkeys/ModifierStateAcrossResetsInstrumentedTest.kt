@@ -519,6 +519,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
      * whatever its case), from its accessibility node.
      */
     private fun keyCentreOnScreen(label: String): Pair<Float, Float> {
+        awaitKeyboardAtRest()
         var centre: Pair<Float, Float>? = null
         instrumentation.runOnMainSync {
             val kb = keyboard() ?: return@runOnMainSync
@@ -532,6 +533,31 @@ class ModifierStateAcrossResetsInstrumentedTest {
             }
         }
         return centre ?: throw AssertionError("no '$label' key on the keyboard (${state()})")
+    }
+
+    /**
+     * Waits until the keyboard view has stayed at one place and size on screen for three reads
+     * 100 ms apart. A key's bounds read while the window still moves (its show animation, an
+     * inset relayout) send the touch to the key that later sits there: on the API 34 CI emulator
+     * both taps meant for Shift typed "A" and "a", one row up (run 47202372682).
+     */
+    private fun awaitKeyboardAtRest() {
+        var last: List<Int>? = null
+        var still = 0
+        val deadline = SystemClock.uptimeMillis() + 5_000L
+        while (still < 3 && SystemClock.uptimeMillis() < deadline) {
+            var now: List<Int>? = null
+            instrumentation.runOnMainSync {
+                keyboard()?.let { kb ->
+                    val at = IntArray(2).also(kb::getLocationOnScreen)
+                    now = listOf(at[0], at[1], kb.width, kb.height)
+                }
+            }
+            still = if (now != null && now == last) still + 1 else 0
+            last = now
+            Thread.sleep(100L)
+        }
+        if (still < 3) Log.i(TAG, "the keyboard did not come to rest in 5 s (last $last); ${state()}")
     }
 
     /** Whether a finger is on the keyboard now: a pointer bound to a touch, not a latch (main thread). */

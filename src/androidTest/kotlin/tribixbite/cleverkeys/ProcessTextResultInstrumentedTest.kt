@@ -231,7 +231,9 @@ class ProcessTextResultInstrumentedTest {
      * until the label shows or the list stops moving. Null when no list holds it (yet).
      */
     private fun findProcessorInChooser(): UiObject2? {
-        device.findObject(By.text(PROCESSOR_LABEL))?.let { return it }
+        // A chooser still filling its list has no label yet; scrolling it then dragged the half
+        // open sheet and dismissed it to the launcher (ew-cli API 34, 2026-12-03). Give it time.
+        device.wait(Until.findObject(By.text(PROCESSOR_LABEL)), CHOOSER_FILL_MS)?.let { return it }
         for (list in device.findObjects(By.scrollable(true))) {
             repeat(MAX_CHOOSER_SCROLLS) {
                 val moved = runCatching { list.scroll(Direction.DOWN, 0.8f) }.getOrDefault(false)
@@ -469,6 +471,8 @@ class ProcessTextResultInstrumentedTest {
         const val PROCESSOR_LABEL = "CK test uppercase"
         /** Scroll steps per chooser list before the lookup gives up for this poll. */
         const val MAX_CHOOSER_SCROLLS = 6
+        /** How long a chooser may take to list its targets before its list is scrolled. */
+        const val CHOOSER_FILL_MS = 3_000L
         const val INPUT_PREFIX = "PT_INPUT:"
         const val BUTTON_RETURN = "PT_RETURN"
         const val BUTTON_EDIT_THEN_RETURN = "PT_EDIT_THEN_RETURN"

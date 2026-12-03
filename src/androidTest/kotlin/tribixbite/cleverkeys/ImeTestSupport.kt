@@ -25,6 +25,10 @@ import androidx.test.runner.lifecycle.Stage
  *     `startInput` got "waiting for connection" with nothing asking again. [selectCleverKeys]
  *     switches to another enabled IME first in that case, so every test binds afresh, as it does on
  *     a phone whose default is another keyboard.
+ *  1b. **A selection the system undid.** The orchestrator clears the app's data before each test;
+ *     the input method manager answers ACTION_PACKAGE_DATA_CLEARED by resetting the default IME,
+ *     and when that broadcast landed after the test's `ime set` the field was served by the stock
+ *     IME. [selectCleverKeys] drains broadcasts first and requires the selection to hold.
  *  2. **A show request lost before the IME process exists.** Seen as `ImeTracker … onFailed at
  *     PHASE_CLIENT_VIEW_SERVED` with the service still null. [awaitKeyboard] asks the focused field
  *     of this process for the keyboard ONCE more (restartInput + showSoftInput) when, and only when,
@@ -79,14 +83,33 @@ internal object ImeTestSupport {
                 Log.i(TAG, "CleverKeys was already the default; switched to $other first: $away")
             }
         }
-        val out = shell("ime set $component")
-        check("selected" in out) { "ime set $component did not select it: '$out' (ime enable: '$enable')" }
-        // The setting is written by system_server after the command returns on some images.
-        val deadline = SystemClock.uptimeMillis() + 3_000L
-        while (defaultIme() != component && SystemClock.uptimeMillis() < deadline) Thread.sleep(50L)
-        check(defaultIme() == component) { "default_input_method is '${defaultIme()}' after ime set $component" }
+        // The orchestrator clears the app's data before each test, and the input method manager
+        // answers that package's ACTION_PACKAGE_DATA_CLEARED by resetting the selection to the
+        // system default; delivered after our `ime set`, it silently undid it (run 47202372682,
+        // API 34: the test window focused and served, `mCurMethodId=…LatinIME`, CleverKeys never
+        // started). Let pending broadcasts drain first, then require the selection to HOLD.
+        shell("am wait-for-broadcast-idle")
+        var out = ""
+        var held = false
+        for (attempt in 1..3) {
+            out = shell("ime set $component")
+            check("selected" in out) { "ime set $component did not select it: '$out' (ime enable: '$enable')" }
+            held = selectionHolds()
+            if (held) break
+            Log.w(TAG, "ime set $component did not hold (attempt $attempt): default is '${defaultIme()}'")
+        }
+        check(held) { "default_input_method is '${defaultIme()}' after ime set $component (3 attempts)" }
         // Nothing to give back when CleverKeys was the original: it is selected again now.
         return if (original == component) "" else original
+    }
+
+    /** True when CleverKeys is the default within 3 s and still is 1 s later. */
+    private fun selectionHolds(): Boolean {
+        val deadline = SystemClock.uptimeMillis() + 3_000L
+        while (defaultIme() != component && SystemClock.uptimeMillis() < deadline) Thread.sleep(50L)
+        if (defaultIme() != component) return false
+        Thread.sleep(1_000L)
+        return defaultIme() == component
     }
 
     /** Puts back the IME [selectCleverKeys] returned; a blank value leaves the selection alone. */
@@ -187,6 +210,13 @@ internal object ImeTestSupport {
         var serviceExists = false
         instrumentation.runOnMainSync { serviceExists = CleverKeysService.getInstance() != null }
         if (rerequest && !serviceExists) {
+            // Re-selected first when something reverted the selection after selectCleverKeys
+            // (the system's own reset; a test never deselects mid-wait). Logged like the request.
+            val selected = defaultIme()
+            if (selected != component) {
+                Log.w(TAG, "default IME is '$selected' ${SystemClock.uptimeMillis() - start} ms into '$what'; selecting CleverKeys again")
+                shell("ime set $component")
+            }
             var did = ""
             instrumentation.runOnMainSync { did = rerequestOnMain() }
             Log.w(TAG, "no keyboard service ${SystemClock.uptimeMillis() - start} ms into '$what'; re-requested once: $did;${diagnostics()}")
