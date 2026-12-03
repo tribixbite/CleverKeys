@@ -29,7 +29,7 @@ instrumented run at the release build. Also done with the fixes: ime P1 (`9c061c
 | I2 | ime | Every IME-window layout pass reads `maximumWindowMetrics.windowInsets` (system_server binder call on API 30+) before the pane-cap early-out (since 2026-11-30). | app side traced, IPC plausible | DONE `0766b3b12` |
 | C1 | clipui | Turning History back on no longer records the current clip; with History off every copy is still fetched over Binder (regression from `aae329923`). | traced | DONE `f74527255` |
 | C2 | clipui | The on-disk edit draft outlives its row (`clearHistory`, expiry, History off); a sleeping draft whose row is pruned is dropped with no message. | traced | DONE `240668938` (row exempt from count/size limits; expiry and clear delete the draft) |
-| T1 | coverage | No full instrumented run covers the tag candidate (last: 1,714 tests at `3bc1f5856`, 19 `src/main` commits since, including the one-key swipe filter and the correction gate). Required by M4 anyway. | traced | lead: full run on Saga .144 at the release build |
+| T1 | coverage | No full instrumented run covers the tag candidate (last: 1,714 tests at `3bc1f5856`, 19 `src/main` commits since, including the one-key swipe filter and the correction gate). Required by M4 anyway. | traced | DONE 2026-12-02 at `3987b4e1b`: 1,733 run; 2 real failures (stale `ContractionManagerTest`; one-key swipe filter `f7b78bc88` dropped continuous-swipe `I`/`a`, reverted), 13 environmental (landscape phone, timeouts; pass alone) |
 
 ## 2. 2.1 (owner: agent unless noted)
 
