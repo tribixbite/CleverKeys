@@ -96,7 +96,8 @@ class LauncherSelectKeyboardSafetyTest {
     }
 
     @Test
-    fun selectKeyboard_guard_agreesWithInputMethodManager() {
+    // Name kept: the hash-pinned v1.0.4 row of docs/RELEASE_RECORD.md links to it (ReleaseRecordDriftTest).
+    fun selectKeyboard_guard_checksEnabledStateBeforePicker() {
         val activity = composeTestRule.activity
         val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val actuallyEnabled = imm.enabledInputMethodList.any { it.packageName == activity.packageName }
