@@ -64,6 +64,35 @@ adb shell ime set "$IME_COMPONENT"
 adb shell dumpsys input_method | grep -q "$PKG" \
   || { echo "::error::CleverKeys IME not registered"; exit 1; }
 
+# The focused window and app, and the input method manager's binding: printed around the full
+# run so a red shard says whether windows took focus and which IME was bound.
+focus_state() {
+  echo "--- focus state ($1) ---"
+  adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedApp' | head -4 || true
+  adb shell dumpsys input_method | tr -d '\r' \
+    | grep -E 'mCurMethodId|mCurClient=|mCurFocusedWindow=|mHasMainConnection|mLastBindTime|mInputShown' | head -8 || true
+}
+
+# Launches an exported activity of the app and waits until the window manager gives it focus.
+# On one API 34 shard of run 47194745260 no test window ever took focus: every IME test timed out
+# with the service never created and every injected tap was lost (the field's caret never moved),
+# while the other shards of the same image passed. The cause, seen by this probe in run
+# 47205378791: a freshly booted image showing "Application Not Responding: …nexuslauncher", a
+# system dialog that holds focus and swallows touches over every test window. That state is the
+# emulator's, not a test's, so it is checked and cleared here, once, before any test runs.
+probe_focus() {
+  adb shell am start -W -n "$PKG/tribixbite.cleverkeys.SettingsActivity" >/dev/null 2>&1 || true
+  for _ in $(seq 1 30); do
+    if adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus=' | grep -q "SettingsActivity"; then
+      adb shell input keyevent KEYCODE_HOME
+      adb shell am force-stop "$PKG"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 # `adb shell` on API 21 predates exit-code propagation and has no `pidof`, so this check is
 # vacuous there and real on 29/34. The instrumented verdict below is parsed host-side from
 # the output stream, so it is accurate on every API level.
@@ -170,6 +199,24 @@ case "$MODE" in
     adb shell locksettings set-disabled true || true
     adb shell input keyevent KEYCODE_WAKEUP
     adb shell wm dismiss-keyguard || true
+    # Let the boot's broadcast storm (BOOT_COMPLETED to every package; GMS was still handling it
+    # five seconds into the first test of run 47194745260) drain before the first test.
+    timeout 180 adb shell am wait-for-broadcast-idle || echo "wait-for-broadcast-idle did not finish (continuing)"
+    focus_state "before the focus probe"
+    if ! probe_focus; then
+      echo "::warning::no window took focus on the first try (a launcher ANR dialog on a fresh boot is the known case); dismissing, waking, unlocking and collapsing the shade"
+      focus_state "focus probe failed"
+      # An ANR dialog closes on Back ("Wait" is its default); a later HOME leaves the launcher.
+      adb shell input keyevent KEYCODE_BACK
+      adb shell input keyevent KEYCODE_WAKEUP
+      adb shell wm dismiss-keyguard || true
+      adb shell input keyevent KEYCODE_MENU
+      adb shell cmd statusbar collapse || true
+      adb shell input keyevent KEYCODE_HOME
+      sleep 5
+      probe_focus || { focus_state "focus probe failed twice"; echo "::error::this emulator gives no window focus; its test results would be meaningless"; exit 1; }
+    fi
+    focus_state "after the focus probe"
     # The whole shard's logcat, for diagnosing a failure after the emulator is gone.
     adb logcat -c || true
     adb logcat -v threadtime > logcat.txt 2>&1 &
@@ -208,6 +255,13 @@ case "$MODE" in
       $FILTER -e disableAnalytics true \
       androidx.test.orchestrator/.AndroidTestOrchestrator" 2>&1 | tee instrumentation.log
     set -e
+    focus_state "after the run"
+    # Skips are invisible in the orchestrator's summary (it prints no skipped count); the tests
+    # that can skip log "SKIPPED: <reason>", and the shared IME wait logs each re-request it made.
+    echo "--- skipped tests (logcat) ---"
+    grep -E 'SKIPPED:' logcat.txt | sed -E 's/^.*SKIPPED:/SKIPPED:/' | sort | uniq -c || true
+    echo "--- keyboard re-requests (ImeTestSupport) ---"
+    grep -cE 'ImeTestSupport.*re-requested once' logcat.txt || true
     if grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_ABORTED|INSTRUMENTATION_FAILED" instrumentation.log; then
       echo "::error::Instrumented tests failed (shard $SHARD_INDEX of $SHARD_COUNT)"
       exit 1

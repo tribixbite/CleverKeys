@@ -47,16 +47,32 @@ class LayoutXmlThemeKeyboardInstrumentedTest {
             instrumentation.uiAutomation.executeShellCommand(command)
         ).bufferedReader().use { it.readText().trim() }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000L
+    /** Polls [condition] on the main thread every 100 ms; false at the deadline. */
+    private fun within(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
             var ok = false
             instrumentation.runOnMainSync { ok = condition() }
-            if (ok) return
+            if (ok) return true
             Thread.sleep(100L)
         }
-        throw AssertionError("timed out waiting for $what")
+        return false
     }
+
+    private fun state(): String {
+        var s = ""
+        instrumentation.runOnMainSync {
+            s = "shown=${CleverKeysService.getInstance()?.isInputViewShown} theme=${Config.globalConfigOrNull()?.themeName}"
+        }
+        return s
+    }
+
+    /**
+     * Waits 15 s for [condition] (main thread); [first] marks the keyboard's first show, which may
+     * re-request once while no service exists. The timeout says the IME state ([ImeTestSupport]).
+     */
+    private fun waitFor(what: String, first: Boolean = false, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, 15_000L, ::within, ::state, rerequest = first, condition = condition)
 
     private fun keyboardIn(view: View): Keyboard2View? {
         if (view is Keyboard2View) return view
@@ -116,11 +132,9 @@ class LayoutXmlThemeKeyboardInstrumentedTest {
         val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
         val keys = setOf("theme", LayoutsPreference.KEY, "current_layout_portrait", "current_layout_landscape")
         val saved = prefs.all.filterKeys { it in keys }
-        val originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
+        var originalIme = ""
         try {
-            shell("ime enable $component")
-            shell("ime set $component")
+            originalIme = ImeTestSupport.selectCleverKeys()
             ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
                 lateinit var editor: EditText
                 scenario.onActivity { activity ->
@@ -132,7 +146,7 @@ class LayoutXmlThemeKeyboardInstrumentedTest {
                 scenario.onActivity { activity ->
                     activity.getSystemService(InputMethodManager::class.java).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
                 }
-                waitFor("keyboard shown") { CleverKeysService.getInstance()?.isInputViewShown == true }
+                waitFor("keyboard shown", first = true) { CleverKeysService.getInstance()?.isInputViewShown == true }
                 prefs.edit().apply {
                     putString("theme", "decorative_neon_cyberpunk")
                     LayoutsPreference.saveToPreferences(this, listOf(
@@ -187,7 +201,7 @@ class LayoutXmlThemeKeyboardInstrumentedTest {
                     }
                 }
             }.commit()
-            if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+            ImeTestSupport.restoreIme(originalIme)
         }
     }
 

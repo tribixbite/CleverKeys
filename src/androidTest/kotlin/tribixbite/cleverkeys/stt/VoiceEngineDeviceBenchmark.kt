@@ -6,7 +6,6 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.stt.VoiceTestAudio.norm
@@ -47,7 +46,7 @@ class VoiceEngineDeviceBenchmark {
 
     @Test
     fun timeEveryStreamingPassOnDevice() {
-        assumeTrue("opt-in: -e voiceBench 1", args.getString("voiceBench") == "1")
+        assumeLogged(TAG, "opt-in: -e voiceBench 1", args.getString("voiceBench") == "1")
         val pack = args.getString("voicePack") ?: "voicepack-moonshine-v2-tiny-en.zip"
         // "arena=on,ep=xnnpack" → engine hints; the keyboard itself passes none.
         val hints = args.getString("voiceBenchHints").orEmpty().split(',').filter { '=' in it }
@@ -56,9 +55,9 @@ class VoiceEngineDeviceBenchmark {
         val reloads = args.getString("voiceBenchReloads")?.toIntOrNull() ?: 0
         val settleSeconds = args.getString("voiceBenchSettleS")?.toIntOrNull() ?: 0
         val assets = testContext.assets
-        assumeTrue("voice pack asset $pack absent", pack in assets.list("voicepack").orEmpty())
+        assumeLogged(TAG, "voice pack asset $pack absent", pack in assets.list("voicepack").orEmpty())
         val names = assets.list("voicepack/bench").orEmpty().filter { it.endsWith(".wav") }.sorted()
-        assumeTrue("no bench clips", names.isNotEmpty())
+        assumeLogged(TAG, "no bench clips", names.isNotEmpty())
         val clips = joinClips(names.map(::readClip), args.getString("voiceBenchJoinS")?.toIntOrNull() ?: 0)
 
         val root = File(appContext.cacheDir, "voice-bench/voicepacks")

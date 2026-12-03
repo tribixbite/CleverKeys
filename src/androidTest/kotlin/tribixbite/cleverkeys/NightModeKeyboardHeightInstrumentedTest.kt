@@ -46,16 +46,32 @@ class NightModeKeyboardHeightInstrumentedTest {
             instrumentation.uiAutomation.executeShellCommand(command)
         ).bufferedReader().use { it.readText().trim() }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000L
+    /** Polls [condition] on the main thread every 100 ms; false at the deadline. */
+    private fun within(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
             var ok = false
             instrumentation.runOnMainSync { ok = condition() }
-            if (ok) return
+            if (ok) return true
             Thread.sleep(100L)
         }
-        throw AssertionError("timed out waiting for $what")
+        return false
     }
+
+    private fun state(): String {
+        var s = ""
+        instrumentation.runOnMainSync {
+            s = "shown=${CleverKeysService.getInstance()?.isInputViewShown} height=${keyboard()?.height}"
+        }
+        return s
+    }
+
+    /**
+     * Waits 15 s for [condition] (main thread); [first] marks the keyboard's first show, which may
+     * re-request once while no service exists. The timeout says the IME state ([ImeTestSupport]).
+     */
+    private fun waitFor(what: String, first: Boolean = false, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, 15_000L, ::within, ::state, rerequest = first, condition = condition)
 
     private fun keyboardIn(view: View): Keyboard2View? {
         if (view is Keyboard2View) return view
@@ -143,13 +159,11 @@ class NightModeKeyboardHeightInstrumentedTest {
     fun theKeyboardKeepsItsHeightAndStaysAboveTheNavBarAcrossNightModeSwitches() {
         val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
         val savedTheme = prefs.getString("theme", null)
-        val originalIme = shell("settings get secure default_input_method")
         val originalNight = shell("cmd uimode night").substringAfter(": ").trim()
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
+        var originalIme = ""
         try {
             shell("cmd uimode night no")
-            shell("ime enable $component")
-            shell("ime set $component")
+            originalIme = ImeTestSupport.selectCleverKeys()
             prefs.edit().putString("theme", KeyboardLooks.GBOARD).commit()
             ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
                 // A night-mode switch RECREATES the activity (uiMode is not in its configChanges),
@@ -168,7 +182,7 @@ class NightModeKeyboardHeightInstrumentedTest {
                     }
                 }
                 focusField()
-                waitFor("keyboard shown") { CleverKeysService.getInstance()?.isInputViewShown == true && (keyboard()?.height ?: 0) > 0 }
+                waitFor("keyboard shown", first = true) { CleverKeysService.getInstance()?.isInputViewShown == true && (keyboard()?.height ?: 0) > 0 }
                 Thread.sleep(1_500L)
                 val before = observe("before")
                 assumeFalse(
@@ -209,7 +223,7 @@ class NightModeKeyboardHeightInstrumentedTest {
             if (savedTheme != null) prefs.edit().putString("theme", savedTheme).commit()
             else prefs.edit().remove("theme").commit()
             if (originalNight in setOf("yes", "no", "auto")) shell("cmd uimode night $originalNight")
-            if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+            ImeTestSupport.restoreIme(originalIme)
         }
     }
 

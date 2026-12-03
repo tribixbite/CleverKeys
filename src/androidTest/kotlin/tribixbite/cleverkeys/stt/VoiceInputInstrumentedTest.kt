@@ -20,6 +20,15 @@ import tribixbite.cleverkeys.stt.VoiceTestAudio.wordErrors
 import java.io.File
 
 /**
+ * [assumeTrue] that also logs `SKIPPED: <reason>` under [tag] at error level: the orchestrator
+ * summary prints no skipped count, so without the line a skip is invisible (test audit 2026-12-03).
+ */
+internal fun assumeLogged(tag: String, reason: String, condition: Boolean) {
+    if (!condition) Log.e(tag, "SKIPPED: $reason")
+    assumeTrue(reason, condition)
+}
+
+/**
  * Voice input on a real Android runtime (docs/specs/voice-input.md).
  *
  *  - The app declares RECORD_AUDIO and the MicPermissionActivity that requests it is not exported.
@@ -70,7 +79,7 @@ class VoiceInputInstrumentedTest {
     fun theImportedPackTranscribesASampleOnDevice() {
         val assets = testContext.assets
         val names = runCatching { assets.list("voicepack")?.toList() }.getOrNull().orEmpty()
-        assumeTrue("voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
+        assumeLogged(TAG, "voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
 
         val root = File(appContext.cacheDir, "voice-it/voicepacks")
         val scratch = File(appContext.cacheDir, "voice-it/scratch").apply { mkdirs() }
@@ -116,7 +125,7 @@ class VoiceInputInstrumentedTest {
     fun aPauseSplitsDictationIntoTwoSegmentsOnDevice() {
         val assets = testContext.assets
         val names = runCatching { assets.list("voicepack")?.toList() }.getOrNull().orEmpty()
-        assumeTrue("voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
+        assumeLogged(TAG, "voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
 
         val root = File(appContext.cacheDir, "voice-it-seg/voicepacks")
         val scratch = File(appContext.cacheDir, "voice-it-seg/scratch").apply { mkdirs() }

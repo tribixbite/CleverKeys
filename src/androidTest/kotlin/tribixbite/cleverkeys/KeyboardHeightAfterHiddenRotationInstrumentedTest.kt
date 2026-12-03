@@ -61,9 +61,13 @@ class KeyboardHeightAfterHiddenRotationInstrumentedTest {
         return false
     }
 
-    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) {
-        if (!within(timeoutMs, condition)) throw AssertionError("timed out waiting for $what (${state()})")
-    }
+    /** A wait on the shown keyboard; the timeout message carries [ImeTestSupport.diagnostics]. */
+    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, timeoutMs, ::within, ::state, rerequest = false, condition = condition)
+
+    /** The keyboard's first show in a test: may re-request once while no service exists ([ImeTestSupport]). */
+    private fun waitForKeyboard(condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard("the keyboard", 15_000L, ::within, ::state, condition = condition)
 
     private fun service(): CleverKeysService? = CleverKeysService.getInstance()
 
@@ -114,16 +118,13 @@ class KeyboardHeightAfterHiddenRotationInstrumentedTest {
 
     @Before
     fun setUp() {
-        originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
-        shell("ime enable $component")
-        shell("ime set $component")
+        originalIme = ImeTestSupport.selectCleverKeys()
     }
 
     @After
     fun tearDown() {
         rotation.restore()
-        if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+        ImeTestSupport.restoreIme(originalIme)
     }
 
     @Test
@@ -132,7 +133,7 @@ class KeyboardHeightAfterHiddenRotationInstrumentedTest {
             fun show() = scenario.onActivity { activity ->
                 activity.getSystemService(InputMethodManager::class.java).showSoftInput(activity.field, 0)
             }
-            waitFor("the keyboard") { shown() }
+            waitForKeyboard { shown() }
             rotation.requirePortrait()
             // Let the window settle (insets, relayout) before reading the reference.
             Thread.sleep(SETTLE_MS)
@@ -187,7 +188,7 @@ class KeyboardHeightAfterHiddenRotationInstrumentedTest {
     fun theWindowHoldsTheKeyboardWhenAnotherWindowShowsItAfterARotationWhileHidden() {
         var portrait = Fit(0, 0)
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use { scenario ->
-            waitFor("the keyboard") { shown() }
+            waitForKeyboard { shown() }
             rotation.requirePortrait()
             Thread.sleep(SETTLE_MS)
             portrait = fit()

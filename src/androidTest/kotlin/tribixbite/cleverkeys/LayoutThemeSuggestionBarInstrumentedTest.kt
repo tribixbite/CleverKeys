@@ -50,17 +50,36 @@ class LayoutThemeSuggestionBarInstrumentedTest {
             instrumentation.uiAutomation.executeShellCommand(command)
         ).bufferedReader().use { it.readText().trim() }
 
-    private fun waitForShown(shown: Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000L
+    /** Polls [condition] on the main thread every 100 ms; false at the deadline. */
+    private fun within(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
             var matches = false
-            instrumentation.runOnMainSync {
-                matches = CleverKeysService.getInstance()?.isInputViewShown == shown
-            }
-            if (matches) return
+            instrumentation.runOnMainSync { matches = condition() }
+            if (matches) return true
             Thread.sleep(100L)
         }
-        throw AssertionError("IME did not reach shown=$shown")
+        return false
+    }
+
+    private fun shownState(): String {
+        var shown: Boolean? = null
+        instrumentation.runOnMainSync { shown = CleverKeysService.getInstance()?.isInputViewShown }
+        return "shown=$shown"
+    }
+
+    /**
+     * Waits for the keyboard to be shown or hidden. Showing goes through [ImeTestSupport] (one
+     * logged re-request while no service exists, the IME state in the timeout message); hiding is
+     * the keyboard's own and only gets the diagnostics.
+     */
+    private fun waitForShown(shown: Boolean) {
+        val reached = { CleverKeysService.getInstance()?.isInputViewShown == shown }
+        if (shown) {
+            ImeTestSupport.awaitKeyboard("IME shown=true", within = ::within, state = ::shownState, condition = reached)
+        } else if (!within(15_000L, reached)) {
+            throw AssertionError("IME did not reach shown=false (${shownState()})${ImeTestSupport.diagnostics()}")
+        }
     }
 
     /** What one bar looks like, read on the main thread and returned as plain values. */
@@ -153,26 +172,35 @@ class LayoutThemeSuggestionBarInstrumentedTest {
 
     /**
      * The device run, step for step: Chrome on a data: textarea, text sent with `input text`,
-     * the layout switched with a space-bar swipe. Diagnostic only — skipped where the image has
-     * no Chrome.
+     * the layout switched with a space-bar swipe. Diagnostic only: it asserts what the bound-layout
+     * test below already pins and depends on Chrome's first-run state, so it runs only on request
+     * (`-e chromeDiag 1`) and where the image has Chrome. It used to run on every CI shard and fail
+     * there on a hard-coded tap position (audit 2026-12-03 §3.3).
      */
     @Test
     fun chromeTextareaDeviceSequence() {
+        val requested = InstrumentationRegistry.getArguments().getString("chromeDiag") == "1"
+        if (!requested) Log.i(TAG, "SKIPPED: chromeTextareaDeviceSequence runs only with -e chromeDiag 1")
+        org.junit.Assume.assumeTrue("diagnostic: pass -e chromeDiag 1", requested)
         org.junit.Assume.assumeTrue("com.android.chrome" in shell("pm list packages com.android.chrome"))
         val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
         val saved = prefs.all.filterKeys { it in TOUCHED_KEYS }
-        val originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
+        val component = ImeTestSupport.component
+        val wasEnabled = component in shell("ime list -s").lines()
+        var originalIme = ""
         try {
-            shell("ime enable $component")
-            shell("ime set $component")
+            originalIme = ImeTestSupport.selectCleverKeys()
             shell("sh -c 'echo \"_ --disable-fre --no-default-browser-check --no-first-run\" > /data/local/tmp/chrome-command-line'")
             shell("am set-debug-app --persistent com.android.chrome")
             shell("am start -a android.intent.action.VIEW -n com.android.chrome/com.google.android.apps.chrome.Main " +
                 "-d data:text/html,%3Ctextarea%20style=%22width:95vw;height:60vh%22%3E%3C/textarea%3E")
             Thread.sleep(6_000L)
-            shell("input tap 540 500")
+            // The textarea fills 95 % of the width and 60 % of the height: tap its middle, on any
+            // screen size (540,500 was off screen on a 320 px wide AVD).
+            val display = context.resources.displayMetrics
+            shell("input tap ${display.widthPixels / 2} ${display.heightPixels / 3}")
             waitForShown(true)
+            check(ImeTestSupport.awaitPredictorReady()) { "the predictor never loaded its dictionary" }
             Thread.sleep(1_500L)
             prefs.edit().apply {
                 putString("theme", "decorative_neon_cyberpunk")
@@ -211,7 +239,8 @@ class LayoutThemeSuggestionBarInstrumentedTest {
                     }
                 }
             }.commit()
-            if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+            ImeTestSupport.restoreIme(originalIme)
+            if (!wasEnabled) shell("ime disable $component")
         }
     }
 
@@ -219,9 +248,9 @@ class LayoutThemeSuggestionBarInstrumentedTest {
     fun boundLayoutSwitchedWhileShownShowsReadableSuggestionsOnTheVisibleBar() {
         val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
         val saved = prefs.all.filterKeys { it in TOUCHED_KEYS }
-        val originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
+        val component = ImeTestSupport.component
         val wasEnabled = component in shell("ime list -s").lines()
+        var originalIme = ""
         try {
             fun configure() {
                 // Global Cyberpunk; layout 0 follows it, layout 1 is bound to the XML "light" theme.
@@ -240,8 +269,7 @@ class LayoutThemeSuggestionBarInstrumentedTest {
                 }.commit()
                 Thread.sleep(1_500L)
             }
-            shell("ime enable $component")
-            shell("ime set $component")
+            originalIme = ImeTestSupport.selectCleverKeys()
             ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
                 lateinit var editor: EditText
                 scenario.onActivity { activity ->
@@ -279,6 +307,9 @@ class LayoutThemeSuggestionBarInstrumentedTest {
                 }
 
                 show()
+                // "tes" must have suggestions: type only once the dictionary has loaded
+                // ([ImeTestSupport.awaitPredictorReady]: 6.7 s after a fresh install on CI).
+                assertTrue("the predictor loaded its dictionary", ImeTestSupport.awaitPredictorReady())
                 // Written while shown so the live service's preference listener applies it.
                 configure()
                 snapshot("configured")
@@ -344,7 +375,7 @@ class LayoutThemeSuggestionBarInstrumentedTest {
                     }
                 }
             }.commit()
-            if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+            ImeTestSupport.restoreIme(originalIme)
             if (!wasEnabled) shell("ime disable $component")
         }
     }

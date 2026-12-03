@@ -10,8 +10,13 @@ import org.junit.runner.RunWith
 
 /**
  * Instrumented tests for settings toggles (#81, #82, #86).
- * Verifies that settings are properly saved and retrieved from SharedPreferences,
- * and that Config.globalConfig() reflects the saved values.
+ * Pins the defaults, and that the preference each Settings switch writes is what sets the Config
+ * field the keyboard reads ([TestConfigHelper.assertBooleanPrefDrives]: pref, refresh, field).
+ *
+ * Test audit 2026-12-03: the `_ConfigToggle` cases never initialised Config, caught the
+ * NullPointerException `Config.globalConfig()` throws then and passed with no assertion; had they
+ * run, they wrote a field and read the same field back. The `_PrefsKey` case wrote a private
+ * prefs file and read it back (SharedPreferences, not the app); it is gone.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsToggleTest {
@@ -35,43 +40,8 @@ class SettingsToggleTest {
     }
 
     @Test
-    fun testAutoSpaceAfterSuggestion_ConfigToggle() {
-        try {
-            val config = Config.globalConfig()
-            if (config != null) {
-                val original = config.auto_space_after_suggestion
-                try {
-                    // Test enabling
-                    config.auto_space_after_suggestion = true
-                    assertTrue("auto_space_after_suggestion should be true after setting",
-                        config.auto_space_after_suggestion)
-
-                    // Test disabling
-                    config.auto_space_after_suggestion = false
-                    assertFalse("auto_space_after_suggestion should be false after setting",
-                        config.auto_space_after_suggestion)
-                } finally {
-                    config.auto_space_after_suggestion = original
-                }
-            }
-        } catch (e: NullPointerException) {
-            // Config not available in test context without full keyboard init
-        }
-    }
-
-    @Test
-    fun testAutoSpaceAfterSuggestion_PrefsKey() {
-        val prefs = context.getSharedPreferences("music_typewriter_prefs", Context.MODE_PRIVATE)
-
-        // Save setting
-        prefs.edit().putBoolean("auto_space_after_suggestion", false).commit()
-
-        // Verify it was saved
-        assertFalse("SharedPreferences should store false value",
-            prefs.getBoolean("auto_space_after_suggestion", true))
-
-        // Restore default
-        prefs.edit().putBoolean("auto_space_after_suggestion", true).commit()
+    fun testAutoSpaceAfterSuggestion_PrefSetsConfig() {
+        TestConfigHelper.assertBooleanPrefDrives(context, "auto_space_after_suggestion") { it.auto_space_after_suggestion }
     }
 
     // =========================================================================
@@ -87,28 +57,8 @@ class SettingsToggleTest {
     }
 
     @Test
-    fun testKeyRepeatBackspaceOnly_ConfigToggle() {
-        try {
-            val config = Config.globalConfig()
-            if (config != null) {
-                val original = config.keyrepeat_backspace_only
-                try {
-                    // Test enabling
-                    config.keyrepeat_backspace_only = true
-                    assertTrue("keyrepeat_backspace_only should be true after setting",
-                        config.keyrepeat_backspace_only)
-
-                    // Test disabling
-                    config.keyrepeat_backspace_only = false
-                    assertFalse("keyrepeat_backspace_only should be false after setting",
-                        config.keyrepeat_backspace_only)
-                } finally {
-                    config.keyrepeat_backspace_only = original
-                }
-            }
-        } catch (e: NullPointerException) {
-            // Config not available in test context without full keyboard init
-        }
+    fun testKeyRepeatBackspaceOnly_PrefSetsConfig() {
+        TestConfigHelper.assertBooleanPrefDrives(context, "keyrepeat_backspace_only") { it.keyrepeat_backspace_only }
     }
 
     // =========================================================================
@@ -123,28 +73,8 @@ class SettingsToggleTest {
     }
 
     @Test
-    fun testClipboardRespectSensitiveFlag_ConfigToggle() {
-        try {
-            val config = Config.globalConfig()
-            if (config != null) {
-                val original = config.clipboard_respect_sensitive_flag
-                try {
-                    // Test enabling
-                    config.clipboard_respect_sensitive_flag = true
-                    assertTrue("clipboard_respect_sensitive_flag should be true after setting",
-                        config.clipboard_respect_sensitive_flag)
-
-                    // Test disabling
-                    config.clipboard_respect_sensitive_flag = false
-                    assertFalse("clipboard_respect_sensitive_flag should be false after setting",
-                        config.clipboard_respect_sensitive_flag)
-                } finally {
-                    config.clipboard_respect_sensitive_flag = original
-                }
-            }
-        } catch (e: NullPointerException) {
-            // Config not available in test context without full keyboard init
-        }
+    fun testClipboardRespectSensitiveFlag_PrefSetsConfig() {
+        TestConfigHelper.assertBooleanPrefDrives(context, "clipboard_respect_sensitive_flag") { it.clipboard_respect_sensitive_flag }
     }
 
     // =========================================================================
@@ -197,26 +127,8 @@ class SettingsToggleTest {
     }
 
     @Test
-    fun testAutocapitalization_ConfigToggle() {
-        try {
-            val config = Config.globalConfig()
-            if (config != null) {
-                val original = config.autocapitalisation
-                try {
-                    config.autocapitalisation = true
-                    assertTrue("autocapitalisation should be true after setting",
-                        config.autocapitalisation)
-
-                    config.autocapitalisation = false
-                    assertFalse("autocapitalisation should be false after setting",
-                        config.autocapitalisation)
-                } finally {
-                    config.autocapitalisation = original
-                }
-            }
-        } catch (e: NullPointerException) {
-            // Config not available in test context without full keyboard init
-        }
+    fun testAutocapitalization_PrefSetsConfig() {
+        TestConfigHelper.assertBooleanPrefDrives(context, "autocapitalisation") { it.autocapitalisation }
     }
 
     @Test
@@ -227,25 +139,7 @@ class SettingsToggleTest {
     }
 
     @Test
-    fun testCapitalizeIWords_ConfigToggle() {
-        try {
-            val config = Config.globalConfig()
-            if (config != null) {
-                val original = config.autocapitalize_i_words
-                try {
-                    config.autocapitalize_i_words = true
-                    assertTrue("autocapitalize_i_words should be true after setting",
-                        config.autocapitalize_i_words)
-
-                    config.autocapitalize_i_words = false
-                    assertFalse("autocapitalize_i_words should be false after setting",
-                        config.autocapitalize_i_words)
-                } finally {
-                    config.autocapitalize_i_words = original
-                }
-            }
-        } catch (e: NullPointerException) {
-            // Config not available in test context without full keyboard init
-        }
+    fun testCapitalizeIWords_PrefSetsConfig() {
+        TestConfigHelper.assertBooleanPrefDrives(context, "autocapitalize_i_words") { it.autocapitalize_i_words }
     }
 }

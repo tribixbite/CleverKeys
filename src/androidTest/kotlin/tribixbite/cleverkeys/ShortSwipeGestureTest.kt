@@ -10,6 +10,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.customization.*
+import tribixbite.cleverkeys.prefs.ConfigSnapshot
 
 /**
  * Instrumented tests for short swipe gesture customization.
@@ -21,21 +22,28 @@ class ShortSwipeGestureTest {
     private lateinit var context: Context
     private lateinit var manager: ShortSwipeCustomizationManager
 
+    /** The user's own `a` mappings the tests overwrite, put back in [cleanup]. */
+    private val savedA = mutableMapOf<SwipeDirection, ShortSwipeMapping?>()
+
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         TestConfigHelper.ensureConfigInitialized(context)
         manager = ShortSwipeCustomizationManager.getInstance(context)
         runBlocking { manager.loadMappings() }
+        for (direction in listOf(SwipeDirection.N, SwipeDirection.NE)) savedA[direction] = manager.getMapping("a", direction)
     }
 
     @After
     fun cleanup() {
-        // Clean up test mappings
+        // Clean up test mappings and restore `a`'s (test audit 2026-12-03: `a:NE → "@"` stayed in
+        // the app's real customisations for every later test).
         runBlocking {
             manager.removeMapping("testkey", SwipeDirection.N)
             manager.removeMapping("testkey", SwipeDirection.NE)
-            manager.removeMapping("a", SwipeDirection.N)
+            for ((direction, original) in savedA) {
+                if (original != null) manager.setMapping(original) else manager.removeMapping("a", direction)
+            }
         }
     }
 
@@ -129,21 +137,21 @@ class ShortSwipeGestureTest {
 
     @Test
     fun testAllDirectionsExist() {
-        val expectedDirections = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-        val actualDirections = SwipeDirection.entries.map { it.name }
-
-        for (dir in expectedDirections) {
-            assertTrue("Direction $dir should exist", actualDirections.contains(dir))
-        }
+        // Exactly the eight compass directions, in declaration order (stored mappings use names).
+        assertEquals(
+            listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW"),
+            SwipeDirection.entries.map { it.name }
+        )
     }
 
     @Test
     fun testDirectionAngles() {
-        // Verify angles are reasonable (0-360 degrees)
-        for (dir in SwipeDirection.entries) {
-            assertTrue("${dir.name} angle should be >= 0", dir.angleDegrees >= 0)
-            assertTrue("${dir.name} angle should be < 360", dir.angleDegrees < 360)
-        }
+        // 0 = East, counter-clockwise, 45 degrees apart (test audit 2026-12-03: only checked 0..360).
+        val expected = mapOf(
+            SwipeDirection.E to 0f, SwipeDirection.NE to 45f, SwipeDirection.N to 90f, SwipeDirection.NW to 135f,
+            SwipeDirection.W to 180f, SwipeDirection.SW to 225f, SwipeDirection.S to 270f, SwipeDirection.SE to 315f,
+        )
+        assertEquals(expected, SwipeDirection.entries.associateWith { it.angleDegrees })
     }
 
     // =========================================================================
@@ -313,36 +321,52 @@ class ShortSwipeGestureTest {
     // Config integration tests
     // =========================================================================
 
+    /**
+     * Runs [change] through [Config.edit] on the main thread and returns the snapshot after it,
+     * then undoes it with [undo]. The snapshot is what Pointers reads per gesture; comparing it with
+     * the live field with nothing changed held whether or not edits republish it (test audit
+     * 2026-12-03).
+     */
+    private fun <T> snapshotAfterEdit(change: Config.() -> Unit, undo: Config.() -> Unit, read: (ConfigSnapshot) -> T): T {
+        val config = Config.globalConfig()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync { config.edit(change) }
+        try {
+            return read(config.snapshot)
+        } finally {
+            instrumentation.runOnMainSync { config.edit(undo) }
+        }
+    }
+
     @Test
     fun testShortGesturesEnabledSetting() {
-        val config = Config.globalConfig()
-        // The hot-path snapshot (what Pointers actually reads per gesture) must
-        // mirror the live Config field.
-        assertEquals(
-            "Snapshot must mirror the live short_gestures_enabled",
-            config.short_gestures_enabled, config.snapshot.short_gestures_enabled
-        )
+        val before = Config.globalConfig().short_gestures_enabled
+        assertEquals(before, Config.globalConfig().snapshot.short_gestures_enabled)
+        val after = snapshotAfterEdit({ short_gestures_enabled = !before }, { short_gestures_enabled = before }) {
+            it.short_gestures_enabled
+        }
+        assertEquals("the snapshot follows an edit of short_gestures_enabled", !before, after)
     }
 
     @Test
     fun testShortGestureMinDistanceSetting() {
-        val config = Config.globalConfig()
-        val minDist = config.short_gesture_min_distance
-        assertTrue("Min distance should be non-negative", minDist.v >= 0)
-        assertEquals(
-            "Snapshot must mirror the live short_gesture_min_distance",
-            minDist, config.snapshot.short_gesture_min_distance
-        )
+        val before = Config.globalConfig().short_gesture_min_distance
+        assertTrue("Min distance should be non-negative", before.v >= 0)
+        val changed = PercentOfKey(before.v + 7)
+        val after = snapshotAfterEdit({ short_gesture_min_distance = changed }, { short_gesture_min_distance = before }) {
+            it.short_gesture_min_distance
+        }
+        assertEquals("the snapshot follows an edit of short_gesture_min_distance", changed, after)
     }
 
     @Test
     fun testShortGestureMaxDistanceSetting() {
-        val config = Config.globalConfig()
-        val maxDist = config.short_gesture_max_distance
-        assertTrue("Max distance should be positive", maxDist.v > 0)
-        assertEquals(
-            "Snapshot must mirror the live short_gesture_max_distance",
-            maxDist, config.snapshot.short_gesture_max_distance
-        )
+        val before = Config.globalConfig().short_gesture_max_distance
+        assertTrue("Max distance should be positive", before.v > 0)
+        val changed = PercentOfKey(before.v + 7)
+        val after = snapshotAfterEdit({ short_gesture_max_distance = changed }, { short_gesture_max_distance = before }) {
+            it.short_gesture_max_distance
+        }
+        assertEquals("the snapshot follows an edit of short_gesture_max_distance", changed, after)
     }
 }

@@ -73,9 +73,9 @@ class RotationClampInstrumentedTest {
         return false
     }
 
-    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) {
-        if (!within(timeoutMs, condition)) throw AssertionError("timed out waiting for $what (${state()})")
-    }
+    /** A wait on the shown keyboard; the timeout message carries [ImeTestSupport.diagnostics]. */
+    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, timeoutMs, ::within, ::state, rerequest = false, condition = condition)
 
     private fun service(): CleverKeysService? = CleverKeysService.getInstance()
     private fun decor(): View? = service()?.window?.window?.decorView
@@ -116,10 +116,7 @@ class RotationClampInstrumentedTest {
 
     @Before
     fun setUp() {
-        originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
-        shell("ime enable $component")
-        shell("ime set $component")
+        originalIme = ImeTestSupport.selectCleverKeys()
         // A pane tall enough that the landscape keyboard cannot keep all of it (default ~ 30 %).
         originalPanePercent = if (prefs.contains(PANE_KEY)) prefs.getInt(PANE_KEY, 0) else null
         assertTrue(prefs.edit().putInt(PANE_KEY, 70).commit())
@@ -131,7 +128,7 @@ class RotationClampInstrumentedTest {
         val edit = prefs.edit()
         originalPanePercent?.let { edit.putInt(PANE_KEY, it) } ?: edit.remove(PANE_KEY)
         edit.commit()
-        if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+        ImeTestSupport.restoreIme(originalIme)
     }
 
     /**
@@ -142,7 +139,8 @@ class RotationClampInstrumentedTest {
      */
     private fun rotateWithAPaneOpen(check: (ime: List<Layout>, app: List<Layout>, settledIme: Int, minApp: Int, pane: PaneFit) -> Unit) {
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use { scenario ->
-            waitFor("the keyboard") { shown() }
+            // The first show may re-request once while no service exists ([ImeTestSupport]).
+            ImeTestSupport.awaitKeyboard("the keyboard", within = ::within, state = ::state) { shown() }
             rotation.requirePortrait()
             instrumentation.runOnMainSync { service()!!.triggerKeyboardEvent(KeyValue.Event.SWITCH_CLIPBOARD) }
             waitFor("the clipboard pane") { paneOpen() }

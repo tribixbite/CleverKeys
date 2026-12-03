@@ -13,6 +13,46 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.prefs.LayoutsPreference
 
+/** One painted string's box in canvas pixels (shared with LookKeyMarksShowcaseTest). */
+internal data class Drawn(val text: String, val left: Float, val right: Float, val top: Float, val bottom: Float, val size: Float)
+
+/** Records the bounds of every string drawn (and still draws it). */
+internal class BoundsCanvas(bitmap: Bitmap) : Canvas(bitmap) {
+    val drawn = mutableListOf<Drawn>()
+
+    private fun record(text: String, x: Float, y: Float, paint: Paint) {
+        if (text.isBlank()) return
+        val w = paint.measureText(text)
+        val left = when (paint.textAlign) {
+            Paint.Align.LEFT -> x
+            Paint.Align.CENTER -> x - w / 2f
+            Paint.Align.RIGHT -> x - w
+            null -> x
+        }
+        // Vertical extent = the glyphs' ink (font-metric boxes include line spacing and would
+        // flag a main label near a corner hint that does not actually touch it).
+        val ink = android.graphics.Rect()
+        paint.getTextBounds(text, 0, text.length, ink)
+        drawn += Drawn(text, left, left + w, y + ink.top, y + ink.bottom, paint.textSize)
+    }
+
+    override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+        record(text, x, y, paint); super.drawText(text, x, y, paint)
+    }
+
+    override fun drawText(text: String, start: Int, end: Int, x: Float, y: Float, paint: Paint) {
+        record(text.substring(start, end), x, y, paint); super.drawText(text, start, end, x, y, paint)
+    }
+
+    override fun drawText(text: CharSequence, start: Int, end: Int, x: Float, y: Float, paint: Paint) {
+        record(text.subSequence(start, end).toString(), x, y, paint); super.drawText(text, start, end, x, y, paint)
+    }
+
+    override fun drawText(text: CharArray, index: Int, count: Int, x: Float, y: Float, paint: Paint) {
+        record(String(text, index, count), x, y, paint); super.drawText(text, index, count, x, y, paint)
+    }
+}
+
 /**
  * Corner legends must never overlap (Pixel 2026-10-27, todo item 25 round 3): with "Show gesture
  * hints on familiar looks" on, the 1-wide emoji key of the Gboard-style layout and the comma key
@@ -33,46 +73,6 @@ class LookHintOverlapRenderTest {
         override fun mods_changed(mods: Pointers.Modifiers) {}
     }
 
-    /** One painted string's box in canvas pixels. */
-    private data class Drawn(val text: String, val left: Float, val right: Float, val top: Float, val bottom: Float, val size: Float)
-
-    /** Records the bounds of every string drawn (and still draws it). */
-    private class BoundsCanvas(bitmap: Bitmap) : Canvas(bitmap) {
-        val drawn = mutableListOf<Drawn>()
-
-        private fun record(text: String, x: Float, y: Float, paint: Paint) {
-            if (text.isBlank()) return
-            val w = paint.measureText(text)
-            val left = when (paint.textAlign) {
-                Paint.Align.LEFT -> x
-                Paint.Align.CENTER -> x - w / 2f
-                Paint.Align.RIGHT -> x - w
-                null -> x
-            }
-            // Vertical extent = the glyphs' ink (font-metric boxes include line spacing and would
-            // flag a main label near a corner hint that does not actually touch it).
-            val ink = android.graphics.Rect()
-            paint.getTextBounds(text, 0, text.length, ink)
-            drawn += Drawn(text, left, left + w, y + ink.top, y + ink.bottom, paint.textSize)
-        }
-
-        override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
-            record(text, x, y, paint); super.drawText(text, x, y, paint)
-        }
-
-        override fun drawText(text: String, start: Int, end: Int, x: Float, y: Float, paint: Paint) {
-            record(text.substring(start, end), x, y, paint); super.drawText(text, start, end, x, y, paint)
-        }
-
-        override fun drawText(text: CharSequence, start: Int, end: Int, x: Float, y: Float, paint: Paint) {
-            record(text.subSequence(start, end).toString(), x, y, paint); super.drawText(text, start, end, x, y, paint)
-        }
-
-        override fun drawText(text: CharArray, index: Int, count: Int, x: Float, y: Float, paint: Paint) {
-            record(String(text, index, count), x, y, paint); super.drawText(text, index, count, x, y, paint)
-        }
-    }
-
     private fun drawLayout(context: Context, theme: String, layoutName: String, widthPx: Int): List<Drawn> {
         val prefs = context.getSharedPreferences("cleverkeys_hint_overlap_test_prefs", Context.MODE_PRIVATE)
         prefs.edit()
@@ -80,9 +80,8 @@ class LookHintOverlapRenderTest {
             .putString("theme", theme)
             .putBoolean("look_show_hints", true)
             .putBoolean("swipe_typing_enabled", false)
-            .putBoolean("haptic_enabled", false)
-            .putInt("margin_left", 0)
-            .putInt("margin_right", 0)
+            .putBoolean(TestConfigHelper.VIBRATION_ENABLED, false)
+            .let(TestConfigHelper::putZeroMargins)
             .commit()
         Config.initGlobalConfig(prefs, context.resources, NoopHandler(), null)
         ComposeKeyData.initialize(context)

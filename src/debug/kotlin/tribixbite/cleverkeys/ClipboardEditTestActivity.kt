@@ -3,6 +3,7 @@ package tribixbite.cleverkeys
 import android.app.Activity
 import android.os.Bundle
 import android.view.ContextThemeWrapper
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import android.widget.ScrollView
 
@@ -19,6 +20,20 @@ class ClipboardEditTestActivity : Activity() {
 
     lateinit var container: FrameLayout
     var clipboardHistoryView: ClipboardHistoryView? = null
+
+    /**
+     * Touch-downs this window received. A test that injects a touch reads it to tell "the touch
+     * never reached this window" (another window on top, no focus) from "the field handled it
+     * wrongly" (CI 2026-12-03: a caret left at the text's end read as a wrong caret offset).
+     */
+    @Volatile
+    var touchDowns = 0
+        private set
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) touchDowns++
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Apply keyboard theme before super.onCreate so attrs resolve correctly
