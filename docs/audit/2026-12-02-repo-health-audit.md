@@ -193,8 +193,8 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H5 | agent | Global `~/.claude/CLAUDE.md`: move domain sections (Railway, Bazel/Mill, Shizuku, CFC, mypy, battery, sale-day…) into `~/.claude/skills/` with a trigger table | DONE (outside git: 87.5 KB → 23.4 KB; lessons in `~/.claude/lessons/*.md`, line-for-line check: nothing lost) |
 | H6 | agent | `ci.yml`: run `runMockTests`; upload runner output; APK size check fails | DONE (this commit; first CI run on push verifies the mock tier there) |
 | H7 | agent | `nightly.yml`: run the pure+mock suites | DONE (this commit) |
-| H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | DOING: `instrumented-full.yml` + `emulator-ci.sh full` committed; first dispatched run (API 34) verifies the orchestrator output parsing |
-| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | HELD for the release (maintainer, 2026-12-02): fix verified (mutation run fails naming only the removed class) and in the held patch |
+| H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | DOING: `instrumented-full.yml` + `emulator-ci.sh full` committed; the first dispatched run (API 34, 46955062476) is triaged in `2026-12-02-unfinished-work.md` §4: 2 product failures already handled (`4190f7cb9`), 22 emulator-only without a traced cause, shard 1 lost to a system-image download |
+| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | DONE on `agent/finish` (2026-12-03, pre-tag coverage push): the H9 hunk of the held patch, test-only; H12/H13 stay in the patch |
 | H10 | agent | Skipped-test count reported and capped | OPEN |
 | H11 | agent | JaCoCo agent on `runPureTests`/`runMockTests`, report only | OPEN |
 | H12 | agent | Delete dead code (top-level list, then re-verified members) and the 16 unused strings | HELD for the release: in the held patch (compiled; full pure suite green except one docs whitespace failure, fixed `2e969f43e`; mock suite not run) |
@@ -226,8 +226,9 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
   `DebugLoggingManagerTest.getLogFilePath returns correct path` asserts `startsWith("/data/")`
   on a path built from `java.io.tmpdir` (`/data/.../usr/tmp` on Termux, `/tmp` on a runner). The
   release job would fail at that step. Since H6/H7, every ci run and the 2026-12-03 nightly are
-  red for the same test (nightly no longer publishes). The fix is test-only (assert the stubbed
-  `filesDir` prefix); it needs the maintainer's go-ahead under the freeze.
+  red for the same test (nightly no longer publishes). FIXED on `agent/finish` (2026-12-03,
+  test-only: the path must equal `File(context.filesDir, "swipe_log.txt")` on any host); all
+  recent CI failures and their causes: `2026-12-02-unfinished-work.md` §4.
 - The site said "no permissions beyond the IME contract" while voice input declares
   RECORD_AUDIO; corrected with H20.
 - `wiring/`, `gesture/` (tests) and others are directory-only groupings like `activities/`: a
