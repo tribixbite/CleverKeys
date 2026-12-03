@@ -1807,6 +1807,17 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-12-02 pre-tag audit P5: the space-commit memo keys on the ordered languages and the
     // correction state, so a primary/secondary swap or a reload recomputes the correction.
     'tribixbite.cleverkeys.AutocorrectMemoLanguageSwapTest',
+    // 2026-12-02 coverage push (fix-test map, docs/eval/2026-12-02-fix-test-map.md): behavioural
+    // pins for fixes that had none in the JVM tiers. P1's cost (language decisions per
+    // prediction), P2's last link (the handler passes the active languages to the Roman-ordinal
+    // rule), P5's predictor half, the selection-toolbar Private copy's stored size cap (82bfb8a40, was a source scan),
+    // and a finished bar message leaving the bar (bf5d090b4, was device only).
+    'tribixbite.cleverkeys.CompletionScoringLanguageDecisionTest',
+    'tribixbite.cleverkeys.SpaceCommitRomanOrdinalLanguagesTest',
+    'tribixbite.cleverkeys.PrivateCopyToolbarCapTest',
+    'tribixbite.cleverkeys.SuggestionBarMessageTeardownJvmTest',
+    // P5's predictor half: the real WordPredictor's correction-state token feeds the memo.
+    'tribixbite.cleverkeys.AutocorrectMemoPredictorStateTest',
     // Pins c189b4846: a secondary published during reloadDisabledWords keeps its own list.
     'tribixbite.cleverkeys.SecondaryDisabledReloadRaceTest',
     // 2026-12-02 (r48): only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold
