@@ -300,6 +300,46 @@ class Keyboard2ViewCustomSwipeDispatchTest {
         verify(exactly = 0) { inputConnection.commitText(any(), any()) }
     }
 
+    /**
+     * The two tests above cover the clipboard search and the entry editor; these are the other
+     * three fields the task names (tag entry, emoji search, GIF search). Each gets the macro and
+     * the timestamp itself, and the app's editor and connection are left untouched.
+     */
+    @Test
+    fun macroAndTimestampGoToTheTagEmojiAndGifFieldsNotTheApp() {
+        val text = apostropheEditor("Bowie ", autoSpacePending = false)
+        val fields = listOf<Triple<String, (Boolean) -> Unit, (String, Int) -> Unit>>(
+            Triple(
+                "clipboard tag entry",
+                { open -> every { text.receiver.isClipboardTagMode() } returns open },
+                { typed, times -> verify(exactly = times) { text.receiver.insertToClipboardTag(typed) } },
+            ),
+            Triple(
+                "emoji search",
+                { open -> every { text.receiver.isEmojiPaneOpen() } returns open },
+                { typed, times -> verify(exactly = times) { text.receiver.appendToEmojiSearch(typed) } },
+            ),
+            Triple(
+                "GIF search",
+                { open -> every { text.receiver.isGifPaneOpen() } returns open },
+                { typed, times -> verify(exactly = times) { text.receiver.appendToGifSearch(typed) } },
+            ),
+        )
+        for ((field, setOpen, verifyTyped) in fields) {
+            setOpen(true)
+
+            view.onCustomShortSwipe(textMapping("'s"))
+            view.onCustomShortSwipe(ShortSwipeMapping("t", SwipeDirection.N, "date", ActionType.TIMESTAMP, "'year'"))
+
+            verifyTyped("'s", 1)
+            verifyTyped("year", 1)
+            assertEquals("the app's text changed behind the $field", "Bowie ", text.editor.toString())
+            setOpen(false)
+        }
+        verify(exactly = 0) { inputConnection.commitText(any(), any()) }
+        verify(exactly = 0) { executor.execute(any(), any(), any()) }
+    }
+
     /** The IME action mapping is pressed like the action key: behind an inline field it never submits the app. */
     @Test
     fun actionMappingNeverSubmitsTheAppBehindAnInlineField() {
