@@ -7,48 +7,43 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Validates that [SettingsViewModel] keeps transient UI state alive across
- * [ActivityScenario.recreate] (rotation simulation).
+ * [SettingsViewModel] keeps the Settings screen's transient UI state across
+ * [ActivityScenario.recreate] (what a rotation or fold does to the activity).
  *
- * Without [SettingsViewModel], section-expanded flags, search query, and
- * data-viewer paging would reset to their defaults on every rotation — a
- * poor UX for any open dialog or search state.
+ * Without the ViewModel, the search query, a section's expansion and the test-keyboard text would
+ * reset to their defaults on every rotation. The test sets three of them, recreates the activity,
+ * and reads them back from the NEW instance, so it fails if any of them moves back onto the
+ * activity (or the activity stops delegating to the ViewModel).
  *
- * Three representative transient vars are mutated before recreate() and
- * asserted after.  One prefs-backed var ([SettingsActivity.beamWidth]) is also
- * asserted post-recreate to confirm that the Activity's loadCurrentSettings()
- * path still fires and the prefs-backed value is present (sanity check that
- * we didn't break the existing loading flow).
- *
- * Reflection seam: `viewModels()` generates a private
- * `settingsViewModel$delegate` `Lazy<VM>` field on the activity.  We unwrap
- * it to access the resolved VM instance.  If Kotlin codegen changes the field
- * name, expose a `@VisibleForTesting` accessor on the Activity instead.
+ * Test audit 2026-12-03: this class used to read one default and recreate nothing; its KDoc also
+ * described the removed beam-width slider.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsViewModelRotationTest {
 
-    private fun extractSettingsViewModel(activity: SettingsActivity): SettingsViewModel {
-        val vmField = activity.javaClass.getDeclaredField("settingsViewModel\$delegate")
-        vmField.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        val lazyVm = vmField.get(activity) as Lazy<SettingsViewModel>
-        return lazyVm.value
-    }
-
     @Test
-    fun searchQuery_defaultsToEmpty_onFirstCreate() {
-        val scenario = ActivityScenario.launch(SettingsActivity::class.java)
-        try {
+    fun transientStateSurvivesRecreate() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            var before: SettingsActivity? = null
             scenario.onActivity { activity ->
-                assertEquals(
-                    "settingsSearchQuery must default to empty string",
-                    "",
-                    activity.settingsSearchQuery
-                )
+                // Defaults first, so the values read after recreate() can only come from the edit.
+                assertEquals("", activity.settingsSearchQuery)
+                assertFalse(activity.clipboardSectionExpanded)
+                assertEquals("", activity.testKeyboardText)
+                activity.settingsSearchQuery = "custom terminal"
+                activity.clipboardSectionExpanded = true
+                activity.testKeyboardText = "typed before rotating"
+                before = activity
             }
-        } finally {
-            scenario.close()
+
+            scenario.recreate()
+
+            scenario.onActivity { activity ->
+                assertNotSame("recreate() must build a new activity", before, activity)
+                assertEquals("custom terminal", activity.settingsSearchQuery)
+                assertTrue("section expansion survives", activity.clipboardSectionExpanded)
+                assertEquals("typed before rotating", activity.testKeyboardText)
+            }
         }
     }
 }

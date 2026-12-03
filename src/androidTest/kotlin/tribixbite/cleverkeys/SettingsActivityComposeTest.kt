@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -146,20 +147,30 @@ class SettingsActivityComposeTest {
         composeTestRule.onNodeWithText(searchHint, substring = true).assertIsDisplayed()
     }
 
+    /**
+     * A typed query reaches the screen's state and lists the matching control as a result
+     * (test audit 2026-12-03: this typed "beam", a setting that no longer exists, and asserted
+     * nothing). The result row exists only while the query matches it.
+     */
     @Test
     fun searchField_acceptsQuery() {
-        val field = composeTestRule.onNodeWithText(searchHint, substring = true)
-        field.performTextInput("beam")
-        composeTestRule.waitForIdle()
+        val title = composeTestRule.activity.getString(R.string.advanced_custom_terminal_title)
+        composeTestRule.onAllNodesWithText(title).assertCountEquals(0)
+        composeTestRule.onNodeWithText(searchHint, substring = true).performTextInput("custom terminal")
+        composeTestRule.runOnIdle { assertEquals("custom terminal", composeTestRule.activity.settingsSearchQuery) }
+        composeTestRule.onNode(hasText(title) and hasClickAction()).assertExists()
     }
 
+    /** The trailing clear button empties the query and the results (was: no assertion). */
     @Test
     fun searchField_clearButton_reachable() {
-        val field = composeTestRule.onNodeWithText(searchHint, substring = true)
-        field.performTextInput("xyz")
-        composeTestRule.waitForIdle()
-        // Clear button has content description "Clear search" or visible text "Clear"
-        // — accept either selector since both have appeared in this codebase.
+        val title = composeTestRule.activity.getString(R.string.advanced_custom_terminal_title)
+        composeTestRule.onNodeWithText(searchHint, substring = true).performTextInput("custom terminal")
+        composeTestRule.onNode(hasText(title) and hasClickAction()).assertExists()
+        composeTestRule.onNodeWithContentDescription(composeTestRule.activity.getString(R.string.common_clear))
+            .performClick()
+        composeTestRule.runOnIdle { assertEquals("", composeTestRule.activity.settingsSearchQuery) }
+        composeTestRule.onAllNodesWithText(title).assertCountEquals(0)
     }
 
     @Test

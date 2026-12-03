@@ -16,6 +16,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.FileOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,13 +26,16 @@ import tribixbite.cleverkeys.theme.CustomTheme
 import tribixbite.cleverkeys.theme.LookBar
 import tribixbite.cleverkeys.theme.ThemeProvider
 import tribixbite.cleverkeys.theme.ThemeSpec
+import tribixbite.cleverkeys.theme.ThemeSpecEdits
 import tribixbite.cleverkeys.theme.darkKeyboardColorScheme
 
 /**
  * The Theme Creator's suggestion-bar controls (2026-10-30): a custom theme whose extension
  * arranges the bar opens in the Creator with the "Suggestion Bar Layout" controls (slots, best
  * word in the middle, quoted typed word, emphasis chips, separators) composed and usable, and the
- * function-key text size and filled-Shift controls present. Writes `oct30-looks/creator-ui-*.png`.
+ * function-key text size and filled-Shift controls present; choosing "Dim side words" and
+ * hiding the separators, then Save, stores both in the theme's extension (test audit 2026-12-03:
+ * the clicks were followed only by screenshots). Writes `oct30-looks/creator-ui-*.png`.
  * Leaves no trace: the custom theme is deleted.
  */
 @RunWith(AndroidJUnit4::class)
@@ -79,6 +84,15 @@ class ThemeCreatorBarArrangementComposeTest {
                 compose.onNodeWithText("Function Key Text Size").performScrollTo().assertIsDisplayed()
                 compose.onNodeWithText("Filled Shift arrow while shifted").performScrollTo().assertIsDisplayed()
                 shot("creator-ui-roles")
+
+                compose.onNodeWithText(context.getString(R.string.common_save)).performClick()
+                compose.waitForIdle()
+                val saved = manager.getCustomTheme(theme.id)?.extension
+                assertNotNull("the edited theme is still stored", saved)
+                assertEquals("Dim side words = CENTRE emphasis", BarEmphasis.CENTRE, saved!!.bar?.emphasis)
+                assertEquals("Hide = transparent separators", ThemeSpecEdits.Separators.HIDE, ThemeSpecEdits.separators(saved))
+                assertEquals("untouched arrangement is kept", 3, saved.bar?.slots)
+                assertEquals(true, saved.bar?.quoteTyped)
             }
         } finally {
             manager.deleteCustomTheme(theme.id)
