@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -11,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -339,16 +341,14 @@ class ModifierStateAcrossResetsInstrumentedTest {
                 continue
             }
             // Where the finger landed in the keyboard view, against where the key's bounds said
-            // it would. While the IME window's surface still slides in (800 ms frames on the CI
-            // emulator) the view's reported place is its final one and the touch lands a row
-            // higher: a tap meant for x typed d. Such a touch is CANCELLED (nothing typed, no
-            // modifier changed) and tried again once the window has come to rest.
+            // it would ([keyCentreOnScreen] already corrects by [imeWindowShift]). A touch that
+            // still lands off its key is cancelled and FAILS the case, with both positions: a
+            // retry is not possible without changing what is under test, since a cancel drops
+            // every latched modifier (Pointers.onTouchCancel), auto-capitalisation's Shift too.
             val miss = landingMiss(x, y)
             if (miss != null) {
                 touch(MotionEvent.ACTION_CANCEL, downTime, x, y)
-                Log.i(TAG, "touch attempt $attempt on $label landed off the key ($miss); ${state()}")
-                settleKeyboard()
-                continue
+                throw AssertionError("the touch on $label landed off the key ($miss, ime window shift ${imeWindowShift()}); ${state()}")
             }
             if (holdMs > 0) Thread.sleep(holdMs)
             whileDown()
@@ -543,7 +543,9 @@ class ModifierStateAcrossResetsInstrumentedTest {
                 break
             }
         }
-        return centre ?: throw AssertionError("no '$label' key on the keyboard (${state()})")
+        val (cx, cy) = centre ?: throw AssertionError("no '$label' key on the keyboard (${state()})")
+        val (sx, sy) = imeWindowShift()
+        return (cx + sx) to (cy + sy)
     }
 
     /**
@@ -577,6 +579,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
                     now = listOf(at[0], at[1], kb.width, kb.height)
                 }
             }
+            now = now?.plus(imeWindowShift().toList())
             still = if (now != null && now == last) still + 1 else 0
             last = now
             Thread.sleep(100L)
@@ -585,12 +588,41 @@ class ModifierStateAcrossResetsInstrumentedTest {
     }
 
     /**
+     * Where the system has the IME window, minus where the keyboard's own view thinks it is
+     * (bottom-left corners): the shift to add to a position read from the view. Zero on a settled
+     * window. On the API 34 CI emulator the view reported itself 126 px above where its touches
+     * arrived for seconds at a time (run 47210232934: three touches on Shift, each `dy=-126`),
+     * so a key's view-side bounds alone sent the finger a row up. The window's on-screen bounds
+     * come from the window manager (UiAutomation's window list), as input routing does.
+     */
+    private fun imeWindowShift(): Pair<Int, Int> {
+        val automation = instrumentation.uiAutomation
+        val info = automation.serviceInfo
+        if (info != null && (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0) {
+            automation.serviceInfo = info.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        }
+        val window = automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } ?: return 0 to 0
+        val system = Rect().also(window::getBoundsInScreen)
+        var own: Rect? = null
+        instrumentation.runOnMainSync {
+            service()?.window?.window?.decorView?.let { decor ->
+                val at = IntArray(2).also(decor::getLocationOnScreen)
+                own = Rect(at[0], at[1], at[0] + decor.width, at[1] + decor.height)
+            }
+        }
+        val view = own ?: return 0 to 0
+        return (system.left - view.left) to (system.bottom - view.bottom)
+    }
+
+    /**
      * Null when the finger now on the keyboard went down where screen point ([x], [y]) is in the
-     * view (within a third of a row); otherwise how far off it was. Reads the bound pointer's
+     * view, the window's shift included (within a third of a row); otherwise how far off it was. Reads the bound pointer's
      * `downX`/`downY` (view coordinates) by reflection.
      */
     private fun landingMiss(x: Float, y: Float): String? {
         var miss: String? = null
+        // The view's own place plus the window's shift is where it really is ([imeWindowShift]).
+        val (sx, sy) = imeWindowShift()
         instrumentation.runOnMainSync {
             val kb = keyboard() ?: return@runOnMainSync
             val at = IntArray(2).also(kb::getLocationOnScreen)
@@ -600,8 +632,8 @@ class ModifierStateAcrossResetsInstrumentedTest {
                 p != null && p.javaClass.getDeclaredField("pointerId").apply { isAccessible = true }.getInt(p) >= 0
             } ?: return@runOnMainSync
             fun coord(name: String) = finger.javaClass.getDeclaredField(name).apply { isAccessible = true }.getFloat(finger)
-            val dx = coord("downX") - (x - at[0])
-            val dy = coord("downY") - (y - at[1])
+            val dx = coord("downX") - (x - at[0] - sx)
+            val dy = coord("downY") - (y - at[1] - sy)
             val tolerance = (kb.geometryParams()?.rowHeight ?: return@runOnMainSync) / 3f
             if (kotlin.math.abs(dx) > tolerance || kotlin.math.abs(dy) > tolerance) miss = "dx=$dx dy=$dy tolerance=$tolerance"
         }
