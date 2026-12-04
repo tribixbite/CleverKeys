@@ -1,10 +1,10 @@
 # Clipboard Tag System Skill
 
-Use this skill when adding/changing tag-related features: tag storage, the inline tag panel UI, tag-based filtering, or extending tags to new tabs.
+Use this skill when adding/changing tag-related features: tag storage, the inline tag panel UI, tag-based filtering, or extending tags to new tabs. Pane-level tag MODE (state, search-box header, rotation carry): `clipboard-panel-architecture.md` § Modal Modes, Tag Mode.
 
 ## Storage Model
 
-Tags are stored as a **JSON array in a TEXT column** on the `pinned_entries` and `todo_entries` tables. The `clipboard_history` (FTS4) table does **not** have tags — history is ephemeral and positional; tags are a property of curated entries only.
+Tags are stored as a **JSON array in a TEXT column** on the `pinned_entries` and `todo_entries` tables. The `clipboard_history` (FTS4) table does **not** have tags: history is ephemeral and positional; tags are a property of curated entries only.
 
 ```sql
 -- Column definition (applies to pinned_entries and todo_entries)
@@ -16,10 +16,9 @@ tags TEXT DEFAULT '[]'
 **Why JSON in TEXT instead of a join table:**
 - Typical entry has 0-3 tags; join overhead is disproportionate
 - Tags are always read together with the entry (no partial reads)
-- Schema simplicity — no migration needed to add tags to todo_entries in V4
-- Full-text queries across tags work via SQL `LIKE '%"query"%'` scans (acceptable for small clipboard size)
+- Schema simplicity: no migration needed to add tags to todo_entries in V4
 
-**Parsing:** `ClipboardEntry.tags: List<String>` is populated by the database layer from the JSON column via a lightweight split (no full JSON parser — tags are whitespace-safe lowercase tokens).
+**Parsing:** `ClipboardEntry.tags: List<String>` is filled by the database layer through `PinnedEntry.tagsFromJson` / `TodoEntry.tagsFromJson` (`org.json.JSONArray`; a malformed value reads as no tags). Writes go through `setPinnedEntryTags` / `setTodoEntryTags`, also `JSONArray`.
 
 ## Tag Normalization
 
@@ -29,34 +28,34 @@ All tags are **lowercased and trimmed** at insert time:
 val newTag = newTagInput.text.toString().trim().lowercase()
 ```
 
-This guarantees:
-- `"Work"` and `"work"` collapse to the same tag
-- Leading/trailing whitespace never creates phantom tags
-- Tag-match filtering can use simple equality without case folding
+So `"Work"` and `"work"` are one tag, whitespace never creates phantom tags, and tag-match filtering uses plain equality.
 
 ## Tag Panel UI (`ClipboardTagDialog.kt`)
 
-Misnomer: the file is named `Dialog` but the object is `ClipboardTagPanel` — it builds an **inline panel**, not an AlertDialog (see `ime-key-routing.md` for why dialogs don't work in IME).
+The file is named `Dialog` but the object is `ClipboardTagPanel`: it builds an **inline panel**, not an AlertDialog (`ime-key-routing.md` § The Inline View Pattern).
 
-**Entry point:** `ClipboardTagPanel.populate(container, context, service, tab, entry, onTagsChanged, onClose)`
+**Entry point:** `ClipboardTagPanel.populate(container, context, service, tab, entry, onTagsChanged, onClose)`; returns `null` for HISTORY or a null service.
 
-**Layout produced** (programmatic, inside `clipboard_tag_panel_content: LinearLayout`):
+**Layout produced** (programmatic, inside `clipboard_tag_panel_content: LinearLayout`). The input row comes FIRST so it is on screen in the short landscape pane (`INPUT_ROW_MIN_DP` 48dp):
 
 ```
 ┌─────────────────────────────────────────────┐
-│ Tags: <40-char preview>...        [X close] │
+│ [ New tag...             ] [ Add ] [X close]│  ← EditText + Add + close
+│ (inline error line, hidden until a refusal) │
+├─────────────────────────────────────────────┤
+│ Tags: <entry preview>                       │
 ├─────────────────────────────────────────────┤
 │ Current tags                                │
 │ [tag1 ×] [tag2 ×]                           │  ← FlowLayout (wraps)
 ├─────────────────────────────────────────────┤
 │ Add from existing                           │
-│ [+ other] [+ ideas]                         │  ← unused tags from siblings
-├─────────────────────────────────────────────┤
-│ [ New tag...                    ] [ Add ]   │  ← EditText + button
+│ [+ other] [+ ideas]                         │  ← unused tags from other entries
 └─────────────────────────────────────────────┘
 ```
 
-**FlowLayout** (inner class): a minimal custom `ViewGroup` that wraps chips horizontally. Cheaper than importing Flexbox.
+Add refuses an empty tag and one the entry already has; both show in the inline error line (Toasts are invisible in the IME, `ime-visual-feedback.md`), which is hidden again on any edit of the field or chip change.
+
+**FlowLayout** (nested class): a minimal custom `ViewGroup` that wraps chips horizontally. Cheaper than importing Flexbox.
 
 **Chip styling:**
 - Current tag chips: `"<tag>  ×"` format, `labelColor` text, full-opacity bg
@@ -65,18 +64,7 @@ Misnomer: the file is named `Dialog` but the object is `ClipboardTagPanel` — i
 
 ## Key Routing Integration
 
-The new-tag `EditText` receives typed characters via the IME key-routing chain (see `ime-key-routing.md`):
-
-```
-Key press → KeyEventHandler.sendText()
-    → recv.isClipboardTagMode()          // from ClipboardManager.tagMode
-    → recv.insertToClipboardTag(text)    // delegates to ClipboardManager.insertToTag()
-    → et.setText(current + text); et.setSelection(newText.length)
-```
-
-**Mandatory:** `inputType = InputType.TYPE_NULL` on the EditText. Without it, Android tries to show its own soft keyboard (which IS us — infinite recursion).
-
-**Tag mode has highest priority** in the routing chain (before edit mode, search mode, emoji/GIF). It's modal — tapping the tag button while in edit mode is blocked by `if (!isEditing())` guards.
+The new-tag `EditText` (`inputType = InputType.TYPE_NULL`) receives typed characters through the IME key-routing chain: `sendText()` → `recv.isClipboardTagMode()` → `recv.insertToClipboardTag(text)` → `ClipboardManager.insertToTag()` (`setText` + `setSelection`). Tag mode has the highest priority in the chain and is modal. Chain, bridge and field rules: `ime-key-routing.md`.
 
 ## Tab-Awareness
 
@@ -86,36 +74,26 @@ Key press → KeyEventHandler.sendText()
 | PINNED | Yes | `service.setPinnedTags(content, tags)` |
 | TODOS | Yes | `service.setTodoTags(content, tags)` |
 
-The tag button is only rendered in row 2 (secondary buttons) for pinned/todos tabs. `ClipboardTagPanel.populate()` returns `null` for HISTORY (refuses to build).
+The tag button is only rendered in row 2 (secondary buttons) for pinned/todos tabs.
 
 ## Saving Flow
 
 Every tag mutation (add/remove/suggestion-tap/new-tag) follows:
 
 1. Mutate local `currentTags: MutableList<String>`
-2. Call `saveTags(service, tab, content, currentTags)` — routes to the correct service method based on tab
-3. Call `onTagsChanged()` — triggers `ClipboardHistoryView.loadDataAsync()` to reflect changes in entry list
-4. Call `refreshChips()` — rebuilds the chip containers with the new state
+2. Call `saveTags(service, tab, content, currentTags)`, which routes to the correct service method based on tab
+3. Call `onTagsChanged()`, which triggers `ClipboardHistoryView.loadDataAsync()`
+4. Call `refreshChips()`, which rebuilds the chip containers
 
-**Content-based identity:** `saveTags()` passes `entry.content` as the key. Tag mutations don't re-order entries (position stays put), but if the entry is deleted elsewhere, the save is a no-op.
+**Content-based identity:** `saveTags()` passes `entry.content` as the key. Tag mutations don't re-order entries, and if the entry was deleted elsewhere the save is a no-op.
 
 ## Tag Filtering
 
-Filter dialog (`clipboard_filter_dialog.xml`) shows a checkbox per tag returned from `service.getAllPinnedTags()` or `getAllTodoTags()`. The user selects tags and a Match mode (Any/All).
+The filter dialog (`clipboard_filter_dialog.xml`) shows a checkbox per tag returned from `service.getAllPinnedTags()` or `getAllTodoTags()`, plus a Match mode (Any/All). The selection is kept per tab (`clipboard-panel-architecture.md` § Filters persist until the user clears them).
 
-**Filter evaluation** (in `ClipboardHistoryView.applyFilter`):
-```kotlin
-if (tagFilter.isNotEmpty()) {
-    val entryTags = entry.tags.toSet()
-    val match = if (tagMatchAll)
-        tagFilter.all { it in entryTags }       // ALL selected tags must be on entry
-    else
-        tagFilter.any { it in entryTags }       // ANY selected tag is enough
-    if (!match) return@filter false
-}
-```
+**Filter evaluation** (in `ClipboardHistoryView.applyFilter`): with `tagFilterMatchAll` every tag in `tagFilterSelected` must be on the entry, otherwise any one is enough.
 
-**Match-mode label UX:** The Switch has NO `showText="true"` — on narrow IME panels the track's minimum width overflows. Instead, a sibling TextView `filter_tags_match_label` shows `"Match: Any"` / `"Match: All"` and is updated via `OnCheckedChangeListener`. See `clipboard-panel-architecture.md` "Common Gotchas" for history.
+**Match-mode label UX:** The Switch has NO `showText="true"`: on narrow IME panels the track's minimum width overflows. A sibling TextView `filter_tags_match_label` shows `"Match: Any"` / `"Match: All"` and is updated via `OnCheckedChangeListener`.
 
 ## Common Operations
 
@@ -136,10 +114,9 @@ Currently tags are plain text. To add color:
 
 ## Common Gotchas
 
-- **Don't assume FTS:** Tags are NOT indexed by FTS4. Tag searches are linear scans of the tags column — fine for <10k entries, would need a join table if that grew.
-- **JSON fragility:** The tags column uses simple JSON array syntax. Don't insert tags containing `"` or `,` — the trim/lowercase guard should prevent this, but explicitly reject them in new UIs.
-- **Filter tag set is cached:** `getAllPinnedTags()` / `getAllTodoTags()` scan both tables every call. Rebuild the filter dialog on re-open rather than caching in the Manager.
-- **Tag mode blocks tab switching:** When `tagMode == true`, all tab click handlers return early. This is intentional — the tag panel's "Current tags" reflects one entry; switching tabs mid-edit would lose state.
+- **Don't assume FTS:** Tags are NOT indexed by FTS4. Tag reads are linear scans of the tags column, which is fine for <10k entries; beyond that a join table would be needed.
+- **The filter's tag set is not cached:** `getAllPinnedTags()` / `getAllTodoTags()` scan the table on every call. Rebuild the filter dialog on re-open rather than caching in the Manager.
+- **Tag mode blocks tab switching** (`canSwitchTabs()`). This is intentional: the panel's "Current tags" reflects one entry.
 
 ## Related Skills
 - `clipboard-panel-architecture.md` — where the tag panel sits in the overall pane

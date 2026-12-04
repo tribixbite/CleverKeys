@@ -52,6 +52,7 @@ indexed under "Added since 2025-12")
 |------|------|-------------|
 | `todo-open-now-2026-12-03.md` | 2026-12-03 | `memory/todo.md` "Open now", full text before the pre-tag prune |
 | `handoff-as-of-2026-12-03.md` | 2026-12-03 | `memory/HANDOFF.md`, full text before the pre-tag prune |
+| `skills-archive-2026-12-03.md` | 2026-12-03 | Earlier wording of the passages shortened in six `.claude/skills/` files (key routing, contractions, clipboard panel/tags/todos, dictionary pipeline): dates, device rounds, counts |
 | `audits/2026-12-02-unfinished-work.md` | 2026-12-03 | Unfinished-work inventory at the v2.0.0 candidate; closed, folded into `memory/todo.md` |
 | `audits/2026-08-23-v1.5-delta-{audit,evidence,remediation}.md` | 2026-12-03 | Post-v1.5 delta audit trio; closed, verified by `docs/audit/2026-08-25-remediation-verification.md` |
 | `todo-status-2026-12-01-to-12-02.md`, `todo-status-2026-10-31-to-12-01.md` | 2026-12 | Dated status blocks, device rounds, maintainer decisions |

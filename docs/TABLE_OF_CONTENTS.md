@@ -197,6 +197,7 @@ Only in-force audit records live here; everything superseded is under `docs/hist
 | `audits/` | July–August 2026 audit corpus (15 audits + `remediation/` 1–6 + `remediation-plans/`), archived 2026-08-28 after line-by-line verification (`docs/audit/2026-08-28-archive-verification.md`). Notable: `2026-08-06-futo-decoder-integration-study.md` remains the CTC decode-port algorithm ground truth; `2026-08-06-futo-engine-integration-decision.md` §2 is the FUTO licensing analysis | 📚 Archived |
 | `audits/2026-08-23-v1.5-delta-{audit,evidence,remediation}.md`, `audits/2026-12-02-unfinished-work.md` | Closed audits moved from `docs/audit/` on 2026-12-03 (the post-v1.5 delta trio, verified by `docs/audit/2026-08-25-remediation-verification.md`; the unfinished-work inventory, folded into `memory/todo.md`) | 📚 Archived |
 | `todo-open-now-2026-12-03.md`, `handoff-as-of-2026-12-03.md` | `memory/todo.md` "Open now" and `memory/HANDOFF.md` as they read before the 2026-12-03 prune | 📚 Archived |
+| `skills-archive-2026-12-03.md` | Earlier wording of the passages shortened in six `.claude/skills/` files on 2026-12-03 (dates, device rounds, counts) | 📚 Archived |
 
 ## 🔄 Consolidation Status
 
