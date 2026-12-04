@@ -142,7 +142,9 @@ class ClipboardHistoryLossScenarioTest {
             val where = secondArg<String>()
             val arg = thirdArg<Array<String>?>()?.firstOrNull()
             val gone = when (where) {
-                "content = ?" -> table.filter { it.content == arg }
+                // The content-keyed History delete removes text rows only (2026-12-04): these rows
+                // are all text, so the media_path condition holds for every one of them.
+                "content = ? AND media_path IS NULL" -> table.filter { it.content == arg }
                 "expiry_timestamp <= ?" -> table.filter { it.expiry <= arg!!.toLong() }
                 else -> error("unexpected delete: $where")
             }
@@ -202,8 +204,8 @@ class ClipboardHistoryLossScenarioTest {
                 .map { arrayOf(it.id, it.content.toByteArray(Charsets.UTF_8).size.toLong(), null) })
         sql == "SELECT 1 FROM clipboard_entries WHERE content = ? LIMIT 1" ->
             cursorOf(table.filter { it.content == args[0] }.take(1).map { arrayOf(1) })
-        sql == "SELECT media_path FROM clipboard_entries WHERE content = ? LIMIT 1" ->
-            cursorOf(table.filter { it.content == args[0] }.take(1).map { arrayOf(null) })
+        sql == "SELECT id, media_path FROM clipboard_entries WHERE content = ? ORDER BY media_path IS NOT NULL, id LIMIT 1" ->
+            cursorOf(table.filter { it.content == args[0] }.sortedBy { it.id }.take(1).map { arrayOf(it.id, null) })
         sql.startsWith("SELECT COUNT(*) FROM clipboard_entries WHERE expiry_timestamp > ?") ->
             cursorOf(listOf(arrayOf(table.count { it.expiry > args[0].toLong() })))
         sql.startsWith("SELECT id, media_path FROM clipboard_entries WHERE expiry_timestamp > ? ORDER BY timestamp ASC LIMIT ?") ->
@@ -302,7 +304,7 @@ class ClipboardHistoryLossScenarioTest {
         assertThat(table.map { it.content }).containsExactlyElementsIn(userTexts)
         assertThat(table).hasSize(5)
         // Every deletion was one of the pane's single deletes, and each removed exactly one row.
-        assertThat(deletions.map { it.first }.toSet()).containsExactly("content = ?")
+        assertThat(deletions.map { it.first }.toSet()).containsExactly("content = ? AND media_path IS NULL")
         assertThat(deletions).hasSize(24)
         println(
             "Saga replay: before=18 rows, after run=${18 + 11} (24 with in-run times, 13 of them old " +
@@ -375,7 +377,7 @@ class ClipboardHistoryLossScenarioTest {
 
         service.removeHistoryEntry("Planet")
 
-        assertThat(deletions).containsExactly("content = ?" to "Planet")
+        assertThat(deletions).containsExactly("content = ? AND media_path IS NULL" to "Planet")
         assertThat(table).hasSize(17)
     }
 }

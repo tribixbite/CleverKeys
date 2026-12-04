@@ -18,9 +18,11 @@ import tribixbite.cleverkeys.ClipboardTab
  * Memory only — if Android kills the keyboard process inside the window, the hide is lost and
  * the entry simply stays (nothing was deleted yet). That is the accepted failure mode.
  *
- * Identity is the tab plus the row's content: content is the key every per-tab delete uses
- * (`removeHistoryEntry` / `unpinEntry` / `removeFromTodo`), and Pinned and Todos are
- * independent COPY tables, so the same text on another tab is a different row and stays.
+ * Identity is the tab plus the row's id when known ([Pending.rowId], what the delete uses since
+ * 2026-12-04), else its content (the content-keyed per-tab members `removeHistoryEntry` /
+ * `unpinEntry` / `removeFromTodo`). Pinned and Todos are independent COPY tables, so the same
+ * text on another tab is a different row and stays; within a tab an image row named like a
+ * text row is a different row too.
  *
  * Main-thread confined. Pure (no Android types) so the state machine is unit-tested with a
  * fake [Scheduler]; the manager supplies a main-looper one.
@@ -48,10 +50,15 @@ class ClipboardPendingDeletion(
     }
 
     /**
-     * The hidden row: its tab and content (the per-tab delete key), and its [version] when the
-     * row was swiped (History: the entry's timestamp, which a re-copy bumps), or null.
+     * The hidden row: its tab and content, its [version] when the row was swiped (History: the
+     * entry's timestamp, which a re-copy bumps), or null, and its [rowId] (0 when unknown), the
+     * delete key when known.
      */
-    data class Pending(val tab: ClipboardTab, val content: String, val version: Long? = null)
+    data class Pending(val tab: ClipboardTab, val content: String, val version: Long? = null, val rowId: Long = 0) {
+        /** Whether the row of [tab] with [content] and [rowId] is this one: by id when both know it, else by content. */
+        fun matches(tab: ClipboardTab, content: String, rowId: Long): Boolean =
+            this.tab == tab && if (this.rowId > 0 && rowId > 0) this.rowId == rowId else this.content == content
+    }
 
     /** What happened to the pending row, reported to [listener]. */
     enum class Change {
@@ -90,19 +97,17 @@ class ClipboardPendingDeletion(
 
     private var timer: Cancellable? = null
 
-    /** Whether the row with [content] on [tab] is hidden. */
-    fun hides(tab: ClipboardTab, content: String): Boolean {
-        val p = pending ?: return false
-        return p.tab == tab && p.content == content
-    }
+    /** Whether the row with [content] (and [rowId], when known) on [tab] is hidden. */
+    fun hides(tab: ClipboardTab, content: String, rowId: Long = 0): Boolean =
+        pending?.matches(tab, content, rowId) == true
 
     /**
      * Hide the row with [content] on [tab] and arm the undo window. A row already pending is
      * committed first ([CommitReason.NEXT_SWIPE]): only the latest swipe can be undone.
      */
-    fun begin(tab: ClipboardTab, content: String, version: Long? = null): Pending {
+    fun begin(tab: ClipboardTab, content: String, version: Long? = null, rowId: Long = 0): Pending {
         commitNow(CommitReason.NEXT_SWIPE)
-        val p = Pending(tab, content, version)
+        val p = Pending(tab, content, version, rowId)
         pending = p
         // Identity check: a timer that survived a cancel race can never commit a LATER row.
         timer = scheduler.schedule(windowMs) { if (pending === p) commitNow(CommitReason.TIMEOUT) }

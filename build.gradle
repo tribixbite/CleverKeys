@@ -1780,6 +1780,8 @@ tasks.register('runMockTests', JavaExec) {
     // through the real capture/limit/delete code over a fake SQLite table: no automatic path
     // deletes; #108 de-dup moved re-copied old rows to in-run times and the cleanup took them.
     'tribixbite.cleverkeys.clipboard.ClipboardHistoryLossScenarioTest',
+    // Saga 2026-12-04: deleting a text row also deleted the same-named image row and its file.
+    'tribixbite.cleverkeys.clipboard.ClipboardRowDeleteIsolationTest',
     // Saga 2026-10-25: a media capture on IO notified the pane off the main thread (stuck
     // "Loading results…"); listener calls are delivered on main and failures are logged.
     'tribixbite.cleverkeys.clipboard.ClipboardHistoryListenerThreadTest',

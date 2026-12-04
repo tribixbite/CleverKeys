@@ -166,7 +166,10 @@ class ClipboardPendingDeletionTest {
     fun productionPassesTheRowVersionAndChecksIt() {
         val view = tribixbite.cleverkeys.SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryView.kt")
         assertWithMessage("a History row's deletion carries its timestamp as the version")
-            .that(view).contains("pending.begin(currentTab, entry.content, version = entry.timestamp)")
+            .that(view).contains("pending.begin(currentTab, entry.content, version = entry.timestamp, rowId = entry.rowId)")
+        assertWithMessage("the commit deletes the swiped row by its id (Saga 2026-12-04)")
+            .that(tribixbite.cleverkeys.SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardManager.kt"))
+            .contains("removeFromTab(p.tab, p.content, p.rowId)")
         val manager = tribixbite.cleverkeys.SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardManager.kt")
         assertWithMessage("the manager checks the row is unchanged before committing")
             .that(manager).contains("isPendingRowUnchanged(p)")

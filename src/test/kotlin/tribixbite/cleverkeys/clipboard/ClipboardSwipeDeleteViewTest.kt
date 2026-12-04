@@ -259,6 +259,7 @@ class ClipboardSwipeDeleteViewTest {
         verify(exactly = 0) { service.removeHistoryEntry(any()) }
         verify(exactly = 0) { service.unpinEntry(any()) }
         verify(exactly = 0) { service.removeFromTodo(any()) }
+        verify(exactly = 0) { service.removeRowById(any(), any()) }
     }
 
     private fun Any.setField(name: String, value: Any?) {

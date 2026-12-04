@@ -381,6 +381,24 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     /**
+     * Delete the one row [rowId] of [tab]: a user's delete of a single row when the row's id is
+     * known (every row the pane shows carries it). The media file goes only with its own row and
+     * only once no row of any table still references it. Content-keyed deletes matched every row
+     * with the same text, so deleting a text row named like an image's file also deleted the
+     * image row and its file (Saga 2026-12-04). Notifies [on_clipboard_history_change].
+     */
+    fun removeRowById(tab: ClipboardTab, rowId: Long) {
+        val mediaPath = _database.removeEntryById(tab, rowId)
+        if (mediaPath != null && !_database.isMediaPathReferenced(mediaPath)) {
+            _mediaManager.deleteMedia(mediaPath)
+        }
+        notifyHistoryChanged()
+    }
+
+    /** See [ClipboardDatabase.historyRowTimestamp]. */
+    fun historyRowTimestamp(rowId: Long): Long? = _database.historyRowTimestamp(rowId)
+
+    /**
      * D-5: count-mode pruning with media-file cleanup, shared by both store paths.
      * Mirrors the size-mode branch: [ClipboardDatabase.applySizeLimit] surfaces the pruned
      * rows' media paths, and each file is deleted iff no other table's COPY still references
@@ -1837,11 +1855,19 @@ class ClipboardHistoryService private constructor(ctx: Context) {
  */
 fun ClipboardHistoryService.isPendingRowUnchanged(p: tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion.Pending): Boolean {
     if (p.tab != ClipboardTab.HISTORY || p.version == null) return true
-    val now = historyEntryTimestamp(p.content) ?: return true
+    // By id when known: a same-content row of the other kind (an image named like the text)
+    // must not stand in for the swiped one.
+    val now = (if (p.rowId > 0) historyRowTimestamp(p.rowId) else historyEntryTimestamp(p.content)) ?: return true
     return now == p.version
 }
 
-fun ClipboardHistoryService.removeFromTab(tab: ClipboardTab, clip: String) {
+fun ClipboardHistoryService.removeFromTab(tab: ClipboardTab, clip: String, rowId: Long = 0) {
+    // A known row id deletes exactly that row; 0 (no id) falls back to the content-keyed
+    // members, which delete rows of one kind only (ClipboardDatabase.removeEntryByContent).
+    if (rowId > 0) {
+        removeRowById(tab, rowId)
+        return
+    }
     when (tab) {
         ClipboardTab.HISTORY -> removeHistoryEntry(clip)
         ClipboardTab.PINNED -> unpinEntry(clip)

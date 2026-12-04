@@ -166,8 +166,10 @@ class ClipboardHistoryViewStateGuardsTest {
 
         view.delete_entry(0)  // the position the trash button was bound with
 
-        verify(exactly = 1) { service.removeHistoryEntry("edited entry") }
-        verify(exactly = 0) { service.removeHistoryEntry("cut fragment") }
+        // By the row's id (Saga 2026-12-04): a content key also took a same-named image row.
+        verify(exactly = 1) { service.removeRowById(ClipboardTab.HISTORY, 7) }
+        verify(exactly = 0) { service.removeRowById(any(), 8) }
+        verify(exactly = 0) { service.removeHistoryEntry(any()) }
         assertThat(view.isEditing()).isFalse()
     }
 

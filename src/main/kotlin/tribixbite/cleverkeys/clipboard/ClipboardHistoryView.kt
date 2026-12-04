@@ -387,7 +387,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
     /** Whether [entry] of the current tab is hidden by a pending deletion. */
     private fun isPendingDeletion(entry: ClipboardEntry): Boolean =
-        pendingDeletion?.hides(currentTab, entry.content) == true
+        pendingDeletion?.hides(currentTab, entry.content, entry.rowId) == true
 
     /** Delete the pending row now because of [reason]; a no-op when nothing is pending. */
     private fun commitPendingDeletion(reason: ClipboardPendingDeletion.CommitReason) {
@@ -411,13 +411,13 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         ) return false
         val pending = pendingDeletion
         if (pending == null) {
-            service?.removeFromTab(currentTab, entry.content)
+            service?.removeFromTab(currentTab, entry.content, entry.rowId)
             expandedStates.remove(entry.timestamp)
             loadDataAsync()
         } else {
             expandedStates.remove(entry.timestamp)
             // Its timestamp is the row's version: a re-copy bumps it (review 2026-11-14 M26).
-            pending.begin(currentTab, entry.content, version = entry.timestamp)
+            pending.begin(currentTab, entry.content, version = entry.timestamp, rowId = entry.rowId)
         }
         return true
     }
@@ -429,7 +429,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      */
     fun onPendingDeletionChanged(change: ClipboardPendingDeletion.Change, pending: ClipboardPendingDeletion.Pending) {
         if (change == ClipboardPendingDeletion.Change.COMMITTED && pending.tab == currentTab) {
-            history = history.filterNot { it.content == pending.content }
+            history = history.filterNot { pending.matches(currentTab, it.content, it.rowId) }
         }
         applyFilter(resetView = false)
     }
@@ -1065,8 +1065,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 onItemAddedToTab?.invoke(ClipboardTab.PINNED, if (added) 1 else 3)
             }
             ClipboardTab.PINNED -> {
-                // Unpin from pinned tab
-                service?.unpinEntry(entry.content)
+                // Unpin from pinned tab: this row only (by id), never a same-named row of the other kind
+                service?.removeFromTab(ClipboardTab.PINNED, entry.content, entry.rowId)
             }
             ClipboardTab.TODOS -> {
                 // Pin todo item (can be both pinned and todo)
@@ -1097,8 +1097,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 onItemAddedToTab?.invoke(ClipboardTab.TODOS, if (added) 1 else 3)
             }
             ClipboardTab.TODOS -> {
-                // Remove from todos
-                service?.removeFromTodo(entry.content)
+                // Remove from todos: this row only (by id), never a same-named row of the other kind
+                service?.removeFromTab(ClipboardTab.TODOS, entry.content, entry.rowId)
             }
         }
         loadDataAsync()
@@ -1125,8 +1125,9 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         if (isEditing()) {
             cancelEdit()
         }
-        // Same per-tab service path as the swipe's deferred delete (media files cleaned up there).
-        service?.removeFromTab(currentTab, entry.content)
+        // Same per-tab service path as the swipe's deferred delete (media files cleaned up there),
+        // by the row's id: a content key also matched a same-named row of the other kind.
+        service?.removeFromTab(currentTab, entry.content, entry.rowId)
         expandedStates.remove(entry.timestamp)
         loadDataAsync()
     }

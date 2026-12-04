@@ -665,6 +665,9 @@ editor that used to be listed here already ship in 2.0.)
 
 - A long press on an image, video or file in the clipboard pane copies the file itself; it
   copied its file name as text. A private entry still asks first.
+- Deleting one clipboard entry deletes only that entry. Deleting a text entry that held an image's
+  file name (older versions made one when an image was long-pressed) also deleted the image entry
+  and its file.
 - With both the release and a debug build installed, the clipboard history no longer takes the
   other build being the selected keyboard for its own (it reported "monitoring active" and
   recorded nothing).

@@ -594,27 +594,91 @@ class ClipboardDatabase private constructor(context: Context) :
         }
     }
 
-    fun removeClipboardEntry(content: String?): String? {
-        if (content.isNullOrBlank()) return null
-        val contentKey = resolveContentKey(TABLE_CLIPBOARD, content)
+    /**
+     * Remove the History row(s) with [content], one kind only (see [removeEntryByContent]).
+     * Returns the media_path to clean up, or null. A single-row delete with a known id uses
+     * [removeEntryById] instead.
+     */
+    fun removeClipboardEntry(content: String?): String? =
+        removeEntryByContent(TABLE_CLIPBOARD, content, "clipboard")
+
+    /**
+     * Delete the one row [rowId] of [tab]'s own table: what a user's delete of a single row does
+     * (the row's delete button, the editor's trash icon, a swipe). Returns that row's own
+     * media_path, or null for a text row or a row that is already gone; the caller deletes the
+     * file only once [isMediaPathReferenced] says no row of any table still names it.
+     *
+     * Keyed by id, never by content: a media row's content is its display name (a file name),
+     * and older builds made TEXT rows holding that same name when an image was long-pressed
+     * (fixed in 09712a433), so a content-keyed delete of the text row also took the image row
+     * and its file (Saga 2026-12-04, "Removed 2 clipboard entries matching").
+     */
+    fun removeEntryById(tab: ClipboardTab, rowId: Long): String? {
+        if (rowId <= 0) return null
+        val table = tableFor(tab)
         return try {
             val db = writableDatabase
-            // Query media_path before deleting so caller can clean up the file
             val mediaPath = db.rawQuery(
-                "SELECT $COLUMN_MEDIA_PATH FROM $TABLE_CLIPBOARD WHERE $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(contentKey)
-            ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }
-            val deletedRows = db.delete(TABLE_CLIPBOARD, "$COLUMN_CONTENT = ?", arrayOf(contentKey))
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Removed $deletedRows clipboard entries matching (len=${contentKey.length})")
-            }
+                "SELECT $COLUMN_MEDIA_PATH FROM $table WHERE $COLUMN_ID = ? LIMIT 1",
+                arrayOf(rowId.toString())
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            val deletedRows = db.delete(table, "$COLUMN_ID = ?", arrayOf(rowId.toString()))
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Removed $deletedRows $table row(s) by id $rowId")
             if (deletedRows > 0) mediaPath else null
         } catch (e: Exception) {
-            Log.e(TAG, "Error removing clipboard entry: ${e.message}")
+            Log.e(TAG, "Error removing $table row by id: ${e.message}")
             null
         }
+    }
+
+    /**
+     * Content-keyed delete for callers that hold no row id (legacy paths, tests). It never
+     * crosses kinds: it picks ONE target row with [content], a text row before a media row
+     * (a media row's content is only its display name, so the text is the likelier meaning),
+     * and deletes the rows of that same kind only: every text row with the content (History's
+     * expired duplicates of the same text included, as before), or the rows with the content
+     * that name the target's own media file. Returns the target's media_path, or null.
+     */
+    private fun removeEntryByContent(table: String, content: String?, label: String): String? {
+        if (content.isNullOrBlank()) return null
+        val contentKey = resolveContentKey(table, content)
+        return try {
+            val db = writableDatabase
+            // The target's kind: media_path NULL (text) sorts first.
+            var found = false
+            var mediaPath: String? = null
+            db.rawQuery(
+                "SELECT $COLUMN_ID, $COLUMN_MEDIA_PATH FROM $table WHERE $COLUMN_CONTENT = ? " +
+                    "ORDER BY $COLUMN_MEDIA_PATH IS NOT NULL, $COLUMN_ID LIMIT 1",
+                arrayOf(contentKey)
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    found = true
+                    mediaPath = if (cursor.isNull(1)) null else cursor.getString(1)
+                }
+            }
+            if (!found) return null
+            val path = mediaPath
+            val deletedRows = if (path == null) {
+                db.delete(table, "$COLUMN_CONTENT = ? AND $COLUMN_MEDIA_PATH IS NULL", arrayOf(contentKey))
+            } else {
+                db.delete(table, "$COLUMN_CONTENT = ? AND $COLUMN_MEDIA_PATH = ?", arrayOf(contentKey, path))
+            }
+            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+                Log.d(TAG, "Removed $deletedRows $label ${if (path == null) "text" else "media"} entries matching (len=${contentKey.length})")
+            }
+            if (deletedRows > 0) path else null
+        } catch (e: Exception) {
+            Log.e(TAG, "Error removing $label entry: ${e.message}")
+            null
+        }
+    }
+
+    /** The table that backs [tab]. */
+    private fun tableFor(tab: ClipboardTab): String = when (tab) {
+        ClipboardTab.HISTORY -> TABLE_CLIPBOARD
+        ClipboardTab.PINNED -> TABLE_PINNED
+        ClipboardTab.TODOS -> TABLE_TODO
     }
 
     /**
@@ -647,6 +711,20 @@ class ClipboardDatabase private constructor(context: Context) :
      * Remove expired history entries. Pinned/todo are in separate tables and never expire.
      * Returns a pair of (deletedCount, mediaPaths) so caller can clean up associated media files.
      */
+    /**
+     * The timestamp of History row [rowId], or null when it is gone. A re-copy of the same text
+     * bumps it in place, so a pending swipe-delete keyed by id compares it with the swiped
+     * version (review 2026-11-14 M26) without reading a different same-content row.
+     */
+    fun historyRowTimestamp(rowId: Long): Long? = try {
+        readableDatabase.rawQuery(
+            "SELECT $COLUMN_TIMESTAMP FROM $TABLE_CLIPBOARD WHERE $COLUMN_ID = ? LIMIT 1", arrayOf(rowId.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+    } catch (e: Exception) {
+        Log.e(TAG, "Error reading a history row's timestamp: ${e.message}")
+        null
+    }
+
     /** Whether the History row [rowId] still exists (true when the database cannot answer). */
     fun historyRowExists(rowId: Long): Boolean = try {
         readableDatabase.rawQuery(
@@ -791,27 +869,7 @@ class ClipboardDatabase private constructor(context: Context) :
      * Returns the media_path of the deleted entry (or null) so caller can clean up the file.
      * Note: media is only deleted if no other table references the same media_path.
      */
-    fun unpinEntry(content: String?): String? {
-        if (content.isNullOrBlank()) return null
-        val contentKey = resolveContentKey(TABLE_PINNED, content)
-        return try {
-            val db = writableDatabase
-            val mediaPath = db.rawQuery(
-                "SELECT $COLUMN_MEDIA_PATH FROM $TABLE_PINNED WHERE $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(contentKey)
-            ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }
-            val deletedRows = db.delete(TABLE_PINNED, "$COLUMN_CONTENT = ?", arrayOf(contentKey))
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Unpinned $deletedRows entries (len=${contentKey.length})")
-            }
-            if (deletedRows > 0) mediaPath else null
-        } catch (e: Exception) {
-            Log.e(TAG, "Error unpinning entry: ${e.message}")
-            null
-        }
-    }
+    fun unpinEntry(content: String?): String? = removeEntryByContent(TABLE_PINNED, content, "pinned")
 
     /**
      * #156: look up the private-copy marker (is_private, source_package) for [content] across
@@ -1027,27 +1085,7 @@ class ClipboardDatabase private constructor(context: Context) :
      * Remove content from todo_entries. History copy (if any) is unaffected.
      * Returns the media_path of the deleted entry (or null) so caller can clean up the file.
      */
-    fun removeTodoEntry(content: String?): String? {
-        if (content.isNullOrBlank()) return null
-        val contentKey = resolveContentKey(TABLE_TODO, content)
-        return try {
-            val db = writableDatabase
-            val mediaPath = db.rawQuery(
-                "SELECT $COLUMN_MEDIA_PATH FROM $TABLE_TODO WHERE $COLUMN_CONTENT = ? LIMIT 1",
-                arrayOf(contentKey)
-            ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }
-            val deletedRows = db.delete(TABLE_TODO, "$COLUMN_CONTENT = ?", arrayOf(contentKey))
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                Log.d(TAG, "Removed $deletedRows todo entries (len=${contentKey.length})")
-            }
-            if (deletedRows > 0) mediaPath else null
-        } catch (e: Exception) {
-            Log.e(TAG, "Error removing todo entry: ${e.message}")
-            null
-        }
-    }
+    fun removeTodoEntry(content: String?): String? = removeEntryByContent(TABLE_TODO, content, "todo")
 
     /** Update the status of a todo entry (active → planned → completed or any transition) */
     fun setTodoEntryStatus(content: String?, status: String): Boolean {

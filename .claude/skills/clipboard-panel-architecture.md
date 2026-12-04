@@ -575,6 +575,12 @@ only, by the same per-tab path as the edit-mode/media delete button,
 `ClipboardHistoryService.removeFromTab(tab, content)` (an extension, so mocked services still
 record the per-tab member; history remove / unpin / un-todo; media file removed once no table
 references it). The same text on another tab stays (COPY tables). Private entries included.
+Every row delete passes the row's id (`removeFromTab(tab, content, rowId)` →
+`removeRowById` → `ClipboardDatabase.removeEntryById`): deletes exactly that row, never a
+same-content row of the other kind (an image row's content is its file name; old builds made
+text rows with that name, and a content-keyed delete took the image and its file, Saga
+2026-12-04, `ClipboardRowDeleteIsolationTest`). rowId 0 falls back to the content-keyed members,
+which delete one kind only (text rows, or rows naming the target's own media file).
 Setting `clipboard_swipe_delete_enabled` (default ON, Clipboard section); off = rows ignore
 horizontal swipes.
 
