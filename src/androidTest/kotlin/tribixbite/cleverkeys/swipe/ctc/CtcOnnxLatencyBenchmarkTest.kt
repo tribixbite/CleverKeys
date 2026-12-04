@@ -189,7 +189,9 @@ class CtcOnnxLatencyBenchmarkTest {
      *        ~/git/swype/CleverKeys-ML/ctc/artifacts/ch192_s1234.onnx \
      *        ~/git/swype/CleverKeys-ML/ctc/artifacts/fast_resbn80_s1234.onnx \
      *        ~/git/swype/CleverKeys-ML/ctc/artifacts/fast_resbn72_s1234.onnx \
-     *        src/androidTest/assets/ctc_bench/
+     *        src/androidTestModels/assets/ctc_bench/
+     *
+     * and build the test APK with `-PtestModels` (they are left out of it otherwise).
      *
      * Fails loudly rather than skipping: a benchmark that silently no-ops reads as coverage it
      * does not provide, which is the same trap the oracle tests' `assumeTrue` removal fixed.
@@ -201,8 +203,8 @@ class CtcOnnxLatencyBenchmarkTest {
         throw AssertionError(
             "ctc_bench/$name.onnx is not in the test APK. These arch-comparison models are " +
                 "deliberately not committed — copy them from " +
-                "CleverKeys-ML/ctc/artifacts/ into src/androidTest/assets/ctc_bench/ and " +
-                "rebuild the androidTest APK. See this method's KDoc.",
+                "CleverKeys-ML/ctc/artifacts/ into src/androidTestModels/assets/ctc_bench/ and " +
+                "rebuild the androidTest APK with -PtestModels. See this method's KDoc.",
             e
         )
     }

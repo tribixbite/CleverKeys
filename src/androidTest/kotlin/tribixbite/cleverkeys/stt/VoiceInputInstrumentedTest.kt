@@ -40,10 +40,11 @@ internal fun assumeLogged(tag: String, reason: String, condition: Boolean) {
  *
  * ## Assets (androidTest APK only — never the app APK; git-ignored)
  * ```
- * src/androidTest/assets/voicepack/voicepack-moonshine-v2-tiny-en.zip   (scripts/build_voice_pack.py)
- * src/androidTest/assets/voicepack/sample.wav + sample.txt               (16 kHz mono PCM16 + reference)
+ * src/androidTestModels/assets/voicepack/voicepack-moonshine-v2-tiny-en.zip   (scripts/build_voice_pack.py)
+ * src/androidTestModels/assets/voicepack/sample.wav + sample.txt               (16 kHz mono PCM16 + reference)
  * ```
- * Without them the engine test is skipped (Assume), like the `ctc_bench` encoders. Another pack
+ * packed into the test APK only with `-PtestModels` (build.gradle). Without them the engine
+ * test is skipped (Assume). Another pack
  * in the same folder (e.g. `--variant small`) is chosen with the instrumentation argument
  * `-e voicePack voicepack-moonshine-v2-small-en.zip`.
  */

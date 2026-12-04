@@ -90,15 +90,19 @@ class CtcLatencyGateTest {
          * regression — a quadratic insert, a per-swipe re-parse, a lost memo — which is
          * exactly the class of bug the old `secondMs < coldMs` check could not see.
          *
-         * The test logs the ACTUAL cold time on every run (see `TAG`); once a few emulator
-         * numbers exist, tighten this toward that observed value.
+         * The test logs the ACTUAL cold time on every run (see `TAG`). Emulator numbers now
+         * exist (2026-12-03, same code, seven runs on GitHub's API 34–36 emulators and
+         * emulator.wtf): 1,018 / 1,403 / 1,768 / 2,342 / 2,869 / 3,675 / 4,569 ms. A 4.5× spread
+         * with no code change is the host, not the trie; 4,569 ms failed the old 4,500 ms budget
+         * (CI run 47242567487). The budget is now ~2× the worst observed, which still fails a
+         * 10× regression of the 2,001 ms on-device build.
          *
          * If this ever trips, the real fix is a PRECOMPILED trie blob shipped as an asset
          * (the web demo's front-coded format from `tools/build_ctc_vocab.py` is the
          * precedent), not a larger constant: 2 s of first-swipe latency is already the worst
          * number on the CTC path and is only tolerable because the prewarm usually hides it.
          */
-        const val COLD_BUDGET_MS = 4500.0
+        const val COLD_BUDGET_MS = 9000.0
 
         /**
          * CK-150-026 §4.9 asked for the dual-language decode to hold "the same budget" as the

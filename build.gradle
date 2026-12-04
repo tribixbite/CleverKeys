@@ -408,6 +408,12 @@ android {
       // shipped script packs. They are copied out of scripts/dictionaries at build time
       // (copyScriptLatencyPacks) instead of duplicating ~2.9 MB of zips in the test tree.
       assets.srcDirs = ['src/androidTest/assets', "${buildDir}/generated/scriptLatencyPacks"]
+      // Local-only test models (git-ignored, 194 MB: the voice pack and the four ctc_bench
+      // encoders) go into the test APK only with -PtestModels. Without them the test APK is
+      // ~10 MB instead of ~185 MB: every emulator.wtf upload took 130 s and every phone install
+      // carried them (2026-12-03 test-suite procedure). VoiceInputInstrumentedTest and the
+      // voice benchmark skip, CtcOnnxLatencyBenchmarkTest fails with how to restore them.
+      if (project.hasProperty('testModels')) assets.srcDirs += 'src/androidTestModels/assets'
     }
   }
 
@@ -2196,6 +2202,15 @@ tasks.register('runMockTests', JavaExec) {
   if (project.hasProperty('testClass')) {
     def cls = project.property('testClass')
     args = cls.toString().split(',').collect { "tribixbite.cleverkeys.${it.trim()}" }
+  } else if (project.hasProperty('mockShard')) {
+    // -PmockShard=<index>/<count>: every count-th class from index (round robin), so the shards
+    // partition the tier exactly. CI runs the shards as parallel jobs (the tier was 14 of the
+    // CI run's 25 minutes); locally a shard fits the heap the whole tier overflows.
+    def (shardIndex, shardCount) = project.property('mockShard').toString().split('/').collect { it.trim().toInteger() }
+    if (shardCount < 1 || shardIndex < 0 || shardIndex >= shardCount) {
+      throw new GradleException("mockShard must be <index>/<count> with 0 <= index < count, got ${project.property('mockShard')}")
+    }
+    args = mockTestClasses.withIndex().findAll { it.v2 % shardCount == shardIndex }.collect { it.v1 }
   } else {
     args = mockTestClasses
   }

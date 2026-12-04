@@ -29,7 +29,8 @@ import java.io.File
  * uses and closes the engine K times (the keyboard's idle release; RSS after close must not climb);
  * `-e voiceBenchSettleS S` then waits S seconds and logs RSS once more.
  *
- * Assets (androidTest APK only, git-ignored): `voicepack/<pack>.zip` and `voicepack/bench/<id>.wav`
+ * Assets (androidTest APK only with `-PtestModels`, git-ignored, under
+ * `src/androidTestModels/assets/`): `voicepack/<pack>.zip` and `voicepack/bench/<id>.wav`
  * + `<id>.txt` (16 kHz mono PCM16 LibriSpeech clips and their transcripts).
  *
  * Each clip is fed in 1 s chunks (one pass each, as audio arrives in the keyboard) and then
