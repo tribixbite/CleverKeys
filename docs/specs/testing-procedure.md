@@ -16,7 +16,7 @@ Wall times were measured 2026-12-03.
 | Suite | Where | What it runs | Size | Wall time | Trigger |
 |---|---|---|---|---|---|
 | **Touched classes** | this box, `scripts/gradle-guard.sh runPureTests/runMockTests -PtestClass=…` | the classes you changed or that cover what you changed | a few classes | 2–10 min (mostly compile) | you, before every push |
-| **CI** (`ci.yml`) | GitHub, every push to `main`/PR | assembleDebug, all pure tests, all mock tests (3 parallel shards since 2026-12-03), debug lint, release lint, dependency and security scans | pure 4,537 / mock 3,170 | about 25 min with the mock tier in one job; expected about 15 min sharded (confirm on the first runs) | push |
+| **CI** (`ci.yml`) | GitHub, every push to `main`/PR | assembleDebug, all pure tests, all mock tests (3 parallel shards since 2026-12-03), debug lint, release lint, dependency and security scans | pure 4,537 / mock 3,170 | 15 min since the 3-shard split (first run 47247899146; was ~25 with the mock tier in one job) | push |
 | **Nightly** (`nightly.yml`) | GitHub, 02:30 UTC | pure + mock, then publishes the `nightly` prerelease | as CI | ~25 min | schedule |
 | **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest` | ~1,650 per API | ~27 min | 03:30 UTC nightly; `gh workflow run` on demand |
 | **Instrumented targeted** | same workflow with `-f test-class=A,B` (and `-f api-levels='[34]'`) | the named classes/methods | any | ~12–15 min | you, on demand |
@@ -94,6 +94,13 @@ All on the candidate commit:
 | `-PtestModels` opt-in for the voice pack and ctc_bench encoders | test APK 185 → 10 MB: emulator.wtf uploads and phone installs |
 | `CtcLatencyGateTest` cold budget 4,500 → 9,000 ms with the observed emulator spread recorded | seven runs of the same code spread 1,018–4,569 ms; the gate exists for 10× regressions |
 | ~280 weak instrumented tests made real or deleted; strengthened tests seen red | `docs/audit/2026-12-03-instrumented-test-audit-part0.md` / `-part1.md` |
+
+Watch item: the first sharded run lost shard 1 to a JVM error while printing a test failure
+(`NoClassDefFoundError: … StackTraceElement$HashedModules`, i.e. a StackOverflowError underneath)
+in `SwipeContractionChoiceTest.aNonEnglishDictionaryLanguageChangesNothing`. It passed alone,
+in the same position locally (867 tests) and in the rerun, so it is a one-off, probably MockK's
+inline static mocking. If it recurs, give the mock JVM a larger thread stack (`-Xss`) before
+suspecting the test.
 
 Proposed, not done:
 - **(a)** Instrumented coverage. ew-cli has `--with-coverage`, but the debug build does not enable androidTest coverage. Enable it, merge the result into `scripts/coverage-report.sh` and run it once per release. The JVM baseline (49.8 % lines) understates `ClipboardDatabase`, `Keyboard2View`, `CleverKeysService` and `SuggestionBar`, which only the instrumented tier exercises.
