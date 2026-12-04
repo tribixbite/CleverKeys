@@ -100,6 +100,19 @@ assert_alive() {
   adb shell pidof "$PKG" || { echo "::error::App process died"; exit 1; }
 }
 
+# Surface the failing test lines in the check-run annotation. The full instrumentation log is an
+# uploaded artifact, and the job log needs a signed-in session, so a bare "shard N failed" costs
+# a round trip to identify the test. Annotations are readable without authentication and show on
+# the run page. Single line, bounded: a JUnit failure list is short, a crash banner is one line.
+annotate_failures() {
+  local log="$1" detail
+  detail=$(grep -aE "^[0-9]+\) |FAILURES!!!|Process crashed|INSTRUMENTATION_(ABORTED|FAILED)" "$log" 2>/dev/null \
+    | head -20 | tr '\n' ';' | tr -d '\r' || true)
+  if [ -n "$detail" ]; then
+    echo "::error title=Failing tests::${detail:0:3500}"
+  fi
+}
+
 run_instrumentation() {
   local classes="$1"
   echo "Installing androidTest APK: ${TEST_APK_FILE:?TEST_APK_FILE not set}"
@@ -113,6 +126,7 @@ run_instrumentation() {
     | tee instrumentation.log
   set -e
   if grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_ABORTED" instrumentation.log; then
+    annotate_failures instrumentation.log
     echo "::error::Instrumented tests failed"
     exit 1
   fi
@@ -260,6 +274,7 @@ case "$MODE" in
     echo "--- keyboard re-requests (ImeTestSupport) ---"
     grep -cE 'ImeTestSupport.*re-requested once' logcat.txt || true
     if grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_ABORTED|INSTRUMENTATION_FAILED" instrumentation.log; then
+      annotate_failures instrumentation.log
       echo "::error::Instrumented tests failed (shard $SHARD_INDEX of $SHARD_COUNT)"
       exit 1
     fi
