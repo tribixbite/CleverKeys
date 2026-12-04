@@ -78,6 +78,18 @@ class WebViewLearnWindowInstrumentedTest {
             // page had loaded and had focus. 113 (API 34) and 133 (API 36) do. The page also gives
             // each textarea an aria-label, which WebView reports as the content description.
             ?: device.findObject(By.desc(ARIA_LABEL.getValue(id)))
+            // WebView 124 exposes neither (run 47238994109: two EditText nodes, res=null
+            // desc=null). The page is fixed, so screen order names them: A above B. Only when
+            // the page shows exactly its two fields, so a stray field cannot be taken for one.
+            ?: byScreenOrder(id)
+
+    /** Textarea [id] as the first (A) or second (B) of exactly two EditText nodes, top to bottom. */
+    private fun byScreenOrder(id: String): UiObject2? = try {
+        val fields = device.findObjects(By.clazz("android.widget.EditText")).sortedBy { it.visibleBounds.top }
+        if (fields.size == 2) fields[if (id == TEXTAREA_A) 0 else 1] else null
+    } catch (_: StaleObjectException) {
+        null
+    }
 
     /** Reads [read] from textarea [id]'s node; null while it is absent or was just replaced. */
     private fun <T> readTextarea(id: String, read: (UiObject2) -> T): T? = try {

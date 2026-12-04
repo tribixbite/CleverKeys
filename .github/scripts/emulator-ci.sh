@@ -266,9 +266,16 @@ case "$MODE" in
       echo "::error::Instrumented tests failed (shard $SHARD_INDEX of $SHARD_COUNT)"
       exit 1
     fi
-    # Same non-zero rule as the gate: `OK (0 tests)` means the shard ran nothing.
-    grep -qE "^OK \([1-9][0-9]* tests?\)" instrumentation.log \
-      || { echo "::error::No OK line with a non-zero test count — the shard ran nothing or did not complete"; exit 1; }
+    # Same non-zero rule as the gate: `OK (0 tests)` means the shard ran nothing. A targeted
+    # dispatch (TEST_CLASS) of a few tests leaves some shards empty by design; it still needs
+    # an OK line, i.e. a completed run.
+    if [ -n "${TEST_CLASS:-}" ]; then
+      grep -qE "^OK \([0-9]+ tests?\)" instrumentation.log \
+        || { echo "::error::No OK line — the shard did not complete"; exit 1; }
+    else
+      grep -qE "^OK \([1-9][0-9]* tests?\)" instrumentation.log \
+        || { echo "::error::No OK line with a non-zero test count — the shard ran nothing or did not complete"; exit 1; }
+    fi
     ;;
 
   *)
