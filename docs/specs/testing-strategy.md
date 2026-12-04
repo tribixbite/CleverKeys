@@ -8,9 +8,11 @@ accuracy, all editor implementations, device fonts, or translated copy fluency.
 
 | Suite | Count | Note |
 |-------|-------|------|
-| Pure JVM (`runPureTests`) | 3,215 | source `@Test` count at HEAD, 2026-10-23 |
-| MockK (`runMockTests`) | 1,461 | same |
-| Instrumented (androidTest) | 1,607 `@Test` | API 34, 35, 36 and 37 images green on emulator.wtf, 2026-10-17 / 2026-10-20 (`.claude/skills/ew-cli-testing.md`, `docs/RELEASE_RECORD.md` v2.0.0) |
+| Pure JVM (`runPureTests`) | 4,537 run | CI, 2026-12-03 (18 skip by assumption) |
+| MockK (`runMockTests`) | 3,170 run | CI, 2026-12-03 (3 skip) |
+| Instrumented (androidTest) | ~1,650 per API | GitHub emulators API 34/35/36 and emulator.wtf Pixel 7 API 34, 2026-12-03, after the instrumented-test audit (`docs/audit/2026-12-03-instrumented-test-audit-part0.md`) |
+
+Which suite runs where and when: `docs/specs/testing-procedure.md`.
 
 The run records below are dated evidence of specific builds (2,741 → 2,757 → 2,790 pure; 953 →
 974 → 991 mock; 1,588 instrumented on API 34) and are left as written; they are not the current
@@ -103,7 +105,8 @@ separate from the strict readback required by explicit suffix commands.
 ## Experimental benchmark fixture provenance
 
 Full-suite test inputs come from `../CleverKeys-ML/ctc/artifacts/`, copied into ignored
-`src/androidTest/assets/ctc_bench/`. They are not production encoders and are not
+`src/androidTestModels/assets/ctc_bench/` and packed into the test APK only with
+`-PtestModels` (since 2026-12-03). They are not production encoders and are not
 committed or packaged in the app APK.
 
 | Model | SHA-256 |

@@ -54,7 +54,7 @@ ledgers live in `docs/history/` and `docs/audit/`; never treat them as an open q
 | "clipboard", "pinned", "todo", "tag" (clipboard) | `.claude/skills/clipboard-panel-architecture.md`, `clipboard-tag-system.md`, `clipboard-todo-system.md` |
 | "IME toast", "feedback", "pulse" | `.claude/skills/ime-visual-feedback.md` |
 | "key routing", "edit mode", "search mode" in IME | `.claude/skills/ime-key-routing.md` |
-| "ew-cli", "instrumented test", "emulator.wtf" | `.claude/skills/ew-cli-testing.md` |
+| "ew-cli", "instrumented test", "emulator.wtf", "which tests to run", "CI" | `docs/specs/testing-procedure.md`, then `.claude/skills/ew-cli-testing.md` |
 | "dictionary", "VocabularyTrie", "predictor", "accent misspelling", "unaccented words", "blocklist", "build_wordlist" | `.claude/skills/dictionary-pipeline.md` |
 | "contraction", "apostrophe", "elision", "collision", `don't`/`c'est` display | `.claude/skills/contraction-system.md` |
 | "settings", "SharedPreferences" | `.claude/skills/settings-preferences.md` |
@@ -79,12 +79,9 @@ ledgers live in `docs/history/` and `docs/audit/`; never treat them as an open q
 
 ## 🎯 **PROJECT OVERVIEW**
 
-CleverKeys is a **complete Kotlin rewrite** of `Julow/Unexpected-Keyboard` featuring:
-- **On-device swipe prediction** — CTC (ONNX encoder + pure-JVM trie beam) and a geometric decoder; no CGR, no cloud.
-- **Advanced gesture recognition** with sophisticated algorithms.
-- **Modern Kotlin architecture** with significant code reduction.
-- **Reactive programming** with coroutines and Flow streams.
-- **Enterprise-grade** error handling and validation.
+CleverKeys is a Kotlin rewrite of `Julow/Unexpected-Keyboard` with on-device swipe prediction
+(CTC: ONNX encoder + pure-JVM trie beam, and a geometric decoder; no cloud, no INTERNET
+permission), a clipboard manager, language packs and voice input.
 
 ---
 
@@ -102,9 +99,12 @@ CleverKeys is a **complete Kotlin rewrite** of `Julow/Unexpected-Keyboard` featu
   kept in `memory/todo.md` "Open now" (test-phones paragraph); rediscover with `nmap -sn` and
   `getprop ro.product.model`. The Pixel's wireless-debugging port also rotates (global CLAUDE.md).
 - **NEVER** run UI tests against the Termux HOST phone itself — this device is the dev box.
-- Pure JVM tests come first where they fit. Instrumented tests run on the LAN phones while
-  emulator.wtf is out of credits (HTTP 402); use ADB for what neither covers (visual checks,
-  real-IME interaction, device state). Details and dated lessons: `.claude/skills/device-testing.md`.
+- **Which suite runs where and when: `docs/specs/testing-procedure.md`** (2026-12-03). In short:
+  pure/mock JVM tests first; instrumented tests on GitHub's emulators (nightly, or a targeted
+  `gh workflow run instrumented-full.yml -f test-class=…`), on emulator.wtf only by that doc's §3
+  (access restored 2026-12-03 under an open-source grant: batched, frugal), on the LAN phones
+  before a tag; ADB for what none of them covers (visual checks, real-IME feel, device state).
+  Phone recipes and dated lessons: `.claude/skills/device-testing.md`.
 - Saga hard rules stand: **never** framework restart (`stop`/`start` — bricks it), leave no
   trace (return focus, reinstall nothing extra), restore any settings you change (e.g. `ime set`).
 - PAL: Gemini 3.8 (`gemini-3.8-flash`) only, never 3.1; if PAL fails, proceed locally with
@@ -151,35 +151,34 @@ Run at most ONE monitor loop per build and always kill it when the build ends.
 # Test compilation
 scripts/gradle-guard.sh compileDebugKotlin
 
-# Full build & install (ALWAYS use this for testing; routes through gradle-guard)
-./build-on-termux.sh
+# Release build (routes through gradle-guard). Without --no-install it installs on THIS
+# phone, i.e. the user's own copy: only when updating that copy is the point.
+./build-on-termux.sh release --no-install
 
 # Run tests
 scripts/gradle-guard.sh test
 ```
 
 **Full test suite = GitHub CI, not this box (maintainer, 2026-12-03).** `ci.yml` runs every pure
-and mock test on each push to `main` in about 22 min; the same run here takes over 40 min, mock
-must be sharded, and it holds gradle-guard's lock against every other session. Locally run only
-the classes you touched (`-PtestClass=<names relative to tribixbite.cleverkeys>`), push, then
-read the result: `gh run list -w CI -L 3` and `gh run view <id> --log | rg 'OK \(|Skipped tests|FAILURES'`
-(poll with `gh run view <id> --json status,conclusion`; `gh run watch | grep` breaks here).
-Local full runs only when CI cannot run the code (instrumented tests: phones) or for coverage
-(`scripts/coverage-report.sh`). CI runs the ONNX swipe replay tests since 2026-12-03 (`runPureTests`
-points `onnxruntime.native.path` at the Android arm64 library only on a bionic host; on CI the
-JAR's own glibc library loads; `swipe.OrtLoadsOnCiTest` fails CI if it ever stops loading).
-Replay tests that need the local-only trace pool (`~/.cache/cleverkeys-test/`) still skip on
-CI: read the `Skipped tests:` line, and after a swipe/CTC change run those classes here too. CI's `build-apk.yml` makes debug APKs only; the user's release
-copy is still `./build-on-termux.sh release --no-install`.
+and mock test on each push (mock in 3 parallel shards); here the whole run takes over 40 min and
+holds gradle-guard's lock against every other session. Locally run only the classes you touched
+(`-PtestClass=<names relative to tribixbite.cleverkeys>`; a whole mock run here: one
+`-PmockShard=<i>/3` at a time), push, keep working, then read the result:
+`gh run list -w CI -L 3` and `gh run view <id> --log | rg 'OK \(|Skipped tests|FAILURES'` (poll with
+`gh run view <id> --json status,conclusion`; `gh run watch | grep` breaks here). Replay tests that
+need the local trace pool (`~/.cache/cleverkeys-test/`) skip on CI: after a swipe/CTC change run
+them here. The test APK leaves out the 194 MB of local test models unless built with
+`-PtestModels`. The full procedure, per change type: `docs/specs/testing-procedure.md` §2.
+CI's `build-apk.yml` makes debug APKs only; the user's release copy is
+`./build-on-termux.sh release --no-install`.
 
-### **IMPORTANT: Always Install RELEASE APK**
-**NEVER install debug APK for testing.** Always use release builds:
-- `build/outputs/apk/release/CleverKeys-v*.apk` ✅
-- `build/outputs/apk/debug/CleverKeys-v*.apk` ❌
-
-Debug logging is controlled by `BuildConfig.ENABLE_VERBOSE_LOGGING` which is set
-in build.gradle - release builds can have debug logging enabled when needed.
-This gives best of both worlds: release performance + debug visibility.
+### Which APK
+- Manual and device checks, and the user's copy: the RELEASE APK
+  (`build/outputs/apk/release/CleverKeys-v*.apk`), never a debug one.
+- Instrumented runs (orchestrator, emulator.wtf, CI): the DEBUG app + androidTest APKs (the
+  `.debug` package; both debug-signed). Never sign a test build with the release key.
+- A locally built release APK has `LOCAL_BUILD=true` (`BuildConfig.ENABLE_VERBOSE_LOGGING`, logs
+  typed text): never hand one out or attach it to a release; publish only what `release.yml` signs.
 
 ### Debugging
 ```bash

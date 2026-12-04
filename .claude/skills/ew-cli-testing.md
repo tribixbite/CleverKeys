@@ -7,11 +7,19 @@ Use this skill when running instrumented tests on emulator.wtf cloud infrastruct
 > `--test-targets "class A,B,…"` run per iteration, never one run per class. The full suite also
 > runs on GitHub's emulators (`.github/workflows/instrumented-full.yml`, nightly and on dispatch,
 > with a `test-class` input for targeted runs); see "Keyboard tests on CI emulators" below.
+> **When to use ew-cli at all, and the frugality rules: `docs/specs/testing-procedure.md` §3.**
 
 ## Critical Defaults — ALWAYS USE THESE
 
-- **`--use-orchestrator`**: ALWAYS. Runs each test in its own process, preventing OOM cascades.
-- **`--timeout 40m`**: ALWAYS. Full suite was ~13 min at 887 tests, 22 min at 1272, TIMED OUT at 25m with 1344 (2026-07-15), and TIMED OUT at 30m with 1441 tests (2026-07-20 — 23 tests cut). Scale up as the suite grows; a timeout shows as `ERROR Tests timed out` + missing tests in results.xml. 1441 tests passed in ~31 min at 40m.
+- **`--use-orchestrator --clear-package-data`**: ALWAYS. Each test in its own process (no OOM
+  cascades) with the app's data cleared first (no state leaking between tests; the phone runs and
+  CI do the same).
+- **`--no-record-video`**: ALWAYS. The default records video we never read.
+- **A small test APK**: build without `-PtestModels` (~10 MB; with the local voice pack and
+  ctc_bench encoders it is ~185 MB, 130 s per upload). After removing assets, delete the old
+  test APK first: AGP's incremental packager keeps the dead space in the zip.
+- **`--timeout`**: 30m for a targeted run, 60m for the full suite in 3 balanced shards (~1,650
+  tests, 2026-12-03). A timeout shows as `ERROR Tests timed out` plus missing tests in results.xml.
 - **`--device model=Pixel7,version=34`**: ALWAYS use API 34+. The APK has x86_64 native ONNX
   libraries and API 30 emulators are 32-bit x86 only — causes ABI mismatch install failure.
 - **`--outputs-dir ~/ew-output`**: ALWAYS. Must exist and be under home dir (Termux restricts /tmp).
@@ -74,29 +82,16 @@ TEST_APK="build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk"
 **WARNING**: `build-on-termux.sh` runs assembleRelease which cleans the debug build outputs.
 If you run build-on-termux.sh after assembleDebug, you MUST rebuild the debug APK.
 
-## Full-suite benchmark assets
+## Local test models (`-PtestModels`)
 
-The unfiltered suite includes two `CtcOnnxLatencyBenchmarkTest` methods that require
-four experimental encoders. They intentionally fail when these assets are missing;
-do not turn the failure into a skip or substitute the shipped encoder. Before building
-the full test APK, copy the actual local ML artifacts into the ignored test-only path:
-
-```bash
-mkdir -p src/androidTest/assets/ctc_bench
-cp ../CleverKeys-ML/ctc/artifacts/ch128_s1234.onnx \
-   ../CleverKeys-ML/ctc/artifacts/ch192_s1234.onnx \
-   ../CleverKeys-ML/ctc/artifacts/fast_resbn80_s1234.onnx \
-   ../CleverKeys-ML/ctc/artifacts/fast_resbn72_s1234.onnx \
-   src/androidTest/assets/ctc_bench/
-sha256sum src/androidTest/assets/ctc_bench/*.onnx
-```
-
-Verify all four members are in the androidTest APK and absent from the app APK.
-They are test inputs, not production model changes. Record their provenance/hashes in
-`docs/specs/testing-strategy.md`. October 6's first full run executed 1,491 tests but
-failed these two methods because the models had not been supplied. After restoring
-the genuine artifacts and correcting a stale settings assertion, the full unfiltered
-three-shard rerun passed all 1,491 distinct tests with no errors/skips.
+`CtcOnnxLatencyBenchmarkTest` (four experimental encoders) and `VoiceInputInstrumentedTest` /
+`VoiceEngineDeviceBenchmark` (the voice pack) read git-ignored assets under
+`src/androidTestModels/assets/` (`ctc_bench/`, `voicepack/`), packed into the test APK only with
+`-PtestModels`. Without them the voice tests skip and the latency benchmark FAILS with restore
+instructions (a benchmark that no-ops would read as coverage): exclude it with
+`--test-targets "notClass tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"` unless
+you are benchmarking. Restore steps and hashes: `src/androidTestModels/assets/ctc_bench/README.md`,
+`docs/specs/testing-strategy.md`.
 
 ## Run All Tests
 
@@ -105,11 +100,19 @@ mkdir -p ~/ew-output
 EW_VERSION=1.3.4 ew-cli \
   --app build/outputs/apk/debug/CleverKeys-*-x86_64.apk \
   --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk \
-  --outputs-dir ~/ew-output \
-  --timeout 40m \
+  --outputs-dir ~/ew-output/full \
+  --outputs merged_results_xml,logcat \
+  --timeout 60m \
   --device model=Pixel7,version=34 \
-  --use-orchestrator
+  --use-orchestrator --clear-package-data --no-record-video \
+  --num-balanced-shards 3 \
+  --test-targets "notClass tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"
 ```
+
+A shard can die on emulator.wtf's side (`Error detected: PROC_FAILED_TO_ATTACH`, exit 20,
+`error.json` in that shard's output dir; 2026-12-03). Do not rerun the suite: list the source's
+`@Test` methods, subtract the `(classname, name)` pairs in `results.xml`, and rerun only the
+missing ones as `--test-targets "class A#m1,A#m2,…"` (531 methods fit in one argument).
 
 ## Run Specific Test Class
 
@@ -193,28 +196,6 @@ Activity is auto-launched per test (~1.2-1.8s overhead). Assertion failures surf
 | `model=Pixel6,version=33` | 33 (Android 13) | IS_SENSITIVE flag testing |
 
 **Do NOT use API 30** — x86 only, ONNX native libs are x86_64.
-
-## Common Test Classes
-
-| Class | Tests | Purpose |
-|-------|-------|---------|
-`@Test` counts re-read from `src/androidTest` at HEAD 2026-10-23:
-
-| Class | Tests | Purpose |
-|-------|-------|---------|
-| `TypingSimulationTest` | 62 | End-to-end typing, contractions, autocorrect |
-| `ClipboardDatabaseTest` | 109 | Clipboard CRUD, dedup, pin/todo, export, private copy |
-| `SwipeMLDataStoreTest` | 38 | Swipe data SQLite operations |
-| `LanguageDetectorTest` | 35 | Language detection with confidence |
-| `SuggestionBarAutofillTest` | 15 | Autofill padding, password mode (#109) |
-| `ContractionFlickerTest` | 22 | Pipeline symmetry, paired contraction prefix guard |
-| `ContractionFlickerIntegrationTest` | 7 | Full real component wiring (SuggestionHandler+SuggestionBar+WordPredictor) |
-| `DictionaryDataSourceTest` | 19 | Dictionary cache, toggle coherence |
-| `swipe/ctc` pure suite | See testing strategy | Live contraction ranking/trie checks; transformer VocabularyRankingTest was removed |
-| `SettingsSearchTest` | 7 | Settings search-to-scroll crash regression |
-
-`GifTest` (49) and `GifCategoryTest` (32) are PURE JVM classes under `src/test/.../gif/`
-(`runPureTests`), not ew-cli classes — do not filter an ew-cli run on them.
 
 ## Infinitely-Animating Compose Screens Never Go Idle (hard-won, 2026-07-15)
 
@@ -406,23 +387,10 @@ rg -i "cleverkeys|error|exception" test-results/logcat.txt
 
 ## CI Integration
 
-Reference only — the live CI (`ui-testing.yml`) currently uses
-`reactivecircus/android-emulator-runner` (a local emulator), NOT emulator.wtf.
-If wiring ew-cli into CI, the CLI reads `EW_API_TOKEN`:
-
-```yaml
-- name: Run Instrumented Tests
-  env:
-    EW_API_TOKEN: ${{ secrets.EW_API_TOKEN }}
-  run: |
-    ew-cli \
-      --app build/outputs/apk/debug/*.apk \
-      --test build/outputs/apk/androidTest/debug/*.apk \
-      --device model=Pixel7,version=35 \
-      --use-orchestrator \
-      --clear-package-data \
-      --outputs-dir ./test-results
-```
+CI does not use emulator.wtf: the repo has no `EW_API_TOKEN` secret (adding one is a maintainer
+setting). GitHub's emulators run the suite instead: `instrumented-full.yml` (full, API 34–36),
+`ui-testing.yml` (the six-class gate on API 24/29/34) and `release.yml` (the gate at tag time).
+Which runs when: `docs/specs/testing-procedure.md`.
 
 ## Troubleshooting
 
@@ -484,52 +452,6 @@ Rebuild: `./scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest`
 | `scripts/run-pure-tests.sh` | Local JVM tests |
 | `.github/workflows/ci.yml`, `ui-testing.yml`, `release.yml` | The workflows that run ew-cli / the emulator steps (there is no `test.yml`; the others are `build-apk.yml`, `nightly.yml`, `community-health.yml`, `deploy-web-demo.yml`). `ui-testing.yml` runs on PRs, a 06:00 schedule and manual dispatch only — a push does not re-run it |
 
-
-## October 6 complete feature gate
-
-The three-feature suite passes all 1,588 distinct methods (all prior 1,491 plus 97),
-zero failures/errors/skips/flakes, run `29e624bf-7d30-4c38-b87d-a8a5671b319a`.
-Exact app/test/release hashes and earlier failed-fixture evidence are recorded in
-`docs/specs/testing-strategy.md`; do not confuse that cloud result with pending Seeker
-manual checks. Combined assemble+lint needs the generated language-pack copy producer
-wired to asset merge, AndroidTest lint model generation AND AndroidTest lint analysis.
-
-
-## API 35–37 coverage (2026-10-17)
-
-Android 17 is rolling out; the app stays compileSdk/targetSdk 34. Same app APK
-(sha256 `189e6a55…2e3b7`) on every run, so no production code changed. Unfiltered
-3-shard orchestrated runs with the four genuine `ctc_bench` encoders:
-
-| API | First run | Final |
-|-----|-----------|-------|
-| 37 | 1492/1605 (113 failed) | **1606/1606** (run `9ecf3c72`) |
-| 36 | 1492/1605 (113 failed) | 1605/1606, last failure fixed → class 3/3 (`ccd85f35`) |
-| 35 | 1596/1605 (9 failed) | **1606/1606** (`90510405`) |
-
-No failure was an app bug on newer Android. Root causes:
-
-1. **Espresso < 3.7.0 is dead on API 36+** (100 tests on 36/37): every Espresso and Compose
-   rule interaction threw `NoSuchMethodException: android.hardware.input.InputManager.getInstance`
-   — a hidden API Android 16 removed. Fixed by espresso-core 3.7.0 + runner/rules/core 1.7.0 +
-   ext:junit 1.3.0 (`gradle.lockfile` regenerated; re-check the hand-kept
-   `kotlin-stdlib-common … debugAndroidTestRuntimeClasspath` line after any regeneration).
-2. **The 36/37 images ship `show_ime_with_hard_keyboard=0` with `keyboard=qwerty`** (35 ships 1).
-   AOSP `onEvaluateInputViewShown()` then refuses every show — ImeTracker logs
-   `onFailed at PHASE_IME_ON_SHOW_SOFT_INPUT_TRUE`, and `isInputViewShown` never turns true
-   (3 tests + the process-text bar message). Platform-standard; a phone without a physical
-   keyboard is unaffected. Any test that needs the input view ON SCREEN must use
-   `ShowImeWithHardKeyboardRule` (sets 1, logs and restores the prior value).
-3. **SystemUI clipboard overlay on 36/37** has no "Dismiss copied text" node and ignores the
-   `clipboard_overlay_enabled` device_config flag; it sat over the chooser's first target and
-   ate all taps. `ProcessTextResultInstrumentedTest` now swipes `clipboard_ui` away.
-4. **Stale on every API, not version-specific** (9 tests): since `68d91874` a `TYPE_NULL` editor
-   is a blind REMOTE field, and a bare `EditorInfo()` IS `TYPE_NULL` — fixtures must set
-   `inputType = TYPE_CLASS_TEXT` (TerminalUtils, SuggestionStateMachine).
-
-Android 17 all-apps changes checked against the code: implicit URI grants for ACTION_SEND
-(Android 18 enforcement) — both share paths already grant explicitly or send text only;
-"IME visibility not restored after unhandled rotation" concerns host apps, not the IME.
 
 ## Real 1.x → 2.0 upgrade install (2026-10-25)
 
@@ -614,10 +536,17 @@ and `subkey_popover_enabled`; the 64×48 image keeps its missing thumbnail after
 <!-- moved verbatim from CLAUDE.md on 2026-11-14 -->
 ## Instrumented tests on API 36+ (2026-10-17)
 
-Espresso < 3.7.0 dies on Android 16+ (`InputManager.getInstance` removed). The emulator.wtf
+Run results: `docs/history/ew-cli-runs-2026-10.md`. Espresso < 3.7.0 dies on Android 16+
+(`InputManager.getInstance` removed; espresso-core 3.7.0 + runner/rules/core 1.7.0 + ext:junit
+1.3.0). The emulator.wtf
 36/37 images report a hardware keyboard with `show_ime_with_hard_keyboard=0`, so the IME
 input view never shows: tests that need it on screen use `ShowImeWithHardKeyboardRule`.
 A bare `EditorInfo()` is `TYPE_NULL`, i.e. a blind REMOTE field — set an input type.
+SystemUI's clipboard overlay on 36/37 has no dismiss node and eats taps over a chooser: swipe
+`clipboard_ui` away (`ProcessTextResultInstrumentedTest`). WebView 124 (GitHub's API 35 image)
+exposes a page's `<textarea>`s as EditText nodes with neither the HTML id nor the aria-label;
+113 and 133 expose the id. `WebViewLearnWindowInstrumentedTest` falls back to screen order
+(`7bfb43308`).
 
 ## Touches injected into the real keyboard (2026-11-23)
 

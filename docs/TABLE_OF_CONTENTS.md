@@ -52,7 +52,8 @@ review counts are not a current full-tree audit.
 |------|---------|--------|
 | `docs/plans/v2.0.0-manual-test-checklist.md` | v2.0.0 manual test checklist (maintainer-owned; carries uncommitted edits — do not stage) | ✅ Active |
 | `scripts/test-keyboard-automated.sh` | ADB testing script | ✅ Active |
-| `docs/specs/testing-strategy.md` | Suite inventory and executed evidence (pure 3,215 / mock 1,461 / instrumented 1,607 as of 2026-10-23) | ✅ Active |
+| `docs/specs/testing-procedure.md` | Which test suite runs where and when (local, CI, GitHub emulators, emulator.wtf, phones), ew-cli frugality, pre-tag runs (2026-12-03) | ✅ Active |
+| `docs/specs/testing-strategy.md` | Suite inventory and executed evidence (pure 4,537 / mock 3,170 / instrumented ~1,650 per API as of 2026-12-03) | ✅ Active |
 
 ### `/docs/specs/` Specifications
 *Spec-driven development - All major systems documented*
