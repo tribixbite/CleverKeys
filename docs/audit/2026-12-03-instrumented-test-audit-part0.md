@@ -468,3 +468,47 @@ Per-file `@Test` count read:
 Tests reviewed: 281
 
 Tests reviewed (total): 1079 (A 289 + B 236 + C 273 + D 281; matches rg -c '@Test' over the 78 files)
+
+## Mutation check 2026-12-04 (todo A7)
+
+The lane W0 tests that had no mutation of their own (checklist §4: 13 items; the AutocorrectTest
+pins resolve to five methods, and slice B's null-filesDir size test was added). One production
+break per test, all on the throwaway branch `agent/a7-mutants` (deleted after the run), one targeted
+dispatch of `instrumented-full.yml` on API 34. Unmutated `main` (`021e34159`) with the same filter:
+run 47404607866, `OK` 16 of 16. Mutants: run 47404778764, 14 of 16 red, each with its own
+mutation's message.
+
+| test | mutation (src/main) | result |
+|---|---|---|
+| `ClipboardHistoryTest#testGetStorageStats` | M1 `ClipboardHistoryService.getStorageStats`: pinned line when `pinnedEntries >= 0` | red: `nothing is pinned, so no pinned line: '1 active entries (16 B)` |
+| `ClipboardMediaDatabaseTest#testMediaDuplicateMovedToTop` | M2 `ClipboardDatabase.addMediaClipboardEntry`: the duplicate branch no longer updates the timestamp | red: `expected:<[photo.jpg, text in between]> but was:<[text in between, photo.jpg]>` |
+| `ClipboardMediaDatabaseTest#testApplySizeLimitBytesNullFilesDirSkipsMediaFileSize` | M14 `ClipboardDatabase.applySizeLimitBytes`: `filesDir ?: appContext.filesDir` | red: `the file on disk is not counted without filesDir expected:<0> but was:<1>` |
+| `ClipboardFeatureTest#exportImport_positionPreservedInPinned` | M3 `ClipboardDatabase.importPinnedEntries`: position read from a wrong key (`optDouble("pinned_position", 0.0)`) | red: `expected:<[(First, 1.0), …]> but was:<[(First, 0.0), …]>` |
+| `ClipboardFeatureTest#pinnedEntry_positionIsMidpointInsertable` | M4 `ClipboardDatabase.moveEntry`: `setTransactionSuccessful()` dropped (the write rolls back) | red: `expected:<[First, Third, Second]> but was:<[First, Second, Third]>` |
+| `ClipboardFilterDialogTest#privateOnlyFilter_togglesEntryQuery_onHistoryView` | M5 `ClipboardHistoryView` filter: private-only keeps the NON-private rows (inverted test) | **green**, see finding 1 |
+| `EmojiPaneRuntimeThemeTest#aLightRuntimeThemeOnTheDarkBaseDrawsTextFacesInItsLabelColour` | M6 `EmojiGridView.searchEmojis`: the adapter loses the cell-colour supplier | red: `search results take the label colour expected:<#FF241A3E> but was:<#FFC0C0C0>` |
+| `GeometricSwipeOracleTest#oracle_geo_passwordField_suppressed` | M7 `SuggestionHandler` password suppression: a 12 s main-thread stall | red: `main-thread block did not run within 10 s` |
+| `LayoutManagerActivityComposeTest#addLayout_fabPresent` | M8 `LayoutManagerActivity`: Add Layout `onClick = { }` | **green**, see finding 2 |
+| `AutocorrectTest#testAutocorrectWaht` | M9 `ChannelEditCost.alignmentCost`: transposition step disabled | red: `expected:<w[ha]t> but was:<w[an]t>` |
+| `AutocorrectTest#testAutocorrectAdn` | M9 | red: `expected:<an[d]> but was:<an[]>` |
+| `AutocorrectTest#testAutocorrect_morphGuard_doesNotBlockRealTypos` | M9 | red: `expected:<t[he]> but was:<t[en]>` |
+| `AutocorrectTest#testAutocorrectMinLengthRespected` | M10 `WordPredictor.autoCorrectWord` step 2: `Defaults` min length, setting ignored | red at the min-length assertion (:584): `expected:<te[h]> but was:<te[n]>` (`ten`, not `the`, because M9 is also active) |
+| `AutocorrectTest#testAutocorrectMaxLengthDiffRespected` | M11 `WordPredictor.gatedCandidates`: `Defaults` max length diff, setting ignored | red at :598: `expected:<questi[]n> but was:<questi[o]n>` |
+| `ClipboardDatabaseTest#testImportFromJSON` (import count) | M12 `ClipboardDatabase.importHistoryEntries`: insert without counting | red: `one history row imported expected:<1> but was:<0>` |
+| `BackupRestoreEncryptionEndToEndTest#importRoundTrip_restoresSettingsUnderSamePassphrase` | M13 `BackupRestoreManager.readJsonWithSource`: the encrypted branch parses the container, not the decrypted payload | red: `JsonSyntaxException … MalformedJsonException` at `buildSettingsImportPlan` |
+
+Findings (not fixed here):
+
+1. `privateOnlyFilter_togglesEntryQuery_onHistoryView` checks only the row COUNT. With one private
+   and one public row an inverted filter also leaves one row. Fix: also assert
+   `chv.resultSummary().second == privateRow.sizeBytes` (the two rows differ in size), or add a
+   second public row so the counts differ.
+2. `addLayout_fabPresent` cannot catch a dead button: `assertHasClickAction` holds for any
+   `onClick`, as slice D said. Fix: `performSemanticsAction(SemanticsActions.OnClick)` on the node
+   (no touch injection, so the inset problem in the KDoc does not apply, as in
+   `LauncherSelectKeyboardSafetyTest`) and assert the Add Layout dialog's title or its System tab
+   is displayed.
+3. Note, not a defect: `exportImport_positionPreservedInPinned` would pass an import that renumbers
+   positions from 1 in export order (pins made by `pinEntry` already sit at 1.0, 2.0, 3.0); order is
+   kept either way, so users would not see it. A `moveEntry` before the export (a 1.5 position)
+   would pin exact restoring.
