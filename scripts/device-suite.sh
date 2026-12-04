@@ -210,7 +210,7 @@ adb_ shell "CLASSPATH=\$(pm path $SVC_PKG) app_process / \
 mins=$(( ($(date +%s) - started) / 60 ))
 
 ok_line="$(rg '^OK \(' "$out/instrumentation.log" | tail -1)"
-fail_line="$(rg '^Tests run:' "$out/instrumentation.log" | tail -1)"
+fail_line="$(rg 'Tests run: [0-9]+, +Failures' "$out/instrumentation.log" | tail -1)"
 {
     echo "$model API $sdk at $commit, $mins min, filter: $filter"
     echo "${ok_line:-${fail_line:-no result line: see instrumentation.log}}"
