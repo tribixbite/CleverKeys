@@ -48,4 +48,3 @@ No failure was an app bug on newer Android. Root causes:
 Android 17 all-apps changes checked against the code: implicit URI grants for ACTION_SEND
 (Android 18 enforcement) — both share paths already grant explicitly or send text only;
 "IME visibility not restored after unhandled rotation" concerns host apps, not the IME.
-

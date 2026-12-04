@@ -129,6 +129,24 @@ abiVersionCode = baseVersionCode * 10 + abiSuffix
 | arm64-v8a   | 2      | 102052      | 102062      |
 | x86_64      | 3      | 102053      | 102063      |
 
+## CI dry run and release candidates (`release.yml` workflow_dispatch, 2026-12-04)
+
+- **Dry run**: `gh workflow run release.yml --ref main -f mode=dry-run` (any ref; off main it only
+  warns). Runs every gate (pure, mock, lint, web demo, emulator device-gate, trivy) and the
+  per-ABI F-Droid-style release build, then uploads the UNSIGNED APKs + release body as the
+  `release-unsigned` artifact. Reads no secret; makes no tag or release. Run it on the tag
+  candidate before every tag: tag day must not be the first run of the pipeline.
+- **Release candidate**: `gh workflow run release.yml --ref main -f mode=release-candidate -f rc=N`
+  (needs maintainer approval, like any publish). Builds with `-PversionNameSuffix=-rc.N`
+  (versionName `X.Y.Z-rc.N`, versionCode unchanged), signs in the `publish` job (checks the
+  signer cert against AllowedAPKSigningKeys) and publishes a GitHub PRE-release `vX.Y.Z-rc.N`.
+  F-Droid ignores it (UpdateCheckData reads `/releases/latest`, which skips pre-releases);
+  Obtainium ignores it unless pre-releases are on. The tag push filter is `v*` minus `v*-*`, and
+  the previous-tag lookups use `--exclude 'v*-*'`, so a candidate tag never starts or skews a
+  release. The final `vX.Y.Z` installs over a candidate (equal versionCode).
+- Signing and publishing run only in the `publish` job (environment `release`); `build` never
+  sees a secret.
+
 ## Dry-Run Release Procedure (when user says "dry run prepare release")
 
 If the user requests a dry run, deliver this exact structure WITHOUT modifying files or pushing tags:

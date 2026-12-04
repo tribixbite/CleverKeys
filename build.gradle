@@ -173,6 +173,14 @@ if (ext.VERSION_MINOR >= 100 || ext.VERSION_PATCH >= 100) {
     throw new GradleException("versionCode scheme collision: MINOR/PATCH must stay < 100 (see build.gradle versionCode formula)")
 }
 ext.versionNameStr = "${ext.VERSION_MAJOR}.${ext.VERSION_MINOR}.${ext.VERSION_PATCH}"
+// Release candidates: release.yml (mode release-candidate) builds with -PversionNameSuffix=-rc.N,
+// so the APK and the Settings version card name the candidate. versionCode stays the release's:
+// Android installs an equal versionCode over the candidate, and F-Droid never sees a candidate
+// (it reads /releases/latest, which skips pre-releases). Only "-rc.<number>" is accepted.
+ext.versionNameSuffixStr = (project.findProperty('versionNameSuffix') ?: '').toString()
+if (!ext.versionNameSuffixStr.isEmpty() && !(ext.versionNameSuffixStr ==~ /-rc\.[0-9]+/)) {
+    throw new GradleException("versionNameSuffix must be -rc.<number>, got '${ext.versionNameSuffixStr}'")
+}
 
 // Per-ABI versionCode mapping for split APKs
 ext.abiCodes = ['armeabi-v7a': 1, 'arm64-v8a': 2, 'x86_64': 3]
@@ -234,6 +242,9 @@ android {
     // References ext values - see VERSION_MAJOR/MINOR/PATCH at top of file
     versionCode rootProject.ext.versionCode
     versionName rootProject.ext.versionNameStr
+    if (!rootProject.ext.versionNameSuffixStr.isEmpty()) {
+      versionNameSuffix rootProject.ext.versionNameSuffixStr
+    }
     
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     multiDexEnabled true
@@ -2335,6 +2346,9 @@ tasks.register('generateBinaryContractions') {
 tasks.register('generateVersionInfo') {
   def outDir = file("${buildDir}/generated/version/res/raw")
   outputs.dir(outDir)
+  // The text depends on the -PversionNameSuffix property: declare it, or a candidate build after
+  // a plain one would keep the stale file as up to date.
+  inputs.property('versionName', "${project.ext.versionNameStr}${project.ext.versionNameSuffixStr}")
 
   doLast {
     // Use only the version string - no git info that could vary between builds
@@ -2342,9 +2356,9 @@ tasks.register('generateVersionInfo') {
     outDir.mkdirs()
     def versionFile = new File(outDir, "version_info.txt")
     versionFile.text = """\
-version=${project.ext.versionNameStr}
+version=${project.ext.versionNameStr}${project.ext.versionNameSuffixStr}
 """
-    println "Generated version_info.txt in ${versionFile.absolutePath}: version=${project.ext.versionNameStr}"
+    println "Generated version_info.txt in ${versionFile.absolutePath}: version=${project.ext.versionNameStr}${project.ext.versionNameSuffixStr}"
   }
 }
 
