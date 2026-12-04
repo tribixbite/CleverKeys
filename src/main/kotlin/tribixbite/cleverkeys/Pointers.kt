@@ -477,7 +477,7 @@ class Pointers(
                     if (navKey != null) {
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Null-key0 nav swipe, direction=$direction, key=$navKey")
                         _handler.onPointerDown(navKey, true)
-                        clearLatched()
+                        clearLatched(notify = false) // the key's release redraws ([clearLatched])
                         removePtr(ptr)
                         _handler.onPointerUp(navKey, ptr.modifiers)
                         return
@@ -501,7 +501,7 @@ class Pointers(
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Deferred backspace TAP, outputting backspace")
                 _handler.onPointerDown(ptr.value, false)
                 ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()
-                clearLatched()
+                clearLatched(notify = false) // the key's release redraws ([clearLatched])
                 removePtr(ptr)
                 _handler.onPointerUp(ptr.value, ptr.modifiers)
                 return
@@ -891,7 +891,8 @@ class Pointers(
             // (joinHeldModifiersToChord): the keys it typed with already spent theirs at their own
             // release, so a modifier tapped during the hold (hold Shift, tap Ctrl, lift Shift) is
             // still waiting for the next key; this release used to drop it.
-            if (ptr_value?.getKind() != KeyValue.Kind.Modifier) clearLatched()
+            // Not announced: the release below redraws once the key has acted ([clearLatched]).
+            if (ptr_value?.getKind() != KeyValue.Kind.Modifier) clearLatched(notify = false)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "After clearLatched: ptrs_after=${_ptrs.size}")
             removePtr(ptr)
             _handler.onPointerUp(ptr_value, ptr.modifiers)
@@ -1488,8 +1489,15 @@ class Pointers(
      * Clears all latched (but not locked) modifier pointers.
      * Called after swipe word insertion to clear shift state.
      * Internal visibility allows Keyboard2View to expose it.
+     *
+     * [notify] = false when the caller releases a key right after
+     * ([IPointerEventHandler.onPointerUp], which updates the modifiers once the key has acted).
+     * Announced before that release, the cleared modifiers reached the editor first: the view
+     * sent a latched Ctrl's UP, then the key's own up pressed Ctrl again around itself, so Ctrl
+     * then `a` gave the app Ctrl down, Ctrl UP, Ctrl DOWN, a down, a up, Ctrl up (r50 F7c, Chrome
+     * key-event log, Saga 2026-12-03; LatchedModifierChordEventOrderTest).
      */
-    internal fun clearLatched() {
+    internal fun clearLatched(notify: Boolean = true) {
         var clearedCount = 0
         for (i in _ptrs.size - 1 downTo 0) {
             val ptr = _ptrs[i]
@@ -1505,7 +1513,7 @@ class Pointers(
         }
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "clearLatched: cleared $clearedCount pointers, remaining=${_ptrs.size}")
         // Notify handler to update keyboard view when modifiers change
-        if (clearedCount > 0) {
+        if (notify && clearedCount > 0) {
             _handler.onPointerFlagsChanged(null)
         }
     }
@@ -2257,8 +2265,10 @@ class Pointers(
         // the key still gets them through ptr.modifiers, and a Shift its action latches (a
         // swipe up on space to the next layout asks auto-capitalisation again) stays. Cleared
         // after, it took that Shift too: lowercase letters at a sentence start (Saga, 2026-11-25).
-        clearLatched()
+        // Spent after the key's DOWN and unannounced, as a tap's are ([clearLatched]): the DOWN
+        // redraws with the modifiers, so announced before it they reached the app released.
         _handler.onPointerDown(gestureValue, false)
+        clearLatched(notify = false)
         _handler.onPointerUp(gestureValue, ptr.modifiers)
         _swipeRecognizer.reset()
         retireSwipedPointer(ptr)

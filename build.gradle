@@ -2178,6 +2178,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.CtrlShiftLabelTest',
     // 2026-11-23: a modifier's UP carries the meta state after release (RustDesk, Flutter).
     'tribixbite.cleverkeys.ModifierKeyEventMetaStateTest',
+    // 2026-12-04 r50 F7c: a latched Ctrl stays down across the next key (no UP/DOWN flicker).
+    'tribixbite.cleverkeys.LatchedModifierChordEventOrderTest',
     // 2026-10-25: hamza letters on the Persian layouts and Persian PC's language="fa".
     'tribixbite.cleverkeys.PersianLayoutHamzaAndLanguageTest',
     // 2026-10-23: langpack-fa.zip through BinaryDictionaryLoader / CkdtDictionaryReader caps,
