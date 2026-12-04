@@ -373,7 +373,7 @@ key-magnifier or suggestion-bar colours. As built at HEAD, 2026-10-27.
   `LookHintOverlapRenderTest`, `LayoutXmlThemeKeyboardInstrumentedTest`, `LayoutThemeSaveAsCustomComposeTest`,
   `ThemeSettingsActivityComposeTest`, `Issue93ThemeHexInputComposeTest`,
   `LayoutThemeSuggestionBarInstrumentedTest`, `ClipboardThemeColorTest`, `ClipboardPaneTintTest`.
-- Device: a custom-theme visual pass is pure-tier only so far (HANDOFF round 8); Monet (Auto)
+- Device: a custom-theme visual pass is pure-tier only so far (`docs/history/handoff-2026-08-to-11.md`, round 8); Monet (Auto)
   magnifier/keyboard agreement was checked on the Saga in light mode (`ddac0605`, `22b35f71`).
 
 ## Related

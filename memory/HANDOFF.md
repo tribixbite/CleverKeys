@@ -14,7 +14,7 @@ Where the rest lives:
 | ARC ledger; per-issue status | `docs/audit/2026-08-28-archive-verification.md`; `docs/audit/gh-issue-resolution.md` |
 | Swipe engines as built (routing, scripts, imported packs, evidence tiers, shas) | `docs/specs/ctc-swipe-engine.md`, `docs/specs/ctc-architecture-and-multiscript-guide.md`, `docs/specs/geometric-swipe-engine.md`; the live per-script table is `src/main/kotlin/tribixbite/cleverkeys/swipe/ctc/CtcScriptSupport.kt` |
 | Release procedure, F-Droid recipe (`metadata/fdroid/tribixbite.cleverkeys.yml` is a verbatim upstream copy: never add version blocks by hand) | `.claude/skills/release-process.md` |
-| This file before the 2026-12-03 prune; the 2026-08 → 11 sections ("HANDOFF §0", "§-1", "round N" in older documents) | [`docs/history/handoff-as-of-2026-12-03.md`](../docs/history/handoff-as-of-2026-12-03.md); [`docs/history/handoff-2026-08-to-11.md`](../docs/history/handoff-2026-08-to-11.md) |
+| This file before the 2026-12-03 prune ("HANDOFF §1" contraction follow-ups, "§2", "Verification owed" items cited by code comments); the 2026-08 → 11 sections ("HANDOFF §0", "§-1", "round N") | [`docs/history/handoff-as-of-2026-12-03.md`](../docs/history/handoff-as-of-2026-12-03.md); [`docs/history/handoff-2026-08-to-11.md`](../docs/history/handoff-2026-08-to-11.md) |
 
 ## Before you trust an entry below
 
@@ -55,6 +55,8 @@ for `[0-9]+\)` rather than `^[0-9]+\)`.
   lowercase by design; configs from builds before v1.0.0 need no import fixes (2026-11-24).
 
 ## Rules that must not be broken
+
+Code comments cite rules 1–5 by number ("HANDOFF rule 4"): never renumber them.
 
 1. **No Yandex data** in any training run or shipped artifact: eval-only by licence. `ru-real`
    at 89.64 is better than everything else and permanently unusable.
