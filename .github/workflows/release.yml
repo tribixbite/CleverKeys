@@ -176,6 +176,17 @@ jobs:
       with:
         bun-version: latest
 
+    # The same two preparation steps as deploy-web-demo.yml (2026-12-04: the first dry run of
+    # this workflow failed `ctc-app-smoke` with "models/ctc_vocab.bin: HTTP 404"). Neither file is
+    # tracked since 79e5a61f6, which keeps the tree clean for F-Droid's scanner:
+    # ctc_vocab.bin is stored base64-encoded, and the onnxruntime-web wasm is fetched from the
+    # pinned npm tarball with its sha256 checked.
+    - name: Decode the demo vocab blob
+      run: base64 -d web_demo/demo/models/ctc_vocab.bin.b64 > web_demo/demo/models/ctc_vocab.bin
+
+    - name: Fetch the onnxruntime-web wasm binary
+      run: bash web_demo/tools/fetch_ort_wasm.sh
+
     - name: Run web-demo parity and smoke tests
       working-directory: web_demo/tests
       run: |
