@@ -490,6 +490,20 @@ jobs:
           fi
         fi
 
+        # Invitation to translators (maintainer, 2026-12-04): most of the app's locales were
+        # machine-translated and AI-reviewed, so native-speaker review is the open need.
+        # TRANSLATING.md at the repo root is the guide this links to.
+        {
+          echo ""
+          echo ""
+          echo "## Help translate CleverKeys"
+          echo ""
+          echo "Most of CleverKeys' translations were machine-translated and reviewed by AI, not by native speakers."
+          echo "If you speak one of its languages, you can review the wording, answer open questions about it, or suggest"
+          echo "a better string, with or without git. See the translation guide:"
+          echo "https://github.com/tribixbite/CleverKeys/blob/main/TRANSLATING.md"
+        } >> CHANGELOG.md
+
         echo "" >> CHANGELOG.md
         echo "" >> CHANGELOG.md
         echo "---" >> CHANGELOG.md

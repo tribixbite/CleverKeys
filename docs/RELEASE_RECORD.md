@@ -1440,3 +1440,15 @@ Findings from the 2026-12-03 instrumented-test audit (part 00, §4).
 | the clipboard service recognises only its own build as the default keyboard | fix | a package-prefix match made the release build take the debug build's selection for its own: it registered the clipboard listener and reported "monitoring active" while receiving nothing (`397777825`) | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardHistoryService.kt#isOurDefaultIme` | `src/test/kotlin/tribixbite/cleverkeys/ImeDefaultDetectionTest.kt#ImeDefaultDetectionTest` |
 | the process-text "copied to the clipboard" notice reaches the user | fix | delivered from `onStartInput`, it was dropped 1 ms later by the same field's `onStartInputView` (every emulator, `ProcessTextResultInstrumentedTest`); now deferred to that start, else the bar or a Toast | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/DeferredBarNotice.kt#DeferredBarNotice` | `src/test/kotlin/tribixbite/cleverkeys/DeferredBarNoticeTest.kt#DeferredBarNoticeTest` |
 | a pinned or to-do copy stays private when the marker cannot be read | fix | `getPrivateMarker` answered "not private" on a read error, so a copy of a private clip made then lost its marker; it now fails closed | GUARDED | `src/main/kotlin/tribixbite/cleverkeys/clipboard/ClipboardDatabase.kt#getPrivateMarker` | `src/androidTest/kotlin/tribixbite/cleverkeys/ClipboardDatabaseV5MigrationTest.kt#privateMarker_aReadErrorCountsAsPrivate` |
+
+### Additions 2026-12-04 — an invitation to translators
+
+The fastlane note gains the line "Help translate: TRANSLATING.md" (maintainer, 2026-12-04). To
+stay within 500 characters and 500 bytes (now 498 / 500), its bullets became `- ` (one byte, not
+the three of `•`), "smarter autocorrect" became "better autocorrect", and the layout examples
+"Dvorak to Greek" left the swipe line; every claim the rows above anchor is unchanged. The GitHub
+release body and `CHANGELOG.md` carry a longer "Help translate CleverKeys" paragraph.
+
+| item | kind | note | status | code anchor | test anchor |
+|---|---|---|---|---|---|
+| help translate | chore | A translator guide for native speakers: the 21 shipped locales, the review sheets and their open questions, fixing a string by pull request or issue, the placeholder, percent and quote rules, testing on a phone; the release body links to it | PRESENT-UNTESTED | `TRANSLATING.md#TranslationFormatParityTest`; `.github/workflows/release.yml#Help translate CleverKeys` | — |

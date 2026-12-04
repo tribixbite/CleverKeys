@@ -28,6 +28,7 @@ Welcome to CleverKeys! We're excited that you want to contribute to the world's 
 - Improve README, API docs, or code comments
 - Create tutorials or usage guides
 - Translate documentation to other languages
+- Review or fix the app's translations: see [TRANSLATING.md](TRANSLATING.md) (no git needed)
 - Write technical blog posts about CleverKeys
 
 ## 🚀 Getting Started

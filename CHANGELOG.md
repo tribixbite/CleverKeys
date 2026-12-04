@@ -32,6 +32,10 @@ editor that used to be listed here already ship in 2.0.)
 > Note: this file has gaps — v1.2.1, v1.2.2, v1.2.5 and v1.2.6 were tagged and shipped
 > but never given entries here. They are not backfilled by this release.
 
+> Help translate CleverKeys: most of the app's translations were machine-translated and
+> reviewed by AI, not by native speakers. [TRANSLATING.md](TRANSLATING.md) explains how to
+> review your language or suggest a better string, with or without git.
+
 ### Added
 
 - **Swiss spelling for German (ss for ß).** Settings → Multi-Language shows a **Swiss spelling

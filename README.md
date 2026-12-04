@@ -454,6 +454,7 @@ Download from the [langpacks release](https://github.com/tribixbite/CleverKeys/r
 - **[Feature Specifications](./docs/specs/)** — Technical documentation for developers
 - **[Changelog](./CHANGELOG.md)** — Version history and release notes
 - **[Roadmap](./ROADMAP.md)** — Planned features and development path
+- **[Translating](./TRANSLATING.md)** — Help translate the app: review your language or fix a string, no git needed
 
 <div align="center">
 
