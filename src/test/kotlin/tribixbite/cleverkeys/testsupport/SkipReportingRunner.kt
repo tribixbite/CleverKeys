@@ -79,7 +79,15 @@ object SkipReportingRunner {
      * stack traces) and JUnit died printing the first failure, so the run said nothing useful.
      */
     internal fun warmStackTraceFormatting() {
-        Throwable().stackTrace.forEach { it.toString() }
+        // HashedModules is consulted only for frames of NAMED modules (java.base), so a trace of
+        // classpath frames alone does not initialise it (the first version of this fix did just
+        // that and shard 1 failed again, run 47304913881). Initialise it by name, then format a
+        // trace that does hold java.base frames (Thread.getStackTrace).
+        runCatching { Class.forName("java.lang.StackTraceElement\$HashedModules", true, null) }
+            .exceptionOrNull()
+            ?.takeIf { it !is ClassNotFoundException } // a JDK without the class has nothing to warm
+            ?.let { throw IllegalStateException("StackTraceElement\$HashedModules failed to initialise at runner start", it) }
+        Thread.currentThread().stackTrace.forEach { it.toString() }
     }
 
     /**

@@ -83,6 +83,11 @@ only ([audit](../docs/audit/2026-12-02-repo-health-audit.md#release-freeze-maint
 - **A8** device: the process-text "copied" notice (`c95a79424`) and the media long-press copy
   (`09712a433`) are emulator-verified only; see both on a phone. Also untraced: two `Control`
   keydowns per Ctrl tap in Chrome (r50 F7c; the keyboard sends one, `ModifierKeyEventMetaStateTest`).
+- **A10** agent, watch: two one-time failures on the first instrumented push runs (API 34,
+  run 47266058717), both green on the rerun 47271597881: `ClipboardFeatureTest#todoEntry_statusHelpers`
+  (the system killed the new test process 0.1 s after start, "remove task", an orchestrator race,
+  no app crash) and `WebViewLearnWindowInstrumentedTest#aTextareaClearedFromJavaScriptClosesTheLearnWindow`
+  (textarea focus timeout). Either one red again = a finding (`docs/specs/testing-procedure.md` §4).
 - **A9** agent, after the tag: eleven integer settings have no backup import range and are read
   unclamped (`tap_duration_threshold` …; ratchet test with a TODO, lane C finding 1). Reachable
   only through a hand-edited backup. [checklist §4](../docs/audit/2026-12-03-final-pre-tag-checklist.md#4-known-gaps-accepted-for-200)
