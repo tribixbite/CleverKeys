@@ -28,7 +28,7 @@ a skip report on every run (audit H10); lane B behavioural pins for 18 of 21 pre
 seen red on a revert (`docs/eval/2026-12-02-fix-test-map.md`); lane C 32 data-integrity tests
 over the shipped dictionaries, origin tables, packs, emoji table, contraction binary and backup
 defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
-(`docs/audit/2026-12-02-unfinished-work.md`). Every new test was seen red under a mutation.
+(`docs/history/audits/2026-12-02-unfinished-work.md`). Every new test was seen red under a mutation.
 
 ## 2. Maintainer only (the tag waits on these)
 
@@ -94,7 +94,8 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
   `build/health-audit-held/h9-h12-h13.patch` (its H9 part is merged).
 - **Mock tier in one JVM runs out of heap on this box** (2.1 item 15); CI runs it whole.
 - **Latency** re-measurement on a quiet box (predict F3) still open.
-- 2.1 list: pre-tag audit §2 and `docs/audit/2026-12-02-unfinished-work.md` §3; none is a
+- 2.1 list: `memory/todo.md` "2.1 roadmap" 14–17 (pre-tag audit §2; the unfinished-work
+  inventory, archived as `docs/history/audits/2026-12-02-unfinished-work.md`, is folded in); none is a
   regression from 1.x.
 
 ## 5. Test totals for the release notes

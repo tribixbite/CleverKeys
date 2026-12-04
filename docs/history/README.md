@@ -2,7 +2,8 @@
 
 This directory contains recent development history and session logs.
 
-**Last Updated**: 2025-12-04
+**Last Updated**: 2026-12-03 (the tables under "Current Files" are the 2025 set; later files are
+indexed under "Added since 2025-12")
 
 ---
 
@@ -44,6 +45,22 @@ This directory contains recent development history and session logs.
 | incomplete_integrations.md | Nov 16 | Incomplete features |
 | issues.md | Nov 16 | Known issues |
 | tasks.md | Nov 16 | Task tracking |
+
+### Added since 2025-12 (index lines; newest first)
+
+| File | Date | Description |
+|------|------|-------------|
+| `todo-open-now-2026-12-03.md` | 2026-12-03 | `memory/todo.md` "Open now", full text before the pre-tag prune |
+| `handoff-as-of-2026-12-03.md` | 2026-12-03 | `memory/HANDOFF.md`, full text before the pre-tag prune |
+| `audits/2026-12-02-unfinished-work.md` | 2026-12-03 | Unfinished-work inventory at the v2.0.0 candidate; closed, folded into `memory/todo.md` |
+| `audits/2026-08-23-v1.5-delta-{audit,evidence,remediation}.md` | 2026-12-03 | Post-v1.5 delta audit trio; closed, verified by `docs/audit/2026-08-25-remediation-verification.md` |
+| `todo-status-2026-12-01-to-12-02.md`, `todo-status-2026-10-31-to-12-01.md` | 2026-12 | Dated status blocks, device rounds, maintainer decisions |
+| `todo-open-now-items-2026-12-01.md`, `todo-open-now-items-2026-11-14.md`, `todo-item-34-scene-rounds.md`, `todo-archive-2026-09-to-10.md` | 2026-09 → 12 | Earlier full texts of the task list |
+| `handoff-2026-08-to-11.md` | 2026-12-01 | HANDOFF sections 2026-08 → 11 |
+| `task-lists/`, `task-ledgers/` | 2026-12-02 | Closed task lists and retired instruction files |
+| `audits/` | 2026-08-28 | July–August 2026 audit corpus with `remediation/` and `remediation-plans/` |
+| `claude-md-moved-sections.md` | 2026-11 | Where sections moved from `CLAUDE.md` now live |
+| `neural-engine/` | 2026-08 | The removed neural engine's specs (ADR-011) |
 
 ---
 

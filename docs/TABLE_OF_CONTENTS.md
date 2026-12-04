@@ -168,16 +168,24 @@ Only in-force audit records live here; everything superseded is under `docs/hist
 
 | File | Purpose | Status |
 |------|---------|--------|
-| `2026-08-23-v1.5-delta-audit.md` | Complete post-v1.5 P0–P3 change audit | ✅ Complete |
-| `2026-08-23-v1.5-delta-evidence.md` | Commands, inventories, and evidence supporting the post-v1.5 audit | ✅ Complete |
-| `2026-08-23-v1.5-delta-remediation.md` | Finding-by-finding fixes, validation, and remaining release evidence | 🚧 Release evidence pending |
 | `2026-08-25-remediation-verification.md` | Verification of the remediation wave; residual findings CK-150-019..036 | 🚧 Residuals open: CK-150-031 and the CK-150-026 latency figures (`2026-11-25-pre-tag-review.md` §4); CK-150-027/029 closed in `5fb58037` (checked 2026-11-25) |
 | `2026-08-28-archive-verification.md` | Pre-archive verification of the July–August audit corpus; leaked-item ledger ARC-001..114 | 🚧 Open: maintainer-gated ARC-053/063, ML-side ARC-061 and ARC-060's ru probe; ARC-077 (CK-150-027/029) closed (checked 2026-11-25) |
 | `2026-09-06-comprehensive-audit.md` | Comprehensive 9-subsystem audit — master todo | ✅ Complete |
 | `2026-09-10-memory-oom-root-cause.md` | App switching, IME recreation, and heap exhaustion OOM root cause audit | ✅ Complete |
 | `2026-09-26-data-licensing-audit.md` | Data licensing audit — word lists and language packs | ✅ Complete |
 | `2026-09-26-learning-system-audit.md` | Learning-system audit | ✅ Complete |
-| `2026-10-22-translation-audit.md` | Translation audit (21 locales, tool survey + findings) | ✅ Complete |
+| `2026-10-22-translation-audit.md` | Translation audit (21 locales, tool survey + findings) | 📚 Reference (tool matrix) |
+| `2026-10-25-github-drafts.md` | 48 draft close comments and PR reviews; nothing posted | 🚧 Open queue (maintainer, after the tag; `memory/todo.md` item 14) |
+| `2026-10-31-v2.0-release-readiness.md` | v2.0.0 release readiness, item by item; M4 tag sequence full text | 📚 Reference for the tag |
+| `2026-11-14-post-v1.5-review.md` | Review of everything since v1.5.0 and the animated-theme audit | ✅ Complete (cited by the release record) |
+| `2026-11-23-translation-*.md` (4 files) | Three AI reviews of the 2026-11 string sheets and the review of their edits | 📚 Reference for M2 (native review still open) |
+| `2026-11-25-pre-tag-review.md` | Pre-tag review and remediation check of every audit since v1.5 | 🚧 §4 minors open (2.1 roadmap 14) |
+| `2026-11-26-memory-analysis.md` | Memory analysis of the debug build on a Saga | ✅ Complete (cited by tests) |
+| `2026-11-29-english-junk-words.md` | English dictionary junk-word pass: method, removals, kept borderline words | ✅ Complete (cited by `EnglishJunkWordDriftTest`) |
+| `2026-12-02-pre-tag-audit.md` | Pre-tag audit of the 332 commits since the 11-25 review, with test coverage | 🚧 §2 open (2.1 roadmap 14); cited by the release record |
+| `2026-12-02-repo-health-audit.md` | Repo health audit and its work queue H1–H26 | 🚧 Open queue (after the tag: H12, H13, H16–H18, H24, H25; maintainer H19, H21, H22) |
+| `2026-12-03-final-pre-tag-checklist.md` | What was verified at the tag candidate, maintainer gates, tag steps, accepted gaps | ✅ Live until the tag |
+| `2026-12-03-instrumented-test-audit-part0.md`, `-part1.md` | Audit of all 152 instrumented test files (tests that cannot fail, stale, CI fragility) | 🚧 Leftovers in `memory/todo.md` A7 |
 | `gh-issue-resolution.md` | GitHub issue resolution tracker (per-issue status: DONE / FIXED / …) | ✅ Live |
 
 ### `/docs/history/` History
@@ -186,6 +194,8 @@ Only in-force audit records live here; everything superseded is under `docs/hist
 | `session_log_dec_2025.md` | December 2025 Work Log | ✅ Archived |
 | `neural-engine/` | The removed ONNX transformer engine: specs, decode pipeline, settings docs (ADR-011) | 📚 Archived |
 | `audits/` | July–August 2026 audit corpus (15 audits + `remediation/` 1–6 + `remediation-plans/`), archived 2026-08-28 after line-by-line verification (`docs/audit/2026-08-28-archive-verification.md`). Notable: `2026-08-06-futo-decoder-integration-study.md` remains the CTC decode-port algorithm ground truth; `2026-08-06-futo-engine-integration-decision.md` §2 is the FUTO licensing analysis | 📚 Archived |
+| `audits/2026-08-23-v1.5-delta-{audit,evidence,remediation}.md`, `audits/2026-12-02-unfinished-work.md` | Closed audits moved from `docs/audit/` on 2026-12-03 (the post-v1.5 delta trio, verified by `docs/audit/2026-08-25-remediation-verification.md`; the unfinished-work inventory, folded into `memory/todo.md`) | 📚 Archived |
+| `todo-open-now-2026-12-03.md`, `handoff-as-of-2026-12-03.md` | `memory/todo.md` "Open now" and `memory/HANDOFF.md` as they read before the 2026-12-03 prune | 📚 Archived |
 
 ## 🔄 Consolidation Status
 
