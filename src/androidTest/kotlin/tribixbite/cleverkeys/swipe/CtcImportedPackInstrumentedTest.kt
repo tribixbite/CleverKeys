@@ -31,6 +31,7 @@ import tribixbite.cleverkeys.langpack.LanguagePackManager
 import tribixbite.cleverkeys.swipe.ctc.CtcImportedPackSupport
 import tribixbite.cleverkeys.swipe.ctc.CtcLanguageSupport
 import tribixbite.cleverkeys.swipe.ctc.CtcScoringParams
+import tribixbite.cleverkeys.swipe.geometric.CkdtDictionaryReader
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -121,7 +122,11 @@ class CtcImportedPackInstrumentedTest {
      * Ranks ascend with the word order, so [words] is also the frequency order the reader
      * returns — which is what [CtcImportedPackSupport]'s head check reads.
      */
-    private fun ckdtBytes(language: String, words: List<String>): ByteArray {
+    private fun ckdtBytes(
+        language: String,
+        words: List<String>,
+        declaredWordCount: Int = words.size,
+    ): ByteArray {
         val encoded = words.map { it.toByteArray(Charsets.UTF_8) }
         val size = 48 + encoded.sumOf { 2 + it.size + 1 }
         val buf = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
@@ -130,7 +135,7 @@ class CtcImportedPackInstrumentedTest {
         val lang = ByteArray(4)
         language.toByteArray(Charsets.UTF_8).copyInto(lang, 0, 0, minOf(4, language.length))
         buf.put(lang)
-        buf.putInt(words.size)
+        buf.putInt(declaredWordCount)
         buf.putInt(48)                      // canonicalOffset
         buf.putInt(0)                       // normalizedOffset — unread by both engines
         buf.putInt(0)                       // accentMapOffset — unread by both engines
@@ -164,6 +169,7 @@ class CtcImportedPackInstrumentedTest {
         words: List<String> = List(1_200) { azWord(it) },
         contractions: String? = null,
         advertisedCount: Int = words.size,
+        declaredWordCount: Int = words.size,
     ): ImportResult {
         val zip = File(context.cacheDir, "langpack-$code.zip")
         ZipOutputStream(FileOutputStream(zip)).use { out ->
@@ -174,7 +180,7 @@ class CtcImportedPackInstrumentedTest {
             )
             out.closeEntry()
             out.putNextEntry(ZipEntry("dictionary.bin"))
-            out.write(ckdtBytes(code, words))
+            out.write(ckdtBytes(code, words, declaredWordCount))
             out.closeEntry()
             if (contractions != null) {
                 out.putNextEntry(ZipEntry("contractions.json"))
@@ -476,7 +482,14 @@ class CtcImportedPackInstrumentedTest {
         assertTrue(importFixturePack() is ImportResult.Success)
         val dictionary = File(context.filesDir, "langpacks/$code/dictionary.bin")
         val original = dictionary.readBytes()
-        val result = importFixturePack(List(100_001) { azWord(it) }, advertisedCount = 1_200)
+        // Pin the bound the importer actually enforces, not upstream's old 100,000: the fork's
+        // Italian Plus pack raises MAX_WORD_COUNT to 300,000, which makes a literal
+        // 100,001-word fixture a LEGAL pack. The body stays small on purpose — validateDictionary
+        // rejects on the 16-byte header before reading a word, which is what this test asserts.
+        val result = importFixturePack(
+            advertisedCount = 1_200,
+            declaredWordCount = CkdtDictionaryReader.MAX_WORD_COUNT + 1,
+        )
         assertTrue("Oversized CKDT header must be rejected independently of manifest: $result", result is ImportResult.Error)
         org.junit.Assert.assertArrayEquals(original, dictionary.readBytes())
         assertTrue(CtcInstalledPacks.evaluateNow(context, code)!!.eligible)
