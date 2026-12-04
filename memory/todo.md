@@ -72,17 +72,22 @@ only ([audit](../docs/audit/2026-12-02-repo-health-audit.md#release-freeze-maint
   (never seen red), `0b99cc3a6`/`b152d36bd` (`scrollTo` on a mock); `9c061c11e`, `e500fe58a`,
   `4804f299e` and the service halves of `0766b3b12`, `4c719e707`, `bf5d090b4`
   ([map](../docs/eval/2026-12-02-fix-test-map.md), "Not reachable on the JVM").
-- **A6** device: r46's caret/handle checks not run on Android 14+ (Pixel locked in r49; the
-  correction-origin part passed on Saga .130).
+- **A6** device, 2026-12-04 Saga .130 (Android 14), release 021e34159: tap/typing, caret drag, caret
+  handle, Shift+arrow PASS. End handle past a line end that splits a word mid-wrap
+  (`ClipboardEditField` | `.kt?…`) lands after `.kt` on the next line: Android's own handle word-snap
+  (`Editor$SelectionHandleView.updatePosition`), same 3/3 in a stock EditText; platform, not fixed.
+  Pixel (API 37) still not run (locked).
 - **A7** agent: left from the 2026-12-03 instrumented-test audit: 13 rewritten tests not yet seen
   red under a mutation (lane W0 list); `Keyboard2ViewCustomMappingRenderTest` still writes the
   dead `margin_*` keys; the `CtcLatencyGate` emulator budgets are a policy question.
   [checklist §4](../docs/audit/2026-12-03-final-pre-tag-checklist.md#4-known-gaps-accepted-for-200),
   [part 0](../docs/audit/2026-12-03-instrumented-test-audit-part0.md),
   [part 1](../docs/audit/2026-12-03-instrumented-test-audit-part1.md)
-- **A8** device: the process-text "copied" notice (`c95a79424`) and the media long-press copy
-  (`09712a433`) are emulator-verified only; see both on a phone. Also untraced: two `Control`
-  keydowns per Ctrl tap in Chrome (r50 F7c; the keyboard sends one, `ModifierKeyEventMetaStateTest`).
+- **A8** closed 2026-12-04: process-text "copied" notice and media long-press copy PASS on Saga .130
+  and Note10+ (on the Note10+ the notice shows ~2 s late, via the fallback timer). The double
+  `Control` keydown was ours (`Pointers.clearLatched` notified before the key acted), fixed with
+  `LatchedModifierChordEventOrderTest`. Found: deleting a text row also deleted an image row with the
+  same text and its file (fix in progress).
 - **A10** agent, watch: two one-time failures on the first instrumented push runs (API 34,
   run 47266058717), both green on the rerun 47271597881: `ClipboardFeatureTest#todoEntry_statusHelpers`
   (the system killed the new test process 0.1 s after start, "remove task", an orchestrator race,
