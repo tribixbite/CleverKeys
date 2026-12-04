@@ -104,7 +104,13 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: |
         dir=src/androidTestModels/assets/voicepack
-        gh release download langpacks -R "${{ github.repository }}" -p "$VOICE_PACK" -D "$dir" --clobber
+        # The pack lives on the canonical `langpacks` release. Prefer the current repo (that
+        # is upstream itself, or a fork that republishes the pack), then fall back to the
+        # public asset: a fork does not host that release, and failing here blocked every
+        # shard of the instrumented suite. The sha256 pin decides what is accepted either way.
+        gh release download langpacks -R "${{ github.repository }}" -p "$VOICE_PACK" -D "$dir" --clobber 2>/dev/null ||
+          curl -fsSL --retry 2 -o "$dir/$VOICE_PACK" \
+            "https://github.com/tribixbite/CleverKeys/releases/download/langpacks/$VOICE_PACK"
         echo "$VOICE_PACK_SHA256  $dir/$VOICE_PACK" | sha256sum -c -
 
     - name: Build debug and androidTest APKs
