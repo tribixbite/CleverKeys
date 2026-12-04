@@ -102,8 +102,8 @@ permission), a clipboard manager, language packs and voice input.
 - **Which suite runs where and when: `docs/specs/testing-procedure.md`** (2026-12-03). In short:
   pure/mock JVM tests first; instrumented tests on GitHub's emulators (nightly, or a targeted
   `gh workflow run instrumented-full.yml -f test-class=…`), on emulator.wtf only by that doc's §3
-  (access restored 2026-12-03 under an open-source grant: batched, frugal), on the LAN phones
-  before a tag; ADB for what none of them covers (visual checks, real-IME feel, device state).
+  (access restored 2026-12-03 under an open-source grant: batched, frugal), on the three LAN phones
+  before a tag (`scripts/device-suite.sh <ip>`, that doc's §6); ADB for what none of them covers (visual checks, real-IME feel, device state).
   Phone recipes and dated lessons: `.claude/skills/device-testing.md`.
 - Saga hard rules stand: **never** framework restart (`stop`/`start` — bricks it), leave no
   trace (return focus, reinstall nothing extra), restore any settings you change (e.g. `ime set`).
@@ -160,7 +160,8 @@ scripts/gradle-guard.sh test
 ```
 
 **Full test suite = GitHub CI, not this box (maintainer, 2026-12-03).** `ci.yml` runs every pure
-and mock test on each push (mock in 3 parallel shards); here the whole run takes over 40 min and
+and mock test on each push (mock in 3 parallel shards), and `instrumented-full.yml` the
+instrumented suite on API 34 when app or test code changed; here the whole run takes over 40 min and
 holds gradle-guard's lock against every other session. Locally run only the classes you touched
 (`-PtestClass=<names relative to tribixbite.cleverkeys>`; a whole mock run here: one
 `-PmockShard=<i>/3` at a time), push, keep working, then read the result:

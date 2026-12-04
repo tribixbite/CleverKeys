@@ -18,14 +18,15 @@ Wall times were measured 2026-12-03.
 | **Touched classes** | this box, `scripts/gradle-guard.sh runPureTests/runMockTests -PtestClass=…` | the classes you changed or that cover what you changed | a few classes | 2–10 min (mostly compile) | you, before every push |
 | **CI** (`ci.yml`) | GitHub, every push to `main`/PR | assembleDebug, all pure tests, all mock tests (3 parallel shards since 2026-12-03), debug lint, release lint, dependency and security scans | pure 4,537 / mock 3,170 | 15 min since the 3-shard split (first run 47247899146; was ~25 with the mock tier in one job) | push |
 | **Nightly** (`nightly.yml`) | GitHub, 02:30 UTC | pure + mock, then publishes the `nightly` prerelease | as CI | ~25 min | schedule |
-| **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest` | ~1,650 per API | ~27 min | 03:30 UTC nightly; `gh workflow run` on demand |
+| **Instrumented on push** (`instrumented-full.yml`) | GitHub emulators, API 34 × 4 orchestrated shards | as the nightly | ~1,650 | ~27 min | every push to `main` touching `src/main`, `src/androidTest*`, `build.gradle`, `gradle/` or the emulator script (since 2026-12-03). A post-push check: a newer push cancels it; a red run is the next task |
+| **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest`; the test APK carries the tiny voice pack, so `VoiceInputInstrumentedTest` runs | ~1,650 per API | ~27 min | 03:30 UTC nightly, skipped when `main` has not moved since the last green nightly; `gh workflow run` on demand |
 | **Instrumented targeted** | same workflow with `-f test-class=A,B` (and `-f api-levels='[34]'`) | the named classes/methods | any | ~12–15 min | you, on demand |
 | **Low-API gate** (`ui-testing.yml`) | GitHub emulators API 24 / 29 / 34 | the curated six-class gate (`CuratedInstrumentationListTest` pins the list) | 6 classes | ~15 min | PR, 06:00 UTC daily, dispatch. The only CI coverage of minSdk 24 and API 29. |
 | **Release gate** (`release.yml`) | GitHub, tag push | pure, mock, lint, androidTest compile, the six-class gate on an emulator, then signing | | | tag |
 | **emulator.wtf** (ew-cli from this box) | emulator.wtf, Pixel 7 API 34 by default (other APIs/models on request) | named classes, or the full suite | any | targeted 3–8 min; full ~25 min in 3 shards | you, by the rules in §3 |
-| **Phones** | LAN Saga / Pixel / Seeker (`memory/todo.md` "Test phones") | the full suite under the orchestrator (T-runs), and device rounds by hand over adb | ~1,700 | T-run ~75 min | before a tag; for real-IME behaviour no emulator shows |
+| **Phones** | the three LAN targets, Pixel 8 Pro (API 37), Saga (API 33), Galaxy Note10+ (API 31), with `scripts/device-suite.sh` (§6) | the full suite under the orchestrator (T-runs), or named classes; device rounds by hand over adb | ~1,700 | T-run ~75 min, the three in parallel | before a tag; after a change to the IME window, views or services that needs a real phone; for real-IME behaviour no emulator shows |
 | **Local trace-pool replay** | this box | swipe smoke and replay tests that read `~/.cache/cleverkeys-test/` (never committed; they skip on CI) | 2 classes | minutes | after any swipe/CTC change |
-| **Coverage** | this box, `scripts/coverage-report.sh` | JaCoCo over the pure and mock tiers | | 40+ min | before a tag, or after a large test push |
+| **Coverage** | this box, `scripts/coverage-report.sh` (`--instrumented <ew-cli outputs>` adds the instrumented tier) | JaCoCo over the pure and mock tiers, plus the instrumented tier from the pre-tag emulator.wtf run | | 40+ min | before a tag, or after a large test push |
 
 ## 2. What to run for a change
 
@@ -40,7 +41,7 @@ A red CI result is the next task. It never waits until the end of the session.
 | App code covered by JVM tests | the touched classes (pure or mock tier, whichever holds them) | read CI |
 | A test you wrote or strengthened (any tier) | see it red once against a deliberate break of the code it covers, then green. Batch all such breaks into ONE run. | read CI |
 | Swipe / CTC / dictionary path | the touched classes + the local trace-pool replay classes | read CI and the `Skipped tests:` line |
-| androidTest code, or app code only an instrumented test covers (IME window, views, services) | compile: `assembleDebug assembleDebugAndroidTest` | a targeted CI dispatch of those classes on `[34]`; use ew-cli instead only by §3 |
+| androidTest code, or app code only an instrumented test covers (IME window, views, services) | compile: `assembleDebug assembleDebugAndroidTest` | the push run (API 34) covers it; for an answer sooner, a targeted CI dispatch of those classes on `[34]`, or `scripts/device-suite.sh <ip> --class …` on an unlocked phone; ew-cli only by §3 |
 | CI workflow or `emulator-ci.sh` | `bash -n`, a YAML parse | dispatch the workflow (targeted first) and read it |
 | Behaviour that needs a real keyboard on a real phone (touch feel, RustDesk, TalkBack, Chrome) | the relevant tests | a device check over adb on a LAN phone (`device-testing.md`); never the Termux host |
 | Before a tag | everything in §4 | |
@@ -76,13 +77,15 @@ All on the candidate commit:
 1. CI green: pure, mock and lint.
 2. Instrumented full on GitHub green on API 34 / 35 / 36. Re-dispatch a single red test with a
    targeted run once; a test that fails twice is a finding.
-3. emulator.wtf full suite on Pixel 7 API 34 once, with the rules of §3. It is the independent
-   second emulator.
-4. A phone T-run of the full suite (Saga, orchestrator, `clearPackageData`, rotation locked) and the
-   device round of the release checklist.
+3. emulator.wtf full suite on Pixel 7 API 34 once, with the rules of §3, on APKs built with
+   `-PandroidTestCoverage` and run with `--with-coverage`: the independent second emulator and the
+   instrumented coverage in one run (step 6).
+4. A T-run of the full suite on each of the three phones (§6), in parallel, and the device round
+   of the release checklist.
 5. `ReleaseRecordDriftTest` green: its anchors pin the test METHOD names of published sections, so a
    renamed test needs its old name kept or a superseding row.
-6. Coverage report refreshed if the test push since the last baseline was large.
+6. Coverage report refreshed: `scripts/coverage-report.sh --instrumented <ew-cli outputs dir>`
+   right after step 3, without rebuilding in between (JaCoCo matches data to class files by id).
 
 ## 5. Changes made with this procedure (2026-12-03)
 
@@ -102,8 +105,48 @@ in the same position locally (867 tests) and in the rerun, so it is a one-off, p
 inline static mocking. If it recurs, give the mock JVM a larger thread stack (`-Xss`) before
 suspecting the test.
 
-Proposed, not done:
-- **(a)** Instrumented coverage. ew-cli has `--with-coverage`, but the debug build does not enable androidTest coverage. Enable it, merge the result into `scripts/coverage-report.sh` and run it once per release. The JVM baseline (49.8 % lines) understates `ClipboardDatabase`, `Keyboard2View`, `CleverKeysService` and `SuggestionBar`, which only the instrumented tier exercises.
-- **(b)** Skip the 03:30 instrumented run when `main` has not moved since the last green one. It saves runner time, not developer time.
-- **(c)** Make the instrumented workflow a push gate once it has been green for a week of nightlies. Until then a nightly red is triaged the next morning.
-- **(d)** Fetch the small voice pack in CI, so `VoiceInputInstrumentedTest` stops skipping there.
+Done 2026-12-03 (the four proposals of the first version of this procedure):
+- **(a) Instrumented coverage.** `-PandroidTestCoverage` turns on AGP's offline JaCoCo for the
+  debug build (its debug runtime classpaths are left unlocked, so the agent never enters
+  `gradle.lockfile`); `ew-cli --with-coverage` pulls one `.ec` per test;
+  `scripts/coverage-report.sh --instrumented <dir>` merges them (`coverageMergeInstrumented`)
+  with the JVM tiers. It rides on the pre-tag emulator.wtf run, so it costs no extra minutes. The
+  JVM baseline (49.8 % lines) understated `ClipboardDatabase`, `Keyboard2View`,
+  `CleverKeysService` and `SuggestionBar`, which only the instrumented tier exercises.
+- **(b)** The 03:30 run is skipped when `main` has not moved since the last green nightly.
+- **(c)** The instrumented suite runs on every relevant push (API 34). Not a blocking gate:
+  pushes go straight to `main`, so it is a check whose red is the next task. The proposal waited
+  for a green week; it was turned on early because the push run is free runner time and catches
+  in ~27 min what the nightly caught the next morning.
+- **(d)** CI fetches the tiny voice pack from the `langpacks` release (sha256 pinned in the
+  workflow) and builds with `-PtestModels`; the LibriSpeech sample clip is tracked
+  (`src/androidTestModels/assets/voicepack/README.md`), so `VoiceInputInstrumentedTest` runs.
+
+## 6. Agent-driven runs on the three test phones
+
+The phones cover what no emulator does: Android 17 (Pixel 8 Pro, API 37; GitHub's images stop at
+36), a Samsung One UI build (Note10+ SM-N975U1, API 31), the Saga (API 33), real touch and real
+OEM IMEs. Addresses: `memory/todo.md` "Test phones" (DHCP; second adb server `-P 5038`).
+
+| Phone | API | Use it for |
+|---|---|---|
+| Pixel 8 Pro | 37 | the newest Android: anything touching insets, the IME window, permissions, predictive back. Often on its lock screen: needs the user to unlock it (agents never enter the PIN) |
+| Saga (`.83` rooted, `.144`, `.1.130`) | 33 / 34 | the reference T-run phone (T2: 1,733 run, 0 failed); root on `.83` for heap probes |
+| Galaxy Note10+ | 31 | Samsung's framework and keyboard (Honeyboard), the oldest API on a real phone |
+
+`scripts/device-suite.sh <ip> [--class A,B#m]` does a whole run and leaves the phone as found:
+it refuses the host phone, a locked phone and a phone another agent has checked out; writes the
+OUT/IN rows in `/sdcard/agent-sharing.md`; installs the debug app, androidTest and the pinned test
+runner (removing what it added afterwards); locks portrait; runs the orchestrator with
+`clearPackageData` (the `.debug` package only); restores every setting it touched; and writes
+`build/device-runs/<model>-<ip>-<time>/`. The three run in parallel from this box:
+`for ip in <pixel> <saga> <note10>; do scripts/device-suite.sh $ip & done; wait`.
+
+When:
+- before a tag: the full suite on all three (§4 step 4);
+- after a change only a real phone shows (IME window, rotation, OEM keyboard interplay): the
+  changed classes with `--class` on the phone that matters, usually the Pixel and one Saga;
+- never as a substitute for CI: a phone run holds a shared device that other projects' agents use.
+
+Device rounds (typing in Chrome over CDP, screenshots, TalkBack) stay manual agent work under
+`.claude/skills/device-testing.md` and the release checklist; the script does not drive Chrome.

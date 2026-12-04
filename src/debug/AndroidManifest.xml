@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Instrumented coverage (build.gradle -PandroidTestCoverage): ew-cli with coverage on
+         refuses an app without WRITE_EXTERNAL_STORAGE, where the per-test .ec files go. The
+         placeholder is that permission only in a coverage build; otherwise it is VIBRATE, which
+         the main manifest already declares, so a normal debug build gains no permission. -->
+    <uses-permission android:name="${coverageStoragePermission}" />
     <application>
         <!-- Test-only Activity: hosts clipboard views for instrumented Espresso testing.
              Compiled into debug APK only — not included in release builds. -->

@@ -252,5 +252,10 @@ web_demo/demo/models/ctc_vocab.bin
 # fetched (sha256-pinned) by web_demo/tools/fetch_ort_wasm.sh at deploy/dev time
 web_demo/demo/vendor/ort/ort-wasm-simd.wasm
 
-# Voice input androidTest assets (2026-10-29): the Moonshine pack + a LibriSpeech sample, never committed
-src/androidTestModels/assets/voicepack/
+# Voice input androidTest assets (2026-10-29): the Moonshine packs are never committed (CI fetches
+# the tiny one, sha256-pinned, from the `langpacks` release). The LibriSpeech sample clip and its
+# reference text are tracked since 2026-12-03 (CC BY 4.0, attribution in the README there).
+src/androidTestModels/assets/voicepack/*
+!src/androidTestModels/assets/voicepack/sample.wav
+!src/androidTestModels/assets/voicepack/sample.txt
+!src/androidTestModels/assets/voicepack/README.md

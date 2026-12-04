@@ -61,8 +61,9 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
 
 ## 4. Known gaps, accepted for 2.0.0
 
-- **Instrumented on CI runs nightly and on demand, not on every push** (about 30 min, 12 jobs).
-  Its 38 failures of 2026-12-02/03 were five environment causes, none an app bug: the debug IME
+- **Instrumented on CI** runs on every relevant push (API 34) since 2026-12-03, nightly on API
+  34/35/36 when `main` moved, and on demand (`docs/specs/testing-procedure.md` §1). It is a
+  post-push check, not a blocking gate. Its 38 failures of 2026-12-02/03 were five environment causes, none an app bug: the debug IME
   left as default, app data leaking between tests, a 320×640 AVD, the IME selection undone by the
   data clear, a launcher ANR dialog on a fresh emulator, typing before the dictionary loaded, and
   a stale key-position report (lane K, `d3e475cc2`; `.claude/skills/ew-cli-testing.md`). A
@@ -92,7 +93,8 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
   by `ModifierKeyEventMetaStateTest`); not traced in Chrome. Shift shows the same with no pane.
 - **Held for after the tag**: repo-health H12 (dead code) and H13 (dedupes),
   `build/health-audit-held/h9-h12-h13.patch` (its H9 part is merged).
-- **Mock tier in one JVM runs out of heap on this box** (2.1 item 15); CI runs it whole.
+- **Mock tier in one JVM runs out of heap on this box** (2.1 item 15); CI runs it in 3 parallel
+  shards (`-PmockShard`), and so can this box, one shard at a time.
 - **Latency** re-measurement on a quiet box (predict F3) still open.
 - 2.1 list: `memory/todo.md` "2.1 roadmap" 14–17 (pre-tag audit §2; the unfinished-work
   inventory, archived as `docs/history/audits/2026-12-02-unfinished-work.md`, is folded in); none is a

@@ -222,12 +222,8 @@ case "$MODE" in
     adb logcat -v threadtime > logcat.txt 2>&1 &
     LOGCAT_PID=$!
     trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
-    # Pinned by SHA-256 (fetched 2026-12-02 from Google's Maven; Google signs these with the
-    # Android debug certificate, so the hash, not the signature, is what we can check).
-    ORCH_URL=https://dl.google.com/android/maven2/androidx/test/orchestrator/1.6.1/orchestrator-1.6.1.apk
-    ORCH_SHA=0a8aa1f18da0613d863be7be26e2a5c8de2f6892660b86577848a122ff7df6c5
-    SVC_URL=https://dl.google.com/android/maven2/androidx/test/services/test-services/1.6.0/test-services-1.6.0.apk
-    SVC_SHA=3369693a0d79965888e674f0d05a3474d647ff46c4a62a5c8ea410a0126a20bf
+    # ORCH_URL/ORCH_SHA/SVC_URL/SVC_SHA: pinned, shared with scripts/device-suite.sh.
+    . "$(dirname "$0")/test-runner-apks.sh"
     curl -fsSL -o orchestrator.apk "$ORCH_URL"
     curl -fsSL -o test-services.apk "$SVC_URL"
     echo "$ORCH_SHA  orchestrator.apk" | sha256sum -c -
@@ -242,7 +238,8 @@ case "$MODE" in
       | sed -n "s#^instrumentation:\([^ ]*\) (target=$PKG)\$#\1#p" | head -1)
     [ -n "$TARGET_RUNNER" ] || { echo "::error::no instrumentation registered for $PKG"; exit 1; }
     # CtcOnnxLatencyBenchmarkTest needs the git-ignored ctc_bench encoders, which CI does not
-    # have (CLAUDE.md "unfiltered ew-cli run"); the voice-pack tests assume-skip on their own.
+    # have. VoiceInputInstrumentedTest runs: instrumented-full.yml fetches the tiny voice pack;
+    # VoiceEngineDeviceBenchmark assume-skips unless `-e voiceBench 1`.
     NOT_CLASSES="tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"
     FILTER="-e notClass $NOT_CLASSES"
     [ -z "${TEST_CLASS:-}" ] || FILTER="-e class $TEST_CLASS"

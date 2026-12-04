@@ -29,12 +29,17 @@ plugins {
 // TOOLING coordinates into gradle.lockfile — and Trivy reads a Gradle lockfile as one flat
 // production tree, so the gate went red on ~48 CVEs in code that never ships. Trivy's view
 // of the lockfile IS the gate's scope; keep the lockfile to shipped-or-installed bytes.
+// A -PandroidTestCoverage build (instrumented coverage, testing-procedure.md §5 (a)) adds
+// AGP's JaCoCo agent to the debug runtime classpaths. That build is a measuring tool that never
+// ships, so its debug runtime classpaths are left unlocked instead of putting the agent into the
+// lockfile (and so into the release security gate's scope).
+def lockedConfigurations = [
+  'debugCompileClasspath', 'debugRuntimeClasspath',
+  'releaseCompileClasspath', 'releaseRuntimeClasspath',
+  'debugAndroidTestCompileClasspath', 'debugAndroidTestRuntimeClasspath',
+] - (project.hasProperty('androidTestCoverage') ? ['debugRuntimeClasspath', 'debugAndroidTestRuntimeClasspath'] : [])
 configurations.matching {
-  it.name in [
-    'debugCompileClasspath', 'debugRuntimeClasspath',
-    'releaseCompileClasspath', 'releaseRuntimeClasspath',
-    'debugAndroidTestCompileClasspath', 'debugAndroidTestRuntimeClasspath',
-  ]
+  it.name in lockedConfigurations
 }.configureEach {
   resolutionStrategy.activateDependencyLocking()
 }
@@ -493,8 +498,20 @@ android {
       resValue "bool", "debug_logs", "true"
       buildConfigField "boolean", "ENABLE_VERBOSE_LOGGING", "true"
       signingConfig signingConfigs.debug
+      // Instrumented coverage (testing-procedure §5 (a)), opt-in with -PandroidTestCoverage:
+      // AGP instruments the debug classes offline with JaCoCo, and `ew-cli --with-coverage`
+      // pulls one .ec file per test. scripts/coverage-report.sh --instrumented <dir> merges them
+      // with the JVM tiers' data. Off by default: offline instrumentation slows every debug
+      // build and adds a $jacocoData field to each class.
+      enableAndroidTestCoverage = project.hasProperty('androidTestCoverage')
+      manifestPlaceholders['coverageStoragePermission'] = project.hasProperty('androidTestCoverage') ?
+        'android.permission.WRITE_EXTERNAL_STORAGE' : 'android.permission.VIBRATE'
     }
   }
+
+  // Same JaCoCo as gradle/coverage.gradle, so the JVM and instrumented execution data merge
+  // into one report without format or class-id differences.
+  testCoverage { jacocoVersion = '0.8.12' }
 
   // ABI split versionCodes - must match F-Droid metadata exactly
   android.applicationVariants.all { variant ->

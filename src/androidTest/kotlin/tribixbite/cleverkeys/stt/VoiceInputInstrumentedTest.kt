@@ -38,12 +38,13 @@ internal fun assumeLogged(tag: String, reason: String, condition: Boolean) {
  *    registry, as the keyboard does — transcribes the clip on the device's ORT (x86_64 on the
  *    emulator, arm64 on a phone).
  *
- * ## Assets (androidTest APK only — never the app APK; git-ignored)
+ * ## Assets (androidTest APK only — never the app APK)
  * ```
- * src/androidTestModels/assets/voicepack/voicepack-moonshine-v2-tiny-en.zip   (scripts/build_voice_pack.py)
- * src/androidTestModels/assets/voicepack/sample.wav + sample.txt               (16 kHz mono PCM16 + reference)
+ * src/androidTestModels/assets/voicepack/voicepack-moonshine-v2-tiny-en.zip   (git-ignored: scripts/build_voice_pack.py or the langpacks release)
+ * src/androidTestModels/assets/voicepack/sample.wav + sample.txt               (tracked: LibriSpeech 16 kHz mono PCM16 + reference)
  * ```
- * packed into the test APK only with `-PtestModels` (build.gradle). Without them the engine
+ * packed into the test APK only with `-PtestModels` (build.gradle). CI's instrumented workflow
+ * downloads the tiny pack (sha256-pinned) and builds with `-PtestModels`, so this runs there. Without them the engine
  * test is skipped (Assume). Another pack
  * in the same folder (e.g. `--variant small`) is chosen with the instrumentation argument
  * `-e voicePack voicepack-moonshine-v2-small-en.zip`.

@@ -99,3 +99,12 @@ page compatibility (2026-10-06).
 - An unfiltered ew-cli run needs the four ignored experimental `ctc_bench` encoders
   from the local CleverKeys-ML artifacts in the test APK. Preflight their presence and
   hashes; absent assets fail two real benchmarks. Never substitute production weights.
+
+## Restoring a setting over adb: quote it for the PHONE's shell (2026-12-03)
+
+`adb shell settings put secure enabled_input_methods <value>` passes the value through the
+phone's `sh`. That value holds `;` (IME subtype ids, e.g. `…HoneyBoardService;65537:…`), so the
+phone ran the rest as commands and kept only the first IME (Note10+, first `device-suite.sh`
+run). Quote it: `adb shell "settings put secure enabled_input_methods '$v'"`, then read it back
+and compare. `scripts/device-suite.sh` does both. Also: a `while read` loop on the host that
+calls `adb shell` inside needs `</dev/null` on the adb call, or adb eats the loop's input.
