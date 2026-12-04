@@ -158,7 +158,7 @@ internal fun SettingsActivity.AutoCorrectionSection() {
                         title = stringResource(R.string.autocorrect_typo_forgiveness_title),
                         description = stringResource(R.string.autocorrect_typo_forgiveness_desc),
                         value = autocorrectMaxLengthDiff.toFloat(),
-                        valueRange = 0f..5f,
+                        valueRange = SettingsRanges.AUTOCORRECT_MAX_LENGTH_DIFF.toSliderRange(),
                         increment = 1f,
                         onValueChange = {
                             autocorrectMaxLengthDiff = it.roundToInt()
@@ -171,7 +171,7 @@ internal fun SettingsActivity.AutoCorrectionSection() {
                         title = stringResource(R.string.autocorrect_starting_letter_title),
                         description = stringResource(R.string.autocorrect_starting_letter_desc),
                         value = autocorrectPrefixLength.toFloat(),
-                        valueRange = 0f..4f,
+                        valueRange = SettingsRanges.AUTOCORRECT_PREFIX_LENGTH.toSliderRange(),
                         increment = 1f,
                         onValueChange = {
                             autocorrectPrefixLength = it.roundToInt()

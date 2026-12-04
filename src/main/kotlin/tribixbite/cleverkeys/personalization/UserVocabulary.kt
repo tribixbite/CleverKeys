@@ -7,6 +7,7 @@ import com.google.gson.reflect.TypeToken
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.Defaults
 import tribixbite.cleverkeys.DirectBootAwarePreferences
+import tribixbite.cleverkeys.SettingsRanges
 import tribixbite.cleverkeys.persist.DebouncedPersister
 import tribixbite.cleverkeys.persist.LearnedDataStorage
 import tribixbite.cleverkeys.persist.SharedPrefsLearnedStorage
@@ -107,9 +108,13 @@ class UserVocabulary internal constructor(
             }
         }
 
-        /** The cap as stored in [settings] ([PREF_MAX_WORDS]), the default when unset or unreadable. */
+        /**
+         * The cap as stored in [settings] ([PREF_MAX_WORDS]), the default when unset or unreadable,
+         * clamped to the slider's range (A9: a hand-edited backup could store any value).
+         */
         internal fun storedCap(settings: SharedPreferences): Int =
-            Config.safeGetInt(settings, PREF_MAX_WORDS, Defaults.PERSONALIZATION_MAX_WORDS)
+            Config.safeGetIntIn(settings, PREF_MAX_WORDS, Defaults.PERSONALIZATION_MAX_WORDS,
+                SettingsRanges.PERSONALIZATION_MAX_WORDS)
     }
 
     // Primary storage: word → usage data

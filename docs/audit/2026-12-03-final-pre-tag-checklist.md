@@ -86,9 +86,11 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
   service or inline framework views), three keep a service-side half on a source scan or device
   (`0766b3b12`, `4c719e707`, `bf5d090b4`); JVM line coverage is lowest in `ClipboardDatabase`,
   `Keyboard2View`, `CleverKeysService`, `SuggestionBar` (exercised by the instrumented tier).
-- **Eleven integer settings have no backup import range** and are read unclamped
-  (`tap_duration_threshold` …, lane C finding 1; pinned as a ratchet with a TODO). Reachable only
-  through a hand-edited backup. Fix after the tag.
+- ~~**Eleven integer settings have no backup import range** and are read unclamped~~ Fixed before
+  the tag (A9, 2026-12-04, maintainer's call): the ten bounded ones import only their slider's range
+  (`double_space_threshold` its 0–1000 ms envelope) and every reader clamps; `swipe_trail_color`
+  (ARGB) stays unbounded by nature. Pinned by `IntegerSettingRangeClampTest`,
+  `IntegerSettingStoredClampTest` and `SettingsDefaultsImportIdentityTest`.
 - **Two `Control` keydowns per Ctrl tap in Chrome** (r50 F7c): the keyboard sends one DOWN (pinned
   by `ModifierKeyEventMetaStateTest`); not traced in Chrome. Shift shows the same with no pane.
 - **Held for after the tag**: repo-health H12 (dead code) and H13 (dedupes),

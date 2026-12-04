@@ -155,52 +155,29 @@ class SettingsDefaultsImportIdentityTest {
     }
 
     @Test
-    fun integerSettingsWithoutAnImportRangeAreExactlyTheKnownOnes() {
+    fun everyIntegerSettingHasAnImportRangeExceptTheTrailColour() {
         val unranged = exportedDefaults
             .filter { (key, default) -> default is PrefValue.IntV && SettingsValidation.intRangeFor(key) == null }
             .keys
         // A NEW integer setting must get an import range (SettingsValidation.INT_RANGES, from the
-        // SettingsRanges constant its slider uses), not a line here. A key leaves this list when
-        // it gains one.
-        assertWithMessage(
-            "integer settings an import accepts at ANY value. New here: add a range. Gone from " +
-                "here: delete it from KNOWN_UNRANGED_INT_KEYS.",
-        ).that(unranged).isEqualTo(KNOWN_UNRANGED_INT_KEYS)
+        // SettingsRanges constant its slider uses) and a Config read clamp. The ten keys this
+        // used to list got theirs in pre-tag A9 (IntegerSettingRangeClampTest).
+        assertWithMessage("integer settings an import accepts at ANY value")
+            .that(unranged).isEqualTo(UNBOUNDED_INT_KEYS)
 
-        // What "no range" means for the user, pinned so the gap is a recorded fact: a hand-edited
-        // or damaged file's value is written as it stands.
-        for (key in KNOWN_UNRANGED_INT_KEYS) {
+        // The one exception, pinned so it stays a fact: an ARGB colour uses all 32 bits, so every
+        // Int is a legal value and is written as it stands.
+        for (key in UNBOUNDED_INT_KEYS) {
             val plan = SettingsImportPlanBuilder.fromJson(
                 """{"preferences":{"$key":${Int.MIN_VALUE}}}""", emptyMap(), screen, SETTINGS_DEFAULTS,
             )
-            assertWithMessage("$key: imports unchecked today").that(plan.changes.singleOrNull { it.key == key }?.proposed)
+            assertWithMessage("$key: every Int is a colour").that(plan.changes.singleOrNull { it.key == key }?.proposed)
                 .isEqualTo(PrefValue.IntV(Int.MIN_VALUE))
         }
     }
 
     private companion object {
-        /**
-         * Integer settings with a default but no import range (measured 2026-12-03). Only
-         * `swipe_trail_color` is unbounded by nature (an ARGB colour uses all 32 bits).
-         *
-         * TODO(audit H15 follow-up, after the 2.0 tag): the other keys are read by `Config` with
-         * `safeGetInt` and no clamp, so an imported `tap_duration_threshold: -1` or
-         * `autocorrect_prefix_length: 100000` reaches the gesture and autocorrect code unchecked.
-         * Give each the range its slider uses (and, per audit D4, the widest range any released
-         * slider offered, clamped rather than refused).
-         */
-        val KNOWN_UNRANGED_INT_KEYS = setOf(
-            "swipe_trail_color",
-            "tap_duration_threshold",
-            "double_space_threshold",
-            "swipe_min_dwell_time",
-            "subkey_popover_neutral_width",
-            "subkey_popover_neutral_height",
-            "selection_delete_vertical_threshold",
-            "personalization_max_words",
-            "autocorrect_max_length_diff",
-            "autocorrect_prefix_length",
-            "geo_max_results",
-        )
+        /** Integer settings whose every value is legal, so they have no import range. */
+        val UNBOUNDED_INT_KEYS = setOf("swipe_trail_color")
     }
 }

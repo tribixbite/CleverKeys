@@ -5,6 +5,8 @@ import androidx.annotation.StringRes
 import tribixbite.cleverkeys.Defaults
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.toSliderRange
 
 /**
  * Swipe sensitivity presets offered in Gesture Tuning.
@@ -39,7 +41,7 @@ internal object SwipeSensitivityPresets {
     const val MIN_DISTANCE_STEP = 1f
     val MIN_KEY_DISTANCE_RANGE = 15f..80f
     const val MIN_KEY_DISTANCE_STEP = 5f
-    val MIN_DWELL_RANGE = 0f..50f
+    val MIN_DWELL_RANGE = SettingsRanges.SWIPE_MIN_DWELL_TIME.toSliderRange()
     const val MIN_DWELL_STEP = 1f
 
     /** The thresholds [preset] sets, or null for [SwipeSensitivityPreset.CUSTOM] (it sets none). */

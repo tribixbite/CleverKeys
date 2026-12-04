@@ -215,6 +215,17 @@ class SettingsRangeDriftTest {
         put("clipboard_history_limit", SettingsRanges.CLIPBOARD_HISTORY_LIMIT)
         put("circle_sensitivity", SettingsRanges.CIRCLE_SENSITIVITY)
         put("autocorrect_min_word_length", SettingsRanges.AUTOCORRECT_MIN_WORD_LENGTH)
+        // Pre-tag A9: the ten keys that had no import range.
+        put("tap_duration_threshold", SettingsRanges.TAP_DURATION_THRESHOLD)
+        put("double_space_threshold", SettingsRanges.DOUBLE_SPACE_THRESHOLD)
+        put("swipe_min_dwell_time", SettingsRanges.SWIPE_MIN_DWELL_TIME)
+        put("subkey_popover_neutral_width", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
+        put("subkey_popover_neutral_height", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
+        put("selection_delete_vertical_threshold", SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)
+        put("personalization_max_words", SettingsRanges.PERSONALIZATION_MAX_WORDS)
+        put("autocorrect_max_length_diff", SettingsRanges.AUTOCORRECT_MAX_LENGTH_DIFF)
+        put("autocorrect_prefix_length", SettingsRanges.AUTOCORRECT_PREFIX_LENGTH)
+        put("geo_max_results", GeoKnobRanges.MAX_RESULTS)
         for (k in KeyboardHeightPrefs.ALL_KEYS) put(k, SettingsRanges.KEYBOARD_HEIGHT)
         for (k in listOf("label_brightness", "keyboard_opacity", "key_opacity", "key_activated_opacity", "key_border_opacity", "suggestion_bar_opacity")) {
             put(k, SettingsRanges.OPACITY_PERCENT)
@@ -236,6 +247,8 @@ class SettingsRangeDriftTest {
         "short_gesture_min_distance" to SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE,
         "custom_border_radius" to SettingsRanges.ImportEnvelope.CUSTOM_BORDER_RADIUS,
         "vibrate_duration" to SettingsRanges.ImportEnvelope.VIBRATE_DURATION,
+        // The XML screen and the v1.0-1.2.x Compose slider offered 0-1000 ms (A9).
+        "double_space_threshold" to SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD,
     )
 
     @Test
@@ -264,6 +277,7 @@ class SettingsRangeDriftTest {
         assertThat(SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE).isEqualTo(10..95)
         assertThat(SettingsRanges.ImportEnvelope.CUSTOM_BORDER_RADIUS).isEqualTo(0..100)
         assertThat(SettingsRanges.ImportEnvelope.VIBRATE_DURATION).isEqualTo(0..100)
+        assertThat(SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD).isEqualTo(0..1000)
     }
 
     @Test
@@ -333,6 +347,40 @@ class SettingsRangeDriftTest {
             ),
             "CUSTOM_BORDER_RADIUS" to listOf("ui/settings/sections/AppearanceSection.kt"),
             "VIBRATE_DURATION" to listOf("ui/settings/sections/AccessibilitySection.kt"),
+            // Pre-tag A9: slider, import validation and the clamped readers.
+            "TAP_DURATION_THRESHOLD" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/GestureTuningSection.kt",
+                "backup/SettingsValidation.kt",
+            ),
+            "DOUBLE_SPACE_THRESHOLD" to listOf("ui/settings/sections/GestureTuningSection.kt"),
+            // Its readers and the import use the envelope, so an older build's 0..1000 stays in effect.
+            "ImportEnvelope.DOUBLE_SPACE_THRESHOLD" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "backup/SettingsValidation.kt",
+            ),
+            "SWIPE_MIN_DWELL_TIME" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/SettingsResetPresets.kt",
+                "backup/SettingsValidation.kt",
+            ),
+            "SUBKEY_POPOVER_NEUTRAL_PERCENT" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/GestureTuningSection.kt",
+                "backup/SettingsValidation.kt",
+            ),
+            "SELECTION_DELETE_VERTICAL_THRESHOLD" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/GestureTuningSection.kt",
+                "backup/SettingsValidation.kt",
+            ),
+            "PERSONALIZATION_MAX_WORDS" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/LearningDataSection.kt",
+                "personalization/UserVocabulary.kt", "backup/SettingsValidation.kt",
+            ),
+            "AUTOCORRECT_MAX_LENGTH_DIFF" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/AutoCorrectionSection.kt",
+                "backup/SettingsValidation.kt",
+            ),
+            "AUTOCORRECT_PREFIX_LENGTH" to listOf(
+                "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/AutoCorrectionSection.kt",
+                "backup/SettingsValidation.kt",
+            ),
         )
         for ((constant, files) in sites) for (f in files) assertSiteReferences(f, constant)
     }

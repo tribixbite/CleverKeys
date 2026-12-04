@@ -93,9 +93,6 @@ only ([audit](../docs/audit/2026-12-02-repo-health-audit.md#release-freeze-maint
   (the system killed the new test process 0.1 s after start, "remove task", an orchestrator race,
   no app crash) and `WebViewLearnWindowInstrumentedTest#aTextareaClearedFromJavaScriptClosesTheLearnWindow`
   (textarea focus timeout). Either one red again = a finding (`docs/specs/testing-procedure.md` §4).
-- **A9** agent, after the tag: eleven integer settings have no backup import range and are read
-  unclamped (`tap_duration_threshold` …; ratchet test with a TODO, lane C finding 1). Reachable
-  only through a hand-edited backup. [checklist §4](../docs/audit/2026-12-03-final-pre-tag-checklist.md#4-known-gaps-accepted-for-200)
 - **H** agent, after the tag: repo health queue. Held: H12 dead code + 16 unused strings and H13
   dedupes (`build/health-audit-held/h9-h12-h13.patch` in the main checkout, git-ignored; H12's
   mock suite never ran). Blocked while others edit the files: H16, H18. Open: H17 dependency

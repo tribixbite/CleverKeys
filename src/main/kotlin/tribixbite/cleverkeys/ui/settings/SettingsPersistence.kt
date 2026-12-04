@@ -255,10 +255,10 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
                 swipeFinalAutocorrectEnabled = prefs.getSafeBoolean(key, Defaults.SWIPE_FINAL_AUTOCORRECT_ENABLED)
             }
             "autocorrect_max_length_diff" -> {
-                autocorrectMaxLengthDiff = Config.safeGetInt(prefs, key, Defaults.AUTOCORRECT_MAX_LENGTH_DIFF)
+                autocorrectMaxLengthDiff = Config.safeGetIntIn(prefs, key, Defaults.AUTOCORRECT_MAX_LENGTH_DIFF, SettingsRanges.AUTOCORRECT_MAX_LENGTH_DIFF)
             }
             "autocorrect_prefix_length" -> {
-                autocorrectPrefixLength = Config.safeGetInt(prefs, key, Defaults.AUTOCORRECT_PREFIX_LENGTH)
+                autocorrectPrefixLength = Config.safeGetIntIn(prefs, key, Defaults.AUTOCORRECT_PREFIX_LENGTH, SettingsRanges.AUTOCORRECT_PREFIX_LENGTH)
             }
             // Ranking & Tuning group: any of its keys (a slider, a backup import, the group's
             // reset) re-reads the whole snapshot through the predictor's own clamped reader.
@@ -423,13 +423,17 @@ internal fun SettingsActivity.loadCurrentSettings() {
             "space_before_opening_punctuation", Defaults.SPACE_BEFORE_OPENING_PUNCTUATION,
         )
 
-        // Gesture tuning settings
-        tapDurationThreshold = Config.safeGetInt(prefs, "tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD)
+        // Gesture tuning settings. The integer ones clamp exactly as Config.refresh does (A9), so
+        // the screen shows the value the keyboard uses.
+        tapDurationThreshold = Config.safeGetIntIn(prefs, "tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD,
+            SettingsRanges.TAP_DURATION_THRESHOLD)
         doubleSpaceToPeriod = prefs.getSafeBoolean("double_space_to_period", Defaults.DOUBLE_SPACE_TO_PERIOD)
-        doubleSpaceThreshold = Config.safeGetInt(prefs, "double_space_threshold", Defaults.DOUBLE_SPACE_THRESHOLD)
+        doubleSpaceThreshold = Config.safeGetIntIn(prefs, "double_space_threshold", Defaults.DOUBLE_SPACE_THRESHOLD,
+            SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD)
         swipeMinDistance = Config.safeGetFloat(prefs, "swipe_min_distance", Defaults.SWIPE_MIN_DISTANCE)
         swipeMinKeyDistance = Config.safeGetFloat(prefs, "swipe_min_key_distance", Defaults.SWIPE_MIN_KEY_DISTANCE)
-        swipeMinDwellTime = Config.safeGetInt(prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME)
+        swipeMinDwellTime = Config.safeGetIntIn(prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME,
+            SettingsRanges.SWIPE_MIN_DWELL_TIME)
         swipeNoiseThreshold = Config.safeGetFloat(prefs, "swipe_noise_threshold", Defaults.SWIPE_NOISE_THRESHOLD)
         swipeHighVelocityThreshold = Config.safeGetFloat(prefs, "swipe_high_velocity_threshold", Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
         sliderSpeedSmoothing = Config.safeGetFloat(prefs, "slider_speed_smoothing", Defaults.SLIDER_SPEED_SMOOTHING)
@@ -469,8 +473,10 @@ internal fun SettingsActivity.loadCurrentSettings() {
 
         // Swipe Corrections settings
         swipeFinalAutocorrectEnabled = prefs.getSafeBoolean("swipe_final_autocorrect_enabled", Defaults.SWIPE_FINAL_AUTOCORRECT_ENABLED)
-        autocorrectMaxLengthDiff = Config.safeGetInt(prefs, "autocorrect_max_length_diff", Defaults.AUTOCORRECT_MAX_LENGTH_DIFF)
-        autocorrectPrefixLength = Config.safeGetInt(prefs, "autocorrect_prefix_length", Defaults.AUTOCORRECT_PREFIX_LENGTH)
+        autocorrectMaxLengthDiff = Config.safeGetIntIn(prefs, "autocorrect_max_length_diff", Defaults.AUTOCORRECT_MAX_LENGTH_DIFF,
+            SettingsRanges.AUTOCORRECT_MAX_LENGTH_DIFF)
+        autocorrectPrefixLength = Config.safeGetIntIn(prefs, "autocorrect_prefix_length", Defaults.AUTOCORRECT_PREFIX_LENGTH,
+            SettingsRanges.AUTOCORRECT_PREFIX_LENGTH)
         autocorrectTuning = AutocorrectTuning.fromPrefs(prefs)
         // ARC-051 (six keys) + ARC-085 (swipe_correction_preset): the DEPRECATED_KEYS that used
         // to be read here are not loaded at all — see the note on the removed SettingsActivity
@@ -489,7 +495,8 @@ internal fun SettingsActivity.loadCurrentSettings() {
         nextWordPredictionEnabled = prefs.getSafeBoolean("next_word_prediction_enabled", Defaults.NEXT_WORD_PREDICTION_ENABLED)
         contextSource = prefs.getSafeString("context_source", Defaults.CONTEXT_SOURCE)
         personalizationWeight = Config.safeGetFloat(prefs, "personalization_weight", Defaults.PERSONALIZATION_WEIGHT)
-        personalizationMaxWords = Config.safeGetInt(prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS)
+        personalizationMaxWords = Config.safeGetIntIn(prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS,
+            SettingsRanges.PERSONALIZATION_MAX_WORDS)
         learningAggression = prefs.getSafeString("learning_aggression", Defaults.LEARNING_AGGRESSION)
         predictionContextBoost = Config.safeGetFloat(prefs, "prediction_context_boost", Defaults.PREDICTION_CONTEXT_BOOST)
         predictionFrequencyScale = Config.safeGetFloat(prefs, "prediction_frequency_scale", Defaults.PREDICTION_FREQUENCY_SCALE)
@@ -535,11 +542,14 @@ internal fun SettingsActivity.loadCurrentSettings() {
 
         // Subkey popover settings
         subkeyPopoverEnabled = prefs.getSafeBoolean("subkey_popover_enabled", Defaults.SUBKEY_POPOVER_ENABLED)
-        subkeyPopoverNeutralWidth = Config.safeGetInt(prefs, "subkey_popover_neutral_width", Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH)
-        subkeyPopoverNeutralHeight = Config.safeGetInt(prefs, "subkey_popover_neutral_height", Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT)
+        subkeyPopoverNeutralWidth = Config.safeGetIntIn(prefs, "subkey_popover_neutral_width", Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH,
+            SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
+        subkeyPopoverNeutralHeight = Config.safeGetIntIn(prefs, "subkey_popover_neutral_height", Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT,
+            SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
 
         // Selection-delete mode settings
-        selectionDeleteVerticalThreshold = Config.safeGetInt(prefs, "selection_delete_vertical_threshold", Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD)
+        selectionDeleteVerticalThreshold = Config.safeGetIntIn(prefs, "selection_delete_vertical_threshold",
+            Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD, SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)
         selectionDeleteVerticalSpeed = Config.safeGetFloat(prefs, "selection_delete_vertical_speed", Defaults.SELECTION_DELETE_VERTICAL_SPEED)
         selectionDeleteMode = readSelectionDeleteMode()
         selectionDeleteStepDp = readSelectionDeleteStepDp()

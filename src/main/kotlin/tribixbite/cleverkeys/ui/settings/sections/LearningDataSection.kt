@@ -49,6 +49,8 @@ import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.contextaware.BigramStore
 import tribixbite.cleverkeys.contextaware.TrigramStore
+import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.toSliderRange
 import tribixbite.cleverkeys.personalization.UserVocabulary
 import tribixbite.cleverkeys.ui.settings.SettingsSlider
 import tribixbite.cleverkeys.ui.settings.saveSetting
@@ -196,10 +198,10 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
             title = stringResource(R.string.input_personalization_max_words_title),
             description = stringResource(R.string.input_personalization_max_words_desc),
             value = personalizationMaxWords.toFloat(),
-            valueRange = 1000f..20000f,
+            valueRange = SettingsRanges.PERSONALIZATION_MAX_WORDS.toSliderRange(),
             increment = 500f,
             onValueChange = {
-                val snapped = ((it / 500f).roundToInt() * 500).coerceIn(1000, 20000)
+                val snapped = ((it / 500f).roundToInt() * 500).coerceIn(SettingsRanges.PERSONALIZATION_MAX_WORDS)
                 if (snapped != personalizationMaxWords) {
                     personalizationMaxWords = snapped
                     saveSetting("personalization_max_words", snapped)

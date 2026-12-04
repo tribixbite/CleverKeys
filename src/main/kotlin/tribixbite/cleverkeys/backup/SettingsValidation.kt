@@ -3,6 +3,7 @@ package tribixbite.cleverkeys.backup
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import tribixbite.cleverkeys.MarginPrefKeys
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.GeoKnobRanges
 import tribixbite.cleverkeys.ClipboardHistoryLimits
 import tribixbite.cleverkeys.TerminalUtils
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
@@ -461,6 +462,21 @@ object SettingsValidation {
 
         // GH #190: follow-finger backspace selection step (dp). Shared with slider + Config clamp.
         put("selection_delete_step_dp", SettingsRanges.SELECTION_DELETE_STEP_DP)
+
+        // Pre-tag A9 (lane C finding 1): these were accepted at any value and read unclamped.
+        // Each is its slider's range, also the Config read clamp; double_space_threshold takes
+        // the wider range the XML and v1.0-1.2 sliders offered (its ImportEnvelope).
+        put("tap_duration_threshold", SettingsRanges.TAP_DURATION_THRESHOLD)
+        put("double_space_threshold", SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD)
+        put("swipe_min_dwell_time", SettingsRanges.SWIPE_MIN_DWELL_TIME)
+        put("subkey_popover_neutral_width", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
+        put("subkey_popover_neutral_height", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
+        put("selection_delete_vertical_threshold", SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)
+        put("personalization_max_words", SettingsRanges.PERSONALIZATION_MAX_WORDS)
+        put("autocorrect_max_length_diff", SettingsRanges.AUTOCORRECT_MAX_LENGTH_DIFF)
+        put("autocorrect_prefix_length", SettingsRanges.AUTOCORRECT_PREFIX_LENGTH)
+        put("geo_max_results", GeoKnobRanges.MAX_RESULTS)
+        // swipe_trail_color stays unranged: an ARGB colour uses all 32 bits.
     }
 
     /**

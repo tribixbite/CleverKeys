@@ -142,7 +142,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                 )
 
                 if (subkeyPopoverEnabled) {
-                    val neutralRange = Defaults.SUBKEY_POPOVER_NEUTRAL_MIN.toFloat()..Defaults.SUBKEY_POPOVER_NEUTRAL_MAX.toFloat()
+                    val neutralRange = SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT.toSliderRange()
                     // 5% steps across the range: (max - min) / 5 - 1 intermediate stops.
                     SettingsSlider(
                         title = stringResource(R.string.gesture_popover_neutral_width_title),
@@ -187,7 +187,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_vertical_threshold_title),
                     description = stringResource(R.string.gesture_vertical_threshold_desc),
                     value = selectionDeleteVerticalThreshold.toFloat(),
-                    valueRange = 20f..80f,
+                    valueRange = SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD.toSliderRange(),
                     increment = 5f,
                     onValueChange = {
                         selectionDeleteVerticalThreshold = it.roundToInt()
@@ -259,7 +259,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_tap_duration_title),
                     description = stringResource(R.string.gesture_tap_duration_desc),
                     value = tapDurationThreshold.toFloat(),
-                    valueRange = 50f..500f,
+                    valueRange = SettingsRanges.TAP_DURATION_THRESHOLD.toSliderRange(),
                     increment = 10f,
                     onValueChange = {
                         tapDurationThreshold = it.roundToInt()
@@ -283,7 +283,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                         title = stringResource(R.string.gesture_double_space_timing_title),
                         description = stringResource(R.string.gesture_double_space_timing_desc),
                         value = doubleSpaceThreshold.toFloat(),
-                        valueRange = 200f..800f,
+                        valueRange = SettingsRanges.DOUBLE_SPACE_THRESHOLD.toSliderRange(),
                         increment = 50f,
                         onValueChange = {
                             doubleSpaceThreshold = it.roundToInt()

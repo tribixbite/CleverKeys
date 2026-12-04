@@ -909,13 +909,52 @@ object SettingsRanges {
     /** Custom vibration duration in ms (`vibrate_duration`). See [ImportEnvelope]. */
     val VIBRATE_DURATION: IntRange = 5..100
 
+    // Pre-tag A9 (lane C finding 1, 2026-12-04): the integer settings below had no import range
+    // and were read unclamped, so a hand-edited backup's `tap_duration_threshold: -1` reached the
+    // gesture code. Each range is its slider's; the slider, the import validation and the
+    // Config read-site clamp all read the constant (pinned by SettingsRangeDriftTest).
+
+    /** Longest press that still counts as a tap, ms (`tap_duration_threshold`). */
+    val TAP_DURATION_THRESHOLD: IntRange = 50..500
+
+    /** Longest gap between two spaces for double-space-to-period, ms (`double_space_threshold`). See [ImportEnvelope]. */
+    val DOUBLE_SPACE_THRESHOLD: IntRange = 200..800
+
+    /** Shortest dwell that registers a key during a swipe, ms (`swipe_min_dwell_time`). */
+    val SWIPE_MIN_DWELL_TIME: IntRange = 0..50
+
+    /**
+     * Sub-key popover neutral zone, percent of the key (`subkey_popover_neutral_width` and
+     * `subkey_popover_neutral_height`); Config clamped to these Defaults bounds already.
+     */
+    val SUBKEY_POPOVER_NEUTRAL_PERCENT: IntRange =
+        Defaults.SUBKEY_POPOVER_NEUTRAL_MIN..Defaults.SUBKEY_POPOVER_NEUTRAL_MAX
+
+    /** Vertical travel that switches selection-delete to line mode, percent of key height (`selection_delete_vertical_threshold`). */
+    val SELECTION_DELETE_VERTICAL_THRESHOLD: IntRange = 20..80
+
+    /**
+     * Learned-vocabulary size cap, words (`personalization_max_words`). The slider snaps to
+     * steps of 500; any value inside the range works. `UserVocabulary.MIN_VOCABULARY_CAP` (100)
+     * is a lower floor for injected cap providers and stays below this range.
+     */
+    val PERSONALIZATION_MAX_WORDS: IntRange = 1000..20000
+
+    /** Typo forgiveness: largest length difference a correction may have, chars (`autocorrect_max_length_diff`). */
+    val AUTOCORRECT_MAX_LENGTH_DIFF: IntRange = 0..5
+
+    /** Starting letters a correction must keep (`autocorrect_prefix_length`). */
+    val AUTOCORRECT_PREFIX_LENGTH: IntRange = 0..4
+
     /**
      * Ranges the backup import ACCEPTS that are wider than today's slider (audit M9,
      * 2026-10-20). Each one is the range of the XML settings screen CleverKeys shipped until
      * ae0ffb00 (2025-12-04), so backups and stored values from those builds can hold them, and
      * every value inside works at runtime. Narrowing would turn those restores into "skipped:
      * out of range" rows, so they stay wide; nothing clamps them on read either, so the stored
-     * value IS the effective value (the slider only snaps it if the user drags it).
+     * value IS the effective value (the slider only snaps it if the user drags it). The one read
+     * clamp here, `double_space_threshold`'s (A9), clamps to the envelope, not the slider, so the
+     * same holds for every value inside it.
      */
     object ImportEnvelope {
         /** XML `longpress_timeout` slider, 50–2000 ms; any of it is a usable long-press delay. */
@@ -932,6 +971,13 @@ object SettingsRanges {
 
         /** XML `vibrate_duration` slider, 0–100 ms; 0 makes VibratorCompat skip the custom pulse. */
         val VIBRATE_DURATION: IntRange = 0..100
+
+        /**
+         * XML `double_space_threshold` slider, 0–1000 ms, which the Compose slider also offered
+         * through v1.2.x (200–800 since). 0 makes the period never fire (no two spaces are 0 ms
+         * apart); anything above 800 is a longer, still working window.
+         */
+        val DOUBLE_SPACE_THRESHOLD: IntRange = 0..1000
     }
 }
 
@@ -1716,7 +1762,8 @@ class Config private constructor(
         completions_use_learned_incognito = safeGetBoolean(_prefs, "completions_use_learned_incognito", Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
         context_source = safeGetString(_prefs, "context_source", Defaults.CONTEXT_SOURCE)
         personalization_weight = safeGetFloat(_prefs, "personalization_weight", Defaults.PERSONALIZATION_WEIGHT)
-        personalization_max_words = safeGetInt(_prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS)
+        personalization_max_words = safeGetIntIn(_prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS,
+            SettingsRanges.PERSONALIZATION_MAX_WORDS)
         learning_aggression = safeGetString(_prefs, "learning_aggression", Defaults.LEARNING_AGGRESSION)
 
         // Multi-language settings (Phase 8.3 & 8.4)
@@ -1739,8 +1786,10 @@ class Config private constructor(
         // Issue #72: Auto-capitalize "I" words
         autocapitalize_i_words = safeGetBoolean(_prefs, "autocapitalize_i_words", Defaults.AUTOCAPITALIZE_I_WORDS)
 
-        autocorrect_max_length_diff = safeGetInt(_prefs, "autocorrect_max_length_diff", Defaults.AUTOCORRECT_MAX_LENGTH_DIFF)
-        autocorrect_prefix_length = safeGetInt(_prefs, "autocorrect_prefix_length", Defaults.AUTOCORRECT_PREFIX_LENGTH)
+        autocorrect_max_length_diff = safeGetIntIn(_prefs, "autocorrect_max_length_diff", Defaults.AUTOCORRECT_MAX_LENGTH_DIFF,
+            SettingsRanges.AUTOCORRECT_MAX_LENGTH_DIFF)
+        autocorrect_prefix_length = safeGetIntIn(_prefs, "autocorrect_prefix_length", Defaults.AUTOCORRECT_PREFIX_LENGTH,
+            SettingsRanges.AUTOCORRECT_PREFIX_LENGTH)
         autocorrect_tuning = AutocorrectTuning.fromPrefs(_prefs)
 
         swipe_final_autocorrect_enabled = safeGetBoolean(_prefs, "swipe_final_autocorrect_enabled", Defaults.SWIPE_FINAL_AUTOCORRECT_ENABLED)
@@ -1770,13 +1819,14 @@ class Config private constructor(
         if (short_swipes_only) swipe_typing_enabled = false
 
         subkey_popover_enabled = safeGetBoolean(_prefs, "subkey_popover_enabled", Defaults.SUBKEY_POPOVER_ENABLED)
-        subkey_popover_neutral_width = safeGetInt(_prefs, "subkey_popover_neutral_width", Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH)
-            .coerceIn(Defaults.SUBKEY_POPOVER_NEUTRAL_MIN, Defaults.SUBKEY_POPOVER_NEUTRAL_MAX)
-        subkey_popover_neutral_height = safeGetInt(_prefs, "subkey_popover_neutral_height", Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT)
-            .coerceIn(Defaults.SUBKEY_POPOVER_NEUTRAL_MIN, Defaults.SUBKEY_POPOVER_NEUTRAL_MAX)
+        subkey_popover_neutral_width = safeGetIntIn(_prefs, "subkey_popover_neutral_width", Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH,
+            SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
+        subkey_popover_neutral_height = safeGetIntIn(_prefs, "subkey_popover_neutral_height", Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT,
+            SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
 
         // Selection-delete mode configuration
-        selection_delete_vertical_threshold = safeGetInt(_prefs, "selection_delete_vertical_threshold", Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD)
+        selection_delete_vertical_threshold = safeGetIntIn(_prefs, "selection_delete_vertical_threshold",
+            Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD, SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)
         selection_delete_vertical_speed = safeGetFloat(_prefs, "selection_delete_vertical_speed", Defaults.SELECTION_DELETE_VERTICAL_SPEED)
         // GH #190: any value other than "follow" (including a corrupt one) keeps the
         // historical speed-by-distance joystick.
@@ -1786,14 +1836,18 @@ class Config private constructor(
             .coerceIn(SettingsRanges.SELECTION_DELETE_STEP_DP) * dm.density
 
         // Gesture timing configuration
-        tap_duration_threshold = safeGetInt(_prefs, "tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD).toLong()
+        tap_duration_threshold = safeGetIntIn(_prefs, "tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD,
+            SettingsRanges.TAP_DURATION_THRESHOLD).toLong()
         double_space_to_period = safeGetBoolean(_prefs, "double_space_to_period", Defaults.DOUBLE_SPACE_TO_PERIOD)
-        double_space_threshold = safeGetInt(_prefs, "double_space_threshold", Defaults.DOUBLE_SPACE_THRESHOLD).toLong()
+        // The import envelope, not the slider: a 0..1000 value from an older build stays in effect.
+        double_space_threshold = safeGetIntIn(_prefs, "double_space_threshold", Defaults.DOUBLE_SPACE_THRESHOLD,
+            SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD).toLong()
         smart_punctuation = safeGetBoolean(_prefs, "smart_punctuation", Defaults.SMART_PUNCTUATION)
         space_before_opening_punctuation = safeGetBoolean(_prefs,
             "space_before_opening_punctuation", Defaults.SPACE_BEFORE_OPENING_PUNCTUATION,
         )
-        swipe_min_dwell_time = safeGetInt(_prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME).toLong()
+        swipe_min_dwell_time = safeGetIntIn(_prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME,
+            SettingsRanges.SWIPE_MIN_DWELL_TIME).toLong()
         swipe_noise_threshold = safeGetFloat(_prefs, "swipe_noise_threshold", Defaults.SWIPE_NOISE_THRESHOLD)
         swipe_high_velocity_threshold = safeGetFloat(_prefs, "swipe_high_velocity_threshold", Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
         swipe_min_distance = safeGetFloat(_prefs, "swipe_min_distance", Defaults.SWIPE_MIN_DISTANCE)
@@ -1823,7 +1877,7 @@ class Config private constructor(
         // router, provenance tagging, and the settings UI exactly like "ctc".
         swipe_engine_mode = safeGetString(_prefs, SwipeEngineRouter.Mode.PREF_KEY, Defaults.SWIPE_ENGINE_MODE)
             .lowercase(java.util.Locale.ROOT)
-        geo_max_results = safeGetInt(_prefs, "geo_max_results", Defaults.GEO_MAX_RESULTS)
+        geo_max_results = safeGetIntIn(_prefs, "geo_max_results", Defaults.GEO_MAX_RESULTS, GeoKnobRanges.MAX_RESULTS)
         geo_frequency_weight = safeGetFloat(_prefs, "geo_frequency_weight", Defaults.GEO_FREQUENCY_WEIGHT)
         geo_endpoint_inset_kw = safeGetFloat(_prefs, "geo_endpoint_inset_kw", Defaults.GEO_ENDPOINT_INSET_KW)
         ctc_beam_width = safeGetInt(_prefs, "ctc_beam_width", Defaults.CTC_BEAM_WIDTH)
@@ -2301,6 +2355,14 @@ class Config private constructor(
         }
 
         @JvmStatic
+        /**
+         * [safeGetInt], then clamped into [range]: the read for an integer setting whose stored
+         * value may predate its range (an older build, a hand-edited backup), so an out-of-range
+         * value reaches the code as the nearest end of the range instead of as written (A9).
+         */
+        fun safeGetIntIn(prefs: SharedPreferences, key: String, defaultValue: Int, range: IntRange): Int =
+            safeGetInt(prefs, key, defaultValue).coerceIn(range)
+
         fun safeGetInt(prefs: SharedPreferences, key: String, defaultValue: Int): Int = try {
             prefs.getInt(key, defaultValue)
         } catch (e: ClassCastException) {
