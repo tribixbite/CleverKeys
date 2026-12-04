@@ -839,8 +839,11 @@ class ClipboardDatabase private constructor(context: Context) :
             }
             Pair(false, null)
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading private marker: ${e.message}")
-            Pair(false, null)
+            // Fail CLOSED (2026-12-03 audit): this marker decides whether a pinned or to-do COPY
+            // stays private. Answering "not private" on a read error would publish a private
+            // clip's copy; answering "private" at worst hides a normal one behind the reveal.
+            Log.e(TAG, "Error reading private marker, treating as private: ${e.message}")
+            Pair(true, null)
         }
     }
 

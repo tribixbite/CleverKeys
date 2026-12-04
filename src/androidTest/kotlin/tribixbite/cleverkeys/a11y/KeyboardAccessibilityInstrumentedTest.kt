@@ -16,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
@@ -78,14 +79,11 @@ class KeyboardAccessibilityInstrumentedTest {
         prefs.edit()
             .putBoolean("swipe_typing_enabled", true)
             .putBoolean("short_gestures_enabled", true)
-            .putBoolean("haptic_enabled", false)
+            .putBoolean(tribixbite.cleverkeys.TestConfigHelper.VIBRATION_ENABLED, false)
             // Deterministic Shift toggle: OFF -> LATCHED -> OFF (no double-tap lock),
             // so two ACTION_CLICKs on Shift latch then unlatch (not caps-lock).
             .putBoolean("lock_double_tap", false)
-            .putInt("margin_left", 0)
-            .putInt("margin_right", 0)
-            .putInt("margin_top", 0)
-            .putInt("margin_bottom", 0)
+            .let(tribixbite.cleverkeys.TestConfigHelper::putZeroMargins)
             .apply()
         Config.initGlobalConfig(prefs, context.resources, recorder, null)
         // The real IME initializes this at service startup; the standalone-view test must too,
@@ -99,6 +97,19 @@ class KeyboardAccessibilityInstrumentedTest {
             view.setKeyboard(layout!!)
             measureAndLayout(view, 1080, 600)
         }
+    }
+
+    /**
+     * Puts back a global Config built on the app's real preferences: setUp replaced it with one
+     * on a private file, and `ui-testing.yml`'s gate mode runs this class in one process with
+     * others (test audit 2026-12-03).
+     */
+    @After
+    fun tearDown() {
+        Config.initGlobalConfig(
+            tribixbite.cleverkeys.DirectBootAwarePreferences.get_shared_preferences(context),
+            context.resources, null, null
+        )
     }
 
     private fun measureAndLayout(v: View, width: Int, height: Int) {
@@ -246,6 +257,10 @@ class KeyboardAccessibilityInstrumentedTest {
                 android.os.SystemClock.uptimeMillis() < deadline
             ) {
                 Thread.sleep(50L)
+            }
+            if (!manager.isTouchExplorationEnabled) {
+                // The orchestrator summary has no skipped count; leave a line to grep for.
+                android.util.Log.e("KeyboardAccessibilityTest", "SKIPPED: emulator image rejected UiAutomation touch-exploration mode")
             }
             assumeTrue(
                 "emulator image rejected UiAutomation touch-exploration mode",

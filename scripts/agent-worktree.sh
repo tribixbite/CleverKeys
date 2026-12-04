@@ -66,8 +66,9 @@ cmd_add() {
   echo "created $dir on $branch from $(git -C "$dir" rev-parse --short HEAD)"
   copy_ignored local.properties "$dir"
   copy_ignored src/main/assets/compose_data.bin "$dir"
-  copy_ignored src/androidTest/assets/ctc_bench "$dir"
-  copy_ignored src/androidTest/assets/voicepack "$dir"
+  # Local-only test models, packed into the test APK only with -PtestModels (build.gradle).
+  copy_ignored src/androidTestModels/assets/ctc_bench "$dir"
+  copy_ignored src/androidTestModels/assets/voicepack "$dir"
   echo "build there with: $dir/scripts/gradle-guard.sh <tasks>"
 }
 

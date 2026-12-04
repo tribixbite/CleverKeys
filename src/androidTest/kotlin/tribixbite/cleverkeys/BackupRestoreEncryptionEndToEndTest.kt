@@ -14,12 +14,12 @@ import tribixbite.cleverkeys.backup.crypto.EncryptedBackupFormat
 import java.io.File
 
 /**
- * Instrumented (ew-cli, Pixel7 API 34) end-to-end coverage of Stage B backup
- * encryption against a REAL Context, real `SharedPreferences`, real `file://`
- * URIs, and the real [BackupPassphraseStore] (real Android Keystore wrap).
+ * Instrumented end-to-end coverage of Stage B backup encryption against a REAL
+ * Context, real `SharedPreferences`, real `file://` URIs, and the real
+ * [BackupPassphraseStore] (real Android Keystore wrap).
  *
- * NOT runnable on the ARM64 Termux device — instrumented only. Register with the
- * emulator.wtf run (see `.claude/skills/ew-cli-testing.md`).
+ * NOT runnable on the ARM64 Termux device — instrumented only (LAN phones or the
+ * GitHub emulator job; emulator.wtf when it has credits).
  *
  * Asserts (design §8.3):
  *  - with a stored passphrase, exportConfig/exportDictionaries/exportClipboardHistory
@@ -126,10 +126,11 @@ class BackupRestoreEncryptionEndToEndTest {
         target.edit().clear().commit()
         mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.HEADLESS_MANDATORY
         val plan = mgr.buildSettingsImportPlan(Uri.fromFile(out), target)
-        assertNotNull(plan)
-        // The plan proposes the exported beam width against the empty target.
-        val proposed = plan.changes.any { it.key == "ctc_beam_width" }
-        assertTrue("round-tripped plan should propose ctc_beam_width", proposed)
+        // The decrypted plan proposes the exported beam width (not merely the key) against the
+        // empty target.
+        val change = plan.changes.singleOrNull { it.key == "ctc_beam_width" }
+        assertNotNull("round-tripped plan should propose ctc_beam_width", change)
+        assertEquals(tribixbite.cleverkeys.backup.PrefValue.IntV(120), change!!.proposed)
     }
 
     @Test

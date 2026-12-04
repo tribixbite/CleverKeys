@@ -34,7 +34,7 @@ class ClipboardDatabaseTest {
         // Config must be initialized — importFromJSON calls Config.globalConfig()
         TestConfigHelper.ensureConfigInitialized(context)
         db = ClipboardDatabase.getInstance(context)
-        // Clear ALL tables for test isolation (v3 uses independent pinned/todo tables)
+        // Clear ALL tables for test isolation (history, pinned and todo are independent tables since v3)
         db.writableDatabase.delete("clipboard_entries", null, null)
         db.writableDatabase.delete("pinned_entries", null, null)
         db.writableDatabase.delete("todo_entries", null, null)
@@ -146,7 +146,8 @@ class ClipboardDatabaseTest {
 
     // =========================================================================
     // TODO item protection — regression tests for #70 fix (7dfac6ad2)
-    // Bug: cleanup queries only checked is_pinned=0, not is_todo=0.
+    // Historical bug (schema v2, flag columns since replaced by the v3 tables):
+    // cleanup queries only checked is_pinned=0, not is_todo=0.
     // TODO items (is_todo=1, is_pinned=0) were silently deleted by all 4
     // cleanup paths: cleanupExpiredEntries, clearAllEntries, applySizeLimit,
     // applySizeLimitBytes.
@@ -267,17 +268,19 @@ class ClipboardDatabaseTest {
 
     @Test
     fun testImportWithNeverExpireDoesNotOverflow() {
-        // Simulate what importFromJSON does with "never expire" TTL:
-        // The overflow-safe pattern is: if (ttl == Long.MAX_VALUE) Long.MAX_VALUE else now + ttl
-        val ttl = Long.MAX_VALUE
-        val safeExpiry = if (ttl == Long.MAX_VALUE) Long.MAX_VALUE else System.currentTimeMillis() + ttl
-
-        assertEquals("Never-expire should produce Long.MAX_VALUE, not negative", Long.MAX_VALUE, safeExpiry)
-        assertTrue("Expiry must be positive", safeExpiry > 0)
-
-        // The old buggy code: System.currentTimeMillis() + Long.MAX_VALUE
-        val buggyExpiry = System.currentTimeMillis() + Long.MAX_VALUE
-        assertTrue("Buggy calculation wraps to negative", buggyExpiry < 0)
+        // The production expiry an import writes (ClipboardDatabase.restoredRowExpiry): a stored
+        // "never expire" duration (-1) must give Long.MAX_VALUE, never now + MAX_VALUE wrapped negative.
+        val prefs = context.getSharedPreferences("clipboard_db_test_expiry", Context.MODE_PRIVATE)
+        try {
+            val now = System.currentTimeMillis()
+            prefs.edit().putString(ClipboardHistoryService.PREF_HISTORY_DURATION, "-1").commit()
+            assertEquals("never-expire import", Long.MAX_VALUE, ClipboardDatabase.restoredRowExpiry(prefs, now))
+            // Control: a finite stored duration is honoured as now + minutes.
+            prefs.edit().putString(ClipboardHistoryService.PREF_HISTORY_DURATION, "60").commit()
+            assertEquals("60-minute import", now + 3_600_000L, ClipboardDatabase.restoredRowExpiry(prefs, now))
+        } finally {
+            prefs.edit().clear().commit()
+        }
     }
 
     @Test
@@ -566,7 +569,9 @@ class ClipboardDatabaseTest {
         // Import
         val result = db.importFromJSON(exported)
         // result = [activeAdded, pinnedAdded, todoAdded, duplicatesSkipped]
-        assertTrue("Should import at least 1 entry", result[0] > 0 || result[1] > 0 || result[2] > 0)
+        assertEquals("one history row imported", 1, result[0])
+        assertEquals("nothing pinned or todo in the export", 0, result[1] + result[2])
+        assertEquals(listOf("Export me"), db.getActiveClipboardEntries().map { it.content })
     }
 
     @Test
@@ -608,13 +613,6 @@ class ClipboardDatabaseTest {
     // =========================================================================
 
     @Test
-    fun testClipboardEntryFields() {
-        val entry = ClipboardEntry("Test", System.currentTimeMillis())
-        assertEquals("Test", entry.content)
-        assertTrue(entry.timestamp > 0)
-    }
-
-    @Test
     fun testClipboardEntryRelativeTime() {
         val recentEntry = ClipboardEntry("Recent", System.currentTimeMillis())
         val relativeTime = recentEntry.relativeTime()
@@ -643,10 +641,12 @@ class ClipboardDatabaseTest {
 
     @Test
     fun testClipboardEntryFormatDate() {
-        val entry = ClipboardEntry("Test", System.currentTimeMillis())
-        val formatted = entry.formatDate()
-        assertNotNull(formatted)
-        assertTrue("Should have month abbreviation", formatted.length >= 3)
+        // A fixed instant, so the expected text is known: "MMM d" in the default locale, local time.
+        val ts = java.util.GregorianCalendar(2024, java.util.Calendar.MARCH, 7, 12, 0).timeInMillis
+        val expected = java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(java.util.Date(ts))
+        assertEquals(expected, ClipboardEntry("Test", ts).formatDate())
+        // The entry's own timestamp drives it, not the current time.
+        assertNotEquals(expected, ClipboardEntry("Test", ts + 86_400_000L * 40).formatDate())
     }
 
     @Test
@@ -723,9 +723,15 @@ class ClipboardDatabaseTest {
         // Re-add with longer expiry
         db.addClipboardEntry("Expiry test", longExpiry)
 
-        // Should still be active (expiry was refreshed to longExpiry)
-        val entries = db.getActiveClipboardEntries()
-        assertEquals("Entry should still be active with updated expiry", 1, entries.size)
+        // The stored expiry must be the refreshed one (the short one would still be in the future,
+        // so "still active" alone cannot tell the two apart).
+        assertEquals("Entry should still be active", 1, db.getActiveClipboardEntries().size)
+        db.readableDatabase.rawQuery(
+            "SELECT expiry_timestamp FROM clipboard_entries WHERE content = ?", arrayOf("Expiry test")
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("dedup re-add refreshes expiry_timestamp", longExpiry, c.getLong(0))
+        }
     }
 
     // =========================================================================
@@ -898,7 +904,8 @@ class ClipboardDatabaseTest {
 
     @Test
     fun testStorageStatsActiveIncludesPinned() {
-        // "Active" = non-expired + pinned (both are usable entries)
+        // "Active" = non-expired HISTORY rows (getStorageStats counts clipboard_entries only; the
+        // pinned copy lives in pinned_entries). "PinnedActive" counts through its history row.
         db.addClipboardEntry("Active", futureExpiry) // non-expired, not pinned
         db.addClipboardEntry("PinnedActive", futureExpiry)
         db.pinEntry("PinnedActive")
@@ -906,8 +913,8 @@ class ClipboardDatabaseTest {
 
         val stats = db.getStorageStats()
         assertEquals("Total entries should be 3", 3, stats.totalEntries)
-        // Active = non-expired(1) + pinned(1) = 2
-        assertEquals("Active should include non-expired + pinned", 2, stats.activeEntries)
+        // Active = the two non-expired history rows; the expired one is not counted
+        assertEquals("Active counts non-expired history rows", 2, stats.activeEntries)
     }
 
     @Test
@@ -926,18 +933,33 @@ class ClipboardDatabaseTest {
     // Verifies oldest entries are deleted when total size exceeds limit.
     // =========================================================================
 
+    /** Three ~400 KB history rows (1.2 MB) against a 1 MB budget: the oldest must go. */
+    private fun addThreeLargeRows(oldest: String = "A", middle: String = "B", newest: String = "C") {
+        db.addClipboardEntry(oldest.repeat(400_000), futureExpiry)
+        Thread.sleep(10)
+        db.addClipboardEntry(middle.repeat(400_000), futureExpiry)
+        Thread.sleep(10)
+        db.addClipboardEntry(newest.repeat(400_000), futureExpiry)
+    }
+
     @Test
     fun testApplySizeLimitBytesRemovesOldest() {
-        // Add 3 entries of known size, limit to ~2 entries worth
-        db.addClipboardEntry("A".repeat(1024), futureExpiry) // 1KB, oldest
-        Thread.sleep(10)
-        db.addClipboardEntry("B".repeat(1024), futureExpiry) // 1KB
-        Thread.sleep(10)
-        db.addClipboardEntry("C".repeat(1024), futureExpiry) // 1KB, newest
-
-        // Total: 3KB. Limit to 1MB → no deletions (under limit)
+        addThreeLargeRows()
         val (removed, _) = db.applySizeLimitBytes(1)
-        assertEquals("All entries under 1MB, no deletions", 0, removed)
+        assertEquals("1.2 MB over a 1 MB budget prunes exactly the oldest row", 1, removed)
+        assertEquals(
+            listOf("C", "B"),
+            db.getActiveClipboardEntries().map { it.content.take(1) },
+        )
+    }
+
+    @Test
+    fun testApplySizeLimitBytesUnderBudgetRemovesNothing() {
+        db.addClipboardEntry("A".repeat(1024), futureExpiry)
+        db.addClipboardEntry("B".repeat(1024), futureExpiry)
+        val (removed, _) = db.applySizeLimitBytes(1)
+        assertEquals("2 KB under a 1 MB budget", 0, removed)
+        assertEquals(2, db.getTotalEntryCount())
     }
 
     @Test
@@ -957,26 +979,24 @@ class ClipboardDatabaseTest {
 
     @Test
     fun testApplySizeLimitBytesPreservesPinnedEntries() {
-        // Large pinned entry + small regular entries
-        db.addClipboardEntry("P".repeat(2048), futureExpiry) // 2KB pinned
-        db.pinEntry("P".repeat(2048))
-        db.addClipboardEntry("R".repeat(512), futureExpiry) // 0.5KB regular
-
-        // Limit to 1MB — both should survive (way under limit)
+        // The oldest history row is also pinned. Pruning removes its HISTORY row (over budget),
+        // but the pinned copy lives in pinned_entries and must survive.
+        addThreeLargeRows(oldest = "P")
+        assertTrue(db.pinEntry("P".repeat(400_000)))
         val (removed, _) = db.applySizeLimitBytes(1)
-        assertEquals(0, removed)
-        assertEquals(2, db.getTotalEntryCount())
+        assertEquals(1, removed)
+        assertEquals(listOf("C", "B"), db.getActiveClipboardEntries().map { it.content.take(1) })
+        assertEquals("pinned copy survives the prune", listOf("P"), db.getPinnedEntries().map { it.content.take(1) })
     }
 
     @Test
     fun testApplySizeLimitBytesPreservesTodoEntries() {
-        db.addClipboardEntry("T".repeat(2048), futureExpiry) // 2KB todo
-        db.addTodoEntry("T".repeat(2048))
-        db.addClipboardEntry("R".repeat(512), futureExpiry) // 0.5KB regular
-
+        addThreeLargeRows(oldest = "T")
+        assertTrue(db.addTodoEntry("T".repeat(400_000)))
         val (removed, _) = db.applySizeLimitBytes(1)
-        assertEquals(0, removed)
-        assertEquals(2, db.getTotalEntryCount())
+        assertEquals(1, removed)
+        assertEquals(listOf("C", "B"), db.getActiveClipboardEntries().map { it.content.take(1) })
+        assertEquals("todo copy survives the prune", listOf("T"), db.getTodoEntries().map { it.content.take(1) })
     }
 
     // =========================================================================
@@ -1743,8 +1763,10 @@ class ClipboardDatabaseTest {
     @Test
     fun anOversizedPinnedOrTodoRowDoesNotHideTheOtherRows() {
         assertTrue(db.pinEntry("pinned ok", System.currentTimeMillis()))
+        assertTrue(db.setPinnedEntryTags("pinned ok", listOf("work")))
         insertRaw("pinned_entries", oversized)
         assertTrue(db.addTodoEntry("todo ok"))
+        assertTrue(db.setTodoEntryTags("todo ok", listOf("home")))
         insertRaw("todo_entries", oversized)
         // Tags alone over the budget hide nothing either.
         insertRaw("pinned_entries", "big tags", tags = "[\"" + "t".repeat(2_500_000) + "\"]")
@@ -1753,9 +1775,9 @@ class ClipboardDatabaseTest {
         assertEquals(listOf("pinned ok"), db.getPinnedEntriesFull().map { it.content })
         assertEquals(listOf("todo ok"), db.getTodoEntries().map { it.content })
         assertEquals(listOf("todo ok"), db.getTodoEntriesFull().map { it.content })
-        // The tag list read survives the oversized tags row too.
-        db.getAllPinnedTags()
-        db.getAllTodoTags()
+        // The tag list read survives the oversized tags row too, and still returns the real tags.
+        assertTrue("work" in db.getAllPinnedTags())
+        assertTrue("home" in db.getAllTodoTags())
     }
 
     @Test

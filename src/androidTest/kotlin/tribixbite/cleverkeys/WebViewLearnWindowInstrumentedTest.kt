@@ -40,6 +40,10 @@ import tribixbite.cleverkeys.WebViewTextareaTestActivity.Companion.TEXTAREA_B
 @RunWith(AndroidJUnit4::class)
 class WebViewLearnWindowInstrumentedTest {
 
+    /** The page's aria-label for each textarea id (WebViewTextareaTestActivity's HTML). */
+    private val ARIA_LABEL = mapOf(TEXTAREA_A to "textarea a", TEXTAREA_B to "textarea b")
+
+
     @get:Rule
     val showImeWithHardKeyboard = ShowImeWithHardKeyboardRule()
 
@@ -67,7 +71,25 @@ class WebViewLearnWindowInstrumentedTest {
      * Textarea [id]'s accessibility node, or null while the page has not built it. Found afresh
      * on each call: WebView replaces its nodes as the page changes.
      */
-    private fun textarea(id: String): UiObject2? = device.findObject(By.res(id))
+    private fun textarea(id: String): UiObject2? =
+        device.findObject(By.res(id))
+            // WebView 124 (GitHub's API 35 image, runs 47227810960 and 47233425975) did not report
+            // the HTML id as the node's view id: neither textarea was found in 45 s although the
+            // page had loaded and had focus. 113 (API 34) and 133 (API 36) do. The page also gives
+            // each textarea an aria-label, which WebView reports as the content description.
+            ?: device.findObject(By.desc(ARIA_LABEL.getValue(id)))
+            // WebView 124 exposes neither (run 47238994109: two EditText nodes, res=null
+            // desc=null). The page is fixed, so screen order names them: A above B. Only when
+            // the page shows exactly its two fields, so a stray field cannot be taken for one.
+            ?: byScreenOrder(id)
+
+    /** Textarea [id] as the first (A) or second (B) of exactly two EditText nodes, top to bottom. */
+    private fun byScreenOrder(id: String): UiObject2? = try {
+        val fields = device.findObjects(By.clazz("android.widget.EditText")).sortedBy { it.visibleBounds.top }
+        if (fields.size == 2) fields[if (id == TEXTAREA_A) 0 else 1] else null
+    } catch (_: StaleObjectException) {
+        null
+    }
 
     /** Reads [read] from textarea [id]'s node; null while it is absent or was just replaced. */
     private fun <T> readTextarea(id: String, read: (UiObject2) -> T): T? = try {
@@ -85,8 +107,19 @@ class WebViewLearnWindowInstrumentedTest {
             Intent(live.context, WebViewTextareaTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
-        live.waitFor("the page's two textareas on screen") {
-            textarea(TEXTAREA_A) != null && textarea(TEXTAREA_B) != null
+        // A precondition, not the behaviour under test: WebView's first page in a freshly started
+        // `:webviewtest` process (data cleared before every test) can take over 15 s on a CI
+        // emulator (GitHub API 35, run 47227810960: both tests timed out here with the activity
+        // focused and the keyboard bound).
+        try {
+            live.waitFor("the page's two textareas on screen", timeoutMs = 45_000L) {
+                textarea(TEXTAREA_A) != null && textarea(TEXTAREA_B) != null
+            }
+        } catch (e: AssertionError) {
+            // Say what the page did expose, so the next red run names the cause.
+            val fields = device.findObjects(By.clazz("android.widget.EditText"))
+                .map { runCatching { "res=${it.resourceName} desc=${it.contentDescription} text=${it.text}" }.getOrDefault("stale") }
+            throw AssertionError("${e.message} [EditText nodes: $fields]", e)
         }
     }
 
@@ -116,6 +149,8 @@ class WebViewLearnWindowInstrumentedTest {
                 editorInfo().let { it != null && it !== infoBefore } &&
                 textOf(id)?.let { live.editorText() == it } == true
         }
+        // Words typed before the dictionary loads are not learned ([RealServiceLearning.awaitPredictorReady]).
+        live.awaitPredictorReady()
     }
 
     @Test
@@ -129,16 +164,12 @@ class WebViewLearnWindowInstrumentedTest {
         live.type("red fix ")
         // Positive control in a (M4): a pair in one textarea IS learned, so the cross-field
         // check below cannot pass with learning off.
-        live.waitFor("red → fix learned in a (baseline $sameFieldBaseline)", 5_000L) {
-            live.bigram("red", "fix") == sameFieldBaseline + 1
-        }
+        live.waitForBigram("red", "fix", sameFieldBaseline + 1, " in a")
         tapInto(TEXTAREA_B)
         live.type("toy box ")
         // And in b: `toy → box` is learned at `box`'s commit, after `toy`'s (the one that
         // would pair it with a's `fix`), so once it is there that pair has been decided.
-        live.waitFor("toy → box learned in b (baseline $controlBaseline)", 5_000L) {
-            live.bigram("toy", "box") == controlBaseline + 1
-        }
+        live.waitForBigram("toy", "box", controlBaseline + 1, " in b")
 
         assertEquals("no fix → toy across two textareas", baseline, live.bigram("fix", "toy"))
     }
@@ -152,9 +183,7 @@ class WebViewLearnWindowInstrumentedTest {
         val controlBaseline = live.bigram("now", "here")
         live.type("blue car ")
         // Positive control before the clear (M4): this textarea learns.
-        live.waitFor("blue → car learned (baseline $sameFieldBaseline)", 5_000L) {
-            live.bigram("blue", "car") == sameFieldBaseline + 1
-        }
+        live.waitForBigram("blue", "car", sameFieldBaseline + 1)
         sendToPage(WebViewTextareaTestActivity.ACTION_CLEAR) {
             putExtra(WebViewTextareaTestActivity.EXTRA_TEXTAREA_ID, TEXTAREA_A)
         }
@@ -166,9 +195,7 @@ class WebViewLearnWindowInstrumentedTest {
         live.type("now here ")
         // And after it: `now → here` is learned at `here`'s commit, after `now`'s (the one
         // that would pair `now` with a cleared word), so those pairs have been decided.
-        live.waitFor("now → here learned (baseline $controlBaseline)", 5_000L) {
-            live.bigram("now", "here") == controlBaseline + 1
-        }
+        live.waitForBigram("now", "here", controlBaseline + 1)
 
         for ((word, baseline) in baselines) {
             assertEquals("no $word → now after the page cleared the textarea", baseline, live.bigram(word, "now"))

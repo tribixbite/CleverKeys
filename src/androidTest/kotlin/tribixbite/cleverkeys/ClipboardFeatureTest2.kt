@@ -461,7 +461,7 @@ class ClipboardFeatureTest2 {
     @Test
     fun export_emptyDatabaseTextOnlyNoMediaSkipped() {
         val json = db.exportToJSON(textOnly = true)!!
-        // media_skipped key only added when mediaSkipped > 0 (ClipboardDatabase.kt:1214)
+        // media_skipped key only added when mediaSkipped > 0 (ClipboardDatabase.exportToJSON)
         // Empty DB has nothing to skip, so key is absent
         assertFalse("media_skipped should not be present when 0", json.has("media_skipped"))
     }

@@ -101,17 +101,30 @@ class EditedClipPasteInstrumentedTest {
         return fieldText
     }
 
+    /**
+     * The keyboard shown with its view laid out. May re-request once while no service exists and
+     * says the system's IME state on a timeout ([ImeTestSupport]); it used to fail as "the keyboard".
+     */
+    private fun awaitKeyboard() = ImeTestSupport.awaitKeyboard(
+        "the keyboard",
+        within = ::within,
+        state = {
+            var s = ""
+            instrumentation.runOnMainSync {
+                s = "shown=${CleverKeysService.getInstance()?.isInputViewShown} height=${keyboard()?.height}"
+            }
+            s
+        },
+    ) { CleverKeysService.getInstance()?.isInputViewShown == true && (keyboard()?.height ?: 0) > 0 }
+
     @Before
     fun setUp() {
-        originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
-        shell("ime enable $component")
-        shell("ime set $component")
+        originalIme = ImeTestSupport.selectCleverKeys()
     }
 
     @After
     fun tearDown() {
-        if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+        ImeTestSupport.restoreIme(originalIme)
     }
 
     @Test
@@ -124,9 +137,7 @@ class EditedClipPasteInstrumentedTest {
             ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use { scenario ->
                 lateinit var activity: ImeFieldKeepWindowTestActivity
                 scenario.onActivity { activity = it }
-                assertTrue("the keyboard", within(15_000L) {
-                    CleverKeysService.getInstance()?.isInputViewShown == true && (keyboard()?.height ?: 0) > 0
-                })
+                awaitKeyboard()
                 // A copy made in the app: Android's clipboard and CleverKeys' history get it.
                 instrumentation.runOnMainSync {
                     activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("test", original))
@@ -170,9 +181,7 @@ class EditedClipPasteInstrumentedTest {
             ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use { scenario ->
                 lateinit var activity: ImeFieldKeepWindowTestActivity
                 scenario.onActivity { activity = it }
-                assertTrue("the keyboard", within(15_000L) {
-                    CleverKeysService.getInstance()?.isInputViewShown == true && (keyboard()?.height ?: 0) > 0
-                })
+                awaitKeyboard()
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
                 // The fork's URL was copied some time ago; the rustdesk URL just now (the clip).
                 instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("test", fork)) }
@@ -217,9 +226,7 @@ class EditedClipPasteInstrumentedTest {
             ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use { scenario ->
                 lateinit var activity: ImeFieldKeepWindowTestActivity
                 scenario.onActivity { activity = it }
-                assertTrue("the keyboard", within(15_000L) {
-                    CleverKeysService.getInstance()?.isInputViewShown == true && (keyboard()?.height ?: 0) > 0
-                })
+                awaitKeyboard()
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
                 instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("test", original)) }
                 assertTrue("the copy reached CleverKeys' history", within(5_000L) { history.historyEntryTimestamp(original) != null })
@@ -266,9 +273,7 @@ class EditedClipPasteInstrumentedTest {
             ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use { scenario ->
                 lateinit var activity: ImeFieldKeepWindowTestActivity
                 scenario.onActivity { activity = it }
-                assertTrue("the keyboard", within(15_000L) {
-                    CleverKeysService.getInstance()?.isInputViewShown == true && (keyboard()?.height ?: 0) > 0
-                })
+                awaitKeyboard()
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
                 instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("test", original)) }
                 assertTrue("the copy reached CleverKeys' history", within(5_000L) { history.historyEntryTimestamp(original) != null })

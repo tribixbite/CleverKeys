@@ -3,7 +3,7 @@
 This document serves as a high-level guide for AI agents and developers working on the CleverKeys project. It synthesizes the project's infrastructure, build system, and key architectural patterns.
 
 ## 1. Project Overview
-**CleverKeys** is a privacy-focused, lightweight Android virtual keyboard featuring a on-device model-based swipe prediction engine (ONNX). It prioritizes local processing (no network permissions), minimal dependencies, and high performance. It was originally designed for Termux users but has evolved into a general-purpose keyboard.
+**CleverKeys** is a privacy-focused, lightweight Android virtual keyboard with on-device swipe prediction (CTC: an ONNX encoder plus a pure-JVM trie beam search, and a geometric fallback decoder), a clipboard manager, language packs and voice input. It prioritizes local processing (no INTERNET permission), minimal dependencies, and high performance. It was originally designed for Termux users but has evolved into a general-purpose keyboard.
 
 ## Design Context
 
@@ -35,15 +35,15 @@ Repository skills under `.claude/skills/` are mandatory references when their to
 | Dictionary, lexicon, vocabulary, language support | `.claude/skills/dictionary-pipeline.md` |
 | Contractions, apostrophes, canonical display, collisions | `.claude/skills/contraction-system.md` |
 | Settings or SharedPreferences | `.claude/skills/settings-preferences.md` |
-| Instrumented tests, emulator.wtf, ew-cli | `.claude/skills/ew-cli-testing.md` |
+| Any test run: which suite, where (local / GitHub CI / emulator.wtf / test phones) and when | `docs/specs/testing-procedure.md` (read first), then `.claude/skills/ew-cli-testing.md` (emulator.wtf) or `.claude/skills/device-testing.md` (phones over adb) |
+| Writing or reviewing a test (what it must assert) | `docs/specs/testing-strategy.md` |
 | Wiki, Astro, public specs | `.claude/skills/wiki-documentation.md` |
 | Clipboard UI/data behavior | `.claude/skills/clipboard-panel-architecture.md` and the matching tag/todo skill when applicable |
 
-Also follow any session-provided global skill whose trigger matches. Record reusable architecture or workflow decisions in this handbook and the canonical spec instead of relying on chat history.
+The complete trigger table is in `CLAUDE.md` ("SKILL FILES"); this table lists the most common. Also follow any session-provided global skill whose trigger matches. Record reusable architecture or workflow decisions in this handbook and the canonical spec instead of relying on chat history.
 
-For continuation status, read the operational handoff in
-`docs/plans/2026-10-05-recommended-features-and-gaps.md` and `memory/todo.md`.
-They distinguish tested artifacts from pending device validation. PAL uses
+For continuation status, read `memory/todo.md` "Open now" (the only authoritative task list)
+and `memory/HANDOFF.md` (rules, standing decisions, verification owed). PAL uses
 Gemini 3.8 (`gemini-3.8-flash`) only; never substitute Gemini 3.1.
 
 ## 2. Build Infrastructure
@@ -56,6 +56,13 @@ The project is optimized for building directly on an Android device via Termux.
     -   **Memory:** JVM args are tuned (`-Xmx2048m`) for limited resource environments.
     -   **Layout Resources:** Keyboard layouts (`src/main/layouts/*.xml`) are processed and copied to `build/generated-resources/raw` via a custom Gradle `Copy` task (`copyLayoutDefinitions`) to ensure they are available as `raw` resources for the `LayoutManager`.
     -   **Temporary Output:** Do not use `/tmp` on Termux. Use an ignored directory under `build/`, `context.cacheDir` in Android code, or the documented `~/ew-output` location for ew-cli.
+
+### Tests
+Run only the test classes you touched locally
+(`scripts/gradle-guard.sh runPureTests -PtestClass=<names relative to tribixbite.cleverkeys>`, or
+`runMockTests`), push, and read GitHub CI, which runs every pure and mock test on each push and
+the instrumented suite on emulators. Instrumented runs on emulator.wtf and on the LAN test phones
+follow `docs/specs/testing-procedure.md`; never UI-test the Termux host phone.
 
 All Gradle tasks use `scripts/gradle-guard.sh` for the device-wide singleton and
 bounded memory. In-process Kotlin is the Gradle property
@@ -87,8 +94,8 @@ Fields used by view construction/reset must precede the Kotlin `init` block.
 -   **Layout Loading:** `LayoutManager` loads keyboard layouts from raw resources. Layouts must be present in `src/main/layouts/` and are copied to the build directory during compilation.
 
 ### Swipe Prediction
--   **ONNX Runtime:** Swipe prediction is handled by `com.microsoft.onnxruntime:onnxruntime-android`.
--   **Models:** Models (encoder/decoder) are loaded from assets or external storage.
+-   **CTC (default):** an ONNX encoder (`com.microsoft.onnxruntime:onnxruntime-android`) feeds a pure-JVM trie beam search; script languages load their encoder from their language pack. The older neural encoder/decoder engine was removed (ADR-011). Spec: `docs/specs/ctc-swipe-engine.md`.
+-   **Geometric:** a layout-agnostic decoder used as the fallback (`docs/specs/geometric-swipe-engine.md`).
 -   **Privacy:** All inference happens strictly on-device.
 
 ### Verified Editor Actions
@@ -116,7 +123,7 @@ Canonical contracts: `docs/specs/context-learning-and-next-word.md`,
 -   **Numeric Height Scaling:** `KeyboardData.numpad_height` is an explicit XML opt-in, default false; numeric/PIN layouts set it true. Never use `bottom_row=false` as a numeric-layout proxy: compact custom boards also omit the bottom row (GH #90). Preserve the flag through every layout transformation; see `docs/specs/layout-system.md`.
 -   **Resource Duplication:** **DO NOT** manually copy XML files to `res/raw`. The Gradle build task handles this. Manual copying causes "Duplicate resource" errors.
 -   **F-Droid Compatibility:** The version code logic and split APK structure are designed to be compatible with F-Droid's build expectations.
--   **Termux Environment:** When running shell commands, always prefer `./build-on-termux.sh` over direct `./gradlew` calls to ensure the correct environment variables and AAPT2 overrides are applied.
+-   **Termux Environment:** Never call `./gradlew` directly: use `scripts/gradle-guard.sh <tasks>` (device-wide build lock, bounded memory) or `./build-on-termux.sh release --no-install` for a release APK.
 -   **Dirty Worktrees:** Multiple sessions may share this checkout. Inspect `git status` and the diff before editing; never discard, overwrite, stage, or commit another session's changes.
 -   **Release Authority:** Never create/push a tag, publish a release, or interact with external issues/MRs without explicit user authorization. Preparing and validating release files does not grant publication authority.
 -   **Untrusted Imports:** Validate and bound archive/container input in a staging area before applying it. Enforce per-entry and aggregate decompressed limits, reject duplicates/path traversal, and roll back staged/live file changes on failure.
@@ -124,7 +131,8 @@ Canonical contracts: `docs/specs/context-learning-and-next-word.md`,
 
 ## 5. Documentation Map
 -   `docs/ARCHITECTURE_MASTER.md`: High-level system design.
--   `docs/ONNX_DECODE_PIPELINE.md`: Deep dive into the swipe engine.
+-   `docs/specs/ctc-swipe-engine.md`: the swipe engine as built.
+-   `docs/specs/testing-procedure.md`: which test suite runs where and when.
 -   `docs/VERSIONING.md`: Explanation of the versioning scheme.
 -   `memory/`: Context files for AI agents.
 

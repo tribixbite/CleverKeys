@@ -659,6 +659,16 @@ editor that used to be listed here already ship in 2.0.)
 
 ### Fixed
 
+- A long press on an image, video or file in the clipboard pane copies the file itself; it
+  copied its file name as text. A private entry still asks first.
+- With both the release and a debug build installed, the clipboard history no longer takes the
+  other build being the selected keyboard for its own (it reported "monitoring active" and
+  recorded nothing).
+- When Text assist or Replace text cannot put an app's result back (the text or field changed),
+  the "copied to the clipboard" notice now stays on the suggestion bar, or shows as a Toast
+  with the keyboard hidden; it was cleared the moment the field's keyboard came back.
+- Pinning a clipboard entry or adding it to To-dos keeps it private if the private marker cannot
+  be read; a read error used to make the copy an ordinary entry.
 - Swiping no longer offers web-text spellings of English contractions in other languages: `im`
   is gone from the French, Spanish, Italian, Portuguese and Swedish dictionaries, `nt` from all
   of them but Swedish (where it is chat for `inte`), French `ive`, and `cest` from English. With

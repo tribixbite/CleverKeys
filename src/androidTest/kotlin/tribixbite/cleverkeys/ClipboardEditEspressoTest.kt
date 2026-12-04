@@ -28,13 +28,14 @@ import org.junit.runner.RunWith
  * These tests tap ACTUAL buttons (edit, save, cancel) via Espresso and verify
  * the view state transitions (visibility, content) through the real UI framework.
  * Typing is done via direct method calls (insertEditText/backspaceEditText)
- * because we ARE the keyboard — Espresso typeText() doesn't work with
- * inputType="none" EditTexts.
+ * because we ARE the keyboard: the edit field takes the IME's own text, not
+ * Espresso typeText().
  *
  * All tests are Activity-hosted: the ClipboardEditTestActivity provides a real
  * window, layout lifecycle, and focused window for clipboard access.
- * Uses clipboard_entries table (HISTORY tab isn't available without service,
- * so we set paginatedHistory directly via reflection).
+ * Uses the clipboard_entries table (HISTORY tab, read through the real
+ * in-process ClipboardHistoryService; paginatedHistory is also set directly so
+ * the rows show before the view's own load lands). A save writes the database.
  */
 @RunWith(AndroidJUnit4::class)
 class ClipboardEditEspressoTest {
@@ -282,6 +283,25 @@ class ClipboardEditEspressoTest {
                 isEditing = chv.isEditing()
             }
             assertFalse("Must not be editing after save", isEditing)
+            assertEquals("the save is written", listOf("Modified text"), db.getActiveClipboardEntries().map { it.content })
+
+            // The reload after the save shows the new text in the row.
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5_000
+            while (true) {
+                var shown: String? = null
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    shown = getField<List<ClipboardEntry>>(chv, "paginatedHistory")?.firstOrNull()?.content
+                }
+                if (shown == "Modified text") break
+                assertTrue("the row did not reload with the edit", android.os.SystemClock.elapsedRealtime() < deadline)
+                Thread.sleep(25)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            onData(anything())
+                .inAdapterView(withId(R.id.clipboard_history_view))
+                .atPosition(0)
+                .onChildView(withId(R.id.clipboard_entry_text))
+                .check(matches(withText(containsString("Modified text"))))
 
         } finally { scenario.close() }
     }

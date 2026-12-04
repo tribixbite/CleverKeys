@@ -303,6 +303,10 @@ class KeyEventReceiverBridge(
     override fun showClipboardBarMessage(message: String): Boolean =
         receiver?.showClipboardBarMessage(message) ?: false
 
+    override fun showProcessTextNotice(message: String) {
+        receiver?.showProcessTextNotice(message)
+    }
+
     companion object {
         /**
          * Create a KeyEventReceiverBridge.

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -35,6 +36,7 @@ class LayoutManagerActivityComposeTest {
         // ExtendedFAB merges its Text into the FAB's onClick semantics — the
         // standalone Text isn't reachable. Use the Icon's contentDescription
         // which is always exposed regardless of merge strategy.
-        composeTestRule.onNodeWithContentDescription("Add Layout").assertExists()
+        // In the merged tree that node is the FAB itself, so it must carry the click action.
+        composeTestRule.onNodeWithContentDescription("Add Layout").assertExists().assertHasClickAction()
     }
 }

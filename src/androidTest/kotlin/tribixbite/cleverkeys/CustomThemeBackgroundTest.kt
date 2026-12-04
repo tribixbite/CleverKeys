@@ -58,29 +58,9 @@ class CustomThemeBackgroundTest {
         val bg = scheme.keyboardBackground
         assertNotEquals("Light scheme background should not be transparent",
             ComposeColor.Transparent, bg)
-    }
-
-    @Test
-    fun testCustomColorSchemePreservesBackground() {
-        // User sets a custom red background
-        val customBg = ComposeColor(0xFFFF0000)
-        val scheme = darkKeyboardColorScheme().copy(keyboardBackground = customBg)
-
-        assertEquals("Custom background should be preserved in scheme",
-            customBg, scheme.keyboardBackground)
-        assertEquals("Custom background ARGB should be red",
-            Color.RED, composeColorToArgb(scheme.keyboardBackground))
-    }
-
-    @Test
-    fun testColorSchemeKeyboardBackgroundIndependentOfKeyDefault() {
-        // keyboardBackground and keyDefault are separate properties
-        val scheme = darkKeyboardColorScheme().copy(
-            keyboardBackground = ComposeColor(0xFFFF0000),  // Red
-            keyDefault = ComposeColor(0xFF0000FF)           // Blue
-        )
-        assertNotEquals("keyboardBackground should differ from keyDefault",
-            scheme.keyboardBackground, scheme.keyDefault)
+        // Default light background is Grey 200 (#EEEEEE)
+        assertEquals("Light scheme background should be Grey 200",
+            0xFFEEEEEE.toInt(), composeColorToArgb(bg))
     }
 
     // ── Theme runtime constructor ───────────────────────────────────────
@@ -99,9 +79,8 @@ class CustomThemeBackgroundTest {
 
     @Test
     fun testThemeKeyboardBackgroundFromRuntimeScheme() {
-        // BUG #92: Theme.colorKeyboardBackground should be set from the color scheme's
-        // keyboardBackground, but the runtime constructor doesn't populate it.
-        // This test FAILS until the bug is fixed.
+        // BUG #92 (fixed): the runtime constructor must populate Theme.colorKeyboardBackground
+        // from the color scheme's keyboardBackground, so Keyboard2View can apply it.
         val customBg = ComposeColor(0xFFFF0000)  // Red
         val scheme = darkKeyboardColorScheme().copy(keyboardBackground = customBg)
         val theme = Theme(context, scheme)
@@ -131,64 +110,27 @@ class CustomThemeBackgroundTest {
             expectedArgb, theme.colorKeyboardBackground)
     }
 
-    @Test
-    fun testThemeKeyboardBackgroundDiffersFromXmlTheme() {
-        // Custom theme should have a DIFFERENT background than the hardcoded XML theme
-        val customBg = ComposeColor(0xFF8B0000)  // Dark red
-        val scheme = darkKeyboardColorScheme().copy(keyboardBackground = customBg)
-        val runtimeTheme = Theme(context, scheme)
-
-        // CleverKeysDark has colorKeyboard=#1E1030
-        val cleverKeysDarkBg = Color.parseColor("#1E1030")
-
-        assertNotEquals(
-            "Runtime theme background should differ from XML CleverKeysDark",
-            cleverKeysDarkBg, runtimeTheme.colorKeyboardBackground)
-    }
-
     // ── XML theme constructor ───────────────────────────────────────────
 
     @Test
-    fun testXmlThemeColorKeyboardAttribute() {
-        // Verify that the colorKeyboard attribute is defined and resolvable
-        val attrId = context.resources.getIdentifier(
-            "colorKeyboard", "attr", context.packageName)
-        assertTrue("colorKeyboard attr should be defined", attrId != 0)
-    }
-
-    @Test
     fun testCleverKeysDarkHasHardcodedBackground() {
-        // CleverKeysDark theme has colorKeyboard=#1E1030
-        val styleId = context.resources.getIdentifier(
-            "CleverKeysDark", "style", context.packageName)
-        if (styleId == 0) return  // Skip if style not found
+        // CleverKeysDark theme has colorKeyboard=#1E1030: the base every runtime theme
+        // inflates with, which is why the runtime colour must be applied programmatically.
+        val themedCtx = ContextThemeWrapper(context, R.style.CleverKeysDark)
+        val ta = themedCtx.obtainStyledAttributes(intArrayOf(R.attr.colorKeyboard))
+        val xmlBg = try { ta.getColor(0, 0) } finally { ta.recycle() }
 
-        val themedCtx = ContextThemeWrapper(context, styleId)
-        val attrId = context.resources.getIdentifier(
-            "colorKeyboard", "attr", context.packageName)
-        val ta = themedCtx.obtainStyledAttributes(intArrayOf(attrId))
-        val xmlBg = ta.getColor(0, 0)
-        ta.recycle()
-
-        val expectedBg = Color.parseColor("#1E1030")
         assertEquals("CleverKeysDark colorKeyboard should be #1E1030",
-            expectedBg, xmlBg)
+            Color.parseColor("#1E1030"), xmlBg)
     }
 
     @Test
     fun testCustomThemeGetsCleverKeysDarkXmlBase() {
-        // Config.getThemeId() maps custom themes to R.style.CleverKeysDark
-        // This means the XML-resolved colorKeyboard will always be #1E1030,
-        // regardless of the custom theme's keyboardBackground
-        val config = Config.globalConfig() ?: return
-
-        // Verify that custom theme names would map to CleverKeysDark
-        // (The actual getThemeId logic: "custom_*" → R.style.CleverKeysDark)
-        // We can't call getThemeId directly without changing the config,
-        // but we can verify the XML theme has the hardcoded color
-        val styleId = context.resources.getIdentifier(
-            "CleverKeysDark", "style", context.packageName)
-        assertTrue("CleverKeysDark style should exist", styleId != 0)
+        // Runtime themes (custom_*, decorative_*) take the CleverKeysDark base style whatever
+        // the system mode, so the XML-resolved colorKeyboard is always #1E1030 for them.
+        assertEquals(R.style.CleverKeysDark, Config.builtInThemeStyleId("custom_x", systemLight = false))
+        assertEquals(R.style.CleverKeysDark, Config.builtInThemeStyleId("custom_x", systemLight = true))
+        assertEquals(R.style.CleverKeysDark, Config.builtInThemeStyleId("decorative_x", systemLight = true))
     }
 
     // ── Helper ──────────────────────────────────────────────────────────

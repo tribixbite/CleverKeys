@@ -18,24 +18,47 @@ class DictionaryManagerTest {
 
     private lateinit var context: Context
     private lateinit var manager: DictionaryManager
+    private lateinit var prefs: android.content.SharedPreferences
+
+    /**
+     * The device's own user-word lists, cleared for the test and put back after it with
+     * `commit()` (the orchestrator kills the process right after a test, which can lose an
+     * `apply()`). Before (audit 2026-12-03 §3): `clearUserDictionary` wiped the device's list for
+     * good, `lowercaseword`/`word1`/`word2`/`Dangle` stayed behind, and a value another test left
+     * in `custom_words_en` (a JSON array the store refuses to overwrite) failed
+     * testSetLanguageScopesUserWords on CI.
+     */
+    private val snapshot = mutableMapOf<String, String?>()
 
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
+        prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+        val edit = prefs.edit()
+        for (language in LANGUAGES) {
+            val key = LanguagePreferenceKeys.customWordsKey(language)
+            snapshot[key] = prefs.getString(key, null)
+            edit.remove(key)
+        }
+        @Suppress("ApplySharedPref")
+        assertTrue("user words cleared for the test", edit.commit())
         manager = DictionaryManager(context)
+        // The constructor follows the device locale; every case below means English unless it
+        // switches itself, whatever the image's language.
+        manager.setLanguage("en")
     }
 
     @After
     fun cleanup() {
-        // Clean up test words
-        try {
-            manager.removeUserWord("testword123")
-            manager.removeUserWord("customword456")
-            manager.removeUserWord("ProperNounTest")
-        } catch (e: Exception) {
-            // Ignore cleanup errors
-        }
+        val edit = prefs.edit()
+        for ((key, value) in snapshot) if (value == null) edit.remove(key) else edit.putString(key, value)
+        @Suppress("ApplySharedPref")
+        assertTrue("the device's user words restored", edit.commit())
     }
+
+    /** The stored English word list, as the store writes it (a JSON object word → frequency). */
+    private fun storedEnglish(): org.json.JSONObject =
+        org.json.JSONObject(prefs.getString(LanguagePreferenceKeys.customWordsKey("en"), null) ?: "{}")
 
     // =========================================================================
     // Basic word management tests
@@ -67,8 +90,11 @@ class DictionaryManagerTest {
         val properNoun = "ProperNounTest"
         manager.addUserWord(properNoun)
 
-        // The word should be findable
+        // Findable as written, NOT as a lower-cased copy, and stored with its capitals: a store
+        // that lower-cased on write and on lookup passed the first check alone.
         assertTrue(manager.isUserWord(properNoun))
+        assertFalse("the lower-case form is a different word", manager.isUserWord(properNoun.lowercase()))
+        assertTrue("stored with its capitals: ${storedEnglish()}", storedEnglish().has(properNoun))
     }
 
     @Test
@@ -77,6 +103,8 @@ class DictionaryManagerTest {
         manager.addUserWord(word)
 
         assertTrue(manager.isUserWord(word))
+        assertFalse("not capitalised on the way in", manager.isUserWord("Lowercaseword"))
+        assertTrue("stored as typed: ${storedEnglish()}", storedEnglish().has(word))
     }
 
     // =========================================================================
@@ -103,6 +131,7 @@ class DictionaryManagerTest {
 
     @Test
     fun testSetLanguageNull() {
+        manager.setLanguage("fr")
         manager.setLanguage(null)
         // Should default to "en"
         assertEquals("en", manager.getCurrentLanguage())
@@ -116,11 +145,13 @@ class DictionaryManagerTest {
     fun testClearUserDictionary() {
         manager.addUserWord("word1")
         manager.addUserWord("word2")
+        assertTrue("precondition: both added", manager.isUserWord("word1") && manager.isUserWord("word2"))
 
         manager.clearUserDictionary()
 
         assertFalse(manager.isUserWord("word1"))
         assertFalse(manager.isUserWord("word2"))
+        assertEquals("the stored list is empty", 0, storedEnglish().length())
     }
 
     // =========================================================================
@@ -170,15 +201,19 @@ class DictionaryManagerTest {
 
     @Test
     fun testAddNullWord() {
-        // Should handle null gracefully
-        manager.addUserWord(null)
-        // Should not crash
+        // Refused, not crashed on, and nothing written.
+        assertFalse("a null word is not added", manager.addUserWord(null))
+        assertEquals("nothing stored", 0, storedEnglish().length())
     }
 
     @Test
     fun testRemoveNonexistentWord() {
-        // Should handle gracefully without crashing
+        // Removing a word that is not there leaves the list exactly as it was.
+        assertTrue(manager.addUserWord("keptword"))
+        val before = storedEnglish().toString()
         manager.removeUserWord("nonexistentword12345")
+        assertEquals("the stored list is unchanged", before, storedEnglish().toString())
+        assertTrue("the other word is still there", manager.isUserWord("keptword"))
     }
 
     // =========================================================================
@@ -243,5 +278,10 @@ class DictionaryManagerTest {
             "cleanup must leave no residue in the folded view either",
             manager.isUserWordIgnoringCase(stored)
         )
+    }
+
+    private companion object {
+        /** Every language whose user-word list a case here may write (the device locale's too). */
+        val LANGUAGES = listOf("en", "fr", "es", java.util.Locale.getDefault().language).distinct()
     }
 }

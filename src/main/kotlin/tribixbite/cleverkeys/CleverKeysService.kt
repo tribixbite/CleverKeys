@@ -229,6 +229,8 @@ class CleverKeysService : InputMethodService(),
 
         /** How long a returned process-text result waits for an editor to restart input. */
         private const val PROCESS_TEXT_SETTLE_MS = 3_000L
+        /** A deferred notice stays this long on the bar: long enough to read a sentence. */
+        private const val NOTICE_BAR_MS = 3_500L
 
         /** Flag indicating we're in short swipe customization mode (for UI to react) */
         @Volatile
@@ -992,6 +994,9 @@ class CleverKeysService : InputMethodService(),
         // 2026-11-26: it stayed ~3 min). A restart of the same field keeps it, and with no message
         // the bar is left alone (inline autofill chips may already be on it).
         if (!restarting) _suggestionBar?.let { bar -> if (bar.dismissTemporaryMessage()) bar.clearSuggestions() }
+        // A notice for THIS field (a process-text result put on the clipboard) shows only now,
+        // after the old field's message was dropped above.
+        _deferredNotice.onInputViewStarted()
         // Record a copy the clipboard listener could not see (Saga 2026-10-07): one bounded
         // read of the current clip, recorded only if this service has not observed it.
         ClipboardHistoryService.on_keyboard_shown()
@@ -2383,6 +2388,20 @@ class CleverKeysService : InputMethodService(),
      * the message was not shown, so a caller outside the keyboard's own input (the clipboard
      * service's size refusal, Pixel r31 2026-11-29) can fall back to a Toast. Main thread.
      */
+    /** See [DeferredBarNotice]; the bar shows it for [NOTICE_BAR_MS]. */
+    private val _deferredNotice by lazy {
+        DeferredBarNotice(
+            schedule = { r, ms -> _handler.postDelayed(r, ms) },
+            unschedule = { r -> _handler.removeCallbacks(r) },
+            showOnBar = { m -> showSuggestionBarMessage(m, NOTICE_BAR_MS) },
+            showOnBarIfShown = { m -> showSuggestionBarMessageIfShown(m, NOTICE_BAR_MS) },
+            toast = { m -> android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_LONG).show() },
+        )
+    }
+
+    /** Queue a notice for the field whose input view starts next ([DeferredBarNotice]). Main thread. */
+    fun showNoticeAfterInputStart(message: String) = _deferredNotice.show(message)
+
     fun showSuggestionBarMessageIfShown(message: String, durationMs: Long): Boolean {
         if (!isInputViewShown) return false
         val bar = _suggestionBar ?: return false

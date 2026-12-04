@@ -1,12 +1,13 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
-import android.view.inputmethod.BaseInputConnection
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
-import org.junit.Assume.assumeNotNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,23 +15,24 @@ import org.junit.runner.RunWith
 /**
  * Tests for the contraction suggestion flicker bug.
  *
- * Bug: When touch-typing "its", paired contractions (it's, it'll, it'd) appear
- * briefly in the suggestion bar then disappear. Root cause: two independent
- * prediction pipelines race to update the same SuggestionBar.
+ * Bug: when touch-typing "its", paired contractions (it's, it'll, it'd) appeared briefly in the
+ * suggestion bar and then disappeared: the keystroke's own commitText fired onUpdateSelection,
+ * whose debounced cursor sync re-read the editor and re-posted the bar.
  *
- * 1. SuggestionHandler.updatePredictionsForCurrentWord() — typing path
- *    Has paired contraction support (getPairedContractions). Shows correct results.
+ * As built (2.0): there is ONE prediction pipeline. Cursor sync
+ * ([InputCoordinator.onCursorMoved] → [PredictionContextTracker.synchronizeWithCursor] →
+ * [SuggestionHandler.handleCursorSyncPrediction]) shares the typing path's
+ * `updatePredictionsForCurrentWord`, so both produce the same contraction-aware results
+ * (bar-level coverage: [ContractionFlickerIntegrationTest]). The typing handlers also set
+ * [PredictionContextTracker.expectingSelectionUpdate], which makes the next
+ * `synchronizeWithCursor` skip the redundant sync their own commit triggers — pinned here.
  *
- * 2. InputCoordinator.triggerPredictionsForPrefix() — cursor sync path
- *    Only has non-paired contraction mapping. Overwrites results ~100ms later
- *    when onUpdateSelection fires from commitText.
+ * The editor is a real [EditText] reached through its own InputConnection holding
+ * "hello world", a word that differs from the typed one: a sync that ran reads `world`, a
+ * skipped one keeps the typed word. (The earlier `BaseInputConnection(editText, true)` fixture
+ * exposed its own empty buffer, so every sync read "" and the skip was never distinguishable.)
  *
- * Fix: Set expectingSelectionUpdate=true in SuggestionHandler's typing handlers
- * so that PredictionContextTracker.synchronizeWithCursor() skips the redundant
- * cursor sync triggered by the same keystroke's commitText.
- *
- * Bug does NOT manifest in Termux because terminal apps don't send
- * onUpdateSelection callbacks.
+ * Bug does NOT manifest in Termux because terminal apps don't send onUpdateSelection callbacks.
  */
 @RunWith(AndroidJUnit4::class)
 class ContractionFlickerTest {
@@ -39,7 +41,7 @@ class ContractionFlickerTest {
     private lateinit var contextTracker: PredictionContextTracker
     private lateinit var contractionManager: ContractionManager
     private lateinit var editText: EditText
-    private lateinit var inputConnection: BaseInputConnection
+    private lateinit var inputConnection: InputConnection
 
     companion object {
         private var sharedPredictor: WordPredictor? = null
@@ -54,12 +56,21 @@ class ContractionFlickerTest {
         TestConfigHelper.ensureConfigInitialized(context)
         contextTracker = PredictionContextTracker()
 
-        // Create a real InputConnection for cursor sync tests
+        // A real InputConnection onto the EditText's own text, caret at the end.
+        var ic: InputConnection? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             editText = EditText(context)
-            editText.setText("hello its")
+            editText.setText("hello world")
+            editText.setSelection(editText.text.length)
+            ic = editText.onCreateInputConnection(
+                EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+            )
         }
-        inputConnection = BaseInputConnection(editText, true)
+        inputConnection = requireNotNull(ic) { "EditText must offer an InputConnection" }
+        assertEquals(
+            "fixture: the InputConnection must read the EditText's own text",
+            "hello world", inputConnection.getTextBeforeCursor(64, 0)?.toString()
+        )
 
         // One-time lazy initialization for prediction tests
         synchronized(ContractionFlickerTest::class.java) {
@@ -142,13 +153,11 @@ class ContractionFlickerTest {
         // Do NOT set expectingSelectionUpdate (simulating pre-fix behavior)
         assertFalse(contextTracker.expectingSelectionUpdate)
 
-        // Cursor sync with real IC — WITHOUT flag, sync proceeds and reads
-        // from the InputConnection, potentially changing currentWord
+        // Cursor sync with real IC — WITHOUT the flag the sync runs and replaces the typed
+        // word with the word at the caret. With the flag it doesn't (test above).
         contextTracker.synchronizeWithCursor(inputConnection, "en", null)
 
-        // Without the flag, sync ran and may have changed currentWord based
-        // on what's in the EditText. The point is: with the flag, it DOESN'T.
-        // This test documents the baseline behavior.
+        assertEquals("without the flag the sync must read the editor", "world", contextTracker.getCurrentWord())
         assertFalse(contextTracker.expectingSelectionUpdate)
     }
 
@@ -204,7 +213,8 @@ class ContractionFlickerTest {
         contextTracker.appendToCurrentWord("x")
         contextTracker.synchronizeWithCursor(inputConnection, "en", null)
 
-        // Sync ran and may have changed state — that's expected
+        // Sync ran: the word at the caret replaced the typed "x"
+        assertEquals("the second sync must proceed", "world", contextTracker.getCurrentWord())
         assertFalse("No flag for second sync", contextTracker.expectingSelectionUpdate)
     }
 
@@ -235,8 +245,7 @@ class ContractionFlickerTest {
 
     @Test
     fun nonPairedMapping_doesNotHandlePairedWords() {
-        // InputCoordinator's cursor sync path uses getNonPairedMapping(),
-        // which should NOT map paired contraction bases.
+        // A REPLACE (non-paired) mapping would rewrite the word; a paired base must keep it.
         // "its" is a real word (paired) — getNonPairedMapping should return null.
         val result = contractionManager.getNonPairedMapping("its")
         assertNull(
@@ -249,33 +258,6 @@ class ContractionFlickerTest {
     fun nonPairedMapping_handlesNonPairedWords() {
         val result = contractionManager.getNonPairedMapping("dont")
         assertEquals("dont → don't", "don't", result)
-    }
-
-    // =========================================================================
-    // Demonstrates the asymmetry that causes the flicker
-    // =========================================================================
-
-    @Test
-    fun asymmetry_typingPathIncludesPairedContractions() {
-        // SuggestionHandler's typing path checks getPairedContractions()
-        // and injects results into the merged word list
-        val paired = contractionManager.getPairedContractions("its")
-        assertNotNull("Typing path: paired contractions must exist for 'its'", paired)
-        assertTrue("Typing path: must include 'it's'", "it's" in paired!!)
-    }
-
-    @Test
-    fun asymmetry_cursorSyncPathMissesPairedContractions() {
-        // InputCoordinator's cursor sync uses ONLY getNonPairedMapping()
-        // which returns null for paired words like "its"
-        val nonPaired = contractionManager.getNonPairedMapping("its")
-        assertNull(
-            "Cursor sync path: getNonPairedMapping('its') must be null (paired word)",
-            nonPaired
-        )
-        // This proves the cursor sync path cannot produce "it's" for "its" —
-        // it would overwrite the typing path's correct results with ones
-        // missing paired contractions, causing the flicker
     }
 
     // =========================================================================
@@ -358,8 +340,15 @@ class ContractionFlickerTest {
      */
     @Test
     fun pairedContractions_holdNoDuplicateVariants() {
-        for (base in listOf("ill", "id", "its", "well", "times", "boards")) {
-            val variants = contractionManager.getPairedContractions(base) ?: continue
+        // The bases known to pair must pair (a loader that paired nothing passed the old
+        // `?: continue` loop); the possessive bases are checked only where present.
+        val mustPair = listOf("ill", "id", "its", "well")
+        for (base in mustPair + listOf("times", "boards")) {
+            val variants = if (base in mustPair) {
+                requireNotNull(contractionManager.getPairedContractions(base)) { "'$base' must pair" }
+            } else {
+                contractionManager.getPairedContractions(base) ?: continue
+            }
             assertEquals(
                 "'$base' must hold no repeated paired variant. Got: $variants",
                 variants.size,
@@ -380,8 +369,9 @@ class ContractionFlickerTest {
     // Full prediction pipeline — paired contractions in results
     // =========================================================================
 
+    /** The predictor answers the contraction base; the bar-level `it's` is the Integration class's. */
     @Test
-    fun predictionPipeline_itsIncludesPairedContractionInResults() {
+    fun predictionPipeline_itsReturnsPredictions() {
         assertNotNull("WordPredictor required", sharedPredictor)
         val predictor = sharedPredictor!!
 
@@ -390,43 +380,6 @@ class ContractionFlickerTest {
         assertTrue(
             "Predictor should return results for 'its'",
             result!!.words.isNotEmpty()
-        )
-    }
-
-    @Test
-    fun predictionPipeline_pairedContractionInjection() {
-        assertNotNull("WordPredictor required", sharedPredictor)
-        val predictor = sharedPredictor!!
-
-        // Simulate SuggestionHandler.updatePredictionsForCurrentWord:
-        val result = predictor.predictWordsWithContext("its", emptyList())
-        assumeNotNull("Predictions required", result)
-
-        // Check for paired contractions (SuggestionHandler lines 1116-1123)
-        val pairedVariants = contractionManager.getPairedContractions("its")
-
-        // Build merged list (contractions first, then predictions)
-        val mergedWords = mutableListOf<String>()
-        if (pairedVariants != null) {
-            mergedWords.addAll(pairedVariants)
-        }
-        val injectedLower = mergedWords.map { it.lowercase() }.toSet()
-        for (word in result!!.words) {
-            val contracted = contractionManager.getNonPairedMapping(word) ?: word
-            if (contracted.lowercase() !in injectedLower) {
-                mergedWords.add(contracted)
-            }
-        }
-
-        assertTrue(
-            "Merged predictions must include 'it's'. Got: $mergedWords",
-            mergedWords.any { it == "it's" }
-        )
-
-        val apostropheIndex = mergedWords.indexOfFirst { it == "it's" }
-        assertTrue(
-            "it's should be near the top (was at index $apostropheIndex)",
-            apostropheIndex < 3
         )
     }
 }

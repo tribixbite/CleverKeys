@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -11,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -69,9 +71,13 @@ class ModifierStateAcrossResetsInstrumentedTest {
         return false
     }
 
-    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) {
-        if (!within(timeoutMs, condition)) throw AssertionError("timed out waiting for $what (${state()})")
-    }
+    /** A wait on the shown keyboard; the timeout message carries [ImeTestSupport.diagnostics]. */
+    private fun waitFor(what: String, timeoutMs: Long = 15_000L, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, timeoutMs, ::within, ::state, rerequest = false, condition = condition)
+
+    /** The keyboard's first show in a test: may re-request once while no service exists ([ImeTestSupport]). */
+    private fun waitForKeyboard(what: String, condition: () -> Boolean) =
+        ImeTestSupport.awaitKeyboard(what, 15_000L, ::within, ::state, condition = condition)
 
     private fun keyboardIn(view: View): Keyboard2View? {
         if (view is Keyboard2View) return view
@@ -111,23 +117,20 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     @Before
     fun setUp() {
-        originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
-        shell("ime enable $component")
-        shell("ime set $component")
+        originalIme = ImeTestSupport.selectCleverKeys()
     }
 
     @After
     fun tearDown() {
         rotation.restore()
-        if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+        ImeTestSupport.restoreIme(originalIme)
     }
 
 
     @Test
     fun autoCapitalisedShiftIsBackAfterTheNumberPane() {
         ActivityScenario.launch(ImeFieldTestActivity::class.java).use {
-            waitFor("the keyboard with auto-capitalisation's Shift in the empty field") {
+            waitForKeyboard("the keyboard with auto-capitalisation's Shift in the empty field") {
                 shown() && onLetters() && has(KeyValue.Modifier.SHIFT)
             }
             instrumentation.runOnMainSync { service()!!.triggerKeyboardEvent(KeyValue.Event.SWITCH_NUMERIC) }
@@ -155,7 +158,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     private fun <A : Activity> heldModifiersSurviveARotation(activity: Class<A>) {
         ActivityScenario.launch(activity).use {
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             // Read the orientation only once the keyboard service exists: before the field is
             // focused there may be no service yet, which reads as ORIENTATION_UNDEFINED and
             // skipped both cases under the orchestrator (Note10+ r28 A2, 2026-11-28).
@@ -182,7 +185,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     /** The keyboard shown in a field that keeps its window, with caps lock on and Ctrl latched. */
     private fun holdCtrlAndCapsLock() {
-        waitFor("the keyboard") { shown() && onLetters() }
+        waitForKeyboard("the keyboard") { shown() && onLetters() }
         instrumentation.runOnMainSync { service()!!.triggerKeyboardEvent(KeyValue.Event.CAPS_LOCK) }
         latchCtrlLikeAUser()
         waitFor("Ctrl latched and caps lock on", 5_000L) {
@@ -271,7 +274,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
         // pressing shift twice = capslock)?" With the double-tap setting on (the default).
         val ctrl = KeyValue.getKeyByName("ctrl")
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
             latchCtrlLikeAUser()
             latchCtrlLikeAUser()
             assertTrue("two taps on Ctrl must lock it: ${state()}", within(2_000L) {
@@ -303,7 +306,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
 
     private fun launchAtASentenceStart(body: () -> Unit) {
         ActivityScenario.launch(ImeFieldTestActivity::class.java).use {
-            waitFor("the keyboard with auto-capitalisation's Shift in the empty field") {
+            waitForKeyboard("the keyboard with auto-capitalisation's Shift in the empty field") {
                 shown() && onLetters() && has(KeyValue.Modifier.SHIFT) && keyboard()?.isShiftLocked() == false
             }
             body()
@@ -334,15 +337,25 @@ class ModifierStateAcrossResetsInstrumentedTest {
             if (!within(500L) { fingerOnKeyboard() }) {
                 touch(MotionEvent.ACTION_UP, downTime, x, y)
                 Log.i(TAG, "touch attempt $attempt did not reach the keyboard at ($x, $y); ${state()}")
-                Thread.sleep(SETTLE_MS)
+                settleKeyboard()
                 continue
+            }
+            // Where the finger landed in the keyboard view, against where the key's bounds said
+            // it would ([keyCentreOnScreen] already corrects by [imeWindowShift]). A touch that
+            // still lands off its key is cancelled and FAILS the case, with both positions: a
+            // retry is not possible without changing what is under test, since a cancel drops
+            // every latched modifier (Pointers.onTouchCancel), auto-capitalisation's Shift too.
+            val miss = landingMiss(x, y)
+            if (miss != null) {
+                touch(MotionEvent.ACTION_CANCEL, downTime, x, y)
+                throw AssertionError("the touch on $label landed off the key ($miss, ime window shift ${imeWindowShift()}); ${state()}")
             }
             if (holdMs > 0) Thread.sleep(holdMs)
             whileDown()
             touch(MotionEvent.ACTION_UP, downTime, x, y)
             return
         }
-        throw AssertionError("no touch on $label reached the keyboard in 3 attempts: ${state()}")
+        throw AssertionError("no touch on $label reached it on the keyboard in 3 attempts: ${state()}")
     }
 
     /**
@@ -358,7 +371,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
             if (!within(500L) { fingerOnKeyboard() }) {
                 touch(MotionEvent.ACTION_UP, downTime, first.first, first.second)
                 Log.i(TAG, "chord attempt $attempt did not reach the keyboard; ${state()}")
-                Thread.sleep(SETTLE_MS)
+                settleKeyboard()
                 continue
             }
             Thread.sleep(120L)
@@ -408,7 +421,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
     fun holdingShiftAtASentenceStartLocksIt() = withSubkeyPopover(on = false) {
         // With the popover off the hold still locks (a latched Shift included, 2026-11-23).
         launchAtASentenceStart {
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             touchShift(longPressTimeout() + 400L)
             val locked = within(2_000L) { has(KeyValue.Modifier.SHIFT) && keyboard()?.isShiftLocked() == true }
             assertTrue("a long press on Shift at a sentence start must turn caps lock on: ${state()}", locked)
@@ -419,7 +432,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
     fun holdingShiftOpensItsSubkeyPopover() = withSubkeyPopover(on = true) {
         // Maintainer 2026-11-23: "make it so holding ctrl and shift activate the subkey popup instead".
         launchAtASentenceStart {
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             var openDuringHold = false
             touchShift(longPressTimeout() + 400L) { openDuringHold = within(1_000L) { popoverOpen() } }
             assertTrue("holding Shift must open its subkey popover: ${state()}", openDuringHold)
@@ -431,7 +444,7 @@ class ModifierStateAcrossResetsInstrumentedTest {
     @Test
     fun aQuickDoubleTapOnShiftAtASentenceStartIsCapsLock() = withSubkeyPopover(on = true) {
         launchAtASentenceStart {
-            Thread.sleep(SETTLE_MS)
+            settleKeyboard()
             touchShift(holdMs = 0) // releases auto-capitalisation's Shift
             Thread.sleep(80L)
             touchShift(holdMs = 0)
@@ -446,8 +459,8 @@ class ModifierStateAcrossResetsInstrumentedTest {
     fun holdingFnOpensItsSubkeyPopover() = withSubkeyPopover(on = true) {
         // Maintainer 2026-11-23: "shouldnt Fn key follow suit?" Released in the middle: nothing.
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
+            settleKeyboard()
             var openDuringHold = false
             touchKey(context.getString(R.string.key_descr_fn), longPressTimeout() + 400L) {
                 openDuringHold = within(1_000L) { popoverOpen() }
@@ -463,8 +476,8 @@ class ModifierStateAcrossResetsInstrumentedTest {
         val ctrl = KeyValue.getKeyByName("ctrl")
         val label = context.getString(R.string.key_descr_ctrl)
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
+            settleKeyboard()
             touchKey(label, holdMs = 0)
             Thread.sleep(80L)
             touchKey(label, holdMs = 0)
@@ -482,8 +495,8 @@ class ModifierStateAcrossResetsInstrumentedTest {
         // other keyboards, where it used to lock it (Pointers.DOUBLE_TAP_LOCK_MS).
         val label = context.getString(R.string.key_descr_ctrl)
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            waitFor("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
+            settleKeyboard()
             touchKey(label, holdMs = 0)
             assertTrue("one tap on Ctrl latches it: ${state()}", within(2_000L) { has(KeyValue.Modifier.CTRL) })
             Thread.sleep(Pointers.DOUBLE_TAP_LOCK_MS + 800L)
@@ -500,8 +513,8 @@ class ModifierStateAcrossResetsInstrumentedTest {
         ActivityScenario.launch(ImeFieldTestActivity::class.java).use { scenario ->
             lateinit var activity: ImeFieldTestActivity
             scenario.onActivity { activity = it }
-            waitFor("the keyboard") { shown() && onLetters() }
-            Thread.sleep(SETTLE_MS)
+            waitForKeyboard("the keyboard") { shown() && onLetters() }
+            settleKeyboard()
             touchKey("x", holdMs = 0) // a capital from the sentence start; the automatic Shift then lets go
             waitFor("X typed and Shift off") { fieldText(activity) == "X" && !has(KeyValue.Modifier.SHIFT) }
             chord(shift, "a")
@@ -530,7 +543,101 @@ class ModifierStateAcrossResetsInstrumentedTest {
                 break
             }
         }
-        return centre ?: throw AssertionError("no '$label' key on the keyboard (${state()})")
+        val (cx, cy) = centre ?: throw AssertionError("no '$label' key on the keyboard (${state()})")
+        val (sx, sy) = imeWindowShift()
+        return (cx + sx) to (cy + sy)
+    }
+
+    /**
+     * Before the first touch of a case: the show animation's time, the dictionary load, then
+     * [awaitKeyboardAtRest].
+     * Not between the taps of a double tap, whose gap is the point of the case.
+     */
+    private fun settleKeyboard() {
+        Thread.sleep(SETTLE_MS)
+        // The dictionary finishing its load after a fresh install (6.7 s on the CI emulator) can
+        // still change the keyboard's window; touch it only once that is behind it.
+        if (!ImeTestSupport.awaitPredictorReady()) Log.i(TAG, "the predictor did not load in 30 s; ${state()}")
+        awaitKeyboardAtRest()
+    }
+
+    /**
+     * Waits until the keyboard view has stayed at one place and size on screen for three reads
+     * 100 ms apart. A key's bounds read while the window still moves (its show animation, an
+     * inset relayout) send the touch to the key that later sits there: on the API 34 CI emulator
+     * both taps meant for Shift typed "A" and "a", one row up (run 47202372682).
+     */
+    private fun awaitKeyboardAtRest() {
+        var last: List<Int>? = null
+        var still = 0
+        val deadline = SystemClock.uptimeMillis() + 5_000L
+        while (still < 3 && SystemClock.uptimeMillis() < deadline) {
+            var now: List<Int>? = null
+            instrumentation.runOnMainSync {
+                keyboard()?.let { kb ->
+                    val at = IntArray(2).also(kb::getLocationOnScreen)
+                    now = listOf(at[0], at[1], kb.width, kb.height)
+                }
+            }
+            now = now?.plus(imeWindowShift().toList())
+            still = if (now != null && now == last) still + 1 else 0
+            last = now
+            Thread.sleep(100L)
+        }
+        if (still < 3) Log.i(TAG, "the keyboard did not come to rest in 5 s (last $last); ${state()}")
+    }
+
+    /**
+     * Where the system has the IME window, minus where the keyboard's own view thinks it is
+     * (bottom-left corners): the shift to add to a position read from the view. Zero on a settled
+     * window. On the API 34 CI emulator the view reported itself 126 px above where its touches
+     * arrived for seconds at a time (run 47210232934: three touches on Shift, each `dy=-126`),
+     * so a key's view-side bounds alone sent the finger a row up. The window's on-screen bounds
+     * come from the window manager (UiAutomation's window list), as input routing does.
+     */
+    private fun imeWindowShift(): Pair<Int, Int> {
+        val automation = instrumentation.uiAutomation
+        val info = automation.serviceInfo
+        if (info != null && (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0) {
+            automation.serviceInfo = info.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        }
+        val window = automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } ?: return 0 to 0
+        val system = Rect().also(window::getBoundsInScreen)
+        var own: Rect? = null
+        instrumentation.runOnMainSync {
+            service()?.window?.window?.decorView?.let { decor ->
+                val at = IntArray(2).also(decor::getLocationOnScreen)
+                own = Rect(at[0], at[1], at[0] + decor.width, at[1] + decor.height)
+            }
+        }
+        val view = own ?: return 0 to 0
+        return (system.left - view.left) to (system.bottom - view.bottom)
+    }
+
+    /**
+     * Null when the finger now on the keyboard went down where screen point ([x], [y]) is in the
+     * view, the window's shift included (within a third of a row); otherwise how far off it was. Reads the bound pointer's
+     * `downX`/`downY` (view coordinates) by reflection.
+     */
+    private fun landingMiss(x: Float, y: Float): String? {
+        var miss: String? = null
+        // The view's own place plus the window's shift is where it really is ([imeWindowShift]).
+        val (sx, sy) = imeWindowShift()
+        instrumentation.runOnMainSync {
+            val kb = keyboard() ?: return@runOnMainSync
+            val at = IntArray(2).also(kb::getLocationOnScreen)
+            val pointers = Keyboard2View::class.java.getDeclaredField("_pointers").apply { isAccessible = true }.get(kb)
+            val ptrs = pointers.javaClass.getDeclaredField("_ptrs").apply { isAccessible = true }.get(pointers) as List<*>
+            val finger = ptrs.firstOrNull { p ->
+                p != null && p.javaClass.getDeclaredField("pointerId").apply { isAccessible = true }.getInt(p) >= 0
+            } ?: return@runOnMainSync
+            fun coord(name: String) = finger.javaClass.getDeclaredField(name).apply { isAccessible = true }.getFloat(finger)
+            val dx = coord("downX") - (x - at[0] - sx)
+            val dy = coord("downY") - (y - at[1] - sy)
+            val tolerance = (kb.geometryParams()?.rowHeight ?: return@runOnMainSync) / 3f
+            if (kotlin.math.abs(dx) > tolerance || kotlin.math.abs(dy) > tolerance) miss = "dx=$dx dy=$dy tolerance=$tolerance"
+        }
+        return miss
     }
 
     /** Whether a finger is on the keyboard now: a pointer bound to a touch, not a latch (main thread). */

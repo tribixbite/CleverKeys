@@ -1044,6 +1044,10 @@ class KeyboardReceiver(
     override fun showClipboardBarMessage(message: String): Boolean =
         keyboard2.showSuggestionBarMessageIfShown(message, CLIPBOARD_BAR_MESSAGE_MS)
 
+    override fun showProcessTextNotice(message: String) {
+        keyboard2.showNoticeAfterInputStart(message)
+    }
+
     override fun getHandler(): Handler {
         return handler
     }

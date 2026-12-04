@@ -54,12 +54,12 @@ class LearningThroughTheServiceInstrumentedTest {
 
     private fun <A : Activity> aWordDeletedAfterARotationIsUnlearned(activity: Class<A>) {
         ActivityScenario.launch(activity).use {
-            live.waitFor("the keyboard") { live.shown() }
+            live.waitForKeyboard()
             // The orientation is the keyboard service's: read it once the service exists.
             rotation.requirePortrait()
             val baseline = live.bigram("fix", "toy")
             live.type("fix toy ")
-            live.waitFor("fix → toy learned (baseline $baseline)", 5_000L) { live.bigram("fix", "toy") == baseline + 1 }
+            live.waitForBigram("fix", "toy", baseline + 1)
 
             rotation.toLandscape { live.state() }
             live.waitFor("the keyboard back after the rotation") { live.shown() }
@@ -84,7 +84,7 @@ class LearningThroughTheServiceInstrumentedTest {
     @Test
     fun aClearedFieldLeavesNoPairWithTheNextWord() {
         ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
-            live.waitFor("the keyboard") { live.shown() }
+            live.waitForKeyboard()
             val cleared = listOf("blue", "car", "seat")
             val baselines = cleared.associateWith { live.bigram(it, "now") }
             val controlBaseline = live.bigram("now", "here")
@@ -96,9 +96,7 @@ class LearningThroughTheServiceInstrumentedTest {
             // below cannot pass with learning off. `now → here` is learned at `here`'s commit,
             // after `now`'s own (the one that would pair `now` with a cleared word), so once it
             // is there the pair under test has been decided.
-            live.waitFor("now → here learned (baseline $controlBaseline)", 5_000L) {
-                live.bigram("now", "here") == controlBaseline + 1
-            }
+            live.waitForBigram("now", "here", controlBaseline + 1)
 
             for (word in cleared) {
                 assertEquals("no $word → now after the field was cleared", baselines.getValue(word), live.bigram(word, "now"))

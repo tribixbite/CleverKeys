@@ -505,24 +505,55 @@ class ClipboardFilterDialogTest {
         val v = inflateAndMeasureFilterDialog()
         val privateOnly = v.findViewById<CompoundButton>(R.id.filter_private_only)
         assertNotNull("'Private only' toggle (#156) must exist in the filter dialog", privateOnly)
-        // The private-only section is unconditional (available on ALL tabs) — nothing in
-        // showFilterDialog's tab-gating hides it, so it must inflate VISIBLE.
-        assertEquals(View.VISIBLE, privateOnly.visibility)
         assertFalse("default state is off", privateOnly.isChecked)
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { privateOnly.isChecked = true }
-        assertTrue("toggle must be switchable", privateOnly.isChecked)
+
+        // The real dialog: its section is unconditional (all tabs), and Apply must carry the
+        // switch into the history view's query (ClipboardManager.showFilterDialog).
+        var manager: ClipboardManager? = null
+        try {
+            ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
+                lateinit var pane: android.view.ViewGroup
+                lateinit var history: ClipboardHistoryView
+                scenario.onActivity { activity ->
+                    manager = ClipboardManager(activity, Config.globalConfig())
+                    pane = manager!!.getClipboardPane(activity.layoutInflater)
+                    activity.setContentView(pane)
+                    history = pane.findViewById(R.id.clipboard_history_view)
+                    manager!!.showFilterDialog(pane)
+                }
+                assertFalse("filter starts off", onMain { history.isPrivateOnlyFilter() })
+                control("filter_private_only").click()
+                control("date_filter_apply").click()
+                assertTrue("Apply must set the private-only filter", onMain { history.isPrivateOnlyFilter() })
+                assertTrue("private-only counts as an active filter", onMain { history.hasActiveFilters() })
+
+                // Reopened, the dialog shows the applied state.
+                onMain { manager!!.showFilterDialog(pane) }
+                assertTrue("reopened switch reflects the filter", control("filter_private_only").isChecked)
+                control("date_filter_cancel").click()
+                onMain { history.clearAllFilters() }
+                onMain { manager!!.cleanup() }
+                manager = null
+            }
+        } finally {
+            manager?.let { onMain(it::cleanup) }
+        }
     }
 
     @Test
     fun privateOnlyFilter_togglesEntryQuery_onHistoryView() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         lateinit var chv: ClipboardHistoryView
+        val privateRow = ClipboardEntry("private row", 1_000L, isPrivate = true, sourcePackage = "com.src")
+        val publicRow = ClipboardEntry("public row", 2_000L, isPrivate = false)
         instrumentation.runOnMainSync {
             chv = ClipboardHistoryView(ContextThemeWrapper(context, R.style.Dark), null)
+            chv.acceptLoadedHistory(listOf(privateRow, publicRow))
             // Same call the dialog's Apply button makes (ClipboardManager.showFilterDialog).
             chv.setPrivateOnlyFilter(true)
         }
         assertTrue("query flag must flip on", chv.isPrivateOnlyFilter())
+        assertEquals("only the private row survives the filter", 1, onMain { chv.resultSummary().first })
         assertTrue(
             "private-only must count as an active filter (drives the funnel icon tint)",
             chv.hasActiveFilters()
@@ -530,5 +561,6 @@ class ClipboardFilterDialogTest {
         instrumentation.runOnMainSync { chv.clearAllFilters() }
         assertFalse("Clear must reset the private-only filter", chv.isPrivateOnlyFilter())
         assertFalse(chv.hasActiveFilters())
+        assertEquals("both rows are back", 2, onMain { chv.resultSummary().first })
     }
 }

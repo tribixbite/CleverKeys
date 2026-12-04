@@ -14,8 +14,13 @@ import tribixbite.cleverkeys.ml.SwipeMLDataStore
 /**
  * Instrumented tests for SwipeMLDataStore.
  * Tests SQLite CRUD operations, statistics, search, pagination, and export/import.
- * Note: storeSwipeData() is async via Executor — tests use Thread.sleep() for writes.
- * Async settle time is generous (1s) to avoid flaky failures on slow emulators.
+ *
+ * storeSwipeData() writes on the store's single-thread executor; [flushWrites] queues an empty
+ * task there and waits for it, so every earlier write has finished (test audit 2026-12-03: fixed
+ * 1 s sleeps guessed at the executor and cost 2-3 s per test).
+ *
+ * DESTRUCTIVE on a phone in use: setUp and tearDown delete every row of the app's real swipe-data
+ * store. Fine on an emulator.
  */
 @RunWith(AndroidJUnit4::class)
 class SwipeMLDataStoreTest {
@@ -23,23 +28,30 @@ class SwipeMLDataStoreTest {
     private lateinit var context: Context
     private lateinit var store: SwipeMLDataStore
 
-    // Generous settle time for async executor writes
-    private val asyncSettleMs = 1000L
-
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         store = SwipeMLDataStore.getInstance(context)
-        // Wait for any pending async writes from previous tests to settle
-        Thread.sleep(asyncSettleMs)
-        // Clear all data for test isolation
+        // Let any pending async write finish, then clear all data for test isolation
+        flushWrites()
         store.clearAllData()
     }
 
     @After
     fun cleanup() {
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
         store.clearAllData()
+    }
+
+    /**
+     * Waits until every write queued so far has run: the store's executor is single-threaded, so
+     * an empty task queued behind them completes after them. Reflection on the private
+     * `_executor`; a rename fails here loudly.
+     */
+    private fun flushWrites() {
+        val field = SwipeMLDataStore::class.java.getDeclaredField("_executor")
+        field.isAccessible = true
+        (field.get(store) as java.util.concurrent.ExecutorService).submit {}.get(10, java.util.concurrent.TimeUnit.SECONDS)
     }
 
     // Helper to create valid SwipeMLData with required minimum points/keys
@@ -47,7 +59,7 @@ class SwipeMLDataStoreTest {
         word: String,
         source: String = "calibration",
         layoutName: String = "latn_qwerty_us",
-        engine: String = SwipeMLData.ENGINE_NEURAL
+        engine: String = SwipeMLData.ENGINE_CTC
     ): SwipeMLData {
         val data = SwipeMLData(word, source, 1080, 1920, 480, layoutName, engine)
         // Add enough raw points and registered keys to pass isValid()
@@ -96,12 +108,8 @@ class SwipeMLDataStoreTest {
 
     @Test
     fun testCountSearchResultsEmptyQueryOnEmptyDB() {
-        try {
-            val count = store.countSearchResults("")
-            assertEquals("Empty query on empty DB should return 0", 0, count)
-        } catch (e: OutOfMemoryError) {
-            // Skip — heap pressure from previous test classes on 200MB emulator
-        }
+        val count = store.countSearchResults("")
+        assertEquals("Empty query on empty DB should return 0", 0, count)
     }
 
     @Test
@@ -121,8 +129,7 @@ class SwipeMLDataStoreTest {
         assertTrue("Test data should be valid", testData.isValid())
 
         store.storeSwipeData(testData)
-        // Wait for async executor to complete
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val loaded = store.loadAllData()
         assertEquals("Should have 1 entry", 1, loaded.size)
@@ -134,7 +141,7 @@ class SwipeMLDataStoreTest {
         store.storeSwipeData(createTestSwipeData("hello"))
         store.storeSwipeData(createTestSwipeData("world"))
         store.storeSwipeData(createTestSwipeData("test"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val loaded = store.loadAllData()
         assertEquals("Should have 3 entries", 3, loaded.size)
@@ -146,7 +153,7 @@ class SwipeMLDataStoreTest {
         store.storeSwipeData(data)
         // Store same data again (same traceId)
         store.storeSwipeData(data)
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val loaded = store.loadAllData()
         assertEquals("Duplicate traceId should be ignored", 1, loaded.size)
@@ -155,18 +162,14 @@ class SwipeMLDataStoreTest {
     @Test
     fun testStoreInvalidDataIgnored() {
         // Create invalid data (no points/keys)
-        try {
-            val invalidData = SwipeMLData("test", "calibration", 1080, 1920, 480)
-            assertFalse("Data without points should be invalid", invalidData.isValid())
+        val invalidData = SwipeMLData("test", "calibration", 1080, 1920, 480)
+        assertFalse("Data without points should be invalid", invalidData.isValid())
 
-            store.storeSwipeData(invalidData)
-            Thread.sleep(asyncSettleMs)
+        store.storeSwipeData(invalidData)
+        flushWrites()
 
-            val loaded = store.loadAllData()
-            assertTrue("Invalid data should not be stored", loaded.isEmpty())
-        } catch (e: OutOfMemoryError) {
-            // Skip — heap pressure from previous test classes on 200MB emulator
-        }
+        val loaded = store.loadAllData()
+        assertTrue("Invalid data should not be stored", loaded.isEmpty())
     }
 
     // =========================================================================
@@ -178,7 +181,7 @@ class SwipeMLDataStoreTest {
         store.storeSwipeData(createTestSwipeData("cal1", "calibration"))
         store.storeSwipeData(createTestSwipeData("cal2", "calibration"))
         store.storeSwipeData(createTestSwipeData("user1", "user_selection"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val calibrationData = store.loadDataBySource("calibration")
         assertEquals("Should have 2 calibration entries", 2, calibrationData.size)
@@ -190,7 +193,7 @@ class SwipeMLDataStoreTest {
     @Test
     fun testLoadDataBySourceNoMatch() {
         store.storeSwipeData(createTestSwipeData("test", "calibration"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val result = store.loadDataBySource("nonexistent")
         assertTrue("Non-matching source should return empty", result.isEmpty())
@@ -205,7 +208,7 @@ class SwipeMLDataStoreTest {
         for (i in 1..5) {
             store.storeSwipeData(createTestSwipeData("word$i"))
         }
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val recent = store.loadRecentData(3)
         assertEquals("Should respect limit", 3, recent.size)
@@ -215,11 +218,12 @@ class SwipeMLDataStoreTest {
     fun testLoadRecentDataReturnsMostRecent() {
         for (i in 1..3) {
             store.storeSwipeData(createTestSwipeData("word$i"))
+            Thread.sleep(5) // distinct creation timestamps: the store orders by them
         }
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val recent = store.loadRecentData(2)
-        assertEquals(2, recent.size)
+        assertEquals("the two newest, newest first", listOf("word3", "word2"), recent.map { it.targetWord })
     }
 
     // =========================================================================
@@ -231,7 +235,7 @@ class SwipeMLDataStoreTest {
         store.storeSwipeData(createTestSwipeData("hello"))
         store.storeSwipeData(createTestSwipeData("help"))
         store.storeSwipeData(createTestSwipeData("world"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val results = store.searchByWord("hel", 10, 0)
         assertEquals("Should find 2 words matching 'hel'", 2, results.size)
@@ -240,7 +244,7 @@ class SwipeMLDataStoreTest {
     @Test
     fun testSearchByWordNoMatch() {
         store.storeSwipeData(createTestSwipeData("hello"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val results = store.searchByWord("xyz", 10, 0)
         assertTrue("Non-matching search should return empty", results.isEmpty())
@@ -251,7 +255,7 @@ class SwipeMLDataStoreTest {
         store.storeSwipeData(createTestSwipeData("hello"))
         store.storeSwipeData(createTestSwipeData("help"))
         store.storeSwipeData(createTestSwipeData("world"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val count = store.countSearchResults("hel")
         assertEquals("Should count 2 matches for 'hel'", 2, count)
@@ -261,7 +265,7 @@ class SwipeMLDataStoreTest {
     fun testCountSearchResultsEmptyQuery() {
         store.storeSwipeData(createTestSwipeData("hello"))
         store.storeSwipeData(createTestSwipeData("world"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val count = store.countSearchResults("")
         assertEquals("Empty query should count all entries", 2, count)
@@ -276,7 +280,7 @@ class SwipeMLDataStoreTest {
         for (i in 1..5) {
             store.storeSwipeData(createTestSwipeData("word$i"))
         }
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val page1 = store.loadPaginatedData(2, 0)
         assertEquals("Page 1 should have 2 entries", 2, page1.size)
@@ -293,7 +297,7 @@ class SwipeMLDataStoreTest {
         for (i in 1..5) {
             store.storeSwipeData(createTestSwipeData("test$i"))
         }
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val page1 = store.searchByWord("test", 2, 0)
         assertEquals(2, page1.size)
@@ -311,26 +315,20 @@ class SwipeMLDataStoreTest {
         store.storeSwipeData(createTestSwipeData("hello", "calibration"))
         store.storeSwipeData(createTestSwipeData("world", "calibration"))
         store.storeSwipeData(createTestSwipeData("test", "user_selection"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
 
         val stats = store.getStatistics()
         assertEquals("Total should be 3", 3, stats.totalCount)
+        assertEquals("Calibration rows", 2, stats.calibrationCount)
+        assertEquals("User-selection rows", 1, stats.userSelectionCount)
         assertEquals("Unique words should be 3", 3, stats.uniqueWords)
-    }
-
-    @Test
-    fun testStatisticsToString() {
-        val stats = store.getStatistics()
-        val str = stats.toString()
-        assertNotNull(str)
-        assertTrue("Should contain 'Total:'", str.contains("Total:"))
     }
 
     @Test
     fun testClearAllData() {
         store.storeSwipeData(createTestSwipeData("hello"))
         store.storeSwipeData(createTestSwipeData("world"))
-        Thread.sleep(asyncSettleMs)
+        flushWrites()
         assertEquals(2, store.loadAllData().size)
 
         store.clearAllData()
@@ -349,12 +347,8 @@ class SwipeMLDataStoreTest {
 
     @Test
     fun testSwipeMLDataIsInvalidWithNoPoints() {
-        try {
-            val data = SwipeMLData("hello", "calibration", 1080, 1920, 480)
-            assertFalse("Data with no points should be invalid", data.isValid())
-        } catch (e: OutOfMemoryError) {
-            // Skip — heap pressure from previous test classes on 200MB emulator
-        }
+        val data = SwipeMLData("hello", "calibration", 1080, 1920, 480)
+        assertFalse("Data with no points should be invalid", data.isValid())
     }
 
     @Test
@@ -371,7 +365,21 @@ class SwipeMLDataStoreTest {
         // non-QWERTY/geometric trace can be filtered out of a QWERTY training corpus.
         val metadata = json.getJSONObject("metadata")
         assertEquals("latn_qwerty_us", metadata.getString("layout_name"))
-        assertEquals(SwipeMLData.ENGINE_NEURAL, metadata.getString("engine"))
+        assertEquals(SwipeMLData.ENGINE_CTC, metadata.getString("engine"))
+    }
+
+    /**
+     * A row written before the neural engine was removed carries `engine = "neural"`; nothing
+     * writes it any more, but such rows must still load with their engine intact.
+     */
+    @Test
+    fun testLegacyNeuralRowRoundTrips() {
+        val legacy = createTestSwipeData("legacy", engine = SwipeMLData.ENGINE_NEURAL)
+        store.storeSwipeData(legacy)
+        flushWrites()
+        val loaded = store.loadAllData().single()
+        assertEquals(SwipeMLData.ENGINE_NEURAL, loaded.engine)
+        assertEquals(legacy.traceId, loaded.traceId)
     }
 
     @Test
@@ -423,13 +431,9 @@ class SwipeMLDataStoreTest {
 
     @Test
     fun testSwipeMLDataCalculateStatisticsInsufficient() {
-        try {
-            val data = SwipeMLData("test", "calibration", 1080, 1920, 480)
-            val stats = data.calculateStatistics()
-            assertNull("Statistics should be null for data with < 2 points", stats)
-        } catch (e: OutOfMemoryError) {
-            // Skip — heap pressure from previous test classes on 200MB emulator
-        }
+        val data = SwipeMLData("test", "calibration", 1080, 1920, 480)
+        val stats = data.calculateStatistics()
+        assertNull("Statistics should be null for data with < 2 points", stats)
     }
 
     @Test
@@ -453,25 +457,17 @@ class SwipeMLDataStoreTest {
 
     @Test
     fun testSwipeMLDataAddRegisteredKeyDeduplicates() {
-        try {
-            val data = SwipeMLData("test", "calibration", 1080, 1920, 480)
-            data.addRegisteredKey("a")
-            data.addRegisteredKey("a") // Consecutive duplicate
-            data.addRegisteredKey("b")
-            val keys = data.getRegisteredKeys()
-            assertEquals("Consecutive duplicates should be removed", 2, keys.size)
-        } catch (e: OutOfMemoryError) {
-            // Skip — heap pressure from previous test classes on 200MB emulator
-        }
+        val data = SwipeMLData("test", "calibration", 1080, 1920, 480)
+        data.addRegisteredKey("a")
+        data.addRegisteredKey("a") // Consecutive duplicate
+        data.addRegisteredKey("b")
+        val keys = data.getRegisteredKeys()
+        assertEquals("Consecutive duplicates should be removed", 2, keys.size)
     }
 
     @Test
     fun testSwipeMLDataTargetWordNormalized() {
-        try {
-            val data = SwipeMLData("HELLO", "calibration", 1080, 1920, 480)
-            assertEquals("Target word should be lowercased", "hello", data.targetWord)
-        } catch (e: OutOfMemoryError) {
-            // Skip — heap pressure from previous test classes on 200MB emulator
-        }
+        val data = SwipeMLData("HELLO", "calibration", 1080, 1920, 480)
+        assertEquals("Target word should be lowercased", "hello", data.targetWord)
     }
 }

@@ -27,7 +27,10 @@ import org.junit.runner.RunWith
  * `Paint.hasGlyph`, every dropped entry fails it.
  *
  * On a device that HAS a provider the premise is false and the test is skipped (assumption), so
- * it only reports on a GMS-free image — on emulator.wtf the `*Atd` models (AOSP ATD images).
+ * it only reports on a GMS-free image (an AOSP `default` / ATD system image). The GitHub
+ * instrumented workflow uses `google_apis` and the test phones ship GMS, so it is skipped on every
+ * venue the release gate uses today; a GMS-free CI entry is still to be added.
+ * TODO: add a `target: default` emulator entry that runs this class and fails when it is skipped.
  */
 @RunWith(AndroidJUnit4::class)
 class Issue181NoFontProviderTest {

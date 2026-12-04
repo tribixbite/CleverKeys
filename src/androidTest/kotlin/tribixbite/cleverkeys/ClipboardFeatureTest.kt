@@ -1,7 +1,12 @@
 package tribixbite.cleverkeys
 
-import android.content.ClipData
 import android.content.Context
+import android.view.ContextThemeWrapper
+import android.view.View
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import androidx.core.content.FileProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
@@ -18,8 +23,9 @@ import org.junit.runner.RunWith
  * - Todo status transitions (active → planned → completed, invalid status rejection)
  * - Text-only export mode (media entries skipped, media_skipped count)
  * - Export/import roundtrip for tags + status + media metadata
- * - Long-press media copy bug (#BUG: copies URI text instead of actual image/file)
- * - Config toggle behavior (clipboard_text_only, clipboard_pinned_enabled, clipboard_todo_enabled)
+ * - Long-press copy through the real row: a media row copies its FILE as a content URI
+ *   (it copied its file-name label as text/plain until the 2026-12-03 audit fix)
+ * - clipboard_text_only hides media rows in the real history view
  * - COPY semantics edge cases (pinned/todo independence from history)
  */
 @RunWith(AndroidJUnit4::class)
@@ -475,17 +481,16 @@ class ClipboardFeatureTest {
         db.pinEntry("First")
         db.pinEntry("Second")
         db.pinEntry("Third")
+        val before = db.getPinnedEntriesFull().map { it.content to it.position }
 
         val exported = db.exportToJSON()!!
         clearAllTables()
         db.importFromJSON(exported)
 
         val entries = db.getPinnedEntriesFull()
-        assertEquals(3, entries.size)
-        // Positions imported from JSON, order preserved
-        assertTrue("Positions should be ascending",
-            entries[0].position < entries[1].position &&
-            entries[1].position < entries[2].position)
+        // Same order and the same stored positions as before the export.
+        assertEquals(listOf("First", "Second", "Third"), entries.map { it.content })
+        assertEquals(before, entries.map { it.content to it.position })
     }
 
     // =========================================================================
@@ -551,75 +556,113 @@ class ClipboardFeatureTest {
     }
 
     // =========================================================================
-    // Long-press media copy bug
-    // #BUG: ClipboardHistoryView.getView() line 670-676 always uses
-    // ClipData.newPlainText() even for media entries. For images/video,
-    // should use ClipData.newUri() with a content:// URI so the receiving
-    // app can access the actual file data.
-    //
-    // This test DOCUMENTS the bug by verifying the INCORRECT behavior.
-    // When fixed, update this test to assert the correct behavior.
+    // Long-press copy through the REAL row (ClipboardHistoryView adapter → the text view's
+    // long-click listener → copyEntryToSystemClipboard). The OS clipboard is read back with
+    // the shell identity adopted (PrivateCopyClipboardTestHelper), because API 29+ blocks a
+    // non-focused test's clipboard reads.
     // =========================================================================
 
-    @Test
-    fun bug_longPressMediaEntryCopiesPlainTextInsteadOfUri() {
-        // Simulate what ClipboardHistoryView does on long-press:
-        // It always calls ClipData.newPlainText("CleverKeys", text)
-        // even when the entry is a media entry (image, video, etc.)
-        //
-        // Note: We verify the ClipData object directly rather than reading back
-        // from the system clipboard, because API 34 restricts clipboard read access
-        // for background processes (the test orchestrator has no window focus).
+    private val clipboardHelper = PrivateCopyClipboardTestHelper()
 
-        val mediaEntry = ClipboardEntry(
-            content = "photo_abc123.jpg",
-            timestamp = System.currentTimeMillis(),
-            mimeType = "image/jpeg",
-            thumbnailBlob = testThumbnail,
-            mediaPath = "media/photo_abc123.jpg"
-        )
-        assertTrue("Entry should be media", mediaEntry.isMedia)
-        assertTrue("Entry should be image", mediaEntry.isImage)
+    private val systemClipboard: android.content.ClipboardManager
+        get() = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
 
-        // This is what the current code does (ClipboardHistoryView.kt line 673):
-        val clip = ClipData.newPlainText("CleverKeys", mediaEntry.content)
+    /** Render row 0 of [entry] with the real adapter and long-press its text, on the main thread. */
+    private fun longPressRow(entry: ClipboardEntry) {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val chv = ClipboardHistoryView(ContextThemeWrapper(context, R.style.Dark), null)
+            setField(chv, "paginatedHistory", listOf(entry))
+            val adapter = getField<BaseAdapter>(chv, "clipboardAdapter")
+            val row = adapter.getView(0, null, FrameLayout(context))
+            assertTrue("the row text must handle the long-press",
+                row.findViewById<View>(R.id.clipboard_entry_text).performLongClick())
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
 
-        // Verify the bug: ClipData is plain text containing just the filename,
-        // NOT a URI pointing to the actual image file
-        assertEquals("Should have 1 item", 1, clip.itemCount)
+    private fun setField(obj: Any, name: String, value: Any?) {
+        obj::class.java.getDeclaredField(name).apply { isAccessible = true }.set(obj, value)
+    }
 
-        val item = clip.getItemAt(0)
-        // BUG: The clip only has the filename as plain text
-        assertEquals("photo_abc123.jpg", item.text.toString())
-        // BUG: No URI is set — pasting into an app that supports images gets
-        // the text "photo_abc123.jpg" instead of the actual image
-        assertNull("BUG: URI should not be null for media entries, but it is", item.uri)
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> getField(obj: Any, name: String): T =
+        obj::class.java.getDeclaredField(name).apply { isAccessible = true }.get(obj) as T
 
-        // BUG: MIME type is text/plain, not image/jpeg
-        val mimeType = clip.description.getMimeType(0)
-        assertEquals("BUG: MIME type should be image/jpeg for image entries",
-            "text/plain", mimeType)
-
-        // When this bug is fixed, the corrected behavior should be:
-        // val mediaUri = FileProvider.getUriForFile(context, AUTHORITY, File(mediaDir, entry.mediaPath))
-        // val clip = ClipData.newUri(context.contentResolver, "CleverKeys", mediaUri)
-        // Then: assertNotNull(item.uri) and assertEquals("image/jpeg", mimeType)
+    /** Read the primary clip on the main thread (shell identity adopted). */
+    private fun readPrimaryClip(): android.content.ClipData? {
+        var clip: android.content.ClipData? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { clip = systemClipboard.primaryClip }
+        return clip
     }
 
     @Test
-    fun longPress_textEntryCopiesCorrectly() {
-        // Verify that plain text entries ARE copied correctly (not a bug).
-        // We verify the ClipData object directly rather than reading back
-        // from the system clipboard (API 34 clipboard read restriction).
-        val textEntry = ClipboardEntry(
-            content = "Hello world",
-            timestamp = System.currentTimeMillis()
-        )
-        assertFalse("Entry should not be media", textEntry.isMedia)
+    fun longPress_mediaEntryCopiesTheFileAsContentUri() {
+        val mediaPath = "clipboard_media/test_partition/longpress_${System.nanoTime()}.jpg"
+        val file = java.io.File(context.filesDir, mediaPath)
+        file.parentFile!!.mkdirs()
+        file.writeBytes(ByteArray(64) { it.toByte() })
+        // A stored row references the file: building the view runs the orphan-media sweep,
+        // which deletes any clipboard_media file no table names (seen on emulator.wtf run
+        // 3c1b816e: "Cleaned up 1 orphan media files", then nothing to copy).
+        assertTrue(db.addMediaClipboardEntry("photo_abc123.jpg", System.currentTimeMillis() + 3_600_000,
+            "image/jpeg", null, mediaPath, "longpress-${System.nanoTime()}"))
+        val expected = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        // The clip the row builds (shared with the media paste fallback) must carry the file.
+        val built = ClipboardMediaManager(context).systemClipFor(mediaPath, "image/jpeg")
+        assertEquals("systemClipFor must build a content-URI clip", expected, built?.getItemAt(0)?.uri)
+        clipboardHelper.adopt()
+        try {
+            clipboardHelper.setPrimaryClip("baseline", "baseline-${System.nanoTime()}")
+            longPressRow(ClipboardEntry(
+                content = "photo_abc123.jpg",
+                timestamp = System.currentTimeMillis(),
+                mimeType = "image/jpeg",
+                mediaPath = mediaPath
+            ))
 
-        val clip = ClipData.newPlainText("CleverKeys", textEntry.content)
-        assertEquals("Hello world", clip.getItemAt(0).text.toString())
-        assertEquals("text/plain", clip.description.getMimeType(0))
+            val clip = requireNotNull(readPrimaryClip()) { "long-press must put a clip on the OS clipboard" }
+            val item = clip.getItemAt(0)
+            assertEquals("the clip must carry the media file's content URI (read back: $clip)", expected, item.uri)
+            assertEquals("the clip's type is the file's, not text/plain", "image/jpeg", clip.description.getMimeType(0))
+            assertNull("the file-name label must not be copied as text", item.text)
+        } finally {
+            clipboardHelper.drop()
+            file.delete()
+        }
+    }
+
+    @Test
+    fun longPress_mediaEntryWithMissingFileLeavesTheClipboardAlone() {
+        val baseline = "baseline-${System.nanoTime()}"
+        clipboardHelper.adopt()
+        try {
+            clipboardHelper.setPrimaryClip("baseline", baseline)
+            longPressRow(ClipboardEntry(
+                content = "gone.jpg",
+                timestamp = System.currentTimeMillis(),
+                mimeType = "image/jpeg",
+                mediaPath = "clipboard_media/test_partition/missing_${System.nanoTime()}.jpg"
+            ))
+            assertEquals("nothing may be copied for a media row whose file is gone",
+                baseline, clipboardHelper.readPrimaryClipText())
+        } finally {
+            clipboardHelper.drop()
+        }
+    }
+
+    @Test
+    fun longPress_textEntryCopiesItsText() {
+        val content = "Hello world ${System.nanoTime()}"
+        clipboardHelper.adopt()
+        try {
+            clipboardHelper.setPrimaryClip("baseline", "baseline-${System.nanoTime()}")
+            longPressRow(ClipboardEntry(content = content, timestamp = System.currentTimeMillis()))
+            val clip = requireNotNull(readPrimaryClip())
+            assertEquals(content, clip.getItemAt(0).text.toString())
+            assertEquals("text/plain", clip.description.getMimeType(0))
+        } finally {
+            clipboardHelper.drop()
+        }
     }
 
     // =========================================================================
@@ -654,39 +697,55 @@ class ClipboardFeatureTest {
 
     @Test
     fun textOnlyMode_filterRemovesMediaEntries() {
-        // Simulate what loadDataAsync does when clipboard_text_only is true:
-        // entries = entries.filter { !it.isMedia }
-        val entries = listOf(
-            ClipboardEntry("Text 1", System.currentTimeMillis()),
-            ClipboardEntry("photo.jpg", System.currentTimeMillis(),
-                mimeType = "image/jpeg", mediaPath = "media/photo.jpg"),
-            ClipboardEntry("Text 2", System.currentTimeMillis()),
-            ClipboardEntry("video.mp4", System.currentTimeMillis(),
-                mimeType = "video/mp4", mediaPath = "media/video.mp4")
-        )
+        // The real load (ClipboardHistoryView.loadDataAsync) drops media rows when
+        // clipboard_text_only is on; the control run with it off shows both rows.
+        assertTrue(db.addClipboardEntry("Text 1", futureExpiry))
+        assertTrue(db.addMediaClipboardEntry(
+            content = "photo.jpg", expiryTimestamp = futureExpiry, mimeType = "image/jpeg",
+            thumbnailBlob = null, mediaPath = "clipboard_media/test_partition/photo.jpg",
+            contentHash = "sha256_textonly"
+        ))
+        val cfg = Config.globalConfig()
+        val saved = cfg.clipboard_text_only
+        val instr = InstrumentationRegistry.getInstrumentation()
+        try {
+            ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
+                lateinit var chv: ClipboardHistoryView
+                cfg.clipboard_text_only = true
+                scenario.onActivity { activity ->
+                    chv = ClipboardHistoryView(ContextThemeWrapper(activity, R.style.Dark), null)
+                    activity.container.addView(chv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 800))
+                }
+                awaitResults(chv)
+                assertEquals("text-only hides the media row", 1, onMainInt { chv.resultSummary().first })
 
-        val textOnly = entries.filter { !it.isMedia }
-        assertEquals("Should keep only text entries", 2, textOnly.size)
-        assertEquals("Text 1", textOnly[0].content)
-        assertEquals("Text 2", textOnly[1].content)
+                cfg.clipboard_text_only = false
+                instr.runOnMainSync { chv.loadDataForce() }
+                awaitResults(chv)
+                assertEquals("with text-only off both rows load", 2, onMainInt { chv.resultSummary().first })
+            }
+        } finally {
+            cfg.clipboard_text_only = saved
+        }
     }
 
-    // =========================================================================
-    // Config toggle behavior — pin/todo button visibility
-    // =========================================================================
-
-    @Test
-    fun toggles_pinnedDisabledDoesNotAffectDatabase() {
-        // Even when pinned tab is disabled in UI, the database still works
-        // (toggle only affects view visibility, not data operations)
-        db.pinEntry("Still works")
-        assertEquals("Pinned entry should exist regardless of toggle", 1, db.getPinnedEntries().size)
+    private fun onMainInt(block: () -> Int): Int {
+        var v = -1
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { v = block() }
+        return v
     }
 
-    @Test
-    fun toggles_todoDisabledDoesNotAffectDatabase() {
-        db.addTodoEntry("Still works")
-        assertEquals("Todo entry should exist regardless of toggle", 1, db.getTodoEntries().size)
+    private fun awaitResults(chv: ClipboardHistoryView) {
+        val instr = InstrumentationRegistry.getInstrumentation()
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (true) {
+            instr.waitForIdleSync()
+            var ready = false
+            instr.runOnMainSync { ready = chv.isResultsReady() }
+            if (ready) return
+            assertTrue("history view did not load in 10 s", android.os.SystemClock.elapsedRealtime() < deadline)
+            android.os.SystemClock.sleep(25)
+        }
     }
 
     // =========================================================================
@@ -742,20 +801,19 @@ class ClipboardFeatureTest {
 
     @Test
     fun pinnedEntry_positionIsMidpointInsertable() {
-        db.pinEntry("First")   // position ~1.0
-        db.pinEntry("Second")  // position ~2.0
-        db.pinEntry("Third")   // position ~3.0
+        db.pinEntry("First")
+        db.pinEntry("Second")
+        db.pinEntry("Third")
+        val (first, second, third) = db.getPinnedEntriesFull()
+        assertEquals(listOf("First", "Second", "Third"), listOf(first, second, third).map { it.content })
 
-        val entries = db.getPinnedEntriesFull()
-        assertEquals(3, entries.size)
+        // The drag-drop path: Third goes between First and Second (one midpoint write).
+        assertTrue(db.moveEntry(ClipboardTab.PINNED, third.id, afterId = first.id, beforeId = second.id))
 
-        // Verify positions allow midpoint insertion
-        val pos1 = entries[0].position
-        val pos2 = entries[1].position
-        val midpoint = (pos1 + pos2) / 2.0
-
-        assertTrue("Midpoint $midpoint should be between pos1=$pos1 and pos2=$pos2",
-            midpoint > pos1 && midpoint < pos2)
+        val after = db.getPinnedEntriesFull()
+        assertEquals(listOf("First", "Third", "Second"), after.map { it.content })
+        assertTrue("moved row sits strictly between its neighbours",
+            after[1].position > after[0].position && after[1].position < after[2].position)
     }
 
     // =========================================================================

@@ -302,7 +302,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
                 _context.contentResolver,
                 android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
             )
-            defaultIme != null && defaultIme.startsWith(_context.packageName)
+            isOurDefaultIme(defaultIme, _context.packageName)
         } catch (e: Exception) {
             android.util.Log.e("ClipboardHistory", "Failed to check default IME status", e)
             false
@@ -1522,6 +1522,16 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     companion object {
+        /**
+         * Does [defaultIme] (`Settings.Secure.DEFAULT_INPUT_METHOD`) name this build's keyboard?
+         * Gates the clipboard listener and the status text on API 29+. An exact component match
+         * ([IMEStatusHelper.namesOurIme]): a prefix match on the package let the release build
+         * (`tribixbite.cleverkeys`) claim the debug build's selection
+         * (`tribixbite.cleverkeys.debug/…`) on a phone with both installed (audit 2026-12-03).
+         */
+        internal fun isOurDefaultIme(defaultIme: String?, packageName: String): Boolean =
+            IMEStatusHelper.namesOurIme(defaultIme, packageName, CleverKeysService::class.java.name)
+
         /**
          * How far an over-limit text URI is counted to name its size in the refusal message
          * (64 MiB). Past it the message gives this ceiling as a lower bound.

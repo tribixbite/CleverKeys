@@ -6,8 +6,8 @@ dependencies and an emulator.wtf replacement; todo tracking and agent memory). E
 below was produced by a mechanical scan; two (mock tests missing from `ci.yml`, `PerformanceProfiler`
 unreferenced) were re-checked by the lead. Counts are a snapshot: re-derive before quoting.
 
-**Resume point.** The "Work queue" table at the end is this audit's task list, in execution
-order, with status. `memory/todo.md` "Open now" carries one line pointing here (item **H**). A
+**Resume point (status re-checked 2026-12-03).** The "Work queue" table near the end is this
+audit's task list, in execution order, with status. `memory/todo.md` "Open now" carries one line pointing here (item **H**). A
 session that resumes after compaction continues from the first row whose status is not DONE.
 Another agent may be doing coding work in the same checkout: commit from a private index (repo
 `CLAUDE.md` "Shared git INDEX"), and avoid the god-file splits while its commits touch those files.
@@ -193,14 +193,14 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H5 | agent | Global `~/.claude/CLAUDE.md`: move domain sections (Railway, Bazel/Mill, Shizuku, CFC, mypy, battery, sale-day…) into `~/.claude/skills/` with a trigger table | DONE (outside git: 87.5 KB → 23.4 KB; lessons in `~/.claude/lessons/*.md`, line-for-line check: nothing lost) |
 | H6 | agent | `ci.yml`: run `runMockTests`; upload runner output; APK size check fails | DONE (this commit; first CI run on push verifies the mock tier there) |
 | H7 | agent | `nightly.yml`: run the pure+mock suites | DONE (this commit) |
-| H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | DOING: `instrumented-full.yml` + `emulator-ci.sh full` committed; the first dispatched run (API 34, 46955062476) is triaged in `2026-12-02-unfinished-work.md` §4: 2 product failures already handled (`4190f7cb9`), 22 emulator-only without a traced cause, shard 1 lost to a system-image download |
-| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | DONE on `agent/finish` (2026-12-03, pre-tag coverage push): the H9 hunk of the held patch, test-only; H12/H13 stay in the patch |
-| H10 | agent | Skipped-test count reported and capped | OPEN |
-| H11 | agent | JaCoCo agent on `runPureTests`/`runMockTests`, report only | OPEN |
+| H8 | agent | Full instrumented suite on `android-emulator-runner`, sharded, nightly + dispatch, with orchestrator | DONE 2026-12-03: `instrumented-full.yml` (nightly + dispatch) is green on API 34/35/36 (run 47240638226) after the environment fixes `18885de43`, `8105a23cc`, `f67b8e79d`, `7bfb43308`; causes in `.claude/skills/ew-cli-testing.md` "Keyboard tests on CI emulators". It does not gate pushes (about 30 min, 12 jobs) |
+| H9 | agent | `TestRunnerListDriftTest`: match any class with `@Test`, explicit opt-in eval allowlist | DONE `6b6800c82` (test-only; H12/H13 stay in the held patch) |
+| H10 | agent | Skipped-test count reported and capped | DONE `4fd11a17f`: every run prints its skipped tests (`testsupport.SkipReportingRunner`); `-PmaxSkips=<n>` fails a run that skips more (no cap set by default) |
+| H11 | agent | JaCoCo agent on `runPureTests`/`runMockTests`, report only | DONE `4fd11a17f`, `d5b14f7dd`: opt-in JaCoCo on both tiers, `scripts/coverage-report.sh`; baseline `docs/eval/2026-12-02-coverage-baseline.md` |
 | H12 | agent | Delete dead code (top-level list, then re-verified members) and the 16 unused strings | HELD for the release: in the held patch (compiled; full pure suite green except one docs whitespace failure, fixed `2e969f43e`; mock suite not run) |
 | H13 | agent | Dedupe: pinned/to-do DAO, shared `vlog`, `preserveCapitalization`, bar height, `dpToPx`, SHA-256 | HELD for the release: `Sha256` + bar height in the held patch; the rest not started |
 | H14 | agent | Code TODOs visible from the task list | DONE (this commit), changed from the plan: tagging all 53 with a `todo.md` id would add 53 entries to a list meant for open one-liners, so `scripts/code-todos.sh` lists them by tag and `todo.md` points at it. No drift test: nothing to keep in step |
-| H15 | agent | Tests for the untested data-integrity files (§2) | OPEN |
+| H15 | agent | Tests for the untested data-integrity files (§2) | DONE `180cb2cae`, `7ed457c8b`, `53e4a1652` (32 data-integrity tests; finding: eleven integer settings without an import range, `memory/todo.md` A9) |
 | H16 | agent | Move test-class lists out of `build.gradle` | BLOCKED while another session edits build.gradle (8 commits on 2026-12-02); do it in an agent worktree when it is idle |
 | H17 | agent | coroutines align; AGP 8.13.2 + Gradle 8.13 + configuration cache; Kotlin 2.3/2.4; test libs | OPEN |
 | H18 | agent | Split `SuggestionHandler` then `WordPredictor` (only while no other session is editing them) | BLOCKED while another session edits SuggestionHandler/WordPredictor (2026-12-02) |
@@ -211,7 +211,7 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
 | H23 | agent | One worktree per session (`scripts/agent-worktree.sh`), replacing the shared-index protocol | DONE (this commit; self-tested add → clean status → remove; the private-index rules stay for the shared checkout) |
 | H24 | agent, after 2.0 tag | targetSdk 36 (D4), Compose BOM + reorderable, AndroidX bumps, onnxruntime 1.32 A/B | BLOCKED (D4: after the tag) |
 | H25 | agent | Settings: move the ~150 `mutableStateOf` vars out of `SettingsActivity` into a `SettingsUiState` (open steps 1–5 of the archived `docs/history/task-lists/2026-08-settings-fix-roadmap.md`) | OPEN |
-| H26 | agent | `ci.yml` Maven Central 429s: cache via `setup-gradle` | DONE `c6593ad8c` (verify the next CI run is green) |
+| H26 | agent | `ci.yml` Maven Central 429s: cache via `setup-gradle` | DONE `c6593ad8c` (no 429 in the runs since) |
 
 ## Found while fixing (2026-12-02)
 
@@ -226,9 +226,9 @@ Status: OPEN / DOING / DONE (commit) / BLOCKED (reason).
   `DebugLoggingManagerTest.getLogFilePath returns correct path` asserts `startsWith("/data/")`
   on a path built from `java.io.tmpdir` (`/data/.../usr/tmp` on Termux, `/tmp` on a runner). The
   release job would fail at that step. Since H6/H7, every ci run and the 2026-12-03 nightly are
-  red for the same test (nightly no longer publishes). FIXED on `agent/finish` (2026-12-03,
+  red for the same test (nightly no longer publishes). FIXED `6d27a602f` (2026-12-03,
   test-only: the path must equal `File(context.filesDir, "swipe_log.txt")` on any host); all
-  recent CI failures and their causes: `2026-12-02-unfinished-work.md` §4.
+  recent CI failures and their causes: `docs/history/audits/2026-12-02-unfinished-work.md` §4.
 - The site said "no permissions beyond the IME contract" while voice input declares
   RECORD_AUDIO; corrected with H20.
 - `wiring/`, `gesture/` (tests) and others are directory-only groupings like `activities/`: a
@@ -244,20 +244,3 @@ setup-android fix) were reviewed with the maintainer and stay. Code work is held
 `Sha256.kt` and `Sha256Test.kt` are new files inside it). After the tag: `git apply` it in an
 agent worktree, run the full pure + mock suites, commit H9, H12, H13 separately.
 Allowed meanwhile: docs and agent-memory work only.
-
-## Resume state (2026-12-02 evening; update or delete when stale)
-
-- Helper: session scratchpad `pcommit.sh "<msg>" <paths>` commits only those paths from a
-  private index on the current HEAD (re-create it from CLAUDE.md "Shared git INDEX" if the
-  scratchpad is gone).
-- Shared tree restored to HEAD on 2026-12-02 (release freeze); the H9/H12/H13 work is only in
-  the held patch above.
-- CI on `c6593ad8c`: build and pure tier green (4,509), mock tier red on the one test above.
-- `instrumented-full.yml` API 34 trial (run 46955062476): the orchestrator path works; shards
-  0/2/3 ran 454 + 407 + 439 tests with 11 + 1 + 12 failures (e.g. `WebViewLearnWindow*`,
-  `ProcessTextResult*`, `DialogTruthComposeTest`), not yet triaged as product bug vs emulator
-  difference; shard 1 failed downloading the system image (network). H8 stays DOING.
-- Incident: the freeze restore ran `git restore --source=HEAD` on every file in `git diff`,
-  not only this session's, and discarded session 570ce074's uncommitted `ime F7` line in
-  `docs/audit/2026-12-02-pre-tag-audit.md` (written 39 s earlier). Restored verbatim from that
-  session's record in `5a04bd940`. That session wrote nothing else uncommitted in the window.

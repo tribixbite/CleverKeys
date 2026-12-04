@@ -25,8 +25,15 @@
 # tier runs whole in one JVM in a normal build, so its shards are larger (fewer Gradle start-ups
 # and fewer waits on the build lock). Changing a size invalidates finished shards: use --fresh.
 #
+# Instrumented coverage (opt-in, once per release, testing-procedure.md §4): build the debug and
+# androidTest APKs with -PandroidTestCoverage, run them with `ew-cli --with-coverage --outputs-dir
+# <dir>`, then pass --instrumented <dir>: every .ec file there is merged into
+# build/coverage/exec/instrumented.exec and the report covers all three tiers. Do not rebuild
+# between the APK build and the report: JaCoCo matches data to the class files by class id.
+#
 # Usage: scripts/coverage-report.sh [--tier pure|mock|all] [--mock-shard-size N]
 #                                   [--pure-shard-size N] [--since COMMIT] [--fresh] [--report-only]
+#                                   [--instrumented DIR]
 # Env:   GRADLE_GUARD_XMX / GRADLE_GUARD_METASPACE are passed through to gradle-guard.sh
 #        (1536m / 384m are used here unless set: the report task parses every class file).
 
@@ -46,6 +53,7 @@ pure_shard_size=140
 since=baa75be8
 fresh=0
 report_only=0
+instrumented_dir=
 while [ $# -gt 0 ]; do
     case "$1" in
         --tier) tier="$2"; shift 2 ;;
@@ -54,6 +62,7 @@ while [ $# -gt 0 ]; do
         --since) since="$2"; shift 2 ;;
         --fresh) fresh=1; shift ;;
         --report-only) report_only=1; shift ;;
+        --instrumented) instrumented_dir="$2"; shift 2 ;;
         -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/, ""); print; next} NR>2 {exit}' "$0"; exit 0 ;;
         *) echo "coverage-report: unknown argument '$1' (see --help)" >&2; exit 2 ;;
     esac
@@ -114,6 +123,14 @@ if [ "$report_only" -eq 0 ]; then
             run_shard "$t" "$task" "$k" "$size"
         done
     done < "$plan"
+fi
+
+if [ -n "$instrumented_dir" ]; then
+    echo "coverage-report: merging instrumented .ec files from $instrumented_dir"
+    "$GUARD" coverageMergeInstrumented -Pcoverage -PinstrumentedDir="$(cd "$instrumented_dir" && pwd)" \
+        > "$COV/logs/instrumented-merge.log" 2>&1 \
+        || { echo "coverage-report: instrumented merge failed, see $COV/logs/instrumented-merge.log" >&2; exit 1; }
+    awk '/coverageMergeInstrumented:/ {print "    " $0}' "$COV/logs/instrumented-merge.log"
 fi
 
 echo "coverage-report: merging execution data"

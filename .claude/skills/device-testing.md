@@ -76,9 +76,9 @@ page compatibility (2026-10-06).
 
 ## Emulator.wtf authorization (2026-09-10)
 - The maintainer explicitly grants permanent ongoing approval to upload app/test APKs to emulator.wtf for this project's testing, including rebuilt diagnostics and synthetic emulator heap artifacts. Do not re-request this approval for routine test iterations. This does not authorize publishing releases or uploading the phone's personal data.
-- **Status 2026-11-25 onward:** emulator.wtf is out of credits (HTTP 402; billing is the
-  maintainer's). Instrumented runs go to the LAN phones; replacement plan in
-  `docs/audit/2026-12-02-repo-health-audit.md` §4 (H8).
+- **Status 2026-12-03:** emulator.wtf access is restored under an open-source grant (out of
+  credits 2026-11-25 to 12-02). Which instrumented runs go to emulator.wtf, GitHub's emulators
+  or the phones: `docs/specs/testing-procedure.md`.
 
 ## Test-rename and mock-test traps (2026-09-30)
 - `docs/RELEASE_RECORD.md` anchors TEST METHOD NAMES (`File.kt#method`) and released sections are hash-pinned (`ReleaseRecordDriftTest.historyIsImmutable`): renaming an anchored test breaks the anchor, and editing the old row breaks the hash. Keep the old method name (note why in its KDoc) or add a superseding row in the current release. `rg -n '<method>' docs/RELEASE_RECORD.md` before renaming any test. Never `sed` a pattern across the whole file: the same anchor recurs in released sections (an `EmojiGridView.kt#EmojiGridView` edit hit two pinned v1.2 rows, 2026-11-20); edit only the current section's lines and check `git diff` shows additions only.
@@ -99,3 +99,12 @@ page compatibility (2026-10-06).
 - An unfiltered ew-cli run needs the four ignored experimental `ctc_bench` encoders
   from the local CleverKeys-ML artifacts in the test APK. Preflight their presence and
   hashes; absent assets fail two real benchmarks. Never substitute production weights.
+
+## Restoring a setting over adb: quote it for the PHONE's shell (2026-12-03)
+
+`adb shell settings put secure enabled_input_methods <value>` passes the value through the
+phone's `sh`. That value holds `;` (IME subtype ids, e.g. `…HoneyBoardService;65537:…`), so the
+phone ran the rest as commands and kept only the first IME (Note10+, first `device-suite.sh`
+run). Quote it: `adb shell "settings put secure enabled_input_methods '$v'"`, then read it back
+and compare. `scripts/device-suite.sh` does both. Also: a `while read` loop on the host that
+calls `adb shell` inside needs `</dev/null` on the adb call, or adb eats the loop's input.

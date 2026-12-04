@@ -7,7 +7,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -30,12 +32,24 @@ import org.junit.runner.RunWith
  *
  * Each test wraps the composable in MaterialTheme + Surface to mirror the
  * real activity context (some Material3 widgets crash without a theme).
+ *
+ * The picker is one vertically scrolling column: on a short screen (the CI AVD) its lower half,
+ * Cancel and Apply included, is below the dialog's fold, so every node is scrolled to before it
+ * is asserted or clicked (audit 2026-12-03 §3: "not displayed" / callbacks never fired on CI).
+ * Labels come from the app's resources, as the dialog's own `stringResource` calls do.
  */
 @RunWith(AndroidJUnit4::class)
 class DialogTruthComposeTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private fun str(id: Int, vararg args: Any): String =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
+
+    /** The picker's node with exactly [text], scrolled into the dialog's view. */
+    private fun node(text: String, substring: Boolean = false) =
+        composeTestRule.onNodeWithText(text, substring = substring).performScrollTo()
 
     // =========================================================================
     // ColorPickerDialog (#93)
@@ -59,7 +73,7 @@ class DialogTruthComposeTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Cancel").performClick()
+        node(str(R.string.common_cancel)).performClick()
         composeTestRule.waitForIdle()
 
         assertNull("Cancel must NOT call onColorSelected", selectedColor)
@@ -83,7 +97,7 @@ class DialogTruthComposeTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Apply").performClick()
+        node(str(R.string.common_apply)).performClick()
         composeTestRule.waitForIdle()
 
         assertNotNull("Apply must call onColorSelected", selectedColor)
@@ -120,7 +134,7 @@ class DialogTruthComposeTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Apply").performClick()
+        node(str(R.string.common_apply)).performClick()
         composeTestRule.waitForIdle()
 
         assertTrue("Apply fires onColorSelected", colorSelected)
@@ -143,8 +157,7 @@ class DialogTruthComposeTest {
         }
 
         // Title is "Select <attributeName>"
-        composeTestRule.onNodeWithText("Select Border Color", substring = true)
-            .assertIsDisplayed()
+        node(str(R.string.theme_select_attribute, "Border Color")).assertIsDisplayed()
     }
 
     @Test
@@ -163,8 +176,8 @@ class DialogTruthComposeTest {
         }
 
         // The dialog renders Hue, Saturation, Lightness, Opacity labels.
-        composeTestRule.onNodeWithText("Hue").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Saturation").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Lightness").assertIsDisplayed()
+        node(str(R.string.theme_color_hue)).assertIsDisplayed()
+        node(str(R.string.theme_color_saturation)).assertIsDisplayed()
+        node(str(R.string.theme_color_lightness)).assertIsDisplayed()
     }
 }

@@ -1,6 +1,10 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.inputmethod.BaseInputConnection
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,11 +13,14 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import tribixbite.cleverkeys.autocorrect.IWordCapital
 
 /**
- * Instrumented tests for Autocapitalisation behavior.
- * Tests basic initialization and callback functionality.
- * Note: Full typing simulation requires InputConnection which is difficult to mock reliably.
+ * Instrumented tests for [Autocapitalisation.started] (the field's EditorInfo decides whether the
+ * first letter is shifted) and the Issue #72 I-word capital ([IWordCapital]).
+ *
+ * The input connection is a [BaseInputConnection] whose cursor caps mode echoes the requested
+ * modes, i.e. an editor at the start of a sentence; the decision under test is the app's.
  */
 @RunWith(AndroidJUnit4::class)
 class AutocapitalizationTest {
@@ -23,66 +30,83 @@ class AutocapitalizationTest {
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
-        // ARC-044: the Config tests below used to swallow the not-initialized
-        // NPE and pass silently. Initialize Config here so they always run.
+        // ARC-044: initialize Config so started() reads a real setting.
         assertTrue(
             "Config must initialize for the Config-integration tests",
             TestConfigHelper.ensureConfigInitialized(context)
         )
     }
 
-    // =========================================================================
-    // Callback tests
-    // =========================================================================
-
-    @Test
-    fun testCallbackCreation() {
-        var callbackCalled = false
-        val callback = Autocapitalisation.Callback { shouldEnable, shouldDisable ->
-            callbackCalled = true
+    /** Every update_shift_state call [started] makes, as (shouldEnable, shouldDisable). */
+    private fun startedCalls(
+        info: EditorInfo,
+        autocapSetting: Boolean = true,
+        cursorCapsMode: (Int) -> Int = { it },
+    ): List<Pair<Boolean, Boolean>> {
+        val calls = mutableListOf<Pair<Boolean, Boolean>>()
+        val config = Config.globalConfig()
+        val original = config.autocapitalisation
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            config.autocapitalisation = autocapSetting
+            try {
+                val ic = object : BaseInputConnection(View(context), false) {
+                    override fun getCursorCapsMode(reqModes: Int): Int = cursorCapsMode(reqModes)
+                }
+                Autocapitalisation(Handler(Looper.getMainLooper())) { enable, disable ->
+                    calls += enable to disable
+                }.started(info, ic)
+            } finally {
+                config.autocapitalisation = original
+            }
         }
-        // A SAM-converted callback must actually dispatch to the lambda
-        callback.update_shift_state(true, false)
-        assertTrue("Invoking the callback must run the lambda", callbackCalled)
+        return calls
     }
 
     // =========================================================================
-    // EditorInfo tests
+    // EditorInfo → started() decision
     // =========================================================================
 
     @Test
     fun testEditorInfoWithCapSentences() {
         val info = EditorInfo().apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            initialCapsMode = 1
+            initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
+        assertEquals("a CAP_SENTENCES field at a sentence start shifts the first letter",
+            listOf(true to true), startedCalls(info))
+    }
 
-        assertEquals(
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
-            info.inputType
-        )
+    @Test
+    fun testEditorInfoWithCapSentencesMidSentence() {
+        // A normal text field asks the editor at the cursor: mid-sentence it answers 0, so the
+        // first letter is not shifted even though the field declares CAP_SENTENCES.
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        assertEquals(listOf(false to true), startedCalls(info, cursorCapsMode = { 0 }))
     }
 
     @Test
     fun testEditorInfoWithCapWords() {
+        // A postal-address field is not re-queried at the cursor (started_should_update_state),
+        // so its EditorInfo.initialCapsMode alone decides the first Shift; the cursor answer
+        // is forced to 0 to prove it is not consulted.
         val info = EditorInfo().apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            initialCapsMode = 1
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or
+                InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_WORDS
         }
-
-        assertEquals(
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS,
-            info.inputType
-        )
+        assertEquals(listOf(true to true), startedCalls(info, cursorCapsMode = { 0 }))
+        info.initialCapsMode = 0
+        assertEquals(listOf(false to true), startedCalls(info, cursorCapsMode = { 0 }))
     }
 
     @Test
     fun testEditorInfoNumberInput() {
-        val info = EditorInfo().apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-        }
-
-        assertEquals(InputType.TYPE_CLASS_NUMBER, info.inputType)
+        val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_NUMBER }
+        assertEquals("a number field declares no caps mode: autocap stays off",
+            emptyList<Pair<Boolean, Boolean>>(), startedCalls(info))
     }
 
     @Test
@@ -90,149 +114,60 @@ class AutocapitalizationTest {
         val info = EditorInfo().apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-
-        assertTrue(
-            (info.inputType and InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0
-        )
-    }
-
-    // =========================================================================
-    // Config integration tests
-    // =========================================================================
-
-    @Test
-    fun testConfigAutocapitalisationSetting() {
-        // Config is guaranteed initialized by setup() — no silent skip.
-        val config = Config.globalConfig()
-        val originalValue = config.autocapitalisation
-
-        try {
-            // Test toggling
-            config.autocapitalisation = true
-            assertTrue(config.autocapitalisation)
-
-            config.autocapitalisation = false
-            assertFalse(config.autocapitalisation)
-        } finally {
-            config.autocapitalisation = originalValue
-        }
+        assertEquals("a password field declares no caps mode: autocap stays off",
+            emptyList<Pair<Boolean, Boolean>>(), startedCalls(info))
     }
 
     @Test
-    fun testConfigAutocapitalizeIWordsSetting() {
-        // Config is guaranteed initialized by setup() — no silent skip.
-        val config = Config.globalConfig()
-        val originalValue = config.autocapitalize_i_words
-
-        try {
-            config.autocapitalize_i_words = true
-            assertTrue(config.autocapitalize_i_words)
-
-            config.autocapitalize_i_words = false
-            assertFalse(config.autocapitalize_i_words)
-        } finally {
-            config.autocapitalize_i_words = originalValue
+    fun testAutocapitalisationSettingOffDisablesCapSentencesField() {
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            initialCapsMode = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
+        assertEquals("the user setting off wins over the field's caps mode",
+            emptyList<Pair<Boolean, Boolean>>(), startedCalls(info, autocapSetting = false))
     }
 
     // =========================================================================
-    // I-word capitalization tests (Issue #72)
-    // Tests that "i" and I-contractions are capitalized when setting is enabled
+    // I-word capitalization (Issue #72) through the production IWordCapital
     // =========================================================================
 
-    companion object {
-        // Mirror the I_WORDS set from SuggestionHandler
-        private val I_WORDS = setOf("i", "i'm", "i'll", "i'd", "i've")
-
-        /**
-         * Helper function that mirrors the capitalizeIWord logic from SuggestionHandler.
-         * When autocapitalize_i_words is enabled, capitalizes "i" → "I", "i'm" → "I'm", etc.
-         */
-        private fun capitalizeIWordHelper(word: String, settingEnabled: Boolean): String {
-            if (!settingEnabled) return word
-            val lower = word.lowercase()
-            return if (lower in I_WORDS) {
-                word.replaceFirstChar { it.uppercaseChar() }
-            } else {
-                word
-            }
-        }
-    }
+    private val english = setOf("en")
 
     @Test
     fun testIWordCapitalization_SingleI() {
-        // When autocapitalize_i_words is ON, "i" should become "I"
-        val result = capitalizeIWordHelper("i", settingEnabled = true)
-        assertEquals("'i' should be capitalized to 'I'", "I", result)
+        assertEquals("I", IWordCapital.apply("i", enabled = true, languages = english))
     }
 
     @Test
     fun testIWordCapitalization_SingleI_SettingDisabled() {
-        // When autocapitalize_i_words is OFF, "i" stays "i"
-        val result = capitalizeIWordHelper("i", settingEnabled = false)
-        assertEquals("'i' should remain 'i' when setting disabled", "i", result)
+        assertEquals("i", IWordCapital.apply("i", enabled = false, languages = english))
     }
 
     @Test
-    fun testIWordCapitalization_ImContraction() {
-        // When autocapitalize_i_words is ON, "i'm" should become "I'm"
-        val result = capitalizeIWordHelper("i'm", settingEnabled = true)
-        assertEquals("'i'm' should be capitalized to 'I'm'", "I'm", result)
+    fun testIWordCapitalization_EnglishNotActive() {
+        // Italian article "i" (i libri) must not be re-cased when English is not a user language.
+        assertEquals("i", IWordCapital.apply("i", enabled = true, languages = setOf("it")))
+        assertEquals("i", IWordCapital.apply("i", enabled = true, languages = setOf("fr")))
     }
 
     @Test
-    fun testIWordCapitalization_IllContraction() {
-        // When autocapitalize_i_words is ON, "i'll" should become "I'll"
-        val result = capitalizeIWordHelper("i'll", settingEnabled = true)
-        assertEquals("'i'll' should be capitalized to 'I'll'", "I'll", result)
+    fun testIWordCapitalization_Contractions() {
+        for ((typed, expected) in listOf("i'm" to "I'm", "i'll" to "I'll", "i'd" to "I'd", "i've" to "I've")) {
+            assertEquals(typed, expected, IWordCapital.apply(typed, enabled = true, languages = english))
+        }
     }
 
     @Test
-    fun testIWordCapitalization_IdContraction() {
-        // When autocapitalize_i_words is ON, "i'd" should become "I'd"
-        val result = capitalizeIWordHelper("i'd", settingEnabled = true)
-        assertEquals("'i'd' should be capitalized to 'I'd'", "I'd", result)
-    }
-
-    @Test
-    fun testIWordCapitalization_IveContraction() {
-        // When autocapitalize_i_words is ON, "i've" should become "I've"
-        val result = capitalizeIWordHelper("i've", settingEnabled = true)
-        assertEquals("'i've' should be capitalized to 'I've'", "I've", result)
-    }
-
-    @Test
-    fun testIWordCapitalization_RegularWord() {
-        // Regular words should NOT be capitalized
-        val result = capitalizeIWordHelper("hello", settingEnabled = true)
-        assertEquals("Regular words should not be capitalized", "hello", result)
-    }
-
-    @Test
-    fun testIWordCapitalization_WordStartingWithI() {
-        // Words starting with 'i' but not in I_WORDS should NOT be capitalized
-        val result = capitalizeIWordHelper("it", settingEnabled = true)
-        assertEquals("'it' should not be capitalized (not an I-word)", "it", result)
-    }
-
-    @Test
-    fun testIWordCapitalization_Ice() {
-        // "ice" should NOT be capitalized
-        val result = capitalizeIWordHelper("ice", settingEnabled = true)
-        assertEquals("'ice' should not be capitalized", "ice", result)
+    fun testIWordCapitalization_NonIWordsUnchanged() {
+        for (word in listOf("hello", "it", "ice")) {
+            assertEquals(word, word, IWordCapital.apply(word, enabled = true, languages = english))
+        }
     }
 
     @Test
     fun testIWordCapitalization_AlreadyCapitalized() {
-        // If already capitalized, should stay capitalized
-        val result = capitalizeIWordHelper("I", settingEnabled = true)
-        assertEquals("Already capitalized 'I' should stay 'I'", "I", result)
-    }
-
-    @Test
-    fun testIWordCapitalization_MixedCase() {
-        // "I'M" (all caps) should stay as "I'M"
-        val result = capitalizeIWordHelper("I'M", settingEnabled = true)
-        assertEquals("All caps 'I'M' should stay 'I'M'", "I'M", result)
+        assertEquals("I", IWordCapital.apply("I", enabled = true, languages = english))
+        assertEquals("I'M", IWordCapital.apply("I'M", enabled = true, languages = english))
     }
 }

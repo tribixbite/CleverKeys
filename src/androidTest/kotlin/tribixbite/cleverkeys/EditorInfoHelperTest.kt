@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,9 +23,15 @@ class EditorInfoHelperTest {
     private val resources = InstrumentationRegistry.getInstrumentation()
         .targetContext.resources
 
+    /**
+     * A plain single-line text field: the fixtures used to be bare `EditorInfo()`, whose
+     * inputType 0 is TYPE_NULL (a blind field), not the editor these cases describe.
+     */
+    private fun textEditorInfo() = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+
     /** Pin one standard action: label text, action id, and swap default. */
     private fun assertStandardAction(imeAction: Int, labelResId: Int) {
-        val info = EditorInfo().apply { imeOptions = imeAction }
+        val info = textEditorInfo().apply { imeOptions = imeAction }
         val result = EditorInfoHelper.extractActionInfo(info, resources)
         assertEquals(
             "Action $imeAction must resolve to its mapped resource string",
@@ -46,7 +53,7 @@ class EditorInfoHelperTest {
 
     @Test
     fun extractActionInfoCustomLabel() {
-        val info = EditorInfo().apply {
+        val info = textEditorInfo().apply {
             actionLabel = "Submit"
             actionId = 42
         }
@@ -59,7 +66,7 @@ class EditorInfoHelperTest {
     @Test
     fun extractActionInfoCustomLabelWinsOverImeOptions() {
         // actionLabel takes precedence: imeOptions must be ignored entirely
-        val info = EditorInfo().apply {
+        val info = textEditorInfo().apply {
             actionLabel = "Custom"
             actionId = 7
             imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -109,7 +116,7 @@ class EditorInfoHelperTest {
 
     @Test
     fun extractActionInfoNone() {
-        val info = EditorInfo().apply {
+        val info = textEditorInfo().apply {
             imeOptions = EditorInfo.IME_ACTION_NONE
         }
         val result = EditorInfoHelper.extractActionInfo(info, resources)
@@ -122,7 +129,7 @@ class EditorInfoHelperTest {
 
     @Test
     fun extractActionInfoUnspecified() {
-        val info = EditorInfo().apply {
+        val info = textEditorInfo().apply {
             imeOptions = EditorInfo.IME_ACTION_UNSPECIFIED
         }
         val result = EditorInfoHelper.extractActionInfo(info, resources)
@@ -136,7 +143,7 @@ class EditorInfoHelperTest {
     @Test
     fun extractActionInfoMasksNonActionBits() {
         // Flag bits outside IME_MASK_ACTION must not leak into actionId
-        val info = EditorInfo().apply {
+        val info = textEditorInfo().apply {
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         }
         val result = EditorInfoHelper.extractActionInfo(info, resources)
@@ -152,7 +159,7 @@ class EditorInfoHelperTest {
 
     @Test
     fun swapEnterActionKeyTrueByDefault() {
-        val info = EditorInfo().apply {
+        val info = textEditorInfo().apply {
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
         val result = EditorInfoHelper.extractActionInfo(info, resources)
@@ -161,7 +168,7 @@ class EditorInfoHelperTest {
 
     @Test
     fun swapEnterActionKeyFalseWithNoEnterFlag() {
-        val info = EditorInfo().apply {
+        val info = textEditorInfo().apply {
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION
         }
         val result = EditorInfoHelper.extractActionInfo(info, resources)
@@ -225,6 +232,35 @@ class EditorInfoHelperTest {
     @Test
     fun actionResourceIdForUnknownReturnsNull() {
         assertNull(EditorInfoHelper.actionResourceIdFor(9999))
+    }
+
+    // =========================================================================
+    // #139: "Enter always inserts a newline" in fields that accept newlines
+    // =========================================================================
+
+    @Test
+    fun enterAlwaysNewline_multiLineFieldKeepsEnter() {
+        val info = textEditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = EditorInfo.IME_ACTION_SEND
+        }
+        assertFalse(
+            "a multi-line field with the setting on keeps Enter as newline",
+            EditorInfoHelper.extractActionInfo(info, resources, enterAlwaysNewline = true).swapEnterActionKey
+        )
+        assertTrue(
+            "the same field with the setting off shows Send on Enter",
+            EditorInfoHelper.extractActionInfo(info, resources, enterAlwaysNewline = false).swapEnterActionKey
+        )
+    }
+
+    @Test
+    fun enterAlwaysNewline_singleLineFieldStillSwaps() {
+        val info = textEditorInfo().apply { imeOptions = EditorInfo.IME_ACTION_SEND }
+        assertTrue(
+            "a single-line field cannot take a newline, so the action stays on Enter",
+            EditorInfoHelper.extractActionInfo(info, resources, enterAlwaysNewline = true).swapEnterActionKey
+        )
     }
 
     // =========================================================================

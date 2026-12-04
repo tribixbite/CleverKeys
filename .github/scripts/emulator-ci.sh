@@ -64,6 +64,35 @@ adb shell ime set "$IME_COMPONENT"
 adb shell dumpsys input_method | grep -q "$PKG" \
   || { echo "::error::CleverKeys IME not registered"; exit 1; }
 
+# The focused window and app, and the input method manager's binding: printed around the full
+# run so a red shard says whether windows took focus and which IME was bound.
+focus_state() {
+  echo "--- focus state ($1) ---"
+  adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedApp' | head -4 || true
+  adb shell dumpsys input_method | tr -d '\r' \
+    | grep -E 'mCurMethodId|mCurClient=|mCurFocusedWindow=|mHasMainConnection|mLastBindTime|mInputShown' | head -8 || true
+}
+
+# Launches an exported activity of the app and waits until the window manager gives it focus.
+# On one API 34 shard of run 47194745260 no test window ever took focus: every IME test timed out
+# with the service never created and every injected tap was lost (the field's caret never moved),
+# while the other shards of the same image passed. The cause, seen by this probe in run
+# 47205378791: a freshly booted image showing "Application Not Responding: …nexuslauncher", a
+# system dialog that holds focus and swallows touches over every test window. That state is the
+# emulator's, not a test's, so it is checked and cleared here, once, before any test runs.
+probe_focus() {
+  adb shell am start -W -n "$PKG/tribixbite.cleverkeys.SettingsActivity" >/dev/null 2>&1 || true
+  for _ in $(seq 1 30); do
+    if adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus=' | grep -q "SettingsActivity"; then
+      adb shell input keyevent KEYCODE_HOME
+      adb shell am force-stop "$PKG"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 # `adb shell` on API 21 predates exit-code propagation and has no `pidof`, so this check is
 # vacuous there and real on 29/34. The instrumented verdict below is parsed host-side from
 # the output stream, so it is accurate on every API level.
@@ -138,16 +167,63 @@ case "$MODE" in
     # Replaces the emulator.wtf full runs (out of credits since 2026-11-25). Runs under the
     # AndroidX Test Orchestrator, as ew-cli's --use-orchestrator did: each test in its own
     # instrumentation process, so one crash or OOM cannot take the rest of the shard with it.
-    # Not clearPackageData: that resets the default IME before every test; the tests that need
-    # the IME select it themselves (device runs, 2026-11-30).
-    # Env: SHARD_COUNT / SHARD_INDEX (AndroidJUnitRunner numShards / shardIndex).
+    #
+    # The device is prepared the way the phone run that passes all of it is (T2, Saga,
+    # 2026-12-03; docs/audit/2026-12-03-final-pre-tag-checklist.md §6). The first CI runs
+    # (2026-12-02/03) skipped that and failed 38 tests, none of them an app bug:
+    #  - The debug CleverKeys was left as the DEFAULT IME (the `ime set` above). The keyboard
+    #    tests select it themselves and wait for it to bind; the orchestrator starts each test
+    #    by killing the app process, which is the IME's process too, and `ime set` to the IME
+    #    that is already the default changes nothing, so no new input connection was started:
+    #    "timed out waiting for the keyboard (view=false … '<no connection>')". On the phone the
+    #    default is another IME and the switch binds. CtcImportedPackInstrumentedTest says so
+    #    directly: "test requires a distinct original IME". So the stock IME goes back here.
+    #  - No clearPackageData: one test's stored custom words were read by the next
+    #    (DictionaryDataSourceTest "stored custom words are unreadable"). The phone run clears
+    #    the app's data before every test; with the stock IME as the default, clearing the
+    #    CleverKeys data no longer resets the default IME.
+    #  - Rotation not locked, the screen allowed to sleep and lock during a 30-minute shard, and
+    #    the emulator's hardware keyboard hiding soft keyboards (show_ime_with_hard_keyboard).
+    # Env: SHARD_COUNT / SHARD_INDEX (AndroidJUnitRunner numShards / shardIndex); optional
+    # TEST_CLASS (a `-e class` filter, for a quick targeted dispatch).
     : "${SHARD_COUNT:?SHARD_COUNT not set}" "${SHARD_INDEX:?SHARD_INDEX not set}"
-    # Pinned by SHA-256 (fetched 2026-12-02 from Google's Maven; Google signs these with the
-    # Android debug certificate, so the hash, not the signature, is what we can check).
-    ORCH_URL=https://dl.google.com/android/maven2/androidx/test/orchestrator/1.6.1/orchestrator-1.6.1.apk
-    ORCH_SHA=0a8aa1f18da0613d863be7be26e2a5c8de2f6892660b86577848a122ff7df6c5
-    SVC_URL=https://dl.google.com/android/maven2/androidx/test/services/test-services/1.6.0/test-services-1.6.0.apk
-    SVC_SHA=3369693a0d79965888e674f0d05a3474d647ff46c4a62a5c8ea410a0126a20bf
+    STOCK_IME=$(adb shell ime list -a -s | tr -d '\r' | grep -v "^$PKG/" | head -1)
+    [ -n "$STOCK_IME" ] || { echo "::error::no IME other than CleverKeys on this image"; exit 1; }
+    echo "Default IME for the run: $STOCK_IME (CleverKeys stays enabled; tests select it)"
+    adb shell ime set "$STOCK_IME"
+    adb shell settings put secure show_ime_with_hard_keyboard 1
+    adb shell settings put system accelerometer_rotation 0
+    adb shell settings put system user_rotation 0
+    adb shell settings put system screen_off_timeout 2147483647
+    adb shell svc power stayon true
+    adb shell locksettings set-disabled true || true
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell wm dismiss-keyguard || true
+    # Let the boot's broadcast storm (BOOT_COMPLETED to every package; GMS was still handling it
+    # five seconds into the first test of run 47194745260) drain before the first test.
+    timeout 180 adb shell am wait-for-broadcast-idle || echo "wait-for-broadcast-idle did not finish (continuing)"
+    focus_state "before the focus probe"
+    if ! probe_focus; then
+      echo "::warning::no window took focus on the first try (a launcher ANR dialog on a fresh boot is the known case); dismissing, waking, unlocking and collapsing the shade"
+      focus_state "focus probe failed"
+      # An ANR dialog closes on Back ("Wait" is its default); a later HOME leaves the launcher.
+      adb shell input keyevent KEYCODE_BACK
+      adb shell input keyevent KEYCODE_WAKEUP
+      adb shell wm dismiss-keyguard || true
+      adb shell input keyevent KEYCODE_MENU
+      adb shell cmd statusbar collapse || true
+      adb shell input keyevent KEYCODE_HOME
+      sleep 5
+      probe_focus || { focus_state "focus probe failed twice"; echo "::error::this emulator gives no window focus; its test results would be meaningless"; exit 1; }
+    fi
+    focus_state "after the focus probe"
+    # The whole shard's logcat, for diagnosing a failure after the emulator is gone.
+    adb logcat -c || true
+    adb logcat -v threadtime > logcat.txt 2>&1 &
+    LOGCAT_PID=$!
+    trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
+    # ORCH_URL/ORCH_SHA/SVC_URL/SVC_SHA: pinned, shared with scripts/device-suite.sh.
+    . "$(dirname "$0")/test-runner-apks.sh"
     curl -fsSL -o orchestrator.apk "$ORCH_URL"
     curl -fsSL -o test-services.apk "$SVC_URL"
     echo "$ORCH_SHA  orchestrator.apk" | sha256sum -c -
@@ -162,23 +238,41 @@ case "$MODE" in
       | sed -n "s#^instrumentation:\([^ ]*\) (target=$PKG)\$#\1#p" | head -1)
     [ -n "$TARGET_RUNNER" ] || { echo "::error::no instrumentation registered for $PKG"; exit 1; }
     # CtcOnnxLatencyBenchmarkTest needs the git-ignored ctc_bench encoders, which CI does not
-    # have (CLAUDE.md "unfiltered ew-cli run"); the voice-pack tests assume-skip on their own.
+    # have. VoiceInputInstrumentedTest runs: instrumented-full.yml fetches the tiny voice pack;
+    # VoiceEngineDeviceBenchmark assume-skips unless `-e voiceBench 1`.
     NOT_CLASSES="tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"
+    FILTER="-e notClass $NOT_CLASSES"
+    [ -z "${TEST_CLASS:-}" ] || FILTER="-e class $TEST_CLASS"
     set +e
     adb shell "CLASSPATH=\$(pm path androidx.test.services) app_process / \
       androidx.test.services.shellexecutor.ShellMain am instrument -w \
       -e targetInstrumentation $TARGET_RUNNER \
+      -e clearPackageData true \
       -e numShards $SHARD_COUNT -e shardIndex $SHARD_INDEX \
-      -e notClass $NOT_CLASSES -e disableAnalytics true \
+      $FILTER -e disableAnalytics true \
       androidx.test.orchestrator/.AndroidTestOrchestrator" 2>&1 | tee instrumentation.log
     set -e
+    focus_state "after the run"
+    # Skips are invisible in the orchestrator's summary (it prints no skipped count); the tests
+    # that can skip log "SKIPPED: <reason>", and the shared IME wait logs each re-request it made.
+    echo "--- skipped tests (logcat) ---"
+    grep -E 'SKIPPED:' logcat.txt | sed -E 's/^.*SKIPPED:/SKIPPED:/' | sort | uniq -c || true
+    echo "--- keyboard re-requests (ImeTestSupport) ---"
+    grep -cE 'ImeTestSupport.*re-requested once' logcat.txt || true
     if grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_ABORTED|INSTRUMENTATION_FAILED" instrumentation.log; then
       echo "::error::Instrumented tests failed (shard $SHARD_INDEX of $SHARD_COUNT)"
       exit 1
     fi
-    # Same non-zero rule as the gate: `OK (0 tests)` means the shard ran nothing.
-    grep -qE "^OK \([1-9][0-9]* tests?\)" instrumentation.log \
-      || { echo "::error::No OK line with a non-zero test count — the shard ran nothing or did not complete"; exit 1; }
+    # Same non-zero rule as the gate: `OK (0 tests)` means the shard ran nothing. A targeted
+    # dispatch (TEST_CLASS) of a few tests leaves some shards empty by design; it still needs
+    # an OK line, i.e. a completed run.
+    if [ -n "${TEST_CLASS:-}" ]; then
+      grep -qE "^OK \([0-9]+ tests?\)" instrumentation.log \
+        || { echo "::error::No OK line — the shard did not complete"; exit 1; }
+    else
+      grep -qE "^OK \([1-9][0-9]* tests?\)" instrumentation.log \
+        || { echo "::error::No OK line with a non-zero test count — the shard ran nothing or did not complete"; exit 1; }
+    fi
     ;;
 
   *)

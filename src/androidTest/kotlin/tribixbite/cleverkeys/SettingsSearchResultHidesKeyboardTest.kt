@@ -61,10 +61,7 @@ class SettingsSearchResultHidesKeyboardTest {
     @Before
     fun setUp() {
         device = UiDevice.getInstance(instrumentation)
-        originalIme = shell("settings get secure default_input_method")
-        val component = "${context.packageName}/tribixbite.cleverkeys.CleverKeysService"
-        shell("ime enable $component")
-        shell("ime set $component")
+        originalIme = ImeTestSupport.selectCleverKeys()
         context.startActivity(
             Intent(context, SettingsActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -76,16 +73,20 @@ class SettingsSearchResultHidesKeyboardTest {
     fun tearDown() {
         device.pressBack()
         device.pressBack()
-        if (originalIme.isNotBlank() && originalIme != "null") shell("ime set $originalIme")
+        ImeTestSupport.restoreIme(originalIme)
     }
 
     @Test
     fun anInPageResultHidesTheKeyboardBeforeItLands() {
-        val searchField = device.wait(Until.findObject(By.text("Search settings...")), 5_000L)
-            ?: device.wait(Until.findObject(By.textContains("Search")), 3_000L)
-        assertNotNull("the Settings search field", searchField)
+        // The hint is a resource ("Search settings…", with an ellipsis character): the old literal
+        // "Search settings..." never matched and every run waited out its 5 s first lookup.
+        val hint = context.getString(R.string.settings_search_hint)
+        val searchField = device.wait(Until.findObject(By.text(hint)), 5_000L)
+        assertNotNull("the Settings search field '$hint'", searchField)
         searchField!!.click()
-        assertTrue("the keyboard opens for the search field", within(10_000L) { keyboardShown() })
+        ImeTestSupport.awaitKeyboard(
+            "the keyboard for the search field", 10_000L, ::within, { "shown=${keyboardShown()}" },
+        ) { keyboardShown() }
 
         for (c in "key repeat") {
             if (c == ' ') device.pressKeyCode(KeyEvent.KEYCODE_SPACE)

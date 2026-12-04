@@ -23,23 +23,27 @@ class UserAdaptationManagerTest {
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         // Clear prefs before each test
-        context.getSharedPreferences("user_adaptation", Context.MODE_PRIVATE)
-            .edit().clear().apply()
-        // Reset singleton (reflection — private static field)
-        try {
-            val field = UserAdaptationManager::class.java.getDeclaredField("instance")
-            field.isAccessible = true
-            field.set(null, null)
-        } catch (_: Exception) {}
+        assertTrue(
+            context.getSharedPreferences("user_adaptation", Context.MODE_PRIVATE).edit().clear().commit()
+        )
+        resetSingleton()
     }
 
     @After
     fun teardown() {
-        try {
-            val field = UserAdaptationManager::class.java.getDeclaredField("instance")
-            field.isAccessible = true
-            field.set(null, null)
-        } catch (_: Exception) {}
+        resetSingleton()
+    }
+
+    /**
+     * Drops the singleton (reflection on the companion's private `instance`, compiled to a static
+     * field of [UserAdaptationManager]) so the next [getManager] builds a new one from the stored
+     * preferences. Throws when the field is renamed: a swallowed failure left the old instance in
+     * place, and the persistence test then passed on its in-memory state (test audit 2026-12-03).
+     */
+    private fun resetSingleton() {
+        val field = UserAdaptationManager::class.java.getDeclaredField("instance")
+        field.isAccessible = true
+        field.set(null, null)
     }
 
     private fun getManager(): UserAdaptationManager =
@@ -229,14 +233,10 @@ class UserAdaptationManagerTest {
         repeat(10) { m1.recordSelection("persistent") }
         m1.cleanup() // Force save
 
-        // Reset singleton
-        try {
-            val field = UserAdaptationManager::class.java.getDeclaredField("instance")
-            field.isAccessible = true
-            field.set(null, null)
-        } catch (_: Exception) {}
+        resetSingleton()
 
         val m2 = getManager()
+        assertNotSame("the second manager must be a new instance, read from storage", m1, m2)
         assertEquals(10, m2.getSelectionCount("persistent"))
         assertEquals(10, m2.getTotalSelections())
     }

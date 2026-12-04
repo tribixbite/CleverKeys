@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
  *   - Pin/todo COPY semantics propagate the private marker + provenance.
  *   - Export includePrivate matrix + import round-trip of the marker.
  *
- * FLAGGED: androidTest — run via ew-cli (Pixel7 API 34, debug APK, --use-orchestrator).
+ * androidTest: runs on the LAN phones or the GitHub emulator job (debug APK, orchestrator).
  */
 @RunWith(AndroidJUnit4::class)
 class ClipboardDatabaseV5MigrationTest {
@@ -97,22 +97,19 @@ class ClipboardDatabaseV5MigrationTest {
                 put("added_timestamp", 1L); put("position", 1.0)
             })
         }
-        // Reopen at v5 via a helper that triggers onUpgrade → migrateV4toV5.
-        object : SQLiteOpenHelper(context, dbName, null, 5) {
-            override fun onCreate(d: SQLiteDatabase) {}
-            override fun onUpgrade(d: SQLiteDatabase, oldV: Int, newV: Int) {
-                // Mirror the production ALTERs (migrateV4toV5) so the assertion below is exact.
-                for (t in listOf("clipboard_entries", "pinned_entries", "todo_entries")) {
-                    d.execSQL("ALTER TABLE $t ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0")
-                    d.execSQL("ALTER TABLE $t ADD COLUMN source_package TEXT")
-                }
-            }
-        }.writableDatabase.use { d ->
-            for (t in listOf("clipboard_entries", "pinned_entries", "todo_entries")) {
+        // Run the PRODUCTION migration chain (ClipboardDatabase.onUpgrade → migrateV4toV5) on the v4
+        // file. onUpgrade is public (SQLiteOpenHelper override), so the real ALTERs execute here; a
+        // broken or deleted migrateV4toV5 leaves the columns missing and the SELECT below throws.
+        V4Helper(context, dbName).writableDatabase.use { d ->
+            db.onUpgrade(d, 4, 5)
+            val expected = mapOf("clipboard_entries" to "hist", "pinned_entries" to "pin", "todo_entries" to "todo")
+            for ((t, content) in expected) {
                 d.rawQuery("SELECT content, is_private, source_package FROM $t", null).use { c ->
-                    assertTrue("row preserved in $t", c.moveToFirst())
-                    assertEquals(0, c.getInt(1))       // is_private default
-                    assertTrue(c.isNull(2))            // source_package default NULL
+                    assertEquals("one row preserved in $t", 1, c.count)
+                    assertTrue(c.moveToFirst())
+                    assertEquals("content preserved in $t", content, c.getString(0))
+                    assertEquals("is_private default in $t", 0, c.getInt(1))
+                    assertTrue("source_package default NULL in $t", c.isNull(2))
                 }
             }
         }
@@ -138,6 +135,21 @@ class ClipboardDatabaseV5MigrationTest {
         val (isPrivate, source) = db.getPrivateMarker("token")
         assertTrue("is_private is sticky", isPrivate)
         assertEquals("com.a", source)  // most-recent-non-null → null incoming keeps existing
+    }
+
+    @Test
+    fun privateMarker_aReadErrorCountsAsPrivate() {
+        // Baseline: a row that is simply absent is not private.
+        assertEquals(Pair(false, null), db.getPrivateMarker("never stored"))
+        // The last table read fails (no such table): the marker must fail closed, so a pinned or
+        // to-do copy made during the error cannot lose a private source's marker.
+        val w = db.writableDatabase
+        w.execSQL("ALTER TABLE todo_entries RENAME TO todo_entries_hidden")
+        try {
+            assertEquals(Pair(true, null), db.getPrivateMarker("never stored"))
+        } finally {
+            w.execSQL("ALTER TABLE todo_entries_hidden RENAME TO todo_entries")
+        }
     }
 
     // ── Pin/todo COPY propagation ─────────────────────────────────────────────
@@ -271,6 +283,9 @@ class ClipboardDatabaseV5MigrationTest {
             put("todo_entries", org.json.JSONArray())
         }
         db.importFromJSON(json)
+        // The row must actually be imported, otherwise getPrivateMarker's "absent row" default
+        // ((false, null)) would satisfy the marker assertions below on its own.
+        assertEquals(listOf("legacy"), db.getActiveClipboardEntries().map { it.content })
         val (isPrivate, source) = db.getPrivateMarker("legacy")
         assertFalse(isPrivate)
         assertNull(source)

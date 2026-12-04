@@ -114,8 +114,29 @@ tasks.register('coverageReport', JavaExec) {
       '--xml', new File(reportDir, 'jacoco.xml').absolutePath,
       '--csv', new File(reportDir, 'jacoco.csv').absolutePath,
       '--html', new File(reportDir, 'html').absolutePath,
-      '--name', 'CleverKeys pure + mock JVM tiers',
+      '--name', execFiles.any { it.name.startsWith('instrumented') } ?
+        'CleverKeys pure + mock JVM tiers + instrumented' : 'CleverKeys pure + mock JVM tiers',
     ]
     args = cli
+  }
+}
+
+// Instrumented coverage (docs/specs/testing-procedure.md §5 (a)): `ew-cli --with-coverage` on a
+// debug build made with -PandroidTestCoverage leaves one JaCoCo .ec file per test (orchestrator)
+// under its outputs dir. This merges all of them into build/coverage/exec/instrumented.exec, which
+// `coverageReport` then folds in with the JVM tiers. -PinstrumentedDir=<ew-cli outputs dir>.
+// The report is only valid if build/tmp/kotlin-classes/debug is the build that made the APK.
+tasks.register('coverageMergeInstrumented', JavaExec) {
+  group = 'verification'
+  description = 'Merge the .ec files under -PinstrumentedDir into build/coverage/exec/instrumented.exec'
+  classpath = configurations.coverageCli
+  mainClass = 'org.jacoco.cli.internal.Main'
+  doFirst {
+    def dir = file(project.findProperty('instrumentedDir') ?: { throw new GradleException('pass -PinstrumentedDir=<ew-cli outputs dir>') }())
+    def ecFiles = fileTree(dir) { include '**/*.ec' }.files.findAll { it.length() > 0 }.sort()
+    if (ecFiles.isEmpty()) throw new GradleException("no .ec files under ${dir}: was the run made with --with-coverage on a -PandroidTestCoverage build?")
+    execDir.mkdirs()
+    logger.lifecycle("coverageMergeInstrumented: ${ecFiles.size()} .ec files from ${dir}")
+    args = ['merge'] + ecFiles.collect { it.absolutePath } + ['--destfile', new File(execDir, 'instrumented.exec').absolutePath]
   }
 }

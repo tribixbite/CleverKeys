@@ -282,16 +282,21 @@ class EmoticonsTest {
         // First emoji in smileys should be 😀
         assertEquals("First smiley should be grinning face", "😀", smileys[0].kv().getString())
 
-        // Group partition sanity: groups must not be empty and their union is
-        // exactly the full emoji list (subList partition by construction).
+        // Group partition: no group is empty and, together, the groups hold every entry of
+        // res/raw/emojis.txt (the lines before its first blank line) exactly once, in order.
         val numGroups = Emoji.getNumGroups()
-        var totalAcrossGroups = 0
+        val acrossGroups = mutableListOf<String>()
         for (g in 0 until numGroups) {
             val group = Emoji.getEmojisByGroup(g)
             assertTrue("Group $g must not be empty", group.isNotEmpty())
-            totalAcrossGroups += group.size
+            acrossGroups += group.map { it.kv().getString() }
         }
-        assertTrue("Groups must jointly contain at least 100 entries", totalAcrossGroups >= 100)
+        val listed = InstrumentationRegistry.getInstrumentation().targetContext.resources
+            .openRawResource(R.raw.emojis).bufferedReader().use { r ->
+                generateSequence { r.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+            }
+        assertTrue("Must cover a real emoji list", listed.size >= 100)
+        assertEquals("Groups must partition the full emoji list", listed, acrossGroups)
     }
 
     // =========================================================================

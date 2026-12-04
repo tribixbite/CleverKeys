@@ -1,14 +1,31 @@
 name: Instrumented (full suite)
 
-# The full src/androidTest suite on GitHub-hosted emulators, sharded. Replaces the
-# emulator.wtf full runs, which stopped when its credits ran out (HTTP 402, 2026-11-25);
-# repo health audit H8 (docs/audit/2026-12-02-repo-health-audit.md §4).
+# The full src/androidTest suite on GitHub-hosted emulators, sharded (repo health audit H8,
+# docs/audit/2026-12-02-repo-health-audit.md §4). When each trigger runs and why:
+# docs/specs/testing-procedure.md §1.
 #
-# Not a push gate: the curated six-class gate in ui-testing.yml stays the fast check. This
-# runs nightly and on demand (Actions → this workflow → Run workflow), and its result is what
-# a release sign-off reads before the tag.
+#  - push to main touching app, test or emulator code: API 34 only (4 shards, ~25 min). A
+#    post-push check, not a blocking gate (pushes go straight to main): a red run is the next
+#    task. Rapid pushes cancel the older push run.
+#  - 03:30 UTC nightly: API 34 / 35 / 36. Skipped when main has not moved since the last green
+#    nightly (the `changes` job), so an idle repo spends no runner time.
+#  - workflow_dispatch: any API list, optionally one class filter, for a targeted run.
+#
+# The test APK carries the tiny voice pack (downloaded from the `langpacks` release, sha256
+# pinned below) and the tracked LibriSpeech sample, so VoiceInputInstrumentedTest runs here.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/main/**'
+      - 'src/androidTest/**'
+      - 'src/androidTestModels/**'
+      - 'build.gradle'
+      - 'gradle/**'
+      - 'gradle.lockfile'
+      - '.github/scripts/emulator-ci.sh'
+      - '.github/workflows/instrumented-full.yml'
   schedule:
     # 03:30 UTC, after the 02:30 nightly build.
     - cron: '30 3 * * *'
@@ -18,17 +35,55 @@ on:
         description: 'JSON list of API levels'
         required: false
         default: '[34, 35, 36]'
+      test-class:
+        description: 'Optional `-e class` filter (Class or Class#method, comma-separated) for a quick targeted run'
+        required: false
+        default: ''
 
 permissions:
   contents: read
+  actions: read   # the `changes` job reads this workflow's earlier runs
 
+# Per trigger: a push cancels the previous push run, never the nightly or a dispatch.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
+env:
+  # The tiny English Moonshine pack on the `langpacks` release (scripts/build_voice_pack.py).
+  VOICE_PACK: voicepack-moonshine-v2-tiny-en.zip
+  VOICE_PACK_SHA256: 33ec8c87105f7adf40e6f284e21f3943b6497ba258dfeb6fc171855f49f61e19
+
 jobs:
+  changes:
+    name: Anything new since the last green nightly?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+    - name: Decide
+      id: decide
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        if [ "${{ github.event_name }}" != "schedule" ]; then
+          echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+        fi
+        last=$(gh run list -w instrumented-full.yml -e schedule -s success -L 1 --json headSha -q '.[0].headSha' || true)
+        if [ -n "$last" ] && [ "$last" = "${{ github.sha }}" ]; then
+          echo "main is still at $last, green in the last nightly: skipping"
+          echo "run=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "last green nightly: ${last:-none}; main: ${{ github.sha }}: running"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+        fi
+
   build:
     name: Build APKs
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -44,10 +99,18 @@ jobs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
+    - name: Fetch the tiny voice pack (sha256 pinned)
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        dir=src/androidTestModels/assets/voicepack
+        gh release download langpacks -R "${{ github.repository }}" -p "$VOICE_PACK" -D "$dir" --clobber
+        echo "$VOICE_PACK_SHA256  $dir/$VOICE_PACK" | sha256sum -c -
+
     - name: Build debug and androidTest APKs
       run: |
         chmod +x gradlew
-        ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+        ./gradlew assembleDebug assembleDebugAndroidTest -PtestModels --stacktrace
 
     - name: Upload x86_64 debug APK
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -74,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: ${{ fromJSON(github.event.inputs.api-levels || '[34, 35, 36]') }}
+        api-level: ${{ fromJSON(github.event.inputs.api-levels || (github.event_name == 'push' && '[34]' || '[34, 35, 36]')) }}
         shard: [0, 1, 2, 3]
     steps:
     - name: Checkout code
@@ -107,10 +170,15 @@ jobs:
       env:
         SHARD_COUNT: '4'
         SHARD_INDEX: ${{ matrix.shard }}
+        TEST_CLASS: ${{ github.event.inputs.test-class }}
       with:
         api-level: ${{ matrix.api-level }}
         target: google_apis
         arch: x86_64
+        # A phone-sized screen, as the tests assume (the runner's default AVD is a small
+        # 320x640 mdpi device: landscape lists, dialog buttons and text sizes then differ from
+        # every real phone and ew-cli's Pixel 7). pixel_7 matches ew-cli's model.
+        profile: pixel_7
         ram-size: 4096M
         emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
         disable-animations: true
@@ -121,6 +189,8 @@ jobs:
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: instrumentation-full-api${{ matrix.api-level }}-shard${{ matrix.shard }}
-        path: instrumentation.log
+        path: |
+          instrumentation.log
+          logcat.txt
         retention-days: 14
         if-no-files-found: warn

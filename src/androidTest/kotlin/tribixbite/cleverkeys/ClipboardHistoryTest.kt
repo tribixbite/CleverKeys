@@ -32,10 +32,12 @@ class ClipboardHistoryTest {
         clipboardService = ClipboardHistoryService.get_service(context)
         assertNotNull("ClipboardHistoryService must be available for this suite", clipboardService)
         // addClip() silently no-ops when history is disabled — assert the gate
-        // is open so the add/remove tests below actually exercise storage.
+        // is open so the add/remove tests below actually exercise storage. The gate is the
+        // STORED setting (ClipboardHistoryService.storedCapture), not the in-memory Config,
+        // which TestConfigHelper builds from a separate prefs file.
         assertTrue(
             "clipboard_history_enabled must be on for this suite to be meaningful",
-            Config.globalConfig().clipboard_history_enabled
+            ClipboardCaptureSettings.fromSettings(storedPrefs()).historyEnabled
         )
     }
 
@@ -45,25 +47,8 @@ class ClipboardHistoryTest {
         clipboardService?.clearHistory()
     }
 
-    // =========================================================================
-    // Basic service tests
-    // =========================================================================
-
-    @Test
-    fun testServiceInitialization() {
-        assertNotNull("ClipboardHistoryService should be initialized", clipboardService)
-        assertSame(
-            "Setup's service must be the process-wide singleton",
-            clipboardService, ClipboardHistoryService.get_service(context)
-        )
-    }
-
-    @Test
-    fun testServiceSingleton() {
-        val service1 = ClipboardHistoryService.get_service(context)
-        val service2 = ClipboardHistoryService.get_service(context)
-        assertSame("Service should be singleton", service1, service2)
-    }
+    /** The preferences the service reads its capture switches and limits from. */
+    private fun storedPrefs() = DirectBootAwarePreferences.get_shared_preferences(context)
 
     // =========================================================================
     // Clipboard history operations tests
@@ -111,23 +96,39 @@ class ClipboardHistoryTest {
         clipboardService?.addClip("Test entry 2")
         clipboardService?.clearHistory()
 
+        // Pinned rows live in their own table since schema v4, so History is simply empty.
         val history = clipboardService?.clearExpiredAndGetHistory() ?: emptyList()
-        val pinnedEntries = clipboardService?.getPinnedEntries() ?: emptyList()
-        // History should be empty or only contain pinned entries after clear
-        assertTrue("History should be empty after clear (except pinned)",
-            history.isEmpty() || history.size == pinnedEntries.size)
+        assertTrue("History must be empty after clear, was ${history.map { it.content }}", history.isEmpty())
     }
 
     // =========================================================================
-    // Issue #71: TransactionTooLargeException fix tests
+    // History count limit (the old fixed 100-entry display cap of Issue #71 is gone:
+    // the read returns every row unless the user's count limit applies)
     // =========================================================================
 
     @Test
-    fun testHistoryLimitedTo100Entries() {
-        // The fix limits display to MAX_DISPLAY_ENTRIES (100)
-        val history = clipboardService?.clearExpiredAndGetHistory() ?: emptyList()
-        assertTrue("History should be limited to prevent TransactionTooLargeException",
-            history.size <= 100)
+    fun testHistoryReadHonoursTheStoredCountLimit() {
+        clearAllTablesForEdit()
+        val prefs = storedPrefs()
+        val savedLimit = prefs.all["clipboard_history_limit"]
+        val savedType = prefs.all["clipboard_limit_type"]
+        try {
+            prefs.edit().putInt("clipboard_history_limit", 3).putString("clipboard_limit_type", "count").commit()
+            // Straight into the database, so only the read-side cut can keep the list at 3.
+            val db = ClipboardDatabase.getInstance(context)
+            val expiry = System.currentTimeMillis() + 3_600_000L
+            for (i in 1..5) {
+                assertTrue(db.addClipboardEntry("limit row $i", expiry))
+                Thread.sleep(5)  // distinct timestamps, so the newest-first order is defined
+            }
+            val history = clipboardService!!.clearExpiredAndGetHistory().map { it.content }
+            assertEquals(listOf("limit row 5", "limit row 4", "limit row 3"), history)
+        } finally {
+            val e = prefs.edit()
+            if (savedLimit is Int) e.putInt("clipboard_history_limit", savedLimit) else e.remove("clipboard_history_limit")
+            if (savedType is String) e.putString("clipboard_limit_type", savedType) else e.remove("clipboard_limit_type")
+            e.commit()
+        }
     }
 
     @Test
@@ -146,10 +147,6 @@ class ClipboardHistoryTest {
         assertTrue(
             "All 50 added entries must be retrievable (got ${history.size})",
             history.count { it.content.endsWith("- $marker") } == 50
-        )
-        assertTrue(
-            "History must stay capped at 100 entries (Issue #71), got ${history.size}",
-            history.size <= 100
         )
     }
 
@@ -205,11 +202,12 @@ class ClipboardHistoryTest {
 
     @Test
     fun testGetStorageStats() {
-        clipboardService?.addClip("Stats test entry")
+        clearAllTablesForEdit()
+        clipboardService!!.addClip("Stats test entry")
 
-        val stats = clipboardService?.getStorageStats()
-        assertNotNull("Storage stats should not be null", stats)
-        assertTrue("Stats should contain entry count", stats?.contains("entries") == true)
+        val stats = clipboardService!!.getStorageStats()
+        assertTrue("one stored clip must be counted, was '$stats'", stats.startsWith("1 active entries ("))
+        assertFalse("nothing is pinned, so no pinned line: '$stats'", stats.contains("pinned"))
     }
 
     // =========================================================================
@@ -218,9 +216,27 @@ class ClipboardHistoryTest {
 
     @Test
     fun testGetClipboardStatus() {
-        val status = clipboardService?.getClipboardStatus()
-        assertNotNull("Clipboard status should not be null", status)
-        assertTrue("Status should be a non-empty string", status?.isNotEmpty() == true)
+        // History on (setup asserts it): one of the three monitoring states, never the
+        // "disabled" text.
+        val status = clipboardService!!.getClipboardStatus()
+        assertTrue(
+            "unexpected status '$status'",
+            status == "Clipboard access requires setting this keyboard as default input method" ||
+                status == "Clipboard monitoring inactive - open keyboard to activate" ||
+                status.startsWith("Clipboard monitoring active (")
+        )
+
+        // History off in the STORED settings: the status says so, whatever the listener state.
+        val prefs = storedPrefs()
+        val saved = prefs.all["clipboard_history_enabled"]
+        try {
+            prefs.edit().putBoolean("clipboard_history_enabled", false).commit()
+            assertEquals("Clipboard history disabled in settings", clipboardService!!.getClipboardStatus())
+        } finally {
+            val e = prefs.edit()
+            if (saved is Boolean) e.putBoolean("clipboard_history_enabled", saved) else e.remove("clipboard_history_enabled")
+            e.commit()
+        }
     }
 
     // =========================================================================
@@ -229,15 +245,18 @@ class ClipboardHistoryTest {
 
     @Test
     fun testLargeClipSizeCheck() {
-        // Test that very large clips are handled (size limit check in addClip)
-        val largeClip = "x".repeat(100) // 100 bytes - should be fine
+        // storeClip refuses a clip over the stored per-item limit and keeps one under it.
+        clearAllTablesForEdit()
+        val maxKb = ClipboardHistoryLimits.fromSettings(storedPrefs()).maxItemSizeKb
+        val tooLarge = "y".repeat(maxKb * 1024 + 1)
+        val small = "x".repeat(100)
 
-        try {
-            clipboardService?.addClip(largeClip)
-            // Should not throw
-        } catch (e: Exception) {
-            fail("Adding normal-sized clip should not throw: ${e.message}")
-        }
+        clipboardService!!.addClip(tooLarge)
+        clipboardService!!.addClip(small)
+
+        val history = clipboardService!!.clearExpiredAndGetHistory().map { it.content }
+        assertFalse("a clip over ${maxKb} KB must be refused", history.contains(tooLarge))
+        assertTrue("a 100-byte clip must be stored", history.contains(small))
     }
 
     // =========================================================================
@@ -266,9 +285,18 @@ class ClipboardHistoryTest {
 
     @Test
     fun testRemoveChangeListener() {
-        clipboardService?.setOnClipboardHistoryChange(null)
-        // Should not crash when listener is null
-        clipboardService?.addClip("No listener test ${System.currentTimeMillis()}")
+        var fired = false
+        clipboardService!!.setOnClipboardHistoryChange(
+            ClipboardHistoryService.OnClipboardHistoryChange { fired = true }
+        )
+        // Replacing the listener with null must stop the notifications.
+        clipboardService!!.setOnClipboardHistoryChange(null)
+        val clip = "No listener test ${System.currentTimeMillis()}"
+        clipboardService!!.addClip(clip)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync() // main-thread delivery
+
+        assertFalse("a removed listener must not be called", fired)
+        assertTrue("the clip is still stored", clipboardService!!.clearExpiredAndGetHistory().any { it.content == clip })
     }
 
     // =========================================================================

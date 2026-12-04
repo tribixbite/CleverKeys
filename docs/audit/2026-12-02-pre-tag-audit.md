@@ -33,6 +33,8 @@ instrumented run at the release build. Also done with the fixes: ime P1 (`9c061c
 
 ## 2. 2.1 (owner: agent unless noted)
 
+Open rows are carried by `memory/todo.md` "2.1 roadmap" 14 (status re-checked 2026-12-03).
+
 - **predict F3, latency:** a space pressed before the worker finished the last letter misses the
   memo and runs the full autocorrect sweep on the main thread (about 25 ms idle, 125–180 ms under
   load, figures from `docs/eval/2026-10-12…`); `AutocorrectMemo` does not de-duplicate in-flight work;
@@ -55,11 +57,11 @@ instrumented run at the release build. Also done with the fixes: ime P1 (`9c061c
   returns. DONE 2026-12-03 (`KeyEventHandler.appMetaState`: the app gets a modifier's UP exactly
   when it got its DOWN; a modifier still held when the field closes goes down before the next key;
   `ModifierKeyEventMetaStateTest`, six new cases; `.claude/skills/ime-key-routing.md` "Modifiers
-  behind an inline field"). Not run on a phone or against a Flutter app.
-- **ime P1:** overlapping posted rotation restarts (the IME fix agent takes it); **P2:** blocking
+  behind an inline field"). Phone PASS 2026-12-03 on Saga .130 in Chrome and RustDesk (r50,
+  final pre-tag checklist §1).
+- **ime P1:** overlapping posted rotation restarts: DONE `9c061c11e`. **P2:** blocking
   `getTextBeforeCursor` probe on the main thread at hide and rotation.
-- **clipui F3:** the editor's trash button deletes by list position (the clipboard agent takes it if
-  small); **F5:** Share / process-text on a private entry's selection skip the confirmation;
+- **clipui F3:** the editor's trash button deletes by list position: DONE `240668938`. **F5:** Share / process-text on a private entry's selection skip the confirmation;
   **F6:** a refused clipboard file operation is silent and still changes the export policy.
 - **coverage:** fixes pinned only by source text (`4c719e707`, `e500fe58a`, the rotation-surviving
   import handlers), one not pinned (`c189b4846`), three pinned only on a device (`bf5d090b4`,

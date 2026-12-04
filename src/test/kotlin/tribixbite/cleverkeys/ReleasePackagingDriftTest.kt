@@ -273,6 +273,14 @@ class ReleasePackagingDriftTest {
             assertWithMessage("the debug manifest overlay must not add permissions")
                 .that(declaredPermissions(debugManifest.readText())).isEmpty()
         }
+        // The instrumented-coverage overlay (merged only in a -PandroidTestCoverage build, for
+        // ew-cli's .ec files) may carry exactly the one storage permission and nothing else.
+        val coverageManifest = File("src/debugCoverage/AndroidManifest.xml")
+        if (coverageManifest.isFile) {
+            assertWithMessage("the coverage-build overlay's permissions")
+                .that(declaredPermissions(coverageManifest.readText()))
+                .containsExactly("android.permission.WRITE_EXTERNAL_STORAGE")
+        }
         for (forbidden in FORBIDDEN_PERMISSIONS) {
             assertWithMessage("'no network access' forbids $forbidden in any manifest")
                 .that(main).doesNotContain(forbidden)

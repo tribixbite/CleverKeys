@@ -2,7 +2,7 @@
 
 **Verification date:** 2026-08-25
 **Verified revision:** `6b3b8bb9` (HEAD of `main`; matches `github/main` and `origin/main`)
-**Inputs verified:** [2026-08-23-v1.5-delta-audit.md](2026-08-23-v1.5-delta-audit.md) (findings CK-150-001…018) and [2026-08-23-v1.5-delta-remediation.md](2026-08-23-v1.5-delta-remediation.md) (claimed resolutions)
+**Inputs verified:** [2026-08-23-v1.5-delta-audit.md](../history/audits/2026-08-23-v1.5-delta-audit.md) (findings CK-150-001…018) and [2026-08-23-v1.5-delta-remediation.md](../history/audits/2026-08-23-v1.5-delta-remediation.md) (claimed resolutions)
 **Method:** five independent source-level verifications (backup, CI/release, CTC engine, accessibility/i18n/keystore, metadata/misc), plus a live gate run at HEAD: `runPureTests` **OK (1,757 tests)**, `runMockTests` **OK (292 tests)**, BUILD SUCCESSFUL, output quiet (no `boom` stack trace, no ByteBuddy `FoldStateTracker` warning).
 
 ## 1. Verdict summary
@@ -85,7 +85,7 @@ release notes' German support claim is honest only for the vocabulary actually s
 
 ### 2c. CK-150-005 — remediation overclaim on tests
 
-`docs/audit/2026-08-23-v1.5-delta-remediation.md:97-98` claims pure tests pin "rank-one
+`docs/history/audits/2026-08-23-v1.5-delta-remediation.md:97-98` claims pure tests pin "rank-one
 preservation". No such test exists: `CtcFuzzyRescueTest.kt` covers the index/distance/budget only,
 and `applyFuzzyRescue` (`CtcEngineAdapter.kt:669`) is a private method on an Android class with no
 pure or instrumented coverage. The `limit = 2` cap is also untested. See CK-150-025.
@@ -202,7 +202,7 @@ Severity uses the audit's scale. **CK-150-019 is the only new release blocker.**
   (`40,000 | 31 | 37,949 | 2,020`); code/tests now pin `40,000 | 0 | 37,958 | 2,042`.
   (b) `res/values/strings.xml:125,717,729` comments still describe `tools:ignore`
   suppressions that were removed and cite `memory/HANDOFF.md` debt that no longer exists.
-  (c) `docs/audit/2026-08-23-v1.5-delta-remediation.md:71`'s Trivy statement is false (§2d) —
+  (c) `docs/history/audits/2026-08-23-v1.5-delta-remediation.md:71`'s Trivy statement is false (§2d) —
   corrected by addendum, not rewrite.
   (d) `CtcReplayEngine.kt:36-47` "known boundaries" list omits that replay builds rescue from raw
   `canonical` while shipping builds from post-`CtcLexiconMerge` `merged` (custom words in,

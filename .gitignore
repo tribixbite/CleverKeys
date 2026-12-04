@@ -243,7 +243,7 @@ archive/
 /swipe.html
 model/export_log.txt
 assets/models/*_character_quant.onnx
-src/androidTest/assets/ctc_bench/*.onnx
+src/androidTestModels/assets/ctc_bench/*.onnx
 
 # Decoded at deploy/dev time from ctc_vocab.bin.b64 (F-Droid scanner cleanliness)
 web_demo/demo/models/ctc_vocab.bin
@@ -252,14 +252,10 @@ web_demo/demo/models/ctc_vocab.bin
 # fetched (sha256-pinned) by web_demo/tools/fetch_ort_wasm.sh at deploy/dev time
 web_demo/demo/vendor/ort/ort-wasm-simd.wasm
 
-# Voice input androidTest assets (2026-10-29): the Moonshine pack + a LibriSpeech sample, never committed
-src/androidTest/assets/voicepack/
-
-# Local Android SDK cache (was accidentally committed on the Italian fork)
-.android/
-
-# Local agent skills/configuration (not part of the app)
-.opencode/
-
-# Locally built installable APKs (binary build artifacts, never committed)
-/apk-output/
+# Voice input androidTest assets (2026-10-29): the Moonshine packs are never committed (CI fetches
+# the tiny one, sha256-pinned, from the `langpacks` release). The LibriSpeech sample clip and its
+# reference text are tracked since 2026-12-03 (CC BY 4.0, attribution in the README there).
+src/androidTestModels/assets/voicepack/*
+!src/androidTestModels/assets/voicepack/sample.wav
+!src/androidTestModels/assets/voicepack/sample.txt
+!src/androidTestModels/assets/voicepack/README.md

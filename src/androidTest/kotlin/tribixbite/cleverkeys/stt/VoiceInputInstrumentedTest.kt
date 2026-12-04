@@ -20,6 +20,15 @@ import tribixbite.cleverkeys.stt.VoiceTestAudio.wordErrors
 import java.io.File
 
 /**
+ * [assumeTrue] that also logs `SKIPPED: <reason>` under [tag] at error level: the orchestrator
+ * summary prints no skipped count, so without the line a skip is invisible (test audit 2026-12-03).
+ */
+internal fun assumeLogged(tag: String, reason: String, condition: Boolean) {
+    if (!condition) Log.e(tag, "SKIPPED: $reason")
+    assumeTrue(reason, condition)
+}
+
+/**
  * Voice input on a real Android runtime (docs/specs/voice-input.md).
  *
  *  - The app declares RECORD_AUDIO and the MicPermissionActivity that requests it is not exported.
@@ -29,12 +38,14 @@ import java.io.File
  *    registry, as the keyboard does — transcribes the clip on the device's ORT (x86_64 on the
  *    emulator, arm64 on a phone).
  *
- * ## Assets (androidTest APK only — never the app APK; git-ignored)
+ * ## Assets (androidTest APK only — never the app APK)
  * ```
- * src/androidTest/assets/voicepack/voicepack-moonshine-v2-tiny-en.zip   (scripts/build_voice_pack.py)
- * src/androidTest/assets/voicepack/sample.wav + sample.txt               (16 kHz mono PCM16 + reference)
+ * src/androidTestModels/assets/voicepack/voicepack-moonshine-v2-tiny-en.zip   (git-ignored: scripts/build_voice_pack.py or the langpacks release)
+ * src/androidTestModels/assets/voicepack/sample.wav + sample.txt               (tracked: LibriSpeech 16 kHz mono PCM16 + reference)
  * ```
- * Without them the engine test is skipped (Assume), like the `ctc_bench` encoders. Another pack
+ * packed into the test APK only with `-PtestModels` (build.gradle). CI's instrumented workflow
+ * downloads the tiny pack (sha256-pinned) and builds with `-PtestModels`, so this runs there. Without them the engine
+ * test is skipped (Assume). Another pack
  * in the same folder (e.g. `--variant small`) is chosen with the instrumentation argument
  * `-e voicePack voicepack-moonshine-v2-small-en.zip`.
  */
@@ -70,7 +81,7 @@ class VoiceInputInstrumentedTest {
     fun theImportedPackTranscribesASampleOnDevice() {
         val assets = testContext.assets
         val names = runCatching { assets.list("voicepack")?.toList() }.getOrNull().orEmpty()
-        assumeTrue("voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
+        assumeLogged(TAG, "voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
 
         val root = File(appContext.cacheDir, "voice-it/voicepacks")
         val scratch = File(appContext.cacheDir, "voice-it/scratch").apply { mkdirs() }
@@ -116,7 +127,7 @@ class VoiceInputInstrumentedTest {
     fun aPauseSplitsDictationIntoTwoSegmentsOnDevice() {
         val assets = testContext.assets
         val names = runCatching { assets.list("voicepack")?.toList() }.getOrNull().orEmpty()
-        assumeTrue("voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
+        assumeLogged(TAG, "voice pack asset $pack absent", pack in names && "sample.wav" in names && "sample.txt" in names)
 
         val root = File(appContext.cacheDir, "voice-it-seg/voicepacks")
         val scratch = File(appContext.cacheDir, "voice-it-seg/scratch").apply { mkdirs() }

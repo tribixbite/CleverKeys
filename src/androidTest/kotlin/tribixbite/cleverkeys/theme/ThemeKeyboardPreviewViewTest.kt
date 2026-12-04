@@ -59,7 +59,7 @@ class ThemeKeyboardPreviewViewTest {
             .putInt("margin_prefs_version", 1)
             .putInt("margin_bottom_portrait", 5)
             .putInt("margin_bottom_landscape", 5)
-            .putBoolean("haptic_enabled", false)
+            .putBoolean(tribixbite.cleverkeys.TestConfigHelper.VIBRATION_ENABLED, false)
             .commit()
         Config.initGlobalConfig(prefs, context.resources, handler, null)
         // ComposeKeyData is deliberately NOT initialised here: Theme Creator can be the

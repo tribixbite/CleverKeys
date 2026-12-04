@@ -29,8 +29,9 @@ import tribixbite.cleverkeys.theme.ThemeProvider
  * commits) in the centre, the typed word left of it (quoted on iOS-style), and a tap on any slot
  * commits that slot's own entry. Non-look themes keep the scrolling chips in ranking order.
  *
- * Also renders the showcase (bar above each look's own layout, light and dark) into the app's
- * external files dir `oct27-bar/` for visual review (pulled with ew-cli `--directories-to-pull`).
+ * On request (`-e lookBarShowcase 1`) also renders the showcase (bar above each look's own layout,
+ * light and dark) into the app's external files dir `oct27-bar/` for visual review (pulled with
+ * ew-cli `--directories-to-pull`).
  */
 @RunWith(AndroidJUnit4::class)
 class LookSuggestionBarInstrumentedTest {
@@ -53,9 +54,15 @@ class LookSuggestionBarInstrumentedTest {
         val prefs = context.getSharedPreferences("cleverkeys_look_bar_test_prefs", Context.MODE_PRIVATE)
         prefs.edit().clear()
             .putBoolean("swipe_typing_enabled", false)
-            .putBoolean("haptic_enabled", false)
-            .putInt("margin_left", 0)
-            .putInt("margin_right", 0)
+            // The keys Config reads (audit 2026-12-03 §2): the haptics master switch is
+            // `vibration_enabled`, and side margins are per-orientation percentages behind
+            // `margin_prefs_version` (without it the one-time dp→percent migration rewrites them).
+            .putBoolean("vibration_enabled", false)
+            .putInt("margin_prefs_version", 1)
+            .putInt("margin_left_portrait", 0)
+            .putInt("margin_right_portrait", 0)
+            .putInt("margin_left_landscape", 0)
+            .putInt("margin_right_landscape", 0)
             .commit()
         Config.initGlobalConfig(prefs, context.resources, NoopHandler(), null)
         ComposeKeyData.initialize(context)
@@ -77,6 +84,14 @@ class LookSuggestionBarInstrumentedTest {
         return scroll to bar
     }
 
+    /**
+     * The bar widths, in dp (audit 2026-12-03 §3.3): a fixed 1080/1008 px bar is 1080 dp wide on
+     * an mdpi emulator, where a 16 sp word fits a third of it and nothing shrinks, while on a 3x
+     * phone the same pixels are 360 dp. Every density now lays the bar out at a phone's width.
+     */
+    private val barWidth get() = dp(360)
+    private val narrowBarWidth get() = dp(336)
+
     private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), context.resources.displayMetrics).toInt()
 
     private fun layout(v: View, w: Int, h: Int) {
@@ -95,15 +110,15 @@ class LookSuggestionBarInstrumentedTest {
     fun iosStyleCentresTheCommitQuotesTheTypedWordAndEverySlotCommitsItsOwnEntry() {
         val committed = mutableListOf<String>()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.IOS, light = true), 1080)
+            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.IOS, light = true), barWidth)
             bar.setOnSuggestionSelectedListener { committed += it }
             bar.setSuggestionsWithScores(words, scores, null, 0, "tomorr")
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             val visible = slots(bar)
             assertEquals(listOf("“tomorr”", "tomorrow", "tomorrows"), visible.map { it.text.toString() })
             assertEquals("the data keeps ranking order", words, bar.getCurrentSuggestions())
             val widths = visible.map { it.width }
-            assertTrue("three equal slots across the bar: $widths", widths.all { kotlin.math.abs(it - widths[0]) <= 2 } && widths.sum() > 1080 * 0.9)
+            assertTrue("three equal slots across the bar: $widths", widths.all { kotlin.math.abs(it - widths[0]) <= 2 } && widths.sum() > barWidth * 0.9)
             assertEquals(android.graphics.Typeface.BOLD, visible[1].typeface.style and android.graphics.Typeface.BOLD)
             visible.forEach { it.performClick() }
         }
@@ -114,13 +129,13 @@ class LookSuggestionBarInstrumentedTest {
     @Test
     fun gboardStyleShowsTheTypedWordUnquotedAndANullHighlightStillCentresTheTop() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.GBOARD, light = false), 1080)
+            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.GBOARD, light = false), barWidth)
             bar.setSuggestionsWithScores(listOf("hello", "help", "helmet"), listOf(3, 2, 1), null, null, "hel")
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             assertEquals(listOf("help", "hello", "helmet"), slots(bar).map { it.text.toString() })
             assertTrue("nothing highlighted: space keeps 'hel'", slots(bar).none { it.typeface?.isBold == true })
             bar.setSuggestionsWithScores(words, scores, null, 0, "tomorr")
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             // The real Gboard shows an unknown typed word plain (Pixel 2026-10-27): no "+", no italic.
             assertEquals(listOf("tomorr", "tomorrow", "tomorrows"), slots(bar).map { it.text.toString() })
             assertTrue("the typed slot is not italic", slots(bar)[0].typeface?.isItalic != true)
@@ -128,7 +143,7 @@ class LookSuggestionBarInstrumentedTest {
             // Next-word predictions: space commits none of them, so nothing is bold (real Gboard).
             val nextWord = listOf("morning", "afternoon", "I")
             bar.setSuggestionsWithScores(nextWord, listOf(3, 2, 1), nextWord.map { SuggestionMeta(SuggestionOrigin.NEXT_WORD) })
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             assertEquals(listOf("afternoon", "morning", "I"), slots(bar).map { it.text.toString() })
             assertTrue("next-word: nothing bold", slots(bar).none { it.typeface?.isBold == true })
         }
@@ -138,19 +153,19 @@ class LookSuggestionBarInstrumentedTest {
     @Test
     fun longWordsShrinkAndKeepTheirEndings() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.GBOARD, light = true), 1008)
+            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.GBOARD, light = true), narrowBarWidth)
             val long = listOf("uncharacteristically", "uncharacteristic", "uncharacteristical")
             bar.setSuggestionsWithScores(long, listOf(3, 2, 1), null, 0, "uncharacteristical")
-            layout(scroll, 1008, dp(40))
+            layout(scroll, narrowBarWidth, dp(40))
             val visible = slots(bar)
             assertTrue(visible.all { it.ellipsize == android.text.TextUtils.TruncateAt.MIDDLE })
             val base = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, context.resources.displayMetrics)
             assertTrue("a long word is drawn smaller: ${visible.map { it.textSize }}", visible.any { it.textSize < base })
             // Back on a plain theme the pooled views return to the chip size.
             val plain = ThemeProvider.getInstance(context).getTheme("cleverkeysdark")
-            val (scroll2, bar2) = barIn(plain, 1008)
+            val (scroll2, bar2) = barIn(plain, narrowBarWidth)
             bar2.setSuggestionsWithScores(long, listOf(3, 2, 1), null, 0, null)
-            layout(scroll2, 1008, dp(40))
+            layout(scroll2, narrowBarWidth, dp(40))
             assertTrue(slots(bar2).all { kotlin.math.abs(it.textSize - base) < 0.5f && it.ellipsize == null })
         }
     }
@@ -159,9 +174,9 @@ class LookSuggestionBarInstrumentedTest {
     fun swiftKeyStyleAlwaysInksTheCentreAndDimsTheSides() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val theme = lookTheme(KeyboardLooks.SWIFTKEY, light = false)
-            val (scroll, bar) = barIn(theme, 1080)
+            val (scroll, bar) = barIn(theme, barWidth)
             bar.setSuggestionsWithScores(words, scores, null, 0, "tomorr")
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             val visible = slots(bar)
             assertEquals(listOf("tomorr", "tomorrow", "tomorrows"), visible.map { it.text.toString() })
             assertTrue("nothing bold", visible.none { it.typeface?.isBold == true })
@@ -175,17 +190,17 @@ class LookSuggestionBarInstrumentedTest {
     @Test
     fun promptsAndNonLookThemesKeepTheScrollingChips() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.SAMSUNG, light = true), 1080)
+            val (scroll, bar) = barIn(lookTheme(KeyboardLooks.SAMSUNG, light = true), barWidth)
             val offer = listOf(Suggestion.PreferSwipeWord("wet").wire, Suggestion.DeclineSwipePreference("wet").wire)
             bar.setSuggestionsWithScores(offer, null)
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             assertEquals(2, slots(bar).size)
             assertTrue(slots(bar)[0].text.toString().contains("wet"))
 
             val plain = ThemeProvider.getInstance(context).getTheme("cleverkeysdark")
-            val (scroll2, bar2) = barIn(plain, 1080)
+            val (scroll2, bar2) = barIn(plain, barWidth)
             bar2.setSuggestionsWithScores(words, scores, null, 0, "tomorr")
-            layout(scroll2, 1080, dp(40))
+            layout(scroll2, barWidth, dp(40))
             assertEquals("ranking order, all entries", listOf("tomorrow", "tomorrows", "tomorrowland", "+tomorr"),
                 slots(bar2).map { it.text.toString() })
         }
@@ -199,22 +214,29 @@ class LookSuggestionBarInstrumentedTest {
     fun plainBarHighlightsNoNextWordPrediction() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val plain = ThemeProvider.getInstance(context).getTheme("cleverkeysdark")
-            val (scroll, bar) = barIn(plain, 1080)
+            val (scroll, bar) = barIn(plain, barWidth)
             val nextWord = listOf("morning", "afternoon", "I")
             bar.setSuggestionsWithScores(nextWord, listOf(3, 2, 1), nextWord.map { SuggestionMeta(SuggestionOrigin.NEXT_WORD) })
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             assertEquals(listOf("morning", "afternoon", "I"), slots(bar).map { it.text.toString() })
             assertTrue("next-word: nothing bold", slots(bar).none { it.typeface?.isBold == true })
             // A typed word's correction is still the highlighted commit.
             bar.setSuggestionsWithScores(words, scores, null, 0, "tomorr")
-            layout(scroll, 1080, dp(40))
+            layout(scroll, barWidth, dp(40))
             assertEquals("the commit is bold", true, slots(bar)[0].typeface?.isBold)
         }
     }
 
-    /** Showcase PNGs: each look's bar over its own familiar-style layout, light and dark. */
+    /**
+     * Showcase PNGs: each look's bar over its own familiar-style layout, light and dark. An
+     * artifact generator for visual review, not a check (the cases above assert the slots), so it
+     * runs only on request: `-e lookBarShowcase 1` (audit 2026-12-03 §1).
+     */
     @Test
     fun rendersTheShowcase() {
+        val requested = InstrumentationRegistry.getArguments().getString("lookBarShowcase") == "1"
+        if (!requested) android.util.Log.i("LookSuggestionBarTest", "SKIPPED: rendersTheShowcase runs only with -e lookBarShowcase 1")
+        org.junit.Assume.assumeTrue("artifact generator: pass -e lookBarShowcase 1", requested)
         val out = File(context.getExternalFilesDir(null), "oct27-bar").apply { mkdirs() }
         val looks = listOf(
             Triple(KeyboardLooks.GBOARD, "latn_qwerty_us_gboard_style", "gboard"),
@@ -222,7 +244,7 @@ class LookSuggestionBarInstrumentedTest {
             Triple(KeyboardLooks.IOS, "latn_qwerty_us_ios_style", "ios"),
             Triple(KeyboardLooks.SAMSUNG, "latn_qwerty_us_samsung_style", "samsung"),
         )
-        val width = 1080
+        val width = dp(360)
         for ((id, layoutName, name) in looks) for (light in listOf(true, false)) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 val theme = lookTheme(id, light)

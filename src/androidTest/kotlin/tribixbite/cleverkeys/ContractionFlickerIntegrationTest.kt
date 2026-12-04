@@ -3,30 +3,33 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.view.inputmethod.BaseInputConnection
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
  * Integration test for the contraction suggestion flicker bug.
  *
- * Creates real SuggestionHandler + SuggestionBar + PredictionContextTracker wired together,
- * simulates the full typing flow, and verifies that BOTH prediction pipelines produce
- * contraction-aware results so the race condition doesn't cause visible flicker.
- *
- * The fix: InputCoordinator's cursor sync prediction path now has paired contraction support
- * (matching SuggestionHandler's typing path), and SuggestionBar deduplicates identical
- * suggestion lists to prevent re-render flicker.
+ * Creates real SuggestionHandler + SuggestionBar + PredictionContextTracker wired together and
+ * drives both entries of the ONE prediction pipeline: the typing path
+ * ([SuggestionHandler.handleRegularTyping]) and the cursor-sync path
+ * ([PredictionContextTracker.synchronizeWithCursor] then
+ * [SuggestionHandler.handleCursorSyncPrediction], the two calls
+ * [InputCoordinator.onCursorMoved]'s debounced runnable makes). Both share
+ * `updatePredictionsForCurrentWord` (contraction injection, exact-add), so a cursor sync after a
+ * keystroke cannot replace the bar with contraction-less results; SuggestionBar also skips the
+ * re-render for an identical list. (Before WP9 step 6 a separate InputCoordinator pipeline
+ * lacked paired contractions; these tests used to mirror that removed path inline.)
  */
 @RunWith(AndroidJUnit4::class)
 class ContractionFlickerIntegrationTest {
@@ -36,7 +39,7 @@ class ContractionFlickerIntegrationTest {
     private lateinit var contractionManager: ContractionManager
     private lateinit var suggestionBar: SuggestionBar
     private lateinit var suggestionHandler: SuggestionHandler
-    private lateinit var inputConnection: BaseInputConnection
+    private lateinit var editText: EditText
 
     companion object {
         private var sharedPredictor: WordPredictor? = null
@@ -44,6 +47,13 @@ class ContractionFlickerIntegrationTest {
         private var sharedConfig: Config? = null
         private var sharedPredictionCoordinator: PredictionCoordinator? = null
         @Volatile private var initAttempted = false
+    }
+
+    private var exactTypedWordBefore = false
+
+    @After
+    fun restoreSharedConfig() {
+        sharedConfig?.show_exact_typed_word = exactTypedWordBefore
     }
 
     @Before
@@ -79,6 +89,9 @@ class ContractionFlickerIntegrationTest {
         }
 
         assertNotNull("WordPredictor required", sharedPredictor)
+        // Two exact_add tests turn show_exact_typed_word on in the shared in-memory Config; put it
+        // back after each test so a later test in the same process sees the real value.
+        exactTypedWordBefore = sharedConfig!!.show_exact_typed_word
 
         contractionManager = sharedContractionManager!!
 
@@ -122,17 +135,42 @@ class ContractionFlickerIntegrationTest {
         )
         suggestionHandler.setSuggestionBar(suggestionBar)
 
-        // Create InputConnection for cursor sync simulation
-        val editText: EditText
+        // The editor the cursor-sync tests read, created on the main thread (it's a View)
         val editLatch = CountDownLatch(1)
         val holder = arrayOfNulls<EditText>(1)
         Handler(Looper.getMainLooper()).post {
-            holder[0] = EditText(context).apply { setText("hello its") }
+            holder[0] = EditText(context)
             editLatch.countDown()
         }
         editLatch.await(5, TimeUnit.SECONDS)
         editText = holder[0]!!
-        inputConnection = BaseInputConnection(editText, true)
+    }
+
+    private val textEditorInfo: EditorInfo
+        get() = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+
+    /**
+     * Puts [text] in the editor with the caret at its end, empties the bar so nothing a previous
+     * step posted can satisfy an assertion, then runs the production cursor-sync pair on the
+     * main thread (where InputCoordinator's sync handler runs it) through the EditText's own
+     * InputConnection, and waits for the posted predictions.
+     */
+    private fun cursorSyncAtEndOf(text: String) {
+        val done = CountDownLatch(1)
+        Handler(Looper.getMainLooper()).post {
+            editText.setText(text)
+            editText.setSelection(text.length)
+            val info = textEditorInfo
+            val ic = editText.onCreateInputConnection(info)
+            suggestionBar.setSuggestionsWithScores(emptyList(), emptyList())
+            contextTracker.expectingSelectionUpdate = false
+            contextTracker.synchronizeWithCursor(ic, "en", info)
+            suggestionHandler.handleCursorSyncPrediction(ic, info)
+            done.countDown()
+        }
+        assertTrue("cursor sync did not run on the main thread", done.await(5, TimeUnit.SECONDS))
+        Thread.sleep(1000)
+        drainMainThread()
     }
 
     // =========================================================================
@@ -177,74 +215,17 @@ class ContractionFlickerIntegrationTest {
             suggestionsBeforeSync.any { it == "it's" }
         )
 
-        // Step 2: Simulate cursor sync WITH paired contraction support (the fix).
-        // InputCoordinator.triggerPredictionsForPrefix() now includes
-        // getPairedContractions() just like SuggestionHandler does.
-        contextTracker.synchronizeWithCursor(inputConnection, "en", null)
+        // Step 2: the cursor sync the keystroke's commit triggers, through the production
+        // pair, after emptying the bar so step 1's content cannot satisfy the assertion.
+        cursorSyncAtEndOf("hello its")
+        assertEquals("the sync must read the word at the caret", "its", contextTracker.getCurrentWord())
 
-        val cursorSyncExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-        val syncLatch = CountDownLatch(1)
-        cursorSyncExecutor.submit {
-            val prefix = contextTracker.getCurrentWord()
-            if (prefix.isNotEmpty()) {
-                val result = sharedPredictor!!.predictWordsWithContext(
-                    prefix, contextTracker.getContextWords().toList()
-                )
-                if (result != null && result.words.isNotEmpty()) {
-                    // Apply BOTH non-paired AND paired contraction transforms
-                    // (matching the fixed InputCoordinator pipeline)
-                    val contractionWords = mutableListOf<String>()
-                    val contractionScores = mutableListOf<Int>()
-
-                    val nonPaired = contractionManager.getNonPairedMapping(prefix)
-                    if (nonPaired != null) {
-                        contractionWords.add(nonPaired)
-                        contractionScores.add(result.scores.firstOrNull()?.plus(1000) ?: 10000)
-                    }
-                    val paired = contractionManager.getPairedContractions(prefix)
-                    if (paired != null && nonPaired == null) {
-                        paired.forEach { variant ->
-                            contractionWords.add(variant)
-                            contractionScores.add(result.scores.firstOrNull()?.plus(500) ?: 5000)
-                        }
-                    }
-
-                    val transformed = result.words.map { word ->
-                        contractionManager.getNonPairedMapping(word) ?: word
-                    }
-                    val injectedLower = contractionWords.map { it.lowercase() }.toSet()
-                    val merged = contractionWords + transformed.filter {
-                        it.lowercase() !in injectedLower
-                    }
-                    val filteredCount = transformed.size -
-                        transformed.count { it.lowercase() in injectedLower }
-                    val mergedScores = contractionScores + result.scores.take(filteredCount)
-
-                    Handler(Looper.getMainLooper()).post {
-                        suggestionBar.setSuggestionsWithScores(merged, mergedScores)
-                        syncLatch.countDown()
-                    }
-                } else {
-                    syncLatch.countDown()
-                }
-            } else {
-                syncLatch.countDown()
-            }
-        }
-
-        syncLatch.await(3, TimeUnit.SECONDS)
-        drainMainThread()
-
-        // Step 3: Verify "it's" is STILL in suggestions
-        // With the fix, both pipelines include paired contractions, so the
-        // cursor sync result ALSO contains "it's".
+        // Step 3: the cursor-sync result ALSO contains "it's" (one shared pipeline).
         val suggestionsAfterSync = suggestionBar.getCurrentSuggestions()
         assertTrue(
             "After cursor sync, 'it's' must STILL be in suggestions. Got: $suggestionsAfterSync",
             suggestionsAfterSync.any { it == "it's" }
         )
-
-        cursorSyncExecutor.shutdown()
     }
 
     // =========================================================================
@@ -313,93 +294,20 @@ class ContractionFlickerIntegrationTest {
         drainMainThread()
 
         val suggestionsBeforeSync = suggestionBar.getCurrentSuggestions()
-        val hasExactAddBefore = suggestionsBeforeSync.any {
-            it.startsWith("exact_add:") || it == "+xyzq"
-        }
-
-        // Simulate cursor sync pipeline (same logic as InputCoordinator)
-        val prefix = "xyzq"
-        val result = sharedPredictor!!.predictWordsWithContext(
-            prefix, emptyList()
+        assertTrue(
+            "Pre-condition: typing 'xyzq' must offer exact_add. Got: $suggestionsBeforeSync",
+            suggestionsBeforeSync.any { it.startsWith("exact_add:") || it == "+xyzq" }
         )
 
-        val cursorSyncExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-        val syncLatch = CountDownLatch(1)
-        cursorSyncExecutor.submit {
-            val contractionWords = mutableListOf<String>()
-            val contractionScores = mutableListOf<Int>()
-
-            // Build merged predictions (same as InputCoordinator pipeline)
-            val mergedWords: List<String>
-            val mergedScores: List<Int>
-            if (result != null && result.words.isNotEmpty()) {
-                val transformedPredictions = result.words.map { word ->
-                    contractionManager.getNonPairedMapping(word) ?: word
-                }
-                val injectedLowerSet = contractionWords.map { it.lowercase() }.toSet()
-                mergedWords = contractionWords + transformedPredictions.filter {
-                    it.lowercase() !in injectedLowerSet
-                }
-                val filteredCount = transformedPredictions.size -
-                    transformedPredictions.count { it.lowercase() in injectedLowerSet }
-                mergedScores = contractionScores + result.scores.take(filteredCount)
-            } else {
-                mergedWords = emptyList()
-                mergedScores = emptyList()
-            }
-
-            // Apply exact_add logic (must match InputCoordinator's pipeline)
-            val finalWords: List<String>
-            val finalScores: List<Int>
-            if (sharedConfig!!.show_exact_typed_word && prefix.length >= 2) {
-                val exactLower = prefix.lowercase()
-                val alreadyIn = mergedWords.any { it.lowercase() == exactLower }
-                val isInDict = sharedPredictor!!.isInDictionary(prefix)
-                if (!alreadyIn && !isInDict) {
-                    finalWords = mergedWords + "exact_add:$prefix"
-                    finalScores = mergedScores + 0
-                } else {
-                    finalWords = mergedWords
-                    finalScores = mergedScores
-                }
-            } else {
-                finalWords = mergedWords
-                finalScores = mergedScores
-            }
-
-            if (finalWords.isNotEmpty()) {
-                Handler(Looper.getMainLooper()).post {
-                    suggestionBar.setSuggestionsWithScores(finalWords, finalScores)
-                    syncLatch.countDown()
-                }
-            } else {
-                syncLatch.countDown()
-            }
-        }
-
-        syncLatch.await(3, TimeUnit.SECONDS)
-        drainMainThread()
+        // The cursor sync through the production pair, onto the bar emptied first.
+        cursorSyncAtEndOf("hello xyzq")
+        assertEquals("the sync must read the word at the caret", "xyzq", contextTracker.getCurrentWord())
 
         val suggestionsAfterSync = suggestionBar.getCurrentSuggestions()
-        val hasExactAddAfter = suggestionsAfterSync.any {
-            it.startsWith("exact_add:") || it == "+xyzq"
-        }
-
-        // If SuggestionHandler produced exact_add, cursor sync must also produce it
-        if (hasExactAddBefore) {
-            assertTrue(
-                "Cursor sync must preserve exact_add for unknown word. Before: $suggestionsBeforeSync, After: $suggestionsAfterSync",
-                hasExactAddAfter
-            )
-        }
-        // Even without SuggestionHandler producing it, cursor sync should produce exact_add
-        // for non-dictionary words (the fix we just applied)
         assertTrue(
-            "Cursor sync pipeline must include exact_add for unknown word 'xyzq'. Got: $suggestionsAfterSync",
-            hasExactAddAfter
+            "Cursor sync must offer exact_add for unknown word 'xyzq'. Got: $suggestionsAfterSync",
+            suggestionsAfterSync.any { it == "exact_add:xyzq" || it == "+xyzq" }
         )
-
-        cursorSyncExecutor.shutdown()
     }
 
     // =========================================================================
@@ -418,15 +326,24 @@ class ContractionFlickerIntegrationTest {
 
         val before = suggestionBar.getCurrentSuggestions()
         assertEquals("it's", before[0])
+        val generation = suggestionBar.contentGeneration()
 
-        // Post IDENTICAL suggestions — should be a no-op (no re-render)
+        // Post IDENTICAL suggestions — must be a no-op: every applied content change bumps the
+        // bar generation, so an unchanged generation proves the re-render was skipped.
         Handler(Looper.getMainLooper()).post {
             suggestionBar.setSuggestionsWithScores(words, scores)
         }
         drainMainThread()
 
-        val after = suggestionBar.getCurrentSuggestions()
-        assertEquals("Suggestions should remain identical", before, after)
+        assertEquals("identical content must not re-render", generation, suggestionBar.contentGeneration())
+        assertEquals("Suggestions should remain identical", before, suggestionBar.getCurrentSuggestions())
+
+        // Control: different content does re-render.
+        Handler(Looper.getMainLooper()).post {
+            suggestionBar.setSuggestionsWithScores(listOf("its", "itself"), listOf(4000, 3000))
+        }
+        drainMainThread()
+        assertNotEquals("different content must re-render", generation, suggestionBar.contentGeneration())
     }
 
     @Test

@@ -133,7 +133,7 @@ class LanguageDetector {
         languageCharFreqs["en"] = enChars
 
         val enWords = arrayOf(
-            "the", "be", "to", "of", "and", "a", "in", "that", "have", "I",
+            "the", "be", "to", "of", "and", "a", "in", "that", "have", "i",
             "it", "for", "not", "on", "with", "he", "as", "you", "do", "at"
         )
         languageCommonWords["en"] = enWords

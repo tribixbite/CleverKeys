@@ -25,10 +25,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * Maintainer 2026-11-26, the inline clipboard editor on a URL that wraps mid-word: edit
@@ -63,11 +65,32 @@ class ClipboardSoftWrapEditTest {
     private val edited = "https://github.com/tribixbite/rustdesk-server"
     private val org = url.indexOf("rustdesk")
 
+    /** `clipboard_history_enabled` as found, put back after the test (null: it was unset). */
+    private var savedHistoryEnabled: Boolean? = null
+
     @Before
     fun setup() {
         context = instrumentation.targetContext
         TestConfigHelper.ensureConfigInitialized(context)
+        // The real-tap Save cases store History rows through ClipboardHistoryService.addClip,
+        // which drops every clip while history is off: set it explicitly instead of depending on
+        // what an earlier test or the phone's owner left there (audit 2026-12-03 §3).
+        val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
+        savedHistoryEnabled = if (prefs.contains(HISTORY_KEY)) prefs.getBoolean(HISTORY_KEY, true) else null
+        @Suppress("ApplySharedPref")
+        assertTrue(prefs.edit().putBoolean(HISTORY_KEY, true).commit())
     }
+
+    @After
+    fun restoreHistorySetting() {
+        val edit = DirectBootAwarePreferences.get_shared_preferences(context).edit()
+        savedHistoryEnabled.let { if (it == null) edit.remove(HISTORY_KEY) else edit.putBoolean(HISTORY_KEY, it) }
+        @Suppress("ApplySharedPref")
+        edit.commit()
+    }
+
+    /** [v] density-independent pixels in this device's pixels. */
+    private fun dp(v: Float): Float = v * context.resources.displayMetrics.density
 
     private fun setField(obj: Any, name: String, value: Any?) {
         val f = obj::class.java.getDeclaredField(name)
@@ -86,7 +109,14 @@ class ClipboardSoftWrapEditTest {
         val scenario: ActivityScenario<ClipboardEditTestActivity>,
         val chv: ClipboardHistoryView,
         val pane: ScrollView,
-    )
+    ) {
+        /** Touch-downs the host window has received ([ClipboardEditTestActivity.touchDowns]). */
+        fun touchDowns(): Int {
+            var n = 0
+            scenario.onActivity { n = it.touchDowns }
+            return n
+        }
+    }
 
     private fun settle() {
         instrumentation.waitForIdleSync()
@@ -94,7 +124,7 @@ class ClipboardSoftWrapEditTest {
         instrumentation.waitForIdleSync()
     }
 
-    /** The list in a [PANE_HEIGHT_PX] ScrollView showing [entries] on History, editing row 0. */
+    /** The list in a [PANE_HEIGHT_DP] ScrollView showing [entries] on History, editing row 0. */
     private fun hostEditing(entries: List<ClipboardEntry>, tab: ClipboardTab = ClipboardTab.HISTORY): Hosted {
         val scenario = ActivityScenario.launch(ClipboardEditTestActivity::class.java)
         lateinit var chv: ClipboardHistoryView
@@ -105,7 +135,7 @@ class ClipboardSoftWrapEditTest {
             setField(chv, "currentTab", tab)
             pane = ScrollView(themed)
             pane.addView(chv, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            activity.container.addView(pane, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, PANE_HEIGHT_PX))
+            activity.container.addView(pane, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(PANE_HEIGHT_DP).roundToInt()))
         }
         settle()  // the view's own load replaces the rows on attach; show the test rows after it
         instrumentation.runOnMainSync {
@@ -158,19 +188,43 @@ class ClipboardSoftWrapEditTest {
         return et
     }
 
-    /** A real touch at the field's local content position ([x], line [line]'s middle). */
-    private fun tapInField(et: EditText, x: Float, line: Int) {
+    /**
+     * A real touch at the field's local content position ([x], line [line]'s middle), rounded to
+     * the nearest screen pixel (truncating moved every tap up to a pixel left, which at mdpi is a
+     * large share of a glyph). Fails, naming the window state, when the touch did not reach the
+     * test window at all: a caret left where it was must not read as a wrong offset.
+     */
+    private fun tapInField(hosted: Hosted, et: EditText, x: Float, line: Int) {
         var sx = 0
         var sy = 0
         instrumentation.runOnMainSync {
             val loc = IntArray(2).also { et.getLocationOnScreen(it) }
             val layout = et.layout
-            sx = (loc[0] + et.totalPaddingLeft - et.scrollX + x).toInt()
+            sx = (loc[0] + et.totalPaddingLeft - et.scrollX + x).roundToInt()
             sy = loc[1] + et.totalPaddingTop - et.scrollY + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2
         }
+        val downsBefore = hosted.touchDowns()
         assertTrue(UiDevice.getInstance(instrumentation).click(sx, sy))
         settle()
+        assertTrue(
+            "the tap at ($sx, $sy) never reached the test window (touch-downs $downsBefore → ${hosted.touchDowns()})" +
+                ImeTestSupport.diagnostics(),
+            hosted.touchDowns() > downsBefore,
+        )
         Thread.sleep(400)  // past the double-tap timeout, so a later tap is not a double tap
+    }
+
+    /**
+     * An x on line 0's LAST glyph, [fraction] of the way across it (0 = its left edge). Placing
+     * taps relative to the measured glyph keeps them on the same side of its midpoint on every
+     * density, where a fixed 2 px inside the line end left a sub-pixel margin at mdpi (audit
+     * 2026-12-03 §3: the CI "off by one").
+     */
+    private fun onLastGlyph(et: EditText, fraction: Float): Float {
+        val layout = et.layout
+        val right = layout.getLineRight(0)
+        val left = layout.getPrimaryHorizontal(layout.getLineEnd(0) - 1)
+        return left + fraction * (right - left)
     }
 
     private fun tapCentreOf(id: Int, hosted: Hosted) {
@@ -195,8 +249,8 @@ class ClipboardSoftWrapEditTest {
             val layout = et.layout
             val lineEnd = layout.getLineEnd(0)
 
-            // Just inside the visible end of line 0: on the last glyph's trailing half.
-            tapInField(et, layout.getLineRight(0) - 2f, 0)
+            // On the last glyph's trailing half (three quarters across it).
+            tapInField(hosted, et, onLastGlyph(et, 0.75f), 0)
 
             var caret = -1
             instrumentation.runOnMainSync { caret = et.selectionStart }
@@ -220,9 +274,12 @@ class ClipboardSoftWrapEditTest {
             val layout = et.layout
             // Between the 2nd and 3rd character of "github" on line 0.
             val target = url.indexOf("github") + 2
-            val x = (layout.getPrimaryHorizontal(target) + layout.getPrimaryHorizontal(target - 1)) / 2f + 1f
+            // Three quarters across the 2nd character: past its midpoint on any density (it was
+            // the midpoint + 1 px, which a truncated screen coordinate could undo at mdpi).
+            val glyphLeft = layout.getPrimaryHorizontal(target - 1)
+            val x = glyphLeft + 0.75f * (layout.getPrimaryHorizontal(target) - glyphLeft)
 
-            tapInField(et, x, 0)
+            tapInField(hosted, et, x, 0)
 
             var caret = -1
             instrumentation.runOnMainSync { caret = et.selectionStart }
@@ -238,8 +295,8 @@ class ClipboardSoftWrapEditTest {
         var sy = 0
         instrumentation.runOnMainSync {
             val loc = IntArray(2).also { et.getLocationOnScreen(it) }
-            sx = (loc[0] + et.totalPaddingLeft - et.scrollX + x).toInt()
-            sy = (loc[1] + et.totalPaddingTop - et.scrollY + yInLayout).toInt()
+            sx = (loc[0] + et.totalPaddingLeft - et.scrollX + x).roundToInt()
+            sy = (loc[1] + et.totalPaddingTop - et.scrollY + yInLayout).roundToInt()
         }
         return sx to sy
     }
@@ -275,7 +332,7 @@ class ClipboardSoftWrapEditTest {
     /** Where a finger grabs the selection or insertion handle that hangs below [line] at [offset]. */
     private fun handleBelow(et: EditText, offset: Int, line: Int, dx: Float): Pair<Int, Int> {
         val layout = et.layout
-        val handleY = layout.getLineBottom(line) + 12f * et.resources.displayMetrics.density
+        val handleY = layout.getLineBottom(line) + dp(12f)
         return screenOf(et, layout.getPrimaryHorizontal(offset) + dx, handleY)
     }
 
@@ -341,8 +398,8 @@ class ClipboardSoftWrapEditTest {
             instrumentation.runOnMainSync { Selection.setSelection(et.text, pressedStart, inLastWord) }
             settle()
 
-            val (hx, hy) = handleBelow(et, inLastWord, 0, 2f)
-            val ex = hx + (layout.getLineRight(0) + 16f - layout.getPrimaryHorizontal(inLastWord)).toInt()
+            val (hx, hy) = handleBelow(et, inLastWord, 0, dp(0.75f))
+            val ex = hx + (layout.getLineRight(0) + dp(16f) - layout.getPrimaryHorizontal(inLastWord)).toInt()
             assertTrue("handle swipe", UiDevice.getInstance(instrumentation).swipe(hx, hy, ex, hy, 80))
             settle()
 
@@ -380,17 +437,17 @@ class ClipboardSoftWrapEditTest {
             instrumentation.runOnMainSync { Selection.setSelection(et.text, selFrom, endAt) }
             settle()
 
-            val (hx, hy) = handleBelow(et, endAt, 0, 2f)
+            val (hx, hy) = handleBelow(et, endAt, 0, dp(0.75f))
             val finger = Finger(hx, hy)
             try {
-                finger.slideTo(hx + (layout.getLineRight(0) + 16f - layout.getPrimaryHorizontal(endAt)).toInt())
+                finger.slideTo(hx + (layout.getLineRight(0) + dp(16f) - layout.getPrimaryHorizontal(endAt)).toInt())
                 assertEquals("past the line's end, the selection ends after its last character", selFrom to lineEnd, selectionOf(et))
 
                 val back = lineEnd - 3
-                finger.slideTo(hx + (layout.getPrimaryHorizontal(back) - layout.getPrimaryHorizontal(endAt)).toInt())
+                finger.slideTo(hx + (layout.getPrimaryHorizontal(back) - layout.getPrimaryHorizontal(endAt)).roundToInt())
                 assertEquals("three characters back along the line, the end follows the finger", selFrom to back, selectionOf(et))
 
-                finger.slideTo(hx + (layout.getLineRight(0) + 16f - layout.getPrimaryHorizontal(endAt)).toInt())
+                finger.slideTo(hx + (layout.getLineRight(0) + dp(16f) - layout.getPrimaryHorizontal(endAt)).toInt())
                 assertEquals("and to the line's end again", selFrom to lineEnd, selectionOf(et))
             } finally {
                 finger.lift()
@@ -429,9 +486,9 @@ class ClipboardSoftWrapEditTest {
             settle()
 
             // The start handle hangs below the line, left of the selection's start; grab it there.
-            val (hx, hy) = handleBelow(et, startAt, 1, -2f)
+            val (hx, hy) = handleBelow(et, startAt, 1, -dp(0.75f))
             val (ex, _) = screenOf(et, 0f, 0f)
-            assertTrue("handle swipe", UiDevice.getInstance(instrumentation).swipe(hx, hy, (ex - 2).coerceAtLeast(0), hy, 80))
+            assertTrue("handle swipe", UiDevice.getInstance(instrumentation).swipe(hx, hy, (ex - dp(0.75f).roundToInt()).coerceAtLeast(0), hy, 80))
             settle()
 
             val (selStart, selEnd) = selectionOf(et)
@@ -459,10 +516,10 @@ class ClipboardSoftWrapEditTest {
             val lineEnd = layout.getLineEnd(0)
             val inGithub = url.indexOf("github") + 2
             val x = layout.getPrimaryHorizontal(inGithub)
-            tapInField(et, x, 0)
+            tapInField(hosted, et, x, 0)
             val midY = (layout.getLineTop(0) + layout.getLineBottom(0)) / 2f
             val (sx, sy) = screenOf(et, x, midY)
-            val (ex, _) = screenOf(et, layout.getLineRight(0) + 16f, midY)
+            val (ex, _) = screenOf(et, layout.getLineRight(0) + dp(16f), midY)
             assertTrue("caret drag", UiDevice.getInstance(instrumentation).swipe(sx, sy, ex, sy, 60))
             settle()
             val (anchor, caret) = selectionOf(et)
@@ -470,7 +527,7 @@ class ClipboardSoftWrapEditTest {
             assertEquals("the caret dragged past line 0's end lands after its last character", lineEnd, caret)
 
             // And one continuous drag there and back: the caret follows the finger both ways.
-            tapInField(et, x, 0)
+            tapInField(hosted, et, x, 0)
             val finger = Finger(sx, sy)
             try {
                 finger.slideTo(ex, steps = 60)
@@ -501,20 +558,20 @@ class ClipboardSoftWrapEditTest {
             val layout = et.layout
             val lineEnd = layout.getLineEnd(0)
             val inGithub = url.indexOf("github") + 2
-            tapInField(et, layout.getPrimaryHorizontal(inGithub), 0)
+            tapInField(hosted, et, layout.getPrimaryHorizontal(inGithub), 0)
             assertEquals("precondition: the tap put the caret in `github`", inGithub to inGithub, selectionOf(et))
 
             val (hx, hy) = handleBelow(et, inGithub, 0, 0f)
             val finger = Finger(hx, hy)
             try {
-                finger.slideTo(hx + (layout.getLineRight(0) + 16f - layout.getPrimaryHorizontal(inGithub)).toInt(), steps = 60)
+                finger.slideTo(hx + (layout.getLineRight(0) + dp(16f) - layout.getPrimaryHorizontal(inGithub)).toInt(), steps = 60)
                 assertEquals("past line 0's end the caret is after its last character", lineEnd to lineEnd, selectionOf(et))
 
                 val back = lineEnd - 3
-                finger.slideTo(hx + (layout.getPrimaryHorizontal(back) - layout.getPrimaryHorizontal(inGithub)).toInt())
+                finger.slideTo(hx + (layout.getPrimaryHorizontal(back) - layout.getPrimaryHorizontal(inGithub)).roundToInt())
                 assertEquals("three characters back along the line, the caret follows the finger", back to back, selectionOf(et))
 
-                finger.slideTo(hx + (layout.getLineRight(0) + 16f - layout.getPrimaryHorizontal(inGithub)).toInt())
+                finger.slideTo(hx + (layout.getLineRight(0) + dp(16f) - layout.getPrimaryHorizontal(inGithub)).toInt())
                 assertEquals("and to the line's end again", lineEnd to lineEnd, selectionOf(et))
             } finally {
                 finger.lift()
@@ -659,14 +716,14 @@ class ClipboardSoftWrapEditTest {
 
             // Line 1's start first: the caret's handle (shown for some seconds after a tap) hangs
             // below the caret, and after the Home below it would cover line 1's start.
-            tapInField(et, 1f, 1)
+            tapInField(hosted, et, 1f, 1)
             assertEquals("precondition: the tap is at line 1's start", lineEnd to lineEnd, selectionOf(et))
             key(KeyEvent.KEYCODE_MOVE_HOME)
             assertEquals("Home stays at line 1's start", lineEnd to lineEnd, selectionOf(et))
             key(KeyEvent.KEYCODE_MOVE_END)
             assertEquals("End goes to line 1's end", url.length to url.length, selectionOf(et))
 
-            tapInField(et, layout.getLineRight(0) - 2f, 0)
+            tapInField(hosted, et, onLastGlyph(et, 0.75f), 0)
             assertEquals("precondition: the tap is at line 0's end", lineEnd to lineEnd, selectionOf(et))
             key(KeyEvent.KEYCODE_MOVE_END)
             assertEquals("End stays at the tapped line's end", lineEnd to lineEnd, selectionOf(et))
@@ -744,7 +801,7 @@ class ClipboardSoftWrapEditTest {
         try {
             val et = wrapAfterTheOrg(hosted)
             // A real tap puts the caret on line 1 (mid-URL), then the org segment is replaced.
-            tapInField(et, et.layout.getPrimaryHorizontal(et.layout.getLineStart(1) + 2), 1)
+            tapInField(hosted, et, et.layout.getPrimaryHorizontal(et.layout.getLineStart(1) + 2), 1)
             instrumentation.runOnMainSync { hosted.chv.replaceEditRange(org, org + "rustdesk".length, "tribixbite") }
             assertEquals(edited, et.text.toString())
 
@@ -828,8 +885,11 @@ class ClipboardSoftWrapEditTest {
     }
 
     private companion object {
-        /** A phone pane above the keyboard. */
-        const val PANE_HEIGHT_PX = 500
+        /** A phone pane above the keyboard: 500 px on the 2.625x Pixel 7 these cases were tuned on. */
+        const val PANE_HEIGHT_DP = 190f
+
+        /** [Config]'s clipboard history switch ([ClipboardHistoryService.addClip] drops clips when off). */
+        const val HISTORY_KEY = "clipboard_history_enabled"
 
         /** One token without a break opportunity or a word boundary: it wraps wherever the line is full. */
         const val HASH = "0123456789abcdef0123456789abcdef01234567"

@@ -95,10 +95,9 @@ class EmojiPaneRuntimeThemeTest {
             assertEquals("cells of a later category take the label colour",
                 hex(label), hex(cell(grid, 2).currentTextColor))
             grid.searchEmojis("smile")
-            if (grid.adapter.count > 0) {
-                assertEquals("search results take the label colour",
-                    hex(label), hex(cell(grid, 0).currentTextColor))
-            }
+            assertTrue("search has results", grid.adapter.count > 0)
+            assertEquals("search results take the label colour",
+                hex(label), hex(cell(grid, 0).currentTextColor))
         }
     }
 
@@ -124,18 +123,31 @@ class EmojiPaneRuntimeThemeTest {
         }
     }
 
-    /** Lines in this process's logcat that are the AppCompat theme check's error. */
-    private fun appCompatThemeErrors(): Int {
+    /** This process's `ThemeUtils:E` logcat lines. */
+    private fun themeUtilsErrorLines(): List<String> {
         val proc = Runtime.getRuntime().exec(
             arrayOf("logcat", "-d", "-v", "brief", "--pid=${Process.myPid()}", "ThemeUtils:E", "*:S")
         )
         val lines = proc.inputStream.bufferedReader().use { it.readLines() }
         proc.waitFor()
-        return lines.count { it.contains("Theme.AppCompat theme") }
+        return lines
     }
+
+    /** Lines in this process's logcat that are the AppCompat theme check's error. */
+    private fun appCompatThemeErrors(): Int = themeUtilsErrorLines().count { it.contains("Theme.AppCompat theme") }
 
     @Test
     fun emojiCellsInTheImeContextLogNoAppCompatThemeError() {
+        // Positive control: the reader must see a ThemeUtils error this process writes, or a
+        // silent logcat (no output for this uid on some image) would make 0 == 0 pass.
+        val sentinel = "sentinel-${System.nanoTime()}"
+        android.util.Log.e("ThemeUtils", sentinel)
+        var seen = false
+        for (attempt in 0 until 20) {
+            if (themeUtilsErrorLines().any { it.contains(sentinel) }) { seen = true; break }
+            Thread.sleep(100)
+        }
+        assertTrue("logcat reader must see this process's ThemeUtils errors", seen)
         val before = appCompatThemeErrors()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val pane = inflatePane(R.style.CleverKeysDark)

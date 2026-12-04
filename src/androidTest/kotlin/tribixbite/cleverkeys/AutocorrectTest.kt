@@ -49,30 +49,9 @@ class AutocorrectTest {
         config.autocorrect_prefix_length = 0
     }
 
-    /**
-     * ARC-044 structural invariant for inputs whose exact winner is dictionary-
-     * dependent: autoCorrect must return either the typed word untouched or a
-     * word the predictor can vouch for (dictionary/adaptation vocabulary).
-     * It must never invent a word.
-     */
-    private fun assertReturnsInputOrKnownWord(typed: String): String {
-        val result = predictor.autoCorrect(typed)
-        assertTrue(
-            "autoCorrect('$typed') must return the input or a known word, got '$result'",
-            result == typed || predictor.isInDictionary(result)
-        )
-        return result
-    }
-
     // =========================================================================
     // Basic autocorrect tests
     // =========================================================================
-
-    @Test
-    fun testAutocorrectReturnsString() {
-        val result = assertReturnsInputOrKnownWord("teh")
-        assertTrue("Correction for 'teh' must not be blank", result.isNotBlank())
-    }
 
     @Test
     fun testAutocorrectEmptyString() {
@@ -158,22 +137,15 @@ class AutocorrectTest {
 
     @Test
     fun testAutocorrectAdn() {
-        // "adn" is a typo for "and" — exact winner depends on the bundled
-        // dictionary (an in-dictionary "adn" would legitimately stay), so pin
-        // the invariant rather than the word.
-        val result = assertReturnsInputOrKnownWord("adn")
-        // Length may only move within the configured autocorrect_max_length_diff (2)
-        assertTrue(
-            "Correction '$result' must respect autocorrect_max_length_diff=2",
-            kotlin.math.abs(result.length - 3) <= 2
-        )
+        // "adn" is not in the bundled dictionary; the d/n swap explains "and".
+        assertFalse(predictor.isInDictionary("adn"))
+        assertEquals("adn → and (adjacent transposition)", "and", predictor.autoCorrect("adn"))
     }
 
     @Test
     fun testAutocorrectWaht() {
         // "waht" is a typo for "what" (adjacent transposition)
-        val result = assertReturnsInputOrKnownWord("waht")
-        assertTrue("Correction for 'waht' must not be blank", result.isNotBlank())
+        assertEquals("waht → what (adjacent transposition)", "what", predictor.autoCorrect("waht"))
     }
 
     // =========================================================================
@@ -182,9 +154,8 @@ class AutocorrectTest {
 
     @Test
     fun testAutocorrectShortWord() {
-        // Very short words may not be autocorrected, but the output must still
-        // be the input or a real word — never an invented token.
-        assertReturnsInputOrKnownWord("th")
+        // "th" is itself a dictionary entry (ordinal suffix), so it is left alone.
+        assertEquals("th", predictor.autoCorrect("th"))
     }
 
     @Test
@@ -606,8 +577,28 @@ class AutocorrectTest {
 
     @Test
     fun testAutocorrectMinLengthRespected() {
-        val minLength = config.autocorrect_min_word_length
-        assertTrue("Min length should be reasonable", minLength >= 0 && minLength <= 5)
+        // A 3-letter typo below autocorrect_min_word_length = 4 is not touched; at the test
+        // floor (2) the same word corrects, so the setting is what stops it.
+        try {
+            config.autocorrect_min_word_length = 4
+            assertEquals("teh", predictor.autoCorrect("teh"))
+        } finally {
+            config.autocorrect_min_word_length = 2
+        }
+        assertEquals("the", predictor.autoCorrect("teh"))
+    }
+
+    @Test
+    fun testAutocorrectMaxLengthDiffRespected() {
+        // questin → question needs one inserted letter: allowed at max_length_diff 2,
+        // refused at 0.
+        assertEquals("question", predictor.autoCorrect("questin"))
+        try {
+            config.autocorrect_max_length_diff = 0
+            assertEquals("questin", predictor.autoCorrect("questin"))
+        } finally {
+            config.autocorrect_max_length_diff = 2
+        }
     }
 
     // =========================================================================
@@ -641,9 +632,8 @@ class AutocorrectTest {
         // no-op and the normal correction path still applies.
         config.autocorrect_enabled = true
         config.autocorrect_prefix_length = 0
-        val result = predictor.autoCorrect("teh")
-        assertTrue("non-inflection typo still corrects (or is left alone), never blocked by morph guard",
-            result == "the" || result == "teh")
+        assertEquals("non-inflection typo still corrects, never blocked by the morph guard",
+            "the", predictor.autoCorrect("teh"))
     }
 
     // =========================================================================
@@ -700,11 +690,6 @@ class AutocorrectTest {
     // =========================================================================
 
     @Test
-    fun testAutocorrectEnabledSetting() {
-        assertTrue("Autocorrect should be enabled for tests", config.autocorrect_enabled)
-    }
-
-    @Test
     fun testAutocorrectDisabled() {
         val originalEnabled = config.autocorrect_enabled
         try {
@@ -717,45 +702,19 @@ class AutocorrectTest {
         }
     }
 
-    @Test
-    fun testAutocorrectCharMatchThreshold() {
-        val threshold = config.autocorrect_char_match_threshold
-        assertTrue("Threshold should be between 0 and 1",
-            threshold >= 0f && threshold <= 1f)
-    }
-
-    @Test
-    fun testAutocorrectConfidenceMinFrequency() {
-        val minFreq = config.autocorrect_confidence_min_frequency
-        assertTrue("Min frequency should be non-negative", minFreq >= 0)
-    }
-
-    @Test
-    fun testAutocorrectMaxLengthDiff() {
-        val maxDiff = config.autocorrect_max_length_diff
-        assertTrue("Max length diff should be reasonable", maxDiff >= 0 && maxDiff <= 5)
-    }
-
     // =========================================================================
     // Case preservation tests
     // =========================================================================
 
     @Test
-    fun testAutocorrectPreservesLowercase() {
-        val result = predictor.autoCorrect("hello")
-        if (result == "hello") {
-            assertTrue("Lowercase should stay lowercase", result[0].isLowerCase())
-        }
-    }
-
-    @Test
     fun testAutocorrectWithNumbers() {
-        assertReturnsInputOrKnownWord("test123")
+        // A token with digits is not a word to correct.
+        assertEquals("test123", predictor.autoCorrect("test123"))
     }
 
     @Test
     fun testAutocorrectWithApostrophe() {
-        assertReturnsInputOrKnownWord("don't")
+        assertEquals("don't", predictor.autoCorrect("don't"))
     }
 
     // =========================================================================
@@ -764,8 +723,8 @@ class AutocorrectTest {
 
     @Test
     fun testAutocorrectNonsenseWord() {
-        // Nonsense words may or may not be corrected, but never to a non-word
-        assertReturnsInputOrKnownWord("xyzqwerty")
+        // No dictionary word is close enough: left as typed.
+        assertEquals("xyzqwerty", predictor.autoCorrect("xyzqwerty"))
     }
 
     @Test
@@ -776,23 +735,13 @@ class AutocorrectTest {
 
     @Test
     fun testAutocorrectTwoChars() {
-        assertReturnsInputOrKnownWord("ab")
+        // "ab" is a dictionary entry: unchanged.
+        assertEquals("ab", predictor.autoCorrect("ab"))
     }
 
     @Test
     fun testAutocorrectWhitespace() {
-        // Whitespace handling: output is the input or (at worst) a real word
-        assertReturnsInputOrKnownWord("  ")
-    }
-
-    // =========================================================================
-    // Swipe autocorrect settings
-    // =========================================================================
-
-    @Test
-    fun testSwipeFinalAutocorrectSetting() {
-        val enabled = config.swipe_final_autocorrect_enabled
-        // Just verify accessible
+        assertEquals("  ", predictor.autoCorrect("  "))
     }
 
     // =========================================================================
@@ -808,9 +757,7 @@ class AutocorrectTest {
     @Test
     fun testAutocorrectUsesLoadedDictionary() {
         // Words in dictionary should not be corrected
-        if (predictor.isInDictionary("the")) {
-            val result = predictor.autoCorrect("the")
-            assertEquals("Dictionary word unchanged", "the", result)
-        }
+        assertTrue("the bundled English dictionary must contain 'the'", predictor.isInDictionary("the"))
+        assertEquals("Dictionary word unchanged", "the", predictor.autoCorrect("the"))
     }
 }

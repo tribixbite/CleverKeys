@@ -349,6 +349,35 @@ class ImeDefaultDetectionTest {
         }
     }
 
+    // =========================================================================
+    // ClipboardHistoryService's own default-IME gate (audit 2026-12-03 §4)
+    // =========================================================================
+
+    /**
+     * The clipboard service decides on its own whether it may register the clipboard listener
+     * and what `getClipboardStatus()` says. It used `startsWith(packageName)`, so the release
+     * build (`tribixbite.cleverkeys`) claimed the debug build's selection
+     * (`tribixbite.cleverkeys.debug/…`) as its own on a phone with both installed.
+     */
+    @Test
+    fun `clipboard gate does not claim the debug build's selection`() {
+        assertWithMessage("release package vs the debug build selected")
+            .that(ClipboardHistoryService.isOurDefaultIme("$PACKAGE.debug/$SERVICE", PACKAGE)).isFalse()
+        assertWithMessage("another keyboard whose package starts with ours")
+            .that(ClipboardHistoryService.isOurDefaultIme("${PACKAGE}x/.Ime", PACKAGE)).isFalse()
+        assertWithMessage("unset").that(ClipboardHistoryService.isOurDefaultIme(null, PACKAGE)).isFalse()
+    }
+
+    @Test
+    fun `clipboard gate accepts our own selection in both component forms`() {
+        assertWithMessage("full form")
+            .that(ClipboardHistoryService.isOurDefaultIme("$PACKAGE/$SERVICE", PACKAGE)).isTrue()
+        assertWithMessage("short form, as Android stores it")
+            .that(ClipboardHistoryService.isOurDefaultIme("$PACKAGE/.CleverKeysService", PACKAGE)).isTrue()
+        assertWithMessage("the debug build's own selection")
+            .that(ClipboardHistoryService.isOurDefaultIme("$PACKAGE.debug/$SERVICE", "$PACKAGE.debug")).isTrue()
+    }
+
     private companion object {
         const val PACKAGE = "tribixbite.cleverkeys"
         const val SERVICE = "tribixbite.cleverkeys.CleverKeysService"

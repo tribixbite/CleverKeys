@@ -3,7 +3,6 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
-import android.os.Build
 import androidx.preference.PreferenceManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,16 +10,19 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
  * Instrumented tests for DirectBootAwarePreferences and DirectBootManager.
  *
  * Covers paths that cannot be tested on pure JVM:
  * - PreferenceManager.getDefaultSharedPreferences() (AAR dependency)
- * - get_shared_preferences() pre-N fallback path
  * - checkNeedMigration() with real PreferenceManager
- * - DirectBootManager.registerUnlockCallback() with receiver lifecycle
+ * - DirectBootManager.registerUnlockCallback() on an unlocked device (the immediate branch;
+ *   the receiver branch needs a locked user and is not reached here)
  * - Device-protected storage access on real Android
+ *
+ * minSdk is 24, so the pre-N fallback in get_shared_preferences cannot run and is not tested.
  */
 @RunWith(AndroidJUnit4::class)
 class DirectBootInstrumentedTest {
@@ -37,12 +39,6 @@ class DirectBootInstrumentedTest {
     // =========================================================================
 
     @Test
-    fun getSharedPreferencesReturnsNonNull() {
-        val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
-        assertNotNull("get_shared_preferences should return non-null", prefs)
-    }
-
-    @Test
     fun getSharedPreferencesIsConsistentAcrossCalls() {
         val prefs1 = DirectBootAwarePreferences.get_shared_preferences(context)
         val prefs2 = DirectBootAwarePreferences.get_shared_preferences(context)
@@ -55,8 +51,6 @@ class DirectBootInstrumentedTest {
 
     @Test
     fun getSharedPreferencesUsesDeviceProtectedStorageOnApi24Plus() {
-        if (Build.VERSION.SDK_INT < 24) return // Skip on pre-N devices
-
         val prefs = DirectBootAwarePreferences.get_shared_preferences(context)
         // Write a test value
         prefs.edit().putString("direct_boot_test", "DE_storage").apply()
@@ -73,8 +67,6 @@ class DirectBootInstrumentedTest {
 
     @Test
     fun copyPreferencesToProtectedStorageCopiesAllTypes() {
-        if (Build.VERSION.SDK_INT < 24) return
-
         // Create source prefs with various types
         val src = context.getSharedPreferences("copy_test_src", Context.MODE_PRIVATE)
         src.edit()
@@ -123,7 +115,6 @@ class DirectBootInstrumentedTest {
      */
     @Test
     fun checkNeedMigrationRunsOnFirstUse() {
-        if (Build.VERSION.SDK_INT < 24) return
         val lookupContext = ContextWrapper(context)
 
         // Clear the migration flag to simulate first boot
@@ -142,25 +133,13 @@ class DirectBootInstrumentedTest {
         // Verify migration flag was cleared
         assertFalse("need_migration should be false after migration",
             prefs.getBoolean("need_migration", true))
+        // ...and the credential-storage value was copied into device-protected storage.
+        assertEquals("migrated_value", prefs.getString("migration_test_key", null))
+        assertEquals("migrated_value", dePrefs.getString("migration_test_key", null))
 
         // Cleanup (synchronous, see the KDoc)
         defaultPrefs.edit().remove("migration_test_key").remove("need_migration").commit()
         dePrefs.edit().remove("migration_test_key").remove("need_migration").commit()
-    }
-
-    @Test
-    fun preferenceManagerGetDefaultSharedPreferencesWorks() {
-        // Directly test that AndroidX PreferenceManager works in instrumented context
-        // (This is the exact call that fails on JVM with "NoClassDefFoundError: PreferenceManager")
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        assertNotNull("PreferenceManager.getDefaultSharedPreferences should work", prefs)
-
-        // Write and read back
-        prefs.edit().putString("pref_mgr_test", "works").apply()
-        assertEquals("works", prefs.getString("pref_mgr_test", null))
-
-        // Cleanup
-        prefs.edit().remove("pref_mgr_test").apply()
     }
 
     // =========================================================================
@@ -211,16 +190,19 @@ class DirectBootInstrumentedTest {
 
     @Test
     fun getDeviceProtectedPreferencesReturnsValidPrefs() {
-        if (Build.VERSION.SDK_INT < 24) return
         val manager = DirectBootManager.getInstance(context)
         val prefs = manager.getDeviceProtectedPreferences("test_de_prefs")
-        assertNotNull("Device-protected prefs should not be null", prefs)
 
-        // Write and read back
-        prefs.edit().putString("de_test", "value").apply()
+        // Written synchronously, the file must land in DEVICE-PROTECTED storage, not the
+        // credential-encrypted data dir a plain getSharedPreferences would use.
+        assertTrue(prefs.edit().putString("de_test", "value").commit())
+        val deFile = File(context.createDeviceProtectedStorageContext().dataDir, "shared_prefs/test_de_prefs.xml")
+        val ceFile = File(context.dataDir, "shared_prefs/test_de_prefs.xml")
+        assertTrue("expected $deFile", deFile.exists())
+        assertFalse("must not be in credential storage: $ceFile", ceFile.exists())
         assertEquals("value", prefs.getString("de_test", null))
 
         // Cleanup
-        prefs.edit().remove("de_test").apply()
+        prefs.edit().remove("de_test").commit()
     }
 }

@@ -379,17 +379,9 @@ class KeyEventHandler(
                 return false
             }
 
-            // Fallback: place media URI on system clipboard with read permission
-            val clip = android.content.ClipData.newUri(
-                context.contentResolver, mediaPath, contentUri
-            )
-            // ClipDescription#setExtras requires API 24 — always available since minSdk 24
-            // (ARC-113), so the guard below is vestigial (always true) and retained as-is.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                clip.description.extras = android.os.PersistableBundle().apply {
-                    putString("android.content.extra.MIME_TYPES", mimeType)
-                }
-            }
+            // Fallback: place media URI on system clipboard with read permission (the same
+            // clip a long-press on the media row copies).
+            val clip = mediaManager.systemClipFor(mediaPath, mimeType) ?: return false
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(clip)
             Log.d(TAG, "Media placed on system clipboard as fallback")
@@ -1652,7 +1644,9 @@ class KeyEventHandler(
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CleverKeys", ready.result))
             true
         }.getOrDefault(false)
-        showFeedback(if (copied) R.string.process_text_result_copied else R.string.dynamic_action_unavailable)
+        // Delivered from onStartInput: a plain bar message would be dropped by the same field's
+        // onStartInputView a moment later (2026-12-03), so the notice is deferred to it.
+        recv.showProcessTextNotice(ctx.getString(if (copied) R.string.process_text_result_copied else R.string.dynamic_action_unavailable))
     }
 
     /**
@@ -2172,6 +2166,11 @@ class KeyEventHandler(
          * is on screen; false when it was not shown, and the caller uses a Toast instead.
          */
         fun showClipboardBarMessage(message: String): Boolean = false
+        /**
+         * The process-text "copied to the clipboard" notice: shown on the bar of the field whose
+         * input view starts next, else on the bar or as a Toast ([DeferredBarNotice]).
+         */
+        fun showProcessTextNotice(message: String) { showPrivateCopyFeedback(message) }
     }
 
     private inner class AutocapitalisationCallback : Autocapitalisation.Callback {

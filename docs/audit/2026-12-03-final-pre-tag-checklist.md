@@ -2,22 +2,25 @@
 
 Maintainer, 2026-12-02: "keep docs updated and final checklist before i approve tagging release".
 One page: what was verified at the candidate, what only the maintainer can do, the tag steps, and
-what is knowingly left for after the tag. Candidate: `643db878b` on `main` (app code as of
-`1c5a84926`; later commits: `CLAUDE.md` notes and the CI ONNX test fix). Nothing is tagged, bumped or published.
+what is knowingly left for after the tag. Candidate: `7bfb43308` on `main` (2026-12-03 evening: the instrumented-test audit, its five app
+fixes and the CI emulator fixes on top of `643db878b`). Nothing is tagged, bumped or published.
 
 ## 1. Verified at the candidate
 
 | Check | Result | Evidence |
 |---|---|---|
-| Pure JVM suite (CI) | OK, 4,532 run, 18 skipped (voice pack 10, opt-in 3, CI latency 2, local trace pool 2, git tags 1) | CI run 47115814201 (`643db878b`) |
-| Mock JVM suite (CI, one JVM) | OK, 3,167 run, 3 skipped (opt-in) | same run |
+| Pure JVM suite (CI) | OK, 4,537 run, 18 skipped (voice pack 10, opt-in 3, CI latency 2, local trace pool 2, git tags 1) | CI run 47227782889 (`05f984269`) |
+| Mock JVM suite (CI, one JVM) | OK, 3,170 run, 3 skipped (opt-in) | same run |
 | ONNX swipe replay tests | run on CI since `643db878b` (were all skipped: 57 → 18 pure skips); also OK here, 53 run | same run; local `runPureTests` 2026-12-03 |
 | Release mock gate (`DebugLoggingManagerTest` on Linux) | fixed `6d27a602f`, green on CI 3 times | the blocker of the pre-tag audit |
 | Instrumented suite, Saga .144 (T2) | OK (1,733 run): 1,731 pass, 0 fail, 2 expected skips (§6) | `build/dec03-t2-saga144/` |
-| Instrumented suite, CI emulators API 34–36 | 38 fail, all "keyboard never shown" on the emulator; not a gate (§4) | CI run 47101442454 |
+| Instrumented suite, CI emulators API 34–36 (GitHub) | API 36 OK 1,682; API 34 OK after one orchestrator-lost result was rerun green; API 35 green but for `WebViewLearnWindowInstrumentedTest` (WebView 124 hides the textareas' ids; fixed `7bfb43308`, green on 34/35/36 in run 47240638226). Was 38 failures, none an app bug (§4) | CI runs 47227810960 (`05f984269`), 47233425975, 47240638226 |
+| Instrumented suite, emulator.wtf Pixel 7 API 34 | OK 1,652 run, 0 failed, 4 skipped (voice pack 2, Issue181 needs a GMS-free image, Chrome diagnostic opt-in); one shard hit emulator.wtf's own `PROC_FAILED_TO_ATTACH` and its 531 tests were rerun green | runs `afde29ff`, `09869de1` (`05f984269` APKs) |
+| Instrumented-suite audit 2026-12-03 | 152 files, 1,734 tests read for tests that cannot fail, stale against 2.0, CI fragility; fixed by lanes K/W0/W1: ~280 weak tests made real or deleted, strengthened tests seen red under mutation (one batched mutation run per lane) | `docs/audit/2026-12-03-instrumented-test-audit-part0.md`, `-part1.md` |
+| App bugs found by the audit, fixed with failing-first tests | default-IME prefix match (`397777825`); media long-press copied the file name (`09712a433`); process-text "copied" notice cleared at once (`c95a79424`); private marker failed open (`aa9722d6d`); English `i` never matched in LanguageDetector (`05f984269`) | CHANGELOG 2.0.0 Fixed; `docs/RELEASE_RECORD.md` additions 2026-12-03 |
 | ime F7 fix on a phone (Saga .130, Android 14) | PASS: clipboard and emoji search send the app no modifier events; Ctrl locked across a pane opening/closing never sticks, in Chrome and in RustDesk (Flutter) | `build/dec03-r50-saga130/` |
 | r49 device round (three phones) | PASS | `docs/history/todo-status-2026-12-01-to-12-02.md` |
-| Release APK, user's copy | built at `0c6d871f5`, installed on the dev phone (sha256 `bbd1a10f…471c`) | session scratch `r50/` |
+| Release APK, user's copy | built at `7bfb43308` (all of today's app fixes), installed on the dev phone 2026-12-03 20:17 (arm64 sha256 `5a83d807…5ca3`); default IME unchanged | session scratch |
 
 Coverage push 2026-12-02/03 (four lanes, all merged): lane A JaCoCo baseline 49.8 % lines /
 48.2 % branches of `src/main` on the JVM tiers (`docs/eval/2026-12-02-coverage-baseline.md`) and
@@ -25,7 +28,7 @@ a skip report on every run (audit H10); lane B behavioural pins for 18 of 21 pre
 seen red on a revert (`docs/eval/2026-12-02-fix-test-map.md`); lane C 32 data-integrity tests
 over the shipped dictionaries, origin tables, packs, emoji table, contraction binary and backup
 defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
-(`docs/audit/2026-12-02-unfinished-work.md`). Every new test was seen red under a mutation.
+(`docs/history/audits/2026-12-02-unfinished-work.md`). Every new test was seen red under a mutation.
 
 ## 2. Maintainer only (the tag waits on these)
 
@@ -58,9 +61,22 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
 
 ## 4. Known gaps, accepted for 2.0.0
 
-- **Instrumented on CI is not a gate yet.** Every one of the 38 emulator failures times out waiting
-  for the keyboard (`view=false`, `<no connection>`): the workflow never gets the IME attached for
-  those classes. Fix in `instrumented-full.yml` after the tag; until then the phone run is the gate.
+- **Instrumented on CI** runs on every relevant push (API 34) since 2026-12-03, nightly on API
+  34/35/36 when `main` moved, and on demand (`docs/specs/testing-procedure.md` §1). It is a
+  post-push check, not a blocking gate. Its 38 failures of 2026-12-02/03 were five environment causes, none an app bug: the debug IME
+  left as default, app data leaking between tests, a 320×640 AVD, the IME selection undone by the
+  data clear, a launcher ANR dialog on a fresh emulator, typing before the dictionary loaded, and
+  a stale key-position report (lane K, `d3e475cc2`; `.claude/skills/ew-cli-testing.md`). A
+  keyboard test re-requests the keyboard at most once and logs it; its final assertion is kept.
+- **Left from the 2026-12-03 test audit**: 13 rewritten tests not yet seen red under a mutation
+  (lane W0 list: `testGetStorageStats`, `testMediaDuplicateMovedToTop`, the pinned-position and
+  filter-row tests, the emoji-pane search leg, the swipe-oracle latch, the Add Layout click, the
+  AutocorrectTest pins, the import-count and encryption round-trip); the #94 version card has no
+  `onLongClickLabel` (TalkBack); `LanguageDetector.detectLanguage` returns a language only for
+  text dense in common words (Auto-Detect uses the candidate-scoped call, so typing is unaffected);
+  `Keyboard2ViewCustomMappingRenderTest` still writes the dead `margin_*` keys; the CtcLatencyGate
+  emulator budgets are a policy question. The process-text notice and media long-press fixes are
+  emulator-verified, not yet seen on a phone.
 - **Two swipe smoke tests need the local trace pool** (`~/.cache/cleverkeys-test/`, never
   committed) and skip on CI; they run on this box. (The ONNX replay gap itself is closed,
   `643db878b`, guarded by `swipe.OrtLoadsOnCiTest`.)
@@ -77,14 +93,16 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
   by `ModifierKeyEventMetaStateTest`); not traced in Chrome. Shift shows the same with no pane.
 - **Held for after the tag**: repo-health H12 (dead code) and H13 (dedupes),
   `build/health-audit-held/h9-h12-h13.patch` (its H9 part is merged).
-- **Mock tier in one JVM runs out of heap on this box** (2.1 item 15); CI runs it whole.
+- **Mock tier in one JVM runs out of heap on this box** (2.1 item 15); CI runs it in 3 parallel
+  shards (`-PmockShard`), and so can this box, one shard at a time.
 - **Latency** re-measurement on a quiet box (predict F3) still open.
-- 2.1 list: pre-tag audit §2 and `docs/audit/2026-12-02-unfinished-work.md` §3; none is a
+- 2.1 list: `memory/todo.md` "2.1 roadmap" 14–17 (pre-tag audit §2; the unfinished-work
+  inventory, archived as `docs/history/audits/2026-12-02-unfinished-work.md`, is folded in); none is a
   regression from 1.x.
 
 ## 5. Test totals for the release notes
 
-Pure 4,532 / mock 3,167 (CI, `643db878b`); instrumented 1,733 on Saga .144 (`0c6d871f5`).
+Pure 4,537 / mock 3,170 (CI, `05f984269`); instrumented 1,652 on emulator.wtf API 34 and 1,682 on GitHub API 36 (`05f984269`), 1,733 on Saga .144 (`0c6d871f5`, before the audit's deletions).
 
 ## 6. Instrumented run T2 (Saga .144, `0c6d871f5`)
 

@@ -367,31 +367,6 @@ class KeyEventTest {
     }
 
     // =========================================================================
-    // Vibration/Haptic settings
-    // =========================================================================
-
-    @Test
-    fun testHapticEnabled() {
-        // The global Config must be a stable singleton: haptic gating reads it
-        // from many sites and they must all see the same instance.
-        assertSame(
-            "Config.globalConfig() must return the same instance",
-            config, Config.globalConfig()
-        )
-        // Read must not throw and must be stable across reads
-        assertEquals(
-            "haptic_enabled must be stable across reads",
-            config.haptic_enabled, Config.globalConfig().haptic_enabled
-        )
-    }
-
-    @Test
-    fun testVibrateDuration() {
-        val duration = config.vibrate_duration
-        assertTrue("Vibrate duration should be non-negative", duration >= 0)
-    }
-
-    // =========================================================================
     // Key appearance settings
     // =========================================================================
 

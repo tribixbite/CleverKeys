@@ -15,6 +15,8 @@ each, with an owner, a status and a link to the full dated text. Evidence and na
 
 | What | Where |
 |---|---|
+| "Open now" full text before the 2026-12-03 prune (status paragraph, decisions D1–D7, items 8/10/12/13c/20/33, 2.1 rows 2/8/9) | [`todo-open-now-2026-12-03.md`](../docs/history/todo-open-now-2026-12-03.md) |
+| Status blocks 2026-12-01 → 12-02 (r45–r49, T1, decisions D1–D7 full text) | [`todo-status-2026-12-01-to-12-02.md`](../docs/history/todo-status-2026-12-01-to-12-02.md) |
 | Status blocks 2026-10-31 → 12-01 (device rounds through r44, audits, decisions) | [`todo-status-2026-10-31-to-12-01.md`](../docs/history/todo-status-2026-10-31-to-12-01.md) |
 | Items 1–42, full text as of 2026-12-01 | [`todo-open-now-items-2026-12-01.md`](../docs/history/todo-open-now-items-2026-12-01.md) |
 | Items, full text as of 2026-11-14; item 34's round logs | [`todo-open-now-items-2026-11-14.md`](../docs/history/todo-open-now-items-2026-11-14.md), [`todo-item-34-scene-rounds.md`](../docs/history/todo-item-34-scene-rounds.md) |
@@ -30,120 +32,105 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 
 ## Open now
 
-**Status 2026-12-02.** v2.0.0 is code-complete and NOT tagged (versionCode 20000); the tag waits
-on the maintainer only (gates below). Last full results: pure 4,509 (`532737cff`) / mock 3,124
-in 9 shards of 30 classes (`3987b4e1b`; the single-JVM run ran out of heap after 2.5 h, see 2.1
-item 15), 0 failed; instrumented 1,714 run, 0 failed, 2 skipped on Saga .144 at `3bc1f5856`
-(pre-tag run T1 at `3987b4e1b`: 1,733 run, 2 real failures, both handled: a stale test and the
-one-key swipe filter, reverted; r49 on three phones PASS; [r49/T1](../docs/history/todo-status-2026-12-01-to-12-02.md#status-2026-12-02-night-r49-device-round-pre-tag-instrumented-run-t1)).
-Pre-tag coverage push DONE 2026-12-03 (lanes A–D merged; CI now runs the ONNX swipe replay tests, `643db878b`); candidate verified: CI pure 4,532 / mock 3,167, instrumented T2 1,733 run, 0 failed on Saga .144 at `0c6d871f5`, ime F7 PASS on Saga .130 incl. RustDesk. **Final pre-tag checklist: [`docs/audit/2026-12-03-final-pre-tag-checklist.md`](../docs/audit/2026-12-03-final-pre-tag-checklist.md).** Device rounds r45–r48,
-the 2026-12-01 Fable results and the decisions' full text:
-[history](../docs/history/todo-status-2026-12-01-to-12-02.md).
+**Status 2026-12-03.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
+verified at the candidate, the tag steps and the accepted gaps are one page:
+[`docs/audit/2026-12-03-final-pre-tag-checklist.md`](../docs/audit/2026-12-03-final-pre-tag-checklist.md)
+(test totals in its §5; quote them from there or from the CI run, never from memory). Release
+freeze until the tag: no build-target, dependency, app-code or CI change; docs and agent memory
+only ([audit](../docs/audit/2026-12-02-repo-health-audit.md#release-freeze-maintainer-2026-12-02)).
 
 ### Release gates (maintainer)
 
-Agent-side release documents are done; the F-Droid scanner problem is resolved in the repo
-(`a9e4a6c14`, placeholders, no fdroiddata MR; recheck recipe in `.claude/skills/release-process.md`).
-Before the tag: only these three.
-
-- **M1** maintainer: soak sign-off on a minified release build. Covers items 8, 9 and 30 (real
-  voice, TalkBack, RustDesk) and the manual checklist
-  (`docs/plans/v2.0.0-manual-test-checklist.md`, incl. "Modifiers", Shift/Ctrl locks, the phone
-  pad). Status: not signed off. [audit §5](../docs/audit/2026-10-31-v2.0-release-readiness.md)
-- **M2** maintainer: string-review decision (item 10): ship with AI-reviewed strings or wait for
-  a native review. Every string added since 2026-09-29 in 21 locales is agent-translated, including
-  the late ones (`ctrl_lock` ×3, backup/clipboard size ×9, `multilang_pack_busy`, `gif_pack_busy`,
-  `gif_key_panel_off`, Swiss spelling ×2). Status: not decided.
-  [lists](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-28-evening)
-- **M4** maintainer + agent: the tag sequence, with the full pure/mock suites and an instrumented
-  run (A2) at the tag commit. emulator.wtf is out of credits (HTTP 402, billing is the
-  maintainer's); since 2026-11-25 A2 runs on the phones instead. Status: waits on M1 and M2.
-  [audit M4](../docs/audit/2026-10-31-v2.0-release-readiness.md)
+- **M1** maintainer: soak sign-off on a minified release build: the manual checklist
+  (`docs/plans/v2.0.0-manual-test-checklist.md`, incl. "Modifiers", the phone pad, Shift/Ctrl
+  locks while the clipboard or emoji search is open), real voice, TalkBack, RustDesk (items 9,
+  30). Then ARC-063 (narrow the blanket R8 keeps) before the tag decision. Not signed off.
+- **M2** maintainer: ship with AI-reviewed strings or wait for ONE native-speaker review of every
+  string added since 2026-09-29, 21 locales. Sheets `docs/i18n/review/2026-11/<locale>/`; three AI
+  reviews imported (`docs/audit/2026-11-23-translation-*.md`), 45 native-speaker questions open;
+  strings added after the 2026-11-22 export are not in the sheets
+  ([lists](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-28-evening)). Minor
+  carried style items: quote style, KB/MB spelling. Not decided.
+- **M4** maintainer + agent: the tag sequence, checklist §3. `release.yml`'s `setup-android`
+  change (`1d6d46c1e`) and its `runMockTests` gate have never run on a tag. Waits on M1, M2.
+- **M5** maintainer, GitHub settings (no code waits): H19 a required reviewer on the `release`
+  environment and the four signing secrets moved into it; H21 remove `RELEASE_KEYSTORE*` from the
+  Termux profile; H22 approve pruning the stale worktrees and untracked clutter.
+  [audit](../docs/audit/2026-12-02-repo-health-audit.md#work-queue)
+- **M6** maintainer, review queues (no code waits): the 456-row list-audit queue
+  `docs/eval/2026-12-01-list-audit/` (leak-filter R2 not approved); the correction-origins TSV
+  `docs/eval/2026-12-02-correction-origins.tsv` and `TODO(maintainer review)` in
+  `scripts/build_correction_origins.py`; held-back blocklist words en `jai`, sv `nt`; fr `T'EN`,
+  it `piú`, de `br` ([history](../docs/history/todo-status-2026-12-01-to-12-02.md)).
 
 ### Agent and device work open now
 
 - **A3** device: the rotation guard's end-of-guard word drop (`b33f94c16`) never ran on a phone
-  (0 Chrome blurs in 35 r44 trials); covered by `RotationShowGuardTest` only. Check it at the next
-  blur a round produces. [r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)
-- **A4** agent: the 2026-12-01 coverage gaps still open: `f9e3473d6` pinned by source text only;
-  `c79e3520f` never seen red; `0b99cc3a6`/`b152d36bd` verify `scrollTo` on a mock.
-  [list](../docs/history/todo-status-2026-12-01-to-12-02.md#status-2026-12-01-afternoon-fable-results-r45-r46)
-- **A6** device: r46's caret/handle checks not run on Android 14+ (the Pixel was locked in r49; the
-  correction-origin check ran on Saga .130 in r49 and passed).
-- **H** agent: repo health audit, work queue H1–H24 (todo/memory cleanup first, then CI, dead
-  code, dedupes, dependency bumps, god-file splits). Resume at the first row not DONE.
-  [audit](../docs/audit/2026-12-02-repo-health-audit.md#work-queue)
-- **Code TODOs** (53 on 2026-12-02, 26 untagged): `scripts/code-todos.sh` lists them by tag. They
-  are the record of deliberately deferred code work; this file does not copy them.
-
-### Maintainer decisions (answered 2026-12-01 evening)
-
-Full text and round evidence: [history](../docs/history/todo-status-2026-12-01-to-12-02.md#maintainer-decisions-d1-d7-and-rounds-r47r48-full-text).
-
-- **D1 blocklist:** DONE (`457e9b874`, `f3b74626f`, `f7b78bc88`, `53cd22514`). Held back, maintainer
-  may overrule: en `jai`, sv `nt`.
-- **D2 leak filter:** R1 + `ForeignLeakDriftTest` DONE `d63e85b8e`; junk queue `scripts/list_audit.py`
-  DONE `513635212`. Open (maintainer): review the 456-row queue in `docs/eval/2026-12-01-list-audit/`.
-  R2 not approved.
-- **D3** keep a typed space before `.`. **D4** targetSdk right after the 2.0 tag. **D6** sentence
-  un-learning correct as is.
-- **D5 clip delete** never empties Android's clipboard: DONE `4d9868da6`, r47 PASS.
-- **D7 editor Home/End** = the visual line: DONE `fb5e29b72`, r47 PASS. Custom short-swipe `home`/`end` in
-  the editor DONE `c5331c15f`. Open: RTL untested.
-- **Correction origins (r48):** DONE (`docs/RELEASE_RECORD.md` "Additions 2026-12-02 (2)"). Open
-  (maintainer): review `docs/eval/2026-12-02-correction-origins.tsv` and the
-  `TODO(maintainer review)` at `scripts/build_correction_origins.py:245`.
-
-Decided, listed so they are not asked again: the To-dos default "Active only" filter keeps the
-tinted icon (2026-12-01); the space-bar caret slider is not changed for 2.0 (2026-11-29); the
-Pixel's risen word counts stay as they are (2026-11-28); Auto-Detect's comparative rule is closed
-for 2.0 after three failed registrations (2026-11-28); a name typed as the first word of a message
-is stored lowercase by design (carried question, 2.1 roadmap 9).
+  (0 Chrome blurs in 35 r44 trials); `RotationShowGuardTest` only. Check it at the next blur a
+  round produces. [r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)
+- **A4** agent: fixes without a behavioural JVM pin: `f9e3473d6` (source text only), `c79e3520f`
+  (never seen red), `0b99cc3a6`/`b152d36bd` (`scrollTo` on a mock); `9c061c11e`, `e500fe58a`,
+  `4804f299e` and the service halves of `0766b3b12`, `4c719e707`, `bf5d090b4`
+  ([map](../docs/eval/2026-12-02-fix-test-map.md), "Not reachable on the JVM").
+- **A6** device: r46's caret/handle checks not run on Android 14+ (Pixel locked in r49; the
+  correction-origin part passed on Saga .130).
+- **A7** agent: left from the 2026-12-03 instrumented-test audit: 13 rewritten tests not yet seen
+  red under a mutation (lane W0 list); `Keyboard2ViewCustomMappingRenderTest` still writes the
+  dead `margin_*` keys; the `CtcLatencyGate` emulator budgets are a policy question.
+  [checklist §4](../docs/audit/2026-12-03-final-pre-tag-checklist.md#4-known-gaps-accepted-for-200),
+  [part 0](../docs/audit/2026-12-03-instrumented-test-audit-part0.md),
+  [part 1](../docs/audit/2026-12-03-instrumented-test-audit-part1.md)
+- **A8** device: the process-text "copied" notice (`c95a79424`) and the media long-press copy
+  (`09712a433`) are emulator-verified only; see both on a phone. Also untraced: two `Control`
+  keydowns per Ctrl tap in Chrome (r50 F7c; the keyboard sends one, `ModifierKeyEventMetaStateTest`).
+- **A10** agent, watch: two one-time failures on the first instrumented push runs (API 34,
+  run 47266058717), both green on the rerun 47271597881: `ClipboardFeatureTest#todoEntry_statusHelpers`
+  (the system killed the new test process 0.1 s after start, "remove task", an orchestrator race,
+  no app crash) and `WebViewLearnWindowInstrumentedTest#aTextareaClearedFromJavaScriptClosesTheLearnWindow`
+  (textarea focus timeout). Either one red again = a finding (`docs/specs/testing-procedure.md` §4).
+- **A9** agent, after the tag: eleven integer settings have no backup import range and are read
+  unclamped (`tap_duration_threshold` …; ratchet test with a TODO, lane C finding 1). Reachable
+  only through a hand-edited backup. [checklist §4](../docs/audit/2026-12-03-final-pre-tag-checklist.md#4-known-gaps-accepted-for-200)
+- **H** agent, after the tag: repo health queue. Held: H12 dead code + 16 unused strings and H13
+  dedupes (`build/health-audit-held/h9-h12-h13.patch` in the main checkout, git-ignored; H12's
+  mock suite never ran). Blocked while others edit the files: H16, H18. Open: H17 dependency
+  bumps, H25 `SettingsUiState`. [queue](../docs/audit/2026-12-02-repo-health-audit.md#work-queue)
+- **Code TODOs** (53 on 2026-12-03): `scripts/code-todos.sh` lists them by tag. They are the
+  record of deliberately deferred code work; this file does not copy them.
 
 ### Numbered items (1–42)
 
 Full text of each as of 2026-12-01:
 [`todo-open-now-items-2026-12-01.md`](../docs/history/todo-open-now-items-2026-12-01.md) (`#item-N`).
-Closed: 1, 5, 11, 13, 16, 18, 23, 26, 28, 29, 38, 39, 40, 41 (superseded by `68d977a14`), 42.
+Closed: 1, 5, 11, 13, 13c, 16, 18, 23, 26, 28, 29, 38, 39, 40, 41, 42. Merged: 8 → M1, 10 → M2,
+12 → 2.1 roadmap 16, 20 and 33 → 2.1 roadmap 1.
 
 2. [ ] maintainer: Persian (#186/#61), built and Pixel PASS 2026-10-23. Left: native review of
    the fa pack and 4 possibly over-dropped words; swipe quality unvalidated; half-space
    completions for a joined prefix (TODO); أ ؤ إ gestures not device-checked; the two Central
    Kurdish boards declare no language.
-3. [ ] device + maintainer: clipboard Select/⋮ with TalkBack (not drivable over adb); #181 glyph
-   filter on a GMS-free phone (`Issue181NoFontProviderTest`; no such phone or image available).
+3. [ ] device + maintainer: clipboard Select/⋮ with TalkBack (not drivable over adb); #175
+   swipe-to-delete's TalkBack "Delete" action; #181 glyph filter on a GMS-free phone
+   (`Issue181NoFontProviderTest`; no such phone or image available).
 4. [ ] device: leftovers of the plan's device checks. Not run: continuous swipe with auto-space
    off and interrupted phrases, media-only clip, font-scale entries, fa/hu pane page arrows.
 6. [ ] device + maintainer: RustDesk / blind fields. Maintainer PASS 2026-10-26. Left: the
    swipe-correction tap fix `691aa8cf` in a RustDesk session, a RustDesk remote terminal, AVNC.
 7. [ ] device: one real app that RETURNS process-text on a phone (proven on emulators only).
-8. [ ] maintainer: the soak (M1) → ARC-063 narrow the blanket R8 keeps → tag decision. `yo` → `to`
-   belongs to item 17.
 9. [ ] agent + maintainer: pre-tag checks. Full checklist 2026-11-09: 43 pass / 5 fail / 3 partial /
    12 not run (per-row state in the item's text). Left: a human `d'être` swipe (item 35), the spoken TalkBack
    pass, voice, a GIF tap into an editor that accepts content, autofill inline (needs a test
    autofill service); maintainer: suffix/template/continuous feel.
-10. [ ] maintainer: ONE native-speaker review of every string added since 2026-09-29, 21 locales
-    (= M2). Sheets `docs/i18n/review/2026-11/<locale>/`; three AI reviews done and imported
-    (`docs/audit/2026-11-23-translation-*.md`), 45 native-speaker questions open. Strings added
-    after the 2026-11-22 export are not in the sheets (listed under M2).
-12. [ ] maintainer: targetSdk stays 34 for 2.0 (decided); bump later (= D4). Prerequisites:
-    edge-to-edge insets in 13 of 15 activities and `values-id` (35), predictive-back pass (36),
-    no large-screen orientation opt-out (37).
 13b. [ ] agent → device: noisy-channel autocorrect ranking (default since 2026-10-19, device
     PASS). Left: Arabic prefixes, pending an Arabic eval (TODO).
-13c. [ ] agent: code-quality audit 2026-10-20, every row fixed or moot; its late device checks PASS
-    2026-11-20 and the Monet seed is fixed. Nothing listed as left; can be closed.
 14. [ ] maintainer: GitHub close comments and PR reviews, 48 drafts in
     `docs/audit/2026-10-25-github-drafts.md`. Held until v2.0.0 is tagged; re-check each against
     the tag, maintainer approves per item, nothing is posted by an agent.
-15. [ ] maintainer: deferred review items: summon-after-hide wording
-    (`docs/specs/keyboard-minimize.md`), #175 swipe-to-delete's TalkBack "Delete" action (item 3).
+15. [ ] maintainer: summon-after-hide wording (`docs/specs/keyboard-minimize.md`).
 17. [ ] RTX: short-word CTC fine-tune (`ad`/`wet`, `yo` → `to`). Kit
     `ml/rtx-kits/17-short-word-ctc/`, prep checks PASS 2026-11-05. Next: run it on the RTX box.
 19. [ ] RTX: Bangla dictionary + mark/conjunct geometry, then a model/pack; ARC-061 fixture. Kit
     `ml/rtx-kits/19-bangla-pack/`. Blocked on a layout decision; open TODO the `ক্ক` conjunct.
-20. [ ] unowned roadmap → 2.1 roadmap 1.
 21. [ ] agent: final QA. Left: `lintAnalyze…AndroidTest`/`UnitTest` OOM on Termux (CI's lintDebug
     covers test sources); the long Pinned-entry editor not run on the Pixel.
 22. [ ] device: backup round trip PASS, findings fixed. Left: the paged editor's conflict message
@@ -160,28 +147,29 @@ Closed: 1, 5, 11, 13, 16, 18, 23, 26, 28, 29, 38, 39, 40, 41 (superseded by `68d
     (maintainer, part of M1): TalkBack announcements, RustDesk / blind field, a real voice and
     pauses, noisy rooms.
 31. [ ] device + maintainer: per-key subkey sources, device PASS. Left: TalkBack reading of the
-    rows; native review of its 24 strings (item 10).
+    rows; native review of its 24 strings (M2).
 32. [ ] device + maintainer: voice engine follow-ups. Left: a low-RAM phone (843 MB RSS with the
     small pack on a Saga), optional JNI purge of ~90 MB; a person's voice and a noisy room for
     small.
-33. [ ] agent (2.1): pack library → 2.1 roadmap 1.
 34. [ ] device + maintainer: default look, Aurora, animated scenes. Left: the maintainer's verdict
     on look/aurora/scenes/motion; fresh install, upgrade-keeps-theme, custom-theme delete,
     per-layout gap, picker, key-press preview, theme commands, layers after rotation.
 35. [ ] device + maintainer: French/Italian elisions. Left: a human `d'être` swipe; no table
     offers `po'`; the it/fr/es/pt/sv lexicons have no one-letter word (adding `e è a o i` failed
     its pre-registered gate; parked patch in the eval doc).
-36. [ ] device: "Space before opening punctuation". Left: a human run; translations (item 10).
+36. [ ] device: "Space before opening punctuation". Left: a human run; translations (M2).
 37. [ ] maintainer: accent misspellings dropped from fr/es/pt/de/sv/it. Left: a native review of
     the keep/drop calls (sv colloquial keeps `assa`, `sä`, `ör`, `na`, `ma`, `ra`, `at`); not
-    device-checked. D1 would change `AccentSpellingDriftTest` and maybe fr/pt `.cklm`.
+    device-checked.
+43. [ ] device: editor Home/End = the visual line (D7, `fb5e29b72`, `c5331c15f`) is untested in
+    an RTL entry.
 
 ### 2.1 roadmap
 
 Consolidated 2026-11-29 ([text](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-29));
-numbers 1–11 are that list's (its 9 moved to the end there too). 12 collects lines added in other
-blocks that the consolidation did not carry; they were NOT re-checked on 2026-12-01, so read the
-linked block before starting one.
+the numbers are that list's and stay stable (2, 8 and 9 are closed: duplicates of items 17/19,
+done in `643db878b`, and a standing decision now in HANDOFF). 12 collects lines the consolidation
+did not carry; they were NOT re-checked, so read the linked block before starting one.
 
 1. Features: toolbar row above the keys and card-grid clipboard
    (`docs/plans/2026-10-05-recommended-features-and-gaps.md` §4.4, §4.5; #175(3)/#80(3)); pack
@@ -189,9 +177,8 @@ linked block before starting one.
    clipboard encryption, dwell picker after measuring, spline trail after a benchmark, opt-in
    floating quick-action button); CHANGELOG `[Unreleased]` (50k dictionaries for 20 languages,
    model quantization, Spanish `es.cklm`).
-2. RTX: items 17 and 19.
-3. Known issues of 2.0: (Samsung no-hint gesture-nav padding fixed `4cedf342e`, device check
-   pending); a confirmation before a shared or opened ZIP imports as a GIF pack; removing the
+3. Known issues of 2.0: the Samsung no-hint gesture-nav padding fix `4cedf342e` has no device
+   check yet; a confirmation before a shared or opened ZIP imports as a GIF pack; removing the
    primary language's pack leaves it selected with no dictionary.
 4. Auto-Detect: a better scorer for close pairs (Spanish rarely reaches 0.6 without function
    words); set the mixed-text cap from a measured cost, then confirm the comparative rule on new
@@ -205,9 +192,6 @@ linked block before starting one.
    started within ~0.3 s of an app switch loses its first points (Pixel, Saga).
 7. Clipboard: a size message for an oversized media clip; stream the clipboard export (TODO
    `clipboardJsonInMemory`).
-8. CI: the CTC replay tests skip on x86 CI.
-9. Maintainer questions carried: a first-word name is stored lowercase (by design, bites German
-   nouns) — D4 and D5 answered, see the decisions block.
 10. Word identity (multilingual lookup audit §4.B, 8–12 days): one `WordIdentity`/`Lexicon`
     service and one `TokenKey` replacing the ~31 normalising functions; one consumer per commit
     with `WordIdentityMatrixTest` as the safety net. Scope list in the 11-29 block.
@@ -246,20 +230,29 @@ linked block before starting one.
     reproducible across two clone paths (`apksigcopier compare` 0), `tools:keep` symbol panes and
     all 93 raw layouts kept. After the bump: full ew-cli run plus a release device round over
     settings, symbol panes, Extra Keys, clipboard dialogs and the command palette.
-14. Audit leftovers: the 2.1 list of `docs/audit/2026-12-02-pre-tag-audit.md` §2 (space before the
-    worker finished sweeps on the main thread, learned-pair store mismatch, `win10` learns `win`,
-    origin tables for English and imported packs, source-scan-only fixes, skipping release-record
-    anchors) and the 11-25 review's §4 minors (`docs/audit/2026-11-25-pre-tag-review.md` §4, about
-    45 items: GIF paging without `ORDER BY`, clipboard Toasts, `de_DE_frami` from `master` …).
-15. Test runner: `runMockTests` runs all 264 mock classes in one JVM with the default heap; on
-    2026-12-02 it hit `OutOfMemoryError` after 2.5 h (load 14) and was killed (exit 137) while
-    the same classes passed in 9 shards of 30 (3,124 tests). Shard the task (a fresh JVM per group
-    of classes) or find the class whose statics hold the heap. `ClipboardCatchUpTest`'s
-    "SDK_INT did not take 34" setup failure is order-dependent in the single JVM (green in its shard).
+14. Audit leftovers, none a regression from 1.x:
+    [pre-tag audit §2](../docs/audit/2026-12-02-pre-tag-audit.md#2-21-owner-agent-unless-noted)
+    (predict F3 space before the worker finished sweeps on the main thread, latency to re-measure
+    on a quiet box; F4 learned-pair store mismatch; F6 `win10` learns `win`; F7 / data F3 origin
+    tables for English and imported packs; data F2 loanword tags; ime F4 custom swipe brackets a
+    locked Ctrl/Alt; ime P2 blocking `getTextBeforeCursor` probe; clipui F5 Share on a private
+    entry, F6 silent refused file operation; release-record rows resting on skipping tests) and
+    the [11-25 review §4](../docs/audit/2026-11-25-pre-tag-review.md) minors (about 45: GIF paging
+    without `ORDER BY`, clipboard Toasts, `de_DE_frami` from `master` …).
+15. Test runner: `runMockTests` in one JVM ran out of heap on this box after 2.5 h (2026-12-02);
+    CI runs it whole in about 20 min, local runs use shards of 30 classes. Shard the task or find
+    the class whose statics hold the heap; `ClipboardCatchUpTest`'s "SDK_INT did not take 34"
+    setup failure is order-dependent in the single JVM.
+16. targetSdk 36 right after the 2.0 tag (D4, H24; was item 12): edge-to-edge insets in 13 of
+    15 activities and `values-id` (35), predictive-back pass (36), no large-screen orientation
+    opt-out (37); with it Compose BOM + reorderable, AndroidX bumps, onnxruntime 1.32 A/B.
+17. From the 2026-12-03 test audit: the #94 version card has no `onLongClickLabel` (TalkBack);
+    `LanguageDetector.detectLanguage` returns a language only for text dense in common words
+    (Auto-Detect uses the candidate-scoped call, so typing is unaffected).
 
 ### Test phones
 
-Addresses on 2026-12-01 (DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
+Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
 EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.216`, Galaxy Note10+ `192.168.0.55`, Sagas
 `192.168.0.83` (ROOTED, `persist.adb.tcp.port=5555`), `192.168.0.144` and `192.168.1.130`. From
 this box use the second adb server: `adb -P 5038 -s <ip>:5555`. Unrooted phones keep 5555 until a

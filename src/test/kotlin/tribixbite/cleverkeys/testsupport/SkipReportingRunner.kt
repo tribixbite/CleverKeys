@@ -67,11 +67,36 @@ object SkipReportingRunner {
     }
 
     /**
+     * Builds and formats one stack trace while the stack is shallow, so the JDK classes that
+     * format stack traces (`StackTraceElement$HashedModules` and friends) are initialised here
+     * and not deep inside a test.
+     *
+     * Why (CI, 2026-12-03, twice in mock shard 1 on JDK 17 x86_64, never on this ARM64 box): a
+     * test near the stack limit was the first code to format a trace, the class initialiser ran
+     * out of stack, and a JVM marks a class whose initialiser failed as unusable for good. Every
+     * later stack trace in the JVM then threw `NoClassDefFoundError: Could not initialize class
+     * java.lang.StackTraceElement$HashedModules`: 34 tests failed (MockK records call sites with
+     * stack traces) and JUnit died printing the first failure, so the run said nothing useful.
+     */
+    internal fun warmStackTraceFormatting() {
+        // HashedModules is consulted only for frames of NAMED modules (java.base), so a trace of
+        // classpath frames alone does not initialise it (the first version of this fix did just
+        // that and shard 1 failed again, run 47304913881). Initialise it by name, then format a
+        // trace that does hold java.base frames (Thread.getStackTrace).
+        runCatching { Class.forName("java.lang.StackTraceElement\$HashedModules", true, null) }
+            .exceptionOrNull()
+            ?.takeIf { it !is ClassNotFoundException } // a JDK without the class has nothing to warm
+            ?.let { throw IllegalStateException("StackTraceElement\$HashedModules failed to initialise at runner start", it) }
+        Thread.currentThread().stackTrace.forEach { it.toString() }
+    }
+
+    /**
      * Runs [classNames] like JUnitCore does and prints the skip summary to [out].
      * A name that does not resolve is reported and fails the run; the other classes still run,
      * which is what JUnitCore does with its `initializationError`.
      */
     fun run(classNames: List<String>, out: PrintStream, maxSkips: Int?, reportFile: File?): Outcome {
+        warmStackTraceFormatting()
         val missing = ArrayList<String>()
         val classes = classNames.mapNotNull { name ->
             try {

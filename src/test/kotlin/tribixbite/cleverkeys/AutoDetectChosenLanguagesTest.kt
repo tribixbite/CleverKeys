@@ -150,4 +150,15 @@ class AutoDetectChosenLanguagesTest {
         assertWithMessage("the sensitivity slider follows the gate")
             .that(Regex("""\bif\s*\(\s*detectable\s*&&\s*autoDetectLanguage\s*\)""").containsMatchIn(src)).isTrue()
     }
+
+    @Test
+    fun theEnglishPronounICountsAsACommonWord() {
+        // The text is lowercased before matching, so an uppercase "I" in the English list could
+        // never match (2026-12-03 audit). Text of only `i`s scores 0 on character frequency (every
+        // letter's share is 0 % or 100 %, both over 100 % off its expected share), so its whole
+        // score is the common-word part: 0.4 × (1 of 20 words) = 0.02, and 0 when "i" never matches.
+        val result = LanguageDetector().detectLanguageWithConfidence("i i i i i i", setOf("en"))
+        assertWithMessage("result").that(result).isNotNull()
+        assertWithMessage("confidence").that(result!!.confidence).isWithin(1e-6f).of(0.02f)
+    }
 }
