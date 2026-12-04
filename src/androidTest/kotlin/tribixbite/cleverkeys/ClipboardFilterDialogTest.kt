@@ -544,16 +544,28 @@ class ClipboardFilterDialogTest {
     fun privateOnlyFilter_togglesEntryQuery_onHistoryView() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         lateinit var chv: ClipboardHistoryView
+        // Asymmetric on purpose (mutation check 2026-12-04): with one private and one public row an
+        // INVERTED filter also leaves exactly one row, so the count alone cannot tell the two apart.
+        // Two public rows make the inverted result 2, and the byte total names WHICH row survived
+        // (the three contents have different UTF-8 lengths).
         val privateRow = ClipboardEntry("private row", 1_000L, isPrivate = true, sourcePackage = "com.src")
         val publicRow = ClipboardEntry("public row", 2_000L, isPrivate = false)
+        val secondPublicRow = ClipboardEntry("another public row", 3_000L, isPrivate = false)
+        val allRows = listOf(privateRow, publicRow, secondPublicRow)
         instrumentation.runOnMainSync {
             chv = ClipboardHistoryView(ContextThemeWrapper(context, R.style.Dark), null)
-            chv.acceptLoadedHistory(listOf(privateRow, publicRow))
+            chv.acceptLoadedHistory(allRows)
             // Same call the dialog's Apply button makes (ClipboardManager.showFilterDialog).
             chv.setPrivateOnlyFilter(true)
         }
         assertTrue("query flag must flip on", chv.isPrivateOnlyFilter())
-        assertEquals("only the private row survives the filter", 1, onMain { chv.resultSummary().first })
+        val (filteredCount, filteredBytes) = onMain { chv.resultSummary() }
+        assertEquals("only the private row survives the filter", 1, filteredCount)
+        assertEquals(
+            "the surviving row is the private one (its size, not a public row's)",
+            privateRow.sizeBytes,
+            filteredBytes
+        )
         assertTrue(
             "private-only must count as an active filter (drives the funnel icon tint)",
             chv.hasActiveFilters()
@@ -561,6 +573,6 @@ class ClipboardFilterDialogTest {
         instrumentation.runOnMainSync { chv.clearAllFilters() }
         assertFalse("Clear must reset the private-only filter", chv.isPrivateOnlyFilter())
         assertFalse(chv.hasActiveFilters())
-        assertEquals("both rows are back", 2, onMain { chv.resultSummary().first })
+        assertEquals("all rows are back", allRows.size, onMain { chv.resultSummary().first })
     }
 }
