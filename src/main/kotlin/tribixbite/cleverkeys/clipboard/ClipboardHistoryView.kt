@@ -2959,7 +2959,17 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
         override fun getItem(pos: Int): Any = paginatedHistory[pos]
 
-        override fun getItemId(pos: Int): Long = paginatedHistory[pos].hashCode().toLong()
+        /**
+         * Out-of-range positions get [android.widget.AdapterView.INVALID_ROW_ID] instead of a
+         * throw. ListView asks for ids at positions it remembered earlier: a `FocusSelector`
+         * posted by a layout runs `setSelectionFromTop(pos)` → `getItemId(pos)` without checking
+         * the count, so deleting the only row while it is being edited (rows now empty, the
+         * relayout not yet run) threw IndexOutOfBounds on the main thread and took the keyboard
+         * down (CI instrumented run 47429130978, ClipboardLongEntryEditTest, 2026-12-04).
+         */
+        override fun getItemId(pos: Int): Long =
+            paginatedHistory.getOrNull(pos)?.hashCode()?.toLong()
+                ?: android.widget.AdapterView.INVALID_ROW_ID
 
         override fun getView(pos: Int, v: View?, parent: ViewGroup): View {
             val view = v ?: View.inflate(context, R.layout.clipboard_history_entry, null)

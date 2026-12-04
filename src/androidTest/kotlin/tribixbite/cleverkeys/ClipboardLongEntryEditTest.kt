@@ -322,6 +322,33 @@ class ClipboardLongEntryEditTest {
         assertEditButtonEndsEditMode(R.id.clipboard_entry_delete, longEntry, deletes = true)
 
     /**
+     * CI 2026-12-04 (run 47429130978): deleting the only row from the editor crashed the main
+     * thread in `ClipboardEntriesAdapter.getItemId` — a `ListView.FocusSelector` posted by an
+     * earlier layout ran `setSelectionFromTop(0, …)` after the rows were emptied but before the
+     * relayout, and the adapter indexed an empty list. This makes that exact framework call
+     * deterministically: rows emptied and announced, then the stale position, no layout between.
+     */
+    @Test
+    fun aStaleListPositionAfterTheLastRowIsDeletedDoesNotCrash() {
+        val hosted = host(listOf(ClipboardEntry(content = "only row", timestamp = 1L, rowId = 7)), ClipboardTab.PINNED)
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                setField(hosted.chv, "paginatedHistory", emptyList<ClipboardEntry>())
+                getField<BaseAdapter>(hosted.chv, "clipboardAdapter")!!.notifyDataSetChanged()
+                // What ListView.FocusSelector.run does with the position it remembered.
+                hosted.chv.setSelectionFromTop(0, 0)
+                assertEquals(
+                    "an out-of-range position has no row id",
+                    android.widget.AdapterView.INVALID_ROW_ID,
+                    hosted.chv.adapter.getItemId(0)
+                )
+            }
+        } finally {
+            hosted.scenario.close()
+        }
+    }
+
+    /**
      * Persistent edits (maintainer 2026-11-29): an edit suspended when the pane went away
      * (rotation and theme rebuilds recreate the view) comes back in a NEW view with its text,
      * its selection range and focus, so typing goes into the field again. The pure/mock tiers
