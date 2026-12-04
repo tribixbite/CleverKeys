@@ -1137,8 +1137,8 @@ class ClipboardDatabase private constructor(context: Context) :
      * Recomputes content_hash. Rejects blank content and same-table duplicates.
      * Preserves timestamp, mime_type, thumbnail_blob, media_path, expiry fields.
      */
-    fun updateHistoryEntryContent(oldContent: String, newContent: String): EditEntryResult {
-        return updateEntryContentInTable(TABLE_CLIPBOARD, oldContent, newContent)
+    fun updateHistoryEntryContent(oldContent: String, newContent: String, rowId: Long = 0): EditEntryResult {
+        return updateEntryContentInTable(TABLE_CLIPBOARD, oldContent, newContent, rowId)
     }
 
     /**
@@ -1152,8 +1152,13 @@ class ClipboardDatabase private constructor(context: Context) :
      * stay as they are. Success; EntryChanged when the edited row is gone; a plain edit when no
      * other row holds the text.
      */
-    fun updateHistoryEntryContentMerging(oldContent: String, newContent: String, expiryTimestamp: Long): EditEntryResult {
-        return updateEntryContentInTable(TABLE_CLIPBOARD, oldContent, newContent, mergeExpiry = expiryTimestamp)
+    fun updateHistoryEntryContentMerging(
+        oldContent: String,
+        newContent: String,
+        expiryTimestamp: Long,
+        rowId: Long = 0,
+    ): EditEntryResult {
+        return updateEntryContentInTable(TABLE_CLIPBOARD, oldContent, newContent, rowId, mergeExpiry = expiryTimestamp)
     }
 
     /**
@@ -1161,8 +1166,8 @@ class ClipboardDatabase private constructor(context: Context) :
      * Recomputes content_hash. Rejects blank content and same-table duplicates.
      * Preserves position, tags, timestamp, media fields.
      */
-    fun updatePinnedEntryContent(oldContent: String, newContent: String): EditEntryResult {
-        return updateEntryContentInTable(TABLE_PINNED, oldContent, newContent)
+    fun updatePinnedEntryContent(oldContent: String, newContent: String, rowId: Long = 0): EditEntryResult {
+        return updateEntryContentInTable(TABLE_PINNED, oldContent, newContent, rowId)
     }
 
     /**
@@ -1170,19 +1175,26 @@ class ClipboardDatabase private constructor(context: Context) :
      * Recomputes content_hash. Rejects blank content and same-table duplicates.
      * Preserves position, tags, status, timestamp, media fields.
      */
-    fun updateTodoEntryContent(oldContent: String, newContent: String): EditEntryResult {
-        return updateEntryContentInTable(TABLE_TODO, oldContent, newContent)
+    fun updateTodoEntryContent(oldContent: String, newContent: String, rowId: Long = 0): EditEntryResult {
+        return updateEntryContentInTable(TABLE_TODO, oldContent, newContent, rowId)
     }
 
     /**
      * Shared implementation for updating content in any of the 3 clipboard tables.
      * Uses a transaction with dedup guard: if the new content already exists in the
      * same table (different row), returns DuplicateConflict instead of creating a duplicate.
+     *
+     * Writes exactly ONE text row, found by [findEditedRow]: row [rowId] when the caller knows it
+     * (the entry editor, Clean), else one text row holding [oldContent]. It was
+     * `UPDATE ... WHERE content = ?`, which also rewrote a media row whose display name equals the
+     * text (older builds made such text rows on an image long-press) and every identical text
+     * row (2026-12-04, the delete bug of ec7bd6a7a on the save path; ClipboardRowEditIsolationTest).
      */
     private fun updateEntryContentInTable(
         table: String,
         oldContent: String,
         newContent: String,
+        rowId: Long,
         mergeExpiry: Long? = null,
     ): EditEntryResult {
         // UT-4: exact comparison + verbatim storage — whitespace/newline-only edits
@@ -1199,11 +1211,18 @@ class ClipboardDatabase private constructor(context: Context) :
             val db = writableDatabase
             db.beginTransaction()
             try {
+                // The row being edited; gone, or its text changed meanwhile → nothing is written.
+                val edited = findEditedRow(db, table, oldContent, rowId)
+                if (edited == null) {
+                    db.endTransaction()
+                    return EditEntryResult.EntryChanged
+                }
+
                 // Dedup: check if another entry in this table already has the new content
                 val duplicate = db.rawQuery(
                     "SELECT $COLUMN_ID, $COLUMN_MIME_TYPE, $COLUMN_IS_PRIVATE, $COLUMN_SOURCE_PACKAGE FROM $table " +
-                        "WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? AND $COLUMN_CONTENT != ? LIMIT 1",
-                    arrayOf(newHash, storedContent, oldContent)
+                        "WHERE $COLUMN_CONTENT_HASH = ? AND $COLUMN_CONTENT = ? AND $COLUMN_ID != ? LIMIT 1",
+                    arrayOf(newHash, storedContent, edited.id.toString())
                 ).use { c ->
                     if (c.moveToFirst()) {
                         EditRowMarkers(c.getLong(0), c.getString(1), c.getInt(2) != 0, if (c.isNull(3)) null else c.getString(3))
@@ -1221,21 +1240,12 @@ class ClipboardDatabase private constructor(context: Context) :
                         db.endTransaction()
                         return EditEntryResult.DuplicateConflict
                     }
-                    return mergeIntoHistoryRow(db, oldContent, duplicate, mergeExpiry)
+                    return mergeIntoHistoryRow(db, edited, duplicate, mergeExpiry)
                 }
 
-                // Update content + hash, preserving all other columns.
-                // Lookup key: exact stored content (legacy rows are trimmed-on-insert
-                // and callers pass entry.content verbatim, so exact match is correct;
-                // fall back to trimmed key for defensive compat with padded input).
-                val values = ContentValues().apply {
-                    put(COLUMN_CONTENT, storedContent)
-                    put(COLUMN_CONTENT_HASH, newHash)
-                }
-                var updatedRows = db.update(table, values, "$COLUMN_CONTENT = ?", arrayOf(oldContent))
-                if (updatedRows == 0 && oldContent != oldContent.trim()) {
-                    updatedRows = db.update(table, values, "$COLUMN_CONTENT = ?", arrayOf(oldContent.trim()))
-                }
+                // Update content + hash of that one row, preserving all other columns.
+                val values = contentEditValues(storedContent, newHash)
+                val updatedRows = db.update(table, values, "$COLUMN_ID = ?", arrayOf(edited.id.toString()))
 
                 db.setTransactionSuccessful()
                 ClipboardEditPolicy.updateOutcome(updatedRows)
@@ -1248,22 +1258,54 @@ class ClipboardDatabase private constructor(context: Context) :
         }
     }
 
+    /**
+     * The columns an inline edit writes: the new content and its hash; every other column of the
+     * row stays. Its own member so the mock tier can record the write (android.jar's ContentValues
+     * is a stub there).
+     */
+    internal fun contentEditValues(content: String, contentHash: String): ContentValues =
+        ContentValues().apply {
+            put(COLUMN_CONTENT, content)
+            put(COLUMN_CONTENT_HASH, contentHash)
+        }
+
+    /**
+     * The one row an edit writes, inside its transaction: always a TEXT row (media_path NULL; the
+     * editor never opens a media row, and Clean skips them). [rowId] > 0: that row, only while it
+     * still holds [oldContent], so a row changed since the editor opened it is refused. rowId 0 (a
+     * caller without an id): the oldest text row holding [oldContent]. Lookup key: the exact stored
+     * content (callers pass entry.content verbatim), then its trimmed form for legacy rows that
+     * were trimmed on insert. Null when no such row exists.
+     */
+    private fun findEditedRow(db: SQLiteDatabase, table: String, oldContent: String, rowId: Long): EditRowMarkers? {
+        val keys = listOfNotNull(oldContent, oldContent.trim().takeIf { it != oldContent })
+        for (key in keys) {
+            val (where, args) = if (rowId > 0) {
+                "$COLUMN_ID = ? AND $COLUMN_CONTENT = ? AND $COLUMN_MEDIA_PATH IS NULL" to arrayOf(rowId.toString(), key)
+            } else {
+                "$COLUMN_CONTENT = ? AND $COLUMN_MEDIA_PATH IS NULL" to arrayOf(key)
+            }
+            val found = db.rawQuery(
+                "SELECT $COLUMN_ID, $COLUMN_MIME_TYPE, $COLUMN_IS_PRIVATE, $COLUMN_SOURCE_PACKAGE FROM $table " +
+                    "WHERE $where ORDER BY $COLUMN_ID LIMIT 1",
+                args
+            ).use { c ->
+                if (c.moveToFirst()) EditRowMarkers(c.getLong(0), c.getString(1), c.getInt(2) != 0, if (c.isNull(3)) null else c.getString(3)) else null
+            }
+            if (found != null) return found
+        }
+        return null
+    }
+
     /** Id, mime type and #156 markers of one row, read inside an edit's transaction. */
     private data class EditRowMarkers(val id: Long, val mimeType: String?, val isPrivate: Boolean, val sourcePackage: String?)
 
     /**
      * The MERGE of [updateHistoryEntryContentMerging], inside the caller's open transaction: delete
-     * the edited History row ([oldContent], or its trimmed form, the same fallback the plain UPDATE
-     * uses) and move [existing] to the top as a fresh copy would. EntryChanged (nothing written)
-     * when the edited row is gone.
+     * the [edited] History row (found by [findEditedRow]) and move [existing] to the top as a fresh
+     * copy would.
      */
-    private fun mergeIntoHistoryRow(db: SQLiteDatabase, oldContent: String, existing: EditRowMarkers, expiryTimestamp: Long): EditEntryResult {
-        val edited = findHistoryRowMarkers(db, oldContent)
-            ?: oldContent.trim().takeIf { it != oldContent }?.let { findHistoryRowMarkers(db, it) }
-        if (edited == null) {
-            db.endTransaction()
-            return EditEntryResult.EntryChanged
-        }
+    private fun mergeIntoHistoryRow(db: SQLiteDatabase, edited: EditRowMarkers, existing: EditRowMarkers, expiryTimestamp: Long): EditEntryResult {
         val markers = ClipboardEditPolicy.mergedMarkers(existing.isPrivate, existing.sourcePackage, edited.isPrivate, edited.sourcePackage)
         db.delete(TABLE_CLIPBOARD, "$COLUMN_ID = ?", arrayOf(edited.id.toString()))
         val values = ContentValues().apply {
@@ -1279,15 +1321,6 @@ class ClipboardDatabase private constructor(context: Context) :
         }
         return EditEntryResult.Success
     }
-
-    /** The History row holding exactly [content], or null. */
-    private fun findHistoryRowMarkers(db: SQLiteDatabase, content: String): EditRowMarkers? =
-        db.rawQuery(
-            "SELECT $COLUMN_ID, $COLUMN_MIME_TYPE, $COLUMN_IS_PRIVATE, $COLUMN_SOURCE_PACKAGE FROM $TABLE_CLIPBOARD WHERE $COLUMN_CONTENT = ? LIMIT 1",
-            arrayOf(content)
-        ).use { c ->
-            if (c.moveToFirst()) EditRowMarkers(c.getLong(0), c.getString(1), c.getInt(2) != 0, if (c.isNull(3)) null else c.getString(3)) else null
-        }
 
     /** Check if content exists in todo_entries */
     fun isTodo(content: String?): Boolean {

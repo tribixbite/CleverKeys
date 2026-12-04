@@ -225,7 +225,7 @@ class ClipboardEditDraftViewTest {
         assertThat(draft.selectionEnd).isEqualTo(6)
         assertWithMessage("a suspension is not the end of the session").that(ended).isEqualTo(0)
         assertWithMessage("the chrome unlocks with the pane gone").that(exited).isEqualTo(1)
-        verify(exactly = 0) { service.editEntryContent(any(), any(), any()) }
+        verify(exactly = 0) { service.editEntryContent(any(), any(), any(), any()) }
     }
 
     @Test
@@ -248,9 +248,9 @@ class ClipboardEditDraftViewTest {
         assertWithMessage("the other row is not the edited one").that(view.getField("editingRowId")).isEqualTo(2L)
 
         // And it saves where it was opened.
-        every { service.editEntryContent(any(), any(), any()) } returns EditEntryResult.Success
+        every { service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.Success
         view.save_edit()
-        verify(exactly = 1) { service.editEntryContent("second clip", "second clip, edited", ClipboardTab.HISTORY) }
+        verify(exactly = 1) { service.editEntryContent("second clip", "second clip, edited", ClipboardTab.HISTORY, 2L) }
         assertWithMessage("Save ends the draft").that(ended).isEqualTo(1)
     }
 
@@ -329,9 +329,9 @@ class ClipboardEditDraftViewTest {
         render(0)
         assertWithMessage("the user's text, not the row's").that(fieldTexts.last()).isEqualTo("old text, mine")
         // Save stays keyed on the text as opened: the newer row is never silently overwritten.
-        every { service.editEntryContent(any(), any(), any()) } returns EditEntryResult.EntryChanged
+        every { service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.EntryChanged
         view.save_edit()
-        verify { service.editEntryContent("old text", "old text, mine", ClipboardTab.HISTORY) }
+        verify { service.editEntryContent("old text", "old text, mine", ClipboardTab.HISTORY, any()) }
         assertThat(view.isEditing()).isTrue()
     }
 
@@ -373,11 +373,11 @@ class ClipboardEditDraftViewTest {
             .that(fieldTexts.last()).isEqualTo(page3.replaceFirst("abc", "MID"))
         assertThat(labels.last()).isEqualTo("Page 3 of ${pageCount + 1}")
         verify { field.setSelection(3) }
-        every { service.editEntryContent(any(), any(), any()) } returns EditEntryResult.Success
+        every { service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.Success
         view.save_edit()
         val expected = "FIRST" + huge.substring(0, pageSize) + page3.replaceFirst("abc", "MID") +
             huge.substring(2 * pageSize)
-        verify(exactly = 1) { service.editEntryContent(huge, expected, ClipboardTab.PINNED) }
+        verify(exactly = 1) { service.editEntryContent(huge, expected, ClipboardTab.PINNED, any()) }
     }
 
     @Test

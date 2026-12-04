@@ -678,7 +678,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         var cleaned = 0
         var onClipboard = false
         for ((entry, text) in plan.edits) {
-            val outcome = editEntryFollowingClipboard(entry.content, text, tab, fillEmpty)
+            val outcome = editEntryFollowingClipboard(entry.content, text, tab, fillEmpty, rowId = entry.rowId)
             if (outcome.result is EditEntryResult.Success) cleaned++
             if (outcome.onSystemClipboard) onClipboard = true
         }
@@ -938,10 +938,13 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      * edit into another row's text MERGES into that row (maintainer decision 2026-11-26,
      * [ClipboardDatabase.updateHistoryEntryContentMerging]); Pinned and To-dos refuse it.
      *
+     * [rowId]: the edited row's id; only that row is written (0 = one text row holding
+     * [oldContent]; see ClipboardDatabase.updateEntryContentInTable).
+     *
      * @return EditEntryResult indicating success, duplicate conflict, or error
      */
-    fun editEntryContent(oldContent: String, newContent: String, tab: ClipboardTab): EditEntryResult =
-        editEntryFollowingClipboard(oldContent, newContent, tab, fillEmptyClipboard = true, mergeHistoryDuplicate = true).result
+    fun editEntryContent(oldContent: String, newContent: String, tab: ClipboardTab, rowId: Long = 0): EditEntryResult =
+        editEntryFollowingClipboard(oldContent, newContent, tab, fillEmptyClipboard = true, mergeHistoryDuplicate = true, rowId = rowId).result
 
     /** [editEntryContent]'s result, and whether the edited text was put on Android's clipboard. */
     data class EditOutcome(val result: EditEntryResult, val onSystemClipboard: Boolean)
@@ -954,6 +957,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      * merges into it (the inline editor); false keeps the refusal (Clean, which tidies a selection).
      * After a merge the follow is the same: the edited row was the clip, or the clipboard is empty,
      * and the merged text goes there; when the existing row is the clip it already holds that text.
+     * [rowId]: the edited row's id, as for [editEntryContent].
      */
     fun editEntryFollowingClipboard(
         oldContent: String,
@@ -961,6 +965,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         tab: ClipboardTab,
         fillEmptyClipboard: Boolean,
         mergeHistoryDuplicate: Boolean = false,
+        rowId: Long = 0,
     ): EditOutcome {
         // Shared exact-comparison policy (no trim — see ClipboardEditPolicy KDoc)
         when (ClipboardEditPolicy.decide(oldContent, newContent)) {
@@ -981,10 +986,10 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         // Route to correct table (exact strings — DB layer stores newContent verbatim)
         val result = when (tab) {
             ClipboardTab.HISTORY ->
-                if (mergeHistoryDuplicate) _database.updateHistoryEntryContentMerging(oldContent, newContent, freshExpiryTimestamp())
-                else _database.updateHistoryEntryContent(oldContent, newContent)
-            ClipboardTab.PINNED -> _database.updatePinnedEntryContent(oldContent, newContent)
-            ClipboardTab.TODOS -> _database.updateTodoEntryContent(oldContent, newContent)
+                if (mergeHistoryDuplicate) _database.updateHistoryEntryContentMerging(oldContent, newContent, freshExpiryTimestamp(), rowId)
+                else _database.updateHistoryEntryContent(oldContent, newContent, rowId)
+            ClipboardTab.PINNED -> _database.updatePinnedEntryContent(oldContent, newContent, rowId)
+            ClipboardTab.TODOS -> _database.updateTodoEntryContent(oldContent, newContent, rowId)
         }
 
         if (result !is EditEntryResult.Success) return EditOutcome(result, false)

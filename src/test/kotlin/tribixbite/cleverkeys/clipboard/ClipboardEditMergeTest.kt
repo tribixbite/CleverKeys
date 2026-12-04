@@ -137,7 +137,7 @@ class ClipboardEditMergeTest {
 
         editTheOrgAndSave()
 
-        verify(exactly = 1) { services.database.updateHistoryEntryContentMerging(rustdesk, fork, any()) }
+        verify(exactly = 1) { services.database.updateHistoryEntryContentMerging(rustdesk, fork, any(), any()) }
         assertWithMessage("expiry = now + the History duration (never expired on arrival)")
             .that(services.mergeExpiry!!).isAtLeast(before)
     }
@@ -145,14 +145,14 @@ class ClipboardEditMergeTest {
     @Test
     fun aPinnedEditIntoAnotherPinnedRowIsStillRefusedAndSaysWhy() {
         host(history = emptyList(), clip = rustdesk, tab = ClipboardTab.PINNED)
-        every { services.database.updatePinnedEntryContent(rustdesk, fork) } returns EditEntryResult.DuplicateConflict
+        every { services.database.updatePinnedEntryContent(rustdesk, fork, any()) } returns EditEntryResult.DuplicateConflict
 
         editTheOrgAndSave()
 
         assertWithMessage("Pinned rows are curated copies: no merge").that(rowFixture.view.isEditing()).isTrue()
         assertThat(rowFixture.view.getField("editingErrorRes")).isEqualTo(R.string.clipboard_edit_duplicate)
         assertWithMessage("and the reason is on screen").that(rowFixture.errorShown).isTrue()
-        verify(exactly = 0) { services.database.updateHistoryEntryContentMerging(any(), any(), any()) }
+        verify(exactly = 0) { services.database.updateHistoryEntryContentMerging(any(), any(), any(), any()) }
     }
 
     @Test
@@ -164,6 +164,6 @@ class ClipboardEditMergeTest {
 
         assertThat(result.cleaned).isEqualTo(0)
         assertWithMessage("Clean is tidying up: its rows are not merged").that(services.history).containsExactly("a  b", "a b").inOrder()
-        verify(exactly = 0) { services.database.updateHistoryEntryContentMerging(any(), any(), any()) }
+        verify(exactly = 0) { services.database.updateHistoryEntryContentMerging(any(), any(), any(), any()) }
     }
 }

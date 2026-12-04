@@ -268,7 +268,7 @@ class ClipboardHistoryViewStateGuardsTest {
         buildView(entries = listOf(entry("old")), tab = ClipboardTab.HISTORY)
         view.setField("editingOriginalContent", "old")
         view.setField("editingInProgressText", "new")
-        every { service.editEntryContent("old", "new", ClipboardTab.HISTORY) } returns
+        every { service.editEntryContent("old", "new", ClipboardTab.HISTORY, any()) } returns
             (result ?: EditEntryResult.Error("boom"))
     }
 

@@ -64,13 +64,13 @@ class ClipboardEditSaveErrorTest {
 
     @Test
     fun aRefusedSaveShowsWhyAfterTheRebind() {
-        every { rowFixture.service.editEntryContent(any(), any(), any()) } returns EditEntryResult.DuplicateConflict
+        every { rowFixture.service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.DuplicateConflict
         editTheOrgSegment()
 
         rowFixture.view.save_edit()
         rowFixture.render()  // what showEditError's notifyDataSetChanged makes the list do
 
-        verify(exactly = 1) { rowFixture.service.editEntryContent(original, edited, ClipboardTab.HISTORY) }
+        verify(exactly = 1) { rowFixture.service.editEntryContent(original, edited, ClipboardTab.HISTORY, any()) }
         assertWithMessage("the edit stays open").that(rowFixture.view.isEditing()).isTrue()
         assertWithMessage("the reason is kept for the row")
             .that(rowFixture.view.getField("editingErrorRes")).isEqualTo(R.string.clipboard_edit_duplicate)
@@ -90,7 +90,7 @@ class ClipboardEditSaveErrorTest {
         for ((result, message) in reasons) {
             rowFixture.clear()
             rowFixture = ClipboardEditorRowFixture(listOf(entry(original)))
-            every { rowFixture.service.editEntryContent(any(), any(), any()) } returns result
+            every { rowFixture.service.editEntryContent(any(), any(), any(), any()) } returns result
             editTheOrgSegment()
 
             rowFixture.view.save_edit()
@@ -103,7 +103,7 @@ class ClipboardEditSaveErrorTest {
 
     @Test
     fun typingAfterARefusedSaveRetiresTheError() {
-        every { rowFixture.service.editEntryContent(any(), any(), any()) } returns EditEntryResult.DuplicateConflict
+        every { rowFixture.service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.DuplicateConflict
         editTheOrgSegment()
         rowFixture.view.save_edit()
         rowFixture.render()
@@ -116,12 +116,12 @@ class ClipboardEditSaveErrorTest {
 
     @Test
     fun aSuccessfulSaveEndsTheEdit() {
-        every { rowFixture.service.editEntryContent(any(), any(), any()) } returns EditEntryResult.Success
+        every { rowFixture.service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.Success
         editTheOrgSegment()
 
         rowFixture.view.save_edit()
 
-        verify(exactly = 1) { rowFixture.service.editEntryContent(original, edited, ClipboardTab.HISTORY) }
+        verify(exactly = 1) { rowFixture.service.editEntryContent(original, edited, ClipboardTab.HISTORY, any()) }
         assertThat(rowFixture.view.isEditing()).isFalse()
     }
 }

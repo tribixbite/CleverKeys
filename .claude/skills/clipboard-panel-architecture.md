@@ -581,6 +581,11 @@ same-content row of the other kind (an image row's content is its file name; old
 text rows with that name, and a content-keyed delete took the image and its file, Saga
 2026-12-04, `ClipboardRowDeleteIsolationTest`). rowId 0 falls back to the content-keyed members,
 which delete one kind only (text rows, or rows naming the target's own media file).
+The entry editor's save and Clean go the same way: `editEntryContent(old, new, tab, rowId)` /
+`editEntryFollowingClipboard(..., rowId)` → `ClipboardDatabase.update*EntryContent(old, new, rowId)`
+write exactly row `rowId`, and only while it is a text row still holding `old` (else
+EntryChanged); rowId 0 writes the oldest text row holding `old`. Never a media row, never an
+identical sibling (`ClipboardRowEditIsolationTest`, 2026-12-04).
 Setting `clipboard_swipe_delete_enabled` (default ON, Clipboard section); off = rows ignore
 horizontal swipes.
 

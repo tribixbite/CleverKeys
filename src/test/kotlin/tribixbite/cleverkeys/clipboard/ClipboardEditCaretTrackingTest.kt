@@ -64,7 +64,7 @@ class ClipboardEditCaretTrackingTest {
 
     @Test
     fun typingAfterATapAndARefusedSaveInsertsAtTheTap() {
-        every { rowFixture.service.editEntryContent(any(), any(), any()) } returns EditEntryResult.DuplicateConflict
+        every { rowFixture.service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.DuplicateConflict
         rowFixture.view.edit_entry(0)
         rowFixture.render()
         val org = url.indexOf("rustdesk")

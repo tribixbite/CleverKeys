@@ -1782,6 +1782,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.ClipboardHistoryLossScenarioTest',
     // Saga 2026-12-04: deleting a text row also deleted the same-named image row and its file.
     'tribixbite.cleverkeys.clipboard.ClipboardRowDeleteIsolationTest',
+    // Same cause on the entry editor's save: an edit rewrote same-named image rows and identical rows.
+    'tribixbite.cleverkeys.clipboard.ClipboardRowEditIsolationTest',
     // Saga 2026-10-25: a media capture on IO notified the pane off the main thread (stuck
     // "Loading results…"); listener calls are delivered on main and failures are logged.
     'tribixbite.cleverkeys.clipboard.ClipboardHistoryListenerThreadTest',

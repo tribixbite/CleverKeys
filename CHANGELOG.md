@@ -668,6 +668,9 @@ editor that used to be listed here already ship in 2.0.)
 - Deleting one clipboard entry deletes only that entry. Deleting a text entry that held an image's
   file name (older versions made one when an image was long-pressed) also deleted the image entry
   and its file.
+- Saving an edited clipboard entry changes only that entry. Editing a text entry that held an
+  image's file name also renamed the image entry, and editing one of two identical entries changed
+  both.
 - With both the release and a debug build installed, the clipboard history no longer takes the
   other build being the selected keyboard for its own (it reported "monitoring active" and
   recorded nothing).

@@ -81,7 +81,7 @@ internal class ClipboardServiceFixture(initialHistory: List<String> = emptyList(
             history.add(0, text)
             true
         }
-        every { database.updateHistoryEntryContent(any(), any()) } answers {
+        every { database.updateHistoryEntryContent(any(), any(), any()) } answers {
             val old = firstArg<String>()
             val new = secondArg<String>()
             when {
@@ -93,7 +93,7 @@ internal class ClipboardServiceFixture(initialHistory: List<String> = emptyList(
                 }
             }
         }
-        every { database.updateHistoryEntryContentMerging(any(), any(), any()) } answers {
+        every { database.updateHistoryEntryContentMerging(any(), any(), any(), any()) } answers {
             val old = firstArg<String>()
             val new = secondArg<String>()
             mergeExpiry = thirdArg()

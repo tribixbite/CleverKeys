@@ -210,7 +210,7 @@ class ClipboardPagedEditViewTest {
             buildRow()
             service = mockk(relaxed = true)  // calls are counted per tab
             buildView(listOf(entry(huge)), tab)
-            every { service.editEntryContent(any(), any(), any()) } returns EditEntryResult.Success
+            every { service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.Success
 
             view.edit_entry(0)
             render()
@@ -235,8 +235,8 @@ class ClipboardPagedEditViewTest {
             view.save_edit()
 
             val expected = "FIRST" + page(0) + page(1).replaceFirst("abc", "MID") + huge.substring(2 * pageSize)
-            verify(exactly = 1) { service.editEntryContent(any(), any(), any()) }
-            verify(exactly = 1) { service.editEntryContent(huge, expected, tab) }
+            verify(exactly = 1) { service.editEntryContent(any(), any(), any(), any()) }
+            verify(exactly = 1) { service.editEntryContent(huge, expected, tab, any()) }
             assertWithMessage("$tab: a successful save ends the session").that(view.isEditing()).isFalse()
         }
     }
@@ -244,7 +244,7 @@ class ClipboardPagedEditViewTest {
     @Test
     fun anEntryThatChangedMeanwhileIsAConflictThatKeepsTheSession() {
         buildView(listOf(entry(huge)))
-        every { service.editEntryContent(any(), any(), any()) } returns EditEntryResult.EntryChanged
+        every { service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.EntryChanged
 
         view.edit_entry(0)
         render()
@@ -260,7 +260,7 @@ class ClipboardPagedEditViewTest {
     @Test
     fun aShortEntryKeepsTheSinglePageEditorWithoutAPager() {
         buildView(listOf(entry("short clip")))
-        every { service.editEntryContent(any(), any(), any()) } returns EditEntryResult.Success
+        every { service.editEntryContent(any(), any(), any(), any()) } returns EditEntryResult.Success
 
         view.edit_entry(0)
         render()
@@ -270,7 +270,7 @@ class ClipboardPagedEditViewTest {
         assertThat(fieldTexts.last()).isEqualTo("short clip")
         verify { widgets.getValue(R.id.clipboard_entry_edit_pager).visibility = View.GONE }
         verify(exactly = 0) { widgets.getValue(R.id.clipboard_entry_edit_pager).visibility = View.VISIBLE }
-        verify(exactly = 1) { service.editEntryContent("short clip", "short clip, edited", ClipboardTab.HISTORY) }
+        verify(exactly = 1) { service.editEntryContent("short clip", "short clip, edited", ClipboardTab.HISTORY, any()) }
     }
 
     @Test

@@ -1181,11 +1181,12 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
         // updated by TextWatcher + direct sync in text manipulation methods).
         val fieldText = editingInProgressText ?: return
         // Paged: splice the current page into the working copy; ONE update of the full text.
-        // The update is keyed on oldContent (the entry as opened), so a row changed meanwhile
-        // is refused (EntryChanged) instead of overwritten.
+        // The update writes the edited row only (editingRowId), and only while it still holds
+        // oldContent (the entry as opened): a row changed meanwhile is refused (EntryChanged)
+        // instead of overwritten, and a same-named image row or identical row is never touched.
         val newContent = editingPages?.fullText(fieldText) ?: fieldText
 
-        when (service?.editEntryContent(oldContent, newContent, currentTab)) {
+        when (service?.editEntryContent(oldContent, newContent, currentTab, editingRowId)) {
             is EditEntryResult.Success -> {
                 // Timestamp key doesn't change when content is edited — no migration needed
                 cancelEdit()

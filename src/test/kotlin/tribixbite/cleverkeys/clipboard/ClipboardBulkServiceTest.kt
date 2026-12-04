@@ -118,16 +118,16 @@ class ClipboardBulkServiceTest {
         val b = ClipboardEntry("b\t", 2, rowId = 2)
         val photo = ClipboardEntry("p.png", 3, mimeType = "image/png", rowId = 3)
         val same = ClipboardEntry("same", 4, rowId = 4)
-        every { spy.editEntryFollowingClipboard("a  ", "a", ClipboardTab.PINNED, any()) } returns
+        every { spy.editEntryFollowingClipboard("a  ", "a", ClipboardTab.PINNED, any(), any(), any()) } returns
             ClipboardHistoryService.EditOutcome(EditEntryResult.Success, onSystemClipboard = false)
-        every { spy.editEntryFollowingClipboard("b\t", "b", ClipboardTab.PINNED, any()) } returns
+        every { spy.editEntryFollowingClipboard("b\t", "b", ClipboardTab.PINNED, any(), any(), any()) } returns
             ClipboardHistoryService.EditOutcome(EditEntryResult.DuplicateConflict, onSystemClipboard = false)
         val plan = ClipboardBulkPlans.planClean(listOf(a, b, photo, same))
 
         val result = spy.applyClean(ClipboardTab.PINNED, plan).getOrThrow()
 
         assertThat(result).isEqualTo(ClipboardCleanResult(cleaned = 1, unchanged = 1, skippedMedia = 1, failed = 1))
-        verify(exactly = 2) { spy.editEntryFollowingClipboard(any(), any(), ClipboardTab.PINNED, any()) }
+        verify(exactly = 2) { spy.editEntryFollowingClipboard(any(), any(), ClipboardTab.PINNED, any(), any(), any()) }
     }
 
     /**
@@ -141,7 +141,7 @@ class ClipboardBulkServiceTest {
     @Test
     fun oneCleanedClippingMayFillAnEmptyClipboardSeveralMayNot() {
         val spy = spyk(service)
-        every { spy.editEntryFollowingClipboard(any(), any(), any(), any()) } answers {
+        every { spy.editEntryFollowingClipboard(any(), any(), any(), any(), any(), any()) } answers {
             ClipboardHistoryService.EditOutcome(EditEntryResult.Success, onSystemClipboard = arg<Boolean>(3))
         }
         val one = ClipboardBulkPlans.planClean(listOf(ClipboardEntry("x  y", 1, rowId = 1)))
@@ -149,12 +149,12 @@ class ClipboardBulkServiceTest {
             ClipboardEntry("x  y", 1, rowId = 1), ClipboardEntry("p  q", 2, rowId = 2)))
 
         val oneResult = spy.applyClean(ClipboardTab.HISTORY, one).getOrThrow()
-        verify(exactly = 1) { spy.editEntryFollowingClipboard("x  y", "x y", ClipboardTab.HISTORY, true) }
+        verify(exactly = 1) { spy.editEntryFollowingClipboard("x  y", "x y", ClipboardTab.HISTORY, true, any(), any()) }
         assertWithMessage("the cleaned text went onto the clipboard").that(oneResult.onSystemClipboard).isTrue()
 
         val severalResult = spy.applyClean(ClipboardTab.HISTORY, several).getOrThrow()
-        verify(exactly = 1) { spy.editEntryFollowingClipboard("p  q", "p q", ClipboardTab.HISTORY, false) }
-        verify(exactly = 1) { spy.editEntryFollowingClipboard("x  y", "x y", ClipboardTab.HISTORY, false) }
+        verify(exactly = 1) { spy.editEntryFollowingClipboard("p  q", "p q", ClipboardTab.HISTORY, false, any(), any()) }
+        verify(exactly = 1) { spy.editEntryFollowingClipboard("x  y", "x y", ClipboardTab.HISTORY, false, any(), any()) }
         assertThat(severalResult.onSystemClipboard).isFalse()
         assertThat(severalResult.cleaned).isEqualTo(2)
     }

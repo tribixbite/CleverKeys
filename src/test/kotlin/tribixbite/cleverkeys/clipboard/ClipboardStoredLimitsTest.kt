@@ -240,7 +240,7 @@ class ClipboardStoredLimitsTest {
 
         // Its own result (Fable audit M5, 2026-11-28): InvalidContent showed "Content cannot be empty".
         assertThat(outcome.result).isEqualTo(EditEntryResult.TooLarge)
-        verify(exactly = 0) { database.updateHistoryEntryContent(any(), any()) }
+        verify(exactly = 0) { database.updateHistoryEntryContent(any(), any(), any()) }
     }
 
     /**
