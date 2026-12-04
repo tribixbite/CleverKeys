@@ -36,7 +36,7 @@ in 9 shards of 30 classes (`3987b4e1b`; the single-JVM run ran out of heap after
 item 15), 0 failed; instrumented 1,714 run, 0 failed, 2 skipped on Saga .144 at `3bc1f5856`
 (pre-tag run T1 at `3987b4e1b`: 1,733 run, 2 real failures, both handled: a stale test and the
 one-key swipe filter, reverted; r49 on three phones PASS; [r49/T1](../docs/history/todo-status-2026-12-01-to-12-02.md#status-2026-12-02-night-r49-device-round-pre-tag-instrumented-run-t1)).
-Pre-tag coverage push DONE 2026-12-03 (lanes A–D merged; CI now runs the ONNX swipe replay tests, `643db878b`); candidate verified: CI pure 4,532 / mock 3,167, instrumented T2 1,733 run, 0 failed on Saga .144 at `0c6d871f5`, ime F7 PASS on Saga .130 incl. RustDesk. **Final pre-tag checklist: [`docs/audit/2026-12-03-final-pre-tag-checklist.md`](../docs/audit/2026-12-03-final-pre-tag-checklist.md).** Device rounds r45–r48,
+Pre-tag coverage push DONE 2026-12-03 (lanes A–D merged; CI now runs the ONNX swipe replay tests, `643db878b`); candidate verified: CI pure 4,532 / mock 3,167, instrumented T2 1,733 run, 0 failed on Saga .144 at `0c6d871f5`, ime F7 PASS on Saga .130 incl. RustDesk. **Final pre-tag checklist: [`docs/audit/2026-12-03-final-pre-tag-checklist.md`](../docs/audit/2026-12-03-final-pre-tag-checklist.md).** 2026-12-03 evening: instrumented-suite audit (152 files) fixed by lanes K/W0/W1, five app bugs fixed, CI emulator suite green on API 34/35/36 after the keyboard-binding fixes, emulator.wtf access restored (API 34 full suite 1,652 run, 0 failed); CI pure 4,537 / mock 3,170. Device rounds r45–r48,
 the 2026-12-01 Fable results and the decisions' full text:
 [history](../docs/history/todo-status-2026-12-01-to-12-02.md).
 
