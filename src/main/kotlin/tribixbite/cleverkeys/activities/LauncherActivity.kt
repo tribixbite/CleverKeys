@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -367,47 +369,7 @@ fun LauncherScreen(
             highlight = colors.sparkleHighlight
         )
 
-        // 2. Top Bar with GitHub (left) and Settings (right)
-        // Fixed position at top - not affected by keyboard or scroll
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopStart) // Explicit fixed position at top
-                .statusBarsPadding()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // GitHub icon - top left
-            IconButton(
-                onClick = onOpenGitHub,
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(colors.topIconChipBackground, CircleShape)
-            ) {
-                GitHubIcon(
-                    modifier = Modifier.size(22.dp),
-                    tint = colors.topIconTint
-                )
-            }
-
-            // Settings gear icon - top right
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(colors.topIconChipBackground, CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(R.string.key_descr_config),
-                    tint = colors.topIconTint,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-
-        // 3. Content Layer - scrollable to handle keyboard overlap on small screens
+        // 2. Content Layer - scrollable to handle keyboard overlap on small screens
         // NOTE: NO statusBarsPadding here - only the Row has it. This Column uses padding(top) instead.
         Column(
             modifier = Modifier
@@ -548,6 +510,55 @@ fun LauncherScreen(
                 )
             }
         }
+
+        // 3. Top Bar with GitHub (left) and Settings (right)
+        // Fixed position at top - not affected by keyboard or scroll.
+        // Composed AFTER the content Column so it draws on top and receives touches first: the
+        // Column starts at a fixed 80.dp with no status-bar inset, so on a phone with a normal
+        // status bar its top edge lies inside the 48dp touch boxes of both buttons, and when the
+        // Column came later it took the tap (the gear centre did nothing on a Saga, 2026-12-04).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopStart) // Explicit fixed position at top
+                .statusBarsPadding()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // GitHub icon - top left
+            IconButton(
+                onClick = onOpenGitHub,
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(colors.topIconChipBackground, CircleShape)
+                    // The mark is drawn on a Canvas, which has no description of its own:
+                    // without this TalkBack announced an unlabelled button. A brand name, so
+                    // not a translatable string.
+                    .semantics { contentDescription = "GitHub" }
+            ) {
+                GitHubIcon(
+                    modifier = Modifier.size(22.dp),
+                    tint = colors.topIconTint
+                )
+            }
+
+            // Settings gear icon - top right
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(colors.topIconChipBackground, CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = stringResource(R.string.key_descr_config),
+                    tint = colors.topIconTint,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
     }
 }
 
