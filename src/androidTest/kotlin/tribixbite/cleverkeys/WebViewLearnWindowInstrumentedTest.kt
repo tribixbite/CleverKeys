@@ -40,6 +40,10 @@ import tribixbite.cleverkeys.WebViewTextareaTestActivity.Companion.TEXTAREA_B
 @RunWith(AndroidJUnit4::class)
 class WebViewLearnWindowInstrumentedTest {
 
+    /** The page's aria-label for each textarea id (WebViewTextareaTestActivity's HTML). */
+    private val ARIA_LABEL = mapOf(TEXTAREA_A to "textarea a", TEXTAREA_B to "textarea b")
+
+
     @get:Rule
     val showImeWithHardKeyboard = ShowImeWithHardKeyboardRule()
 
@@ -67,7 +71,13 @@ class WebViewLearnWindowInstrumentedTest {
      * Textarea [id]'s accessibility node, or null while the page has not built it. Found afresh
      * on each call: WebView replaces its nodes as the page changes.
      */
-    private fun textarea(id: String): UiObject2? = device.findObject(By.res(id))
+    private fun textarea(id: String): UiObject2? =
+        device.findObject(By.res(id))
+            // WebView 124 (GitHub's API 35 image, runs 47227810960 and 47233425975) did not report
+            // the HTML id as the node's view id: neither textarea was found in 45 s although the
+            // page had loaded and had focus. 113 (API 34) and 133 (API 36) do. The page also gives
+            // each textarea an aria-label, which WebView reports as the content description.
+            ?: device.findObject(By.desc(ARIA_LABEL.getValue(id)))
 
     /** Reads [read] from textarea [id]'s node; null while it is absent or was just replaced. */
     private fun <T> readTextarea(id: String, read: (UiObject2) -> T): T? = try {
@@ -89,8 +99,15 @@ class WebViewLearnWindowInstrumentedTest {
         // `:webviewtest` process (data cleared before every test) can take over 15 s on a CI
         // emulator (GitHub API 35, run 47227810960: both tests timed out here with the activity
         // focused and the keyboard bound).
-        live.waitFor("the page's two textareas on screen", timeoutMs = 45_000L) {
-            textarea(TEXTAREA_A) != null && textarea(TEXTAREA_B) != null
+        try {
+            live.waitFor("the page's two textareas on screen", timeoutMs = 45_000L) {
+                textarea(TEXTAREA_A) != null && textarea(TEXTAREA_B) != null
+            }
+        } catch (e: AssertionError) {
+            // Say what the page did expose, so the next red run names the cause.
+            val fields = device.findObjects(By.clazz("android.widget.EditText"))
+                .map { runCatching { "res=${it.resourceName} desc=${it.contentDescription} text=${it.text}" }.getOrDefault("stale") }
+            throw AssertionError("${e.message} [EditText nodes: $fields]", e)
         }
     }
 
