@@ -256,6 +256,12 @@ the waves surfaced, deferred, or left gated — the complete open backlog for th
   soak so one test run covers it.
 - ARC-063 — narrow the blanket `androidx.compose.**`/lifecycle/savedstate/coroutines keeps
   AFTER the first minified soak passes — deliberately not bundled with ARC-053.
+  DONE 2026-12-04 on branch `agent/r8-narrow` (awaiting merge): library blankets removed (their
+  AAR consumer rules cover them), coroutines narrowed to the two META-INF/services
+  implementations, `com.google.gson.**` narrowed to TypeToken, app `{ *; }` keeps narrowed to
+  named consumers (IME name, inflation constructors, the five Gson-bound model types);
+  `ai.onnxruntime.**` kept whole (JNI). Local arm64 release: APK 26,450,285 → 24,288,527 B,
+  dex 13.44 → 6.97 MB raw, 15,099 → 9,154 classes. Reasons per rule: proguard-rules.pro.
 
 **Langpack-CTC follow-ons (Wave J gaps)**
 - ARC-064 — unasserted: secondary-language dual decode with an imported pack;
