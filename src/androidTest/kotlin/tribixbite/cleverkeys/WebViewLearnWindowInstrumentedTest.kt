@@ -85,7 +85,11 @@ class WebViewLearnWindowInstrumentedTest {
             Intent(live.context, WebViewTextareaTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
-        live.waitFor("the page's two textareas on screen") {
+        // A precondition, not the behaviour under test: WebView's first page in a freshly started
+        // `:webviewtest` process (data cleared before every test) can take over 15 s on a CI
+        // emulator (GitHub API 35, run 47227810960: both tests timed out here with the activity
+        // focused and the keyboard bound).
+        live.waitFor("the page's two textareas on screen", timeoutMs = 45_000L) {
             textarea(TEXTAREA_A) != null && textarea(TEXTAREA_B) != null
         }
     }
