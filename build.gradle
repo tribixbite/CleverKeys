@@ -1002,6 +1002,7 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.SourceTextHygieneTest',
     // Pre-tag audit 2026-11-28: the release body's SDK rows come from build.gradle.
     'tribixbite.cleverkeys.ReleaseNotesSdkTextTest',
+    'tribixbite.cleverkeys.ReadmeObtainiumLinkTest',
     // Pins the curated instrumented gate in .github/scripts/emulator-ci.sh (CK-150-028):
     // a renamed/deleted curated class used to false-green the release device gate.
     'tribixbite.cleverkeys.CuratedInstrumentationListTest',
