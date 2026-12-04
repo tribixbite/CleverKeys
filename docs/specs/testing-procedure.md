@@ -98,12 +98,16 @@ All on the candidate commit:
 | `CtcLatencyGateTest` cold budget 4,500 → 9,000 ms with the observed emulator spread recorded | seven runs of the same code spread 1,018–4,569 ms; the gate exists for 10× regressions |
 | ~280 weak instrumented tests made real or deleted; strengthened tests seen red | `docs/audit/2026-12-03-instrumented-test-audit-part0.md` / `-part1.md` |
 
-Watch item: the first sharded run lost shard 1 to a JVM error while printing a test failure
-(`NoClassDefFoundError: … StackTraceElement$HashedModules`, i.e. a StackOverflowError underneath)
-in `SwipeContractionChoiceTest.aNonEnglishDictionaryLanguageChangesNothing`. It passed alone,
-in the same position locally (867 tests) and in the rerun, so it is a one-off, probably MockK's
-inline static mocking. If it recurs, give the mock JVM a larger thread stack (`-Xss`) before
-suspecting the test.
+Mock shard 1 on CI (2026-12-03, two of the first three sharded runs, never on this box): the
+first stack trace formatted in the JVM was formatted deep in a test, on CI's 1 MB x86_64 thread
+stack; the JDK's `StackTraceElement$HashedModules` initialiser ran out of stack, and a class whose
+initialiser failed stays unusable, so every later stack trace threw `NoClassDefFoundError` (34
+errors, MockK records call sites with stack traces) and JUnit died printing the first one,
+`SwipeContractionChoiceTest.aNonEnglishDictionaryLanguageChangesNothing`. Called a one-off at
+first; it was not. Fixed: the runner formats one trace at start
+(`SkipReportingRunner.warmStackTraceFormatting`) and the mock JVM gets `-Xss2m`, the ARM64 default
+the tier passes with. A crash that names a JDK class as "Could not initialize" points at the
+first failure in the JVM, not at the test it names.
 
 Done 2026-12-03 (the four proposals of the first version of this procedure):
 - **(a) Instrumented coverage.** `-PandroidTestCoverage` turns on AGP's offline JaCoCo for the

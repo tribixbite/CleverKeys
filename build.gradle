@@ -504,8 +504,6 @@ android {
       // with the JVM tiers' data. Off by default: offline instrumentation slows every debug
       // build and adds a $jacocoData field to each class.
       enableAndroidTestCoverage = project.hasProperty('androidTestCoverage')
-      manifestPlaceholders['coverageStoragePermission'] = project.hasProperty('androidTestCoverage') ?
-        'android.permission.WRITE_EXTERNAL_STORAGE' : 'android.permission.VIBRATE'
     }
   }
 
@@ -1580,7 +1578,10 @@ tasks.register('runMockTests', JavaExec) {
   dependsOn 'compileDebugUnitTestKotlin', 'generateLicenseAssets'
   group = 'verification'
   description = 'Run MockK-based tests with android.jar stubs (works on ARM64)'
-  jvmArgs '-XX:+EnableDynamicAgentLoading'
+  // -Xss2m: the thread stack the tier is developed and passes with (the ARM64 JVM default);
+  // x86_64 CI defaults to 1 MB, and mock shard 1 ran out there (SkipReportingRunner
+  // .warmStackTraceFormatting has the story, 2026-12-03).
+  jvmArgs '-XX:+EnableDynamicAgentLoading', '-Xss2m'
   // Opt-in corpus measurements in the mock tier (LanguageDetectionEvalTest) read geoFull too.
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
@@ -2470,4 +2471,15 @@ tasks.configureEach { task ->
     if (task.name == "assembleRelease") {
         task.finalizedBy("normalizeApkPaths")
     }
+}
+
+// Instrumented coverage (-PandroidTestCoverage, docs/specs/testing-procedure.md §5 (a)): the
+// coverage build's one extra permission lives in its own overlay, added only here, so the debug
+// manifest itself declares none (ReleasePackagingDriftTest pins both).
+if (project.hasProperty('androidTestCoverage')) {
+  androidComponents {
+    onVariants(selector().withBuildType('debug')) { variant ->
+      variant.sources.manifests.addStaticManifestFile('src/debugCoverage/AndroidManifest.xml')
+    }
+  }
 }

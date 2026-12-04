@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the DEBUG app only in a -PandroidTestCoverage build (build.gradle,
+     androidComponents), never into a normal debug or release build: ew-cli with coverage on
+     refuses an app without WRITE_EXTERNAL_STORAGE, where the per-test .ec files go.
+     ReleasePackagingDriftTest pins this file to exactly this one permission. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+</manifest>
