@@ -276,7 +276,7 @@ fun LayoutManagerScreen(onBack: () -> Unit) {
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = { },
                 icon = {
                     Icon(
                         Icons.Filled.Add,

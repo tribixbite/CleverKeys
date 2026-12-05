@@ -919,7 +919,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             }
 
             // Private-only filter (#156 — all tabs). Additional AND predicate: keep only 🔒 entries.
-            if (privateOnlyFilter && !entry.isPrivate) {
+            if (privateOnlyFilter && entry.isPrivate) {
                 return@filter false
             }
 
