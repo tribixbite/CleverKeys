@@ -111,8 +111,14 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   `build/device-runs/Pixel_8_Pro-192.168.0.216-20261205-0212`), settings read back identical. The
   cut-short 2026-12-04 run had left the debug IME enabled, auto-rotate off and the test packages
   installed (its trap lost the phone with the Wi-Fi); restored by hand from its `state-before.txt`
-  first, IN row written. Still owed: the Note10+ (not on the LAN 2026-12-05 02:00, no adb port on
-  192.168.0.0/24) rerun
+  first, IN row written. Note10+ (back 2026-12-05 on 192.168.0.55, wireless-debugging port; moved to 5555 with
+  `adb tcpip 5555` until its next reboot): its cut-short 12-04 run was restored by hand the same way
+  (IN row). Rerun of `ClipboardSoftWrapEditTest` at `20f8ab97d`: 15/16 pass; the method below
+  failed AGAIN, the same way (2/2, deterministic, not a flake): the start handle dropped at line 1's
+  start lands one character later (24, expected 23). `ClipboardEditField` never moves the start,
+  so this is Samsung API 31's handle placement, like A6's word snap on the Saga; accepted for 2.0.0
+  unless the maintainer says otherwise; the test could take a per-OEM tolerance after the tag.
+  Was: rerun
   `ClipboardSoftWrapEditTest#theStartHandleDroppedAtTheNextLinesStartBeginsAfterTheWrappedLinesLastCharacter`
   (expected 23, got 24: maybe Samsung handle snap, like A6); restore both (default IME, enabled
   IMEs from `build/device-runs/*/state-before.txt`, uninstall the suite's test APK and runner, IN
