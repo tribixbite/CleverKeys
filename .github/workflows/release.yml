@@ -454,6 +454,17 @@ jobs:
             echo "> F-Droid. Its APKs carry the release's versionCode, so the final v${{ env.VERSION }} installs"
             echo "> over it. Please report problems in the issue tracker."
             echo ""
+            # Obtainium: release candidates are pre-releases, which Obtainium skips by default.
+            # This link adds CleverKeys with pre-releases ON and a release-title filter that
+            # takes "CleverKeys vX.Y.Z[-rc.N]" and skips the rolling "CleverKeys Dev Build (…)"
+            # pre-release (a .debug package that cannot update the app). Settings keys from
+            # Obtainium's GitHub source (includePrereleases, filterReleaseTitlesByRegEx) and its
+            # import path (autoApkFilterByArch), checked 2026-12-05. No space or backslash in
+            # the regex: the link passes through a browser redirect.
+            echo "> **Obtainium:** [add CleverKeys with release candidates](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22tribixbite.cleverkeys%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ftribixbite%2FCleverKeys%22%2C%22author%22%3A%22tribixbite%22%2C%22name%22%3A%22CleverKeys%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ECleverKeys.v%5B0-9%5D%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)"
+            echo "> (pre-releases on, title filter \`^CleverKeys.v[0-9]\`, which skips the dev builds). To return"
+            echo "> to stable releases only, turn **Include prereleases** off in the app's Obtainium settings."
+            echo ""
           } >> CHANGELOG.md
         fi
 
