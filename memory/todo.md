@@ -117,13 +117,15 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   `BackupRestoreActivityHeadlessDispatchTest` launches it: coverage is likely not written for a
   headless activity that finishes in onCreate (process exit before the dump?). The three-tier
   report (`docs/eval/2026-12-04-coverage-three-tier.md`) understates that class.
-- **A10** agent, watch: two one-time failures on the first instrumented push runs (API 34,
-  run 47266058717), both green on the rerun 47271597881: `ClipboardFeatureTest#todoEntry_statusHelpers`
-  (the system killed the new test process 0.1 s after start, "remove task", an orchestrator race,
-  no app crash) and `WebViewLearnWindowInstrumentedTest#aTextareaClearedFromJavaScriptClosesTheLearnWindow`
-  (textarea focus timeout). Either one red again = a finding (`docs/specs/testing-procedure.md` §4).
-  **The WebView one is red again** (run 47456408200, main @ `5acb8c087`, same focus timeout,
-  `mInputShown=true`, node text ''): now a finding, not yet investigated.
+- **A10** closed 2026-12-05: `WebViewLearnWindowInstrumentedTest#aTextareaClearedFromJavaScriptClosesTheLearnWindow`
+  timed out 3 times (runs 47266058717, 47456408200, 47478700494). Test, not app: opened outside
+  touch mode, the WebView focuses the first textarea itself (`AwContents.requestFocus` →
+  `focusFirstNode`), so the tap restarts no input and the wait for a new EditorInfo never ended.
+  Reproduced on purpose (run 47483808161, 2/7 red). Fixed on main `7c13a62f6`: page opened in
+  touch mode, `tapInto` accepts the already-focused textarea's EditorInfo; full API 34 suite green
+  twice (47486829011, 47489597863). Not fixed: `gms.persistent` dying ~30-45 s after emulator
+  boot kills the page's process in single-class runs (a CI environment issue; the full suite
+  reaches this class ~25 min in). The `ClipboardFeatureTest` half was A11.
 - **H** agent, after the tag: repo health queue. Held: H12 dead code + 16 unused strings and H13
   dedupes (`build/health-audit-held/h9-h12-h13.patch` in the main checkout, git-ignored; H12's
   mock suite never ran). Blocked while others edit the files: H16, H18. Open: H17 dependency
