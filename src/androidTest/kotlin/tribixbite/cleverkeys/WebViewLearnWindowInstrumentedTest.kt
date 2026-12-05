@@ -114,7 +114,7 @@ class WebViewLearnWindowInstrumentedTest {
         // until its next touch) the WebView takes the window's initial focus and focuses the
         // page's first field itself (AwContents.requestFocus → focusFirstNode), so textarea a can
         // be focused, and the keyboard bound to it, before any tap. The tests are about a person
-        // tapping into the page; on CI that other start failed 1 run in 3 (runs 47456408200,
+        // tapping into the page; on CI that other start failed about 1 run in 3 (runs 47456408200,
         // 47478700494; reproduced by run 47483808161). tapInto() copes with it as well.
         live.instrumentation.setInTouchMode(true)
         live.context.startActivity(
@@ -217,26 +217,6 @@ class WebViewLearnWindowInstrumentedTest {
         return "type=0x${Integer.toHexString(info.inputType)} sel=${info.initialSelStart}..${info.initialSelEnd}$toolType " +
             "id=${System.identityHashCode(info).toString(16)}"
     }
-
-    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
-    @Test
-    fun aTextareaClearedRepeat1() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
-
-    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
-    @Test
-    fun aTextareaClearedRepeat2() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
-
-    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
-    @Test
-    fun aTextareaClearedRepeat3() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
-
-    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
-    @Test
-    fun aTextareaClearedRepeat4() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
-
-    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
-    @Test
-    fun aTextareaClearedRepeat5() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
 
     @Test
     fun switchingTextareasFormsNoCrossPair() {
