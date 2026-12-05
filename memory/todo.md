@@ -35,9 +35,10 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 **Status 2026-12-03.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
 verified at the candidate, the tag steps and the accepted gaps are one page:
 [`docs/audit/2026-12-03-final-pre-tag-checklist.md`](../docs/audit/2026-12-03-final-pre-tag-checklist.md)
-(test totals in its §5; quote them from there or from the CI run, never from memory). Release
-freeze until the tag: no build-target, dependency, app-code or CI change; docs and agent memory
-only ([audit](../docs/audit/2026-12-02-repo-health-audit.md#release-freeze-maintainer-2026-12-02)).
+(test totals in its §5; quote them from there or from the CI run, never from memory). The
+release freeze of 2026-12-02 ([audit](../docs/audit/2026-12-02-repo-health-audit.md#release-freeze-maintainer-2026-12-02))
+was lifted by the maintainer on 2026-12-04 ("we can unfreeze"): fixes land on main again with a
+fail-first test and green CI.
 
 ### Release gates (maintainer)
 
