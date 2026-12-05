@@ -2848,5 +2848,5 @@
     <string name="settings_support_tip_desc">Ko-fi · Donazione singola</string>
     <string name="settings_support_recurring_title">Diventa sostenitore</string>
     <string name="settings_support_recurring_desc">Liberapay · Donazioni ricorrenti</string>
-    <string name="settings_support_footer">Tutte le funzioni restano gratuite, che tu faccia una donazione o no.</string>
+    <string name="settings_support_footer">Tutte le funzioni restano gratuite, con o senza donazione.</string>
 </resources>
