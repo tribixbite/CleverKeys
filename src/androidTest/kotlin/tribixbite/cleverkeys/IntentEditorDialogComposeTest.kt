@@ -149,6 +149,44 @@ class IntentEditorDialogComposeTest {
         }
     }
 
+    /**
+     * A value pasted with a stray space or tab (copied from a web page or a terminal) is
+     * saved without it: CustomShortSwipeExecutor hands the stored strings to Intent,
+     * ComponentName and Uri.parse unchanged, where "com.example.app " names no package and the
+     * swipe silently does nothing (2026-12-04). Extra values keep their spaces; only the key,
+     * an identifier, is trimmed.
+     */
+    @Test
+    fun pastedFieldsAreSavedWithoutSurroundingWhitespace() {
+        show()
+        skipPresets()
+        type(R.string.intent_editor_name_label, "  Open app ")
+        type(R.string.intent_editor_action_label, " android.intent.action.VIEW  ")
+        type(R.string.intent_editor_data_label, " https://example.com/a ")
+        type(R.string.intent_editor_mime_label, " text/plain ")
+        type(R.string.intent_editor_package_label, "com.example.app ")
+        type(R.string.intent_editor_class_label, "\tcom.example.app.MainActivity ")
+        addExtra(" mode ", " two words ")
+
+        saveButton().performClick()
+
+        rule.runOnIdle {
+            assertEquals(
+                IntentDefinition(
+                    name = "Open app",
+                    targetType = IntentTargetType.ACTIVITY,
+                    action = "android.intent.action.VIEW",
+                    data = "https://example.com/a",
+                    type = "text/plain",
+                    packageName = "com.example.app",
+                    className = "com.example.app.MainActivity",
+                    extras = mapOf("mode" to " two words "),
+                ),
+                saved,
+            )
+        }
+    }
+
     @Test
     fun aPresetFillsEveryFieldAndSavesAsThePreset() {
         val preset = IntentDefinition.PRESET_ENTRIES.first { it.definition.targetType == IntentTargetType.SERVICE }
