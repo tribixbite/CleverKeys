@@ -259,6 +259,26 @@ case "$MODE" in
     grep -E 'SKIPPED:' logcat.txt | sed -E 's/^.*SKIPPED:/SKIPPED:/' | sort | uniq -c || true
     echo "--- keyboard re-requests (ImeTestSupport) ---"
     grep -cE 'ImeTestSupport.*re-requested once' logcat.txt || true
+    # A test that ends with one of the app's tasks still holding an activity arms a delayed kill
+    # that can take out the NEXT test's instrumentation process (2026-12-04; runs 47443644377,
+    # 47454186502, 47460615620: "Test instrumentation process crashed" on clipboard tests, no
+    # app exception anywhere). The orchestrator's clearPackageData removes the package's recent
+    # tasks with killProcess=true; on API 34 a task that still has an activity record (the
+    # finishing one, kept while its close transition runs) gets "Destroy timeout of remove-task"
+    # one second later, and that kill looks processes up by package, not by the task's own pid.
+    # The orchestrator starts the next test about a second after the clear, so when it is a few
+    # ms early the fresh process dies before attaching ("Killing <pid> … : remove task", then
+    # "failed to attach"). CleverKeysTestRunner removes the app's tasks before each instrumentation
+    # ends, so none is left for the clear: this count must stay 0. The test APK's own tasks
+    # (EmptyActivity, another uid) still time out harmlessly and are not counted.
+    echo "--- app tasks left for clearPackageData (remove-task timeouts on $PKG) ---"
+    LEFT_TASKS=$(grep -cE "Destroy timeout of remove-task, attempt to kill Task\{[^}]* A=[0-9]+:$PKG\}" logcat.txt || true)
+    echo "$LEFT_TASKS"
+    grep -E "Destroy timeout of remove-task, attempt to kill Task\{[^}]* A=[0-9]+:$PKG\}|: remove task$" logcat.txt || true
+    if [ "${LEFT_TASKS:-0}" -gt 0 ]; then
+      echo "::error::$LEFT_TASKS test(s) ended with an app task still open; the delayed remove-task kill can crash the next test's instrumentation process"
+      exit 1
+    fi
     if grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_ABORTED|INSTRUMENTATION_FAILED" instrumentation.log; then
       echo "::error::Instrumented tests failed (shard $SHARD_INDEX of $SHARD_COUNT)"
       exit 1
