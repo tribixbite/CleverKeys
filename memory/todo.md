@@ -107,8 +107,12 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
 - **A15** agent, local only: `ForcedSdkInt.set(34)` once read back 0 on this box
   (`ClipboardCatchUpTest#differentTextInsideTheWindow_andSameTextAfterIt_areEachCaptured`, run
   with WindowLayoutUtilsTest and KeyboardReceiverEventRoutingTest); green on CI. Watch.
-- **A12** device: phones owed when the host's Wi-Fi is back (it was off from ~2026-12-04 21:00):
-  Pixel full `scripts/device-suite.sh` rerun (the first was cut short); Note10+ rerun
+- **A12** device: Pixel DONE 2026-12-05: `OK (1718 tests)` in 84 min at `bcbec9ff7` (API 37,
+  `build/device-runs/Pixel_8_Pro-192.168.0.216-20261205-0212`), settings read back identical. The
+  cut-short 2026-12-04 run had left the debug IME enabled, auto-rotate off and the test packages
+  installed (its trap lost the phone with the Wi-Fi); restored by hand from its `state-before.txt`
+  first, IN row written. Still owed: the Note10+ (not on the LAN 2026-12-05 02:00, no adb port on
+  192.168.0.0/24) rerun
   `ClipboardSoftWrapEditTest#theStartHandleDroppedAtTheNextLinesStartBeginsAfterTheWrappedLinesLastCharacter`
   (expected 23, got 24: maybe Samsung handle snap, like A6); restore both (default IME, enabled
   IMEs from `build/device-runs/*/state-before.txt`, uninstall the suite's test APK and runner, IN
