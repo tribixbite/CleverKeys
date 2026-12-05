@@ -132,6 +132,12 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   release-only bug from ARC-063, fixed in `1c26302b4` (Gson exceptions matched by name, renamed by
   R8). Working reading: kills from host memory pressure, then a cold start. Not measured: a cold
   start's duration (needs `CKMemProbe` lines from one; logcat from before the reboot is gone).
+- **A17** agent, watch (2026-12-05, one-time each, CI API 34): `ProcessTextResultInstrumentedTest#replaceText_fieldChangedWhileAway_resultGoesToClipboardWithBarMessage`
+  (run 47519375340 at `2d6778fd4`: result reached the clipboard, input view shown, the 1.5 s
+  "copied" bar notice never seen in 3 s of polling; the same notice A8 saw ~2 s late on the Note10+
+  via `DeferredBarNotice`'s fallback) and `SettingsActivityComposeTest#customTerminalPackagesInvalidDraftCannotSaveAndSurvivesRotation`
+  (run 47554871461 at `979d687aa`: after the search result tap, the dialog's text field was never
+  found; first failure in 40 runs). Either red again = a finding (`docs/specs/testing-procedure.md` §4).
 - **A13** agent: instrumented coverage reads 0 % for `BackupRestoreActivity` although
   `BackupRestoreActivityHeadlessDispatchTest` launches it: coverage is likely not written for a
   headless activity that finishes in onCreate (process exit before the dump?). The three-tier
