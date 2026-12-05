@@ -1759,6 +1759,13 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-10-25: thumbnails of images that already fit 80×80 (the source is not recycled
     // before the same bitmap is compressed).
     'tribixbite.cleverkeys.clipboard.ClipboardMediaThumbnailTest',
+    // 2026-12-04 coverage lane (user data I/O): clipboard media storage (exact bytes under the
+    // SHA-256 name, refusals leave no file, orphan sweep, animation headers); Backup & Restore
+    // and custom-rules handlers (encryption choice, passphrase prompt and retry routing,
+    // localized failure reasons, a bad rules file never replaces working rules).
+    'tribixbite.cleverkeys.clipboard.ClipboardMediaStorageTest',
+    'tribixbite.cleverkeys.ui.settings.io.SettingsBackupHandlersTest',
+    'tribixbite.cleverkeys.ui.settings.io.SettingsClipboardHandlersTest',
     // Audit W4 (2026-09-07): D-3/D-7/D-10 — ClipboardHistoryView state guards (status-filter
     // tint truth, failed save keeps the edit session, bounds-guarded row handlers); D-4/D-5 —
     // service hygiene (primary-clip-keyed OS-clipboard clearing, count-prune media cleanup).
