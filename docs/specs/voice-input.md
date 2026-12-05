@@ -426,6 +426,11 @@ Research §6.7 has the tables. Release build of `ee203b73` on the Saga `192.168.
   boundaries at the bound and at the quietest point, flush, chunking invariance),
   `SegmentedRecognizerTest` (a fresh session per segment, finals in order, silence never decoded,
   one accept per backlog, cancel), `BufferedPcmSourceTest#theBacklogIsBoundedSeparatelyFromTheSessionLength`.
+- `VoiceInputControllerTest` (mock tier, fake host/engine/microphone, the real capture thread):
+  the key-press gate and its explain-then-open second press, a dictation's commits and composing
+  tail, stop, cancel, field change, a vanished field, an abandoned or stale model load, the bar
+  message per failure, the idle stop, a microphone that ends by itself (2026-12-04 fix: the period
+  ends with its final text instead of staying LISTENING), the model's reuse and idle release.
 - `SttArchitectureDriftTest`, `VoicePackAssetDriftTest` (no model in APK assets).
 - `MoonshineV2StreamingEngineTest`: real model on a LibriSpeech WAV when
   `~/.cache/cleverkeys-test/voicepack/` (or `-PvoicePackDir`) holds the pack; skipped otherwise.

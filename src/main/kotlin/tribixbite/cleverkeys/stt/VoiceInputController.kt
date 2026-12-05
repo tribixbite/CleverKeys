@@ -332,7 +332,14 @@ class VoiceInputController(
             if (r.isCancelled) return
             val final = r.finish()
             Log.i(TAG, "Voice period: ${r.segmentsFinished + 1} segment(s), ${(System.nanoTime() - started) / 1_000_000} ms")
-            post(gen) { dispatch(VoiceEvent.Final(final)) }
+            // The source can also end by itself with the period still LISTENING: BufferedPcmSource
+            // ends the stream at its backlog or length bound, and a device stream may end. Stop
+            // the period as a press would, or the machine drops this final (it applies one only
+            // while FINISHING) and stays LISTENING with no microphone behind it.
+            post(gen) {
+                if (machine.state == VoiceState.LISTENING) dispatch(VoiceEvent.Toggle)
+                dispatch(VoiceEvent.Final(final))
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Voice recognition failed", e)
             post(gen) { dispatch(VoiceEvent.Failed(VoiceFailure.ENGINE_ERROR)) }
