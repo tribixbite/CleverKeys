@@ -88,14 +88,19 @@ fun IntentEditorDialog(
                     actions = {
                         TextButton(
                             onClick = {
+                                // Trimmed on save: a pasted "com.example.app " reaches Intent /
+                                // ComponentName / Uri.parse unchanged in CustomShortSwipeExecutor
+                                // and resolves nothing. Extra values keep their spaces (they are
+                                // payload); their keys are trimmed when added below.
+                                fun String.orNull(): String? = trim().ifEmpty { null }
                                 val intentDef = IntentDefinition(
-                                    name = name,
+                                    name = name.trim(),
                                     targetType = targetType,
-                                    action = action.ifBlank { null },
-                                    data = data.ifBlank { null },
-                                    type = type.ifBlank { null },
-                                    packageName = packageName.ifBlank { null },
-                                    className = className.ifBlank { null },
+                                    action = action.orNull(),
+                                    data = data.orNull(),
+                                    type = type.orNull(),
+                                    packageName = packageName.orNull(),
+                                    className = className.orNull(),
                                     extras = if (extrasList.isNotEmpty()) extrasList.toMap() else null
                                 )
                                 onConfirm(intentDef)
@@ -296,9 +301,12 @@ fun IntentEditorDialog(
                         IconButton(
                             onClick = {
                                 if (newExtraKey.isNotBlank()) {
-                                    // Replace existing key or add new one (prevents duplicates)
-                                    extrasList = extrasList.filter { it.first != newExtraKey } +
-                                        (newExtraKey to newExtraValue)
+                                    // Replace existing key or add new one (prevents duplicates).
+                                    // The key is an identifier: trimmed, so " mode" and "mode"
+                                    // are one extra, not two.
+                                    val key = newExtraKey.trim()
+                                    extrasList = extrasList.filter { it.first != key } +
+                                        (key to newExtraValue)
                                     newExtraKey = ""
                                     newExtraValue = ""
                                 }
