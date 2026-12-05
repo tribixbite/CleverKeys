@@ -2,6 +2,7 @@ package tribixbite.cleverkeys
 
 import android.content.Intent
 import android.os.Build
+import android.text.InputType
 import android.util.Log
 import android.view.inputmethod.EditorInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -144,19 +145,24 @@ class WebViewLearnWindowInstrumentedTest {
 
     /**
      * Taps textarea [id] and waits until the keyboard is bound to it: the node is focused, the
-     * keyboard is shown, its input started again for this textarea (a new EditorInfo: Chrome
-     * restarts the input on a focus change) and its connection reads this textarea's text (the
-     * tap lands below the text, so the caret is at its end). Conditions, not a settle time
-     * (final Fable audit M4).
+     * keyboard is shown, its input is this textarea's and its connection reads this textarea's
+     * text (the tap lands below the text, so the caret is at its end). Conditions, not a settle
+     * time (final Fable audit M4).
+     *
+     * "Its input is this textarea's": when the tap moves the focus, Chrome restarts the input and
+     * the keyboard gets a new EditorInfo. A tap on the textarea that already has the focus moves
+     * nothing, so Chrome only shows the keyboard and its EditorInfo stays the one it got when the
+     * textarea took the focus; then a text field's EditorInfo is required instead of a new one.
      */
     private fun tapInto(id: String) {
         val infoBefore = editorInfo()
+        val focusedBefore = readTextarea(id) { it.isFocused } == true
         val tapped = readTextarea(id) { it.click(); true } == true
         if (!tapped) throw AssertionError("textarea $id not on screen to tap")
-        Log.i(TAG, "tapInto($id): tapped; EditorInfo before: ${infoBefore?.let { describe(it) } ?: "none"}")
+        Log.i(TAG, "tapInto($id): tapped; focused before: $focusedBefore; EditorInfo before: ${infoBefore?.let { describe(it) } ?: "none"}")
         var last: Binding? = null
         live.waitFor("textarea $id focused with the keyboard bound to it", 15_000L, { "last $last" }) {
-            val now = binding(id, infoBefore)
+            val now = binding(id, infoBefore, focusedBefore)
             // Each change is logged, so a red run's logcat shows which clause never held, and when.
             if (now != last) Log.i(TAG, "tapInto($id): $now")
             last = now
@@ -175,23 +181,25 @@ class WebViewLearnWindowInstrumentedTest {
         val focusedA: Boolean?,
         val focusedB: Boolean?,
         val shown: Boolean,
-        val freshEditorInfo: Boolean,
+        val fieldEditorInfo: Boolean,
         val editor: String,
         val nodeText: String?,
         val editorText: String,
     ) {
         val bound: Boolean
-            get() = nodeFocused == true && shown && freshEditorInfo && nodeText != null && editorText == nodeText
+            get() = nodeFocused == true && shown && fieldEditorInfo && nodeText != null && editorText == nodeText
     }
 
-    private fun binding(id: String, infoBefore: EditorInfo?): Binding {
+    /** One [Binding] reading; [focusedBefore]: textarea [id] had the focus before the tap. */
+    private fun binding(id: String, infoBefore: EditorInfo?, focusedBefore: Boolean): Binding {
         val info = editorInfo()
         return Binding(
             nodeFocused = readTextarea(id) { it.isFocused },
             focusedA = readTextarea(TEXTAREA_A) { it.isFocused },
             focusedB = readTextarea(TEXTAREA_B) { it.isFocused },
             shown = live.shown(),
-            freshEditorInfo = info != null && info !== infoBefore,
+            fieldEditorInfo = info != null &&
+                (info !== infoBefore || focusedBefore && info.inputType != InputType.TYPE_NULL),
             editor = info?.let { describe(it) } ?: "none",
             nodeText = textOf(id),
             editorText = live.editorText(),
