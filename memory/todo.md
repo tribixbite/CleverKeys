@@ -38,14 +38,18 @@ verified at the candidate, the tag steps and the accepted gaps are one page:
 (test totals in its §5; quote them from there or from the CI run, never from memory). The
 release freeze of 2026-12-02 ([audit](../docs/audit/2026-12-02-repo-health-audit.md#release-freeze-maintainer-2026-12-02))
 was lifted by the maintainer on 2026-12-04 ("we can unfreeze"): fixes land on main again with a
-fail-first test and green CI.
+fail-first test and green CI. Agreed plan (2026-12-04): refreeze at the RC1 commit. Before it:
+the rolling `dev` release (`7e36c3aa2`, done) and per-app language (`63dec0e60`, done); then the
+full sequence, RC1 (`gh workflow run release.yml --ref main -f mode=release-candidate -f rc=1`,
+a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag from the soaked RC.
 
 ### Release gates (maintainer)
 
 - **M1** maintainer: soak sign-off on a minified release build: the manual checklist
   (`docs/plans/v2.0.0-manual-test-checklist.md`, incl. "Modifiers", the phone pad, Shift/Ctrl
   locks while the clipboard or emoji search is open), real voice, TalkBack, RustDesk (items 9,
-  30). Then ARC-063 (narrow the blanket R8 keeps) before the tag decision. Not signed off.
+  30). Not signed off. ARC-063 done (`220a5c0d1`): release dex 13.44 → 6.97 MB, arm64 APK
+  26.45 → 24.29 MB; the soak must run on a build that includes it (RC1).
 - **M2** maintainer: ship with AI-reviewed strings or wait for ONE native-speaker review of every
   string added since 2026-09-29, 21 locales. Sheets `docs/i18n/review/2026-11/<locale>/`; three AI
   reviews imported (`docs/audit/2026-11-23-translation-*.md`), 45 native-speaker questions open;
@@ -77,7 +81,7 @@ fail-first test and green CI.
   handle, Shift+arrow PASS. End handle past a line end that splits a word mid-wrap
   (`ClipboardEditField` | `.kt?…`) lands after `.kt` on the next line: Android's own handle word-snap
   (`Editor$SelectionHandleView.updatePosition`), same 3/3 in a stock EditText; platform, not fixed.
-  Pixel (API 37) still not run (locked).
+  Pixel (API 37) still not run (see A12).
 - **A7** agent: left from the 2026-12-03 instrumented-test audit: 13 rewritten tests not yet seen
   red under a mutation (lane W0 list); `Keyboard2ViewCustomMappingRenderTest` still writes the
   dead `margin_*` keys; the `CtcLatencyGate` emulator budgets are a policy question.
@@ -87,13 +91,30 @@ fail-first test and green CI.
 - **A8** closed 2026-12-04: process-text "copied" notice and media long-press copy PASS on Saga .130
   and Note10+ (on the Note10+ the notice shows ~2 s late, via the fallback timer). The double
   `Control` keydown was ours (`Pointers.clearLatched` notified before the key acted), fixed with
-  `LatchedModifierChordEventOrderTest`. Found: deleting a text row also deleted an image row with the
-  same text and its file (fix in progress).
+  `LatchedModifierChordEventOrderTest`. Found and fixed: deleting or editing a row hit same-text
+  rows of the other kind (`ec7bd6a7a`, `59144f99b`).
+- **A11** agent: CI "Test instrumentation process crashed" in clipboard classes, 4 runs, moving
+  between tests (ClipboardHistoryTest, ClipboardTagPanelErrorTest, ClipboardPaneTintTest,
+  ClipboardSoftWrapEditTest; runs 47443644377, 47454186502, 47460615620). No FATAL in logcat
+  so far. One cause fixed (`524167960`, stale `getItemId`); it recurred after. Under
+  investigation on `agent/clip-crash`.
+- **A12** device: phones owed when the host's Wi-Fi is back (it was off from ~2026-12-04 21:00):
+  Pixel full `scripts/device-suite.sh` rerun (the first was cut short); Note10+ rerun
+  `ClipboardSoftWrapEditTest#theStartHandleDroppedAtTheNextLinesStartBeginsAfterTheWrappedLinesLastCharacter`
+  (expected 23, got 24: maybe Samsung handle snap, like A6); restore both (default IME, enabled
+  IMEs from `build/device-runs/*/state-before.txt`, uninstall the suite's test APK and runner, IN
+  row in `/sdcard/agent-sharing.md`); then all phones on the RC1 commit.
+- **A13** agent: instrumented coverage reads 0 % for `BackupRestoreActivity` although
+  `BackupRestoreActivityHeadlessDispatchTest` launches it: coverage is likely not written for a
+  headless activity that finishes in onCreate (process exit before the dump?). The three-tier
+  report (`docs/eval/2026-12-04-coverage-three-tier.md`) understates that class.
 - **A10** agent, watch: two one-time failures on the first instrumented push runs (API 34,
   run 47266058717), both green on the rerun 47271597881: `ClipboardFeatureTest#todoEntry_statusHelpers`
   (the system killed the new test process 0.1 s after start, "remove task", an orchestrator race,
   no app crash) and `WebViewLearnWindowInstrumentedTest#aTextareaClearedFromJavaScriptClosesTheLearnWindow`
   (textarea focus timeout). Either one red again = a finding (`docs/specs/testing-procedure.md` §4).
+  **The WebView one is red again** (run 47456408200, main @ `5acb8c087`, same focus timeout,
+  `mInputShown=true`, node text ''): now a finding, not yet investigated.
 - **H** agent, after the tag: repo health queue. Held: H12 dead code + 16 unused strings and H13
   dedupes (`build/health-audit-held/h9-h12-h13.patch` in the main checkout, git-ignored; H12's
   mock suite never ran). Blocked while others edit the files: H16, H18. Open: H17 dependency
