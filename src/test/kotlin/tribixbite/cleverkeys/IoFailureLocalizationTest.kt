@@ -176,4 +176,40 @@ class IoFailureLocalizationTest {
             offenders.isEmpty(),
         )
     }
+
+    /**
+     * The classifier matches some exception types by class NAME (to stay pure JVM, and for
+     * java.nio.file below minSdk). R8 renames library classes in the release build, so a name
+     * match on one silently never fires there: ARC-063 (`220a5c0d1`) dropped the blanket Gson
+     * keep and `com.google.gson.JsonSyntaxException` became `b3.u` in the release mapping, so a
+     * malformed backup read as a read/write error instead of INVALID_FORMAT (Fable audit
+     * 2026-12-05). Only framework/JDK names, which R8 never renames, may be matched by name;
+     * library exceptions are matched by type.
+     */
+    @Test
+    fun theClassifierMatchesOnlyFrameworkClassesByName() {
+        val source = File("src/main/kotlin/tribixbite/cleverkeys/IoFailure.kt").readText()
+        val classifier = source.substring(source.indexOf("object IoFailureClassifier"))
+        val names = Regex("\"((?:[a-z][a-z0-9_]*\\.)+[A-Z][A-Za-z0-9_]*)\"").findAll(classifier)
+            .map { it.groupValues[1] }.toList()
+        assertTrue("found no name-matched classes: the scan is broken", names.isNotEmpty())
+        val frameworkPrefixes = listOf("java.", "javax.", "android.", "org.json.")
+        val renamable = names.filter { n -> frameworkPrefixes.none { n.startsWith(it) } }
+        assertTrue(
+            "class names R8 can rename in the release build; match these by type instead:\n" +
+                renamable.joinToString("\n"),
+            renamable.isEmpty(),
+        )
+    }
+
+    @Test
+    fun gsonsMalformedJsonIsAnInvalidFormatNotAReadWriteFailure() {
+        // MalformedJsonException extends IOException, so the INVALID_FORMAT check must come
+        // before the READ_WRITE one; pins the by-type match that replaced the by-name one.
+        assertEquals(
+            IoFailureReason.INVALID_FORMAT,
+            classify(com.google.gson.stream.MalformedJsonException("Unterminated object")),
+        )
+        assertEquals(IoFailureReason.INVALID_FORMAT, classify(com.google.gson.JsonIOException("bad")))
+    }
 }

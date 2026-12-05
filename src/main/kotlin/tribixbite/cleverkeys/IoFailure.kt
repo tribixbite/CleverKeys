@@ -75,18 +75,15 @@ open class ClassifiedIoException(
  * failure is used only when nothing more specific is found anywhere in the chain.
  *
  * Android-only exception types are matched by class name so this stays pure JVM (tested in
- * `runPureTests`).
+ * `runPureTests`). Only framework/JDK classes may be matched by name: R8 renames library
+ * classes in the release build (Gson's became `b3.u` and so on after ARC-063), so library
+ * exceptions are matched by type (`IoFailureLocalizationTest` pins this).
  */
 object IoFailureClassifier {
 
     private val invalidFormatClassNames = setOf(
         "org.json.JSONException",
         "android.util.MalformedJsonException",
-        "com.google.gson.JsonParseException",
-        "com.google.gson.JsonSyntaxException",
-        "com.google.gson.JsonIOException",
-        "com.google.gson.stream.MalformedJsonException",
-        "kotlinx.serialization.SerializationException",
     )
 
     /** Classify [error]; `null` (no exception, only a missing result) is [IoFailureReason.UNKNOWN]. */
@@ -130,7 +127,11 @@ object IoFailureClassifier {
             t is javax.crypto.AEADBadTagException -> IoFailureReason.WRONG_PASSWORD_OR_CORRUPT
             t is java.util.zip.ZipException || t is java.io.EOFException ||
                 t is java.io.UTFDataFormatException || t is java.nio.charset.CharacterCodingException ||
-                t is NumberFormatException || invalidFormatClassNames.any { isA(t, it) } ->
+                t is NumberFormatException ||
+                // Gson's JsonSyntaxException and JsonIOException extend JsonParseException.
+                t is com.google.gson.JsonParseException ||
+                t is com.google.gson.stream.MalformedJsonException ||
+                invalidFormatClassNames.any { isA(t, it) } ->
                 IoFailureReason.INVALID_FORMAT
             t is java.io.IOException -> IoFailureReason.READ_WRITE
             else -> null
