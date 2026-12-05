@@ -478,8 +478,9 @@ jobs:
             # Final fallback: generate from commits
             echo "⚠️ No changelog found, generating from commits"
             # --match 'v*' for the same reason as :65 — this repo carries `dev-*` tags
-            # that would otherwise hijack the "previous release" lookup.
-            LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || echo "")
+            # that would otherwise hijack the "previous release" lookup; --exclude 'v*-*' so a
+            # candidate tag (vX.Y.Z-rc.N) is not taken for the previous release either.
+            LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*' HEAD^ 2>/dev/null || echo "")
             if [ -n "$LAST_TAG" ]; then
               echo "Changes since $LAST_TAG:" >> CHANGELOG.md
               echo "" >> CHANGELOG.md
