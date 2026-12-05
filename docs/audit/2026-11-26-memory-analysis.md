@@ -238,3 +238,53 @@ change frees only the old ordinal map while `TemplateCache` still holds the old 
 index. `WordPredictor` was checked and left alone: its custom-word reload rebuilds the prefix
 index in place, and its full reload builds the new maps off the main thread while the old ones
 keep serving taps, so dropping them first would leave taps without a dictionary.
+
+## Re-measurement and fixes, 2026-12-05 (branch `agent/mem-audit`)
+
+Saga `192.168.0.224`, debug build of `52024a593` (before) and of the branch (after), English
+only (the `.debug` package's data was at defaults), Chrome `data:` textarea, three synthetic
+swipes and two tapped words. `dumpsys meminfo` forces a GC, so "live" is the Dalvik heap's
+Alloc column. The analyzer is the same `Dom.java` (still in `build/nov26-saga-mem/`, git-ignored).
+
+| | before | after |
+|---|---:|---:|
+| Java live, keyboard shown / hidden | 51.5 / 51.5 | 45.8 / 45.9 |
+| Java PSS (App Summary), hidden | 58.6 | 53.4 |
+| Native alloc, hidden | 38.1 | 38.1 |
+| Total PSS, hidden | 183.5 | 177.7 |
+| App heap in the dump (reachable) | 50.78 | 43.79 |
+| `CtcLexiconTrie` (English) retained | 17.43 | 10.45 |
+| After `am send-trim-memory <pid> BACKGROUND`: Java live | — | 23.1 |
+
+Shown-state PSS is not comparable between runs: ART had not yet trimmed the heap grown by the
+CTC build peak (heap size 144–150 MiB against ~46–52 live).
+
+The dump ranks the same owners as dump (a) above: CTC memo 28.2 (trie 17.4, `ordinals` 4.4,
+fuzzy rescue 2.7), `WordPredictor` 18.1 (`prefixIndex` 9.7, `dictionary` 4.6),
+`ContractionManager`s 1.4, `BigramModel` 0.7, `StaticContextLm` 0.6. The emoji index was not
+loaded (no emoji pane opened).
+
+`onTrimMemory` delivery, observed with the new log line (`CleverKeys/Memory`): Android 13 sent
+level 20 (UI_HIDDEN) when the keyboard was hidden. A cached process got no level at normal memory
+(`trimMemoryLevel=0` in `dumpsys activity processes`).
+
+Fixed on the branch (fail-first evidence in each commit):
+
+- **Trie child storage**: a node keeps one child slot (`null`, the sole child, or an array from
+  the second child on) and no edge-character array, since the edge character is the child's own
+  `incomingChar`. English trie 17.4 → 10.4 MiB; lookups, order and decode results unchanged
+  (`CtcTrieMemoryTest`; `CtcParityTest`, `CtcDecodeReplayTest` and the other CTC tests green).
+- **Emoji keyword index** in preorder arrays: same searches as the map-per-node trie for every
+  prefix of every keyword (oracle test), 9.2 MiB → under 2.5 MiB retained on the JVM
+  (`EmojiKeywordIndexMemoryTest`). `release()` added; service teardown now releases the
+  singleton instead of only cancelling its load.
+- **`onTrimMemory` policy** (`MemoryTrimPolicy`, `MemoryTrimTest`): RUNNING_LOW/CRITICAL keep
+  the old backdrop trim only; UI_HIDDEN also releases the emoji index; BACKGROUND and above also
+  retire both swipe adapters (`InputCoordinator.releaseSwipeEngines`), which the next input view's
+  prewarm rebuilds (verified on the Saga: rebuilt on show, swipes decoded).
+
+Not done (larger or riskier than an RC change): `WordPredictor.prefixIndex` as arrays (9.7,
+candidate 3; its `HashSet` iteration order reaches scoring ties), CTC `ordinals` on trie nodes
+(4.4, candidate 6), sharing word strings between the tap predictor and the CTC memo (~49k
+duplicated words, ~1.2–2 MiB), the second English `ContractionManager` (0.7), and native memory
+(38 MiB alloc, not attributed; needs heapprofd).
