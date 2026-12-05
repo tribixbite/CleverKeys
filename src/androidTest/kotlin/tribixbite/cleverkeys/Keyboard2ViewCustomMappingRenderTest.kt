@@ -89,16 +89,23 @@ class Keyboard2ViewCustomMappingRenderTest {
         runBlocking { manager.removeMapping("q", SwipeDirection.NW) }
 
         val prefs = context.getSharedPreferences("cleverkeys_render_test_prefs", Context.MODE_PRIVATE)
-        prefs.edit()
+        // Only keys Config reads (test audit 2026-12-03, todo A7): the haptics master switch is
+        // `vibration_enabled`, and the margins are the per-orientation percent keys behind
+        // `margin_prefs_version` (TestConfigHelper.putZeroMargins). The bare `margin_left` /
+        // `margin_right` / `margin_top` / `margin_bottom` this fixture wrote before have no reader,
+        // so the "zero margins" were really the 1 % / 5 % defaults.
+        val editor = prefs.edit()
             .putBoolean("swipe_typing_enabled", false)
             .putBoolean("short_gestures_enabled", true)
-            .putBoolean("haptic_enabled", false)
-            .putInt("margin_left", 0)
-            .putInt("margin_right", 0)
-            .putInt("margin_top", 0)
-            .putInt("margin_bottom", 0)
-            .apply()
+            .putBoolean(TestConfigHelper.VIBRATION_ENABLED, false)
+        TestConfigHelper.putZeroMargins(editor).commit()
         Config.initGlobalConfig(prefs, context.resources, NoopHandler(), null)
+        // Fixture precondition: no side or bottom margin.
+        // Fails if the fixture's margin keys stop being the ones Config reads.
+        val config = Config.globalConfig()
+        assertEquals("fixture left margin", 0f, config.margin_left, 0f)
+        assertEquals("fixture right margin", 0f, config.margin_right, 0f)
+        assertEquals("fixture bottom margin", 0f, config.margin_bottom, 0f)
         ComposeKeyData.initialize(context)
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
