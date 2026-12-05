@@ -204,21 +204,28 @@ class KeyboardReceiverEventRoutingTest {
 
     /**
      * Below API 28 the switch goes through InputMethodManager with the window token; without a
-     * token (no input view yet) nothing is switched rather than crashing. The stubs' SDK_INT is
-     * 0, i.e. this branch.
+     * token (no input view yet) nothing is switched rather than crashing. API 27 is forced, not
+     * assumed: in CI's shared mock JVM an earlier class can leave SDK_INT at another value (CI
+     * run 47473413011 failed here while the class alone passed).
      */
     @Test
     fun belowApi28TheSwitchKeyUsesTheTokenAndSkipsWithoutOne() {
         val token = mockk<IBinder>()
-        every { service.getConnectionToken() } returns token
-        receiver.handle_event_key(KeyValue.Event.CHANGE_METHOD_AUTO)
-        verify(exactly = 1) { imm.switchToLastInputMethod(token) }
-        verify(exactly = 0) { service.switchToNextInputMethod(any()) }
+        val before = android.os.Build.VERSION.SDK_INT
+        ForcedSdkInt.set(27)
+        try {
+            every { service.getConnectionToken() } returns token
+            receiver.handle_event_key(KeyValue.Event.CHANGE_METHOD_AUTO)
+            verify(exactly = 1) { imm.switchToLastInputMethod(token) }
+            verify(exactly = 0) { service.switchToNextInputMethod(any()) }
 
-        every { service.getConnectionToken() } returns null
-        receiver.handle_event_key(KeyValue.Event.CHANGE_METHOD_AUTO)
-        verify(exactly = 1) { imm.switchToLastInputMethod(any()) }
-        verify(exactly = 0) { service.switchToNextInputMethod(any()) }
+            every { service.getConnectionToken() } returns null
+            receiver.handle_event_key(KeyValue.Event.CHANGE_METHOD_AUTO)
+            verify(exactly = 1) { imm.switchToLastInputMethod(any()) }
+            verify(exactly = 0) { service.switchToNextInputMethod(any()) }
+        } finally {
+            ForcedSdkInt.set(before)
+        }
     }
 
     @Test
