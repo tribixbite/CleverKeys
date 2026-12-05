@@ -109,6 +109,9 @@ class WebViewLearnWindowInstrumentedTest {
 
     /** Launches the page in its own process and waits until both textareas are on screen. */
     private fun openPage() {
+        // TODO(webview-learn): TEMPORARY fail-first reproduction: start the page outside touch
+        //  mode, the state the CI failures are suspected to have met. Replaced by the fix.
+        live.instrumentation.setInTouchMode(false)
         live.context.startActivity(
             Intent(live.context, WebViewTextareaTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
