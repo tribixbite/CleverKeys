@@ -7,6 +7,33 @@ tests, 0 failed, 6 skipped by assumption, 1682 `.ec` files merged. Run
 https://emulator.wtf/o/8c0c67fa-f27d-470c-b64b-54f8d9a3157a/r/69bf1706-49b1-4c45-b20c-719fb33cb9bf.
 JVM-only baseline: `docs/eval/2026-12-02-coverage-baseline.md` (49.8 % lines, 48.2 % branches).
 
+> **Correction (2026-12-05, todo A13): the instrumented tier below misses 482 class files.**
+> AGP 8.8's `JacocoTask` copies a class UNinstrumented when its path matches
+> `.+?R\$?.*?\.class$` or `.+?Manifest\$?.*?\.class$`, patterns meant for `R` and `Manifest`
+> classes that match any class with a capital R (or "Manifest") after its first character. The
+> instrumented .ec files therefore held no data for those classes, and the figures below are
+> JVM-tier only for them. Whole classes affected include `BackupRestoreActivity` (0 % above),
+> `BackupRestoreManager`, `BackupRestorePreviewDialogs`, `BackupRestoreSection`,
+> `KeyboardReceiver`, `RotationShowGuard`, `RelativeTime`, `SettingsResetPolicy`,
+> `VoicePackManifest`, `LanguagePackManifest`; for others (`CleverKeysService`,
+> `SuggestionHandler`, `ClipboardHistoryView`, `KeyEventHandler`, `WordPredictor`, …) only their
+> nested classes and lambdas whose names hold an R were missed. 180 source files in all.
+>
+> Shown on emulator.wtf (run `7f693b52`, Pixel 7 API 34): the per-test .ec files of the two
+> `BackupRestoreActivityHeadless*` classes, which launch the activity and pass, list
+> `DirectBootAwarePreferences` and `BackupPassphraseStore` but no `BackupRestoreActivity` or
+> `BackupRestoreManager`; in `build/intermediates/classes/debug/jacocoDebug` both class files
+> were byte-identical to the uninstrumented Kotlin output.
+>
+> Fixed in `build.gradle` (`-PandroidTestCoverage` block, branch `agent/cov-pins`): after
+> `jacocoDebug`, the app's classes AGP skipped are instrumented with the same JaCoCo version
+> (`org.jacoco.core` 0.8.12, offline mode); real `R`, `Manifest` and `BuildConfig` classes stay
+> skipped. The build log reports `jacocoDebug: instrumented 482 app classes AGP's R/Manifest
+> patterns had skipped`. Rerun of those tests with coverage (run `c63d34eb`, 22 tests): merged
+> and reported against the same build's class files, `BackupRestoreActivity` 232 of 293 lines
+> (79.2 %), `BackupRestoreManager` 330 of 1375 from these tests alone. The numbers below stand
+> until the next pre-tag full run with this build; expect them to rise for the classes listed.
+
 The text below is `build/coverage/report/summary.md` verbatim.
 
 Total: 51737 of 70485 lines covered (73.4%), 29836 of 48060 branches (62.1%), 529 source files, 30 with no covered line.

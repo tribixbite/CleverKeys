@@ -2533,4 +2533,49 @@ if (project.hasProperty('androidTestCoverage')) {
       variant.sources.manifests.addStaticManifestFile('src/debugCoverage/AndroidManifest.xml')
     }
   }
+
+  // AGP 8.8's JacocoTask leaves a class UNinstrumented (copies it as is) when its path matches
+  // `.+?R\$?.*?\.class$` or `.+?Manifest\$?.*?\.class$`, patterns meant for R and Manifest
+  // classes that match ANY class with a capital R (or "Manifest") after its first character:
+  // BackupRestoreActivity, BackupRestoreManager, KeyboardReceiver, RotationShowGuard,
+  // VoicePackManifest, … (todo A13, 2026-12-05: BackupRestoreActivity read 0 % although its
+  // tests ran; the per-test .ec files held no entry for it). Those of this app are instrumented
+  // here, after the task, with the same JaCoCo version (testCoverage.jacocoVersion), so their
+  // probes reach the same offline runtime. Real R / Manifest / BuildConfig classes stay as AGP
+  // left them. Only in this measuring build; nothing ships from it.
+  configurations {
+    // org.jacoco.core and its ASM, as AGP's own instrumentation uses them.
+    androidTestCoverageInstrumenter { canBeConsumed = false }
+  }
+  dependencies {
+    androidTestCoverageInstrumenter "org.jacoco:org.jacoco.core:${android.testCoverage.jacocoVersion}"
+  }
+  tasks.matching { it.name == 'jacocoDebug' }.configureEach { task ->
+    def instrumenterJar = configurations.androidTestCoverageInstrumenter
+    task.inputs.files(instrumenterJar).withPropertyName('copiedClassInstrumenter')
+    task.doLast {
+      // AGP's two patterns, verbatim (JacocoTask.R_CLASS_PATTERN / MANIFEST_CLASS_PATTERN).
+      def agpSkips = [java.util.regex.Pattern.compile('.+?R\\$?.*?\\.class$'),
+                      java.util.regex.Pattern.compile('.+?Manifest\\$?.*?\\.class$')]
+      def generated = java.util.regex.Pattern.compile('(^|.*/)(R|Manifest|BuildConfig)(\\$.*)?\\.class$')
+      def loader = new URLClassLoader(instrumenterJar.files.collect { it.toURI().toURL() } as URL[], (ClassLoader) null)
+      def accessorGenerator = loader.loadClass('org.jacoco.core.runtime.OfflineInstrumentationAccessGenerator')
+        .getDeclaredConstructor().newInstance()
+      def instrumenter = loader.loadClass('org.jacoco.core.instr.Instrumenter')
+        .getConstructor(loader.loadClass('org.jacoco.core.runtime.IExecutionDataAccessorGenerator'))
+        .newInstance(accessorGenerator)
+      def root = task.outputForDirs.get().asFile
+      int instrumented = 0
+      root.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+        def path = root.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/' as char)
+        if (!path.startsWith('tribixbite/') || !agpSkips.any { it.matcher(path).matches() } || generated.matcher(path).matches()) return
+        def bytes = file.bytes
+        // Already done (an incremental run of the task kept this output): instrumenting twice fails.
+        if (new String(bytes, 'ISO-8859-1').contains('$jacocoData')) return
+        file.bytes = instrumenter.instrument(bytes, path)
+        instrumented++
+      }
+      logger.lifecycle("jacocoDebug: instrumented ${instrumented} app classes AGP's R/Manifest patterns had skipped")
+    }
+  }
 }
