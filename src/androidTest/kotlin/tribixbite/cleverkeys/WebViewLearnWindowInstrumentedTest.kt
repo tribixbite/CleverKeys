@@ -110,9 +110,13 @@ class WebViewLearnWindowInstrumentedTest {
 
     /** Launches the page in its own process and waits until both textareas are on screen. */
     private fun openPage() {
-        // TODO(webview-learn): TEMPORARY fail-first reproduction: start the page outside touch
-        //  mode, the state the CI failures are suspected to have met. Replaced by the fix.
-        live.instrumentation.setInTouchMode(false)
+        // In touch mode, as a phone is after a touch. Outside it (where key events leave a device
+        // until its next touch) the WebView takes the window's initial focus and focuses the
+        // page's first field itself (AwContents.requestFocus → focusFirstNode), so textarea a can
+        // be focused, and the keyboard bound to it, before any tap. The tests are about a person
+        // tapping into the page; on CI that other start failed 1 run in 3 (runs 47456408200,
+        // 47478700494; reproduced by run 47483808161). tapInto() copes with it as well.
+        live.instrumentation.setInTouchMode(true)
         live.context.startActivity(
             Intent(live.context, WebViewTextareaTestActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
