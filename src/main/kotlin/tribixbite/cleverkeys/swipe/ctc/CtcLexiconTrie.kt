@@ -29,10 +29,19 @@ import kotlin.math.ln
  * themselves.
  *
  * Two lazily-allocated parallel arrays (`char` keys + node references, appended in insertion
- * order) reproduce the same semantics — ordered iteration, by-character lookup — for ~19 MB,
+ * order) reproduced the same semantics — ordered iteration, by-character lookup — for ~19 MB,
  * a ~23 MB saving on a 256 MB-growth-limit device. Lookup is a linear scan, which is FASTER
  * here than hashing: the trie's average branching factor is 1.44 children per internal node
  * and the hard maximum is the alphabet size (26).
+ *
+ * ## One child slot, no edge-character array (2026-12-05 memory audit)
+ *
+ * The edge character into a child IS that child's [incomingChar], so the `char` array duplicated
+ * it, and 127,695 of the English trie's 230,445 nodes have exactly one child, for which a
+ * one-element-used array of each kind was pure overhead. A node now keeps a single slot: `null`
+ * for a leaf, the child itself for a sole child, and a node array once a second child arrives.
+ * Same order, same lookups; on ART the English trie goes from ~17.0 to ~11.5 MiB
+ * (`CtcTrieMemoryTest` pins the ratio on the JVM).
  */
 class CtcTrieNode internal constructor(
     /** Stable unique node identity (assigned at creation; only used as a dedup key). */
@@ -47,13 +56,11 @@ class CtcTrieNode internal constructor(
     internal val parent: CtcTrieNode?,
 ) {
     /**
-     * Edge characters in insertion order; `null` until this node gets its first child, so a
-     * leaf (30% of nodes in the English trie) pays nothing for children it will never have.
+     * The children: `null` for a leaf (30% of nodes in the English trie), the sole child itself
+     * (55%), or an `Array<CtcTrieNode?>` in insertion order once a second child arrives. Slots of
+     * the array past [childCount] are unset. A child's edge character is its own [incomingChar].
      */
-    private var childChars: CharArray? = null
-
-    /** Child nodes, parallel to [childChars]. Slots past [childCount] are unset. */
-    private var childNodes: Array<CtcTrieNode?>? = null
+    private var childSlot: Any? = null
 
     /** Number of children (`get_child_count`). */
     var childCount: Int = 0
@@ -61,49 +68,55 @@ class CtcTrieNode internal constructor(
 
     /** The child reached by [ch], or `null`. Linear scan — see the class KDoc. */
     internal fun childFor(ch: Char): CtcTrieNode? {
-        val chars = childChars ?: return null
-        val nodes = childNodes ?: return null
+        val slot = childSlot ?: return null
+        if (slot is CtcTrieNode) return if (slot.incomingChar == ch) slot else null
+        @Suppress("UNCHECKED_CAST")
+        val nodes = slot as Array<CtcTrieNode?>
         for (i in 0 until childCount) {
-            if (chars[i] == ch) return nodes[i]
+            val child = nodes[i]!!
+            if (child.incomingChar == ch) return child
         }
         return null
     }
 
     /**
      * Appends a child edge, preserving insertion order. Callers MUST have checked
-     * [childFor] first — this does not deduplicate.
+     * [childFor] first — this does not deduplicate. [ch] must be [node]'s [incomingChar]: the
+     * node is the only place the edge character is kept.
      */
     internal fun addChild(ch: Char, node: CtcTrieNode) {
-        var chars = childChars
-        var nodes = childNodes
-        if (chars == null || nodes == null) {
-            // Capacity 2 is free relative to capacity 1: both round to the same 24-byte
-            // allocation under ART's 8-byte alignment, and it covers the common 2-way branch.
-            chars = CharArray(INITIAL_CHILD_CAPACITY)
-            nodes = arrayOfNulls(INITIAL_CHILD_CAPACITY)
-            childChars = chars
-            childNodes = nodes
-        } else if (childCount == chars.size) {
-            // Plain doubling, deliberately UNCLAMPED. This used to be
-            // `minOf(chars.size * 2, MAX_CHILDREN)`, which saturates: the growth sequence is
-            // 2→4→8→16→26, and once `chars.size == 26` the clamp returns 26 again, so
-            // `copyOf` yields a same-size array and `chars[26]` below throws
-            // ArrayIndexOutOfBounds on the 27th distinct child.
-            //
-            // That is unreachable today — every in-app trie is built against the 26-char
-            // `CtcEngineAdapter.ALPHABET` and `insert` rejects out-of-alphabet characters — but
-            // it is a certain crash the day a wider alphabet ships, and Cyrillic (33 letters) is
-            // on the roadmap. The clamp bought ~36 wasted bytes on the few nodes with >16
-            // children; correctness is worth more. The constructor now also range-checks the
-            // alphabet, so an oversized one fails loudly at construction rather than mid-insert.
-            val grown = chars.size * 2
-            chars = chars.copyOf(grown)
-            nodes = nodes.copyOf(grown)
-            childChars = chars
-            childNodes = nodes
+        require(node.incomingChar == ch) { "edge '$ch' does not match the child's '${node.incomingChar}'" }
+        when (val slot = childSlot) {
+            null -> childSlot = node
+            is CtcTrieNode -> {
+                // Capacity 2 rounds to the same allocation as 1 under ART's 8-byte alignment and
+                // covers the common 2-way branch.
+                val nodes = arrayOfNulls<CtcTrieNode>(INITIAL_CHILD_CAPACITY)
+                nodes[0] = slot
+                nodes[1] = node
+                childSlot = nodes
+            }
+            else -> {
+                @Suppress("UNCHECKED_CAST")
+                var nodes = slot as Array<CtcTrieNode?>
+                if (childCount == nodes.size) {
+                    // Plain doubling, deliberately UNCLAMPED. This used to be
+                    // `minOf(size * 2, MAX_CHILDREN)`, which saturates: the growth sequence is
+                    // 2→4→8→16→26, and once the size is 26 the clamp returns 26 again, so
+                    // `copyOf` yields a same-size array and the write below throws
+                    // ArrayIndexOutOfBounds on the 27th distinct child.
+                    //
+                    // That is unreachable today — every in-app trie is built against the 26-char
+                    // `CtcEngineAdapter.ALPHABET` and `insert` rejects out-of-alphabet characters —
+                    // but it is a certain crash the day a wider alphabet ships, and Cyrillic (33
+                    // letters) is on the roadmap. The constructor range-checks the alphabet, so an
+                    // oversized one fails loudly at construction rather than mid-insert.
+                    nodes = nodes.copyOf(childCount * 2)
+                    childSlot = nodes
+                }
+                nodes[childCount] = node
+            }
         }
-        chars[childCount] = ch
-        nodes[childCount] = node
         childCount++
     }
 
@@ -117,7 +130,10 @@ class CtcTrieNode internal constructor(
         if (index < 0 || index >= childCount) {
             throw IndexOutOfBoundsException("child $index of $childCount")
         }
-        return childNodes!![index]!!
+        val slot = childSlot
+        if (slot is CtcTrieNode) return slot
+        @Suppress("UNCHECKED_CAST")
+        return (slot as Array<CtcTrieNode?>)[index]!!
     }
 
     private companion object {

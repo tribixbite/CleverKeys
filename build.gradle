@@ -1239,6 +1239,8 @@ tasks.register('runPureTests', JavaExec) {
     // memo miss releases the stale lexicon before its replacement is built. The report prints the
     // rebuild's live heap with the old lexicon held vs released (not a gate).
     'tribixbite.cleverkeys.swipe.ctc.CtcEnLexiconJsonTest',
+    // 2026-12-05 memory audit: a CTC trie node holds a sole child directly, no edge-char array.
+    'tribixbite.cleverkeys.swipe.ctc.CtcTrieMemoryTest',
     'tribixbite.cleverkeys.swipe.LexiconMemoTest',
     'tribixbite.cleverkeys.swipe.ctc.CtcLexiconRebuildPeakReportTest',
     'tribixbite.cleverkeys.swipe.ctc.CtcContractionDisplayTest',
