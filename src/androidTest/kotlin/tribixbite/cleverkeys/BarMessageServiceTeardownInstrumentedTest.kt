@@ -166,10 +166,17 @@ class BarMessageServiceTeardownInstrumentedTest {
             hideKeyboard()
             // Hidden: onFinishInputView has run, so only the next field's onStartInputView can drop it.
             showProbe()
+            scenario.onActivity { activity -> activity.findViewById<EditText>(secondId).requestFocus() }
+            // The input start for the focused field comes first (asynchronously); a show request
+            // for a view the input method manager does not serve yet is dropped (CI run
+            // 47566754382: the keyboard never came back).
+            assertTrue(
+                "input started for the second field while hidden: ${state()}",
+                within(10_000L) { service()?.currentInputEditorInfo?.fieldId == secondId },
+            )
             scenario.onActivity { activity ->
-                val second = activity.findViewById<EditText>(secondId)
-                second.requestFocus()
-                activity.getSystemService(InputMethodManager::class.java).showSoftInput(second, 0)
+                activity.getSystemService(InputMethodManager::class.java)
+                    .showSoftInput(activity.findViewById(secondId), 0)
             }
             awaitShown("the keyboard in the second field", secondId)
             assertTrue(
