@@ -138,6 +138,13 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   release-only bug from ARC-063, fixed in `1c26302b4` (Gson exceptions matched by name, renamed by
   R8). Working reading: kills from host memory pressure, then a cold start. Not measured: a cold
   start's duration (needs `CKMemProbe` lines from one; logcat from before the reboot is gone).
+  Memory pass 2026-12-05 (Saga, debug, English only; `docs/audit/2026-11-26-memory-analysis.md`
+  §2026-12-05): live Java 51.5 → 45.8 MB, 23.1 MB after a BACKGROUND trim. CTC trie one child slot
+  per node (17.4 → 10.5 MB), emoji keyword index in flat arrays (9.2 → <2.5 MB) and released on
+  UI_HIDDEN, `MemoryTrimPolicy`: BACKGROUND (the only cached-state level Android 14+ delivers) also
+  releases both swipe engines, rebuilt by the next show's prewarm. Skipped for the RC: the tap
+  predictor's prefix index as arrays (~8 MB; its order feeds ranking ties), word ranks on trie nodes
+  (4.4 MB), shared word strings, native attribution, voice-pack native memory.
 - **A17** agent, watch (2026-12-05, one-time each, CI API 34): `ProcessTextResultInstrumentedTest#replaceText_fieldChangedWhileAway_resultGoesToClipboardWithBarMessage`
   (run 47519375340 at `2d6778fd4`: result reached the clipboard, input view shown, the 1.5 s
   "copied" bar notice never seen in 3 s of polling; the same notice A8 saw ~2 s late on the Note10+
