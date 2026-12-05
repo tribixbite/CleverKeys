@@ -71,12 +71,15 @@ class ClipboardMediaManager(private val context: Context) {
             Log.w(TAG, "saveMedia: device locked, credential-protected storage unavailable")
             return null
         }
+        // The partial copy, until it is moved into its partition. Deleted on any failure: it sits
+        // at the clipboard_media root, where the orphan sweep never looks, so a leak is permanent.
+        var pendingTemp: File? = null
         return try {
             val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "media"
             val ext = extensionForMime(mimeType)
 
             // Stream URI content to a temporary file, enforcing size limit
-            val tempFile = File.createTempFile("clip_", ".$ext", mediaBaseDir)
+            val tempFile = File.createTempFile("clip_", ".$ext", mediaBaseDir).also { pendingTemp = it }
             var totalBytes = 0L
 
             val inputStream = context.contentResolver.openInputStream(uri)
@@ -139,6 +142,9 @@ class ClipboardMediaManager(private val context: Context) {
             )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save media from URI: ${e.message}", e)
+            // A provider that dies mid-read or refuses the open: no partial copy is left behind.
+            // After a successful move the temp path no longer exists and this is a no-op.
+            pendingTemp?.delete()
             null
         }
     }
