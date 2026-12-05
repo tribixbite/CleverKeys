@@ -12,7 +12,7 @@ JVM-only baseline: `docs/eval/2026-12-02-coverage-baseline.md` (49.8 % lines, 48
 > `.+?R\$?.*?\.class$` or `.+?Manifest\$?.*?\.class$`, patterns meant for `R` and `Manifest`
 > classes that match any class with a capital R (or "Manifest") after its first character. The
 > instrumented .ec files therefore held no data for those classes, and the figures below are
-> JVM-tier only for them. Whole classes affected include `BackupRestoreActivity` (0 % above),
+> JVM-tier only for them. Whole classes affected include `BackupRestoreActivity` (0 % below),
 > `BackupRestoreManager`, `BackupRestorePreviewDialogs`, `BackupRestoreSection`,
 > `KeyboardReceiver`, `RotationShowGuard`, `RelativeTime`, `SettingsResetPolicy`,
 > `VoicePackManifest`, `LanguagePackManifest`; for others (`CleverKeysService`,
