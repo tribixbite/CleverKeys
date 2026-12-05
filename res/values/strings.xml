@@ -3199,4 +3199,12 @@
     <string name="voice_pack_error_sample_rate">The voice pack records at %1$d Hz; only 16000 Hz is supported.</string>
     <string name="voice_pack_error_needs_newer_app">This voice pack needs a newer version of CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">The voice pack contains more than %1$d files.</string>
+    <!-- Settings → Support CleverKeys card (below Help & FAQ), 2026-12-05. -->
+    <string name="settings_support_title">Support CleverKeys</string>
+    <string name="settings_support_body">CleverKeys is free, open-source, ad-free and privacy-first. Help support ongoing development.</string>
+    <string name="settings_support_tip_title">Leave a tip</string>
+    <string name="settings_support_tip_desc">Ko-fi · One-time donation</string>
+    <string name="settings_support_recurring_title">Become a supporter</string>
+    <string name="settings_support_recurring_desc">Liberapay · Recurring donations</string>
+    <string name="settings_support_footer">All features remain free, whether you donate or not.</string>
 </resources>

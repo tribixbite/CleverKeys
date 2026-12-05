@@ -866,6 +866,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
             searchEntry(R.string.help_open_wiki, listOf("wiki", "documentation", "docs", "manual", "help", "online"), "help", expandSection = { helpSectionExpanded = true }, settingId = "help_open_wiki"),
             searchEntry(R.string.licenses_title, listOf("license", "licence", "licenses", "open source", "notice", "gpl", "attribution", "legal", "third party"), "help", OpenSourceLicensesActivity::class.java),
             searchEntry(R.string.settings_section_help, listOf("help", "faq", "documentation", "wiki", "questions"), "help", expandSection = { helpSectionExpanded = true }, settingId = "help_faq"),
+            // The "Support CleverKeys" card under Help (not collapsible: nothing to expand).
+            searchEntry(R.string.settings_support_title, listOf("support", "donate", "donation", "tip", "ko-fi", "kofi", "liberapay", "sponsor", "coffee", "contribute"), "help", settingId = "support_cleverkeys"),
             searchEntry(R.string.settings_faq_numbers_q, listOf("numbers", "symbols", "subkey", "short swipe"), "help", expandSection = { helpSectionExpanded = true }, settingId = "faq_numbers"),
             searchEntry(R.string.settings_faq_cursor_q, listOf("cursor", "navigation", "spacebar", "move"), "help", expandSection = { helpSectionExpanded = true }, settingId = "faq_cursor"),
             searchEntry(R.string.settings_faq_select_delete_q, listOf("selection", "delete", "text", "backspace"), "help", expandSection = { helpSectionExpanded = true }, settingId = "faq_selection"),

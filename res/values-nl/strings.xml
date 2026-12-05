@@ -2756,4 +2756,11 @@
     <string name="voice_pack_error_sample_rate">Het spraakpakket neemt op met %1$d Hz; alleen 16000 Hz wordt ondersteund.</string>
     <string name="voice_pack_error_needs_newer_app">Dit spraakpakket vereist een nieuwere versie van CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Het spraakpakket bevat meer dan %1$d bestanden.</string>
+    <string name="settings_support_title">CleverKeys steunen</string>
+    <string name="settings_support_body">CleverKeys is gratis, open source, zonder advertenties en privacyvriendelijk. Help de verdere ontwikkeling te steunen.</string>
+    <string name="settings_support_tip_title">Geef een fooi</string>
+    <string name="settings_support_tip_desc">Ko-fi · Eenmalige donatie</string>
+    <string name="settings_support_recurring_title">Word supporter</string>
+    <string name="settings_support_recurring_desc">Liberapay · Terugkerende donaties</string>
+    <string name="settings_support_footer">Alle functies blijven gratis, of je nu doneert of niet.</string>
 </resources>

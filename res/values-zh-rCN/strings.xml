@@ -2708,4 +2708,11 @@
     <string name="voice_pack_error_sample_rate">该语音包的采样率为 %1$d Hz；仅支持 16000 Hz。</string>
     <string name="voice_pack_error_needs_newer_app">此语音包需要更新版本的 CleverKeys。</string>
     <string name="voice_pack_error_too_many_entries">语音包包含的文件超过 %1$d 个。</string>
+    <string name="settings_support_title">支持 CleverKeys</string>
+    <string name="settings_support_body">CleverKeys 免费、开源、无广告，并以隐私为先。请支持它的持续开发。</string>
+    <string name="settings_support_tip_title">打赏</string>
+    <string name="settings_support_tip_desc">Ko-fi · 一次性捐赠</string>
+    <string name="settings_support_recurring_title">成为支持者</string>
+    <string name="settings_support_recurring_desc">Liberapay · 定期捐赠</string>
+    <string name="settings_support_footer">无论是否捐赠，所有功能都保持免费。</string>
 </resources>

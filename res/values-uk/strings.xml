@@ -2859,4 +2859,11 @@
     <string name="voice_pack_error_sample_rate">Голосовий пакет записує з частотою %1$d Гц; підтримується лише 16000 Гц.</string>
     <string name="voice_pack_error_needs_newer_app">Цьому голосовому пакету потрібна новіша версія CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Голосовий пакет містить понад %1$d файлів.</string>
+    <string name="settings_support_title">Підтримати CleverKeys</string>
+    <string name="settings_support_body">CleverKeys безкоштовний, з відкритим кодом, без реклами та дбає про приватність. Підтримайте подальшу розробку.</string>
+    <string name="settings_support_tip_title">Залишити чайові</string>
+    <string name="settings_support_tip_desc">Ko-fi · Разовий внесок</string>
+    <string name="settings_support_recurring_title">Стати прихильником</string>
+    <string name="settings_support_recurring_desc">Liberapay · Регулярні внески</string>
+    <string name="settings_support_footer">Усі функції залишаються безкоштовними, незалежно від того, чи робите ви внесок.</string>
 </resources>

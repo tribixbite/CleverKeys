@@ -2848,4 +2848,11 @@
     <string name="voice_pack_error_sample_rate">Hlasový balíček nahrává se vzorkovací frekvencí %1$d Hz; podporována je jen 16000 Hz.</string>
     <string name="voice_pack_error_needs_newer_app">Tento hlasový balíček vyžaduje novější verzi CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Hlasový balíček obsahuje více než %1$d souborů.</string>
+    <string name="settings_support_title">Podpořte CleverKeys</string>
+    <string name="settings_support_body">CleverKeys je zdarma, open source, bez reklam a s důrazem na soukromí. Pomozte podpořit další vývoj.</string>
+    <string name="settings_support_tip_title">Nechte spropitné</string>
+    <string name="settings_support_tip_desc">Ko-fi · Jednorázový dar</string>
+    <string name="settings_support_recurring_title">Staňte se podporovatelem</string>
+    <string name="settings_support_recurring_desc">Liberapay · Pravidelné dary</string>
+    <string name="settings_support_footer">Všechny funkce zůstanou zdarma, ať přispějete, nebo ne.</string>
 </resources>

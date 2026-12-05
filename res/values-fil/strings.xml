@@ -2768,4 +2768,11 @@
     <string name="voice_pack_error_sample_rate">Nagre-record ang voice pack sa %1$d Hz; 16000 Hz lang ang sinusuportahan.</string>
     <string name="voice_pack_error_needs_newer_app">Kailangan ng voice pack na ito ng mas bagong bersyon ng CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Naglalaman ang voice pack ng higit sa %1$d file.</string>
+    <string name="settings_support_title">Suportahan ang CleverKeys</string>
+    <string name="settings_support_body">Libre, open-source, walang ads at inuuna ang privacy ang CleverKeys. Tumulong na suportahan ang patuloy na pag-develop.</string>
+    <string name="settings_support_tip_title">Mag-iwan ng tip</string>
+    <string name="settings_support_tip_desc">Ko-fi · Isang beses na donasyon</string>
+    <string name="settings_support_recurring_title">Maging supporter</string>
+    <string name="settings_support_recurring_desc">Liberapay · Paulit-ulit na donasyon</string>
+    <string name="settings_support_footer">Mananatiling libre ang lahat ng feature, mag-donate ka man o hindi.</string>
 </resources>

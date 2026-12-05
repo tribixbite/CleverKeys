@@ -2858,4 +2858,11 @@
     <string name="voice_pack_error_sample_rate">Pakiet głosowy nagrywa z częstotliwością %1$d Hz; obsługiwane jest tylko 16000 Hz.</string>
     <string name="voice_pack_error_needs_newer_app">Ten pakiet głosowy wymaga nowszej wersji CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Pakiet głosowy zawiera więcej niż %1$d plików.</string>
+    <string name="settings_support_title">Wesprzyj CleverKeys</string>
+    <string name="settings_support_body">CleverKeys jest darmowy, otwartoźródłowy, bez reklam i dba o prywatność. Pomóż wspierać dalszy rozwój.</string>
+    <string name="settings_support_tip_title">Zostaw napiwek</string>
+    <string name="settings_support_tip_desc">Ko-fi · Jednorazowa darowizna</string>
+    <string name="settings_support_recurring_title">Zostań wspierającym</string>
+    <string name="settings_support_recurring_desc">Liberapay · Regularne darowizny</string>
+    <string name="settings_support_footer">Wszystkie funkcje pozostaną darmowe, niezależnie od tego, czy przekażesz darowiznę.</string>
 </resources>

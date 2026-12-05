@@ -2762,4 +2762,11 @@
     <string name="voice_pack_error_sample_rate">A hangcsomag %1$d Hz-en rögzít; csak a 16000 Hz támogatott.</string>
     <string name="voice_pack_error_needs_newer_app">Ez a hangcsomag a CleverKeys újabb verzióját igényli.</string>
     <string name="voice_pack_error_too_many_entries">A hangcsomag több mint %1$d fájlt tartalmaz.</string>
+    <string name="settings_support_title">A CleverKeys támogatása</string>
+    <string name="settings_support_body">A CleverKeys ingyenes, nyílt forráskódú, reklámmentes és a magánszférát helyezi előtérbe. Támogassa a további fejlesztést.</string>
+    <string name="settings_support_tip_title">Borravaló küldése</string>
+    <string name="settings_support_tip_desc">Ko-fi · Egyszeri adomány</string>
+    <string name="settings_support_recurring_title">Legyen támogató</string>
+    <string name="settings_support_recurring_desc">Liberapay · Rendszeres adományok</string>
+    <string name="settings_support_footer">Minden funkció ingyenes marad, akár adományoz, akár nem.</string>
 </resources>

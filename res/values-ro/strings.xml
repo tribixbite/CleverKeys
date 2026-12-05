@@ -2829,4 +2829,11 @@
     <string name="voice_pack_error_sample_rate">Pachetul vocal înregistrează la %1$d Hz; este acceptat doar 16000 Hz.</string>
     <string name="voice_pack_error_needs_newer_app">Acest pachet vocal necesită o versiune mai nouă de CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Pachetul vocal conține mai mult de %1$d fișiere.</string>
+    <string name="settings_support_title">Susțineți CleverKeys</string>
+    <string name="settings_support_body">CleverKeys este gratuit, open source, fără reclame și pune confidențialitatea pe primul loc. Ajutați la susținerea dezvoltării continue.</string>
+    <string name="settings_support_tip_title">Lăsați un bacșiș</string>
+    <string name="settings_support_tip_desc">Ko-fi · Donație unică</string>
+    <string name="settings_support_recurring_title">Deveniți susținător</string>
+    <string name="settings_support_recurring_desc">Liberapay · Donații recurente</string>
+    <string name="settings_support_footer">Toate funcțiile rămân gratuite, fie că donați, fie că nu.</string>
 </resources>

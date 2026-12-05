@@ -173,6 +173,8 @@ class SettingsSearchRowCoverageTest {
         "SettingsInfoCards.kt/fn:VersionInfoCard" to "settings_version",
         "SettingsInfoCards.kt/settings_github_repo_title" to "github_repository",
         "SettingsInfoCards.kt/fn:FAQItemCard" to "help_faq",
+        // The Ko-fi and Liberapay rows of the Support CleverKeys card; search lands on the card.
+        "SupportSection.kt/fn:SupportLinkRow" to "support_cleverkeys",
         "AdvancedSection.kt/advanced_open_debug_log" to "SwipeDebugActivity",
         "AdvancedSection.kt/fn:CustomTerminalPackagesSetting" to "custom_terminal_packages",
         "HelpSection.kt/licenses_title" to "OpenSourceLicensesActivity",

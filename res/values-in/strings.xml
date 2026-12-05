@@ -2722,4 +2722,11 @@
     <string name="voice_pack_error_sample_rate">Paket suara merekam pada %1$d Hz; hanya 16000 Hz yang didukung.</string>
     <string name="voice_pack_error_needs_newer_app">Paket suara ini memerlukan versi CleverKeys yang lebih baru.</string>
     <string name="voice_pack_error_too_many_entries">Paket suara berisi lebih dari %1$d file.</string>
+    <string name="settings_support_title">Dukung CleverKeys</string>
+    <string name="settings_support_body">CleverKeys gratis, sumber terbuka, tanpa iklan, dan mengutamakan privasi. Bantu dukung pengembangannya.</string>
+    <string name="settings_support_tip_title">Beri tip</string>
+    <string name="settings_support_tip_desc">Ko-fi · Donasi sekali</string>
+    <string name="settings_support_recurring_title">Jadi pendukung</string>
+    <string name="settings_support_recurring_desc">Liberapay · Donasi berulang</string>
+    <string name="settings_support_footer">Semua fitur tetap gratis, baik Anda berdonasi maupun tidak.</string>
 </resources>

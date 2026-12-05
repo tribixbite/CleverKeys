@@ -2853,4 +2853,11 @@
     <string name="voice_pack_error_sample_rate">Голосовой пакет записывает с частотой %1$d Гц; поддерживается только 16000 Гц.</string>
     <string name="voice_pack_error_needs_newer_app">Этому голосовому пакету нужна более новая версия CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Голосовой пакет содержит более %1$d файлов.</string>
+    <string name="settings_support_title">Поддержать CleverKeys</string>
+    <string name="settings_support_body">CleverKeys бесплатный, с открытым кодом, без рекламы и с заботой о приватности. Поддержите дальнейшую разработку.</string>
+    <string name="settings_support_tip_title">Оставить чаевые</string>
+    <string name="settings_support_tip_desc">Ko-fi · Разовое пожертвование</string>
+    <string name="settings_support_recurring_title">Стать спонсором</string>
+    <string name="settings_support_recurring_desc">Liberapay · Регулярные пожертвования</string>
+    <string name="settings_support_footer">Все функции остаются бесплатными, независимо от того, жертвуете вы или нет.</string>
 </resources>

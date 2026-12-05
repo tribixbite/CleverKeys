@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.ui.settings.sections.AccessibilitySection
+import tribixbite.cleverkeys.ui.settings.sections.SupportSection
 import tribixbite.cleverkeys.ui.settings.sections.ActivitiesSection
 import tribixbite.cleverkeys.ui.settings.sections.AdvancedSection
 import tribixbite.cleverkeys.ui.settings.sections.VoiceInputSection
@@ -293,5 +294,8 @@ internal fun SettingsActivity.SettingsScreen() {
 
             // Help Section (Collapsible) - FAQ and Wiki
             HelpSection()
+
+            // Support CleverKeys: tip / recurring donation links (always shown, below Help)
+            SupportSection()
         }
     }

@@ -2794,4 +2794,11 @@
     <string name="voice_pack_error_sample_rate">بستهٔ صوتی با %1$d Hz ضبط می‌کند؛ فقط 16000 Hz پشتیبانی می‌شود.</string>
     <string name="voice_pack_error_needs_newer_app">این بستهٔ صوتی به نسخهٔ جدیدتری از CleverKeys نیاز دارد.</string>
     <string name="voice_pack_error_too_many_entries">بستهٔ صوتی بیش از %1$d فایل دارد.</string>
+    <string name="settings_support_title">حمایت از CleverKeys</string>
+    <string name="settings_support_body">CleverKeys رایگان، متن‌باز، بدون تبلیغات و حافظ حریم خصوصی است. به ادامهٔ توسعهٔ آن کمک کنید.</string>
+    <string name="settings_support_tip_title">انعام بدهید</string>
+    <string name="settings_support_tip_desc">Ko-fi · کمک یک‌باره</string>
+    <string name="settings_support_recurring_title">حامی شوید</string>
+    <string name="settings_support_recurring_desc">Liberapay · کمک‌های دوره‌ای</string>
+    <string name="settings_support_footer">همهٔ قابلیت‌ها رایگان می‌مانند، چه کمک کنید چه نه.</string>
 </resources>

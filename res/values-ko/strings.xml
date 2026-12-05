@@ -2710,4 +2710,11 @@
     <string name="voice_pack_error_sample_rate">이 음성 팩은 %1$d Hz로 녹음합니다. 16000 Hz만 지원됩니다.</string>
     <string name="voice_pack_error_needs_newer_app">이 음성 팩은 최신 버전의 CleverKeys가 필요합니다.</string>
     <string name="voice_pack_error_too_many_entries">음성 팩에 포함된 파일이 %1$d개를 초과합니다.</string>
+    <string name="settings_support_title">CleverKeys 후원하기</string>
+    <string name="settings_support_body">CleverKeys는 무료 오픈 소스이며 광고가 없고 개인정보 보호를 최우선으로 합니다. 지속적인 개발을 후원해 주세요.</string>
+    <string name="settings_support_tip_title">팁 남기기</string>
+    <string name="settings_support_tip_desc">Ko-fi · 일회성 후원</string>
+    <string name="settings_support_recurring_title">후원자 되기</string>
+    <string name="settings_support_recurring_desc">Liberapay · 정기 후원</string>
+    <string name="settings_support_footer">후원 여부와 관계없이 모든 기능은 계속 무료입니다.</string>
 </resources>

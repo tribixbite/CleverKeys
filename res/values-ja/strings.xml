@@ -2709,4 +2709,11 @@
     <string name="voice_pack_error_sample_rate">この音声パックは %1$d Hz で録音します。対応しているのは 16000 Hz のみです。</string>
     <string name="voice_pack_error_needs_newer_app">この音声パックには新しいバージョンの CleverKeys が必要です。</string>
     <string name="voice_pack_error_too_many_entries">音声パックに %1$d 個を超えるファイルが含まれています。</string>
+    <string name="settings_support_title">CleverKeys を支援</string>
+    <string name="settings_support_body">CleverKeys は無料・オープンソース・広告なしで、プライバシーを最優先しています。今後の開発をご支援ください。</string>
+    <string name="settings_support_tip_title">チップを送る</string>
+    <string name="settings_support_tip_desc">Ko-fi · 1 回限りの寄付</string>
+    <string name="settings_support_recurring_title">サポーターになる</string>
+    <string name="settings_support_recurring_desc">Liberapay · 定期的な寄付</string>
+    <string name="settings_support_footer">寄付の有無にかかわらず、すべての機能は無料のままです。</string>
 </resources>

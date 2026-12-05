@@ -2738,4 +2738,11 @@
     <string name="voice_pack_error_sample_rate">Gói giọng nói ghi âm ở %1$d Hz; chỉ hỗ trợ 16000 Hz.</string>
     <string name="voice_pack_error_needs_newer_app">Gói giọng nói này cần phiên bản CleverKeys mới hơn.</string>
     <string name="voice_pack_error_too_many_entries">Gói giọng nói chứa hơn %1$d tệp.</string>
+    <string name="settings_support_title">Ủng hộ CleverKeys</string>
+    <string name="settings_support_body">CleverKeys miễn phí, mã nguồn mở, không quảng cáo và ưu tiên quyền riêng tư. Hãy giúp ủng hộ việc phát triển liên tục.</string>
+    <string name="settings_support_tip_title">Gửi tiền tip</string>
+    <string name="settings_support_tip_desc">Ko-fi · Ủng hộ một lần</string>
+    <string name="settings_support_recurring_title">Trở thành người ủng hộ</string>
+    <string name="settings_support_recurring_desc">Liberapay · Ủng hộ định kỳ</string>
+    <string name="settings_support_footer">Mọi tính năng vẫn miễn phí, dù bạn có ủng hộ hay không.</string>
 </resources>

@@ -2812,4 +2812,11 @@
     <string name="voice_pack_error_sample_rate">Le pack vocal enregistre à %1$d Hz ; seul 16000 Hz est pris en charge.</string>
     <string name="voice_pack_error_needs_newer_app">Ce pack vocal nécessite une version plus récente de CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Le pack vocal contient plus de %1$d fichiers.</string>
+    <string name="settings_support_title">Soutenir CleverKeys</string>
+    <string name="settings_support_body">CleverKeys est gratuit, open source, sans publicité et respectueux de la vie privée. Aidez à financer son développement.</string>
+    <string name="settings_support_tip_title">Laisser un pourboire</string>
+    <string name="settings_support_tip_desc">Ko-fi · Don ponctuel</string>
+    <string name="settings_support_recurring_title">Devenir soutien</string>
+    <string name="settings_support_recurring_desc">Liberapay · Dons récurrents</string>
+    <string name="settings_support_footer">Toutes les fonctionnalités restent gratuites, que vous fassiez un don ou non.</string>
 </resources>

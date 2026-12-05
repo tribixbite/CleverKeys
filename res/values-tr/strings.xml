@@ -2767,4 +2767,11 @@
     <string name="voice_pack_error_sample_rate">Ses paketi %1$d Hz ile kayıt yapıyor; yalnızca 16000 Hz desteklenir.</string>
     <string name="voice_pack_error_needs_newer_app">Bu ses paketi CleverKeys\'in daha yeni bir sürümünü gerektiriyor.</string>
     <string name="voice_pack_error_too_many_entries">Ses paketi %1$d dosyadan fazlasını içeriyor.</string>
+    <string name="settings_support_title">CleverKeys\'i destekleyin</string>
+    <string name="settings_support_body">CleverKeys ücretsiz, açık kaynaklı, reklamsız ve gizlilik odaklıdır. Süren geliştirmeyi desteklemeye yardım edin.</string>
+    <string name="settings_support_tip_title">Bahşiş bırakın</string>
+    <string name="settings_support_tip_desc">Ko-fi · Tek seferlik bağış</string>
+    <string name="settings_support_recurring_title">Destekçi olun</string>
+    <string name="settings_support_recurring_desc">Liberapay · Düzenli bağışlar</string>
+    <string name="settings_support_footer">Bağış yapsanız da yapmasanız da tüm özellikler ücretsiz kalır.</string>
 </resources>

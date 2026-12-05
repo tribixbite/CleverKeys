@@ -2813,4 +2813,11 @@
     <string name="voice_pack_error_sample_rate">Balss pakotne ieraksta ar %1$d Hz; tiek atbalstīts tikai 16000 Hz.</string>
     <string name="voice_pack_error_needs_newer_app">Šai balss pakotnei nepieciešama jaunāka CleverKeys versija.</string>
     <string name="voice_pack_error_too_many_entries">Balss pakotnē ir vairāk nekā %1$d failu.</string>
+    <string name="settings_support_title">Atbalstīt CleverKeys</string>
+    <string name="settings_support_body">CleverKeys ir bezmaksas, atvērtā koda, bez reklāmām un sargā privātumu. Palīdziet atbalstīt tā turpmāko izstrādi.</string>
+    <string name="settings_support_tip_title">Atstāt dzeramnaudu</string>
+    <string name="settings_support_tip_desc">Ko-fi · Vienreizējs ziedojums</string>
+    <string name="settings_support_recurring_title">Kļūt par atbalstītāju</string>
+    <string name="settings_support_recurring_desc">Liberapay · Regulāri ziedojumi</string>
+    <string name="settings_support_footer">Visas funkcijas paliek bezmaksas neatkarīgi no tā, vai ziedojat.</string>
 </resources>

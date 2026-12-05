@@ -2776,4 +2776,11 @@
     <string name="voice_pack_error_sample_rate">Das Spracheingabe-Paket nimmt mit %1$d Hz auf; nur 16000 Hz werden unterstützt.</string>
     <string name="voice_pack_error_needs_newer_app">Dieses Spracheingabe-Paket erfordert eine neuere Version von CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">Das Spracheingabe-Paket enthält mehr als %1$d Dateien.</string>
+    <string name="settings_support_title">CleverKeys unterstützen</string>
+    <string name="settings_support_body">CleverKeys ist kostenlos, Open Source, werbefrei und schützt Ihre Privatsphäre. Unterstützen Sie die Weiterentwicklung.</string>
+    <string name="settings_support_tip_title">Trinkgeld geben</string>
+    <string name="settings_support_tip_desc">Ko-fi · Einmalige Spende</string>
+    <string name="settings_support_recurring_title">Unterstützer werden</string>
+    <string name="settings_support_recurring_desc">Liberapay · Regelmäßige Spenden</string>
+    <string name="settings_support_footer">Alle Funktionen bleiben kostenlos, ob Sie spenden oder nicht.</string>
 </resources>

@@ -2820,4 +2820,11 @@
     <string name="voice_pack_error_sample_rate">El paquete de voz graba a %1$d Hz; solo se admite 16000 Hz.</string>
     <string name="voice_pack_error_needs_newer_app">Este paquete de voz necesita una versión más reciente de CleverKeys.</string>
     <string name="voice_pack_error_too_many_entries">El paquete de voz contiene más de %1$d archivos.</string>
+    <string name="settings_support_title">Apoya CleverKeys</string>
+    <string name="settings_support_body">CleverKeys es gratuito, de código abierto, sin anuncios y respeta tu privacidad. Ayuda a mantener su desarrollo.</string>
+    <string name="settings_support_tip_title">Deja una propina</string>
+    <string name="settings_support_tip_desc">Ko-fi · Donación única</string>
+    <string name="settings_support_recurring_title">Hazte colaborador</string>
+    <string name="settings_support_recurring_desc">Liberapay · Donaciones recurrentes</string>
+    <string name="settings_support_footer">Todas las funciones siguen siendo gratuitas, dones o no.</string>
 </resources>
