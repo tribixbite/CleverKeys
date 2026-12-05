@@ -292,6 +292,15 @@ the request never reached CleverKeys. Causes found, and what handles each:
    emulator; a key located right after the keyboard showed was a row off when the touch landed
    (Shift typed "A", x typed "d"). ModifierState waits for the dictionary load and a still view
    before a case's first touch, never between the taps of a double tap.
+6. **A WebView page opened outside touch mode** (2026-12-05, `WebViewLearnWindowInstrumentedTest`
+   red 1 run in 3: runs 47456408200, 47478700494). Outside touch mode ViewRootImpl gives the
+   window's initial focus to the WebView and `AwContents.requestFocus()` calls `focusFirstNode()`,
+   so the first textarea is focused and the keyboard bound to it before the test taps: the
+   EditorInfo shows `initialToolType=0` (no click), the tap restarts no input (one
+   `autofill_agent` warning at the tap instead of two), and a wait for a NEW EditorInfo never
+   ends. The test opens its page after `instrumentation.setInTouchMode(true)`, and its `tapInto`
+   accepts the existing EditorInfo when the textarea had the focus before the tap. Reproduced on
+   purpose with `setInTouchMode(false)` (run 47483808161).
 
 Also: the process-text "copied to the clipboard" bar message is set and cleared within 1 ms
 (onStartInput posts the delivery, onStartInputView then clears the bar), so

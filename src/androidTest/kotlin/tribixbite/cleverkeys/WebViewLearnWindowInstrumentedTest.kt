@@ -156,7 +156,8 @@ class WebViewLearnWindowInstrumentedTest {
      * "Its input is this textarea's": when the tap moves the focus, Chrome restarts the input and
      * the keyboard gets a new EditorInfo. A tap on the textarea that already has the focus moves
      * nothing, so Chrome only shows the keyboard and its EditorInfo stays the one it got when the
-     * textarea took the focus; then a text field's EditorInfo is required instead of a new one.
+     * textarea took the focus; then that EditorInfo is accepted. Either way it must be a text
+     * field's (not TYPE_NULL: the launcher's or the page's before a field has the focus).
      */
     private fun tapInto(id: String) {
         val infoBefore = editorInfo()
@@ -202,8 +203,8 @@ class WebViewLearnWindowInstrumentedTest {
             focusedA = readTextarea(TEXTAREA_A) { it.isFocused },
             focusedB = readTextarea(TEXTAREA_B) { it.isFocused },
             shown = live.shown(),
-            fieldEditorInfo = info != null &&
-                (info !== infoBefore || focusedBefore && info.inputType != InputType.TYPE_NULL),
+            fieldEditorInfo = info != null && info.inputType != InputType.TYPE_NULL &&
+                (info !== infoBefore || focusedBefore),
             editor = info?.let { describe(it) } ?: "none",
             nodeText = textOf(id),
             editorText = live.editorText(),
