@@ -149,7 +149,7 @@ EW_VERSION=1.3.4 ew-cli \
   --app build/outputs/apk/debug/CleverKeys-v2.0.0-x86_64.apk \
   --test build/outputs/apk/androidTest/debug/CleverKeys-debug-androidTest.apk \
   --device model=Pixel7,version=34 --use-orchestrator --timeout 40m \
-  --num-shards 3 --outputs merged_results_xml,logcat --outputs-dir ~/ew-output/new-full-run
+  --shard-target-runtime 2m --outputs merged_results_xml,logcat --outputs-dir ~/ew-output/new-full-run
 ```
 
 Use a fresh output directory and freeze/hash the app/test pair before a long run.

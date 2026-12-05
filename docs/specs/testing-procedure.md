@@ -63,7 +63,7 @@ Every run follows these rules:
 - **One batched run per iteration:** all changed classes in one `--test-targets "class A,B,…"`. Never one class per run.
 - **Default flags:** `--use-orchestrator --clear-package-data --no-record-video`. Video costs upload and processing for nothing we read.
 - **No flaky retries:** no `--num-flaky-test-attempts`. A flake must be seen, not silently retried.
-- **Shards:** `--num-balanced-shards 2–3` only for runs over ~400 tests; each shard pays an emulator boot.
+- **Shards:** always `--shard-target-runtime 2m`, never a fixed shard count: ew-cli sizes the shards from past test times, so the count follows the suite as it grows or shrinks. Billing rounds each shard up to a minute, which the open-source grant makes moot (emulator.wtf's advice, 2026-12-05; replaced `--num-balanced-shards 2–3`).
 - **Keep the caches on:** `--test-cache` and `--file-cache`, the defaults, skip an identical run and an unchanged APK upload.
 - **Small test APK:** build it without `-PtestModels`, about 10 MB (it was 185 MB, 130 s per upload). Add `-PtestModels` only for `VoiceInputInstrumentedTest`, the voice benchmark or `CtcOnnxLatencyBenchmarkTest`.
 - **Delete the old APK before rebuilding it** if assets were removed. AGP's incremental packager keeps the dead space; the 185 → 10 MB drop needed a fresh package.

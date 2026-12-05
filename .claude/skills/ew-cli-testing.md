@@ -105,7 +105,7 @@ EW_VERSION=1.3.4 ew-cli \
   --timeout 60m \
   --device model=Pixel7,version=34 \
   --use-orchestrator --clear-package-data --no-record-video \
-  --num-balanced-shards 3 \
+  --shard-target-runtime 2m \
   --test-targets "notClass tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"
 ```
 
