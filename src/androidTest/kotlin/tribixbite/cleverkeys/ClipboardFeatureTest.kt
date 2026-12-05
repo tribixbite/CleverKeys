@@ -477,11 +477,18 @@ class ClipboardFeatureTest {
 
     @Test
     fun exportImport_positionPreservedInPinned() {
-        // Pin 3 entries — positions should be 1.0, 2.0, 3.0
+        // Pin 3 entries (positions 1.0, 2.0, 3.0), then drag Third between First and Second so it
+        // holds a midpoint position (1.5). Without the move, an import that renumbers rows 1, 2, 3
+        // in export order would also pass (mutation check 2026-12-04, finding 3); with it, only an
+        // import that restores the stored positions does.
         db.pinEntry("First")
         db.pinEntry("Second")
         db.pinEntry("Third")
+        val (first, second, third) = db.getPinnedEntriesFull()
+        assertTrue(db.moveEntry(ClipboardTab.PINNED, third.id, afterId = first.id, beforeId = second.id))
         val before = db.getPinnedEntriesFull().map { it.content to it.position }
+        assertEquals(listOf("First", "Third", "Second"), before.map { it.first })
+        assertTrue("the moved row holds a fractional position", before[1].second % 1.0 != 0.0)
 
         val exported = db.exportToJSON()!!
         clearAllTables()
@@ -489,7 +496,7 @@ class ClipboardFeatureTest {
 
         val entries = db.getPinnedEntriesFull()
         // Same order and the same stored positions as before the export.
-        assertEquals(listOf("First", "Second", "Third"), entries.map { it.content })
+        assertEquals(listOf("First", "Third", "Second"), entries.map { it.content })
         assertEquals(before, entries.map { it.content to it.position })
     }
 
