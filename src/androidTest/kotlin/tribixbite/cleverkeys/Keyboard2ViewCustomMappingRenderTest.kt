@@ -97,12 +97,8 @@ class Keyboard2ViewCustomMappingRenderTest {
         val editor = prefs.edit()
             .putBoolean("swipe_typing_enabled", false)
             .putBoolean("short_gestures_enabled", true)
-            .putBoolean("haptic_enabled", false)
-            .putInt("margin_left", 0)
-            .putInt("margin_right", 0)
-            .putInt("margin_top", 0)
-            .putInt("margin_bottom", 0)
-        editor.commit()
+            .putBoolean(TestConfigHelper.VIBRATION_ENABLED, false)
+        TestConfigHelper.putZeroMargins(editor).commit()
         Config.initGlobalConfig(prefs, context.resources, NoopHandler(), null)
         // Fixture precondition: no side or bottom margin.
         // Fails if the fixture's margin keys stop being the ones Config reads.

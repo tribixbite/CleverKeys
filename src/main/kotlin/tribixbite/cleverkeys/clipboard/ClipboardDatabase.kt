@@ -2262,7 +2262,7 @@ class ClipboardDatabase private constructor(context: Context) :
 
             val createdTs = entry.optLong("created_timestamp", entry.getLong("timestamp"))
             val pinnedTs = entry.optLong("pinned_timestamp", entry.getLong("timestamp"))
-            val position = run { maxPosition += 1.0; maxPosition }
+            val position = if (exportVersion >= 3) entry.getDouble("position") else { maxPosition += 1.0; maxPosition }
 
             val values = ContentValues().apply {
                 put(COLUMN_CONTENT, content)
