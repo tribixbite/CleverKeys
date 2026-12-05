@@ -93,11 +93,20 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   `Control` keydown was ours (`Pointers.clearLatched` notified before the key acted), fixed with
   `LatchedModifierChordEventOrderTest`. Found and fixed: deleting or editing a row hit same-text
   rows of the other kind (`ec7bd6a7a`, `59144f99b`).
-- **A11** agent: CI "Test instrumentation process crashed" in clipboard classes, 4 runs, moving
-  between tests (ClipboardHistoryTest, ClipboardTagPanelErrorTest, ClipboardPaneTintTest,
-  ClipboardSoftWrapEditTest; runs 47443644377, 47454186502, 47460615620). No FATAL in logcat
-  so far. One cause fixed (`524167960`, stale `getItemId`); it recurred after. Under
-  investigation on `agent/clip-crash`.
+- **A11** closed 2026-12-05: CI "Test instrumentation process crashed" in clipboard classes was
+  Android 14's delayed remove-task kill (1 s after the orchestrator's `pm clear`, by package)
+  landing on the next test's fresh process; not an app bug. Fixed by `CleverKeysTestRunner`
+  (`e27b09416`); `emulator-ci.sh` fails a shard if an app task is left again (`581f5a73c`).
+- **A14** agent: `LearningDataSectionComposeTest#wordBrowserSearchesAndDeletesOneWord` failed once
+  on CI (run 47475749620 shard 2) with `CalledFromWrongThreadException`: Compose recomposed on a
+  `DefaultDispatcher` worker through `TestMonotonicFrameClock.performFrame`. The app code
+  (`LearnedBrowseDialog`: `withContext(Dispatchers.Default)` in a `LaunchedEffect`, a
+  `scope.launch(Dispatchers.IO)` delete) is correct on the main dispatcher; the v1 ui-test API of
+  Compose 1.6 (BOM 2024.06.00) resumes effects unconfined. Unconfirmed (PAL out of credits);
+  likely fixed by the Compose BOM bump (H17, after the tag). Red again = investigate the test.
+- **A15** agent, local only: `ForcedSdkInt.set(34)` once read back 0 on this box
+  (`ClipboardCatchUpTest#differentTextInsideTheWindow_andSameTextAfterIt_areEachCaptured`, run
+  with WindowLayoutUtilsTest and KeyboardReceiverEventRoutingTest); green on CI. Watch.
 - **A12** device: phones owed when the host's Wi-Fi is back (it was off from ~2026-12-04 21:00):
   Pixel full `scripts/device-suite.sh` rerun (the first was cut short); Note10+ rerun
   `ClipboardSoftWrapEditTest#theStartHandleDroppedAtTheNextLinesStartBeginsAfterTheWrappedLinesLastCharacter`
