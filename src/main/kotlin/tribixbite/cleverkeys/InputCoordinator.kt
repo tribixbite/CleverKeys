@@ -414,11 +414,29 @@ class InputCoordinator(
         if (closed) return
         closed = true
         cancelPendingCursorSync()
+        currentSwipeData = null
+        detachSwipeEngines()
+    }
+
+    /**
+     * Memory trim (`CleverKeysService.onTrimMemory`, [TrimRelease.SWIPE_LEXICONS]): retires both
+     * swipe adapters the way [shutdown] does (their lexicon tries, the CTC encoder's ONNX session,
+     * the geometric index, and their decode threads) but leaves the coordinator open. The next
+     * [prewarmGeometricEngine] (each input view start) or swipe creates fresh adapters, which
+     * rebuild from the dictionaries. A decode in flight on a retired adapter is interrupted by
+     * its shutdown; one that completes anyway delivers as it would have, since the coordinator
+     * stays open (at the trim levels that call this, the keyboard is not on screen).
+     */
+    fun releaseSwipeEngines() {
+        if (closed) return
+        detachSwipeEngines()
+    }
+
+    private fun detachSwipeEngines() {
         val retiredGeometric = geometricAdapter
         val retiredCtc = ctcAdapter
         geometricAdapter = null
         ctcAdapter = null
-        currentSwipeData = null
         // A still-running worker keeps its own adapter alive until it returns. Detaching
         // ownership here releases idle tries without clearing maps under an active decode.
         retiredGeometric?.shutdown()

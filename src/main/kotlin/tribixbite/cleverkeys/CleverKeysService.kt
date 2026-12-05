@@ -642,13 +642,20 @@ class CleverKeysService : InputMethodService(),
     }
 
     /**
-     * Memory pressure, or the keyboard's UI hidden: the painted backdrops keep only the
-     * painting used last (BackdropDrawable's cache otherwise holds up to its budget).
+     * Memory pressure, or the keyboard's UI hidden: releases the rebuildable caches
+     * [MemoryTrimPolicy] names for [level] — the painted backdrops beyond the one used last, the
+     * emoji keyword index once nothing is on screen, and both swipe engines once the process is
+     * in the background. The level is logged (rare, no user data) so a field log shows whether
+     * the system asked before a low-memory kill.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            tribixbite.cleverkeys.theme.BackdropDrawable.trimCache()
+        val releases = MemoryTrimPolicy.releasesFor(level)
+        Log.i("CleverKeys/Memory", "onTrimMemory level=$level releases=$releases")
+        if (TrimRelease.BACKDROP_CACHE in releases) tribixbite.cleverkeys.theme.BackdropDrawable.trimCache()
+        if (TrimRelease.EMOJI_KEYWORDS in releases) EmojiKeywordIndex.release()
+        if (TrimRelease.SWIPE_LEXICONS in releases && ::_inputCoordinator.isInitialized) {
+            _inputCoordinator.releaseSwipeEngines()
         }
     }
 
