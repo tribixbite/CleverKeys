@@ -97,10 +97,12 @@ cmd_remove() {
   [[ -z "$(git -C "$dir" status --porcelain)" ]] || die "$dir has uncommitted changes; commit or discard them first"
   git -C "$MAIN_DIR" fetch --quiet origin
   local unmerged
-  unmerged="$(git -C "$MAIN_DIR" log --oneline "origin/main..$branch" 2>/dev/null | wc -l)"
+  # `git cherry` compares patches, so a commit landed by cherry-pick (the usual route: a
+  # temporary worktree on origin/main) counts as landed; `log origin/main..branch` did not.
+  unmerged="$(git -C "$MAIN_DIR" cherry origin/main "$branch" 2>/dev/null | awk '/^\+/ {n++} END {print n+0}')"
   [[ "$unmerged" -eq 0 ]] || die "$branch has $unmerged commit(s) not on origin/main; land them first"
   git -C "$MAIN_DIR" worktree remove "$dir"
-  # -D: the unmerged check above already proved origin/main contains every commit.
+  # -D: the unmerged check above already proved origin/main contains every commit's patch.
   git -C "$MAIN_DIR" branch -D "$branch" >/dev/null
   echo "removed $dir and $branch"
 }
