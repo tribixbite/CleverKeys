@@ -67,7 +67,7 @@ class LauncherTopBarTapTest {
         // matches intents that carry no data, so the scheme is part of the match.
         val filter = IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https") }
         val monitor = instrumentation.addMonitor(filter, null, true)
-        tapNearBottomEdge("GitHub")
+        tapNearBottomEdge(composeTestRule.activity.getString(R.string.settings_github_repo_title))
         assertOneLaunch(monitor, "GitHub button")
     }
 }

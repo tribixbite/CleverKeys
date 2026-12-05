@@ -527,15 +527,16 @@ fun LauncherScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // GitHub icon - top left
+            val gitHubLabel = stringResource(R.string.settings_github_repo_title)
             IconButton(
                 onClick = onOpenGitHub,
                 modifier = Modifier
                     .size(40.dp)
                     .background(colors.topIconChipBackground, CircleShape)
                     // The mark is drawn on a Canvas, which has no description of its own:
-                    // without this TalkBack announced an unlabelled button. A brand name, so
-                    // not a translatable string.
-                    .semantics { contentDescription = "GitHub" }
+                    // without this TalkBack announced an unlabelled button. The translated
+                    // "GitHub Repository" label (HardcodedUiStringTest bans a bare literal).
+                    .semantics { contentDescription = gitHubLabel }
             ) {
                 GitHubIcon(
                     modifier = Modifier.size(22.dp),
