@@ -106,7 +106,19 @@ class BackupRestoreActivity : ComponentActivity() {
         /** Test-only: reset the headless rate-limit so sequential instrumented tests
          *  aren't throttled by the static timestamp. */
         @androidx.annotation.VisibleForTesting
-        fun resetHeadlessRateLimitForTest() { lastHeadlessActionMs = 0L }
+        fun resetHeadlessRateLimitForTest() {
+            lastHeadlessActionMs = 0L
+            headlessClock = android.os.SystemClock::elapsedRealtime
+        }
+
+        /**
+         * The rate limit's clock (elapsed realtime). Test-only override: on a slow emulator an
+         * activity launch alone can outlast the spacing, so a test that relied on the real clock
+         * saw its "too soon" second action accepted (CI 2026-12-05, run 47472164991).
+         */
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        var headlessClock: () -> Long = android.os.SystemClock::elapsedRealtime
 
         /** Pref gating the headless `--es passphrase` IMPORT escape hatch (default off). */
         const val PREF_ALLOW_INTENT_PASSPHRASE = "backup_allow_intent_passphrase"
@@ -184,7 +196,7 @@ class BackupRestoreActivity : ComponentActivity() {
                 return
             }
             // Design §7 residual-risk #5: rate-limit consecutive headless actions.
-            val now = android.os.SystemClock.elapsedRealtime()
+            val now = headlessClock()
             val sinceLast = now - lastHeadlessActionMs
             if (lastHeadlessActionMs != 0L && sinceLast < MIN_HEADLESS_ACTION_SPACING_MS) {
                 android.util.Log.w(TAG, "Headless $action throttled (${sinceLast}ms since last) [$caller]")

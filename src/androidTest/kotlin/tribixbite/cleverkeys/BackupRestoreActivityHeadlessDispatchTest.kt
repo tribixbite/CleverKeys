@@ -202,12 +202,20 @@ class BackupRestoreActivityHeadlessDispatchTest {
     @Test
     fun aSecondActionWithinTheSpacingIsRefused() {
         installRecording()
+        // A fake clock: on a slow emulator one activity launch can take longer than the spacing,
+        // and with the real clock the "too soon" export was accepted (CI run 47472164991).
+        var now = 1_000_000L
+        BackupRestoreActivity.headlessClock = { now }
+        val spacing = BackupRestoreActivity.MIN_HEADLESS_ACTION_SPACING_MS
+
         runToEnd(intent(BackupRestoreActivity.ACTION_EXPORT_SETTINGS, Uri.fromFile(outFile("a.json"))))
+        now += spacing - 1
         runToEnd(intent(BackupRestoreActivity.ACTION_EXPORT_SETTINGS, Uri.fromFile(outFile("b.json"))))
         assertEquals("the second export, inside the spacing, must not run", 1, exportCalls.get())
 
-        // After the spacing a new action is accepted again.
-        Thread.sleep(BackupRestoreActivity.MIN_HEADLESS_ACTION_SPACING_MS + 200)
+        // The refused action did not restart the spacing: from the accepted one, a full spacing
+        // later a new action is accepted again.
+        now += 1
         runToEnd(intent(BackupRestoreActivity.ACTION_EXPORT_SETTINGS, Uri.fromFile(outFile("c.json"))))
         assertEquals(2, exportCalls.get())
     }
