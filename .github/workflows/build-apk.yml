@@ -4,7 +4,12 @@
 #   one signature and installs as an upgrade over the previous one
 # - Generates app icons
 # - Renames APKs with the commit SHA
-# - Publishes a `dev-<sha>` prerelease on main-branch pushes
+# - Publishes ONE rolling `dev` prerelease on main-branch pushes: the previous `dev` release and
+#   tag are deleted and recreated at the new commit (maintainer, 2026-12-04, option A). Until then
+#   every push added a `dev-<sha>` prerelease; ~400 of them filled the newest 100 releases, the only
+#   page Obtainium reads, so pasting the repo URL found no stable release ("Could not find a
+#   suitable release"). The old `dev-<sha>` releases are kept; once a stable tag is newer than
+#   them it stays on Obtainium's first page, since this workflow now adds no more releases.
 # The CI gate (tests, lint, security scan, APK size analysis) is ci.yml.
 # Tag releases are release.yml. There is no build.yml — it was folded into ci.yml.
 #
@@ -32,6 +37,12 @@ on:
 
 permissions:
   contents: write
+
+# Only the newest push's build matters for the rolling release; this also stops two quick pushes
+# racing on the delete-and-recreate of `dev`. Per ref, so a branch dispatch never cancels main.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   Build-APK:
@@ -138,16 +149,37 @@ jobs:
         name: "cleverkeys-debug-${{ steps.sha.outputs.short }}"
         path: build/outputs/apk/debug/*.apk
 
-    - name: Upload to releases (on every push to main)
+    - name: Remove the previous rolling dev release and its tag
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # The tag must go too, or the new release would reuse it at the OLD commit.
+        if gh release view dev -R "${{ github.repository }}" >/dev/null 2>&1; then
+          gh release delete dev -R "${{ github.repository }}" --yes --cleanup-tag
+        else
+          echo "no previous dev release"
+        fi
+        # A tag left without a release (e.g. a run cancelled between the two steps).
+        if git ls-remote --exit-code --tags origin refs/tags/dev >/dev/null 2>&1; then
+          git push origin :refs/tags/dev
+        fi
+
+    - name: Publish the rolling dev release (on every push to main)
       if: github.ref == 'refs/heads/main' && github.event_name == 'push'
       uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
       with:
         files: build/outputs/apk/debug/*.apk
-        tag_name: "dev-${{ steps.sha.outputs.short }}"
+        tag_name: dev
+        target_commitish: ${{ github.sha }}
         name: "CleverKeys Dev Build (${{ steps.sha.outputs.short }})"
         prerelease: true  # Mark as prerelease so Obtainium ignores dev builds
+        make_latest: false
         body: |
           CleverKeys Android APK - Development Build
+
+          This release is replaced on every push to `main`: the `dev` tag always points at the
+          newest build. Stable releases are the `v*` tags.
 
           **Commit:** ${{ github.sha }}
           **Branch:** ${{ github.ref_name }}
