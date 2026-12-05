@@ -202,6 +202,26 @@ class WebViewLearnWindowInstrumentedTest {
             "id=${System.identityHashCode(info).toString(16)}"
     }
 
+    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
+    @Test
+    fun aTextareaClearedRepeat1() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
+
+    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
+    @Test
+    fun aTextareaClearedRepeat2() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
+
+    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
+    @Test
+    fun aTextareaClearedRepeat3() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
+
+    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
+    @Test
+    fun aTextareaClearedRepeat4() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
+
+    // TODO(webview-learn): TEMPORARY repeat for CI flake diagnosis; remove before merge.
+    @Test
+    fun aTextareaClearedRepeat5() = aTextareaClearedFromJavaScriptClosesTheLearnWindow()
+
     @Test
     fun switchingTextareasFormsNoCrossPair() {
         openPage()
