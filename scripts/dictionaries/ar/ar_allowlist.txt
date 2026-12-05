@@ -1,0 +1,20 @@
+# CleverKeys ar force-keep allowlist (curated, delete-to-exclude).
+# One word per line; "#" starts a comment.
+# و ("and") is written joined to the next word in edited Arabic (وقال), but informal typing
+# separates it (و الله, rank 6 in wordfreq ar, zipf 6.87). It is the one one-letter token kept:
+# the classifier keeps one-letter words only from the allowlist or a shipped carryover, and a
+# first build has no carryover. ب ل ك ف are proclitics, never words on their own.
+و
+
+# Real words the edit-distance-1 typo filter read as a misspelling of a more frequent neighbour
+# (reviewed 2026-12-06 from cleverkeys-dictgen-ar-drops-review.txt; the other 44 drops are
+# ة/ه and ى/ي variants, hamza errors such as الأتحاد and fragments):
+الحوكمة
+الايمن
+الآب
+# Colloquial (Egyptian/Levantine) words typed every day:
+لسا
+ومين
+دلوقت
+هيكون
+التانية

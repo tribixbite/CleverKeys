@@ -1,0 +1,25 @@
+# CleverKeys ar force-drop blocklist (overrides everything, incl. the allowlist).
+# One word per line; "#" starts a comment.
+#
+# Profanity and slurs, so the bar never offers them. Source: the Arabic list of "List of Dirty,
+# Naughty, Obscene, and Otherwise Bad Words" (LDNOOBW, github.com/LDNOOBW, file `ar` at commit
+# 5faf2ba4, CC BY 4.0), reviewed 2026-12-06 the way fa_blocklist.txt was and cut to the single
+# words that are vulgar or a slur in every sense. Kept OUT of this list on purpose, because their
+# main sense is ordinary, medical, legal or news vocabulary (or a name): فرج (relief; the name
+# Faraj), قضيب (rod), شاذ (abnormal), شهوة, جماع, عاهرة, اغتصاب, لواط, سحاق, سحاقية, شرج, ثدي,
+# حلمة, بظر, لعق, لحس, مص, تمص, احتلام, خنثي, لبوة (lioness), بيضان, مبادل, بزاز (cloth
+# merchant), سكس (the loanword; fa keeps سکس for the same reason).
+
+# LDNOOBW ar (vulgar in every sense)
+طيز
+كس
+زب
+بز
+نيك
+متناك
+متناكة
+شرموطة
+عرص
+قحبة
+خول
+لوطي

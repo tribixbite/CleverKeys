@@ -142,6 +142,7 @@ scripts/dictionaries/en/*
 !scripts/dictionaries/bg/
 !scripts/dictionaries/mk/
 !scripts/dictionaries/he/
+!scripts/dictionaries/ar/
 scripts/dictionaries/es/*
 scripts/dictionaries/fr/*
 scripts/dictionaries/de/*
@@ -159,6 +160,7 @@ scripts/dictionaries/uk/*
 scripts/dictionaries/bg/*
 scripts/dictionaries/mk/*
 scripts/dictionaries/he/*
+scripts/dictionaries/ar/*
 !scripts/dictionaries/*/*_words.txt
 !scripts/dictionaries/*/*_allowlist.txt
 !scripts/dictionaries/*/*_blocklist.txt

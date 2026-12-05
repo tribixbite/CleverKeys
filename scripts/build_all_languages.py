@@ -101,6 +101,11 @@ SUPPORTED_LANGUAGES = {
     # ranks the built list instead of wordfreq (see generate_unigrams.py --from-words).
     'fa': {'name': 'Persian',    'words': 50000, 'bundle': False, 'boost': False, 'version': 2,
            'unigrams_from_words': True},
+    # ar (2026-12-06): wordfreq ar through the classifier, Ayaspell oracle; no CTC model (Arabic
+    # script swipes on the geometric engine). First build ran build_wordlist.py with --bootstrap.
+    # 'unigrams_in_words': wordfreq order, but only words the dictionary kept (no `the`/`http`).
+    'ar': {'name': 'Arabic',     'words': 50000, 'bundle': False, 'boost': False, 'version': 2,
+           'unigrams_in_words': True},
     # Swahili uses the wiki-corpus word list (wordfreq has no sw data)
     'sw': {'name': 'Swahili',    'words': 20000, 'bundle': False, 'boost': False, 'version': 2,
            'wordlist': 'sw_words.txt'},
@@ -138,11 +143,14 @@ def run(cmd: list, label: str) -> bool:
     return True
 
 
-def build_unigrams(lang: str, output_file: Path, from_words: "Path | None" = None) -> bool:
+def build_unigrams(lang: str, output_file: Path, from_words: "Path | None" = None,
+                   only_in_words: "Path | None" = None) -> bool:
     cmd = [str(SCRIPT_DIR / 'generate_unigrams.py'), '--lang', lang,
            '--output', str(output_file), '--top-n', str(UNIGRAM_COUNT)]
     if from_words is not None:
         cmd += ['--from-words', str(from_words)]
+    if only_in_words is not None:
+        cmd += ['--only-in-words', str(only_in_words)]
     return run(cmd, f"generate_unigrams({lang})")
 
 
@@ -236,6 +244,8 @@ def build_language(lang: str, info: dict, models_dir: Path = DEFAULT_MODELS_DIR)
         unigrams_file.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     elif info.get('unigrams_from_words'):
         build_unigrams(lang, unigrams_file, lang_dir / f'{lang}_words.txt')
+    elif info.get('unigrams_in_words'):
+        build_unigrams(lang, unigrams_file, only_in_words=lang_dir / f'{lang}_words.txt')
     else:
         build_unigrams(lang, unigrams_file)
 

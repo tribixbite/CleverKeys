@@ -29,6 +29,7 @@ Oracle-availability tiers (see LANG_CONFIG):
   Tier B (pyspellchecker + AOSP): it pt
   Tier C (AOSP only): sv el tr he — AOSP LatinIME is the sole band-2 oracle
   Tier D (no positive oracles): id ms tl uk bg mk — band == top, negatives-only
+  Built hunspell oracles (pinned upstream, evidence only): fa (Lilak, corpus blend), ar (Ayaspell)
   sw is NOT ported (no wordfreq data; corpus-file pipeline unchanged).
 
 English-only elements with no non-EN analog (documented omissions):
@@ -119,11 +120,22 @@ WORD_RE_BY_SCRIPT = {
     "hebrew": re.compile(r"[֐-׿][֐-׿'-]*"),
     # Arabic block letters plus ZWNJ (the half-space is part of a Persian word).
     "persian": re.compile("[\u0621-\u06cc][\u0621-\u06cc\u200c]*"),
+    # Arabic (ar, 2026-12-06): the 36 letters of ARABIC_LETTERS only (no tatweel, no harakat).
+    "arabic": re.compile("[\u0621-\u063a\u0641-\u064a]+"),
 }
 
+# The Arabic alphabet of the `ar` pack: U+0621..U+063A and U+0641..U+064A, i.e. the 28 letters
+# plus hamza ء and its carriers آ أ ؤ إ ئ, teh marbuta ة and alef maksura ى. Left out: tatweel
+# U+0640 (a stretching mark, not a letter), the harakat U+064B.. (wordfreq strips them), the
+# U+063B..U+063F letters of other languages, alef wasla ٱ U+0671 (Quranic orthography; no
+# Arabic layout has it) and every Persian/Urdu letter (ی ک گ پ چ ژ ڤ ...). A token holding any
+# other character -- Latin, digits, ی -- is not an Arabic word. Hamza forms are NOT folded:
+# أن/ان and إلى/الى are distinct entries (ArabicScriptFold gives `ar` no table).
+ARABIC_LETTERS = frozenset(chr(c) for c in (*range(0x0621, 0x063B), *range(0x0641, 0x064B)))
+
 # Scripts without letter case: the lower/Cap/UPPER hunspell probes would be three identical
-# runs, so one probe stands for all three (only fa has a hunspell oracle among them).
-CASELESS_SCRIPTS = frozenset({"hebrew", "persian"})
+# runs, so one probe stands for all three (fa: Lilak, ar: Ayaspell).
+CASELESS_SCRIPTS = frozenset({"hebrew", "persian", "arabic"})
 
 # `hunspell` values of this form name a dictionary BUILT from a pinned upstream by
 # corpus_blend.ensure_hunspell (fa: Lilak) instead of a system dictionary.
@@ -143,7 +155,7 @@ class LangConfig:
     """
     name: str                       # display name (langpack manifest)
     alphabet: str                   # ed1 substitution/insertion charset
-    script: str = "latin"           # latin | greek | cyrillic | hebrew | persian (candidate gate)
+    script: str = "latin"           # latin | greek | cyrillic | hebrew | persian | arabic (gate)
     hunspell: "str | None" = None   # hunspell -d <dict>, or "provider:<name>" (built oracle)
     aspell: "str | None" = None     # aspell -l <lang>
     pyspell: "str | None" = None    # SpellChecker(language=...)
@@ -301,6 +313,26 @@ LANG_CONFIG: "dict[str, LangConfig]" = {
         top=90_000, band=50_000, limit=50_000,
         must_include=("שלום", "אני", "תודה"),
     ),
+    "ar": LangConfig(
+        # 2026-12-06 (GH #88/#195; method, numbers and the PR #182 comparison:
+        # docs/eval/2026-12-06-arabic-langpack.md). Candidates and frequencies: wordfreq `ar`
+        # (CC BY-SA 4.0), gated to ARABIC_LETTERS -- Latin (the, http), digits and Persian/Urdu
+        # spellings (علی, فی with U+06CC) leave at the gate. Positive oracle: Ayaspell, the
+        # LibreOffice `ar` hunspell dictionary (GPL-2.0+/LGPL-2.1+/MPL-1.1, evidence only,
+        # sha256-pinned in corpus_blend.FILE_HUNSPELL). No AOSP LatinIME Arabic dictionary
+        # exists upstream. Ayaspell is strict MSA (rejects الى, انا, فى), so it gates only band 2;
+        # band 1 keeps the hamza-less and ى-final spellings people type, which matter while the
+        # app has no hamza-tolerant matching. NO foreign filter: tried against fa and ur
+        # (2026-12-06), it dropped 56 words and nearly all were Arabic written without hamza or
+        # with final ى (اعدام, احكام, اسرائيلي, اواخر, طبيعى) -- Persian and Urdu borrowed them
+        # and spell them that way. Persian-only letters already leave at the script gate.
+        # Profanity: ar_blocklist.txt; tokeniser fragments: ar_junk_blocklist.txt.
+        name="Arabic", alphabet="ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي", script="arabic",
+        hunspell=HUNSPELL_PROVIDER_PREFIX + "ar_ayaspell",
+        foreign=(),
+        top=80_000, band=40_000, limit=50_000,
+        must_include=("في", "من", "على", "الذي", "التي", "أن", "إلى", "و"),
+    ),
     # ── Tier D: no positive oracles — band == top, negatives-only ─────────────
     "id": LangConfig(
         name="Indonesian", alphabet=ASCII_LOWER,
@@ -404,6 +436,8 @@ def _is_script_word(word: str, script: str) -> bool:
         # characters are combining marks, so in practice this admits the 22
         # letters + 5 finals.
         return all(0x0590 <= ord(c) <= 0x05FF for c in word)
+    if script == "arabic":
+        return all(c in ARABIC_LETTERS for c in word)
     if script in PROFILES:
         # Profile alphabet plus single word-internal joiners (fa: ZWNJ) — corpus_blend.
         return PROFILES[script].is_word(word)
