@@ -150,13 +150,6 @@ object ClipboardTagPanel {
         // A refusal is about the text the user tried to add: any edit of the field (the keyboard
         // writes it directly) or a chip change makes it stale, so it goes then, not only on the
         // next successful add (maintainer r44: "Tag already exists" stayed while typing another).
-        newTagInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                errorLabel.visibility = View.GONE
-            }
-        })
 
         // ── Entry preview (below the input row; the search box carries it too) ──
         val headerText = TextView(context).apply {
@@ -212,7 +205,6 @@ object ClipboardTagPanel {
 
         // ── Helper to refresh chip displays ──
         fun refreshChips() {
-            errorLabel.visibility = View.GONE
             val allTags = when (tab) {
                 ClipboardTab.PINNED -> service.getAllPinnedTags()
                 ClipboardTab.TODOS -> service.getAllTodoTags()
