@@ -1394,6 +1394,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.RotationHeightClampWiringTest',
     // Pre-tag latency audit (2026-12-02): the usable screen height is read once per configuration.
     'tribixbite.cleverkeys.ScreenHeightCacheTest',
+    // Coverage pins (2026-12-05, 9c061c11e): a later configuration change supersedes a clamped
+    // rotation's posted restart (PendingConfigRestart, formerly a source scan only).
+    'tribixbite.cleverkeys.PendingConfigRestartTest',
     'tribixbite.cleverkeys.TypedWordReconcileTest',
     // 2026-11-23: an edited clipping replaces Android's clip only when it is that clip.
     'tribixbite.cleverkeys.clipboard.EditedClipFollowTest',

@@ -668,11 +668,10 @@ class CleverKeysService : InputMethodService(),
             _handler.removeCallbacks(_tileShowTick)
             _handler.removeCallbacks(_rotationShowTick)
             // A rotation's restart still posted (onConfigurationChanged) must not run on a dead service.
-            _pendingConfigChange?.let { _handler.removeCallbacks(it) }
+            _pendingConfigChange.cancel()
             // And the clamp hold's timeout (RotationClampHold.MAX_HOLD_MS).
             _handler.removeCallbacks(_rotationClampExpiry)
         }
-        _pendingConfigChange = null
         ProcessTextReturn.onResultReady = null
 
         // Clear static instance reference
@@ -1271,8 +1270,14 @@ class CleverKeysService : InputMethodService(),
         if (_rotationClampHold.onHiddenOrExpired() == RotationClampHold.Action.RELEASE) releaseRotationClamp()
     }
 
-    /** The input restart + refresh a clamped rotation posted (onConfigurationChanged); removed in onDestroy. */
-    private var _pendingConfigChange: Runnable? = null
+    /**
+     * The input restart + refresh of each configuration change, posted for a clamped rotation and
+     * superseded by a later change ([PendingConfigRestart]); a posted one is removed in onDestroy.
+     */
+    private val _pendingConfigChange = PendingConfigRestart(
+        post = { _handler.post(it) },
+        remove = { _handler.removeCallbacks(it) },
+    )
 
     /** The pane cap last handed to the receiver, so a layout that changes nothing posts nothing. */
     private var _lastPaneHeightCap = -1
@@ -1897,19 +1902,21 @@ class CleverKeysService : InputMethodService(),
         _lastOrientation = newConfig.orientation
         // A clamped rotation's restart still posted is superseded by this change: run twice, the
         // older one would apply its stale configuration and restart input once more, after or
-        // before this one (pre-tag audit 2026-12-02).
-        val superseded = _pendingConfigChange?.also { _handler.removeCallbacks(it) } != null
-        _pendingConfigChange = null
-        // N1 (r41): a rotation while shown first gives the window a height the new screen allows.
-        val clampedNow = rotated && clampWindowForRotation(newConfig)
-        // The superseded restart owned a clamp hold. A rotation that needs no clamp ends it; any
-        // other change keeps it (the screen is the clamped one) and takes over its restart.
-        if (superseded && rotated && !clampedNow) endSupersededRotationClamp()
-        val clamped = clampedNow || (superseded && !rotated)
-        lateinit var apply: Runnable
-        apply = Runnable {
-            // Only this change's own posted restart: a later one replaced the field.
-            if (_pendingConfigChange === apply) _pendingConfigChange = null
+        // before this one (pre-tag audit 2026-12-02). The superseded restart owned a clamp hold: a
+        // rotation that needs no clamp ends it; any other change keeps it (the screen is the
+        // clamped one) and takes over its restart. The bookkeeping is [PendingConfigRestart]'s.
+        //
+        // The restart and the refresh take this thread ~50-80 ms (Note10+ r41); run at once they
+        // delayed the clamped layout past Chrome's (Saga: 67-74 ms in the blurred runs, 26 ms in
+        // the clean ones). For a clamped change they are posted, so they wait behind the layout
+        // traversal the clamp scheduled (its sync barrier) and the short window reaches the window
+        // manager first.
+        _pendingConfigChange.onConfigurationChanged(
+            rotated = rotated,
+            // N1 (r41): a rotation while shown first gives the window a height the new screen allows.
+            clamp = { clampWindowForRotation(newConfig) },
+            endSupersededClamp = ::endSupersededRotationClamp,
+        ) { clamped ->
             super.onConfigurationChanged(newConfig)
             // CRITICAL: Refresh config when orientation changes to update landscape/portrait margins
             // Without this, landscape margins are never applied because Config.orientation_landscape
@@ -1940,16 +1947,6 @@ class CleverKeysService : InputMethodService(),
                 restoreRotationModifiers(currentEditorRef())
                 restoreAutoCapitalisation()
             }
-        }
-        if (clamped) {
-            // The restart and the refresh take this thread ~50-80 ms (Note10+ r41); run here they
-            // delayed the clamped layout past Chrome's (Saga: 67-74 ms in the blurred runs, 26 ms in
-            // the clean ones). Posted, they wait behind the layout traversal the clamp scheduled
-            // (its sync barrier), so the short window reaches the window manager first.
-            _pendingConfigChange = apply
-            _handler.post(apply)
-        } else {
-            apply.run()
         }
     }
 

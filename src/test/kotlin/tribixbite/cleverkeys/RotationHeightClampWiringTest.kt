@@ -58,8 +58,12 @@ class RotationHeightClampWiringTest {
         val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
         assertWithMessage("onConfigurationChanged clamps the window for the new screen").that(clamp).isAtLeast(0)
         assertWithMessage("before super's input restart").that(clamp).isLessThan(superCall)
-        assertWithMessage("a clamped rotation posts the restart and the refresh, so the clamped layout runs first")
-            .that(changed).containsMatch("""_handler\.post\s*\(\s*apply\s*\)""")
+        // Posting a clamped change's restart is PendingConfigRestart's (PendingConfigRestartTest); the
+        // service hands it the clamp, and the restart whose super call comes after it.
+        assertWithMessage("the restart and the refresh go through the restart queue, which posts a clamped one")
+            .that(changed).containsMatch("""_pendingConfigChange\.onConfigurationChanged\s*\(""")
+        assertWithMessage("with this rotation's clamp")
+            .that(changed).containsMatch("""clamp\s*=\s*\{\s*clampWindowForRotation\s*\(\s*newConfig\s*\)\s*\}""")
         val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
         assertWithMessage("the height comes from the policy, for the shown window and its current height")
             .that(clampFun).containsMatch("""RotationHeightClamp\.shouldClampAtRotation\s*\(\s*isTileWindowVisible\s*\(\s*\)""")
@@ -90,21 +94,22 @@ class RotationHeightClampWiringTest {
     }
 
     /**
-     * Pre-tag audit 2026-12-02: a second configuration change before a clamped rotation's posted
-     * restart ran left both queued (a stale configuration applied, one more input restart), and
-     * the first one's run cleared the field that named the second, which onDestroy then could not
-     * remove. The posted restart is removed before a new change, and a run clears only its own.
+     * Pre-tag audit 2026-12-02 (`9c061c11e`): a second configuration change before a clamped
+     * rotation's posted restart ran left both queued (a stale configuration applied, one more input
+     * restart), and the first one's run cleared the field that named the second, which onDestroy
+     * then could not remove. The bookkeeping is [PendingConfigRestart], behavioural in
+     * [PendingConfigRestartTest]; this pins only that the service hands it the Handler and its
+     * superseded-clamp release.
      */
     @Test
     fun aLaterChangeSupersedesAPostedRestart() {
+        assertWithMessage("the restart queue posts on, and removes from, the service's Handler")
+            .that(service).containsMatch(
+                """PendingConfigRestart\s*\(\s*post\s*=\s*\{\s*_handler\.post\s*\(\s*it\s*\)\s*\}\s*,\s*remove\s*=\s*\{\s*_handler\.removeCallbacks\s*\(\s*it\s*\)\s*\}"""
+            )
         val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
-        val remove = at(changed, """_pendingConfigChange\?\.also\s*\{\s*_handler\.removeCallbacks\s*\(\s*it\s*\)\s*\}""")
-        assertWithMessage("a posted restart is removed").that(remove).isAtLeast(0)
-        assertWithMessage("before this change posts its own").that(remove).isLessThan(at(changed, """_handler\.post\s*\(\s*apply\s*\)"""))
-        assertWithMessage("a run clears the field only when it still names this run")
-            .that(changed).containsMatch("""if\s*\(\s*_pendingConfigChange\s*===\s*apply\s*\)\s*_pendingConfigChange\s*=\s*null""")
         assertWithMessage("a superseding rotation that needs no clamp ends the superseded one's hold")
-            .that(changed).containsMatch("""if\s*\(\s*superseded\s*&&\s*rotated\s*&&\s*!clampedNow\s*\)\s*endSupersededRotationClamp\s*\(""")
+            .that(changed).containsMatch("""endSupersededClamp\s*=\s*::endSupersededRotationClamp""")
     }
 
     @Test
@@ -115,7 +120,7 @@ class RotationHeightClampWiringTest {
         assertWithMessage("the window goes back to WRAP_CONTENT after the restart").that(release).isGreaterThan(superCall)
         val destroy = body(Regex("""\boverride\s+fun\s+onDestroy\s*\("""))
         assertWithMessage("onDestroy drops a restart still posted")
-            .that(destroy).containsMatch("""_handler\.removeCallbacks\s*\(\s*it\s*\)""")
+            .that(destroy).containsMatch("""_pendingConfigChange\.cancel\s*\(\s*\)""")
     }
 
     @Test
