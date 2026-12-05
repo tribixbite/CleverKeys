@@ -73,10 +73,15 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
 - **A3** device: the rotation guard's end-of-guard word drop (`b33f94c16`) never ran on a phone
   (0 Chrome blurs in 35 r44 trials); `RotationShowGuardTest` only. Check it at the next blur a
   round produces. [r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)
-- **A4** agent: fixes without a behavioural JVM pin: `f9e3473d6` (source text only), `c79e3520f`
-  (never seen red), `0b99cc3a6`/`b152d36bd` (`scrollTo` on a mock); `9c061c11e`, `e500fe58a`,
-  `4804f299e` and the service halves of `0766b3b12`, `4c719e707`, `bf5d090b4`
-  ([map](../docs/eval/2026-12-02-fix-test-map.md), "Not reachable on the JVM").
+- **A4** mostly closed 2026-12-05 (lane cov-pins): every fix below now has a behavioural pin seen
+  red with the fix reverted: `9c061c11e` (`PendingConfigRestartTest`, pure; logic extracted to
+  `PendingConfigRestart`), `bf5d090b4` service half (`BarMessageServiceTeardownInstrumentedTest`),
+  `e500fe58a` and `4c719e707` receiver (`KeyboardLanguageAvailabilityInstrumentedTest`), `4804f299e`
+  (`ClipboardTagPanelErrorTest`, first red); red runs 47567624905/47568486644, green 47569244589.
+  `f9e3473d6`, `0b99cc3a6`/`b152d36bd`, `c79e3520f` were already pinned 2026-12-02 (`823278dfa`,
+  `1730c5e44`). Left: `0766b3b12`'s service half (a speed-only cache use, source scan; the cache is
+  `ScreenHeightCacheTest`); Settings' language-packs broadcast is still a source scan; each half of
+  `bf5d090b4` was red only under the joint revert. [map](../docs/eval/2026-12-02-fix-test-map.md)
 - **A6** device, 2026-12-04 Saga .130 (Android 14), release 021e34159: tap/typing, caret drag, caret
   handle, Shift+arrow PASS. End handle past a line end that splits a word mid-wrap
   (`ClipboardEditField` | `.kt?…`) lands after `.kt` on the next line: Android's own handle word-snap
@@ -139,10 +144,12 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   via `DeferredBarNotice`'s fallback) and `SettingsActivityComposeTest#customTerminalPackagesInvalidDraftCannotSaveAndSurvivesRotation`
   (run 47554871461 at `979d687aa`: after the search result tap, the dialog's text field was never
   found; first failure in 40 runs). Either red again = a finding (`docs/specs/testing-procedure.md` §4).
-- **A13** agent: instrumented coverage reads 0 % for `BackupRestoreActivity` although
-  `BackupRestoreActivityHeadlessDispatchTest` launches it: coverage is likely not written for a
-  headless activity that finishes in onCreate (process exit before the dump?). The three-tier
-  report (`docs/eval/2026-12-04-coverage-three-tier.md`) understates that class.
+- **A13** closed 2026-12-05: not a lost dump. AGP 8.8 skips coverage instrumentation for any class
+  matching its R/Manifest patterns (`.+?R\$?.*?\.class$`), i.e. any class with a capital R after its
+  first letter: 482 classes in 180 files (`BackupRestoreActivity`, `KeyboardReceiver`,
+  `RotationShowGuard`, ...). The `-PandroidTestCoverage` build now instruments them with jacoco core
+  0.8.12 (`4d1bdc38c`); `BackupRestoreActivity` read 79.2 % on the rerun. The three-tier report's
+  figures for those classes stay understated until the next full coverage run.
 - **A10** closed 2026-12-05: `WebViewLearnWindowInstrumentedTest#aTextareaClearedFromJavaScriptClosesTheLearnWindow`
   timed out 3 times (runs 47266058717, 47456408200, 47478700494). Test, not app: opened outside
   touch mode, the WebView focuses the first textarea itself (`AwContents.requestFocus` →
