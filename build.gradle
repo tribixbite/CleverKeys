@@ -2243,6 +2243,7 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-12-05 memory audit: the emoji keyword index in preorder arrays, same searches;
     // onTrimMemory releases the emoji index (UI_HIDDEN) and the swipe engines (BACKGROUND).
     'tribixbite.cleverkeys.EmojiKeywordIndexMemoryTest',
+    'tribixbite.cleverkeys.MemoryTrimTest',
   ]
 
   // JUnitCore plus a count and the names of the tests that skipped (audit H10).
