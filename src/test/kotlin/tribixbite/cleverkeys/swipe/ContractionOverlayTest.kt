@@ -501,6 +501,24 @@ class ContractionOverlayTest {
     }
 
     @Test
+    fun `explicit realWord answer overrides the ordinal guard in both directions`() {
+        // An IMPORTED pack ships an uncurated REPLACE table, so rank cannot decide: its
+        // dictionary is larger and `luna` (the moon) ranks far past the bundled threshold yet
+        // is still filed as an alias of `l'una`. The caller answers from the active lexicon.
+        fun run(realWord: Boolean?): List<String> = ContractionOverlay.apply(
+            listOf("luna"), listOf(100),
+            pairedVariants = { null },
+            nonPairedMapping = { "l'una" },
+            wordOrdinal = { mapOf("luna" to 50_000)[it] },
+            realWord = { realWord },
+        ).first
+        assertThat(run(true)).containsExactly("luna", "l'una").inOrder()
+        assertThat(run(false)).containsExactly("l'una")
+        // Null keeps the ordinal rule for bundled data (this ordinal is past the threshold).
+        assertThat(run(null)).containsExactly("l'una")
+    }
+
+    @Test
     fun `words with no mappings pass through untouched`() {
         val input = listOf("hello", "world")
         val (words, scores) = ContractionOverlay.apply(

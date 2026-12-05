@@ -259,3 +259,12 @@ src/androidTestModels/assets/voicepack/*
 !src/androidTestModels/assets/voicepack/sample.wav
 !src/androidTestModels/assets/voicepack/sample.txt
 !src/androidTestModels/assets/voicepack/README.md
+
+# Local Android SDK cache (was accidentally committed on the Italian fork)
+.android/
+
+# Local agent skills/configuration (not part of the app)
+.opencode/
+
+# Locally built installable APKs (binary build artifacts, never committed)
+/apk-output/

@@ -1024,7 +1024,7 @@ class LanguagePackImportTest {
             "dictionary.bin" to dictionary,
         ))
         assertThat(import(zip)).isEqualTo(
-            ImportResult.Error(PackImportFailure.DictionaryTooLarge(1_000_000, 100_000))
+            ImportResult.Error(PackImportFailure.DictionaryTooLarge(1_000_000, 300_000))
         )
         assertThat(installedDir("el").exists()).isFalse()
         assertThat(cacheDir.listFiles()?.toList().orEmpty()).isEmpty()
@@ -1036,14 +1036,14 @@ class LanguagePackImportTest {
         assertThat(import(original)).isInstanceOf(ImportResult.Success::class.java)
         val before = File(installedDir("el"), "dictionary.bin").readBytes()
         val dictionary = dictionaryBytes().also {
-            java.nio.ByteBuffer.wrap(it).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(12, 100_001)
+            java.nio.ByteBuffer.wrap(it).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(12, 300_001)
         }
         val zip = packZip("update.zip", listOf(
             "manifest.json" to manifestJson("el", "Greek").toByteArray(),
             "dictionary.bin" to dictionary,
         ))
         assertThat(import(zip)).isEqualTo(
-            ImportResult.Error(PackImportFailure.DictionaryTooLarge(100_001, 100_000))
+            ImportResult.Error(PackImportFailure.DictionaryTooLarge(300_001, 300_000))
         )
         assertThat(File(installedDir("el"), "dictionary.bin").readBytes().toList()).isEqualTo(before.toList())
     }
@@ -1062,11 +1062,11 @@ class LanguagePackImportTest {
         // Simulate a pre-cap install: the header on disk claims more words than the cap.
         val onDisk = File(installedDir("el"), "dictionary.bin")
         val bytes = onDisk.readBytes()
-        java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(12, 236_000)
+        java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(12, 400_000)
         onDisk.writeBytes(bytes)
 
         assertThat(manager.installedDictionaryProblem("el"))
-            .isEqualTo(PackImportFailure.DictionaryTooLarge(236_000, 100_000))
+            .isEqualTo(PackImportFailure.DictionaryTooLarge(400_000, 300_000))
         assertThat(manager.installedDictionaryProblem("zz")).isNull()  // not installed
     }
 

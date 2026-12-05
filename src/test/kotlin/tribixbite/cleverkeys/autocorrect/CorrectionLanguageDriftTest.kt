@@ -404,9 +404,15 @@ class CorrectionLanguageDriftTest {
             assertWithMessage("$helper has no Map dictionary parameter").that(header).doesNotContain("Map<String, Int>")
         }
         // The full sweep reads the raw entries for speed and must ask the gate for each word it keeps.
+        // FORK: the sweep walks its lazy length/first-char index over `targets.lexicon` instead of
+        // `targets.sweepEntries()` (the 2026-08-30 fork optimization; the candidate set is the
+        // same, the unrelated lengths are never visited). The gate must still be asked for every
+        // candidate the index yields, and the no-index fallback must walk the target lexicon.
         val sweep = code(body(source, "private fun gatedCandidates("))
-        assertThat(sweep).contains("in targets.sweepEntries()")
-        assertThat(sweep).contains("if (!targets.admits(dictWord)) continue")
+        assertThat(sweep).contains("val dict = targets.lexicon")
+        assertThat(sweep).contains("autocorrectBucketsFor(dict)")
+        assertThat(sweep).contains("if (!targets.admits(dictWord)) return")
+        assertThat(sweep).contains("for ((word, frequency) in dict) consider(word, frequency)")
         // The channel ranking's commit paths (the winner, rule C7's completion) use the same view.
         val decide = code(body(source, "internal fun channelDecide("))
         assertThat(decide.substringBefore("): String {")).contains("targets: CorrectionTargets")

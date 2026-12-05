@@ -505,6 +505,76 @@ class WordPredictor : Predictor {
     @Volatile private var cachedMaxFreq: Int = 0
     @Volatile private var cachedMaxFreqForSize: Int = -1
 
+    /**
+     * Length → first character → words index for the autocorrect sweep (fork optimization,
+     * 2026-08-30; ported onto upstream's rewrite). `gatedCandidates` only visits the length
+     * band allowed by `autocorrect_max_length_diff`, so a 300k-word Italian pack no longer
+     * pays a full-dictionary scan per correction: the same candidate set is scored, but the
+     * unrelated lengths are never visited.
+     *
+     * Invalidation is explicit at every dictionary mutation site AND guarded by the map's
+     * identity + size, because a replaced map of the same size must not serve the old index.
+     * The map is held weakly (same reason as [halfSpaceVariants]) so a retired service cannot
+     * pin an old dictionary through this cache.
+     */
+    @Volatile private var autocorrectBuckets: Map<Int, Map<Char, List<String>>>? = null
+    @Volatile private var autocorrectBucketsDict: java.lang.ref.WeakReference<Map<String, Int>>? = null
+    @Volatile private var autocorrectBucketsSize: Int = -1
+    @Volatile private var autocorrectBucketsGeneration: Long = 0L
+    private var autocorrectBucketsLock: Any? = Any()
+
+    private fun invalidateAutocorrectBuckets() {
+        autocorrectBucketsGeneration++
+        autocorrectBuckets = null
+        autocorrectBucketsDict = null
+        autocorrectBucketsSize = -1
+    }
+
+    /**
+     * The sweep index for [dict], rebuilt lazily after an invalidation or a map swap.
+     * Returns null for an Objenesis-built test instance whose field initializers never ran;
+     * callers then fall back to the legacy full-dictionary walk.
+     */
+    private fun autocorrectBucketsFor(dict: Map<String, Int>): Map<Int, Map<Char, List<String>>>? {
+        // Same terminal-state rule as the other lazy caches: a retired service answers but
+        // must not rebuild a 300k-word index it can never use again.
+        if (closed) return null
+        val generation = autocorrectBucketsGeneration
+        val cached = autocorrectBuckets
+        if (cached != null &&
+            autocorrectBucketsGeneration == generation &&
+            autocorrectBucketsDict?.get() === dict &&
+            autocorrectBucketsSize == dict.size
+        ) return cached
+
+        val lock = autocorrectBucketsLock ?: return null
+        synchronized(lock) {
+            val lockedGeneration = autocorrectBucketsGeneration
+            autocorrectBuckets?.let { current ->
+                if (autocorrectBucketsGeneration == lockedGeneration &&
+                    autocorrectBucketsDict?.get() === dict &&
+                    autocorrectBucketsSize == dict.size
+                ) {
+                    return current
+                }
+            }
+            val byLength = HashMap<Int, MutableMap<Char, MutableList<String>>>()
+            for (word in dict.keys) {
+                if (word.isEmpty()) continue
+                byLength.getOrPut(word.length) { LinkedHashMap() }
+                    .getOrPut(word[0]) { ArrayList() }
+                    .add(word)
+            }
+            // A dictionary mutation during the build retires this generation. Do not publish
+            // the stale index: the next sweep rebuilds from the new word set.
+            if (lockedGeneration != autocorrectBucketsGeneration) return null
+            autocorrectBuckets = byLength
+            autocorrectBucketsDict = java.lang.ref.WeakReference(dict)
+            autocorrectBucketsSize = dict.size
+            return byLength
+        }
+    }
+
     // Persian half-space spellings of the CURRENT dictionary (decision (d), 2026-10-23), rebuilt
     // when the dictionary map or its size changes — see [halfSpaceVariantsFor]. Nullable so an
     // Objenesis-built test instance starts empty. The map is only an identity key, held WEAKLY
@@ -680,6 +750,19 @@ class WordPredictor : Predictor {
     private var contractionAliases: Map<String, String> = emptyMap()
 
     /**
+     * Real words that an IMPORTED pack's uncurated `contractions.json` also files as REPLACE
+     * keys (it `luna` -> `l'una`). The alias is NOT installed for them: the word keeps its
+     * dictionary slot and the elision is offered as a variant by the bar/overlay
+     * ([ContractionManager.packLanguageOf] + `ContractionOverlay`'s `realWord` predicate).
+     *
+     * Populated only from a pack and only for a non-English language: bundled files are
+     * lexicon-classified at generation time (REPLACE/PAIRED split), and English's list
+     * legitimately holds `dont`/`cest` spellings that must keep autocorrecting.
+     */
+    @Volatile
+    private var realWordContractionKeys: Set<String> = emptySet()
+
+    /**
      * The typing mappings' cross-language demotions ([ContractionManager], audit A.1). Null until
      * the composition root wires it, and in harnesses that build a predictor alone: every alias
      * of [contractionAliases] then stays REPLACE, as before.
@@ -704,6 +787,10 @@ class WordPredictor : Predictor {
      * all read this, so none of them can disagree with the bar.
      */
     private fun replaceAliasFor(key: String): String? {
+        // A real word that only an IMPORTED pack files as REPLACE keeps its own spelling
+        // (it `luna` -> `l'una`). `isCommonRealWord` checks the protected set first, so a
+        // normal alias (`dont`) still rewrites and the user-word guard below is unchanged.
+        if (isCommonRealWord(key)) return null
         val target = contractionAliases[key] ?: return null
         @Suppress("UNNECESSARY_SAFE_CALL")
         return if (contractionDemotions?.isDemoted(key) == true) null else target
@@ -782,6 +869,29 @@ class WordPredictor : Predictor {
      * (write gate) and every reader of learned data (use gate) asks; see [LearnableWordPolicy].
      */
     override fun isInCombinedDictionary(word: String): Boolean = learnableWordPolicy.isKnown(word)
+
+    /**
+     * True when [word] is a word of the ACTIVE dictionary (primary lexicon or the user's list),
+     * used to decide whether an IMPORTED pack's uncurated REPLACE mapping may take its slot.
+     *
+     * Deliberately ignores disabled words: a word disabled in Dictionary Manager is not a
+     * correction target, but it is still a spelling the user may type, so a pack alias must not
+     * silently rewrite it either. The contraction-alias set is excluded here because aliases are
+     * in the dictionary only to make them reachable for prediction — they are not words. (A
+     * pack key protected at load time is never in that set, so `luna` passes.)
+     */
+    fun isCommonRealWord(word: String): Boolean {
+        if (word.isEmpty()) return false
+        val lower = word.lowercase(java.util.Locale.ROOT)
+        // Null-tolerant: an Objenesis-allocated test double never ran the field initializers.
+        @Suppress("USELESS_ELVIS", "UNNECESSARY_SAFE_CALL")
+        val protected = realWordContractionKeys ?: emptySet()
+        @Suppress("USELESS_ELVIS", "UNNECESSARY_SAFE_CALL")
+        val aliases = contractionAliases ?: emptyMap()
+        if (lower in protected) return true
+        if (lower in aliases) return false
+        return dictionary.get().containsKey(lower) || lower in liveUserWords()
+    }
 
     /**
      * [context] trimmed to its longest tail of combined-dictionary words: the words a learned
@@ -912,6 +1022,7 @@ class WordPredictor : Predictor {
         isLoadingState = false
         customAndUserWords = emptySet()
         contractionAliases = emptyMap()
+        realWordContractionKeys = emptySet()
         wordOrigins = WordOrigins.NONE
         correctionGate = CorrectionGate.OPEN
         correctionTargetsCache = null
@@ -930,6 +1041,7 @@ class WordPredictor : Predictor {
         fuzzyAlphabetIndexSize = -1
         cachedMaxFreqForSize = -1
         cachedStrongExactForSize = -1
+        invalidateAutocorrectBuckets()
     }
 
     /**
@@ -1000,6 +1112,10 @@ class WordPredictor : Predictor {
         }
 
         if (hasChanges) {
+            // The sweep visited the old word set; a custom-word add/remove must be visible
+            // immediately even when the net size is unchanged (the identity/size guard alone
+            // cannot tell an in-place edit from the same map).
+            invalidateAutocorrectBuckets()
             Log.i(TAG, "Incremental dictionary update: +${addedOrModified.size} words, -${removed.size} words")
         }
     }
@@ -1124,6 +1240,7 @@ class WordPredictor : Predictor {
             // NOTE: Full rebuild needed here because we don't track which words were removed
             // Future optimization: track previous custom words to compute diff (added/removed)
             buildPrefixIndex()
+            invalidateAutocorrectBuckets()
             lastReloadTime = System.currentTimeMillis()
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                 Log.d(TAG, "Reloaded ${customWords.size} custom/user words for '$language' + rebuilt prefix index")
@@ -2318,6 +2435,7 @@ class WordPredictor : Predictor {
         asyncLoader.cancel()
         dictionary.get().clear()
         prefixIndex.get().clear()
+        invalidateAutocorrectBuckets()
         // C-9 (2026-09-06 audit): the per-word user state describes the OUTGOING
         // dictionary. Without these clears, language A's proper-noun casing kept
         // rewriting language B's predictions (en "LaTeX" restyling fr "latex"), and
@@ -2325,6 +2443,7 @@ class WordPredictor : Predictor {
         userWordOriginalCase.clear()
         shadowedBaseFrequencies.clear()
         customAndUserWords = emptySet()
+        realWordContractionKeys = emptySet()
 
         var loadedBinary = false
 
@@ -2491,6 +2610,7 @@ class WordPredictor : Predictor {
             private val loadedCase = mutableMapOf<String, String>()
             private val loadedBaseFrequencies = mutableMapOf<String, Int>()
             private val loadedAliases = mutableMapOf<String, String>()
+            private val loadedRealWordAliases = mutableSetOf<String>()
             private var loadedCustomWords: Set<String> = emptySet()
             /** The list's word origins, read beside it and published with it ([wordOrigins]). */
             private var loadedOrigins: WordOrigins = WordOrigins.NONE
@@ -2526,7 +2646,7 @@ class WordPredictor : Predictor {
 
                 // v1.2.7: Load contraction keys (apostrophe-free forms) for primary language
                 // This allows typing "dont" or "cant" to find "don't" or "can't"
-                val contractionKeys = loadContractionKeysIntoMaps(ctx, dictionary, prefixIndex, language, loadedAliases)
+                val contractionKeys = loadContractionKeysIntoMaps(ctx, dictionary, prefixIndex, language, loadedAliases, loadedRealWordAliases)
                 if (contractionKeys > 0) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Added $contractionKeys contraction keys during async load for '$language'")
                 }
@@ -2553,6 +2673,7 @@ class WordPredictor : Predictor {
                 this@WordPredictor.dictionary.set(dictionary as MutableMap<String, Int>)
                 @Suppress("UNCHECKED_CAST")
                 this@WordPredictor.prefixIndex.set(prefixIndex as MutableMap<String, MutableSet<String>>)
+                invalidateAutocorrectBuckets()
 
                 customAndUserWords = loadedCustomWords
                 primarySwissSpelling = loadedSwissSpelling
@@ -2561,6 +2682,7 @@ class WordPredictor : Predictor {
                 shadowedBaseFrequencies.clear()
                 shadowedBaseFrequencies.putAll(loadedBaseFrequencies)
                 contractionAliases = loadedAliases
+                realWordContractionKeys = loadedRealWordAliases
                 wordOrigins = loadedOrigins
 
                 // Set the N-gram model language
@@ -2826,12 +2948,14 @@ class WordPredictor : Predictor {
         targetDict: MutableMap<String, Int>,
         targetPrefixIndex: MutableMap<String, MutableSet<String>>,
         language: String,
-        aliases: MutableMap<String, String>
+        aliases: MutableMap<String, String>,
+        realWords: MutableSet<String>
     ): Int {
         var count = 0
         try {
             val packManager = LanguagePackManager.getInstance(context)
             val packFile = packManager.getContractionsPath(language)
+            val fromPack = packFile != null
 
             val inputStream = if (packFile != null) {
                 packFile.inputStream()
@@ -2855,6 +2979,18 @@ class WordPredictor : Predictor {
                     checkDictionaryLoadInterrupted()
                     // Skip real English words that are also contraction bases
                     if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) return@forEachEntry
+
+                    // An IMPORTED pack's contractions file is uncurated: a key that is a word
+                    // of the pack's own (usually larger) dictionary is a real word, so keep it
+                    // and skip the alias (it `luna` -> `l'una`). English is exempt: its list
+                    // legitimately holds `dont`/`cest`, and REAL_WORD_CONTRACTION_BASES already
+                    // covers its genuine bases.
+                    if (fromPack && !language.equals("en", ignoreCase = true) &&
+                        withoutApostrophe in targetDict
+                    ) {
+                        realWords.add(withoutApostrophe)
+                        return@forEachEntry
+                    }
 
                     // Base form is NOT a real word → create alias and add to dictionary.
                     // Preserve existing freq (same fix as `loadPrimaryContractionKeys`
@@ -2902,6 +3038,7 @@ class WordPredictor : Predictor {
             // Try language pack first
             val packManager = LanguagePackManager.getInstance(context)
             val packFile = packManager.getContractionsPath(language)
+            val fromPack = packFile != null
 
             val inputStream = if (packFile != null) {
                 packFile.inputStream()
@@ -2920,12 +3057,25 @@ class WordPredictor : Predictor {
                 val currentDict = dictionary.get()
                 val currentPrefixIndex = prefixIndex.get()
                 val aliases = mutableMapOf<String, String>()
+                val realWords = mutableSetOf<String>()
 
                 // Streaming parse — see [ContractionJsonReader].
                 ContractionJsonReader.forEachEntry(inputStream) { withoutApostrophe, withApostrophe ->
                     // Skip real English words that also happen to be contraction bases
                     // (e.g., "well" should stay "well", not autocorrect to "we'll")
                     if (withoutApostrophe in REAL_WORD_CONTRACTION_BASES) return@forEachEntry
+
+                    // An IMPORTED pack's contractions file is uncurated: a key that is a word
+                    // of the pack's own (usually larger) dictionary is a real word, so keep it
+                    // and skip the alias (it `luna` -> `l'una`). English is exempt: its list
+                    // legitimately holds `dont`/`cest`, and REAL_WORD_CONTRACTION_BASES already
+                    // covers its genuine bases.
+                    if (fromPack && !language.equals("en", ignoreCase = true) &&
+                        currentDict.containsKey(withoutApostrophe)
+                    ) {
+                        realWords.add(withoutApostrophe)
+                        return@forEachEntry
+                    }
 
                     // Base form is NOT a real word (e.g., "dont", "im", "thats", "hes")
                     // → create autocorrect alias and add to dictionary for predictions.
@@ -2958,6 +3108,7 @@ class WordPredictor : Predictor {
                 }
 
                 contractionAliases = aliases
+                realWordContractionKeys = realWords
             }
 
             if (count > 0) {
@@ -4779,12 +4930,31 @@ class WordPredictor : Predictor {
         //    word length, no DP) and is the right model when the candidate
         //    aligns with the typed word index-by-index. Levenshtein handles
         //    the harder case where one is a one-off insertion or deletion.
-        for ((dictWord, candidateFrequency) in targets.sweepEntries()) {
+        //
+        //    PERFORMANCE (fork, 2026-08-30; ported onto upstream's CorrectionTargets view):
+        //    the sweep only visits the length band `autocorrect_max_length_diff` permits, using
+        //    the lazy length → first-char index [autocorrectBucketsFor] built from the target
+        //    lexicon. When a prefix is configured, only that first-char group is walked. The
+        //    scored candidate set is unchanged (same words, same lengthDiff, same prefix check,
+        //    same `targets.admits` gate); only the unrelated lengths/groups are skipped. A null
+        //    index (Objenesis test instance) falls back to the full walk.
+        val dict = targets.lexicon
+        val buckets = autocorrectBucketsFor(dict)
+        val bandMin = (wordLength - maxLengthDiff).coerceAtLeast(1)
+        val bandMax = wordLength + maxLengthDiff
+
+        // Scratch rows for the ±length DP, reused for every candidate in this sweep. The DP
+        // rewrites every cell it reads, so one allocation per keystroke replaces two per
+        // candidate (the sweep used to allocate ~200k tiny arrays for a 300k-word pack).
+        val editPrev = FloatArray(bandMax + 2)
+        val editCurr = FloatArray(bandMax + 2)
+
+        fun consider(dictWord: String, candidateFrequency: Int) {
             val lengthDiff = kotlin.math.abs(dictWord.length - wordLength)
-            if (lengthDiff > maxLengthDiff) continue
+            if (lengthDiff > maxLengthDiff) return
 
             // Prefix match (when required by config).
-            if (prefix != null && !dictWord.startsWith(prefix)) continue
+            if (prefix != null && !dictWord.startsWith(prefix)) return
 
             // THE target gate (CorrectionTargets): a word of an inactive language is no target.
             // Tested after the length and prefix gates above. At the default
@@ -4792,13 +4962,13 @@ class WordPredictor : Predictor {
             // every word within `autocorrect_max_length_diff` letters of the typed word: most of
             // the list for a 3-8 letter word, not "a few thousand". It stays cheap: one isEmpty()
             // check when no word is blocked, else one HashSet lookup.
-            if (!targets.admits(dictWord)) continue
+            if (!targets.admits(dictWord)) return
 
             // Never across the Persian half-space (decision (d), 2026-10-23): a candidate that
             // adds, removes or moves a U+200C is a different spelling, not a typo fix — the
             // joined forms are real words and `نامهای` cannot say where its split belongs. The
             // bar offers those spellings instead (predictInternal). No-op without a U+200C.
-            if (WordChars.crossesHalfSpace(lowerTypedWord, dictWord)) continue
+            if (WordChars.crossesHalfSpace(lowerTypedWord, dictWord)) return
 
             // Never offer a user-disabled word as a CORRECTION TARGET.
             // `autoCorrect` previously consulted `isWordDisabled` nowhere, so
@@ -4807,7 +4977,7 @@ class WordPredictor : Predictor {
             // reachable as targets. The `isNotEmpty` guard skips the per-word
             // lowercase in `isWordDisabled` for the common no-disabled-words
             // case (the dictionary scan runs ~52k times per correction).
-            if (disabledWords.isNotEmpty() && isWordDisabled(dictWord)) continue
+            if (disabledWords.isNotEmpty() && isWordDisabled(dictWord)) return
 
             // Dual-gate scoring. Adjacency-weighted scores reward typos on
             // physically-near keys, but applied naively they let unrelated
@@ -4871,16 +5041,23 @@ class WordPredictor : Predictor {
                 }
             } else {
                 val maxEd = lengthDiff + tuning.lengthEditBudget
-                // Early-abandon budget: most dict words in the ±length band are
-                // unrelated and blow past maxEd after 2-3 DP rows. When ed > maxEd
-                // the sweep rejects anyway, so a fast above-budget lower bound is
-                // equivalent and avoids the full n×m DP over ~50% of 98k words.
-                val ed = KeyAdjacency.weightedEditDistance(lowerTypedWord, dictWord, maxEd)
-                if (ed <= maxEd) {
-                    val maxLen = maxOf(wordLength, dictWord.length).toFloat()
-                    (1f - ed / maxLen).coerceAtLeast(0f)
-                } else {
+                // Score can only pass while `ed ≤ (1 - threshold) · maxLen`; tighten the
+                // early-abandon budget to that (sound: anything above is rejected below
+                // anyway), which prunes the ±2 band for short words.
+                val maxLen = maxOf(wordLength, dictWord.length).toFloat()
+                val scoreBudget = (1f - charMatchThreshold) * maxLen
+                val budget = minOf(maxEd, scoreBudget)
+                if (budget < lengthDiff) {
                     -1f
+                } else {
+                    // Early-abandon budget: most dict words in the ±length band are
+                    // unrelated and blow past the budget after 2-3 DP rows. When ed > budget
+                    // the sweep rejects anyway, so a fast above-budget lower bound is
+                    // equivalent and avoids the full n×m DP over ~50% of 98k words.
+                    val ed = KeyAdjacency.weightedEditDistance(
+                        lowerTypedWord, dictWord, budget, editPrev, editCurr,
+                    )
+                    if (ed <= budget) (1f - ed / maxLen).coerceAtLeast(0f) else -1f
                 }
             }
 
@@ -4889,13 +5066,46 @@ class WordPredictor : Predictor {
             }
 
             if (score >= charMatchThreshold) {
+                // One alias lookup for both the flag and the provenance (see
+                // CorrectionTargets.sourceOf(word, isAlias)); it is a lowercase + two probes.
+                val isAliasWord = replaceAliasFor(dictWord) != null
                 gated += AutocorrectCandidate(
                     dictWord, score, candidateFrequency,
-                    replaceAliasFor(dictWord) != null, isTransposition, isMultiSub,
+                    isAliasWord, isTransposition, isMultiSub,
                     // A shared instance (no allocation); a target here is admitted, so never null.
-                    targets.sourceOf(dictWord) ?: targets.gate.nativeSource,
+                    targets.sourceOf(dictWord, isAliasWord) ?: targets.gate.nativeSource,
                 )
             }
+        }
+
+        // Walk the same groups in the same order as the old Sequence: lengths ascending, then
+        // the per-first-character map's values. No coroutine state machine or Pair per word.
+        if (buckets != null) {
+            var length = bandMin
+            while (length <= bandMax) {
+                val byChar = buckets[length]
+                if (byChar != null) {
+                    if (prefix != null) {
+                        val group = byChar[prefix[0]]
+                        if (group != null) {
+                            for (word in group) {
+                                val frequency = dict[word]
+                                if (frequency != null) consider(word, frequency)
+                            }
+                        }
+                    } else {
+                        for (group in byChar.values) {
+                            for (word in group) {
+                                val frequency = dict[word]
+                                if (frequency != null) consider(word, frequency)
+                            }
+                        }
+                    }
+                }
+                length++
+            }
+        } else {
+            for ((word, frequency) in dict) consider(word, frequency)
         }
 
         return gated

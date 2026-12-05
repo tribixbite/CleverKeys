@@ -376,21 +376,51 @@ object KeyAdjacency {
      *
      * Also uses a zero-allocation two-row swap (no per-row `copyOf`).
      */
-    fun weightedEditDistance(a: String, b: String, maxDistance: Float): Float {
+    fun weightedEditDistance(a: String, b: String, maxDistance: Float): Float =
+        weightedEditDistance(a, b, maxDistance, null, null)
+
+    /**
+     * [weightedEditDistance] with caller-owned scratch rows. The autocorrect sweep scores
+     * thousands of ±length candidates per keystroke; allocating two `FloatArray`s for each
+     * one was the sweep's largest allocation source. [prevRow]/[currRow] must hold at least
+     * `max(a.length, b.length, m) + 1` floats; every entry the DP reads is rewritten here, so
+     * reuse across calls is exact. Pass null to allocate as before.
+     */
+    fun weightedEditDistance(
+        a: String,
+        b: String,
+        maxDistance: Float,
+        prevRow: FloatArray?,
+        currRow: FloatArray?,
+    ): Float {
         val n = a.length
         val m = b.length
         if (n == 0) return m.toFloat()
         if (m == 0) return n.toFloat()
         // Rolling two-row DP with in-place row reuse.
-        var prev = FloatArray(m + 1) { it.toFloat() }
-        var curr = FloatArray(m + 1)
+        var prev = prevRow ?: FloatArray(m + 1)
+        var curr = currRow ?: FloatArray(m + 1)
+        for (j in 0..m) prev[j] = j.toFloat()
+        // Snapshot the per-layout distance table once per call: `azDist` is @Volatile, and a
+        // volatile read per DP cell dominated the sweep. Values are identical to keyDistance's
+        // fast path; anything outside a–z still routes through keyDistance.
+        val az = azDist
         for (i in 1..n) {
             curr[0] = i.toFloat()
             val ai = a[i - 1]
+            val aiLower = ai.lowercaseChar()
+            val aiAscii = aiLower in 'a'..'z'
+            val aiRow = if (aiAscii) az[aiLower - 'a'] else null
             var rowMin = curr[0]
             for (j in 1..m) {
                 val bj = b[j - 1]
-                val sub = prev[j - 1] + keyDistance(ai, bj)
+                val subCost: Float = if (ai == bj) 0f else if (aiRow != null) {
+                    val bjLower = bj.lowercaseChar()
+                    if (bjLower in 'a'..'z') aiRow[bjLower - 'a'] else keyDistance(ai, bj)
+                } else {
+                    keyDistance(ai, bj)
+                }
+                val sub = prev[j - 1] + subCost
                 val ins = curr[j - 1] + 1f
                 val del = prev[j] + 1f
                 val v = minOf(sub, ins, del)

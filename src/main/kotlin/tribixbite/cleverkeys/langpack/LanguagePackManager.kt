@@ -535,7 +535,7 @@ class LanguagePackManager(
 
     /**
      * gh #184: why an INSTALLED pack's dictionary will not load, or null when it will. Packs
-     * imported before the 100,000-word cap existed are still on disk; the loader refuses them
+     * imported before the word cap existed are still on disk; the loader refuses them
      * (before allocating), so Settings shows this message instead of failing silently.
      * Reads only the 16-byte header.
      */

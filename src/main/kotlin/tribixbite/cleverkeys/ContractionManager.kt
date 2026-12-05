@@ -59,6 +59,19 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
     private var crossLanguageDemotedKeys: Set<String> = emptySet()
 
     /**
+     * REPLACE key -> the language whose IMPORTED pack supplied it. A pack's `contractions.json`
+     * is uncurated: its keys are not classified against the language's own lexicon, so a key
+     * that is an ordinary word of the pack's (larger) dictionary is still filed as REPLACE.
+     * Consumers ask [packLanguageOf] before applying such a mapping, so the pack can offer the
+     * elision alongside a real word but never destroy the word in its own slot (it `luna` ->
+     * `l'una`, the 2026-08 fork fix that the upstream data split cannot reach for packs).
+     *
+     * Null until the first load, so an Objenesis-built test double never throws.
+     */
+    @Volatile
+    private var packContractionLanguages: MutableMap<String, String>? = mutableMapOf()
+
+    /**
      * [apostropheForms]: the ATTESTED REPLACE entries of every active language as loaded, taken
      * BEFORE the cross-language demotion, so a demoted key keeps its display form here (`dont` →
      * `don't` for en + fr). Built only when two languages are active (empty otherwise); one HashMap
@@ -89,6 +102,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
         pairedContractions.clear()
         pairedFrequencies.clear()
         knownContractions.clear()
+        packContractionLanguages?.clear()
         loadEnglishBase()
     }
 
@@ -234,6 +248,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
         pairedContractions.clear()
         pairedFrequencies.clear()
         knownContractions.clear()
+        packContractionLanguages?.clear()
 
         // Precedence order — see the KDoc. Primary first, always.
         if (!SwipeContractionPolicy.usesEnglishBase(primaryLang)) {
@@ -359,6 +374,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
         pairedContractions.clear()
         pairedFrequencies.clear()
         knownContractions.clear()
+        packContractionLanguages?.clear()
         loadLanguageContractions(langCode)
         Log.d(
             TAG,
@@ -403,7 +419,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
 
         if (packContractionsFile != null) {
             try {
-                val count = loadContractionsFromFile(packContractionsFile)
+                val count = loadContractionsFromFile(packContractionsFile, langCode)
                 Log.d(TAG, "Loaded $count contractions for $langCode from language pack (total: ${nonPairedContractions.size})")
                 return
             } catch (e: Exception) {
@@ -474,15 +490,27 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
 
     /**
      * Load contractions from a File (used for imported language packs).
+     *
+     * [packLanguage] records every key the file actually contributed, so the tap/overlay paths
+     * can tell a pack's uncurated REPLACE mapping from a bundled, lexicon-classified one
+     * ([packLanguageOf]).
      */
-    private fun loadContractionsFromFile(file: File): Int {
-        return loadContractionsFromStream(file.inputStream())
+    private fun loadContractionsFromFile(file: File, packLanguage: String): Int {
+        return loadContractionsFromStream(file.inputStream()) { key ->
+            packContractionLanguages?.put(key, packLanguage)
+        }
     }
 
     /**
      * Load contractions from an InputStream.
+     *
+     * [onApplied], when given, is called for every key this file actually added (a later file
+     * cannot re-add a key an earlier language already owns).
      */
-    private fun loadContractionsFromStream(inputStream: InputStream): Int {
+    private fun loadContractionsFromStream(
+        inputStream: InputStream,
+        onApplied: ((String) -> Unit)? = null,
+    ): Int {
         val jsonString = readStream(inputStream)
         val jsonObj = JSONObject(jsonString)
         val keys = jsonObj.keys()
@@ -511,6 +539,7 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
             if (!nonPairedContractions.containsKey(key) && !pairedContractions.containsKey(key)) {
                 nonPairedContractions[key] = withApostrophe.lowercase()
                 knownContractions.add(withApostrophe.lowercase())
+                onApplied?.invoke(key)
                 count++
             }
         }
@@ -622,6 +651,19 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
     fun isContractionKey(word: String): Boolean {
         return nonPairedContractions.containsKey(word.lowercase())
     }
+
+    /**
+     * The language whose IMPORTED pack supplied REPLACE [word], or null when the mapping came
+     * from bundled data (or does not exist). A pack's `contractions.json` is uncurated, so its
+     * tap/overlay consumers must let the ACTIVE dictionary decide whether the key is a real
+     * word (it `luna`), instead of trusting the file's REPLACE classification. English is
+     * exempt at the call sites: its tap list legitimately contains `dont`/`cest` spellings and
+     * `REAL_WORD_CONTRACTION_BASES` already protects its genuine words.
+     */
+    // Null-tolerant: an Objenesis-allocated test double never ran the field initializer.
+    @Suppress("UNNECESSARY_SAFE_CALL")
+    fun packLanguageOf(word: String): String? =
+        packContractionLanguages?.get(word.lowercase())
 
     /**
      * Gets the contraction with apostrophe for an apostrophe-free form.

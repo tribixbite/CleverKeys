@@ -54,6 +54,9 @@ class TestRunnerListDriftTest {
     private val optInTools = setOf(
         // Per-keystroke completion scoring timing; manual perf measurement.
         "tribixbite.cleverkeys.CompletionScoringBenchmark",
+        // Autocorrect A/B timing on the real 300k-word Italian pack (docs/specs/
+        // autocorrect-ranking.md §3.1). Slow by design (15 rounds x 120 words) and never a gate.
+        "tribixbite.cleverkeys.autocorrect.AutocorrectBenchmark",
         // Exports CTC raw-trace replays for offline analysis (writes files). Its file sits in
         // gesture/ but declares the root package (a directory-only grouping).
         "tribixbite.cleverkeys.CtcRawTraceReplayExport",

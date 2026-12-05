@@ -1966,6 +1966,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.ContractionEnglishBaseMergeTest',
     // Review 2026-11-14 (direct boot): typing contractions reload once at the first unlock.
     'tribixbite.cleverkeys.ContractionUnlockResyncTest',
+    // Stale message buffer: an app that empties the compose box on SEND raises the tracker's
+    // one-shot reset (predictor window / bar / prompt flags reset above it).
+    'tribixbite.cleverkeys.PredictionContextTrackerEmptyEditorTest',
     // 2026-11-26: one primary change parses the English contraction base once.
     'tribixbite.cleverkeys.ContractionEnglishBaseLoadCountTest',
     // 2026-11-26: a detected next-word language's disabled words filter its next-word output.
@@ -2214,6 +2217,14 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-10-23: langpack-fa.zip through BinaryDictionaryLoader / CkdtDictionaryReader caps,
     // half-space compounds as single words, and geometric (not CTC) swipe coverage.
     'tribixbite.cleverkeys.langpack.PersianLangpackTest',
+    // Italian fork: the Plus pack, rebuilt to the fork's 300k cap, and the curated
+    // REPLACE/PAIRED split that must stay authoritative over the pack's stale file.
+    'tribixbite.cleverkeys.langpack.ItalianPlusLangpackTest',
+    // Italian fork: the autocorrect length-bucket index must match the legacy full sweep
+    // and retire on every dictionary edit (same-size edits included).
+    'tribixbite.cleverkeys.autocorrect.AutocorrectSweepIndexTest',
+    // Italian fork: Italian primary + English secondary — real English words stay untouched.
+    'tribixbite.cleverkeys.SecondaryDictionaryAutocorrectTest',
     'tribixbite.cleverkeys.PreferenceUIUpdateHandlerViewsTest',
     // Audit 2026-09-06 W7 (H-8, #77 residual): all-null loc-stripped pane cells render as
     // empty space — onDraw consults Keyboard2View.keyCellIsEmpty before drawKeyFrame.

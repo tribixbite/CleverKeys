@@ -24,6 +24,40 @@ class DictionaryBinFormatTest {
 
     private val assetsDir = File("src/main/assets/dictionaries")
 
+    /**
+     * The destination map is sized from this header value before parsing; reading the wrong
+     * offset would presize to zero (the old rehash cost) or to a nonsensical capacity. Pin the
+     * V2 offset (12) and that the peek leaves the buffer's position untouched.
+     */
+    @Test
+    fun peekWordCount_readsTheV2HeaderWithoutMovingTheBuffer() {
+        val bytes = File(assetsDir, "it_enhanced.bin").readBytes()
+        val buffer = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val declared = buffer.getInt(12)
+        buffer.position(7)
+        val peeked = BinaryDictionaryParser.peekWordCount(buffer)
+        assertWithMessage("peeked count").that(peeked).isEqualTo(declared)
+        assertWithMessage("peek must not move the buffer").that(buffer.position()).isEqualTo(7)
+        assertWithMessage("capacity must hold every word without resizing")
+            .that(BinaryDictionaryLoader.mapCapacityFor(peeked!!)).isAtLeast(declared)
+    }
+
+    @Test
+    fun peekWordCount_readsTheV1OffsetAndRejectsNonDictionaries() {
+        val v1 = java.nio.ByteBuffer.allocate(48).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(0, BinaryDictionaryParser.MAGIC_V1)
+            .putInt(4, BinaryDictionaryParser.VERSION_V1)
+            .putInt(8, 12_345)
+        assertWithMessage("V1 word count at offset 8")
+            .that(BinaryDictionaryParser.peekWordCount(v1)).isEqualTo(12_345)
+
+        val bogus = java.nio.ByteBuffer.allocate(48).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(0, 0x12345678)
+        assertWithMessage("unknown magic").that(BinaryDictionaryParser.peekWordCount(bogus)).isNull()
+        assertWithMessage("truncated header")
+            .that(BinaryDictionaryParser.peekWordCount(java.nio.ByteBuffer.allocate(8))).isNull()
+    }
+
     @Test
     fun readBinaryAssetFully_rejectsOversizedInstalledPackBeforeParsing() {
         val bytes = ByteArray(48)

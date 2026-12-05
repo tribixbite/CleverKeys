@@ -71,6 +71,41 @@ For every dictionary word, in this order:
 The gates pass about 200 candidates per input at length difference 2 (eval §1.3), which is
 why the offline grid needs a bound-based pre-filter (`ChannelRankingEval`).
 
+### 3.1 Cost of the sweep (2026-08/2026-12)
+
+The sweep is the per-keystroke hotspot on a 300k-word pack: the length band (±2) holds
+~124k words, and the ±length DP used to allocate two `FloatArray`s per candidate. Three
+changes keep the candidate set and the scores **exactly** the same:
+
+1. Direct nested loops over the length→first-char buckets (no `Sequence` coroutine state
+   machine, no `Pair` per word) and caller-owned scratch rows for the weighted DP
+   (`KeyAdjacency.weightedEditDistance(..., prevRow, currRow)`).
+2. The DP's per-cell fast path snapshots the `@Volatile` ASCII distance table once per call
+   and indexes it directly; anything outside a–z still routes through `keyDistance`.
+3. The early-abandon budget is tightened from `maxEd` to
+   `min(maxEd, (1 - charMatchThreshold) · maxLen)`: an `ed` above the score budget is
+   rejected by the char-match gate anyway. The same length-budget arithmetic is why the ±2
+   band disappears for typed words shorter than 4 (`budget < lengthDiff`).
+
+A 2026-12 necessary-condition pre-filter (`maxExactMatchesWithSkips`, a second integer DP
+before the weighted one) was **removed on 2026-12-03**: it counted only alignments whose `d`
+skips fell before the last aligned pair, so a trailing-junk typo (`teh` → `te`, `thez` →
+`the`) was silently dropped — the merged `InactiveLanguageCorrectionTest` caught it
+(`TEH` in Spanish/Italian committed `TEN`/`EH` instead of `TE`). The count is sound if it
+takes the best state over all `k ≤ d` (the remaining skips are trailing), but then the filter
+almost never rejects a candidate, and running the extra DP before the weighted one costs more
+than it saves. With the filter gone the candidate set and scores are those of the three
+changes above; `AutocorrectSweepIndexTest`'s
+`bucketWalkIsExactlyEquivalentToTheFullDictionaryWalk` pins the bucket walk to the legacy
+full walk over same-length, ±1/±2 (trailing junk included), accented, non-Latin and
+short-word inputs.
+
+Measured with `AutocorrectBenchmark` (`src/test/.../autocorrect/AutocorrectBenchmark.kt`;
+on-demand, 15 rounds, same process/JVM) on the shipped 300k-word Italian pack: typos
+33.0 → 25.9 ms/op, mixed 15.6 → 12.3 ms/op (-21% / -21%) after the pre-filter removal. The
+earlier 18.3 / 8.9 figures came from the unsound filter and are not a valid baseline.
+
+
 ## 4. Ranking the survivors
 
 `autocorrect_ranking` (`AutocorrectRanking`, default **`channel`** since the 2026-10-19

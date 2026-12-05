@@ -1086,6 +1086,17 @@ class CtcEngineAdapter(
             pairedVariants = { cm.getPairedContractions(it) },
             nonPairedMapping = { cm.getNonPairedMapping(it) },
             wordOrdinal = { ordinals[it] },
+            realWord = { w ->
+                // An imported pack's uncurated REPLACE map: the lexicon decides. A pack key
+                // that is a decoded real word (it `luna`, past the rank guard in a 300k pack)
+                // is kept with its elision at the tail; an English pack keeps the old guard.
+                val l = w.lowercase()
+                if (cm.packLanguageOf(l)?.equals("en", ignoreCase = true) == false) {
+                    ordinals.containsKey(l)
+                } else {
+                    null
+                }
+            },
             pairedVariantFrequency = { base, variant -> cm.getPairedVariantFrequency(base, variant) },
             baseFrequency = { pairingBaseFrequencies[it] },
             userPreferredForm = { userPreferences[it] },

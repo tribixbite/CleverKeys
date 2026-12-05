@@ -113,6 +113,40 @@ internal object BinaryDictionaryParser {
     const val VERSION_V1 = 1
     const val VERSION_V2 = 2
 
+    /**
+     * Word count declared by a V1/V2 header, read with ABSOLUTE gets so the buffer's position
+     * is untouched. Callers use it to size the destination map before [parseWithPrefixIndex]
+     * populates it: a default-sized `LinkedHashMap` rehashes ~300k entries a dozen times, which
+     * measured ~88 ms of a 280 ms Italian pack parse. Null when the header is not a supported
+     * dictionary or the count is implausible.
+     */
+    fun peekWordCount(buffer: ByteBuffer): Int? {
+        if (buffer.limit() < MIN_BINARY_DICT_BYTES) return null
+        val magic = buffer.getInt(0)
+        val version = buffer.getInt(4)
+        val at = when {
+            magic == MAGIC_V1 && version == VERSION_V1 -> 8
+            magic == MAGIC_V2 && version == VERSION_V2 -> 12
+            else -> return null
+        }
+        if (buffer.limit() < at + 4) return null
+        val count = buffer.getInt(at)
+        return count.takeIf { it in 0..tribixbite.cleverkeys.swipe.geometric.CkdtDictionaryReader.MAX_WORD_COUNT }
+    }
+
+    /** [peekWordCount] for a stream: reads only the fixed-size header prefix. */
+    fun peekWordCount(stream: java.io.InputStream): Int? {
+        val head = ByteArray(MIN_BINARY_DICT_BYTES)
+        var read = 0
+        while (read < head.size) {
+            val n = stream.read(head, read, head.size - read)
+            if (n <= 0) break
+            read += n
+        }
+        if (read < MIN_BINARY_DICT_BYTES) return null
+        return peekWordCount(ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN))
+    }
+
     /** V2 frequency of rank 0 (the most common word). */
     const val V2_TOP_FREQUENCY = 1_000_000
 
@@ -242,22 +276,54 @@ internal object BinaryDictionaryParser {
         buffer.position(buffer.position() + 28) // Skip normalized/accent offsets + reserved
 
         buffer.seekSection(canonicalOffset, "canonical")
+        // Reused decode buffer and a canonical prefix-string cache. The index holds only a few
+        // thousand DISTINCT prefixes, but `substring(0, len)` used to allocate one string per
+        // word per level (~900k for a 300k-word pack). The cache turns that into ~5k.
+        var wordBytes = ByteArray(64)
+        val prefixCache = HashMap<Int, String>(8192)
+        val prefixChars = CharArray(V2_PREFIX_MAX_LENGTH)
         for (i in 0 until wordCount) {
             checkDictionaryLoadInterrupted()
             val wordLen = buffer.short.toInt() and 0xFFFF
-            val wordBytes = ByteArray(wordLen)
-            buffer.get(wordBytes)
-            val word = String(wordBytes, Charsets.UTF_8)
+            if (wordBytes.size < wordLen) wordBytes = ByteArray(wordLen)
+            buffer.get(wordBytes, 0, wordLen)
+            val word = String(wordBytes, 0, wordLen, Charsets.UTF_8)
             val rank = buffer.get().toInt() and 0xFF
             outDictionary[word] = frequencyForRank(rank)
 
             val maxPrefixLen = kotlin.math.min(V2_PREFIX_MAX_LENGTH, word.length)
             for (len in 1..maxPrefixLen) {
-                val prefix = word.substring(0, len).lowercase()
+                val prefix = canonicalPrefix(word, len, prefixCache, prefixChars)
                 outPrefixIndex.getOrPut(prefix) { HashSet() }.add(word)
             }
         }
         return wordCount
+    }
+
+    /**
+     * `word.substring(0, len).lowercase()` without the per-call allocation: the result is
+     * canonicalized through [cache] keyed by the lowercased characters. Latin-1 characters
+     * (the shipped languages' letters, accents included) take the cache; anything wider falls
+     * back to the allocating form, which is exact for every script.
+     */
+    private fun canonicalPrefix(
+        word: String,
+        len: Int,
+        cache: HashMap<Int, String>,
+        chars: CharArray,
+    ): String {
+        var key = len
+        var i = 0
+        while (i < len) {
+            val c = word[i].lowercaseChar()
+            if (c.code > 0xFF) return word.substring(0, len).lowercase()
+            key = (key shl 8) or c.code
+            i++
+        }
+        return cache.getOrPut(key) {
+            for (j in 0 until len) chars[j] = word[j].lowercaseChar()
+            String(chars, 0, len)
+        }
     }
 }
 
@@ -340,6 +406,36 @@ object BinaryDictionaryLoader {
     private const val EXPECTED_VERSION_V2 = BinaryDictionaryParser.VERSION_V2
     private const val HEADER_SIZE = 32
     private const val HEADER_SIZE_V2 = 48  // Extended header for v2
+
+    /**
+     * Expected word count of a dictionary file/asset, for sizing the destination map before
+     * parsing. Null when the source is missing or not a supported binary dictionary.
+     */
+    @JvmStatic
+    fun peekWordCount(file: java.io.File): Int? = try {
+        java.io.FileInputStream(file).use { BinaryDictionaryParser.peekWordCount(it) }
+    } catch (e: java.io.IOException) {
+        null
+    }
+
+    /**
+     * [peekWordCount] for a bundled asset. Opens the asset for a header-only read; the full
+     * load opens it again, so this costs one small extra read per dictionary load.
+     */
+    @JvmStatic
+    fun peekWordCount(context: Context, filename: String): Int? = try {
+        context.assets.open(filename).use { BinaryDictionaryParser.peekWordCount(it) }
+    } catch (e: java.io.IOException) {
+        null
+    }
+
+    /**
+     * Map capacity for [wordCount] entries at the default 0.75 load factor, so population never
+     * resizes. A non-positive count returns 0 (the map's own default).
+     */
+    @JvmStatic
+    fun mapCapacityFor(wordCount: Int): Int =
+        if (wordCount <= 0) 0 else wordCount + wordCount / 3 + 2
 
     /**
      * Load dictionary from binary format.

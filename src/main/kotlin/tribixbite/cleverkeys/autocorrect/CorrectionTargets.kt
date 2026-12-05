@@ -224,10 +224,18 @@ class CorrectionTargets(
      * the list's language, or a list word of its origin (native = [language]). Null when the list
      * does not hold it.
      */
-    fun sourceOf(word: String): CorrectionSource? = when {
+    fun sourceOf(word: String): CorrectionSource? = sourceOf(word, isAlias(word))
+
+    /**
+     * [sourceOf] when the caller already knows whether [word] is a contraction key: the sweep
+     * computes that flag to fill `AutocorrectCandidate.isAlias`, so passing it here keeps the
+     * alias lookup (a lowercase + set/map probe in [WordPredictor.replaceAliasFor]) to one call
+     * per accepted candidate instead of two.
+     */
+    fun sourceOf(word: String, isAlias: Boolean): CorrectionSource? = when {
         word in userWords -> CorrectionSource.UserData
         !lexicon.containsKey(word) -> null
-        isAlias(word) -> gate.aliasSource
+        isAlias -> gate.aliasSource
         else -> gate.origins.originOf(word)?.let { gate.originSources[it] } ?: gate.nativeSource
     }
 }

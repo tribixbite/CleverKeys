@@ -99,8 +99,8 @@ class IoFailureLocalizationTest {
             PackImportFailure.ModelTooLarge("model.onnx", 64).render(text),
         )
         assertEquals(
-            "This dictionary contains 1000000 words; the limit is 100000. Import a smaller pack.",
-            PackImportFailure.DictionaryTooLarge(1_000_000, 100_000).render(text),
+            "This dictionary contains 1000000 words; the limit is 300000. Import a smaller pack.",
+            PackImportFailure.DictionaryTooLarge(1_000_000, 300_000).render(text),
         )
         assertEquals(
             "dictionary.bin is larger than the 16384 KiB limit.",

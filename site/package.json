@@ -13,9 +13,9 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.1",
     "@astrojs/sitemap": "3.7.2",
-    "@astrojs/svelte": "^8.1.2",
+    "@astrojs/svelte": "^9.1.2",
     "@tailwindcss/vite": "^4.1.13",
-    "astro": "^7.2.8",
+    "astro": "^7.4.7",
     "js-yaml": "5.4.1",
     "postcss": "8.5.26",
     "smol-toml": "1.8.0",
@@ -31,7 +31,6 @@
   "overrides": {
     "js-yaml": "^4.3.2",
     "smol-toml": "^1.7.1",
-    "devalue": "^5.9.3",
     "source-map-js": "^1.2.2"
   },
   "optionalDependencies": {

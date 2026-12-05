@@ -499,8 +499,40 @@ class SuggestionHandler(
      */
     private fun replaceModeContractionFor(word: String): String? {
         val mapping = contractionManager.getNonPairedMapping(word) ?: return null
+        // An IMPORTED pack's `contractions.json` is uncurated: `luna` is filed as REPLACE for
+        // `l'una` even though it is the pack dictionary's word for the moon. The active
+        // dictionary is the authority there, so the word keeps its slot and the elision is
+        // appended as a variant ([packMappedRealWord]). Bundled data is lexicon-classified and
+        // English is exempt (its list intentionally holds `dont`/`cest`).
+        if (packMappedRealWord(word)) return null
         val dictionaries = predictionCoordinator.getDictionaryManager() ?: return mapping
         return if (dictionaries.isUserWordIgnoringCase(word)) null else mapping
+    }
+
+    /**
+     * The imported pack's uncurated REPLACE display form for [word], but only when the active
+     * dictionary says [word] is a real word (it `luna` -> `l'una`). Null for bundled data, for
+     * English, and for a key that is not in the dictionary — those keep the normal rewrite.
+     *
+     * Kept beside [replaceModeContractionFor] so every `getNonPairedMapping` read still lives
+     * in this one guarded block ([CoreImeHygieneDriftTest] pins that).
+     */
+    private fun packMappedRealWordVariantFor(word: String): String? {
+        val mapping = contractionManager.getNonPairedMapping(word) ?: return null
+        return mapping.takeIf { packMappedRealWord(word) }
+    }
+
+    /**
+     * [word] is a genuine word of the active dictionary that only an IMPORTED, non-English
+     * language pack files as a REPLACE contraction key. Mirrors
+     * [tribixbite.cleverkeys.WordPredictor.isCommonRealWord], which the pack loaders use to
+     * keep the alias out of the autocorrect map in the first place.
+     */
+    private fun packMappedRealWord(word: String): Boolean {
+        val packLanguage = contractionManager.packLanguageOf(word) ?: return false
+        if (packLanguage.equals("en", ignoreCase = true)) return false
+        val predictor = predictionCoordinator.getWordPredictor() as? WordPredictor ?: return false
+        return predictor.isCommonRealWord(word)
     }
 
     /**
@@ -3173,6 +3205,36 @@ class SuggestionHandler(
     }
 
     /**
+     * The app emptied the editor while this input session stayed attached: a messaging app's
+     * Send button, a draft's Clear X ([tribixbite.cleverkeys.PredictionContextTracker] detects it
+     * and [tribixbite.cleverkeys.InputCoordinator] consumes the one-shot flag).
+     *
+     * The tracker has already dropped its own buffers; this resets the layers ABOVE it: the
+     * predictor's rolling learn window, the pending typed word, the in-flight prediction task,
+     * and every bar-owning flag. Kept, the last word of the sent message — typically a tapped
+     * suggestion, which `updateContext` deliberately writes into every buffer — leaked into the
+     * next message's predictions, swipe decoding and learned bigrams (the "dirty message
+     * buffer").
+     *
+     * Deliberately NOT `onInputSessionChanged`: the user is still in the SAME field and app, so
+     * a language Auto-Detect settled on should survive a send.
+     */
+    fun handleEditorClearedExternally() {
+        predictionTasks.cancelCurrent()
+        predictionCoordinator.getWordPredictor()?.clearContext()
+        pendingTypedWord = null
+        pendingJoinerStem = null
+        swipeCorrectionTracker?.clear()
+        nextWordSuggestionsActive = false
+        specialPromptActive = false
+        swipePreferenceOffer = null
+        promptAnchor = null
+        suggestionBar?.dismissTemporaryMessage()
+        suggestionBar?.clearSuggestions()
+        vlog { "EDITOR CLEARED EXTERNALLY: session context reset" }
+    }
+
+    /**
      * L5: read + tokenize the words before the parked cursor.
      *
      * Guarded on the CHEAP static-tier prerequisites (feature pref, word prediction,
@@ -5379,6 +5441,12 @@ class SuggestionHandler(
                 // Check if the typed partial matches a contraction key
                 val contractionWords = mutableListOf<String>()
                 val contractionScores = mutableListOf<Int>()
+                // Variants of real words that an imported pack files as REPLACE (`luna` ->
+                // `l'una`): appended AFTER the engine candidates, like the swipe overlay's tail,
+                // so offering the elision never displaces a distinct prediction or the word
+                // itself.
+                val deferredContractionWords = mutableListOf<String>()
+                val deferredContractionScores = mutableListOf<Int>()
 
                 // Final-list dedup for the injection block. Every injected surface goes
                 // through here, so no two injection routes can put the SAME user-visible
@@ -5429,14 +5497,28 @@ class SuggestionHandler(
                             prediction.scores.firstOrNull()?.plus(500) ?: 5000
                         )
                     }
+                    // Imported pack's uncurated REPLACE key that is a real word: keep the word
+                    // (the transform below does) and offer the elision at the tail.
+                    packMappedRealWordVariantFor(partial)
+                        ?.let { variant ->
+                            deferredContractionWords.add(capitalizeIWord(variant))
+                            deferredContractionScores.add(prediction.scores.lastOrNull()?.minus(1) ?: 0)
+                        }
                 }
 
                 // v1.2.6 FIX: Transform ALL predictions through contraction manager
                 // e.g., if predictor suggests "cant", transform to "can't"
                 // Issue #72: Also capitalize I-words (i → I, i'm → I'm)
-                val transformedPredictions = prediction.words.map { word ->
-                    val contracted = replaceModeContractionFor(word) ?: word
-                    capitalizeIWord(contracted)
+                val transformedPredictions = prediction.words.mapIndexed { i, word ->
+                    val mapped = packMappedRealWordVariantFor(word)
+                    if (mapped != null) {
+                        // Keep the real word in its slot; its elision is offered at the tail.
+                        deferredContractionWords.add(capitalizeIWord(mapped))
+                        deferredContractionScores.add(prediction.scores.getOrElse(i) { 0 } - 1)
+                        capitalizeIWord(word)
+                    } else {
+                        capitalizeIWord(replaceModeContractionFor(word) ?: word)
+                    }
                 }
 
                 // Merge contraction with predictions (contraction first, then transformed predictions)
@@ -5458,6 +5540,21 @@ class SuggestionHandler(
                         prediction.metas?.getOrNull(i)
                             ?: SuggestionMeta(SuggestionOrigin.DICTIONARY_PREFIX)
                     )
+                }
+
+                // Elisions of real words an imported pack filed as REPLACE (`l'una` beside
+                // `luna`): tail placement, deduped case-insensitively against everything above,
+                // scores clamped non-increasing so they never outrank an engine candidate.
+                if (deferredContractionWords.isNotEmpty()) {
+                    val seen = mergedWords.mapTo(HashSet()) { it.lowercase() }
+                    for (i in deferredContractionWords.indices) {
+                        val variant = deferredContractionWords[i]
+                        if (!seen.add(variant.lowercase())) continue
+                        val floor = mergedScores.lastOrNull() ?: deferredContractionScores[i]
+                        mergedWords.add(variant)
+                        mergedScores.add(minOf(deferredContractionScores[i], floor))
+                        mergedMetas.add(SuggestionMeta(SuggestionOrigin.CONTRACTION))
+                    }
                 }
 
                 // Apply capitalization transformation if user started with uppercase

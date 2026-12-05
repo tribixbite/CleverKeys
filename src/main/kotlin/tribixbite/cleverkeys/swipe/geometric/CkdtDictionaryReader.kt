@@ -38,8 +38,17 @@ import java.util.zip.ZipFile
  */
 object CkdtDictionaryReader {
 
-    /** Bounds shared by import, tap prediction and both swipe engines (GH #184). */
-    const val MAX_WORD_COUNT = 100_000
+    /**
+     * Bounds shared by import, tap prediction and both swipe engines (GH #184).
+     *
+     * The Italian fork raises the word count from upstream's 100,000 to 300,000
+     * for its `langpack-it-plus.zip`, rebuilt to this cap by
+     * `scripts/slice_langpack.py` (300k words, 7.8 MiB) and paired with
+     * `android:largeHeap="true"`. The byte cap is unchanged: every accepted pack
+     * still fits the same 16 MiB decompressed budget, so GH #184's bounded-input
+     * guarantee holds; only the count limit moves.
+     */
+    const val MAX_WORD_COUNT = 300_000
     const val MAX_DICTIONARY_BYTES: Long = 16L * 1024 * 1024
 
     /** Read to EOF with bounded allocation; never trust available() or a ZIP size hint. */

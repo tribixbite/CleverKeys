@@ -24,10 +24,13 @@ the shipped registry must also approve their hash before ONNX loading.
 
 ### Import and loader bounds (GH #184)
 
-- Maximum canonical dictionary count: **100,000**, read from the binary header,
-  never trusted from manifest metadata. Larger packs are refused with a localized
-  message; no vocabulary is silently truncated. The bundled English dictionary has
-  98,140 entries and published packs normally have 50,000.
+- Maximum canonical dictionary count: **300,000** (Italian fork; upstream is
+  100,000), read from the binary header, never trusted from manifest metadata.
+  Larger packs are refused with a localized message; no vocabulary is silently
+  truncated. The bundled English dictionary has 98,140 entries and published
+  packs normally have 40,000–50,000. The fork's Italian Plus pack is rebuilt to
+  exactly this cap by `scripts/slice_langpack.py`; the 16 MiB byte cap below is
+  unchanged, so GH #184's bounded-input guarantee still holds.
 - Maximum decompressed dictionary/other member: **16 MiB**. Model: **8 MiB**.
   Manifest and NOTICE: **64 KiB** each. Entire archive: **64 MiB**, at most **64 entries**.
 - Extraction streams bounded chunks, rejects traversal and duplicate flattened basenames,
@@ -134,6 +137,18 @@ then canonical/normalized/accent-map section offsets and reserved fields.
 Canonical records contain a uint16 UTF-8 byte length, word bytes, and uint8
 frequency rank. See `BinaryDictionaryLoader.kt` and `scripts/build_dictionary.py`
 for normalized/accent-map records.
+
+**Load-time cost (2026-12).** The canonical word count is peeked from the header
+(`BinaryDictionaryParser.peekWordCount`, absolute gets, buffer position untouched) so
+`AsyncDictionaryLoader` can size the destination maps before parsing. Without it a
+default-sized `LinkedHashMap` rehashed a 300k-word Italian pack a dozen times: 280 ms
+unsized vs 192 ms sized in the JVM harness before the parser changes below. The parser
+also reuses one decode buffer instead of allocating a `ByteArray` per word, and
+canonicalizes the 1–3 character prefix strings through a per-parse cache
+(`canonicalPrefix`): the index holds only ~4.4k distinct prefixes, but
+`substring(0, len)` used to allocate ~900k strings per 300k-word pack. Measured with
+`AutocorrectBenchmark` (on-demand, not in CI): median parse 173 → 142 ms in the same
+process, and the production unsized→sized change takes the 280 ms baseline to ~142 ms.
 
 **Frequency Ranking:**
 - Rank 0 = most frequent word

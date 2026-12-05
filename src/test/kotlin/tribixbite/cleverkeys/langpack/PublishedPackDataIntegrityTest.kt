@@ -134,6 +134,10 @@ class PublishedPackDataIntegrityTest {
         var compared = 0
         for (pack in loaded) {
             if (pack.code == "en") continue
+            // FORK: `langpack-it-plus.zip` is an ADDITIONAL ~300k-word Italian list (the user
+            // picks it on purpose, like the four en packs), not the pack that mirrors the
+            // bundled list. The standard `langpack-it.zip` is still compared here.
+            if (pack.file.name.endsWith("-plus.zip")) continue
             val bundled = File(bundledDir, "${pack.code}_enhanced.bin").takeIf { it.isFile } ?: continue
             compared++
             // The installed pack is read INSTEAD of the bundled list, so any difference is what
@@ -193,6 +197,10 @@ class PublishedPackDataIntegrityTest {
         // es pt sv have none to carry.
         for (pack in loaded) {
             if (pack.code == "en") continue
+            // FORK: `langpack-it-plus.zip` is an additional ~300k-word list (like the four `en`
+            // packs), not the mirror of the bundled Italian list; it does not publish the
+            // bundled contraction table either. `langpack-it.zip` is still checked.
+            if (pack.file.name.endsWith("-plus.zip")) continue
             val bundled = File(bundledDir, "contractions_${pack.code}.json").takeIf { it.isFile } ?: continue
             val bundledCount = JsonParser.parseString(bundled.readText()).asJsonObject.size()
             assertWithMessage("${pack.file.name}: carries contractions.json exactly when ${bundled.name} has mappings ($bundledCount)")
