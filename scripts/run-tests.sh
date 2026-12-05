@@ -31,13 +31,13 @@ echo "
 
 echo "
 🧪 Running ONNX prediction tests..."
-echo "   Test package: tribixbite.cleverkeys.test"
-echo "   Test runner: androidx.test.runner.AndroidJUnitRunner"
+echo "   Test package: tribixbite.cleverkeys.debug.test"
+echo "   Test runner: tribixbite.cleverkeys.CleverKeysTestRunner"
 echo ""
 
 # Run all tests
 adb shell am instrument -w \
-    tribixbite.cleverkeys.test/androidx.test.runner.AndroidJUnitRunner
+    tribixbite.cleverkeys.debug.test/tribixbite.cleverkeys.CleverKeysTestRunner
 
 echo "
 ✅ Test execution complete!"
@@ -47,4 +47,4 @@ echo "   adb logcat -s TestRunner:* OnnxSwipe:* SwipeTrajectory:*"
 echo ""
 echo "🔍 Run specific test:"
 echo "   adb shell am instrument -w -e class tribixbite.cleverkeys.OnnxPredictionTest#testSwipeHello \\"
-echo "     tribixbite.cleverkeys.test/androidx.test.runner.AndroidJUnitRunner"
+echo "     tribixbite.cleverkeys.debug.test/tribixbite.cleverkeys.CleverKeysTestRunner"
