@@ -1945,6 +1945,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.BanglaSpellingMarkTypingTest',
     // Emojis are not word characters for cursor sync (device pass 2026-11-18).
     'tribixbite.cleverkeys.EmojiWordBoundaryTest',
+    // #201: an ellipsis (U+2026) ends a word in cursor sync, as on the tap path.
+    'tribixbite.cleverkeys.EllipsisWordBoundaryTest',
     // An empty inline-autofill response clears the chips shown (2026-11-18).
     'tribixbite.cleverkeys.InlineAutofillResponseTest',
     // Audit remediation (2026-07-17) — new MockK tests

@@ -75,6 +75,7 @@ class PredictionContextTracker {
         private val WORD_BOUNDARIES = setOf(
             ' ', '\t', '\n', '\r',           // Whitespace
             '.', ',', ';', ':', '!', '?',    // Sentence punctuation
+            '…',                             // Ellipsis U+2026 (#201): '.' was listed, this was not
             '(', ')', '[', ']', '{', '}',    // Brackets
             '"', '"', '"', '„', '«', '»',    // Quotation marks
             '-', '—', '–',                   // Dashes (word-breaking)
