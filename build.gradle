@@ -262,6 +262,15 @@ android {
     resConfigs rootProject.ext.shippedLocales
   }
 
+  // PER-APP LANGUAGE (2026-12-04): AGP writes the manifest's android:localeConfig from the res/
+  // locale folders, so Android 13+ lists CleverKeys under Settings > System > Languages > App
+  // languages and the list follows the translations with nothing to keep in step by hand. The
+  // default (unqualified) locale is declared in res/resources.properties, which this needs.
+  // LocaleConfigTest (androidTest) pins the resulting list against ext.shippedLocales.
+  androidResources {
+    generateLocaleConfig true
+  }
+
   kotlinOptions {
     // REPRODUCIBILITY: Use Java 11 target for deterministic bytecode
     jvmTarget = "11"
