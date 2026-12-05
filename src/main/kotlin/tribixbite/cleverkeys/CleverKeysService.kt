@@ -498,6 +498,7 @@ class CleverKeysService : InputMethodService(),
         Config.themeAvailability = themeProvider::isAvailable
         // A stored secondary with no installed or bundled dictionary resolves to none at read
         // time ([Config.languageAvailability]); before initGlobalConfig, like the theme check.
+        Config.ensureLanguageAvailability(this)
 
         // Keyboard sizing reads the display's full bounds, never this service's displayMetrics
         // (their height changes after the first configuration change on Android 15+).
@@ -568,6 +569,7 @@ class CleverKeysService : InputMethodService(),
             }
         }
         _languagePacksReceiver = languagePacksReceiver
+        PrivateReceivers.register(this, languagePacksReceiver, IntentFilter(ACTION_LANGUAGE_PACKS_CHANGED))
         _primaryPackStamp = _config?.activeLanguages()?.primary?.let { primaryPackStamp(it) }
 
         // The default-keyboard reminder (I-7) is NOT checked here: Android creates this service
@@ -990,6 +992,7 @@ class CleverKeysService : InputMethodService(),
         // refuses clearSuggestions while a message shows, so drop it first (Note10+ r18,
         // 2026-11-26: it stayed ~3 min). A restart of the same field keeps it, and with no message
         // the bar is left alone (inline autofill chips may already be on it).
+        if (!restarting) _suggestionBar?.let { bar -> if (bar.dismissTemporaryMessage()) bar.clearSuggestions() }
         // A notice for THIS field (a process-text result put on the clipboard) shows only now,
         // after the old field's message was dropped above.
         _deferredNotice.onInputViewStarted()
@@ -2046,6 +2049,7 @@ class CleverKeysService : InputMethodService(),
 
         // Clear suggestions to prevent stale state/crashes on app switch. A live bar message is
         // dropped first: clearSuggestions leaves one alone (Note10+ r18, 2026-11-26).
+        _suggestionBar?.dismissTemporaryMessage()
         _suggestionBar?.clearSuggestions()
         // clearSuggestions leaves the password UI alone; the field's password must not outlive it.
         _suggestionBar?.clearPasswordText()
