@@ -68,15 +68,12 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
   data clear, a launcher ANR dialog on a fresh emulator, typing before the dictionary loaded, and
   a stale key-position report (lane K, `d3e475cc2`; `.claude/skills/ew-cli-testing.md`). A
   keyboard test re-requests the keyboard at most once and logs it; its final assertion is kept.
-- **Left from the 2026-12-03 test audit**: 13 rewritten tests not yet seen red under a mutation
-  (lane W0 list: `testGetStorageStats`, `testMediaDuplicateMovedToTop`, the pinned-position and
-  filter-row tests, the emoji-pane search leg, the swipe-oracle latch, the Add Layout click, the
-  AutocorrectTest pins, the import-count and encryption round-trip); the #94 version card has no
-  `onLongClickLabel` (TalkBack); `LanguageDetector.detectLanguage` returns a language only for
-  text dense in common words (Auto-Detect uses the candidate-scoped call, so typing is unaffected);
-  `Keyboard2ViewCustomMappingRenderTest` still writes the dead `margin_*` keys; the CtcLatencyGate
-  emulator budgets are a policy question. The process-text notice and media long-press fixes are
-  emulator-verified, not yet seen on a phone.
+- **Left from the 2026-12-03 test audit**: the #94 version card has no `onLongClickLabel`
+  (TalkBack); `LanguageDetector.detectLanguage` returns a language only for text dense in common
+  words (Auto-Detect uses the candidate-scoped call, so typing is unaffected); the CtcLatencyGate
+  emulator budgets are a policy question. (The lane W0 tests were all seen red under a mutation
+  and the render fixture's dead `margin_*` keys replaced, 2026-12-05: part 0 "Follow-up".) The
+  process-text notice and media long-press fixes are emulator-verified, not yet seen on a phone.
 - **Two swipe smoke tests need the local trace pool** (`~/.cache/cleverkeys-test/`, never
   committed) and skip on CI; they run on this box. (The ONNX replay gap itself is closed,
   `643db878b`, guarded by `swipe.OrtLoadsOnCiTest`.)
