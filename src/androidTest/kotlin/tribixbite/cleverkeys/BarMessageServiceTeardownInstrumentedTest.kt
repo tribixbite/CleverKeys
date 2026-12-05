@@ -1,12 +1,9 @@
 package tribixbite.cleverkeys
 
 import android.os.SystemClock
-import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
-import android.widget.LinearLayout
+import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,7 +24,8 @@ import org.junit.runner.RunWith
  * half; until 2026-12-05 these two service calls were pinned only by a source scan
  * (`CoreImeHygieneDriftTest`).
  *
- * Real IME, real field ([ImeFieldTestActivity] plus a second field added here). A field change
+ * Real IME, real fields ([ImeFieldTestActivity], then [ImeFieldKeepWindowTestActivity] as the
+ * other app). A field change
  * while shown runs `onFinishInputView` first (InputMethodService.doFinishInput), so each case
  * reaches exactly one of the two calls: the hide reaches `onFinishInputView`; a message put on the
  * bar while the keyboard is hidden reaches only `onStartInputView` when the keyboard comes back
@@ -101,11 +99,8 @@ class BarMessageServiceTeardownInstrumentedTest {
         return s
     }
 
-    private fun awaitShown(what: String, fieldId: Int? = null) =
-        ImeTestSupport.awaitKeyboard(what, 15_000L, ::within, ::state) {
-            val svc = service()
-            svc?.isInputViewShown == true && (fieldId == null || svc.currentInputEditorInfo?.fieldId == fieldId)
-        }
+    private fun awaitShown(what: String) =
+        ImeTestSupport.awaitKeyboard(what, 15_000L, ::within, ::state) { service()?.isInputViewShown == true }
 
     private fun hideKeyboard() {
         instrumentation.runOnMainSync { service()!!.requestHideSelf(0) }
@@ -119,30 +114,6 @@ class BarMessageServiceTeardownInstrumentedTest {
             bar.showTemporaryMessage(PROBE, MESSAGE_MS, clearAfter = true)
         }
         assertTrue("the probe message is on the bar: ${state()}", within(2_000L) { !probeGone() })
-    }
-
-    /** [ImeFieldTestActivity] with a second field below its own; returns the second field's id. */
-    private fun addSecondField(scenario: ActivityScenario<ImeFieldTestActivity>): Int {
-        var id = View.NO_ID
-        scenario.onActivity { activity ->
-            val first = activity.field
-            (first.parent as ViewGroup).removeView(first)
-            val second = EditText(activity).apply {
-                this.id = View.generateViewId()
-                inputType = InputType.TYPE_CLASS_TEXT
-            }
-            activity.setContentView(LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(first)
-                addView(second)
-            })
-            first.requestFocus()
-            // The window kept its focus, so its always-visible soft input state asks nothing now:
-            // the field asks for the keyboard itself (emulator.wtf run 7f693b52, 2026-12-05).
-            first.post { activity.getSystemService(InputMethodManager::class.java).showSoftInput(first, 0) }
-            id = second.id
-        }
-        return id
     }
 
     @Test
@@ -160,29 +131,26 @@ class BarMessageServiceTeardownInstrumentedTest {
 
     @Test
     fun aMessageLeftWhileHiddenIsGoneWhenTheKeyboardShowsForAnotherField() {
-        ActivityScenario.launch(ImeFieldTestActivity::class.java).use { scenario ->
-            val secondId = addSecondField(scenario)
-            awaitShown("the keyboard in the first field")
+        ActivityScenario.launch(ImeFieldTestActivity::class.java).use {
+            awaitShown("the keyboard in the first app's field")
             hideKeyboard()
             // Hidden: onFinishInputView has run, so only the next field's onStartInputView can drop it.
             showProbe()
-            scenario.onActivity { activity -> activity.findViewById<EditText>(secondId).requestFocus() }
-            // The input start for the focused field comes first (asynchronously); a show request
-            // for a view the input method manager does not serve yet is dropped (CI run
-            // 47566754382: the keyboard never came back).
-            assertTrue(
-                "input started for the second field while hidden: ${state()}",
-                within(10_000L) { service()?.currentInputEditorInfo?.fieldId == secondId },
-            )
-            scenario.onActivity { activity ->
-                activity.getSystemService(InputMethodManager::class.java)
-                    .showSoftInput(activity.findViewById(secondId), 0)
+            var editorBefore: EditorInfo? = null
+            instrumentation.runOnMainSync { editorBefore = service()?.currentInputEditorInfo }
+            // Another window's field, shown with the keyboard (its window asks for it on focus), as
+            // when the user moves to another app. A second field in the same hidden window was not
+            // reliably given an input start on the CI emulator (runs 47566754382, 47567624905).
+            ActivityScenario.launch(ImeFieldKeepWindowTestActivity::class.java).use {
+                ImeTestSupport.awaitKeyboard("the keyboard in the other window's field", 15_000L, ::within, ::state) {
+                    val svc = service()
+                    svc?.isInputViewShown == true && svc.currentInputEditorInfo !== editorBefore
+                }
+                assertTrue(
+                    "the keyboard shown for a new field (onStartInputView) drops the old field's message: ${state()}",
+                    within(2_000L, ::probeGone),
+                )
             }
-            awaitShown("the keyboard in the second field", secondId)
-            assertTrue(
-                "the keyboard shown for a new field (onStartInputView) drops the old field's message: ${state()}",
-                within(2_000L, ::probeGone),
-            )
         }
     }
 
