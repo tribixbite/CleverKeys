@@ -1,11 +1,13 @@
 package tribixbite.cleverkeys.ui.settings.io
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -222,5 +224,42 @@ class ImportTrackerTest {
         assertThat(tracker.consumeEvent()).isEqualTo(FollowUp("result 1"))
         assertThat(tracker.consumeEvent()).isEqualTo(FollowUp("result 2"))
         assertThat(tracker.consumeEvent()).isNull()
+    }
+
+    /**
+     * CI 2026-12-05 (run 47470971813, SettingsBackupHandlersTest): the operation that just
+     * finished must not touch the next one. Its completion posts the follow-up, and the activity
+     * may take it and start the next operation at once (two exports back to back). The finished
+     * operation's coroutine then ran a `finally` that cleared "in progress" unconditionally,
+     * which cleared the NEW operation's flag: Settings re-enabled its buttons and lost the
+     * progress line while the second one still ran. The window is a few instructions wide, so
+     * this tries it many times: one single-thread dispatcher runs every operation, and the test
+     * thread starts the next operation the moment it sees the follow-up.
+     */
+    @Test
+    fun theFinishedOperationNeverClearsTheNextOnesProgress() {
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val tracker = ImportTracker<String, FollowUp>(executor.asCoroutineDispatcher())
+        try {
+            repeat(3_000) { round ->
+                tracker.start("first") { ImportTracker.Outcome(null, FollowUp("first $round")) }
+                // Spin, not suspend: take the follow-up as soon as it is posted.
+                while (tracker.state.value.event == null) Thread.onSpinWait()
+                assertThat(tracker.consumeEvent()).isEqualTo(FollowUp("first $round"))
+
+                val gate = CompletableDeferred<Unit>()
+                assertThat(tracker.start("second") { gate.await(); ImportTracker.Outcome(null, null) }).isTrue()
+                // Queued behind the first operation's last step and the second's start on the
+                // one thread: when this returns, the first operation has fully ended.
+                executor.submit {}.get()
+                assertWithMessage("round $round: the second operation still runs")
+                    .that(tracker.state.value.inProgress).isTrue()
+
+                gate.complete(Unit)
+                runBlocking { tracker.awaitIdle() }
+            }
+        } finally {
+            executor.shutdownNow()
+        }
     }
 }

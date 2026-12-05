@@ -91,6 +91,7 @@ internal open class ImportTracker<S : Any, E : Any>(
         }
         if (!started) return false
         scope.launch {
+            var completed = false
             try {
                 val outcome = work()
                 synchronized(lock) {
@@ -100,11 +101,18 @@ internal open class ImportTracker<S : Any, E : Any>(
                     }
                     abandoned = false
                 }
+                completed = true
             } finally {
                 // [work] reports failures in its Outcome; anything it lets escape (an Error, a
                 // cancellation of its own) must still release the buttons, or they stay disabled
-                // for the life of the process.
-                _state.update { if (it.inProgress) it.copy(inProgress = false, status = null) else it }
+                // for the life of the process. Only then: once the completion above has released
+                // them, the activity may already have started the NEXT operation, whose
+                // in-progress flag an unconditional clear here wiped (CI 2026-12-05,
+                // ImportTrackerTest#theFinishedOperationNeverClearsTheNextOnesProgress). Without
+                // a completion no other operation can have started, so the clear is ours.
+                if (!completed) {
+                    _state.update { if (it.inProgress) it.copy(inProgress = false, status = null) else it }
+                }
             }
         }
         return true
