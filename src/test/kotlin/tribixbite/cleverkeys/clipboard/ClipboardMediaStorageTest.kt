@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.FileProvider
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
@@ -247,6 +248,38 @@ class ClipboardMediaStorageTest {
         assertThat(sibling.exists()).isFalse()
         assertThat(orphanDir.exists()).isFalse()
         assertThat(filesOnDisk()).hasSize(1)
+    }
+
+    // ─── The system-clipboard form of a row (long-press copy, paste fallback) ─
+
+    /**
+     * Neither case may reach the FileProvider. Stubbed so that a regression fails here: the real
+     * one, given this relaxed Context, loops forever reading a mocked provider XML (OOM).
+     */
+    private fun fileProviderMustNotBeReached() {
+        mockkStatic(FileProvider::class)
+        every { FileProvider.getUriForFile(any(), any(), any()) } throws
+            IllegalStateException("a file was shared through the FileProvider")
+    }
+
+    @Test
+    fun aRowWhoseFileIsGoneHasNoSystemClip() {
+        fileProviderMustNotBeReached()
+        // Cleared storage, or a restore whose media did not come back: nothing to offer, no crash.
+        assertThat(manager.systemClipFor("clipboard_media/001/gone.png", "image/png")).isNull()
+    }
+
+    @Test
+    fun aCraftedRowPathIsNeverSharedFromOutsideTheMediaDirectory() {
+        fileProviderMustNotBeReached()
+        File(filesDir.parentFile, "databases").mkdirs()
+        File(filesDir.parentFile, "databases/clipboard_history.db").writeText("db")
+
+        val escape = runCatching {
+            manager.systemClipFor("clipboard_media/../../databases/clipboard_history.db", "image/png")
+        }
+
+        assertThat(escape.exceptionOrNull()).isInstanceOf(SecurityException::class.java)
     }
 
     // ─── Animation detection (the row's "animated" badge and paste type) ─

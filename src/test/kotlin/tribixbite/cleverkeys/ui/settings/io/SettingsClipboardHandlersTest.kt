@@ -2,11 +2,14 @@ package tribixbite.cleverkeys.ui.settings.io
 
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.just
+import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.Runs
+import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -20,6 +23,8 @@ import tribixbite.cleverkeys.EncryptedImportKind
 import tribixbite.cleverkeys.IoFailureReason
 import tribixbite.cleverkeys.PendingPassphraseImport
 import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.backup.BackupExportName
+import tribixbite.cleverkeys.backup.crypto.BackupPassphraseStore
 import tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfig
 import tribixbite.cleverkeys.ui.settings.io.SettingsActivityHarness.Companion.str
 import tribixbite.cleverkeys.ui.settings.saveSetting
@@ -181,6 +186,40 @@ class SettingsClipboardHandlersTest {
         rulesFile.writeText(twoProviders)
         h.activity.recomputeCustomRulesStatus()
         assertThat(statuses.last()).isEqualTo(str(R.plurals.clipboard_rules_providers_loaded, 2))
+    }
+
+    // ─── Pickers ─────────────────────────────────────────────────────────
+
+    @Test
+    fun theClipboardPickersOfferTheRealNameAndAcceptEncryptedFiles() {
+        val store = mockk<BackupPassphraseStore> { every { hasPassphrase() } returns true }
+        every { h.activity.backupPassphraseStore } returns store
+        every { h.activity.pendingPlaintextExport } returns false
+        val jsonOut = mockk<ActivityResultLauncher<BackupExportName>>(relaxed = true)
+        val zipOut = mockk<ActivityResultLauncher<BackupExportName>>(relaxed = true)
+        val jsonIn = mockk<ActivityResultLauncher<Array<String>>>(relaxed = true)
+        val zipIn = mockk<ActivityResultLauncher<Array<String>>>(relaxed = true)
+        every { h.activity.clipboardExportLauncher } returns jsonOut
+        every { h.activity.clipboardZipExportLauncher } returns zipOut
+        every { h.activity.clipboardImportLauncher } returns jsonIn
+        every { h.activity.clipboardZipImportLauncher } returns zipIn
+        val jsonTypes = slot<Array<String>>()
+        val zipTypes = slot<Array<String>>()
+        every { jsonIn.launch(capture(jsonTypes)) } returns Unit
+        every { zipIn.launch(capture(zipTypes)) } returns Unit
+
+        h.activity.exportClipboardHistory()
+        h.activity.exportClipboardZip()
+        h.activity.importClipboardHistory()
+        h.activity.importClipboardZip()
+
+        // A password is set, so the files are written encrypted and named so (ARC-035).
+        verify { jsonOut.launch(BackupExportName("cleverkeys-clipboard.json.ckenc", "application/octet-stream")) }
+        verify { zipOut.launch(BackupExportName("cleverkeys-clipboard-full.zip.ckenc", "application/octet-stream")) }
+        // An encrypted export is application/octet-stream: without "*/*" the picker greys it out.
+        assertThat(jsonTypes.captured.toList()).containsExactly("application/json", "*/*")
+        assertThat(zipTypes.captured.toList())
+            .containsExactly("application/zip", "application/x-zip-compressed", "*/*")
     }
 
     // ─── Clipboard JSON export ───────────────────────────────────────────

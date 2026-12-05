@@ -160,6 +160,32 @@ class SettingsBackupHandlersTest {
     }
 
     @Test
+    fun theSettingsPickersOfferThePlainNameAndAcceptEncryptedFiles() {
+        passphrase(set = false)
+        val configOut = mockk<ActivityResultLauncher<BackupExportName>>(relaxed = true)
+        val configIn = mockk<ActivityResultLauncher<Array<String>>>(relaxed = true)
+        val fullIn = mockk<ActivityResultLauncher<Array<String>>>(relaxed = true)
+        every { h.activity.configExportLauncher } returns configOut
+        every { h.activity.configImportLauncher } returns configIn
+        every { h.activity.fullBackupImportLauncher } returns fullIn
+        val configTypes = slot<Array<String>>()
+        val fullTypes = slot<Array<String>>()
+        every { configIn.launch(capture(configTypes)) } returns Unit
+        every { fullIn.launch(capture(fullTypes)) } returns Unit
+
+        h.activity.exportConfiguration()
+        h.activity.importConfiguration()
+        h.activity.importFullBackup()
+
+        // No password: a plaintext export, named and typed as JSON.
+        verify { configOut.launch(BackupExportName("cleverkeys-config.json", "application/json")) }
+        // An encrypted backup is application/octet-stream: without "*/*" the picker greys it out.
+        assertThat(configTypes.captured.toList()).containsExactly("application/json", "*/*")
+        assertThat(fullTypes.captured.toList())
+            .containsExactly("application/zip", "application/x-zip-compressed", "*/*")
+    }
+
+    @Test
     fun aPickerThatCannotOpenSaysWhyInAToast() {
         passphrase(set = false)
         val launcher = mockk<ActivityResultLauncher<BackupExportName>>()
