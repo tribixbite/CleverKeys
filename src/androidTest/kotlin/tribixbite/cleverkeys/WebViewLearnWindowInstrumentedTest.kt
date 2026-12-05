@@ -1,6 +1,8 @@
 package tribixbite.cleverkeys
 
 import android.content.Intent
+import android.os.Build
+import android.util.Log
 import android.view.inputmethod.EditorInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -39,6 +41,10 @@ import tribixbite.cleverkeys.WebViewTextareaTestActivity.Companion.TEXTAREA_B
  */
 @RunWith(AndroidJUnit4::class)
 class WebViewLearnWindowInstrumentedTest {
+
+    private companion object {
+        const val TAG = "WebViewLearnTest"
+    }
 
     /** The page's aria-label for each textarea id (WebViewTextareaTestActivity's HTML). */
     private val ARIA_LABEL = mapOf(TEXTAREA_A to "textarea a", TEXTAREA_B to "textarea b")
@@ -144,13 +150,56 @@ class WebViewLearnWindowInstrumentedTest {
         val infoBefore = editorInfo()
         val tapped = readTextarea(id) { it.click(); true } == true
         if (!tapped) throw AssertionError("textarea $id not on screen to tap")
-        live.waitFor("textarea $id focused with the keyboard bound to it (node text '${textOf(id)}')") {
-            readTextarea(id) { it.isFocused } == true && live.shown() &&
-                editorInfo().let { it != null && it !== infoBefore } &&
-                textOf(id)?.let { live.editorText() == it } == true
+        Log.i(TAG, "tapInto($id): tapped; EditorInfo before: ${infoBefore?.let { describe(it) } ?: "none"}")
+        var last: Binding? = null
+        live.waitFor("textarea $id focused with the keyboard bound to it", 15_000L, { "last $last" }) {
+            val now = binding(id, infoBefore)
+            // Each change is logged, so a red run's logcat shows which clause never held, and when.
+            if (now != last) Log.i(TAG, "tapInto($id): $now")
+            last = now
+            now.bound
         }
         // Words typed before the dictionary loads are not learned ([RealServiceLearning.awaitPredictorReady]).
         live.awaitPredictorReady()
+    }
+
+    /**
+     * One reading of every clause [tapInto] waits for, plus which textarea the page reports
+     * focused and the keyboard's EditorInfo, so a timeout names the clause that never held.
+     */
+    private data class Binding(
+        val nodeFocused: Boolean?,
+        val focusedA: Boolean?,
+        val focusedB: Boolean?,
+        val shown: Boolean,
+        val freshEditorInfo: Boolean,
+        val editor: String,
+        val nodeText: String?,
+        val editorText: String,
+    ) {
+        val bound: Boolean
+            get() = nodeFocused == true && shown && freshEditorInfo && nodeText != null && editorText == nodeText
+    }
+
+    private fun binding(id: String, infoBefore: EditorInfo?): Binding {
+        val info = editorInfo()
+        return Binding(
+            nodeFocused = readTextarea(id) { it.isFocused },
+            focusedA = readTextarea(TEXTAREA_A) { it.isFocused },
+            focusedB = readTextarea(TEXTAREA_B) { it.isFocused },
+            shown = live.shown(),
+            freshEditorInfo = info != null && info !== infoBefore,
+            editor = info?.let { describe(it) } ?: "none",
+            nodeText = textOf(id),
+            editorText = live.editorText(),
+        )
+    }
+
+    /** The EditorInfo fields that tell two WebView fields' input sessions apart. */
+    private fun describe(info: EditorInfo): String {
+        val toolType = if (Build.VERSION.SDK_INT >= 34) " tool=${info.initialToolType}" else ""
+        return "type=0x${Integer.toHexString(info.inputType)} sel=${info.initialSelStart}..${info.initialSelEnd}$toolType " +
+            "id=${System.identityHashCode(info).toString(16)}"
     }
 
     @Test

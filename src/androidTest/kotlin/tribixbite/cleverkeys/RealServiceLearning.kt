@@ -72,7 +72,7 @@ internal class RealServiceLearning {
         ImeTestSupport.awaitKeyboard(what, timeoutMs, ::within, ::state, rerequest = false, condition = condition)
 
     /** [waitFor] whose failure message also carries [detail]'s value at the deadline. */
-    private fun waitFor(what: String, timeoutMs: Long, detail: () -> String, condition: () -> Boolean) =
+    fun waitFor(what: String, timeoutMs: Long, detail: () -> String, condition: () -> Boolean) =
         ImeTestSupport.awaitKeyboard(what, timeoutMs, ::within, { "${detail()}; ${state()}" }, rerequest = false, condition = condition)
 
     /**
