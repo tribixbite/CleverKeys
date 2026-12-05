@@ -88,8 +88,14 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
   (`double_space_threshold` its 0–1000 ms envelope) and every reader clamps; `swipe_trail_color`
   (ARGB) stays unbounded by nature. Pinned by `IntegerSettingRangeClampTest`,
   `IntegerSettingStoredClampTest` and `SettingsDefaultsImportIdentityTest`.
-- **Two `Control` keydowns per Ctrl tap in Chrome** (r50 F7c): the keyboard sends one DOWN (pinned
-  by `ModifierKeyEventMetaStateTest`); not traced in Chrome. Shift shows the same with no pane.
+- ~~**Two `Control` keydowns per Ctrl tap in Chrome** (r50 F7c)~~ Fixed 2026-12-04 (`583f3579a`,
+  memory/todo.md A8): the second keydown came with the NEXT key, not the tap. `clearLatched`
+  announced the spent modifiers before the key acted, so Ctrl then `a` sent Ctrl down, UP, DOWN,
+  `a`, Ctrl up; a latched Shift did the same around a letter. Pinned by
+  `LatchedModifierChordEventOrderTest`. Pixel 8 Pro, Chrome 158 key log, 2026-12-05: release r47
+  (before the fix) shows the flicker for Ctrl+`a` and Shift+`a`; a debug build of main 52024a593
+  sends one `Control` keydown for latched Ctrl+`a`, one for locked Ctrl across `a a`, and one
+  `Shift` keydown for Shift+`a`.
 - **Held for after the tag**: repo-health H12 (dead code) and H13 (dedupes),
   `build/health-audit-held/h9-h12-h13.patch` (its H9 part is merged).
 - **Mock tier in one JVM runs out of heap on this box** (2.1 item 15); CI runs it in 3 parallel
