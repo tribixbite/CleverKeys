@@ -246,7 +246,9 @@ android {
       versionNameSuffix rootProject.ext.versionNameSuffixStr
     }
     
-    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    // CleverKeysTestRunner: AndroidJUnitRunner that removes the app's tasks when an instrumentation
+    // finishes (the orchestrator's clearPackageData otherwise arms a kill that can hit the next test).
+    testInstrumentationRunner "tribixbite.cleverkeys.CleverKeysTestRunner"
     multiDexEnabled true
 
     // APK DIET (2026-09-10): keep only the locale tables this app actually translates.

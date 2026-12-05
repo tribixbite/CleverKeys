@@ -21,7 +21,7 @@ import java.io.File
  * ```
  * adb shell am instrument -w -e class tribixbite.cleverkeys.stt.VoiceEngineDeviceBenchmark \
  *     -e voiceBench 1 -e voicePack voicepack-moonshine-v2-small-en.zip -e voiceBenchHints arena=off,ep=cpu \
- *     tribixbite.cleverkeys.debug.test/androidx.test.runner.AndroidJUnitRunner
+ *     tribixbite.cleverkeys.debug.test/tribixbite.cleverkeys.CleverKeysTestRunner
  * ```
  * One pack and one engine setting per invocation: each runs in a fresh process, so the peak RSS
  * (`VmHWM`) belongs to that setting alone. `-e voiceBenchRounds N` repeats the clip set on one
