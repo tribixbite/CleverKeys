@@ -49,6 +49,19 @@ is still v1.5.0, so F-Droid ignores it; the notes carry the Obtainium RC link). 
 again at the RC1 commit**: blocker fixes only (each with a fail-first test and green CI), then M1 on
 RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
 
+**In flight 2026-12-05 evening** (background agents; results land on branches, not main):
+- `agent/bench`: device benchmarks on Pixel .216, Saga .224, Note10+ .55 (Note10+ adbd on 5555 until
+  reboot): v1.5.0 vs pre-memory (`bench/pre-memory` @ 36e6973a2, dry-run artifact of run
+  47575204797, debug-key signed) vs RC1; English-only and 4-language configs; memory, cold start,
+  dict load, swipe/autocorrect latency, add-word, clipboard import 500 KB/5 MB. Each phone: backup
+  first, fresh installs, RC1 + restore at the end (maintainer-approved). Report →
+  `docs/eval/2026-12-06-device-benchmarks-v150-premem-rc1.md`.
+- `agent/ar-pack`: Arabic langpack (GH #195/#88). PR #182's list = wordfreq ar top-50k (99.6 %
+  overlap, CC BY-SA 4.0) + 694 Latin and 5 Persian-letter junk entries, no NOTICE; rebuilding via
+  our pipeline with tests and `docs/eval/2026-12-06-arabic-langpack.md`. Publishing
+  (`gh release upload langpacks …`) needs the maintainer's go. No app code (main frozen).
+- GitHub Sponsors row of the Support card waits for a Sponsors profile (hasSponsorsListing false).
+
 ### Release gates (maintainer)
 
 - **M1** maintainer: soak sign-off on a minified release build: the manual checklist
