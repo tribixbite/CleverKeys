@@ -42,6 +42,12 @@ fail-first test and green CI. Agreed plan (2026-12-04): refreeze at the RC1 comm
 the rolling `dev` release (`7e36c3aa2`, done) and per-app language (`63dec0e60`, done); then the
 full sequence, RC1 (`gh workflow run release.yml --ref main -f mode=release-candidate -f rc=1`,
 a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag from the soaked RC.
+**RC1 published 2026-12-05** (maintainer's go): GitHub pre-release `v2.0.0-rc.1` at `00d738c41`
+(release run 47578415267: test, security, emulator gate, build, sign, publish all green; versionName
+2.0.0-rc.1, versionCode 200002, same signing cert as v1.5.0 (SHA-256 3c70de88…); `/releases/latest`
+is still v1.5.0, so F-Droid ignores it; the notes carry the Obtainium RC link). **Main is frozen
+again at the RC1 commit**: blocker fixes only (each with a fail-first test and green CI), then M1 on
+RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
 
 ### Release gates (maintainer)
 
