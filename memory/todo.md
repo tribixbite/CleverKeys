@@ -117,6 +117,15 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   (expected 23, got 24: maybe Samsung handle snap, like A6); restore both (default IME, enabled
   IMEs from `build/device-runs/*/state-before.txt`, uninstall the suite's test APK and runner, IN
   row in `/sdcard/agent-sharing.md`); then all phones on the RC1 commit.
+- **A16** closed 2026-12-05: the maintainer's report that the installed release (local build
+  ~`7bfb43308`, 12-03) crashes and lags on load. Host exit-info: no app/native crash or ANR, only
+  LOW_MEMORY kills (some while visible, as far back as 11-30) and a reboot; warm shows median 3 ms,
+  max 95 ms; 1.5 % janky frames; Java heap ~104 MB steady; host at ~7 GB swap, load ~11. A Fable
+  audit of `e365bb6cd..HEAD` found no crash, cold-start or memory regression in that range; its
+  probes (memprobe settle prop, scene layers, window refit) were clean on the phone. It found one
+  release-only bug from ARC-063, fixed in `1c26302b4` (Gson exceptions matched by name, renamed by
+  R8). Working reading: kills from host memory pressure, then a cold start. Not measured: a cold
+  start's duration (needs `CKMemProbe` lines from one; logcat from before the reboot is gone).
 - **A13** agent: instrumented coverage reads 0 % for `BackupRestoreActivity` although
   `BackupRestoreActivityHeadlessDispatchTest` launches it: coverage is likely not written for a
   headless activity that finishes in onCreate (process exit before the dump?). The three-tier
