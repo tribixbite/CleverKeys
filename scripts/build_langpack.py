@@ -267,6 +267,21 @@ Lilak, Persian Spell Checking Dictionary -- Mostafa Sedaghat Joo
   lexicon file is included in this pack.
 """,
     ),
+    "ayaspell": DataSource(
+        key="ayaspell",
+        credit=("inclusion oracle: Ayaspell Arabic hunspell dictionary by Mohamed Kebdani, "
+                "LibreOffice packaging by Ahmad Farghal (GPL-2.0+/LGPL-2.1+/MPL-1.1)"),
+        url="https://github.com/LibreOffice/dictionaries/tree/master/ar",
+        notice="""\
+Ayaspell, Arabic dictionary for Hunspell -- Mohamed Kebdani (2006-2008)
+  http://ayaspell.sourceforge.net/
+  LibreOffice packaging by Ahmad Farghal:
+  https://github.com/LibreOffice/dictionaries/tree/master/ar
+  Licence: GPL 2.0 or later / LGPL 2.1 or later / MPL 1.1 or later (tri-licence)
+  Used at build time as an inclusion oracle: a word's acceptance helped decide
+  whether it was kept. No Ayaspell dictionary file is included in this pack.
+""",
+    ),
 }
 
 # Which sources each PUBLISHED pack (scripts/dictionaries/langpack-<id>.zip) was built from.
@@ -284,6 +299,7 @@ Lilak, Persian Spell Checking Dictionary -- Mostafa Sedaghat Joo
 #   - en-opensubtitles*: hermitdave/FrequencyWords 2018 en lists.
 #   - fa: Leipzig sentence-corpus counts blended with wordfreq (scripts/corpus_blend.py),
 #     filtered with the Lilak hunspell oracle.
+#   - ar: wordfreq ar, Arabic-letter gate, Ayaspell hunspell oracle for band 2 (2026-12-06).
 # langpack-en-norvig-50k.zip was REMOVED (no redistribution grant: Google Web 1T / LDC2006T13).
 _WORDFREQ_AOSP = ("wordfreq", "aosp-latinime")
 PACK_SOURCES: dict[str, tuple[str, ...]] = {
@@ -297,6 +313,9 @@ PACK_SOURCES: dict[str, tuple[str, ...]] = {
     "sw": ("swwiki",),
     # fa (2026-10-23): build_wordlist.py corpus blend (Leipzig + wordfreq), Lilak oracle.
     "fa": ("wordfreq", "leipzig", "lilak"),
+    # ar (2026-12-06): build_wordlist.py over wordfreq ar, Ayaspell oracle
+    # (docs/eval/2026-12-06-arabic-langpack.md).
+    "ar": ("wordfreq", "ayaspell"),
 }
 
 

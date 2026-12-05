@@ -1,0 +1,12 @@
+# CleverKeys ar junk blocklist: reviewed two-letter tokens that are not words (2026-12-06).
+# Without them a typed fragment would count as a dictionary word and never be corrected.
+# The bootstrap two-letter rule keeps every zipf >= 3.0 token; these are its non-words.
+# One word per line; "#" starts a comment.
+ال  # the article alone: a tokeniser split (ال كتاب)
+لل  # the لِلْ prefix alone
+هذ  # truncated هذا
+يي  # letter repetition
+وو  # letter repetition
+لة  # له with teh marbuta for heh, a misspelling
+بة  # به with teh marbuta for heh, a misspelling
+دة  # ده with teh marbuta for heh, a misspelling

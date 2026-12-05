@@ -268,6 +268,8 @@ LILAK_COMMIT = "4f1f426113e764ea099865232fd5e0fa34563c60"  # master, 2026-07-04
 # lacks for compounds. The ß oracle of `sharp_s.py`. Fetched from the master branch, so a newer
 # upstream is refused by the pin.
 _FRAMI_URL = "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/de/de_DE_frami"
+_AYASPELL_URL = ("https://raw.githubusercontent.com/LibreOffice/dictionaries/"
+                 "951bb429a4d846699b02e7adb4fc6fca128c6bae/ar/ar")
 FILE_HUNSPELL = {
     "de_DE_frami": (
         Source(key="de_DE_frami.dic", filename="hunspell/de_DE_frami.dic", url=_FRAMI_URL + ".dic",
@@ -278,6 +280,20 @@ FILE_HUNSPELL = {
                sha256="646bf3333ac69c23e9d794533ee5241d6f755c359e8fe10a648f87613743d594",
                license="see upstream de/README_de_DE_frami.txt (evidence only)", shipped=False,
                note="LibreOffice dictionaries, fetched 2026-11-20"),
+    ),
+    # Ayaspell (hunspell-ar by Mohamed Kebdani, packaged for LibreOffice by Ahmad Farghal;
+    # GPL-2.0+/LGPL-2.1+/MPL-1.1): the band-2 oracle of the `ar` pack (2026-12-06), evidence
+    # only, never redistributed. Pinned to the LibreOffice/dictionaries commit that last touched
+    # ar/ (2020-06-15); the files themselves date from 2018/2019.
+    "ar_ayaspell": (
+        Source(key="ar.dic", filename="hunspell/ar_ayaspell.dic", url=_AYASPELL_URL + ".dic",
+               sha256="2a3e5367f61c1583734db9d66734f5603e6be5c2d227cf5c5cd7e4ca586e34fe",
+               license="GPL-2.0-or-later/LGPL-2.1-or-later/MPL-1.1 (evidence only)",
+               shipped=False, note="LibreOffice dictionaries @951bb429, fetched 2026-12-06"),
+        Source(key="ar.aff", filename="hunspell/ar_ayaspell.aff", url=_AYASPELL_URL + ".aff",
+               sha256="cec30b8621001e49618feb05aec1984c5fcfbf7d2ec309901d5cbf66585217a3",
+               license="GPL-2.0-or-later/LGPL-2.1-or-later/MPL-1.1 (evidence only)",
+               shipped=False, note="LibreOffice dictionaries @951bb429, fetched 2026-12-06"),
     ),
 }
 

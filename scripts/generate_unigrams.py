@@ -31,7 +31,14 @@ except ImportError:
     print("Warning: wordfreq not installed. Install with: pip install wordfreq", file=sys.stderr)
 
 
-def generate_unigrams(lang: str, output_path: Path, top_n: int = 5000, min_length: int = 2):
+def read_word_column(words_path: Path) -> set:
+    """The words of a build_wordlist.py `<lang>_words.txt` (first column; `#` lines skipped)."""
+    return {line.partition('\t')[0] for line in words_path.read_text(encoding='utf-8').splitlines()
+            if line.strip() and not line.startswith('#')}
+
+
+def generate_unigrams(lang: str, output_path: Path, top_n: int = 5000, min_length: int = 2,
+                      only_in: "set | None" = None):
     """
     Generate unigram frequency list for a language.
 
@@ -40,6 +47,9 @@ def generate_unigrams(lang: str, output_path: Path, top_n: int = 5000, min_lengt
         output_path: Output file path
         top_n: Number of top words to include
         min_length: Minimum word length
+        only_in: when given, keep only these words (the built dictionary). wordfreq `ar` ranks
+            `the`, `of`, `http` among its top words; `isalpha()` keeps them, and the language
+            detector would then count English text as Arabic (ar, 2026-12-06).
     """
     if not WORDFREQ_AVAILABLE:
         print("Error: wordfreq is required. Install with: pip install wordfreq", file=sys.stderr)
@@ -66,6 +76,8 @@ def generate_unigrams(lang: str, output_path: Path, top_n: int = 5000, min_lengt
 
         # Skip if contains non-letter characters
         if not word.isalpha():
+            continue
+        if only_in is not None and word not in only_in:
             continue
 
         filtered.append(word)
@@ -123,13 +135,16 @@ def main():
     parser.add_argument('--min-length', type=int, default=2, help='Minimum word length (default: 2)')
     parser.add_argument('--from-words', type=Path,
                         help='Rank a built word<TAB>frequency list instead of wordfreq (fa)')
+    parser.add_argument('--only-in-words', type=Path,
+                        help='Keep only wordfreq words that are in this built word list (ar)')
 
     args = parser.parse_args()
 
     if args.from_words:
         generate_unigrams_from_words(args.from_words, args.output, args.top_n, args.min_length)
     else:
-        generate_unigrams(args.lang, args.output, args.top_n, args.min_length)
+        only_in = read_word_column(args.only_in_words) if args.only_in_words else None
+        generate_unigrams(args.lang, args.output, args.top_n, args.min_length, only_in)
 
 
 if __name__ == '__main__':
