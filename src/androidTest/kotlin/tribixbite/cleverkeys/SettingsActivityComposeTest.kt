@@ -139,7 +139,9 @@ class SettingsActivityComposeTest {
 
     @Test
     fun activity_launches() {
-        composeTestRule.onNodeWithText("CleverKeys", substring = true).assertIsDisplayed()
+        // The screen's own title, exactly: "CleverKeys" as a substring also matches other text on
+        // the first screen (the Support CleverKeys card, 2026-12-05) and stopped being unique.
+        composeTestRule.onNodeWithText(composeTestRule.activity.getString(R.string.settings_title)).assertIsDisplayed()
     }
 
     @Test
