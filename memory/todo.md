@@ -82,9 +82,10 @@ a publish: needs the maintainer's go), M1 soak on it, blocker fixes only, tag fr
   (`ClipboardEditField` | `.kt?…`) lands after `.kt` on the next line: Android's own handle word-snap
   (`Editor$SelectionHandleView.updatePosition`), same 3/3 in a stock EditText; platform, not fixed.
   Pixel (API 37) still not run (see A12).
-- **A7** agent: left from the 2026-12-03 instrumented-test audit: 13 rewritten tests not yet seen
-  red under a mutation (lane W0 list); `Keyboard2ViewCustomMappingRenderTest` still writes the
-  dead `margin_*` keys; the `CtcLatencyGate` emulator budgets are a policy question.
+- **A7** agent: left from the 2026-12-03 instrumented-test audit: the `CtcLatencyGate` emulator
+  budgets are a policy question. Done 2026-12-05 (branch `agent/cov-mutation`, not yet on main):
+  every lane W0 test seen red under its own mutation (runs 47404778764, 47564444758; fixed-code
+  run 47565041843 green), and the render fixture writes the live margin keys (`1091cc88a`).
   [checklist §4](../docs/audit/2026-12-03-final-pre-tag-checklist.md#4-known-gaps-accepted-for-200),
   [part 0](../docs/audit/2026-12-03-instrumented-test-audit-part0.md),
   [part 1](../docs/audit/2026-12-03-instrumented-test-audit-part1.md)

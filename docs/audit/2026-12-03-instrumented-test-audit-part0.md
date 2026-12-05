@@ -512,3 +512,22 @@ Findings (not fixed here):
    positions from 1 in export order (pins made by `pinEntry` already sit at 1.0, 2.0, 3.0); order is
    kept either way, so users would not see it. A `moveEntry` before the export (a 1.5 position)
    would pin exact restoring.
+
+### Follow-up 2026-12-05 (branch `agent/cov-mutation`)
+
+Findings 1 and 2 were fixed in `85696c7e4` without a mutant run; finding 3 and the
+`Keyboard2ViewCustomMappingRenderTest` fixture (dead `margin_left/right/top/bottom` and
+`haptic_enabled` keys) are fixed in `1091cc88a`, which writes `TestConfigHelper.putZeroMargins`
+and `vibration_enabled` and asserts Config's `margin_left/right/bottom` are 0 after init. One
+targeted API 34 dispatch each way, fully qualified class names (a bare class name runs 0 tests and
+still reports success):
+
+| test | mutation | mutant run 47564444758 | fixed run 47565041843 |
+|---|---|---|---|
+| `ClipboardFilterDialogTest#privateOnlyFilter_togglesEntryQuery_onHistoryView` | M5 private-only filter inverted | red: `only the private row survives the filter expected:<1> but was:<2>` | green |
+| `LayoutManagerActivityComposeTest#addLayout_fabOpensAddLayoutDialog` | M8 Add Layout `onClick = { }` | red: `The component is not displayed!` (the dialog's Predefined tab) | green |
+| `ClipboardFeatureTest#exportImport_positionPreservedInPinned` | M15 `importPinnedEntries` renumbers positions | red: `expected:<[(First, 1.0), (Third, 1.5), (Second, 2.0)]> but was:<[(First, 1.0), (Third, 2.0), (Second, 3.0)]>` | green |
+| `Keyboard2ViewCustomMappingRenderTest` (all 6) | fixture back on the dead `margin_*` keys | red: `fixture left margin expected:<0.0> but was:<10.8>` (the 1 % default) | green |
+
+With the old fixture the class could not see its margins at all: they were the defaults, and no
+assertion read them. All 16 lane W0 tests have now been red under a mutation of their own.
