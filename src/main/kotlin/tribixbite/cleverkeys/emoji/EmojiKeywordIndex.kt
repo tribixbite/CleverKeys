@@ -13,15 +13,19 @@ import java.io.InputStreamReader
  * - 9,800+ keywords from Discord/Twemoji, Slack, GitHub, Google Noto, CLDR
  * - Prefix matching: "fi" finds "fire", "fireworks", "fish", etc.
  * - Background loading on IO thread, started when the emoji pane opens ([EmojiGridView]), not
- *   at keyboard start: the trie is ~7.66 MiB of heap that a user who never searches emoji
- *   should not pay for (2026-11-26 memory analysis, candidate 5)
+ *   at keyboard start: a user who never searches emoji should not pay for it (2026-11-26 memory
+ *   analysis, candidate 5)
+ * - Compact: the trie is built at load, then flattened into preorder arrays ([Table]); the
+ *   map-per-node trie it replaces retained 7.66 MiB once loaded (2026-12-05 memory audit)
+ * - [release] drops it (memory trim); the next [prewarm] loads it again
  *
  * Usage:
  *   EmojiKeywordIndex.prewarm(context)  // When the emoji pane opens; idempotent
  *   val results = EmojiKeywordIndex.search("pump")  // Returns ["🎃", ...]
  *
- * Thread-safety: the trie is built privately on the IO thread and published through volatile
- * fields; [prewarm] is synchronized so two callers cannot start two loads.
+ * Thread-safety: the table is built privately on the IO thread and published through volatile
+ * fields; [prewarm] and [release] are synchronized, and a load publishes only if no [release]
+ * came after it started.
  *
  * @since v1.2.6
  */
@@ -29,16 +33,103 @@ object EmojiKeywordIndex {
     private const val TAG = "EmojiKeywordIndex"
     private const val ASSET_FILE = "emoji_keywords.tsv"
 
-    @Volatile private var rootNode: TrieNode? = null
+    @Volatile private var table: Table? = null
     @Volatile private var loadJob: Job? = null
     @Volatile private var isLoaded = false
 
+    /** Bumped by [release]; a load started under an older value must not publish. */
+    private var generation = 0
+
     /**
-     * Trie node for prefix-based emoji search.
+     * Build-time trie node: children in insertion order, emojis in file order. Lives only while
+     * a load runs; [Table.flatten] turns the finished trie into arrays.
      */
-    private class TrieNode {
-        val children = mutableMapOf<Char, TrieNode>()
-        val emojis = mutableListOf<String>()
+    private class BuildNode(val char: Char) {
+        val children = ArrayList<BuildNode>(2)
+        val emojis = ArrayList<String>(0)
+
+        fun child(c: Char): BuildNode {
+            for (child in children) if (child.char == c) return child
+            return BuildNode(c).also { children.add(it) }
+        }
+    }
+
+    /**
+     * The trie in preorder. Node 0 is the root; node `i`'s subtree is `i until subtreeEnd[i]`,
+     * its first child (if any) is `i + 1` and the sibling after child `c` is `subtreeEnd[c]`.
+     * So a DFS visiting children in insertion order is a plain index loop, which is exactly the
+     * order the map-per-node trie's search collected emojis in.
+     *
+     * Node `i`'s emojis are `emojis[emojiStart[i] until emojiStart[i + 1]]`; equal emoji strings
+     * share one instance.
+     */
+    private class Table(
+        private val edgeChar: CharArray,
+        private val subtreeEnd: IntArray,
+        private val emojiStart: IntArray,
+        private val emojis: Array<String>,
+    ) {
+        val nodeCount: Int get() = edgeChar.size
+
+        /** Preorder index of the node [query] leads to, or -1. */
+        fun find(query: String): Int {
+            var node = 0
+            for (c in query) {
+                var child = node + 1
+                val end = subtreeEnd[node]
+                while (child < end && edgeChar[child] != c) child = subtreeEnd[child]
+                if (child >= end) return -1
+                node = child
+            }
+            return node
+        }
+
+        /**
+         * Emojis of [node]'s subtree in preorder into [results] until it holds [cap]: from each
+         * node at most `cap - results.size` (counted before the node), as the original did.
+         */
+        fun collect(node: Int, results: MutableSet<String>, cap: Int) {
+            for (i in node until subtreeEnd[node]) {
+                if (results.size >= cap) return
+                val from = emojiStart[i]
+                val take = minOf(emojiStart[i + 1] - from, cap - results.size)
+                for (k in from until from + take) results.add(emojis[k])
+            }
+        }
+
+        fun keywordCount(): Int = (0 until nodeCount).count { emojiStart[it + 1] > emojiStart[it] }
+
+        companion object {
+            fun flatten(root: BuildNode): Table {
+                // Preorder walk with an explicit stack (keywords can be long; no recursion).
+                val order = ArrayList<BuildNode>()
+                val stack = ArrayDeque<BuildNode>()
+                stack.addLast(root)
+                while (stack.isNotEmpty()) {
+                    val n = stack.removeLast()
+                    order.add(n)
+                    for (k in n.children.indices.reversed()) stack.addLast(n.children[k])
+                }
+                val count = order.size
+                val index = HashMap<BuildNode, Int>(count * 2)
+                for (i in 0 until count) index[order[i]] = i
+                val edgeChar = CharArray(count) { order[it].char }
+                val subtreeEnd = IntArray(count)
+                // Children come after their parent in preorder: fill from the end.
+                for (i in count - 1 downTo 0) {
+                    val n = order[i]
+                    subtreeEnd[i] = if (n.children.isEmpty()) i + 1 else subtreeEnd[index.getValue(n.children.last())]
+                }
+                val emojiStart = IntArray(count + 1)
+                for (i in 0 until count) emojiStart[i + 1] = emojiStart[i] + order[i].emojis.size
+                val shared = HashMap<String, String>()
+                val emojis = arrayOfNulls<String>(emojiStart[count])
+                var k = 0
+                for (n in order) for (e in n.emojis) emojis[k++] = shared.getOrPut(e) { e }
+                @Suppress("UNCHECKED_CAST")
+                return Table(edgeChar, subtreeEnd, emojiStart, emojis as Array<String>)
+            }
+        }
     }
 
     /**
@@ -51,11 +142,12 @@ object EmojiKeywordIndex {
     fun prewarm(context: Context) {
         if (isLoaded || loadJob?.isActive == true) return
         val appContext = context.applicationContext ?: context
+        val startedIn = generation
 
         loadJob = CoroutineScope(Dispatchers.IO).launch {
             try {
                 val start = System.currentTimeMillis()
-                val newRoot = TrieNode()
+                val root = BuildNode(Char(0))
                 var lineCount = 0
 
                 appContext.assets.open(ASSET_FILE).use { inputStream ->
@@ -66,30 +158,41 @@ object EmojiKeywordIndex {
                             if (tabIndex > 0) {
                                 val keyword = line.substring(0, tabIndex)
                                 val emojis = line.substring(tabIndex + 1)
-                                insert(newRoot, keyword, emojis.split(','))
+                                insert(root, keyword, emojis.split(','))
                                 lineCount++
                             }
                         }
                     }
                 }
 
-                rootNode = newRoot
-                isLoaded = true
+                val built = Table.flatten(root)
+                if (!publish(built, startedIn)) return@launch
                 val elapsed = System.currentTimeMillis() - start
-                Log.d(TAG, "Loaded $lineCount keywords in ${elapsed}ms")
+                Log.d(TAG, "Loaded $lineCount keywords (${built.nodeCount} nodes) in ${elapsed}ms")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load emoji keywords", e)
             }
         }
     }
 
+    /** Publishes [built] unless [release] ran since the load started; true when published. */
+    @Synchronized
+    private fun publish(built: Table, startedIn: Int): Boolean {
+        if (generation != startedIn) return false
+        table = built
+        isLoaded = true
+        return true
+    }
+
     /**
-     * Insert a keyword with its associated emojis into the Trie.
+     * Insert a keyword with its associated emojis into the build trie.
      */
-    private fun insert(root: TrieNode, keyword: String, emojis: List<String>) {
+    private fun insert(root: BuildNode, keyword: String, emojis: List<String>) {
         var node = root
         for (char in keyword.lowercase()) {
-            node = node.children.getOrPut(char) { TrieNode() }
+            node = node.child(char)
         }
         node.emojis.addAll(emojis)
     }
@@ -105,42 +208,20 @@ object EmojiKeywordIndex {
     fun search(query: String, limit: Int = 50): List<String> {
         if (query.isBlank()) return emptyList()
 
-        val root = rootNode
-        if (root == null) {
+        val index = table
+        if (index == null) {
             Log.w(TAG, "Search called before index loaded")
             return emptyList()
         }
 
-        val normalizedQuery = query.lowercase().trim()
-        val results = mutableSetOf<String>()
+        val node = index.find(query.lowercase().trim())
+        if (node < 0) return emptyList()
 
-        // Navigate to query prefix node
-        var node: TrieNode = root
-        for (char in normalizedQuery) {
-            val child = node.children[char] ?: return emptyList()
-            node = child
-        }
-
-        // Collect all emojis from this node and descendants (prefix matches)
-        collectEmojis(node, results, limit * 2)
+        // Emojis of the prefix node and its descendants (prefix matches), in trie order.
+        val results = LinkedHashSet<String>()
+        index.collect(node, results, limit * 2)
 
         return results.take(limit).toList()
-    }
-
-    /**
-     * Recursively collect emojis from a node and all its descendants.
-     */
-    private fun collectEmojis(node: TrieNode, results: MutableSet<String>, limit: Int) {
-        if (results.size >= limit) return
-
-        // Add emojis at this node (exact or prefix match)
-        results.addAll(node.emojis.take(limit - results.size))
-
-        // Recurse into children (broader prefix matches)
-        for (child in node.children.values) {
-            if (results.size >= limit) break
-            collectEmojis(child, results, limit)
-        }
     }
 
     /**
@@ -170,20 +251,25 @@ object EmojiKeywordIndex {
     }
 
     /**
+     * Drops the loaded index and cancels a load in flight, which then publishes nothing
+     * (`CleverKeysService.onTrimMemory` at UI_HIDDEN and above, and service teardown). The next
+     * [prewarm], when the emoji pane opens again, loads it anew; until that load finishes, the
+     * pane's search gets the name-table results, as it does on a first open.
+     */
+    @Synchronized
+    fun release() {
+        generation++
+        loadJob?.cancel()
+        loadJob = null
+        table = null
+        isLoaded = false
+    }
+
+    /**
      * Get stats about the loaded index (for debugging).
      */
     fun getStats(): String {
-        val root = rootNode ?: return "Not loaded"
-        var nodeCount = 0
-        var keywordCount = 0
-
-        fun count(node: TrieNode) {
-            nodeCount++
-            if (node.emojis.isNotEmpty()) keywordCount++
-            for (child in node.children.values) count(child)
-        }
-        count(root)
-
-        return "Nodes: $nodeCount, Keywords: $keywordCount"
+        val index = table ?: return "Not loaded"
+        return "Nodes: ${index.nodeCount}, Keywords: ${index.keywordCount()}"
     }
 }

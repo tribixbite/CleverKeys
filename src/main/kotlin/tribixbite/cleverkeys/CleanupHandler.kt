@@ -45,10 +45,11 @@ class CleanupHandler(
         // Cleanup clipboard listener (static service)
         ClipboardHistoryService.on_shutdown()
 
-        // R-6: cancel the emoji-keyword prewarm coroutine (owned by the service, started in
-        // onCreate) so its background load scope isn't left running past service death.
-        // Idempotent no-op when nothing is loading.
-        EmojiKeywordIndex.cancel()
+        // R-6: cancel the emoji-keyword load (started when the emoji pane opens) so its
+        // background scope isn't left running past service death, and drop the loaded index:
+        // it is a process singleton, so it would otherwise outlive the service that used it.
+        // The next service's emoji pane loads it again. Idempotent.
+        EmojiKeywordIndex.release()
 
         // Cleanup clipboard manager
         clipboardManager?.cleanup()

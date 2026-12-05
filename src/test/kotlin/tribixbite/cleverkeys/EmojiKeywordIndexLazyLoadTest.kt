@@ -117,10 +117,10 @@ class EmojiKeywordIndexLazyLoadTest {
 
     private fun awaitLoad() = runBlocking { withTimeout(5_000) { EmojiKeywordIndex.awaitReady() } }
 
-    /** Back to a never-loaded process: no trie, not loaded, no job. */
+    /** Back to a never-loaded process: no table, not loaded, no job. */
     private fun resetIndex() {
         (readField("loadJob") as Job?)?.let { runBlocking { it.join() } }
-        writeField("rootNode", null)
+        writeField("table", null)
         writeField("isLoaded", false)
         writeField("loadJob", null)
     }

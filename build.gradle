@@ -2240,6 +2240,9 @@ tasks.register('runMockTests', JavaExec) {
     // emoji keyword index loads when the emoji pane opens, not at keyboard start (candidate 5).
     'tribixbite.cleverkeys.RetiredPredictorReleaseTest',
     'tribixbite.cleverkeys.EmojiKeywordIndexLazyLoadTest',
+    // 2026-12-05 memory audit: the emoji keyword index in preorder arrays, same searches;
+    // onTrimMemory releases the emoji index (UI_HIDDEN) and the swipe engines (BACKGROUND).
+    'tribixbite.cleverkeys.EmojiKeywordIndexMemoryTest',
   ]
 
   // JUnitCore plus a count and the names of the tests that skipped (audit H10).

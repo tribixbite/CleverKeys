@@ -134,10 +134,10 @@ class EmojiKeywordAssetIntegrityTest {
         assertWithMessage("a query no keyword starts with").that(EmojiKeywordIndex.search("zzqx")).isEmpty()
     }
 
-    /** Back to a never-loaded process: no trie, not loaded, no job. */
+    /** Back to a never-loaded process: no table, not loaded, no job. */
     private fun resetIndex() {
         (field("loadJob").get(EmojiKeywordIndex) as Job?)?.let { runBlocking { it.join() } }
-        field("rootNode").set(EmojiKeywordIndex, null)
+        field("table").set(EmojiKeywordIndex, null)
         field("isLoaded").set(EmojiKeywordIndex, false)
         field("loadJob").set(EmojiKeywordIndex, null)
     }

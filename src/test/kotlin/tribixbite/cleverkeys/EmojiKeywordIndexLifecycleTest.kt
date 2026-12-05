@@ -52,7 +52,7 @@ class EmojiKeywordIndexLifecycleTest {
     @Test
     fun `getStats is safe to call around cancel`() {
         EmojiKeywordIndex.cancel()
-        // getStats reads rootNode without Android APIs; returns a non-null diagnostic string.
+        // getStats reads the loaded table without Android APIs; returns a non-null diagnostic string.
         assertThat(EmojiKeywordIndex.getStats()).isNotNull()
     }
 }
