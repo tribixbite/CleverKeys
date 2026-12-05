@@ -1630,6 +1630,7 @@ tasks.register('runMockTests', JavaExec) {
     // never cached; the dictionary key fold ignores the device locale; an unknown stored
     // learning aggression falls back to the default.
     'tribixbite.cleverkeys.stt.MicrophoneCaptureStartTest',
+    'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
     'tribixbite.cleverkeys.VoiceInputBridgeTextBeforeTest',
     'tribixbite.cleverkeys.UserDictionaryWordsFailureTest',
     'tribixbite.cleverkeys.WordPredictorCaseFoldTest',
