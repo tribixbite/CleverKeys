@@ -231,6 +231,16 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   twice (47486829011, 47489597863). Not fixed: `gms.persistent` dying ~30-45 s after emulator
   boot kills the page's process in single-class runs (a CI environment issue; the full suite
   reaches this class ~25 min in). The `ClipboardFeatureTest` half was A11.
+- **Coverage pass 2026-12-06** (tests only, merged `833d617d2`, `50b283167`; CI 47622004612 green):
+  `BackupRestorePreviewValueRenderTest` (pure, 13), `MultiLanguageSectionComposeTest` (8),
+  `BackupRestorePreviewSectionsComposeTest` (8), `CommandPaletteTimestampComposeTest` (3),
+  `gif.GifDatabasePackLifecycleInstrumentedTest` (6, counts as deltas). Pass-only: not seen red
+  against a reverted fix (freeze). Estimated +650-800 lines across MultiLanguageSection,
+  BackupRestorePreviewDialogs, CommandPaletteDialog, GifDatabase; the next coverage run (with the
+  A13 jacoco fix) gives real figures. Dead code found, delete after the tag (H12 queue):
+  `Emoji.mapOldNameToValue` (~700-line `when`, no caller), `SlideBarPreference`,
+  `IntSlideBarPreference`, `ListGroupPreference`'s `Item`/`AddButton` widgets,
+  `CommandPaletteDialog.QuickCommandPicker`.
 - **H** agent, after the tag: repo health queue. Held: H12 dead code + 16 unused strings and H13
   dedupes (`build/health-audit-held/h9-h12-h13.patch` in the main checkout, git-ignored; H12's
   mock suite never ran). Blocked while others edit the files: H16, H18. Open: H17 dependency
