@@ -60,7 +60,7 @@ CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe t
 |---------|:----------:|:---------:|:----:|:-----------:|:---------------:|:----:|
 | **Gesture Typing in Termux** | ✅ | ⚠️ Corrupted⁴ | ❌ Broken | ⚠️ Disabled | ⚠️ Experimental | ❓ |
 | **Gesture/Swipe Typing** | ✅ Stable | ✅ Stable | ⚠️ Alpha | ⚠️ Disabled⁵ | ⚠️ Experimental | ✅ Geometric¹⁰ |
-| **Multi-Language Swipe**⁹ | ✅ 20 languages | ⚠️ Single | ⚠️ English only | ❌ | ❌ | ✅ Simultaneous |
+| **Multi-Language Swipe**⁹ | ✅ 21 languages | ⚠️ Single | ✅ Multilingual (downloaded dictionaries) | ❌ | ❌ | ✅ Simultaneous |
 | **Gesture Engine Open Source** | ✅ | ❌¹ | ✅² | ✅ | ✅ | ✅ |
 | **ML Training Code Public** | ✅ | N/A | ✅⁶ | N/A³ | N/A³ | N/A¹⁰ |
 | **Model Size** | 2.9MB | Proprietary | 62MB | N/A | N/A | N/A |
@@ -93,9 +93,9 @@ CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe t
 
 ⁸ Short-swipe actions: 8 directions × 26 keys = 208 one-touch gestures for navigation (arrows, home/end), editing (select all, undo, cut/copy/paste), function keys (F1-F12), and more — no long-press menus needed
 
-⁹ Multi-language swipe typing: CleverKeys uses one layout-agnostic CTC model for the languages it serves — dictionaries provide word candidates, not language-specific models. 7 languages bundled (en, es, fr, pt, it, de, sv), 13 downloadable (nl, ru, el, tr, id, ms, tl, sw, uk, bg, mk, he, fa). Primary + secondary language support with automatic best-match selection.
+⁹ Multi-language swipe typing: CleverKeys uses one layout-agnostic CTC model for the languages it serves — dictionaries provide word candidates, not language-specific models. 7 languages bundled (en, es, fr, pt, it, de, sv), 14 downloadable (nl, ru, el, tr, id, ms, tl, sw, uk, bg, mk, he, fa, ar). Primary + secondary language support with automatic best-match selection.
 
-¹⁰ Urik uses a geometric/template path matcher (no ML model, no training code applicable) — German-friendly QWERTZ-native with simultaneous multilingual spell-check. CleverKeys ships a complementary geometric decoder for the languages and scripts its CTC model does not serve, selectable via the Prediction Engine setting — see [ROADMAP.md](./ROADMAP.md#-swipe-prediction).
+¹⁰ Urik uses a geometric/template path matcher (no ML model, no training code applicable) — German-friendly QWERTZ-native with simultaneous multilingual spell-check. CleverKeys ships a complementary geometric decoder for the languages and scripts its CTC model does not serve, selectable via the Prediction Engine setting — see [ROADMAP.md](./ROADMAP.md#-on-device-model--prediction).
 
 ¹¹ Urik short-swipe is limited to Space (cursor movement) and Backspace (delete word) — no general short-swipe action mapping system.
 
@@ -187,7 +187,7 @@ pending words stop when editor/session ownership changes. See the
 [assignment guide](docs/wiki/customization/per-key-actions.md) for behavior and limits.
 
 ### 🌍 Multi-Language with Hot-Swap
-- **20 swipe languages** — 7 bundled, 13 downloadable packs
+- **21 swipe languages** — 7 bundled, 14 downloadable packs
 - **Primary + secondary language** — both dictionaries are evaluated per swipe
 - **Instant language switch** — toggle between languages without reloading
 - **Per-language custom dictionaries** — add words, adjust frequency weights, disable entries
@@ -251,7 +251,7 @@ Assign custom actions to any key's 8 swipe directions:
 - **Password manager privacy** — exclude clipboard from 1Password, Bitwarden, KeePassDX, etc.
 - **Open source = auditable**
 
-### ⌨️ 100+ Keyboard Layouts
+### ⌨️ 88 Keyboard Layouts
 - QWERTY, AZERTY, QWERTZ, Dvorak, Colemak, and programming layouts
 - International layouts for 30+ languages
 - Full XML customization with 8 sublabels per key
@@ -270,7 +270,7 @@ Assign custom actions to any key's 8 swipe directions:
 
 </div>
 
-CleverKeys supports swipe typing in **20 languages** with intelligent multi-language features:
+CleverKeys supports swipe typing in **21 languages** with intelligent multi-language features:
 
 > ℹ️ **Current swipe-typing scope** — The default **CTC** engine covers three
 > groups:
@@ -289,7 +289,8 @@ CleverKeys supports swipe typing in **20 languages** with intelligent multi-lang
 > would be unswipeable under CTC. Turkish is served by the **geometric** engine
 > instead, which decodes over the board's real keys. **Persian** (Arabic script,
 > no per-script CTC encoder) is served by the geometric engine the same way on
-> the Persian PC layout once `langpack-fa.zip` is imported. Geometric remains the
+> the Persian PC layout once `langpack-fa.zip` is imported, and **Arabic**
+> (experimental) on the Arabic PC layout once `langpack-ar.zip` is imported. Geometric remains the
 > automatic fallback when CTC prerequisites are unavailable. Successful decoding
 > still requires a usable dictionary, supported letter geometry and a valid trace.
 > The **Prediction Engine** setting chooses whether CTC is used. Tap typing
@@ -305,7 +306,7 @@ CleverKeys supports swipe typing in **20 languages** with intelligent multi-lang
 > English/French/German/Spanish does not apply to them.
 >
 > The QWERTY-only ONNX transformer that used to be the default was removed in
-> v1.6.0 (issue [#9](https://github.com/tribixbite/CleverKeys/issues/9) is
+> v2.0.0 (issue [#9](https://github.com/tribixbite/CleverKeys/issues/9) is
 > resolved by that removal: no layout is swipe-disabled any more).
 
 ### Bundled Languages (7)
@@ -324,8 +325,9 @@ oracles with typo/foreign-word negative filters (see the oracle-tier notes).
 | German | de | 40,000 words | A (aspell + pyspell + AOSP) |
 | Swedish | sv | 40,000 words | C (AOSP only) |
 
-### Downloadable Language Packs (23 packs, 20 languages)
-Import via **Settings → 🌐 Multi-Language → Import Pack**; download prebuilt
+### Downloadable Language Packs (24 packs, 21 languages)
+Switch on **Settings → 🌐 Multi-Language → Enable Multi-Language** first (the
+import button only shows while it is on), then import via **Import Pack**; download prebuilt
 zips from the [langpacks release](https://github.com/tribixbite/CleverKeys/releases/tag/langpacks)
 (the same files live in [`scripts/dictionaries/`](./scripts/dictionaries/)):
 
@@ -339,6 +341,7 @@ zips from the [langpacks release](https://github.com/tribixbite/CleverKeys/relea
 | Macedonian | mk | 50,000 words | D (negatives-only) |
 | Hebrew | he | 50,000 words | C (AOSP oracle) |
 | Persian (experimental) | fa | 50,000 words | Leipzig + wordfreq blend, Lilak oracle (22 % half-space compounds); no native-speaker review yet |
+| Arabic (experimental) | ar | 50,000 words | wordfreq, Ayaspell build-time oracle; geometric swipe only (like Persian), Arabic PC layout recommended; no native-speaker review yet ([eval](docs/eval/2026-12-06-arabic-langpack.md)) |
 | Turkish | tr | 40,000 words | C (AOSP only) |
 | Indonesian | id | 28,637 words | D (negatives-only; corpus ceiling ~31k) |
 | Malay | ms | 25,861 words | D (negatives-only; corpus ceiling ~28k) |
@@ -347,7 +350,7 @@ zips from the [langpacks release](https://github.com/tribixbite/CleverKeys/relea
 
 Packs for the bundled languages (es fr de it pt sv) plus English corpus
 variants (opensubtitles-full / opensubtitles-50k / wordfreq) are also
-prebuilt alongside them — 23 zips in total. (The former `en-norvig-50k` variant
+prebuilt alongside them — 24 zips in total. (The former `en-norvig-50k` variant
 was withdrawn on 2026-09-26: its counts derive from Google Web 1T, which carries
 no redistribution grant.)
 
@@ -357,7 +360,9 @@ no redistribution grant.)
 (CC BY-SA 4.0; the `en-opensubtitles*` variants) and
 [Swwiki](https://kevindonnelly.org.uk/swahili/swwiki/) (CC BY-SA 3.0 → 4.0;
 Swahili), Leipzig Corpora Collection counts (CC BY 4.0; Persian), with the AOSP
-LatinIME word lists and Lilak (Apache-2.0) as inclusion oracles; the packs are distributed under GPL-3.0-only. Every zip carries a
+LatinIME word lists, Lilak (Apache-2.0; Persian) and the Ayaspell Arabic hunspell
+dictionary (GPL-2.0+/LGPL-2.1+/MPL-1.1; Arabic, build-time only: no Ayaspell data is in the
+pack) as inclusion oracles; the packs are distributed under GPL-3.0-only. Every zip carries a
 `NOTICE.txt` and `license` / `attribution` / `source` manifest keys; full text
 in [`NOTICE`](./NOTICE).
 
@@ -429,7 +434,7 @@ Language packs are simple .zip files containing:
 - `contractions.json` — Apostrophe/elision mappings (languages that use them)
 - `model.onnx` — CTC swipe encoder, for the non-Latin scripts only (ru, el, uk, bg, mk, he)
 
-(Older packs may also contain a `prefix_boost.bin`; the importer still accepts it, but nothing has read it since the neural engine was removed in v1.6.0, and new packs do not include one.)
+(Older packs may also contain a `prefix_boost.bin`; the importer still accepts it, but nothing has read it since the neural engine was removed in v2.0.0, and new packs do not include one.)
 
 The six script packs carry their own swipe model. Those languages can only swipe-decode with
 their pack installed anyway, so shipping the graph in the APK cost every other user ~3 MB they
@@ -530,7 +535,10 @@ Training code, model architecture, and datasets: **[CleverKeys-ML](https://githu
 
 # ☕ Buy me a coffee
 
-This application is completely free and open source. If you want to support continued development, you can send a donation via the methods below:
+This application is completely free and open source. If you want to support continued development, you can send a donation via the methods below (the app's Settings → Support CleverKeys card links the first two):
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-one--time_tip-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/tribixbite)
+[![Liberapay](https://img.shields.io/badge/Liberapay-recurring-F6C915?style=for-the-badge&logo=liberapay&logoColor=black)](https://liberapay.com/tribixbite)
 
 | </br> ![Solana](https://img.shields.io/badge/Solana-9945FF?style=for-the-badge&logo=solana&logoColor=white) <br/> <br/> `triQem2gDXHXweNceTKWGfDfN6AnpCHmjR745LXcbix` <br/> <br/> |
 |:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
@@ -546,7 +554,7 @@ This application is completely free and open source. If you want to support cont
 ### Unexpected Keyboard
 CleverKeys began as a fork of [Unexpected Keyboard](https://github.com/Julow/Unexpected-Keyboard) by Jules Aguillon ([@Julow](https://github.com/Julow)). The original is an excellent, highly customizable keyboard with support for 100+ layouts.
 
-Our projects have since diverged significantly (~900 commits apart):
+Our projects have since diverged significantly:
 - Complete rewrite from Java to Kotlin with coroutines and Flow
 - On-device gesture typing (CTC ONNX model + geometric decoder)
 - Full clipboard system (unlimited history, pinning, todos, tags, inline editing, regex search, media)

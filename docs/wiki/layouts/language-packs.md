@@ -83,15 +83,20 @@ download the `.zip` and import it (no need to build anything):
 | **Macedonian (Македонски)** | `langpack-mk.zip` | 50,000 |
 | **Hebrew (עברית)** | `langpack-he.zip` | 50,000 |
 | **Persian (فارسی)** — *experimental* | `langpack-fa.zip` | 50,000 |
+| **Arabic (العربية)** — *experimental* | `langpack-ar.zip` | 50,000 |
 
-> **Persian is experimental**: its word list has had no native-speaker review yet, and swipe
-> quality on the geometric engine is unmeasured. Reports of wrong or missing words are welcome.
+> **Persian and Arabic are experimental**: their word lists have had no native-speaker review
+> yet, and swipe quality on the geometric engine is unmeasured. Neither pack carries a CTC
+> encoder, so swipes are decoded by the geometric engine; use the Persian PC or Arabic PC layout.
+> Reports of wrong or missing words are welcome.
 
 > Most packs are generated from the [`wordfreq`](https://github.com/rspeer/wordfreq)
 > corpus (real word frequencies), most of them validated against the AOSP
 > LatinIME word list; Swahili comes from the Swwiki Swahili-Wikipedia list;
 > Persian blends Leipzig Corpora Collection counts with wordfreq and keeps
-> half-space (ZWNJ) compounds such as `می‌شود` as single words.
+> half-space (ZWNJ) compounds such as `می‌شود` as single words; Arabic is a wordfreq list
+> checked at build time against the Ayaspell hunspell dictionary (no Ayaspell data ships in the
+> pack).
 > See [Attribution](#attribution).
 > The bundled *English* dictionary is different: it's built by a dedicated
 > evidence-classification pipeline (98,140 words validated against multiple

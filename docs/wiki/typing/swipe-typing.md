@@ -100,7 +100,9 @@ The **Prediction Engine** dropdown (Settings > Swipe Typing) selects which decod
 - **Geometric** — a layout-agnostic shape-matching decoder. It is the automatic
   fallback when CTC prerequisites are unavailable, and the engine for Persian: the
   `langpack-fa.zip` pack (50,000 words, 2026-10-23) carries no swipe encoder, so swipes on
-  the Persian layouts are decoded geometrically against the pack's dictionary. Both
+  the Persian layouts are decoded geometrically against the pack's dictionary. Arabic
+  (`langpack-ar.zip`, 50,000 words, 2026-12-06, experimental) is the same: no encoder,
+  geometric swipes on the Arabic PC layout. Both
   engines require a usable dictionary, supported letter geometry and a valid gesture.
   Existing Bangla tap layouts do not yet provide Bangla prediction or swipe support.
 

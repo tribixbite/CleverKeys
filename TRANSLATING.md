@@ -112,17 +112,18 @@ it unless it is wrong; if it is wrong, say so.
 
 ## Checking a translation on a phone
 
-CleverKeys does not yet offer its own language choice in Android's per-app language settings
-(it declares no locale list), so it shows its text in the phone's system language. To see your
-translation:
+On Android 13 and later, pick the language under Settings → Apps → CleverKeys → Language (from
+v2.0.0 the app lists its translations there); on older versions it follows the system language.
+To see your translation:
 
 1. Install CleverKeys (from [Releases](https://github.com/tribixbite/CleverKeys/releases) or
    F-Droid). A fix you made only shows after it is merged and a new version is built.
-2. In Android, go to Settings → System → Languages (the name varies by phone), add your language
-   and move it to the top.
+2. On Android 13 or later, choose your language under Settings → Apps → CleverKeys → Language.
+   On older versions, go to Settings → System → Languages (the name varies by phone), add your
+   language and move it to the top.
 3. Open CleverKeys' settings and use the keyboard. Look for cut-off labels as well as wording.
 
-Developers with adb can switch only CleverKeys on Android 13 or later:
+Developers with adb can do the same from a computer on Android 13 or later:
 `adb shell "cmd locale set-app-locales tribixbite.cleverkeys --user 0 --locales de"` (use your
 code; `--locales ''` goes back to the system language).
 
