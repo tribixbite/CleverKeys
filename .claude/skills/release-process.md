@@ -59,7 +59,9 @@ anchors breaks the anchor — `rg -n '<method>' docs/RELEASE_RECORD.md` before r
 
 Before starting a release:
 - [ ] All planned features/fixes are merged
-- [ ] Tests pass: `./scripts/gradle-guard.sh runPureTests runMockTests` (run locally on Termux)
+- [ ] Tests pass on CI, not locally (repo CLAUDE.md "BUILD", `docs/specs/testing-procedure.md` §2):
+      `ci.yml` (pure + mock in 3 shards) and `instrumented-full.yml` green on the tag commit; locally
+      run only the classes you touched (`-PtestClass=…`; a mock run here one `-PmockShard=<i>/3` at a time)
 - [ ] Build succeeds: `./scripts/gradle-guard.sh compileDebugKotlin`
 - [ ] Manual testing completed
 - [ ] `docs/RELEASE_RECORD.md` has the new version's section (see "Release Record" above) and

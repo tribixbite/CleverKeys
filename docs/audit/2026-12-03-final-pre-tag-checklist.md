@@ -2,15 +2,22 @@
 
 Maintainer, 2026-12-02: "keep docs updated and final checklist before i approve tagging release".
 One page: what was verified at the candidate, what only the maintainer can do, the tag steps, and
-what is knowingly left for after the tag. Candidate: `7bfb43308` on `main` (2026-12-03 evening: the instrumented-test audit, its five app
-fixes and the CI emulator fixes on top of `643db878b`). Nothing is tagged, bumped or published.
+what is knowingly left for after the tag. Candidate: the release candidate **v2.0.0-rc.1 = `00d738c41`**
+(published 2026-12-05 as a GitHub pre-release by release run 47578415267; versionCode 200002; `main`
+frozen at it for blocker fixes only). Nothing is tagged v2.0.0 or bumped.
+
+> Head note 2026-12-06: §1 rows dated before RC1 describe the earlier candidate `7bfb43308`
+> (2026-12-03 evening: the instrumented-test audit, its five app fixes and the CI emulator fixes on
+> top of `643db878b`); the first two rows and §5 carry the RC1 totals.
 
 ## 1. Verified at the candidate
 
 | Check | Result | Evidence |
 |---|---|---|
-| Pure JVM suite (CI) | OK, 4,537 run, 18 skipped (voice pack 10, opt-in 3, CI latency 2, local trace pool 2, git tags 1) | CI run 47227782889 (`05f984269`) |
-| Mock JVM suite (CI, one JVM) | OK, 3,170 run, 3 skipped (opt-in) | same run |
+| Pure JVM suite (CI) | OK (4,556 tests): 4,538 ran, 18 skipped by assumption | CI run 47582569650 (`d4b3e089e`, docs-only after RC1); the release run's own gate: OK 4,556, 17 skipped |
+| Mock JVM suite | OK (3,309 tests), 3 skipped (opt-in) | release run 47578415267 (`00d738c41`) |
+| Instrumented, CI emulator API 34 at RC1 | OK, 1,723 tests over 4 shards (400 + 426 + 450 + 447) | run 47575583288 (`00d738c41`) |
+| Instrumented, Pixel 8 Pro (API 37) | OK (1,718 tests) in 84 min | 2026-12-05 at `bcbec9ff7` (todo A12) |
 | ONNX swipe replay tests | run on CI since `643db878b` (were all skipped: 57 → 18 pure skips); also OK here, 53 run | same run; local `runPureTests` 2026-12-03 |
 | Release mock gate (`DebugLoggingManagerTest` on Linux) | fixed `6d27a602f`, green on CI 3 times | the blocker of the pre-tag audit |
 | Instrumented suite, Saga .144 (T2) | OK (1,733 run): 1,731 pass, 0 fail, 2 expected skips (§6) | `build/dec03-t2-saga144/` |
@@ -53,11 +60,19 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
 2. `ReleaseRecordDriftTest`: drop `v2.0.0` from `PENDING_RELEASES`, date the record header, paste
    the printed `versionBlockSha256`; commit.
 3. `git tag -a v2.0.0 -m "v2.0.0 - Swipe Engines"`, push main, push the tag.
-4. Watch `release.yml` (`gh run view <id> --json status,conclusion`). First tag run of the
-   `setup-android` change in `release.yml`: untested until then.
+4. Watch `release.yml` (`gh run view <id> --json status,conclusion`). The RC1 run (47578415267)
+   exercised every job, `setup-android` and the `runMockTests` gate included; only the tag-only
+   branches remain unexercised: the tag-vs-`build.gradle` check, the `FROM=HEAD^` previous-tag
+   lookup, `prerelease: false` / `make_latest: true`, and the changelog path under a real tag.
 5. Publish only the APKs `release.yml` signs. A `build-on-termux.sh` APK has `LOCAL_BUILD=true`
    (verbose logging of typed text): never attach or hand one out, including the dev-phone copy.
 6. F-Droid check after 24–48 h (`.claude/skills/release-process.md`).
+
+Before step 2, on the commit to be tagged: `CHANGELOG.md` and `docs/RELEASE_RECORD.md` complete
+for every change since RC1 (RC1 itself is folded in, additions 2026-12-06); a `release.yml`
+dry run (`-f mode=dry-run`) on that commit. If the maintainer approves: re-upload the six stale
+packs on `langpacks` (de es fr it pt sv, uploaded 2026-11-25; the repo copies were rebuilt by
+`f3b74626f` / `b2a181bd6` and their sha256 differ).
 
 ## 4. Known gaps, accepted for 2.0.0
 
@@ -73,15 +88,16 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
   words (Auto-Detect uses the candidate-scoped call, so typing is unaffected); the CtcLatencyGate
   emulator budgets are a policy question. (The lane W0 tests were all seen red under a mutation
   and the render fixture's dead `margin_*` keys replaced, 2026-12-05: part 0 "Follow-up".) The
-  process-text notice and media long-press fixes are emulator-verified, not yet seen on a phone.
+  process-text notice and media long-press fixes passed on phones too (todo A8: Saga .130 and
+  Note10+, 2026-12-04; the Note10+ shows the notice ~2 s late, via the fallback timer).
 - **Two swipe smoke tests need the local trace pool** (`~/.cache/cleverkeys-test/`, never
   committed) and skip on CI; they run on this box. (The ONNX replay gap itself is closed,
   `643db878b`, guarded by `swipe.OrtLoadsOnCiTest`.)
-- **Pixel not run in r49** (locked); A6 caret/handle checks on Android 14+ run on Saga .130 only
-  for the correction-origin part.
-- **Coverage gaps left**: three fixes have no JVM pin (`9c061c11e`, `e500fe58a`, `4804f299e`;
-  service or inline framework views), three keep a service-side half on a source scan or device
-  (`0766b3b12`, `4c719e707`, `bf5d090b4`); JVM line coverage is lowest in `ClipboardDatabase`,
+- **Pixel**: not run in r49 (locked); the full instrumented suite ran on it 2026-12-05 (todo A12,
+  `OK (1718 tests)` at `bcbec9ff7`). A6 caret/handle checks on Android 14+ ran on Saga .130 only.
+- **Coverage gaps left**: the three fixes that had no pin (`9c061c11e`, `e500fe58a`, `4804f299e`)
+  are pinned, each seen red with its fix reverted (todo A4, 2026-12-05), as are the service
+  halves of `4c719e707` and `bf5d090b4`; `0766b3b12`'s service half stays a source scan; JVM line coverage is lowest in `ClipboardDatabase`,
   `Keyboard2View`, `CleverKeysService`, `SuggestionBar` (exercised by the instrumented tier).
 - ~~**Eleven integer settings have no backup import range** and are read unclamped~~ Fixed before
   the tag (A9, 2026-12-04, maintainer's call): the ten bounded ones import only their slider's range
@@ -107,7 +123,11 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
 
 ## 5. Test totals for the release notes
 
-Pure 4,537 / mock 3,170 (CI, `05f984269`); instrumented 1,652 on emulator.wtf API 34 and 1,682 on GitHub API 36 (`05f984269`), 1,733 on Saga .144 (`0c6d871f5`, before the audit's deletions).
+At RC1 (`00d738c41`): pure 4,556 (4,538 ran, 18 skipped; CI run 47582569650), mock 3,309 (release
+run 47578415267), instrumented 1,723 on GitHub API 34 (run 47575583288); 1,718 on the Pixel 8 Pro
+at `bcbec9ff7` (2026-12-05). Earlier (`05f984269`): pure 4,537 / mock 3,170; instrumented 1,652 on
+emulator.wtf API 34 and 1,682 on GitHub API 36; 1,733 on Saga .144 (`0c6d871f5`, before the
+audit's deletions).
 
 ## 6. Instrumented run T2 (Saga .144, `0c6d871f5`)
 

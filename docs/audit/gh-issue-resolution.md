@@ -1,6 +1,8 @@
 # GitHub issue resolution tracker
 
-**Living document.** Snapshot **2026-10-01** (63 open issues, 87 closed). Statuses reflect main at
+**Living document.** GitHub counts on **2026-12-06**: 73 open issues, 90 closed, 6 open PRs
+(#164 #173 #182 #183 #185 #206) (`gh issue list --state open|closed`, `gh pr list --state open`).
+Snapshot **2026-10-01** (63 open issues, 87 closed). Statuses reflect main at
 `a9d8cb1d` (2026-09-30). The previous snapshot was 2026-09-05 at `8f3d6f05`. The latest tag is
 **v1.5.0 (2026-07-15)**; v2.0.0 is prepped but NOT tagged, so every fix marked "unreleased" below
 reaches reporters only when that tag ships, and reporters must retest on a build that contains it.
@@ -18,7 +20,7 @@ this document (no GitHub action taken; nothing posted). Classification:
 **close-ready 35** (#26 #31 #35 #49 #58 #61 #67 #68 #71 #75 #77 #90 #93 #94 #96 #111 #130 #134
 #135 #141 #145 #146 #148 #149 #151 #152 #160 #161 #168 #169 #171 #179 #186 #188, PR #164) ·
 **by-design / not-repro 2** (#83 #162) · **maintainer decision 10** (#52 #70 #72 #101 #184,
-PRs #189 #185 #183 #182 #173) · **needs reporter 1** (#79) · **partial 10** (#80 #88 #97 #99
+PRs #189 #185 #183 #182 #173; #189 closed on GitHub 2026-11-04) · **needs reporter 1** (#79) · **partial 10** (#80 #88 #97 #99
 #139 #154 #156 #167 #175 #181) · **not done 12** (#69 #84 #87 #115 #120 #121 #147 #163 #165
 #177 #187 #190).
 
@@ -125,7 +127,7 @@ What changed since 2026-09-05:
 | 171 | Custom per-key mappings don't override | **FIXED** (unreleased) | `47969359` (±1-bin fuzz resurrected defaults) + `c29a0d87` (render overlay suppressed) + `835de98b` (single-character custom mappings typed through the key pipeline) | comment + close on v2.0.0 |
 | 169 | next/prev layout keys unremovable | **FIXED** (unreleased) | `e7dda022` (non-`loc` bake → now removable, value-preserving) | comment + close on v2.0.0 |
 | 167 | Nav bar meld + pwd manager button | **PARTIAL** | Meld: both halves fixed (`0288419e` `setAttributes` write-back + `aafec4da` inset re-derive on config change). **Residual OPEN:** the inline-autofill (password manager) chip in the suggestion bar's top-left stopped responding to taps. The reporter says it broke "2 or 3 releases" before v1.5.0, which puts the window at v1.3.0, where all three autofill-touching commits landed: `83c547df` (#48 inline autofill), `b990f7f7` (#109 chip style), `f13d5174` (#109 display cutoff). Needs a device repro with Bitwarden/KeePassDX on API 30+ | comment; retest meld; keep open for the autofill half |
-| 162 | "gorgeous" never recognized | **NOT-REPRO** | Filed against the deleted neural engine. CTC decodes it rank-1 on 27 shapes, margins +3.8..+7.3. Replay instrument `afdd68a4` | comment + close |
+| 162 | "gorgeous" never recognized | **NOT-REPRO** — closed on GitHub 2026-11-05 | Filed against the deleted neural engine. CTC decodes it rank-1 on 27 shapes, margins +3.8..+7.3. Replay instrument `afdd68a4` | comment + close |
 | 161 | Portrait height changes landscape | **FIXED** (unreleased) | `a9c22871` (`updateConfigFromSettings` stomp; `Config.refresh` is the sole writer). Contributor PR #164 targets the same bug and is superseded | comment + close on v2.0.0; close PR #164 as superseded |
 | 160 | Language switching keeps first layout | **FIXED** (unreleased) | `925f0016` (named-layout selection + duplicate-tag subtype resolution) | comment + close on v2.0.0 |
 | 154 | Vibration delay / no system haptics | **FIXED (unreleased, `2a6c43fc`)** — latency fixed in v1.5.0; reopened 2026-09-21 | Latency: `0261aa97` performHapticFeedback default + `ee7c4382` one-time migration of the bug-forced `vibrate_custom=true`. The reporter's explicit "system default" ask: `2a6c43fc` adds Accessibility → "Use System Vibration" (ON = `vibrate_custom` false = `performHapticFeedback`; writes the pref and the live Config). The duration slider stays visible but is disabled while it is on, so a touched slider can now be undone in the UI; the slider text no longer promises a "leave at default" path. Pinned by `HapticsBehaviorDriftTest` (switch → pref + Config, disabled-not-hidden slider, persistence branch, VibratorCompat gate). Saga PASS 2026-10-20 (switch disables and re-enables the slider) | after the tag, comment that "Use System Vibration" is the system-default option and close |
@@ -184,16 +186,17 @@ What changed since 2026-09-05:
 | 52 | MessagEase layout contribution | **OPEN** (stale contribution) | The layout XML was never submitted as a PR. The maintainer reworked subkey activation (2026-07-20), and the subkey popover (`fde558cd`) adds a hold-and-slide path | ask for a PR or close |
 | 49 | Turkish | **DONE** | `langpack-tr.zip` (tap + geometric; CTC declined by measured design) + `res/values-tr` UI | close as completed |
 | 31 | Next-word / Russian completion | **DONE** (needs reporter confirmation) | The thread is really about Russian word completion: `langpack-ru` (`32f93f1d`, v1.5.0; ru swipe announced for 2.0 in `f6cc401d`, validation-only tier). Next-word itself did not exist before `997d8f78` (2026-08-06) and is default ON with a static tier (`a90a6489`, unreleased). No Russian-specific completion test or device check exists | comment; close once the reporter confirms Russian completion on v1.5.0+ |
-| 26 | Docs: clarify language support | **PARTIAL** | `99f5b70d` round-3 doc pass, refreshed `df6e4a08`; `README.md:63` still marks FUTO's multilingual swipe "English only", which FUTO's documentation contradicts (the reporter's point) | fix the FUTO cell, then close |
+| 26 | Docs: clarify language support | **PARTIAL** | `99f5b70d` round-3 doc pass, refreshed `df6e4a08`; `README.md:63` marked FUTO's multilingual swipe "English only", which FUTO's documentation contradicts (the reporter's point); 2026-12-06: cell corrected to multilingual swipe with downloaded dictionaries (branch `agent/predocs`) | close once that is on main |
 
 ## Linked pull requests (open)
 
 | PR | Relates to | State / recommendation |
 |---|---|---|
-| #189 short swipes fire on keys with no center value (+65/−1, with test) | upstream #104 class; custom center-less layouts (#52/#87 users) | small, with tests the author has not confirmed running (cites `testDebugUnitTest`, disabled on ARM64); GitHub reports CONFLICTING; rebase + `runMockTests -PtestClass=PointersShortSwipeCustomOverrideTest`, then merge |
+| #189 short swipes fire on keys with no center value (+65/−1, with test) | upstream #104 class; custom center-less layouts (#52/#87 users) | **CLOSED on GitHub 2026-11-04** (was: small, with tests the author has not confirmed running (cites `testDebugUnitTest`, disabled on ARM64); GitHub reports CONFLICTING; rebase + `runMockTests -PtestClass=PointersShortSwipeCustomOverrideTest`, then merge) |
 | #183 Pinyin composing IME (+2934) | #177 | review; owes device validation + pack data |
-| #182 Arabic 50k-word pack | #88 | reviewed 2026-12-06 (data = wordfreq, no attribution); superseded by the rebuilt pack on `agent/ar-pack`, credit the contributor |
+| #182 Arabic 50k-word pack | #88 | reviewed 2026-12-06 (data = wordfreq, no attribution); superseded by the pack rebuilt through `build_wordlist.py` (`875f63a02`, on main) and published on the `langpacks` release 2026-12-06; credit the contributor |
 | #164 landscape height | #161 | superseded by `a9c22871`; close with thanks |
+| #206 Italian 300k-word vocabulary and elision-safe contractions (opened 2026-12-03 by aleloizz) | Italian pack / contractions | not reviewed; needs a maintainer call (pack size against the 100,000-word import cap of #184, contraction changes against `.claude/skills/contraction-system.md`) |
 | #185 actions bump, #173 README star chart | — | routine |
 
 ## Maintainer-reported (no GH issue)
@@ -424,7 +427,7 @@ Ordered by value ÷ cost. Sizes: S ≤ 1 day, M ≈ 2-5 days, L > 1 week.
    window is narrowed to the v1.3.0 autofill commits (`83c547df`/`b990f7f7`/`f13d5174`). Needs
    Bitwarden or KeePassDX on an API 30+ test phone.
 10. **Contributor PR queue: #189, #182, #183; close #164.** S each to review (#183 is L to
-    validate). #189 is small and tested. #182 unblocks #88 Arabic as a langpack. #183 is a
+    validate). #189 is small and tested (closed on GitHub 2026-11-04; #206 opened 2026-12-03). #182 unblocks #88 Arabic as a langpack. #183 is a
     contributor-built #177 Pinyin. Unanswered contributor offers (#120 sounds, #52 MessagEase)
     also need a yes or no.
 11. **#187 macron-below / ring-below dead keys — DONE (`30f205d9`, 2026-10-20; Saga PASS).**
