@@ -134,7 +134,7 @@ For maximum speed on older devices:
 
 | Setting | Value |
 |---------|-------|
-| Beam Width | 3-4 |
+| Beam Width (Full CTC Settings) | Below the default 100 (range 10–300) |
 | Vibration | Off or Light |
 | Clipboard Limit | 25 items |
 
@@ -143,7 +143,7 @@ For maximum speed on older devices:
 | Priority | Settings |
 |----------|----------|
 | **Speed** | Lower beam width, fewer haptics |
-| **Quality** | Higher beam width (6-10), full haptics |
+| **Quality** | Beam width above the default 100 (up to 300; more CPU per swipe for marginal accuracy), full haptics |
 | **Balanced** | Default settings |
 
 ## Device-Specific Tips

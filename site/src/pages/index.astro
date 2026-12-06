@@ -26,7 +26,7 @@ import { site, features, bundledLanguages, downloadableLanguages, stats } from '
       <div class="lg:col-span-7">
         <div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-[color:var(--color-violet-200)]">
           <span class="inline-flex h-1.5 w-1.5 rounded-full bg-[color:var(--color-teal)] shadow-[0_0_12px_#2dd4bf]"></span>
-          v1.3 — Media clipboard, profiles, short-swipe customization
+          v2.0 — New CTC swipe engine, voice input, animated themes
         </div>
         <h1 class="mt-5 font-display text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-[4.25rem]">
           <span class="gradient-text">On-device gesture typing.</span>
@@ -34,7 +34,7 @@ import { site, features, bundledLanguages, downloadableLanguages, stats } from '
           <span class="text-white">Open source. On-device.</span>
         </h1>
         <p class="mt-6 max-w-xl text-lg leading-7 text-white/70">
-          CleverKeys is an Android keyboard with a real transformer decoder running in your pocket — not in someone else's datacenter. 208 customizable swipe gestures, unlimited clipboard, and eleven languages.
+          CleverKeys is an Android keyboard with an on-device CTC swipe decoder running in your pocket — not in someone else's datacenter. 208 customizable swipe gestures, unlimited clipboard, offline voice input, and 21 languages.
         </p>
 
         <div class="mt-8 flex flex-wrap items-center gap-3">
@@ -53,7 +53,7 @@ import { site, features, bundledLanguages, downloadableLanguages, stats } from '
         </p>
 
         <div class="mt-8 flex flex-wrap gap-2">
-          <span class="chip">Android 8+</span>
+          <span class="chip">Android 7+</span>
           <span class="chip">100% Kotlin</span>
           <span class="chip">ONNX · XNNPACK</span>
           <span class="chip">GPL-3.0</span>
@@ -140,7 +140,7 @@ import { site, features, bundledLanguages, downloadableLanguages, stats } from '
       <div class="mx-auto max-w-2xl text-center">
         <p class="text-xs font-semibold uppercase tracking-widest text-[color:var(--color-violet-200)]">Multi-language</p>
         <h2 id="lang-heading" class="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-          Eleven languages. Two active at once.
+          21 languages. Two active at once.
         </h2>
         <p class="mt-4 text-white/65">
           Primary + secondary language detection so code-switching doesn't require mode switching.
@@ -160,7 +160,7 @@ import { site, features, bundledLanguages, downloadableLanguages, stats } from '
         </div>
         <div class="surface rounded-2xl p-6">
           <h3 class="font-display text-lg font-semibold text-white">Language packs</h3>
-          <p class="mt-1 text-sm text-white/55">Fetched on demand from the signed release.</p>
+          <p class="mt-1 text-sm text-white/55">Download a pack from the langpacks release and import it with the file picker (the app has no internet permission).</p>
           <div class="mt-5 grid grid-cols-2 gap-2 text-sm">
             {downloadableLanguages.map((lang) => (
               <span class="rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2 text-white/85">
@@ -237,7 +237,7 @@ import { site, features, bundledLanguages, downloadableLanguages, stats } from '
         <a href="/specs/" class="group surface relative overflow-hidden rounded-2xl p-6 transition hover:border-[color:var(--color-violet-500)]/40">
           <div class="flex items-center gap-3 text-[color:var(--color-violet-200)]"><Icon name="code" class="h-5 w-5" /><span class="text-xs font-semibold uppercase tracking-widest">Technical specs</span></div>
           <h3 class="mt-3 font-display text-lg font-semibold text-white">Architecture &amp; data model</h3>
-          <p class="mt-1 text-sm text-white/65">Transformer details, clipboard v4 schema, gesture pipeline.</p>
+          <p class="mt-1 text-sm text-white/65">CTC swipe engine, clipboard v5 schema, gesture pipeline.</p>
           <span class="mt-4 inline-flex items-center gap-1 text-sm text-[color:var(--color-violet-200)] transition group-hover:text-white">Open <Icon name="arrow-right" class="h-4 w-4" /></span>
         </a>
         <a href={site.mlRepo} target="_blank" rel="noopener noreferrer" class="group surface relative overflow-hidden rounded-2xl p-6 transition hover:border-[color:var(--color-violet-500)]/40">

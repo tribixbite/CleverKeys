@@ -274,8 +274,8 @@
             <select id="engineSelect" onchange="onEngineChange()"
                     class="bg-black/40 border border-white/15 rounded-lg px-3 py-1.5 text-sm text-gray-200
                            focus:outline-none focus:border-neon-blue/60 min-w-[15rem]">
-                <option value="transformer">Transformer (removed from the app in v1.6.0)</option>
                 <option value="ctc_app">CTC (shipped app engine)</option>
+                <option value="transformer">Transformer (removed from the app in v2.0.0)</option>
                 <option value="ctc_ch128">CTC accurate (ch128)</option>
                 <option value="ctc_resbn80">CTC fast (resbn80)</option>
             </select>
@@ -541,8 +541,9 @@
             wasmThreads: false,
             // Selected decode engine (ENGINE_SPECS id). Additive field — an
             // older saved .v2 config without it merges the default in, so no
-            // key-version bump is needed.
-            engine: 'transformer',
+            // key-version bump is needed. Defaults to the engine the app ships
+            // (the transformer was removed in v2.0.0, ADR-011).
+            engine: 'ctc_app',
         };
         const CONFIG_KEY = 'cleverkeys.demo.config.v2';
         function loadConfig() {
@@ -850,22 +851,17 @@
             // lexicon too — the transformer path gets them via SwipeVocabulary.
             seedCtcCustomWords();
 
-            // Restore the persisted engine choice when it can actually decode;
-            // otherwise (or with no saved choice) fall back exactly as before.
+            // Select the persisted engine (default ctc_app) when it can decode,
+            // otherwise the first working engine in ENGINE_SPECS order, and warm
+            // it so the first swipe isn't a 3 MB download. onEngineChange is
+            // idempotent, so this also runs when the choice is already active.
             const savedEngine = DEMO_CONFIG.engine;
-            if (savedEngine && savedEngine !== activeEngineId && engineAvailable(savedEngine)) {
-                const select = document.getElementById('engineSelect');
-                select.value = savedEngine;
+            const target = (savedEngine && engineAvailable(savedEngine))
+                ? savedEngine
+                : ENGINE_SPECS.find(s => engineAvailable(s.id))?.id;
+            if (target) {
+                document.getElementById('engineSelect').value = target;
                 await onEngineChange();
-            } else if (!transformerAvailable) {
-                // Default the dropdown to a working engine and warm it, so the
-                // first swipe isn't a 3 MB download.
-                const select = document.getElementById('engineSelect');
-                const fallback = ENGINE_SPECS.find(s => engineAvailable(s.id));
-                if (fallback) {
-                    select.value = fallback.id;
-                    await onEngineChange();
-                }
             }
             syncEngineOptions();
 
@@ -1663,13 +1659,14 @@
         // Engines differ ONLY after gesture capture — the same swipePath feeds
         // all four.
         // ============================================================
+        // Order = dropdown order = fallback preference: the shipped app engine first.
         const ENGINE_SPECS = [
-            { id: 'transformer', kind: 'transformer', label: 'Transformer (removed from the app in v1.6.0)' },
             // `trie` (the en_enhanced STRIP trie) and `scoring`
             // (CTC.CTC_APP_SCORING) are attached in initCtcEngines once the
             // dictionary JSON has loaded.
             { id: 'ctc_app', kind: 'ctc', label: 'CTC (shipped app engine)',
               modelUrl: 'ctc_swipe_encoder.onnx' },
+            { id: 'transformer', kind: 'transformer', label: 'Transformer (removed from the app in v2.0.0)' },
             { id: 'ctc_ch128', kind: 'ctc', label: 'CTC accurate (ch128)',
               modelUrl: 'models/ch128_s1234.onnx' },
             { id: 'ctc_resbn80', kind: 'ctc', label: 'CTC fast (resbn80)',
@@ -1679,7 +1676,7 @@
         let ctcRuntime = null;
         let ctcInitError = null;
         let transformerAvailable = false;
-        let activeEngineId = 'transformer';
+        let activeEngineId = 'ctc_app';
         // Last decode result, kept for debugging and for the automated
         // in-browser test harness (web_demo/tests/).
         window.lastDecode = null;

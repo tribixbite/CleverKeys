@@ -48,11 +48,11 @@ A: For **Selection-Delete mode**:
 3. **Move your finger like a joystick** to select text (left/right for characters, up/down for lines)
 4. Release to delete the selected text
 
-Swipe left on backspace deletes the word before cursor.
+A swipe toward Backspace's top-left corner deletes the word before the cursor (a swipe straight left reaches the same corner).
 
 **Q: How do I strip tracking parameters from a long link?**
 
-A: Put the cursor at the end of the link and use Delete word (swipe left on backspace, or a
+A: Put the cursor at the end of the link and use Delete word (a swipe to Backspace's top-left corner, or a
 Delete Word key). In a link, or any text with `key=value` pairs joined by `&`, each press
 removes one pair, so `…/item?id=42&utm_source=news&utm_medium=email` becomes
 `…/item?id=42&utm_source=news`, then `…/item?id=42`, then `…/item`. The link stays valid after
@@ -116,7 +116,7 @@ A: Yes, with the appropriate dictionary and letter layout. The CTC engine serves
 
 Six non-Latin languages — Russian, Ukrainian, Bulgarian, Macedonian (Cyrillic), Greek, and Hebrew — are served **via their language packs**: one import brings both the dictionary and that script's swipe encoder (the encoder is verified against a hash pinned in the app, so only the exact published model loads). Until the pack is imported, these languages tap-type normally and swipe falls back to the geometric engine. **If you imported one of these packs before September 2026, re-import the updated zip** — older packs predate the bundled encoder and won't swipe-decode on current versions.
 
-Persian (`langpack-fa.zip`, 50,000 words, added 2026-10-23, **experimental**: no native-speaker review yet) is also pack-based, but its pack carries no swipe encoder: tap typing gets the Persian dictionary and autocorrect, swipes on the Persian layouts use the geometric engine, and a half-space (ZWNJ) key sits right of the space bar on the Persian PC and Kurdish (Persian layout) boards.
+Persian (`langpack-fa.zip`, 50,000 words, added 2026-10-23, **experimental**: no native-speaker review yet) is also pack-based, but its pack carries no swipe encoder: tap typing gets the Persian dictionary and autocorrect, swipes on the Persian layouts use the geometric engine, and a half-space (ZWNJ) key sits right of the space bar on the Persian PC and Kurdish (Persian layout) boards. Arabic (`langpack-ar.zip`, 50,000 words, added 2026-12-06, **experimental** the same way) works like Persian: no swipe encoder, so swipes use the geometric engine; type it on the Arabic PC layout.
 
 To add a language beyond the bundled seven, go to **Settings > 🌐 Multi-Language**, turn on **Enable Multi-Language**, then **Import Pack** and import that language's pack; prebuilt zips are on the [langpacks release](https://github.com/tribixbite/CleverKeys/releases/tag/langpacks). Set it as your primary (or secondary) language and swipe normally.
 

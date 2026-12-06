@@ -5,7 +5,7 @@ Getting CleverKeys on your Android device is quick and easy.
 ## Requirements
 
 - **Android 7.0 (Nougat)** or higher (minSdk 24)
-- Approximately **35 MB** of storage space (includes the on-device swipe model and dictionaries)
+- Approximately **25 MB** of storage space (the v2.0.0 APKs are 23.8–25.6 MB; they include the on-device swipe model and the bundled dictionaries)
 - No internet connection required - works fully offline
 
 ## Installation Methods
@@ -14,9 +14,9 @@ Getting CleverKeys on your Android device is quick and easy.
 
 1. Visit the [CleverKeys Releases](https://github.com/tribixbite/CleverKeys/releases) page
 2. Download the APK for your device architecture:
-   - `CleverKeys-v1.2.9-arm64-v8a.apk` - Most modern phones (ARM 64-bit)
-   - `CleverKeys-v1.2.9-armeabi-v7a.apk` - Older phones (ARM 32-bit)
-   - `CleverKeys-v1.2.9-x86_64.apk` - x86 devices / emulators
+   - `CleverKeys-v2.0.0-arm64-v8a.apk` - Most modern phones (ARM 64-bit)
+   - `CleverKeys-v2.0.0-armeabi-v7a.apk` - Older phones (ARM 32-bit)
+   - `CleverKeys-v2.0.0-x86_64.apk` - x86 devices / emulators
 3. Open the APK file on your device
 4. If prompted, allow installation from unknown sources
 5. Tap **Install**
@@ -27,10 +27,12 @@ Getting CleverKeys on your Android device is quick and easy.
 
 [Obtainium](https://github.com/ImranR98/Obtainium) lets you install CleverKeys directly from GitHub with automatic update notifications:
 
+The quickest way is the **Obtainium** badge in the [README](https://github.com/tribixbite/CleverKeys#-install-options): it opens Obtainium with every setting below already filled in. To add it by hand:
+
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases) on your device
 2. Open Obtainium and tap **Add App**
 3. Enter the URL: `https://github.com/tribixbite/CleverKeys`
-4. Obtainium will detect releases automatically
+4. Switch on **Verify the 'latest' tag**. The repository also publishes development pre-releases; without this setting they fill the first page of releases and Obtainium reports "Could not find a suitable release"
 5. Select your preferred APK variant (arm64-v8a for most devices)
 6. Tap **Install**
 
