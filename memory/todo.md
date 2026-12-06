@@ -59,8 +59,10 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   Pixel's language packs (fa/he) were lost with the uninstall (backups do not carry packs).
   Every phone is on fresh RC1 with its backup restored and verified.
 - Arabic pack (GH #195/#88/PR #182): `scripts/dictionaries/langpack-ar.zip` (sha256 04c14b66…),
-  `docs/eval/2026-12-06-arabic-langpack.md`, `ArabicLangpackTest`. NOT published: the maintainer
-  runs `gh release upload langpacks scripts/dictionaries/langpack-ar.zip --repo tribixbite/CleverKeys`.
+  `docs/eval/2026-12-06-arabic-langpack.md`, `ArabicLangpackTest`. PUBLISHED 2026-12-06 on the
+  `langpacks` pre-release (maintainer's go; downloaded hash verified; table row marked experimental,
+  Arabic PC layouts recommended; provenance lists wordfreq + the Ayaspell build-time oracle).
+  Nobody has told #195 / PR #182 yet (GitHub comments are the maintainer's).
   After the tag: root NOTICE row + Ayaspell credit; the Arabic Alt layout has no آ/إ (1,699 words
   untypeable on it); hamza-tolerant matching.
 - GitHub Sponsors row of the Support card waits for a Sponsors profile (hasSponsorsListing false).
