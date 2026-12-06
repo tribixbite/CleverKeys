@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Planned for v2.1
 
-- 50k dictionary assets for 20 languages
+- 50,000-word dictionaries for the languages that ship fewer (most bundled and downloadable
+  dictionaries stop at 40,000 words or below)
 - Performance optimization (model quantization)
 - Spanish next-word model (`es.cklm`) and a better Auto-Detect Language score
 - Autocorrect at punctuation: first at `,` `;` `!` `?` `)`, then at `.` and `:` decided when the
@@ -24,8 +25,8 @@ editor that used to be listed here already ship in 2.0.)
 
 ## [2.0.0] - unreleased
 
-> Not tagged yet. The section was first drafted 2026-09-09; everything merged up to
-> 2026-12-01 is folded in, including on-device voice input (moved here from the
+> Not tagged yet. The section was first drafted 2026-09-09; everything in the release
+> candidate v2.0.0-rc.1 (`00d738c41`, 2026-12-05) is folded in, including on-device voice input (moved here from the
 > proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
 > (2026-10-31).
 
@@ -171,6 +172,12 @@ editor that used to be listed here already ship in 2.0.)
   half-space). Built from Leipzig Corpora Collection news and Wikipedia counts blended with
   wordfreq, filtered with the Lilak Persian lexicon; it covers 97.5 % of the words in held-out
   Persian text (`docs/eval/2026-10-23-fa-wordlist.md`). Swipe uses the geometric engine.
+- **Arabic (ar) language pack** (`langpack-ar.zip`, 50,000 words, experimental), published on the
+  `langpacks` release on 2026-12-06 rather than in the APK. Built from wordfreq's Arabic list
+  with Arabic letters only, checked at build time against the Ayaspell hunspell dictionary (no
+  Ayaspell data is in the pack); no native-speaker review yet. Like Persian it carries no CTC
+  encoder, so swipe uses the geometric engine; type it on the Arabic PC layout
+  (`docs/eval/2026-12-06-arabic-langpack.md`).
 - **Familiar-style layouts and looks**: QWERTY (iOS-style), QWERTY (Gboard-style), QWERTY
   (SwiftKey-style) and QWERTY (Samsung-style) copy the default US-English letter pane of those
   keyboards: rows, long-press characters as swipe corners, key widths and the bottom row (123 /
@@ -483,6 +490,12 @@ editor that used to be listed here already ship in 2.0.)
   of Devanagari, Gujarati, Kannada, Tamil and Sinhala are part of the word; a zero-width joiner
   after a virama keeps a Bengali, Sinhala, Kannada or Devanagari word whole; spelling suggestions
   find words with marks; and the double-space period works after a word ending in a mark.
+- **Support CleverKeys.** Settings ends with a card linking a one-time tip on Ko-fi and recurring
+  donations on Liberapay. The links open in the browser: no payment code in the app and still no
+  internet permission. Every feature stays free either way.
+- **App language on Android 13 and later.** CleverKeys is listed in Android's per-app language
+  setting (Settings → Apps → CleverKeys → Language) with English and its 21 translations, so its
+  text can differ from the phone's language.
 
 ### Changed
 
@@ -1627,6 +1640,30 @@ editor that used to be listed here already ship in 2.0.)
   the geometric engine until the current pack is imported.
 - A failed clipboard import is reported and rolled back (staged media deleted) instead of being
   reported as success.
+- An ellipsis character (`…`) ends a word in every path (#201): after a backspace, an undone
+  autocorrection or a cursor move, `space…` was read back as one word and the next space offered
+  it for the dictionary.
+- Voice input: when the microphone stream ended by itself while listening (70 s of audio left
+  unread, the length bound, or the device stream ending), the last words were dropped, the
+  listening indicator stayed up and further presses of the voice key did nothing until cancel.
+  The listening period now ends with its final words.
+- Deleting the last clipboard row while it was being edited could crash the keyboard.
+- A clipboard image or file copy that failed part way left a partial file that was never cleaned
+  up and counted in the media storage figure; it is now deleted.
+- A malformed backup or import file is reported as a format error in the release build; it was
+  reported as a read/write failure, because the release build renames the JSON library's error
+  classes.
+- Two settings exports or imports in a row: the first one finishing no longer re-enables the
+  buttons and clears the progress line of the second.
+- The launcher's Settings and GitHub buttons take a tap over their whole area (the lower half did
+  nothing), and TalkBack names the GitHub button.
+- Intent actions: package, class, action, data and type fields pasted with surrounding spaces are
+  trimmed on save; before, such an action silently did nothing.
+- Memory: the English swipe trie takes about 7 MiB less (17.4 → 10.5 MiB on a test phone), the
+  loaded emoji search index far less than its former 7.7 MiB (under 2.5 MiB in the JVM memory
+  test, 9.2 MiB there before), and when Android asks the keyboard to free
+  memory it now releases the emoji index (keyboard hidden) and the swipe engines (in the
+  background); they are rebuilt the next time the keyboard opens.
 
 ### Known issues
 
