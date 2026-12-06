@@ -80,10 +80,31 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   alternative: CI builds unsigned (as the dry run does), the maintainer signs locally with apksigner
   and uploads; F-Droid's `binary:` reproducible check only needs the release APK signed by the
   AllowedAPKSigningKeys cert, whoever signs it (it compares content minus signature). Not built.
-- Six stale packs (de es fr it pt sv) on `langpacks`: checked 2026-12-06 — each repo pack's word set
-  equals RC1's bundled `<lang>_enhanced.bin`; vs the 11-25 uploads only 1–3 junk tokens differ
-  (`im`, `nt`, `ive`, de `ber`); the accent drops are already in the published copies. Re-upload =
-  maintainer's go.
+- Six stale packs (de es fr it pt sv): RE-UPLOADED to `langpacks` 2026-12-06 (maintainer's go) from
+  `scripts/dictionaries/langpack-<lang>.zip`; GitHub's asset digests equal the repo files' sha256.
+  Their release-body rows were also stale (KB sizes and sha256 from an older build, matching neither
+  the 11-25 nor the new uploads): rewritten to the live byte sizes and digests. Other rows' sha256
+  already matched their assets (sizes still in KB). Repo packs equal RC1's bundled
+  `<lang>_enhanced.bin` word sets.
+- Release env vs F-Droid / Obtainium (checked 2026-12-06): only release.yml's `publish` job uses
+  `environment: release` and is the only reader of the four signing secrets (build-apk.yml reads
+  only DEBUG_KEYSTORE), so the gate and moving the secrets touch nothing else; dev builds and dry
+  runs never wait. A tag push now creates the tag at once but the GitHub release only after approval
+  (pending deployments time out after 30 days); F-Droid (HTTP check of /releases/latest) and
+  Obtainium see v2.0.0 only once it is approved and published. Release candidates wait too.
+- Obtainium RC link tested on Saga .224 (2026-12-06, Obtainium 1.7.5 from its GitHub release,
+  removed afterwards): the deeplink opens "Import app"; after a refresh CleverKeys resolves to
+  v2.0.0-rc.1 (not a dev build), "Installed / Latest", asset `CleverKeys-v2.0.0-rc.1-arm64-v8a.apk`,
+  certificate hash 3C:70:DE:88… (release key); "Download release asset" fetched a file identical
+  to the release asset's digest. Not tested: a fresh install through Obtainium (would mean
+  uninstalling RC1 and its data on the Saga).
+- Arabic pack on Saga .224 (RC1 release build, 2026-12-06; all restored afterwards): import via
+  Settings → Language Packs → "Imported: Arabic (50000 words)"; Arabic PC layout with layout language
+  ar. Taps: مرح → مرحلة/مرحبا/مرحب; typo كتاي → كتاب on space (undo offered); انا offers أنا/آنا/إنا.
+  Swipe (geometric): مرحبا right; كتاب → كتب first, كتاب second (collinear path, ambiguous);
+  ف→ا→ر → فأر (hamza matched). No English next-word leak after Arabic words, although logcat says
+  `BigramModel: Language not supported: ar, falling back to English`. Note: the Language Packs
+  search result lands on the Multi-Language toggle while it is off (designed gate).
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
   the kept spelling, the kept-on-purpose rules and a verdict column).
