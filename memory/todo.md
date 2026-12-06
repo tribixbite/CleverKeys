@@ -67,6 +67,27 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   untypeable on it); hamza-tolerant matching.
 - GitHub Sponsors row of the Support card waits for a Sponsors profile (hasSponsorsListing false).
 
+**2026-12-06 decisions and state** (maintainer):
+- Recommended path: M1 soak on RC1 (the 15 unchecked rows: real voice, TalkBack, RustDesk); M2 ship
+  the AI-reviewed strings (native review → 2.0.x); tag main's head (APK inputs identical to RC1)
+  unless the soak finds a blocker (then RC2 with it + the false FAQ clipboard string); PR #206 after
+  the tag. Maintainer has not yet confirmed M1/M2/tag commit.
+- `release` environment: required reviewer = tribixbite ADDED 2026-12-06 (publish job waits for
+  approval). Still repo-level: SIGNING_KEY, KEY_STORE_PASSWORD, KEY_PASSWORD, ALIAS — the maintainer
+  moves them into the environment (values never handled by agents). Maintainer is considering
+  removing the key from GitHub: a workflow_dispatch input is NOT a safe way to pass the password
+  (inputs are visible in the run on a public repo) and a tag push carries no input. Workable
+  alternative: CI builds unsigned (as the dry run does), the maintainer signs locally with apksigner
+  and uploads; F-Droid's `binary:` reproducible check only needs the release APK signed by the
+  AllowedAPKSigningKeys cert, whoever signs it (it compares content minus signature). Not built.
+- Six stale packs (de es fr it pt sv) on `langpacks`: checked 2026-12-06 — each repo pack's word set
+  equals RC1's bundled `<lang>_enhanced.bin`; vs the 11-25 uploads only 1–3 junk tokens differ
+  (`im`, `nt`, `ive`, de `ber`); the accent drops are already in the published copies. Re-upload =
+  maintainer's go.
+- Native review of the accent drops (item 37): shareable sheet
+  `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
+  the kept spelling, the kept-on-purpose rules and a verdict column).
+
 ### Release gates (maintainer)
 
 - **M1** maintainer: soak sign-off on a minified release build: the manual checklist
