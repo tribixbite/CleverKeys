@@ -144,6 +144,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-11-20-accent-spellings.md` | The same for French, Spanish, Portuguese and German (1,145 spellings; fr/pt models rebuilt under gates) | ✅ Shipped |
 | `2026-11-22-swedish-accent-spellings.md` | Swedish pass: 33 dropped, 56 kept by measured English/ASCII shares; sv.cklm rebuilt under its gate | ✅ Shipped |
 | `2026-12-02-coverage-baseline.md` | First JaCoCo line/branch coverage of `src/main` from the pure and mock JVM tiers (49.8 % / 48.2 %), per package, top gaps, skipped tests, how to re-run | ✅ Complete |
+| `2026-12-06-device-benchmarks-v150-premem-rc1.md` (+ `2026-12-06-device-benchmarks-data/`) | Memory, cold start, swipe/autocorrect latency, dictionary add and clipboard import on the Pixel 8 Pro, Saga and Note10+: v1.5.0 vs pre-memory (`220a5c0d1`) vs RC1 (`00d738c41`), English only and four languages | ✅ Complete |
 
 ### `/docs/research/` Research notes
 
