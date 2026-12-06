@@ -945,6 +945,8 @@ tasks.register('runPureTests', JavaExec) {
     // Audit M6 (2026-10-20): Layout Manager XML import/export failures are surfaced.
     'tribixbite.cleverkeys.LayoutXmlTransferTest',
     'tribixbite.cleverkeys.BackupRestorePreviewRenderTest',
+    // Import-preview value rows, per-layout theme/geometry lines and the 1.x Apply count (2026-12-06).
+    'tribixbite.cleverkeys.BackupRestorePreviewValueRenderTest',
     // ARC-035 (2026-08-28): the `.ckenc` export-naming rule + its picker-MIME invariants.
     'tribixbite.cleverkeys.backup.BackupExportNamingTest',
     // ARC-033 (2026-08-28): the json_base64 inline-payload size ceilings. Pure because the
