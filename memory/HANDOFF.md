@@ -28,7 +28,8 @@ for `[0-9]+\)` rather than `^[0-9]+\)`.
 
 ## Standing decisions (do not reopen or ask again)
 
-- **ARC ledger:** ARC-063 (narrow the blanket R8 keeps) waits for the soak (`todo.md` M1). Do not
+- **ARC ledger:** ARC-063 (narrow the blanket R8 keeps) is done (`220a5c0d1`, in RC1 `00d738c41`;
+  its one release-only bug fixed by `1c26302b4`). Do not
   reopen as pending: ARC-055 wiring, ARC-059, ARC-062, ARC-065, ARC-066, ARC-074, ARC-075,
   ARC-076, ARC-086–096, ARC-099–102, ARC-103, ARC-027/028/029 (tried and declined on replay
   evidence), ARC-071 and ARC-046; the ledger has each one's commit.

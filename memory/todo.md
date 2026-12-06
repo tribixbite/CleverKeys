@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-12-03. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-12-06. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -32,7 +32,7 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 
 ## Open now
 
-**Status 2026-12-03.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
+**Status 2026-12-06.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
 verified at the candidate, the tag steps and the accepted gaps are one page:
 [`docs/audit/2026-12-03-final-pre-tag-checklist.md`](../docs/audit/2026-12-03-final-pre-tag-checklist.md)
 (test totals in its §5; quote them from there or from the CI run, never from memory). The
@@ -80,8 +80,11 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   strings added after the 2026-11-22 export are not in the sheets
   ([lists](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-11-28-evening)). Minor
   carried style items: quote style, KB/MB spelling. Not decided.
-- **M4** maintainer + agent: the tag sequence, checklist §3. `release.yml`'s `setup-android`
-  change (`1d6d46c1e`) and its `runMockTests` gate have never run on a tag. Waits on M1, M2.
+- **M4** maintainer + agent: the tag sequence, checklist §3. The RC1 run (47578415267) exercised
+  every job of `release.yml`, `setup-android` (`1d6d46c1e`) and the `runMockTests` gate included;
+  only the tag-only branches are unexercised (tag-vs-`build.gradle` check, the `FROM=HEAD^`
+  previous-tag lookup, `prerelease: false` / `make_latest: true`, the changelog path under a real
+  tag). Waits on M1, M2.
 - **M5** maintainer, GitHub settings (no code waits): H19 a required reviewer on the `release`
   environment and the four signing secrets moved into it; H21 remove `RELEASE_KEYSTORE*` from the
   Termux profile; H22 approve pruning the stale worktrees and untracked clutter.
@@ -112,9 +115,10 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   (`Editor$SelectionHandleView.updatePosition`), same 3/3 in a stock EditText; platform, not fixed.
   Pixel (API 37) still not run (see A12).
 - **A7** agent: left from the 2026-12-03 instrumented-test audit: the `CtcLatencyGate` emulator
-  budgets are a policy question. Done 2026-12-05 (branch `agent/cov-mutation`, not yet on main):
-  every lane W0 test seen red under its own mutation (runs 47404778764, 47564444758; fixed-code
-  run 47565041843 green), and the render fixture writes the live margin keys (`1091cc88a`).
+  budgets are a policy question. Done 2026-12-05 (branch `agent/cov-mutation`; its fix
+  `1091cc88a` is on main as `6d85da7f1`, cherry-picked): every lane W0 test seen red under its own
+  mutation (runs 47404778764, 47564444758; fixed-code run 47565041843 green), and the render
+  fixture writes the live margin keys.
   [checklist §4](../docs/audit/2026-12-03-final-pre-tag-checklist.md#4-known-gaps-accepted-for-200),
   [part 0](../docs/audit/2026-12-03-instrumented-test-audit-part0.md),
   [part 1](../docs/audit/2026-12-03-instrumented-test-audit-part1.md)
@@ -148,11 +152,6 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   start lands one character later (24, expected 23). `ClipboardEditField` never moves the start,
   so this is Samsung API 31's handle placement, like A6's word snap on the Saga; accepted for 2.0.0
   unless the maintainer says otherwise; the test could take a per-OEM tolerance after the tag.
-  Was: rerun
-  `ClipboardSoftWrapEditTest#theStartHandleDroppedAtTheNextLinesStartBeginsAfterTheWrappedLinesLastCharacter`
-  (expected 23, got 24: maybe Samsung handle snap, like A6); restore both (default IME, enabled
-  IMEs from `build/device-runs/*/state-before.txt`, uninstall the suite's test APK and runner, IN
-  row in `/sdcard/agent-sharing.md`); then all phones on the RC1 commit.
 - **A16** closed 2026-12-05: the maintainer's report that the installed release (local build
   ~`7bfb43308`, 12-03) crashes and lags on load. Host exit-info: no app/native crash or ANR, only
   LOW_MEMORY kills (some while visible, as far back as 11-30) and a reboot; warm shows median 3 ms,
@@ -194,6 +193,20 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   dedupes (`build/health-audit-held/h9-h12-h13.patch` in the main checkout, git-ignored; H12's
   mock suite never ran). Blocked while others edit the files: H16, H18. Open: H17 dependency
   bumps, H25 `SettingsUiState`. [queue](../docs/audit/2026-12-02-repo-health-audit.md#work-queue)
+- **Stale packs on `langpacks`** maintainer (publish): de es fr it pt sv were uploaded 2026-11-25;
+  the repo copies were rebuilt since (`f3b74626f` dropped `im`/`nt`/`ive` from six lists,
+  `b2a181bd6` German `ber`, Italian clitics) and their sha256 differ from the release assets.
+  Re-uploading them is a publish (checklist §3).
+- **In-app FAQ clipboard answer is false** maintainer, post-tag or RC2: `settings_faq_clipboard_a`
+  (`res/values/strings.xml`) says re-copying text already in history won't reorder it, but a
+  duplicate moves to the top (`ClipboardDatabase.addClipboardEntry`, #108), and "move to pinned"
+  is a copy (schema V5). An app string change in 22 locales, so not under the freeze.
+- **PR #206** maintainer: Italian 300k-word vocabulary and elision-safe contractions (opened
+  2026-12-03, not reviewed). Needs a call: pack size against the 100,000-word import cap (#184)
+  and the contraction changes. [tracker](../docs/audit/gh-issue-resolution.md)
+- **Benchmark "to look at" notes** (Done 2026-12-05/06 above: "adn" not corrected with a Spanish
+  secondary, Pixel janky frames 0.7 % → 1.5 %, packs lost on uninstall): no owner yet; the
+  maintainer assigns or drops each.
 - **Code TODOs** (53 on 2026-12-03): `scripts/code-todos.sh` lists them by tag. They are the
   record of deliberately deferred code work; this file does not copy them.
 
@@ -224,7 +237,10 @@ Closed: 1, 5, 11, 13, 13c, 16, 18, 23, 26, 28, 29, 38, 39, 40, 41, 42. Merged: 8
     PASS). Left: Arabic prefixes, pending an Arabic eval (TODO).
 14. [ ] maintainer: GitHub close comments and PR reviews, 48 drafts in
     `docs/audit/2026-10-25-github-drafts.md`. Held until v2.0.0 is tagged; re-check each against
-    the tag, maintainer approves per item, nothing is posted by an agent.
+    the tag, maintainer approves per item, nothing is posted by an agent. Dead drafts: #162 and
+    PR #189 are already closed on GitHub (2026-11-05, 2026-11-04); PR #182's draft is superseded
+    by the published Arabic pack. Close-at-tag candidates with no draft yet: #192, #194, #197,
+    #201, #195/#88 (Arabic pack out).
 15. [ ] maintainer: summon-after-hide wording (`docs/specs/keyboard-minimize.md`).
 17. [ ] RTX: short-word CTC fine-tune (`ad`/`wet`, `yo` → `to`). Kit
     `ml/rtx-kits/17-short-word-ctc/`, prep checks PASS 2026-11-05. Next: run it on the RTX box.
