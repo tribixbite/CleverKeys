@@ -104,7 +104,9 @@ class BarMessageServiceTeardownInstrumentedTest {
 
     private fun hideKeyboard() {
         instrumentation.runOnMainSync { service()!!.requestHideSelf(0) }
-        assertTrue("the keyboard hides: ${state()}", within(15_000L) { service()?.isInputViewShown == false })
+        // `!= true`: a service gone (null) after the hide is hidden too; `== false` read it as
+        // still shown (Saga .83 full run 2026-12-07: "the keyboard hides: shown=false").
+        assertTrue("the keyboard hides: ${state()}", within(15_000L) { service()?.isInputViewShown != true })
     }
 
     /** Puts [PROBE] on the service's bar for a minute, as a dictionary confirmation does. */

@@ -274,7 +274,12 @@ class ClipboardLongEntryEditTest {
             x = loc[0] + button.width / 2
             y = loc[1] + button.height / 2
         }
-        assertTrue(UiDevice.getInstance(instr).click(x, y))
+        val device = UiDevice.getInstance(instr)
+        // UiDevice.click is false only for a point off the display: say where it was.
+        assertTrue(
+            "tap at ($x, $y) is on the display (${device.displayWidth}x${device.displayHeight}, rotation ${device.displayRotation})",
+            device.click(x, y),
+        )
         settle()
     }
 
