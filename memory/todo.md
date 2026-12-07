@@ -234,8 +234,9 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
 - **Coverage pass 2026-12-06** (tests only, merged `833d617d2`, `50b283167`; CI 47622004612 green):
   `BackupRestorePreviewValueRenderTest` (pure, 13), `MultiLanguageSectionComposeTest` (8),
   `BackupRestorePreviewSectionsComposeTest` (8), `CommandPaletteTimestampComposeTest` (3),
-  `gif.GifDatabasePackLifecycleInstrumentedTest` (6, counts as deltas). Pass-only: not seen red
-  against a reverted fix (freeze). Estimated +650-800 lines across MultiLanguageSection,
+  `gif.GifDatabasePackLifecycleInstrumentedTest` (6, counts as deltas). Mutation-verified
+  2026-12-06 on a throwaway branch (never merged, deleted): one realistic mutant per method, 38/38
+  red, no survivors (pure 13 locally; instrumented 25/25 failed in CI 47726269069). Estimated +650-800 lines across MultiLanguageSection,
   BackupRestorePreviewDialogs, CommandPaletteDialog, GifDatabase; the next coverage run (with the
   A13 jacoco fix) gives real figures. Dead code found, delete after the tag (H12 queue):
   `Emoji.mapOldNameToValue` (~700-line `when`, no caller), `SlideBarPreference`,
