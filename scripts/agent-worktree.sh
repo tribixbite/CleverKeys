@@ -10,21 +10,27 @@
 # Usage:
 #   scripts/agent-worktree.sh add <name> [<base>]   create ../cleverkeys-wt/<name> on a new
 #                                                   branch agent/<name> from <base> (default
-#                                                   origin/main after a fetch)
+#                                                   origin/$CK_INTEGRATION_BRANCH after a fetch)
 #   scripts/agent-worktree.sh list                  worktrees with branch, age and dirty state
 #   scripts/agent-worktree.sh remove <name>         remove it (refuses while it has uncommitted
-#                                                   changes or commits not on main)
+#                                                   changes or commits not on the integration
+#                                                   branch)
 #
 # A new worktree gets the git-ignored files a build needs: local.properties and
 # src/main/assets/compose_data.bin (generated; the build regenerates it if missing), and,
 # when present, the androidTest ctc_bench and voicepack assets that an unfiltered
 # instrumented run needs. Land work with: commit on agent/<name>, then from the worktree
-# `git fetch && git rebase origin/main && git push origin HEAD:main` (pushes to main are
-# authorized; tags and releases are not).
+# `git fetch && git rebase origin/develop && git push origin HEAD:develop`.
+#
+# Integration branch (2026-12-06): new work lands on `develop`; `main` is the release branch
+# (frozen at the release candidate, blocker fixes only, see CLAUDE.md "Branches"). Override
+# with CK_INTEGRATION_BRANCH=main for a blocker fix. Tags and releases need the maintainer.
 set -euo pipefail
 
 MAIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WT_ROOT="$(dirname "$MAIN_DIR")/cleverkeys-wt"
+# Branch new work starts from and lands on (see the header).
+INT="${CK_INTEGRATION_BRANCH:-develop}"
 
 die() { echo "agent-worktree: $*" >&2; exit 1; }
 
@@ -59,7 +65,7 @@ cmd_add() {
   git -C "$MAIN_DIR" show-ref --quiet "refs/heads/$branch" && die "branch $branch already exists"
   if [[ -z "$base" ]]; then
     git -C "$MAIN_DIR" fetch --quiet origin
-    base="origin/main"
+    base="origin/$INT"
   fi
   mkdir -p "$WT_ROOT"
   git -C "$MAIN_DIR" worktree add --quiet -b "$branch" "$dir" "$base"
@@ -98,11 +104,11 @@ cmd_remove() {
   git -C "$MAIN_DIR" fetch --quiet origin
   local unmerged
   # `git cherry` compares patches, so a commit landed by cherry-pick (the usual route: a
-  # temporary worktree on origin/main) counts as landed; `log origin/main..branch` did not.
-  unmerged="$(git -C "$MAIN_DIR" cherry origin/main "$branch" 2>/dev/null | awk '/^\+/ {n++} END {print n+0}')"
-  [[ "$unmerged" -eq 0 ]] || die "$branch has $unmerged commit(s) not on origin/main; land them first"
+  # temporary worktree on origin/$INT) counts as landed; `log origin/$INT..branch` did not.
+  unmerged="$(git -C "$MAIN_DIR" cherry "origin/$INT" "$branch" 2>/dev/null | awk '/^\+/ {n++} END {print n+0}')"
+  [[ "$unmerged" -eq 0 ]] || die "$branch has $unmerged commit(s) not on origin/$INT; land them first"
   git -C "$MAIN_DIR" worktree remove "$dir"
-  # -D: the unmerged check above already proved origin/main contains every commit's patch.
+  # -D: the unmerged check above already proved origin/$INT contains every commit's patch.
   git -C "$MAIN_DIR" branch -D "$branch" >/dev/null
   echo "removed $dir and $branch"
 }
