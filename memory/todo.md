@@ -68,6 +68,10 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
 - GitHub Sponsors row of the Support card waits for a Sponsors profile (hasSponsorsListing false).
 
 **2026-12-06 decisions and state** (maintainer):
+- **Branches**: main stays the frozen release branch (blocker fixes + release docs only); all other
+  work lands on `develop` (created 2026-12-06 from `2ee57d11d`; its instrumented-full.yml also
+  triggers on develop pushes, main's copy unchanged). Merge main → develop after each main commit;
+  develop → main after the v2.0.0 tag. `scripts/agent-worktree.sh` now starts from origin/develop.
 - Recommended path: M1 soak on RC1 (the 15 unchecked rows: real voice, TalkBack, RustDesk); M2 ship
   the AI-reviewed strings (native review → 2.0.x); tag main's head (APK inputs identical to RC1)
   unless the soak finds a blocker (then RC2 with it + the false FAQ clipboard string); PR #206 after
