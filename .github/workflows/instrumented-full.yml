@@ -16,7 +16,8 @@ name: Instrumented (full suite)
 
 on:
   push:
-    branches: [main]
+    # develop: post-RC work lands there while main stays frozen at the release (2026-12-06).
+    branches: [main, develop]
     paths:
       - 'src/main/**'
       - 'src/androidTest/**'
