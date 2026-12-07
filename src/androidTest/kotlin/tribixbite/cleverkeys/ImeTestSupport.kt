@@ -52,6 +52,9 @@ internal object ImeTestSupport {
     /** How long a field may wait for the keyboard service to exist before it asks once more. */
     const val REREQUEST_AFTER_MS = 4_000L
 
+    /** Upper bound on `am wait-for-broadcast-idle` in [selectCleverKeys] (toybox `timeout`). */
+    const val BROADCAST_IDLE_TIMEOUT_S = 10L
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     /** The debug CleverKeys IME component (`<applicationId>/<service class>`). */
@@ -88,7 +91,15 @@ internal object ImeTestSupport {
         // system default; delivered after our `ime set`, it silently undid it (run 47202372682,
         // API 34: the test window focused and served, `mCurMethodId=…LatinIME`, CleverKeys never
         // started). Let pending broadcasts drain first, then require the selection to HOLD.
-        shell("am wait-for-broadcast-idle")
+        // Bounded: on the Galaxy Tab S11 (Android 16, 2026-12-07) the queue never reports idle
+        // ("Test idle failed ... not runnable because EMPTY" every 3 s) and the bare call hung a
+        // full device run for 9 h in the first test's setUp. The 3-attempt hold check below
+        // still catches a late PACKAGE_DATA_CLEARED reset when the drain is cut short.
+        val drainStart = SystemClock.uptimeMillis()
+        shell("timeout $BROADCAST_IDLE_TIMEOUT_S am wait-for-broadcast-idle")
+        if (SystemClock.uptimeMillis() - drainStart >= BROADCAST_IDLE_TIMEOUT_S * 1_000L - 250L) {
+            Log.w(TAG, "broadcast queue not idle after ${BROADCAST_IDLE_TIMEOUT_S}s; selecting anyway")
+        }
         var out = ""
         var held = false
         for (attempt in 1..3) {
