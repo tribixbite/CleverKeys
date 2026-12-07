@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys
 
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -52,9 +53,6 @@ internal object ImeTestSupport {
     /** How long a field may wait for the keyboard service to exist before it asks once more. */
     const val REREQUEST_AFTER_MS = 4_000L
 
-    /** Upper bound on `am wait-for-broadcast-idle` in [selectCleverKeys] (toybox `timeout`). */
-    const val BROADCAST_IDLE_TIMEOUT_S = 10L
-
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     /** The debug CleverKeys IME component (`<applicationId>/<service class>`). */
@@ -91,15 +89,15 @@ internal object ImeTestSupport {
         // system default; delivered after our `ime set`, it silently undid it (run 47202372682,
         // API 34: the test window focused and served, `mCurMethodId=…LatinIME`, CleverKeys never
         // started). Let pending broadcasts drain first, then require the selection to HOLD.
-        // Bounded: on the Galaxy Tab S11 (Android 16, 2026-12-07) the queue never reports idle
-        // ("Test idle failed ... not runnable because EMPTY" every 3 s) and the bare call hung a
-        // full device run for 9 h in the first test's setUp. The 3-attempt hold check below
-        // still catches a late PACKAGE_DATA_CLEARED reset when the drain is cut short.
-        val drainStart = SystemClock.uptimeMillis()
-        shell("timeout $BROADCAST_IDLE_TIMEOUT_S am wait-for-broadcast-idle")
-        if (SystemClock.uptimeMillis() - drainStart >= BROADCAST_IDLE_TIMEOUT_S * 1_000L - 250L) {
-            Log.w(TAG, "broadcast queue not idle after ${BROADCAST_IDLE_TIMEOUT_S}s; selecting anyway")
-        }
+        //
+        // Emulators only (2026-12-07). On a real Samsung (Galaxy Tab S11, Android 16) MARs freezes
+        // cached apps and the broadcasts queued for them are INFINITE_DEFER, so the queue never
+        // goes idle and neither `wait-for-broadcast-idle` nor `wait-for-broadcast-barrier` returns:
+        // the call hung a full device run for 9 h here. A client-side `timeout` does not help:
+        // the wait runs inside system_server, which keeps the output pipe open (readText() blocks
+        // on), and each abandoned wait stays there until reboot. The 3-attempt hold check below
+        // is what catches a late reset on a real device.
+        if (isEmulator()) shell("am wait-for-broadcast-idle")
         var out = ""
         var held = false
         for (attempt in 1..3) {
@@ -113,6 +111,11 @@ internal object ImeTestSupport {
         // Nothing to give back when CleverKeys was the original: it is selected again now.
         return if (original == component) "" else original
     }
+
+    /** CI and emulator.wtf images (goldfish/ranchu); the broadcast drain is safe only there. */
+    private fun isEmulator(): Boolean =
+        Build.HARDWARE in setOf("goldfish", "ranchu") || Build.FINGERPRINT.startsWith("generic") ||
+            Build.PRODUCT.startsWith("sdk_") || Build.PRODUCT.contains("emulator")
 
     /** True when CleverKeys is the default within 3 s and still is 1 s later. */
     private fun selectionHolds(): Boolean {
