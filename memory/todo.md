@@ -109,6 +109,15 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   ف→ا→ر → فأر (hamza matched). No English next-word leak after Arabic words, although logcat says
   `BigramModel: Language not supported: ar, falling back to English`. Note: the Language Packs
   search result lands on the Multi-Language toggle while it is off (designed gate).
+- Device suites 2026-12-07 at `d173b2ca2` (debug APKs built here, `scripts/device-suite.sh`):
+  Note10+ (API 31) 1746/1747 in 113 min, the one failure the known Samsung start-handle offset
+  (`ClipboardSoftWrapEditTest#theStartHandleDroppedAtTheNextLinesStart…`, 24 vs 23, now 3/3 runs);
+  every recorded setting read back identical. Tab S11 (SM-X730, API 36, `192.168.0.68`, pinned to
+  :5555 via `adb tcpip` from its rotated port): see below when done. Note10+ navigation: the phone's
+  own setting is Swipe gestures + hint off (unchanged by any agent: no transcript on this box ever
+  wrote a nav setting there); Samsung first-show check passed in both modes (checklist "Keyboard
+  window"). After the landscape trial auto-rotate read 0 again some time after being restored to 1
+  (cause unknown, like the Saga .1.130 flip); set back to 1 and stable over 30 s.
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
   the kept spelling, the kept-on-purpose rules and a verdict column).
