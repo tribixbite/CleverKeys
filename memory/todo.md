@@ -113,7 +113,12 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   Note10+ (API 31) 1746/1747 in 113 min, the one failure the known Samsung start-handle offset
   (`ClipboardSoftWrapEditTest#theStartHandleDroppedAtTheNextLinesStart…`, 24 vs 23, now 3/3 runs);
   every recorded setting read back identical. Tab S11 (SM-X730, API 36, `192.168.0.68`, pinned to
-  :5555 via `adb tcpip` from its rotated port): see below when done. Note10+ navigation: the phone's
+  :5555 via `adb tcpip` from its rotated port): HUNG 9 h in the first keyboard test's setUp
+  (`BarMessageServiceTeardownInstrumentedTest`, ~8 min in): `am wait-for-broadcast-idle` in
+  `ImeTestSupport.selectCleverKeys` never returns there (queue never idle). Test-helper defect,
+  not the app: bounded to 10 s on develop `b6fc34616`. Rerun the Tab S11 full suite from develop
+  (app code identical to main) when the tablet is back online (it dropped off Wi-Fi 2026-12-07).
+  Note: `device-suite.sh` leaves its logcat streamer running after a finished run (killed by hand). Note10+ navigation: the phone's
   own setting is Swipe gestures + hint off (unchanged by any agent: no transcript on this box ever
   wrote a nav setting there); Samsung first-show check passed in both modes (checklist "Keyboard
   window"). After the landscape trial auto-rotate read 0 again some time after being restored to 1
