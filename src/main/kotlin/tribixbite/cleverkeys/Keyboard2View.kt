@@ -75,7 +75,8 @@ import java.util.ArrayList
  * - Clears trail and resets state after prediction
  *
  * ## Performance Optimizations
- * - Reuses [Path] objects for swipe trail rendering (zero allocation during draw)
+ * - Draws the swipe trail as line segments from a reused array into one fixed-size layer (no
+ *   allocation, no per-frame GPU mask: [TrailGlow])
  * - Caches [Theme.Computed] instances in [LruCache] for fast theme lookups
  * - Batches canvas draw calls for efficient rendering
  * - Handles system insets (notches, nav bars) for proper key positioning
@@ -126,8 +127,21 @@ class Keyboard2View @JvmOverloads constructor(
 
     private var _swipeRecognizer: EnhancedSwipeGestureRecognizer? = null
     private var _swipeTrailPaint: Paint? = null
-    // Reusable Path object for swipe trail rendering (to avoid allocation every frame)
-    private val _swipeTrailPath = Path()
+    /** Sparkle particles: one cached blurred dot, drawn scaled with a mask-free paint. */
+    private val _sparkleSprite = SparkleSprite()
+    private val _sparklePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val _sparkleDst = android.graphics.RectF()
+    private val _sparkleParticle = SparkleParticles.Particle()
+    /** Halo radius (px) of the glow and sparkle trails, 0 for the other effects. */
+    private var _trailGlowRadius = 0f
+    /** Every trail stroke (halo rings and core): the trail paint's colour, SRC into the trail layer. */
+    private val _trailGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC)
+    }
+    /** Trail segment endpoints (x0, y0, x1, y1 per segment), grown as swipes get longer. */
+    private var _trailSegments = FloatArray(256)
 
     private var _keyboard2: CleverKeysService? = null
 
@@ -415,6 +429,7 @@ class Keyboard2View @JvmOverloads constructor(
         val snap = _config.snapshot
         val density = resources.displayMetrics.density
 
+        _trailGlowRadius = 0f
         _swipeTrailPaint = Paint().apply {
             // A keyboard look's trail colour wins while it is the effective theme (0 otherwise);
             // the CleverKeys default look gives way to a trail colour the user changed.
@@ -433,22 +448,16 @@ class Keyboard2View @JvmOverloads constructor(
             // Apply effect based on setting
             when (effectiveTrailEffect(snap)) {
                 "glow" -> {
-                    // GPU-efficient glow using blur mask filter
-                    // Use SOLID blur type for crisp center with soft edges
-                    val glowRadius = snap.swipe_trail_glow_radius * density * 0.5f
-                    maskFilter = android.graphics.BlurMaskFilter(
-                        glowRadius.coerceAtLeast(1f),
-                        android.graphics.BlurMaskFilter.Blur.SOLID // SOLID gives crisp center
-                    )
+                    // Crisp core; the soft halo is drawn as stacked strokes (TrailGlow), not a
+                    // BlurMaskFilter, whose per-frame GPU mask filled HWUI's cache.
+                    maskFilter = null
+                    _trailGlowRadius = (snap.swipe_trail_glow_radius * density * 0.5f).coerceAtLeast(1f)
                     alpha = 240 // More opaque for better visibility
                 }
                 "sparkle" -> {
-                    // Sparkle effect uses glow base + particles
-                    val glowRadius = snap.swipe_trail_glow_radius * density * 0.5f
-                    maskFilter = android.graphics.BlurMaskFilter(
-                        glowRadius.coerceAtLeast(1f),
-                        android.graphics.BlurMaskFilter.Blur.SOLID
-                    )
+                    // Sparkle effect uses the glow base + particles
+                    maskFilter = null
+                    _trailGlowRadius = (snap.swipe_trail_glow_radius * density * 0.5f).coerceAtLeast(1f)
                     alpha = 220
                 }
                 "solid" -> {
@@ -2333,24 +2342,13 @@ class Keyboard2View @JvmOverloads constructor(
 
     /**
      * Draw swipe trail without allocations.
-     * Reuses _swipeTrailPath and directly accesses swipe path to avoid copying.
+     * Draws the swipe path as segments into a reused array, without copying the path.
      * Supports glow, solid, fade, rainbow, and none effects.
      */
     private fun drawSwipeTrail(canvas: Canvas, snap: ConfigSnapshot, swipePath: List<PointF>) {
         val effect = effectiveTrailEffect(snap)
         if (swipePath.size < 2)
             return
-
-        // Reuse the path object - reset it instead of allocating new one
-        _swipeTrailPath.rewind()
-
-        val firstPoint = swipePath[0]
-        _swipeTrailPath.moveTo(firstPoint.x, firstPoint.y)
-
-        for (i in 1 until swipePath.size) {
-            val point = swipePath[i]
-            _swipeTrailPath.lineTo(point.x, point.y)
-        }
 
         val paint = _swipeTrailPaint ?: return
 
@@ -2359,65 +2357,53 @@ class Keyboard2View @JvmOverloads constructor(
             val hue = (System.currentTimeMillis() % 3600) / 10f // 0-360 cycling
             paint.color = android.graphics.Color.HSVToColor(200, floatArrayOf(hue, 0.8f, 1.0f))
         }
+        if (paint.alpha == 0) return // "none"
 
-        canvas.drawPath(_swipeTrailPath, paint)
+        // Segments, not a Path (TrailGlow KDoc): a long stroked Path renders through a GPU mask
+        // the size of its bounds, a new size every frame of a swipe.
+        val segments = swipePath.size - 1
+        if (_trailSegments.size < segments * 4) _trailSegments = FloatArray(segments * 8)
+        val pts = _trailSegments
+        for (i in 0 until segments) {
+            val a = swipePath[i]
+            val b = swipePath[i + 1]
+            pts[i * 4] = a.x; pts[i * 4 + 1] = a.y; pts[i * 4 + 2] = b.x; pts[i * 4 + 3] = b.y
+        }
+        // One layer the size of the view (the same size every frame, so its render target is
+        // reused), SRC inside it so overlapping segments of one pass do not darken their joints.
+        val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+        val stroke = _trailGlowPaint
+        stroke.color = paint.color
+        if (_trailGlowRadius > 0f) {
+            for (k in TrailGlow.PASSES downTo 1) {
+                stroke.strokeWidth = TrailGlow.passWidth(paint.strokeWidth, _trailGlowRadius, k)
+                stroke.alpha = TrailGlow.passAlpha(paint.alpha, k)
+                canvas.drawLines(pts, 0, segments * 4, stroke)
+            }
+        }
+        stroke.strokeWidth = paint.strokeWidth
+        stroke.alpha = paint.alpha
+        canvas.drawLines(pts, 0, segments * 4, stroke)
+        canvas.restoreToCount(layer)
 
-        // Handle sparkle effect
+        // Sparkle: particles along the trail, each a pre-blurred sprite (SparkleParticles KDoc:
+        // drawn as circles with the trail paint's blur mask they filled the GPU cache).
         if (effect == "sparkle") {
+            val glowRadius = _trailGlowRadius
+            val sprite = _sparkleSprite.get(glowRadius)
             val time = System.currentTimeMillis()
-            val originalColor = paint.color
-            val originalStrokeWidth = paint.strokeWidth
-            val originalAlpha = paint.alpha
-            
-            paint.color = android.graphics.Color.WHITE
-            paint.style = Paint.Style.FILL
-            
-            // Draw sparkles along the path ("Twinkly fairy dust")
-            // High density on trail, fading out to create "emanating" effect
-            val maxSpread = 40 // Max reach, but heavily concentrated at center
-            
             for (i in 0 until swipePath.size) {
                 val point = swipePath[i]
-                
-                // Draw 3 particles per point for dense core
-                for (j in 0..2) {
-                    // Stable position based on index so particles stick to trail
-                    val posSeed = (i * 31337) + (j * 719)
-                    
-                    // Generate pseudo-random -1.0 to 1.0
-                    val rX = ((posSeed % 200) - 100) / 100f
-                    val rY = (((posSeed / 100) % 200) - 100) / 100f
-                    
-                    // Apply concentration (signed square): pushes values much closer to 0 (center)
-                    // This ensures "mostly present on the trail" while allowing occasional outliers
-                    val offsetX = rX * kotlin.math.abs(rX) * maxSpread
-                    val offsetY = rY * kotlin.math.abs(rY) * maxSpread
-                    
-                    // Calculate distance factor (0.0 at center, 1.0 at edge)
-                    val distFactor = (kotlin.math.abs(rX) + kotlin.math.abs(rY)) / 2f
-                    
-                    // Pulse animation (Slower)
-                    val pulseSpeed = 0.002f
-                    val pulsePhase = (i * 5 + j * 100).toFloat()
-                    val pulse = (kotlin.math.sin(time * pulseSpeed + pulsePhase) + 1f) / 2f
-                    
-                    // Size: Larger at center (up to ~3.5px), tiny at edges (~0.5px)
-                    val baseSize = 2.8f * (1f - distFactor * 0.8f)
-                    val size = (baseSize * (0.7f + pulse * 0.6f)).coerceAtLeast(0.5f)
-                    
-                    // Alpha: High at center (core), fading out edges to avoid "heavy footprint"
-                    val baseAlpha = 220 * (1f - distFactor) 
-                    paint.alpha = (baseAlpha * (0.5f + pulse * 0.5f)).toInt().coerceIn(0, 255)
-                    
-                    canvas.drawCircle(point.x + offsetX, point.y + offsetY, size, paint)
+                for (j in 0 until SparkleParticles.PER_POINT) {
+                    val p = SparkleParticles.particle(i, j, time, _sparkleParticle)
+                    val half = SparkleParticles.drawHalfExtent(p.radius, glowRadius)
+                    val cx = point.x + p.dx
+                    val cy = point.y + p.dy
+                    _sparkleDst.set(cx - half, cy - half, cx + half, cy + half)
+                    _sparklePaint.alpha = p.alpha
+                    canvas.drawBitmap(sprite, null, _sparkleDst, _sparklePaint)
                 }
             }
-            
-            // Restore paint
-            paint.color = originalColor
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = originalStrokeWidth
-            paint.alpha = originalAlpha
         }
     }
 
@@ -2426,6 +2412,7 @@ class Keyboard2View @JvmOverloads constructor(
         super.onDetachedFromWindow()
         (background as? tribixbite.cleverkeys.theme.BackdropDrawable)?.stopMotion()
         releaseKeysNode()
+        _sparkleSprite.release()
         if (_shortSwipeListenerRegistered) {
             _shortSwipeManager.removeChangeListener(_shortSwipeMappingsChanged)
             _shortSwipeListenerRegistered = false

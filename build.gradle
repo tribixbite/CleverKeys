@@ -683,6 +683,9 @@ tasks.register('runPureTests', JavaExec) {
     // 2026-12-03: on CI, ONNX Runtime must load, or the CTC swipe replay tests skip silently.
     'tribixbite.cleverkeys.swipe.OrtLoadsOnCiTest',
     'tribixbite.cleverkeys.DeferredBarNoticeTest',
+    // 2026-12-09: sparkle particles are a sprite, not blurred circles (GPU cache fill); same look.
+    'tribixbite.cleverkeys.SparkleParticlesTest',
+    'tribixbite.cleverkeys.TrailGlowTest',
     // 2026-11-29: a clipboard edit in progress survives the pane closing (draft row identity, its
     // noBackupFilesDir copy, private drafts memory-only, one disk read per process).
     'tribixbite.cleverkeys.clipboard.ClipboardEditDraftTest',
