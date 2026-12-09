@@ -12,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.Defaults
+import tribixbite.cleverkeys.InterpretedRuntime
 import tribixbite.cleverkeys.onnx.ModelLoader
 import tribixbite.cleverkeys.swipe.ctc.CtcBeamDecoder
 import tribixbite.cleverkeys.swipe.ctc.CtcFeaturizer
@@ -221,7 +222,7 @@ class CtcLatencyGateTest {
         val coldMs = (System.nanoTime() - coldStart) / 1e6
         assertTrue("cold decode returned no candidates", coldCandidates.isNotEmpty())
         Log.i(TAG, "cold path (trie build + session load + first decode) = ${"%.0f".format(coldMs)} ms")
-        assertTrue(
+        InterpretedRuntime.assertBudget(
             "cold path (${"%.0f".format(coldMs)} ms) exceeded the first-swipe budget " +
                 "($COLD_BUDGET_MS ms). This is the un-prewarmed first swipe: the en trie " +
                 "build dominates it. If this trips, the fix is a PRECOMPILED trie blob " +
@@ -266,11 +267,11 @@ class CtcLatencyGateTest {
             "p90=${"%.1f".format(p90Ms)}ms " +
             "top=" + last.take(3).joinToString { it.word })
 
-        assertTrue(
+        InterpretedRuntime.assertBudget(
             "CTC decode median ${medianMs} ms exceeds the $MEDIAN_BUDGET_MS ms gate",
             medianMs < MEDIAN_BUDGET_MS
         )
-        assertTrue(
+        InterpretedRuntime.assertBudget(
             "CTC decode p90 ${p90Ms} ms exceeds the $P90_BUDGET_MS ms gate",
             p90Ms < P90_BUDGET_MS
         )
@@ -366,15 +367,15 @@ class CtcLatencyGateTest {
             "p90=${"%.1f".format(p90Ms)}ms p95=${"%.1f".format(p95Ms)}ms " +
             "top=" + warmSlate.take(3).joinToString { "${it.word}/${it.language}" })
 
-        assertTrue(
+        InterpretedRuntime.assertBudget(
             "dual-language decode median ${medianMs} ms exceeds the $MEDIAN_BUDGET_MS ms gate",
             medianMs < MEDIAN_BUDGET_MS
         )
-        assertTrue(
+        InterpretedRuntime.assertBudget(
             "dual-language decode p90 ${p90Ms} ms exceeds the $P90_BUDGET_MS ms gate",
             p90Ms < P90_BUDGET_MS
         )
-        assertTrue(
+        InterpretedRuntime.assertBudget(
             "dual-language decode p95 ${p95Ms} ms exceeds the $DUAL_P95_BUDGET_MS ms gate " +
                 "(CK-150-026: two beams + two rescue scans must still fit one swipe)",
             p95Ms < DUAL_P95_BUDGET_MS

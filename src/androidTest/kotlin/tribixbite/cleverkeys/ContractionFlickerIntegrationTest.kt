@@ -3,6 +3,7 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -47,6 +48,9 @@ class ContractionFlickerIntegrationTest {
         private var sharedConfig: Config? = null
         private var sharedPredictionCoordinator: PredictionCoordinator? = null
         @Volatile private var initAttempted = false
+
+        /** Upper bound for one prediction to reach the bar; generous for interpreted builds. */
+        private const val BAR_TIMEOUT_MS = 10_000L
     }
 
     private var exactTypedWordBefore = false
@@ -169,8 +173,7 @@ class ContractionFlickerIntegrationTest {
             done.countDown()
         }
         assertTrue("cursor sync did not run on the main thread", done.await(5, TimeUnit.SECONDS))
-        Thread.sleep(1000)
-        drainMainThread()
+        awaitBar { it.isNotEmpty() }
     }
 
     // =========================================================================
@@ -184,11 +187,8 @@ class ContractionFlickerIntegrationTest {
         suggestionHandler.handleRegularTyping("t", null, null)
         suggestionHandler.handleRegularTyping("s", null, null)
 
-        // Wait for async prediction to complete and post to SuggestionBar
-        Thread.sleep(1000)
-        drainMainThread()
-
-        val suggestions = suggestionBar.getCurrentSuggestions()
+        // Wait for the async prediction to post to the SuggestionBar
+        val suggestions = awaitBar { s -> s.any { it == "it's" } }
         assertTrue(
             "After typing 'its', suggestion bar must include 'it's'. Got: $suggestions",
             suggestions.any { it == "it's" }
@@ -206,10 +206,7 @@ class ContractionFlickerIntegrationTest {
         suggestionHandler.handleRegularTyping("t", null, null)
         suggestionHandler.handleRegularTyping("s", null, null)
 
-        Thread.sleep(1000)
-        drainMainThread()
-
-        val suggestionsBeforeSync = suggestionBar.getCurrentSuggestions()
+        val suggestionsBeforeSync = awaitBar { s -> s.any { it == "it's" } }
         assertTrue(
             "Pre-condition: 'it's' must be in suggestions. Got: $suggestionsBeforeSync",
             suggestionsBeforeSync.any { it == "it's" }
@@ -238,10 +235,9 @@ class ContractionFlickerIntegrationTest {
         // like "the", NOT "t's" (which was being injected at score +500)
         suggestionHandler.handleRegularTyping("t", null, null)
 
-        Thread.sleep(1000)
-        drainMainThread()
-
-        val suggestions = suggestionBar.getCurrentSuggestions()
+        // Waiting for "the" (asserted below) is what proves the prediction for "t" has landed,
+        // so the absence of "t's" is checked against it, not against an empty bar.
+        val suggestions = awaitBar { s -> s.any { it.lowercase() == "the" } }
         // "t's" should not appear because prefix "t" (len 1) < 3 char minimum
         assertFalse(
             "After typing 't', suggestion bar must NOT include 't's' (prefix too short). Got: $suggestions",
@@ -267,10 +263,7 @@ class ContractionFlickerIntegrationTest {
         suggestionHandler.handleRegularTyping("z", null, null)
         suggestionHandler.handleRegularTyping("q", null, null)
 
-        Thread.sleep(1000)
-        drainMainThread()
-
-        val suggestions = suggestionBar.getCurrentSuggestions()
+        val suggestions = awaitBar { s -> s.any { it.startsWith("exact_add:") || it == "+xyzq" } }
         // The SuggestionHandler pipeline should produce an exact_add entry.
         // SuggestionBar renders "exact_add:xyzq" as "+xyzq" in the UI,
         // but getCurrentSuggestions() returns the raw word list.
@@ -290,10 +283,7 @@ class ContractionFlickerIntegrationTest {
         suggestionHandler.handleRegularTyping("z", null, null)
         suggestionHandler.handleRegularTyping("q", null, null)
 
-        Thread.sleep(1000)
-        drainMainThread()
-
-        val suggestionsBeforeSync = suggestionBar.getCurrentSuggestions()
+        val suggestionsBeforeSync = awaitBar { s -> s.any { it.startsWith("exact_add:") || it == "+xyzq" } }
         assertTrue(
             "Pre-condition: typing 'xyzq' must offer exact_add. Got: $suggestionsBeforeSync",
             suggestionsBeforeSync.any { it.startsWith("exact_add:") || it == "+xyzq" }
@@ -363,6 +353,23 @@ class ContractionFlickerIntegrationTest {
         drainMainThread()
         assertEquals(3, suggestionBar.getCurrentSuggestions().size)
         assertTrue(suggestionBar.getCurrentSuggestions().contains("it's"))
+    }
+
+    /**
+     * The bar's suggestions once [ready] holds for them, polled until [BAR_TIMEOUT_MS]. Predictions
+     * run on a worker and reach the bar through a main-thread post, so a fixed wait races them: a
+     * 1 s sleep lost on an interpreted debug build (GrapheneOS runs no JIT and does not compile a
+     * debuggable app, ~5x slower; Pixel 8 Pro 2026-12-08). On timeout the last list read is
+     * returned, so the caller's assertion fails printing what the bar held.
+     */
+    private fun awaitBar(ready: (List<String>) -> Boolean): List<String> {
+        val deadline = SystemClock.uptimeMillis() + BAR_TIMEOUT_MS
+        while (true) {
+            drainMainThread()
+            val current = suggestionBar.getCurrentSuggestions()
+            if (ready(current) || SystemClock.uptimeMillis() >= deadline) return current
+            Thread.sleep(50)
+        }
     }
 
     /** Drain pending main thread posts to ensure SuggestionBar updates are applied */

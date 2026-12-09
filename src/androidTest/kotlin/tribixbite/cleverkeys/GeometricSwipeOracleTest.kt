@@ -578,6 +578,7 @@ class GeometricSwipeOracleTest {
     /** Perf gate: p95 warm adapter+engine round-trip must stay far under budget. */
     @Test
     fun oracle_geo_perf_p95WarmDecodeUnderBudget() {
+        InterpretedRuntime.assumeCompiled("p95 warm geo decode")
         val kd = loadLayout("latn_dvorak")
         val params = paramsFor(kd)
         val adapter = GeometricEngineAdapter(context)

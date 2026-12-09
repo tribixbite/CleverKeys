@@ -159,7 +159,13 @@ restore() {
     put global verifier_verify_adb_installs "$orig_verifier"
     sh_ input keyevent KEYCODE_HOME
     if [ -n "$orig_front" ] && [ "$orig_front" != NotificationShade ]; then
-        sh_ monkey -p "$orig_front" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+        # `am start` on the resolved launcher activity, never `monkey -p … 1`: monkey changes the
+        # rotation lock itself (auto-rotate 0 → 1 on the Pixel 8 Pro, Android 17, 2026-12-08;
+        # 1 → 0 on the Note10+ 2026-12-07), undoing the rotation restore just above it.
+        launcher="$(sh_ cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$orig_front" | tail -1)"
+        case "$launcher" in
+            */*) sh_ am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" >/dev/null 2>&1 ;;
+        esac
     fi
     # Verify, don't assume: every recorded setting read back and compared.
     diffs="$(check secure default_input_method "$orig_ime"; check secure enabled_input_methods "$orig_enabled"
