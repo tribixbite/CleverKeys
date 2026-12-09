@@ -133,6 +133,20 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   a W-O-R-L-D swipe give "Hello world", no native errors under hardened_malloc. `device-suite.sh`
   restore bug found and fixed in the same commit: relaunching the front app with `monkey` turned
   auto-rotate on (also explains the Note10+ flip above); it uses `am start` now.
+- Benchmarks 2026-12-09, GrapheneOS Pixel 8 Pro, local release builds of develop
+  (`docs/eval/2026-12-09-graphene-pixel-latency-power-ram.md`). en swipe finger-up → commit p50/p95
+  31–36/57–61 ms, en + de 40/79; tap → predictions 3–5/22–37 ms. Aurora motion +297 mW. 6 Discord GIF
+  packs (5232 GIFs) import ~0.9 s each. Voice: engine load ~0.2 s, 2–3 word errors in 31 through the
+  phone's speaker. Verbose logging costs nothing measurable. **Found and fixed on develop
+  `033ece9ac`:** the swipe trail filled HWUI's GPU cache (~250 MB after 15 swipes: blurred
+  particles, blurred and stroked Path masks), now 85 MB flat; typing run PSS 523 → 307 MB.
+  Open from it: the zip VIEW/SEND intent sends voice and language packs to the GIF importer
+  ("invalid manifest.json"); `GifGroupButtonsBar` AppCompat-theme warnings; each tap predicts 1.27×
+  (`synchronizeWithCursor` repeats it); typing CPU is 45 % RenderThread. Test-coverage gap audit (Fable):
+  `docs/audit/2026-12-09-test-coverage-gaps.md` (35 rows; top: private copy vs OS clip rewrite,
+  mic closed on hide, clipboard DB v1→v4 migrations, GIF `commitContent`, GIF pack import).
+  CleverKeys left installed and default on the Pixel (quiet build of the fix), its settings at
+  defaults, mic revoked; the 6 GIF packs and the tiny voice pack stay imported in its storage.
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
   the kept spelling, the kept-on-purpose rules and a verdict column).
@@ -450,13 +464,14 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
-EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.149` (GrapheneOS since 2026-12-08, Android 17,
-sandboxed Play; `.216` was its stock-Android lease), Pixel 11 Pro `192.168.0.168` (new 2026-12-08,
+EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.188` (GrapheneOS since 2026-12-08, Android 17,
+sandboxed Play; `.149` on 2026-12-08, `.216` its stock-Android lease), Pixel 11 Pro `192.168.0.168` (new 2026-12-08,
 not yet paired with this box), Galaxy Note10+ `192.168.0.55`, Sagas
 `192.168.0.83` (ROOTED, `persist.adb.tcp.port=5555`), `192.168.0.224` (was `.144` until 2026-12-04; same phone, its agent-sharing log continues) and `192.168.1.130`. From
 this box use the second adb server: `adb -P 5038 -s <ip>:5555`. Unrooted phones keep 5555 until a
 reboot; the host cron `~/git/termux-tools/tools/adb-pin-5555.sh` (list
-`~/.config/adb-pin-5555.list`) re-pins them through the rotated wireless port after one. **Check a
+`~/.config/adb-pin-5555.list`) re-pins them through the rotated wireless port after one, and with `serial=` on a list line follows a
+phone to a new DHCP address (2026-12-09). **Check a
 phone OUT/IN in `/sdcard/agent-sharing.md` on the phone** (append a row; other projects' agents use
 the Pixel). `192.168.0.81` and `127.0.0.1:5555` are THIS HOST: never UI-test it. Never
 `stop`/`start` a Saga; never reboot or clear app data; leave no trace; restore any setting you
