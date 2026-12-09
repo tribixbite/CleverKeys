@@ -123,6 +123,16 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   wrote a nav setting there); Samsung first-show check passed in both modes (checklist "Keyboard
   window"). After the landscape trial auto-rotate read 0 again some time after being restored to 1
   (cause unknown, like the Saga .1.130 flip); set back to 1 and stable over 30 s.
+- Device suite 2026-12-08, Pixel 8 Pro now on GrapheneOS (`192.168.0.149`, Android 17 / API 37,
+  sandboxed Play), develop `160f865c9`: 1742/1747 in 136 min. All 5 failures come from the venue:
+  GrapheneOS runs no JIT and never AOT-compiles a debuggable app, so the debug app runs interpreted
+  (en dictionary load median 2815 ms vs 572 ms stock on the same phone). 2 fixed-sleep waits in
+  `ContractionFlickerIntegrationTest` and 3 latency budgets (geo p95, CTC gate single + dual);
+  fixed on develop `c8f60830d` (poll the bar; `InterpretedRuntime` skips budgets only there), the
+  three classes then OK (20). The published RC1 there is AOT `speed`: en dictionary 144 ms, taps and
+  a W-O-R-L-D swipe give "Hello world", no native errors under hardened_malloc. `device-suite.sh`
+  restore bug found and fixed in the same commit: relaunching the front app with `monkey` turned
+  auto-rotate on (also explains the Note10+ flip above); it uses `am start` now.
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
   the kept spelling, the kept-on-purpose rules and a verdict column).
@@ -293,8 +303,9 @@ Closed: 1, 5, 11, 13, 13c, 16, 18, 23, 26, 28, 29, 38, 39, 40, 41, 42. Merged: 8
    completions for a joined prefix (TODO); أ ؤ إ gestures not device-checked; the two Central
    Kurdish boards declare no language.
 3. [ ] device + maintainer: clipboard Select/⋮ with TalkBack (not drivable over adb); #175
-   swipe-to-delete's TalkBack "Delete" action; #181 glyph filter on a GMS-free phone
-   (`Issue181NoFontProviderTest`; no such phone or image available).
+   swipe-to-delete's TalkBack "Delete" action. (#181 on a GMS-free phone: PASS 2026-12-08, GrapheneOS
+   Pixel 8 Pro with sandboxed Play disabled for the run: no font provider, 4282 shown / 0 hidden,
+   so Android 17's system font draws every entry and the hide path had nothing to drop.)
 4. [ ] device: leftovers of the plan's device checks. Not run: continuous swipe with auto-space
    off and interrupted phrases, media-only clip, font-scale entries, fa/hu pane page arrows.
 6. [ ] device + maintainer: RustDesk / blind fields. Maintainer PASS 2026-10-26. Left: the
@@ -439,7 +450,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
-EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.216`, Galaxy Note10+ `192.168.0.55`, Sagas
+EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.149` (GrapheneOS since 2026-12-08, Android 17,
+sandboxed Play; `.216` was its stock-Android lease), Pixel 11 Pro `192.168.0.168` (new 2026-12-08,
+not yet paired with this box), Galaxy Note10+ `192.168.0.55`, Sagas
 `192.168.0.83` (ROOTED, `persist.adb.tcp.port=5555`), `192.168.0.224` (was `.144` until 2026-12-04; same phone, its agent-sharing log continues) and `192.168.1.130`. From
 this box use the second adb server: `adb -P 5038 -s <ip>:5555`. Unrooted phones keep 5555 until a
 reboot; the host cron `~/git/termux-tools/tools/adb-pin-5555.sh` (list
