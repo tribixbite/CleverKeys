@@ -2509,7 +2509,7 @@ class Pointers(
         var last_y = y
 
         /**
-         * [System.currentTimeMillis()] at the time of the last move. Equals to
+         * [sliderNowMs] at the time of the last move. Equals to
          * [-1] when the sliding hasn't started yet.
          */
         var last_move_ms: Long = -1
@@ -2523,7 +2523,7 @@ class Pointers(
                 if (travelled < snap.slide_step_px) {
                     return
                 }
-                last_move_ms = System.currentTimeMillis()
+                last_move_ms = sliderNowMs()
             }
             d += ((x - last_x) * speed * direction_x +
                 (y - last_y) * speed * SLIDING_SPEED_VERTICAL_MULT * direction_y) /
@@ -2553,7 +2553,7 @@ class Pointers(
          * the noise. Sets [last_move_ms] and [last_pos].
          */
         private fun update_speed(travelled: Float, x: Float, y: Float) {
-            val now = System.currentTimeMillis()
+            val now = sliderNowMs()
             val instant_speed = min(snap.slider_speed_max, travelled / (now - last_move_ms) + 1f)
             speed = speed + (instant_speed - speed) * snap.slider_speed_smoothing
             last_move_ms = now
@@ -2923,6 +2923,15 @@ class Pointers(
         // captured ConfigSnapshot (see Sliding.snap), so a settings change cannot alter a
         // slide's acceleration curve halfway through it.
         const val SLIDING_SPEED_VERTICAL_MULT = 0.5f
+
+        /**
+         * The space-bar slider's clock (ms; [Sliding] measures the finger's speed between moves).
+         * A seam for `PointersSliderTest` (coverage audit 2026-12-09 row 25): with the wall clock
+         * the speed smoothing could not be pinned.
+         */
+        @Volatile
+        @JvmStatic
+        internal var sliderNowMs: () -> Long = { System.currentTimeMillis() }
 
         /** Modifiers that make the next key a shortcut or another layer, unlike Shift. */
         private val CHORD_MODIFIERS = java.util.EnumSet.of(
