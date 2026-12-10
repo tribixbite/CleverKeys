@@ -28,6 +28,8 @@ import java.util.zip.ZipOutputStream
  *  - rows without any thumbnail (`gif_count` omitted, so the manifest check cannot see them) are
  *    rolled back inside the import transaction;
  *  - a pack.db that is not a database is an error that leaves nothing behind;
+ *  - a pack.db that is not a database, or a corrupt one, never deletes the GIF database (Android's
+ *    default corruption handler did, 2026-12-09);
  *  - a REPLACEMENT that fails, at the database or at the thumbnail gate, leaves the installed
  *    pack exactly as it was, rows and thumbnails. Before 2026-12-09 the installed pack was
  *    removed first, so a failed replacement left neither pack;
@@ -164,6 +166,24 @@ class GifPackManagerImportInstrumentedTest {
         assertEquals(listOf(0, 1, 2), ourInstalledIds())
         assertTrue("its thumbnails too", thumb(0).exists())
         assertFalse("the failed pack's own new thumbnail is removed", thumb(3).exists())
+    }
+
+    /**
+     * A pack.db with a SQLite header and garbage behind it passes the manager's header check and
+     * is attached; SQLite then reports it corrupt. Android's default error handler deleted the
+     * whole GIF database on that (CI 2026-12-09); GifDatabase's PackAttachCorruptionPolicy keeps it.
+     */
+    @Test
+    fun aReplacementWithACorruptSqlitePackDbKeepsTheInstalledPack() = runBlocking {
+        manager.importPackFromUri(packZip(listOf(0, 1, 2), tag = "old"))
+        val garbage = "SQLite format 3\u0000".toByteArray() + ByteArray(8192) { (it * 31 + 7).toByte() }
+
+        val result = manager.importPackFromUri(packZip(listOf(1, 2, 3), tag = "new", packDbBytes = garbage), replaceExisting = true)
+
+        assertTrue("got $result", result is GifPackImportResult.Error)
+        assertTrue("the replaced pack must still be installed", database.isPackInstalled(PACK))
+        assertEquals(listOf(0, 1, 2), ourInstalledIds())
+        assertTrue(thumb(0).exists())
     }
 
     @Test
