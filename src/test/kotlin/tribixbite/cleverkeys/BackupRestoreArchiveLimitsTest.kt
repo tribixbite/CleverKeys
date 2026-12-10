@@ -704,6 +704,58 @@ class BackupRestoreArchiveLimitsTest {
         assertEquals("1.4.0-test", result.sourceAppVersion)
     }
 
+    /**
+     * Coverage audit 2026-12-09, row 21: an encrypted full backup opened with the WRONG password
+     * fails as such and changes nothing. The archive carries settings, a clipboard section and a
+     * media file, so every applier had something to write: no setting is written, no clipboard
+     * row imported, no media file lands in `clipboard_media/`, and the decrypt temp
+     * (`ck_decrypt_*`, which would hold unauthenticated bytes) and the staging dir are gone. The
+     * failure is thrown as [BackupRestoreManager.BackupDecryptException] (the UI prompts again).
+     * The same archive with the right password imports (control), so the refusal is the password.
+     */
+    @Test
+    fun importFullBackup_wrongPassword_leavesNoTempFilesAndChangesNothing() {
+        val config = JsonObject().apply {
+            add("preferences", JsonObject().apply { addProperty("keyboard_height", 40) })
+        }.toString().toByteArray(Charsets.UTF_8)
+        val plaintextZip = buildZip(listOf(
+            BackupRestoreManager.ENTRY_MANIFEST to fullBackupManifestBytes(),
+            BackupRestoreManager.ENTRY_CONFIG to config,
+            BackupRestoreManager.ENTRY_CLIPBOARD_JSON to emptyClipboardJsonBytes(),
+            "clipboard_media/001/photo.png" to ByteArray(512) { it.toByte() },
+        ))
+        val container = BackupCrypto.encrypt(
+            plaintextZip,
+            "the-right-password".toCharArray(),
+            EncryptedBackupFormat.FULL_BACKUP_ZIP,
+            nowMillis = 1_700_000_000_000L,
+            iterations = 2000, // the KDF cost is irrelevant to the tag check; keep it cheap
+        )
+
+        val mgr = newManager()
+        mgr.setImportPassphraseOverride("the-wrong-password".toCharArray())
+        // A decrypt failure is thrown, not folded into the result, so the UI can ask again.
+        try {
+            mgr.importFullBackup(fakeUriForInput(container), prefs)
+            fail("wrong password must fail the import")
+        } catch (e: BackupRestoreManager.BackupDecryptException) {
+            assertEquals(IoFailureReason.WRONG_PASSWORD_OR_CORRUPT, e.reason)
+        }
+        verify(exactly = 0) { clipboardDb.importFromJSON(any()) }
+        verify(exactly = 0) { prefs.edit() }
+        val leftovers = File(testRoot, "cache").walkTopDown().filter { it.isFile }.toList()
+        assertTrue("no decrypt temp or staging file is left: $leftovers", leftovers.isEmpty())
+        val media = File(testRoot, "files/clipboard_media").walkTopDown().filter { it.isFile }.toList()
+        assertTrue("no media file was restored: $media", media.isEmpty())
+
+        // Control: the same archive with its password restores the media file.
+        val right = newManager()
+        right.setImportPassphraseOverride("the-right-password".toCharArray())
+        val restored = right.importFullBackup(fakeUriForInput(container), prefs)
+        assertTrue("right password imports: ${restored.errorMessage}", restored.success)
+        assertTrue(File(testRoot, "files/clipboard_media/001/photo.png").isFile)
+    }
+
     @Test
     fun archiveLimitConstants_areStable() {
         // Deliberate ack: bumping these changes the DoS ceiling for every importer.
