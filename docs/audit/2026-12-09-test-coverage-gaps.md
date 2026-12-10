@@ -48,7 +48,7 @@ report, summarised in the commit bodies).
 |---|---|---|
 | 1, 20 | done | `clipboard.PrivateCopyOsClipboardTest`, `clipboard.ClipboardMediaCaptureGateTest` (mock); `PrivateCopyEditingKeyTest` now reads the OS clip (instrumented) |
 | 3, 22 | done; no downgrade fix (a newer DB is refused and kept; an `onDowngrade` no-op would break the next upgrade). GIF `onUpgrade` dropping every pack is pinned, not changed | `ClipboardDatabaseMigrationChainTest`, `gif.GifDatabaseSchemaChangeInstrumentedTest` (instrumented, ran green on CI `d5ba71e04`) |
-| 16 | done | `backup.AutoBackupAllowlistTest` (pure) |
+| 16 | done | `backup.AutoBackupAllowlistTest` (pure); the misnamed theme stores it found are fixed in `92b389cba` |
 | 21 | done | `BackupFullRoundTripInstrumentedTest`; wrong password in `BackupRestoreArchiveLimitsTest` (mock) |
 | 2, 8, 9, 10, 18, 27, 31, 35 (service items) | done | `ServiceFieldStartTest`, `ServiceFieldLeaveTest`, `ServiceTileAndMinimizeTest`, `VoiceInputBridgeTest`, `TimestampKeyTest` (mock, a real `CleverKeysService` via `testsupport.FrameworkStubBodies` + `ImeServiceHarness`) |
 | 28 | font scale done; **locale still open** | `LocaleAndFontScaleChangeInstrumentedTest`: the font-scale test passes on CI. The locale test skips on CI API 34 (`a2ab34f41`): "the app locale de-DE never reached the keyboard service (shown=false … locale=en_US)", i.e. a per-app locale (`LocaleManager.setApplicationLocales`) is not delivered to an IME process. Needs a system-locale variant (shell-permission `updateConfiguration` / `settings put system system_locales`), restored afterwards |
@@ -59,7 +59,7 @@ report, summarised in the commit bodies).
 | 4 | done | `gif.GifInsertCommitContentTest` (mock), `GifMediaCommitInstrumentedTest` |
 | 5 | done + **bug fixed**: a failed replacement deleted the installed pack first (now swapped in one transaction) | `gif.GifPackManagerImportTest` (mock), `GifPackManagerImportInstrumentedTest` |
 | 7 | done except the one `onWindowVisibilityChanged → stopMotion` call | `theme.BackdropMotionLoopTest` (pure), `theme.SystemMotionAllowanceTest` (mock) |
-| 25 | done | `PointersSliderTest` (mock); found, not changed: the slider's first counted move measures 0 ms, so the second step runs near the speed cap |
+| 25 | done | `PointersSliderTest` (mock); the 0 ms first step it found is fixed in `890c50000` |
 | 30 | done | `SwipeEngineSettingsActivitiesLaunchTest` (instrumented) |
 | 33 | done + **bug fixed**: Cyberpunk and Hot Pink special-key labels were invisible (1.00:1, 1.12:1); five themes stay under 3:1 on special keys | `theme.PredefinedThemesDataTest` (mock) |
 | 34 | asset removal done; grid paging and category switch not done (need a real RecyclerView) | `gif.GifAssetManagerRemovalTest` (mock) |
