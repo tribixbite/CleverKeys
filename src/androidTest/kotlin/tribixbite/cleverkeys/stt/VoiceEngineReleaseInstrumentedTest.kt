@@ -7,6 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import tribixbite.cleverkeys.assumeLogged
+import tribixbite.cleverkeys.logRan
 import tribixbite.cleverkeys.stt.VoiceTestAudio.readWav
 import java.io.File
 
@@ -25,8 +27,9 @@ import java.io.File
  * baseline, and from cycle 2 to 5 it grows by at most [GROWTH_SLACK_MIB] (a leak of one engine
  * per cycle would be ~130 MiB for the tiny pack).
  *
- * Needs the voice pack in the androidTest APK (`-PtestModels`, which CI's instrumented workflow
- * builds); skipped (logged `SKIPPED:`) without it, and where the allocator reports no native heap
+ * Needs the voice pack in the androidTest APK (`-PtestVoicePack`, which CI's instrumented workflow
+ * builds, or `-PtestModels`); logs `RAN:` when it measures, and is skipped (logged `SKIPPED:`)
+ * without it, and where the allocator reports no native heap
  * (GrapheneOS's hardened_malloc, plan §3.8 caveat 2).
  */
 @RunWith(AndroidJUnit4::class)
@@ -55,6 +58,7 @@ class VoiceEngineReleaseInstrumentedTest {
 
             val baseline = nativeLiveMib()
             assumeLogged(TAG, "native heap not reported by this allocator", baseline > 0)
+            logRan(TAG, "VoiceEngineReleaseInstrumentedTest#closingTheEngineReturnsItsNativeMemoryEveryCycle $pack")
             val afterClose = ArrayList<Long>()
             for (cycle in 1..CYCLES) {
                 var loaded = 0L

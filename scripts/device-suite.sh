@@ -98,6 +98,19 @@ app_apk="$(ls -t "$apk_dir"/debug/*arm64-v8a*.apk 2>/dev/null | head -1)"
 test_apk="$(ls -t "$apk_dir"/androidTest/debug/*.apk 2>/dev/null | head -1)"
 [ -n "$app_apk" ] && [ -n "$test_apk" ] \
     || die "no debug arm64 + androidTest APKs under $apk_dir: scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest"
+# The voice tests (VoiceInputInstrumentedTest, VoiceEngineReleaseInstrumentedTest) need the tiny
+# voice pack inside the androidTest APK; without it they log SKIPPED and pass. Build with
+# `bash scripts/fetch-test-voice-pack.sh && scripts/gradle-guard.sh assembleDebug
+# assembleDebugAndroidTest -PtestVoicePack` (testing-procedure.md §6.1). Reported, not required:
+# a run of other classes does not need it.
+VOICE_PACK=voicepack-moonshine-v2-tiny-en.zip
+# Captured first, then matched with `has`: `unzip -l | rg -q` would SIGPIPE unzip under pipefail.
+apk_listing="$(unzip -l "$test_apk" 2>/dev/null)"
+if has "$apk_listing" "assets/voicepack/$VOICE_PACK"; then
+    voice_pack="yes ($VOICE_PACK)"
+else
+    voice_pack="NO: the voice tests will skip (build with -PtestVoicePack)"
+fi
 cache="$HOME/.cache/cleverkeys-test/test-runner-apks"
 mkdir -p "$cache"
 for pair in "$ORCH_URL $ORCH_SHA" "$SVC_URL $SVC_SHA"; do
@@ -116,6 +129,7 @@ sdk="$(sh_ getprop ro.build.version.sdk)"
 mkdir -p "$out"
 commit="$(git -C "$REPO_DIR" rev-parse --short HEAD)"
 log "$model (API $sdk), APKs $(basename "$app_apk") at $commit, output $out"
+log "voice pack in the androidTest APK: $voice_pack"
 
 # ── 2. Check out the phone and record what this run changes ──────────────────────────────────
 sharing_row() { # $1 row text; appended through a pushed file so no quoting reaches the shell
@@ -219,10 +233,17 @@ ok_line="$(rg '^OK \(' "$out/instrumentation.log" | tail -1)"
 fail_line="$(rg 'Tests run: [0-9]+, +Failures' "$out/instrumentation.log" | tail -1)"
 {
     echo "$model API $sdk at $commit, $mins min, filter: $filter"
+    echo "voice pack in the androidTest APK: $voice_pack"
     echo "${ok_line:-${fail_line:-no result line: see instrumentation.log}}"
     rg '^[0-9]+\) ' "$out/instrumentation.log"
     echo "--- skipped (logcat SKIPPED:) ---"
     rg 'SKIPPED:' "$out/logcat.txt" | sed -E 's/^.*SKIPPED:/SKIPPED:/' | sort | uniq -c
+    # The counterpart (androidTest TestMarkers.kt): the voice and memory tests that got past
+    # their assumptions, and their measurement lines.
+    echo "--- ran past their assumptions (logcat RAN:) ---"
+    rg ' RAN: ' "$out/logcat.txt" | sed -E 's/^.* RAN: /RAN: /' | sort | uniq -c
+    echo "--- memory and voice measurements (logcat) ---"
+    rg ' (MEM|VOICE_RELEASE|VOICE_IT|VOICE_IT_SEG|CTC_RELEASE) ' "$out/logcat.txt" | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //'
 } > "$out/summary.txt"
 cat "$out/summary.txt"
 result="${ok_line:-${fail_line:-no result line}} in $mins min"

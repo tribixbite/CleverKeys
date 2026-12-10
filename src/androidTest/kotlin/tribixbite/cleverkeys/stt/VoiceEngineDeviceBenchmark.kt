@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import tribixbite.cleverkeys.assumeLogged
 import tribixbite.cleverkeys.stt.VoiceTestAudio.norm
 import tribixbite.cleverkeys.stt.VoiceTestAudio.readWav
 import tribixbite.cleverkeys.stt.VoiceTestAudio.wordErrors

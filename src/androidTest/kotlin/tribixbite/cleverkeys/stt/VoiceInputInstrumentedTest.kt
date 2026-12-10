@@ -9,24 +9,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.KeyValue
+import tribixbite.cleverkeys.assumeLogged
+import tribixbite.cleverkeys.logRan
 import tribixbite.cleverkeys.customization.CommandRegistry
 import tribixbite.cleverkeys.stt.VoiceTestAudio.norm
 import tribixbite.cleverkeys.stt.VoiceTestAudio.readWav
 import tribixbite.cleverkeys.stt.VoiceTestAudio.wordErrors
 import java.io.File
-
-/**
- * [assumeTrue] that also logs `SKIPPED: <reason>` under [tag] at error level: the orchestrator
- * summary prints no skipped count, so without the line a skip is invisible (test audit 2026-12-03).
- */
-internal fun assumeLogged(tag: String, reason: String, condition: Boolean) {
-    if (!condition) Log.e(tag, "SKIPPED: $reason")
-    assumeTrue(reason, condition)
-}
 
 /**
  * Voice input on a real Android runtime (docs/specs/voice-input.md).
@@ -43,9 +35,11 @@ internal fun assumeLogged(tag: String, reason: String, condition: Boolean) {
  * src/androidTestModels/assets/voicepack/voicepack-moonshine-v2-tiny-en.zip   (git-ignored: scripts/build_voice_pack.py or the langpacks release)
  * src/androidTestModels/assets/voicepack/sample.wav + sample.txt               (tracked: LibriSpeech 16 kHz mono PCM16 + reference)
  * ```
- * packed into the test APK only with `-PtestModels` (build.gradle). CI's instrumented workflow
- * downloads the tiny pack (sha256-pinned) and builds with `-PtestModels`, so this runs there. Without them the engine
- * test is skipped (Assume). Another pack
+ * packed into the test APK only with `-PtestVoicePack` (the tiny pack and the sample) or
+ * `-PtestModels` (everything; build.gradle). CI's instrumented workflow fetches the tiny pack
+ * (`scripts/fetch-test-voice-pack.sh`, sha256-pinned) and builds with `-PtestVoicePack`, so this
+ * runs there and logs `RAN:` (testing-procedure.md §6.1). Without them the engine test is skipped
+ * (logged `SKIPPED:`). Another pack
  * in the same folder (e.g. `--variant small`) is chosen with the instrumentation argument
  * `-e voicePack voicepack-moonshine-v2-small-en.zip`.
  */
@@ -108,6 +102,7 @@ class VoiceInputInstrumentedTest {
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 val errors = wordErrors(reference, final.text)
                 val words = norm(reference).size
+                logRan(TAG, "VoiceInputInstrumentedTest#theImportedPackTranscribesASampleOnDevice $pack")
                 Log.i(TAG, "VOICE_IT $pack ${engine.memoryReport()} audio=${pcm.size / 16_000.0}s compute=${ms}ms passes=$partials errors=$errors/$words | ${final.text}")
                 assertTrue("no partial results", partials >= 1)
                 assertTrue("WER on the sample: ${final.text}", errors.toDouble() / words < 0.2)
@@ -151,6 +146,7 @@ class VoiceInputInstrumentedTest {
                 }
                 val last = r.finish()
                 r.close()
+                logRan(TAG, "VoiceInputInstrumentedTest#aPauseSplitsDictationIntoTwoSegmentsOnDevice $pack")
                 Log.i(TAG, "VOICE_IT_SEG $pack segments=${finals.size} ${finals.map { "${it.reason}/${it.samples}" }} last='${last.text}' | ${finals.joinToString(" | ") { it.hypothesis.text }}")
                 assertEquals("both halves end at a pause", 2, finals.size)
                 assertTrue(finals.all { it.reason == SegmentEndReason.PAUSE })

@@ -11,8 +11,12 @@ name: Instrumented (full suite)
 #    nightly (the `changes` job), so an idle repo spends no runner time.
 #  - workflow_dispatch: any API list, optionally one class filter, for a targeted run.
 #
-# The test APK carries the tiny voice pack (downloaded from the `langpacks` release, sha256
-# pinned below) and the tracked LibriSpeech sample, so VoiceInputInstrumentedTest runs here.
+# The test APK carries the tiny voice pack (downloaded from the `langpacks` release by
+# scripts/fetch-test-voice-pack.sh, which holds the sha256 pin) and the tracked LibriSpeech sample,
+# built with -PtestVoicePack, so VoiceInputInstrumentedTest and VoiceEngineReleaseInstrumentedTest
+# run here. The build fails if the APK lacks the pack; each shard prints the `RAN:` markers the
+# voice and memory tests log (emulator-ci.sh), so a run that ran them can be told from one that
+# skipped them.
 
 on:
   push:
@@ -27,6 +31,7 @@ on:
       - 'gradle.lockfile'
       - '.github/scripts/emulator-ci.sh'
       - '.github/workflows/instrumented-full.yml'
+      - 'scripts/fetch-test-voice-pack.sh'
   schedule:
     # 03:30 UTC, after the 02:30 nightly build.
     - cron: '30 3 * * *'
@@ -51,9 +56,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The tiny English Moonshine pack on the `langpacks` release (scripts/build_voice_pack.py).
+  # The tiny English Moonshine pack on the `langpacks` release (scripts/build_voice_pack.py); its
+  # sha256 pin lives in scripts/fetch-test-voice-pack.sh.
   VOICE_PACK: voicepack-moonshine-v2-tiny-en.zip
-  VOICE_PACK_SHA256: 33ec8c87105f7adf40e6f284e21f3943b6497ba258dfeb6fc171855f49f61e19
 
 jobs:
   changes:
@@ -103,15 +108,27 @@ jobs:
     - name: Fetch the tiny voice pack (sha256 pinned)
       env:
         GH_TOKEN: ${{ github.token }}
-      run: |
-        dir=src/androidTestModels/assets/voicepack
-        gh release download langpacks -R "${{ github.repository }}" -p "$VOICE_PACK" -D "$dir" --clobber
-        echo "$VOICE_PACK_SHA256  $dir/$VOICE_PACK" | sha256sum -c -
+      run: bash scripts/fetch-test-voice-pack.sh
 
+    # -PtestVoicePack: the voice pack and its sample only (~45 MB), not the ctc_bench encoders
+    # -PtestModels would add on a box that has them.
     - name: Build debug and androidTest APKs
       run: |
         chmod +x gradlew
-        ./gradlew assembleDebug assembleDebugAndroidTest -PtestModels --stacktrace
+        ./gradlew assembleDebug assembleDebugAndroidTest -PtestVoicePack --stacktrace
+
+    # A pack that silently fell out of the APK turns every voice test into a logged skip and the
+    # shard stays green; fail here instead.
+    - name: Check the androidTest APK carries the voice pack
+      run: |
+        apk=$(ls build/outputs/apk/androidTest/debug/*.apk | head -1)
+        listing=$(unzip -l "$apk")
+        for entry in "assets/voicepack/$VOICE_PACK" assets/voicepack/sample.wav assets/voicepack/sample.txt; do
+          # A here-string, not `echo | grep -q`: under the runner's pipefail an early grep exit
+          # can fail the echo with SIGPIPE.
+          grep -qF "$entry" <<<"$listing" || { echo "::error::$apk lacks $entry"; exit 1; }
+        done
+        echo "$apk carries $VOICE_PACK and the sample clip ($(du -h "$apk" | cut -f1))"
 
     - name: Upload x86_64 debug APK
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

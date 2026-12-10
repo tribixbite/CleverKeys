@@ -257,6 +257,14 @@ case "$MODE" in
     # that can skip log "SKIPPED: <reason>", and the shared IME wait logs each re-request it made.
     echo "--- skipped tests (logcat) ---"
     grep -E 'SKIPPED:' logcat.txt | sed -E 's/^.*SKIPPED:/SKIPPED:/' | sort | uniq -c || true
+    # The counterpart: tests that got past their assumptions log "RAN: <test> <input>"
+    # (androidTest TestMarkers.kt). The voice tests (tiny pack from -PtestVoicePack) and the memory
+    # tests (tribixbite.cleverkeys.memory.*) write one each, so this list says which of them did
+    # their real work on this shard; their measurement lines follow ("MEM " / "VOICE_").
+    echo "--- tests that ran past their assumptions (logcat RAN:) ---"
+    grep -E ' RAN: ' logcat.txt | sed -E 's/^.* RAN: /RAN: /' | sort | uniq -c || true
+    echo "--- memory and voice measurements (logcat) ---"
+    grep -E ' (MEM|VOICE_RELEASE|VOICE_IT|VOICE_IT_SEG|CTC_RELEASE) ' logcat.txt | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //' || true
     echo "--- keyboard re-requests (ImeTestSupport) ---"
     grep -cE 'ImeTestSupport.*re-requested once' logcat.txt || true
     # A test that ends with one of the app's tasks still holding an activity arms a delayed kill

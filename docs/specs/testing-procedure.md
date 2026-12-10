@@ -19,7 +19,7 @@ Wall times were measured 2026-12-03.
 | **CI** (`ci.yml`) | GitHub, every push to `main`/PR | assembleDebug, all pure tests, all mock tests (3 parallel shards since 2026-12-03), debug lint, release lint, dependency and security scans | pure 4,537 / mock 3,170 | 15 min since the 3-shard split (first run 47247899146; was ~25 with the mock tier in one job) | push |
 | **Nightly** (`nightly.yml`) | GitHub, 02:30 UTC | pure + mock, then publishes the `nightly` prerelease | as CI | ~25 min | schedule |
 | **Instrumented on push** (`instrumented-full.yml`) | GitHub emulators, API 34 × 4 orchestrated shards | as the nightly | ~1,650 | ~27 min | every push to `main` touching `src/main`, `src/androidTest*`, `build.gradle`, `gradle/` or the emulator script (since 2026-12-03). A post-push check: a newer push cancels it; a red run is the next task |
-| **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest`; the test APK carries the tiny voice pack, so `VoiceInputInstrumentedTest` runs | ~1,650 per API | ~27 min | 03:30 UTC nightly, skipped when `main` has not moved since the last green nightly; `gh workflow run` on demand |
+| **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest`; the test APK is built with `-PtestVoicePack` (the tiny voice pack and its sample only), so `VoiceInputInstrumentedTest` and `VoiceEngineReleaseInstrumentedTest` run (§6.1) | ~1,650 per API | ~27 min | 03:30 UTC nightly, skipped when `main` has not moved since the last green nightly; `gh workflow run` on demand |
 | **Instrumented targeted** | same workflow with `-f test-class=A,B` (and `-f api-levels='[34]'`); names must be fully qualified (`tribixbite.cleverkeys.X#m`): a bare class name runs 0 tests and the run still succeeds. One dispatch at a time per branch: the workflow's concurrency group cancels the older run | the named classes/methods | any | ~12–15 min | you, on demand |
 | **Low-API gate** (`ui-testing.yml`) | GitHub emulators API 24 / 29 / 34 | the curated six-class gate (`CuratedInstrumentationListTest` pins the list) | 6 classes | ~15 min | PR, 06:00 UTC daily, dispatch. The only CI coverage of minSdk 24 and API 29. |
 | **Release gate** (`release.yml`) | GitHub, tag push | pure, mock, lint, androidTest compile, the six-class gate on an emulator, then signing | | | tag |
@@ -65,7 +65,7 @@ Every run follows these rules:
 - **No flaky retries:** no `--num-flaky-test-attempts`. A flake must be seen, not silently retried.
 - **Shards:** always `--shard-target-runtime 2m`, never a fixed shard count: ew-cli sizes the shards from past test times, so the count follows the suite as it grows or shrinks. Billing rounds each shard up to a minute, which the open-source grant makes moot (emulator.wtf's advice, 2026-12-05; replaced `--num-balanced-shards 2–3`).
 - **Keep the caches on:** `--test-cache` and `--file-cache`, the defaults, skip an identical run and an unchanged APK upload.
-- **Small test APK:** build it without `-PtestModels`, about 10 MB (it was 185 MB, 130 s per upload). Add `-PtestModels` only for `VoiceInputInstrumentedTest`, the voice benchmark or `CtcOnnxLatencyBenchmarkTest`.
+- **Small test APK:** build it without `-PtestModels`, about 10 MB (it was 185 MB, 130 s per upload). Add `-PtestVoicePack` (~55 MB) for the voice tests (`VoiceInputInstrumentedTest`, `VoiceEngineReleaseInstrumentedTest`), and `-PtestModels` only for the voice benchmark's small pack or `CtcOnnxLatencyBenchmarkTest`.
 - **Delete the old APK before rebuilding it** if assets were removed. AGP's incremental packager keeps the dead space; the 185 → 10 MB drop needed a fresh package.
 - **Benchmarks are excluded by default:** `CtcOnnxLatencyBenchmarkTest` and `VoiceEngineDeviceBenchmark` measure speed and catch no regression. Run them only on purpose.
 - **After an infrastructure error, rerun only what is missing:** on a shard error such as `PROC_FAILED_TO_ATTACH`, compare `results.xml` with the source's test list and rerun only the missing methods, `--test-targets "class A#m1,A#m2,…"`. Never rerun the whole suite.
@@ -145,6 +145,35 @@ runner (removing what it added afterwards); locks portrait; runs the orchestrato
 `clearPackageData` (the `.debug` package only); restores every setting it touched; and writes
 `build/device-runs/<model>-<ip>-<time>/`. The three run in parallel from this box:
 `for ip in <pixel> <saga> <note10>; do scripts/device-suite.sh $ip & done; wait`.
+
+### 6.1 The voice pack in instrumented runs (2026-12-10)
+
+The voice tests read the tiny English pack (`voicepack-moonshine-v2-tiny-en.zip`, 45 MB) and the
+tracked LibriSpeech sample from the androidTest APK's `assets/voicepack/`. The pack is git-ignored;
+`scripts/fetch-test-voice-pack.sh` downloads it from the `langpacks` release and checks its sha256,
+and is the only place the pin lives (`ci.yml` and `instrumented-full.yml` call it).
+
+| Build flag | Test APK | Carries |
+|---|---|---|
+| none | ~10 MB | no voice pack: the voice tests log `SKIPPED: voice pack asset … absent` |
+| `-PtestVoicePack` | ~55 MB | the tiny pack, `sample.wav`, `sample.txt`; the build fails if the pack is missing |
+| `-PtestModels` | up to ~194 MB | everything under `src/androidTestModels/assets` (also the 142 MB small pack and the ctc_bench encoders when present); wins over `-PtestVoicePack` |
+
+Why the pack goes into the APK rather than being pushed to the phone and imported: the tests run in
+the app's UID, which cannot read a file `adb push` leaves in `/data/local/tmp`, and the asset path is
+what CI already proved; `-PtestVoicePack` keeps the cost to one 45 MB asset (one install per run,
+the voice tests ~15 s each on the emulator) instead of the 194 MB of every test model.
+
+- **CI**: `instrumented-full.yml` fetches the pack, builds with `-PtestVoicePack`, and fails the build
+  if the APK lacks it. Each shard prints the `RAN:` markers (androidTest `TestMarkers.kt`) and the
+  `MEM` / `VOICE_*` / `CTC_RELEASE` measurement lines from its logcat, so the log says whether
+  `VoiceEngineReleaseInstrumentedTest#closingTheEngineReturnsItsNativeMemoryEveryCycle` ran:
+  `RAN: VoiceEngineReleaseInstrumentedTest#… voicepack-moonshine-v2-tiny-en.zip`.
+- **A LAN phone**: build the APKs with the pack, then run as usual:
+  `bash scripts/fetch-test-voice-pack.sh && scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest -PtestVoicePack`,
+  then `scripts/device-suite.sh <ip> [--class …]`. The script reports
+  `voice pack in the androidTest APK: yes/NO` at the start and in `summary.txt`, with the `RAN:`
+  and measurement lines.
 
 When:
 - before a tag: the full suite on all three (§4 step 4);
