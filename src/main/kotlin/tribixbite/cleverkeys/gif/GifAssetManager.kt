@@ -164,6 +164,7 @@ class GifAssetManager private constructor(private val context: Context) {
 
         var count = 0
         var failed = 0
+        val created = mutableListOf<Long>()
         sourceThumbsDir.walkTopDown()
             .filter { it.isFile && it.extension == "webp" }
             .forEach { srcFile ->
@@ -171,16 +172,20 @@ class GifAssetManager private constructor(private val context: Context) {
                 val id = idStr.toLongOrNull() ?: return@forEach
                 val destFile = thumbFileById(id)
                 destFile.parentFile?.mkdirs()
+                val existed = destFile.exists()
                 try {
                     srcFile.copyTo(destFile, overwrite = true)
                     count++
+                    if (!existed) created += id
                 } catch (e: Exception) {
                     failed++
+                    // A partial file this copy left behind is ours to remove too.
+                    if (!existed && destFile.isFile) created += id
                     Log.w(TAG, "Failed to import thumbnail $idStr: ${e.message}")
                 }
             }
         Log.i(TAG, "Imported $count thumbnails ($failed failed) from ${sourceThumbsDir.absolutePath}")
-        ThumbnailImportResult(count, failed)
+        ThumbnailImportResult(count, failed, created)
     }
 
     /**
@@ -316,5 +321,8 @@ class GifAssetManager private constructor(private val context: Context) {
 /**
  * Audit E-11: outcome of a thumbnail import — successes AND per-file failures, so a
  * partial copy (disk full mid-pack) is detectable instead of masquerading as success.
+ *
+ * [createdIds]: the GIF ids whose thumbnail file did not exist before this import (2026-12-09).
+ * A refused import deletes exactly these, so it never removes a file an installed pack uses.
  */
-data class ThumbnailImportResult(val imported: Int, val failed: Int)
+data class ThumbnailImportResult(val imported: Int, val failed: Int, val createdIds: List<Long> = emptyList())

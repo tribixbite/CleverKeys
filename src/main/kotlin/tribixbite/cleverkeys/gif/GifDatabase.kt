@@ -359,15 +359,52 @@ class GifDatabase private constructor(private val appContext: Context) {
         gifCount: Int,
         sizeBytes: Long,
         hasFullGifs: Boolean = false
-    ): Int = withContext(Dispatchers.IO) {
+    ): Int = swapInPack(
+        packDbFile, packId, packName, gifCount, sizeBytes, hasFullGifs, replaceExisting = false
+    ) { true }.imported
+
+    /**
+     * Import a pack in ONE transaction, optionally replacing the installed pack of the same
+     * [packId], and commit only when [accept] agrees with the number of GIFs it added.
+     *
+     * A replacement used to be two steps: [removePack] committed, THEN [importPack] ran, so a
+     * replacement whose pack.db could not be read, or whose rows the caller then rolled back
+     * (thumbnail copies failed), left the user with neither pack (coverage audit 2026-12-09
+     * row 5). Here the old pack's rows are deleted inside the same transaction as the new
+     * pack's insert: any exception, or [accept] returning false, rolls both back and the old
+     * pack is exactly as it was. Files are the caller's job: it copies the new pack's
+     * thumbnails BEFORE calling this, and deletes [SwapInResult.orphanedThumbIds] /
+     * [SwapInResult.orphanedFullIds] only after a commit.
+     *
+     * @param replaceExisting delete [packId]'s installed rows first (no-op when not installed)
+     * @param accept called inside the transaction with the number of GIF rows inserted; false
+     *   rolls the whole import (and the replacement) back
+     */
+    suspend fun swapInPack(
+        packDbFile: File,
+        packId: String,
+        packName: String,
+        gifCount: Int,
+        sizeBytes: Long,
+        hasFullGifs: Boolean,
+        replaceExisting: Boolean,
+        accept: (imported: Int) -> Boolean,
+    ): SwapInResult = withContext(Dispatchers.IO) {
         val db = dbHelper.writableDatabase
         var imported = 0
+        var committed = false
+        var orphanedThumbIds = emptyList<Long>()
+        var orphanedFullIds = emptyList<Long>()
 
         try {
             db.execSQL("ATTACH DATABASE ? AS pack_db", arrayOf(packDbFile.absolutePath))
 
             db.beginTransaction()
             try {
+                // A replacement: the installed pack's rows go in this transaction, so they come
+                // back if anything below fails.
+                val replaced = if (replaceExisting) deletePackRows(db, packId) else null
+
                 // Register pack in packs lookup table to get an integer ID for gifs FK
                 db.execSQL("""
                     INSERT OR IGNORE INTO packs (name, gif_count) VALUES (?, ?)
@@ -443,8 +480,28 @@ class GifDatabase private constructor(private val appContext: Context) {
                 // E-9: `imported` was captured via SELECT changes() right after the gifs
                 // insert above — counting pack_db.gifs here overcounted OR IGNOREd rows.
 
-                db.setTransactionSuccessful()
-                Log.i(TAG, "Imported pack '$packId': $imported GIFs (hasFullGifs=$hasFullGifs)")
+                if (accept(imported)) {
+                    if (replaced != null) {
+                        // The replaced pack's files that no pack holds now: its orphans minus
+                        // the GIFs the new pack brought back (their thumbnails were just copied
+                        // over them; deleting them would blank the new pack's tiles).
+                        val incoming = HashSet<Long>()
+                        db.rawQuery("SELECT gif_id FROM pack_db.gifs", null).use {
+                            while (it.moveToNext()) incoming.add(it.getLong(0))
+                        }
+                        orphanedThumbIds = replaced.orphanedThumbIds.filterNot { it in incoming }
+                        orphanedFullIds = if (hasFullGifs) {
+                            replaced.orphanedFullIds.filterNot { it in incoming }
+                        } else {
+                            replaced.orphanedFullIds
+                        }
+                    }
+                    db.setTransactionSuccessful()
+                    committed = true
+                    Log.i(TAG, "Imported pack '$packId': $imported GIFs (hasFullGifs=$hasFullGifs, replaced=${replaced != null})")
+                } else {
+                    Log.w(TAG, "Import of pack '$packId' refused by the caller after $imported GIFs; rolled back")
+                }
             } finally {
                 db.endTransaction()
             }
@@ -459,7 +516,7 @@ class GifDatabase private constructor(private val appContext: Context) {
             }
         }
 
-        imported
+        SwapInResult(imported, committed, orphanedThumbIds, orphanedFullIds)
     }
 
     // ==================== PACK REMOVAL ====================
@@ -474,67 +531,80 @@ class GifDatabase private constructor(private val appContext: Context) {
      */
     suspend fun removePack(packId: String): RemovePackResult = withContext(Dispatchers.IO) {
         val db = dbHelper.writableDatabase
-        val orphanedIds = mutableListOf<Long>()
-        val orphanedFullIds = mutableListOf<Long>()
 
         db.beginTransaction()
-        try {
-            // Find gif_ids that ONLY belong to this pack (orphaned after removal)
-            val orphanCursor = db.rawQuery("""
-                SELECT m.gif_id FROM gif_pack_membership m
-                WHERE m.pack_id = ?
-                  AND m.gif_id NOT IN (
-                      SELECT gif_id FROM gif_pack_membership WHERE pack_id != ?
-                  )
-            """, arrayOf(packId, packId))
-            orphanCursor.use {
-                while (it.moveToNext()) orphanedIds.add(it.getLong(0))
-            }
-
-            // Find gif_ids where this pack provided full GIFs and no other pack does
-            val fullOrphanCursor = db.rawQuery("""
-                SELECT m.gif_id FROM gif_pack_membership m
-                WHERE m.pack_id = ? AND m.has_full_gif = 1
-                  AND m.gif_id NOT IN (
-                      SELECT gif_id FROM gif_pack_membership
-                      WHERE pack_id != ? AND has_full_gif = 1
-                  )
-            """, arrayOf(packId, packId))
-            fullOrphanCursor.use {
-                while (it.moveToNext()) orphanedFullIds.add(it.getLong(0))
-            }
-
-            // Delete memberships for this pack
-            db.execSQL("DELETE FROM gif_pack_membership WHERE pack_id = ?", arrayOf(packId))
-
-            // Delete orphaned gifs (no remaining memberships) and their category mappings
-            if (orphanedIds.isNotEmpty()) {
-                for (chunk in orphanedIds.chunked(500)) {
-                    val ph = chunk.joinToString(",") { "?" }
-                    val args = chunk.map { it.toString() }.toTypedArray()
-                    db.execSQL("DELETE FROM gif_category_map WHERE gif_id IN ($ph)", args)
-                    db.execSQL("DELETE FROM gif_usage WHERE gif_id IN ($ph)", args)
-                    db.execSQL("DELETE FROM gifs WHERE gif_id IN ($ph)", args)
-                }
-            }
-
-            // Rebuild FTS4 index
-            db.execSQL("INSERT INTO gifs_fts(gifs_fts) VALUES('rebuild')")
-
-            // Remove from installed_packs and packs lookup table
-            db.execSQL("DELETE FROM installed_packs WHERE pack_id = ?", arrayOf(packId))
-            db.execSQL("DELETE FROM packs WHERE name = ?", arrayOf(packId))
-
+        val result = try {
+            val removed = deletePackRows(db, packId)
             db.setTransactionSuccessful()
-            Log.i(TAG, "Removed pack '$packId': ${orphanedIds.size} orphaned gifs deleted, " +
-                "${orphanedFullIds.size} full GIF files to clean")
+            removed
         } finally {
             db.endTransaction()
         }
 
         try { db.execSQL("VACUUM") } catch (_: Exception) {}
 
-        RemovePackResult(
+        result
+    }
+
+    /**
+     * Delete [packId]'s rows inside the caller's open transaction: its memberships, the GIFs no
+     * other pack holds (with their category and usage rows), and its installed/packs entries.
+     * Shared by [removePack] and a replacing [swapInPack].
+     */
+    private fun deletePackRows(db: SQLiteDatabase, packId: String): RemovePackResult {
+        val orphanedIds = mutableListOf<Long>()
+        val orphanedFullIds = mutableListOf<Long>()
+
+        // Find gif_ids that ONLY belong to this pack (orphaned after removal)
+        val orphanCursor = db.rawQuery("""
+            SELECT m.gif_id FROM gif_pack_membership m
+            WHERE m.pack_id = ?
+              AND m.gif_id NOT IN (
+                  SELECT gif_id FROM gif_pack_membership WHERE pack_id != ?
+              )
+        """, arrayOf(packId, packId))
+        orphanCursor.use {
+            while (it.moveToNext()) orphanedIds.add(it.getLong(0))
+        }
+
+        // Find gif_ids where this pack provided full GIFs and no other pack does
+        val fullOrphanCursor = db.rawQuery("""
+            SELECT m.gif_id FROM gif_pack_membership m
+            WHERE m.pack_id = ? AND m.has_full_gif = 1
+              AND m.gif_id NOT IN (
+                  SELECT gif_id FROM gif_pack_membership
+                  WHERE pack_id != ? AND has_full_gif = 1
+              )
+        """, arrayOf(packId, packId))
+        fullOrphanCursor.use {
+            while (it.moveToNext()) orphanedFullIds.add(it.getLong(0))
+        }
+
+        // Delete memberships for this pack
+        db.execSQL("DELETE FROM gif_pack_membership WHERE pack_id = ?", arrayOf(packId))
+
+        // Delete orphaned gifs (no remaining memberships) and their category mappings
+        if (orphanedIds.isNotEmpty()) {
+            for (chunk in orphanedIds.chunked(500)) {
+                val ph = chunk.joinToString(",") { "?" }
+                val args = chunk.map { it.toString() }.toTypedArray()
+                db.execSQL("DELETE FROM gif_category_map WHERE gif_id IN ($ph)", args)
+                db.execSQL("DELETE FROM gif_usage WHERE gif_id IN ($ph)", args)
+                db.execSQL("DELETE FROM gifs WHERE gif_id IN ($ph)", args)
+            }
+        }
+
+        // Rebuild FTS4 index
+        db.execSQL("INSERT INTO gifs_fts(gifs_fts) VALUES('rebuild')")
+
+        // Remove from installed_packs and packs lookup table
+        db.execSQL("DELETE FROM installed_packs WHERE pack_id = ?", arrayOf(packId))
+        db.execSQL("DELETE FROM packs WHERE name = ?", arrayOf(packId))
+
+        Log.i(TAG, "Removed pack '$packId': ${orphanedIds.size} orphaned gifs deleted, " +
+            "${orphanedFullIds.size} full GIF files to clean")
+
+        return RemovePackResult(
             orphanedThumbIds = orphanedIds,
             orphanedFullIds = orphanedFullIds
         )
@@ -702,6 +772,18 @@ data class InstalledPackInfo(
 )
 
 /** Result of removing a pack — separated IDs for thumbnail vs full file cleanup. */
+/**
+ * What [GifDatabase.swapInPack] did: [imported] GIF rows inserted, [committed] false when the
+ * caller's gate refused them (nothing changed), and, for a committed replacement, the replaced
+ * pack's files no pack holds any more.
+ */
+data class SwapInResult(
+    val imported: Int,
+    val committed: Boolean,
+    val orphanedThumbIds: List<Long>,
+    val orphanedFullIds: List<Long>,
+)
+
 data class RemovePackResult(
     /** Gif IDs whose thumbnails should be deleted (no other pack references them). */
     val orphanedThumbIds: List<Long>,

@@ -40,7 +40,8 @@ class GifPackManager private constructor(private val context: Context) {
      * Import a GIF pack from a ZIP file URI (from file picker or share intent).
      *
      * @param uri Content URI to the ZIP file
-     * @param replaceExisting If true, removes existing pack with same ID before importing
+     * @param replaceExisting If true, the installed pack with the same ID is replaced; it stays
+     *   installed, untouched, when the replacement fails
      * @return Import result with details
      */
     suspend fun importPackFromUri(
@@ -100,30 +101,18 @@ class GifPackManager private constructor(private val context: Context) {
                 )
             }
 
-            // Step 5: If replacing, remove existing pack first
-            if (replaceExisting && database.isPackInstalled(manifest.packId)) {
-                val result = database.removePack(manifest.packId)
-                assetManager.removeThumbnails(result.orphanedThumbIds)
-                assetManager.removeFullGifs(result.orphanedFullIds)
-            }
-
-            // Step 6: Detect if pack includes full animated GIFs
+            // Step 5: Detect if pack includes full animated GIFs
             val fullDir = File(tempDir, FULL_DIR)
             val hasFullGifs = fullDir.exists() && fullDir.walkTopDown().any {
                 it.isFile && it.extension == "webp"
             }
 
-            // Step 7: Import database entries
-            val imported = database.importPack(
-                packDbFile = packDbFile,
-                packId = manifest.packId,
-                packName = manifest.name,
-                gifCount = manifest.gifCount,
-                sizeBytes = calculateExtractedSize(tempDir),
-                hasFullGifs = hasFullGifs
-            )
-
-            // Step 8: Copy thumbnails to app storage
+            // Step 6: Copy thumbnails to app storage BEFORE any database change (2026-12-09).
+            // A replacement used to remove the installed pack first and import after, so any
+            // later failure (unreadable pack.db, the Step 8 rollback) left neither pack. Now the
+            // only thing written before the database transaction is thumbnail files, and a
+            // refusal deletes exactly the ones this import created (createdIds); a file that
+            // was already there belongs to an installed pack and is only overwritten.
             val thumbResult = if (thumbsDir.exists()) {
                 assetManager.importThumbnails(thumbsDir)
             } else {
@@ -131,30 +120,46 @@ class GifPackManager private constructor(private val context: Context) {
             }
             val thumbCount = thumbResult.imported
 
-            // Step 8b (ARC-038 safety net): Step 3b can only act on what the manifest DECLARES,
-            // and `gif_count` is optional (`optInt(…, 0)`) — a hand-built or truncated manifest
-            // that omits it reads as an empty pack and slips through. Here the real numbers are
-            // known, so catch the same defect from the other side and UNDO the DB write rather
-            // than leave rows the grid cannot render.
-            //
-            // Audit E-11: a PARTIAL copy (disk full mid-pack) is the same defect at k% — the
-            // per-file failures used to be swallowed and only thumbCount == 0 rolled back, so
-            // a 10%-complete import returned Success with ~90% blank tiles. Any failed copy
-            // now rolls the import back too.
-            if (imported > 0 && (thumbCount == 0 || thumbResult.failed > 0)) {
-                Log.w(
-                    TAG,
-                    "Pack '${manifest.packId}' imported $imported rows with $thumbCount thumbnails " +
-                        "(${thumbResult.failed} failed copies) — rolling back"
-                )
-                val removal = database.removePack(manifest.packId)
-                assetManager.removeThumbnails(removal.orphanedThumbIds)
-                assetManager.removeFullGifs(removal.orphanedFullIds)
-                return@withContext GifPackImportResult.Error(
-                    if (thumbResult.failed > 0) PackImportFailure.GifPartialThumbnails(ERROR_PARTIAL_THUMBNAILS)
-                    else PackImportFailure.GifNoThumbnails(ERROR_MISSING_THUMBNAILS)
-                )
+            // Audit E-11: a PARTIAL copy (disk full mid-pack) would install a pack whose tiles
+            // are k% blank: any failed copy refuses the import before the database is touched.
+            if (thumbResult.failed > 0) {
+                Log.w(TAG, "Pack '${manifest.packId}': ${thumbResult.failed} thumbnail copies failed — not imported")
+                assetManager.removeThumbnails(thumbResult.createdIds)
+                return@withContext GifPackImportResult.Error(PackImportFailure.GifPartialThumbnails(ERROR_PARTIAL_THUMBNAILS))
             }
+
+            // Step 7: Import database entries, replacing the installed pack in the SAME
+            // transaction ([GifDatabase.swapInPack]), so a failure rolls both back.
+            //
+            // Step 8 (ARC-038 safety net), the transaction's gate: Step 3b can only act on what
+            // the manifest DECLARES, and `gif_count` is optional (`optInt(…, 0)`) — a hand-built
+            // or truncated manifest that omits it reads as an empty pack and slips through. Here
+            // the real number of rows is known, so rows without a single thumbnail are refused
+            // and the transaction rolls back rather than leave rows the grid cannot render.
+            val swap = try {
+                database.swapInPack(
+                    packDbFile = packDbFile,
+                    packId = manifest.packId,
+                    packName = manifest.name,
+                    gifCount = manifest.gifCount,
+                    sizeBytes = calculateExtractedSize(tempDir),
+                    hasFullGifs = hasFullGifs,
+                    replaceExisting = replaceExisting,
+                ) { imported -> !(imported > 0 && thumbCount == 0) }
+            } catch (e: Exception) {
+                assetManager.removeThumbnails(thumbResult.createdIds)
+                throw e
+            }
+            if (!swap.committed) {
+                Log.w(TAG, "Pack '${manifest.packId}' has ${swap.imported} rows and no thumbnails — rolled back")
+                assetManager.removeThumbnails(thumbResult.createdIds)
+                return@withContext GifPackImportResult.Error(PackImportFailure.GifNoThumbnails(ERROR_MISSING_THUMBNAILS))
+            }
+            val imported = swap.imported
+
+            // Step 8b: the replaced pack's files that no installed pack holds any more.
+            if (swap.orphanedThumbIds.isNotEmpty()) assetManager.removeThumbnails(swap.orphanedThumbIds)
+            if (swap.orphanedFullIds.isNotEmpty()) assetManager.removeFullGifs(swap.orphanedFullIds)
 
             // Step 9: Copy full animated GIFs if present
             val fullCount = if (hasFullGifs) {
