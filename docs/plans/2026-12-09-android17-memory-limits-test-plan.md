@@ -1,6 +1,6 @@
 # Android 17 app memory limits: review and CleverKeys memory test plan (2026-12-09)
 
-Status: research and planning only. Nothing was built, run or measured for this plan; no repo
+Status: research and planning; implemented in part (§6.1, §6.1b). Nothing was built, run or measured for this plan; no repo
 file was edited. Code references are to the `develop` worktree at `039de9a01`
 (`/data/data/com.termux/files/home/git/swype/cleverkeys-wt/develop`); `P/` =
 `src/main/kotlin/tribixbite/cleverkeys/`.
@@ -590,18 +590,47 @@ commit bodies. JVM tiers run locally: 123 tests across the touched classes, gree
 | #10 G3, G4, E3 | `e824467a4` | G3 and G4 were already covered on develop (`MainDictionarySourceMemoryRetryTest`, `c02f51553`; `AsyncDictionaryLoadFailureTest` + the `OutOfMemoryError` catch, `3956b5281`). E3: `VoiceEngineReleaseInstrumentedTest` | instrumented, `-PtestModels`; compiled, **not run** (no device here) |
 | #3 F1 + F2 | `f6ec7bdd3` | guards only, no production change | `SwipeTrailDrawOpsTest` (mock, recording `Canvas`), `PerFrameBlurDriftTest` (pure scan) |
 
+### 6.1b Done (branch `agent/mem-rest`, 2026-12-10)
+
+Instrumented classes and device scripts written here were compiled and, for the scripts, run
+against a fake phone (`scripts/testing/stub-adb`); none ran on an emulator or a phone yet: their
+first runs are CI's `instrumented-full` and `scripts/memory-suite.sh` on the Pixel.
+
+| Item | Commit | What landed | Tests / how to run |
+|---|---|---|---|
+| Voice pack on instrumented CI | `3b5c5942e` | `scripts/fetch-test-voice-pack.sh` (the one sha256 pin, called by `ci.yml` and `instrumented-full.yml`); `-PtestVoicePack` stages only the tiny pack + sample (~45 MB) and fails the build without it; CI builds with it and checks the APK; `RAN:` markers (androidTest `TestMarkers.kt`) printed per shard by `emulator-ci.sh` and in `device-suite.sh`'s summary. CI run 48625820529 had already run `VoiceEngineReleaseInstrumentedTest` (cycle afterClose 11 MiB vs 4 MiB baseline, loaded 200 MiB, flat over 5 cycles) | testing-procedure §6.1 |
+| #1 ask the phone | `65f026353` | `scripts/memory-limiter-probe.sh <serial>`: read-only; limiter status/version, uid/pid/process state, UID cgroup files, meminfo, exit records, one summary | `bash scripts/testing/memory-scripts-test.sh` (fake phone); on a phone: run it |
+| #6 MemcgProbe + A1/A2 | `5a6fcc3c8` | `MemcgReader` + `MemoryBudgetTable` (pure, `src/main`, no production caller yet); `src/androidTest/assets/memory-budgets.tsv`; androidTest `memory/MemcgProbe`, `MemoryBudgets`, `ImeMemoryHarness`; `MemoryBudgetInstrumentedTest` (A1 `hiddenEnglish`, A2 `typingEnglish`, `typingBilingualWithScene`) | `MemcgReaderTest`, `MemoryBudgetTableTest` (pure); the instrumented class |
+| #5 E1 | `513445489` | `CtcSessionReleaseInstrumentedTest` (adapter decode + shutdown ×10; encoder session create + close ×20 with the execution provider logged); `swipe/CtcDecodeFixture` extracted from `CtcImportedPackInstrumentedTest` | instrumented |
+| #7 B1/B3/B8/B9 | `dd44d3374` | `ImeMemoryLeakInstrumentedTest` (`showHide`, `languageSwitches`, `rotation`, `serviceRecreation`; 5 warm-ups, then 30/10/10/5 measured cycles; keyboard views and retired services counted through weak references) | instrumented |
+| #9 memory-suite.sh with A6/D3 | `f053fb7aa` | `scripts/memory-suite.sh <ip>`: probe, the classes, A6 (`manual -u <uid> 1024MB`), D3 (`manual <pid> 30MB`), restore + read-back in the exit trap; `device-suite.sh --nested --no-install --keep-data` | `memory-scripts-test.sh` (64 checks on the fake phone, incl. a sticky override → exit 3; device-suite.sh's new flags are not exercised by it); on the Pixel: run it |
+
 ### 6.2 Still open
 
-- #1 (ask the phone), #5 E1, #6 `MemcgProbe` + A1/A2, #7 B1/B3/B8/B9, #9 `memory-suite.sh` with A6/D3:
-  untouched; all need a device or the instrumented tier.
-- #8 remainder: C1's behavioural "the next prewarm builds new CTC/geometric adapters" check (the
-  `MemoryTrimTest` trap), a test that drives `CleverKeysService.onTrimMemory` itself, and C2
-  (instrumented). P8 (secondary CTC trie at `UI_HIDDEN`) waits for its measurement.
-- P1 remainder: the record is not shown anywhere but logcat (no diagnostics surface exists);
-  D2 (instrumented kill and restart) and D3 (limiter kill on the Pixel) not written.
-- E3's first run is CI's `instrumented-full` (or a phone); its 10 / 4 MiB thresholds are the plan's
-  and untested against a real allocator.
-- Lint (`NewApi` on the `@ChecksSdkIntAtLeast` seam) runs on CI, not here.
+- **First runs.** Every instrumented class from §6.1 and §6.1b is compiled, none has run on an
+  emulator or a phone. Their first run is CI's `instrumented-full` (they are in every run; a
+  targeted dispatch is in testing-procedure §6.2) and `scripts/memory-suite.sh` on the Pixel. Most
+  rows of `memory-budgets.tsv` are *provisional*; replace each with 1.25 × the median of its first
+  three runs. A row that goes red on its first CI run is a budget to re-derive before it is a leak:
+  read the run's `MEM` lines first.
+- **#1** is written (`memory-limiter-probe.sh`); running it on the Pixel (and on the stock Pixel 11
+  Pro once paired) is device work: `scripts/memory-limiter-probe.sh <ip>:5555 --pkg tribixbite.cleverkeys`.
+  §1.6 item 7 (does an IME get `UI_HIDDEN`) still needs one natural hide with logcat open (C5).
+- **B9 finding.** CI run 48625820529 showed every retired `CleverKeysService` still reachable after a
+  GC (`retiredAlive=5 total=5`) and Java live +0.87 MiB per recreation. B9's Java budget is 8 MiB
+  over 5 cycles, so it is expected to pass on that behaviour (not yet run) and still catches an 18 MiB dictionary retention; the
+  retention path is a TODO in `ImeMemoryLeakInstrumentedTest` (suspect: binder stubs held by
+  system_server). Tighten to the plan's 2 MiB once found.
+- **A6** runs the memory classes under the 1,024 MiB override, not the full §2.2 stack (pack
+  import, the small voice pack, a custom word); `memory.peak` cannot be reset and counts page cache,
+  so the 690 MiB check is a warning. TODO: a G6-style pack import under the override.
+- **D3** checks the kill, the exit record, the process coming back, the app's own record and the
+  clipboard database files; typing, the composing word, learning older than 30 s and clipboard row
+  counts stay in the manual device round.
+- **#8 remainder** (C1's behavioural prewarm check, a test that drives
+  `CleverKeysService.onTrimMemory`, C2), **P1 remainder** (no diagnostics surface; D2), **P8**: as
+  before. `MemcgReader` could feed P1's record once a surface exists.
+- Lint (`NewApi`) runs on CI, not here.
 
 Not proposed: shrinking the steady state for the limiter's sake. At ~5 % of the Pixel's limit and
 an estimated ~64 % of the 4 GB tier's in the worst stack, the published limits do not ask for it;
