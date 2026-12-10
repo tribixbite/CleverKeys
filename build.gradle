@@ -2024,6 +2024,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.InlineFieldAutocapShiftTest',
     // 2026-11-29: a caret moved into another word ends a bar prompt; the bar follows the caret.
     'tribixbite.cleverkeys.CursorSyncManualMoveTest',
+    // 2026-12-09 (Pixel verbose log): the caret echo of a typed letter does not predict again;
+    // a caret the user moved does (real InputCoordinator debounce).
+    'tribixbite.cleverkeys.CursorSyncEchoSkipTest',
     // 2026-11-29 (D3/D4): the bar's dictionary prompts — the fields they may show in, and every
     // text or selection event that dismisses them.
     'tribixbite.cleverkeys.AddToDictionaryPromptTest',
