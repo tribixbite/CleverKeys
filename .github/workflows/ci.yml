@@ -45,12 +45,29 @@ jobs:
     # runPureTests/runMockTests are JUnitCore JavaExec tasks: they write no
     # build/reports/tests, so their console output is the test report. tee it to
     # build/test-logs/ (pipefail keeps the task's exit status) for the artifact below.
+    # MoonshineV2StreamingEngineTest skips 10 of its 13 tests without a voice pack and a
+    # sample clip (coverage audit 2026-12-09 row 17): engine cancel and close-while-decoding
+    # ran only on a box that had built the pack. Fetch the same pinned tiny pack as
+    # instrumented-full.yml (keep VOICE_PACK_SHA256 in step with that file) and use the tracked
+    # LibriSpeech clip + reference as the sample set. The small-pack test still skips (142 MB).
+    - name: Fetch the tiny voice pack (sha256 pinned) and the tracked sample clip
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VOICE_PACK: voicepack-moonshine-v2-tiny-en.zip
+        VOICE_PACK_SHA256: 33ec8c87105f7adf40e6f284e21f3943b6497ba258dfeb6fc171855f49f61e19
+      run: |
+        mkdir -p build/voicepacks build/voice-samples
+        gh release download langpacks -R "${{ github.repository }}" -p "$VOICE_PACK" -D build/voicepacks --clobber
+        echo "$VOICE_PACK_SHA256  build/voicepacks/$VOICE_PACK" | sha256sum -c -
+        cp src/androidTestModels/assets/voicepack/sample.wav build/voice-samples/sample.wav
+        cp src/androidTestModels/assets/voicepack/sample.txt build/voice-samples/sample.txt
+
     - name: Run pure JVM tests
       shell: bash
       run: |
         set -o pipefail
         mkdir -p build/test-logs
-        ./gradlew runPureTests --stacktrace 2>&1 | tee build/test-logs/runPureTests.log
+        ./gradlew runPureTests -PvoiceSamples="$PWD/build/voice-samples" --stacktrace 2>&1 | tee build/test-logs/runPureTests.log
 
     - name: Upload test results
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
