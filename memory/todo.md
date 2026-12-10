@@ -140,11 +140,16 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   phone's speaker. Verbose logging costs nothing measurable. **Found and fixed on develop
   `033ece9ac`:** the swipe trail filled HWUI's GPU cache (~250 MB after 15 swipes: blurred
   particles, blurred and stroked Path masks), now 85 MB flat; typing run PSS 523 → 307 MB.
-  Open from it: the zip VIEW/SEND intent sends voice and language packs to the GIF importer
-  ("invalid manifest.json"); `GifGroupButtonsBar` AppCompat-theme warnings; each tap predicts 1.27×
-  (`synchronizeWithCursor` repeats it); typing CPU is 45 % RenderThread. Test-coverage gap audit (Fable):
+  Fixed on develop the same day (`630e5d243`, checked on the Pixel): zip VIEW/SEND routed by
+  manifest (voice and language packs no longer go to the GIF importer); GIF tabs no longer AppCompat;
+  one prediction per typed letter (was 1.27×). Still open: typing CPU is 45 % RenderThread. Test-coverage gap audit (Fable):
   `docs/audit/2026-12-09-test-coverage-gaps.md` (35 rows; top: private copy vs OS clip rewrite,
-  mic closed on hide, clipboard DB v1→v4 migrations, GIF `commitContent`, GIF pack import).
+  mic closed on hide, clipboard DB v1→v4 migrations, GIF `commitContent`, GIF pack import). All
+  rows but 11 (release-build smoke) and 24 (design question) closed on develop `630e5d243`, with
+  five production fixes; status table and new findings in the audit's "Status after the follow-up".
+  Android 17 memory limiter plan: `docs/plans/2026-12-09-android17-memory-limits-test-plan.md`
+  (limiter enforced on the GrapheneOS Pixel; the keyboard's UID cgroup held 676 MiB, 582 of it
+  pack-import page cache, peak 958 MiB; top 10 there).
   CleverKeys left installed and default on the Pixel (quiet build of the fix), its settings at
   defaults, mic revoked; the 6 GIF packs and the tiny voice pack stay imported in its storage.
 - Native review of the accent drops (item 37): shareable sheet
@@ -464,8 +469,8 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
-EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.188` (GrapheneOS since 2026-12-08, Android 17,
-sandboxed Play; `.149` on 2026-12-08, `.216` its stock-Android lease), Pixel 11 Pro `192.168.0.168` (new 2026-12-08,
+EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.134` (GrapheneOS since 2026-12-08, Android 17,
+sandboxed Play; `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08,
 not yet paired with this box), Galaxy Note10+ `192.168.0.55`, Sagas
 `192.168.0.83` (ROOTED, `persist.adb.tcp.port=5555`), `192.168.0.224` (was `.144` until 2026-12-04; same phone, its agent-sharing log continues) and `192.168.1.130`. From
 this box use the second adb server: `adb -P 5038 -s <ip>:5555`. Unrooted phones keep 5555 until a
