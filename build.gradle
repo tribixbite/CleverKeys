@@ -760,6 +760,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.BeamSearchModelsTest',
     'tribixbite.cleverkeys.ConfigDefaultsTest',
     'tribixbite.cleverkeys.DictionaryBinFormatTest',
+    // Audit 2026-12-09 row 29: the tap parser's header branches (magic, versions, word-count
+    // bound, short file) and the V1 body path.
+    'tribixbite.cleverkeys.BinaryDictionaryHeaderTest',
     // Audit 2026-12-02 H15: the shipped data itself, loaded by the production parsers. Every
     // bundled list against its source list, the word-origin tables through the correction gate,
     // every published pack against its manifest and the bundled list it shadows, and
@@ -1751,6 +1754,8 @@ tasks.register('runMockTests', JavaExec) {
     // master + context-aware + field allow it; accepting a next-word learns nothing with the
     // gate off. Real SuggestionHandler + WordPredictor over the shipped en.cklm.
     'tribixbite.cleverkeys.NextWordStaticTierTest',
+    // Audit 2026-12-09 row 14: next-word candidates appended after a swipe (cap, dedup, stale drop).
+    'tribixbite.cleverkeys.SwipeNextWordAppendTest',
     // 2026-09-29: contraction continuations admitted through their apostrophe-free key.
     'tribixbite.cleverkeys.NextWordContractionAllowTest',
     // Same audit, KeyEventHandler side: Enter / IME action report a word boundary, the #110
@@ -1908,6 +1913,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.sanitize.SanitizationConfigBuildTest',
     'tribixbite.cleverkeys.customization.CustomShortSwipeExecutorTest',
     'tribixbite.cleverkeys.autocorrect.AutoCorrectEndToEndTest',
+    // Audit 2026-12-09 row 15: κ — a correction above the maximum cost is not made, one at it is.
+    'tribixbite.cleverkeys.autocorrect.MaxCorrectionCostTest',
     // 2026-10-11 Pixel report: the bar highlighted `Hello` for `Helo`, space committed `Help`.
     // Real 98k dictionary: the highlighted bar entry is exactly what space commits.
     'tribixbite.cleverkeys.autocorrect.SpaceCommitPreviewTest',
@@ -2073,6 +2080,8 @@ tasks.register('runMockTests', JavaExec) {
     // Audit 2026-12-09 row 12: a failed async primary load (damaged pack body → the synchronous
     // load; out of memory → the failure callback, no main-thread retry).
     'tribixbite.cleverkeys.AsyncDictionaryLoadFailureTest',
+    // Audit 2026-12-09 row 32: pre-v1.1.86 global user words → the English keys, once.
+    'tribixbite.cleverkeys.LanguagePreferenceKeysMigrationTest',
     // Private copy/paste (#156)
     'tribixbite.cleverkeys.PrivateCopyServiceTest',
     // ARC-038 (2026-08-28): the GIF-pack thumbnail precondition (#149 blank tiles).
@@ -2190,6 +2199,9 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-11-26 (Fable C1/C3/C4/C5): Dictionary Manager's German list in Swiss spelling, through
     // the real MainDictionarySource (refresh, toggle, search before load, cache spelling).
     'tribixbite.cleverkeys.MainDictionarySourceSpellingTest',
+    // Audit 2026-12-09 row 26: Dictionary Manager retries an out-of-memory load once, then shows
+    // DictionaryLoadException; a failed load caches nothing.
+    'tribixbite.cleverkeys.MainDictionarySourceMemoryRetryTest',
     // iOS-/Gboard-/SwiftKey-style predefined layouts through the real layout parser.
     'tribixbite.cleverkeys.StyleLayoutsTest',
     // Per-layout theme binding through the real Config, ConfigurationManager (re-inflate only on an
