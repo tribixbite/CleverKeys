@@ -175,6 +175,26 @@ class VoiceInputController(
         if (machine.isActive) dispatch(VoiceEvent.FieldChanged)
     }
 
+    /**
+     * Memory pressure (`CleverKeysService.onTrimMemory`, `TrimRelease.VOICE_ENGINE`): free the
+     * loaded model now instead of [ENGINE_IDLE_MILLIS] after the last period (Android 17 memory
+     * plan §5 P2). The shipped engine holds 130-220 MB of native memory (its inference sessions,
+     * by pack size) that the platform would otherwise keep charged to the keyboard's process for
+     * up to a minute after dictation.
+     *
+     * Only while no period is preparing or listening: a period in progress keeps its model, and
+     * its end starts the usual idle timer. The release is queued on the worker like every other
+     * engine operation, so a key press right after it loads a fresh model behind it.
+     *
+     * @return true when the model (if any) is being released, false when a period kept it.
+     */
+    fun releaseEngineIfIdle(): Boolean {
+        if (machine.isActive) return false
+        main.removeCallbacks(releaseIdleEngine)
+        worker.post { releaseEngine() }
+        return true
+    }
+
     /** Service destroyed: cancel and free the model and the worker thread. */
     fun release() {
         cancel()

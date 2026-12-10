@@ -683,6 +683,10 @@ tasks.register('runPureTests', JavaExec) {
     // 2026-12-03: on CI, ONNX Runtime must load, or the CTC swipe replay tests skip silently.
     'tribixbite.cleverkeys.swipe.OrtLoadsOnCiTest',
     'tribixbite.cleverkeys.DeferredBarNoticeTest',
+    // Android 17 memory plan D1 (2026-12-10): exit reasons -> memory limiter / lmkd / other.
+    'tribixbite.cleverkeys.ProcessExitClassifierTest',
+    // Android 17 memory plan F2 (2026-12-10): BlurMaskFilter only in the sparkle sprite.
+    'tribixbite.cleverkeys.PerFrameBlurDriftTest',
     // 2026-12-09: sparkle particles are a sprite, not blurred circles (GPU cache fill); same look.
     'tribixbite.cleverkeys.SparkleParticlesTest',
     'tribixbite.cleverkeys.TrailGlowTest',
@@ -2327,6 +2331,15 @@ tasks.register('runMockTests', JavaExec) {
     // onTrimMemory releases the emoji index (UI_HIDDEN) and the swipe engines (BACKGROUND).
     'tribixbite.cleverkeys.EmojiKeywordIndexMemoryTest',
     'tribixbite.cleverkeys.MemoryTrimTest',
+    // Android 17 memory plan P1 (2026-12-10): the last process exit is read, classified, logged
+    // once without its description, and kept in a small device-protected record.
+    'tribixbite.cleverkeys.ProcessExitRecorderTest',
+    // Android 17 memory plan B4/P3 (2026-12-10): every GIF pane close destroys its grid (Coil
+    // loader + 32 MB cache).
+    'tribixbite.cleverkeys.GifPaneGridReleaseTest',
+    // Android 17 memory plan F1 (2026-12-10): a swipe-trail frame is one full-view layer of line
+    // segments, no Path, no blurred circles.
+    'tribixbite.cleverkeys.SwipeTrailDrawOpsTest',
   ]
 
   // JUnitCore plus a count and the names of the tests that skipped (audit H10).

@@ -233,10 +233,17 @@ class GifGridManager(
         else (totalItems + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE
     }
 
-    /** Clean up resources. */
+    /**
+     * Free the grid when its pane closes (`KeyboardReceiver.releaseGifGrid`): cancel the loads
+     * and searches, empty the 32 MB thumbnail cache at once rather than when the collector finds
+     * the loader, shut the loader down, and detach the adapter so the recycled ImageViews let go
+     * of their bitmaps. Safe to call more than once.
+     */
     fun destroy() {
         scope.cancel()
+        imageLoader.memoryCache?.clear()
         imageLoader.shutdown()
+        recyclerView.adapter = null
     }
 
     // ─────────────────────────────────────────────────────────────────────────

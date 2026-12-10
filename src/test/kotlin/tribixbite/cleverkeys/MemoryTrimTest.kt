@@ -79,9 +79,24 @@ class MemoryTrimTest {
     }
 
     @Test
-    fun uiHiddenAlsoReleasesTheEmojiIndexButKeepsTheSwipeLexicons() {
+    fun uiHiddenAlsoReleasesTheEmojiIndexAndAnIdleVoiceEngineButKeepsTheSwipeLexicons() {
         assertWithMessage("UI_HIDDEN").that(MemoryTrimPolicy.releasesFor(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN))
-            .containsExactly(TrimRelease.BACKDROP_CACHE, TrimRelease.EMOJI_KEYWORDS)
+            .containsExactly(TrimRelease.BACKDROP_CACHE, TrimRelease.EMOJI_KEYWORDS, TrimRelease.VOICE_ENGINE)
+    }
+
+    /**
+     * Android 17 memory plan P2 (2026-12-10): the voice engine (130-220 MB native) is not released
+     * while the keyboard may be on screen, and is from UI_HIDDEN up (idle only; the controller
+     * checks, `VoiceInputControllerTest#aTrimWhileListeningKeepsTheModel`).
+     */
+    @Test
+    fun theVoiceEngineGoesFromUiHiddenUpAndNeverWhileTheKeyboardMayShow() {
+        for (level in intArrayOf(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)) {
+            assertWithMessage("level $level").that(MemoryTrimPolicy.releasesFor(level)).doesNotContain(TrimRelease.VOICE_ENGINE)
+        }
+        for (level in intArrayOf(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN, ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, ComponentCallbacks2.TRIM_MEMORY_COMPLETE)) {
+            assertWithMessage("level $level").that(MemoryTrimPolicy.releasesFor(level)).contains(TrimRelease.VOICE_ENGINE)
+        }
     }
 
     @Test

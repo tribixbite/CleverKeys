@@ -612,6 +612,59 @@ class VoiceInputControllerTest {
         assertThat(synchronized(delayed) { delayed.toList() }).isEmpty()
     }
 
+    /**
+     * Android 17 memory plan P2 (2026-12-10): a trim while no dictation runs frees the model at
+     * once and cancels the minute's timer, and the next key press loads a NEW model (by behaviour:
+     * the factory builds a second engine and the period hears speech with it).
+     */
+    @Test
+    fun aTrimWhileIdleFreesTheModelAtOnceAndTheNextPressLoadsANewOne() {
+        startListeningAndHearSpeech()
+        controller.cancel()
+        joinCaptureThreads()
+        drainMain()
+        assertWithMessage("the idle timer is armed").that(synchronized(delayed) { delayed.map { it.second } })
+            .containsExactly(60_000L)
+        val first = factory.loaded.single()
+        assertWithMessage("loaded before the trim").that(first.closed).isFalse()
+
+        assertWithMessage("released").that(controller.releaseEngineIfIdle()).isTrue()
+
+        assertWithMessage("the model is freed now, not in a minute").that(first.closed).isTrue()
+        assertWithMessage("the minute's timer is cancelled").that(synchronized(delayed) { delayed.toList() }).isEmpty()
+
+        host.field.committed = ""
+        startListeningAndHearSpeech()
+        assertWithMessage("the next press loads a new model").that(factory.loaded).hasSize(2)
+        assertWithMessage("and listens with it").that(factory.loaded[1].sessions).isAtLeast(1)
+        assertWithMessage("the new model is open").that(factory.loaded[1].closed).isFalse()
+    }
+
+    /** A trim during a dictation leaves the model with the period, which goes on hearing speech. */
+    @Test
+    fun aTrimWhileListeningKeepsTheModel() {
+        startListeningAndHearSpeech()
+        assertWithMessage("not released mid-dictation").that(controller.releaseEngineIfIdle()).isFalse()
+        assertWithMessage("model still open").that(factory.loaded.single().closed).isFalse()
+        assertWithMessage("still listening").that(controller.state).isEqualTo(VoiceState.LISTENING)
+
+        // The period's end arms the usual idle release.
+        controller.cancel()
+        joinCaptureThreads()
+        drainMain()
+        assertWithMessage("idle timer after the period").that(synchronized(delayed) { delayed.map { it.second } })
+            .containsExactly(60_000L)
+    }
+
+    /** With no model ever loaded a trim is harmless and the first press still loads one. */
+    @Test
+    fun aTrimBeforeAnyDictationIsHarmless() {
+        assertWithMessage("nothing to keep").that(controller.releaseEngineIfIdle()).isTrue()
+        assertWithMessage("nothing loaded").that(factory.loaded).isEmpty()
+        startListeningAndHearSpeech()
+        assertWithMessage("first press loads").that(factory.loaded).hasSize(1)
+    }
+
     /** The service going away ends the period, frees the model and quits the worker thread. */
     @Test
     fun releaseEndsThePeriodAndFreesTheModel() {

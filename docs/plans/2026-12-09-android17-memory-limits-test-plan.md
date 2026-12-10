@@ -577,6 +577,32 @@ ordered by value; each should land with the test named.
 10. **G3, G4, E3**: the two untested out-of-memory paths in dictionary loading, and an asserted
     voice-engine release.
 
+### 6.1 Done (branch `agent/mem-top`, 2026-12-10)
+
+Each fix was shown red against the unfixed (mutated) code first; the failure messages are in the
+commit bodies. JVM tiers run locally: 123 tests across the touched classes, green.
+
+| Item | Commit | What landed | Tests |
+|---|---|---|---|
+| #2 D1 + P1 | `30d961289` | `ProcessExitClassifier` (pure: 17 → limiter, OTHER + `MemoryLimiter` → limiter, LOW_MEMORY, SIGNALED + SIGKILL without lmk reporting → inferred low memory, the rest by reason) and `ProcessExitRecorder` (API 30+, background thread at service create, one `CleverKeys/Memory` line per new exit, never the description; device-protected `process_exit_record` prefs: last seen, last exit, last memory kill) | `ProcessExitClassifierTest` (pure), `ProcessExitRecorderTest` (mock) |
+| #4 B4 + P3 | `2f51e747d` | `KeyboardReceiver` owns the open `GifGridManager` and destroys it on every pane close (`closeCurrentPaneRoutingState`); `destroy()` also clears the Coil memory cache and detaches the adapter | `GifPaneGridReleaseTest` (mock; the plan's instrumented B4 became a mock test through a `gifGridFactory` seam) |
+| #8 C1 + P2 | `3e7beb9b5` | `TrimRelease.VOICE_ENGINE` at `UI_HIDDEN`+; `VoiceInputController.releaseEngineIfIdle()` (not during a period) | `VoiceInputControllerTest` (trim while idle frees at once, next press loads a new engine; trim while listening keeps it), `MemoryTrimTest` rows |
+| #10 G3, G4, E3 | `e824467a4` | G3 and G4 were already covered on develop (`MainDictionarySourceMemoryRetryTest`, `c02f51553`; `AsyncDictionaryLoadFailureTest` + the `OutOfMemoryError` catch, `3956b5281`). E3: `VoiceEngineReleaseInstrumentedTest` | instrumented, `-PtestModels`; compiled, **not run** (no device here) |
+| #3 F1 + F2 | `f6ec7bdd3` | guards only, no production change | `SwipeTrailDrawOpsTest` (mock, recording `Canvas`), `PerFrameBlurDriftTest` (pure scan) |
+
+### 6.2 Still open
+
+- #1 (ask the phone), #5 E1, #6 `MemcgProbe` + A1/A2, #7 B1/B3/B8/B9, #9 `memory-suite.sh` with A6/D3:
+  untouched; all need a device or the instrumented tier.
+- #8 remainder: C1's behavioural "the next prewarm builds new CTC/geometric adapters" check (the
+  `MemoryTrimTest` trap), a test that drives `CleverKeysService.onTrimMemory` itself, and C2
+  (instrumented). P8 (secondary CTC trie at `UI_HIDDEN`) waits for its measurement.
+- P1 remainder: the record is not shown anywhere but logcat (no diagnostics surface exists);
+  D2 (instrumented kill and restart) and D3 (limiter kill on the Pixel) not written.
+- E3's first run is CI's `instrumented-full` (or a phone); its 10 / 4 MiB thresholds are the plan's
+  and untested against a real allocator.
+- Lint (`NewApi` on the `@ChecksSdkIntAtLeast` seam) runs on CI, not here.
+
 Not proposed: shrinking the steady state for the limiter's sake. At ~5 % of the Pixel's limit and
 an estimated ~64 % of the 4 GB tier's in the worst stack, the published limits do not ask for it;
 lmkd on small phones is the better reason, and the 11-26 audit's candidates 3, 4 and 6 already

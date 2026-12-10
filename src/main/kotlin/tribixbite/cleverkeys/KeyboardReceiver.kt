@@ -110,6 +110,15 @@ class KeyboardReceiver(
     private var gifSearchActive: Boolean = false
 
     /**
+     * The open GIF pane's grid, owned here so the pane's close can destroy it (Android 17 memory
+     * plan §5 P3, test B4). Each grid builds its own Coil `ImageLoader` with a 32 MB bitmap cache
+     * and a coroutine scope; before this field `GifGridManager.destroy()` had no caller, so every
+     * opening of the pane left the previous grid's loader, scope and cached thumbnails for the
+     * garbage collector to find, if anything stopped referencing them.
+     */
+    private var gifGrid: GifGridManager? = null
+
+    /**
      * Sets references to views for content pane management.
      *
      * @param emojiPane Emoji pane view
@@ -314,9 +323,19 @@ class KeyboardReceiver(
         // Clear GIF search state so isGifPaneOpen() returns false
         gifSearchActive = false
         gifSearchInput = null
+        // Every close of the GIF pane runs through here (SWITCH_BACK_*, another pane's opener,
+        // SWITCH_GIF itself before it builds the new grid, and the system's close through
+        // resetContentPaneState): free the grid's thumbnail cache and cancel its work.
+        releaseGifGrid()
         // With every flag above reset no inline field owns typing: drop a slate a swipe into one
         // of them left on the suggestion bar (Saga r32 2026-11-29).
         keyboard2.onInlineFieldsClosed()
+    }
+
+    /** Destroy the GIF pane's grid, if one is open: its image loader, bitmap cache and coroutines. */
+    private fun releaseGifGrid() {
+        gifGrid?.destroy()
+        gifGrid = null
     }
 
     /**
@@ -569,7 +588,8 @@ class KeyboardReceiver(
                 // Wire up GIF grid with RecyclerView + Coil
                 val recyclerView = gifPaneView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.gif_grid)
                 val gifColumns = Config.globalConfig().gif_thumbnail_columns
-                val gifGrid = recyclerView?.let { GifGridManager(context, it, gifColumns) }
+                val gifGrid = recyclerView?.let { gifGridFactory(context, it, gifColumns) }
+                this.gifGrid = gifGrid
                 gifGrid?.onGifSelected = { gif ->
                     // #149: primary delivery is the locally-shipped media via commitContent;
                     // a (case-preserved) Giphy URL is only the text fallback. See insertGif.
@@ -1235,6 +1255,15 @@ class KeyboardReceiver(
          * constructors throw "Stub!"); behavior is identical to the previous inline
          * FrameLayout.LayoutParams(MATCH_PARENT, height).
          */
+        /**
+         * Builds the GIF pane's grid. A seam so the mock tier can open and close the pane without
+         * a real RecyclerView and Coil loader (`GifPaneGridReleaseTest`); production passes the
+         * constructor through unchanged.
+         */
+        @Volatile
+        internal var gifGridFactory: (Context, androidx.recyclerview.widget.RecyclerView, Int) -> GifGridManager =
+            { ctx, recycler, columns -> GifGridManager(ctx, recycler, columns) }
+
         @JvmStatic
         internal fun paneLayoutParams(height: Int): android.widget.FrameLayout.LayoutParams =
             android.widget.FrameLayout.LayoutParams(
