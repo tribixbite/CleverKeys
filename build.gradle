@@ -1664,6 +1664,12 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.SwipeCtcRawTraceTest',
     // Behavioural engine-input routing + ML raw-trace capture (audit 2026-10-08).
     'tribixbite.cleverkeys.InputCoordinatorEngineInputTest',
+    // Audit 2026-12-09 row 6: a latched encoder, an unserved language or a missing lexicon sends
+    // the swipe to geometric; a dead script encoder leaves English on CTC (the adapter's real latch).
+    'tribixbite.cleverkeys.InputCoordinatorCtcFallthroughTest',
+    // Audit 2026-12-09 rows 6 and 13: the encoder load latch (3 tries, per asset, lifted by a pack
+    // re-import) and decodeAsync's failure and supersession paths.
+    'tribixbite.cleverkeys.swipe.CtcEngineAdapterFailureTest',
     // Review 2026-11-14 (swipe low): adapter edges — Error answers the swipe, degenerate
     // timestamp traces, dictionaryFor rethrows a cancellation.
     'tribixbite.cleverkeys.swipe.SwipeAdapterEdgeCaseTest',
