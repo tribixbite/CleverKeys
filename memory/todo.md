@@ -469,7 +469,7 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
-EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.134` (GrapheneOS since 2026-12-08, Android 17,
+EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.23` (GrapheneOS since 2026-12-08, Android 17,
 sandboxed Play; `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08,
 not yet paired with this box), Galaxy Note10+ `192.168.0.55`, Sagas
 `192.168.0.83` (ROOTED, `persist.adb.tcp.port=5555`), `192.168.0.224` (was `.144` until 2026-12-04; same phone, its agent-sharing log continues) and `192.168.1.130`. From
