@@ -478,6 +478,10 @@ class CleverKeysService : InputMethodService(),
         _handler = Handler(mainLooper)
         _lastOrientation = resources.configuration.orientation
 
+        // Why the previous process died (a memory-limiter or lmkd kill otherwise looks like a
+        // normal restart): one log line per new exit, on a background thread (memory plan P1).
+        ProcessExitRecorder.recordInBackground(this)
+
         // Create bridge for KeyEventHandler to KeyboardReceiver delegation (v1.32.390)
         // Receiver will be initialized later and set on the bridge
         _receiverBridge = KeyEventReceiverBridge.create(this, _handler)
