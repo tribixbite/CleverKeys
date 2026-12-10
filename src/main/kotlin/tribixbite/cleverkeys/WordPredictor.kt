@@ -2584,6 +2584,17 @@ class WordPredictor : Predictor {
                 isLoadingState = false
                 Log.e(TAG, "Async dictionary load failed: $lang", error)
 
+                // Out of memory (AsyncDictionaryLoader reports it wrapped): the synchronous load
+                // below would make the same allocation again, on the main thread, where a second
+                // OutOfMemoryError takes the whole keyboard down. The async path never touched the
+                // live maps (they are swapped only on success), so the keyboard keeps serving the
+                // last dictionary that loaded; the next load (a language switch, a restart) retries.
+                if (error.cause is OutOfMemoryError) {
+                    Log.w(TAG, "Not retrying '$lang' on the main thread after running out of memory")
+                    callback?.run()
+                    return
+                }
+
                 // Fall back to synchronous loading
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Falling back to synchronous dictionary load")
                 loadDictionary(context, lang)
@@ -2639,9 +2650,25 @@ class WordPredictor : Predictor {
             Runnable {
                 if (index != null) {
                     publishSecondary(index, language, readSecondaryDisabledWords(language))
+                } else {
+                    dropSecondaryOfAnotherLanguage(language)
                 }
                 callback?.run()
             }
+        }
+    }
+
+    /**
+     * A secondary [language] that failed to load (a malformed or missing pack) must not leave the
+     * PREVIOUS secondary language serving: the user switched away from it, and its words kept
+     * being suggested and corrected to while the settings showed the new one (test-coverage audit
+     * 2026-12-09, row 23). A failed reload of the language already loaded (its custom words
+     * changed) keeps the loaded index: the same language with yesterday's word list beats none.
+     */
+    private fun dropSecondaryOfAnotherLanguage(language: String) {
+        if (secondaryIndex != null && secondaryLanguageCode != language) {
+            Log.w(TAG, "Secondary dictionary '$language' did not load; '$secondaryLanguageCode' is no longer served")
+            publishSecondary(null, "none", emptySet())
         }
     }
 
@@ -2691,7 +2718,10 @@ class WordPredictor : Predictor {
 
         if (closed) return false
         asyncLoader.cancelSecondary()
-        val index = buildSecondaryDictionary(language) ?: return false
+        val index = buildSecondaryDictionary(language) ?: run {
+            dropSecondaryOfAnotherLanguage(language)
+            return false
+        }
         publishSecondary(index, language, readSecondaryDisabledWords(language))
         return true
     }

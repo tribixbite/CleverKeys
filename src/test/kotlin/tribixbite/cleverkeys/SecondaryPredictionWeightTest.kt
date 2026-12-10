@@ -28,11 +28,11 @@ import org.junit.Test
  * The default (0.9x) is below 1.0 on purpose: with no user input, a secondary-language word
  * has to beat a primary-language word by more than 11% to outrank it.
  *
- * The slider and the multiply site are pinned by reading the sources: both live in classes
- * that need Compose / `android.content.SharedPreferences` (`MultiLanguageSection`) or a
- * 2,600-line Android-bound predictor (`WordPredictor`), so neither can be driven in a pure
- * JVM test — but the exact expressions are still checkable, and a rewrite that drops the
- * multiplication or widens the range turns this red.
+ * The slider is pinned by reading its source (it needs Compose). The weighting itself is
+ * behavioural in [SecondaryLanguagePredictionTest] (mock tier), which runs the real predictor and
+ * shows the same pair of words swap places between the slider's ends. The test that stood here
+ * for it multiplied a test-local number by the constant (test-coverage audit 2026-12-09, quality
+ * trap) and was removed; the remaining source pin stays for its release-record anchor.
  */
 class SecondaryPredictionWeightTest {
 
@@ -66,21 +66,6 @@ class SecondaryPredictionWeightTest {
     }
 
     @Test
-    fun defaultWeight_demotesAnEquallyScoredSecondaryCandidateBelowThePrimary() {
-        // The consequence a user sees, expressed over the same arithmetic WordPredictor runs:
-        // `score = (baseScore * secondaryWeight).toInt()`.
-        val baseScore = 10_000
-        val secondaryScore = (baseScore * Defaults.SECONDARY_PREDICTION_WEIGHT).toInt()
-        assertThat(secondaryScore).isEqualTo(9_000)
-        assertThat(secondaryScore).isLessThan(baseScore)
-
-        // At the slider's top end the ordering inverts — that is what "1.5x" buys.
-        val boosted = (baseScore * MAX_WEIGHT).toInt()
-        assertThat(boosted).isEqualTo(15_000)
-        assertThat(boosted).isGreaterThan(baseScore)
-    }
-
-    @Test
     fun slider_exposesTheAnnouncedZeroPointFiveToOnePointFiveRange() {
         val src = SECTION.readText()
         assertThat(src).contains("valueRange = 0.5f..1.5f")
@@ -104,6 +89,11 @@ class SecondaryPredictionWeightTest {
         )
     }
 
+    /**
+     * Source pin, kept because `docs/RELEASE_RECORD.md` (v1.1.97 "weighted secondary
+     * predictions") anchors this method. It shows only that the expression exists; the
+     * behaviour is [SecondaryLanguagePredictionTest.theSecondaryWeightDecidesWhetherASecondaryWordOutranksAnEquallyCommonPrimaryOne].
+     */
     @Test
     fun predictor_multipliesSecondaryDictionaryScoresByTheConfiguredWeight() {
         val src = PREDICTOR.readText()

@@ -61,6 +61,9 @@ class SuggestionHandler(
     private val keyeventhandler: KeyEventHandler
 ) : KeyEventHandler.LearningHooks {
     companion object {
+        /** The bar generation recorded when no bar is attached (the echo skip compares it). */
+        private const val NO_BAR_GENERATION = -1
+
         /**
          * THE "typed contraction or elision of an active language" predicate (r37, extended by
          * audit A.4): the space commit, the bar injection and the add prompt all read it through
@@ -780,6 +783,28 @@ class SuggestionHandler(
     // Nullable (not a default-initialized collection) so an Objenesis-built test instance is
     // in its correct empty state.
     private var pendingTypedWord: String? = null
+
+    // Cursor-sync echo skip (Pixel 8 Pro verbose log, 2026-12-09: every tap predicted 1.27 times,
+    // the second run coming from the cursor sync ~120 ms after the tap with the same prefix and
+    // the same result). The caret callback that echoes the keyboard's own typed letter makes
+    // InputCoordinator re-read the editor and ask for predictions again; when the editor shows
+    // exactly what the typing path already predicted for, nothing new can come out of it.
+    // [handleCursorSyncPrediction] skips the run when all three hold:
+    //  - every caret move since the last sync that re-read the editor was the echo of letters the
+    //    typing path committed ([typedEchoAdvance], [caretSettledBySync]): a tap elsewhere, a
+    //    selection, a deletion or any move we did not type clears [caretSettledBySync];
+    //  - the request it would make equals the last settled one ([PrefixPredictionKey]);
+    //  - the bar still shows what that request painted (SuggestionBar.contentGeneration).
+    // Primitive / nullable on purpose: an Objenesis-built test instance starts in the safe state
+    // (false = "re-predict").
+    /** UTF-16 chars the typing path committed whose caret echo has not arrived yet. */
+    private var typedEchoAdvance = 0
+    /** No caret move other than a typed letter's echo since a sync last re-read the editor. */
+    private var caretSettledBySync = false
+    /** The newest prefix-prediction request (main thread); a settle for an older one is dropped. */
+    private var latestPrefixRequest: PrefixPredictionKey? = null
+    /** The newest request whose outcome reached the bar, with the bar generation after it. */
+    private var settledPrefixPrediction: Pair<PrefixPredictionKey, Int>? = null
 
     // W7: the start of a word the user is typing across an intra-word joiner — "don'" while
     // "t" is still to come. The joiner used to END the word, learning "don" and later "t"
@@ -2820,6 +2845,8 @@ class SuggestionHandler(
         // D4: a hidden keyboard, a restarted input or a dictation (voice) write ends the prompt.
         dismissBarPrompt()
         wordEditSession++; wordEditReceipt = null; suffixOperation = null; lastLearningCommit = null
+        // A new field (or a hidden keyboard): nothing predicted before speaks for its caret.
+        resetEchoSkip()
     }
 
     /**
@@ -3157,6 +3184,9 @@ class SuggestionHandler(
         // survives: right after typing "don'" the sync parks here too; completion re-checks the
         // stem against the editor before learning it.)
         pendingTypedWord = null
+        // The sync re-read the editor here: a letter typed at this caret may skip its echo's sync.
+        caretSettledBySync = true
+        typedEchoAdvance = 0
         if (isPasswordMode) return
         // The cursor callback that follows the commit which raised a swipe-correction offer lands
         // here (no word at the cursor) — the offer must survive it, as the add-to-dictionary
@@ -3895,6 +3925,7 @@ class SuggestionHandler(
      * does not meet).
      */
     fun onUnownedSelectionUpdate(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, ic: InputConnection?) {
+        noteCaretMoveForEchoSkip(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
         val imeDeletion = imeDeletionPending
         imeDeletionPending = false
         if (newSelStart != newSelEnd) return
@@ -4700,6 +4731,7 @@ class SuggestionHandler(
                 }
                 // W5: this word is now typed-but-unlearned until something completes it.
                 pendingTypedWord = contextTracker.getCurrentWord()
+                expectTypedEcho(text.length)
                 updatePredictionsForCurrentWord(ic, editorInfo)
             }
             // Persian half-space (decision (b), 2026-10-23): U+200C typed after an Arabic-script
@@ -4715,6 +4747,7 @@ class SuggestionHandler(
                 nextWordSuggestionsActive = false
                 contextTracker.appendToCurrentWord(text)
                 pendingTypedWord = contextTracker.getCurrentWord()
+                expectTypedEcho(text.length)
                 updatePredictionsForCurrentWord(ic, editorInfo)
             }
             // ZWJ inside a Bengali word (2026-11-06, WordChars): U+200D typed after a Bengali
@@ -4730,6 +4763,7 @@ class SuggestionHandler(
                 nextWordSuggestionsActive = false
                 contextTracker.appendToCurrentWord(text)
                 pendingTypedWord = contextTracker.getCurrentWord()
+                expectTypedEcho(text.length)
                 updatePredictionsForCurrentWord(ic, editorInfo)
             }
             // Indic spelling mark (Bangla 2026-11-04; Devanagari, Gujarati, Kannada, Tamil and
@@ -4744,6 +4778,7 @@ class SuggestionHandler(
                 nextWordSuggestionsActive = false
                 contextTracker.appendToCurrentWord(text)
                 pendingTypedWord = contextTracker.getCurrentWord()
+                expectTypedEcho(text.length)
                 updatePredictionsForCurrentWord(ic, editorInfo)
             }
             // W7 (audit 2026-09-26): an apostrophe/hyphen INSIDE a word ("don'", "co-") does not
@@ -5269,6 +5304,18 @@ class SuggestionHandler(
             contextTracker.getCurrentWordSuffixLength() == 0 && synced.endsWith(it)
         }?.let { synced }
         pendingJoinerStem = pendingJoinerStem?.takeIf { synced.startsWith(it) }
+        // The echo of the keyboard's own letter: the editor shows what the typing path already
+        // predicted for, and the bar still shows that result (see [typedEchoAdvance]). Running the
+        // same request again was ~1 in 4 of all predictions on the Pixel (2026-12-09). The memo
+        // stays: it was computed for this very word.
+        if (isEchoOfSettledPrediction(prefixPredictionKey(ic, editorInfo))) {
+            vlog { "Cursor sync: echo of the typed '$synced', prediction skipped" }
+            return
+        }
+        // The editor was re-read at this caret. Echoes still owed are forgotten, so letters whose
+        // callback never came (some editors drop them) cannot make a later real move look typed.
+        caretSettledBySync = true
+        typedEchoAdvance = 0
         // The editor was re-read: recompute the correction rather than trust an older memo.
         autocorrectMemo.clear()
         // The caret is on a word the bar's prompt is not about: the user moved it there (tapped
@@ -5318,6 +5365,87 @@ class SuggestionHandler(
     }
 
     /**
+     * Everything [updatePredictionsForCurrentWord] reads besides the caret position: two equal
+     * keys produce the same bar. References (predictor, config, connection, field) compare by
+     * identity, so a reload, a settings change or a new field never matches an older key.
+     */
+    private data class PrefixPredictionKey(
+        val partial: String,
+        val contextWords: List<String>,
+        val inTerminal: Boolean,
+        val offersAdds: Boolean,
+        val offersChipForCaretWord: Boolean,
+        val resumed: Boolean,
+        val promptActive: Boolean,
+        val predictor: Predictor?,
+        val config: Config,
+        val ic: InputConnection?,
+        val editorInfo: EditorInfo?,
+    )
+
+    private fun prefixPredictionKey(ic: InputConnection?, editorInfo: EditorInfo?) = PrefixPredictionKey(
+        partial = contextTracker.getCurrentWord(),
+        contextWords = contextTracker.getContextWords().toList(),
+        inTerminal = isTerminalEditor(editorInfo),
+        offersAdds = fieldOffersDictionaryAdds(editorInfo),
+        offersChipForCaretWord = !pastedTextAtCaret && !contextTracker.caretInNonProseToken,
+        resumed = pendingTypedWord == null,
+        promptActive = specialPromptActive,
+        predictor = predictionCoordinator.getWordPredictor(),
+        config = config,
+        ic = ic,
+        editorInfo = editorInfo,
+    )
+
+    /**
+     * The typing path committed [chars] UTF-16 chars of a word and asked for its predictions: the
+     * caret echo that follows (one callback, or several an editor splits it into) is ours.
+     */
+    private fun expectTypedEcho(chars: Int) {
+        typedEchoAdvance += chars
+    }
+
+    /**
+     * Every unowned caret callback ([onUnownedSelectionUpdate]). A forward move covered by the
+     * letters the typing path committed is their echo; anything else (a tap elsewhere, a
+     * selection, a deletion, a commit we did not count) means the caret is no longer where the
+     * last prediction was computed, so the next sync must re-predict.
+     */
+    private fun noteCaretMoveForEchoSkip(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int) {
+        val advance = newSelStart - oldSelStart
+        val isTypedEcho = oldSelStart == oldSelEnd && newSelStart == newSelEnd &&
+            advance in 1..typedEchoAdvance
+        if (isTypedEcho) {
+            typedEchoAdvance -= advance
+        } else {
+            resetEchoSkip()
+        }
+    }
+
+    private fun resetEchoSkip() {
+        typedEchoAdvance = 0
+        caretSettledBySync = false
+        settledPrefixPrediction = null
+    }
+
+    /** See [typedEchoAdvance]: the sync would repeat the settled request on an unchanged bar. */
+    private fun isEchoOfSettledPrediction(key: PrefixPredictionKey): Boolean {
+        if (!caretSettledBySync || key.partial.isEmpty() || key.promptActive) return false
+        if (contextTracker.getCurrentWordSuffixLength() != 0) return false
+        val (settledKey, barGeneration) = settledPrefixPrediction ?: return false
+        return settledKey == key && barGeneration == (suggestionBar?.contentGeneration() ?: NO_BAR_GENERATION)
+    }
+
+    /**
+     * Main thread, after [key]'s outcome reached the bar (painted, cleared, or nothing to show).
+     * Dropped when a newer request was made meanwhile.
+     */
+    private fun settlePrefixPrediction(key: PrefixPredictionKey) {
+        if (latestPrefixRequest !== key) return
+        settledPrefixPrediction = key to (suggestionBar?.contentGeneration() ?: NO_BAR_GENERATION)
+    }
+
+    /**
      * Update predictions based on current partial word.
      *
      * Shared by the typing path ([handleRegularTyping] / [handleBackspace]) and, since WP9 R-1
@@ -5345,6 +5473,11 @@ class SuggestionHandler(
 
             // Copy context to be thread-safe
             val contextWords = contextTracker.getContextWords().toList()
+
+            // The request as a whole, for the cursor-sync echo skip ([typedEchoAdvance]).
+            val requestKey = prefixPredictionKey(ic, editorInfo)
+            latestPrefixRequest = requestKey
+            settledPrefixPrediction = null
 
             // Cancel previous task if running, then submit new prediction task
             predictionTasks.cancelAndSubmit {
@@ -5535,6 +5668,7 @@ class SuggestionHandler(
                     mainHandler.post {
                         if (contextTracker.getCurrentWord() == partial && !specialPromptActive) {
                             suggestionBar?.clearSuggestions()
+                            settlePrefixPrediction(requestKey)
                         }
                     }
                     return@cancelAndSubmit
@@ -5551,7 +5685,11 @@ class SuggestionHandler(
                 // v1.2.6 FIX: Check if task was cancelled or special prompt is active
                 // (An empty prediction list still posts when space would correct the word, so the
                 // bar can show the correction it is about to commit.)
-                if ((barRows.words.isNotEmpty() || wouldCorrect) && suggestionBar != null &&
+                if (!Thread.currentThread().isInterrupted && !specialPromptActive &&
+                    !((barRows.words.isNotEmpty() || wouldCorrect) && suggestionBar != null)) {
+                    // Nothing to show: the bar keeps what it has, which is this request's outcome.
+                    mainHandler.post { if (!specialPromptActive) settlePrefixPrediction(requestKey) }
+                } else if ((barRows.words.isNotEmpty() || wouldCorrect) && suggestionBar != null &&
                     !Thread.currentThread().isInterrupted && !specialPromptActive) {
                     // Use Handler.post() instead of View.post() — View.post() silently
                     // drops runnables when the View is not attached to a window
@@ -5575,7 +5713,10 @@ class SuggestionHandler(
                             AutocorrectContextGuard.isNonProseContext(editorTextBeforeCursor(ic, 72))
                         }
                         val plan = BarHighlightPlanner.plan(barRows.words, barRows.scores, barRows.metas, partial, spaceCommit)
-                        if (plan.words.isEmpty()) return@post
+                        if (plan.words.isEmpty()) {
+                            settlePrefixPrediction(requestKey)
+                            return@post
+                        }
 
                         suggestionBar?.let { bar ->
                             // Prefix predictions supersede any next-word display state
@@ -5589,6 +5730,7 @@ class SuggestionHandler(
                             // (centre = what space commits, typed word left of it).
                             bar.setSuggestionsWithScores(plan.words, plan.scores, plan.metas, plan.highlightIndex, partial)
                         }
+                        settlePrefixPrediction(requestKey)
                     }
                 }
             }
