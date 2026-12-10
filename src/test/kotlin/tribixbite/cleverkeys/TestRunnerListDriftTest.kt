@@ -65,6 +65,9 @@ class TestRunnerListDriftTest {
         "tribixbite.cleverkeys.autocorrect.DroppedDoubleMarginEval",
         // docs/eval/2026-11-26-secondary-bypass-gate.md
         "tribixbite.cleverkeys.autocorrect.SecondaryBypassEval",
+        // docs/audit/2026-12-10-short-swipe-subkey-audit.md (file in gesture/, root package): reproduces the short-word
+        // subkey routes (10 of its 19 cases are red by design until the fixes land).
+        "tribixbite.cleverkeys.ShortWordSubkeyRouteRepro",
     )
 
     // Matches an array literal element: a single-quoted FQCN in build.gradle.
