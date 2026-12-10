@@ -70,6 +70,45 @@ if (ptr.key != null && !ptr.hasLeftStartingKey) {
 }
 ```
 
+The boundary is a circle around the TOUCH-DOWN point, not the key's edges: at the default 141 %
+it is 272 px (2.5 key widths) on a 1080 px phone, so 63 % of real "the" swipes never cross it
+and are decided at touch-up by the short-swipe branch below. The UP position counts too: a lift
+past the boundary sets the flag like a MOVE past it.
+
+### Short-swipe word routing at touch-up (2026-12-10)
+
+Inside the boundary a letter-start gesture is either a word or a subkey. Rules, in order
+(`Pointers.onTouchUp`; audit `docs/audit/2026-12-10-short-swipe-subkey-audit.md`):
+
+1. **Release = the UP position** (`releaseX/releaseY`), not the last MOVE, for the minimum,
+   the boundary and the sector. An accessibility tap (no motion event) keeps the last MOVE.
+2. **Word candidate + word-shaped path = word** (`ShortSwipeShape`): bend (largest distance
+   of a raw sample from the down-to-release chord / chord) >= 0.30, or overshoot (travel past
+   either chord end / chord) >= 0.60. This runs BEFORE any lookup, so a user's custom mapping
+   in the release sector does not take a word-shaped swipe either (maintainer 2026-12-10: "pool"
+   typed a custom subkey in `p`'s south-west corner). A straight, bowed (<= 15 %) or slightly
+   hooked (20 %) corner flick stays below both and keeps its subkey or mapping; two letters in
+   a straight line toward an occupied corner ("lo" toward `(`) keep the subkey too.
+3. **A custom mapping in the release sector** runs next, for a straight word candidate or any
+   non-candidate (`customMapping_beatsAStraightWordCandidate_notAWordShapedOne`,
+   `ShortWordSubkeyRouteTest.customMapping_*`, `pool_withACustomSouthWestSubkeyOnP_*`).
+4. Word candidate, straight path: the exact-sector subkey if any, else the word.
+5. Not a candidate: the sector or a neighbouring 22.5° bin (custom mapping before default).
+
+**Word candidacy** needs two registered letter keys and `swipe_min_distance` of path. Key
+registration (`SwipeKeyRegistrar`) refuses a fast-moving sample on a key the finger has been on
+for less than `swipe_min_dwell_time` (7 ms); that time runs from the last sample NOT on the key,
+using the `MotionEvent` event time, so a 165 Hz panel (samples 6 ms apart) registers keys like a
+120 Hz one.
+
+**One owner pointer.** The recognizer belongs to one pointer (`Pointers._swipeOwner`). Only the
+owner feeds it, reads its path and candidacy at release, and resets it. A pointer takes it at
+touch-down when nobody owns it, or when a LETTER lands while the owner is an idle character key
+(not moving past the short-swipe minimum, not swipe typing): the Space thumb of a two-thumb
+rollover. A second finger landing or tapping mid-swipe neither stops nor resets the swiper's
+path, and its release cannot commit the swiper's word. Modifier owners keep it (Shift held +
+letter tap stays a chord).
+
 ## Configuration
 
 | Key | Type | Default | Description |

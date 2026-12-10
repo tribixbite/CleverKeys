@@ -6,7 +6,7 @@ onTouchUp, ImprovedSwipeGestureRecognizer.addPoint, SwipeKeyRegistrar.offer,
 GestureClassifier.classify) on the default QWERTY layout at 1080 x 2340 px, 27 % height
 (keys 108 x 160 px). It exists to measure rule variants on 100,000 real swipes in minutes; the
 evidence for the as-built behaviour is the Kotlin harness
-src/test/kotlin/tribixbite/cleverkeys/gesture/ShortWordSubkeyRouteRepro.kt, whose per-trace
+the Kotlin harness that is now ShortWordSubkeyRouteTest, whose per-trace
 outcomes on the first 15,000 rows this model reproduces (see the audit, section 4).
 
 Usage: python3 scripts/short_swipe_route_model.py [path/to/futo_train100k.jsonl.gz]
@@ -49,14 +49,22 @@ def direction(dx,dy):
     a=math.atan2(dy,dx)+math.pi
     return (int(a*8/math.pi)+12)%16
 
-def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6):
-    """pts: [(x,y,t_ms)] px. Returns (outcome, info)."""
+def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6, dwell='gap'):
+    """pts: [(x,y,t_ms)] px. Returns (outcome, info).
+
+    rule: 'current' (as built at 5faf26e4d) or 'shape2' (fix A, the bend/overshoot test).
+    dwell: 'gap' (as built: SwipeKeyRegistrar gate 2 compares the gap since the last accepted
+    sample with 7 ms) or 'entry' (fix C: the time on the key, from the last sample not on it).
+    The release is the last sample, which is also the UP position in this corpus, so fix D
+    changes nothing here; fix B is the as-built path (the 'path withheld' table is route 2).
+    """
     if swipe_dist_px is None: swipe_dist_px=23/25*g.kw
     x0,y0,t0=pts[0]
     k0=g.key_at(x0,y0)
     if k0 is None: return ('NONLETTER',{})
     raw=[(x0,y0)]; sm=[(x0,y0)]; total=0.; last_t=t0
     touched=[k0]; recent=collections.deque([k0],maxlen=5); lastreg=(x0,y0)
+    under=k0; entry=None; prev_t=None  # fix C: key under the finger and its entry bound
     typing=False; left=False; latched=False
     maxB=maxPct/100*g.diag; lx,ly=x0,y0; maxdisp=0.
     for (x,y,t) in pts[1:]:
@@ -77,7 +85,14 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
                     w=raw[-3:]; sm.append((sum(p[0] for p in w)/3,sum(p[1] for p in w)/3))
                 if not typing and total>min_swipe: typing = len(touched)>=2
                 k=g.key_at(x,y)
-                if k is not None and k!=touched[-1] and not (dt<7 and vel>1000) and k not in recent \
+                if dwell=='entry':
+                    if k!=under: under=k; entry=prev_t if prev_t is not None else t
+                    if entry is None: entry=t
+                    on_key=t-entry
+                else:
+                    on_key=dt
+                prev_t=t
+                if k is not None and k!=touched[-1] and not (on_key<7 and vel>1000) and k not in recent \
                    and math.hypot(x-lastreg[0],y-lastreg[1])>=min_key:
                     touched.append(k); recent.append(k); lastreg=(x,y)
         if typing and left: latched=True
@@ -130,6 +145,18 @@ def load(path, g, words=None, limit=None):
             if limit and n>=limit: return
 
 
+def resample(pts, step):
+    """Linear resampling of a trace to one sample every `step` ms (a faster touch panel)."""
+    out=[pts[0]]; j=0; t=pts[0][2]+step
+    while t<=pts[-1][2]:
+        while pts[j+1][2]<t: j+=1
+        (xa,ya,ta),(xb,yb,tb)=pts[j],pts[j+1]
+        f=0. if tb==ta else (t-ta)/(tb-ta)
+        out.append((xa+(xb-xa)*f, ya+(yb-ya)*f, t)); t+=step
+    if out[-1][2]!=pts[-1][2]: out.append(pts[-1])
+    return out
+
+
 def synthetic_flick(g, k, d, length, dur, angle_noise, curv, hook, rnd, hz=120):
     """A deliberate corner flick: straight line toward corner d, with a lateral bow of
     curv x length and an optional hook back of hook x length before the lift."""
@@ -179,6 +206,12 @@ def main():
     table('B. no recognizer path (second pointer, route 2)', noise=1e9)
     res = table('C. shape test (bend >= 0.30 or overshoot >= 0.60)', rule='shape2', bend_min=0.3, over_min=0.6)
     print('   residual:', res)
+    table('D. all fixes (shape test + time on key)', rule='shape2', dwell='entry')
+    real = rows
+    rows = [(w, resample(pts, 6)) for w, pts in real]
+    table('E. resampled every 6 ms, as built', )
+    table('F. resampled every 6 ms, all fixes', rule='shape2', dwell='entry')
+    rows = real
     for curv, hook, label in [(0.06, 0.0, 'near-straight'), (0.15, 0.0, 'bowed <= 15 %'),
                               (0.10, 0.20, 'bow <= 10 % + 20 % hook back'), (0.10, 0.33, 'bow <= 10 % + 33 % hook back')]:
         for lo, hi in [(60, 110), (110, 170), (170, 260)]:
@@ -190,7 +223,7 @@ def main():
                     for d, v in subs.items():
                         for _ in range(60):
                             pts = synthetic_flick(g, k, d, rnd.uniform(lo, hi), rnd.uniform(60, 180), rnd.gauss(0, 8), rnd.uniform(-curv, curv), hook, rnd)
-                            o, i = route(pts, g, rule=rule)
+                            o, i = route(pts, g, rule=rule, dwell='entry' if rule == 'shape2' else 'gap')
                             n += 1
                             c['ok' if (o == 'SUBKEY' and i['val'] == v) else o] += 1
                 cells.append('%s: intended subkey %.1f %%, taken as word shape %.1f %%' % (rule, c['ok'] / n * 100, c['WORD_SHAPE'] / n * 100))
