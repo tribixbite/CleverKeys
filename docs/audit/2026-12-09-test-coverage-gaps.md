@@ -79,17 +79,25 @@ through `VIEW` went to the voice importer and installed; the GIF panel opened wi
 `ThemeUtils`/AppCompat error; 65 letter taps of real words gave 65 predictions (63 echo skips; was
 1.27 per tap), and a tap into the middle of a word still re-predicted.
 
-New findings on the way, not changed:
-- `backup_rules.xml` names `custom_theme_prefs.xml` and `material_theme_prefs.xml`; the theme stores
+New findings on the way (all fixed 2026-12-10 on `agent/fix-findings`, each with a fail-first test):
+- `backup_rules.xml` named `custom_theme_prefs.xml` and `material_theme_prefs.xml`; the theme stores
   are `custom_keyboard_themes` and `keyboard_theme` in device-protected storage, so Auto Backup
-  carries only `emoji_last_use.xml`.
-- Dismissing Android's microphone prompt with Back after a voice-pack import makes Settings report
-  "Microphone access is blocked" (`MicPermissionGate.afterRequest` reads granted=false + no
-  rationale as a permanent block; Android records no denial). The switch path asks again, so it
-  recovers, but the message is wrong.
+  carried only `emoji_last_use.xml`. **Fixed** `92b389cba`: both rule files include the two stores
+  under `domain="device_sharedpref"`; `AutoBackupAllowlistTest` checks every name against the store
+  the code opens and its storage.
+- Dismissing Android's microphone prompt with Back after a voice-pack import made Settings report
+  "Microphone access is blocked" (`MicPermissionGate.afterRequest` read granted=false + no
+  rationale as a permanent block; Android records no denial). **Fixed** `849b4903f`: the rationale
+  is read before and after the request; a block is a rationale that disappeared, or none either
+  side with a block already remembered (`MicPermissionAnswerTest`).
 - A tap into the middle of "brown" predicted with context `[a, book]` (the last words typed), not
-  the words before the caret.
-- `BinaryDictionaryLoader.loadDictionary(context, filename)` has no callers.
+  the words before the caret. **Fixed** `ab7fa34a7`: a non-echo cursor sync replaces the context
+  with the editor's words before the caret word; terminal/REMOTE fields keep the keystroke context
+  (`CursorSyncManualMoveTest`).
+- The space-bar slider's first counted move measured 0 ms, so its second step ran near the speed
+  cap. **Fixed** `890c50000`: timed from the slide start (`PointersSliderTest`).
+- `BinaryDictionaryLoader.loadDictionary(context, filename)` had no callers. **Deleted**
+  `960b28d6a`.
 
 ## Ranked gaps
 
