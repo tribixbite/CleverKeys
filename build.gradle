@@ -878,6 +878,9 @@ tasks.register('runPureTests', JavaExec) {
     // ARC-075 (2026-08-30): the GIF import status is a typed value, so the settings section
     // never classifies a failure by matching English message text.
     'tribixbite.cleverkeys.ui.settings.io.GifImportStatusTest',
+    // 2026-12-09 (Pixel 8 Pro pass): a shared/opened ZIP is routed by its manifest; voice and
+    // language packs no longer reach (and get unpacked by) the GIF importer.
+    'tribixbite.cleverkeys.ui.settings.io.PackArchiveKindTest',
     // 2026-10-26: import/export result dialogs name the file by OpenableColumns.DISPLAY_NAME
     // ("File: 932" was a Downloads document id); fallback policy + dialog wiring.
     'tribixbite.cleverkeys.ui.settings.io.DocumentNamePolicyTest',
@@ -1071,6 +1074,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.theme.KeyboardLookUserYieldTest',
     'tribixbite.cleverkeys.theme.LookBackdropTest',
     'tribixbite.cleverkeys.theme.AuroraMotionTest',
+    // Coverage audit 2026-12-09 row 7: the backdrop's frame loop schedules nothing when off,
+    // hidden or disallowed, and nothing after a stop.
+    'tribixbite.cleverkeys.theme.BackdropMotionLoopTest',
     'tribixbite.cleverkeys.theme.SceneOverlayPlanTest',
     'tribixbite.cleverkeys.theme.SceneWiringDriftTest',
     'tribixbite.cleverkeys.theme.SceneTrueBlackTest',
@@ -1684,6 +1690,9 @@ tasks.register('runMockTests', JavaExec) {
     // GH #190 (2026-10-20): backspace swipe+hold "Follow finger" selection — proportional
     // growth, shrink on moving back, unchanged speed-by-distance default, same release DEL.
     'tribixbite.cleverkeys.PointersFollowFingerSelectionTest',
+    // Coverage audit 2026-12-09 row 25: the space-bar cursor slider at pointer level (step
+    // accumulation, direction, vertical factor, speed smoothing and cap, release).
+    'tribixbite.cleverkeys.PointersSliderTest',
     // #171/#145/#83 (2026-09-03): custom short-swipe dispatch — a custom mapping shadows
     // the default at every fuzzed direction bin; cold-load independence from swipe typing;
     // the short/long boundary is authoritative (BY-DESIGN pin for #83).
@@ -2112,6 +2121,17 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.OpeningPunctuationSpacingTest',
     'tribixbite.cleverkeys.gif.GifFtsSanitizerTest',
     'tribixbite.cleverkeys.gif.GifAssetManagerPartialImportTest',
+    // Coverage audit 2026-12-09 row 5: importPackFromUri end to end over a stateful fake DB;
+    // a failed replacement keeps the installed pack (it was removed before the import ran).
+    'tribixbite.cleverkeys.gif.GifPackManagerImportTest',
+    // Coverage audit 2026-12-09 row 34: pack-file removal leaves no orphans, keeps shared files.
+    'tribixbite.cleverkeys.gif.GifAssetManagerRemovalTest',
+    // Coverage audit 2026-12-09 row 4: the API 25+ commitContent branch of a GIF tap and its
+    // runtime-refusal ladder (URL text, then clipboard).
+    'tribixbite.cleverkeys.gif.GifInsertCommitContentTest',
+    // 2026-12-09 (Pixel 8 Pro pass): no GIF/emoji pane view is an AppCompat widget (the IME's
+    // theme is never Theme.AppCompat; each one logged a ThemeUtils error per instance).
+    'tribixbite.cleverkeys.gif.ImePaneWidgetClassesTest',
     // ARC-079 (2026-08-29): with DictionaryManager's duplicate predictor cache deleted, the
     // coordinator's flush/shutdown are the ONLY learned-data checkpoints left in the process.
     'tribixbite.cleverkeys.PredictionCoordinatorLifecycleTest',
@@ -2229,6 +2249,12 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-10-27 keyboard looks reach Theme.Computed (gaps, radius, shadow, action/modifier
     // frames), non-look themes compute as before, looks follow the system light/dark mode.
     'tribixbite.cleverkeys.theme.KeyboardLookRenderTest',
+    // Coverage audit 2026-12-09 row 7: the backdrop's motion gate reads battery saver, the
+    // animator setting, the thermal status and the battery the right way round.
+    'tribixbite.cleverkeys.theme.SystemMotionAllowanceTest',
+    // Coverage audit 2026-12-09 row 33: decorative theme ids unique and resolvable, key labels
+    // readable on their fills (Cyberpunk's cyan-on-cyan special keys).
+    'tribixbite.cleverkeys.theme.PredefinedThemesDataTest',
     'tribixbite.cleverkeys.ThemeBorderPaintOpacityTest',
     // 2026-10-17 Pixel: suggestion-bar text colour vs the bar, every role, every built-in theme
     // (mock tier: the decorative schemes need Compose's Color on the classpath).

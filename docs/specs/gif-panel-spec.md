@@ -15,10 +15,18 @@ differs from the plan in three ways:
 - **Packs are imported, never downloaded.** The app has no `INTERNET` permission. The user picks
   a pack archive with the Storage Access Framework (`ui/settings/io/SettingsGifHandlers.kt`
   `performGifPackImport(uri)` → `GifPackManager.importPackFromUri`). There is no pack download
-  manager, no `pack_index.json` discovery and no GitHub-Releases fetch in the app.
+  manager, no `pack_index.json` discovery and no GitHub-Releases fetch in the app. A ZIP shared
+  to or opened with Settings is first classified by its `manifest.json` without extracting it
+  (`ui/settings/io/PackArchiveKind.kt`, 2026-12-09): a voice or language pack goes to its own
+  import, a ZIP without a recognisable manifest is refused unread. Import order (2026-12-09):
+  thumbnails are copied first, then the rows go in one transaction (`GifDatabase.swapInPack`) that
+  also removes the pack being replaced, so a failed replacement keeps the installed pack; only
+  after the commit are the replaced pack's orphaned files deleted.
 - **Insertion** is `InputConnection.commitContent` of the local animated WebP (API 25+,
-  `InputConnectionCompat`) with a clipboard fallback when there is no connection or URL
-  (`gif/GifInsertPolicy.kt`); thumbnails load through Coil (`gif/GifGridView.kt`).
+  `InputConnectionCompat`, `gif/GifMediaCommit.kt`) with a clipboard fallback when there is no
+  connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load through Coil (`gif/GifGridView.kt`).
+  The category tabs are platform `Button`s: AppCompat widgets log a ThemeUtils error per
+  instance in the IME's non-AppCompat theme (`ImePaneWidgetClassesTest`).
 
 As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 9 files): `Gif`, `GifCategory`,
 `GifDatabase`, `GifAssetManager`, `GifPackManager`, `GifGridView`, `GifGroupButtonsBar`,

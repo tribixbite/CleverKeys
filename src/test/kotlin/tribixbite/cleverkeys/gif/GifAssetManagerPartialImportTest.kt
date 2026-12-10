@@ -76,7 +76,7 @@ class GifAssetManagerPartialImportTest {
     }
 
     @Test
-    fun partialCopyFailureIsCounted() = runBlocking {
+    fun partialCopyFailureIsCounted() = runBlocking<Unit> {
         srcThumb(1); srcThumb(2); srcThumb(3)
 
         // Make id 2's DESTINATION un-writable: a non-empty directory at the target path.
@@ -94,11 +94,32 @@ class GifAssetManagerPartialImportTest {
     }
 
     @Test
-    fun cleanCopyReportsZeroFailures() = runBlocking {
+    fun cleanCopyReportsZeroFailures() = runBlocking<Unit> {
         srcThumb(10); srcThumb(11)
 
         val result = manager.importThumbnails(srcThumbs)
 
-        assertThat(result).isEqualTo(ThumbnailImportResult(imported = 2, failed = 0))
+        assertThat(result.imported).isEqualTo(2)
+        assertThat(result.failed).isEqualTo(0)
+        assertThat(result.createdIds).containsExactly(10L, 11L)
+    }
+
+    /**
+     * 2026-12-09: a refused import deletes the thumbnails it CREATED, so a file that was already
+     * there (another installed pack's, or the pack being replaced) must not be reported as one.
+     */
+    @Test
+    fun aThumbnailThatAlreadyExistedIsNotReportedAsCreated() = runBlocking<Unit> {
+        val existing = File(filesDir, Gif.getPartitionedPath(Gif.THUMBS_DIR, 20L))
+        existing.parentFile!!.mkdirs()
+        existing.writeBytes(byteArrayOf(7))
+        srcThumb(20); srcThumb(21)
+
+        val result = manager.importThumbnails(srcThumbs)
+
+        assertThat(result.imported).isEqualTo(2)
+        assertThat(result.createdIds).containsExactly(21L)
+        // It was overwritten with the incoming copy all the same.
+        assertThat(existing.readBytes()).isEqualTo(byteArrayOf(1, 2, 3))
     }
 }

@@ -241,7 +241,9 @@ fun themeNeonHotPink(): ThemeInfo = ThemeInfo(
         keyActivated = Color(0xFF52002B),            // Dark pink
         keyLocked = Color(0xFFAA0055),               // Hot pink
         keyModifier = Color(0xFF7A003D),             // Medium pink
-        keySpecial = Color(0xFFFF0077),              // Bright hot pink
+        // Darker hot pink (2026-12-09): 0xFFFF0077 under the magenta label was 1.12:1, the
+        // special keys' glyphs barely visible. 2.5:1 now, still brighter than the modifiers.
+        keySpecial = Color(0xFF99004F),              // Hot pink
 
         keyLabel = Color(0xFFFF00D4),                // Magenta neon text
         keySubLabel = Color(0xFFCC00A8),             // Bright magenta
@@ -276,7 +278,9 @@ fun themeNeonCyberpunk(): ThemeInfo = ThemeInfo(
         keyActivated = Color(0xFF2A2A40),            // Slightly lighter blue-black
         keyLocked = Color(0xFFFF00FF),               // Neon Pink
         keyModifier = Color(0xFF1A1A35),             // Darker blue-black
-        keySpecial = Color(0xFF00FFFF),              // Neon Cyan
+        // Deep cyan (2026-12-09): was 0xFF00FFFF, the label colour itself, so Enter, Backspace
+        // and the other special keys showed no glyph (1.00:1). 4.1:1 now (PredefinedThemesDataTest).
+        keySpecial = Color(0xFF007A7A),              // Deep neon cyan
 
         keyLabel = Color(0xFF00FFFF),                // Cyan neon text
         keySubLabel = Color(0xFFFF00FF),             // Pink neon text

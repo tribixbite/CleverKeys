@@ -162,4 +162,35 @@ class EmojiPaneRuntimeThemeTest {
         assertEquals("emoji cells must not log the AppCompat theme error (one line per cell before)",
             0, after - before)
     }
+
+    /**
+     * Pixel 8 Pro pass 2026-12-09: every GIF panel open logged "GifGroupButtonsBar$a is an
+     * AppCompat widget …" once per category tab (an `AppCompatButton` built in the IME's theme).
+     * The tabs are platform buttons now; inflating the GIF pane must log nothing.
+     */
+    @Test
+    fun gifCategoryTabsInTheImeContextLogNoAppCompatThemeError() {
+        val sentinel = "sentinel-gif-${System.nanoTime()}"
+        android.util.Log.e("ThemeUtils", sentinel)
+        var seen = false
+        for (attempt in 0 until 20) {
+            if (themeUtilsErrorLines().any { it.contains(sentinel) }) { seen = true; break }
+            Thread.sleep(100)
+        }
+        assertTrue("logcat reader must see this process's ThemeUtils errors", seen)
+        val before = appCompatThemeErrors()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val pane = View.inflate(imeContext(R.style.CleverKeysDark), R.layout.gif_pane, null) as ViewGroup
+            val bar = pane.findViewById<tribixbite.cleverkeys.gif.GifGroupButtonsBar>(R.id.gif_group_buttons)
+            val tabs = bar.getChildAt(0) as ViewGroup
+            assertTrue("the bar must hold its category tabs", tabs.childCount > 2)
+            for (i in 0 until tabs.childCount) {
+                val name = tabs.getChildAt(i).javaClass.superclass.name
+                assertTrue("tab $i extends $name", !name.startsWith("androidx.appcompat."))
+            }
+        }
+        Thread.sleep(500) // let logd deliver what the tabs wrote
+        assertEquals("GIF category tabs must not log the AppCompat theme error (one line per tab before)",
+            0, appCompatThemeErrors() - before)
+    }
 }

@@ -1,6 +1,5 @@
 package tribixbite.cleverkeys.theme
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -15,11 +14,9 @@ import android.graphics.RectF
 import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -117,14 +114,27 @@ class BackdropDrawable(
     private val paintingAltPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val driftDst = RectF()
     private val clock = AuroraMotionClock()
-    private var ticking = false
-    private val tick = Runnable { onTick() }
-    /** The first tick after a start, posted on the main Handler ([startTicking]). */
-    private val firstTick = Runnable { onTick() }
-    /** When [motionGate] was last asked while moving (uptime ms). */
-    private var gateCheckedAt = 0L
-    /** When [motionGate] last said no ([NEVER]: it has not, or said yes since). */
-    private var gateDeniedAt = NEVER
+    private val tick: Runnable = Runnable { motion.tick(SystemClock.uptimeMillis()) }
+    /** The first tick after a start, posted on the main Handler ([BackdropMotionLoop.Host.postFirstTick]). */
+    private val firstTick: Runnable = Runnable { motion.tick(SystemClock.uptimeMillis()) }
+
+    /**
+     * When frames are scheduled and the [motionGate] asked ([BackdropMotionLoop], pure and tested
+     * on the JVM); this drawable supplies the scheduling and the frames.
+     */
+    private val motion: BackdropMotionLoop = BackdropMotionLoop(clock, motionGate, object : BackdropMotionLoop.Host {
+        override fun postFirstTick() { mainHandler.post(firstTick) }
+        override fun cancelFirstTick() { mainHandler.removeCallbacks(firstTick) }
+        override fun scheduleTick(atMs: Long) = scheduleSelf(tick, atMs)
+        override fun cancelTick() = unscheduleSelf(tick)
+        override val frameMs: Long get() = this@BackdropDrawable.frameMs
+        override fun frame() = showMotionFrame()
+        override fun started() = syncOverlay()
+        override fun rested() = releaseOverlay()
+    })
+
+    /** Frames are scheduled. */
+    private val ticking: Boolean get() = motion.ticking
     /** What the last drawn motion frame showed, so an unchanged frame is skipped. */
     private val shownGate = VisibleChangeGate()
     /** The visible state of a motion frame ([visibleState]), reused every tick. */
@@ -174,8 +184,7 @@ class BackdropDrawable(
      * changes and as the keyboard shows). Turning it off stops at once; the backdrop rests where
      * it is.
      */
-    var motionEnabled = false
-        private set
+    val motionEnabled: Boolean get() = motion.enabled
 
     /**
      * Applies the user's [SceneMotionTuning]: speed, intensity and twinkle from the next frame
@@ -202,8 +211,7 @@ class BackdropDrawable(
     }
 
     fun setMotionEnabled(enabled: Boolean) {
-        if (enabled == motionEnabled) return
-        motionEnabled = enabled
+        if (!motion.setEnabled(enabled)) return
         if (enabled) wake() else stopMotion()
         invalidateSelf()
     }
@@ -214,12 +222,9 @@ class BackdropDrawable(
      * Before the painting is ready only the clock is woken; its delivery starts the frames.
      */
     fun wake() {
-        if (!motionEnabled || !isVisible) return
-        val now = SystemClock.uptimeMillis()
-        clock.wake(now)
-        // Layers only for a backdrop that moves: startTicking builds them once the gate allows
+        // Layers only for a backdrop that moves: the loop builds them once the gate allows
         // (battery saver or heat may refuse).
-        startTicking(now, throttled = false)
+        motion.wake(SystemClock.uptimeMillis(), isVisible, ready = painting != null)
     }
 
     /**
@@ -228,35 +233,7 @@ class BackdropDrawable(
      * two or three frames of slowing down, not a frame rate.
      */
     fun touch() {
-        if (!motionEnabled || !isVisible) return
-        val now = SystemClock.uptimeMillis()
-        clock.touch(now)
-        startTicking(now, throttled = true)
-    }
-
-    /**
-     * Starts the frames if [motionGate] allows. [throttled] (touches: a swipe calls this for every
-     * move event): while the gate says no, it is asked again only every few seconds, as each ask
-     * is binder calls; the keyboard showing always asks.
-     */
-    private fun startTicking(now: Long, throttled: Boolean) {
-        if (ticking || painting == null) return
-        if (throttled && gateDeniedAt != NEVER && now - gateDeniedAt < MotionAllowance.RECHECK_MS) return
-        gateCheckedAt = now
-        if (!motionGate()) {
-            gateDeniedAt = now
-            return
-        }
-        gateDeniedAt = NEVER
-        ticking = true
-        // The first tick through the main Handler, the rest through scheduleSelf: on a Galaxy Tab
-        // S11 (Android 16) a show right after CleverKeys Settings had been open posted the tick as
-        // a Choreographer animation callback that no frame ever ran, so the scene stayed still
-        // until a key press drew a frame (round 18, 2026-11-12; confirmed fixed there 2026-11-13).
-        mainHandler.post(firstTick)
-        // Every start (the keyboard showing, a key press or swipe after a rest) brings the
-        // hardware layers back: they were released when the backdrop came to rest.
-        syncOverlay()
+        motion.touch(SystemClock.uptimeMillis(), isVisible, ready = painting != null)
     }
 
     /**
@@ -265,12 +242,7 @@ class BackdropDrawable(
      * memory for them.
      */
     fun stopMotion() {
-        if (ticking) {
-            unscheduleSelf(tick)
-            mainHandler.removeCallbacks(firstTick)
-        }
-        ticking = false
-        clock.rest()
+        motion.stop()
         releaseParticleNodes()
         releaseOverlay()
     }
@@ -281,22 +253,8 @@ class BackdropDrawable(
         if (Build.VERSION.SDK_INT >= 29) for (n in nodes) (n as RenderNode).discardDisplayList()
     }
 
-    private fun onTick() {
-        if (!ticking) return
-        val now = SystemClock.uptimeMillis()
-        // Battery saver switched on, the phone warmed up or the battery ran low while moving:
-        // rest where it is (asked every few seconds, not per frame: each ask is binder calls).
-        if (now - gateCheckedAt >= MotionAllowance.RECHECK_MS) {
-            gateCheckedAt = now
-            if (!motionGate()) {
-                gateDeniedAt = now
-                ticking = false
-                clock.rest()
-                releaseOverlay()
-                return
-            }
-        }
-        val moving = clock.advance(now)
+    /** One motion frame ([BackdropMotionLoop.Host.frame]): drawn only when it shows something new. */
+    private fun showMotionFrame() {
         // The count first: visibleState() may replace stateScratch with a larger array, and an
         // argument list reads stateScratch before calling it (the first tick crashed the IME).
         val count = visibleState()
@@ -307,17 +265,6 @@ class BackdropDrawable(
         }
         // Layers that could not be built yet (the window had no surface when it showed).
         if (overlayPending && overlay == null) syncOverlay()
-        when {
-            moving -> scheduleSelf(tick, now + frameMs)
-            // Stopped by typing: nothing to draw until the hold ends, so sleep until then (a
-            // further key press moves the end later; the early tick just sleeps again).
-            clock.isHeld(now) -> scheduleSelf(tick, clock.holdEndsAt)
-            // At rest: the window shows the still picture; the layers come back with the next wake.
-            else -> {
-                ticking = false
-                releaseOverlay()
-            }
-        }
     }
 
     /**
@@ -1157,7 +1104,6 @@ class BackdropDrawable(
         /** The aurora's curtains are soft; half resolution quarters the render cost and the memory. */
         private const val AURORA_PAINT_SCALE = 2
 
-        private const val NEVER = Long.MIN_VALUE
 
         /** How many uneven wet-spot shapes a rain field draws from ([unevenSpot]). */
         private const val WET_SHAPES = 6
@@ -1334,25 +1280,10 @@ class BackdropDrawable(
         }
 
         /**
-         * Whether the system lets the backdrop move now ([MotionAllowance]): Android 10+
-         * (`Keyboard2View` caches its keys in a RenderNode on motion frames, an API 29 class),
-         * battery saver off, animations not switched off in the developer or accessibility
-         * settings, the phone not warm and the battery not low (unless charging).
+         * Whether the system lets the backdrop move now ([MotionAllowance]): read by
+         * [SystemMotionAllowance] (Android 10+, battery saver, animator setting, heat, battery).
          */
-        fun systemAllowsMotion(context: Context): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
-            val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            val battery = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-            return MotionAllowance.allows(
-                powerSave = power?.isPowerSaveMode == true,
-                animatorsEnabled = ValueAnimator.areAnimatorsEnabled(),
-                thermalStatus = power?.currentThermalStatus ?: 0,
-                // CAPACITY is a percentage; Integer.MIN_VALUE (or 0 on some emulators) = not reported.
-                batteryPercent = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                    ?.takeIf { it > 0 } ?: -1,
-                charging = battery?.isCharging == true,
-            )
-        }
+        fun systemAllowsMotion(context: Context): Boolean = SystemMotionAllowance.allows(context)
 
         private fun alphaOf(color: Int): Int = (color ushr 24) and 0xFF
         private fun withAlpha(color: Int, alpha: Int): Int = (alpha.coerceIn(0, 255) shl 24) or (color and 0x00FFFFFF)

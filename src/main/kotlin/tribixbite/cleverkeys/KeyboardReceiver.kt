@@ -25,6 +25,7 @@ import androidx.core.view.ViewCompat
 import tribixbite.cleverkeys.gif.Gif
 import tribixbite.cleverkeys.gif.GifAssetManager
 import tribixbite.cleverkeys.gif.GifInsertPolicy
+import tribixbite.cleverkeys.gif.GifMediaCommit
 import tribixbite.cleverkeys.minimize.MinimizedStyle
 import tribixbite.cleverkeys.gif.GifGridManager
 import tribixbite.cleverkeys.gif.GifGroupButtonsBar
@@ -799,7 +800,7 @@ class KeyboardReceiver(
             GifInsertPolicy.editorAcceptsMime(editorMimes, GifInsertPolicy.MIME_WEBP)
 
         val action = GifInsertPolicy.decide(
-            Build.VERSION.SDK_INT, ic != null, hasLocalMedia, editorAcceptsWebp, url != null
+            GifMediaCommit.platformSdk(), ic != null, hasLocalMedia, editorAcceptsWebp, url != null
         )
         android.util.Log.d(
             "GifPanel",
@@ -813,10 +814,13 @@ class KeyboardReceiver(
         }
         when (action) {
             GifInsertPolicy.Action.COMMIT_MEDIA -> {
-                if (!commitGifMedia(fullFile, gif, ic!!)) {
+                val editorInfo = keyboard2.currentInputEditorInfo
+                val committed = editorInfo != null &&
+                    GifMediaCommit.commit(context, fullFile, gif.getDisplayName(), ic!!, editorInfo)
+                if (!committed) {
                     // Editor advertised support but refused at runtime — same ladder minus media.
                     when (GifInsertPolicy.afterFailedMediaCommit(true, url != null)) {
-                        GifInsertPolicy.Action.COMMIT_URL_TEXT -> ic.commitText(url, 1)
+                        GifInsertPolicy.Action.COMMIT_URL_TEXT -> ic!!.commitText(url, 1)
                         else -> copyGifMediaToClipboard(fullFile, gif)
                     }
                 }
@@ -834,37 +838,6 @@ class KeyboardReceiver(
                 // insert (the old behavior committed a dead link). Toasts are IME-suppressed
                 // on Android 13+; the suggestion bar is the feedback surface (#156 pattern).
                 keyboard2.showSuggestionBarMessage(context.getString(R.string.gif_msg_media_unavailable))
-        }
-    }
-
-    /**
-     * Commit the local animated WebP via commitContent — the same machinery as
-     * KeyEventHandler.paste_media_from_clipboard_pane, re-implemented here because that
-     * helper resolves paths through ClipboardMediaManager (clipboard_media/), not the
-     * GIF store. Returns false when the editor refuses.
-     */
-    private fun commitGifMedia(file: java.io.File, gif: Gif, ic: InputConnection): Boolean {
-        return try {
-            val editorInfo = keyboard2.currentInputEditorInfo ?: return false
-            val contentUri = androidx.core.content.FileProvider.getUriForFile(
-                context, "${context.packageName}.fileprovider", file
-            )
-            val description = android.content.ClipDescription(
-                gif.getDisplayName(), arrayOf(GifInsertPolicy.MIME_WEBP)
-            )
-            val inputContentInfo = androidx.core.view.inputmethod.InputContentInfoCompat(
-                contentUri, description, null
-            )
-            val flags = androidx.core.view.inputmethod.InputConnectionCompat
-                .INPUT_CONTENT_GRANT_READ_URI_PERMISSION
-            val committed = androidx.core.view.inputmethod.InputConnectionCompat.commitContent(
-                ic, editorInfo, inputContentInfo, flags, null
-            )
-            android.util.Log.d("GifPanel", "commitContent result=$committed")
-            committed
-        } catch (e: Exception) {
-            android.util.Log.w(TAG, "GIF commitContent failed: ${e.message}")
-            false
         }
     }
 
