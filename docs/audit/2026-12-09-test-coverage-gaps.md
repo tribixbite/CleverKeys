@@ -51,7 +51,7 @@ report, summarised in the commit bodies).
 | 16 | done | `backup.AutoBackupAllowlistTest` (pure) |
 | 21 | done | `BackupFullRoundTripInstrumentedTest`; wrong password in `BackupRestoreArchiveLimitsTest` (mock) |
 | 2, 8, 9, 10, 18, 27, 31, 35 (service items) | done | `ServiceFieldStartTest`, `ServiceFieldLeaveTest`, `ServiceTileAndMinimizeTest`, `VoiceInputBridgeTest`, `TimestampKeyTest` (mock, a real `CleverKeysService` via `testsupport.FrameworkStubBodies` + `ImeServiceHarness`) |
-| 28 | done, instrumented only | `LocaleAndFontScaleChangeInstrumentedTest` (the per-app-locale half logs `SKIPPED:` if the platform does not deliver the change to an IME) |
+| 28 | font scale done; **locale still open** | `LocaleAndFontScaleChangeInstrumentedTest`: the font-scale test passes on CI. The locale test skips on CI API 34 (`a2ab34f41`): "the app locale de-DE never reached the keyboard service (shown=false … locale=en_US)", i.e. a per-app locale (`LocaleManager.setApplicationLocales`) is not delivered to an IME process. Needs a system-locale variant (shell-permission `updateConfiguration` / `settings put system system_locales`), restored afterwards |
 | 6, 13 | done | `swipe.CtcEngineAdapterFailureTest`, `InputCoordinatorCtcFallthroughTest` (mock) |
 | 12 | done + **bug fixed**: an `OutOfMemoryError` in the async load fired no callback (the keyboard stayed "loading") | `AsyncDictionaryLoadFailureTest` (mock) |
 | 14, 15, 26, 29, 32 | done (15: no prior test pinned κ; `AutoCorrectEndToEndTest` stayed green with the check deleted) | `SwipeNextWordAppendTest`, `autocorrect.MaxCorrectionCostTest`, `MainDictionarySourceMemoryRetryTest`, `LanguagePreferenceKeysMigrationTest` (mock); `BinaryDictionaryHeaderTest` (pure) |
@@ -65,6 +65,13 @@ report, summarised in the commit bodies).
 | 34 | asset removal done; grid paging and category switch not done (need a real RecyclerView) | `gif.GifAssetManagerRemovalTest` (mock) |
 | 17 | done: `ci.yml` fetches the pinned tiny voice pack; CI skips 4 of 13 instead of 10 | (CI change) |
 | 11, 24 | open: release-build smoke test; primary-pack removal is a design question | |
+
+Lint caught one regression from the round (`ValueAnimator.areAnimatorsEnabled` behind a test seam lint
+could not see; fixed with `@ChecksSdkIntAtLeast`), and CI's real SQLite caught a pre-existing bug the
+mock tier could not: attaching a pack whose `pack.db` is not a database made Android's default
+corruption handler delete `gifs_v5.db`, losing every installed pack (now refused by header, and a
+`DatabaseErrorHandler` keeps the database while a pack is attached). CI and the instrumented suite
+green on `a2ab34f41` (API 34, 1,773 tests).
 
 Production issues from `docs/eval/2026-12-09-graphene-pixel-latency-power-ram.md` fixed in the same
 round and checked on the Pixel with a verbose release build of `630e5d243`: a voice-pack zip opened
