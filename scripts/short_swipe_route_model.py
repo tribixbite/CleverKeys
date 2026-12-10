@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Short-swipe route model for docs/audit/2026-12-10-short-swipe-subkey-audit.md.
+
+A Python transcription of the gesture router as built at 5faf26e4d (Pointers.onTouchMove /
+onTouchUp, ImprovedSwipeGestureRecognizer.addPoint, SwipeKeyRegistrar.offer,
+GestureClassifier.classify) on the default QWERTY layout at 1080 x 2340 px, 27 % height
+(keys 108 x 160 px). It exists to measure rule variants on 100,000 real swipes in minutes; the
+evidence for the as-built behaviour is the Kotlin harness
+src/test/kotlin/tribixbite/cleverkeys/gesture/ShortWordSubkeyRouteRepro.kt, whose per-trace
+outcomes on the first 15,000 rows this model reproduces (see the audit, section 4).
+
+Usage: python3 scripts/short_swipe_route_model.py [path/to/futo_train100k.jsonl.gz]
+Default corpus: ~/.cache/cleverkeys-test/futo_train100k.jsonl.gz (local only, never committed).
+"""
+import gzip, json, math, sys, collections
+
+ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+SUB = {  # effective default latn_qwerty_us after LayoutModifier (extra keys placed)
+ 'q':{'ne':'1','nw':'~','sw':'`','se':'esc'}, 'w':{'ne':'2','nw':'@'}, 'e':{'ne':'3','nw':'#'},
+ 'r':{'ne':'4','nw':'$'}, 't':{'ne':'5','nw':'%'}, 'y':{'ne':'6','nw':'^'}, 'u':{'ne':'7','nw':'&'},
+ 'i':{'nw':'*','ne':'8'}, 'o':{'ne':'9','se':'_','nw':'-'}, 'p':{'ne':'0','se':'|'},
+ 'j':{'ne':'+','se':'='}, 'k':{'ne':'}','nw':'{','sw':'[','se':']'}, 'l':{'nw':'(','ne':')','se':'\\','sw':'/'},
+ 'z':{'se':'undo'}, 'x':{'se':'cut'}, 'c':{'sw':'.','se':'copy'}, 'v':{'sw':',','se':'paste'},
+ 'b':{'se':'>','sw':'<'}, 'n':{'se':':','sw':';'}, 'm':{'se':'!','ne':'"','nw':'?','sw':"'"},
+}
+DIR16 = ['n','ne','ne','e','e','se','se','s','s','sw','sw','w','w','nw','nw','n']
+
+class Geo:
+    def __init__(s, W=1080., rowH=160.):
+        s.W=W; s.kw=W/10; s.rowH=rowH; s.H=3*rowH
+        s.diag=math.hypot(s.kw,rowH)
+    def key_at(s,x,y):
+        r=int(y//s.rowH)
+        if r<0 or r>2: return None
+        if r==0:
+            i=min(9,max(0,int(x//s.kw))); return 'qwertyuiop'[i]
+        if r==1:
+            i=int((x-0.5*s.kw)//s.kw); i=min(8,max(0,i)); return 'asdfghjkl'[i]
+        if x<1.5*s.kw: return None  # shift
+        i=int((x-1.5*s.kw)//s.kw)
+        return 'zxcvbnm'[i] if i<7 else None  # backspace
+    def center(s,c):
+        for r,row in enumerate(ROWS):
+            if c in row:
+                off=[0,0.5,1.5][r]
+                return ((row.index(c)+off+0.5)*s.kw,(r+0.5)*s.rowH)
+
+def direction(dx,dy):
+    a=math.atan2(dy,dx)+math.pi
+    return (int(a*8/math.pi)+12)%16
+
+def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6):
+    """pts: [(x,y,t_ms)] px. Returns (outcome, info)."""
+    if swipe_dist_px is None: swipe_dist_px=23/25*g.kw
+    x0,y0,t0=pts[0]
+    k0=g.key_at(x0,y0)
+    if k0 is None: return ('NONLETTER',{})
+    raw=[(x0,y0)]; sm=[(x0,y0)]; total=0.; last_t=t0
+    touched=[k0]; recent=collections.deque([k0],maxlen=5); lastreg=(x0,y0)
+    typing=False; left=False; latched=False
+    maxB=maxPct/100*g.diag; lx,ly=x0,y0; maxdisp=0.
+    for (x,y,t) in pts[1:]:
+        lx,ly=x,y
+        d0=math.hypot(x-x0,y-y0); maxdisp=max(maxdisp,d0)
+        if latched: continue
+        if d0>maxB: left=True
+        # addPoint
+        dt=t-last_t
+        if dt<=0: pass
+        elif dt>500: last_t=t
+        else:
+            px,py=raw[-1]; d=math.hypot(x-px,y-py)
+            if d>=noise:
+                vel=d/dt*1000; raw.append((x,y)); last_t=t; total+=d
+                if len(raw)<3: sm.append((x,y))
+                else:
+                    w=raw[-3:]; sm.append((sum(p[0] for p in w)/3,sum(p[1] for p in w)/3))
+                if not typing and total>min_swipe: typing = len(touched)>=2
+                k=g.key_at(x,y)
+                if k is not None and k!=touched[-1] and not (dt<7 and vel>1000) and k not in recent \
+                   and math.hypot(x-lastreg[0],y-lastreg[1])>=min_key:
+                    touched.append(k); recent.append(k); lastreg=(x,y)
+        if typing and left: latched=True
+    info=dict(keys=''.join(touched),total=total,maxdisp=maxdisp,left=left,k0=k0)
+    if latched: return ('WORD_LATCH',info)
+    dur=pts[-1][2]-t0
+    smd=sum(math.hypot(sm[i][0]-sm[i-1][0],sm[i][1]-sm[i-1][1]) for i in range(1,len(sm)))
+    def promote():
+        nonlocal typing
+        if not typing and len(touched)>=2 and total>min_swipe: typing=True
+        return typing
+    cls = 'SWIPE' if (left and (smd>=g.kw/2 or dur>tap_ms)) else 'TAP'
+    if cls=='SWIPE' and promote(): return ('WORD_CLASSIFY',info)
+    dx,dy=lx-x0,ly-y0; dist=math.hypot(dx,dy)
+    info.update(dx=dx,dy=dy,dist=dist,dur=dur,ratio=(total/dist if dist>0 else 99))
+    if (not left) and dist>0:
+        mind=min(minPct/100*g.diag, swipe_dist_px*0.8)
+        if mind<=dist<=maxB:
+            d=direction(dx,dy); info['dir']=DIR16[d]
+            cand=promote(); info['cand']=cand
+            if cand:
+                ux,uy=dx/dist,dy/dist; bend=0.; over=0.
+                for (px,py) in raw:
+                    rx,ry=px-x0,py-y0; along=rx*ux+ry*uy; perp=abs(rx*uy-ry*ux)
+                    bend=max(bend,perp); over=max(over,along-dist,-along)
+                info['bend']=bend/dist; info['over']=over/dist
+                if rule=='shape2' and (info['bend']>=bend_min or info['over']>=over_min):
+                    return ('WORD_SHAPE',info)
+            if cand:
+                v=SUB.get(k0,{}).get(DIR16[d])
+            else:
+                v=None
+                for i in (0,-1,1):
+                    v=SUB.get(k0,{}).get(DIR16[(d+i)%16])
+                    if v: break
+            if v: return ('SUBKEY',dict(info,val=v))
+            if cand: return ('WORD_FALLBACK',info)
+    if promote() and dur>tap_ms and dist<smd/2: return ('WORD_RETURN',info)
+    return ('TAP',info)
+
+def load(path, g, words=None, limit=None):
+    n=0
+    with gzip.open(path,'rt') as fh:
+        for line in fh:
+            r=json.loads(line); w=r['word']
+            if words and w.lower() not in words: continue
+            pts=[(p[0]*g.W,p[1]*g.H,p[2]) for p in r['pts']]
+            yield w,pts
+            n+=1
+            if limit and n>=limit: return
+
+
+def synthetic_flick(g, k, d, length, dur, angle_noise, curv, hook, rnd, hz=120):
+    """A deliberate corner flick: straight line toward corner d, with a lateral bow of
+    curv x length and an optional hook back of hook x length before the lift."""
+    dirv = {'nw': (-1, -1), 'ne': (1, -1), 'sw': (-1, 1), 'se': (1, 1)}
+    cx, cy = g.center(k)
+    x0 = cx + rnd.uniform(-.3, .3) * g.kw
+    y0 = cy + rnd.uniform(-.3, .3) * g.rowH
+    vx, vy = dirv[d]
+    a = math.atan2(vy, vx) + math.radians(angle_noise)
+    n = max(2, int(dur / (1000 / hz)))
+    pts = []
+    for j in range(n + 1):
+        f = j / n
+        s = length * f
+        sag = curv * length * math.sin(math.pi * f)
+        pts.append((x0 + s * math.cos(a) - sag * math.sin(a), y0 + s * math.sin(a) + sag * math.cos(a), round(f * dur)))
+    if hook > 0:
+        ex, ey, et = pts[-1]
+        ha = a + math.radians(rnd.gauss(0, 15))
+        for j in range(1, 4):
+            pts.append((ex - (hook * length * j / 3) * math.cos(ha), ey - (hook * length * j / 3) * math.sin(ha), et + 8 * j))
+    return pts
+
+
+def main():
+    import os, random
+    path = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/.cache/cleverkeys-test/futo_train100k.jsonl.gz')
+    g = Geo(1080, 160)
+    rows = [(w, pts) for w, pts in load(path, g) if len(w) >= 2 and w.isalpha()]
+
+    def table(title, **kw):
+        out = collections.Counter(); the = collections.Counter(); vals = collections.Counter(); res = []
+        for w, pts in rows:
+            o, i = route(pts, g, **kw)
+            out[o] += 1
+            if w.lower() == 'the':
+                the[o + (':' + i['val'] if o == 'SUBKEY' else '')] += 1
+            if o == 'SUBKEY':
+                vals[(w.lower(), i['val'])] += 1
+                res.append((w.lower(), i['val'], i['keys'], i.get('cand')))
+        print(title, 'n=%d' % len(rows), dict(out))
+        print('   the:', dict(the))
+        print('   top subkeys:', vals.most_common(12))
+        return res
+
+    table('A. as built')
+    table('B. no recognizer path (second pointer, route 2)', noise=1e9)
+    res = table('C. shape test (bend >= 0.30 or overshoot >= 0.60)', rule='shape2', bend_min=0.3, over_min=0.6)
+    print('   residual:', res)
+    for curv, hook, label in [(0.06, 0.0, 'near-straight'), (0.15, 0.0, 'bowed <= 15 %'),
+                              (0.10, 0.20, 'bow <= 10 % + 20 % hook back'), (0.10, 0.33, 'bow <= 10 % + 33 % hook back')]:
+        for lo, hi in [(60, 110), (110, 170), (170, 260)]:
+            cells = []
+            for rule in ('current', 'shape2'):
+                rnd = random.Random(11)
+                c = collections.Counter(); n = 0
+                for k, subs in SUB.items():
+                    for d, v in subs.items():
+                        for _ in range(60):
+                            pts = synthetic_flick(g, k, d, rnd.uniform(lo, hi), rnd.uniform(60, 180), rnd.gauss(0, 8), rnd.uniform(-curv, curv), hook, rnd)
+                            o, i = route(pts, g, rule=rule)
+                            n += 1
+                            c['ok' if (o == 'SUBKEY' and i['val'] == v) else o] += 1
+                cells.append('%s: intended subkey %.1f %%, taken as word shape %.1f %%' % (rule, c['ok'] / n * 100, c['WORD_SHAPE'] / n * 100))
+            print('flicks %s, %d-%d px | %s' % (label, lo, hi, ' | '.join(cells)))
+
+
+if __name__ == '__main__':
+    main()
