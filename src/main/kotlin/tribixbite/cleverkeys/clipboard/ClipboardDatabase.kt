@@ -148,7 +148,8 @@ class ClipboardDatabase private constructor(context: Context) :
      *  when a restore needs a stored preference ([restoredRowExpiry]). */
     private val appContext: Context = context
 
-    // ─── Schema creation (fresh install gets v4 directly) ───
+    // ─── Schema creation (a fresh install gets the final v5 schema directly; the *_V4 DDL names
+    //     are historical, the tables include the v5 private-copy columns) ───
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(CREATE_TABLE_CLIPBOARD_V4.trimIndent())
