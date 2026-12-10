@@ -336,12 +336,8 @@ class BackspaceUndoTest {
         assertThat(source).contains("currentSuggestions.toList()")
     }
 
-    @Test
-    fun `onFinishInputView clears context tracker`() {
-        // Prevents cross-app text leaking (typing "t" in app A, "h" in app B → "th")
-        val source = readSource("CleverKeysService.kt")
-        assertThat(source).contains("_contextTracker.clearAll()")
-    }
+    // "onFinishInputView clears context tracker" (a source scan) is driven through the real
+    // service in ServiceFieldLeaveTest#leavingTheFieldClearsThePredictionContextAfterLearningTheLastWord.
 
     /** Read a source file from the main source tree */
     private fun readSource(filename: String): String {

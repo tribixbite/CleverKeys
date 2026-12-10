@@ -1656,6 +1656,16 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.stt.MicrophoneCaptureStartTest',
     'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
     'tribixbite.cleverkeys.VoiceInputBridgeTextBeforeTest',
+    // Coverage audit 2026-12-09: dictation by field kind (inline > password > blind > text).
+    'tribixbite.cleverkeys.VoiceInputBridgeTest',
+    // Coverage audit 2026-12-09: the service's own lifecycle lines driven through a real
+    // CleverKeysService (ImeServiceHarness + testsupport.FrameworkStubBodies): field start
+    // (numeric layouts, password mode, voice release), field leave / hide / destroy, tile and
+    // minimized-keyboard insets; and the timestamp keys.
+    'tribixbite.cleverkeys.ServiceFieldLeaveTest',
+    'tribixbite.cleverkeys.ServiceFieldStartTest',
+    'tribixbite.cleverkeys.ServiceTileAndMinimizeTest',
+    'tribixbite.cleverkeys.TimestampKeyTest',
     'tribixbite.cleverkeys.UserDictionaryWordsFailureTest',
     'tribixbite.cleverkeys.WordPredictorCaseFoldTest',
     'tribixbite.cleverkeys.personalization.PersonalizationEngineAggressionTest',
