@@ -36,6 +36,7 @@ import kotlin.math.sqrt
  * Fixes guarded (one section each below):
  * - **A** (route 1): a word candidate's path SHAPE ([ShortSwipeShape]) decides before the
  *   release sector may give it a subkey.
+ * - **D**: the release sector is measured to the ACTION_UP position, not the last MOVE.
  *
  * Replaces the audit's opt-in `ShortWordSubkeyRouteRepro` (its 10 red-by-design cases are the
  * route-1 / route-2 cases here).
@@ -526,6 +527,31 @@ class ShortWordSubkeyRouteTest {
             resetMockRecords()
         }
         return counts
+    }
+
+    // ------------------------------------------------------------------ fix D: the release is the UP position
+
+    /**
+     * A quick south-east flick on `l` whose last MOVE is still short of the 54 px minimum
+     * (35 px) while the finger lifts 71 px out: the UP position decides, so `\` is typed. Measured
+     * to the last MOVE it was a tap on `l`.
+     */
+    @Test
+    fun flick_liftedPastTheMinimumAfterTheLastMove_typesTheSubkey() {
+        val l = centre('l')
+        val samples = path(listOf(l, l.offset(25f, 25f)), 40)
+        assertEquals(Outcome.Subkey("\\"), play(samples, up = l.offset(50f, 50f)))
+    }
+
+    /**
+     * "the" whose last MOVE is level with `t` and whose UP alone is high on `e`: the release
+     * sector is now North-West, and the path's shape still makes it a word.
+     */
+    @Test
+    fun the_upPositionHighOnE_isAWord() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e')), 320)
+        val e = centre('e')
+        assertWord("\"the\" with only the UP position high", play(samples, up = e.offset(0f, -110f)))
     }
 
     // ------------------------------------------------------------------ real traces (local trace pool only)

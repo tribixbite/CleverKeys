@@ -391,14 +391,18 @@ class Pointers(
      */
     fun onTouchUp(pointerId: Int, liftX: Float = Float.NaN, liftY: Float = Float.NaN) {
         val ptr = getPtr(pointerId) ?: return
+        // Where the finger left the glass. Every short-swipe decision below (tap or swipe, and
+        // which sector) measures the release to HERE, not to the last MOVE: the UP event can
+        // carry movement no MOVE reported, and measuring to the last MOVE let a lift high on
+        // the release key go unseen (audit 2026-12-10, fix D). An accessibility tap has no
+        // motion event (NaN) and keeps the last MOVE position.
+        val releaseX = if (liftX.isFinite()) liftX else ptr.lastX
+        val releaseY = if (liftY.isFinite()) liftY else ptr.lastY
         // Every word-swipe end below goes through this, so the CTC trace gets exactly one
         // sample at the moment THIS pointer lifted (short-word fix, 2026-10-07). It is recorded
         // only where the swipe actually ends, never for another finger's release.
         fun endWordSwipe() {
-            _swipeRecognizer.recordLift(
-                if (liftX.isFinite()) liftX else ptr.lastX,
-                if (liftY.isFinite()) liftY else ptr.lastY,
-            )
+            _swipeRecognizer.recordLift(releaseX, releaseY)
             _handler.onSwipeEnd(_swipeRecognizer)
         }
 
@@ -406,6 +410,8 @@ class Pointers(
 
         // ARC-072: the configuration this gesture began under, captured at its pointer-down.
         val snap = ptr.snap
+        // A lift past the short/long boundary counts like a MOVE past it (fix D).
+        if (releaseX != ptr.lastX || releaseY != ptr.lastY) noteDistanceFromStart(ptr, releaseX, releaseY, snap)
 
         // Handle swipe typing completion
         if (snap.swipe_typing_enabled && ptr.hasFlagsAny(FLAG_P_SWIPE_TYPING)) {
@@ -449,8 +455,8 @@ class Pointers(
         // Handle deferred nav-subkey key - check if it was a tap or a short swipe
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN) && hasNavigationSubkeys(ptr)) {
             // Check if user has moved enough for a short swipe
-            val dx = ptr.lastX - ptr.downX
-            val dy = ptr.lastY - ptr.downY
+            val dx = releaseX - ptr.downX
+            val dy = releaseY - ptr.downY
             val movementDist = sqrt(dx * dx + dy * dy)
 
             // If barely moved (tap), output the primary key
@@ -490,8 +496,8 @@ class Pointers(
         // Handle deferred backspace key - check if it was a tap or a short swipe
         // This ensures quick backspace taps work while allowing short swipe + release for subkeys
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN) && isBackspaceKey(ptr.value)) {
-            val dx = ptr.lastX - ptr.downX
-            val dy = ptr.lastY - ptr.downY
+            val dx = releaseX - ptr.downX
+            val dy = releaseY - ptr.downY
             val movementDist = sqrt(dx * dx + dy * dy)
 
             // If barely moved (tap), output the backspace key
@@ -646,9 +652,10 @@ class Pointers(
                 // This allows "Short Swipe over Backspace" (which often leaves the key) to trigger delete_last_word
                 val allowLeftKey = !isCharKey
 
-                // Use tracked last position instead of relying on swipePath (which might be filtered/smoothed)
-                val dx = ptr.lastX - ptr.downX
-                val dy = ptr.lastY - ptr.downY
+                // The release position (UP, see releaseX above), not the swipe path, which is
+                // filtered and smoothed.
+                val dx = releaseX - ptr.downX
+                val dy = releaseY - ptr.downY
                 val distance = sqrt(dx * dx + dy * dy)
 
                 // UPDATED v1.32.926: Check custom mappings BEFORE blocking check
@@ -1299,6 +1306,22 @@ class Pointers(
         )
     }
 
+    /**
+     * Sets [Pointer.hasLeftStartingKey] once ([x], [y]) is farther than
+     * `short_gesture_max_distance` (% of the key diagonal) from the TOUCH-DOWN point. It never
+     * goes back to false. The boundary is a circle around wherever the finger landed, not the
+     * key's edges: on a 1080 px phone it is 272 px, about 2.5 key widths, so most short words
+     * ("the", "pool") never cross it and are decided at touch-up (audit 2026-12-10).
+     * Called for every MOVE and for the UP position ([onTouchUp]).
+     */
+    private fun noteDistanceFromStart(ptr: Pointer, x: Float, y: Float, snap: ConfigSnapshot) {
+        if (ptr.hasLeftStartingKey) return
+        val maxAllowedDistance = snap.shortGestureMaxDistancePx(_handler.getKeyHypotenuse(ptr.key))
+        val dx = x - ptr.downX
+        val dy = y - ptr.downY
+        if (sqrt(dx * dx + dy * dy) > maxAllowedDistance) ptr.hasLeftStartingKey = true
+    }
+
     fun onTouchMove(x: Float, y: Float, pointerId: Int) {
         val ptr = getPtr(pointerId) ?: return
 
@@ -1350,21 +1373,7 @@ class Pointers(
         }
 
         // Track if pointer has left the starting key (for short gesture detection on UP)
-        // Use short_gesture_max_distance to define the boundary (as % of key diagonal)
-        // Higher values = more lenient, allows swipes further from key center
-        if (ptr.key != null && !ptr.hasLeftStartingKey) {
-            val keyHypotenuse = _handler.getKeyHypotenuse(ptr.key)
-            val maxAllowedDistance = snap.shortGestureMaxDistancePx(keyHypotenuse)
-
-            // Calculate distance from key center
-            val keyCenterX = ptr.downX  // Approximation: touch down point is roughly key center
-            val keyCenterY = ptr.downY
-            val distanceFromStart = sqrt((x - keyCenterX) * (x - keyCenterX) + (y - keyCenterY) * (y - keyCenterY))
-
-            if (distanceFromStart > maxAllowedDistance) {
-                ptr.hasLeftStartingKey = true
-            }
-        }
+        noteDistanceFromStart(ptr, x, y, snap)
 
         // SUBKEY CHECK: Must happen BEFORE swipe typing path collection
         // If user is swiping toward a slider or event key (e.g., cursor_left/right, switch_forward/backward),
