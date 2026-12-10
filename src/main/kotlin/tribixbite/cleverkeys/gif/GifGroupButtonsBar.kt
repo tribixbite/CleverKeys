@@ -1,13 +1,15 @@
 package tribixbite.cleverkeys.gif
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
 import android.view.MotionEvent
 import android.view.View
-import androidx.appcompat.widget.AppCompatButton
+import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import tribixbite.cleverkeys.EmojiCompatGlyphs
 import tribixbite.cleverkeys.R
 
 /**
@@ -92,11 +94,19 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
 
     /**
      * Individual category button showing the emoji icon for each GIF emotion.
+     *
+     * A plain [Button], not `AppCompatButton` (Pixel 8 Pro pass 2026-12-09): the IME's theme is
+     * never a Theme.AppCompat, so every tab logged "GifGroupButtonsBar$a is an AppCompat widget
+     * that can only be used with a Theme.AppCompat theme" on each GIF panel open, and AppCompat's
+     * background tinting could not apply anyway. The look comes from [R.style.emojiTypeButton]
+     * alone, as for the emoji tabs (`EmojiGroupButtonsBar`, 2026-11-18); the one AppCompat
+     * feature in use, EmojiCompat rendering of the icon, is applied explicitly.
      */
+    @SuppressLint("AppCompatCustomView") // AppCompat cannot work in the IME's theme
     inner class GifGroupButton(
         context: Context,
         private val category: GifCategory
-    ) : AppCompatButton(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0),
+    ) : Button(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0),
         View.OnTouchListener {
 
         // Audit E-6: selection commits on UP-within-slop, never on DOWN — the bar always
@@ -109,7 +119,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
         )
 
         init {
-            text = category.icon
+            text = EmojiCompatGlyphs.process(category.icon)
             contentDescription = category.displayName
             setOnTouchListener(this)
         }

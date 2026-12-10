@@ -2084,6 +2084,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.OpeningPunctuationSpacingTest',
     'tribixbite.cleverkeys.gif.GifFtsSanitizerTest',
     'tribixbite.cleverkeys.gif.GifAssetManagerPartialImportTest',
+    // 2026-12-09 (Pixel 8 Pro pass): no GIF/emoji pane view is an AppCompat widget (the IME's
+    // theme is never Theme.AppCompat; each one logged a ThemeUtils error per instance).
+    'tribixbite.cleverkeys.gif.ImePaneWidgetClassesTest',
     // ARC-079 (2026-08-29): with DictionaryManager's duplicate predictor cache deleted, the
     // coordinator's flush/shutdown are the ONLY learned-data checkpoints left in the process.
     'tribixbite.cleverkeys.PredictionCoordinatorLifecycleTest',
