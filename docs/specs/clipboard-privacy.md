@@ -242,7 +242,8 @@ kernel-attested provenance. See the design doc §6 for the full exported-surface
 ### Tests
 
 Pure JVM: `PrivateCopyIntentParserTest` (14), `PrivateCopyRateLimiterTest` (7),
-`PrivateClipMergeRuleTest` (9). MockK: `PrivateCopyServiceTest` (7, pins
-`verify(exactly = 0) { cm.setPrimaryClip(any()) }`). Instrumented:
+`PrivateClipMergeRuleTest` (9). MockK: `PrivateCopyServiceTest` (7, the entry point and the
+write-back gate), `PrivateCopyOsClipboardTest` (3, pins `verify(exactly = 0) { setPrimaryClip }`
+for a private copy of a link the sanitizer cleans, write-back on). Instrumented:
 `PrivateCopyProcessTextActivityTest` (5), `ClipboardDatabaseV5MigrationTest` (8),
 `PrivateCopyEditingKeyTest` (2), `ClipboardPanelPrivateBadgeTest` (4).

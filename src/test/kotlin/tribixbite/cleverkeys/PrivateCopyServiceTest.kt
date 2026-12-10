@@ -24,9 +24,10 @@ import tribixbite.cleverkeys.clipboard.sanitize.systemClipboardRewrite
  *      null (⇒ no OS write) unless explicitly enabled. The private path passes `rewriteOsClipboard
  *      = false`, so this is never even reached; this unit assertion documents/locks the gate.
  *
- * The end-to-end DB-insert + `verify(exactly=0){ setPrimaryClip }` across the *constructed* service
- * is exercised in the instrumented PrivateCopyProcessTextActivityTest / a service androidTest, where
- * the real Android runtime has no android.jar stubs.
+ * The end-to-end store + `verify(exactly = 0) { setPrimaryClip }` through the real service (built
+ * without its constructor by Objenesis, see ClipboardServiceFixture) is
+ * `clipboard.PrivateCopyOsClipboardTest`; on a device, PrivateCopyEditingKeyTest reads the OS clip
+ * back.
  */
 class PrivateCopyServiceTest {
 

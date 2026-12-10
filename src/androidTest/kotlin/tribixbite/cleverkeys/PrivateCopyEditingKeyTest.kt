@@ -119,6 +119,9 @@ class PrivateCopyEditingKeyTest {
             "clipboard_sanitize_links_enabled",
             "clipboard_embed_enrich_enabled",
             "clipboard_custom_rules_enabled",
+            // The write-back of a cleaned link to the OS clipboard: on, so the one branch that
+            // can write the OS clipboard is armed and the baseline check below is not vacuous.
+            "clipboard_sanitize_system_clipboard",
         )
         // Exact prior state (absent stays absent), restored with commit(): the orchestrator kills
         // the process as soon as the test ends, so an apply() restore can be lost and leak.
@@ -131,15 +134,27 @@ class PrivateCopyEditingKeyTest {
                     .putBoolean("clipboard_sanitize_links_enabled", true)
                     .putBoolean("clipboard_embed_enrich_enabled", false)
                     .putBoolean("clipboard_custom_rules_enabled", false)
+                    .putBoolean("clipboard_sanitize_system_clipboard", true)
                     .commit()
             )
+            val baseline = "os-clipboard-baseline-${System.nanoTime()}"
+            clipboardHelper.setPrimaryClip("baseline", baseline)
+            assertEquals("baseline set", baseline, clipboardHelper.readPrimaryClipText())
 
             val tracked = "https://example.com/x?utm_source=a&utm_medium=b&keep=yes"
             assertTrue(ClipboardHistoryService.privateCopy(context, tracked, "com.private.app"))
-            val entry = db.getActiveClipboardEntries().singleOrNull()
+            val entry = db.getActiveClipboardEntries().singleOrNull { it.sourcePackage == "com.private.app" }
             assertNotNull("sanitized private entry stored", entry)
             assertEquals("https://example.com/x?keep=yes", entry!!.content)
             assertTrue(entry.isPrivate)
+            // The sanitizer changed the link and the write-back is on, yet a private copy never
+            // puts the cleaned (or the tracked) link on the OS clipboard.
+            clipboardHelper.waitForIdle()
+            assertEquals(
+                "private copy must not write the OS clipboard, even with the cleaned-link write-back on",
+                baseline,
+                clipboardHelper.readPrimaryClipText(),
+            )
         } finally {
             val restore = prefs.edit()
             for ((key, value) in original) {

@@ -438,8 +438,10 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     /**
      * #156 private-copy write path. Stores [text] directly into the clipboard DB marked private,
      * and — critically — NEVER calls [systemClipboardRewrite]/setPrimaryClip. That is the whole
-     * security point: the plaintext must not reach the OS clipboard. Enforced by review and by
-     * PrivateCopyServiceTest's `verify(exactly = 0) { setPrimaryClip(any()) }`.
+     * security point: the plaintext must not reach the OS clipboard. Enforced by
+     * `PrivateCopyOsClipboardTest` (mock tier: a private copy of a link the sanitizer cleans, with
+     * the system-clipboard write-back on, makes no `setPrimaryClip`) and, on a device, by
+     * `PrivateCopyEditingKeyTest` (the OS clip still holds its baseline afterwards).
      *
      * Own gate (Decision #4): unlike [addClip], this works even when `clipboard_history_enabled`
      * is false — that pref governs OS-clipboard *monitoring*, and a privacy-focused user may want
