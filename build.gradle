@@ -1068,6 +1068,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.theme.KeyboardLookUserYieldTest',
     'tribixbite.cleverkeys.theme.LookBackdropTest',
     'tribixbite.cleverkeys.theme.AuroraMotionTest',
+    // Coverage audit 2026-12-09 row 7: the backdrop's frame loop schedules nothing when off,
+    // hidden or disallowed, and nothing after a stop.
+    'tribixbite.cleverkeys.theme.BackdropMotionLoopTest',
     'tribixbite.cleverkeys.theme.SceneOverlayPlanTest',
     'tribixbite.cleverkeys.theme.SceneWiringDriftTest',
     'tribixbite.cleverkeys.theme.SceneTrueBlackTest',
@@ -2207,6 +2210,9 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-10-27 keyboard looks reach Theme.Computed (gaps, radius, shadow, action/modifier
     // frames), non-look themes compute as before, looks follow the system light/dark mode.
     'tribixbite.cleverkeys.theme.KeyboardLookRenderTest',
+    // Coverage audit 2026-12-09 row 7: the backdrop's motion gate reads battery saver, the
+    // animator setting, the thermal status and the battery the right way round.
+    'tribixbite.cleverkeys.theme.SystemMotionAllowanceTest',
     'tribixbite.cleverkeys.ThemeBorderPaintOpacityTest',
     // 2026-10-17 Pixel: suggestion-bar text colour vs the bar, every role, every built-in theme
     // (mock tier: the decorative schemes need Compose's Color on the classpath).

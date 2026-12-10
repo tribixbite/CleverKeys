@@ -72,8 +72,9 @@ BackdropDrawable
   │     aurora → AuroraRaster.render(base, ribbons) ×2 (alt = AuroraMotion.alternate), glows baked
   ├─ clock: AuroraMotionClock (speed, typing hold resumeMs, idle stop idleMs)
   ├─ gate:  MotionAllowance (battery saver, animator scale 0, thermal ≥ SEVERE, battery ≤ 15 %
-  │         not charging) at start and every RECHECK_MS 5 s
-  ├─ tick:  scheduleSelf every frameMs while moving; VisibleChangeGate skips a frame that
+  │         not charging; read by SystemMotionAllowance) at start and every RECHECK_MS 5 s
+  ├─ tick:  BackdropMotionLoop (pure: enabled/visible/gate/idle decide; the drawable schedules):
+  │         scheduleSelf every frameMs while moving; VisibleChangeGate skips a frame that
   │         would move nothing by ½ px or 2 alpha levels
   ├─ draw (window path): drawDrifting(base, alt) → drawLayers (mesh via SceneMotion /
   │         FLOW copies / STILL bitmap) → particles (RenderNode groups) → top fade
@@ -94,6 +95,8 @@ backdrop frame re-records nothing of the keys.
 
 Key files: `theme/BackdropDrawable.kt`, `theme/SceneRaster.kt`, `theme/SceneMotion.kt`,
 `theme/AuroraMotion.kt` (`SceneMotionTuning`, `MotionStyle`, `MotionAllowance`, the clock),
+`theme/BackdropMotionLoop.kt` (the frame loop), `theme/SystemMotionAllowance.kt` (the gate's
+reading of the phone's state),
 `theme/LookBackdrop.kt` (`AuroraRaster`), `theme/SceneOverlay.kt`, `theme/SceneTrueBlack.kt`,
 `theme/ScenePreview.kt` (Theme Manager thumbnails), `Keyboard2View.kt`.
 
@@ -220,7 +223,7 @@ Per-frame time (round 8, Aurora): ~1.4 ms main thread + ~2.8 ms RenderThread iss
    (freeform) window; it spans the screen width in every case (no split or floating mode).
    Round 18 tried to price it with proxies (refresh rate, CPU, frames; it has no rails and was
    full on AC) and found instead that **the scene did not move when the keyboard showed** after
-   CleverKeys Settings had been open in the same process: `startTicking` posted the first tick
+   CleverKeys Settings had been open in the same process: the start (then `startTicking`) posted the first tick
    (`scheduleSelf`, a Choreographer animation callback) and no frame ever ran it, until a key
    press drew one. The first tick now goes through the main Handler. Diagnosed with logs on the
    tablet and confirmed there with the release (2026-11-13): a show right after Settings moved in
@@ -341,7 +344,10 @@ frames could straddle the wrap at ~6 % alpha each and show a ~30 dp jump.
 ## 6. Tests
 
 `AuroraMotionTest` (tuning, clock, gate, frame intervals, absolute per-frame ceilings for the
-curtains and drifting particles), `SceneRasterTest` (every scene paints,
+curtains and drifting particles), `BackdropMotionLoopTest` (no frame scheduled when off, hidden
+or gated; none after a stop; the gate re-asked every 5 s while moving and throttled for
+touches; rest when idle, a sleep through a typing hold), `SystemMotionAllowanceTest` (mock: each
+signal of the gate read the right way round), `SceneRasterTest` (every scene paints,
 moves the way its subject does, the snow sky moves like the aurora), `SceneMotionTest` (mesh and
 flow, a 2.2-dp per-frame ceiling for every layer sampled every 37 ms, the swell hidden at its
 wrap for longer than a 5-fps frame), `SceneOverlayPlanTest` (layer eligibility incl. the 10-fps floor, and geometry, the lifecycle rule, anchor ownership,
