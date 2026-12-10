@@ -16,6 +16,14 @@ enum class TrimRelease {
      * prewarm rebuilds them.
      */
     SWIPE_LEXICONS,
+
+    /**
+     * The voice engine, when no dictation is in progress
+     * ([tribixbite.cleverkeys.stt.VoiceInputController.releaseEngineIfIdle]): 130-220 MB of native
+     * memory otherwise held until 60 s after the last dictation. The next voice key press loads
+     * it again (a model load, as after the idle release).
+     */
+    VOICE_ENGINE,
 }
 
 /**
@@ -26,7 +34,9 @@ enum class TrimRelease {
  *   keyboard is on screen. Only the backdrop cache goes: dropping the swipe lexicon would make the
  *   next swipe rebuild it (1-3 s, with a 50-67 MiB transient peak) exactly when memory is short,
  *   and dropping the emoji index would blank a search being typed in the emoji pane.
- * - `UI_HIDDEN`: nothing of the keyboard is on screen, so the emoji index goes as well.
+ * - `UI_HIDDEN`: nothing of the keyboard is on screen, so the emoji index goes as well, and so does
+ *   an idle voice engine (Android 17 memory plan P2): it is the largest single consumer and a
+ *   reload costs one model load on the next dictation, not a cost paid by every keystroke.
  * - `BACKGROUND` and above: the process sits in the cached LRU list, next in line for a kill; the
  *   swipe engines go as well. A live keyboard service is normally not in that state (its binding
  *   keeps the process up while it is the current input method), so this mostly frees memory in a
@@ -35,7 +45,7 @@ enum class TrimRelease {
 object MemoryTrimPolicy {
 
     private val ON_SCREEN_SAFE = setOf(TrimRelease.BACKDROP_CACHE)
-    private val HIDDEN = setOf(TrimRelease.BACKDROP_CACHE, TrimRelease.EMOJI_KEYWORDS)
+    private val HIDDEN = setOf(TrimRelease.BACKDROP_CACHE, TrimRelease.EMOJI_KEYWORDS, TrimRelease.VOICE_ENGINE)
     private val CACHED = TrimRelease.values().toSet()
 
     /** The caches to release for the `ComponentCallbacks2` [level]. */

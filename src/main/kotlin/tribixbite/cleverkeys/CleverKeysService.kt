@@ -648,8 +648,8 @@ class CleverKeysService : InputMethodService(),
     /**
      * Memory pressure, or the keyboard's UI hidden: releases the rebuildable caches
      * [MemoryTrimPolicy] names for [level] — the painted backdrops beyond the one used last, the
-     * emoji keyword index once nothing is on screen, and both swipe engines once the process is
-     * in the background. The level is logged (rare, no user data) so a field log shows whether
+     * emoji keyword index and an idle voice engine once nothing is on screen, and both swipe
+     * engines once the process is in the background. The level is logged (rare, no user data) so a field log shows whether
      * the system asked before a low-memory kill.
      */
     override fun onTrimMemory(level: Int) {
@@ -658,6 +658,8 @@ class CleverKeysService : InputMethodService(),
         Log.i("CleverKeys/Memory", "onTrimMemory level=$level releases=$releases")
         if (TrimRelease.BACKDROP_CACHE in releases) tribixbite.cleverkeys.theme.BackdropDrawable.trimCache()
         if (TrimRelease.EMOJI_KEYWORDS in releases) EmojiKeywordIndex.release()
+        // An idle voice engine only: a dictation in progress keeps its model (memory plan P2).
+        if (TrimRelease.VOICE_ENGINE in releases) _voiceInput?.releaseEngineIfIdle()
         if (TrimRelease.SWIPE_LEXICONS in releases && ::_inputCoordinator.isInitialized) {
             _inputCoordinator.releaseSwipeEngines()
         }
