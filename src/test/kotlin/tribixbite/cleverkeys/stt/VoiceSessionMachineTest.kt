@@ -61,7 +61,12 @@ class VoiceSessionMachineTest {
         assertThat(VoiceSessionMachine().on(VoiceEvent.FieldChanged)).isEmpty()
     }
 
-    /** The service routes a new field to the release path, never to cancel (which writes). */
+    /**
+     * The service routes a new field to the release path, never to cancel (which writes).
+     * Behaviour: ServiceFieldStartTest#aNewFieldReleasesTheDictationWithoutCancellingIt drives the
+     * real onStartInputView. This scan stays because docs/RELEASE_RECORD.md anchors its name
+     * (ReleaseRecordDriftTest).
+     */
     @Test
     fun theServiceReleasesOnANewFieldInsteadOfCancelling() {
         val src = java.io.File("src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt").readText()
