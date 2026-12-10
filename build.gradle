@@ -2087,6 +2087,9 @@ tasks.register('runMockTests', JavaExec) {
     // Coverage audit 2026-12-09 row 5: importPackFromUri end to end over a stateful fake DB;
     // a failed replacement keeps the installed pack (it was removed before the import ran).
     'tribixbite.cleverkeys.gif.GifPackManagerImportTest',
+    // Coverage audit 2026-12-09 row 4: the API 25+ commitContent branch of a GIF tap and its
+    // runtime-refusal ladder (URL text, then clipboard).
+    'tribixbite.cleverkeys.gif.GifInsertCommitContentTest',
     // 2026-12-09 (Pixel 8 Pro pass): no GIF/emoji pane view is an AppCompat widget (the IME's
     // theme is never Theme.AppCompat; each one logged a ThemeUtils error per instance).
     'tribixbite.cleverkeys.gif.ImePaneWidgetClassesTest',
