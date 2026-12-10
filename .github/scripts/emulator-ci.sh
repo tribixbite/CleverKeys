@@ -264,7 +264,7 @@ case "$MODE" in
     echo "--- tests that ran past their assumptions (logcat RAN:) ---"
     grep -E ' RAN: ' logcat.txt | sed -E 's/^.* RAN: /RAN: /' | sort | uniq -c || true
     echo "--- memory and voice measurements (logcat) ---"
-    grep -E ' (MEM|VOICE_RELEASE|VOICE_IT|VOICE_IT_SEG|CTC_RELEASE) ' logcat.txt | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //' || true
+    grep -E ' (MEM[A-Z_]*|VOICE_[A-Z_]+|CTC_RELEASE) ' logcat.txt | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //' || true
     echo "--- keyboard re-requests (ImeTestSupport) ---"
     grep -cE 'ImeTestSupport.*re-requested once' logcat.txt || true
     # A test that ends with one of the app's tasks still holding an activity arms a delayed kill

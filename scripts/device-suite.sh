@@ -243,7 +243,7 @@ fail_line="$(rg 'Tests run: [0-9]+, +Failures' "$out/instrumentation.log" | tail
     echo "--- ran past their assumptions (logcat RAN:) ---"
     rg ' RAN: ' "$out/logcat.txt" | sed -E 's/^.* RAN: /RAN: /' | sort | uniq -c
     echo "--- memory and voice measurements (logcat) ---"
-    rg ' (MEM|VOICE_RELEASE|VOICE_IT|VOICE_IT_SEG|CTC_RELEASE) ' "$out/logcat.txt" | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //'
+    rg ' (MEM[A-Z_]*|VOICE_[A-Z_]+|CTC_RELEASE) ' "$out/logcat.txt" | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //'
 } > "$out/summary.txt"
 cat "$out/summary.txt"
 result="${ok_line:-${fail_line:-no result line}} in $mins min"

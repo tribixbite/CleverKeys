@@ -724,6 +724,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.DeferredBarNoticeTest',
     // Android 17 memory plan D1 (2026-12-10): exit reasons -> memory limiter / lmkd / other.
     'tribixbite.cleverkeys.ProcessExitClassifierTest',
+    // Android 17 memory plan #6 (2026-12-10): cgroup v2 / proc status readers and the budget table.
+    'tribixbite.cleverkeys.MemcgReaderTest',
+    'tribixbite.cleverkeys.MemoryBudgetTableTest',
     // Android 17 memory plan F2 (2026-12-10): BlurMaskFilter only in the sparkle sprite.
     'tribixbite.cleverkeys.PerFrameBlurDriftTest',
     // 2026-12-09: sparkle particles are a sprite, not blurred circles (GPU cache fill); same look.

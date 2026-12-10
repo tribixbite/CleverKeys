@@ -1,0 +1,24 @@
+# Memory budgets of the Android 17 memory suite (docs/plans/2026-12-09-android17-memory-limits-test-plan.md §3).
+# Read by the instrumented memory tests (tribixbite.cleverkeys.memory.*, through MemoryBudgetTable) and by
+# scripts/memory-suite.sh. Tab-separated; '#' lines are comments. Units: MiB (1,048,576 bytes).
+#
+# venue: emulator = the GitHub / emulator.wtf images (DEBUG build, JIT, x86_64, software renderer, and no app
+# memcg on API 34-36, so "counted" is RssAnon + RssShmem + VmSwap of /proc/self/status, which also counts the
+# anonymous pages inherited from Zygote); phone = a real device (counted from the UID cgroup where readable).
+# A lookup takes the venue's row, else the "all" row.
+#
+# "provisional" rows are ceilings derived from earlier figures, NOT measurements of this metric: replace each
+# with 1.25 x the median of the first three runs in the metric named (plan §3), and say so in its basis.
+# CI run 48625820529 = instrumented-full on develop, 2026-12-10, API 34 emulator (logcat CtcHeap* lines).
+id	metric	venue	limit_mib	basis
+A1.hiddenEnglish	java_live	all	56	RC1 hidden Java live 44.5-45.2 MiB on three phones x 1.25 (plan A1)
+A1.hiddenEnglish	counted	phone	180	provisional: hidden-keyboard PSS 136-203 MB on phones (plan A1)
+A1.hiddenEnglish	counted	emulator	320	provisional: CI run 48625820529 PSS 113 MiB before any keyboard, 191 MiB shown; status RssAnon also counts Zygote's pages
+A2.typingEnglish	java_live	all	72	provisional: CI run 48625820529 shown Java live 43.2 MiB, 50.5 MiB after five service recreations; + typing state
+A2.typingEnglish	native_live	all	128	provisional: phones 46.7-52.8 MiB native over a whole typing session (11-26 audit) x ~2.5 for the debug build
+A2.typingEnglish	counted	phone	260	provisional: fixed typing run 307 MB PSS - 100 MB graphics = 207 x 1.25 (plan A2)
+A2.typingEnglish	counted	emulator	360	provisional: the A1 emulator row + 40 MiB of typing state
+A2.typingBilingualWithScene	java_live	all	112	provisional: four languages 70-71 MiB on phones x 1.25 = 88 (plan A2); CI run 48625820529 en+it predictor + tries 79.2 MiB in a bare process, + the service
+A2.typingBilingualWithScene	native_live	all	160	provisional: A2.typingEnglish + the scene's painting cache (24 MB LRU, BackdropDrawable)
+A2.typingBilingualWithScene	counted	phone	300	provisional: A2.typingEnglish phone row + the de dictionary and trie (11.8 + 14.8 MiB, 11-26 audit)
+A2.typingBilingualWithScene	counted	emulator	420	provisional: A2.typingEnglish emulator row + 60 MiB
