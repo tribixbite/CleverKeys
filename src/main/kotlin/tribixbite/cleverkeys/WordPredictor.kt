@@ -2650,9 +2650,25 @@ class WordPredictor : Predictor {
             Runnable {
                 if (index != null) {
                     publishSecondary(index, language, readSecondaryDisabledWords(language))
+                } else {
+                    dropSecondaryOfAnotherLanguage(language)
                 }
                 callback?.run()
             }
+        }
+    }
+
+    /**
+     * A secondary [language] that failed to load (a malformed or missing pack) must not leave the
+     * PREVIOUS secondary language serving: the user switched away from it, and its words kept
+     * being suggested and corrected to while the settings showed the new one (test-coverage audit
+     * 2026-12-09, row 23). A failed reload of the language already loaded (its custom words
+     * changed) keeps the loaded index: the same language with yesterday's word list beats none.
+     */
+    private fun dropSecondaryOfAnotherLanguage(language: String) {
+        if (secondaryIndex != null && secondaryLanguageCode != language) {
+            Log.w(TAG, "Secondary dictionary '$language' did not load; '$secondaryLanguageCode' is no longer served")
+            publishSecondary(null, "none", emptySet())
         }
     }
 
@@ -2702,7 +2718,10 @@ class WordPredictor : Predictor {
 
         if (closed) return false
         asyncLoader.cancelSecondary()
-        val index = buildSecondaryDictionary(language) ?: return false
+        val index = buildSecondaryDictionary(language) ?: run {
+            dropSecondaryOfAnotherLanguage(language)
+            return false
+        }
         publishSecondary(index, language, readSecondaryDisabledWords(language))
         return true
     }

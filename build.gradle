@@ -2050,6 +2050,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.WordPredictorReloadFoldTest',
     // Review 2026-11-14 low: the next-word read filter counts the secondary lexicon.
     'tribixbite.cleverkeys.WordPredictorSecondaryLexiconTest',
+    // Audit 2026-12-09 row 23: secondary weight through the real predictor, merge, malformed pack,
+    // a failed switch no longer keeps the old secondary, unload.
+    'tribixbite.cleverkeys.SecondaryLanguagePredictionTest',
     // D2/D5 (2026-11-29): the combined-dictionary gate over the shipped dictionaries (languages,
     // contractions, accents, ß, Persian, custom/disabled words, remove and re-add), and every
     // reader of learned data against it.
