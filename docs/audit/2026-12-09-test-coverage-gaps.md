@@ -51,18 +51,18 @@ report, summarised in the commit bodies).
 | 16 | done | `backup.AutoBackupAllowlistTest` (pure); the misnamed theme stores it found are fixed in `92b389cba` |
 | 21 | done | `BackupFullRoundTripInstrumentedTest`; wrong password in `BackupRestoreArchiveLimitsTest` (mock) |
 | 2, 8, 9, 10, 18, 27, 31, 35 (service items) | done | `ServiceFieldStartTest`, `ServiceFieldLeaveTest`, `ServiceTileAndMinimizeTest`, `VoiceInputBridgeTest`, `TimestampKeyTest` (mock, a real `CleverKeysService` via `testsupport.FrameworkStubBodies` + `ImeServiceHarness`) |
-| 28 | font scale done; **locale still open** | `LocaleAndFontScaleChangeInstrumentedTest`: the font-scale test passes on CI. The locale test skips on CI API 34 (`a2ab34f41`): "the app locale de-DE never reached the keyboard service (shown=false … locale=en_US)", i.e. a per-app locale (`LocaleManager.setApplicationLocales`) is not delivered to an IME process. Needs a system-locale variant (shell-permission `updateConfiguration` / `settings put system system_locales`), restored afterwards |
+| 28 | done (2026-12-10: the per-app locale variant replaced by a SYSTEM locale change, `LocalePicker.updateLocales` with CHANGE_CONFIGURATION + WRITE_SETTINGS adopted from the shell, restored and read back in `@After`; the per-app one skipped on every CI API 34 run, an app-locale override never reaching the IME. Compiled here; CI run and fail-first pending: set `actionLabel` only while null in `CleverKeysService.refresh_action_label`) | `LocaleAndFontScaleChangeInstrumentedTest` (`aFontSizeChange…`, `aSystemLocaleChangeRereadsTheActionLabelOfTheShownKeyboard`) |
 | 6, 13 | done | `swipe.CtcEngineAdapterFailureTest`, `InputCoordinatorCtcFallthroughTest` (mock) |
 | 12 | done + **bug fixed**: an `OutOfMemoryError` in the async load fired no callback (the keyboard stayed "loading") | `AsyncDictionaryLoadFailureTest` (mock) |
 | 14, 15, 26, 29, 32 | done (15: no prior test pinned κ; `AutoCorrectEndToEndTest` stayed green with the check deleted) | `SwipeNextWordAppendTest`, `autocorrect.MaxCorrectionCostTest`, `MainDictionarySourceMemoryRetryTest`, `LanguagePreferenceKeysMigrationTest` (mock); `BinaryDictionaryHeaderTest` (pure) |
 | 23 | done + **bug fixed**: a failed switch to another secondary language kept serving the old one | `SecondaryLanguagePredictionTest` (mock); the test-local multiplication in `SecondaryPredictionWeightTest` removed |
 | 4 | done | `gif.GifInsertCommitContentTest` (mock), `GifMediaCommitInstrumentedTest` |
 | 5 | done + **bug fixed**: a failed replacement deleted the installed pack first (now swapped in one transaction) | `gif.GifPackManagerImportTest` (mock), `GifPackManagerImportInstrumentedTest` |
-| 7 | done except the one `onWindowVisibilityChanged → stopMotion` call | `theme.BackdropMotionLoopTest` (pure), `theme.SystemMotionAllowanceTest` (mock) |
+| 7 | done (2026-12-10: the `onWindowVisibilityChanged → stopMotion` call too; red with the call removed) | `theme.BackdropMotionLoopTest` (pure), `theme.SystemMotionAllowanceTest`, `theme.KeyboardWindowHiddenStopsBackdropTest` (mock) |
 | 25 | done | `PointersSliderTest` (mock); the 0 ms first step it found is fixed in `890c50000` |
 | 30 | done | `SwipeEngineSettingsActivitiesLaunchTest` (instrumented) |
 | 33 | done + **bug fixed**: Cyberpunk and Hot Pink special-key labels were invisible (1.00:1, 1.12:1); five themes stay under 3:1 on special keys | `theme.PredefinedThemesDataTest` (mock) |
-| 34 | asset removal done; grid paging and category switch not done (need a real RecyclerView) | `gif.GifAssetManagerRemovalTest` (mock) |
+| 34 | done (2026-12-10: paging and category switch on a real RecyclerView; compiled here, CI run and fail-first pending: delete `currentPage = 0` in `GifGridManager.setCategory`) | `gif.GifAssetManagerRemovalTest` (mock), `gif.GifGridPagingInstrumentedTest` (instrumented) |
 | 17 | done: `ci.yml` fetches the pinned tiny voice pack; CI skips 4 of 13 instead of 10 | (CI change) |
 | 11, 24 | open: release-build smoke test; primary-pack removal is a design question | |
 

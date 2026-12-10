@@ -2264,6 +2264,9 @@ tasks.register('runMockTests', JavaExec) {
     // Coverage audit 2026-12-09 row 7: the backdrop's motion gate reads battery saver, the
     // animator setting, the thermal status and the battery the right way round.
     'tribixbite.cleverkeys.theme.SystemMotionAllowanceTest',
+    // Coverage audit 2026-12-09 row 7: a hidden keyboard window stops the backdrop's motion loop
+    // (Keyboard2View.onWindowVisibilityChanged -> stopMotion).
+    'tribixbite.cleverkeys.theme.KeyboardWindowHiddenStopsBackdropTest',
     // Coverage audit 2026-12-09 row 33: decorative theme ids unique and resolvable, key labels
     // readable on their fills (Cyberpunk's cyan-on-cyan special keys).
     'tribixbite.cleverkeys.theme.PredefinedThemesDataTest',
