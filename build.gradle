@@ -950,6 +950,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.BackupRestorePreviewRenderTest',
     // Import-preview value rows, per-layout theme/geometry lines and the 1.x Apply count (2026-12-06).
     'tribixbite.cleverkeys.BackupRestorePreviewValueRenderTest',
+    // 2026-12-09 coverage audit row 16: Auto Backup / device transfer stay an allowlist of
+    // appearance files (no clipboard, main settings or database).
+    'tribixbite.cleverkeys.backup.AutoBackupAllowlistTest',
     // ARC-035 (2026-08-28): the `.ckenc` export-naming rule + its picker-MIME invariants.
     'tribixbite.cleverkeys.backup.BackupExportNamingTest',
     // ARC-033 (2026-08-28): the json_base64 inline-payload size ceilings. Pure because the
@@ -1727,6 +1730,10 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.ClipboardCatchUpTest',
     'tribixbite.cleverkeys.clipboard.ClipboardTooLargeMessageTest',
     'tribixbite.cleverkeys.clipboard.ClipboardCaptureExclusionTest',
+    // 2026-12-09 coverage audit rows 1 and 20: a private copy of a link the sanitizer cleans never
+    // writes Android's clipboard; no image is saved with text-only History or media capture off.
+    'tribixbite.cleverkeys.clipboard.ClipboardMediaCaptureGateTest',
+    'tribixbite.cleverkeys.clipboard.PrivateCopyOsClipboardTest',
     'tribixbite.cleverkeys.SuggestionTapAddAndIWordTest',
     // Learning-system audit 2026-09-26 (W1/W2/W5/W7/W8): learn-funnel bookkeeping — only
     // manual selections are recorded, replaced/undone words are rolled back, the typed word
