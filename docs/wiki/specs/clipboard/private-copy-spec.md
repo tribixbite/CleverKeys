@@ -187,12 +187,13 @@ The pref is the single source of truth; the component-enabled state is derived f
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyRateLimiterTest.kt` | 7 |
 | Pure JVM | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateClipMergeRuleTest.kt` | 9 |
 | MockK | `src/test/kotlin/tribixbite/cleverkeys/PrivateCopyServiceTest.kt` | 7 |
+| MockK | `src/test/kotlin/tribixbite/cleverkeys/clipboard/PrivateCopyOsClipboardTest.kt` | 3 |
 | Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/PrivateCopyProcessTextActivityTest.kt` | 5 |
 | Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/ClipboardDatabaseV5MigrationTest.kt` | 8 |
 | Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/PrivateCopyEditingKeyTest.kt` | 2 |
 | Instrumented | `src/androidTest/kotlin/tribixbite/cleverkeys/ClipboardPanelPrivateBadgeTest.kt` | 4 |
 
-`PrivateCopyServiceTest` pins the load-bearing regression: `verify(exactly = 0) { cm.setPrimaryClip(any()) }` across the whole private path (it lives in `src/test/` but uses MockK, so it runs under `runMockTests`). A shared `PrivateCopyClipboardTestHelper.kt` supports the instrumented suites.
+`PrivateCopyOsClipboardTest` pins the load-bearing regression through the real service: a private copy of a link the sanitizer cleans, with the system-clipboard write-back on (the default), stores the cleaned row privately and makes no `setPrimaryClip` (`verify(exactly = 0)`); the same link copied normally IS written back, so the zero is not vacuous. `PrivateCopyServiceTest` pins the entry point (it delegates only to `addPrivateClip`) and the write-back gate function. Both are MockK tests under `runMockTests`. A shared `PrivateCopyClipboardTestHelper.kt` supports the instrumented suites.
 
 ## Related Specifications
 
