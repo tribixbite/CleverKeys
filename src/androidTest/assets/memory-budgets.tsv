@@ -40,3 +40,4 @@ B9.serviceRecreation	java_growth	all	8	CI run 48625820529: +0.87 MiB per recreat
 B9.serviceRecreation	native_growth	all	8	provisional: each new service builds a new CTC session (~3 MB) on first use; plan 4 MiB + one session in flight
 B9.serviceRecreation	counted_growth	phone	24	provisional: a new service reloads its dictionaries; Java heap pages are reused, not always returned
 B9.serviceRecreation	counted_growth	emulator	32	provisional: as the phone row, with status RssAnon's extra pages
+A6.tier4	uid_peak	phone	690	plan A6: 75 % of the 4 GB tier's memory.high (921 MiB); memory.peak also counts page cache, so memory-suite.sh reports it as a warning

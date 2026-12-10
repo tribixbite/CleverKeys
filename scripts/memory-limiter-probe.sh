@@ -202,7 +202,7 @@ if [ -n "$records" ]; then
 else
     echo "    no exit records (${exits:0:120})" | head -2
 fi
-last_reason="$(rg -o -m1 'reason=[0-9]+ \([A-Z_]+\)' <<<"$records" | head -1)"
+last_reason="$(rg -o ' reason=[0-9]+ \([A-Z_]+\)' <<<"$records" | head -1 | sed 's/^ //')"
 last_time="$(rg -o -m1 'timestamp=[0-9-]+ [0-9:.]+' <<<"$records" | head -1)"
 last_desc="$(rg -o -m1 'description=[^ ]+( [^=]+)?' <<<"$records" | head -1 | sed -E 's/ [a-zA-Z]+$//')"
 

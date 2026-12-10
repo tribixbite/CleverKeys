@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 #
-# memory-scripts-test.sh — runs scripts/memory-limiter-probe.sh against scripts/testing/stub-adb
-# (a fake phone) in each of its modes and checks the summary, so the probe's tolerance of a missing
-# limiter, missing or refused cgroup files and an unreachable phone is shown without a device.
+# memory-scripts-test.sh — runs scripts/memory-limiter-probe.sh and scripts/memory-suite.sh against
+# scripts/testing/stub-adb (a fake phone) and checks what they print and what they leave behind:
+# the probe's tolerance of a missing limiter, missing or refused cgroup files and an unreachable
+# phone; memory-suite's limiter override in force during tier 4 and cleared and read back after
+# every run, the kill phase's checks, its refusals, and exit 3 when an override does not go away.
 #
 #   bash scripts/testing/memory-scripts-test.sh
 #
@@ -83,6 +85,81 @@ check offline "$out rc=$rc" "no adb connection to 10.0.0.3:5555" "rc=1"
 
 out="$(probe)"; rc=$?
 check usage "$out rc=$rc" "usage: memory-limiter-probe.sh" "rc=2"
+
+# ── memory-suite.sh against the stateful fake phone ─────────────────────────────────────────
+# A fake device-suite.sh: records its arguments and the UID cgroup's memory.high while it "runs"
+# (so the test sees whether the tier-4 override was in force), writes a summary like the real one.
+cat > "$work/fake-device-suite.sh" <<'FAKE'
+out=
+args="$*"
+while [ $# -gt 0 ]; do case "$1" in --out) out="$2"; shift 2 ;; *) shift ;; esac; done
+mkdir -p "$out"
+echo "$args" >> "$STUB_STATE/device-suite-calls"
+cat "$STUB_FS/sys/fs/cgroup/apps/uid_10200/memory.high" >> "$STUB_STATE/device-suite-high"
+printf 'Pixel_8_Pro API 37\nOK (14 tests)\n--- ran past their assumptions (logcat RAN:) ---\n      1 RAN: MemoryBudgetInstrumentedTest#hiddenEnglish venue=phone\n' > "$out/summary.txt"
+exit "${FAKE_SUITE_RC:-0}"
+FAKE
+mkdir -p "$work/apk/debug" "$work/apk/androidTest/debug"
+: > "$work/apk/debug/CleverKeys-debug-arm64-v8a.apk"
+: > "$work/apk/androidTest/debug/CleverKeys-debug-androidTest.apk"
+
+# A fresh phone state: the stock keyboard is the default, nothing of ours installed.
+new_state() {
+    rm -rf "$work/state"
+    mkdir -p "$work/state/settings"
+    printf 'com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME' > "$work/state/settings/secure.default_input_method"
+    printf 'com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:tribixbite.cleverkeys/.CleverKeysService;123' > "$work/state/settings/secure.enabled_input_methods"
+    make_fs
+}
+suite() {
+    PATH="$work/bin:$PATH" STUB_FS="$work/fs" STUB_STATE="$work/state" STUB_LOG="$work/adb.log" \
+        DEVICE_SUITE="$work/fake-device-suite.sh" KILL_RECORD_WAIT_S=1 ADB_PORT=5038 \
+        bash "$repo/scripts/memory-suite.sh" "$@" --apk-dir "$work/apk" 2>&1
+}
+high_file="$work/fs/sys/fs/cgroup/apps/uid_10200/memory.high"
+
+new_state
+out="$(STUB_MODE=pixel suite 10.0.0.1 --out "$work/run-pixel")"; rc=$?
+check suite-pixel "$out rc=$rc" "rc=0" "limiter status version 2" "instrumented: OK (14 tests)" "tier4: OK (14 tests)" \
+    "tier4: memory.events max 0 -> 0, oom_kill 0 -> 0" "restore: limiter overrides cleared and read back" "all phases passed or skipped"
+check suite-pixel-nested "$(cat "$work/state/device-suite-calls")" "--nested --no-install --keep-data"
+check suite-pixel-override-in-force "$(tr '\n' ' ' < "$work/state/device-suite-high")" "4294967296 966367641"
+check suite-pixel-kill "$(cat "$work/run-pixel/kill.txt")" "keyboard process before: 4321" "process 4321 gone: yes" \
+    "keyboard process after: 4400" "reason=17 (MEMORY_LIMITER)" "app's own record:" "memory limiter (reason 17)"
+check suite-pixel-restored "$(cat "$high_file") overrides=$(ls "$work/state/overrides" 2>/dev/null | wc -l) installed=$(ls "$work/state/installed" 2>/dev/null | wc -l)" \
+    "4294967296 overrides=0 installed=0"
+check suite-pixel-ime "$(cat "$work/state/settings/secure.default_input_method")" "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+check suite-pixel-rows "$(cat "$work/state/sharing.md")" "| OUT | CleverKeys (agent, scripts/memory-suite.sh)" "| IN | CleverKeys (agent, scripts/memory-suite.sh)"
+check suite-pixel-never "$(rg -c 'reboot|pm clear|clearPackageData|stop; start' "$work/adb.log" || echo 0)" "0"
+
+# An override the phone does not drop: the run must say so and exit 3.
+new_state
+out="$(STUB_MODE=pixel STUB_STICKY_OVERRIDE=1 suite 10.0.0.1 --phases tier4 --out "$work/run-sticky")"; rc=$?
+check suite-sticky "$out rc=$rc" "NOT RESTORED" "limiter status still names" "memory.high 4294967296 -> 966367641" "rc=3"
+
+# A failing memory class fails the run (exit 1) and still restores.
+new_state
+out="$(STUB_MODE=pixel FAKE_SUITE_RC=1 suite 10.0.0.1 --phases instrumented --out "$work/run-red")"; rc=$?
+check suite-red "$out rc=$rc" "FAIL: instrumented memory classes" "restore: limiter overrides cleared" "rc=1"
+
+# No limiter: tier4 and kill are skipped, not failed.
+new_state
+out="$(STUB_MODE=old suite 10.0.0.2 --phases tier4,kill --out "$work/run-old")"; rc=$?
+check suite-old "$out rc=$rc" "tier4: SKIPPED: limiter status version is none" "kill: SKIPPED" "rc=0"
+
+# Refusals leave the phone untouched (no OUT row).
+new_state
+out="$(STUB_MODE=pixel STUB_LOCKED=1 suite 10.0.0.1 --phases tier4 --out "$work/run-locked")"; rc=$?
+check suite-locked "$out rc=$rc sharing=$( [ -f "$work/state/sharing.md" ] && echo yes || echo none)" "lock screen" "rc=1" "sharing=none"
+new_state
+printf '| OUT | another agent | 2026-12-10 |\n' > "$work/state/sharing.md"
+out="$(STUB_MODE=pixel suite 10.0.0.1 --phases kill --out "$work/run-busy")"; rc=$?
+check suite-busy "$out rc=$rc rows=$(wc -l < "$work/state/sharing.md")" "checked out by another agent" "rc=1" "rows=1"
+
+# The read-only probe phase alone checks nothing out.
+new_state
+out="$(STUB_MODE=pixel suite 10.0.0.1 --phases probe --out "$work/run-probe")"; rc=$?
+check suite-probe-only "$out rc=$rc sharing=$( [ -f "$work/state/sharing.md" ] && echo yes || echo none)" "probe only:" "rc=0" "sharing=none"
 
 echo "memory-scripts-test: $passed passed, $failed failed"
 [ "$failed" -eq 0 ]

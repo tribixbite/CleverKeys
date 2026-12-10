@@ -97,7 +97,7 @@ class MemoryBudgetTableTest {
             "B9.serviceRecreation" to Metric.COUNTED_GROWTH,
         )
 
-        /** Rows only `scripts/memory-suite.sh` reads. */
-        val DEVICE_SCRIPT_ROWS = emptySet<String>()
+        /** Rows only `scripts/memory-suite.sh` reads (A6: the 4 GB tier's memory.peak warning). */
+        val DEVICE_SCRIPT_ROWS = setOf("A6.tier4")
     }
 }

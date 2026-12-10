@@ -25,6 +25,7 @@ Wall times were measured 2026-12-03.
 | **Release gate** (`release.yml`) | GitHub, tag push | pure, mock, lint, androidTest compile, the six-class gate on an emulator, then signing | | | tag |
 | **emulator.wtf** (ew-cli from this box) | emulator.wtf, Pixel 7 API 34 by default (other APIs/models on request) | named classes, or the full suite | any | targeted 3–8 min; full ~25 min in 3 shards | you, by the rules in §3 |
 | **Phones** | the three LAN targets, Pixel 8 Pro (API 37), Saga (API 33), Galaxy Note10+ (API 31), with `scripts/device-suite.sh` (§6) | the full suite under the orchestrator (T-runs), or named classes; device rounds by hand over adb | ~1,700 | T-run ~75 min, the three in parallel | before a tag; after a change to the IME window, views or services that needs a real phone; for real-IME behaviour no emulator shows |
+| **Memory suite** (Android 17 limits) | CI (the `tribixbite.cleverkeys.memory.*` classes run in every instrumented run) and an API 37 phone (`scripts/memory-suite.sh <ip>`, §6.2) | steady-state budgets (A1/A2), leak loops (B1/B3/B8/B9), CTC and voice session release (E1/E3); on the phone also the 4 GB tier emulated with the limiter (A6) and a forced limiter kill (D3) | 4 classes + 2 scripts | CI: part of the shards; phone ~35 min (the classes run twice) | before a tag (the phone half); after a change to a cache, an ONNX session, a draw path, `onTrimMemory` or the service lifecycle (the CI half, targeted) |
 | **Local trace-pool replay** | this box | swipe smoke and replay tests that read `~/.cache/cleverkeys-test/` (never committed; they skip on CI) | 2 classes | minutes | after any swipe/CTC change |
 | **Coverage** | this box, `scripts/coverage-report.sh` (`--instrumented <ew-cli outputs>` adds the instrumented tier) | JaCoCo over the pure and mock tiers, plus the instrumented tier from the pre-tag emulator.wtf run | | 40+ min | before a tag, or after a large test push |
 
@@ -43,6 +44,8 @@ A red CI result is the next task. It never waits until the end of the session.
 | Swipe / CTC / dictionary path | the touched classes + the local trace-pool replay classes | read CI and the `Skipped tests:` line |
 | androidTest code, or app code only an instrumented test covers (IME window, views, services) | compile: `assembleDebug assembleDebugAndroidTest` | the push run (API 34) covers it; for an answer sooner, a targeted CI dispatch of those classes on `[34]`, or `scripts/device-suite.sh <ip> --class …` on an unlocked phone; ew-cli only by §3 |
 | CI workflow or `emulator-ci.sh` | `bash -n`, a YAML parse | dispatch the workflow (targeted first) and read it |
+| A cache, an ONNX session, a draw path, `onTrimMemory` or the service lifecycle | `MemcgReaderTest`/`MemoryBudgetTableTest` if the budget table changed; compile the androidTest | a targeted dispatch of the memory classes (§6.2) and read their `MEM_BUDGET` lines |
+| `scripts/memory-suite.sh`, `memory-limiter-probe.sh` or `stub-adb` | `bash scripts/testing/memory-scripts-test.sh` (a fake phone, no device) | a probe run on a phone when convenient |
 | Behaviour that needs a real keyboard on a real phone (touch feel, RustDesk, TalkBack, Chrome) | the relevant tests | a device check over adb on a LAN phone (`device-testing.md`); never the Termux host |
 | Before a tag | everything in §4 | |
 
@@ -81,7 +84,7 @@ All on the candidate commit:
    `-PandroidTestCoverage` and run with `--with-coverage`: the independent second emulator and the
    instrumented coverage in one run (step 6).
 4. A T-run of the full suite on each of the three phones (§6), in parallel, and the device round
-   of the release checklist.
+   of the release checklist; and `scripts/memory-suite.sh` on the API 37 Pixel (§6.2).
 5. `ReleaseRecordDriftTest` green: its anchors pin the test METHOD names of published sections, so a
    renamed test needs its old name kept or a superseding row.
 6. Coverage report refreshed: `scripts/coverage-report.sh --instrumented <ew-cli outputs dir>`
@@ -183,3 +186,53 @@ When:
 
 Device rounds (typing in Chrome over CDP, screenshots, TalkBack) stay manual agent work under
 `.claude/skills/device-testing.md` and the release checklist; the script does not drive Chrome.
+
+### 6.2 The memory suite (Android 17 memory limits, 2026-12-10)
+
+Plan and thresholds: `docs/plans/2026-12-09-android17-memory-limits-test-plan.md` §3. Budgets live in
+one table, `src/androidTest/assets/memory-budgets.tsv`, read by the instrumented tests (from their
+APK) and by `memory-suite.sh`; `MemoryBudgetTableTest` (pure, every push) checks that it parses and
+has a row at both venues for every check. Rows marked *provisional* are ceilings derived from
+earlier figures: replace each with 1.25 × the median of its first three runs and say so in its basis.
+
+| Piece | Where | What |
+|---|---|---|
+| `MemcgReaderTest`, `MemoryBudgetTableTest` | pure tier, every push | the cgroup v2 / `/proc/self/status` readers and the budget table |
+| `tribixbite.cleverkeys.memory.MemoryBudgetInstrumentedTest` | instrumented | A1 hidden English, A2 typing English, A2 typing en + de with the Aurora scene: Java live, native live, counted |
+| `tribixbite.cleverkeys.memory.ImeMemoryLeakInstrumentedTest` | instrumented | B1 show/hide ×30, B3 language switches ×10 rounds, B8 rotation ×10, B9 service recreation ×5, each after 5 warm-ups: growth |
+| `tribixbite.cleverkeys.memory.CtcSessionReleaseInstrumentedTest` | instrumented | E1: CTC adapter decode + shutdown ×10, encoder session create + close ×20 (logs the execution provider) |
+| `tribixbite.cleverkeys.stt.VoiceEngineReleaseInstrumentedTest` | instrumented, voice pack (§6.1) | E3 |
+| `scripts/memory-limiter-probe.sh <serial> [--pkg P]` | any phone, read-only | the limiter status, the UID cgroup, meminfo and exit records in one summary |
+| `scripts/memory-suite.sh <ip> [--phases …]` | a phone with the limiter (API 37, status version 2) | probe, the four classes, A6 (`am memory-limiter manual -u <uid> 1024MB`, the classes again), D3 (`manual <pid> 30MB` on the keyboard's process, recovery checks); restores and reads back every override |
+| `bash scripts/testing/memory-scripts-test.sh` | this box | both scripts against `scripts/testing/stub-adb`, a fake phone |
+
+"Counted" is anon + shmem + swap: of the package UID's cgroup where the test can read it (API 37
+phones), else RssAnon + RssShmem + VmSwap of `/proc/self/status` (the CI images), else PSS minus
+graphics. Each `MEM` line names its source; the emulator and phone rows of the table differ because
+the sources do.
+
+The CI half, targeted (one dispatch at a time per branch):
+
+```
+gh workflow run instrumented-full.yml --ref develop -f api-levels='[34]' \
+  -f test-class=tribixbite.cleverkeys.memory.MemoryBudgetInstrumentedTest,tribixbite.cleverkeys.memory.ImeMemoryLeakInstrumentedTest,tribixbite.cleverkeys.memory.CtcSessionReleaseInstrumentedTest,tribixbite.cleverkeys.stt.VoiceEngineReleaseInstrumentedTest
+```
+
+Each shard's log lists `RAN:` per test that measured, then the `MEM …`, `MEM_BUDGET … ok|OVER`,
+`MEM_VIEWS`, `MEM_RETIRED`, `CTC_RELEASE` and `VOICE_RELEASE` lines.
+
+The phone half, before a tag, on the API 37 Pixel (unlocked by the user; agents never enter the PIN):
+
+```
+bash scripts/fetch-test-voice-pack.sh
+scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest -PtestVoicePack
+scripts/memory-limiter-probe.sh <ip>:5555          # read-only, any time
+scripts/memory-suite.sh <ip>                       # ~35 min; build/memory-runs/<model>-<ip>-<time>/summary.txt
+```
+
+`memory-suite.sh` never reboots, never clears data (it runs the classes through `device-suite.sh
+--nested --no-install --keep-data`), and on any exit clears its limiter overrides and reads back the
+limiter status, the UID cgroup's `memory.high`/`memory.max`, the IMEs and the install check; a
+difference is printed and the exit status is 3. Without the limiter (status version other than 2)
+the A6 and D3 phases say SKIPPED and the rest runs. What D3 does not cover (typing, the composing
+word, learning older than 30 s, clipboard row counts) stays in the manual device round.

@@ -2,7 +2,7 @@
 #
 # stub-adb — a fake `adb` for exercising scripts/memory-limiter-probe.sh and
 # scripts/memory-suite.sh without a phone (scripts/testing/memory-scripts-test.sh puts it on PATH
-# as `adb`). It answers the shell commands those scripts send with canned output of two phones:
+# as `adb`). It answers the commands those scripts send with canned output of two phones:
 #   STUB_MODE=pixel   Pixel 8 Pro, Android 17 (API 37), limiter on (status version 2), the UID
 #                     cgroup under STUB_FS (a fake /sys/fs/cgroup tree the test builds), exit
 #                     records with a limiter kill
@@ -10,16 +10,103 @@
 #                     controller files, no exit records
 #   STUB_MODE=offline every command fails, as an unreachable phone does
 # cgroup reads are executed for real against STUB_FS (paths rewritten), so the scripts' remote
-# shell snippets run. STUB_LOG, when set, records every call; `am memory-limiter manual` calls are
-# also appended to $STUB_LOG.manual.
+# shell snippets run. STUB_LOG, when set, records every call.
+#
+# With STUB_STATE (a directory) the phone keeps state between calls, for memory-suite.sh:
+# settings, installed packages, /sdcard/agent-sharing.md, the keyboard's pid, and the memory
+# limiter's overrides. `am memory-limiter manual -u <uid> <N>MB` writes 90 % / 100 % of N into the
+# fake UID cgroup's memory.high / memory.max (as the limiter does) and `none` puts the originals
+# back; `manual <pid> <N>MB` on the keyboard's pid kills it: a new pid, and a MEMORY_LIMITER exit
+# record plus the app's own `CleverKeys/Memory` log line. Fault switches: STUB_LOCKED=1 (lock
+# screen), STUB_STICKY_OVERRIDE=1 (`none` is ignored: an override that does not go away).
 mode="${STUB_MODE:-pixel}"
 echo "adb $*" >> "${STUB_LOG:-/dev/null}"
 if [ "$mode" = offline ]; then echo "error: device offline" >&2; exit 1; fi
 while [ $# -gt 0 ]; do case "$1" in -P|-s) shift 2 ;; *) break ;; esac; done
-[ "$1" = connect ] && exit 0
-[ "$1" = shell ] || { echo "stub: unsupported $*" >&2; exit 0; }
+st="${STUB_STATE:-}"
+uid_cg="${STUB_FS:-/nonexistent}/sys/fs/cgroup/apps/uid_10200"
+APP=tribixbite.cleverkeys.debug
+
+# State helpers (no-ops without STUB_STATE).
+sget() { [ -n "$st" ] && [ -f "$st/$1" ] && cat "$st/$1"; }
+sput() { [ -n "$st" ] || return 0; mkdir -p "$(dirname "$st/$1")"; printf '%s' "$2" > "$st/$1"; }
+sdel() { [ -n "$st" ] && rm -f "$st/$1"; }
+app_pid() { local p; p="$(sget pid)"; echo "${p:-4321}"; }
+
+case "$1" in
+  connect) exit 0 ;;
+  install) [ -n "$st" ] && for p in "$APP" "$APP.test" androidx.test.orchestrator androidx.test.services; do sput "installed/$p" 1; done; echo Success; exit 0 ;;
+  push) [ -n "$st" ] && cp "$2" "$st/pushed"; exit 0 ;;
+  logcat)
+     # Streams like the real one: the new process's own record appears once the kill happened.
+     for _ in $(seq 1 100); do
+       if [ -n "$(sget killed)" ]; then
+         echo "12-10 18:00:01.000  $(app_pid)  $(app_pid) I CleverKeys/Memory: process exit: memory limiter (reason 17), 4 s ago"
+         exit 0
+       fi
+       sleep 0.1
+     done
+     exit 0 ;;
+  shell) ;;
+  *) echo "stub: unsupported $*" >&2; exit 0 ;;
+esac
 shift; cmd="$*"
 fsrun() { local c="${1//\/sys\/fs\/cgroup/$STUB_FS\/sys\/fs\/cgroup}"; sh -c "$c"; }
+
+# The limiter status, with a line per override this stub holds.
+limiter_status() {
+  printf 'Memory limiter: enabled limits=true killing=true ignored=none\n  visible: mem=8192MB swap=4096MB\n  not-visible: mem=4096MB swap=4096MB\n'
+  [ -n "$st" ] && [ -d "$st/overrides" ] && for f in "$st"/overrides/*; do [ -f "$f" ] && echo "  manual: $(basename "$f") $(cat "$f")"; done
+}
+# `manual [-u] <id> <limit>|none`
+limiter_manual() {
+  local scope=pid id limit
+  set -- $cmd; shift 3
+  [ "$1" = -u ] && { scope=uid; shift; }
+  [ "$1" = -p ] && shift
+  id="$1"; limit="$2"
+  if [ "$limit" = none ]; then
+    [ -n "${STUB_STICKY_OVERRIDE:-}" ] && { echo "ok"; return; }
+    sdel "overrides/$scope-$id"
+    if [ "$scope" = uid ] && [ -f "$st/orig-high" ]; then
+      cp "$st/orig-high" "$uid_cg/memory.high"; cp "$st/orig-max" "$uid_cg/memory.max"
+    fi
+    echo "Cleared manual override for $scope $id"; return
+  fi
+  sput "overrides/$scope-$id" "$limit"
+  local mb="${limit%MB}"
+  if [ "$scope" = uid ]; then
+    [ -f "$st/orig-high" ] || { cp "$uid_cg/memory.high" "$st/orig-high"; cp "$uid_cg/memory.max" "$st/orig-max"; }
+    echo $(( mb * 1048576 * 9 / 10 )) > "$uid_cg/memory.high"
+    echo $(( mb * 1048576 )) > "$uid_cg/memory.max"
+  elif [ "$id" = "$(app_pid)" ] && [ "$mb" -lt 100 ]; then
+    # Far below the process's use: the limiter kills it and the IME is rebound in a new process.
+    sput pid 4400; sput killed 1
+  fi
+  echo "Set manual override for $scope $id: $limit"
+}
+exit_info() {
+  echo "ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)"
+  echo "  package: ${cmd##* }"
+  echo "    Historical Process Exit for uid=10200"
+  if [ -n "$(sget killed)" ]; then
+    echo "        ApplicationExitInfo #0:"
+    echo "          timestamp=2026-12-10 18:00:00.000 pid=4321 realUid=10200 packageUid=10200 definingUid=10200 user=0"
+    echo "          process=$APP reason=17 (MEMORY_LIMITER) subreason=0 (UNKNOWN) status=0"
+    echo "          importance=125 pss=150MB rss=250MB description=MemoryLimiter:AnonSwap state=empty trace=null"
+  fi
+  cat <<'X'
+        ApplicationExitInfo #1:
+          timestamp=2026-12-09 11:22:33.123 pid=1111 realUid=10200 packageUid=10200 definingUid=10200 user=0
+          process=tribixbite.cleverkeys reason=17 (MEMORY_LIMITER) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=150MB rss=250MB description=MemoryLimiter:AnonSwap state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-08 10:00:00.000 pid=1000 realUid=10200 packageUid=10200 definingUid=10200 user=0
+          process=tribixbite.cleverkeys reason=3 (LOW_MEMORY) subreason=0 (UNKNOWN) status=0
+          importance=400 pss=100MB rss=200MB description=null state=empty trace=null
+X
+}
+
 case "$cmd" in
   "echo ok") echo ok ;;
   "getprop ro.product.model") [ $mode = old ] && echo "SM-N975U1" || echo "Pixel 8 Pro" ;;
@@ -27,15 +114,29 @@ case "$cmd" in
   "getprop ro.build.version.release") [ $mode = old ] && echo 12 || echo 17 ;;
   "cat /proc/meminfo") echo "MemTotal:       11780000 kB"; echo "MemFree: 1 kB" ;;
   "cat /proc/sys/kernel/random/boot_id") echo "stub-boot-id" ;;
+  "dumpsys window") echo "  mCurrentFocus=Window{abc u0 com.android.launcher3/com.android.launcher3.Launcher}"; echo "  isKeyguardShowing=$([ -n "${STUB_LOCKED:-}" ] && echo true || echo false)" ;;
+  "tail -1 /sdcard/agent-sharing.md") sget sharing.md | tail -1 ;;
+  "cat /data/local/tmp/ck-sharing-row >> /sdcard/agent-sharing.md; rm /data/local/tmp/ck-sharing-row")
+     [ -n "$st" ] && cat "$st/pushed" >> "$st/sharing.md" ;;
   "am memory-limiter status")
-     if [ $mode = old ]; then echo "Unknown command: memory-limiter"; else
-     printf 'Memory limiter: enabled limits=true killing=true ignored=none\n  visible: mem=8192MB swap=4096MB\n  not-visible: mem=4096MB swap=4096MB\n'; fi ;;
+     [ $mode = old ] && echo "Unknown command: memory-limiter" || limiter_status ;;
   "am memory-limiter status version") [ $mode = old ] && echo "Unknown command: memory-limiter" || echo 2 ;;
-  "am memory-limiter manual"*) echo "ok: $cmd"; echo "$cmd" >> "${STUB_LOG:-/dev/null}.manual" ;;
+  "am memory-limiter manual"*)
+     [ $mode = old ] && { echo "Unknown command: memory-limiter"; exit 0; }
+     echo "$cmd" >> "${STUB_LOG:-/dev/null}.manual"; limiter_manual ;;
+  "settings get "*) set -- $cmd; v="$(sget "settings/$3.$4")"; echo "${v:-null}" ;;
+  "settings put "*) eval "set -- $cmd"; sput "settings/$3.$4" "$5" ;;
+  "settings delete "*) set -- $cmd; sdel "settings/$3.$4" ;;
+  "ime enable "*) echo "Input method ${cmd#ime enable } enabled" ;;
+  "ime set "*) sput settings/secure.default_input_method "${cmd#ime set }"; echo "Input method ${cmd#ime set } selected" ;;
+  "input keyevent"*) ;;
+  "pm path "*) p="${cmd#pm path }"; if [ -z "$st" ] || [ -n "$(sget "installed/$p")" ]; then echo "package:/data/app/$p/base.apk"; fi ;;
+  "pm uninstall "*) sdel "installed/${cmd#pm uninstall }"; echo Success ;;
   "cmd package list packages -U"*) echo "package:${cmd##* } uid:10200" ;;
-  "pidof "*) echo 4321 ;;
-  "dumpsys activity processes"*) echo "  *APP* UID 10200 ProcessRecord{abc 4321:tribixbite.cleverkeys/u0a200}"; echo "    curProcState=7 setProcState=7 curAdj=201 setAdj=201 curSchedGroup=0" ;;
-  "cat /proc/4321/cgroup") [ $mode = old ] && echo "0::/uid_10200/pid_4321" || echo "0::/apps/uid_10200/pid_4321" ;;
+  "pidof "*) app_pid ;;
+  "run-as $APP ls -l databases") echo "total 200"; echo "-rw-rw---- 1 u0_a200 u0_a200 98304 2026-12-10 12:00 clipboard_history.db"; echo "-rw-rw---- 1 u0_a200 u0_a200 4096 2026-12-10 12:00 clipboard_history.db-wal" ;;
+  "dumpsys activity processes"*) echo "  *APP* UID 10200 ProcessRecord{abc $(app_pid):tribixbite.cleverkeys/u0a200}"; echo "    curProcState=7 setProcState=7 curAdj=201 setAdj=201 curSchedGroup=0" ;;
+  "cat /proc/4321/cgroup"|"cat /proc/4400/cgroup") [ $mode = old ] && echo "0::/uid_10200/pid_$(app_pid)" || echo "0::/apps/uid_10200/pid_$(app_pid)" ;;
   "dumpsys meminfo"*)
      cat <<'M'
 Applications Memory Usage (in Kilobytes):
@@ -56,21 +157,8 @@ Applications Memory Usage (in Kilobytes):
 M
      ;;
   "dumpsys activity exit-info"*)
-     if [ $mode = old ]; then echo "ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)"; echo "  package: x"; else
-     cat <<'X'
-ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
-  package: tribixbite.cleverkeys
-    Historical Process Exit for uid=10200
-        ApplicationExitInfo #0:
-          timestamp=2026-12-09 11:22:33.123 pid=1111 realUid=10200 packageUid=10200 definingUid=10200 user=0
-          process=tribixbite.cleverkeys reason=17 (MEMORY_LIMITER) subreason=0 (UNKNOWN) status=0
-          importance=125 pss=150MB rss=250MB description=MemoryLimiter:AnonSwap state=empty trace=null
-        ApplicationExitInfo #1:
-          timestamp=2026-12-08 10:00:00.000 pid=1000 realUid=10200 packageUid=10200 definingUid=10200 user=0
-          process=tribixbite.cleverkeys reason=3 (LOW_MEMORY) subreason=0 (UNKNOWN) status=0
-          importance=400 pss=100MB rss=200MB description=null state=empty trace=null
-X
-     fi ;;
+     if [ $mode = old ]; then echo "ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)"; echo "  package: x"; else exit_info; fi ;;
+  "cat /sys/fs/cgroup/"*) fsrun "$cmd" 2>&1 ;;
   *"for f in memory.current"*|"[ -d "*) fsrun "$cmd" ;;
   *) echo "stub: unhandled shell command: $cmd" >&2 ;;
 esac
