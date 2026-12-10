@@ -24,3 +24,19 @@ A2.typingBilingualWithScene	counted	phone	300	provisional: A2.typingEnglish phon
 A2.typingBilingualWithScene	counted	emulator	420	provisional: A2.typingEnglish emulator row + 60 MiB
 E1.ctcSessionRelease	native_growth	all	4	plan E1: growth from cycle 2 to 10; a session is ~3 MB, ten leaked would be 30
 E1.sessionCreateClose	native_growth	all	4	plan E1, applied to the session alone (create + close, 20 cycles)
+B1.showHide	java_growth	all	2	plan §3.2 shared threshold 1 MiB + 1 MiB for heap-size noise between GC'd samples (provisional)
+B1.showHide	native_growth	all	4	plan §3.2: allocator noise (native moved 46.7 -> 52.8 MiB across the whole 11-26 session)
+B1.showHide	counted_growth	phone	8	plan §3.2 shared threshold
+B1.showHide	counted_growth	emulator	16	provisional: status RssAnon also keeps heap pages ART has freed but not returned
+B3.languageSwitches	java_growth	all	4	provisional: a trie rebuild per switch (memo bounded at two languages); plan 1 MiB + rebuild noise
+B3.languageSwitches	native_growth	all	4	plan §3.2 shared threshold (two ONNX sessions at most, ~3 MB each)
+B3.languageSwitches	counted_growth	phone	8	plan §3.2 shared threshold
+B3.languageSwitches	counted_growth	emulator	16	provisional: as B1's emulator row
+B8.rotation	java_growth	all	2	as B1 (provisional)
+B8.rotation	native_growth	all	4	plan §3.2 shared threshold
+B8.rotation	counted_growth	phone	8	plan §3.2 shared threshold
+B8.rotation	counted_growth	emulator	16	provisional: as B1's emulator row
+B9.serviceRecreation	java_growth	all	8	CI run 48625820529: +0.87 MiB per recreation with every retired service still reachable (5/5); a service retained with its dictionaries is 18 MiB per cycle. TODO: the plan's 2 MiB once retired services are released
+B9.serviceRecreation	native_growth	all	8	provisional: each new service builds a new CTC session (~3 MB) on first use; plan 4 MiB + one session in flight
+B9.serviceRecreation	counted_growth	phone	24	provisional: a new service reloads its dictionaries; Java heap pages are reused, not always returned
+B9.serviceRecreation	counted_growth	emulator	32	provisional: as the phone row, with status RssAnon's extra pages

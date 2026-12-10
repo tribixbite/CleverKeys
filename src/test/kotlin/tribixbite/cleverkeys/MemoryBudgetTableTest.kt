@@ -83,6 +83,18 @@ class MemoryBudgetTableTest {
             "A2.typingBilingualWithScene" to Metric.COUNTED,
             "E1.ctcSessionRelease" to Metric.NATIVE_GROWTH,
             "E1.sessionCreateClose" to Metric.NATIVE_GROWTH,
+            "B1.showHide" to Metric.JAVA_GROWTH,
+            "B1.showHide" to Metric.NATIVE_GROWTH,
+            "B1.showHide" to Metric.COUNTED_GROWTH,
+            "B3.languageSwitches" to Metric.JAVA_GROWTH,
+            "B3.languageSwitches" to Metric.NATIVE_GROWTH,
+            "B3.languageSwitches" to Metric.COUNTED_GROWTH,
+            "B8.rotation" to Metric.JAVA_GROWTH,
+            "B8.rotation" to Metric.NATIVE_GROWTH,
+            "B8.rotation" to Metric.COUNTED_GROWTH,
+            "B9.serviceRecreation" to Metric.JAVA_GROWTH,
+            "B9.serviceRecreation" to Metric.NATIVE_GROWTH,
+            "B9.serviceRecreation" to Metric.COUNTED_GROWTH,
         )
 
         /** Rows only `scripts/memory-suite.sh` reads. */
