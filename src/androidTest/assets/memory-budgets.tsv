@@ -1,0 +1,43 @@
+# Memory budgets of the Android 17 memory suite (docs/plans/2026-12-09-android17-memory-limits-test-plan.md §3).
+# Read by the instrumented memory tests (tribixbite.cleverkeys.memory.*, through MemoryBudgetTable) and by
+# scripts/memory-suite.sh. Tab-separated; '#' lines are comments. Units: MiB (1,048,576 bytes).
+#
+# venue: emulator = the GitHub / emulator.wtf images (DEBUG build, JIT, x86_64, software renderer, and no app
+# memcg on API 34-36, so "counted" is RssAnon + RssShmem + VmSwap of /proc/self/status, which also counts the
+# anonymous pages inherited from Zygote); phone = a real device (counted from the UID cgroup where readable).
+# A lookup takes the venue's row, else the "all" row.
+#
+# "provisional" rows are ceilings derived from earlier figures, NOT measurements of this metric: replace each
+# with 1.25 x the median of the first three runs in the metric named (plan §3), and say so in its basis.
+# CI run 48625820529 = instrumented-full on develop, 2026-12-10, API 34 emulator (logcat CtcHeap* lines).
+id	metric	venue	limit_mib	basis
+A1.hiddenEnglish	java_live	all	56	RC1 hidden Java live 44.5-45.2 MiB on three phones x 1.25 (plan A1)
+A1.hiddenEnglish	counted	phone	180	provisional: hidden-keyboard PSS 136-203 MB on phones (plan A1)
+A1.hiddenEnglish	counted	emulator	320	provisional: CI run 48625820529 PSS 113 MiB before any keyboard, 191 MiB shown; status RssAnon also counts Zygote's pages
+A2.typingEnglish	java_live	all	72	provisional: CI run 48625820529 shown Java live 43.2 MiB, 50.5 MiB after five service recreations; + typing state
+A2.typingEnglish	native_live	all	128	provisional: phones 46.7-52.8 MiB native over a whole typing session (11-26 audit) x ~2.5 for the debug build
+A2.typingEnglish	counted	phone	260	provisional: fixed typing run 307 MB PSS - 100 MB graphics = 207 x 1.25 (plan A2)
+A2.typingEnglish	counted	emulator	360	provisional: the A1 emulator row + 40 MiB of typing state
+A2.typingBilingualWithScene	java_live	all	112	provisional: four languages 70-71 MiB on phones x 1.25 = 88 (plan A2); CI run 48625820529 en+it predictor + tries 79.2 MiB in a bare process, + the service
+A2.typingBilingualWithScene	native_live	all	160	provisional: A2.typingEnglish + the scene's painting cache (24 MB LRU, BackdropDrawable)
+A2.typingBilingualWithScene	counted	phone	300	provisional: A2.typingEnglish phone row + the de dictionary and trie (11.8 + 14.8 MiB, 11-26 audit)
+A2.typingBilingualWithScene	counted	emulator	420	provisional: A2.typingEnglish emulator row + 60 MiB
+E1.ctcSessionRelease	native_growth	all	4	plan E1: growth from cycle 2 to 10; a session is ~3 MB, ten leaked would be 30
+E1.sessionCreateClose	native_growth	all	4	plan E1, applied to the session alone (create + close, 20 cycles)
+B1.showHide	java_growth	all	2	plan §3.2 shared threshold 1 MiB + 1 MiB for heap-size noise between GC'd samples (provisional)
+B1.showHide	native_growth	all	4	plan §3.2: allocator noise (native moved 46.7 -> 52.8 MiB across the whole 11-26 session)
+B1.showHide	counted_growth	phone	8	plan §3.2 shared threshold
+B1.showHide	counted_growth	emulator	16	provisional: status RssAnon also keeps heap pages ART has freed but not returned
+B3.languageSwitches	java_growth	all	4	provisional: a trie rebuild per switch (memo bounded at two languages); plan 1 MiB + rebuild noise
+B3.languageSwitches	native_growth	all	4	plan §3.2 shared threshold (two ONNX sessions at most, ~3 MB each)
+B3.languageSwitches	counted_growth	phone	8	plan §3.2 shared threshold
+B3.languageSwitches	counted_growth	emulator	16	provisional: as B1's emulator row
+B8.rotation	java_growth	all	2	as B1 (provisional)
+B8.rotation	native_growth	all	4	plan §3.2 shared threshold
+B8.rotation	counted_growth	phone	8	plan §3.2 shared threshold
+B8.rotation	counted_growth	emulator	16	provisional: as B1's emulator row
+B9.serviceRecreation	java_growth	all	8	CI run 48625820529: +0.87 MiB per recreation with every retired service still reachable (5/5); a service retained with its dictionaries is 18 MiB per cycle. TODO: the plan's 2 MiB once retired services are released
+B9.serviceRecreation	native_growth	all	8	provisional: each new service builds a new CTC session (~3 MB) on first use; plan 4 MiB + one session in flight
+B9.serviceRecreation	counted_growth	phone	24	provisional: a new service reloads its dictionaries; Java heap pages are reused, not always returned
+B9.serviceRecreation	counted_growth	emulator	32	provisional: as the phone row, with status RssAnon's extra pages
+A6.tier4	uid_peak	phone	690	plan A6: 75 % of the 4 GB tier's memory.high (921 MiB); memory.peak also counts page cache, so memory-suite.sh reports it as a warning

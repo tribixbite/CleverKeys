@@ -1,11 +1,8 @@
 package tribixbite.cleverkeys.swipe
 
 import android.content.Context
-import android.graphics.PointF
 import android.net.Uri
 import android.os.Debug
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,11 +18,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import tribixbite.cleverkeys.ContractionCollisionScanner
 import tribixbite.cleverkeys.ImeTestSupport
-import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyboardData
 import tribixbite.cleverkeys.PredictionResult
 import tribixbite.cleverkeys.TestConfigHelper
-import tribixbite.cleverkeys.a11y.KeyboardGeometry
 import tribixbite.cleverkeys.langpack.ImportResult
 import tribixbite.cleverkeys.langpack.LanguagePackManager
 import tribixbite.cleverkeys.swipe.ctc.CtcImportedPackSupport
@@ -262,56 +257,11 @@ class CtcImportedPackInstrumentedTest {
         return Debug.getPss()
     }
 
-    private fun loadLayout(name: String): KeyboardData {
-        val id = context.resources.getIdentifier(name, "raw", context.packageName)
-        assertTrue("layout resource missing: " + name, id != 0)
-        return KeyboardData.load(context.resources, id)
-            ?: throw AssertionError("layout failed to parse: " + name)
-    }
+    // The decode fixture moved to CtcDecodeFixture (2026-12-10), shared with
+    // memory.CtcSessionReleaseInstrumentedTest.
+    private fun loadLayout(name: String): KeyboardData = CtcDecodeFixture.loadLayout(context, name)
 
-    private fun paramsFor(kd: KeyboardData) = KeyboardGeometry.Params(
-        keyWidth = 1080f / kd.keysWidth,
-        rowHeight = 640f / kd.keysHeight,
-        marginTop = 0f,
-        marginLeft = 0f,
-    )
-
-    private fun traceFor(
-        kd: KeyboardData,
-        params: KeyboardGeometry.Params,
-        word: String,
-    ): Pair<List<PointF>, List<Long>> {
-        val rects = KeyboardGeometry.computeKeyRects(kd, params)
-        val centers = word.map { wanted ->
-            val rect = rects.firstOrNull {
-                it.kv.getKind() == KeyValue.Kind.Char &&
-                    it.kv.getChar().lowercaseChar() == wanted
-            } ?: throw AssertionError("layout has no centre key for " + wanted)
-            PointF(
-                (rect.bounds.left + rect.bounds.right) / 2f,
-                (rect.bounds.top + rect.bounds.bottom) / 2f,
-            )
-        }
-        val points = ArrayList<PointF>()
-        val times = ArrayList<Long>()
-        var time = 0L
-        for (index in 0 until centers.lastIndex) {
-            val start = centers[index]
-            val end = centers[index + 1]
-            repeat(12) { step ->
-                val fraction = step / 12f
-                points.add(PointF(
-                    start.x + (end.x - start.x) * fraction,
-                    start.y + (end.y - start.y) * fraction,
-                ))
-                times.add(time)
-                time += 16L
-            }
-        }
-        points.add(centers.last())
-        times.add(time)
-        return points to times
-    }
+    private fun paramsFor(kd: KeyboardData) = CtcDecodeFixture.paramsFor(kd)
 
     private fun decodeBlocking(
         adapter: CtcEngineAdapter,
@@ -319,30 +269,7 @@ class CtcImportedPackInstrumentedTest {
         word: String,
         language: String,
         secondaryLanguage: String? = null,
-    ): PredictionResult {
-        val params = paramsFor(kd)
-        val (path, times) = traceFor(kd, params, word)
-        val latch = CountDownLatch(1)
-        var result: PredictionResult? = null
-        var failed = false
-        Handler(Looper.getMainLooper()).post {
-            adapter.decodeAsync(
-                keyboard = kd,
-                params = params,
-                frameWidthPx = 1080f,
-                frameHeightPx = 640f,
-                swipePath = path,
-                timestamps = times,
-                language = language,
-                secondaryLanguage = secondaryLanguage,
-                onDecodeFailure = { failed = true; latch.countDown() },
-                onResult = { result = it; latch.countDown() },
-            )
-        }
-        assertTrue("decode timed out", latch.await(60, TimeUnit.SECONDS))
-        assertFalse("CTC handed the fixture trace to geometric fallback", failed)
-        return result ?: throw AssertionError("decode completed without a result")
-    }
+    ): PredictionResult = CtcDecodeFixture.decodeBlocking(adapter, kd, word, language, secondaryLanguage)
 
     // ── 1–4: the pack reaches the engine, and lets go ─────────────────────────────────
 

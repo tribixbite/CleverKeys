@@ -5,6 +5,7 @@
 # Procedure and when to use it: docs/specs/testing-procedure.md §4 and §6.
 #
 #   scripts/device-suite.sh <ip> [--class A,B#m] [--apk-dir DIR] [--out DIR] [--with-chrome]
+#                           [--nested] [--no-install] [--keep-data]
 #
 # Run one per phone; the three targets run in parallel (each takes the phone, not this box):
 #   for ip in 192.168.0.216 192.168.0.83 192.168.0.55; do scripts/device-suite.sh $ip & done; wait
@@ -30,6 +31,13 @@
 # LayoutThemeSuggestionBarInstrumentedTest#chromeTextareaDeviceSequence, which types into the
 # phone's Chrome (other agents' tabs live there; the device rounds cover it): --with-chrome runs it.
 # Output: build/device-runs/<model>-<ip>-<time>/{instrumentation.log,logcat.txt,summary.txt}.
+#
+# For a caller that has already checked the phone out (scripts/memory-suite.sh):
+#   --nested      skip the agent-sharing.md OUT check and rows (the caller holds the phone and
+#                 writes them); every other precondition and the restore still run
+#   --no-install  use the debug app, androidTest and test runner already installed (the caller
+#                 installed them, and removes them); fails if one is missing
+#   --keep-data   run the orchestrator without clearPackageData (the debug app's data is kept)
 
 set -uo pipefail
 
@@ -50,12 +58,18 @@ classes=
 apk_dir="$REPO_DIR/build/outputs/apk"
 out=
 with_chrome=0
+nested=0
+no_install=0
+keep_data=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --class) classes="$2"; shift 2 ;;
         --apk-dir) apk_dir="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;;
         --with-chrome) with_chrome=1; shift ;;
+        --nested) nested=1; shift ;;
+        --no-install) no_install=1; shift ;;
+        --keep-data) keep_data=1; shift ;;
         -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/, ""); print; next} NR>2 {exit}' "$0"; exit 0 ;;
         -*) echo "device-suite: unknown option $1" >&2; exit 2 ;;
         *) ip="$1"; shift ;;
@@ -91,13 +105,28 @@ adb -P "$ADB_PORT" connect "$SERIAL" >/dev/null 2>&1 || true
     || die "$SERIAL is THIS host phone: never UI-test it"
 has "$(sh_ dumpsys window)" 'isKeyguardShowing=true' \
     && die "the phone is on its lock screen: ask the user to unlock it (never enter a PIN)"
-last_row="$(sh_ tail -1 /sdcard/agent-sharing.md 2>/dev/null)"
-case "$last_row" in "| OUT |"*) die "checked out by another agent: $last_row" ;; esac
+if [ "$nested" -eq 0 ]; then
+    last_row="$(sh_ tail -1 /sdcard/agent-sharing.md 2>/dev/null)"
+    case "$last_row" in "| OUT |"*) die "checked out by another agent: $last_row" ;; esac
+fi
 
 app_apk="$(ls -t "$apk_dir"/debug/*arm64-v8a*.apk 2>/dev/null | head -1)"
 test_apk="$(ls -t "$apk_dir"/androidTest/debug/*.apk 2>/dev/null | head -1)"
 [ -n "$app_apk" ] && [ -n "$test_apk" ] \
     || die "no debug arm64 + androidTest APKs under $apk_dir: scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest"
+# The voice tests (VoiceInputInstrumentedTest, VoiceEngineReleaseInstrumentedTest) need the tiny
+# voice pack inside the androidTest APK; without it they log SKIPPED and pass. Build with
+# `bash scripts/fetch-test-voice-pack.sh && scripts/gradle-guard.sh assembleDebug
+# assembleDebugAndroidTest -PtestVoicePack` (testing-procedure.md §6.1). Reported, not required:
+# a run of other classes does not need it.
+VOICE_PACK=voicepack-moonshine-v2-tiny-en.zip
+# Captured first, then matched with `has`: `unzip -l | rg -q` would SIGPIPE unzip under pipefail.
+apk_listing="$(unzip -l "$test_apk" 2>/dev/null)"
+if has "$apk_listing" "assets/voicepack/$VOICE_PACK"; then
+    voice_pack="yes ($VOICE_PACK)"
+else
+    voice_pack="NO: the voice tests will skip (build with -PtestVoicePack)"
+fi
 cache="$HOME/.cache/cleverkeys-test/test-runner-apks"
 mkdir -p "$cache"
 for pair in "$ORCH_URL $ORCH_SHA" "$SVC_URL $SVC_SHA"; do
@@ -116,9 +145,11 @@ sdk="$(sh_ getprop ro.build.version.sdk)"
 mkdir -p "$out"
 commit="$(git -C "$REPO_DIR" rev-parse --short HEAD)"
 log "$model (API $sdk), APKs $(basename "$app_apk") at $commit, output $out"
+log "voice pack in the androidTest APK: $voice_pack"
 
 # ── 2. Check out the phone and record what this run changes ──────────────────────────────────
 sharing_row() { # $1 row text; appended through a pushed file so no quoting reaches the shell
+    [ "$nested" -eq 0 ] || return 0   # the caller writes its own rows
     local tmp="$out/.row"; printf '%s\n' "$1" > "$tmp"
     adb_ push "$tmp" /data/local/tmp/ck-sharing-row >/dev/null \
         && sh_ 'cat /data/local/tmp/ck-sharing-row >> /sdcard/agent-sharing.md; rm /data/local/tmp/ck-sharing-row'
@@ -185,12 +216,18 @@ restore() {
 trap restore EXIT
 
 # ── 3. Install ───────────────────────────────────────────────────────────────────────────────
-sh_ settings put global verifier_verify_adb_installs 0
-adb_ install -r --force-queryable "$orch_apk" >/dev/null || die "orchestrator install failed"
-adb_ install -r --force-queryable "$svc_apk" >/dev/null || die "test-services install failed"
-adb_ install -r "$app_apk" >/dev/null || die "debug app install failed"
-adb_ install -r "$test_apk" >/dev/null || die "androidTest install failed"
-put global verifier_verify_adb_installs "$orig_verifier"
+if [ "$no_install" -eq 0 ]; then
+    sh_ settings put global verifier_verify_adb_installs 0
+    adb_ install -r --force-queryable "$orch_apk" >/dev/null || die "orchestrator install failed"
+    adb_ install -r --force-queryable "$svc_apk" >/dev/null || die "test-services install failed"
+    adb_ install -r "$app_apk" >/dev/null || die "debug app install failed"
+    adb_ install -r "$test_apk" >/dev/null || die "androidTest install failed"
+    put global verifier_verify_adb_installs "$orig_verifier"
+else
+    for p in "$PKG" "$TEST_PKG" "$ORCH_PKG" "$SVC_PKG"; do
+        case " ${preinstalled[*]:-} " in *" $p "*) ;; *) die "--no-install: $p is not installed" ;; esac
+    done
+fi
 runner="$(sh_ pm list instrumentation | sed -n "s#^instrumentation:\([^ ]*\) (target=$PKG)\$#\1#p" | head -1)"
 [ -n "$runner" ] || die "no instrumentation registered for $PKG"
 
@@ -209,9 +246,11 @@ adb_ logcat -T 1 -v threadtime > "$out/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 started=$(date +%s)
 log "running ($filter) — a full run takes ~75 min"
+clear_data="-e clearPackageData true"
+[ "$keep_data" -eq 0 ] || clear_data=""
 adb_ shell "CLASSPATH=\$(pm path $SVC_PKG) app_process / \
   androidx.test.services.shellexecutor.ShellMain am instrument -w \
-  -e targetInstrumentation $runner -e clearPackageData true $filter -e disableAnalytics true \
+  -e targetInstrumentation $runner $clear_data $filter -e disableAnalytics true \
   $ORCH_PKG/.AndroidTestOrchestrator" 2>&1 | tr -d '\r' > "$out/instrumentation.log"
 mins=$(( ($(date +%s) - started) / 60 ))
 
@@ -219,10 +258,17 @@ ok_line="$(rg '^OK \(' "$out/instrumentation.log" | tail -1)"
 fail_line="$(rg 'Tests run: [0-9]+, +Failures' "$out/instrumentation.log" | tail -1)"
 {
     echo "$model API $sdk at $commit, $mins min, filter: $filter"
+    echo "voice pack in the androidTest APK: $voice_pack"
     echo "${ok_line:-${fail_line:-no result line: see instrumentation.log}}"
     rg '^[0-9]+\) ' "$out/instrumentation.log"
     echo "--- skipped (logcat SKIPPED:) ---"
     rg 'SKIPPED:' "$out/logcat.txt" | sed -E 's/^.*SKIPPED:/SKIPPED:/' | sort | uniq -c
+    # The counterpart (androidTest TestMarkers.kt): the voice and memory tests that got past
+    # their assumptions, and their measurement lines.
+    echo "--- ran past their assumptions (logcat RAN:) ---"
+    rg ' RAN: ' "$out/logcat.txt" | sed -E 's/^.* RAN: /RAN: /' | sort | uniq -c
+    echo "--- memory and voice measurements (logcat) ---"
+    rg ' (MEM[A-Z_]*|VOICE_[A-Z_]+|CTC_RELEASE) ' "$out/logcat.txt" | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //'
 } > "$out/summary.txt"
 cat "$out/summary.txt"
 result="${ok_line:-${fail_line:-no result line}} in $mins min"

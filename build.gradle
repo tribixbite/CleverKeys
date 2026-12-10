@@ -440,7 +440,17 @@ android {
       // ~10 MB instead of ~185 MB: every emulator.wtf upload took 130 s and every phone install
       // carried them (2026-12-03 test-suite procedure). VoiceInputInstrumentedTest and the
       // voice benchmark skip, CtcOnnxLatencyBenchmarkTest fails with how to restore them.
-      if (project.hasProperty('testModels')) assets.srcDirs += 'src/androidTestModels/assets'
+      if (project.hasProperty('testModels')) {
+        assets.srcDirs += 'src/androidTestModels/assets'
+      } else if (project.hasProperty('testVoicePack')) {
+        // -PtestVoicePack: ONLY the tiny English voice pack and the tracked sample clip (~45 MB,
+        // staged by stageTestVoicePack below), so the voice instrumented tests run without the
+        // 142 MB small pack and the ctc_bench encoders -PtestModels also carries. What CI's
+        // instrumented workflow and the LAN-phone runs build (testing-procedure.md §6.1).
+        // -PtestModels is a superset, so it wins when both are given (a duplicate asset path
+        // would fail the asset merge).
+        assets.srcDirs += "${buildDir}/generated/testVoicePack"
+      }
     }
   }
 
@@ -628,6 +638,35 @@ tasks.matching {
   dependsOn 'copyScriptLatencyPacks'
 }
 
+// -PtestVoicePack (sourceSets.androidTest above): stage the tiny voice pack + the tracked
+// LibriSpeech sample under assets/voicepack/ of the androidTest APK. The pack is git-ignored:
+// `bash scripts/fetch-test-voice-pack.sh` downloads it from the `langpacks` release and checks
+// its pinned sha256 (the one place the pin lives). A missing pack fails the build here rather
+// than letting every voice test skip on a run that asked for them.
+def testVoicePackSrc = 'src/androidTestModels/assets/voicepack'
+def testVoicePackName = 'voicepack-moonshine-v2-tiny-en.zip'
+tasks.register('stageTestVoicePack', Sync) {
+  group = 'verification'
+  description = 'Stage the tiny voice pack and its sample clip into androidTest assets (-PtestVoicePack)'
+  def pack = file("${testVoicePackSrc}/${testVoicePackName}")
+  doFirst {
+    if (!pack.isFile()) {
+      throw new GradleException("-PtestVoicePack: ${pack} is missing; run `bash scripts/fetch-test-voice-pack.sh` first")
+    }
+  }
+  from(testVoicePackSrc) { include testVoicePackName, 'sample.wav', 'sample.txt' }
+  into "${buildDir}/generated/testVoicePack/voicepack"
+}
+if (project.hasProperty('testVoicePack') && !project.hasProperty('testModels')) {
+  tasks.matching {
+    it.name ==~ /merge\w+AndroidTestAssets/ ||
+      it.name ==~ /generate\w+AndroidTestLintModel/ ||
+      it.name ==~ /lintAnalyze\w+AndroidTest/
+  }.configureEach {
+    dependsOn 'stageTestVoicePack'
+  }
+}
+
 // In-app "Open-source licenses" screen (Settings → Help & FAQ, OpenSourceLicensesActivity):
 // NOTICE, LICENSE (as GPL-3.0-only.txt) and every LICENSES/*.txt, packaged as plain-text assets
 // under assets/licenses/. Copied at build time so the repository files stay the single source
@@ -685,6 +724,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.DeferredBarNoticeTest',
     // Android 17 memory plan D1 (2026-12-10): exit reasons -> memory limiter / lmkd / other.
     'tribixbite.cleverkeys.ProcessExitClassifierTest',
+    // Android 17 memory plan #6 (2026-12-10): cgroup v2 / proc status readers and the budget table.
+    'tribixbite.cleverkeys.MemcgReaderTest',
+    'tribixbite.cleverkeys.MemoryBudgetTableTest',
     // Android 17 memory plan F2 (2026-12-10): BlurMaskFilter only in the sparkle sprite.
     'tribixbite.cleverkeys.PerFrameBlurDriftTest',
     // 2026-12-09: sparkle particles are a sprite, not blurred circles (GPU cache fill); same look.

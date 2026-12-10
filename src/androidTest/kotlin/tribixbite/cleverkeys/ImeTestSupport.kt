@@ -113,7 +113,7 @@ internal object ImeTestSupport {
     }
 
     /** CI and emulator.wtf images (goldfish/ranchu); the broadcast drain is safe only there. */
-    private fun isEmulator(): Boolean =
+    internal fun isEmulator(): Boolean =
         Build.HARDWARE in setOf("goldfish", "ranchu") || Build.FINGERPRINT.startsWith("generic") ||
             Build.PRODUCT.startsWith("sdk_") || Build.PRODUCT.contains("emulator")
 
