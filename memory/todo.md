@@ -150,7 +150,17 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   Android 17 memory limiter plan: `docs/plans/2026-12-09-android17-memory-limits-test-plan.md`
   (limiter enforced on the GrapheneOS Pixel; the keyboard's UID cgroup held 676 MiB, 582 of it
   pack-import page cache, peak 958 MiB; top 10 there).
-  CleverKeys left installed and default on the Pixel (quiet build of the fix), its settings at
+  2026-12-10 on develop (`d4e84701e`, CI + instrumented green): short swipes that typed a subkey
+  ("the" → `%`, "pool" → a custom SW subkey on p) now commit the word: path-shape test, release
+  at UP, dwell by event time, one owner pointer per swipe (Fable audit
+  `docs/audit/2026-12-10-short-swipe-subkey-audit.md`; checked on the Pixel: the `%` gesture types
+  "the", corner flicks still type `%`/`5`). Word-shaped swipes now also beat CUSTOM mappings
+  (maintainer, 2026-12-10); straight flicks still run them. Also fixed: Auto Backup theme stores,
+  mic Back dismissal read as "blocked", caret-move prediction context, slider first-step speed.
+  Memory plan items 2/3/4/8/10 landed (exit-reason record, GIF grid release, voice engine on trim,
+  trail guards); #1/5/6/7/9 need a device. Coverage rows 7/28/34 closed (CI fail-first shown).
+  Open: two-finger fix has no device check; flick thresholds rest on synthetic flicks.
+  CleverKeys left installed and default on the Pixel (quiet build of develop `d4e84701e`), its settings at
   defaults, mic revoked; the 6 GIF packs and the tiny voice pack stay imported in its storage.
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
