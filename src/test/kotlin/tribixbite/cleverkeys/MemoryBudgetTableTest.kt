@@ -81,6 +81,8 @@ class MemoryBudgetTableTest {
             "A2.typingBilingualWithScene" to Metric.JAVA_LIVE,
             "A2.typingBilingualWithScene" to Metric.NATIVE_LIVE,
             "A2.typingBilingualWithScene" to Metric.COUNTED,
+            "E1.ctcSessionRelease" to Metric.NATIVE_GROWTH,
+            "E1.sessionCreateClose" to Metric.NATIVE_GROWTH,
         )
 
         /** Rows only `scripts/memory-suite.sh` reads. */

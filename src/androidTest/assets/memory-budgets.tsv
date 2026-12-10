@@ -22,3 +22,5 @@ A2.typingBilingualWithScene	java_live	all	112	provisional: four languages 70-71 
 A2.typingBilingualWithScene	native_live	all	160	provisional: A2.typingEnglish + the scene's painting cache (24 MB LRU, BackdropDrawable)
 A2.typingBilingualWithScene	counted	phone	300	provisional: A2.typingEnglish phone row + the de dictionary and trie (11.8 + 14.8 MiB, 11-26 audit)
 A2.typingBilingualWithScene	counted	emulator	420	provisional: A2.typingEnglish emulator row + 60 MiB
+E1.ctcSessionRelease	native_growth	all	4	plan E1: growth from cycle 2 to 10; a session is ~3 MB, ten leaked would be 30
+E1.sessionCreateClose	native_growth	all	4	plan E1, applied to the session alone (create + close, 20 cycles)
