@@ -36,6 +36,54 @@ The pattern behind most rows: the pure policy or state machine is tested well, a
 a source-text scan or by nothing. 208 of the 775 files in `src/test` read production source as
 text (1,726 test methods in those files).
 
+
+## Status after the follow-up (2026-12-09, develop `630e5d243`)
+
+Closed by four agents in their own worktrees, merged to `develop`; JVM tests run here, instrumented
+classes compile-checked here and run by `instrumented-full.yml` on the push. Every new test was
+shown to fail against a deliberate break of the line it guards (evidence in each merge's agent
+report, summarised in the commit bodies).
+
+| Rows | Outcome | Tests (tier) |
+|---|---|---|
+| 1, 20 | done | `clipboard.PrivateCopyOsClipboardTest`, `clipboard.ClipboardMediaCaptureGateTest` (mock); `PrivateCopyEditingKeyTest` now reads the OS clip (instrumented) |
+| 3, 22 | done; no downgrade fix (a newer DB is refused and kept; an `onDowngrade` no-op would break the next upgrade). GIF `onUpgrade` dropping every pack is pinned, not changed | `ClipboardDatabaseMigrationChainTest`, `gif.GifDatabaseSchemaChangeInstrumentedTest` (instrumented, ran green on CI `d5ba71e04`) |
+| 16 | done | `backup.AutoBackupAllowlistTest` (pure) |
+| 21 | done | `BackupFullRoundTripInstrumentedTest`; wrong password in `BackupRestoreArchiveLimitsTest` (mock) |
+| 2, 8, 9, 10, 18, 27, 31, 35 (service items) | done | `ServiceFieldStartTest`, `ServiceFieldLeaveTest`, `ServiceTileAndMinimizeTest`, `VoiceInputBridgeTest`, `TimestampKeyTest` (mock, a real `CleverKeysService` via `testsupport.FrameworkStubBodies` + `ImeServiceHarness`) |
+| 28 | done, instrumented only | `LocaleAndFontScaleChangeInstrumentedTest` (the per-app-locale half logs `SKIPPED:` if the platform does not deliver the change to an IME) |
+| 6, 13 | done | `swipe.CtcEngineAdapterFailureTest`, `InputCoordinatorCtcFallthroughTest` (mock) |
+| 12 | done + **bug fixed**: an `OutOfMemoryError` in the async load fired no callback (the keyboard stayed "loading") | `AsyncDictionaryLoadFailureTest` (mock) |
+| 14, 15, 26, 29, 32 | done (15: no prior test pinned κ; `AutoCorrectEndToEndTest` stayed green with the check deleted) | `SwipeNextWordAppendTest`, `autocorrect.MaxCorrectionCostTest`, `MainDictionarySourceMemoryRetryTest`, `LanguagePreferenceKeysMigrationTest` (mock); `BinaryDictionaryHeaderTest` (pure) |
+| 23 | done + **bug fixed**: a failed switch to another secondary language kept serving the old one | `SecondaryLanguagePredictionTest` (mock); the test-local multiplication in `SecondaryPredictionWeightTest` removed |
+| 4 | done | `gif.GifInsertCommitContentTest` (mock), `GifMediaCommitInstrumentedTest` |
+| 5 | done + **bug fixed**: a failed replacement deleted the installed pack first (now swapped in one transaction) | `gif.GifPackManagerImportTest` (mock), `GifPackManagerImportInstrumentedTest` |
+| 7 | done except the one `onWindowVisibilityChanged → stopMotion` call | `theme.BackdropMotionLoopTest` (pure), `theme.SystemMotionAllowanceTest` (mock) |
+| 25 | done | `PointersSliderTest` (mock); found, not changed: the slider's first counted move measures 0 ms, so the second step runs near the speed cap |
+| 30 | done | `SwipeEngineSettingsActivitiesLaunchTest` (instrumented) |
+| 33 | done + **bug fixed**: Cyberpunk and Hot Pink special-key labels were invisible (1.00:1, 1.12:1); five themes stay under 3:1 on special keys | `theme.PredefinedThemesDataTest` (mock) |
+| 34 | asset removal done; grid paging and category switch not done (need a real RecyclerView) | `gif.GifAssetManagerRemovalTest` (mock) |
+| 17 | done: `ci.yml` fetches the pinned tiny voice pack; CI skips 4 of 13 instead of 10 | (CI change) |
+| 11, 24 | open: release-build smoke test; primary-pack removal is a design question | |
+
+Production issues from `docs/eval/2026-12-09-graphene-pixel-latency-power-ram.md` fixed in the same
+round and checked on the Pixel with a verbose release build of `630e5d243`: a voice-pack zip opened
+through `VIEW` went to the voice importer and installed; the GIF panel opened with no
+`ThemeUtils`/AppCompat error; 65 letter taps of real words gave 65 predictions (63 echo skips; was
+1.27 per tap), and a tap into the middle of a word still re-predicted.
+
+New findings on the way, not changed:
+- `backup_rules.xml` names `custom_theme_prefs.xml` and `material_theme_prefs.xml`; the theme stores
+  are `custom_keyboard_themes` and `keyboard_theme` in device-protected storage, so Auto Backup
+  carries only `emoji_last_use.xml`.
+- Dismissing Android's microphone prompt with Back after a voice-pack import makes Settings report
+  "Microphone access is blocked" (`MicPermissionGate.afterRequest` reads granted=false + no
+  rationale as a permanent block; Android records no denial). The switch path asks again, so it
+  recovers, but the message is wrong.
+- A tap into the middle of "brown" predicted with context `[a, book]` (the last words typed), not
+  the words before the caret.
+- `BinaryDictionaryLoader.loadDictionary(context, filename)` has no callers.
+
 ## Ranked gaps
 
 | # | Sev | Area | Production | What is untested | Why it matters | Tier | Confirming search |
