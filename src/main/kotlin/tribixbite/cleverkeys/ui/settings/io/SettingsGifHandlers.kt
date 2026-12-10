@@ -3,12 +3,16 @@ package tribixbite.cleverkeys.ui.settings.io
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.ResourcesResultText
 import tribixbite.cleverkeys.ResultText
 import tribixbite.cleverkeys.PendingGifReplace
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.gif.GifPackImportResult
+import tribixbite.cleverkeys.ui.settings.scrollToSetting
 
 /**
  * ARC-075 — the state of the GIF-pack import as the settings section must consume it: a
@@ -72,8 +76,13 @@ sealed interface GifImportStatus {
     }
 }
 
-// GIF pack share intent handling (for ACTION_SEND / ACTION_VIEW with ZIP)
+// Pack share intent handling (for ACTION_SEND / ACTION_VIEW with ZIP)
 
+/**
+ * A ZIP shared to or opened with Settings. The manifest names which import it belongs to
+ * ([PackArchiveKind]); [performGifPackImport] routes it, so a voice or language pack opened from a
+ * file manager reaches its own import instead of being unpacked and refused by the GIF one.
+ */
 internal fun SettingsActivity.handleGifPackShareIntent(intent: Intent?) {
     if (intent == null) return
     val uri: Uri? = when (intent.action) {
@@ -82,7 +91,7 @@ internal fun SettingsActivity.handleGifPackShareIntent(intent: Intent?) {
         else -> null
     }
     if (uri != null) {
-        // Auto-import the shared ZIP file
+        // Auto-import the shared ZIP file with whichever importer its manifest names.
         performGifPackImport(uri)
     }
 }
@@ -95,14 +104,43 @@ internal fun SettingsActivity.handleGifPackShareIntent(intent: Intent?) {
  * replace, the old pack removed and the new one missing, and then reported "Unknown error"
  * (pre-tag review 2026-11-25 S2). The result is shown by whichever Settings activity is in front
  * when it ends ([showGifPackImportResult]).
+ *
+ * The archive is classified first ([PackArchiveKind], reading only up to its manifest): a
+ * language or voice pack is handed to its own import ([SharedPackStep]), and a ZIP no importer
+ * reads is refused without being extracted (Pixel 8 Pro pass 2026-12-09).
  */
 internal fun SettingsActivity.performGifPackImport(uri: Uri, replaceExisting: Boolean = false) {
     val appContext = applicationContext
     val started = SettingsImports.gifPack.start(null) {
         val followUp = catchingFailures({
-            val manager = tribixbite.cleverkeys.gif.GifPackManager.getInstance(appContext)
-            val result = manager.importPackFromUri(uri, replaceExisting = replaceExisting)
-            followUp { showGifPackImportResult(uri, result) }
+            // A file that cannot be opened goes to the GIF importer, whose "cannot open" failure
+            // already says so.
+            val kind = appContext.contentResolver.openInputStream(uri)
+                ?.use { PackArchiveKind.classify(it) }
+                ?: PackArchiveKind.GIF
+            val step = SharedPackStep.forKind(kind) {
+                tribixbite.cleverkeys.gif.GifPackManager.getInstance(appContext)
+                    .importPackFromUri(uri, replaceExisting = replaceExisting)
+            }
+            when (step) {
+                is SharedPackStep.Gif -> followUp { showGifPackImportResult(uri, step.result) }
+                is SharedPackStep.NotAPack -> followUp { showGifPackImportResult(uri, step.result) }
+                SharedPackStep.Language -> followUp {
+                    gifImportStatus = null
+                    multiLangSectionExpanded = true
+                    performLanguagePackImport(uri)
+                }
+                SharedPackStep.Voice -> followUp {
+                    gifImportStatus = null
+                    // The voice import reports in its section only: open it.
+                    voiceSectionExpanded = true
+                    lifecycleScope.launch {
+                        delay(300)
+                        scrollToSetting(SettingsActivity.SCROLL_TO_VOICE_INPUT)
+                    }
+                    performVoicePackImport(this, uri)
+                }
+            }
         }) { e ->
             android.util.Log.e(SettingsActivity.TAG, "GIF pack import failed", e)
             followUp {

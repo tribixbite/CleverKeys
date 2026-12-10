@@ -875,6 +875,9 @@ tasks.register('runPureTests', JavaExec) {
     // ARC-075 (2026-08-30): the GIF import status is a typed value, so the settings section
     // never classifies a failure by matching English message text.
     'tribixbite.cleverkeys.ui.settings.io.GifImportStatusTest',
+    // 2026-12-09 (Pixel 8 Pro pass): a shared/opened ZIP is routed by its manifest; voice and
+    // language packs no longer reach (and get unpacked by) the GIF importer.
+    'tribixbite.cleverkeys.ui.settings.io.PackArchiveKindTest',
     // 2026-10-26: import/export result dialogs name the file by OpenableColumns.DISPLAY_NAME
     // ("File: 932" was a Downloads document id); fallback policy + dialog wiring.
     'tribixbite.cleverkeys.ui.settings.io.DocumentNamePolicyTest',
