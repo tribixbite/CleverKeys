@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+#
+# stub-adb — a fake `adb` for exercising scripts/memory-limiter-probe.sh and
+# scripts/memory-suite.sh without a phone (scripts/testing/memory-scripts-test.sh puts it on PATH
+# as `adb`). It answers the shell commands those scripts send with canned output of two phones:
+#   STUB_MODE=pixel   Pixel 8 Pro, Android 17 (API 37), limiter on (status version 2), the UID
+#                     cgroup under STUB_FS (a fake /sys/fs/cgroup tree the test builds), exit
+#                     records with a limiter kill
+#   STUB_MODE=old     Galaxy Note10+, Android 12 (API 31): no `am memory-limiter`, no memory
+#                     controller files, no exit records
+#   STUB_MODE=offline every command fails, as an unreachable phone does
+# cgroup reads are executed for real against STUB_FS (paths rewritten), so the scripts' remote
+# shell snippets run. STUB_LOG, when set, records every call; `am memory-limiter manual` calls are
+# also appended to $STUB_LOG.manual.
+mode="${STUB_MODE:-pixel}"
+echo "adb $*" >> "${STUB_LOG:-/dev/null}"
+if [ "$mode" = offline ]; then echo "error: device offline" >&2; exit 1; fi
+while [ $# -gt 0 ]; do case "$1" in -P|-s) shift 2 ;; *) break ;; esac; done
+[ "$1" = connect ] && exit 0
+[ "$1" = shell ] || { echo "stub: unsupported $*" >&2; exit 0; }
+shift; cmd="$*"
+fsrun() { local c="${1//\/sys\/fs\/cgroup/$STUB_FS\/sys\/fs\/cgroup}"; sh -c "$c"; }
+case "$cmd" in
+  "echo ok") echo ok ;;
+  "getprop ro.product.model") [ $mode = old ] && echo "SM-N975U1" || echo "Pixel 8 Pro" ;;
+  "getprop ro.build.version.sdk") [ $mode = old ] && echo 31 || echo 37 ;;
+  "getprop ro.build.version.release") [ $mode = old ] && echo 12 || echo 17 ;;
+  "cat /proc/meminfo") echo "MemTotal:       11780000 kB"; echo "MemFree: 1 kB" ;;
+  "cat /proc/sys/kernel/random/boot_id") echo "stub-boot-id" ;;
+  "am memory-limiter status")
+     if [ $mode = old ]; then echo "Unknown command: memory-limiter"; else
+     printf 'Memory limiter: enabled limits=true killing=true ignored=none\n  visible: mem=8192MB swap=4096MB\n  not-visible: mem=4096MB swap=4096MB\n'; fi ;;
+  "am memory-limiter status version") [ $mode = old ] && echo "Unknown command: memory-limiter" || echo 2 ;;
+  "am memory-limiter manual"*) echo "ok: $cmd"; echo "$cmd" >> "${STUB_LOG:-/dev/null}.manual" ;;
+  "cmd package list packages -U"*) echo "package:${cmd##* } uid:10200" ;;
+  "pidof "*) echo 4321 ;;
+  "dumpsys activity processes"*) echo "  *APP* UID 10200 ProcessRecord{abc 4321:tribixbite.cleverkeys/u0a200}"; echo "    curProcState=7 setProcState=7 curAdj=201 setAdj=201 curSchedGroup=0" ;;
+  "cat /proc/4321/cgroup") [ $mode = old ] && echo "0::/uid_10200/pid_4321" || echo "0::/apps/uid_10200/pid_4321" ;;
+  "dumpsys meminfo"*)
+     cat <<'M'
+Applications Memory Usage (in Kilobytes):
+** MEMINFO in pid 4321 [tribixbite.cleverkeys] **
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    45210                          61000
+         Native Heap:    30120                          32000
+                Code:    20111                          80000
+               Stack:     1200                           1200
+            Graphics:    95000                          95000
+       Private Other:     5000
+              System:     9000
+             Unknown:                                    3000
+           TOTAL PSS:   205641            TOTAL RSS:   272200       TOTAL SWAP PSS:       12
+ Objects
+M
+     ;;
+  "dumpsys activity exit-info"*)
+     if [ $mode = old ]; then echo "ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)"; echo "  package: x"; else
+     cat <<'X'
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+  package: tribixbite.cleverkeys
+    Historical Process Exit for uid=10200
+        ApplicationExitInfo #0:
+          timestamp=2026-12-09 11:22:33.123 pid=1111 realUid=10200 packageUid=10200 definingUid=10200 user=0
+          process=tribixbite.cleverkeys reason=17 (MEMORY_LIMITER) subreason=0 (UNKNOWN) status=0
+          importance=125 pss=150MB rss=250MB description=MemoryLimiter:AnonSwap state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-08 10:00:00.000 pid=1000 realUid=10200 packageUid=10200 definingUid=10200 user=0
+          process=tribixbite.cleverkeys reason=3 (LOW_MEMORY) subreason=0 (UNKNOWN) status=0
+          importance=400 pss=100MB rss=200MB description=null state=empty trace=null
+X
+     fi ;;
+  *"for f in memory.current"*|"[ -d "*) fsrun "$cmd" ;;
+  *) echo "stub: unhandled shell command: $cmd" >&2 ;;
+esac
