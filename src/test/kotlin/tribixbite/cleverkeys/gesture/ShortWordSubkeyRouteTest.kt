@@ -37,6 +37,8 @@ import kotlin.math.sqrt
  * - **A** (route 1): a word candidate's path SHAPE ([ShortSwipeShape]) decides before the
  *   release sector may give it a subkey.
  * - **D**: the release sector is measured to the ACTION_UP position, not the last MOVE.
+ * - **C** (route 2c): key registration counts the time the finger has been on a key, so touch
+ *   samples less than 7 ms apart still register keys.
  *
  * Replaces the audit's opt-in `ShortWordSubkeyRouteRepro` (its 10 red-by-design cases are the
  * route-1 / route-2 cases here).
@@ -552,6 +554,27 @@ class ShortWordSubkeyRouteTest {
         val samples = path(listOf(centre('t'), centre('h'), centre('e')), 320)
         val e = centre('e')
         assertWord("\"the\" with only the UP position high", play(samples, up = e.offset(0f, -110f)))
+    }
+
+    // ------------------------------------------------------------------ fix C (route 2c): dense touch samples
+
+    /**
+     * Samples 6 ms apart (a 165 Hz panel, or 120 Hz frames handled late then on time) while the
+     * finger moves faster than 1000 px/s. Key registration used to compare the 6 ms GAP with the
+     * 7 ms dwell and refused every key, so the swipe never became a word candidate and the +/-1
+     * direction fuzz typed `%`.
+     */
+    @Test
+    fun the_sampledEverySixMilliseconds_isAWord() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e').offset(0f, -12f)), 240, stepMs = 6)
+        assertWord("\"the\" at 6 ms sample spacing", play(samples))
+    }
+
+    /** The same at 4 ms spacing (250 Hz). */
+    @Test
+    fun the_sampledEveryFourMilliseconds_isAWord() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e').offset(0f, -12f)), 240, stepMs = 4)
+        assertWord("\"the\" at 4 ms sample spacing", play(samples))
     }
 
     // ------------------------------------------------------------------ real traces (local trace pool only)

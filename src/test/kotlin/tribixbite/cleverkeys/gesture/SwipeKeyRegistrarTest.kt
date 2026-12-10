@@ -23,6 +23,9 @@ import org.junit.Test
  *  - same-key jitter inside one key → no double registration;
  *  - a coarse-sampled control of the same path → unchanged behavior.
  *
+ * Sample times passed to [SwipeKeyRegistrar.offer] are absolute (ms since an arbitrary
+ * origin), not gaps: the dwell gate measures the time on a key (fix C, 2026-12-10).
+ *
  * Pure JVM by design: the recognizer itself is uninstantiable off-device
  * (android.graphics.PointF / android.util.Log are "Stub!" throws) and wall-clock-coupled.
  */
@@ -52,8 +55,10 @@ class SwipeKeyRegistrarTest {
         // both reproduced).
         reg.registerStartKey("t", 20f, 50f)
         var x = 30f
+        var t = 0L
         while (x <= 437f) {
-            reg.offer(keyAt(x), x, 50f, 11L, 909f)
+            t += 11L
+            reg.offer(keyAt(x), x, 50f, t, 909f)
             x += 10f
         }
         assertThat(reg.touchedKeys).containsExactly("t", "o").inOrder()
@@ -68,9 +73,10 @@ class SwipeKeyRegistrarTest {
         // it must hold under the fixed (travel-since-last-registration) basis too: every
         // sample stays within 9 px of the registration point.
         reg.registerStartKey("t", 245f, 50f)
+        var t = 0L
         repeat(20) {
-            reg.offer(keyAt(254f), 254f, 50f, 50L, 200f)
-            reg.offer(keyAt(244f), 244f, 50f, 50L, 200f)
+            t += 50L; reg.offer(keyAt(254f), 254f, 50f, t, 200f)
+            t += 50L; reg.offer(keyAt(244f), 244f, 50f, t, 200f)
         }
         assertThat(reg.touchedKeys).containsExactly("t")
     }
@@ -80,9 +86,10 @@ class SwipeKeyRegistrarTest {
         val reg = newRegistrar()
         reg.registerStartKey("t", 100f, 50f)
         // ±5 px oscillation entirely inside one key: never re-registers.
+        var t = 0L
         repeat(20) {
-            reg.offer(keyAt(105f), 105f, 50f, 50L, 200f)
-            reg.offer(keyAt(95f), 95f, 50f, 50L, 200f)
+            t += 50L; reg.offer(keyAt(105f), 105f, 50f, t, 200f)
+            t += 50L; reg.offer(keyAt(95f), 95f, 50f, t, 200f)
         }
         assertThat(reg.touchedKeys).containsExactly("t")
     }
@@ -94,8 +101,10 @@ class SwipeKeyRegistrarTest {
         // worked on-device). Registers both keys under the old AND new basis.
         reg.registerStartKey("t", 20f, 50f)
         var x = 72f
+        var t = 0L
         while (x <= 437f) {
-            reg.offer(keyAt(x), x, 50f, 55L, 945f)
+            t += 55L
+            reg.offer(keyAt(x), x, 50f, t, 945f)
             x += 52f
         }
         assertThat(reg.touchedKeys).containsExactly("t", "o").inOrder()
@@ -104,15 +113,81 @@ class SwipeKeyRegistrarTest {
     @Test
     fun fastPassThroughStillFiltered() {
         val reg = newRegistrar()
-        // Dwell/velocity gate preserved: a sample arriving < minDwellTimeMs at
-        // > highVelocityThreshold is passing through and must not register even though
+        // Dwell/velocity gate preserved: at > highVelocityThreshold, a key the finger has been
+        // on for less than minDwellTimeMs is passing through and must not register even though
         // it has travelled far from the last registration.
         reg.registerStartKey("t", 20f, 50f)
-        assertThat(reg.offer("o", 300f, 50f, 5L, 2000f)).isFalse()
+        assertThat(reg.offer("t", 200f, 50f, 0L, 2000f)).isFalse()
+        assertThat(reg.offer("o", 300f, 50f, 5L, 2000f)).isFalse() // on o for at most 5 ms
         assertThat(reg.touchedKeys).containsExactly("t")
         // The same key at dwellable speed registers.
-        assertThat(reg.offer("o", 310f, 50f, 20L, 500f)).isTrue()
+        assertThat(reg.offer("o", 310f, 50f, 25L, 500f)).isTrue()
         assertThat(reg.touchedKeys).containsExactly("t", "o").inOrder()
+    }
+
+    /**
+     * Fix C (docs/audit/2026-12-10-short-swipe-subkey-audit.md, route 2c): the dwell gate
+     * measures the time on the KEY, not the gap between two samples. Three keys crossed at
+     * 2,000 px/s with a sample every 6 ms (a 165 Hz panel): each key is under the finger for
+     * about 50 ms, so all three register. Under the gap rule (6 ms < 7 ms at 2,000 px/s) only
+     * the start key did.
+     */
+    @Test
+    fun threeKeysCrossedAtSixMillisecondSpacing_registerThreeKeys() {
+        val reg = newRegistrar()
+        // Keys 100 px wide: t [0,100), h [100,200), e [200,300).
+        fun key3(x: Float) = when { x < 100f -> "t"; x < 200f -> "h"; else -> "e" }
+        reg.registerStartKey("t", 50f, 50f)
+        var t = 0L
+        var x = 50f
+        while (x < 290f) {
+            t += 6L
+            x += 12f // 12 px per 6 ms = 2,000 px/s
+            reg.offer(key3(x), x, 50f, t, 2000f)
+        }
+        assertThat(reg.touchedKeys).containsExactly("t", "h", "e").inOrder()
+    }
+
+    /**
+     * The time on a key runs from the last sample NOT on it, so at 120 Hz (8 ms) the first
+     * fast sample on a new key registers it, exactly as under the gap rule.
+     */
+    @Test
+    fun firstFastSampleOnANewKeyAt120Hz_registers() {
+        val reg = newRegistrar()
+        reg.registerStartKey("t", 50f, 50f)
+        assertThat(reg.offer("t", 90f, 50f, 8L, 2000f)).isFalse()
+        assertThat(reg.offer("o", 130f, 50f, 16L, 2000f)).isTrue()
+    }
+
+    /**
+     * A 4 px oscillation on a key seam, 10 ms per side (past the dwell, so gate 2 lets every
+     * sample through), still registers one key: the time-on-key rule does not undo the
+     * minimum-travel gate.
+     */
+    @Test
+    fun seamOscillation_registersOneKey() {
+        val reg = newRegistrar()
+        reg.registerStartKey("t", 248f, 50f)
+        var t = 0L
+        repeat(30) {
+            t += 10L; reg.offer(keyAt(252f), 252f, 50f, t, 1500f)
+            t += 10L; reg.offer(keyAt(248f), 248f, 50f, t, 1500f)
+        }
+        assertThat(reg.touchedKeys).containsExactly("t")
+    }
+
+    /** A sample with no registrable key under it (null) restarts the count for the next key. */
+    @Test
+    fun aGapWithNoKey_restartsTheTimeOnTheNextKey() {
+        val reg = newRegistrar()
+        reg.registerStartKey("t", 50f, 50f)
+        reg.offer("t", 60f, 50f, 0L, 2000f)
+        reg.offer("o", 300f, 50f, 50L, 2000f)  // on o since after t=0: up to 50 ms, registers
+        assertThat(reg.touchedKeys).containsExactly("t", "o").inOrder()
+        reg.offer(null, 400f, 50f, 100L, 2000f) // off any letter
+        assertThat(reg.offer("p", 460f, 50f, 103L, 2000f)).isFalse() // on p for at most 3 ms
+        assertThat(reg.offer("p", 470f, 50f, 112L, 2000f)).isTrue()  // 12 ms
     }
 
     @Test
@@ -122,7 +197,7 @@ class SwipeKeyRegistrarTest {
         // filtered even after genuine travel.
         reg.registerStartKey("t", 20f, 50f)
         reg.offer("o", 300f, 50f, 20L, 500f)
-        assertThat(reg.offer("t", 20f, 50f, 20L, 500f)).isFalse()
+        assertThat(reg.offer("t", 20f, 50f, 40L, 500f)).isFalse()
         assertThat(reg.touchedKeys).containsExactly("t", "o").inOrder()
     }
 }

@@ -76,6 +76,9 @@ open class ImprovedSwipeGestureRecognizer(
     // For velocity-based filtering
     private var _recentVelocity: Float = 0f
 
+    /** Event time of the last accepted sample, when the caller supplies event times ([addPoint]). */
+    private var _lastSampleTime: Long? = null
+
     // v1.2.8: Track shift state at swipe START for proper autocap behavior after period
     // This captures the shift state when the user begins swiping, not when they lift their finger
     private var _shiftActiveAtStart: Boolean = false
@@ -121,9 +124,15 @@ open class ImprovedSwipeGestureRecognizer(
     }
     
     /**
-     * Add a point to the current swipe path with improved filtering
+     * Add a point to the current swipe path with improved filtering.
+     *
+     * @param eventTimeMs the sample's own time (`MotionEvent.getEventTime`, uptime ms) when the
+     *   caller has it. Key registration measures the time on a key with it ([SwipeKeyRegistrar]
+     *   gate 2), so the gate sees when the digitizer took the sample, not when the event was
+     *   handled. The path's [_timestamps] stay on [clock] (the CTC trace, the lift sample and the
+     *   continuous segmenter share that clock). Null: [clock] is used for both.
      */
-    fun addPoint(x: Float, y: Float, key: KeyboardData.Key?) {
+    fun addPoint(x: Float, y: Float, key: KeyboardData.Key?, eventTimeMs: Long? = null) {
         if (_rawPath.isEmpty())
             return
         
@@ -156,8 +165,13 @@ open class ImprovedSwipeGestureRecognizer(
             return
         }
         
-        // Calculate velocity
-        _recentVelocity = (distance / timeSinceLastPoint) * 1000f // pixels per second
+        // Calculate velocity, over the sample clock when the caller supplied event times (the
+        // handling-time gap of two events can be far from the time between their samples).
+        val sampleTime = eventTimeMs ?: now
+        val lastSampleTime = _lastSampleTime
+        val sampleDelta = if (eventTimeMs != null && lastSampleTime != null) eventTimeMs - lastSampleTime else timeSinceLastPoint
+        _recentVelocity = (distance / (if (sampleDelta > 0) sampleDelta else timeSinceLastPoint)) * 1000f // pixels per second
+        _lastSampleTime = eventTimeMs
 
         // Add raw point (using object pool)
         _rawPath.add(PointF(x, y))
@@ -177,10 +191,9 @@ open class ImprovedSwipeGestureRecognizer(
             _isSwipeTyping = shouldConsiderSwipeTyping()
         }
         
-        // Process key registration with improved filtering
-        if (key != null && isValidAlphabeticKey(key)) {
-            registerKeyWithFiltering(key, x, y, timeSinceLastPoint)
-        }
+        // Process key registration with improved filtering. Every accepted sample is offered,
+        // a non-letter one as null, so the time on a key restarts when the finger leaves it.
+        registerKeyWithFiltering(key?.takeIf { isValidAlphabeticKey(it) }, x, y, sampleTime)
     }
     
     /**
@@ -217,8 +230,8 @@ open class ImprovedSwipeGestureRecognizer(
      * registration. MIN_KEY_DISTANCE keeps its original purpose: boundary chatter — a
      * finger oscillating a few px on a key seam — must not register the neighbour key.
      */
-    private fun registerKeyWithFiltering(key: KeyboardData.Key, x: Float, y: Float, timeDelta: Long) {
-        _registrar.offer(key, x, y, timeDelta, _recentVelocity)
+    private fun registerKeyWithFiltering(key: KeyboardData.Key?, x: Float, y: Float, sampleTimeMs: Long) {
+        _registrar.offer(key, x, y, sampleTimeMs, _recentVelocity)
     }
 
 
@@ -528,6 +541,7 @@ open class ImprovedSwipeGestureRecognizer(
         _isSwipeTyping = false
         _totalDistance = 0f
         _recentVelocity = 0f
+        _lastSampleTime = null
         // v1.2.8: Clear shift flags on reset
         _shiftActiveAtStart = false
         _shiftLockedAtStart = false

@@ -14,9 +14,17 @@ import kotlin.math.sqrt
  * Filter gates, in order (all preserved from the original):
  *  1. Same key as the last registration — a finger resting on a key must not re-register it
  *     on every touch sample.
- *  2. Dwell/velocity — a sample that arrives faster than [minDwellTimeMs] while the finger is
- *     moving above [highVelocityThreshold] is "just passing through" a key on the way to
- *     another; it must not register.
+ *  2. Dwell/velocity — while the finger moves above [highVelocityThreshold], a key it has been
+ *     on for less than [minDwellTimeMs] is "just passing through" (a corner clipped on the way
+ *     to another key); it must not register yet. The time on the key runs from the last sample
+ *     that was NOT on it (the finger crossed into the key after that sample), so it is the same
+ *     whatever the touch report rate. Until 2026-12-10 the gate compared the GAP between two
+ *     consecutive samples with the dwell: on a panel reporting every 6 ms (165 Hz), or with
+ *     120 Hz frames handled late then on time, every fast sample fell under 7 ms and no key ever
+ *     registered, so "the" was never a word candidate and typed `%` (audit
+ *     docs/audit/2026-12-10-short-swipe-subkey-audit.md, route 2c). For the first sample on a
+ *     new key the two rules agree; later samples on the same key only add time, so the new
+ *     rule registers every key the old one did.
  *  3. Recent-duplicate window — a key already registered within the last
  *     [duplicateCheckWindow] registrations is jitter back onto old ground, not a new letter.
  *  4. Minimum travel ([minKeyDistance]) — the finger must have moved at least this far from
@@ -60,6 +68,15 @@ class SwipeKeyRegistrar<K : Any>(
 
     private val recentKeys = ArrayDeque<K>()
 
+    /** The key under the most recent sample (any key the caller offered, or null for none). */
+    private var keyUnderFinger: K? = null
+
+    /** Time of the last sample NOT on [keyUnderFinger]: the earliest the finger can have entered it. */
+    private var keyEntryBoundMs: Long? = null
+
+    /** Time of the previous offered sample, or null before the first one. */
+    private var previousSampleMs: Long? = null
+
     /** Position of the last registration; only meaningful while [lastRegisteredKey] != null. */
     private var lastRegisteredX = 0f
     private var lastRegisteredY = 0f
@@ -70,21 +87,29 @@ class SwipeKeyRegistrar<K : Any>(
      */
     fun registerStartKey(key: K, x: Float, y: Float) {
         register(key, x, y)
+        // The finger is on the start key; no sample time yet (the touch-down may be on another
+        // clock than the samples), so the first sample on a different key starts its own count.
+        keyUnderFinger = key
     }
 
     /**
-     * Offer the key under the current touch sample at ([x], [y]).
-     * [timeDeltaMs] is the time since the previous accepted sample; [velocityPxPerSec] the
-     * instantaneous finger velocity. Returns true iff the key was registered.
+     * Offer the sample at ([x], [y]) taken at [sampleTimeMs] (any monotonic millisecond clock,
+     * the same one for every sample of the gesture) with [key] under it, or null when no
+     * registrable key is (the caller passes null for non-letter keys and gaps, so the time on
+     * a key is not carried across them). [velocityPxPerSec] is the instantaneous finger
+     * velocity. Returns true iff the key was registered.
      */
-    fun offer(key: K, x: Float, y: Float, timeDeltaMs: Long, velocityPxPerSec: Float): Boolean {
+    fun offer(key: K?, x: Float, y: Float, sampleTimeMs: Long, velocityPxPerSec: Float): Boolean {
+        val dwellMs = trackKeyUnderFinger(key, sampleTimeMs)
+        if (key == null) return false
+
         // Gate 1: same as last registered key.
         if (key == lastRegisteredKey) {
             return false
         }
 
-        // Gate 2: moving too fast to dwell — just passing through.
-        if (timeDeltaMs < minDwellTimeMs() && velocityPxPerSec > highVelocityThreshold()) {
+        // Gate 2: moving fast and not yet on this key for the dwell time — just passing through.
+        if (dwellMs < minDwellTimeMs() && velocityPxPerSec > highVelocityThreshold()) {
             return false
         }
 
@@ -108,6 +133,27 @@ class SwipeKeyRegistrar<K : Any>(
         return true
     }
 
+    /**
+     * Updates the key under the finger for a sample at [timeMs] and returns how long the finger
+     * has been on [key], measured from the last sample that was not on it. 0 for the very first
+     * sample of a gesture that is already on a new key (nothing bounds the entry), and never
+     * negative (a clock that steps back restarts the count).
+     */
+    private fun trackKeyUnderFinger(key: K?, timeMs: Long): Long {
+        val previous = previousSampleMs
+        previousSampleMs = timeMs
+        if (key != keyUnderFinger) {
+            keyUnderFinger = key
+            keyEntryBoundMs = previous ?: timeMs
+        }
+        val entry = keyEntryBoundMs ?: timeMs.also { keyEntryBoundMs = it }
+        if (timeMs < entry) {
+            keyEntryBoundMs = timeMs
+            return 0L
+        }
+        return timeMs - entry
+    }
+
     private fun register(key: K, x: Float, y: Float) {
         touchedKeys.add(key)
         lastRegisteredKey = key
@@ -126,5 +172,8 @@ class SwipeKeyRegistrar<K : Any>(
         lastRegisteredKey = null
         lastRegisteredX = 0f
         lastRegisteredY = 0f
+        keyUnderFinger = null
+        keyEntryBoundMs = null
+        previousSampleMs = null
     }
 }
