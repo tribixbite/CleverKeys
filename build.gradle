@@ -2218,6 +2218,9 @@ tasks.register('runMockTests', JavaExec) {
     // Coverage audit 2026-12-09 row 7: the backdrop's motion gate reads battery saver, the
     // animator setting, the thermal status and the battery the right way round.
     'tribixbite.cleverkeys.theme.SystemMotionAllowanceTest',
+    // Coverage audit 2026-12-09 row 33: decorative theme ids unique and resolvable, key labels
+    // readable on their fills (Cyberpunk's cyan-on-cyan special keys).
+    'tribixbite.cleverkeys.theme.PredefinedThemesDataTest',
     'tribixbite.cleverkeys.ThemeBorderPaintOpacityTest',
     // 2026-10-17 Pixel: suggestion-bar text colour vs the bar, every role, every built-in theme
     // (mock tier: the decorative schemes need Compose's Color on the classpath).
