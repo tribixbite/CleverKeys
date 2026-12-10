@@ -146,6 +146,8 @@ class PointersShortSwipesOnlyTest {
         ptr.lastY = 100f + dy
         ptr.hasLeftStartingKey = hasLeftStartingKey
         ptrs.add(ptr)
+        // As onTouchDown records it: the only finger owns the recognizer (fix B, 2026-12-10).
+        setField(pointers, "_swipeOwner", ptr)
         pointers.onTouchUp(0)
     }
 

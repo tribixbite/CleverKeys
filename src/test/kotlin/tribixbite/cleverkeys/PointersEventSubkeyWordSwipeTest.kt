@@ -115,6 +115,8 @@ class PointersEventSubkeyWordSwipeTest {
         val value = requireNotNull(key.keys[0])
         val ptr = Pointers.Pointer(0, key, value, 400f, 100f, noMods(), pointers.pointer_flags_of_kv(value, s), s)
         ptrs.add(ptr)
+        // As onTouchDown records it: the only finger owns the recognizer (fix B, 2026-12-10).
+        setField(pointers, "_swipeOwner", ptr)
         return ptr
     }
 

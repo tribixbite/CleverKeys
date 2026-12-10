@@ -39,6 +39,8 @@ import kotlin.math.sqrt
  * - **D**: the release sector is measured to the ACTION_UP position, not the last MOVE.
  * - **C** (route 2c): key registration counts the time the finger has been on a key, so touch
  *   samples less than 7 ms apart still register keys.
+ * - **B** (routes 2a, 2b): the recognizer belongs to one OWNER pointer; another finger can
+ *   neither starve nor reset it, nor commit its word.
  *
  * Replaces the audit's opt-in `ShortWordSubkeyRouteRepro` (its 10 red-by-design cases are the
  * route-1 / route-2 cases here).
@@ -575,6 +577,139 @@ class ShortWordSubkeyRouteTest {
     fun the_sampledEveryFourMilliseconds_isAWord() {
         val samples = path(listOf(centre('t'), centre('h'), centre('e').offset(0f, -12f)), 240, stepMs = 4)
         assertWord("\"the\" at 4 ms sample spacing", play(samples))
+    }
+
+    // ------------------------------------------------------------------ fix B (routes 2a, 2b): other fingers
+
+    private fun spaceKey(): KeyboardData.Key = rows[3].keys[2]
+    private val spaceAt = 5f * keyW to 3.4f * rowH
+
+    /**
+     * Two-thumb rollover: the thumb that tapped Space is still down when the other thumb starts
+     * "the" and lifts 50 ms into it. The swipe must own its path (a word), and Space is typed.
+     */
+    @Test
+    fun the_startedBeforeTheSpaceThumbLifts_isAWord() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e').offset(0f, -12f)), 320)
+        val (spaceUps, o) = rollover(samples)
+        assertEquals("the Space tap itself is typed", listOf(spaceKey().keys[0]), spaceUps)
+        assertWord("\"the\" started while Space was still down", o)
+    }
+
+    /** The mirror image, release a hair BELOW due West (as built: the single letter `t`). */
+    @Test
+    fun the_startedBeforeTheSpaceThumbLifts_releasedBelowWest_isAWord() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e').offset(0f, 12f)), 320)
+        assertWord("\"the\" started while Space was still down", rollover(samples).second)
+    }
+
+    /** Space down, then [samples] as pointer 1 starting 40 ms later; Space lifts 50 ms into the swipe. */
+    private fun rollover(samples: List<Sample>): Pair<List<KeyValue?>, Outcome> {
+        view.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(spaceAt.first, spaceAt.second, 0, spaceKey())
+        clockMs = base + 40
+        val first = samples.first()
+        val startKey = requireNotNull(keyAt(first.x, first.y))
+        pointers.onTouchDown(first.x, first.y, 1, startKey)
+        for (s in samples.drop(1)) {
+            clockMs = base + 40 + s.t
+            if (s.t >= 50 && ptrs.any { it.pointerId == 0 }) pointers.onTouchUp(0, spaceAt.first, spaceAt.second)
+            pointers.onTouchMove(s.x, s.y, 1)
+        }
+        assertNull("no word may be committed before the swipe ends", view.word)
+        val spaceUps = view.ups.toList()
+        view.ups.clear()
+        ageDownTime(1, samples.last().t)
+        pointers.onTouchUp(1, samples.last().x, samples.last().y)
+        return spaceUps to outcome(startKey)
+    }
+
+    /**
+     * A second finger taps `m` while "the" is being traced (a brushing thumb). Its DOWN must not
+     * stop the swipe's path, its UP must not reset it, and `m` itself is typed.
+     */
+    @Test
+    fun the_withASecondFingerTappingMidSwipe_isAWord_andTheTapIsTyped() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e').offset(0f, -12f)), 320)
+        val first = samples.first()
+        val startKey = requireNotNull(keyAt(first.x, first.y))
+        val m = centre('m')
+        val mKey = requireNotNull(keyAt(m.first, m.second))
+        view.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(first.x, first.y, 0, startKey)
+        var tapped = 0
+        for (s in samples.drop(1)) {
+            clockMs = base + s.t
+            if (s.t >= 120 && tapped == 0) { pointers.onTouchDown(m.first, m.second, 1, mKey); tapped = 1 }
+            if (s.t >= 180 && tapped == 1) { ageDownTime(1, 60); pointers.onTouchUp(1, m.first, m.second); tapped = 2 }
+            pointers.onTouchMove(s.x, s.y, 0)
+        }
+        assertTrue("the second finger's tap types m, was ${view.ups}", view.ups.any { it?.getString() == "m" })
+        view.ups.clear()
+        ageDownTime(0, samples.last().t)
+        pointers.onTouchUp(0, samples.last().x, samples.last().y)
+        assertWord("\"the\" with a second finger tapping m mid-swipe", outcome(startKey))
+    }
+
+    /**
+     * A second finger that rests on `m` for 200 ms and lifts while "the" is half drawn must not
+     * commit the first finger's word (its touch-up read the shared recognizer and the return-trip
+     * rescue took the first finger's candidacy). `m` is typed; the word comes at the first
+     * finger's own release.
+     */
+    @Test
+    fun aSecondFingersRelease_doesNotCommitTheFirstFingersSwipe() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e').offset(0f, 12f)), 400)
+        val first = samples.first()
+        val startKey = requireNotNull(keyAt(first.x, first.y))
+        val m = centre('m')
+        val mKey = requireNotNull(keyAt(m.first, m.second))
+        view.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(first.x, first.y, 0, startKey)
+        var stage = 0
+        for (s in samples.drop(1)) {
+            clockMs = base + s.t
+            // Lands once the swipe is a word candidate (t and h registered), rests 200 ms.
+            if (s.t >= 150 && stage == 0) { pointers.onTouchDown(m.first, m.second, 1, mKey); stage = 1 }
+            if (s.t >= 350 && stage == 1) {
+                ageDownTime(1, 200)
+                pointers.onTouchUp(1, m.first, m.second)
+                assertNull("the second finger's release committed the first finger's word", view.word)
+                stage = 2
+            }
+            pointers.onTouchMove(s.x, s.y, 0)
+        }
+        assertTrue("the resting finger types m, was ${view.ups}", view.ups.any { it?.getString() == "m" })
+        ageDownTime(0, samples.last().t)
+        pointers.onTouchUp(0, samples.last().x, samples.last().y)
+        assertWord("\"the\" after a second finger rested and lifted", outcome(startKey))
+    }
+
+    /** Shift held by one finger + a tap on `a` by another stays a chord: the capital is typed. */
+    @Test
+    fun shiftHeld_plusALetterTap_typesTheCapital() {
+        val shiftKey = rows[2].keys[0]
+        val shiftAt = centreOf("shift")
+        val a = centre('a')
+        val aKey = requireNotNull(keyAt(a.first, a.second))
+        view.clear()
+        clockMs += 10_000L
+        pointers.onTouchDown(shiftAt.first, shiftAt.second, 0, shiftKey)
+        clockMs += 30
+        pointers.onTouchDown(a.first, a.second, 1, aKey)
+        clockMs += 60
+        ageDownTime(1, 60)
+        pointers.onTouchUp(1, a.first, a.second)
+        assertTrue("Shift + a types A, was ${view.ups}", view.ups.any { it?.getString() == "A" })
+        assertNull("a chord tap is no word", view.word)
+        clockMs += 20
+        pointers.onTouchUp(0, shiftAt.first, shiftAt.second)
     }
 
     // ------------------------------------------------------------------ real traces (local trace pool only)
