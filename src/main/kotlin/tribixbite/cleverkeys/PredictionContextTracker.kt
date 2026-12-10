@@ -479,6 +479,17 @@ class PredictionContextTracker {
     }
 
     /**
+     * Replaces the context history with [words] (oldest first; the newest [MAX_CONTEXT_WORDS]
+     * are kept, lowercased like [commitWord]). For the words the editor shows before the caret
+     * after the user moved it into other text: the typed history is about where the caret was
+     * (2026-12-09 finding, `CursorSyncManualMoveTest`).
+     */
+    fun replaceContextWords(words: List<String>) {
+        contextWords.clear()
+        words.takeLast(MAX_CONTEXT_WORDS).mapTo(contextWords) { it.lowercase() }
+    }
+
+    /**
      * Gets the context words for prediction.
      * Returns a copy to prevent external modification.
      *

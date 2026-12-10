@@ -5324,8 +5324,47 @@ class SuggestionHandler(
         // the typing pipeline and its specialPromptActive guard, and that guard dropped every
         // cursor-sync result while an autocorrect undo, add-to-dictionary or prefer-when-swiping
         // prompt was up — from the first autocorrection until the next typed letter.
-        if (specialPromptActive && !syncedWordIsThePromptsWord(synced)) endPromptForCaretMove()
+        val syncIsAboutThePrompt = specialPromptActive && syncedWordIsThePromptsWord(synced)
+        if (specialPromptActive && !syncIsAboutThePrompt) endPromptForCaretMove()
+        // The caret moved (not the echo of a typed letter): predict from the words before it,
+        // not from the words typed last (2026-12-09 finding: a tap into "brown" predicted with
+        // [a, book]). The R-7 readback of the prompt's own word is the commit racing its sync,
+        // not a move: the typed history is still right there.
+        if (!syncIsAboutThePrompt) syncContextWordsWithEditor(ic, editorInfo, synced)
         updatePredictionsForCurrentWord(ic, editorInfo)
+    }
+
+    /**
+     * Replaces the tracker's context words with the words the editor shows before [synced] (the
+     * word at the caret that [PredictionContextTracker.synchronizeWithCursor] just read), using
+     * the park path's sentence-aware tokenizer ([NextWordPredictor.contextFromEditorText]).
+     *
+     * Leaves the typed history alone when the editor cannot be trusted or read:
+     *  - terminal and blind (REMOTE) fields: the readback is not the user's text and unseen text
+     *    is never read (ime-key-routing.md; the sync itself skips them, so [synced] is the
+     *    keystroke-tracked word there);
+     *  - the word at the caret did not come from the sync, or the editor no longer shows it
+     *    before the caret (it changed between the sync's read and this one);
+     *  - the synced word is the word just committed (the newest context word, caret at its end):
+     *    a sync that read the editor before the commit's own space landed, not a move;
+     *  - no connection, or the read failed.
+     */
+    private fun syncContextWordsWithEditor(ic: InputConnection?, editorInfo: EditorInfo?, synced: String) {
+        if (ic == null || isTerminalEditor(editorInfo)) return
+        if (!contextTracker.wasSyncedFromCursor()) return
+        if (contextTracker.getCurrentWordSuffixLength() == 0 &&
+            contextTracker.getContextWords().lastOrNull() == synced.lowercase()
+        ) return
+        val before = try {
+            ic.getTextBeforeCursor(EDITOR_PARK_CONTEXT_CHARS + synced.length, 0)
+        } catch (e: Exception) {
+            Log.w(TAG, "Cursor-sync context read failed; keeping the typed context", e)
+            null
+        } ?: return
+        if (!before.endsWith(synced)) return
+        val words = NextWordPredictor.contextFromEditorText(before.subSequence(0, before.length - synced.length))
+        contextTracker.replaceContextWords(words)
+        vlog { "Cursor sync: context from the editor $words" }
     }
 
     /**

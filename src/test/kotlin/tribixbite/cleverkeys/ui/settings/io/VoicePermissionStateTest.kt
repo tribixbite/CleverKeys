@@ -51,6 +51,8 @@ class VoicePermissionStateTest {
         val saved = bundle().apply {
             putString("voice_pending_mic_purpose", "AFTER_IMPORT")
             putBoolean("voice_waiting_after_app_settings", true)
+            // 2026-12-10: the rationale read before the request, which tells a dismissal from a block.
+            putBoolean("voice_mic_rationale_before", true)
         }
         restoreVoicePermissionState(bundle())  // the new process starts with nothing
         assertThat(snapshot()["voice_pending_mic_purpose"]).isNull()
@@ -60,6 +62,7 @@ class VoicePermissionStateTest {
         val now = snapshot()
         assertThat(now["voice_pending_mic_purpose"]).isEqualTo("AFTER_IMPORT")
         assertThat(now["voice_waiting_after_app_settings"]).isEqualTo(true)
+        assertThat(now["voice_mic_rationale_before"]).isEqualTo(true)
     }
 
     @Test

@@ -52,6 +52,9 @@ class CursorSyncManualMoveTest {
     private var reportedCaret = 0
     private val pendingTasks = ArrayList<Runnable>()
 
+    /** Every (partial, context) the handler asked the predictor for, oldest first. */
+    private val requests = mutableListOf<Pair<String, List<String>>>()
+
     /** Words the handler last pushed to the bar. */
     private var barWords: List<String> = emptyList()
 
@@ -85,7 +88,9 @@ class CursorSyncManualMoveTest {
         tracker = PredictionContextTracker()
 
         predictor = mockk(relaxed = true)
+        requests.clear()
         every { predictor.predictWordsWithContext(any(), any()) } answers {
+            requests += firstArg<String>() to secondArg<List<String>>().toList()
             when (firstArg<String>()) {
                 "hel" -> WordPredictor.PredictionResult(listOf("help", "hello", "held"), listOf(90, 80, 70))
                 else -> WordPredictor.PredictionResult(listOf(firstArg<String>()), listOf(10))
@@ -383,6 +388,57 @@ class CursorSyncManualMoveTest {
         val prompt = barWords.toList()
         moveCaretTo("hello world".length, info)
         assertWithMessage("the prompt is about this word").that(barWords).isEqualTo(prompt)
+    }
+
+    // ------------------------------------------------------------------ context at the caret
+
+    /**
+     * 2026-12-09 finding: a tap into the middle of `brown` predicted with context `[a, book]`, the
+     * last words typed, instead of the words before the caret. After a caret move that is not
+     * the echo of a typed letter, the context is read from the editor text before the word.
+     */
+    @Test
+    fun aCaretMoveIntoEarlierTextPredictsWithTheWordsBeforeTheCaret() {
+        val info = field()
+        type("the quick brown fox read a book ", info)
+        assertWithMessage("typed context").that(tracker.getContextWords()).containsExactly("a", "book").inOrder()
+
+        moveCaretTo("the quick br".length, info)
+
+        assertWithMessage("the tracker synced the word at the caret").that(tracker.getCurrentWord()).isEqualTo("br")
+        assertWithMessage("the request for the word at the caret")
+            .that(requests.last()).isEqualTo("br" to listOf("the", "quick"))
+        assertWithMessage("the tracker's context follows the caret")
+            .that(tracker.getContextWords()).containsExactly("the", "quick").inOrder()
+    }
+
+    /** A sentence end before the word: no context crosses it (as the learn path and the park path). */
+    @Test
+    fun aCaretMoveAfterASentenceEndPredictsWithoutContext() {
+        val info = field()
+        type("we left. then a book ", info)
+
+        moveCaretTo("we left. th".length, info)
+
+        assertWithMessage("the request for the word at the caret")
+            .that(requests.last()).isEqualTo("th" to emptyList<String>())
+    }
+
+    /**
+     * Terminal and blind (REMOTE) fields: the editor readback is not the user's text, so the
+     * keystroke-tracked context stays (ime-key-routing.md, blind fields) and the cursor sync does
+     * not replace it.
+     */
+    @Test
+    fun aTerminalFieldKeepsTheKeystrokeContext() {
+        val info = field().apply { packageName = "com.termux" }
+        type("echo hello wor", info)
+        val typedContext = tracker.getContextWords()
+
+        moveCaretTo("ech".length, info)
+
+        assertWithMessage("context in a terminal after a caret move")
+            .that(tracker.getContextWords()).isEqualTo(typedContext)
     }
 
     private fun Any.setField(name: String, value: Any?) {

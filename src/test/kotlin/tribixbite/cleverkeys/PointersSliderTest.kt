@@ -143,26 +143,55 @@ class PointersSliderTest {
 
     @Test
     fun theSpeedFollowsTheFingerWithSmoothingAndIsCapped() {
+        // The slide starts at now = 1 000 ms (startSliding below).
         val ptr = startSliding(snapshot(smoothing = 0.5f, max = 4f))
         val sliding = ptr.sliding!!
 
-        // The first step starts the clock at this very move, so its interval is 0 ms and the
-        // measured speed is the cap: 1 + (4 - 1) × 0.5 = 2.5. (Every slide starts this way on a
-        // device too: the second move runs at up to the cap. Recorded as found, not changed.)
-        moveTo(130f, atMs = 1_000)
-        assertThat(sliding.speed).isWithin(1e-4f).of(2.5f)
-
-        // 30 px in 100 ms: instant speed 30 / 100 + 1 = 1.3; smoothed 2.5 + (1.3 - 2.5) × 0.5.
-        moveTo(160f, atMs = 1_100)
-        assertThat(sliding.speed).isWithin(1e-4f).of(1.9f)
-        moveTo(190f, atMs = 1_200)
-        assertThat(sliding.speed).isWithin(1e-4f).of(1.6f)
-        // The steps were scaled by the speed before each update: 1, 2.5 (2 + 0.5), 0.5 + 1.9.
-        assertThat(steps()).containsExactly(1, 2, 2).inOrder()
+        // 30 px in 100 ms since the slide started: instant 30 / 100 + 1 = 1.3; smoothed
+        // 1 + (1.3 - 1) × 0.5.
+        moveTo(130f, atMs = 1_100)
+        assertThat(sliding.speed).isWithin(1e-4f).of(1.15f)
+        moveTo(160f, atMs = 1_200)
+        assertThat(sliding.speed).isWithin(1e-4f).of(1.225f)
+        moveTo(190f, atMs = 1_300)
+        assertThat(sliding.speed).isWithin(1e-4f).of(1.2625f)
+        // The steps were scaled by the speed before each update: 1, 1.15 (1, 0.15 carried),
+        // 0.15 + 1.225 (1).
+        assertThat(steps()).containsExactly(1, 1, 1).inOrder()
 
         // A flick: 300 px in 10 ms is far past the cap.
-        moveTo(490f, atMs = 1_210)
-        assertThat(sliding.speed).isWithin(1e-4f).of(1.6f + (4f - 1.6f) * 0.5f)
+        moveTo(490f, atMs = 1_310)
+        assertThat(sliding.speed).isWithin(1e-4f).of(1.2625f + (4f - 1.2625f) * 0.5f)
+    }
+
+    /**
+     * 2026-12-09 finding: the first counted move started the clock at that same move, so its
+     * interval was 0 ms, its measured speed the cap, and the second step ran near
+     * [ConfigSnapshot.slider_speed_max] however slowly the finger moved. The first interval is
+     * measured from the slide's start (the event at the position the travel is measured from).
+     */
+    @Test
+    fun theFirstStepIsTimedFromTheSlideStartNotFromItself() {
+        val ptr = startSliding(snapshot(smoothing = 1f, max = 4f))  // smoothing 1: speed = instant
+        val sliding = ptr.sliding!!
+
+        // A slow start: the first 30 px take 300 ms.
+        moveTo(130f, atMs = 1_300)
+        assertWithMessage("speed after a 30 px / 300 ms first step")
+            .that(sliding.speed).isWithin(1e-4f).of(30f / 300f + 1f)
+        assertWithMessage("the slide has started").that(sliding.last_move_ms).isEqualTo(1_300L)
+
+        // So the next 30 px move one step, not the cap's four.
+        moveTo(160f, atMs = 1_600)
+        assertThat(steps()).containsExactly(1, 1).inOrder()
+    }
+
+    /** Two events in the same millisecond: a finite speed (the cap), never a division by zero. */
+    @Test
+    fun aZeroIntervalReadsAsTheCapNotInfinity() {
+        val ptr = startSliding(snapshot(smoothing = 1f, max = 4f))
+        moveTo(130f, atMs = 1_000)
+        assertThat(ptr.sliding!!.speed).isWithin(1e-4f).of(4f)
     }
 
     @Test

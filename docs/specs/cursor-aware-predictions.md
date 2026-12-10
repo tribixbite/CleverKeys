@@ -65,6 +65,15 @@ up, so tapping back into an earlier word after an autocorrection showed nothing 
 could not replace that word (`CursorSyncManualMoveTest`; instrumented
 `PipelineCharacterizationTest.oracle_cursorSync_keepsTheUndoPromptOnItsWordAndFollowsACaretMovedToAnother`).
 
+**Context words after a moved caret (2026-12-10).** A sync that is not the echo of a typed
+letter replaces the tracker's context words with the words the editor shows before the synced
+word (`PredictionContextTracker.replaceContextWords`, tokenized like the park path below by
+`NextWordPredictor.contextFromEditorText`, so no context crosses a sentence end). Before this, a
+tap into `brown` in "the quick brown fox … a book" predicted with `[a, book]`. The typed history
+stays in terminal and blind (REMOTE) fields (never read there), on the R-7 readback of the
+prompt's word, when the synced word is the word just committed, and when the editor no longer
+shows the synced word before the caret (`CursorSyncManualMoveTest`).
+
 An empty prefix preserves active autocorrect-undo or swipe-correction candidates.
 Otherwise it routes to `handleCursorParkPrediction(editorInfo, ic)`. The handler reads
 bounded preceding editor text for static next-word context, including text from an

@@ -2514,16 +2514,22 @@ class Pointers(
          */
         var last_move_ms: Long = -1
 
+        /**
+         * [sliderNowMs] when the finger was at [last_x], [last_y]: the slide's start (this
+         * object is made on the event that reached the slider subkey), then each counted move.
+         * The first counted move measures its interval from here; it used to start the clock at
+         * itself, measure 0 ms and run the next step near [ConfigSnapshot.slider_speed_max]
+         * (coverage audit finding 2026-12-09, `PointersSliderTest`).
+         */
+        private var last_pos_ms: Long = sliderNowMs()
+
         internal fun onTouchMove(ptr: Pointer, x: Float, y: Float) {
             // Start sliding after minimal travel distance for responsive cursor control.
             // Using just slide_step_px (not swipe_dist_px + slide_step_px) makes it
             // much easier to initiate cursor movement.
             val travelled = abs(x - last_x) + abs(y - last_y)
-            if (last_move_ms == -1L) {
-                if (travelled < snap.slide_step_px) {
-                    return
-                }
-                last_move_ms = sliderNowMs()
+            if (last_move_ms == -1L && travelled < snap.slide_step_px) {
+                return
             }
             d += ((x - last_x) * speed * direction_x +
                 (y - last_y) * speed * SLIDING_SPEED_VERTICAL_MULT * direction_y) /
@@ -2549,14 +2555,18 @@ class Pointers(
 
         /**
          * [speed] is computed from the elapsed time and distance traveled
-         * between two move events. Exponential smoothing is used to smooth out
-         * the noise. Sets [last_move_ms] and [last_pos].
+         * since the finger was at [last_x], [last_y] ([last_pos_ms]). Exponential smoothing
+         * is used to smooth out the noise. Sets [last_move_ms], [last_pos_ms] and the position.
          */
         private fun update_speed(travelled: Float, x: Float, y: Float) {
             val now = sliderNowMs()
-            val instant_speed = min(snap.slider_speed_max, travelled / (now - last_move_ms) + 1f)
+            // Two events in the same millisecond count as 1 ms apart: a finite speed (the cap
+            // applies) instead of a division by zero.
+            val elapsedMs = (now - last_pos_ms).coerceAtLeast(1L)
+            val instant_speed = min(snap.slider_speed_max, travelled / elapsedMs + 1f)
             speed = speed + (instant_speed - speed) * snap.slider_speed_smoothing
             last_move_ms = now
+            last_pos_ms = now
             last_x = x
             last_y = y
         }

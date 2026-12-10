@@ -84,9 +84,13 @@ see NFR-1 and research §6.7.1).
    ONLY moment the microphone permission is requested, via a transparent activity.
 7. **FR-7** Denied permission → voice stays off and the section/bar explains why; "don't ask
    again" → a button opens the app's system settings page. One policy for Settings and the
-   keyboard (`MicPermissionGate`, 2026-10-30): `afterRequest(granted, showRationale)` reads every
-   answer the same way (GRANTED turns voice on; DENIED toasts; BLOCKED = denied with no rationale
-   → remember it and explain with "Open app settings"). The Settings switch and a pack import
+   keyboard (`MicPermissionGate`, 2026-10-30): `afterRequest(granted, rationaleBefore,
+   rationaleAfter, rememberedBlocked)` (recorded by `MicPermissionAnswer`) reads every answer the
+   same way (GRANTED turns voice on; DENIED toasts; BLOCKED → remember it and explain with "Open
+   app settings"). BLOCKED is a rationale that was shown before the request and is gone after it,
+   or no rationale either side while a block is already remembered; no rationale either side with
+   nothing remembered is a prompt dismissed with Back, which Android does not record as a denial
+   (2026-12-10; before that a Back after a pack import read as "blocked"). The Settings switch and a pack import
    ALWAYS ask Android, even when the app remembers a block — the remembered state goes stale when
    the user changes the permission in system settings (Saga 2026-10-30: the switch then neither
    prompted nor responded), and a real block is answered at once without a prompt, which opens
