@@ -79,6 +79,12 @@ class GifPackManager private constructor(private val context: Context) {
                     else PackImportFailure.MissingMember(PACK_DB_FILE)
                 )
             }
+            // A pack.db that is not SQLite at all is refused here, before any file is copied or
+            // the database attaches it (2026-12-09: attaching one made Android delete the whole
+            // GIF database; GifDatabase's PackAttachCorruptionPolicy is the second guard).
+            if (!isSqliteFile(packDbFile)) {
+                return@withContext GifPackImportResult.Error(PackImportFailure.InvalidMember(PACK_DB_FILE))
+            }
 
             // Step 3b: Validate thumbs/ (ARC-038 / #149).
             // The grid renders THUMBNAILS; a pack whose DB rows have no thumbnail file behind
@@ -335,6 +341,26 @@ class GifPackManager private constructor(private val context: Context) {
                     entry = zis.nextEntry
                 }
             }
+        }
+
+        /** The 16-byte header every SQLite 3 database file starts with. */
+        private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
+        /** Whether [file] starts with the SQLite 3 header (a cheap check, not an integrity check). */
+        internal fun isSqliteFile(file: File): Boolean = try {
+            val head = ByteArray(SQLITE_HEADER.size)
+            val n = file.inputStream().use { input ->
+                var read = 0
+                while (read < head.size) {
+                    val r = input.read(head, read, head.size - read)
+                    if (r < 0) break
+                    read += r
+                }
+                read
+            }
+            n == head.size && head.contentEquals(SQLITE_HEADER)
+        } catch (e: java.io.IOException) {
+            false
         }
 
         private fun tooLarge(what: String) = tribixbite.cleverkeys.ClassifiedIoException(

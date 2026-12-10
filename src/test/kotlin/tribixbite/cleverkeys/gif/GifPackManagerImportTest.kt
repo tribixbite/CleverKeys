@@ -37,8 +37,11 @@ import java.util.zip.ZipOutputStream
  * (rows AND thumbnail files) before importing the new one, so a replacement that then failed
  * left the user with neither pack.
  *
- * In the fake, a pack.db is the text `ids:1,2,3` (the GIF ids it carries) or `corrupt` (the
- * import throws, as SQLite does for a file that is not a database).
+ * In the fake, a pack.db is the SQLite header followed by `ids:1,2,3` (the GIF ids it carries).
+ * Anything else is a file that is not a database, and the fake does what Android does when one
+ * is attached (CI, API 34, 2026-12-09): `DefaultDatabaseErrorHandler` deletes the whole GIF
+ * database, so every installed pack is gone, and the import throws. The manager must never let
+ * such a file reach the database.
  */
 class GifPackManagerImportTest {
 
@@ -114,8 +117,11 @@ class GifPackManagerImportTest {
             @Suppress("UNCHECKED_CAST")
             val accept = arg<(Int) -> Boolean>(7)
             val text = packDb.readText()
-            if (!text.startsWith("ids:")) throw IllegalStateException("file is not a database: $packDb")
-            val ids = text.removePrefix("ids:").split(',').map { it.trim().toLong() }.toSet()
+            if (!text.startsWith(SQLITE_HEADER + "ids:")) {
+                installed.clear() // the default corruption handler deleted gifs_v5.db
+                throw IllegalStateException("file is not a database: $packDb")
+            }
+            val ids = text.removePrefix(SQLITE_HEADER + "ids:").split(',').map { it.trim().toLong() }.toSet()
             val others = installed.filterKeys { it != packId }.values.flatten().toSet()
             // OR IGNORE: rows another pack already owns are not counted (audit E-9).
             val imported = ids.count { it !in others }
@@ -156,7 +162,7 @@ class GifPackManagerImportTest {
         packId: String,
         ids: List<Long>,
         tag: String = packId,
-        packDb: String = "ids:" + ids.joinToString(","),
+        packDb: String = SQLITE_HEADER + "ids:" + ids.joinToString(","),
         withThumbs: Boolean = true,
         gifCount: Int? = ids.size,
     ): ByteArray {
@@ -239,13 +245,16 @@ class GifPackManagerImportTest {
     }
 
     @Test
-    fun anUnreadablePackDbIsAnErrorAndLeavesNoFiles() {
+    fun aPackDbThatIsNotSqliteIsRefusedBeforeTheDatabaseAndLeavesNoFiles() {
+        import(pack("beta", listOf(7), tag = "beta"))
+        swapCalls = 0
+
         val result = import(pack("alpha", listOf(1, 2), packDb = "corrupt"))
 
-        assertThat(result).isInstanceOf(GifPackImportResult.Error::class.java)
-        assertThat((result as GifPackImportResult.Error).failure).isInstanceOf(PackImportFailure.Io::class.java)
-        assertThat(installed).isEmpty()
-        assertThat(storedThumbIds()).isEmpty()
+        assertThat(result).isEqualTo(GifPackImportResult.Error(PackImportFailure.InvalidMember("pack.db")))
+        assertWithMessage("the file never reaches the database").that(swapCalls).isEqualTo(0)
+        assertWithMessage("another installed pack is untouched").that(installed).containsExactly("beta", setOf(7L))
+        assertThat(storedThumbIds()).containsExactly(7L)
         assertThat(leftoverImportDirs()).isEmpty()
     }
 
@@ -310,5 +319,10 @@ class GifPackManagerImportTest {
         assertThat(result).isInstanceOf(GifPackImportResult.Error::class.java)
         assertThat((result as GifPackImportResult.Error).failure).isInstanceOf(PackImportFailure.Io::class.java)
         coVerify(exactly = 0) { database.swapInPack(any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    private companion object {
+        /** The 16 bytes every SQLite 3 file starts with (GifPackManager.isSqliteFile). */
+        const val SQLITE_HEADER = "SQLite format 3\u0000"
     }
 }

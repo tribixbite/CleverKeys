@@ -2,6 +2,8 @@ package tribixbite.cleverkeys.gif
 
 import android.content.Context
 import android.database.Cursor
+import android.database.DatabaseErrorHandler
+import android.database.DefaultDatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
@@ -396,6 +398,9 @@ class GifDatabase private constructor(private val appContext: Context) {
         var orphanedThumbIds = emptyList<Long>()
         var orphanedFullIds = emptyList<Long>()
 
+        // Whatever SQLite calls corrupt from here to DETACH is the pack's file, not ours: the
+        // error handler must not delete gifs_v5.db for it ([PackAttachCorruptionPolicy]).
+        PackAttachCorruptionPolicy.packAttached = true
         try {
             db.execSQL("ATTACH DATABASE ? AS pack_db", arrayOf(packDbFile.absolutePath))
 
@@ -513,6 +518,8 @@ class GifDatabase private constructor(private val appContext: Context) {
                 db.execSQL("DETACH DATABASE pack_db")
             } catch (e: Exception) {
                 Log.w(TAG, "DETACH failed (may not be attached): ${e.message}")
+            } finally {
+                PackAttachCorruptionPolicy.packAttached = false
             }
         }
 
@@ -795,11 +802,40 @@ data class RemovePackResult(
  * SQLiteOpenHelper for GIF database.
  * Creates V4 schema with content-synced FTS4 and installed_packs tracking.
  */
+/**
+ * What the GIF database does when SQLite reports corruption.
+ *
+ * Android's default handler ([DefaultDatabaseErrorHandler]) DELETES the database file, and every
+ * attached one, on any `SQLiteDatabaseCorruptException`, which is also what reading a file that
+ * is not a database raises (SQLITE_NOTADB). A pack import attaches the pack's own `pack.db`: a
+ * damaged or fake one therefore deleted `gifs_v5.db`, every installed pack with it (CI, API 34,
+ * 2026-12-09: `GifPackManagerImportInstrumentedTest.aReplacementWithAnUnreadablePackDbKeepsTheInstalledPack`;
+ * the transaction rollback could not help, the file was gone). While a pack is attached the
+ * corruption is the pack's: the exception reaches the importer, the transaction rolls back and
+ * nothing is deleted. Otherwise the default applies (a really corrupt GIF database is rebuilt).
+ */
+internal object PackAttachCorruptionPolicy : DatabaseErrorHandler {
+    /** A pack.db is attached as `pack_db` (set and cleared by [GifDatabase.swapInPack]). */
+    @Volatile
+    var packAttached = false
+
+    private val default = DefaultDatabaseErrorHandler()
+
+    override fun onCorruption(dbObj: SQLiteDatabase) {
+        if (packAttached) {
+            Log.w("GifDatabase", "Corruption reported while a pack.db is attached: the pack's, database kept")
+        } else {
+            default.onCorruption(dbObj)
+        }
+    }
+}
+
 class GifDatabaseHelper(context: Context) : SQLiteOpenHelper(
     context,
     GifDatabase.DATABASE_NAME,
     null,
-    GifDatabase.DATABASE_VERSION
+    GifDatabase.DATABASE_VERSION,
+    PackAttachCorruptionPolicy,
 ) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(CREATE_CATEGORIES_TABLE)

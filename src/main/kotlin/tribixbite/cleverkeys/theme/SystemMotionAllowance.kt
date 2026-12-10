@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import androidx.annotation.ChecksSdkIntAtLeast
 
 /**
  * Reads the phone's state for [MotionAllowance]: the glue behind `BackdropDrawable`'s motion gate
@@ -26,8 +27,15 @@ internal object SystemMotionAllowance {
     @Volatile
     internal var platformSdk: () -> Int = { Build.VERSION.SDK_INT }
 
+    /**
+     * Android 10+ ([platformSdk]). Annotated so lint sees the guard: the seam hides the
+     * `SDK_INT` comparison from its NewApi check, and [allows] calls API 26 and 29 methods.
+     */
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
+    internal fun atLeastQ(): Boolean = platformSdk() >= Build.VERSION_CODES.Q
+
     fun allows(context: Context): Boolean {
-        if (platformSdk() < Build.VERSION_CODES.Q) return false
+        if (!atLeastQ()) return false
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val battery = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         return MotionAllowance.allows(
