@@ -44,9 +44,9 @@ is not a kill risk on this phone, but the 958 MiB peak would sit at 94 % of the 
   part that can only be freed by killing, alongside `memory.current`.
 - Add a pack-import peak test: import the largest pack with `memory.peak` reset (or sampled), on a
   manual 1 GB limit (`am memory-limiter manual -u <uid> 1GB`, restored with `none`), and assert the
-  import completes and the process survives. Candidate production change: stream extraction with
-  `posix_fadvise(DONTNEED)`-style cache dropping is not available from Kotlin; at least avoid
-  reading the zip twice (extract-then-validate).
+  import completes and the process survives. Candidate production change: avoid reading the zip
+  twice (extract-then-validate); whether page-cache dropping (`posix_fadvise(DONTNEED)`) is
+  reachable from the app was not checked.
 - `memory.peak` is the cheapest "high water since process start" signal for a device script.
 
 ---
