@@ -5,6 +5,11 @@ Audited at `5faf26e4d` (branch `agent/audit-shortswipe`, from `origin/develop`).
 code was changed. The gesture code is identical in the Pixel build the device runs used
 (`630e5d243` is an ancestor, and nothing under `src/main` between the two touches gestures).
 
+**Status (2026-12-10, later): fixes A, B, C and D are implemented** on branch
+`agent/fix-shortswipe` (`c6637b402` A, `7adbf4aa1` D, `71ed9defa` C, `52f54c77b` B, and
+`3cb29054e`: the shape test also overrides custom mappings); see section 11. Route 1 was confirmed on the Pixel 8 Pro the same day (section 5's script typed `%`).
+The sections below describe the code as audited.
+
 ## Findings in brief
 
 1. **The 2026-06-10 guard is intact, and it does not do what its name says.** A word candidate
@@ -436,19 +441,20 @@ it is red by design. Whoever lands a fix moves the cases.
 ## 9. Reproducing
 
 ```bash
-# real code (queues on gradle-guard's lock; about 10 minutes on this box)
+# real code (queues on gradle-guard's lock; about 10 minutes on this box). At the audit this
+# was the opt-in ShortWordSubkeyRouteRepro (19 tests, 10 red by design); since the fixes its
+# cases live in the registered guard ShortWordSubkeyRouteTest (section 11).
 GRADLE_GUARD_XMX=1536m GRADLE_GUARD_METASPACE=384m scripts/gradle-guard.sh runMockTests \
-  -PtestClass=ShortWordSubkeyRouteRepro
-# per-row corpus outcomes: build/audit/kotlin_outcomes.tsv; sweep and corpus counts:
-# build/audit/kotlin_report.txt. CK_SHORTSWIPE_LIMIT=<rows> changes the 15,000-row cap.
-# At 5faf26e4d: 19 tests, 10 red by design (the cases marked red in section 3), 9 green.
+  -PtestClass=ShortWordSubkeyRouteTest
+# per-row corpus outcomes: build/shortswipe/kotlin_outcomes.tsv; counts:
+# build/shortswipe/kotlin_report.txt. CK_SHORTSWIPE_LIMIT=<rows> changes the 15,000-row cap.
 
 # model tables (as built, path withheld, fix A, synthetic flicks)
 python3 scripts/short_swipe_route_model.py
 ```
 
-Files: `src/test/kotlin/tribixbite/cleverkeys/gesture/ShortWordSubkeyRouteRepro.kt`,
-`scripts/short_swipe_route_model.py`, this document.
+Files: `src/test/kotlin/tribixbite/cleverkeys/gesture/ShortWordSubkeyRouteTest.kt` (was
+`ShortWordSubkeyRouteRepro.kt`), `scripts/short_swipe_route_model.py`, this document.
 
 ## 10. Limits and open questions
 
@@ -460,8 +466,81 @@ Files: `src/test/kotlin/tribixbite/cleverkeys/gesture/ShortWordSubkeyRouteRepro.
 - The flick numbers are synthetic. No recording of real corner flicks exists; the fix A
   thresholds should be checked against a few dozen real flicks (the calibration screen could
   record them) before they ship.
-- Fix A was evaluated in the model only; it is not implemented.
+- Fix A was evaluated in the model only at the time of the audit; it is now implemented
+  (section 11).
 - `LayoutModifier` was read, not run: the placement of the default extra keys in section 1
   rests on reading `KeyboardData.addExtraKeys`.
 - The view is modelled. `Keyboard2View`'s continuous-swipe session (`onSwipeStart`, off unless
   `continuous_swipe_enabled`) was not exercised.
+
+## 11. Fixes landed (2026-12-10)
+
+Branch `agent/fix-shortswipe` from `e241f0c22`, one commit per fix. Guard:
+`ShortWordSubkeyRouteTest` (mock list; 34 tests), `ShortSwipeShapeTest` (pure), and new
+`SwipeKeyRegistrarTest` cases. Fail-first: the guard on the unfixed tree had 14 of its first 31
+cases red, and the three custom-mapping word cases were red at `52f54c77b` (the failure
+messages are in each commit body). The guard is green at every commit (A 22, D 24, C 26, B 31,
+custom 34 cases), with the 24 other gesture/pointer mock suites (367 tests) and the pure suites
+(97) green at the head.
+
+| Fix | Commit | Change | Guard cases (red before) |
+|---|---|---|---|
+| A | `c6637b402` | `ShortSwipeShape`: a word candidate with bend >= 0.30 or overshoot >= 0.60 against the down-to-release chord commits the word before any subkey lookup | `the_releasedHighOnE_*`, `the_overEveryStartAndReleasePoint_*` (57 -> 0), `were_releasedHighOnE_isAWord`, the two `pool_*withASouthWestSubkeyOnP*` (896 -> 0), `the_pixel8ProGestureThatTypedPercent_isAWord`, the corpus guard |
+| D | `7adbf4aa1` | the release is the ACTION_UP position (minimum, boundary, sector, shape chord, the nav/backspace pre-checks); a lift past the boundary sets `hasLeftStartingKey` | `flick_liftedPastTheMinimumAfterTheLastMove_typesTheSubkey`; the audit's UP-only control, inverted, is `the_upPositionHighOnE_isAWord` (a word through fix A) |
+| C | `71ed9defa` | `SwipeKeyRegistrar` gate 2 measures the time on the key from the last sample not on it, with `MotionEvent.getEventTime` from `Keyboard2View` | `the_sampledEverySixMilliseconds_isAWord`, `the_sampledEveryFourMilliseconds_isAWord` |
+| B | `52f54c77b` | `Pointers._swipeOwner`: one owner pointer feeds, reads and resets the recognizer; a letter landing while the owner is an idle character key takes it | `the_startedBeforeTheSpaceThumbLifts_*` (2), `the_withASecondFingerTappingMidSwipe_isAWord_andTheTapIsTyped`, `aSecondFingersRelease_doesNotCommitTheFirstFingersSwipe` (section 8.2) |
+| custom | `3cb29054e` | the shape test runs before the custom-mapping check (word candidates only) | `customMapping_onTheReleaseSector_doesNotTakeAWordShapedSwipe`, `pool_withACustomSouthWestSubkeyOnP_isAWord`, `pool_withACustomSouthWestSubkeyOnP_liftedIntoSouthWest_isAWord` |
+
+Kept, and pinned (green before and after): deliberate corner flicks (single-key, 60 px short,
+two-key, 15 % bowed, 20 % hooked), Backspace `nw` delete_last_word and `ne` delete on the
+1.5-wide key, Shift held + letter tap typing the capital, and straight flicks toward a custom
+mapping typing it (`customMapping_straightFlicks_typeTheMapping`).
+
+**Behaviour change for custom mappings** (`3cb29054e`; maintainer, 2026-12-10:
+their layout or a custom mapping puts a subkey in `p`'s south-west corner and swiping "pool"
+typed it). The shape test now runs before the custom-mapping check, for word candidates only:
+a word-shaped swipe released in a mapped sector commits the word; a straight flick, or a
+straight two-key word candidate, toward the mapping still runs it. Section 3's note and the
+old `customMapping_beatsWordCandidate` (instrumented) are superseded: that test is now
+`customMapping_beatsAStraightWordCandidate_notAWordShapedOne` and asserts the split. Guard:
+`customMapping_onTheReleaseSector_doesNotTakeAWordShapedSwipe`, and the maintainer's "pool" on
+the Pixel's geometry (`p` 948,1610, `o` 849,1610, `l` 898,1763): centre to centre the release
+is 18.1° off South (South sector, a word already); lifted 20 px further left it is 24.6° off
+South, in the South-West sector, and typed the mapping (`pool_withACustomSouthWestSubkeyOnP_isAWord`);
+with only the UP in South-West, fix D puts the release there and fix A keeps the word
+(`pool_withACustomSouthWestSubkeyOnP_liftedIntoSouthWest_isAWord`).
+
+Measured effect:
+
+| Measure | As built | With the fixes |
+|---|---|---|
+| Real code, first 15,000 FUTO rows: words ending as a subkey | 33 ("the": 11) | 4 ("the": 0 of 1,347) |
+| Model, 98,896 rows: subkey outcomes | 167 ("the" 61) | 16 ("the" 5) |
+| Model, 98,896 rows resampled every 6 ms: subkey / first-letter tap | 194 / 3,582 | 16 / 128 |
+| Model, rows with the path withheld (route 2a/2b, a second finger) | 2,997 subkeys ("the" `%` 2,289) | 16: fix B keeps the path, so the row "98,896 rows" applies |
+| Synthetic flicks, intended subkey (straight, bowed, 20 % hook) | 86.6-99.9 % | unchanged |
+| Synthetic flicks, 33 % hook back, 110-260 px | 97.8-97.9 % | 94.4-94.6 % (3.8-3.9 % read as words) |
+
+(`python3 scripts/short_swipe_route_model.py`: tables A-F; the model gained `dwell='entry'`
+for fix C and a 6 ms resampling.) Fix D has no effect on the corpus, whose UP is its last sample.
+
+Left open:
+- The 16 residual model subkeys are straight two-letter strokes toward an occupied corner
+  ("lo", "li", "we") and starts that never registered a second key ("it" `8`). Not addressed,
+  as section 6 says: the same stroke as an overshooting flick.
+- The thresholds still rest on synthetic flicks; a few dozen recorded real corner flicks
+  should confirm them.
+- Fix B: a second finger landing still cancels a continuous phrase session
+  (`onSwipeCancel` at touch-down), as before. The owner may be taken only by a letter from an
+  idle character-key owner; a Shift/Ctrl owner keeps it, so a word swipe while holding Shift
+  still has no path (unchanged behaviour). `adb shell input` cannot inject two pointers, so B
+  has no device check; `PointersGestureRoutingTest` (instrumented) drives one pointer only.
+- Fix C: the recognizer still drops a sample whose handling-time clock did not advance
+  (`addPoint`, `timeSinceLastPoint <= 0`); the path timestamps stay on that clock because the
+  CTC trace, lift sample and continuous segmenter share it.
+- Route 2d (`swipe_min_distance` is an absolute 72 px) is unchanged.
+- `PointersGestureRoutingTest.customMapping_beatsAStraightWordCandidate_notAWordShapedOne`
+  (instrumented) compiles here but was not run: it runs in CI's instrumented suite.
+- No phone run of the fixed build: the Pixel `%` script is covered on the JVM only
+  (`the_pixel8ProGestureThatTypedPercent_isAWord`).
+

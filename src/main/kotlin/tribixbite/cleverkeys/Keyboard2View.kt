@@ -238,6 +238,14 @@ class Keyboard2View @JvmOverloads constructor(
     private var continuousExpected: EditorReadback? = null
     private var continuousEpoch = 0L
     private var continuousWasCancelled = false
+
+    /**
+     * `MotionEvent.getEventTime` of the touch event being dispatched ([onTouch]), -1 before
+     * the first. [onSwipeMove] hands it to the recognizer, whose key registration measures the
+     * time a finger spent on a key with the samples' own times rather than the time each event
+     * happened to be handled (audit 2026-12-10, fix C).
+     */
+    private var touchEventTimeMs: Long = -1L
     private val continuousGate = tribixbite.cleverkeys.gesture.ContinuousSelectionGate()
     private var continuousSpaceBounds: KeyboardGeometry.KeyBounds? = null
     private var continuousInsideSpace = false
@@ -1068,7 +1076,8 @@ class Keyboard2View @JvmOverloads constructor(
     override fun onSwipeMove(x: Float, y: Float, recognizer: ImprovedSwipeGestureRecognizer) {
         val key = getKeyAtPosition(x, y)
         sampleContinuousSwipe(x, y, key)
-        recognizer.addPoint(x, y, key)
+        // The sample's own time: key registration measures time on a key with it (fix C).
+        recognizer.addPoint(x, y, key, eventTimeMs = touchEventTimeMs.takeIf { it >= 0L })
         // Always invalidate to show visual trail, even before swipe typing confirmed
         invalidate()
     }
@@ -1660,6 +1669,8 @@ class Keyboard2View @JvmOverloads constructor(
 
     override fun onTouch(v: View?, event: MotionEvent?): Boolean {
         if (event == null) return false
+        // Read by onSwipeMove, which Pointers calls from inside this dispatch.
+        touchEventTimeMs = event.eventTime
 
         val action = event.actionMasked
         // Typing (a key press, or a finger tracing a swipe) holds a moving backdrop still; it

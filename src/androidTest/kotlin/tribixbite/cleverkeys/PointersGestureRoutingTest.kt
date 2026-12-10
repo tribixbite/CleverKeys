@@ -347,21 +347,42 @@ class PointersGestureRoutingTest {
         assertEquals("2nd-key-on-final-sample word gesture must commit a word", 1, handler.swipeEndCount)
     }
 
-    /** T12 (guard): a USER-DEFINED custom short-swipe mapping is the strongest intent signal
-     *  and beats word candidacy outright — even a word-shaped gesture (2 keys + path) in the
-     *  mapped direction must execute the custom mapping, not commit a word. */
+    /** T12 (guard): a USER-DEFINED custom short-swipe mapping beats a STRAIGHT word candidate,
+     *  but not a word-SHAPED one (audit docs/audit/2026-12-10-short-swipe-subkey-audit.md,
+     *  section 11; maintainer 2026-12-10: "pool" typed a custom subkey in `p`'s south-west).
+     *  - The flat-E stroke of T2 crosses into keyC (2 keys + path: a word candidate) but is a
+     *    straight line toward the mapped direction: the mapping runs, no word.
+     *  - A stroke that bows up through keyC and comes back down, released in the same East
+     *    sector (bend about 0.58 of its chord), is a word: no mapping. */
     @Test
-    fun customMapping_beatsWordCandidate() {
+    fun customMapping_beatsAStraightWordCandidate_notAWordShapedOne() {
         val manager = ShortSwipeCustomizationManager.getInstance(context)
         runBlocking { manager.setMapping(ShortSwipeMapping.textInput("b", SwipeDirection.E, "@", "@")) }
         try {
-            // Same word-shaped flat-E gesture as T2 (which commits a word WITHOUT a mapping).
+            // Same flat-E gesture as T2 (which commits a word WITHOUT a mapping).
             drive(keyB, 180f, 80f, hMoves(180f, 310f, 80f))
-            assertTrue("custom mapping must execute", customAtTyped())
-            assertEquals("custom mapping must pre-empt the word", 0, handler.swipeEndCount)
+            assertTrue("custom mapping must execute for a straight stroke", customAtTyped())
+            assertEquals("custom mapping must pre-empt a straight word candidate", 0, handler.swipeEndCount)
+
+            handler.upValues.clear()
+            // Release (310, 100): 8.7 degrees below East from the touch-down, the mapped sector.
+            drive(keyB, 180f, 80f, polyline(180f to 80f, 230f to 10f, 250f to 140f, 310f to 100f))
+            assertEquals("a word-shaped stroke commits a word", 1, handler.swipeEndCount)
+            assertTrue("a word-shaped stroke must not run the mapping",
+                handler.upValues.none { it?.getString() == "@" } && handler.customCount == 0)
         } finally {
             runBlocking { manager.removeMapping("b", SwipeDirection.E) }
         }
+    }
+
+    /** Samples about 20 px apart along [points] (the first point excluded: it is the DOWN). */
+    private fun polyline(vararg points: Pair<Float, Float>): List<Pair<Float, Float>> {
+        val out = mutableListOf<Pair<Float, Float>>()
+        for ((a, b) in points.toList().zipWithNext()) {
+            val n = maxOf(1, (kotlin.math.hypot(b.first - a.first, b.second - a.second) / 20f).toInt())
+            for (i in 1..n) out.add((a.first + (b.first - a.first) * i / n) to (a.second + (b.second - a.second) * i / n))
+        }
+        return out
     }
 
     /** T8 (guard): a deliberate ~45° corner flick computes the corner's EXACT direction

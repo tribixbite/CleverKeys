@@ -150,6 +150,8 @@ class PointersSwipeStartKeyTest {
         val s = snap()
         val ptr = Pointers.Pointer(0, start, value, 400f, 100f, noMods(), pointers.pointer_flags_of_kv(value, s), s)
         ptrs.add(ptr)
+        // As onTouchDown records it: the only finger owns the recognizer (fix B, 2026-12-10).
+        setField(pointers, "_swipeOwner", ptr)
         pointers.onTouchMove(250f, 100f, 0)
         pointers.onTouchMove(100f, 100f, 0)
         return ptr
@@ -228,6 +230,8 @@ class PointersSwipeStartKeyTest {
             val s = snap()
             val ptr = Pointers.Pointer(0, start, value, 400f, 100f, noMods(), pointers.pointer_flags_of_kv(value, s), s)
             ptrs.add(ptr)
+            // As onTouchDown records it: the only finger owns the recognizer (fix B, 2026-12-10).
+            setField(pointers, "_swipeOwner", ptr)
             pointers.onTouchMove(250f, 100f, 0)  // 150 px < the 200 px boundary
             assertFalse("$name", ptr.hasFlagsAny(Pointers.FLAG_P_SWIPE_TYPING))
             pointers.onTouchUp(0)
@@ -244,6 +248,8 @@ class PointersSwipeStartKeyTest {
         val value = requireNotNull(letterM.keys[0])
         val ptr = Pointers.Pointer(0, letterM, value, 400f, 100f, noMods(), pointers.pointer_flags_of_kv(value, s), s)
         ptrs.add(ptr)
+        // As onTouchDown records it: the only finger owns the recognizer (fix B, 2026-12-10).
+        setField(pointers, "_swipeOwner", ptr)
         pointers.onTouchMove(400f, 300f, 0)  // down onto the spacebar row
         pointers.onTouchMove(100f, 300f, 0)  // along it, past the start key
         assertTrue(ptr.hasFlagsAny(Pointers.FLAG_P_SWIPE_TYPING))
@@ -267,6 +273,8 @@ class PointersSwipeStartKeyTest {
             ptr.lastX = 100f
             ptr.hasLeftStartingKey = true
             ptrs.add(ptr)
+            // As onTouchDown records it: the only finger owns the recognizer (fix B, 2026-12-10).
+            setField(pointers, "_swipeOwner", ptr)
             pointers.onTouchUp(0)
             // A letter start, or a non-letter CHARACTER start that left its key over two letters.
             val expected = if (nonCharStarts.any { it.second === start }) 0 else 1
@@ -295,6 +303,8 @@ class PointersSwipeStartKeyTest {
         ptr.lastX = 100f
         ptr.hasLeftStartingKey = true
         ptrs.add(ptr)
+        // As onTouchDown records it: the only finger owns the recognizer (fix B, 2026-12-10).
+        setField(pointers, "_swipeOwner", ptr)
 
         pointers.onTouchUp(0)
 

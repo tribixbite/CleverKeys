@@ -71,6 +71,13 @@ class Pointers(
     private val _gestureClassifier = GestureClassifier()
     val _swipeRecognizer = EnhancedSwipeGestureRecognizer()
 
+    /**
+     * The pointer [_swipeRecognizer] belongs to; read it through [swipeOwner]. One recognizer
+     * serves every finger, so it has exactly one owner: only that pointer feeds it, reads its
+     * path and candidacy at release, and resets it (fix B, audit 2026-12-10).
+     */
+    private var _swipeOwner: Pointer? = null
+
     /** Custom short swipe manager for user-defined gesture mappings */
     private val _customSwipeManager = ShortSwipeCustomizationManager.getInstance(context)
 
@@ -172,6 +179,7 @@ class Pointers(
             p.popover?.let { _longpress_handler.removeMessages(it.dwellWhat); hadPopover = true }
         }
         _ptrs.clear()
+        _swipeOwner = null
         if (hadPopover) _handler.onSubkeyPopoverDismiss()
     }
 
@@ -198,6 +206,7 @@ class Pointers(
         if (dropped) {
             Log.w("Pointers", "dropStalePointers: a press never got its release; dropped it")
             _handler.onSwipeCancel()
+            _swipeOwner = null
             _swipeRecognizer.reset()
             _handler.onPointerFlagsChanged(null)
         }
@@ -391,14 +400,18 @@ class Pointers(
      */
     fun onTouchUp(pointerId: Int, liftX: Float = Float.NaN, liftY: Float = Float.NaN) {
         val ptr = getPtr(pointerId) ?: return
+        // Where the finger left the glass. Every short-swipe decision below (tap or swipe, and
+        // which sector) measures the release to HERE, not to the last MOVE: the UP event can
+        // carry movement no MOVE reported, and measuring to the last MOVE let a lift high on
+        // the release key go unseen (audit 2026-12-10, fix D). An accessibility tap has no
+        // motion event (NaN) and keeps the last MOVE position.
+        val releaseX = if (liftX.isFinite()) liftX else ptr.lastX
+        val releaseY = if (liftY.isFinite()) liftY else ptr.lastY
         // Every word-swipe end below goes through this, so the CTC trace gets exactly one
         // sample at the moment THIS pointer lifted (short-word fix, 2026-10-07). It is recorded
         // only where the swipe actually ends, never for another finger's release.
         fun endWordSwipe() {
-            _swipeRecognizer.recordLift(
-                if (liftX.isFinite()) liftX else ptr.lastX,
-                if (liftY.isFinite()) liftY else ptr.lastY,
-            )
+            _swipeRecognizer.recordLift(releaseX, releaseY)
             _handler.onSwipeEnd(_swipeRecognizer)
         }
 
@@ -406,6 +419,11 @@ class Pointers(
 
         // ARC-072: the configuration this gesture began under, captured at its pointer-down.
         val snap = ptr.snap
+        // Only the pointer that owns the recognizer reads it (fix B): another finger's release
+        // must neither take this finger's word candidacy nor reset its path.
+        val ownsPath = ownsSwipePath(ptr)
+        // A lift past the short/long boundary counts like a MOVE past it (fix D).
+        if (releaseX != ptr.lastX || releaseY != ptr.lastY) noteDistanceFromStart(ptr, releaseX, releaseY, snap)
 
         // Handle swipe typing completion
         if (snap.swipe_typing_enabled && ptr.hasFlagsAny(FLAG_P_SWIPE_TYPING)) {
@@ -449,8 +467,8 @@ class Pointers(
         // Handle deferred nav-subkey key - check if it was a tap or a short swipe
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN) && hasNavigationSubkeys(ptr)) {
             // Check if user has moved enough for a short swipe
-            val dx = ptr.lastX - ptr.downX
-            val dy = ptr.lastY - ptr.downY
+            val dx = releaseX - ptr.downX
+            val dy = releaseY - ptr.downY
             val movementDist = sqrt(dx * dx + dy * dy)
 
             // If barely moved (tap), output the primary key
@@ -490,8 +508,8 @@ class Pointers(
         // Handle deferred backspace key - check if it was a tap or a short swipe
         // This ensures quick backspace taps work while allowing short swipe + release for subkeys
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN) && isBackspaceKey(ptr.value)) {
-            val dx = ptr.lastX - ptr.downX
-            val dy = ptr.lastY - ptr.downY
+            val dx = releaseX - ptr.downX
+            val dy = releaseY - ptr.downY
             val movementDist = sqrt(dx * dx + dy * dy)
 
             // If barely moved (tap), output the backspace key
@@ -554,8 +572,8 @@ class Pointers(
             !ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED) &&
             ptr.key != null
         ) {
-            // Collect gesture data for classification
-            val swipePath = _swipeRecognizer.getSwipePath()
+            // Collect gesture data for classification (a pointer without the path has none)
+            val swipePath = if (ownsPath) _swipeRecognizer.getSwipePath() else null
             var totalDistance = 0.0f
 
             if (swipePath != null && swipePath.size > 1) {
@@ -602,7 +620,7 @@ class Pointers(
             //   `on`, `in` in its top 3 (`a` not), but the recognizer's endSwipe() and
             //   Keyboard2View.onSwipeEnd only hand over a path that registered two keys.
             val effectiveGestureType = if (gestureType == GestureClassifier.GestureType.SWIPE &&
-                (!canSwipeType || !_swipeRecognizer.promoteWordCandidacy())
+                (!canSwipeType || !ownsPath || !_swipeRecognizer.promoteWordCandidacy())
             ) {
                 GestureClassifier.GestureType.TAP
             } else {
@@ -646,9 +664,10 @@ class Pointers(
                 // This allows "Short Swipe over Backspace" (which often leaves the key) to trigger delete_last_word
                 val allowLeftKey = !isCharKey
 
-                // Use tracked last position instead of relying on swipePath (which might be filtered/smoothed)
-                val dx = ptr.lastX - ptr.downX
-                val dy = ptr.lastY - ptr.downY
+                // The release position (UP, see releaseX above), not the swipe path, which is
+                // filtered and smoothed.
+                val dx = releaseX - ptr.downX
+                val dy = releaseY - ptr.downY
                 val distance = sqrt(dx * dx + dy * dy)
 
                 // UPDATED v1.32.926: Check custom mappings BEFORE blocking check
@@ -705,7 +724,42 @@ class Pointers(
                             )
                         }
 
-                        // CUSTOM MAPPING CHECK: Check user-defined mappings first
+                        // Word candidacy (recognizer saw >=2 keys + min path), owner pointer only.
+                        val isWordCandidate = canSwipeType && ownsPath && _swipeRecognizer.promoteWordCandidacy()
+
+                        // PATH SHAPE (audit 2026-12-10, route 1): a word candidate whose path
+                        // bends away from its down-to-release chord, or runs well past either
+                        // end of it, is a word, whatever sector the release fell in and
+                        // whatever that sector holds, a user's custom mapping included. Before
+                        // this, "the" lifted a little high on `e` typed `t`'s north-west `%`,
+                        // "were" tilted up typed `w`'s `2`, and "pool" typed a custom subkey in
+                        // `p`'s south-west corner (maintainer, 2026-12-10). A deliberate corner
+                        // flick is a straight stroke (bend near 0, overshoot only from a small
+                        // hook), so it keeps its subkey and its custom mapping; two letters in
+                        // a straight line toward an occupied corner ("lo" toward `(`) are the
+                        // same stroke as an overshooting flick and keep the subkey too.
+                        if (isWordCandidate) {
+                            val shape = _swipeRecognizer.pathShape(ptr.downX, ptr.downY, ptr.downX + dx, ptr.downY + dy)
+                            vlog {
+                                String.format(
+                                    java.util.Locale.ROOT,
+                                    "SHORT_SWIPE_SHAPE: bend=%.2f overshoot=%.2f word=%b",
+                                    shape.bend, shape.overshoot, shape.isWordShaped
+                                )
+                            }
+                            if (shape.isWordShaped) {
+                                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE->WORD: word-shaped path, committing word swipe")
+                                endWordSwipe()
+                                clearLatched()
+                                _swipeRecognizer.reset()
+                                removePtr(ptr)
+                                return
+                            }
+                        }
+
+                        // CUSTOM MAPPING CHECK: user-defined mappings beat the layout's subkeys,
+                        // and beat a STRAIGHT word candidate (customMapping_beatsAStraightWordCandidate_notAWordShapedOne),
+                        // but no longer a word-shaped one (above).
                         // Convert 16-direction to 8-direction SwipeDirection
                         val swipeDir = directionToSwipeDirection(direction)
                         val keyCode = ptr.key.keys[0]?.getString() ?: ""
@@ -724,12 +778,12 @@ class Pointers(
                         // finds *something*: a "we" swipe tilted <22.5 degrees up reached
                         // ne="2", and a "the"-shaped gesture (end vector W) reached nw="%".
                         // Resolution: a word candidate (recognizer saw >=2 keys + min path)
-                        // only accepts the EXACT-direction subkey (i=0). A deliberate corner
-                        // flick computes the corner's own direction and still hits exactly;
-                        // fuzz-only matches lose to the word fallback below. Non-candidates
-                        // (single-key flicks, non-char keys e.g. backspace nw=delete_last_word)
-                        // keep the full +/-1 forgiveness.
-                        val isWordCandidate = canSwipeType && _swipeRecognizer.promoteWordCandidacy()
+                        // only accepts the EXACT-direction subkey (i=0); fuzz-only matches lose
+                        // to the word fallback below. Non-candidates (single-key flicks,
+                        // non-char keys e.g. backspace nw=delete_last_word) keep the full +/-1
+                        // forgiveness. An "exact direction" is still a whole 45° sector, and
+                        // the eight sectors cover the circle, so the shape test above has
+                        // already sent every word-shaped candidate to the word.
                         var gestureValue = if (isWordCandidate) {
                             _handler.modifyKey(getKeyAtDirection(ptr.key, direction), ptr.modifiers)
                         } else {
@@ -787,7 +841,7 @@ class Pointers(
                             // so a sloppy press on Enter or Shift is not dropped.
                             if (shortSwipesOnly && keyHasAnyShortSwipe(ptr, keyCode)) {
                                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_SWIPES_ONLY: no subkey near direction $direction, gesture ignored")
-                                _swipeRecognizer.reset()
+                                resetSwipePathFor(ptr)
                                 removePtr(ptr)
                                 _handler.onPointerFlagsChanged(null)
                                 return
@@ -811,7 +865,7 @@ class Pointers(
                 // Straight gestures (taps, overshoots, flicks) have displacement ~= path and
                 // can never satisfy the ratio; fast grazes fail the duration check. This
                 // restores the pre-boundary-gate behavior for exactly this gesture class.
-                if (canSwipeType && _swipeRecognizer.promoteWordCandidacy() &&
+                if (canSwipeType && ownsPath && _swipeRecognizer.promoteWordCandidacy() &&
                     timeElapsed > snap.tap_duration_threshold &&
                     distance < totalDistance / 2
                 ) {
@@ -828,7 +882,7 @@ class Pointers(
                 if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
                     _handler.onPointerDown(ptr_value, false)
                 }
-                _swipeRecognizer.reset()
+                resetSwipePathFor(ptr)
             }
         }
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "After gesture block, proceeding to latched logic")
@@ -945,7 +999,7 @@ class Pointers(
     private fun mayBeWordSwipe(ptr: Pointer): Boolean {
         if (ptr.startsOnLetter) return true
         if (ptr.key.keys[0]?.getKind() != KeyValue.Kind.Char) return false
-        return ptr.hasLeftStartingKey && _swipeRecognizer.isSwipeTyping()
+        return ptr.hasLeftStartingKey && ownsSwipePath(ptr) && _swipeRecognizer.isSwipeTyping()
     }
 
     /** Count active (non-latched) pointers for swipe detection. */
@@ -982,10 +1036,14 @@ class Pointers(
         if (countActivePointers() > 0) _handler.onSwipeCancel()
 
         // Initialize swipe recognizer if swipe typing OR short gestures enabled
-        // Short gestures (e.g. arrow key SW/NW for home/end) also need path tracking
-        // Use countActivePointers() == 0 instead of _ptrs.isEmpty() to handle latched Shift
-        if ((snap.swipe_typing_enabled || snap.short_gestures_enabled) &&
-            countActivePointers() == 0 && key != null) {
+        // Short gestures (e.g. arrow key SW/NW for home/end) also need path tracking.
+        // The recognizer has ONE owner pointer (fix B, audit 2026-12-10): this pointer takes it
+        // when nobody owns it, or when a letter lands while the owner is an idle character key
+        // (the Space thumb of a two-thumb rollover that has not lifted yet). It used to start
+        // only for the first active pointer, so such a swipe had no path at all: never a word
+        // candidate, and "the" typed `%` or `t`.
+        val takesSwipePath = (snap.swipe_typing_enabled || snap.short_gestures_enabled) && mayTakeSwipePath(key)
+        if (takesSwipePath) {
             // v1.2.8: Capture shift state at swipe START for proper autocap after period
             // This must happen BEFORE the swipe, when autocap shift is still active
             val currentMods = getModifiers(isOtherPointerDown())
@@ -1007,13 +1065,14 @@ class Pointers(
         val ptr = make_pointer(pointerId, key, value, x, y, mods, snap)
         ptr.pressedAt = now()
         _ptrs.add(ptr)
+        if (takesSwipePath) _swipeOwner = ptr
 
         // CRITICAL FIX: Detect if this might be the start of a swipe gesture
         // Don't output character immediately, but DO start long press timer for key repeat
         // This allows holding space/letters to repeat while still supporting swipe typing
-        // Use countActivePointers() instead of _ptrs.size to handle latched modifiers (Shift)
+        // Only the recognizer's owner can become a swipe; another finger's key goes down at once.
         val firstKey = key?.keys?.get(0)
-        val mightBeSwipe = snap.swipe_typing_enabled && countActivePointers() == 1 &&
+        val mightBeSwipe = snap.swipe_typing_enabled && takesSwipePath &&
             key != null && firstKey != null &&
             firstKey.getKind() == KeyValue.Kind.Char
 
@@ -1186,7 +1245,7 @@ class Pointers(
         // clearing afterwards took that Shift away. The executor reads no latched modifier.
         clearLatched()
         _handler.onCustomShortSwipe(mapping)
-        _swipeRecognizer.reset()
+        resetSwipePathFor(ptr)
         retireSwipedPointer(ptr)
     }
 
@@ -1266,6 +1325,22 @@ class Pointers(
         )
     }
 
+    /**
+     * Sets [Pointer.hasLeftStartingKey] once ([x], [y]) is farther than
+     * `short_gesture_max_distance` (% of the key diagonal) from the TOUCH-DOWN point. It never
+     * goes back to false. The boundary is a circle around wherever the finger landed, not the
+     * key's edges: on a 1080 px phone it is 272 px, about 2.5 key widths, so most short words
+     * ("the", "pool") never cross it and are decided at touch-up (audit 2026-12-10).
+     * Called for every MOVE and for the UP position ([onTouchUp]).
+     */
+    private fun noteDistanceFromStart(ptr: Pointer, x: Float, y: Float, snap: ConfigSnapshot) {
+        if (ptr.hasLeftStartingKey) return
+        val maxAllowedDistance = snap.shortGestureMaxDistancePx(_handler.getKeyHypotenuse(ptr.key))
+        val dx = x - ptr.downX
+        val dy = y - ptr.downY
+        if (sqrt(dx * dx + dy * dy) > maxAllowedDistance) ptr.hasLeftStartingKey = true
+    }
+
     fun onTouchMove(x: Float, y: Float, pointerId: Int) {
         val ptr = getPtr(pointerId) ?: return
 
@@ -1317,21 +1392,7 @@ class Pointers(
         }
 
         // Track if pointer has left the starting key (for short gesture detection on UP)
-        // Use short_gesture_max_distance to define the boundary (as % of key diagonal)
-        // Higher values = more lenient, allows swipes further from key center
-        if (ptr.key != null && !ptr.hasLeftStartingKey) {
-            val keyHypotenuse = _handler.getKeyHypotenuse(ptr.key)
-            val maxAllowedDistance = snap.shortGestureMaxDistancePx(keyHypotenuse)
-
-            // Calculate distance from key center
-            val keyCenterX = ptr.downX  // Approximation: touch down point is roughly key center
-            val keyCenterY = ptr.downY
-            val distanceFromStart = sqrt((x - keyCenterX) * (x - keyCenterX) + (y - keyCenterY) * (y - keyCenterY))
-
-            if (distanceFromStart > maxAllowedDistance) {
-                ptr.hasLeftStartingKey = true
-            }
-        }
+        noteDistanceFromStart(ptr, x, y, snap)
 
         // SUBKEY CHECK: Must happen BEFORE swipe typing path collection
         // If user is swiping toward a slider or event key (e.g., cursor_left/right, switch_forward/backward),
@@ -1374,7 +1435,7 @@ class Pointers(
                         ptr.value = subkeyValue
                         ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         // The gesture is decided: drop the path so no swipe trail outlives it.
-                        _swipeRecognizer.reset()
+                        resetSwipePathFor(ptr)
                         _handler.onPointerDown(subkeyValue, true)
                         return
                     }
@@ -1392,13 +1453,15 @@ class Pointers(
         // NOTE: Keys with nav subkeys CAN have short gestures (e.g., SE for page_down)
         // TrackPoint mode only activates on HOLD, not short swipe
         val ptrValue = ptr.value
-        val activePointers = countActivePointers()
+        // Only the recognizer's owner feeds it (fix B): a second finger going down no longer
+        // stops the swiping finger's path, and a second finger's moves never join it.
+        val ownsPath = ownsSwipePath(ptr)
         // Path collection follows the historical Char-key rule (space, digits and punctuation
         // included): the recognizer must see a sloppy non-letter start's path for it to be
         // promoted. The LATCH below applies the start-key rule (mayBeWordSwipe).
-        val isSwipeTypingKey = snap.swipe_typing_enabled && activePointers == 1 &&
+        val isSwipeTypingKey = snap.swipe_typing_enabled && ownsPath &&
             ptrValue != null && ptrValue.getKind() == KeyValue.Kind.Char
-        val isShortGestureKey = snap.short_gestures_enabled && activePointers == 1 && ptrValue != null
+        val isShortGestureKey = snap.short_gestures_enabled && ownsPath && ptrValue != null
         // A gesture already decided as an Event subkey (ptr.gesture set above) collects nothing:
         // its path would only redraw a trail for a word that can no longer happen.
         val shouldCollectPath = (isSwipeTypingKey || isShortGestureKey) && ptr.gesture == null
@@ -1465,6 +1528,54 @@ class Pointers(
 
     private fun removePtr(ptr: Pointer) {
         _ptrs.remove(ptr)
+        if (ptr === _swipeOwner) _swipeOwner = null
+    }
+
+    /**
+     * The pointer whose gesture the shared [_swipeRecognizer] is tracking (fix B, audit
+     * 2026-12-10), or null when it is no longer down (removed, or latched: a tapped Shift stays
+     * in [_ptrs] with pointerId -1).
+     */
+    private fun swipeOwner(): Pointer? {
+        val owner = _swipeOwner ?: return null
+        if (owner.hasFlagsAny(FLAG_P_LATCHED) || _ptrs.none { it === owner }) {
+            _swipeOwner = null
+            return null
+        }
+        return owner
+    }
+
+    /** Whether [ptr] owns the recognizer: only then may it read the path or its candidacy. */
+    private fun ownsSwipePath(ptr: Pointer): Boolean = swipeOwner() === ptr
+
+    /**
+     * Resets the recognizer when [ptr] owns it, or nobody does. A finger that never owned it
+     * (a tap while another finger swipes) must not wipe the other finger's path.
+     */
+    private fun resetSwipePathFor(ptr: Pointer) {
+        val owner = swipeOwner()
+        if (owner == null || owner === ptr) _swipeRecognizer.reset()
+    }
+
+    /**
+     * Whether a pointer going down on [key] takes the recognizer. Always when nobody owns it.
+     * Otherwise only a LETTER start may take it, and only from an owner that is idle: a
+     * character key (Space, punctuation, a letter) not swipe typing, not decided as a gesture,
+     * and still within the short-swipe minimum of where it landed. That is a thumb that tapped
+     * and has not lifted yet; the new finger's swipe is the one that needs the path. An owner
+     * that is moving, swipe typing, or a modifier/action key keeps it, so a finger that brushes
+     * the keyboard mid-swipe cannot take the swipe's path and a held Shift+tap stays a chord.
+     */
+    private fun mayTakeSwipePath(key: KeyboardData.Key): Boolean {
+        val owner = swipeOwner() ?: return true
+        if (!KeyLetter.startsWordSwipe(key)) return false
+        if (owner.value?.getKind() != KeyValue.Kind.Char) return false
+        if (owner.gesture != null || owner.hasFlagsAny(FLAG_P_SWIPE_TYPING or FLAG_P_SLIDING or FLAG_P_POPOVER_MODE) ||
+            _swipeRecognizer.isSwipeTyping()
+        ) return false
+        val dx = owner.lastX - owner.downX
+        val dy = owner.lastY - owner.downY
+        return sqrt(dx * dx + dy * dy) < shortGestureMinDistancePx(owner.key, owner.snap)
     }
 
     private fun getLatched(target: Pointer): Pointer? {
@@ -2130,7 +2241,7 @@ class Pointers(
         // The press is now a popover: never a tap, swipe word, or repeat.
         ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_POPOVER_MODE
         ptr.popover = state
-        if (snap.swipe_typing_enabled) _swipeRecognizer.reset()
+        if (snap.swipe_typing_enabled) resetSwipePathFor(ptr)
         _handler.onSubkeyPopoverShow(state)
         _handler.onPointerFlagsChanged(HapticEvent.LONG_PRESS)
         return true
@@ -2254,7 +2365,7 @@ class Pointers(
             // so the flags above and the pointer that holds them agree.
             val latchedPtr = Pointer(-1, ptr.key, gestureValue, ptr.downX, ptr.downY, Modifiers.EMPTY, latchedFlags, snap)
             _ptrs.add(latchedPtr)
-            _swipeRecognizer.reset()
+            resetSwipePathFor(ptr)
             retireSwipedPointer(ptr)
             return
         }
@@ -2270,7 +2381,7 @@ class Pointers(
         _handler.onPointerDown(gestureValue, false)
         clearLatched(notify = false)
         _handler.onPointerUp(gestureValue, ptr.modifiers)
-        _swipeRecognizer.reset()
+        resetSwipePathFor(ptr)
         retireSwipedPointer(ptr)
     }
 
