@@ -146,7 +146,8 @@ class ShortSwipeCustomizationManager private constructor(private val context: Co
      * mutations updated the cache OUTSIDE the lock: a mapping saved while the IME's
      * init-time load was in flight could be erased by the load's clear() and the loss
      * then persisted -- reproduced by PointersGestureRoutingTest.customMapping_
-     * beatsWordCandidate under full-suite IO load.
+     * beatsWordCandidate (now customMapping_beatsAStraightWordCandidate_notAWordShapedOne)
+     * under full-suite IO load.
      */
     private suspend fun saveMappingsLocked() {
         // Refresh the per-key render index from the just-mutated cache BEFORE persisting, so the

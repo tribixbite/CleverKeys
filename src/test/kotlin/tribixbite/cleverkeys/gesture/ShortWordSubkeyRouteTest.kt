@@ -426,18 +426,75 @@ class ShortWordSubkeyRouteTest {
     }
 
     /**
-     * Custom mappings keep beating word candidacy (`customMapping_beatsWordCandidate`, which
-     * the shape test deliberately does not override): a word-shaped "the" released in `t`'s
-     * north-west sector runs the user's north-west mapping on `t`, here a text mapping, which
-     * goes through the key pipeline as the string key "@" (`CommandRouting.keyPipelineValue`).
+     * A deliberate straight flick toward a CUSTOM mapping still runs it: a single-key flick, and
+     * a straight two-key flick (a word candidate) whose release is in the mapped sector. A text
+     * mapping goes through the key pipeline as its string key (`CommandRouting.keyPipelineValue`).
      */
     @Test
-    fun customMappingOnTheReleaseSector_beatsAWordShapedGesture() {
-        val mapping = ShortSwipeMapping.textInput("t", SwipeDirection.NW, "@", "@")
-        customMappings["t" to SwipeDirection.NW] = mapping
+    fun customMapping_straightFlicks_typeTheMapping() {
+        customMappings["t" to SwipeDirection.NW] = ShortSwipeMapping.textInput("t", SwipeDirection.NW, "@", "@")
+        customMappings["t" to SwipeDirection.NE] = ShortSwipeMapping.textInput("t", SwipeDirection.NE, "&", "&")
+        assertEquals("single-key NW flick", Outcome.Subkey("@"), play(flick(centre('t'), 225.0, 110f, 90)))
+        val t = centre('t')
+        assertEquals("two-key NE flick into y", Outcome.Subkey("&"), play(path(listOf(t, t.offset(95f, -70f)), 110)))
+    }
+
+    // ------------------------------------------------------------------ custom mappings and word-shaped swipes
+
+    /**
+     * A word-shaped "the" released in `t`'s north-west sector, where the user mapped `@`: the
+     * word. Until 2026-12-10 the custom check ran before every word rule and typed `@`
+     * (maintainer: "pool" typed a custom subkey in `p`'s south-west corner).
+     */
+    @Test
+    fun customMapping_onTheReleaseSector_doesNotTakeAWordShapedSwipe() {
+        customMappings["t" to SwipeDirection.NW] = ShortSwipeMapping.textInput("t", SwipeDirection.NW, "@", "@")
         val t = centre('t').offset(0f, 45f)
         val e = centre('e').offset(0f, -65f)
-        assertEquals(Outcome.Subkey("@"), play(path(listOf(t, centre('h'), e), 320)))
+        assertWord("\"the\" released in t's custom north-west sector", play(path(listOf(t, centre('h'), e), 320)))
+    }
+
+    /**
+     * The maintainer's case, on the Pixel 8 Pro's geometry: `p` (948,1610) -> `o` (849,1610),
+     * a pause on `o` -> `l` (898,1763), with a custom mapping in `p`'s south-west corner. The
+     * centre-to-centre release is 18.1 degrees off South (South sector, the 22.5 degree edge
+     * not crossed), so it was a word already; a "pool" that lifts 20 px (device) further left
+     * is 24.6 degrees off South, in the South-West sector, and typed the mapping.
+     */
+    @Test
+    fun pool_withACustomSouthWestSubkeyOnP_isAWord() {
+        customMappings["p" to SwipeDirection.SW] = ShortSwipeMapping.textInput("p", SwipeDirection.SW, ")", ")")
+        val centred = poolOnPixel(898f)
+        assertTrue("control: release in the South sector", offSouthDeg(centred) < 22.5)
+        assertWord("\"pool\" centre to centre", play(centred))
+        val hooked = poolOnPixel(878f)
+        assertTrue("the hooked release must be in the South-West sector", offSouthDeg(hooked) in 22.5..67.5)
+        assertWord("\"pool\" released in p's custom south-west sector", play(hooked))
+    }
+
+    /**
+     * The same "pool" whose last MOVE is on `l`'s centre (South sector) while the finger lifts
+     * 28 px (device) further left, in the South-West sector: fix D puts the release there, fix A
+     * still makes it the word.
+     */
+    @Test
+    fun pool_withACustomSouthWestSubkeyOnP_liftedIntoSouthWest_isAWord() {
+        customMappings["p" to SwipeDirection.SW] = ShortSwipeMapping.textInput("p", SwipeDirection.SW, ")", ")")
+        val samples = poolOnPixel(898f)
+        val up = pixel(870f, 1770f, 0L)
+        assertTrue("the UP must be in the South-West sector", offSouthDeg(samples.dropLast(1) + up) in 22.5..67.5)
+        assertWord("\"pool\" lifted into p's custom south-west sector", play(samples, up = up.x to up.y))
+    }
+
+    /** p -> o -> (pause) -> l on the Pixel 8 Pro, released at device x = [releaseX] on `l`'s row. */
+    private fun poolOnPixel(releaseX: Float): List<Sample> =
+        listOf(pixel(948f, 1610f, 0), pixel(849f, 1610f, 120), pixel(849f, 1612f, 220), pixel(releaseX, 1763f, 340))
+
+    /** Degrees between South and the touch-down-to-release vector of [samples]. */
+    private fun offSouthDeg(samples: List<Sample>): Double {
+        val dx = (samples.last().x - samples.first().x).toDouble()
+        val dy = (samples.last().y - samples.first().y).toDouble()
+        return Math.toDegrees(kotlin.math.atan2(kotlin.math.abs(dx), dy))
     }
 
     // ------------------------------------------------------------------ fix A (route 1): the path's shape decides
@@ -490,11 +547,16 @@ class ShortWordSubkeyRouteTest {
      * The Pixel 8 Pro script as samples on this grid: each device point is taken relative to
      * `t`'s centre there (454, 1610) and scaled from its 99 x 154 px keys to this grid's keys.
      */
-    private fun pixelGesture(releaseY: Float): List<Sample> {
+    private fun pixelGesture(releaseY: Float): List<Sample> =
+        listOf(pixel(454f, 1650f, 0), pixel(603f, 1763f, 150), pixel(256f, releaseY, 300))
+
+    /**
+     * A Pixel 8 Pro screen point (1008 x 2244 px, 99 x 154 px keys, `t`'s centre at
+     * (454, 1610)) on this grid, at [ms] after the touch-down.
+     */
+    private fun pixel(x: Float, y: Float, ms: Long): Sample {
         val t = centre('t')
-        fun at(x: Float, y: Float, ms: Long) =
-            Sample(t.first + (x - 454f) * keyW / 99f, t.second + (y - 1610f) * rowH / 154f, ms)
-        return listOf(at(454f, 1650f, 0), at(603f, 1763f, 150), at(256f, releaseY, 300))
+        return Sample(t.first + (x - 454f) * keyW / 99f, t.second + (y - 1610f) * rowH / 154f, ms)
     }
 
     /** "were" tilted 25 degrees up: the release is in the North-East sector, digit `2`. */
