@@ -2327,6 +2327,9 @@ tasks.register('runMockTests', JavaExec) {
     // Android 17 memory plan P1 (2026-12-10): the last process exit is read, classified, logged
     // once without its description, and kept in a small device-protected record.
     'tribixbite.cleverkeys.ProcessExitRecorderTest',
+    // Android 17 memory plan B4/P3 (2026-12-10): every GIF pane close destroys its grid (Coil
+    // loader + 32 MB cache).
+    'tribixbite.cleverkeys.GifPaneGridReleaseTest',
   ]
 
   // JUnitCore plus a count and the names of the tests that skipped (audit H10).
