@@ -26,12 +26,20 @@ import tribixbite.cleverkeys.R
  * written to the shared preferences the keyboard reads:
  *  - GRANTED → [VoicePacks.PREF_PERMISSION_BLOCKED] cleared; with [EXTRA_ENABLE] also
  *    [VoicePacks.PREF_ENABLED] = true;
- *  - BLOCKED (Android will not ask again; it answered without showing a prompt) →
+ *  - BLOCKED (this denial turned the rationale off, or Android answered at once while the app
+ *    already remembered a block; a prompt dismissed with Back is NOT a block) →
  *    PREF_PERMISSION_BLOCKED = true and the same explanation as Settings, with "Open app settings"
  *    (the keyboard's next press then explains in the bar instead of re-launching this);
  *  - DENIED → a short toast; voice input stays as it was.
  */
 class MicPermissionActivity : Activity() {
+
+    /**
+     * `shouldShowRequestPermissionRationale` just before the request: with the value after the
+     * answer it tells "don't ask again" from a prompt dismissed with Back ([MicPermissionAnswer]).
+     * Kept across a recreation while the prompt is up.
+     */
+    private var rationaleBefore = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,8 +49,16 @@ class MicPermissionActivity : Activity() {
                 finish()
                 return
             }
+            rationaleBefore = shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_CODE)
+        } else {
+            rationaleBefore = savedInstanceState.getBoolean(STATE_RATIONALE_BEFORE, false)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_RATIONALE_BEFORE, rationaleBefore)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -84,22 +100,23 @@ class MicPermissionActivity : Activity() {
     }
 
     private fun record(granted: Boolean): MicPermissionGate.RequestOutcome {
-        val outcome = MicPermissionGate.afterRequest(
-            granted,
-            !granted && shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO),
-        )
         val prefs = DirectBootAwarePreferences.get_shared_preferences(this)
-        val editor = prefs.edit().putBoolean(VoicePacks.PREF_PERMISSION_BLOCKED, outcome.blocked)
+        val outcome = MicPermissionAnswer.record(
+            prefs,
+            granted = granted,
+            rationaleBefore = rationaleBefore,
+            rationaleAfter = !granted && shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO),
+        )
         if (outcome.turnsVoiceOn && intent.getBooleanExtra(EXTRA_ENABLE, false)) {
-            editor.putBoolean(VoicePacks.PREF_ENABLED, true)
+            prefs.edit().putBoolean(VoicePacks.PREF_ENABLED, true).apply()
         }
-        editor.apply()
         Config.globalConfigOrNull()?.let { it.voice_input_enabled = VoicePacks.isEnabled(prefs) }
         return outcome
     }
 
     companion object {
         private const val REQUEST_CODE = 0x5717
+        private const val STATE_RATIONALE_BEFORE = "rationale_before"
 
         /** Boolean: turn voice input on when the permission is granted. */
         const val EXTRA_ENABLE = "tribixbite.cleverkeys.stt.ENABLE_ON_GRANT"

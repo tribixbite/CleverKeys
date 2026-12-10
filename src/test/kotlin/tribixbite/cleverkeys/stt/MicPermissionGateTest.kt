@@ -51,20 +51,20 @@ class MicPermissionGateTest {
     @Test
     fun theAnswerOfARequestIsReadOneWay() {
         // Granted: voice input turns on, the remembered block is cleared, nothing to explain.
-        val granted = MicPermissionGate.afterRequest(granted = true, showRationale = false)
+        val granted = MicPermissionGate.afterRequest(granted = true, rationaleBefore = false, rationaleAfter = false, rememberedBlocked = false)
         assertThat(granted).isEqualTo(MicPermissionGate.RequestOutcome.GRANTED)
         assertThat(granted.turnsVoiceOn).isTrue()
         assertThat(granted.blocked).isFalse()
         assertThat(granted.offersAppSettings).isFalse()
         // Denied, Android would ask again: voice stays off, no app-settings detour.
-        val denied = MicPermissionGate.afterRequest(granted = false, showRationale = true)
+        val denied = MicPermissionGate.afterRequest(granted = false, rationaleBefore = false, rationaleAfter = true, rememberedBlocked = false)
         assertThat(denied).isEqualTo(MicPermissionGate.RequestOutcome.DENIED)
         assertThat(denied.turnsVoiceOn).isFalse()
         assertThat(denied.blocked).isFalse()
         assertThat(denied.offersAppSettings).isFalse()
-        // Denied and no rationale: Android will not show the prompt again — explain and offer
-        // App info → Permissions.
-        val blocked = MicPermissionGate.afterRequest(granted = false, showRationale = false)
+        // Denied, and the rationale Android showed before is gone: Android will not show the prompt
+        // again — explain and offer App info → Permissions.
+        val blocked = MicPermissionGate.afterRequest(granted = false, rationaleBefore = true, rationaleAfter = false, rememberedBlocked = false)
         assertThat(blocked).isEqualTo(MicPermissionGate.RequestOutcome.BLOCKED)
         assertThat(blocked.turnsVoiceOn).isFalse()
         assertThat(blocked.blocked).isTrue()

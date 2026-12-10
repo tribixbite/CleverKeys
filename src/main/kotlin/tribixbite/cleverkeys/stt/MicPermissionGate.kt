@@ -16,7 +16,8 @@ package tribixbite.cleverkeys.stt
  * settings. So:
  *  - an explicit Settings action (the switch, a pack import) ALWAYS asks — when the prompt is
  *    really blocked Android answers "denied" at once without showing anything, and
- *    [afterRequest] reads that as [RequestOutcome.BLOCKED]: explain and offer the app's system
+ *    [afterRequest] reads that, with the remembered block, as [RequestOutcome.BLOCKED] (a prompt
+ *    dismissed with Back is not a block): explain and offer the app's system
  *    settings page; the switch stays off until the permission is granted;
  *  - a key press trusts the remembered state (asking would flash an activity over the app the
  *    user is typing in only to be refused): it explains in the bar, and a second press opens the
@@ -96,21 +97,43 @@ object MicPermissionGate {
     enum class RequestOutcome(val turnsVoiceOn: Boolean, val blocked: Boolean, val offersAppSettings: Boolean) {
         GRANTED(turnsVoiceOn = true, blocked = false, offersAppSettings = false),
 
-        /** Denied; Android will show the prompt again next time. */
+        /** Denied or dismissed with Back; Android will show the prompt again next time. */
         DENIED(turnsVoiceOn = false, blocked = false, offersAppSettings = false),
 
-        /** Denied and no rationale: "don't ask again" (or a policy block) — the prompt is gone. */
+        /** "Don't ask again" (or a policy block): the prompt is gone. See [afterRequest]. */
         BLOCKED(turnsVoiceOn = false, blocked = true, offersAppSettings = true),
     }
 
     /**
-     * Reads a request's answer. [showRationale] is `shouldShowRequestPermissionRationale` read
-     * AFTER the answer: false after a denial means Android will not show the prompt again.
+     * Reads a request's answer from `shouldShowRequestPermissionRationale` read just before the
+     * request ([rationaleBefore]) and once the answer arrived ([rationaleAfter]), plus the block
+     * the app already remembered ([rememberedBlocked], [Facts.permissionBlocked]).
+     *
+     * A rationale of false after a denial does NOT by itself mean "don't ask again": dismissing
+     * the prompt with Back records no denial, so the rationale stays false before and after, the
+     * same as a block (2026-12-09 finding: Settings said "Microphone access is blocked" after a
+     * Back on the prompt that follows a voice-pack import). The documented pattern:
+     *  - rationale true after the answer: denied, Android will ask again;
+     *  - true before and false after: this denial made the block ("don't ask again" ticked, or
+     *    the second denial on Android 11+);
+     *  - false before and after: either a dismissal or a prompt Android no longer shows (it
+     *    answers "denied" at once). The two cannot be told apart from the rationale, so the
+     *    remembered block decides: a block the app recorded earlier still holds, otherwise it is
+     *    a dismissal and the prompt will show again.
+     * A block set outside the app without a recorded one (rare) is read as a dismissal; the next
+     * explicit Settings action asks again and the same reading applies.
      */
-    fun afterRequest(granted: Boolean, showRationale: Boolean): RequestOutcome = when {
+    fun afterRequest(
+        granted: Boolean,
+        rationaleBefore: Boolean,
+        rationaleAfter: Boolean,
+        rememberedBlocked: Boolean,
+    ): RequestOutcome = when {
         granted -> RequestOutcome.GRANTED
-        showRationale -> RequestOutcome.DENIED
-        else -> RequestOutcome.BLOCKED
+        rationaleAfter -> RequestOutcome.DENIED
+        rationaleBefore -> RequestOutcome.BLOCKED
+        rememberedBlocked -> RequestOutcome.BLOCKED
+        else -> RequestOutcome.DENIED
     }
 
     /**

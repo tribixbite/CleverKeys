@@ -1633,6 +1633,8 @@ tasks.register('runMockTests', JavaExec) {
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
   def mockTestClasses = [
+    // 2026-12-10: a microphone prompt dismissed with Back is not recorded as "don't ask again".
+    'tribixbite.cleverkeys.stt.MicPermissionAnswerTest',
     // 2026-12-03 coverage baseline, three gaps no JVM test executed: the age shown on clipboard
     // rows, the Enter key's action label and id, and the pack contraction-collision scan.
     'tribixbite.cleverkeys.ClipboardRelativeTimeTest',

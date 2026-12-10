@@ -15,6 +15,7 @@ import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.ResourcesResultText
 import tribixbite.cleverkeys.SettingsActivity
+import tribixbite.cleverkeys.stt.MicPermissionAnswer
 import tribixbite.cleverkeys.stt.MicPermissionGate
 import tribixbite.cleverkeys.stt.VoicePackImportFailure
 import tribixbite.cleverkeys.stt.VoicePackManager
@@ -40,8 +41,16 @@ private enum class PendingMicPurpose { ENABLE, AFTER_IMPORT }
 
 private var pendingMicPurpose: PendingMicPurpose? = null
 
-/** Saved-state keys for the two request flags below (they must survive process death). */
+/**
+ * `shouldShowRequestPermissionRationale` just before the open request was launched. With the
+ * value read after the answer it tells "don't ask again" from a prompt dismissed with Back
+ * ([MicPermissionAnswer]).
+ */
+private var micRationaleBeforeRequest = false
+
+/** Saved-state keys for the request flags below (they must survive process death). */
 private const val STATE_MIC_PURPOSE = "voice_pending_mic_purpose"
+private const val STATE_MIC_RATIONALE_BEFORE = "voice_mic_rationale_before"
 private const val STATE_WAITING_FOR_APP_SETTINGS = "voice_waiting_after_app_settings"
 
 /**
@@ -59,6 +68,7 @@ private var waitingToEnableAfterAppSettings = false
  */
 internal fun saveVoicePermissionState(outState: Bundle) {
     outState.putString(STATE_MIC_PURPOSE, pendingMicPurpose?.name)
+    outState.putBoolean(STATE_MIC_RATIONALE_BEFORE, micRationaleBeforeRequest)
     outState.putBoolean(STATE_WAITING_FOR_APP_SETTINGS, waitingToEnableAfterAppSettings)
 }
 
@@ -66,6 +76,7 @@ internal fun saveVoicePermissionState(outState: Bundle) {
 internal fun restoreVoicePermissionState(savedState: Bundle) {
     pendingMicPurpose = savedState.getString(STATE_MIC_PURPOSE)
         ?.let { name -> PendingMicPurpose.entries.firstOrNull { it.name == name } }
+    micRationaleBeforeRequest = savedState.getBoolean(STATE_MIC_RATIONALE_BEFORE, false)
     waitingToEnableAfterAppSettings = savedState.getBoolean(STATE_WAITING_FOR_APP_SETTINGS, false)
 }
 
@@ -99,10 +110,21 @@ private fun askForMicAfterImport(activity: SettingsActivity) {
         when (MicPermissionGate.decide(MicPermissionGate.Trigger.PACK_IMPORTED, VoicePacks.facts(this, prefs))) {
             MicPermissionGate.Decision.PROCEED -> setVoiceEnabled(this, true)
             else -> {
-                pendingMicPurpose = PendingMicPurpose.AFTER_IMPORT
-                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                launchMicRequest(this, PendingMicPurpose.AFTER_IMPORT)
             }
         }
+    }
+}
+
+/**
+ * Show the system microphone prompt for [purpose], noting the rationale state first: the result
+ * compares it with the state after the answer ([onMicPermissionResult]).
+ */
+private fun launchMicRequest(activity: SettingsActivity, purpose: PendingMicPurpose) {
+    with(activity) {
+        pendingMicPurpose = purpose
+        micRationaleBeforeRequest = shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 }
 
@@ -167,8 +189,7 @@ internal fun onVoiceSwitchChanged(activity: SettingsActivity, on: Boolean) {
             else -> {
                 // Always REQUEST_PERMISSION here: the switch asks Android even when the app
                 // remembers a block; a real block is answered at once and explained by the result.
-                pendingMicPurpose = PendingMicPurpose.ENABLE
-                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                launchMicRequest(this, PendingMicPurpose.ENABLE)
             }
         }
     }
@@ -180,8 +201,14 @@ internal fun onMicPermissionResult(activity: SettingsActivity, granted: Boolean)
         val purpose = pendingMicPurpose
         pendingMicPurpose = null
         val prefs = tribixbite.cleverkeys.DirectBootAwarePreferences.get_shared_preferences(this)
-        val outcome = MicPermissionGate.afterRequest(granted, shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
-        prefs.edit().putBoolean(VoicePacks.PREF_PERMISSION_BLOCKED, outcome.blocked).apply()
+        // A dismissal with Back is not a block (Android records no denial); see MicPermissionAnswer.
+        val outcome = MicPermissionAnswer.record(
+            prefs,
+            granted = granted,
+            rationaleBefore = micRationaleBeforeRequest,
+            rationaleAfter = shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO),
+        )
+        micRationaleBeforeRequest = false
         voicePermissionBlocked = outcome.blocked
         when {
             // Both opt-in moments end with voice input on.
