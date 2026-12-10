@@ -855,6 +855,9 @@ tasks.register('runPureTests', JavaExec) {
     // silently dropped when the gate compared the per-sample step) and the boundary-
     // chatter property MIN_KEY_DISTANCE exists to provide.
     'tribixbite.cleverkeys.SwipeKeyRegistrarTest',
+    // docs/audit/2026-12-10-short-swipe-subkey-audit.md fix A: the bend/overshoot measure that
+    // tells a word-shaped short swipe from a straight corner flick.
+    'tribixbite.cleverkeys.ShortSwipeShapeTest',
     'tribixbite.cleverkeys.ModmapTest',
     'tribixbite.cleverkeys.ComposeKeyPureTest',
     'tribixbite.cleverkeys.KeyValueParserTest',
@@ -1719,6 +1722,10 @@ tasks.register('runMockTests', JavaExec) {
     // its direction's subkey, never a word swipe or a tap of the start key; OFF unchanged.
     'tribixbite.cleverkeys.PointersShortSwipesOnlyTest',
     'tribixbite.cleverkeys.PointersSwipeStartKeyTest',
+    // docs/audit/2026-12-10-short-swipe-subkey-audit.md: word-shaped short swipes ("the",
+    // "pool", "were") commit the word, never a subkey; deliberate corner flicks keep theirs;
+    // a second finger cannot starve, reset or commit the swiping finger's path.
+    'tribixbite.cleverkeys.ShortWordSubkeyRouteTest',
     // 2026-11-24: after a subkey swipe on a modifier the keys are drawn from the pointers left.
     'tribixbite.cleverkeys.PointersSubkeySwipeRedrawTest',
     // 2026-10-30: an Event subkey on a letter (the voice key on `a`) never hijacks a word

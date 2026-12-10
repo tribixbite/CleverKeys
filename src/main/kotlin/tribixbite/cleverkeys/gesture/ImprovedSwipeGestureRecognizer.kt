@@ -429,6 +429,15 @@ open class ImprovedSwipeGestureRecognizer(
         KeyLetter.centreLetterOf(key.keys.getOrNull(0)) != null
     
     /**
+     * Shape of the current gesture's RAW path (accepted samples, unsmoothed, starting with the
+     * touch-down point) against the chord from ([startX], [startY]) to the release
+     * ([endX], [endY]); see [ShortSwipeShape]. Used at touch-up to tell a word-shaped short
+     * swipe from a straight corner flick before a word candidate may take a subkey.
+     */
+    fun pathShape(startX: Float, startY: Float, endX: Float, endY: Float): ShortSwipeShape.Measure =
+        ShortSwipeShape.measure(_rawPath.size, { _rawPath[it].x }, { _rawPath[it].y }, startX, startY, endX, endY)
+
+    /**
      * Get the current swipe path
      */
     fun getSwipePath(): List<PointF> {

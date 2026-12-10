@@ -724,12 +724,45 @@ class Pointers(
                         // finds *something*: a "we" swipe tilted <22.5 degrees up reached
                         // ne="2", and a "the"-shaped gesture (end vector W) reached nw="%".
                         // Resolution: a word candidate (recognizer saw >=2 keys + min path)
-                        // only accepts the EXACT-direction subkey (i=0). A deliberate corner
-                        // flick computes the corner's own direction and still hits exactly;
-                        // fuzz-only matches lose to the word fallback below. Non-candidates
-                        // (single-key flicks, non-char keys e.g. backspace nw=delete_last_word)
-                        // keep the full +/-1 forgiveness.
+                        // only accepts the EXACT-direction subkey (i=0); fuzz-only matches lose
+                        // to the word fallback below. Non-candidates (single-key flicks,
+                        // non-char keys e.g. backspace nw=delete_last_word) keep the full +/-1
+                        // forgiveness. An "exact direction" is still a whole 45° sector, and
+                        // the eight sectors cover the circle, so the shape test below decides
+                        // first for candidates.
                         val isWordCandidate = canSwipeType && _swipeRecognizer.promoteWordCandidacy()
+
+                        // PATH SHAPE (audit 2026-12-10, route 1): a word candidate whose path
+                        // bends away from its down-to-release chord, or runs well past either
+                        // end of it, is a word, whatever sector the release fell in. Before
+                        // this, "the" lifted a little high on `e` typed `t`'s north-west `%`
+                        // and "were" tilted up typed `w`'s `2`. A deliberate corner flick is a
+                        // straight stroke (bend near 0, overshoot only from a small hook), so
+                        // it keeps its subkey; two letters in a straight line toward an
+                        // occupied corner ("lo" toward `(`) are the same stroke as an
+                        // overshooting flick and keep the subkey too. The custom-mapping
+                        // check above deliberately stays FIRST: a user's own mapping on a
+                        // letter's corner beats even a word-shaped gesture
+                        // (customMapping_beatsWordCandidate pins that order).
+                        if (isWordCandidate) {
+                            val shape = _swipeRecognizer.pathShape(ptr.downX, ptr.downY, ptr.downX + dx, ptr.downY + dy)
+                            vlog {
+                                String.format(
+                                    java.util.Locale.ROOT,
+                                    "SHORT_SWIPE_SHAPE: bend=%.2f overshoot=%.2f word=%b",
+                                    shape.bend, shape.overshoot, shape.isWordShaped
+                                )
+                            }
+                            if (shape.isWordShaped) {
+                                if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE->WORD: word-shaped path, committing word swipe")
+                                endWordSwipe()
+                                clearLatched()
+                                _swipeRecognizer.reset()
+                                removePtr(ptr)
+                                return
+                            }
+                        }
+
                         var gestureValue = if (isWordCandidate) {
                             _handler.modifyKey(getKeyAtDirection(ptr.key, direction), ptr.modifiers)
                         } else {
