@@ -49,7 +49,7 @@ def direction(dx,dy):
     a=math.atan2(dy,dx)+math.pi
     return (int(a*8/math.pi)+12)%16
 
-def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6, dwell='gap'):
+def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6, dwell='gap', short_gestures=True, sub=None):
     """pts: [(x,y,t_ms)] px. Returns (outcome, info).
 
     rule: 'current' (as built at 5faf26e4d) or 'shape2' (fix A, the bend/overshoot test).
@@ -57,7 +57,10 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
     sample with 7 ms) or 'entry' (fix C: the time on the key, from the last sample not on it).
     The release is the last sample, which is also the UP position in this corpus, so fix D
     changes nothing here; fix B is the as-built path (the 'path withheld' table is route 2).
+    short_gestures: the `short_gestures_enabled` setting (False skips the short-swipe branch,
+    as Pointers.onTouchUp does). sub: a subkey table replacing SUB (another layout).
     """
+    if sub is None: sub=SUB
     if swipe_dist_px is None: swipe_dist_px=23/25*g.kw
     x0,y0,t0=pts[0]
     k0=g.key_at(x0,y0)
@@ -108,7 +111,7 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
     if cls=='SWIPE' and promote(): return ('WORD_CLASSIFY',info)
     dx,dy=lx-x0,ly-y0; dist=math.hypot(dx,dy)
     info.update(dx=dx,dy=dy,dist=dist,dur=dur,ratio=(total/dist if dist>0 else 99))
-    if (not left) and dist>0:
+    if short_gestures and (not left) and dist>0:
         mind=min(minPct/100*g.diag, swipe_dist_px*0.8)
         if mind<=dist<=maxB:
             d=direction(dx,dy); info['dir']=DIR16[d]
@@ -122,11 +125,11 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
                 if rule=='shape2' and (info['bend']>=bend_min or info['over']>=over_min):
                     return ('WORD_SHAPE',info)
             if cand:
-                v=SUB.get(k0,{}).get(DIR16[d])
+                v=sub.get(k0,{}).get(DIR16[d])
             else:
                 v=None
                 for i in (0,-1,1):
-                    v=SUB.get(k0,{}).get(DIR16[(d+i)%16])
+                    v=sub.get(k0,{}).get(DIR16[(d+i)%16])
                     if v: break
             if v: return ('SUBKEY',dict(info,val=v))
             if cand: return ('WORD_FALLBACK',info)
