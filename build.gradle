@@ -2061,6 +2061,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.PredictionCoordinatorSecondaryWordsTest',
     'tribixbite.cleverkeys.ImeDialogDismissTest',
     'tribixbite.cleverkeys.BinaryDictionaryCorruptBodyTest',
+    // Audit 2026-12-09 row 12: a failed async primary load (damaged pack body → the synchronous
+    // load; out of memory → the failure callback, no main-thread retry).
+    'tribixbite.cleverkeys.AsyncDictionaryLoadFailureTest',
     // Private copy/paste (#156)
     'tribixbite.cleverkeys.PrivateCopyServiceTest',
     // ARC-038 (2026-08-28): the GIF-pack thumbnail precondition (#149 blank tiles).

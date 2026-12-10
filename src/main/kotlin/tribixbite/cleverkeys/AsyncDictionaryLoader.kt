@@ -302,6 +302,18 @@ class AsyncDictionaryLoader {
                 Log.e(TAG, "Dictionary loading failed: $language", e)
                 // Notify failure on main thread
                 requests.publish(slot, request, Runnable { callback.onLoadFailed(language, e) })
+            } catch (e: OutOfMemoryError) {
+                // Test-coverage audit 2026-12-09 row 12: an Error escaped the Exception handler into
+                // the FutureTask, which keeps it unread, so neither callback fired and the owner
+                // stayed "loading" for good. Out of memory is the Error a dictionary parse meets in
+                // the field (a pack, a large list, a long-lived process); it is reported like any
+                // failed load, wrapped so the owner can tell it apart (WordPredictor does not
+                // repeat the allocation on the main thread). The failed parse's maps are garbage
+                // once this frame unwinds.
+                requests.checkCurrent(slot, request)
+                Log.e(TAG, "Out of memory loading the dictionary: $language", e)
+                val failure = DictionaryLoadException("Out of memory loading the $language dictionary", e)
+                requests.publish(slot, request, Runnable { callback.onLoadFailed(language, failure) })
             } finally {
                 android.os.Trace.endSection()
             }
