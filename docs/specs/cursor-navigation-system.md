@@ -128,12 +128,20 @@ fun onTouchMove(ptr: Pointer, x: Float, y: Float) {
 }
 
 fun update_speed(travelled: Float, x: Float, y: Float) {
-    val now = System.currentTimeMillis()
-    val instant_speed = min(slider_speed_max, travelled / (now - last_move_ms) + 1f)
+    val now = sliderNowMs()
+    // last_pos_ms: when the finger was at last_x/last_y — the slide's start, then each
+    // counted move; same-millisecond events count as 1 ms apart.
+    val elapsedMs = (now - last_pos_ms).coerceAtLeast(1L)
+    val instant_speed = min(slider_speed_max, travelled / elapsedMs + 1f)
     speed = speed + (instant_speed - speed) * slider_speed_smoothing
     last_move_ms = now
+    last_pos_ms = now
 }
 ```
+
+The first counted move is timed from the slide's start (2026-12-10). Before, it started the
+clock at itself, measured 0 ms and read as the speed cap, so the second step of every slide ran
+near `slider_speed_max` (`PointersSliderTest#theFirstStepIsTimedFromTheSlideStartNotFromItself`).
 
 ### Swipe Behavior Examples
 
