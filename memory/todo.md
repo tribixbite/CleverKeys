@@ -162,6 +162,21 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   Open: two-finger fix has no device check; flick thresholds rest on synthetic flicks.
   CleverKeys left installed and default on the Pixel (quiet build of develop `d4e84701e`), its settings at
   defaults, mic revoked; the 6 GIF packs and the tiny voice pack stay imported in its storage.
+  2026-12-11 on develop: swipe-settings audit fixes F1/F3-F13 + S1-S6 (`672039df5`; F2, the
+  north-subkey containment rule, measured but NOT routed: it does not separate words from flicks,
+  needs real flick recordings); memory CI growth fixes (`6678c07f1`: a keyboard show no longer
+  cancels the CTC prewarm; retired services drop contractions/views; robust growth estimator);
+  CI test follow-ups `5ebecc5bd`, `9d7431f63` (heap dumps now leave the emulator: test services get
+  MANAGE_EXTERNAL_STORAGE); suites take `<ip>:<port>` (`ad118e8b1`). Heap-dump run 48850624394:
+  B1/B3/B8/B9/E1 all in budget on the API 34 emulator (B9 retiredAlive 4/9, the emulator's pin).
+  Quiet release of `672039df5` checked on Pixel 8 Pro and Pixel 11 Pro: "the" (both endings),
+  `t` corner flicks `%`/`5`, "pool", "hi", "no", "see", "aw" all right. Installed (default IME)
+  on Pixel 8 Pro, Pixel 11 Pro (over RC1, same key, data kept) and Note10+.
+  Open: hold on a key without subkeys (h, 0.9 s) types nothing (old builds too; decide if it
+  should type the letter); `LearningDataSectionComposeTest.forgetWordsDelete…` flaked on the
+  main nightly 48863513927 (Compose frame on a Dispatchers worker: CalledFromWrongThread);
+  translations of the rewritten gesture strings (TODO); emulator budgets need 3 runs; the
+  memory-suite tier4/kill phases need limiter status v2 (the Pixel reports v1).
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
   the kept spelling, the kept-on-purpose rules and a verdict column).
@@ -480,8 +495,8 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
 EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.105` (GrapheneOS since 2026-12-08, Android 17,
-sandboxed Play; `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08,
-not yet paired with this box), Galaxy Note10+ `192.168.0.55`, Sagas
+sandboxed Play; `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08;
+paired with this box, NO :5555: wireless-debugging port only, `37595` on 2026-12-11, rotates; `adb -P 5038 connect`), Galaxy Note10+ `192.168.0.55`, Sagas
 `192.168.0.83` (ROOTED, `persist.adb.tcp.port=5555`), `192.168.0.224` (was `.144` until 2026-12-04; same phone, its agent-sharing log continues) and `192.168.1.130`. From
 this box use the second adb server: `adb -P 5038 -s <ip>:5555`. Unrooted phones keep 5555 until a
 reboot; the host cron `~/git/termux-tools/tools/adb-pin-5555.sh` (list
