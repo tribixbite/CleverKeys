@@ -10,6 +10,10 @@
 # "provisional" rows are ceilings derived from earlier figures, NOT measurements of this metric: replace each
 # with 1.25 x the median of the first three runs in the metric named (plan §3), and say so in its basis.
 # CI run 48625820529 = instrumented-full on develop, 2026-12-10, API 34 emulator (logcat CtcHeap* lines).
+# Growth metrics (*_growth) are the floor of the last third of the measured samples minus the floor of the middle
+# third (MemoryGrowthEstimator, 2026-12-11), not last - first: per-sample noise is one-sided and a one-time step
+# that settles early is not a leak. The emulator figures quoted for them are that floor growth, recomputed from
+# the MEM lines of CI run 48715514126; the phone ones from the Note10+ run of 2026-12-11.
 id	metric	venue	limit_mib	basis
 A1.hiddenEnglish	java_live	all	56	RC1 hidden Java live 44.5-45.2 MiB on three phones x 1.25 (plan A1)
 A1.hiddenEnglish	counted	phone	280	one run: 1.25 x 224.6 MiB, debug build (interpreted on GrapheneOS), Pixel 8 Pro 2026-12-10; replace after three runs (plan 6.1c)
@@ -22,22 +26,25 @@ A2.typingBilingualWithScene	java_live	all	112	provisional: four languages 70-71 
 A2.typingBilingualWithScene	native_live	all	160	provisional: A2.typingEnglish + the scene's painting cache (24 MB LRU, BackdropDrawable)
 A2.typingBilingualWithScene	counted	phone	300	provisional: A2.typingEnglish phone row + the de dictionary and trie (11.8 + 14.8 MiB, 11-26 audit)
 A2.typingBilingualWithScene	counted	emulator	420	provisional: A2.typingEnglish emulator row + 60 MiB
-E1.ctcSessionRelease	native_growth	all	4	plan E1: growth from cycle 2 to 10; a session is ~3 MB, ten leaked would be 30
+E1.ctcSessionRelease	native_growth	all	4	plan E1: growth over cycles 2-10 (floor estimator); a session is ~3 MB, ten leaked would be 30
 E1.sessionCreateClose	native_growth	all	4	plan E1, applied to the session alone (create + close, 20 cycles)
-B1.showHide	java_growth	all	2	plan §3.2 shared threshold 1 MiB + 1 MiB for heap-size noise between GC'd samples (provisional)
-B1.showHide	native_growth	all	4	plan §3.2: allocator noise (native moved 46.7 -> 52.8 MiB across the whole 11-26 session)
-B1.showHide	counted_growth	phone	8	plan §3.2 shared threshold
-B1.showHide	counted_growth	emulator	16	provisional: status RssAnon also keeps heap pages ART has freed but not returned
-B3.languageSwitches	java_growth	all	4	provisional: a trie rebuild per switch (memo bounded at two languages); plan 1 MiB + rebuild noise
+B1.showHide	java_growth	phone	2	plan §3.2 shared threshold 1 MiB + 1 MiB for GC noise; Note10+ 2026-12-11 floor growth 0.0 MiB
+B1.showHide	java_growth	emulator	4	CI run 48715514126 (API 34 emulator, develop b07c5ec53): floor growth -1.5 MiB (largest |floor movement| of B1/B3/B8 1.5) while every show restarted the CTC trie build; 4 = 2.5x that, and a 0.5 MiB/cycle retention still gives ~6
+B1.showHide	native_growth	all	4	plan §3.2: allocator noise; Note10+ 2026-12-11: a one-time 17 MiB CTC engine step, 0.0 by the floor estimator (and primed away)
+B1.showHide	counted_growth	phone	8	plan §3.2 shared threshold; Note10+ 2026-12-11 floor -7.2 MiB
+B1.showHide	counted_growth	emulator	10	CI run 48715514126 (API 34 emulator, develop b07c5ec53): floor movement -2.0 / +0.6 / +0.6 MiB (B1/B3/B8) x ~5: status RssAnon also keeps heap pages ART freed
+B3.languageSwitches	java_growth	all	4	provisional: a trie rebuild per switch (memo bounded at two languages); emulator and Note10+ floor 0.0 MiB
 B3.languageSwitches	native_growth	all	4	plan §3.2 shared threshold (two ONNX sessions at most, ~3 MB each)
-B3.languageSwitches	counted_growth	phone	8	plan §3.2 shared threshold
-B3.languageSwitches	counted_growth	emulator	16	provisional: as B1's emulator row
-B8.rotation	java_growth	all	2	as B1 (provisional)
+B3.languageSwitches	counted_growth	phone	8	plan §3.2 shared threshold; Note10+ floor 0.7 MiB
+B3.languageSwitches	counted_growth	emulator	10	as B1's emulator row (CI run 48715514126 (API 34 emulator, develop b07c5ec53): floor 0.6 MiB)
+B8.rotation	java_growth	phone	2	as B1's phone row; Note10+ floor 0.0 MiB
+B8.rotation	java_growth	emulator	4	as B1's emulator row (CI run 48715514126 (API 34 emulator, develop b07c5ec53): floor +1.3 MiB)
 B8.rotation	native_growth	all	4	plan §3.2 shared threshold
-B8.rotation	counted_growth	phone	8	plan §3.2 shared threshold
-B8.rotation	counted_growth	emulator	16	provisional: as B1's emulator row
-B9.serviceRecreation	java_growth	all	8	CI run 48625820529: +0.87 MiB per recreation with every retired service still reachable (5/5); a service retained with its dictionaries is 18 MiB per cycle. TODO: the plan's 2 MiB once retired services are released
+B8.rotation	counted_growth	phone	8	plan §3.2 shared threshold; Note10+ floor 1.3 MiB
+B8.rotation	counted_growth	emulator	10	as B1's emulator row (CI run 48715514126 (API 34 emulator, develop b07c5ec53): floor 0.6 MiB)
+B9.serviceRecreation	java_growth	phone	2	plan B9 (fresh service + 2 MiB): retired services are released on phones (retiredAlive 0/10 on the Pixel 8 Pro and the Note10+; floor 0.0 MiB on the Note10+)
+B9.serviceRecreation	java_growth	emulator	8	CI run 48715514126 (API 34 emulator, develop b07c5ec53): floor +2.8 MiB with all 10 retired services pinned by the framework's back-callback root (before onDestroy released contractions and views); an 18 MiB-per-service dictionary retention exceeds 8 within one cycle
 B9.serviceRecreation	native_growth	all	8	provisional: each new service builds a new CTC session (~3 MB) on first use; plan 4 MiB + one session in flight
-B9.serviceRecreation	counted_growth	phone	24	provisional: a new service reloads its dictionaries; Java heap pages are reused, not always returned
-B9.serviceRecreation	counted_growth	emulator	32	provisional: as the phone row, with status RssAnon's extra pages
+B9.serviceRecreation	counted_growth	phone	12	Note10+ 2026-12-11 floor 1.2 MiB; plan 8 MiB + one CTC session (~3 MB) built by the new service
+B9.serviceRecreation	counted_growth	emulator	16	CI run 48715514126 (API 34 emulator, develop b07c5ec53): floor +4.0 MiB with 10 retired services pinned, x4
 A6.tier4	uid_peak	phone	690	plan A6: 75 % of the 4 GB tier's memory.high (921 MiB); memory.peak also counts page cache, so memory-suite.sh reports it as a warning
