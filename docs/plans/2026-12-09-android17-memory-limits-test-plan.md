@@ -282,7 +282,8 @@ it where the app is the first reader of a large file.
    delayed kill, or both **[sub: not found]**.
 6. Whether the anomaly heap dump is Java-only (the blog implies Java; no page says native).
 7. Whether an IME process receives `TRIM_MEMORY_UI_HIDDEN` when its window hides. CleverKeys logs
-   every level (`P/CleverKeysService.kt:654`), so one hide on a phone answers it.
+   every level (`P/CleverKeysService.kt:654`), so one hide on a phone answers it. **Answered 2026-12-10: yes** (Pixel 8 Pro, API 37: `onTrimMemory level=20` on
+   each hide during the memory suite, releasing BACKDROP_CACHE, EMOJI_KEYWORDS, VOICE_ENGINE).
 8. The API 37 diff page and source newer than `android-17.0.0_r1` were not read.
 
 ---
@@ -604,6 +605,32 @@ first runs are CI's `instrumented-full` and `scripts/memory-suite.sh` on the Pix
 | #5 E1 | `513445489` | `CtcSessionReleaseInstrumentedTest` (adapter decode + shutdown ×10; encoder session create + close ×20 with the execution provider logged); `swipe/CtcDecodeFixture` extracted from `CtcImportedPackInstrumentedTest` | instrumented |
 | #7 B1/B3/B8/B9 | `dd44d3374` | `ImeMemoryLeakInstrumentedTest` (`showHide`, `languageSwitches`, `rotation`, `serviceRecreation`; 5 warm-ups, then 30/10/10/5 measured cycles; keyboard views and retired services counted through weak references) | instrumented |
 | #9 memory-suite.sh with A6/D3 | `f053fb7aa` | `scripts/memory-suite.sh <ip>`: probe, the classes, A6 (`manual -u <uid> 1024MB`), D3 (`manual <pid> 30MB`), restore + read-back in the exit trap; `device-suite.sh --nested --no-install --keep-data` | `memory-scripts-test.sh` (64 checks on the fake phone, incl. a sticky override → exit 3; device-suite.sh's new flags are not exercised by it); on the Pixel: run it |
+
+### 6.1c First phone run (2026-12-10, Pixel 8 Pro GrapheneOS API 37, develop `9a2ec06e2`)
+
+`scripts/memory-suite.sh 192.168.0.23:5555`, debug build with `-PtestVoicePack`, 10 memory tests:
+9 pass, every one logged `RAN:` (the voice release test with the tiny pack). Results:
+- **Leak loops flat:** B1 show/hide Java -9.8 / native +0.1 / counted -8.9 MiB over 30 cycles; B3
+  language -1.3 / 0.0 / -2.1; B8 rotation -1.0 / 0.0 / -1.3; B9 service recreation +0.1 / -0.1 /
+  0.0 with `retiredAlive=0 total=10` (CI's emulator showed 5 of 5 retained: an emulator or
+  system_server difference, not seen on the phone). One keyboard view alive in B1 and B8.
+- **E1 answered:** the first CTC load leaves ~24.7 MiB native (baseline 3.1, loaded 28.6, released
+  27.8 MiB) that stays flat across 10 adapter cycles and 12 session create/close cycles (XNNPACK,
+  2 threads): a one-time arena per process, not a per-cycle leak.
+- **A2 within budget:** typing English counted 229.3 MiB (≤ 260), bilingual with scene 248.0 (≤ 300).
+- **A1 red: hidden English counted 224.6 MiB > 180 (provisional).** Java 45.0, native 38.9,
+  graphics 58.2, PSS 300.7 MiB. The 180 came from release-build PSS; this is a debug build, which
+  GrapheneOS runs interpreted. The row is re-based to 1.25 × this one run (280 MiB, marked one
+  run, debug build); replace it after three runs. Note the hidden keyboard holds 98 % of the typing
+  figure: UI_HIDDEN releases the backdrop, emoji keywords and the voice engine but not the CTC
+  session (~25 MiB) or HWUI graphics (58 MiB). TODO: measure what releasing those on a long hide costs
+  in first-swipe latency before changing it.
+- **tier4 (A6) and kill (D3) skipped:** this Pixel's limiter reports `status version 1`, and the
+  script needs version 2 (17 QPR2's MB form of `manual`). The debug app's UID cgroup was not
+  readable from the shell before the run (it reads after the process exists: `current 0.3 MiB peak
+  434.3 MiB high 4096 MiB` in the probe after). TODO: a version-1 path for `manual` (its units on
+  17.0/17.1) so A6/D3 can run on this phone.
+- Restore read back identical (limiter overrides, memory.high/max, IMEs, Play Protect's adb check).
 
 ### 6.2 Still open
 

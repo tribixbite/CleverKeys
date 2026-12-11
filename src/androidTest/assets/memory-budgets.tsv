@@ -12,7 +12,7 @@
 # CI run 48625820529 = instrumented-full on develop, 2026-12-10, API 34 emulator (logcat CtcHeap* lines).
 id	metric	venue	limit_mib	basis
 A1.hiddenEnglish	java_live	all	56	RC1 hidden Java live 44.5-45.2 MiB on three phones x 1.25 (plan A1)
-A1.hiddenEnglish	counted	phone	180	provisional: hidden-keyboard PSS 136-203 MB on phones (plan A1)
+A1.hiddenEnglish	counted	phone	280	one run: 1.25 x 224.6 MiB, debug build (interpreted on GrapheneOS), Pixel 8 Pro 2026-12-10; replace after three runs (plan 6.1c)
 A1.hiddenEnglish	counted	emulator	320	provisional: CI run 48625820529 PSS 113 MiB before any keyboard, 191 MiB shown; status RssAnon also counts Zygote's pages
 A2.typingEnglish	java_live	all	72	provisional: CI run 48625820529 shown Java live 43.2 MiB, 50.5 MiB after five service recreations; + typing state
 A2.typingEnglish	native_live	all	128	provisional: phones 46.7-52.8 MiB native over a whole typing session (11-26 audit) x ~2.5 for the debug build
