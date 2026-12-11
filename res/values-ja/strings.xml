@@ -2716,4 +2716,5 @@
     <string name="settings_support_recurring_title">サポーターになる</string>
     <string name="settings_support_recurring_desc">Liberapay · 定期的な寄付</string>
     <string name="settings_support_footer">寄付の有無にかかわらず、すべての機能は無料のままです。</string>
+    <string name="swipe_no_word_found">このスワイプに一致する単語が見つかりません</string>
 </resources>

@@ -2860,4 +2860,5 @@
     <string name="settings_support_recurring_title">Стать спонсором</string>
     <string name="settings_support_recurring_desc">Liberapay · Регулярные пожертвования</string>
     <string name="settings_support_footer">Все функции остаются бесплатными, независимо от того, жертвуете вы или нет.</string>
+    <string name="swipe_no_word_found">Для этого свайпа слово не найдено</string>
 </resources>

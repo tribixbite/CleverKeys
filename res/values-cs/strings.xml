@@ -2855,4 +2855,5 @@
     <string name="settings_support_recurring_title">Staňte se podporovatelem</string>
     <string name="settings_support_recurring_desc">Liberapay · Pravidelné dary</string>
     <string name="settings_support_footer">Všechny funkce zůstanou zdarma, ať přispějete, nebo ne.</string>
+    <string name="swipe_no_word_found">Pro tento tah nebylo nalezeno žádné slovo</string>
 </resources>

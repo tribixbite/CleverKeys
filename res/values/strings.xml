@@ -3213,4 +3213,6 @@
     <string name="settings_support_recurring_title">Become a supporter</string>
     <string name="settings_support_recurring_desc">Liberapay · Recurring donations</string>
     <string name="settings_support_footer">All features remain free, whether you donate or not.</string>
+    <!-- Bar message when neither swipe engine found a word for a path (robustness audit 2026-12-10, F12). -->
+    <string name="swipe_no_word_found">No word found for that swipe</string>
 </resources>

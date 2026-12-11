@@ -2717,4 +2717,5 @@
     <string name="settings_support_recurring_title">후원자 되기</string>
     <string name="settings_support_recurring_desc">Liberapay · 정기 후원</string>
     <string name="settings_support_footer">후원 여부와 관계없이 모든 기능은 계속 무료입니다.</string>
+    <string name="swipe_no_word_found">이 스와이프에 맞는 단어를 찾지 못했습니다</string>
 </resources>

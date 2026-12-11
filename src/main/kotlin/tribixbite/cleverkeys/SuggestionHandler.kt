@@ -64,6 +64,9 @@ class SuggestionHandler(
         /** The bar generation recorded when no bar is attached (the echo skip compares it). */
         private const val NO_BAR_GENERATION = -1
 
+        /** How long the empty-slate message ("No word found…", F12) stays in the bar, ms. */
+        private const val NO_WORD_FOUND_MESSAGE_MS = 2000L
+
         /**
          * THE "typed contraction or elision of an active language" predicate (r37, extended by
          * audit A.4): the space commit, the bar injection and the add prompt all read it through
@@ -1317,8 +1320,17 @@ class SuggestionHandler(
         }
 
         if (predictions.isNullOrEmpty()) {
-            sendDebugLog("SWIPE: engine returned no candidates — bar cleared\n")
+            // F12 (robustness audit 2026-12-10): both engines found no word for the path (the
+            // router never dead-ends, so an empty slate means that). Say so in the bar instead of
+            // clearing it silently. Nothing is typed: the gesture was a word attempt, so its first
+            // letter would be one more thing to delete, and in a terminal or a remote session it
+            // would go straight to the other side; a message costs nothing and tells the user to
+            // swipe again or tap.
+            sendDebugLog("SWIPE: engine returned no candidates — bar message\n")
             suggestionBar?.clearSuggestions()
+            suggestionBar?.showTemporaryMessage(
+                resources.getString(R.string.swipe_no_word_found), NO_WORD_FOUND_MESSAGE_MS, clearAfter = true
+            )
             return
         }
 

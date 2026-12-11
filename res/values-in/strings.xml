@@ -2729,4 +2729,5 @@
     <string name="settings_support_recurring_title">Jadi pendukung</string>
     <string name="settings_support_recurring_desc">Liberapay · Donasi berulang</string>
     <string name="settings_support_footer">Semua fitur tetap gratis, baik Anda berdonasi maupun tidak.</string>
+    <string name="swipe_no_word_found">Tidak ada kata yang ditemukan untuk geseran itu</string>
 </resources>

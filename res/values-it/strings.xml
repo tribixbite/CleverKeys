@@ -2849,4 +2849,5 @@
     <string name="settings_support_recurring_title">Diventa sostenitore</string>
     <string name="settings_support_recurring_desc">Liberapay · Donazioni ricorrenti</string>
     <string name="settings_support_footer">Tutte le funzioni restano gratuite, con o senza donazione.</string>
+    <string name="swipe_no_word_found">Nessuna parola trovata per questo scorrimento</string>
 </resources>

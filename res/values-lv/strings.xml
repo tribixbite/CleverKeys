@@ -2820,4 +2820,5 @@
     <string name="settings_support_recurring_title">Kļūt par atbalstītāju</string>
     <string name="settings_support_recurring_desc">Liberapay · Regulāri ziedojumi</string>
     <string name="settings_support_footer">Visas funkcijas paliek bezmaksas neatkarīgi no tā, vai ziedojat.</string>
+    <string name="swipe_no_word_found">Šim vilkšanas žestam netika atrasts neviens vārds</string>
 </resources>

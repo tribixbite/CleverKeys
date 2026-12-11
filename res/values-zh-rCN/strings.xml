@@ -2715,4 +2715,5 @@
     <string name="settings_support_recurring_title">成为支持者</string>
     <string name="settings_support_recurring_desc">Liberapay · 定期捐赠</string>
     <string name="settings_support_footer">无论是否捐赠，所有功能都保持免费。</string>
+    <string name="swipe_no_word_found">未找到与此滑动匹配的单词</string>
 </resources>

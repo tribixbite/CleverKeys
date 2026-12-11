@@ -2801,4 +2801,5 @@
     <string name="settings_support_recurring_title">حامی شوید</string>
     <string name="settings_support_recurring_desc">Liberapay · کمک‌های دوره‌ای</string>
     <string name="settings_support_footer">همهٔ قابلیت‌ها رایگان می‌مانند، چه کمک کنید چه نه.</string>
+    <string name="swipe_no_word_found">برای این کشیدن واژه‌ای پیدا نشد</string>
 </resources>

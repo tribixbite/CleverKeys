@@ -2819,4 +2819,5 @@
     <string name="settings_support_recurring_title">Devenir soutien</string>
     <string name="settings_support_recurring_desc">Liberapay · Dons récurrents</string>
     <string name="settings_support_footer">Toutes les fonctionnalités restent gratuites, que vous fassiez un don ou non.</string>
+    <string name="swipe_no_word_found">Aucun mot trouvé pour ce glissé</string>
 </resources>

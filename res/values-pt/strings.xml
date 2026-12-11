@@ -2809,4 +2809,5 @@
     <string name="settings_support_recurring_title">Torne-se apoiador</string>
     <string name="settings_support_recurring_desc">Liberapay · Doações recorrentes</string>
     <string name="settings_support_footer">Todos os recursos continuam gratuitos, doando ou não.</string>
+    <string name="swipe_no_word_found">Nenhuma palavra encontrada para esse deslize</string>
 </resources>

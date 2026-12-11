@@ -2775,4 +2775,5 @@
     <string name="settings_support_recurring_title">Maging supporter</string>
     <string name="settings_support_recurring_desc">Liberapay · Paulit-ulit na donasyon</string>
     <string name="settings_support_footer">Mananatiling libre ang lahat ng feature, mag-donate ka man o hindi.</string>
+    <string name="swipe_no_word_found">Walang nahanap na salita para sa swipe na iyon</string>
 </resources>

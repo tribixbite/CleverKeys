@@ -2827,4 +2827,5 @@
     <string name="settings_support_recurring_title">Hazte colaborador</string>
     <string name="settings_support_recurring_desc">Liberapay · Donaciones recurrentes</string>
     <string name="settings_support_footer">Todas las funciones siguen siendo gratuitas, dones o no.</string>
+    <string name="swipe_no_word_found">No se encontró ninguna palabra para ese deslizamiento</string>
 </resources>

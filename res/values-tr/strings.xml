@@ -2774,4 +2774,5 @@
     <string name="settings_support_recurring_title">Destekçi olun</string>
     <string name="settings_support_recurring_desc">Liberapay · Düzenli bağışlar</string>
     <string name="settings_support_footer">Bağış yapsanız da yapmasanız da tüm özellikler ücretsiz kalır.</string>
+    <string name="swipe_no_word_found">Bu kaydırma için kelime bulunamadı</string>
 </resources>

@@ -2763,4 +2763,5 @@
     <string name="settings_support_recurring_title">Word supporter</string>
     <string name="settings_support_recurring_desc">Liberapay · Terugkerende donaties</string>
     <string name="settings_support_footer">Alle functies blijven gratis, of je nu doneert of niet.</string>
+    <string name="swipe_no_word_found">Geen woord gevonden voor deze veegbeweging</string>
 </resources>

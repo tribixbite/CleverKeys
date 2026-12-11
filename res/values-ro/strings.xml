@@ -2836,4 +2836,5 @@
     <string name="settings_support_recurring_title">Deveniți susținător</string>
     <string name="settings_support_recurring_desc">Liberapay · Donații recurente</string>
     <string name="settings_support_footer">Toate funcțiile rămân gratuite, fie că donați, fie că nu.</string>
+    <string name="swipe_no_word_found">Nu s-a găsit niciun cuvânt pentru această glisare</string>
 </resources>

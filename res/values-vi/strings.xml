@@ -2745,4 +2745,5 @@
     <string name="settings_support_recurring_title">Trở thành người ủng hộ</string>
     <string name="settings_support_recurring_desc">Liberapay · Ủng hộ định kỳ</string>
     <string name="settings_support_footer">Mọi tính năng vẫn miễn phí, dù bạn có ủng hộ hay không.</string>
+    <string name="swipe_no_word_found">Không tìm thấy từ nào cho thao tác vuốt này</string>
 </resources>

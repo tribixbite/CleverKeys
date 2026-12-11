@@ -2865,4 +2865,5 @@
     <string name="settings_support_recurring_title">Zostań wspierającym</string>
     <string name="settings_support_recurring_desc">Liberapay · Regularne darowizny</string>
     <string name="settings_support_footer">Wszystkie funkcje pozostaną darmowe, niezależnie od tego, czy przekażesz darowiznę.</string>
+    <string name="swipe_no_word_found">Nie znaleziono słowa dla tego gestu</string>
 </resources>

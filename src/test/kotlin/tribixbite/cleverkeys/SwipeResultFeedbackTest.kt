@@ -59,7 +59,7 @@ class SwipeResultFeedbackTest {
         every { ic.getTextBeforeCursor(any(), any()) } returns ""
         every { ic.getTextAfterCursor(any(), any()) } returns ""
         resources = mockk(relaxed = true)
-        every { resources.getString(any<Int>()) } returns "No word found"
+        every { resources.getString(R.string.swipe_no_word_found) } returns "No word found"
         inputCoordinator = mockk(relaxed = true)
         every { inputCoordinator.getCurrentSwipeData() } returns null
     }
@@ -96,6 +96,14 @@ class SwipeResultFeedbackTest {
         handler().handleSwipePredictionResults(
             predictions, predictions.map { 100 }, ic, editor, resources, shiftActive, false, inputCoordinator
         )
+
+    /** F12: an empty slate says so in the bar and types nothing. */
+    @Test
+    fun anEmptySlate_showsABarMessage_andTypesNothing() {
+        swipe(emptyList(), field(InputType.TYPE_TEXT_VARIATION_NORMAL))
+        verify { bar.showTemporaryMessage("No word found", any(), true) }
+        verify(exactly = 0) { ic.commitText(any(), any()) }
+    }
 
     /** F10: in a password field without the opt-in, the swipe types its first letter, not nothing. */
     @Test

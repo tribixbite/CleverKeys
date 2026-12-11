@@ -2769,4 +2769,5 @@
     <string name="settings_support_recurring_title">Legyen támogató</string>
     <string name="settings_support_recurring_desc">Liberapay · Rendszeres adományok</string>
     <string name="settings_support_footer">Minden funkció ingyenes marad, akár adományoz, akár nem.</string>
+    <string name="swipe_no_word_found">Ehhez a csúsztatáshoz nem található szó</string>
 </resources>

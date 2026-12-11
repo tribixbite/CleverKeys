@@ -2783,4 +2783,5 @@
     <string name="settings_support_recurring_title">Unterstützer werden</string>
     <string name="settings_support_recurring_desc">Liberapay · Regelmäßige Spenden</string>
     <string name="settings_support_footer">Alle Funktionen bleiben kostenlos, ob Sie spenden oder nicht.</string>
+    <string name="swipe_no_word_found">Kein Wort für diese Wischbewegung gefunden</string>
 </resources>

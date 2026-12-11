@@ -2866,4 +2866,5 @@
     <string name="settings_support_recurring_title">Стати прихильником</string>
     <string name="settings_support_recurring_desc">Liberapay · Регулярні внески</string>
     <string name="settings_support_footer">Усі функції залишаються безкоштовними, незалежно від того, чи робите ви внесок.</string>
+    <string name="swipe_no_word_found">Для цього свайпу слово не знайдено</string>
 </resources>
