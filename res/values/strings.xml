@@ -138,7 +138,8 @@
     <string name="gesture_finger_occlusion_title">Touch Offset Correction</string>
     <string name="gesture_finger_occlusion_desc">Shifts where swipes are read relative to your fingertip, as a percent of one key row. Positive if your swipes land above the keys you aim for, negative if below. Off by default.</string>
     <string name="gesture_touch_smoothing_title">Touch Smoothing</string>
-    <string name="gesture_touch_smoothing_desc">Points used for moving-average smoothing of the swipe path. 1 = raw input, 3 = recommended. Applies to both swipe engines.</string>
+    <!-- TODO(translators, 2026-12-10): rewritten to what the code does (robustness audit S1-S3); the other locales still carry the old meaning. -->
+    <string name="gesture_touch_smoothing_desc">Points used for moving-average smoothing of the swipe path. 1 = raw input, 3 = recommended. Used by the geometric engine and the swipe trail; the default CTC engine reads the raw path.</string>
     <string name="swipe_engine_fallback_title">Geometric engine will be used</string>
     <string name="swipe_engine_fallback_desc">CTC does not have a dictionary for %1$s, so swipes will be decoded by the geometric engine instead. CTC currently serves: %2$s.</string>
     <!-- 2026-08-29: shown UNDER swipe_engine_fallback_desc when the user HAS imported a language
@@ -747,7 +748,8 @@
 
     <!-- GestureTuningSection -->
     <string name="gesture_enable_short_title">Enable Short Gestures</string>
-    <string name="gesture_enable_short_desc">Recognize short swipes for quick words (it, is, at, etc.)</string>
+    <!-- TODO(translators, 2026-12-10): rewritten to what the code does (robustness audit S1-S3); the other locales still carry the old meaning. -->
+    <string name="gesture_enable_short_desc">Swipe from a key toward one of its corner or edge labels to type that symbol or run that action. Off: such swipes type the key, and swipe typing still works.</string>
     <string name="gesture_min_distance_title">Min Distance</string>
     <!-- TODO(translators, 2026-12-10): meaning widened; the other locales still say only "minimum distance to trigger". -->
     <string name="gesture_min_distance_desc" formatted="false">Shortest move that counts as a short swipe (% of key diagonal); shorter moves are taps. With short gestures off it is how far a swipe must move before it can be a word, and it still splits a tap from a swipe on Backspace and the navigation key.</string>
@@ -783,7 +785,8 @@
     <!-- TODO(translators, 2026-12-10): the unit changed from pixels to a share of a key's width; the other locales still say "px". -->
     <string name="gesture_min_swipe_distance_desc">Minimum traced path before a gesture can qualify as a swipe-typed word, as a share of a key\'s width, so it scales with the keyboard. Lower helps very short words register; raise if stray touches misfire as words. (Short-vs-long is decided by Max Distance above.)</string>
     <string name="gesture_min_key_distance_title">Minimum Key Distance</string>
-    <string name="gesture_min_key_distance_desc">Distance between keys during swipe (px). Lower captures more keys but may add noise.</string>
+    <!-- TODO(translators, 2026-12-10): rewritten to what the code does (robustness audit S1-S3); the other locales still carry the old meaning. -->
+    <string name="gesture_min_key_distance_desc">Travel (px) since the last registered key before the next key can register during a swipe. Lower captures more keys but may add noise.</string>
     <string name="gesture_min_key_dwell_title">Minimum Key Dwell Time</string>
     <string name="gesture_min_key_dwell_desc">Time to register a key during swipe (ms). Lower allows faster swiping.</string>
     <string name="gesture_noise_filter_title">Movement Noise Filter</string>
@@ -791,7 +794,8 @@
     <string name="gesture_high_velocity_title">High Velocity Threshold</string>
     <string name="gesture_high_velocity_desc">Velocity for fast swipe detection (px/sec). Higher allows faster swipes.</string>
     <string name="gesture_speed_smoothing_title">Speed Smoothing</string>
-    <string name="gesture_speed_smoothing_desc">Smoothing factor for slider movement. Higher is smoother but less responsive.</string>
+    <!-- TODO(translators, 2026-12-10): rewritten to what the code does (robustness audit S1-S3); the other locales still carry the old meaning. -->
+    <string name="gesture_speed_smoothing_desc">How quickly the cursor speed follows the finger when sliding on the space bar. Higher reacts faster; lower is smoother.</string>
     <string name="gesture_max_speed_multiplier_title">Maximum Speed Multiplier</string>
     <string name="gesture_max_speed_multiplier_desc">Maximum slider acceleration. Higher allows faster sliding.</string>
 
@@ -845,14 +849,17 @@
     <string name="input_space_before_opening_punctuation_desc">After a swiped word, put a space before ( \" \' $ @ and similar; closing marks still attach</string>
     <string name="input_swipe_distance_threshold_title">Swipe Distance Threshold</string>
     <string name="input_swipe_distance_threshold_desc">Distance (device-scaled units) to activate slider/event subkeys mid-swipe (e.g. spacebar cursor slider). Also caps the short-swipe minimum on wide keys like backspace so their flicks stay easy.</string>
-    <string name="input_space_slider_title">Space Bar Slider Sensitivity</string>
-    <string name="input_space_slider_desc">Sensitivity for cursor movement via space bar horizontal swipe</string>
+    <!-- TODO(translators, 2026-12-10): rewritten to what the code does (robustness audit S1-S3); the other locales still carry the old meaning. -->
+    <string name="input_space_slider_title">Space Bar Slider Step</string>
+    <!-- TODO(translators, 2026-12-10): rewritten to what the code does (robustness audit S1-S3); the other locales still carry the old meaning. -->
+    <string name="input_space_slider_desc">Finger travel per cursor step when sliding on the space bar. Higher moves the cursor more slowly and finely; lower moves it faster.</string>
     <string name="input_long_press_timeout_title">Long Press Timeout</string>
     <string name="input_long_press_timeout_desc">Duration to trigger long press (milliseconds)</string>
     <string name="input_long_press_interval_title">Long Press Interval</string>
     <string name="input_long_press_interval_desc">Key repeat interval when long-pressed (milliseconds)</string>
     <string name="input_key_repeat_title">Key Repeat Enabled</string>
-    <string name="input_key_repeat_desc">Allow keys to repeat when long-pressed</string>
+    <!-- TODO(translators, 2026-12-10): rewritten to what the code does (robustness audit S1-S3); the other locales still carry the old meaning. -->
+    <string name="input_key_repeat_desc">Allow keys to repeat when long-pressed. Also needed for holding the navigation key to move the cursor (TrackPoint), swipe-and-hold on Backspace to select text, and the short wait on those keys that tells a tap from a swipe.</string>
     <string name="input_backspace_only_repeat_title">Backspace Only Repeat</string>
     <string name="input_backspace_only_repeat_desc">Only repeat backspace/navigation keys, not character keys</string>
     <string name="input_double_tap_shift_title">Double Tap to Lock Shift, Ctrl and Fn</string>
