@@ -89,6 +89,60 @@ class PredictionTaskRunnerTest {
     }
 
     /**
+     * Robustness audit 2026-12-10, F11: a queued foreground submission (a swipe decode) runs
+     * AFTER the one before it instead of cancelling it, so every swipe is answered, in order.
+     */
+    @Test
+    fun submitQueuedKeepsTheEarlierTaskAndRunsInOrder() {
+        val runner = PredictionTaskRunner()
+        val firstStarted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val firstInterrupted = AtomicBoolean(false)
+        val order = java.util.Collections.synchronizedList(ArrayList<String>())
+        val done = CountDownLatch(2)
+
+        runner.submitQueued {
+            firstStarted.countDown()
+            try {
+                release.await(5, TimeUnit.SECONDS)
+                order += "first"
+            } catch (e: InterruptedException) {
+                firstInterrupted.set(true)
+            } finally {
+                done.countDown()
+            }
+        }
+        assertThat(firstStarted.await(1, TimeUnit.SECONDS)).isTrue()
+        runner.submitQueued { order += "second"; done.countDown() }
+        release.countDown()
+
+        assertThat(done.await(5, TimeUnit.SECONDS)).isTrue()
+        assertThat(firstInterrupted.get()).isFalse()
+        assertThat(order).containsExactly("first", "second").inOrder()
+        runner.shutdown()
+    }
+
+    /** F11: a queued decode still takes the thread from an in-flight prewarm. */
+    @Test
+    fun submitQueuedCancelsAnInFlightBackgroundTask() {
+        val runner = PredictionTaskRunner()
+        val bgStarted = CountDownLatch(1)
+        val bgInterrupted = AtomicBoolean(false)
+        val bgDone = CountDownLatch(1)
+        runner.submitBackground {
+            bgStarted.countDown()
+            try { Thread.sleep(10_000) } catch (e: InterruptedException) { bgInterrupted.set(true) } finally { bgDone.countDown() }
+        }
+        assertThat(bgStarted.await(1, TimeUnit.SECONDS)).isTrue()
+        val ran = CountDownLatch(1)
+        runner.submitQueued { ran.countDown() }
+        assertThat(bgDone.await(1, TimeUnit.SECONDS)).isTrue()
+        assertThat(bgInterrupted.get()).isTrue()
+        assertThat(ran.await(1, TimeUnit.SECONDS)).isTrue()
+        runner.shutdown()
+    }
+
+    /**
      * M-2 core pin: a background submission (prewarm) must NOT cancel the running foreground
      * task (swipe decode). Before the two-slot split this was a silent lost swipe.
      */

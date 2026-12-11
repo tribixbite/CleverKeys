@@ -347,11 +347,14 @@ class CoreImeHygieneDriftTest {
             "warmUpAsync must NOT use the foreground cancelAndSubmit slot (audit M-2)."
         ).that(warmUpBody).doesNotContain("tasks.cancelAndSubmit")
 
-        val decodeBody = adapter.substringAfter("fun decodeAsync(").substringBefore("fun postIfNewest(")
+        val decodeBody = adapter.substringAfter("fun decodeAsync(").substringBefore("fun postToMain(")
         assertWithMessage(
-            "decodeAsync must stay in the FOREGROUND slot: a new swipe supersedes the " +
-                "previous decode AND any in-flight prewarm."
-        ).that(decodeBody).contains("tasks.cancelAndSubmit")
+            "decodeAsync must QUEUE in the foreground slot (tasks.submitQueued): it supersedes " +
+                "an in-flight prewarm but never an older decode (robustness audit 2026-12-10, F11: " +
+                "last-swipe-wins dropped the first of two quick words)."
+        ).that(decodeBody).contains("tasks.submitQueued")
+        assertWithMessage("decodeAsync must not cancel an older decode (F11)")
+            .that(decodeBody).doesNotContain("tasks.cancelAndSubmit")
     }
 
     /**
@@ -378,7 +381,7 @@ class CoreImeHygieneDriftTest {
     /**
      * CTC twin of [geometricWarmUpUsesBackgroundTaskSlot]: the CTC prewarm must stay in
      * the runner's BACKGROUND slot so an `onStartInputView` prewarm can never cancel an
-     * in-flight decode; the decode must stay FOREGROUND (last-swipe-wins).
+     * in-flight decode; the decode queues in the foreground slot (every swipe is answered, F11).
      */
     @Test
     fun ctcWarmUpUsesBackgroundTaskSlot() {
@@ -393,11 +396,13 @@ class CoreImeHygieneDriftTest {
             "CtcEngineAdapter.warmUpAsync must NOT use the foreground cancelAndSubmit slot."
         ).that(warmUpBody).doesNotContain("tasks.cancelAndSubmit")
 
-        val decodeBody = adapter.substringAfter("fun decodeAsync(").substringBefore("fun postIfNewest(")
+        val decodeBody = adapter.substringAfter("fun decodeAsync(").substringBefore("fun postToMain(")
         assertWithMessage(
-            "CtcEngineAdapter.decodeAsync must stay in the FOREGROUND slot: a new swipe " +
-                "supersedes the previous decode AND any in-flight prewarm."
-        ).that(decodeBody).contains("tasks.cancelAndSubmit")
+            "CtcEngineAdapter.decodeAsync must QUEUE in the foreground slot (tasks.submitQueued): " +
+                "it supersedes an in-flight prewarm but never an older decode (F11)."
+        ).that(decodeBody).contains("tasks.submitQueued")
+        assertWithMessage("CtcEngineAdapter.decodeAsync must not cancel an older decode (F11)")
+            .that(decodeBody).doesNotContain("tasks.cancelAndSubmit")
     }
 
     /**

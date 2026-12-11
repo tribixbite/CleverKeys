@@ -34,7 +34,6 @@ import tribixbite.cleverkeys.swipe.geometric.TracePoint
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * WP9 R-1 step 8 — the impurity boundary between the Android IME and the pure-JVM
@@ -76,17 +75,19 @@ import java.util.concurrent.atomic.AtomicLong
  * [decodeAsync] and [warmUpAsync] therefore never run concurrently, and none of that state
  * needs synchronization. What they do NOT share is cancellation:
  *
- *  - [decodeAsync] submits in the runner's FOREGROUND slot: a new swipe cancels the previous
- *    swipe's decode (last-swipe-wins, mirroring AsyncPredictionHandler) and also cancels an
- *    in-flight prewarm so the user's gesture gets the thread immediately.
+ *  - [decodeAsync] QUEUES in the runner's foreground slot ([PredictionTaskRunner.submitQueued]):
+ *    decodes run in swipe order and every one is answered; a decode cancels an in-flight
+ *    prewarm so the user's gesture gets the thread next, never an older decode (robustness
+ *    audit 2026-12-10, F11: last-swipe-wins dropped the first of two quick words;
+ *    `InputCoordinator` commits the results in swipe order).
  *  - [warmUpAsync] submits in the BACKGROUND slot: a prewarm supersedes an older prewarm but
  *    NEVER cancels a decode. Before this split, the `onStartInputView` prewarm
  *    (`CleverKeysService` → `InputCoordinator.prewarmGeometricEngine`) could cancel an
  *    in-flight decode on a same-field restart, silently losing the swipe.
  *
- * Result delivery is guarded by a monotonic decode generation rather than the worker's
- * interrupt flag: only the newest decode may post to the main thread, so a superseded decode
- * can never deliver stale suggestions even if its cancellation interrupt is missed.
+ * Every decode posts its result to the main thread (an empty slate on failure); order across
+ * swipes and engines is the caller's ([tribixbite.cleverkeys.SwipeCommitOrder]). Only
+ * [shutdown] interrupts a decode, and an interrupted one answers nothing.
  *
  * Staleness of the *input field* is NOT this class's concern: the decode callback runs on the
  * main thread with the caller's captured InputConnection/EditorInfo, and the caller
@@ -121,11 +122,6 @@ class GeometricEngineAdapter(
     private val tasks = PredictionTaskRunner(onTaskError = { Log.e(TAG, "Geometric task failed", it) })
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /**
-     * Monotonic decode counter — see the class KDoc. Incremented on the main thread by every
-     * [decodeAsync]; a decode may only deliver while it still holds the newest value.
-     */
-    private val decodeGeneration = AtomicLong(0)
 
     // ── Engine (rebuilt when the user-tunable knobs change) ─────────────────────────
     // The three Full Geometric Settings knobs are baked into the immutable
@@ -316,10 +312,9 @@ class GeometricEngineAdapter(
      * the layout yields no usable geometry or no dictionary exists for [language] — the
      * caller treats that exactly like a no-prediction swipe (bar cleared by the pipeline).
      *
-     * Runs in the runner's FOREGROUND slot: it supersedes both an older decode and any
-     * in-flight prewarm, and only the newest decode may deliver a result (see the class
-     * KDoc's concurrency contract). A superseded decode calls back NOT AT ALL — callers must
-     * not treat "no callback" as an error.
+     * Queued in the runner's foreground slot: it supersedes an in-flight prewarm, never an
+     * older decode, and every decode calls back exactly once (see the class KDoc's
+     * concurrency contract), except after [shutdown].
      *
      * Must be called on the main thread (reads live view-derived state; snapshots the
      * mutable PointF trace before hopping threads).
@@ -339,9 +334,6 @@ class GeometricEngineAdapter(
         if (frameWidthPx <= 0f || frameHeightPx <= 0f ||
             !SwipeTraceInput.isDecodable(swipePath.size, timestamps.size)
         ) {
-            // Still claim a generation: this degenerate swipe is the newest one, so an older
-            // decode already in flight must not land on the bar after our empty result.
-            decodeGeneration.incrementAndGet()
             onResult(PredictionResult(emptyList(), emptyList()))
             return
         }
@@ -351,11 +343,7 @@ class GeometricEngineAdapter(
             val p = swipePath[i]
             points.add(TracePoint(p.x, p.y, timestamps[i])) // sizes equal: checked above
         }
-        // Claim a generation BEFORE submitting: whichever decode holds the newest generation
-        // when the work finishes is the only one allowed to post. Independent of the worker's
-        // interrupt flag, so a missed/absorbed interrupt cannot leak a stale suggestion list.
-        val generation = decodeGeneration.incrementAndGet()
-        tasks.cancelAndSubmit {
+        tasks.submitQueued {
             try {
                 val mapped = geometryFor(keyboard, params, frameWidthPx, frameHeightPx)
                 val memo = if (mapped != null) dictionaryFor(language) else null
@@ -390,32 +378,26 @@ class GeometricEngineAdapter(
                         memo.userPreferences,
                     )
                 }
-                postIfNewest(generation, result, onResult)
+                postToMain(result, onResult)
             } catch (e: InterruptedException) {
-                // Cancelled by a newer swipe — drop silently.
+                // Interrupted by [shutdown] (a newer swipe no longer cancels this) — drop silently.
             } catch (e: Throwable) {
                 // Errors included (review 2026-11-14): a StackOverflowError/OOM escaping this
                 // task vanished into the executor's unread Future, so the swipe was never
                 // answered and a continuous phrase waiting for it stalled. This is the last
                 // engine in the chain; an empty slate is its answer to any failure.
                 Log.e(TAG, "Geometric decode failed", e)
-                postIfNewest(generation, PredictionResult(emptyList(), emptyList()), onResult)
+                postToMain(PredictionResult(emptyList(), emptyList()), onResult)
             }
         }
     }
 
-    /** Posts [result] to the main thread iff [generation] is still the newest decode. */
-    private fun postIfNewest(
-        generation: Long,
+    /** Posts [result] to the main thread (see the class KDoc). */
+    private fun postToMain(
         result: PredictionResult,
         onResult: (PredictionResult) -> Unit,
     ) {
-        if (decodeGeneration.get() != generation) return
-        mainHandler.post {
-            // Re-check on the main thread: a newer swipe can land between the background
-            // check and this runnable, and the newest decode always owns the bar.
-            if (decodeGeneration.get() == generation) onResult(result)
-        }
+        mainHandler.post { onResult(result) }
     }
 
     /**

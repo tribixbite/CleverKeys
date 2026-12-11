@@ -538,12 +538,13 @@ class GeometricSwipeOracleTest {
     }
 
     /**
-     * Companion pin: a NEW decode still supersedes the previous one — the M-2 fix must not
-     * turn "last swipe wins" into "every swipe delivers" (two suggestion lists racing for the
-     * bar). Only the newest decode's callback may fire.
+     * Companion pin, restated by the robustness audit (2026-12-10, F11): a newer decode no longer
+     * supersedes an older one. "Last swipe wins" dropped the first of two quick words; every
+     * decode now delivers, in submission order (one worker thread), and InputCoordinator commits
+     * the results in swipe order (SwipeCommitOrder), so two lists never race for the bar.
      */
     @Test
-    fun oracle_geo_newerDecodeSupersedesOlder() {
+    fun oracle_geo_everyDecodeDelivers_inOrder() {
         val kd = loadLayout("latn_dvorak")
         val params = paramsFor(kd)
         val adapter = GeometricEngineAdapter(context)
@@ -553,22 +554,22 @@ class GeometricSwipeOracleTest {
 
             val (firstPath, firstTimes) = traceFor(kd, params, "world")
             val (secondPath, secondTimes) = traceFor(kd, params, "there")
-            var firstFired = false
-            val secondLatch = CountDownLatch(1)
+            val order = java.util.Collections.synchronizedList(ArrayList<String>())
+            val latch = CountDownLatch(2)
+            var firstResult: PredictionResult? = null
             var secondResult: PredictionResult? = null
             onMain {
                 adapter.decodeAsync(kd, params, frameW, frameH, firstPath, firstTimes, "en") {
-                    firstFired = true
+                    firstResult = it; order += "first"; latch.countDown()
                 }
                 adapter.decodeAsync(kd, params, frameW, frameH, secondPath, secondTimes, "en") {
-                    secondResult = it
-                    secondLatch.countDown()
+                    secondResult = it; order += "second"; latch.countDown()
                 }
             }
 
-            assertTrue("newest decode must deliver", secondLatch.await(30, TimeUnit.SECONDS))
-            drainMainThread()
-            assertFalse("a superseded decode must not deliver results", firstFired)
+            assertTrue("both decodes must deliver", latch.await(30, TimeUnit.SECONDS))
+            assertEquals(listOf("first", "second"), order.toList())
+            assertGeoDecodeNonEmpty(firstResult!!)
             assertGeoDecodeNonEmpty(secondResult!!)
         } finally {
             adapter.shutdown()

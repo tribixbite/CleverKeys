@@ -87,6 +87,19 @@ class PredictionTaskRunner(
     }
 
     /**
+     * Submits [task] in the foreground slot WITHOUT cancelling foreground work already queued or
+     * running: tasks run in submission order. Cancels an in-flight background task (a prewarm),
+     * as [cancelAndSubmit] does, so the user's work gets the thread next. For work where every
+     * submission must be answered (swipe decodes, robustness audit 2026-12-10 F11: a newer swipe
+     * used to cancel the older one's decode and the first word was lost). A no-op after shutdown.
+     */
+    fun submitQueued(task: Runnable) {
+        cancelBackground()
+        if (executor.isShutdown) return
+        currentTask = submitGuarded(task)
+    }
+
+    /**
      * Submits [task] in the background slot, superseding (cancelling) only a previous
      * background task. Foreground work in flight is left running — see the class KDoc.
      * A no-op if the executor is already shut down.
@@ -416,6 +429,8 @@ class InputCoordinator(
         cancelPendingCursorSync()
         currentSwipeData = null
         detachSwipeEngines()
+        // No swipe of a closed coordinator commits; none may hold a later one back.
+        _commitOrder?.clear()
     }
 
     /**
@@ -430,6 +445,9 @@ class InputCoordinator(
     fun releaseSwipeEngines() {
         if (closed) return
         detachSwipeEngines()
+        // A decode interrupted by the retirement never answers: drop the waiting swipes so the
+        // next one is not held back for SwipeCommitOrder's stale limit (F11).
+        _commitOrder?.clear()
     }
 
     private fun detachSwipeEngines() {
@@ -590,11 +608,10 @@ class InputCoordinator(
         ctcTrace: RawSwipeTrace? = null,
     ) {
         if (closed || control?.isCurrent() == false) { control?.complete(null); return }
-        // Review 2026-11-14 M16: claim this swipe's place in the cross-engine order. Each
-        // adapter drops a superseded decode by its own generation counter, and neither knows
-        // the other's — so a swipe whose CTC decode failed over to geometric could commit
-        // AFTER a newer swipe that CTC decoded fast. Every engine callback re-checks this.
-        val sequence = ++swipeSequence
+        // Claim this swipe's place in the commit order (robustness audit 2026-12-10, F11; review
+        // 2026-11-14 M16). Every path below resolves it exactly once: a commit through
+        // [SwipeCommitOrder.deliver], which waits for every earlier swipe, or an abandon.
+        val sequence = commitOrder().claim()
         // v1.32.926: Store shift state for capitalize first letter in onSuggestionSelected
         wasShiftActiveAtSwipeStart = wasShiftActive
         // v1.33.8: Store caps lock state for ALL CAPS transformation in onSuggestionSelected
@@ -613,10 +630,12 @@ class InputCoordinator(
         if (control != null && config.primary_language == "en" && swipedKeys.distinct().size == 1) {
             val char = swipedKeys.first().keys[0]?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
             if (char == 'i' || char == 'a') {
-                contextTracker.setWasLastInputSwipe(true)
-                control?.prepareCommit()
-                handlePredictionResults(listOf(char.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked, commitGuard = control.commitGuard)
-                control.complete(contextTracker.getLastAutoInsertedWord())
+                commitOrder().deliver(sequence) {
+                    contextTracker.setWasLastInputSwipe(true)
+                    control.prepareCommit()
+                    handlePredictionResults(listOf(char.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked, commitGuard = control.commitGuard)
+                    control.complete(contextTracker.getLastAutoInsertedWord())
+                }
                 return
             }
         }
@@ -640,18 +659,48 @@ class InputCoordinator(
     }
 
     /**
-     * Cross-engine swipe order (review 2026-11-14 M16): incremented on the main thread by
-     * [handleSwipeTyping] for every swipe it accepts; an engine callback may act only while
-     * its swipe still holds the newest value. Within one engine this matches what the
-     * adapter's generation guard already did (a newer swipe supersedes an older decode); the
-     * coordinator-level counter extends it across the CTC → geometric hand-off. A continuous
-     * phrase dispatches its next segment only after the previous one completed, so its
-     * segments never supersede one another.
+     * Cross-engine swipe COMMIT order (robustness audit 2026-12-10, F11; review 2026-11-14 M16):
+     * a swipe's word is committed only after every earlier swipe's, whichever engine and decode
+     * finish first, and no word is dropped for being late. Main thread only. Created on first use
+     * (the coordinator is allocated without its constructor in JVM tests).
      */
-    private var swipeSequence = 0L
+    private var _commitOrder: SwipeCommitOrder? = null
 
-    /** True while the swipe that claimed [sequence] is still the newest one (main thread). */
-    private fun isNewestSwipe(sequence: Long): Boolean = sequence == swipeSequence
+    private fun commitOrder(): SwipeCommitOrder =
+        _commitOrder ?: SwipeCommitOrder().also { _commitOrder = it }
+
+    /**
+     * Commits a decoded slate for swipe [sequence] in its turn ([commitOrder]). The field check
+     * runs at commit time, since an earlier slow decode may have held this one back while the
+     * field changed.
+     */
+    private fun deliverSlate(
+        sequence: Long,
+        control: SwipeCommitControl?,
+        ic: InputConnection?,
+        editorInfo: EditorInfo?,
+        engineName: String,
+        commit: () -> Unit,
+    ) {
+        commitOrder().deliver(sequence) {
+            if (closed || control?.isCurrent() == false) { control?.complete(null); return@deliver }
+            if (isReplayInputStillCurrent(ic, editorInfo)) {
+                control?.prepareCommit()
+                commit()
+                control?.complete(contextTracker.getLastAutoInsertedWord())
+            } else {
+                // A continuous phrase waits for this acknowledgement; never leave it pending.
+                control?.complete(null)
+                if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping $engineName decode: input field changed since swipe")
+            }
+        }
+    }
+
+    /** Swipe [sequence] ends with nothing to commit (later swipes stop waiting for it). */
+    private fun abandonSwipe(sequence: Long, control: SwipeCommitControl?) {
+        commitOrder().abandon(sequence)
+        control?.complete(null)
+    }
 
     /**
      * Marks swipe state + prepares the ML trace capture shared by BOTH engines (WP9 step 8):
@@ -768,15 +817,15 @@ class InputCoordinator(
         control: SwipeCommitControl? = null,
         // ML capture only: the geometric engine always decodes the smoothed swipePath.
         rawTrace: RawSwipeTrace? = null,
-        // The [swipeSequence] value this swipe claimed in handleSwipeTyping (review 2026-11-14 M16).
+        // This swipe's place in [commitOrder], claimed in handleSwipeTyping (F11).
         sequence: Long,
     ) {
-        if (swipePath.isNullOrEmpty() || timestamps == null) { control?.complete(null); return }
-        val keyboard = keyboardView.getKeyboard() ?: run { control?.complete(null); return }
-        val params = keyboardView.geometryParams() ?: run { control?.complete(null); return }
+        if (swipePath.isNullOrEmpty() || timestamps == null) { abandonSwipe(sequence, control); return }
+        val keyboard = keyboardView.getKeyboard() ?: run { abandonSwipe(sequence, control); return }
+        val params = keyboardView.geometryParams() ?: run { abandonSwipe(sequence, control); return }
         val frameW = keyboardView.width.toFloat()
         val frameH = keyboardView.height.toFloat()
-        if (frameW <= 0f || frameH <= 0f) { control?.complete(null); return }
+        if (frameW <= 0f || frameH <= 0f) { abandonSwipe(sequence, control); return }
 
         // Same swipe-state + ML-trace capture as the CTC path (D5 collection works
         // identically for geometric selections), tagged with the geometric engine + layout
@@ -788,22 +837,12 @@ class InputCoordinator(
         geometricAdapterOrCreate().decodeAsync(
             keyboard, params, frameW, frameH, swipePath, timestamps, language
         ) { result ->
-            if (control?.isCurrent() == false) { control.complete(null); return@decodeAsync }
-            // M16: a newer swipe started while this one decoded (typically this is a CTC
-            // failure re-decoded here, and the newer swipe already went through CTC). Its
-            // word must not be committed after the newer one's.
-            if (!isNewestSwipe(sequence)) {
-                control?.complete(null)
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping geometric decode: superseded by a newer swipe")
-                return@decodeAsync
-            }
-            // The decode callback replays the InputConnection/EditorInfo captured at swipe
-            // time. A decode can land after the field changed (cold Tier-A build takes
-            // 150-400 ms, and a same-field restart or an app switch replaces both handles),
-            // so apply the SAME staleness guard the CTC decode callback uses — otherwise
-            // this word would be committed into an unrelated field (audit M-2).
-            if (isReplayInputStillCurrent(ic, editorInfo)) {
-                control?.prepareCommit()
+            if (control?.isCurrent() == false) { abandonSwipe(sequence, control); return@decodeAsync }
+            // F11: committed in swipe order, after every earlier swipe (a CTC failure re-decoded
+            // here may finish after a newer swipe; its word still goes first). The replayed
+            // InputConnection/EditorInfo are checked at commit time (audit M-2): a decode can land
+            // after the field changed (cold Tier-A build takes 150-400 ms).
+            deliverSlate(sequence, control, ic, editorInfo, "geometric") {
                 handlePredictionResults(
                     result.words, result.scores, ic, editorInfo, resources,
                     wasShiftActive, wasShiftLocked,
@@ -815,11 +854,6 @@ class InputCoordinator(
                     SuggestionOrigin.forRoutedEngine(SwipeEngineRouter.Engine.GEOMETRIC),
                     commitGuard = control?.commitGuard
                 )
-                control?.complete(contextTracker.getLastAutoInsertedWord())
-            } else {
-                // A continuous phrase waits for this acknowledgement; never leave it pending.
-                control?.complete(null)
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping geometric decode: input field changed since swipe")
             }
         }
     }
@@ -868,7 +902,7 @@ class InputCoordinator(
         wasShiftLocked: Boolean,
         control: SwipeCommitControl? = null,
         ctcTrace: RawSwipeTrace? = null,
-        // The [swipeSequence] value this swipe claimed in handleSwipeTyping (review 2026-11-14 M16).
+        // This swipe's place in [commitOrder], claimed in handleSwipeTyping (F11).
         sequence: Long,
     ) {
         val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
@@ -892,12 +926,12 @@ class InputCoordinator(
             )
             return
         }
-        if (swipePath.isNullOrEmpty() || timestamps == null) { control?.complete(null); return }
-        val keyboard = keyboardView.getKeyboard() ?: run { control?.complete(null); return }
-        val params = keyboardView.geometryParams() ?: run { control?.complete(null); return }
+        if (swipePath.isNullOrEmpty() || timestamps == null) { abandonSwipe(sequence, control); return }
+        val keyboard = keyboardView.getKeyboard() ?: run { abandonSwipe(sequence, control); return }
+        val params = keyboardView.geometryParams() ?: run { abandonSwipe(sequence, control); return }
         val frameW = keyboardView.width.toFloat()
         val frameH = keyboardView.height.toFloat()
-        if (frameW <= 0f || frameH <= 0f) { control?.complete(null); return }
+        if (frameW <= 0f || frameH <= 0f) { abandonSwipe(sequence, control); return }
 
         // Three reasons to hand this swipe to geometric, checked together because they have the
         // same remedy:
@@ -957,34 +991,28 @@ class InputCoordinator(
                 // most one extra decode per swipe, and a geometric failure falls through to its
                 // own empty result — the final fallback.
                 //
-                // M16 (review 2026-11-14): only while this is still the newest swipe. A newer
-                // swipe already owns the bar; re-decoding this one would let its word commit
-                // after the newer one, or (on a geometric-routed newer swipe) cancel it.
-                if (!isNewestSwipe(sequence)) {
-                    control?.complete(null)
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping CTC geometric fallback: superseded by a newer swipe")
+                // F11 (robustness audit 2026-12-10): a newer swipe no longer cancels this one.
+                // Its geometric result is committed in this swipe's turn ([commitOrder]), before
+                // any newer word, so re-decoding it cannot reorder them (review 2026-11-14 M16).
+                if (!commitOrder().isPending(sequence)) {
+                    control?.complete(null) // abandoned meanwhile (stale, or the coordinator closed)
                 } else if (control?.isCurrent() != false && isReplayInputStillCurrent(ic, editorInfo)) {
                     performGeometricSwipeTyping(
                         swipedKeys, swipePath, timestamps, ic, editorInfo, resources,
                         wasShiftActive, wasShiftLocked, control, rawTrace = ctcTrace, sequence = sequence
                     )
                 } else {
-                    control?.complete(null)
+                    abandonSwipe(sequence, control)
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping CTC geometric fallback: input changed")
                 }
             },
         ) { result ->
-            if (control?.isCurrent() == false) { control.complete(null); return@decodeAsync }
-            // M16: superseded by a newer swipe routed to the OTHER engine (the CTC adapter's
-            // own generation guard covers a newer CTC swipe).
-            if (!isNewestSwipe(sequence)) { control?.complete(null); return@decodeAsync }
-            // The decode callback replays the InputConnection/EditorInfo captured at swipe
-            // time. A decode can land after the field changed (cold path builds the ONNX
-            // session + 98k-word trie, and a same-field restart or an app switch replaces
-            // both handles), so apply the SAME staleness guard as the geometric path
-            // (audit M-2) — otherwise this word could commit into an unrelated field.
-            if (isReplayInputStillCurrent(ic, editorInfo)) {
-                control?.prepareCommit()
+            if (control?.isCurrent() == false) { abandonSwipe(sequence, control); return@decodeAsync }
+            // F11: committed in swipe order (an earlier swipe on the other engine, or a slow cold
+            // decode, goes first). The replayed InputConnection/EditorInfo are checked at commit
+            // time (audit M-2): the cold path builds the ONNX session + 98k-word trie, and a
+            // same-field restart or an app switch replaces both handles.
+            deliverSlate(sequence, control, ic, editorInfo, "CTC") {
                 handlePredictionResults(
                     result.words, result.scores, ic, editorInfo, resources,
                     wasShiftActive, wasShiftLocked,
@@ -994,11 +1022,6 @@ class InputCoordinator(
                     // CK-150-024: non-null only for a dual-language merged slate.
                     result.languages, control?.commitGuard
                 )
-                control?.complete(contextTracker.getLastAutoInsertedWord())
-            } else {
-                // A continuous phrase waits for this acknowledgement; never leave it pending.
-                control?.complete(null)
-                if (BuildConfig.ENABLE_VERBOSE_LOGGING) android.util.Log.d(TAG, "Dropping CTC decode: input field changed since swipe")
             }
         }
     }
