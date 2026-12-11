@@ -235,6 +235,12 @@ class ProcessTextResultInstrumentedTest {
         // open sheet and dismissed it to the launcher (ew-cli API 34, 2026-12-03). Give it time.
         device.wait(Until.findObject(By.text(PROCESSOR_LABEL)), CHOOSER_FILL_MS)?.let { return it }
         for (list in device.findObjects(By.scrollable(true))) {
+            // The chooser's list runs to the bottom of the screen. scroll() starts its swipe just
+            // inside the list's lower edge, which on a gesture-navigation phone is the system's
+            // gesture zone: on the Pixel 11 Pro (Android 17, 2026-12-11; 21 text processors, so
+            // the label needs scrolling) the launcher took it as a nav-handle swipe ("Gesture
+            // Monitor swipe-up is stealing input") and sent the chooser home. Start it above that.
+            list.setGestureMargins(0, 0, 0, maxOf(list.visibleBounds.height() / 10, device.displayHeight / 8))
             repeat(MAX_CHOOSER_SCROLLS) {
                 val moved = runCatching { list.scroll(Direction.DOWN, 0.8f) }.getOrDefault(false)
                 device.findObject(By.text(PROCESSOR_LABEL))?.let { return it }
