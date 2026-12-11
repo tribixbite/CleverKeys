@@ -47,9 +47,16 @@ copy_ignored() {
     if [[ -d "$MAIN_DIR/$rel" ]]; then
       # Hard links: the asset dirs are read-only test data (voicepack is ~180 MB), so
       # linking costs no space; fall back to a copy across filesystems.
-      # Copy the CONTENTS: the directory may already exist in the checkout (tracked files).
-      mkdir -p "$dest/$rel"
-      cp -al "$MAIN_DIR/$rel/." "$dest/$rel/" 2>/dev/null || cp -a "$MAIN_DIR/$rel/." "$dest/$rel/"
+      # Only the git-IGNORED files: the directory also holds tracked files (voicepack/README.md,
+      # sample.wav), and copying those showed the SOURCE checkout's version (e.g. main's older
+      # README) as a modification in every new worktree (2026-12-11). On Termux the link fails
+      # (Android refuses hard links in app storage) and the copy fallback runs.
+      local f
+      while IFS= read -r f; do
+        [[ -n "$f" ]] || continue
+        mkdir -p "$(dirname "$dest/$f")"
+        ln -f "$MAIN_DIR/$f" "$dest/$f" 2>/dev/null || cp -a "$MAIN_DIR/$f" "$dest/$f"
+      done < <(git -C "$MAIN_DIR" ls-files --others --ignored --exclude-standard -- "$rel")
     else
       cp -a "$MAIN_DIR/$rel" "$dest/$rel"
     fi
