@@ -661,13 +661,9 @@ class Pointers(
                 // - If sublabel is a word (letters/apostrophe only), capitalize first char when shift active
                 // - Non-word sublabels (punctuation, symbols) output as-is
 
-                // A gesture that can never be a word (Backspace and the other non-character keys,
-                // a digit or punctuation start that was not promoted, any key with swipe typing
-                // off) may leave its key and has no upper bound: beyond Max Distance there is
-                // nothing for it but its own tap, so a long delete-word flick on Backspace typed a
-                // plain Backspace at Max Distance 50 % (robustness audit 2026-12-10, F6). The
-                // short/long boundary exists to hand long gestures to the word decoder.
-                val allowLeftKey = !canSwipeType
+                // A non-character key (Backspace, Enter, Shift, the bottom-row keys) never starts a
+                // word, so leaving its key does not disqualify a short swipe on it.
+                val allowLeftKey = !isCharKey
 
                 // The release position (UP, see releaseX above), not the swipe path, which is
                 // filtered and smoothed.
@@ -697,7 +693,15 @@ class Pointers(
                     // The hasLeftStartingKey flag alone creates a gap where medium swipes (e.g., 140px)
                     // that don't exceed max_distance still trigger short gestures instead of a word swipe.
                     // By checking max explicitly here, swipes exceeding max fall through to word prediction.
-                    val maxDistance = snap.shortGestureMaxDistancePx(keyHypotenuse)
+                    //
+                    // A non-character key gets the DEFAULT boundary of its own diagonal whatever
+                    // the slider says (robustness audit 2026-12-10, F6): the slider describes
+                    // where word swipes start, and at 50 % a 150 px delete-word flick on Backspace
+                    // typed a plain Backspace. It keeps an upper bound, though: word traces that
+                    // start sloppily on Backspace and run left over m/n/b (6 of the first 15,000
+                    // real ones) would otherwise all delete the last word.
+                    val maxDistance = if (isCharKey) snap.shortGestureMaxDistancePx(keyHypotenuse)
+                        else NON_WORD_KEY_MAX_DISTANCE.toPx(keyHypotenuse)
 
                     vlog {
                         "Short gesture check: distance=$distance " +
@@ -707,9 +711,8 @@ class Pointers(
                     }
 
                     // The max boundary only separates short from long swipes; with short swipes
-                    // only, or for a gesture that cannot be a word (allowLeftKey), there is no
-                    // long swipe, so any length at or past the minimum counts.
-                    if (distance >= minDistance && (shortSwipesOnly || allowLeftKey || distance <= maxDistance)) {
+                    // only there is no long swipe, so any length at or past the minimum counts.
+                    if (distance >= minDistance && (shortSwipesOnly || distance <= maxDistance)) {
                         // Trigger short gesture - calculate direction (same as original repo)
                         val a = atan2(dy, dx) + Math.PI
                         // a is between 0 and 2pi, 0 is pointing to the left
@@ -2982,6 +2985,12 @@ class Pointers(
         private const val HELD_STATE_FLAGS = FLAG_P_LATCHABLE or FLAG_P_LATCHED or FLAG_P_FAKE or
             FLAG_P_DOUBLE_TAP_LOCK or FLAG_P_LOCKED or FLAG_P_CLEAR_LATCHED or FLAG_P_CANT_LOCK
 
+
+        /**
+         * The short/long boundary of a key that never starts a word ([onTouchUp]): the default
+         * Max Distance, fixed, because the slider is about where word swipes begin.
+         */
+        private val NON_WORD_KEY_MAX_DISTANCE = PercentOfKey(Defaults.SHORT_GESTURE_MAX_DISTANCE)
 
         /**
          * Key events whose hold stays theirs ([isPopoverCommandKey]): the arrows, page and line

@@ -536,6 +536,21 @@ class SwipeRobustnessTest {
         assertWord("\"we\" past the 50 % boundary", play(path(listOf(centre('w'), centre('e')), 150)))
     }
 
+    /**
+     * F6. Backspace keeps an upper bound (the default 141 % of its own diagonal): a word swipe
+     * that started sloppily on Backspace and ran left over the letters farther than that must
+     * not delete the last word, at any Max Distance.
+     */
+    @Test
+    fun f6_sloppyWordStartOnBackspace_doesNotDeleteAWord() {
+        for (max in listOf(50, 141, 200)) {
+            use(snap(maxPercent = max))
+            val o = play(path(listOf(centreOf("backspace"), centre('n'), centre('b')), 320))
+            assertTrue("max $max %: a 400 px drag from Backspace over n, b deleted a word: $o",
+                o != Outcome.Subkey(describe(kv("delete_last_word"))))
+        }
+    }
+
     // ------------------------------------------------------------------ F7: a hold is stillness for the whole timeout
 
     /**
