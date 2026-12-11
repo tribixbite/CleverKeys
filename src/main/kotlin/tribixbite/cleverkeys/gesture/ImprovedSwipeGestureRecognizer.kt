@@ -55,23 +55,34 @@ open class ImprovedSwipeGestureRecognizer(
     private var _lastPointTime: Long = 0
     private var _totalDistance: Float = 0f
 
+    /**
+     * This gesture's thresholds, fixed at [startSwipe] (robustness audit 2026-12-10, F8): from
+     * [setNextGestureThresholds] when the caller gave them ([Pointers], from the owner pointer's
+     * snapshot), else [SwipeThresholds.DEFAULTS]. Never the live global config: a settings write
+     * that lands mid-swipe applies to the next gesture.
+     */
+    private var _thresholds: SwipeThresholds = SwipeThresholds.DEFAULTS
+
+    /** Thresholds handed over for the next [startSwipe] only. */
+    private var _nextThresholds: SwipeThresholds? = null
+
     // Thresholds for improved filtering
     private val SMOOTHING_WINDOW: Int
-        get() = Config.globalConfig().swipe_smoothing_window.coerceIn(SettingsRanges.SWIPE_SMOOTHING_WINDOW)
+        get() = _thresholds.smoothingWindow
     // Equal to ContinuousSwipe.MAX_LIFT_GAP_MS, the clamp on the finger-lift sample.
     private val MAX_POINT_INTERVAL_MS = 500L
 
-    // Configurable thresholds from settings
+    // Configurable thresholds from settings, as fixed for this gesture
     private val MIN_SWIPE_DISTANCE: Float
-        get() = Config.globalConfig().swipe_min_distance
+        get() = _thresholds.minSwipeDistancePx
     private val MIN_KEY_DISTANCE: Float
-        get() = Config.globalConfig().swipe_min_key_distance
+        get() = _thresholds.minKeyDistancePx
     private val MIN_DWELL_TIME_MS: Long
-        get() = Config.globalConfig().swipe_min_dwell_time
+        get() = _thresholds.minDwellTimeMs
     private val NOISE_THRESHOLD: Float
-        get() = Config.globalConfig().swipe_noise_threshold
+        get() = _thresholds.noiseThresholdPx
     private val HIGH_VELOCITY_THRESHOLD: Float
-        get() = Config.globalConfig().swipe_high_velocity_threshold
+        get() = _thresholds.highVelocityThreshold
 
     // For velocity-based filtering
     private var _recentVelocity: Float = 0f
@@ -96,12 +107,25 @@ open class ImprovedSwipeGestureRecognizer(
     }
     
     /**
+     * The thresholds the NEXT [startSwipe] fixes for its gesture (consumed by it). [Pointers]
+     * calls this with the owner pointer's snapshot just before starting a path.
+     */
+    fun setNextGestureThresholds(thresholds: SwipeThresholds) {
+        _nextThresholds = thresholds
+    }
+
+    /** The thresholds of the gesture in progress (fixed at [startSwipe]). */
+    fun thresholds(): SwipeThresholds = _thresholds
+
+    /**
      * Start tracking a new swipe gesture
      * @param shiftActive v1.2.8: Capture shift state at swipe start for proper autocap
      * @param shiftLocked v1.2.8: Capture shift lock state at swipe start for caps lock
      */
     fun startSwipe(x: Float, y: Float, key: KeyboardData.Key?, shiftActive: Boolean = false, shiftLocked: Boolean = false) {
         reset()
+        _thresholds = _nextThresholds ?: SwipeThresholds.DEFAULTS
+        _nextThresholds = null
         // v1.2.8: Store shift state at start - critical for autocap after period
         _shiftActiveAtStart = shiftActive
         _shiftLockedAtStart = shiftLocked

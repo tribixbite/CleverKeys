@@ -97,6 +97,22 @@ data class ConfigSnapshot(
     /** Slider step size in px. */
     val slide_step_px: Float,
     val swipe_typing_enabled: Boolean,
+    // ---- Swipe recognizer thresholds — ImprovedSwipeGestureRecognizer via SwipeThresholds ----
+    // Robustness audit 2026-12-10, F8: the recognizer read these from the LIVE config on every
+    // sample, so a settings write mid-swipe changed the swipe in flight. They are fixed per
+    // gesture now, from the owner pointer's snapshot (Pointers.onTouchDown).
+    /** Path (px) a gesture must trace before it can be a word candidate. */
+    val swipe_min_distance: Float,
+    /** Travel (px) from the last registration point before another key registers. */
+    val swipe_min_key_distance: Float,
+    /** Time on a key (ms) a fast-moving finger needs for it to register. */
+    val swipe_min_dwell_time: Long,
+    /** Moves shorter than this (px) are not path samples. */
+    val swipe_noise_threshold: Float,
+    /** Speed (px/s) above which the dwell gate applies. */
+    val swipe_high_velocity_threshold: Float,
+    /** Points in the smoothed path's moving average (1 = raw). */
+    val swipe_smoothing_window: Int,
     /** Exponential-smoothing factor for the slider's speed estimate (0..1). */
     val slider_speed_smoothing: Float,
     /** Ceiling on the slider's speed multiplier. */

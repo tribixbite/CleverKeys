@@ -603,7 +603,11 @@ class InputCoordinator(
         // Clear auto-inserted word tracking when new swipe starts
         contextTracker.clearLastAutoInsertedWord()
 
-        if (!config.swipe_typing_enabled) { control?.complete(null); return }
+        // No live `swipe_typing_enabled` check here (robustness audit 2026-12-10, F8): the touch
+        // layer decided this gesture was a word under the snapshot it captured at touch-down
+        // (Pointers only latches or classifies a word with swipe typing on). Re-reading the live
+        // flag at the swipe's END dropped a swipe whose setting flipped mid-gesture (turning on
+        // "short swipes only" does that) with nothing typed.
         // A one-key letter segment is an observed explicit choice, not a failed-decode guess.
         // English I/a are valid words even though their path cannot satisfy model length gates.
         if (control != null && config.primary_language == "en" && swipedKeys.distinct().size == 1) {

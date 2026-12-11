@@ -172,7 +172,9 @@ class SwipeRobustnessTest {
         keyRepeat: Boolean = Defaults.KEYREPEAT_ENABLED,
         repeatBackspaceOnly: Boolean = Defaults.KEYREPEAT_BACKSPACE_ONLY,
         popover: Boolean = Defaults.SUBKEY_POPOVER_ENABLED,
+        minSwipePx: Float = Defaults.SWIPE_MIN_DISTANCE,
     ): ConfigSnapshot = testConfigSnapshot(
+        swipe_min_distance = minSwipePx,
         short_gestures_enabled = shortGestures,
         swipe_typing_enabled = swipeTyping,
         short_gesture_min_distance = PercentOfKey(minPercent),
@@ -627,6 +629,45 @@ class SwipeRobustnessTest {
         val e = centre('e')
         play(thenRest(path(listOf(e, e.offset(32f, 24f)), 120), 700))
         assertTrue("a hold 40 px from its touch-down point opens no popover", !view.popoverShown)
+    }
+
+    // ------------------------------------------------------------------ F8: thresholds fixed for the gesture in flight
+
+    /** Plays [samples] as [play] does, running [midSwipe] after the third sample. */
+    private fun playWithMidSwipeChange(samples: List<Sample>, midSwipe: () -> Unit): Outcome {
+        val startKey = keyAt(samples.first().x, samples.first().y)!!
+        view.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(samples.first().x, samples.first().y, 0, startKey)
+        for ((i, s) in samples.drop(1).withIndex()) {
+            clockMs = base + s.t
+            pointers.onTouchMove(s.x, s.y, 0)
+            if (i == 2) midSwipe()
+        }
+        clockMs = base + samples.last().t
+        ageDownTime(0, samples.last().t)
+        pointers.onTouchUp(0, samples.last().x, samples.last().y)
+        return outcome(startKey)
+    }
+
+    /**
+     * F8. The recognizer read `swipe_min_distance` (and its five sibling thresholds) from the
+     * LIVE config on every sample: a write of 300 that landed after the third sample of a "we"
+     * started under 72 made it a tap of `w`.
+     */
+    @Test
+    fun f8_recognizerThresholds_areFixedForTheGestureInFlight() {
+        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { config.swipe_min_distance = 300f }
+        assertWord("\"we\" started under swipe_min_distance 72; a write of 300 landed mid-swipe", o)
+    }
+
+    /** F8. The same with a new snapshot published mid-swipe; the NEXT gesture uses it. */
+    @Test
+    fun f8_aSnapshotPublishedMidSwipe_appliesFromTheNextGesture() {
+        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { use(snap(minSwipePx = 300f)) }
+        assertWord("\"we\" started under 72 px; 300 px published mid-swipe", o)
+        assertEquals("the next \"we\" runs under 300 px", Outcome.Tap("w"), play(path(listOf(centre('w'), centre('e')), 150)))
     }
 
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
