@@ -532,6 +532,58 @@ class SwipeRobustnessTest {
         assertWord("\"we\" past the 50 % boundary", play(path(listOf(centre('w'), centre('e')), 150)))
     }
 
+    // ------------------------------------------------------------------ F7: a hold is stillness for the whole timeout
+
+    /**
+     * F7a. Swipe typing OFF, key repeat for all keys: a slow corner flick (110 px over 700 ms)
+     * is still under way when the long-press timer fires at 600 ms. The letter used to repeat
+     * while the finger travelled.
+     */
+    @Test
+    fun f7a_swipeTypingOff_slowFlickDoesNotRepeatTheLetter() {
+        use(snap(swipeTyping = false, repeatBackspaceOnly = false, popover = false))
+        val o = play(flick(centre('t'), 225.0, 110f, 700))
+        assertEquals("the flick itself", Outcome.Subkey("%"), o)
+        assertTrue("key repeat fired during a moving short swipe: ${view.holds}", view.holds.isEmpty())
+    }
+
+    /**
+     * F7b. Defaults (popover on). A slow return-trip word back on its starting point when the
+     * timer fires ("pop" in 560 ms, resting on `p` until 640 ms) opened the popover over a
+     * finished word path, and the word was lost.
+     */
+    @Test
+    fun f7b_slowReturnTripWord_restingOnItsStartAtTheLongPressTimeout_isAWord() {
+        val o = play(thenRest(path(listOf(centre('p'), centre('o'), centre('p')), 560), 640))
+        assertWord("\"pop\" in 560 ms, lifted at 640 ms (popover shown: ${view.popoverShown})", o)
+    }
+
+    /** F7c. Key repeat for all keys, popover off: the same gesture commits the word once. */
+    @Test
+    fun f7c_slowReturnTripWord_withKeyRepeatForAllKeys_commitsOnce() {
+        use(snap(repeatBackspaceOnly = false, popover = false))
+        val o = play(thenRest(path(listOf(centre('p'), centre('o'), centre('p')), 560), 640))
+        assertWord("\"pop\"", o)
+        assertTrue("the hold typed ${view.downs} / repeated ${view.holds} before the word", view.downs.isEmpty() && view.holds.isEmpty())
+    }
+
+    /** F7. A finger that settles a few px from where it landed and holds still opens the popover. */
+    @Test
+    fun f7_holdAfterASmallSettle_opensThePopover() {
+        val e = centre('e')
+        play(thenRest(path(listOf(e, e.offset(8f, 6f)), 60), 700))
+        assertTrue("a 700 ms hold after a 10 px settle opens the subkey popover", view.popoverShown)
+    }
+
+    /** F7. Key repeat for all keys: a still hold still repeats the key. */
+    @Test
+    fun f7_stillHold_withKeyRepeatForAllKeys_repeats() {
+        use(snap(repeatBackspaceOnly = false, popover = false))
+        val t = centre('t')
+        play(thenRest(listOf(Sample(t.first, t.second, 0L)), 760))
+        assertTrue("a still hold repeats `t`: ${view.holds}", view.holds.isNotEmpty())
+    }
+
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
 
     private inner class ViewModel : Pointers.IPointerEventHandler {

@@ -25,6 +25,7 @@ import tribixbite.cleverkeys.swipe.KeyLetter
 import java.util.NoSuchElementException
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -1382,6 +1383,7 @@ class Pointers(
         // Update last known position
         ptr.lastX = x
         ptr.lastY = y
+        ptr.farthestFromDown = maxOf(ptr.farthestFromDown, hypot(x - ptr.downX, y - ptr.downY))
 
         vlog {
             "onTouchMove: id=$pointerId pos=($x,$y) " +
@@ -2054,6 +2056,7 @@ class Pointers(
         // flight, so they read the configuration captured when that press began.
         val snap = ptr.snap
 
+        val isBackspace = isBackspaceKey(ptr.value)
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
             val hasNavSubkeys = hasNavigationSubkeys(ptr)
 
@@ -2077,7 +2080,6 @@ class Pointers(
             // Selection-delete mode: For backspace, check if user did a short swipe + hold
             // Short swipe + hold → selection mode (Shift+arrows)
             // No movement + hold → normal key repeat
-            val isBackspace = isBackspaceKey(ptr.value)
             if (snap.keyrepeat_enabled && isBackspace) {
                 // (short_gesture_min_distance is % of key diagonal — convert, don't compare raw)
                 if (movementDist >= shortGestureMinDistancePx(ptr.key, snap)) {
@@ -2106,13 +2108,19 @@ class Pointers(
                 // No significant movement - fall through to normal key repeat handling below
             }
 
-            // For regular deferred keys (swipe typing), check movement threshold
-            if (movementDist > HOLD_STILLNESS_PX && !isBackspace) {
-                // User has moved - don't trigger key repeat, let swipe typing take over
-                // (Backspace is handled above - either selection mode or key repeat)
-                return
-            }
         }
+
+        // ONE definition of a hold for every key (robustness audit 2026-12-10, F7): the finger
+        // stayed within the stillness radius of the touch-down point for the whole timeout. The
+        // timer used to look only at where the finger was when it fired, and only for deferred
+        // keys: a slow return-trip word ("pop") back on `p` at 600 ms opened the popover over a
+        // finished word path (or, with key repeat for all keys, typed `p`, repeated it, then the
+        // word), and with swipe typing off a slow corner flick repeated its letter while the finger
+        // travelled. A finger that moved and came back is a gesture, not a hold. Backspace keeps its
+        // own rule (moved past the short-swipe minimum = selection mode, above; otherwise repeat),
+        // as does TrackPoint (above), whose activation is about movement by design.
+        // (The current position is folded in for a pointer whose moves were not seen.)
+        if (!isBackspace && maxOf(ptr.farthestFromDown, movementDist) > HOLD_STILLNESS_PX) return
 
         // GH #147/#87: with short swipes only, a finger that has travelled a short-swipe
         // distance is a short swipe in progress, resolved at release — holding it must not
@@ -2122,7 +2130,8 @@ class Pointers(
         }
 
         // Hold-then-select subkey popover: replaces key repeat on the keys it applies to.
-        if (snap.subkey_popover_enabled && movementDist <= HOLD_STILLNESS_PX && tryOpenSubkeyPopover(ptr, snap)) {
+        // The stillness test above already holds for every key the popover opens on.
+        if (snap.subkey_popover_enabled && tryOpenSubkeyPopover(ptr, snap)) {
             return
         }
 
@@ -2569,6 +2578,14 @@ class Pointers(
         var lastX: Float = downX
         /** Last known Y position. */
         var lastY: Float = downY
+
+        /**
+         * Farthest distance (px) the finger has been from the touch-down point so far
+         * ([onTouchMove]). A hold is a finger that stayed within the stillness radius for the
+         * WHOLE long-press timeout ([handleLongPress], robustness audit 2026-12-10, F7), not one
+         * that happens to be near its start when the timer fires.
+         */
+        var farthestFromDown: Float = 0f
 
         /** Gesture state, see [Gesture]. [null] means the pointer has not moved out of the center region. */
         var gesture: Gesture? = null
