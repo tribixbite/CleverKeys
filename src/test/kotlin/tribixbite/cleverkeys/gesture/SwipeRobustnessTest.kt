@@ -480,6 +480,38 @@ class SwipeRobustnessTest {
         assertEquals(Outcome.Tap("p"), play(path(listOf(p, p.offset(-12f, 3f), p.offset(2f, 1f)), 60)))
     }
 
+    // ------------------------------------------------------------------ F5: the min-distance cap on wide keys only
+
+    /**
+     * F5. Min Distance (10 to 60 % of the key diagonal) moves a letter key's minimum over its
+     * whole range: the `swipe_dist_px x 0.8` cap (79 px here) applied to every key and made
+     * 42..60 % identical on a letter.
+     */
+    @Test
+    fun f5_minDistanceSlider_changesTheThresholdOverItsWholeRange() {
+        val diagonal = sqrt(keyW * keyW + rowH * rowH)
+        val at41 = snap(minPercent = 41).shortGestureMinDistancePx(diagonal)
+        val at60 = snap(minPercent = 60).shortGestureMinDistancePx(diagonal)
+        assertTrue("min distance 60 % ($at60 px) must be above 41 % ($at41 px) on a letter key", at60 > at41 + 1f)
+    }
+
+    /**
+     * F5. Swipe Distance Threshold at its minimum (5) put the cap at 17 px on every key: a tap
+     * that slid 20 px toward the top right of `t` typed `5`.
+     */
+    @Test
+    fun f5_swipeDist5_aTapThatSlides20pxIsATap() {
+        use(snap(swipeDist = 5f))
+        assertEquals(Outcome.Tap("t"), play(flick(centre('t'), -45.0, 20f, 60)))
+    }
+
+    /** F5. With that setting a 20 px slide on Backspace is still a tap: the one-unit floor holds. */
+    @Test
+    fun f5_swipeDist5_backspaceSlideOf20pxIsATap() {
+        use(snap(swipeDist = 5f))
+        assertEquals(Outcome.Tap(describe(kv("backspace"))), play(flick(centreOf("backspace"), 225.0, 20f, 60)))
+    }
+
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
 
     private inner class ViewModel : Pointers.IPointerEventHandler {

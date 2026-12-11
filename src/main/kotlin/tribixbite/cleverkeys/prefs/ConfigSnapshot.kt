@@ -154,19 +154,27 @@ data class ConfigSnapshot(
     val isRuntimeTheme: Boolean get() = isRuntimeThemeName(themeName)
 
     /**
-     * Minimum displacement (px) for a short swipe on a key whose diagonal is
-     * [keyDiagonalPx]: the user's [short_gesture_min_distance] (a PERCENT of the key
-     * diagonal) converted through that diagonal, capped by the absolute [swipe_dist_px]
-     * `* 0.8` so wide keys (backspace/shift/space) don't demand uncomfortably long swipes.
+     * Minimum displacement (px) for a short swipe on a key whose diagonal is [keyDiagonalPx]:
+     * the user's [short_gesture_min_distance] (a PERCENT of the key diagonal) converted through
+     * that diagonal.
      *
-     * Lives on the snapshot rather than in `Pointers` because it is a pure function of
-     * configuration and geometry, it is the single source of truth for four call sites
-     * (the deferred nav/backspace touch-up pre-checks, the short-gesture decision and the
-     * selection-delete entry), and here it is reachable from a pure JVM test.
+     * On a key WIDER than one unit (Backspace, Shift, Space, Enter; [oneUnitDiagonalPx] is the
+     * diagonal the same key would have at one unit wide) the percentage of its long diagonal
+     * would demand an uncomfortably long flick, so there it is capped at [swipe_dist_px] `* 0.8`,
+     * but never below what a one-unit key asks for. The cap used to apply to EVERY key
+     * (robustness audit 2026-12-10, F5): on a 108 x 160 px letter key every Min Distance above
+     * 41 % gave the same 79 px, and with Swipe Distance Threshold at 5 every key's minimum was
+     * 17 px, so a tap that slid 20 px typed a subkey.
+     *
+     * The single source of truth for every "did the finger move enough for a short swipe"
+     * pre-check (the deferred nav/Backspace touch-up checks, the short-gesture decision, the
+     * selection-delete entry); a pure function, so pure JVM tests reach it.
      */
-    fun shortGestureMinDistancePx(keyDiagonalPx: Float): Float {
+    fun shortGestureMinDistancePx(keyDiagonalPx: Float, oneUnitDiagonalPx: Float = keyDiagonalPx): Float {
         val percentMin = short_gesture_min_distance.toPx(keyDiagonalPx)
-        val cap = if (swipe_dist_px > 0) swipe_dist_px * 0.8f else Float.MAX_VALUE
+        if (!(keyDiagonalPx > oneUnitDiagonalPx)) return percentMin
+        val oneUnitMin = short_gesture_min_distance.toPx(oneUnitDiagonalPx)
+        val cap = if (swipe_dist_px > 0) maxOf(swipe_dist_px * 0.8f, oneUnitMin) else Float.MAX_VALUE
         return minOf(percentMin, cap)
     }
 

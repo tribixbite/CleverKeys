@@ -155,9 +155,9 @@ class ConfigSnapshotBehaviorTest {
     // =========================================================================
 
     /**
-     * The min threshold is `min(percent-of-diagonal, swipe_dist_px * 0.8)`: the percentage
-     * wins on ordinary keys, the absolute cap wins on wide ones (backspace/shift/space),
-     * which is what stops a wide key from demanding an uncomfortably long swipe.
+     * The min threshold is the percentage of the key diagonal; on a key wider than one unit it
+     * is capped at `swipe_dist_px * 0.8`, which stops a wide key (backspace/shift/space) from
+     * demanding an uncomfortably long swipe, but never below a one-unit key's minimum.
      */
     @Test
     fun `short swipe minimum takes the percentage until the wide-key cap bites`() {
@@ -166,10 +166,35 @@ class ConfigSnapshotBehaviorTest {
             swipe_dist_px = 100f // cap = 80px
         )
 
-        // Ordinary key: 28% of a 200px diagonal = 56px, below the 80px cap.
+        // Ordinary key: 28% of a 200px diagonal = 56px.
         assertThat(snap.shortGestureMinDistancePx(200f)).isWithin(0.01f).of(56f)
-        // Wide key: 28% of a 400px diagonal would be 112px — the cap wins.
-        assertThat(snap.shortGestureMinDistancePx(400f)).isWithin(0.01f).of(80f)
+        // Wide key (400px diagonal, 200px at one unit): 112px would be asked — the cap wins.
+        assertThat(snap.shortGestureMinDistancePx(400f, oneUnitDiagonalPx = 200f)).isWithin(0.01f).of(80f)
+    }
+
+    /**
+     * Robustness audit 2026-12-10, F5: the cap no longer applies to keys of one unit. Min
+     * Distance moves the minimum over its whole range on a letter key (108 x 160 px, diagonal
+     * 193 px; with the default swipe distance the old cap made 42..60 % all 79 px), and a small
+     * Swipe Distance Threshold no longer drags a letter key's minimum to 17 px.
+     */
+    @Test
+    fun `the min-distance slider changes a letter key's minimum over its whole range`() {
+        val diagonal = 193f
+        val at41 = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(41), swipe_dist_px = 99.4f)
+        val at60 = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(60), swipe_dist_px = 99.4f)
+        assertThat(at41.shortGestureMinDistancePx(diagonal)).isWithin(0.01f).of(79.13f)
+        assertThat(at60.shortGestureMinDistancePx(diagonal)).isWithin(0.01f).of(115.8f)
+        val swipeDist5 = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(28), swipe_dist_px = 21.6f)
+        assertThat(swipeDist5.shortGestureMinDistancePx(diagonal)).isWithin(0.01f).of(54.04f)
+    }
+
+    /** F5: on a wide key a tiny cap stops at the one-unit key's minimum, not below it. */
+    @Test
+    fun `a wide key's capped minimum never drops below a one-unit key's`() {
+        val snap = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(28), swipe_dist_px = 21.6f) // cap 17.3px
+        // Backspace 1.5 wide on 108 x 160 px keys: diagonal 228px, 193px at one unit.
+        assertThat(snap.shortGestureMinDistancePx(228f, oneUnitDiagonalPx = 193f)).isWithin(0.01f).of(54.04f)
     }
 
     @Test
@@ -180,7 +205,7 @@ class ConfigSnapshotBehaviorTest {
             short_gesture_min_distance = PercentOfKey(28),
             swipe_dist_px = 0f
         )
-        assertThat(snap.shortGestureMinDistancePx(400f)).isWithin(0.01f).of(112f)
+        assertThat(snap.shortGestureMinDistancePx(400f, oneUnitDiagonalPx = 200f)).isWithin(0.01f).of(112f)
     }
 
     @Test

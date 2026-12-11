@@ -1113,8 +1113,24 @@ class Pointers(
      * pre-check — three call sites previously compared px displacement against the raw
      * percent value (28 treated as 28px, ~half the intended threshold).
      */
-    private fun shortGestureMinDistancePx(key: KeyboardData.Key, snap: ConfigSnapshot): Float =
-        snap.shortGestureMinDistancePx(_handler.getKeyHypotenuse(key))
+    private fun shortGestureMinDistancePx(key: KeyboardData.Key, snap: ConfigSnapshot): Float {
+        val diagonal = _handler.getKeyHypotenuse(key)
+        return snap.shortGestureMinDistancePx(diagonal, oneUnitDiagonalPx(key, diagonal))
+    }
+
+    /**
+     * The diagonal [key] would have at one unit wide (same height): the reference a wide key's
+     * short-swipe minimum is never capped below ([ConfigSnapshot.shortGestureMinDistancePx]).
+     * A key of one unit or less, or one the handler cannot measure, is its own reference.
+     */
+    private fun oneUnitDiagonalPx(key: KeyboardData.Key, diagonal: Float): Float {
+        if (!(key.width > 1f)) return diagonal
+        val widthPx = _handler.getKeyWidth(key)
+        if (!(widthPx > 0f) || !(diagonal > widthPx)) return diagonal
+        val heightPx = sqrt(diagonal * diagonal - widthPx * widthPx)
+        val unitWidthPx = widthPx / key.width
+        return sqrt(unitWidthPx * unitWidthPx + heightPx * heightPx)
+    }
 
     /**
      * [direction] is an int between [0] and [15] that represent 16 sections of a
