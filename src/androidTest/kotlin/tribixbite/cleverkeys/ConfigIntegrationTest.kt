@@ -101,7 +101,7 @@ class ConfigIntegrationTest {
 
     @Test
     fun testSwipeMinDistance() {
-        val distance = config.swipe_min_distance
+        val distance = config.swipe_min_distance_percent
         assertTrue("Swipe min distance should be positive", distance > 0)
     }
 

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.SwipeMinDistance
 import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -77,20 +78,26 @@ internal fun SettingsActivity.GestureTuningSection() {
                     }
                 )
 
-                if (shortGesturesEnabled) {
-                    SettingsSlider(
-                        title = stringResource(R.string.gesture_min_distance_title),
-                        description = stringResource(R.string.gesture_min_distance_desc),
-                        value = shortGestureMinDistance.toFloat(),
-                        valueRange = SettingsRanges.SHORT_GESTURE_MIN_DISTANCE.toSliderRange(),
-                        increment = 1f,
-                        onValueChange = {
-                            shortGestureMinDistance = it.roundToInt()
-                            saveSetting("short_gesture_min_distance", shortGestureMinDistance)
-                        },
-                        displayValue = "${shortGestureMinDistance}%"
-                    )
+                // Shown with short gestures OFF too (robustness audit 2026-12-10, F1): then it is
+                // how far a swipe moves before it can be a word, and it still splits a tap from a
+                // flick on Backspace and the nav key. A hidden slider must not govern gestures.
+                SettingsSlider(
+                    title = stringResource(R.string.gesture_min_distance_title),
+                    description = stringResource(R.string.gesture_min_distance_desc),
+                    value = shortGestureMinDistance.toFloat(),
+                    valueRange = SettingsRanges.SHORT_GESTURE_MIN_DISTANCE.toSliderRange(),
+                    increment = 1f,
+                    onValueChange = {
+                        // Never above Max Distance (S5): no short swipe could match then.
+                        shortGestureMinDistance = SettingsRanges.consistentShortGestureMin(it.roundToInt(), shortGestureMaxDistance)
+                        saveSetting("short_gesture_min_distance", shortGestureMinDistance)
+                    },
+                    displayValue = "${shortGestureMinDistance}%"
+                )
 
+                // Max Distance has no effect with short gestures off (Pointers.noteDistanceFromStart
+                // uses the minimum then), so it stays hidden.
+                if (shortGesturesEnabled) {
                     SettingsSlider(
                         title = stringResource(R.string.gesture_max_distance_title),
                         // With short swipes only there is no long swipe, so the boundary is
@@ -105,6 +112,11 @@ internal fun SettingsActivity.GestureTuningSection() {
                         onValueChange = {
                             shortGestureMaxDistance = it.roundToInt()
                             saveSetting("short_gesture_max_distance", shortGestureMaxDistance)
+                            // Max below Min pulls Min down with it (S5).
+                            if (shortGestureMinDistance > shortGestureMaxDistance) {
+                                shortGestureMinDistance = shortGestureMaxDistance
+                                saveSetting("short_gesture_min_distance", shortGestureMinDistance)
+                            }
                         },
                         displayValue = "${shortGestureMaxDistance}%",
                         enabled = !shortSwipesOnly
@@ -238,7 +250,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                         title = stringResource(R.string.gesture_vertical_speed_title),
                         description = stringResource(R.string.gesture_vertical_speed_desc),
                         value = selectionDeleteVerticalSpeed,
-                        valueRange = 0.1f..1.0f,
+                        valueRange = SettingsRanges.SELECTION_DELETE_VERTICAL_SPEED,
                         increment = 0.05f,
                         onValueChange = {
                             selectionDeleteVerticalSpeed = it
@@ -316,14 +328,15 @@ internal fun SettingsActivity.GestureTuningSection() {
                 SettingsSlider(
                     title = stringResource(R.string.gesture_min_swipe_distance_title),
                     description = stringResource(R.string.gesture_min_swipe_distance_desc),
-                    value = swipeMinDistance,
+                    value = swipeMinDistance.toFloat(),
                     valueRange = SwipeSensitivityPresets.MIN_DISTANCE_RANGE,
                     increment = SwipeSensitivityPresets.MIN_DISTANCE_STEP,
                     onValueChange = {
-                        swipeMinDistance = it
-                        saveSetting("swipe_min_distance", swipeMinDistance)
+                        swipeMinDistance = it.roundToInt()
+                        saveSetting(SwipeMinDistance.PREF_KEY, swipeMinDistance)
                     },
-                    displayValue = "%.0f px".format(swipeMinDistance)
+                    // % of a one-unit key's width (robustness audit 2026-12-10, F3).
+                    displayValue = "${swipeMinDistance}%"
                 )
 
                 SettingsSlider(
@@ -356,7 +369,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_noise_filter_title),
                     description = stringResource(R.string.gesture_noise_filter_desc),
                     value = swipeNoiseThreshold,
-                    valueRange = 0.5f..10f,
+                    valueRange = SettingsRanges.SWIPE_NOISE_THRESHOLD,
                     increment = 0.5f,
                     onValueChange = {
                         swipeNoiseThreshold = it
@@ -372,7 +385,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_high_velocity_title),
                     description = stringResource(R.string.gesture_high_velocity_desc),
                     value = swipeHighVelocityThreshold,
-                    valueRange = 200f..2000f,
+                    valueRange = SettingsRanges.SWIPE_HIGH_VELOCITY_THRESHOLD,
                     increment = 100f,
                     onValueChange = {
                         swipeHighVelocityThreshold = it
@@ -392,7 +405,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_speed_smoothing_title),
                     description = stringResource(R.string.gesture_speed_smoothing_desc),
                     value = sliderSpeedSmoothing,
-                    valueRange = 0.1f..0.95f,
+                    valueRange = SettingsRanges.SLIDER_SPEED_SMOOTHING,
                     increment = 0.05f,
                     onValueChange = {
                         sliderSpeedSmoothing = it
@@ -405,7 +418,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_max_speed_multiplier_title),
                     description = stringResource(R.string.gesture_max_speed_multiplier_desc),
                     value = sliderSpeedMax,
-                    valueRange = 1.0f..10f,
+                    valueRange = SettingsRanges.SLIDER_SPEED_MAX,
                     increment = 0.5f,
                     onValueChange = {
                         sliderSpeedMax = it

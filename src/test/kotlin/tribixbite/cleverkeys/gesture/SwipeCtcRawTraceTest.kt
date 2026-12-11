@@ -44,14 +44,6 @@ class SwipeCtcRawTraceTest {
         every { Log.e(any(), any<String>()) } returns 0
         mockkObject(Config.Companion)
         val config = mockk<Config>(relaxed = true)
-        // Production defaults for the two pre-processing stages under test.
-        config.swipe_smoothing_window = Defaults.SWIPE_SMOOTHING_WINDOW
-        config.swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD
-        // Candidacy gates kept real but satisfiable by the fixture.
-        config.swipe_min_distance = 30f
-        config.swipe_min_key_distance = 20f
-        config.swipe_min_dwell_time = 0L
-        config.swipe_high_velocity_threshold = 1_000_000f
         every { Config.globalConfig() } returns config
     }
 
@@ -79,6 +71,7 @@ class SwipeCtcRawTraceTest {
     private fun swipeAToD(): ImprovedSwipeGestureRecognizer {
         now = 0L
         val recognizer = ImprovedSwipeGestureRecognizer(clock = { now })
+        recognizer.setNextGestureThresholds(THRESHOLDS)
         recognizer.startSwipe(50f, 100f, keyA)
         for (i in 1..20) {
             now += 8
@@ -169,6 +162,7 @@ class SwipeCtcRawTraceTest {
         // A lift in the same millisecond as the last accepted sample adds no duplicate.
         now = 0L
         val recognizer = ImprovedSwipeGestureRecognizer(clock = { now })
+        recognizer.setNextGestureThresholds(THRESHOLDS)
         recognizer.startSwipe(50f, 100f, keyA)
         for (i in 1..20) { now += 8; val x = 50f + 10f * i; recognizer.addPoint(x, 100f, keyAt(x)) }
         recognizer.recordLift(250f, 100f)
@@ -234,5 +228,21 @@ class SwipeCtcRawTraceTest {
     private fun <T : Any> assertNotNull(value: T?): T {
         assertThat(value).isNotNull()
         return value!!
+    }
+
+    private companion object {
+        /**
+         * Production defaults for the two pre-processing stages under test (smoothing, noise);
+         * candidacy gates kept real but satisfiable by the fixture. Fixed per gesture at
+         * startSwipe since the robustness audit's F8.
+         */
+        val THRESHOLDS = RecognizerThresholds(
+            minSwipeDistancePx = 30f,
+            minKeyDistancePx = 20f,
+            minDwellTimeMs = 0L,
+            noiseThresholdPx = Defaults.SWIPE_NOISE_THRESHOLD,
+            highVelocityThreshold = 1_000_000f,
+            smoothingWindow = Defaults.SWIPE_SMOOTHING_WINDOW,
+        )
     }
 }

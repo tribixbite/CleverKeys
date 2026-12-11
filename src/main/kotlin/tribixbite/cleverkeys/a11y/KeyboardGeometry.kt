@@ -210,6 +210,32 @@ object KeyboardGeometry {
     }
 
     /**
+     * The bounds of [key] (by identity) on [keyboard], or null when it is not on it: the same
+     * rect math as [computeKeyRects]. For the short-swipe containment measure
+     * (ShortSwipeContainment), which needs the starting key's own box.
+     */
+    fun keyBounds(keyboard: KeyboardData, params: Params, key: KeyboardData.Key): KeyBounds? =
+        keyBounds(keyboard.rows, params, key)
+
+    /** [keyBounds] on a row list; `internal` for pure-JVM tests, as [keyAt]. */
+    internal fun keyBounds(rows: List<KeyboardData.Row>, params: Params, key: KeyboardData.Key): KeyBounds? {
+        var y = params.marginTop
+        for (row in rows) {
+            val yTop = y + row.shift * params.rowHeight
+            val yBottom = y + (row.shift + row.height) * params.rowHeight
+            var x = params.marginLeft
+            for (k in row.keys) {
+                val xLeft = x + k.shift * params.keyWidth
+                val xRight = xLeft + k.width * params.keyWidth
+                if (k === key) return KeyBounds(xLeft, yTop, xRight, yBottom)
+                x = xRight
+            }
+            y = yBottom
+        }
+        return null
+    }
+
+    /**
      * Finite TalkBack ownership entries matching [keyAt]'s first-match slop rules.
      * Entries are row-major and may overlap when an a/l row has a real key before `a`: `a` owns
      * the left-edge slop, while the earlier key keeps its physical cell, and the helper resolves

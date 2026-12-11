@@ -213,7 +213,6 @@ class SettingsRangeDriftTest {
         put("selection_delete_step_dp", SettingsRanges.SELECTION_DELETE_STEP_DP)
         put("clipboard_max_media_size_mb", SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB)
         put("clipboard_history_limit", SettingsRanges.CLIPBOARD_HISTORY_LIMIT)
-        put("circle_sensitivity", SettingsRanges.CIRCLE_SENSITIVITY)
         put("autocorrect_min_word_length", SettingsRanges.AUTOCORRECT_MIN_WORD_LENGTH)
         // Pre-tag A9: the ten keys that had no import range.
         put("tap_duration_threshold", SettingsRanges.TAP_DURATION_THRESHOLD)
@@ -323,7 +322,8 @@ class SettingsRangeDriftTest {
             ),
             "SWIPE_SMOOTHING_WINDOW" to listOf(
                 "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/GestureTuningSection.kt",
-                "gesture/ImprovedSwipeGestureRecognizer.kt", "backup/SettingsValidation.kt",
+                // The recognizer's per-gesture thresholds clamp it (F8, 2026-12-10).
+                "gesture/RecognizerThresholds.kt", "backup/SettingsValidation.kt",
             ),
             "MARGIN_BOTTOM_PERCENT" to listOf(
                 "Config.kt", "ui/settings/sections/AppearanceSection.kt", "backup/SettingsImportPlanBuilder.kt",
@@ -430,8 +430,8 @@ class SettingsRangeDriftTest {
             assertWithMessage("$key: Bool must be rejected").that(SettingsValidation.validate(key, PrefValue.Bool(true))).isNotNull()
             assertWithMessage("$key: String must be rejected").that(SettingsValidation.validate(key, PrefValue.Str("100"))).isNotNull()
         }
-        // The two STRING-stored numeric keys keep their canonical string form.
+        // The STRING-stored numeric key keeps its canonical string form (circle_sensitivity, the
+        // other one, was removed on 2026-12-10, S4).
         assertThat(SettingsValidation.validate("clipboard_history_limit", PrefValue.Str("50"))).isNull()
-        assertThat(SettingsValidation.validate("circle_sensitivity", PrefValue.Str("3"))).isNull()
     }
 }

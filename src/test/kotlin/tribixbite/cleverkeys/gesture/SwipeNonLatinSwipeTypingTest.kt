@@ -54,18 +54,8 @@ class SwipeNonLatinSwipeTypingTest {
         every { Log.w(any(), any<String>()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
 
-        // The recognizer reads its thresholds from Config.globalConfig() on every sample.
-        // The values below neutralise the gates that are NOT under test (dwell/velocity,
-        // noise, smoothing) so the run is deterministic under wall-clock timing, while
-        // keeping the candidacy gates (2 keys + minimum travel) real.
         mockkObject(Config.Companion)
         config = mockk(relaxed = true)
-        config.swipe_smoothing_window = 1
-        config.swipe_min_distance = 30f          // candidacy: total travel required
-        config.swipe_min_key_distance = 20f      // registrar gate 4: travel between keys
-        config.swipe_min_dwell_time = 0L         // gate 2 (dwell/velocity) can never fire
-        config.swipe_noise_threshold = 1f
-        config.swipe_high_velocity_threshold = 1_000_000f
         every { Config.globalConfig() } returns config
     }
 
@@ -88,6 +78,7 @@ class SwipeNonLatinSwipeTypingTest {
         second: KeyboardData.Key,
     ): ImprovedSwipeGestureRecognizer {
         val recognizer = ImprovedSwipeGestureRecognizer()
+        recognizer.setNextGestureThresholds(THRESHOLDS)
         recognizer.startSwipe(0f, 50f, first)
         var x = 0f
         repeat(6) { i ->
@@ -144,6 +135,7 @@ class SwipeNonLatinSwipeTypingTest {
         val digit = letterKey('7')
         val backspace = KeyboardData.Key.EMPTY.withKeyValue(0, KeyValue.getKeyByName("backspace"))
         val recognizer = ImprovedSwipeGestureRecognizer()
+        recognizer.setNextGestureThresholds(THRESHOLDS)
         recognizer.startSwipe(0f, 50f, digit)
         var x = 0f
         repeat(6) { i ->
@@ -206,4 +198,21 @@ class SwipeNonLatinSwipeTypingTest {
     @Test
     fun `probabilistic detector still sees Latin keys`() =
         assertDetectorSeesAllKeys(listOf('a', 's', 'd'), board = "latn_qwerty_us")
+
+    private companion object {
+        /**
+         * The gesture's thresholds (fixed at startSwipe since the robustness audit's F8). They
+         * neutralise the gates NOT under test (dwell/velocity, noise, smoothing) so the run is
+         * deterministic under wall-clock timing, and keep the candidacy gates (2 keys + minimum
+         * travel) real.
+         */
+        val THRESHOLDS = RecognizerThresholds(
+            minSwipeDistancePx = 30f,       // candidacy: total travel required
+            minKeyDistancePx = 20f,         // registrar gate 4: travel between keys
+            minDwellTimeMs = 0L,            // gate 2 (dwell/velocity) can never fire
+            noiseThresholdPx = 1f,
+            highVelocityThreshold = 1_000_000f,
+            smoothingWindow = 1,
+        )
+    }
 }

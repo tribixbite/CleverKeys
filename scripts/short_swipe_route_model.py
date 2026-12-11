@@ -40,16 +40,73 @@ class Geo:
         i=int((x-1.5*s.kw)//s.kw)
         return 'zxcvbnm'[i] if i<7 else None  # backspace
     def center(s,c):
+        if c in SPECIAL_KEYS:
+            l,t,r,b=s.rect(c); return ((l+r)/2,(t+b)/2)
         for r,row in enumerate(ROWS):
             if c in row:
                 off=[0,0.5,1.5][r]
                 return ((row.index(c)+off+0.5)*s.kw,(r+0.5)*s.rowH)
+    def rect(s,c):
+        """The key's own bounds (left, top, right, bottom) in px, as drawn: the gap left of `a`
+        and right of `l` is not part of them (it is part of their touch area,
+        KeyboardGeometry.keyAt, but not of the key the diagonal and containment measure)."""
+        if c=='shift': return (0.,2*s.rowH,1.5*s.kw,3*s.rowH)
+        if c=='backspace': return (8.5*s.kw,2*s.rowH,10*s.kw,3*s.rowH)
+        for r,row in enumerate(ROWS):
+            if c in row:
+                off=[0,0.5,1.5][r]; i=row.index(c)
+                l=(i+off)*s.kw; rr=l+s.kw
+                return (l,r*s.rowH,rr,(r+1)*s.rowH)
+    def diag_of(s,c):
+        l,t,r,b=s.rect(c); return math.hypot(r-l,b-t)
+    def key_at_any(s,x,y):
+        """key_at, plus the two wide keys of the third row (flick tests on Backspace/Shift)."""
+        k=s.key_at(x,y)
+        if k is not None: return k
+        r=int(y//s.rowH)
+        if r!=2: return None
+        return 'shift' if x<1.5*s.kw else ('backspace' if x>=8.5*s.kw else None)
+
+
+SPECIAL_KEYS=('shift','backspace')
+
+
+def contained_share(pts, rect, margin, by='length'):
+    """Share of a gesture's path inside `rect` grown by `margin` px on every side.
+
+    by='length': the length of every segment clipped to the box over the path length (robust
+    to the sampling rate: a dense stretch of slow samples weighs no more than its length).
+    by='samples': the share of samples inside the box. A path with no length is all inside."""
+    l,t,r,b=rect[0]-margin,rect[1]-margin,rect[2]+margin,rect[3]+margin
+    inside=lambda x,y: l<=x<=r and t<=y<=b
+    if by=='samples':
+        return sum(1 for (x,y) in pts if inside(x,y))/len(pts)
+    tot=ins=0.
+    for (ax,ay),(bx,by_) in zip(pts,pts[1:]):
+        seg=math.hypot(bx-ax,by_-ay)
+        if seg==0: continue
+        tot+=seg
+        # Liang-Barsky clip of the segment to the box.
+        t0,t1=0.,1.; dx,dy=bx-ax,by_-ay; ok=True
+        for pp,qq in ((-dx,ax-l),(dx,r-ax),(-dy,ay-t),(dy,b-ay)):
+            if pp==0:
+                if qq<0: ok=False; break
+            else:
+                u=qq/pp
+                if pp<0: t0=max(t0,u)
+                else: t1=min(t1,u)
+        if ok and t1>t0: ins+=seg*(t1-t0)
+    return 1. if tot==0 else ins/tot
 
 def direction(dx,dy):
     a=math.atan2(dy,dx)+math.pi
     return (int(a*8/math.pi)+12)%16
 
-def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6, dwell='gap', short_gestures=True, sub=None):
+PROBE_MARGINS=(0.0,0.1,0.2,0.3,0.4,0.5)
+
+
+def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6, dwell='gap', short_gestures=True, sub=None,
+          contain=None, contain_margin=0.0, contain_by='length', contain_scope='cand', probe=False, specials=False):
     """pts: [(x,y,t_ms)] px. Returns (outcome, info).
 
     rule: 'current' (as built at 5faf26e4d) or 'shape2' (fix A, the bend/overshoot test).
@@ -59,17 +116,29 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
     changes nothing here; fix B is the as-built path (the 'path withheld' table is route 2).
     short_gestures: the `short_gestures_enabled` setting (False skips the short-swipe branch,
     as Pointers.onTouchUp does). sub: a subkey table replacing SUB (another layout).
+
+    Path containment (maintainer, 2026-12-10, robustness audit F2): `contain` is the share of
+    the gesture's path (touch-down point, accepted samples, release) that must lie inside the
+    starting key's bounds grown by `contain_margin` key widths for the gesture to take a
+    subkey; at or below it a word candidate is a word. None = off. `contain_by` 'length' or
+    'samples'. `contain_scope` 'cand' (word candidates only) or 'all' (a non-candidate that
+    fails it types its key). probe=True records the share at every PROBE_MARGINS margin in
+    info['shares'] without acting on it, and the exact-sector subkey in info['v'], so policies
+    can be compared on one routing pass. specials=True lets a gesture start on Shift or
+    Backspace (never a word candidate; flick tests).
     """
     if sub is None: sub=SUB
     if swipe_dist_px is None: swipe_dist_px=23/25*g.kw
     x0,y0,t0=pts[0]
-    k0=g.key_at(x0,y0)
+    k0=g.key_at_any(x0,y0) if specials else g.key_at(x0,y0)
     if k0 is None: return ('NONLETTER',{})
+    is_letter=k0 not in SPECIAL_KEYS
+    diag=g.diag_of(k0)
     raw=[(x0,y0)]; sm=[(x0,y0)]; total=0.; last_t=t0
-    touched=[k0]; recent=collections.deque([k0],maxlen=5); lastreg=(x0,y0)
+    touched=[k0] if is_letter else []; recent=collections.deque(touched,maxlen=5); lastreg=(x0,y0)
     under=k0; entry=None; prev_t=None  # fix C: key under the finger and its entry bound
     typing=False; left=False; latched=False
-    maxB=maxPct/100*g.diag; lx,ly=x0,y0; maxdisp=0.
+    maxB=maxPct/100*diag; lx,ly=x0,y0; maxdisp=0.
     for (x,y,t) in pts[1:]:
         lx,ly=x,y
         d0=math.hypot(x-x0,y-y0); maxdisp=max(maxdisp,d0)
@@ -95,35 +164,49 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
                 else:
                     on_key=dt
                 prev_t=t
-                if k is not None and k!=touched[-1] and not (on_key<7 and vel>1000) and k not in recent \
+                if k is not None and (not touched or k!=touched[-1]) and not (on_key<7 and vel>1000) and k not in recent \
                    and math.hypot(x-lastreg[0],y-lastreg[1])>=min_key:
                     touched.append(k); recent.append(k); lastreg=(x,y)
-        if typing and left: latched=True
+        if typing and left and is_letter: latched=True
     info=dict(keys=''.join(touched),total=total,maxdisp=maxdisp,left=left,k0=k0)
     if latched: return ('WORD_LATCH',info)
     dur=pts[-1][2]-t0
     smd=sum(math.hypot(sm[i][0]-sm[i-1][0],sm[i][1]-sm[i-1][1]) for i in range(1,len(sm)))
     def promote():
         nonlocal typing
+        if not is_letter: return False
         if not typing and len(touched)>=2 and total>min_swipe: typing=True
         return typing
     cls = 'SWIPE' if (left and (smd>=g.kw/2 or dur>tap_ms)) else 'TAP'
     if cls=='SWIPE' and promote(): return ('WORD_CLASSIFY',info)
     dx,dy=lx-x0,ly-y0; dist=math.hypot(dx,dy)
     info.update(dx=dx,dy=dy,dist=dist,dur=dur,ratio=(total/dist if dist>0 else 99))
-    if short_gestures and (not left) and dist>0:
-        mind=min(minPct/100*g.diag, swipe_dist_px*0.8)
+    # The containment path: touch-down point, accepted samples, release.
+    cpath=raw+([(lx,ly)] if raw[-1]!=(lx,ly) else [])
+    rect=g.rect(k0)
+    def share(margin_keys, by):
+        return contained_share(cpath, rect, margin_keys*g.kw, by)
+    if short_gestures and (not left or not is_letter) and dist>0:
+        mind=min(minPct/100*diag, swipe_dist_px*0.8)
         if mind<=dist<=maxB:
             d=direction(dx,dy); info['dir']=DIR16[d]
             cand=promote(); info['cand']=cand
+            if probe:
+                info['shares']={(by,mg):share(mg,by) for by in ('length','samples') for mg in PROBE_MARGINS}
+                info['v']=sub.get(k0,{}).get(DIR16[d])
             if cand:
                 ux,uy=dx/dist,dy/dist; bend=0.; over=0.
                 for (px,py) in raw:
                     rx,ry=px-x0,py-y0; along=rx*ux+ry*uy; perp=abs(rx*uy-ry*ux)
                     bend=max(bend,perp); over=max(over,along-dist,-along)
                 info['bend']=bend/dist; info['over']=over/dist
-                if rule=='shape2' and (info['bend']>=bend_min or info['over']>=over_min):
+                info['shape_word']=info['bend']>=bend_min or info['over']>=over_min
+                if rule=='shape2' and info['shape_word']:
                     return ('WORD_SHAPE',info)
+                if contain is not None and share(contain_margin,contain_by)<=contain:
+                    return ('WORD_CONTAIN',info)
+            elif contain is not None and contain_scope=='all' and share(contain_margin,contain_by)<=contain:
+                return ('TAP_CONTAIN',info)
             if cand:
                 v=sub.get(k0,{}).get(DIR16[d])
             else:

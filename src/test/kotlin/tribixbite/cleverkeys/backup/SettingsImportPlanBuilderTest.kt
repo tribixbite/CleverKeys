@@ -53,6 +53,26 @@ class SettingsImportPlanBuilderTest {
     }
 
     /**
+     * Robustness audit 2026-12-10, F3: `swipe_min_distance` (raw px) became
+     * `swipe_min_distance_percent` (% of a key's width). A backup from before converts through
+     * the reference 108 px key, as Config.migrate does on the device; a backup carrying both
+     * keeps the new one and drops the old.
+     */
+    @Test
+    fun legacySwipeMinDistancePx_importsAsAPercentOfTheKeyWidth() {
+        val plan = SettingsImportPlanBuilder.fromJson("""{"preferences":{"swipe_min_distance":100.0}}""", emptyMap(), screen)
+        assertThat(plan.changes.single { it.key == "swipe_min_distance_percent" }.proposed).isEqualTo(PrefValue.IntV(93))
+        assertThat(plan.changes.map { it.key }).doesNotContain("swipe_min_distance")
+        assertThat(plan.internalRemoves).contains("swipe_min_distance")
+
+        val both = SettingsImportPlanBuilder.fromJson(
+            """{"preferences":{"swipe_min_distance":100.0,"swipe_min_distance_percent":40}}""", emptyMap(), screen
+        )
+        assertThat(both.changes.single { it.key == "swipe_min_distance_percent" }.proposed).isEqualTo(PrefValue.IntV(40))
+        assertThat(both.changes.map { it.key }).doesNotContain("swipe_min_distance")
+    }
+
+    /**
      * Audit 2026-12-02 (regression from fda0160ae): v1.0-v1.3 offered a 100..5000 KB slider for
      * the largest clipping; v1.4 narrowed it to 64..1024 and migrated a stored value down when
      * Settings opened. A 1.x backup's 1100..5000 was then a skipped INVALID_VALUE row (and a full
@@ -467,7 +487,7 @@ class SettingsImportPlanBuilderTest {
         // legacy method's source comments. Update as the legacy method evolves.
         val expectedFloatKeys = listOf(
             "character_size", "swipe_trail_width", "swipe_trail_glow_radius",
-            "swipe_min_distance", "prediction_context_boost",
+            "swipe_min_key_distance", "prediction_context_boost",
             "autocorrect_char_match_threshold", "slider_speed_max",
         )
         expectedFloatKeys.forEach {
@@ -934,13 +954,12 @@ class SettingsImportPlanBuilderTest {
         assertThat(c.type).isEqualTo(ChangeType.MODIFIED)
     }
 
+    /**
+     * `circle_sensitivity` was removed on 2026-12-10 (robustness audit S4: its slider changed
+     * nothing). A backup that carries it imports cleanly and drops the key as deprecated.
+     */
     @Test
-    fun circleSensitivity_stringValue_acceptedNotRejectedAsTypeMismatch() {
-        // `Defaults.CIRCLE_SENSITIVITY = "2"` — the runtime reads it via
-        // `safeGetString` and validates against the regex `[1-5]`. The
-        // validator's `isIntKey()` allowlist wrongly contained this key,
-        // causing String values to be rejected as "expected Int, got String"
-        // and silently dropped from the import. Reported by user 2026-05-15.
+    fun circleSensitivity_removed_isDroppedAsDeprecated() {
         val json = """{"preferences":{"circle_sensitivity": "3"}}"""
         val plan = SettingsImportPlanBuilder.fromJson(
             json,
@@ -948,12 +967,8 @@ class SettingsImportPlanBuilderTest {
             screen = screen,
             defaultSnapshot = SETTINGS_DEFAULTS,
         )
-
-        // Should land in changes (Str("3")), NOT in parseSkippedKeys.
-        assertThat(plan.changes.map { it.key }).contains("circle_sensitivity")
-        assertThat(plan.parseSkippedKeys.map { it.key }).doesNotContain("circle_sensitivity")
-        val c = plan.changes.single { it.key == "circle_sensitivity" }
-        assertThat(c.proposed).isEqualTo(PrefValue.Str("3"))
+        assertThat(plan.changes.map { it.key }).doesNotContain("circle_sensitivity")
+        assertThat(plan.parseSkippedKeys.single { it.key == "circle_sensitivity" }.kind).isEqualTo(SkipKind.DEPRECATED)
     }
 
     @Test

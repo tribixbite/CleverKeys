@@ -111,7 +111,14 @@ object SettingsValidation {
         "primary_language",
         "auto_detect_language",
         "language_detection_sensitivity",
+        // Removed 2026-12-10 (robustness audit S4): the slider changed nothing, its only reader
+        // (Gesture.changed_direction) had no caller. Old backups may carry it.
+        "circle_sensitivity",
         // Renamed/superseded keys, never read at this name:
+        // Raw px, superseded by `swipe_min_distance_percent` (F3, 2026-12-10). The import converts
+        // it (SettingsImportPlanBuilder.applyLegacyMigration) when the new key is absent; when both
+        // are present the new one wins and this is dropped here.
+        "swipe_min_distance",
         "double_tap_lock_shift",          // Config reads `lock_double_tap`
         "autocorrect_min_frequency",      // Config reads `autocorrect_confidence_min_frequency`
         "keyboard_height_percent",        // Superseded by `keyboard_height`
@@ -266,7 +273,7 @@ object SettingsValidation {
             "swipe_rare_words_penalty", "swipe_common_words_boost", "swipe_top5000_boost",
             // Advanced gesture tuning floats
             "slider_speed_smoothing", "slider_speed_max",
-            "swipe_min_distance", "swipe_min_key_distance", "swipe_noise_threshold",
+            "swipe_min_key_distance", "swipe_noise_threshold",
             "swipe_high_velocity_threshold",
             // Language detection
             "pref_language_detection_sensitivity",
@@ -454,9 +461,6 @@ object SettingsValidation {
         // the Config read-site clamp (historic coerceIn 1..50).
         put("clipboard_max_media_size_mb", SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB)
 
-        // Circle sensitivity
-        put("circle_sensitivity", SettingsRanges.CIRCLE_SENSITIVITY)
-
         // Autocorrect tuning ints (max substitutions, dropped-double margin, minimum stem).
         for (k in TUNING_INTS.values) put(k.key, k.range)
 
@@ -469,6 +473,7 @@ object SettingsValidation {
         put("tap_duration_threshold", SettingsRanges.TAP_DURATION_THRESHOLD)
         put("double_space_threshold", SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD)
         put("swipe_min_dwell_time", SettingsRanges.SWIPE_MIN_DWELL_TIME)
+        put("swipe_min_distance_percent", SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT)
         put("subkey_popover_neutral_width", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
         put("subkey_popover_neutral_height", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
         put("selection_delete_vertical_threshold", SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)
@@ -527,6 +532,17 @@ object SettingsValidation {
             // Swipe typing boost parameters (0.0-2.0 range)
             "swipe_rare_words_penalty", "swipe_common_words_boost", "swipe_top5000_boost" -> value in 0.0f..2.0f
 
+            // Robustness audit 2026-12-10, S6: imported at any value and read unclamped before.
+            // Each is its slider's range and the Config read clamp.
+            "swipe_min_key_distance" -> value in SettingsRanges.SWIPE_MIN_KEY_DISTANCE
+            "swipe_noise_threshold" -> value in SettingsRanges.SWIPE_NOISE_THRESHOLD
+            "swipe_high_velocity_threshold" -> value in SettingsRanges.SWIPE_HIGH_VELOCITY_THRESHOLD
+            "slider_speed_smoothing" -> value in SettingsRanges.SLIDER_SPEED_SMOOTHING
+            "slider_speed_max" -> value in SettingsRanges.SLIDER_SPEED_MAX
+            "selection_delete_vertical_speed" -> value in SettingsRanges.SELECTION_DELETE_VERTICAL_SPEED
+            "swipe_trail_width" -> value in SettingsRanges.SWIPE_TRAIL_WIDTH
+            "swipe_trail_glow_radius" -> value in SettingsRanges.SWIPE_TRAIL_GLOW_RADIUS
+
             // Unknown float preference - allow it (version-tolerant)
             else -> true
         }
@@ -572,9 +588,6 @@ object SettingsValidation {
             // Number entry layout
             "number_entry_layout" -> value.matches(Regex("pin|number"))
 
-            // Circle sensitivity (string representation)
-            "circle_sensitivity" -> value.matches(Regex("[1-5]"))
-
             // Slider sensitivity (string representation)
             "slider_sensitivity" -> value.matches(Regex("[0-9]+"))
 
@@ -588,7 +601,10 @@ object SettingsValidation {
                 value.trim().toIntOrNull()?.let { it in INT_RANGES.getValue(key) } == true
 
             // Swipe distance (string representation)
-            "swipe_dist" -> value.matches(Regex("[0-9]+(\\.[0-9]+)?"))
+            // S6: a number within the import envelope (0 fired the eager slider/Event check on
+            // the first move).
+            "swipe_dist" -> value.matches(Regex("[0-9]+(\\.[0-9]+)?")) &&
+                value.toFloat() in SettingsRanges.ImportEnvelope.SWIPE_DIST
 
             // Swipe engine mode. Deliberately NOT strict: SwipeEngineRouter.fromPref maps any
             // unrecognised value (including the removed "neural"/"hybrid") onto the ctc default
@@ -615,12 +631,11 @@ object SettingsValidation {
         ClipboardHistoryLimits.NUMERIC_KEYS.toSet()
 
     /**
-     * Keys with an [INT_RANGES] bound whose import carries a String: the clipboard limits above
-     * and `circle_sensitivity` (stored as a String, `Defaults.CIRCLE_SENSITIVITY = "2"`).
+     * Keys with an [INT_RANGES] bound whose import carries a String: the clipboard limits above.
      * [validateString] range-checks that form; treating them as Int keys would reject every
      * real export as "expected Int, got String". The Int form is range-checked by [validateInt].
      */
-    private val EXPORTED_AS_TEXT_NUMERIC: Set<String> = EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD + "circle_sensitivity"
+    private val EXPORTED_AS_TEXT_NUMERIC: Set<String> = EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD
 
     /**
      * `true` if the key is stored as an Int — used for type-mismatch detection when a Bool or a
@@ -636,7 +651,7 @@ object SettingsValidation {
      */
     private fun isStringValidatedKey(key: String): Boolean = when (key) {
         "theme", "number_row", "show_numpad", "numpad_layout",
-        "number_entry_layout", "circle_sensitivity", "slider_sensitivity",
+        "number_entry_layout", "slider_sensitivity",
         "swipe_dist", "custom_terminal_packages",
         "selection_delete_mode" -> true
         in EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD -> true

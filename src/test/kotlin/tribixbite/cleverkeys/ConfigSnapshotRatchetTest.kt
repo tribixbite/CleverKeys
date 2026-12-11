@@ -51,18 +51,24 @@ class ConfigSnapshotRatchetTest {
      *
      * History: 33 at the ARC-072 plan (`3f92dfe0`), 31 after slice 1 migrated
      * `Gesture.kt` + `GestureClassifier.kt`, 30 after slice 2 took `Pointers.kt` off it
-     * (its two `@JvmStatic` slider-speed helpers were the last static reads there).
+     * (its two `@JvmStatic` slider-speed helpers were the last static reads there), 29 after
+     * the swipe recognizer's thresholds moved to the gesture's snapshot (robustness audit
+     * 2026-12-10, F8).
      * **Only ever lower this number.** If a new consumer legitimately needs live config
      * (a settings screen writing back, say), that is a signal to thread a snapshot
      * instead — raising the ceiling defeats it.
      */
-    private val MAX_GLOBAL_CONFIG_FILES = 30
+    private val MAX_GLOBAL_CONFIG_FILES = 29
 
     /** Files a landed slice has migrated off the mutable global. Grows per slice. */
     private val migratedHotPathFiles = listOf(
-        "tribixbite/cleverkeys/gesture/Gesture.kt",           // slice 1 (moved to gesture/ in slice 3)
+        // gesture/Gesture.kt (slice 1) reads no configuration since 2026-12-10 (S4: the dead
+        // changed_direction and circle_sensitivity were removed), so it takes no snapshot.
         "tribixbite/cleverkeys/gesture/GestureClassifier.kt", // slice 1 (moved to gesture/ in slice 3)
         "tribixbite/cleverkeys/Pointers.kt"           // slice 2 — gesture-scoped capture
+        // (ImprovedSwipeGestureRecognizer left the global on 2026-12-10, F8, but takes a
+        // RecognizerThresholds built from the owner's snapshot rather than a ConfigSnapshot,
+        // so it is held by MAX_GLOBAL_CONFIG_FILES, not by this per-file pin.)
     )
 
     /**

@@ -51,10 +51,6 @@ import tribixbite.cleverkeys.PercentOfKey
  * session fields, which Keyboard2View captures at touch-down as the phrase's identity.
  */
 data class ConfigSnapshot(
-    // ---- Rotation gestures — Gesture.kt ----
-    /** Angular travel (in 1/16 turns) required before a rotation gesture starts. */
-    val circle_sensitivity: Int,
-
     // ---- Tap/swipe classification — GestureClassifier.kt, Pointers.kt ----
     /** Max press duration still counted as a tap, in ms. */
     val tap_duration_threshold: Long,
@@ -71,6 +67,12 @@ data class ConfigSnapshot(
     val selection_delete_follow_finger: Boolean,
     /** GH #190: follow-finger travel per selected character, in px. */
     val selection_delete_step_px: Float,
+    /**
+     * A hold's stillness radius, px (8 dp at the display's density): a long press opens the
+     * popover, locks a modifier or repeats only when the finger stayed within it of the
+     * touch-down point for the whole timeout.
+     */
+    val hold_stillness_px: Float,
     val short_gestures_enabled: Boolean,
     val short_gesture_min_distance: PercentOfKey,
     val short_gesture_max_distance: PercentOfKey,
@@ -91,6 +93,22 @@ data class ConfigSnapshot(
     /** Slider step size in px. */
     val slide_step_px: Float,
     val swipe_typing_enabled: Boolean,
+    // ---- Swipe recognizer thresholds — ImprovedSwipeGestureRecognizer via RecognizerThresholds ----
+    // Robustness audit 2026-12-10, F8: the recognizer read these from the LIVE config on every
+    // sample, so a settings write mid-swipe changed the swipe in flight. They are fixed per
+    // gesture now, from the owner pointer's snapshot (Pointers.onTouchDown).
+    /** Path a gesture must trace before it can be a word candidate, % of a one-unit key's width. */
+    val swipe_min_distance_percent: Int,
+    /** Travel (px) from the last registration point before another key registers. */
+    val swipe_min_key_distance: Float,
+    /** Time on a key (ms) a fast-moving finger needs for it to register. */
+    val swipe_min_dwell_time: Long,
+    /** Moves shorter than this (px) are not path samples. */
+    val swipe_noise_threshold: Float,
+    /** Speed (px/s) above which the dwell gate applies. */
+    val swipe_high_velocity_threshold: Float,
+    /** Points in the smoothed path's moving average (1 = raw). */
+    val swipe_smoothing_window: Int,
     /** Exponential-smoothing factor for the slider's speed estimate (0..1). */
     val slider_speed_smoothing: Float,
     /** Ceiling on the slider's speed multiplier. */
@@ -154,19 +172,27 @@ data class ConfigSnapshot(
     val isRuntimeTheme: Boolean get() = isRuntimeThemeName(themeName)
 
     /**
-     * Minimum displacement (px) for a short swipe on a key whose diagonal is
-     * [keyDiagonalPx]: the user's [short_gesture_min_distance] (a PERCENT of the key
-     * diagonal) converted through that diagonal, capped by the absolute [swipe_dist_px]
-     * `* 0.8` so wide keys (backspace/shift/space) don't demand uncomfortably long swipes.
+     * Minimum displacement (px) for a short swipe on a key whose diagonal is [keyDiagonalPx]:
+     * the user's [short_gesture_min_distance] (a PERCENT of the key diagonal) converted through
+     * that diagonal.
      *
-     * Lives on the snapshot rather than in `Pointers` because it is a pure function of
-     * configuration and geometry, it is the single source of truth for four call sites
-     * (the deferred nav/backspace touch-up pre-checks, the short-gesture decision and the
-     * selection-delete entry), and here it is reachable from a pure JVM test.
+     * On a key WIDER than one unit (Backspace, Shift, Space, Enter; [oneUnitDiagonalPx] is the
+     * diagonal the same key would have at one unit wide) the percentage of its long diagonal
+     * would demand an uncomfortably long flick, so there it is capped at [swipe_dist_px] `* 0.8`,
+     * but never below what a one-unit key asks for. The cap used to apply to EVERY key
+     * (robustness audit 2026-12-10, F5): on a 108 x 160 px letter key every Min Distance above
+     * 41 % gave the same 79 px, and with Swipe Distance Threshold at 5 every key's minimum was
+     * 17 px, so a tap that slid 20 px typed a subkey.
+     *
+     * The single source of truth for every "did the finger move enough for a short swipe"
+     * pre-check (the deferred nav/Backspace touch-up checks, the short-gesture decision, the
+     * selection-delete entry); a pure function, so pure JVM tests reach it.
      */
-    fun shortGestureMinDistancePx(keyDiagonalPx: Float): Float {
+    fun shortGestureMinDistancePx(keyDiagonalPx: Float, oneUnitDiagonalPx: Float = keyDiagonalPx): Float {
         val percentMin = short_gesture_min_distance.toPx(keyDiagonalPx)
-        val cap = if (swipe_dist_px > 0) swipe_dist_px * 0.8f else Float.MAX_VALUE
+        if (!(keyDiagonalPx > oneUnitDiagonalPx)) return percentMin
+        val oneUnitMin = short_gesture_min_distance.toPx(oneUnitDiagonalPx)
+        val cap = if (swipe_dist_px > 0) maxOf(swipe_dist_px * 0.8f, oneUnitMin) else Float.MAX_VALUE
         return minOf(percentMin, cap)
     }
 

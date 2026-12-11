@@ -18,7 +18,7 @@ import java.io.File
 class SwipeSensitivityPresetsTest {
 
     private val defaults = SwipeThresholds(
-        Defaults.SWIPE_MIN_DISTANCE, Defaults.SWIPE_MIN_KEY_DISTANCE, Defaults.SWIPE_MIN_DWELL_TIME
+        Defaults.SWIPE_MIN_DISTANCE_PERCENT, Defaults.SWIPE_MIN_KEY_DISTANCE, Defaults.SWIPE_MIN_DWELL_TIME
     )
 
     private fun of(preset: SwipeSensitivityPreset) = SwipeSensitivityPresets.thresholds(preset)!!
@@ -49,7 +49,7 @@ class SwipeSensitivityPresetsTest {
         for (preset in SwipeSensitivityPreset.entries) {
             val t = SwipeSensitivityPresets.thresholds(preset) ?: continue
             assertWithMessage("$preset distance").that(
-                isSliderStop(t.minDistance, SwipeSensitivityPresets.MIN_DISTANCE_RANGE, SwipeSensitivityPresets.MIN_DISTANCE_STEP)
+                isSliderStop(t.minDistance.toFloat(), SwipeSensitivityPresets.MIN_DISTANCE_RANGE, SwipeSensitivityPresets.MIN_DISTANCE_STEP)
             ).isTrue()
             assertWithMessage("$preset key distance").that(
                 isSliderStop(t.minKeyDistance, SwipeSensitivityPresets.MIN_KEY_DISTANCE_RANGE, SwipeSensitivityPresets.MIN_KEY_DISTANCE_STEP)

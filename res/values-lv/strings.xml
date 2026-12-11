@@ -605,8 +605,6 @@
     <string name="input_space_before_opening_punctuation_desc">Pēc ar vilkšanu ievadīta vārda ieliek atstarpi pirms ( \" \' $ @ un līdzīgām; aizverošās zīmes joprojām pievienojas vārdam</string>
     <string name="input_swipe_distance_threshold_title">Vilkuma attāluma slieksnis</string>
     <string name="input_swipe_distance_threshold_desc">Attālums (ierīces vienībās), lai aktivizētu slīdni/apakštaustiņus vilkuma vidū (piem., atstarpes taustiņa kursora slīdni). Ierobežo arī īso vilkumu minimumu uz platiem taustiņiem, piemēram, Backspace, lai to īsie vilkumi paliktu viegli izpildāmi.</string>
-    <string name="input_circle_gesture_title">Apļa žesta jutīgums</string>
-    <string name="input_circle_gesture_desc">Cilpas/apļa žestu jutīgums</string>
     <string name="input_space_slider_title">Atstarpes slīdņa jutīgums</string>
     <string name="input_space_slider_desc">Kursora pārvietošanas jutīgums ar horizontālu vilkumu pa atstarpi</string>
     <string name="input_long_press_timeout_title">Ilgās nospiešanas taimauts</string>
@@ -2820,4 +2818,5 @@
     <string name="settings_support_recurring_title">Kļūt par atbalstītāju</string>
     <string name="settings_support_recurring_desc">Liberapay · Regulāri ziedojumi</string>
     <string name="settings_support_footer">Visas funkcijas paliek bezmaksas neatkarīgi no tā, vai ziedojat.</string>
+    <string name="swipe_no_word_found">Šim vilkšanas žestam netika atrasts neviens vārds</string>
 </resources>

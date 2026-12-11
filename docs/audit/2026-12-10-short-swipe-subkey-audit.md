@@ -8,7 +8,13 @@ code was changed. The gesture code is identical in the Pixel build the device ru
 **Status (2026-12-10, later): fixes A, B, C and D are implemented** on branch
 `agent/fix-shortswipe` (`c6637b402` A, `7adbf4aa1` D, `71ed9defa` C, `52f54c77b` B, and
 `3cb29054e`: the shape test also overrides custom mappings); see section 11. Route 1 was confirmed on the Pixel 8 Pro the same day (section 5's script typed `%`).
-The sections below describe the code as audited.
+The sections below describe the code as audited. The follow-up robustness audit
+(`2026-12-10-swipe-robustness-and-settings-audit.md`) and its fixes (its section 11) changed
+the routes around this one: the short-swipe minimum cap (F5), the hold (F7, F9), Max Distance on
+non-character keys (F6), the return-trip rescue (F4) and short gestures off (F1). Route 2d
+(`swipe_min_distance` in raw px, section 3) is fixed there as F3; the residual straight
+two-letter strokes toward an occupied corner (section 11 "Left open") were measured against a
+path-containment rule and stay open (its section 12).
 
 ## Findings in brief
 
@@ -538,7 +544,8 @@ Left open:
 - Fix C: the recognizer still drops a sample whose handling-time clock did not advance
   (`addPoint`, `timeSinceLastPoint <= 0`); the path timestamps stay on that clock because the
   CTC trace, lift sample and continuous segmenter share it.
-- Route 2d (`swipe_min_distance` is an absolute 72 px) is unchanged.
+- Route 2d (`swipe_min_distance` is an absolute 72 px): fixed by the robustness audit's F3
+  (`swipe_min_distance_percent`, % of the key width).
 - `PointersGestureRoutingTest.customMapping_beatsAStraightWordCandidate_notAWordShapedOne`
   (instrumented) compiles here but was not run: it runs in CI's instrumented suite.
 - No phone run of the fixed build: the Pixel `%` script is covered on the JVM only

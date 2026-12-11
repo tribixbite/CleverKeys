@@ -1128,6 +1128,9 @@ class CleverKeysService : InputMethodService(),
         val isPasswordField = SuggestionBar.isPasswordField(info)
         _suggestionBar?.setPasswordMode(isPasswordField)
         _suggestionHandler?.setPasswordMode(isPasswordField)
+        // F10 (robustness audit 2026-12-10): the touch layer must know too, or a word-classed
+        // gesture here is decoded and dropped with nothing typed (Config.snapshotSwipeTyping).
+        _config?.setFocusedFieldPassword(isPasswordField)
 
         // M5 (review 2026-08-06): honor IME_FLAG_NO_PERSONALIZED_LEARNING —
         // incognito fields (private browser tabs etc.) suppress the learn

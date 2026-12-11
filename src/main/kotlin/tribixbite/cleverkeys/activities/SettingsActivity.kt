@@ -414,7 +414,6 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
 
     // Gesture sensitivity settings
     internal var swipeDistance by mutableIntStateOf(Defaults.SWIPE_DIST_FALLBACK.toInt())
-    internal var circleSensitivity by mutableIntStateOf(Defaults.CIRCLE_SENSITIVITY_FALLBACK)
     internal var sliderSensitivity by mutableIntStateOf(Defaults.SLIDER_SENSITIVITY_FALLBACK.toInt())
 
     // Long press settings
@@ -466,7 +465,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var tapDurationThreshold by mutableIntStateOf(Defaults.TAP_DURATION_THRESHOLD) // ms
     internal var doubleSpaceToPeriod by mutableStateOf(Defaults.DOUBLE_SPACE_TO_PERIOD) // Enable double-space-to-period
     internal var doubleSpaceThreshold by mutableIntStateOf(Defaults.DOUBLE_SPACE_THRESHOLD) // ms
-    internal var swipeMinDistance by mutableFloatStateOf(Defaults.SWIPE_MIN_DISTANCE) // pixels
+    internal var swipeMinDistance by mutableIntStateOf(Defaults.SWIPE_MIN_DISTANCE_PERCENT) // % of a key's width (F3)
     internal var swipeMinKeyDistance by mutableFloatStateOf(Defaults.SWIPE_MIN_KEY_DISTANCE) // pixels
     internal var swipeMinDwellTime by mutableIntStateOf(Defaults.SWIPE_MIN_DWELL_TIME) // ms
     internal var swipeNoiseThreshold by mutableFloatStateOf(Defaults.SWIPE_NOISE_THRESHOLD) // pixels

@@ -85,7 +85,7 @@ object TestConfigHelper {
             putBoolean("swipe_trail_enabled", true)
 
             // Swipe settings
-            putFloat("swipe_min_distance", 20f)
+            putInt("swipe_min_distance_percent", 19) // 20 px on the reference 108 px key (F3)
             putFloat("swipe_trail_width", 8f)
 
             // Swipe engine settings

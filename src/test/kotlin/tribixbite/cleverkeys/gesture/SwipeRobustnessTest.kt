@@ -25,23 +25,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Reproductions for docs/audit/2026-12-10-swipe-robustness-and-settings-audit.md: gestures that
- * land in the wrong class (a word typed as a tap or a subkey, a tap typed as a word, a hold
- * that repeats under a moving finger) under NON-DEFAULT settings, other shipped layouts and
- * other key sizes, after the 2026-12-10 short-swipe fixes.
- *
- * **Opt-in, red by design.** Each test asserts the behaviour a user would expect; the ones the
- * audit lists as defects FAIL on the audited tree and their failure message is the evidence
- * (the audit's section 3 lists which are red). The name avoids `*Test` and the class is in
- * `TestRunnerListDriftTest.optInTools`, so no runner list and no CI job runs it:
- *
- * ```
- * GRADLE_GUARD_XMX=1536m GRADLE_GUARD_METASPACE=384m scripts/gradle-guard.sh runMockTests \
- *   -PtestClass=SwipeRobustnessRepro
- * ```
- *
- * Whoever fixes a finding moves its case, turned green, into `ShortWordSubkeyRouteTest` (or the
- * guard the audit names for it).
+ * Guard for docs/audit/2026-12-10-swipe-robustness-and-settings-audit.md: gestures that used to
+ * land in the wrong class (a word typed as a tap or a subkey, a tap typed as a word, a hold that
+ * repeats under a moving finger) under NON-DEFAULT settings, other shipped layouts and other key
+ * sizes, after the 2026-12-10 short-swipe fixes. Was the opt-in `SwipeRobustnessRepro` (red by
+ * design); each case moved here, green, with the fix it guards. Deliberate flicks (straight,
+ * short, bowed, hooked, overshooting, Backspace, north on the SwiftKey-style layout) are pinned
+ * here too, so no fix trades a word for a flick.
  *
  * The harness is `ShortWordSubkeyRouteTest`'s, with the settings snapshot, the key size, the
  * layout and the long-press timer made configurable. Real: [Pointers] touch-down/move/up and
@@ -49,7 +39,7 @@ import kotlin.math.sqrt
  * [ConfigSnapshot], [KeyModifier.modify], [KeyboardGeometry.keyAt]. Modelled: `Keyboard2View`
  * (the [ViewModel] handler) and the layouts, hand-built from `src/main/layouts`.
  */
-class SwipeRobustnessRepro {
+class SwipeRobustnessTest {
 
     // ------------------------------------------------------------------ geometry and layout
 
@@ -59,6 +49,8 @@ class SwipeRobustnessRepro {
     private var rowH = 2340f * 0.27f / 3.95f
     /** The screen's short side in px: `Config.refresh` scales `swipe_dist_px` by it, not by the key. */
     private var screenShort = 1080f
+    /** Display density (px per dp): 2.625 for a 1080 px phone at 420 dpi, 3.5 at 1440 px / 560 dpi. */
+    private var density = 2.625f
 
     private fun params() = KeyboardGeometry.Params(keyW, rowH, 0f, 0f)
 
@@ -180,7 +172,9 @@ class SwipeRobustnessRepro {
         keyRepeat: Boolean = Defaults.KEYREPEAT_ENABLED,
         repeatBackspaceOnly: Boolean = Defaults.KEYREPEAT_BACKSPACE_ONLY,
         popover: Boolean = Defaults.SUBKEY_POPOVER_ENABLED,
+        minSwipePercent: Int = Defaults.SWIPE_MIN_DISTANCE_PERCENT,
     ): ConfigSnapshot = testConfigSnapshot(
+        swipe_min_distance_percent = minSwipePercent,
         short_gestures_enabled = shortGestures,
         swipe_typing_enabled = swipeTyping,
         short_gesture_min_distance = PercentOfKey(minPercent),
@@ -193,6 +187,8 @@ class SwipeRobustnessRepro {
         longPressTimeout = Defaults.LONGPRESS_TIMEOUT.toLong(),
         longPressInterval = Defaults.LONGPRESS_INTERVAL.toLong(),
         subkey_popover_enabled = popover,
+        // Config.refresh: Config.HOLD_STILLNESS_DP at the display's density.
+        hold_stillness_px = Config.HOLD_STILLNESS_DP * density,
     )
 
     private fun use(snapshot: ConfigSnapshot) = setField(config, "snapshot", snapshot)
@@ -208,7 +204,6 @@ class SwipeRobustnessRepro {
 
         config = allocate(Config::class.java)
         config.swipe_smoothing_window = Defaults.SWIPE_SMOOTHING_WINDOW
-        config.swipe_min_distance = Defaults.SWIPE_MIN_DISTANCE
         config.swipe_min_key_distance = Defaults.SWIPE_MIN_KEY_DISTANCE
         config.swipe_min_dwell_time = Defaults.SWIPE_MIN_DWELL_TIME.toLong()
         config.swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD
@@ -346,10 +341,26 @@ class SwipeRobustnessRepro {
         return samples + rest
     }
 
+    /** A flick of [length] px at [angleDeg] whose middle bows sideways by [bow] x [length]. */
+    private fun bowedFlick(from: Pair<Float, Float>, angleDeg: Double, length: Float, bow: Float, durationMs: Long): List<Sample> {
+        val a = Math.toRadians(angleDeg)
+        val ux = cos(a).toFloat(); val uy = sin(a).toFloat()
+        val mid = from.offset(ux * length / 2f - uy * bow * length, uy * length / 2f + ux * bow * length)
+        return path(listOf(from, mid, from.offset(ux * length, uy * length)), durationMs)
+    }
+
+    /** A flick of [length] px at [angleDeg] that hooks back [hook] x [length] before the lift. */
+    private fun hookedFlick(from: Pair<Float, Float>, angleDeg: Double, length: Float, hook: Float, durationMs: Long): List<Sample> {
+        val a = Math.toRadians(angleDeg)
+        val ux = cos(a).toFloat(); val uy = sin(a).toFloat()
+        val end = from.offset(ux * length, uy * length)
+        return path(listOf(from, end, end.offset(-ux * hook * length, -uy * hook * length)), durationMs)
+    }
+
     private fun assertWord(what: String, outcome: Outcome) =
         assertTrue("$what must be a word swipe, was $outcome", outcome is Outcome.Word)
 
-    // ------------------------------------------------------------------ controls (green)
+    // ------------------------------------------------------------------ controls and deliberate flicks
 
     /** The harness agrees with `ShortWordSubkeyRouteTest` at the defaults. */
     @Test
@@ -362,13 +373,108 @@ class SwipeRobustnessRepro {
         assertEquals(Outcome.Tap("t"), play(path(listOf(centre('t'), centre('t').offset(6f, 4f)), 70)))
     }
 
+    /**
+     * Deliberate corner flicks on the default layout keep their subkey whatever their shape:
+     * short (60 px), straight (110 px), bowed 15 % of their length, hooked back 20 %, and an
+     * overshooting one (170 px, into the next row) that registers a second letter.
+     */
+    @Test
+    fun deliberateFlicks_defaultLayout_keepTheirSubkey() {
+        val t = centre('t')
+        val cases = linkedMapOf(
+            "short NW on t" to play(flick(t, 225.0, 60f, 70)),
+            "straight NE on t" to play(flick(t, 315.0, 110f, 90)),
+            "bowed NW on t" to play(bowedFlick(t, 225.0, 110f, 0.15f, 100)),
+            "hooked NW on t" to play(hookedFlick(t, 225.0, 120f, 0.20f, 110)),
+            "overshooting NW on l" to play(flick(centre('l'), 225.0, 170f, 130)),
+        )
+        val expected = mapOf(
+            "short NW on t" to Outcome.Subkey("%"), "straight NE on t" to Outcome.Subkey("5"),
+            "bowed NW on t" to Outcome.Subkey("%"), "hooked NW on t" to Outcome.Subkey("%"),
+            "overshooting NW on l" to Outcome.Subkey("("),
+        )
+        assertEquals(expected, cases)
+    }
+
+    /** Backspace (1.5 wide): north-west deletes the last word, north-east deletes forward. */
+    @Test
+    fun deliberateFlicks_backspace_keepTheirSubkey() {
+        val bs = centreOf("backspace")
+        assertEquals(Outcome.Subkey(describe(kv("delete_last_word"))), play(flick(bs, 225.0, 150f, 110)))
+        assertEquals(Outcome.Subkey(describe(kv("delete"))), play(flick(bs, 315.0, 90f, 90)))
+        assertEquals(Outcome.Subkey(describe(kv("delete_last_word"))), play(flick(bs, 225.0, 70f, 80)))
+    }
+
+    /** On the SwiftKey-style layout a deliberate straight-up flick types the north subkey. */
+    @Test
+    fun deliberateFlicks_swiftKeyStyle_northFlickTypesTheSubkey() {
+        rows = swiftKeyStyleRows()
+        assertEquals(Outcome.Subkey("#"), play(flick(centre('s'), -90.0, 70f, 80)))
+        assertEquals(Outcome.Subkey("#"), play(flick(centre('s').offset(0f, 30f), -92.0, 120f, 110)))
+        assertEquals(Outcome.Subkey("&"), play(bowedFlick(centre('d'), -90.0, 100f, 0.12f, 100)))
+    }
+
+    /** Control for the hold radius: a still 700 ms hold opens the popover on a 1440 px phone. */
+    @Test
+    fun control_stillHold_opensThePopover() {
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
+        use(snap())
+        val e = centre('e')
+        play(thenRest(listOf(Sample(e.first, e.second, 0L)), 700))
+        assertTrue("a still 700 ms hold opens the subkey popover", view.popoverShown)
+    }
+
+    // ------------------------------------------------------------------ F2: path containment, measured and not routed on
+
+    /**
+     * F2 follow-up. A "path containment" rule (a word candidate whose path is mostly outside its
+     * key is a word) was measured and NOT wired: it cannot tell an overshooting flick from a
+     * straight two-letter word. These are the flicks a 50 % threshold would have cost: long north
+     * flicks started high on the key on the SwiftKey-style layout (21 % and 35 % of their path
+     * inside `s`), and a 170 px corner flick on the default layout. They keep their subkey.
+     */
+    @Test
+    fun f2_flicksMostlyOutsideTheirKey_keepTheirSubkey() {
+        rows = swiftKeyStyleRows()
+        val high = centre('s').offset(0f, -48f) // 30 % of the key above its centre
+        assertEquals(Outcome.Subkey("#"), play(flick(high, -90.0, 150f, 120)))
+        assertEquals(Outcome.Subkey("#"), play(flick(centre('s'), -88.0, 230f, 150)))
+        rows = defaultRows()
+        assertEquals(Outcome.Subkey("("), play(flick(centre('l'), 225.0, 170f, 130)))
+    }
+
+    /** The harness's key boxes are the layout's (the measure's input in a debug build). */
+    @Test
+    fun f2_keyBounds_areTheKeysBox() {
+        val s = rows[1].keys[1]
+        assertEquals(KeyboardGeometry.KeyBounds(162f, rowH, 270f, 2 * rowH), view.keyBounds(s))
+    }
+
+    // ------------------------------------------------------------------ F10: password fields
+
+    /**
+     * F10. In a password field with "Swipe on Password Fields" off, the published snapshot has
+     * swipe typing off (Config.snapshotSwipeTyping), so a slide across two keys is not decoded
+     * (the decoded word used to be dropped: nothing typed) but types its starting key.
+     */
+    @Test
+    fun f10_passwordFieldWithoutTheOptIn_aTwoKeySlideTypesItsStartingKey() {
+        assertTrue("password field, no opt-in: swipe typing off in the snapshot",
+            !Config.snapshotSwipeTyping(swipeTypingEnabled = true, fieldIsPassword = true, swipeOnPasswordFields = false))
+        assertTrue("password field with the opt-in, and any other field: on",
+            Config.snapshotSwipeTyping(true, true, true) && Config.snapshotSwipeTyping(true, false, false))
+        assertTrue("the preference off stays off", !Config.snapshotSwipeTyping(false, false, true))
+        use(snap(swipeTyping = Config.snapshotSwipeTyping(true, fieldIsPassword = true, swipeOnPasswordFields = false)))
+        assertEquals(Outcome.Tap("w"), play(path(listOf(centre('w'), centre('e')), 150)))
+        assertEquals("the key went down at touch-down, not deferred", listOf<KeyValue?>(kv("w")), view.downs)
+    }
+
     // ------------------------------------------------------------------ F1: short gestures off
 
     /**
-     * F1. With "Enable Short Gestures" OFF (swipe typing on), a short word that stays inside the
-     * short/long boundary has no route left: the short-swipe branch that holds the word
-     * fallback is skipped, and only a path that doubles back on itself (displacement under half
-     * the path) is rescued. "we", "see" and "pool" type their first letter.
+     * F1. With "Enable Short Gestures" OFF (swipe typing on) a short word that stays inside the
+     * old short/long boundary used to type its first letter: the word routes for it live in the
+     * short-swipe branch. With short gestures off the boundary is now the short-swipe minimum.
      */
     @Test
     fun f1_shortGesturesOff_shortWordsAreStillWords() {
@@ -384,109 +490,52 @@ class SwipeRobustnessRepro {
     }
 
     /**
-     * F1, at the top of the Max Distance slider (200 %): the slider is HIDDEN while short
-     * gestures are off (GestureTuningSection), yet it still sets how far a swipe must go before
-     * it can be a word. "it" (three keys apart, 324 px) is inside the 386 px boundary.
+     * F1. Max Distance is hidden while short gestures are off, so it must not decide anything:
+     * "it" (324 px) is a word at 200 % and at 50 %.
      */
     @Test
-    fun f1_shortGesturesOff_hiddenMaxDistanceStillGatesWords() {
-        use(snap(shortGestures = false, maxPercent = 200))
-        assertWord("\"it\" with short gestures off and the hidden max distance at 200 %", play(path(listOf(centre('i'), centre('t')), 200)))
+    fun f1_shortGesturesOff_hiddenMaxDistanceHasNoEffect() {
+        for (max in listOf(50, 200)) {
+            use(snap(shortGestures = false, maxPercent = max))
+            assertWord("\"it\" with short gestures off and the hidden max distance at $max %", play(path(listOf(centre('i'), centre('t')), 200)))
+        }
     }
 
-    // ------------------------------------------------------------------ F2: cardinal subkeys on a shipped layout
+    /** F1. With short gestures off a tap, and a small slide inside the key, still type the key. */
+    @Test
+    fun f1_shortGesturesOff_tapsStayTaps() {
+        use(snap(shortGestures = false))
+        assertEquals(Outcome.Tap("t"), play(path(listOf(centre('t'), centre('t').offset(6f, 4f)), 70)))
+        assertEquals(Outcome.Tap("t"), play(path(listOf(centre('t'), centre('t').offset(30f, 0f)), 90)))
+    }
+
+    // ------------------------------------------------------------------ F4: return-trip words, no time floor
 
     /**
-     * F2. On the SwiftKey-style layout every letter has a NORTH subkey. Two letters one row
-     * apart are 18.6 degrees off vertical, inside the North sector, and a two-letter stroke is
-     * straight, so the shape test does not see a word: "see" types `#`, "de" types `&`.
+     * F4. A return-trip word ("pop": out to `o` and back) is rescued by its path (two letters,
+     * at least a key width of path, ending near its start), not by its duration: it is a word at
+     * 140 ms, and at 300 ms with the tap-duration slider at its top (500 ms).
      */
     @Test
-    fun f2_swiftKeyStyleLayout_seeIsAWord() {
-        rows = swiftKeyStyleRows()
-        val results = linkedMapOf(
-            "see" to play(path(listOf(centre('s'), centre('e')), 180)),
-            "de" to play(path(listOf(centre('d'), centre('e')), 180)),
-            "aw" to play(path(listOf(centre('a'), centre('w')), 180)),
-            "lo" to play(path(listOf(centre('l'), centre('o')), 180)),
-        )
-        val lost = results.filterValues { it !is Outcome.Word }
-        assertTrue("SwiftKey-style layout: word swipes not typed as words: $lost", lost.isEmpty())
-    }
-
-    /** F2 control: a deliberate straight-up flick on the same layout still types the subkey. */
-    @Test
-    fun f2_control_swiftKeyStyleLayout_northFlickTypesTheSubkey() {
-        rows = swiftKeyStyleRows()
-        assertEquals(Outcome.Subkey("#"), play(flick(centre('s'), -90.0, 70f, 80)))
-    }
-
-    // ------------------------------------------------------------------ F3: swipe_min_distance is raw px
-
-    /**
-     * F3. `swipe_min_distance` is 72 raw px whatever the key size. On keys 72 px wide (a 720 px
-     * phone, or one-handed mode at two thirds width) a hop between two neighbouring letters is
-     * exactly 72 px of path, which is not MORE than 72: never a word candidate. "as" types `a`.
-     */
-    @Test
-    fun f3_smallKeys_neighbourHopIsAWord() {
-        keyW = 72f; rowH = 1280f * 0.27f / 3.95f; screenShort = 720f
-        use(snap())
-        assertWord("\"as\" on 72 px keys", play(path(listOf(centre('a'), centre('s')), 150)))
-    }
-
-    /**
-     * F3. A hop that starts 10 px right of `w`'s centre and ends on `e`'s centre, tilted 5
-     * degrees upward (62 px of path): without candidacy the +/-1-bin direction fuzz applies,
-     * and "we" reaches `w`'s north-east `2`.
-     */
-    @Test
-    fun f3_smallKeys_shortTiltedNeighbourHopIsAWord() {
-        keyW = 72f; rowH = 1280f * 0.27f / 3.95f; screenShort = 720f
-        use(snap())
-        val start = centre('w').offset(10f, 0f)
-        assertWord("\"we\" (62 px, tilted 5 degrees up) on 72 px keys", play(path(listOf(start, start.offset(62f, -5.4f)), 150)))
-    }
-
-    /**
-     * F3, the other direction. On a 1440 px phone (keys 144 px) 72 px is half a key: a sloppy tap
-     * that slides 80 px across the q/w boundary is a "word" with two keys, and the empty East
-     * sector sends it to the decoder. On a 1080 px phone the same proportion of a key (60 px)
-     * is a tap.
-     */
-    @Test
-    fun f3_largeKeys_halfKeySlideIsATap() {
-        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f
-        use(snap())
-        val start = centre('q').offset(40f, 0f)
-        assertEquals(Outcome.Tap("q"), play(path(listOf(start, start.offset(80f, 0f)), 90)))
-    }
-
-    // ------------------------------------------------------------------ F4: tap duration and return-trip words
-
-    /**
-     * F4. A return-trip word ("pop": out to `o` and back) is rescued only when the gesture
-     * lasted longer than `tap_duration_threshold`. At the slider's top (500 ms) a 300 ms "pop"
-     * types `p`; at the default (150 ms) the same gesture is a word (control above).
-     */
-    @Test
-    fun f4_tapDuration500_returnTripWordIsAWord() {
+    fun f4_returnTripWord_isAWordWhateverItsDuration() {
+        assertWord("\"pop\" in 140 ms", play(path(listOf(centre('p'), centre('o'), centre('p')), 140)))
         use(snap(tapMs = 500))
         assertWord("\"pop\" in 300 ms with tap duration 500 ms", play(path(listOf(centre('p'), centre('o'), centre('p')), 300)))
     }
 
-    /** F4. At the default threshold a quick "pop" (140 ms) types `p`: the rescue's duration floor. */
+    /** F4. A quick press that wobbles a few px and comes back is still a tap. */
     @Test
-    fun f4_defaultTapDuration_quickReturnTripWordIsAWord() {
-        assertWord("\"pop\" in 140 ms", play(path(listOf(centre('p'), centre('o'), centre('p')), 140)))
+    fun f4_wobblingTap_isATap() {
+        val p = centre('p')
+        assertEquals(Outcome.Tap("p"), play(path(listOf(p, p.offset(-12f, 3f), p.offset(2f, 1f)), 60)))
     }
 
-    // ------------------------------------------------------------------ F5: the min-distance slider is capped
+    // ------------------------------------------------------------------ F5: the min-distance cap on wide keys only
 
     /**
-     * F5. "Min Distance" (10 to 60 % of the key diagonal) is capped by `swipe_dist_px x 0.8`
-     * (79 px at the default swipe distance on a 1080 px phone). On a letter key (diagonal
-     * 193 px) every slider position above 41 % gives the same 79 px.
+     * F5. Min Distance (10 to 60 % of the key diagonal) moves a letter key's minimum over its
+     * whole range: the `swipe_dist_px x 0.8` cap (79 px here) applied to every key and made
+     * 42..60 % identical on a letter.
      */
     @Test
     fun f5_minDistanceSlider_changesTheThresholdOverItsWholeRange() {
@@ -497,9 +546,8 @@ class SwipeRobustnessRepro {
     }
 
     /**
-     * F5. The same cap runs the other way: "Swipe Distance Threshold" at its minimum (5) puts
-     * the cap at 17 px, so the short-swipe minimum on EVERY key is 17 px whatever Min Distance
-     * says (28 % = 54 px). A tap that slides 20 px toward the top right of `t` types `5`.
+     * F5. Swipe Distance Threshold at its minimum (5) put the cap at 17 px on every key: a tap
+     * that slid 20 px toward the top right of `t` typed `5`.
      */
     @Test
     fun f5_swipeDist5_aTapThatSlides20pxIsATap() {
@@ -507,34 +555,54 @@ class SwipeRobustnessRepro {
         assertEquals(Outcome.Tap("t"), play(flick(centre('t'), -45.0, 20f, 60)))
     }
 
-    // ------------------------------------------------------------------ F6: max distance on non-letter keys
+    /** F5. With that setting a 20 px slide on Backspace is still a tap: the one-unit floor holds. */
+    @Test
+    fun f5_swipeDist5_backspaceSlideOf20pxIsATap() {
+        use(snap(swipeDist = 5f))
+        assertEquals(Outcome.Tap(describe(kv("backspace"))), play(flick(centreOf("backspace"), 225.0, 20f, 60)))
+    }
+
+    // ------------------------------------------------------------------ F6: no upper bound for non-word gestures
 
     /**
-     * F6. Max Distance is described as the short/long boundary for WORDS. It also caps short
-     * swipes on keys that can never start a word: with the slider at 50 % a 150 px north-west
-     * flick on Backspace (delete last word) is past the 114 px cap and types a plain Backspace.
+     * F6. With Max Distance at 50 % a 150 px north-west flick on Backspace (delete last word) was
+     * past the 114 px cap and typed a plain Backspace. Backspace never starts a word, so the
+     * short/long boundary does not apply to it.
      */
     @Test
     fun f6_maxDistance50_backspaceDeleteWordFlick() {
         use(snap(maxPercent = 50))
-        val o = play(flick(centreOf("backspace"), 225.0, 150f, 110))
-        assertEquals(Outcome.Subkey(describe(kv("delete_last_word"))), o)
+        assertEquals(Outcome.Subkey(describe(kv("delete_last_word"))), play(flick(centreOf("backspace"), 225.0, 150f, 110)))
     }
 
-    /** F6 control: at the default 141 % the same flick deletes the last word. */
+    /** F6. A letter start with swipe typing on keeps the boundary: a long straight swipe is a word. */
     @Test
-    fun f6_control_defaultMaxDistance_backspaceDeleteWordFlick() {
-        val o = play(flick(centreOf("backspace"), 225.0, 150f, 110))
-        assertEquals(Outcome.Subkey(describe(kv("delete_last_word"))), o)
+    fun f6_letterStart_keepsTheBoundary() {
+        use(snap(maxPercent = 50))
+        assertWord("\"we\" past the 50 % boundary", play(path(listOf(centre('w'), centre('e')), 150)))
     }
-
-    // ------------------------------------------------------------------ F7: the long-press timer under a moving finger
 
     /**
-     * F7a. Swipe typing OFF, short gestures on, key repeat for all keys (repeat-backspace-only
-     * off): a slow corner flick (110 px over 700 ms) is still under way when the long-press
-     * timer fires at 600 ms. The letter key was not deferred, so nothing checks that the finger
-     * has moved: the starting letter repeats while the finger travels to the corner.
+     * F6. Backspace keeps an upper bound (the default 141 % of its own diagonal): a word swipe
+     * that started sloppily on Backspace and ran left over the letters farther than that must
+     * not delete the last word, at any Max Distance.
+     */
+    @Test
+    fun f6_sloppyWordStartOnBackspace_doesNotDeleteAWord() {
+        for (max in listOf(50, 141, 200)) {
+            use(snap(maxPercent = max))
+            val o = play(path(listOf(centreOf("backspace"), centre('n'), centre('b')), 320))
+            assertTrue("max $max %: a 400 px drag from Backspace over n, b deleted a word: $o",
+                o != Outcome.Subkey(describe(kv("delete_last_word"))))
+        }
+    }
+
+    // ------------------------------------------------------------------ F7: a hold is stillness for the whole timeout
+
+    /**
+     * F7a. Swipe typing OFF, key repeat for all keys: a slow corner flick (110 px over 700 ms)
+     * is still under way when the long-press timer fires at 600 ms. The letter used to repeat
+     * while the finger travelled.
      */
     @Test
     fun f7a_swipeTypingOff_slowFlickDoesNotRepeatTheLetter() {
@@ -545,70 +613,72 @@ class SwipeRobustnessRepro {
     }
 
     /**
-     * F7b. Defaults (subkey popover on). A slow return-trip word whose finger is back on its
-     * starting point when the long-press timer fires: "pop" drawn in 560 ms, the finger resting
-     * on `p` until 640 ms. The hold test measures the distance from the touch-down point only,
-     * so the popover opens over a completed word path and the word is lost.
+     * F7b. Defaults (popover on). A slow return-trip word back on its starting point when the
+     * timer fires ("pop" in 560 ms, resting on `p` until 640 ms) opened the popover over a
+     * finished word path, and the word was lost.
      */
     @Test
     fun f7b_slowReturnTripWord_restingOnItsStartAtTheLongPressTimeout_isAWord() {
-        val samples = thenRest(path(listOf(centre('p'), centre('o'), centre('p')), 560), 640)
-        val o = play(samples)
+        val o = play(thenRest(path(listOf(centre('p'), centre('o'), centre('p')), 560), 640))
         assertWord("\"pop\" in 560 ms, lifted at 640 ms (popover shown: ${view.popoverShown})", o)
     }
 
-    /**
-     * F7c. Key repeat for all keys, popover off: the same gesture types `p` from the hold and
-     * then the word, two commits from one gesture.
-     */
+    /** F7c. Key repeat for all keys, popover off: the same gesture commits the word once. */
     @Test
     fun f7c_slowReturnTripWord_withKeyRepeatForAllKeys_commitsOnce() {
         use(snap(repeatBackspaceOnly = false, popover = false))
-        val samples = thenRest(path(listOf(centre('p'), centre('o'), centre('p')), 560), 640)
-        val o = play(samples)
+        val o = play(thenRest(path(listOf(centre('p'), centre('o'), centre('p')), 560), 640))
         assertWord("\"pop\"", o)
         assertTrue("the hold typed ${view.downs} / repeated ${view.holds} before the word", view.downs.isEmpty() && view.holds.isEmpty())
     }
 
-    // ------------------------------------------------------------------ F9: the hold stillness radius is 15 raw px
+    /** F7. A finger that settles a few px from where it landed and holds still opens the popover. */
+    @Test
+    fun f7_holdAfterASmallSettle_opensThePopover() {
+        val e = centre('e')
+        play(thenRest(path(listOf(e, e.offset(8f, 6f)), 60), 700))
+        assertTrue("a 700 ms hold after a 10 px settle opens the subkey popover", view.popoverShown)
+    }
+
+    /** F7. Key repeat for all keys: a still hold still repeats the key. */
+    @Test
+    fun f7_stillHold_withKeyRepeatForAllKeys_repeats() {
+        use(snap(repeatBackspaceOnly = false, popover = false))
+        val t = centre('t')
+        play(thenRest(listOf(Sample(t.first, t.second, 0L)), 760))
+        assertTrue("a still hold repeats `t`: ${view.holds}", view.holds.isNotEmpty())
+    }
+
+    // ------------------------------------------------------------------ F9: the hold radius is in dp
 
     /**
-     * F9. A hold opens the subkey popover (or repeats the key) only if the finger is within
-     * `HOLD_STILLNESS_PX` = 15 RAW px of the touch-down point when the timer fires, and the
-     * timer is not started again. On a 1440 px phone (3.5 px per dp) 15 px is 4.3 dp, about half
-     * the platform touch slop (8 dp): a held finger that settled 20 px away gets no popover, no
-     * repeat, and the release types the plain letter.
+     * F9. The stillness radius was 15 RAW px: on a 1440 px phone (3.5 px per dp) 4.3 dp, half
+     * the platform touch slop. A held finger that settled 20 px (5.7 dp) away got no popover and
+     * typed the plain letter. It is 8 dp now.
      */
     @Test
     fun f9_holdWithA20pxDriftOnA1440Phone_opensThePopover() {
-        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
         use(snap())
         val e = centre('e')
         play(thenRest(path(listOf(e, e.offset(16f, 12f)), 100), 700))
         assertTrue("a 700 ms hold that drifted 20 px (5.7 dp) must open the subkey popover", view.popoverShown)
     }
 
-    /** F9 control: the same hold without drift opens the popover in this harness. */
+    /** F9. A drift past 8 dp (40 px = 11 dp on that phone) is a gesture, not a hold. */
     @Test
-    fun f9_control_stillHold_opensThePopover() {
-        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f
+    fun f9_driftPastTheRadius_isNotAHold() {
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
         use(snap())
         val e = centre('e')
-        play(thenRest(listOf(Sample(e.first, e.second, 0L)), 700))
-        assertTrue("a still 700 ms hold opens the subkey popover", view.popoverShown)
+        play(thenRest(path(listOf(e, e.offset(32f, 24f)), 120), 700))
+        assertTrue("a hold 40 px from its touch-down point opens no popover", !view.popoverShown)
     }
 
-    // ------------------------------------------------------------------ F8: recognizer thresholds are read live
+    // ------------------------------------------------------------------ F8: thresholds fixed for the gesture in flight
 
-    /**
-     * F8. The recognizer reads `swipe_min_distance` (and its four sibling thresholds) from the
-     * LIVE config on every sample, not from the snapshot the pointer captured at touch-down
-     * (ARC-072's rule for every other gesture threshold). A settings write that lands
-     * mid-swipe changes the candidacy of the swipe in flight.
-     */
-    @Test
-    fun f8_recognizerThresholds_areFixedForTheGestureInFlight() {
-        val samples = path(listOf(centre('w'), centre('e')), 150)
+    /** Plays [samples] as [play] does, running [midSwipe] after the third sample. */
+    private fun playWithMidSwipeChange(samples: List<Sample>, midSwipe: () -> Unit): Outcome {
         val startKey = keyAt(samples.first().x, samples.first().y)!!
         view.clear()
         val base = clockMs + 10_000L
@@ -617,14 +687,129 @@ class SwipeRobustnessRepro {
         for ((i, s) in samples.drop(1).withIndex()) {
             clockMs = base + s.t
             pointers.onTouchMove(s.x, s.y, 0)
-            // A settings write lands after the third sample (17 px into the swipe, before the
-            // path has reached the 72 px this gesture started under).
-            if (i == 2) config.swipe_min_distance = 300f
+            if (i == 2) midSwipe()
         }
         clockMs = base + samples.last().t
         ageDownTime(0, samples.last().t)
         pointers.onTouchUp(0, samples.last().x, samples.last().y)
-        assertWord("\"we\" started under swipe_min_distance 72; a write of 300 landed mid-swipe", outcome(startKey))
+        return outcome(startKey)
+    }
+
+    /**
+     * F8. The recognizer read `swipe_min_distance` (and its five sibling thresholds) from the
+     * LIVE config on every sample: a write of 300 px (278 % of this 108 px key since F3) that
+     * landed after the third sample of a "we" started under 72 px made it a tap of `w`.
+     */
+    @Test
+    fun f8_recognizerThresholds_areFixedForTheGestureInFlight() {
+        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { config.swipe_min_distance_percent = 278 }
+        assertWord("\"we\" started under swipe_min_distance 72; a write of 300 landed mid-swipe", o)
+    }
+
+    /** F8. The same with a new snapshot published mid-swipe; the NEXT gesture uses it. */
+    @Test
+    fun f8_aSnapshotPublishedMidSwipe_appliesFromTheNextGesture() {
+        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { use(snap(minSwipePercent = 278)) }
+        assertWord("\"we\" started under 72 px; 300 px (278 %) published mid-swipe", o)
+        assertEquals("the next \"we\" runs under 300 px", Outcome.Tap("w"), play(path(listOf(centre('w'), centre('e')), 150)))
+    }
+
+    // ------------------------------------------------------------------ F3: the word-candidacy path scales with the key
+
+    /**
+     * F3. `swipe_min_distance` was 72 raw px. On 72 px keys (a 720 px phone, or a keyboard at two
+     * thirds width) a neighbour hop is exactly 72 px of path, which is not MORE than 72: never a
+     * word candidate, so "as" typed `a`. It is 67 % of the key width now.
+     */
+    @Test
+    fun f3_smallKeys_neighbourHopIsAWord() {
+        keyW = 72f; rowH = 1280f * 0.27f / 3.95f; screenShort = 720f
+        use(snap())
+        assertWord("\"as\" on 72 px keys", play(path(listOf(centre('a'), centre('s')), 150)))
+    }
+
+    /** F3. A 62 px "we" tilted 5 degrees up on 72 px keys reached `w`'s north-east `2` without candidacy. */
+    @Test
+    fun f3_smallKeys_shortTiltedNeighbourHopIsAWord() {
+        keyW = 72f; rowH = 1280f * 0.27f / 3.95f; screenShort = 720f
+        use(snap())
+        val start = centre('w').offset(10f, 0f)
+        assertWord("\"we\" (62 px, tilted 5 degrees up) on 72 px keys", play(path(listOf(start, start.offset(62f, -5.4f)), 150)))
+    }
+
+    /**
+     * F3, the other direction. On a 1440 px phone (144 px keys) 72 px was half a key: a sloppy
+     * tap that slid 80 px across the w/e boundary was a two-key "word". (`w` has no subkey east,
+     * south-east or north-east-by-east, so the slide, past the short-swipe minimum, types `w`.)
+     */
+    @Test
+    fun f3_largeKeys_halfKeySlideIsATap() {
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
+        use(snap())
+        val start = centre('w').offset(40f, 0f)
+        assertEquals(Outcome.Tap("w"), play(path(listOf(start, start.offset(80f, 0f)), 90)))
+    }
+
+    // ------------------------------------------------------------------ F13: MotionEvent history
+
+    /**
+     * Plays [samples] the way a stalled main thread delivers them: the touch-down, then ONE move
+     * event whose history holds every sample but the last ([Pointers.onTouchMoveHistorical], each
+     * with its own time on the path clock), then that event's current sample, then the lift. All
+     * of it is handled at the same instant, as `Keyboard2View.onTouch` handles a batched event.
+     */
+    private fun playBatched(samples: List<Sample>): Outcome {
+        val first = samples.first()
+        val startKey = keyAt(first.x, first.y)!!
+        view.clear(); timers.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(first.x, first.y, 0, startKey)
+        val last = samples.last()
+        clockMs = base + last.t // the batch is handled when the last sample arrives
+        for (s in samples.drop(1).dropLast(1)) {
+            view.historicalPathTimeMs = base + s.t
+            pointers.onTouchMoveHistorical(s.x, s.y, 0)
+        }
+        view.historicalPathTimeMs = null
+        pointers.onTouchMove(last.x, last.y, 0)
+        ageDownTime(0, last.t)
+        pointers.onTouchUp(0, last.x, last.y)
+        return outcome(startKey)
+    }
+
+    /**
+     * F13. `MotionEvent` history was not read: after a main-thread stall the samples arrived as
+     * the history of one event and were dropped, so "the" drawn through `h` reached the decoder
+     * as a straight t-to-e stroke. With the history the batched gesture registers the same
+     * keys as the same samples delivered one event each, `h` among them.
+     */
+    @Test
+    fun f13_aBatchedMoveEvent_feedsEveryHistoricalSampleToThePath() {
+        val samples = path(listOf(centre('t'), centre('h'), centre('e')), 320)
+        val oneByOne = play(samples)
+        val batched = playBatched(samples)
+        assertTrue("one event per sample is a word through h: $oneByOne",
+            oneByOne is Outcome.Word && 'h' in oneByOne.keys)
+        assertEquals(oneByOne, batched)
+    }
+
+    /** F13. History counts toward a hold: a finger that travelled in a batch and came back is not still. */
+    @Test
+    fun f13_historicalSamples_countTowardTheHoldRadius() {
+        val e = centre('e')
+        view.clear(); timers.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(e.first, e.second, 0, keyAt(e.first, e.second)!!)
+        clockMs = base + 50
+        view.historicalPathTimeMs = base + 30
+        pointers.onTouchMoveHistorical(e.first + 60f, e.second, 0)
+        view.historicalPathTimeMs = null
+        pointers.onTouchMove(e.first, e.second, 0)
+        clockMs = base + 700
+        fireDueTimers()
+        assertTrue("a hold whose batched history moved 60 px opens no popover", !view.popoverShown)
     }
 
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
@@ -649,8 +834,11 @@ class SwipeRobustnessRepro {
         override fun onPointerFlagsChanged(hapticEvent: HapticEvent?) {}
         override fun onPointerHold(k: KeyValue, mods: Pointers.Modifiers) { holds += k }
 
+        /** A historical sample's time on the path clock while one is dispatched (F13), else null. */
+        var historicalPathTimeMs: Long? = null
+
         override fun onSwipeMove(x: Float, y: Float, recognizer: ImprovedSwipeGestureRecognizer) {
-            recognizer.addPoint(x, y, keyAt(x, y))
+            recognizer.addPoint(x, y, keyAt(x, y), pathTimeMs = historicalPathTimeMs)
         }
 
         override fun onSwipeEnd(recognizer: ImprovedSwipeGestureRecognizer) {
@@ -673,6 +861,7 @@ class SwipeRobustnessRepro {
         }
 
         override fun getKeyWidth(key: KeyboardData.Key): Float = key.width * keyW
+        override fun keyBounds(key: KeyboardData.Key): KeyboardGeometry.KeyBounds? = KeyboardGeometry.keyBounds(rows, params(), key)
         override fun onCustomShortSwipe(mapping: ShortSwipeMapping) {}
 
         /** Keyboard2View.subkeyPopoverMetrics: the key's cell and the view size. */

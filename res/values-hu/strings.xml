@@ -597,8 +597,6 @@
     <string name="input_space_before_opening_punctuation_desc">Csúsztatott szó után szóközt tesz a ( \" \' $ @ és hasonlók elé; a záró jelek továbbra is a szóhoz tapadnak</string>
     <string name="input_swipe_distance_threshold_title">Csúsztatási távolság küszöb</string>
     <string name="input_swipe_distance_threshold_desc">Távolság (eszközméretes egységekben) a csúszka/esemény segédgombok aktiválásához csúsztatás közben (pl. szóköz billentyű kurzorcsúszka). Korlátozza a rövid csúsztatás minimumát a széles billentyűkön, hogy a flick-ek könnyűek maradjanak.</string>
-    <string name="input_circle_gesture_title">Körös gesztus érzékenysége</string>
-    <string name="input_circle_gesture_desc">Érzékenység a hurok/kör gesztusokhoz</string>
     <string name="input_space_slider_title">Szóközgomb csúszka érzékenysége</string>
     <string name="input_space_slider_desc">Érzékenység a kurzormozgáshoz szóközgomb vízszintes csúsztatásával</string>
     <string name="input_long_press_timeout_title">Hosszú lenyomás időkorlátja</string>
@@ -2769,4 +2767,5 @@
     <string name="settings_support_recurring_title">Legyen támogató</string>
     <string name="settings_support_recurring_desc">Liberapay · Rendszeres adományok</string>
     <string name="settings_support_footer">Minden funkció ingyenes marad, akár adományoz, akár nem.</string>
+    <string name="swipe_no_word_found">Ehhez a csúsztatáshoz nem található szó</string>
 </resources>

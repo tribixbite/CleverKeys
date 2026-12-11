@@ -900,6 +900,14 @@ tasks.register('runPureTests', JavaExec) {
     // docs/audit/2026-12-10-short-swipe-subkey-audit.md fix A: the bend/overshoot measure that
     // tells a word-shaped short swipe from a straight corner flick.
     'tribixbite.cleverkeys.ShortSwipeShapeTest',
+    // Robustness audit 2026-12-10, F3: swipe_min_distance as a share of the key width.
+    'tribixbite.cleverkeys.SwipeMinDistanceTest',
+    // Robustness audit 2026-12-10, F2: the path-containment measure (logged, not routed on).
+    'tribixbite.cleverkeys.ShortSwipeContainmentTest',
+    // Robustness audit 2026-12-10, F11: swipe results commit in swipe order, none dropped.
+    'tribixbite.cleverkeys.SwipeCommitOrderTest',
+    // Robustness audit 2026-12-10, S5/S6: gesture float ranges, swipe_dist, min <= max.
+    'tribixbite.cleverkeys.backup.GestureSettingsImportRangesTest',
     'tribixbite.cleverkeys.ModmapTest',
     'tribixbite.cleverkeys.ComposeKeyPureTest',
     'tribixbite.cleverkeys.KeyValueParserTest',
@@ -1768,6 +1776,15 @@ tasks.register('runMockTests', JavaExec) {
     // "pool", "were") commit the word, never a subkey; deliberate corner flicks keep theirs;
     // a second finger cannot starve, reset or commit the swiping finger's path.
     'tribixbite.cleverkeys.ShortWordSubkeyRouteTest',
+    // docs/audit/2026-12-10-swipe-robustness-and-settings-audit.md: words, taps, flicks and holds
+    // keep their class under non-default settings, other layouts and other key sizes.
+    'tribixbite.cleverkeys.SwipeRobustnessTest',
+    // Robustness audit 2026-12-10, F11/F8/F10: swipe words commit in swipe order, none dropped;
+    // the coordinator trusts the gesture; a password field types the first letter.
+    'tribixbite.cleverkeys.InputCoordinatorSwipeOrderTest',
+    // Robustness audit 2026-12-10, F10/F12: a password-field swipe types its first letter; an
+    // empty slate says so in the bar.
+    'tribixbite.cleverkeys.SwipeResultFeedbackTest',
     // 2026-11-24: after a subkey swipe on a modifier the keys are drawn from the pointers left.
     'tribixbite.cleverkeys.PointersSubkeySwipeRedrawTest',
     // 2026-10-30: an Event subkey on a letter (the voice key on `a`) never hijacks a word

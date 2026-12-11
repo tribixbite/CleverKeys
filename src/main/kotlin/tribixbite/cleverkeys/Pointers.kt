@@ -25,6 +25,7 @@ import tribixbite.cleverkeys.swipe.KeyLetter
 import java.util.NoSuchElementException
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -660,8 +661,8 @@ class Pointers(
                 // - If sublabel is a word (letters/apostrophe only), capitalize first char when shift active
                 // - Non-word sublabels (punctuation, symbols) output as-is
 
-                // CRITICAL FIX: Allow leaving the key bounds for non-Char keys (like Backspace)
-                // This allows "Short Swipe over Backspace" (which often leaves the key) to trigger delete_last_word
+                // A non-character key (Backspace, Enter, Shift, the bottom-row keys) never starts a
+                // word, so leaving its key does not disqualify a short swipe on it.
                 val allowLeftKey = !isCharKey
 
                 // The release position (UP, see releaseX above), not the swipe path, which is
@@ -692,7 +693,15 @@ class Pointers(
                     // The hasLeftStartingKey flag alone creates a gap where medium swipes (e.g., 140px)
                     // that don't exceed max_distance still trigger short gestures instead of a word swipe.
                     // By checking max explicitly here, swipes exceeding max fall through to word prediction.
-                    val maxDistance = snap.shortGestureMaxDistancePx(keyHypotenuse)
+                    //
+                    // A non-character key gets the DEFAULT boundary of its own diagonal whatever
+                    // the slider says (robustness audit 2026-12-10, F6): the slider describes
+                    // where word swipes start, and at 50 % a 150 px delete-word flick on Backspace
+                    // typed a plain Backspace. It keeps an upper bound, though: word traces that
+                    // start sloppily on Backspace and run left over m/n/b (6 of the first 15,000
+                    // real ones) would otherwise all delete the last word.
+                    val maxDistance = if (isCharKey) snap.shortGestureMaxDistancePx(keyHypotenuse)
+                        else NON_WORD_KEY_MAX_DISTANCE.toPx(keyHypotenuse)
 
                     vlog {
                         "Short gesture check: distance=$distance " +
@@ -741,10 +750,22 @@ class Pointers(
                         if (isWordCandidate) {
                             val shape = _swipeRecognizer.pathShape(ptr.downX, ptr.downY, ptr.downX + dx, ptr.downY + dy)
                             vlog {
+                                // Path containment (F2): logged, not routed on. Recordings of real
+                                // flicks from a debug build can settle a threshold (ShortSwipeContainment).
+                                val bounds = _handler.keyBounds(ptr.key)
+                                val keyWidth = _handler.getKeyWidth(ptr.key)
+                                val inside = bounds?.let {
+                                    _swipeRecognizer.pathShareInside(it.left, it.top, it.right, it.bottom, 0f, ptr.downX + dx, ptr.downY + dy)
+                                } ?: Float.NaN
+                                val insideMargin = bounds?.let {
+                                    _swipeRecognizer.pathShareInside(it.left, it.top, it.right, it.bottom,
+                                        ShortSwipeContainment.LOG_MARGIN_KEY_WIDTHS * keyWidth, ptr.downX + dx, ptr.downY + dy)
+                                } ?: Float.NaN
                                 String.format(
                                     java.util.Locale.ROOT,
-                                    "SHORT_SWIPE_SHAPE: bend=%.2f overshoot=%.2f word=%b",
-                                    shape.bend, shape.overshoot, shape.isWordShaped
+                                    "SHORT_SWIPE_SHAPE: bend=%.2f overshoot=%.2f word=%b inside=%.2f inside+%.1fkey=%.2f",
+                                    shape.bend, shape.overshoot, shape.isWordShaped,
+                                    inside, ShortSwipeContainment.LOG_MARGIN_KEY_WIDTHS, insideMargin
                                 )
                             }
                             if (shape.isWordShaped) {
@@ -860,13 +881,15 @@ class Pointers(
                 // RETURN-TRIP WORD RESCUE: a word whose path returns near its start ("pop",
                 // "lol") ends with displacement below the short-swipe minimum, so it reaches
                 // this plain-tap fallthrough even though the recognizer saw a full word path.
-                // Rescue it as a word when the gesture is a word candidate, lasted longer
-                // than a tap, and the end displacement is small relative to the traced path.
-                // Straight gestures (taps, overshoots, flicks) have displacement ~= path and
-                // can never satisfy the ratio; fast grazes fail the duration check. This
-                // restores the pre-boundary-gate behavior for exactly this gesture class.
+                // Rescue it as a word when the gesture is a word candidate (two letters
+                // registered), traced at least one key width of path, and ends close to where it
+                // started relative to that path. Straight gestures (taps, overshoots, flicks) have
+                // displacement ~= path and can never satisfy the ratio; a tap's path is a few px
+                // and fails the length test. No time threshold decides it (robustness audit
+                // 2026-12-10, F4): the old `timeElapsed > tap_duration_threshold` typed `p` for a
+                // "pop" drawn in under 150 ms, and for a 300 ms "pop" with the slider at 500 ms.
                 if (canSwipeType && ownsPath && _swipeRecognizer.promoteWordCandidacy() &&
-                    timeElapsed > snap.tap_duration_threshold &&
+                    totalDistance >= keyWidth &&
                     distance < totalDistance / 2
                 ) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "RETURN_TRIP_WORD: disp=$distance path=$totalDistance time=${timeElapsed}ms -> word")
@@ -1049,6 +1072,9 @@ class Pointers(
             val currentMods = getModifiers(isOtherPointerDown())
             val shiftActive = currentMods.has(KeyValue.Modifier.SHIFT)
             val shiftLocked = _handler.isShiftLocked()
+            // The recognizer's thresholds for this gesture come from THIS pointer's snapshot
+            // (robustness audit 2026-12-10, F8), like every other threshold of the gesture.
+            _swipeRecognizer.setNextGestureThresholds(RecognizerThresholds.from(snap, unitKeyWidthPx(key)))
             _swipeRecognizer.startSwipe(x, y, key, shiftActive, shiftLocked)
             _handler.onSwipeStart(x, y, key, snap, _swipeRecognizer)
         }
@@ -1111,8 +1137,35 @@ class Pointers(
      * pre-check — three call sites previously compared px displacement against the raw
      * percent value (28 treated as 28px, ~half the intended threshold).
      */
-    private fun shortGestureMinDistancePx(key: KeyboardData.Key, snap: ConfigSnapshot): Float =
-        snap.shortGestureMinDistancePx(_handler.getKeyHypotenuse(key))
+    private fun shortGestureMinDistancePx(key: KeyboardData.Key, snap: ConfigSnapshot): Float {
+        val diagonal = _handler.getKeyHypotenuse(key)
+        return snap.shortGestureMinDistancePx(diagonal, oneUnitDiagonalPx(key, diagonal))
+    }
+
+    /**
+     * The width (px) of a one-unit key on [key]'s keyboard: the reference of the word-candidacy
+     * path `swipe_min_distance_percent` (F3). The reference key width when the handler cannot
+     * measure (no layout yet).
+     */
+    private fun unitKeyWidthPx(key: KeyboardData.Key): Float {
+        val widthPx = _handler.getKeyWidth(key)
+        if (!(widthPx > 0f) || !(key.width > 0f)) return SwipeMinDistance.REFERENCE_KEY_WIDTH_PX
+        return widthPx / key.width
+    }
+
+    /**
+     * The diagonal [key] would have at one unit wide (same height): the reference a wide key's
+     * short-swipe minimum is never capped below ([ConfigSnapshot.shortGestureMinDistancePx]).
+     * A key of one unit or less, or one the handler cannot measure, is its own reference.
+     */
+    private fun oneUnitDiagonalPx(key: KeyboardData.Key, diagonal: Float): Float {
+        if (!(key.width > 1f)) return diagonal
+        val widthPx = _handler.getKeyWidth(key)
+        if (!(widthPx > 0f) || !(diagonal > widthPx)) return diagonal
+        val heightPx = sqrt(diagonal * diagonal - widthPx * widthPx)
+        val unitWidthPx = widthPx / key.width
+        return sqrt(unitWidthPx * unitWidthPx + heightPx * heightPx)
+    }
 
     /**
      * [direction] is an int between [0] and [15] that represent 16 sections of a
@@ -1332,10 +1385,22 @@ class Pointers(
      * key's edges: on a 1080 px phone it is 272 px, about 2.5 key widths, so most short words
      * ("the", "pool") never cross it and are decided at touch-up (audit 2026-12-10).
      * Called for every MOVE and for the UP position ([onTouchUp]).
+     *
+     * With short gestures OFF there is no short-swipe zone to protect, so the boundary is the
+     * short-swipe MINIMUM instead (robustness audit 2026-12-10, F1). Before, the hidden Max
+     * Distance still applied: a short word that stayed inside it ("we", "see", "pool") had no
+     * word route left (the shape test and the empty-sector fallback live in the short-swipe
+     * branch) and typed its first letter, 2.83 % of real word swipes at the default and 7.64 % with
+     * Max Distance at 200 %. Now such a word leaves its key at the minimum and the latch (Path A)
+     * or the touch-up classifier (Path B) commits it.
      */
     private fun noteDistanceFromStart(ptr: Pointer, x: Float, y: Float, snap: ConfigSnapshot) {
         if (ptr.hasLeftStartingKey) return
-        val maxAllowedDistance = snap.shortGestureMaxDistancePx(_handler.getKeyHypotenuse(ptr.key))
+        val maxAllowedDistance = if (snap.short_gestures_enabled) {
+            snap.shortGestureMaxDistancePx(_handler.getKeyHypotenuse(ptr.key))
+        } else {
+            shortGestureMinDistancePx(ptr.key, snap)
+        }
         val dx = x - ptr.downX
         val dy = y - ptr.downY
         if (sqrt(dx * dx + dy * dy) > maxAllowedDistance) ptr.hasLeftStartingKey = true
@@ -1347,6 +1412,7 @@ class Pointers(
         // Update last known position
         ptr.lastX = x
         ptr.lastY = y
+        ptr.farthestFromDown = maxOf(ptr.farthestFromDown, hypot(x - ptr.downX, y - ptr.downY))
 
         vlog {
             "onTouchMove: id=$pointerId pos=($x,$y) " +
@@ -1415,7 +1481,7 @@ class Pointers(
                     KeyValue.Kind.Slider -> {
                         // Slider key detected - enter sliding mode instead of swipe typing
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Slider detected at direction $direction, starting sliding mode")
-                        ptr.gesture = Gesture(direction, snap)
+                        ptr.gesture = Gesture(direction)
                         ptr.value = subkeyValue
                         ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         startSliding(ptr, x, adjustedY, dx, dy, subkeyValue)
@@ -1431,7 +1497,7 @@ class Pointers(
                         // Event key detected (e.g., switch_forward, switch_backward)
                         // Trigger immediately and prevent swipe typing from intercepting
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Event key detected at direction $direction: ${subkeyValue.getEvent()}")
-                        ptr.gesture = Gesture(direction, snap)
+                        ptr.gesture = Gesture(direction)
                         ptr.value = subkeyValue
                         ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         // The gesture is decided: drop the path so no swipe trail outlives it.
@@ -1446,6 +1512,24 @@ class Pointers(
             }
         }
 
+        // Path collection for the recognizer's owner (and the word latch), shared with the
+        // MotionEvent history samples ([onTouchMoveHistorical]).
+        if (collectSwipePath(ptr, x, y, snap)) {
+            // Skip normal gesture processing while tracking potential swipe
+            return
+        }
+
+        // SIMPLIFIED: Legacy curved gesture system removed.
+        // Swipe-to-corner gestures now handled in onTouchUp for unified logic.
+        // Slider mode handled earlier (before swipe typing path collection).
+    }
+
+    /**
+     * Feeds ([x], [y]) to the swipe recognizer when [ptr] owns it and its gesture may still be a
+     * word or a short swipe, and latches a confirmed word (Path A). Returns whether the sample was
+     * collected. Shared by [onTouchMove] and [onTouchMoveHistorical].
+     */
+    private fun collectSwipePath(ptr: Pointer, x: Float, y: Float, snap: ConfigSnapshot): Boolean {
         // CRITICAL: For potential swipe typing, ALWAYS track path during movement
         // Short gesture detection should only happen on touch UP, not during MOVE
         // Also collect path for short gestures on non-Char keys (backspace, ctrl, etc.)
@@ -1506,13 +1590,36 @@ class Pointers(
                 stopLongPress(ptr)
             }
 
-            // Skip normal gesture processing while tracking potential swipe
+            return true
+        }
+        return false
+    }
+
+    /**
+     * A HISTORICAL sample of [pointerId]'s current MOVE event (`MotionEvent.getHistoricalX/Y`,
+     * robustness audit 2026-12-10, F13). Android batches touch samples to the display frame: a
+     * 240 Hz panel on a 120 Hz display delivers half its samples as history, and after a
+     * main-thread stall the missed samples arrive as the history of one event. They were dropped,
+     * so the path cut corners and a key crossed during a stall never registered.
+     *
+     * Only path collection uses them (the recognizer owner's path, the farthest-distance record of
+     * a hold, the short/long boundary and the word latch); the slider, the Event subkeys, the
+     * popover and TrackPoint see the event's current sample only ([onTouchMove] follows). The
+     * caller ([Keyboard2View]) gives the recognizer each sample's own time.
+     */
+    fun onTouchMoveHistorical(x: Float, y: Float, pointerId: Int) {
+        val ptr = getPtr(pointerId) ?: return
+        if (ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_POPOVER_MODE or FLAG_P_TRACKPOINT_MODE or FLAG_P_SELECTION_DELETE_MODE)) return
+        ptr.farthestFromDown = maxOf(ptr.farthestFromDown, hypot(x - ptr.downX, y - ptr.downY))
+        if (!ownsSwipePath(ptr)) return
+        val snap = ptr.snap
+        if (ptr.hasFlagsAny(FLAG_P_SWIPE_TYPING)) {
+            _handler.onSwipeMove(x, y, _swipeRecognizer)
             return
         }
-
-        // SIMPLIFIED: Legacy curved gesture system removed.
-        // Swipe-to-corner gestures now handled in onTouchUp for unified logic.
-        // Slider mode handled earlier (before swipe typing path collection).
+        if (ptr.gesture != null) return
+        noteDistanceFromStart(ptr, x, y, snap)
+        collectSwipePath(ptr, x, y, snap)
     }
 
     // Pointers management
@@ -2019,6 +2126,7 @@ class Pointers(
         // flight, so they read the configuration captured when that press began.
         val snap = ptr.snap
 
+        val isBackspace = isBackspaceKey(ptr.value)
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
             val hasNavSubkeys = hasNavigationSubkeys(ptr)
 
@@ -2042,7 +2150,6 @@ class Pointers(
             // Selection-delete mode: For backspace, check if user did a short swipe + hold
             // Short swipe + hold → selection mode (Shift+arrows)
             // No movement + hold → normal key repeat
-            val isBackspace = isBackspaceKey(ptr.value)
             if (snap.keyrepeat_enabled && isBackspace) {
                 // (short_gesture_min_distance is % of key diagonal — convert, don't compare raw)
                 if (movementDist >= shortGestureMinDistancePx(ptr.key, snap)) {
@@ -2071,13 +2178,19 @@ class Pointers(
                 // No significant movement - fall through to normal key repeat handling below
             }
 
-            // For regular deferred keys (swipe typing), check movement threshold
-            if (movementDist > HOLD_STILLNESS_PX && !isBackspace) {
-                // User has moved - don't trigger key repeat, let swipe typing take over
-                // (Backspace is handled above - either selection mode or key repeat)
-                return
-            }
         }
+
+        // ONE definition of a hold for every key (robustness audit 2026-12-10, F7): the finger
+        // stayed within the stillness radius of the touch-down point for the whole timeout. The
+        // timer used to look only at where the finger was when it fired, and only for deferred
+        // keys: a slow return-trip word ("pop") back on `p` at 600 ms opened the popover over a
+        // finished word path (or, with key repeat for all keys, typed `p`, repeated it, then the
+        // word), and with swipe typing off a slow corner flick repeated its letter while the finger
+        // travelled. A finger that moved and came back is a gesture, not a hold. Backspace keeps its
+        // own rule (moved past the short-swipe minimum = selection mode, above; otherwise repeat),
+        // as does TrackPoint (above), whose activation is about movement by design.
+        // (The current position is folded in for a pointer whose moves were not seen.)
+        if (!isBackspace && maxOf(ptr.farthestFromDown, movementDist) > snap.hold_stillness_px) return
 
         // GH #147/#87: with short swipes only, a finger that has travelled a short-swipe
         // distance is a short swipe in progress, resolved at release — holding it must not
@@ -2087,7 +2200,8 @@ class Pointers(
         }
 
         // Hold-then-select subkey popover: replaces key repeat on the keys it applies to.
-        if (snap.subkey_popover_enabled && movementDist <= HOLD_STILLNESS_PX && tryOpenSubkeyPopover(ptr, snap)) {
+        // The stillness test above already holds for every key the popover opens on.
+        if (snap.subkey_popover_enabled && tryOpenSubkeyPopover(ptr, snap)) {
             return
         }
 
@@ -2535,6 +2649,14 @@ class Pointers(
         /** Last known Y position. */
         var lastY: Float = downY
 
+        /**
+         * Farthest distance (px) the finger has been from the touch-down point so far
+         * ([onTouchMove]). A hold is a finger that stayed within the stillness radius for the
+         * WHOLE long-press timeout ([handleLongPress], robustness audit 2026-12-10, F7), not one
+         * that happens to be near its start when the timer fires.
+         */
+        var farthestFromDown: Float = 0f
+
         /** Gesture state, see [Gesture]. [null] means the pointer has not moved out of the center region. */
         var gesture: Gesture? = null
 
@@ -2874,6 +2996,12 @@ class Pointers(
         /** Cell and view sizes for a popover on [key], or null when it cannot be shown. */
         fun subkeyPopoverMetrics(key: KeyboardData.Key): SubkeyPopoverMetrics? = null
 
+        /**
+         * [key]'s bounds in view px, or null when unknown (test fakes): used only to log the
+         * short-swipe containment measure in debug builds ([ShortSwipeContainment]).
+         */
+        fun keyBounds(key: KeyboardData.Key): tribixbite.cleverkeys.a11y.KeyboardGeometry.KeyBounds? = null
+
         /** A popover opened; draw [state] until [onSubkeyPopoverDismiss]. */
         fun onSubkeyPopoverShow(state: SubkeyPopoverState) {}
 
@@ -2930,8 +3058,12 @@ class Pointers(
         private const val HELD_STATE_FLAGS = FLAG_P_LATCHABLE or FLAG_P_LATCHED or FLAG_P_FAKE or
             FLAG_P_DOUBLE_TAP_LOCK or FLAG_P_LOCKED or FLAG_P_CLEAR_LATCHED or FLAG_P_CANT_LOCK
 
-        /** Movement (px) past which a hold is a swipe, not a hold — shared by repeat and popover. */
-        private const val HOLD_STILLNESS_PX = 15f
+
+        /**
+         * The short/long boundary of a key that never starts a word ([onTouchUp]): the default
+         * Max Distance, fixed, because the slider is about where word swipes begin.
+         */
+        private val NON_WORD_KEY_MAX_DISTANCE = PercentOfKey(Defaults.SHORT_GESTURE_MAX_DISTANCE)
 
         /**
          * Key events whose hold stays theirs ([isPopoverCommandKey]): the arrows, page and line

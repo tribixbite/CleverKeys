@@ -148,12 +148,16 @@ object Defaults {
     const val SLIDER_SENSITIVITY = "30"
     /** Numeric fallback when the stored `slider_sensitivity` string does not parse (L12). */
     const val SLIDER_SENSITIVITY_FALLBACK = 30f
-    const val CIRCLE_SENSITIVITY = "2"
-    const val CIRCLE_SENSITIVITY_FALLBACK = 2
     const val TAP_DURATION_THRESHOLD = 150
     const val DOUBLE_SPACE_TO_PERIOD = true
     const val DOUBLE_SPACE_THRESHOLD = 500
-    const val SWIPE_MIN_DISTANCE = 72f
+    /**
+     * Path a gesture must trace before it can be a word, % of a one-unit key's WIDTH
+     * (`swipe_min_distance_percent`). Was `swipe_min_distance`, 72 raw px (robustness audit
+     * 2026-12-10, F3): 0.67 key widths at 1080 px, 1.0 at 720 px, 0.5 at 1440 px. 67 % is those
+     * 72 px on the reference 108 px key ([SwipeMinDistance]).
+     */
+    const val SWIPE_MIN_DISTANCE_PERCENT = 67
     // 2026-05-15: lowered from 38px to 15px — 38 is too conservative for
     // narrow keys on compact keyboards; many short strokes weren't catching.
     const val SWIPE_MIN_KEY_DISTANCE = 15f
@@ -774,6 +778,13 @@ data class ClipboardSanitizeSettings(
     }
 }
 
+/**
+ * [this] clamped into [range]; a NaN or infinite read gives [fallback] (robustness audit
+ * 2026-12-10, S6: these floats were read unclamped, and NaN passes no range check by coercion).
+ */
+internal fun Float.coerceInFinite(range: ClosedFloatingPointRange<Float>, fallback: Float): Float =
+    if (isFinite()) coerceIn(range) else fallback
+
 object SettingsRanges {
     /**
      * Keyboard height percent, every orientation and screen (`keyboard_height*`). The sliders
@@ -888,8 +899,6 @@ object SettingsRanges {
     /** Frames per second of the moving scenes (`look_motion_fps`); 0 = each scene's own rate. */
     val LOOK_MOTION_FPS: IntRange = tribixbite.cleverkeys.theme.SceneMotionTuning.FPS
 
-    /** Circle-gesture sensitivity (`circle_sensitivity`, stored as a String "1".."5"). */
-    val CIRCLE_SENSITIVITY: IntRange = 1..5
 
     /** Shortest word autocorrect touches (`autocorrect_min_word_length`). */
     val AUTOCORRECT_MIN_WORD_LENGTH: IntRange = 2..5
@@ -922,6 +931,41 @@ object SettingsRanges {
 
     /** Shortest dwell that registers a key during a swipe, ms (`swipe_min_dwell_time`). */
     val SWIPE_MIN_DWELL_TIME: IntRange = 0..50
+
+    /**
+     * Word-candidacy path, % of a one-unit key's width (`swipe_min_distance_percent`, F3). The
+     * old px slider's 20..100 is 19..93 % of the reference 108 px key.
+     */
+    val SWIPE_MIN_DISTANCE_PERCENT: IntRange = 15..100
+
+    // Float settings that were imported at any value and read unclamped (robustness audit
+    // 2026-12-10, S6): each is its slider's range, also the import check and the Config read
+    // clamp, so a hand-edited backup can neither store nor apply a value the UI cannot.
+    /** Travel (px) from the last registered key before another registers (`swipe_min_key_distance`). */
+    val SWIPE_MIN_KEY_DISTANCE: ClosedFloatingPointRange<Float> = 15f..80f
+    /** Moves shorter than this (px) are not path samples (`swipe_noise_threshold`). */
+    val SWIPE_NOISE_THRESHOLD: ClosedFloatingPointRange<Float> = 0.5f..10f
+    /** Speed (px/s) above which the dwell gate applies (`swipe_high_velocity_threshold`). */
+    val SWIPE_HIGH_VELOCITY_THRESHOLD: ClosedFloatingPointRange<Float> = 200f..2000f
+    /** How fast the slider's speed follows the finger (`slider_speed_smoothing`). */
+    val SLIDER_SPEED_SMOOTHING: ClosedFloatingPointRange<Float> = 0.1f..0.95f
+    /** Ceiling on the slider's speed multiplier (`slider_speed_max`). */
+    val SLIDER_SPEED_MAX: ClosedFloatingPointRange<Float> = 1f..10f
+    /**
+     * Vertical repeat speed of Backspace's selection joystick (`selection_delete_vertical_speed`);
+     * a divisor, so 0 made the repeat delay infinite.
+     */
+    val SELECTION_DELETE_VERTICAL_SPEED: ClosedFloatingPointRange<Float> = 0.1f..1f
+    /** Swipe trail stroke width, dp (`swipe_trail_width`). */
+    val SWIPE_TRAIL_WIDTH: ClosedFloatingPointRange<Float> = 2f..20f
+    /** Swipe trail glow radius, dp (`swipe_trail_glow_radius`). */
+    val SWIPE_TRAIL_GLOW_RADIUS: ClosedFloatingPointRange<Float> = 4f..30f
+
+    /**
+     * Short-swipe Min Distance never above Max Distance (S5): both are % of the same diagonal,
+     * and with min above max no short swipe could ever match on any key. The effective minimum.
+     */
+    fun consistentShortGestureMin(minPercent: Int, maxPercent: Int): Int = minOf(minPercent, maxPercent)
 
     /**
      * Sub-key popover neutral zone, percent of the key (`subkey_popover_neutral_width` and
@@ -962,6 +1006,13 @@ object SettingsRanges {
 
         /** XML `short_gesture_min_distance` slider, 10–95 % of the key diagonal. */
         val SHORT_GESTURE_MIN_DISTANCE: IntRange = 10..95
+
+        /**
+         * `swipe_dist` (a decimal string): the slider offers 5–30. Any positive value up to 50 works
+         * at runtime; 0 fired the eager slider / Event check on the first move (S6), so the import
+         * refuses it and the read clamps into this.
+         */
+        val SWIPE_DIST: ClosedFloatingPointRange<Float> = 1f..50f
 
         /**
          * XML `custom_border_radius` slider, 0–100 %. Theme.kt multiplies the fraction by the
@@ -1316,7 +1367,6 @@ class Config private constructor(
     @JvmField var look_backdrop_motion = Defaults.LOOK_BACKDROP_MOTION
     /** The user's tuning of the moving backdrops (`look_motion_*`, `look_scene_crisp`, `look_scene_true_black`). */
     @JvmField var look_motion_tuning = tribixbite.cleverkeys.theme.SceneMotionTuning.fromPercent(Defaults.LOOK_MOTION_SPEED, Defaults.LOOK_MOTION_INTENSITY, Defaults.LOOK_MOTION_TWINKLE, Defaults.LOOK_SCENE_CRISP)
-    @JvmField var circle_sensitivity = Defaults.CIRCLE_SENSITIVITY_FALLBACK
     @JvmField var clipboard_history_enabled = Defaults.CLIPBOARD_HISTORY_ENABLED
     @JvmField var clipboard_history_limit = Defaults.CLIPBOARD_HISTORY_LIMIT_FALLBACK
     @JvmField var clipboard_pane_height_percent = Defaults.CLIPBOARD_PANE_HEIGHT_PERCENT
@@ -1353,6 +1403,19 @@ class Config private constructor(
     @JvmField var continuous_swipe_enabled = Defaults.CONTINUOUS_SWIPE_ENABLED
     @JvmField var swipe_typing_enabled = Defaults.SWIPE_TYPING_ENABLED
     @JvmField var swipe_on_password_fields = Defaults.SWIPE_ON_PASSWORD_FIELDS  // #39: Reenable swipe typing on password fields
+
+    /**
+     * Runtime state, not a preference: the focused field is a password field
+     * ([setFocusedFieldPassword], from `CleverKeysService.onStartInputView`). With
+     * [swipe_on_password_fields] off, the published snapshot then has swipe typing off
+     * ([snapshotSwipeTyping]), so the touch layer treats every gesture there as a tap or a short
+     * swipe and types its key (robustness audit 2026-12-10, F10). Before, the gesture was decoded
+     * as a word and dropped by the result pipeline: nothing typed in a masked field. The live
+     * [swipe_typing_enabled] (the preference) is left alone: the bar setup and other readers of
+     * it are not about this field.
+     */
+    var focused_field_is_password = false
+        private set
     @JvmField var swipe_show_debug_scores = Defaults.SWIPE_SHOW_DEBUG_SCORES
     @JvmField var suggestion_provenance_markers = Defaults.SUGGESTION_PROVENANCE_MARKERS // Opt-in origin markers in the suggestion bar (audit §2.3 Tier 2)
     @JvmField var show_exact_typed_word = Defaults.SHOW_EXACT_TYPED_WORD  // #42: Tap-to-add exact typed word to dictionary
@@ -1465,6 +1528,13 @@ class Config private constructor(
     @JvmField var selection_delete_follow_finger = Defaults.SELECTION_DELETE_MODE == Defaults.SELECTION_DELETE_MODE_FOLLOW
     /** GH #190: follow-finger step, px per character (from `selection_delete_step_dp`). */
     @JvmField var selection_delete_step_px = 0f
+    /**
+     * Stillness radius of a hold, px: [HOLD_STILLNESS_DP] at this display's density. Was a raw
+     * 15 px (robustness audit 2026-12-10, F9): 5.7 dp at 420 dpi, 4.3 dp at 560 dpi, half the
+     * platform touch slop, so a held finger that settled 20 px away on a 1440 px phone got no
+     * popover and no repeat.
+     */
+    @JvmField var hold_stillness_px = 0f
 
     // Gesture timing configuration (exposed hardcoded constants)
     @JvmField var tap_duration_threshold = Defaults.TAP_DURATION_THRESHOLD.toLong() // Max duration for a tap gesture (ms)
@@ -1475,7 +1545,8 @@ class Config private constructor(
     @JvmField var swipe_min_dwell_time = Defaults.SWIPE_MIN_DWELL_TIME.toLong() // Min time to register a key during swipe (ms)
     @JvmField var swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD // Min distance to register movement (pixels)
     @JvmField var swipe_high_velocity_threshold = Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD // Velocity threshold for fast swipes (px/sec)
-    @JvmField var swipe_min_distance = Defaults.SWIPE_MIN_DISTANCE // Minimum total distance to recognize a swipe (pixels)
+    /** Word-candidacy path, % of a one-unit key's width (`swipe_min_distance_percent`, F3). */
+    @JvmField var swipe_min_distance_percent = Defaults.SWIPE_MIN_DISTANCE_PERCENT
     @JvmField var swipe_min_key_distance = Defaults.SWIPE_MIN_KEY_DISTANCE // Minimum distance between keys during swipe (pixels)
 
     // Slider speed configuration
@@ -1602,7 +1673,8 @@ class Config private constructor(
 
         val dpi_ratio = maxOf(dm.xdpi, dm.ydpi) / minOf(dm.xdpi, dm.ydpi)
         val swipe_scaling = minOf(dm.widthPixels, dm.heightPixels) / 10f * dpi_ratio
-        val swipe_dist_value = safeGetString(_prefs, "swipe_dist", Defaults.SWIPE_DIST).toFloatOrNull() ?: Defaults.SWIPE_DIST_FALLBACK
+        val swipe_dist_value = (safeGetString(_prefs, "swipe_dist", Defaults.SWIPE_DIST).toFloatOrNull()
+            ?.takeIf { it.isFinite() } ?: Defaults.SWIPE_DIST_FALLBACK).coerceIn(SettingsRanges.ImportEnvelope.SWIPE_DIST)
         swipe_dist_px = swipe_dist_value / 25f * swipe_scaling
 
         // F-3: floor at 1% (SettingsRanges) — 0 makes slide_step_px 0 and
@@ -1624,7 +1696,8 @@ class Config private constructor(
         haptic_trackpoint_activate = safeGetBoolean(_prefs, "haptic_trackpoint_activate", Defaults.HAPTIC_TRACKPOINT_ACTIVATE)
         haptic_long_press = safeGetBoolean(_prefs, "haptic_long_press", Defaults.HAPTIC_LONG_PRESS)
         haptic_swipe_complete = safeGetBoolean(_prefs, "haptic_swipe_complete", Defaults.HAPTIC_SWIPE_COMPLETE)
-        longPressTimeout = safeGetInt(_prefs, "longpress_timeout", Defaults.LONGPRESS_TIMEOUT).toLong()
+        longPressTimeout = safeGetIntIn(_prefs, "longpress_timeout", Defaults.LONGPRESS_TIMEOUT,
+            SettingsRanges.ImportEnvelope.LONGPRESS_TIMEOUT).toLong()
         longPressInterval = safeGetInt(_prefs, "longpress_interval", Defaults.LONGPRESS_INTERVAL)
             .coerceIn(SettingsRanges.LONGPRESS_INTERVAL.first, SettingsRanges.LONGPRESS_INTERVAL.last).toLong()
         keyrepeat_enabled = safeGetBoolean(_prefs, "keyrepeat_enabled", Defaults.KEYREPEAT_ENABLED)
@@ -1698,7 +1771,6 @@ class Config private constructor(
         selected_number_layout = NumberLayout.of_string(safeGetString(_prefs, "number_entry_layout", Defaults.NUMBER_ENTRY_LAYOUT))
         current_layout_narrow = safeGetInt(_prefs, "current_layout_portrait", 0)
         current_layout_wide = safeGetInt(_prefs, "current_layout_landscape", 0)
-        circle_sensitivity = safeGetString(_prefs, "circle_sensitivity", Defaults.CIRCLE_SENSITIVITY).toIntOrNull() ?: Defaults.CIRCLE_SENSITIVITY_FALLBACK
         // The capture switches share one stored-settings reader with the clipboard service
         // ([ClipboardCaptureSettings], Fable audit 2026-11-26).
         val clipboardCapture = ClipboardCaptureSettings.fromSettings(_prefs)
@@ -1809,8 +1881,13 @@ class Config private constructor(
             .coerceIn(SettingsRanges.FINGER_OCCLUSION_OFFSET)
 
         short_gestures_enabled = safeGetBoolean(_prefs, "short_gestures_enabled", Defaults.SHORT_GESTURES_ENABLED)
-        short_gesture_min_distance = PercentOfKey(safeGetInt(_prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE))
-        short_gesture_max_distance = PercentOfKey(safeGetInt(_prefs, "short_gesture_max_distance", Defaults.SHORT_GESTURE_MAX_DISTANCE))
+        // Clamped into what the import accepts, then min <= max (robustness audit 2026-12-10, S5/S6).
+        short_gesture_max_distance = PercentOfKey(safeGetIntIn(_prefs, "short_gesture_max_distance",
+            Defaults.SHORT_GESTURE_MAX_DISTANCE, SettingsRanges.SHORT_GESTURE_MAX_DISTANCE))
+        short_gesture_min_distance = PercentOfKey(SettingsRanges.consistentShortGestureMin(
+            safeGetIntIn(_prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE,
+                SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE),
+            short_gesture_max_distance.v))
         // GH #147/#87: read after BOTH inputs above. The mode overrides word swipes rather
         // than coexisting with them (see the field KDoc), so the live swipe_typing_enabled —
         // which every swipe consumer reads — is the preference minus this mode.
@@ -1828,12 +1905,14 @@ class Config private constructor(
         selection_delete_vertical_threshold = safeGetIntIn(_prefs, "selection_delete_vertical_threshold",
             Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD, SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)
         selection_delete_vertical_speed = safeGetFloat(_prefs, "selection_delete_vertical_speed", Defaults.SELECTION_DELETE_VERTICAL_SPEED)
+            .coerceInFinite(SettingsRanges.SELECTION_DELETE_VERTICAL_SPEED, Defaults.SELECTION_DELETE_VERTICAL_SPEED)
         // GH #190: any value other than "follow" (including a corrupt one) keeps the
         // historical speed-by-distance joystick.
         selection_delete_follow_finger = safeGetString(_prefs, "selection_delete_mode", Defaults.SELECTION_DELETE_MODE)
             .lowercase(java.util.Locale.ROOT) == Defaults.SELECTION_DELETE_MODE_FOLLOW
         selection_delete_step_px = safeGetInt(_prefs, "selection_delete_step_dp", Defaults.SELECTION_DELETE_STEP_DP)
             .coerceIn(SettingsRanges.SELECTION_DELETE_STEP_DP) * dm.density
+        hold_stillness_px = HOLD_STILLNESS_DP * dm.density
 
         // Gesture timing configuration
         tap_duration_threshold = safeGetIntIn(_prefs, "tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD,
@@ -1849,20 +1928,28 @@ class Config private constructor(
         swipe_min_dwell_time = safeGetIntIn(_prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME,
             SettingsRanges.SWIPE_MIN_DWELL_TIME).toLong()
         swipe_noise_threshold = safeGetFloat(_prefs, "swipe_noise_threshold", Defaults.SWIPE_NOISE_THRESHOLD)
+            .coerceInFinite(SettingsRanges.SWIPE_NOISE_THRESHOLD, Defaults.SWIPE_NOISE_THRESHOLD)
         swipe_high_velocity_threshold = safeGetFloat(_prefs, "swipe_high_velocity_threshold", Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
-        swipe_min_distance = safeGetFloat(_prefs, "swipe_min_distance", Defaults.SWIPE_MIN_DISTANCE)
+            .coerceInFinite(SettingsRanges.SWIPE_HIGH_VELOCITY_THRESHOLD, Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
+        swipe_min_distance_percent = safeGetIntIn(_prefs, "swipe_min_distance_percent", Defaults.SWIPE_MIN_DISTANCE_PERCENT,
+            SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT)
         swipe_min_key_distance = safeGetFloat(_prefs, "swipe_min_key_distance", Defaults.SWIPE_MIN_KEY_DISTANCE)
+            .coerceInFinite(SettingsRanges.SWIPE_MIN_KEY_DISTANCE, Defaults.SWIPE_MIN_KEY_DISTANCE)
 
         // Slider speed configuration
         slider_speed_smoothing = safeGetFloat(_prefs, "slider_speed_smoothing", Defaults.SLIDER_SPEED_SMOOTHING)
+            .coerceInFinite(SettingsRanges.SLIDER_SPEED_SMOOTHING, Defaults.SLIDER_SPEED_SMOOTHING)
         slider_speed_max = safeGetFloat(_prefs, "slider_speed_max", Defaults.SLIDER_SPEED_MAX)
+            .coerceInFinite(SettingsRanges.SLIDER_SPEED_MAX, Defaults.SLIDER_SPEED_MAX)
 
         // Swipe trail appearance
         swipe_trail_enabled = safeGetBoolean(_prefs, "swipe_trail_enabled", Defaults.SWIPE_TRAIL_ENABLED)
         swipe_trail_effect = safeGetString(_prefs, "swipe_trail_effect", Defaults.SWIPE_TRAIL_EFFECT)
         swipe_trail_color = safeGetInt(_prefs, "swipe_trail_color", Defaults.SWIPE_TRAIL_COLOR)
         swipe_trail_width = safeGetFloat(_prefs, "swipe_trail_width", Defaults.SWIPE_TRAIL_WIDTH)
+            .coerceInFinite(SettingsRanges.SWIPE_TRAIL_WIDTH, Defaults.SWIPE_TRAIL_WIDTH)
         swipe_trail_glow_radius = safeGetFloat(_prefs, "swipe_trail_glow_radius", Defaults.SWIPE_TRAIL_GLOW_RADIUS)
+            .coerceInFinite(SettingsRanges.SWIPE_TRAIL_GLOW_RADIUS, Defaults.SWIPE_TRAIL_GLOW_RADIUS)
 
         custom_terminal_packages = (TerminalUtils.parseCustomPackages(
             safeGetString(_prefs, "custom_terminal_packages", Defaults.CUSTOM_TERMINAL_PACKAGES)
@@ -1955,8 +2042,17 @@ class Config private constructor(
      * keystroke. `ConfigSnapshot` has no default values, so adding a field to the read-model
      * fails to compile here rather than silently publishing a placeholder.
      */
+    /**
+     * The focused field changed (password or not). Republishes the snapshot only when the answer
+     * changed, so the next gesture starts under the right swipe-typing state; a gesture in
+     * flight keeps the snapshot it captured.
+     */
+    fun setFocusedFieldPassword(isPassword: Boolean) {
+        if (focused_field_is_password == isPassword) return
+        edit { focused_field_is_password = isPassword }
+    }
+
     private fun buildSnapshot(): ConfigSnapshot = ConfigSnapshot(
-        circle_sensitivity = circle_sensitivity,
         tap_duration_threshold = tap_duration_threshold,
         double_tap_lock_shift = double_tap_lock_shift,
         keyrepeat_enabled = keyrepeat_enabled,
@@ -1967,6 +2063,7 @@ class Config private constructor(
         selection_delete_vertical_threshold = selection_delete_vertical_threshold,
         selection_delete_follow_finger = selection_delete_follow_finger,
         selection_delete_step_px = selection_delete_step_px,
+        hold_stillness_px = hold_stillness_px,
         short_gestures_enabled = short_gestures_enabled,
         short_gesture_min_distance = short_gesture_min_distance,
         short_gesture_max_distance = short_gesture_max_distance,
@@ -1976,11 +2073,17 @@ class Config private constructor(
         subkey_popover_neutral_height = subkey_popover_neutral_height,
         swipe_dist_px = swipe_dist_px,
         slide_step_px = slide_step_px,
+        swipe_min_distance_percent = swipe_min_distance_percent,
+        swipe_min_key_distance = swipe_min_key_distance,
+        swipe_min_dwell_time = swipe_min_dwell_time,
+        swipe_noise_threshold = swipe_noise_threshold,
+        swipe_high_velocity_threshold = swipe_high_velocity_threshold,
+        swipe_smoothing_window = swipe_smoothing_window,
         continuous_swipe_enabled = continuous_swipe_enabled,
         primary_language = primary_language,
         swipe_engine_mode = swipe_engine_mode,
         active_secondary_language = active_secondary_language,
-        swipe_typing_enabled = swipe_typing_enabled,
+        swipe_typing_enabled = snapshotSwipeTyping(swipe_typing_enabled, focused_field_is_password, swipe_on_password_fields),
         slider_speed_smoothing = slider_speed_smoothing,
         slider_speed_max = slider_speed_max,
         marginTop = marginTop,
@@ -2215,7 +2318,22 @@ class Config private constructor(
         // so LearningMigration can seed the master gate and stamp the one-time
         // selection-history reset. v1.5.0 devices sit exactly at version == 3.
         // 4 → 5 (2026-09-30): SubkeyPopoverMigration seeds the popover OFF for upgrades.
-        private const val CONFIG_VERSION = 6
+        private const val CONFIG_VERSION = 7
+
+        /**
+         * A hold's stillness radius in dp ([hold_stillness_px]): the platform touch slop
+         * (ViewConfiguration's 8 dp), the distance Android itself allows a press to drift.
+         */
+        const val HOLD_STILLNESS_DP = 8f
+
+        /**
+         * Swipe typing as the touch layer sees it ([ConfigSnapshot.swipe_typing_enabled]): the
+         * effective preference [swipeTypingEnabled], except in a password field without the opt-in
+         * [swipeOnPasswordFields] (robustness audit 2026-12-10, F10). Pure; `PasswordFieldSwipeTest`.
+         */
+        @JvmStatic
+        fun snapshotSwipeTyping(swipeTypingEnabled: Boolean, fieldIsPassword: Boolean, swipeOnPasswordFields: Boolean): Boolean =
+            swipeTypingEnabled && (!fieldIsPassword || swipeOnPasswordFields)
         private const val MARGIN_PREFS_VERSION = 1  // For dp→percentage migration
 
         // `isSwipeTypingSupportedForLayout` (the #9 "QWERTY-Latin only" allowlist) was
@@ -2644,6 +2762,17 @@ class Config private constructor(
                 hasExplicitChoice = prefs.contains(KeyBorderOpacityMigration.PREF_KEY),
                 keyOpacityPercent = if (prefs.contains("key_opacity")) safeGetInt(prefs, "key_opacity", Defaults.KEY_OPACITY) else null,
             )?.let { e.putInt(KeyBorderOpacityMigration.PREF_KEY, it) }
+
+            // v7 (2026-12-10): `swipe_min_distance` (raw px) becomes `swipe_min_distance_percent`
+            // (% of key width) — rules in [SwipeMinDistance]. Only a value the user stored moves;
+            // without one the new default applies.
+            if (saved_version < 7 && prefs.contains(SwipeMinDistance.LEGACY_PREF_KEY) &&
+                !prefs.contains(SwipeMinDistance.PREF_KEY)
+            ) {
+                e.putInt(SwipeMinDistance.PREF_KEY,
+                    SwipeMinDistance.percentFromLegacyPx(safeGetFloat(prefs, SwipeMinDistance.LEGACY_PREF_KEY, Float.NaN)))
+            }
+            if (saved_version < 7) e.remove(SwipeMinDistance.LEGACY_PREF_KEY)
 
             if (saved_version < 1) {
                 // v1: the layout list replaces the layout / second_layout / custom_layout trio.

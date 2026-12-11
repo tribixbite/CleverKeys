@@ -16,7 +16,6 @@ import tribixbite.cleverkeys.prefs.ConfigSnapshot
  * fixture at compile time and forces a decision about what tests should see.
  */
 internal fun testConfigSnapshot(
-    circle_sensitivity: Int = 3,
     tap_duration_threshold: Long = 150L,
     double_tap_lock_shift: Boolean = false,
     keyrepeat_enabled: Boolean = false,
@@ -27,6 +26,8 @@ internal fun testConfigSnapshot(
     selection_delete_vertical_threshold: Int = 40,
     selection_delete_follow_finger: Boolean = false,
     selection_delete_step_px: Float = 20f,
+    // The pre-dp radius, so suites written against a 15 px stillness keep their geometry.
+    hold_stillness_px: Float = 15f,
     short_gestures_enabled: Boolean = false,
     short_gesture_min_distance: PercentOfKey = PercentOfKey(25),
     short_gesture_max_distance: PercentOfKey = PercentOfKey(100),
@@ -36,6 +37,12 @@ internal fun testConfigSnapshot(
     subkey_popover_neutral_height: Int = 60,
     swipe_dist_px: Float = 30f,
     slide_step_px: Float = 30f,
+    swipe_min_distance_percent: Int = Defaults.SWIPE_MIN_DISTANCE_PERCENT,
+    swipe_min_key_distance: Float = Defaults.SWIPE_MIN_KEY_DISTANCE,
+    swipe_min_dwell_time: Long = Defaults.SWIPE_MIN_DWELL_TIME.toLong(),
+    swipe_noise_threshold: Float = Defaults.SWIPE_NOISE_THRESHOLD,
+    swipe_high_velocity_threshold: Float = Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD,
+    swipe_smoothing_window: Int = Defaults.SWIPE_SMOOTHING_WINDOW,
     swipe_typing_enabled: Boolean = true,
     slider_speed_smoothing: Float = 0.7f,
     slider_speed_max: Float = 4f,
@@ -66,7 +73,6 @@ internal fun testConfigSnapshot(
     swipe_engine_mode: String = "ctc",
     active_secondary_language: String? = null
 ): ConfigSnapshot = ConfigSnapshot(
-    circle_sensitivity = circle_sensitivity,
     tap_duration_threshold = tap_duration_threshold,
     double_tap_lock_shift = double_tap_lock_shift,
     keyrepeat_enabled = keyrepeat_enabled,
@@ -77,6 +83,7 @@ internal fun testConfigSnapshot(
     selection_delete_vertical_threshold = selection_delete_vertical_threshold,
     selection_delete_follow_finger = selection_delete_follow_finger,
     selection_delete_step_px = selection_delete_step_px,
+    hold_stillness_px = hold_stillness_px,
     short_gestures_enabled = short_gestures_enabled,
     short_gesture_min_distance = short_gesture_min_distance,
     short_gesture_max_distance = short_gesture_max_distance,
@@ -86,6 +93,12 @@ internal fun testConfigSnapshot(
     subkey_popover_neutral_height = subkey_popover_neutral_height,
     swipe_dist_px = swipe_dist_px,
     slide_step_px = slide_step_px,
+    swipe_min_distance_percent = swipe_min_distance_percent,
+    swipe_min_key_distance = swipe_min_key_distance,
+    swipe_min_dwell_time = swipe_min_dwell_time,
+    swipe_noise_threshold = swipe_noise_threshold,
+    swipe_high_velocity_threshold = swipe_high_velocity_threshold,
+    swipe_smoothing_window = swipe_smoothing_window,
     swipe_typing_enabled = swipe_typing_enabled,
     slider_speed_smoothing = slider_speed_smoothing,
     slider_speed_max = slider_speed_max,

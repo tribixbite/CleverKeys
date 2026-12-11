@@ -596,8 +596,6 @@
     <string name="input_space_before_opening_punctuation_desc">После слова, введённого свайпом, ставит пробел перед ( \" \' $ @ и подобными; закрывающие знаки по-прежнему прилипают к слову</string>
     <string name="input_swipe_distance_threshold_title">Порог расстояния свайпа</string>
     <string name="input_swipe_distance_threshold_desc">Расстояние (в единицах устройства) для активации слайдера/подклавиш в середине свайпа (напр., слайдер курсора на пробеле). Также ограничивает минимум коротких свайпов на широких клавишах, таких как Backspace, чтобы их короткие движения оставались лёгкими.</string>
-    <string name="input_circle_gesture_title">Чувствительность кругового жеста</string>
-    <string name="input_circle_gesture_desc">Чувствительность жестов петли/круга</string>
     <string name="input_space_slider_title">Чувствительность слайдера пробела</string>
     <string name="input_space_slider_desc">Чувствительность перемещения курсора горизонтальным свайпом по пробелу</string>
     <string name="input_long_press_timeout_title">Задержка долгого нажатия</string>
@@ -2860,4 +2858,5 @@
     <string name="settings_support_recurring_title">Стать спонсором</string>
     <string name="settings_support_recurring_desc">Liberapay · Регулярные пожертвования</string>
     <string name="settings_support_footer">Все функции остаются бесплатными, независимо от того, жертвуете вы или нет.</string>
+    <string name="swipe_no_word_found">Для этого свайпа слово не найдено</string>
 </resources>

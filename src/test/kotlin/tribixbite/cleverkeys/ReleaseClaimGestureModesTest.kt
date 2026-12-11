@@ -91,7 +91,9 @@ class ReleaseClaimGestureModesTest {
         swipe_typing_enabled = swipeTypingEnabled,
         selection_delete_vertical_threshold = verticalThreshold,
         selection_delete_vertical_speed = verticalSpeed,
-        short_gesture_min_distance = PercentOfKey(25),
+        // 15 % of the 200 px diagonal = 30 px: this backspace is one unit wide, so since the
+        // robustness audit's F5 no swipe_dist cap lowers its minimum (25 % would be 50 px).
+        short_gesture_min_distance = PercentOfKey(15),
         swipe_dist_px = 30f,
         longPressTimeout = 600L
     )
@@ -302,7 +304,7 @@ class ReleaseClaimGestureModesTest {
         val ptr = pointer(
             backspaceKey, KeyValue.getKeyByName("backspace"), Pointers.FLAG_P_DEFERRED_DOWN
         )
-        // shortGestureMinDistancePx = min(200 * 25%, 30 * 0.8) = 24 px; 40 px clears it.
+        // shortGestureMinDistancePx = 200 * 15% = 30 px; 40 px clears it.
         ptr.lastX = 140f
         ptr.lastY = 100f
 
@@ -338,7 +340,7 @@ class ReleaseClaimGestureModesTest {
         val ptr = pointer(
             backspaceKey, KeyValue.getKeyByName("backspace"), Pointers.FLAG_P_DEFERRED_DOWN
         )
-        ptr.lastX = 105f // 5 px — below the 24 px short-gesture threshold
+        ptr.lastX = 105f // 5 px — below the 30 px short-gesture threshold
 
         invokeLongPress(ptr)
 

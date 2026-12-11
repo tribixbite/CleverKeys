@@ -87,8 +87,7 @@
       "keys": [
         "gesture_enable_short_title",
         "gesture_short_gestures_header",
-        "settings_section_gesture_tuning",
-        "input_circle_gesture_title"
+        "settings_section_gesture_tuning"
       ]
     },
     "word": {

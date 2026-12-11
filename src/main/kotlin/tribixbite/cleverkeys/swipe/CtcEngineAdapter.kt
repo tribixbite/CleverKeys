@@ -51,7 +51,6 @@ import tribixbite.cleverkeys.swipe.ctc.CtcUserWords
 import tribixbite.cleverkeys.swipe.geometric.CkdtDictionaryReader
 import java.lang.ref.WeakReference
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * G5 — the impurity boundary between the Android IME and the pure-JVM CTC swipe
@@ -103,16 +102,17 @@ import java.util.concurrent.atomic.AtomicLong
  * [ContractionManager]) is confined
  * to the single background thread of [tasks], so none of it needs synchronization:
  *
- *  - [decodeAsync] submits in the runner's FOREGROUND slot: a new swipe cancels the
- *    previous swipe's decode (last-swipe-wins) and any in-flight prewarm.
+ *  - [decodeAsync] QUEUES in the runner's foreground slot ([PredictionTaskRunner.submitQueued]):
+ *    decodes run in swipe order and every one is answered; a decode cancels an in-flight
+ *    prewarm, never an older decode (robustness audit 2026-12-10, F11: last-swipe-wins dropped
+ *    the first of two quick words; `InputCoordinator` commits the results in swipe order).
  *  - [warmUpAsync] submits in the BACKGROUND slot: a prewarm supersedes an older
  *    prewarm but NEVER cancels a decode (the `onStartInputView` prewarm must not be
  *    able to silently drop a swipe on a same-field restart).
  *
- * Result delivery is guarded by a monotonic decode generation rather than the
- * worker's interrupt flag: only the newest decode may post to the main thread, so a
- * superseded decode can never deliver stale suggestions even if its cancellation
- * interrupt is missed.
+ * Every decode posts its result (or its failure) to the main thread; order across swipes and
+ * engines is the caller's ([tribixbite.cleverkeys.SwipeCommitOrder]). Only [shutdown]
+ * interrupts a decode, and an interrupted one answers nothing.
  *
  * Scores are engine-relative (softmax over final scores × 1000) — never compared
  * across engines (router KDoc contract).
@@ -257,11 +257,6 @@ class CtcEngineAdapter(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ortEnvironment = OrtEnvironment.getEnvironment()
 
-    /**
-     * Monotonic decode counter — see the class KDoc. Incremented on the main thread by
-     * every [decodeAsync]; a decode may only deliver while it holds the newest value.
-     */
-    private val decodeGeneration = AtomicLong(0)
 
     // ── ONNX emission models, ONE PER ASSET (decode thread only) ────────────────
     //
@@ -1161,10 +1156,9 @@ class CtcEngineAdapter(
      * path latches, so CTC is eligible again on the very next swipe (the only latch is
      * [modelOrNull]'s per-asset one, which the dispatcher consults before routing here).
      *
-     * Runs in the runner's FOREGROUND slot: it supersedes both an older decode and
-     * any in-flight prewarm, and only the newest decode may deliver (see the class
-     * KDoc's concurrency contract). A superseded decode calls back NOT AT ALL — neither
-     * callback — so callers must not treat "no callback" as an error.
+     * Queued in the runner's foreground slot: it supersedes an in-flight prewarm, never an
+     * older decode, and every decode answers through exactly one of the two callbacks (see
+     * the class KDoc's concurrency contract), except after [shutdown].
      *
      * Must be called on the main thread (snapshots the mutable PointF trace before
      * hopping threads).
@@ -1192,9 +1186,6 @@ class CtcEngineAdapter(
             !SwipeTraceInput.isDecodable(swipePath.size, timestamps.size) ||
             !supportsLanguage(language)
         ) {
-            // Still claim a generation: this degenerate swipe is the newest one, so an
-            // older decode already in flight must not land on the bar after our empty result.
-            decodeGeneration.incrementAndGet()
             onResult(PredictionResult(emptyList(), emptyList()))
             return
         }
@@ -1207,10 +1198,7 @@ class CtcEngineAdapter(
             rawY[i] = swipePath[i].y
             rawT[i] = timestamps[i] // sizes equal: checked above
         }
-        // Claim a generation BEFORE submitting: whichever decode holds the newest
-        // generation when the work finishes is the only one allowed to post.
-        val generation = decodeGeneration.incrementAndGet()
-        tasks.cancelAndSubmit {
+        tasks.submitQueued {
             CtcDecodeDelivery.deliver(
                 decode = {
                     // Every input this decode needs. The dispatcher pre-checked all three
@@ -1304,7 +1292,7 @@ class CtcEngineAdapter(
                         )
                     }
                 },
-                onSuccess = { result -> postIfNewest(generation, result, onResult) },
+                onSuccess = { result -> postToMain { onResult(result) } },
                 onFallback = { e ->
                     // ARC-083: a TRANSIENT failure — an ORT fault, a decode racing a
                     // layout/trie swap, a first-time session load failure. Nothing latches, so
@@ -1312,34 +1300,18 @@ class CtcEngineAdapter(
                     // that can still serve it. Posting an empty slate here instead is what used
                     // to clear the bar, indistinguishably from "no candidates".
                     Log.e(TAG, "CTC decode failed — handing this swipe to the geometric engine", e)
-                    postIfNewest(generation) { onDecodeFailure() }
+                    postToMain { onDecodeFailure() }
                 },
-                // Superseded by a newer swipe: silence. A geometric re-decode of an abandoned
-                // gesture would race the newer decode for the bar.
+                // Interrupted (only [shutdown] does that now): silence; the coordinator is closing
+                // or retiring this adapter and drops its waiting swipes.
             )
         }
     }
 
-    /**
-     * Runs [action] on the main thread iff [generation] is still the newest decode — the
-     * generation guard from the class KDoc, shared by slate delivery and by the ARC-083 failure
-     * hand-off so a superseded decode can neither post nor trigger a fallback.
-     */
-    private fun postIfNewest(generation: Long, action: () -> Unit) {
-        if (decodeGeneration.get() != generation) return
-        mainHandler.post {
-            // Re-check on the main thread: a newer swipe can land between the background
-            // check and this runnable, and the newest decode always owns the bar.
-            if (decodeGeneration.get() == generation) action()
-        }
+    /** Runs [action] on the main thread (decode results and failures; see the class KDoc). */
+    private fun postToMain(action: () -> Unit) {
+        mainHandler.post(action)
     }
-
-    /** Posts [result] to the main thread iff [generation] is still the newest decode. */
-    private fun postIfNewest(
-        generation: Long,
-        result: PredictionResult,
-        onResult: (PredictionResult) -> Unit,
-    ) = postIfNewest(generation) { onResult(result) }
 
     /** Engine-relative scores: softmax over final scores × 1000 (geometric parity). */
     private fun toPredictionResult(candidates: List<CtcCandidate>): PredictionResult {

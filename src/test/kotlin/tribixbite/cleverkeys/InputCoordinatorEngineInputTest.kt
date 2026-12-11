@@ -186,18 +186,21 @@ class InputCoordinatorEngineInputTest {
     }
 
     /**
-     * Review 2026-11-14 M16. Each engine adapter drops a superseded decode by its OWN
-     * generation counter, and the two counters know nothing of each other. So when swipe 1's
+     * Review 2026-11-14 M16, restated by the robustness audit (2026-12-10, F11). When swipe 1's
      * CTC decode failed and was handed to the geometric engine (a cold Tier-A build can take
-     * hundreds of ms), a fast swipe 2 decoded by CTC committed first, and swipe 1's geometric
-     * result then committed AFTER it — the two words in the wrong order. Within one engine
-     * swipe 2 would have superseded swipe 1; across engines the coordinator has to say so.
+     * hundreds of ms), a fast swipe 2 decoded by CTC used to commit first and swipe 1's result
+     * after it — the words in the wrong order. M16 fixed the order by DROPPING swipe 1. The
+     * requirement was order, not loss: swipe 1's word now commits first and swipe 2's waits for it.
      */
     @Test
-    fun `a geometric fallback result is dropped once a newer swipe has started`() {
+    fun `a geometric fallback result commits before a newer swipe's word`() {
         route(SwipeEngineRouter.Engine.CTC)
         val handler = mockk<SuggestionHandler>(relaxed = true)
         setField(coordinator, "swipeResultDelegate", handler)
+        val committed = mutableListOf<List<String>>()
+        every {
+            handler.handleSwipePredictionResults(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } answers { committed += firstArg<List<String>?>().orEmpty() }
         val ic = mockk<android.view.inputmethod.InputConnection>(relaxed = true)
 
         val ctcFailures = mutableListOf<() -> Unit>()
@@ -220,19 +223,16 @@ class InputCoordinatorEngineInputTest {
         assertThat(geoResults).hasSize(1)
         swipeInto()                       // swipe 2 → CTC, decodes fast
         ctcResults[1](PredictionResult(listOf("two"), listOf(900)))
+        assertWithMessage("swipe 2's word waits for swipe 1").that(committed).isEmpty()
         geoResults.single()(PredictionResult(listOf("one"), listOf(900)))   // swipe 1 lands late
 
-        verify(exactly = 1) {
-            handler.handleSwipePredictionResults(listOf("two"), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        }
-        verify(exactly = 0) {
-            handler.handleSwipePredictionResults(listOf("one"), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        }
+        assertWithMessage("both words, in swipe order").that(committed)
+            .containsExactly(listOf("one"), listOf("two")).inOrder()
     }
 
-    /** The same supersession applies to a CTC failure reported after a newer swipe began. */
+    /** A CTC failure reported after a newer swipe began still gets its geometric decode (F11). */
     @Test
-    fun `a CTC failure for a superseded swipe does not start a geometric decode`() {
+    fun `a CTC failure for an earlier swipe still starts its geometric decode`() {
         route(SwipeEngineRouter.Engine.CTC)
         val ic = mockk<android.view.inputmethod.InputConnection>(relaxed = true)
         val ctcFailures = mutableListOf<() -> Unit>()
@@ -246,11 +246,11 @@ class InputCoordinatorEngineInputTest {
                 ic = ic, editorInfo = null, resources = resources, ctcTrace = raw,
             )
         }
-        // Swipe 1's failure arrives after swipe 2 was dispatched: re-decoding swipe 1 on the
-        // geometric engine would race (and on a geometric-routed swipe 2, cancel) the newer one.
+        // Swipe 1's failure arrives after swipe 2 was dispatched: swipe 1 is still owed a word,
+        // and it commits in its turn, so re-decoding it cannot reorder the two.
         ctcFailures[0].invoke()
 
-        verify(exactly = 0) { geometric.decodeAsync(any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { geometric.decodeAsync(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     // ------------------------------------------------------------------ harness

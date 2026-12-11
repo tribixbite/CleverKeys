@@ -2,8 +2,10 @@
 
 Follow-up to `docs/audit/2026-12-10-short-swipe-subkey-audit.md` (its section 11 fixes A, B, C,
 D and the custom-mapping change are in the audited tree). Audited at `e2a233a6d` on branch
-`agent/audit-swipe-settings` (from `origin/develop`). **No production code was changed.** Added:
-an opt-in reproduction class, a sweep script, two parameters on the route model, this document.
+`agent/audit-swipe-settings` (from `origin/develop`). **No production code was changed** by the
+audit itself. Added: an opt-in reproduction class, a sweep script, two parameters on the route
+model, this document. **Status (2026-12-10, later): fixed on branch `agent/fix-swipe-settings`,
+section 11; F2 measured and left open, section 12.**
 
 Two questions:
 
@@ -676,3 +678,123 @@ Files: `src/test/kotlin/tribixbite/cleverkeys/gesture/SwipeRobustnessRepro.kt` (
   numbers are for `e2a233a6d`.
 - Not examined: the continuous-swipe session beyond its start conditions, TalkBack routes,
   and the emoji / clipboard / GIF panes' own touch handling.
+
+## 11. Fixes landed (2026-12-10)
+
+Branch `agent/fix-swipe-settings` from `9a2ec06e2`, one commit per fix. The opt-in
+`SwipeRobustnessRepro` became the registered mock-tier guard `SwipeRobustnessTest`; each
+finding's case moved in with its fix, plus deliberate-flick controls (short, straight, bowed,
+hooked, overshooting, Backspace, SwiftKey-style north). Fail-first: the repro's 16 red cases on
+the unfixed tree (baseline run) and, for F10/F11/F12, the new coordinator and handler tests run
+in a worktree at the base (6 of 8 red, 2 controls green); messages are in each commit body.
+
+| # | Status | Commit | Change | Guard |
+|---|---|---|---|---|
+| F1 | fixed | `afabd6b96` | short gestures off: the short/long boundary is the short-swipe minimum; Min Distance shown in both states | `f1_*` (3) |
+| F2 | **open** | `461cbb515` | containment measured, not routed on (section 12); measure logged in debug builds | `f2_*`, `ShortSwipeContainmentTest` |
+| F3 | fixed | `e4e6fee85` | `swipe_min_distance_percent` (% of a one-unit key's width, default 67); Config v7 migration and import conversion through the 108 px reference key | `f3_*` (3), `SwipeMinDistanceTest`, import case |
+| F4 | fixed | `1a0820e24` | return-trip rescue by path (two letters, a key width of path, ends near its start); Tap Duration retitled to what it still does | `f4_*` (2) |
+| F5 | fixed | `ec0eb27a9` (+ `cd3b0543e`) | the `swipe_dist_px` x 0.8 cap only on keys wider than one unit, never below a one-unit key's minimum | `f5_*` (3), `ConfigSnapshotBehaviorTest` |
+| F6 | fixed, refined | `9f09ff0b3`, `98878a6e6` | non-character keys use the DEFAULT 141 % boundary whatever the slider says (not "no bound": real word traces starting on Backspace would delete a word, and letters with swipe typing off keep the #83 pin) | `f6_*` (3) |
+| F7 | fixed | `e29a461eb` | a hold = within the stillness radius for the whole timeout (`Pointer.farthestFromDown`), every key; Backspace and TrackPoint keep their rules | `f7*` (5) |
+| F8 | fixed | `f515dc89d`, `e29325242` | `RecognizerThresholds` fixed per gesture from the owner's snapshot; coordinator trusts the gesture | `f8_*` (2), coordinator case |
+| F9 | fixed | `d0b8f2082` | hold radius 8 dp (`Config.HOLD_STILLNESS_DP`) via the snapshot; TrackPoint dead zone left in raw px | `f9_*` (2) |
+| F10 | fixed | `554ebcebf` | snapshot swipe typing off in a password field without the opt-in; coordinator and handler type the first letter; the two oracles assert the new intent | `f10_*`, `InputCoordinatorSwipeOrderTest`, `SwipeResultFeedbackTest` |
+| F11 | fixed | `c10779633` (+ `576850137`) | decodes queue, `SwipeCommitOrder` commits in swipe order, nothing dropped for being late (10 s stale limit) | `InputCoordinatorSwipeOrderTest`, `SwipeCommitOrderTest`, restated M16 tests |
+| F12 | fixed | `bbf88d2ec` | empty slate: bar message "No word found for that swipe" (not the first letter: the gesture was a word attempt, and in blind fields a letter goes straight to the other side) | `SwipeResultFeedbackTest` |
+| F13 | fixed | `52f8766c4` | MotionEvent history feeds the owner's path with per-sample times on the path clock | `f13_*` (2); `Keyboard2View` unpacking untested |
+| S1-S3 | fixed | `bcf27c46e` (+ F1, F3, F4, F6 commits) | descriptions rewritten in English; TODO for translators in `values/strings.xml` | none (text) |
+| S4 | fixed | `d6efe12f9` | `circle_sensitivity` removed (slider, pref, snapshot field, dead `changed_direction`); old backups drop it as deprecated | import case |
+| S5 | fixed | `9aed9c54d` | min <= max on read and in the sliders | `GestureSettingsImportRangesTest` |
+| S6 | fixed | `9aed9c54d` | eight float ranges (slider = import = read clamp), `swipe_dist` 1..50, `longpress_timeout` read clamp | `GestureSettingsImportRangesTest` |
+| S7/S8 | left | | `swipe_min_key_distance`, the noise threshold, the TrackPoint constants and the path-simplification epsilon stay raw px; `swipe_dist_px`/`slide_step_px` stay screen-scaled | |
+
+Behaviour changes worth knowing: with short gestures off, a tap that slides past the
+short-swipe minimum across two letters is a word (F1, as proposed); a finger that wiggles and
+then holds gets no popover or repeat (F7); the later of two quick words waits for the earlier
+decode (F11); Space Bar Slider "Sensitivity" is now "Step" (S2, the value's meaning unchanged).
+
+## 12. F2 follow-up: the maintainer's premise and the path-containment rule (2026-12-10)
+
+Maintainer, on F2: "this shouldn't be possible the maximum short swipe config setting is 200%
+which would be middle of b to middle of y but default max is about 140% … NE sure move them
+but wouldn't it cause the same problems for 'hi' 'no' 'aw' 'see' etc? maybe we need a mechanism
+that restricts short swipes to swipes where >50% of the path must be within the subkey parent?"
+Moving the SwiftKey-style symbols to NE was not done (it moves the problem to other words).
+
+### What Max Distance measures
+
+`short_gesture_max_distance` is a percentage of the starting key's DIAGONAL
+(`Keyboard2View.getKeyHypotenuse`), measured from the touch-down point, not from the key's
+edge. Centre-to-centre distances, as a percentage of that diagonal:
+
+| Phone | Key w x h | Diagonal | 141 % (default) | 200 % (slider top) | "see" (s to e) | "by" (b to y) | "we" (w to e) |
+|---|---|---|---|---|---|---|---|
+| 1080 x 2340, height 27 % (the model) | 108 x 160 | 193 | 272 px = 2.5 key widths = 1.7 rows | 386 px = 3.6 widths = 2.4 rows | 168 px (87 %) | 324 px (168 %) | 108 px (55 %) |
+| Pixel 8 Pro as measured | 99 x 154 | 183 | 258 px = 2.6 widths = 1.7 rows | 366 px = 3.7 widths = 2.4 rows | 161 px (88 %) | 311 px (170 %) | 99 px (54 %) |
+| 1440 x 3120, 27 % | 144 x 213 | 257 | 362 px = 2.5 widths = 1.7 rows | 514 px = 3.6 widths = 2.4 rows | 224 px (87 %) | 432 px (168 %) | 144 px (56 %) |
+| 720 x 1600, 27 % | 72 x 107 | 128 | 181 px = 2.5 widths = 1.7 rows | 257 px = 3.6 widths = 2.4 rows | 112 px (87 %) | 217 px (168 %) | 72 px (55 %) |
+| 1080 x 2340, height 35 % | 108 x 207 | 233 | 329 px = 3.0 widths = 1.6 rows | 466 px = 4.3 widths = 2.3 rows | 213 px (91 %) | 417 px (178 %) | 108 px (46 %) |
+| landscape 2340 x 1080 | 234 x 137 | 271 | 382 px = 1.6 widths = 2.8 rows | 542 px = 2.3 widths = 4.0 rows | 180 px (66 %) | 297 px (109 %) | 234 px (86 %) |
+
+So the premise is right for "by" centre to centre (168 %, beyond the 141 % default) and wrong
+for "see": a neighbour one row up is 87 % of the diagonal, a same-row neighbour 55 %. Every
+two-letter neighbour word fits under the default; "see" would still fit at a Max Distance of
+90 %. Real "by" swipes are shorter than centre to centre: the 15 that typed `:` had chords of
+151 to 272 px (start high on `b`, end low on `y`). The 22 "see" swipes that typed `#` had chords
+of 136 to 264 px, 9 to 22 degrees off North, all straight.
+
+### The containment rule, measured
+
+Implemented in the route model (`route(..., contain=…, contain_margin=…, probe=True)`,
+`contained_share`) and the sweep (`python3 scripts/swipe_settings_sweep.py containment`).
+Choices made:
+
+- **By path length, not sample count.** Every segment of the path (touch-down point, accepted
+  samples, release) is clipped to the key box (Liang-Barsky); share = inside length / path
+  length. Length does not depend on the panel's sampling rate or on where the finger slowed
+  down. By samples was also run; it is within one or two counts of length on words and a
+  little kinder to flicks, never enough to change the conclusion.
+- **Margins** of 0 to 0.5 key widths around the key were measured (a deliberate corner flick
+  ends past the key edge). Where flicks lie, with no margin: 60-110 px corner flicks have a
+  median of 74 % of their path inside the key (5th percentile 33 %); 110-170 px 43 % (21 %);
+  170-260 px 28 % (13 %). North flicks on the SwiftKey-style layout: 91 %, 51 %, 33 %. Real word
+  candidates that reach a subkey: median 16 % (default layout) and 18 % (SwiftKey-style), 95th
+  percentile 37 % and 53 %.
+- **Scope: word candidates only.** A gesture that registered one letter cannot become a word;
+  the rule could only turn its subkey into a tap of its key. Applied to every gesture it would
+  type Backspace for 569 of 1,440 Backspace flicks at 50 % (288 with a 0.2-key margin).
+
+Real word swipes (98,695) ending as a subkey, and synthetic deliberate flicks keeping their
+subkey (straight / bowed 15 % / hooked back 20 %; worst family of corner, SwiftKey north,
+SwiftKey north-east and julow cardinal shortcuts), by policy:
+
+| Policy (word candidates) | Default | SwiftKey-style ("see", "by") | julow | Flicks 60-170 px kept | Flicks 170-260 px kept |
+|---|---|---|---|---|---|
+| shape test only (shipped) | 16 | 52 (22, 15) | 943 | 99.3-99.9 % | 98.8-99.6 % |
+| containment alone, 50 %, no margin | 10 | 21 | 289 | corner 62.1 %, north 75.4 % (110-170 px) | corner 35.5 %, north 51.0 % |
+| shape + containment, 50 %, no margin | 9 | 19 (6, 1) | 282 | corner 61.3-89.9 %, north 74.7-92.2 % | corner 35.5 %, north 49.0-51.0 % |
+| shape + containment, 50 %, 0.2-key margin | 14 | 28 (11, 3) | 575 | corner 87.7-99.9 %, north 88.8-99.6 % | 53.6-55.1 %, 65.1-65.3 % |
+| shape + containment, 35 %, 0.3-key margin | 16 | 46 (21, 10) | 878 | 99.4-99.9 % (julow 98.3-98.5 %) | corner 92.1-95.2 %, north 91.7-91.9 %, julow 81.0-81.2 % |
+| best setting losing at most 1 point of flicks up to 170 px AND up to 260 px (e.g. 25 %, 0.5-key margin) | 16 | 52 (22, 15) | 937 | unchanged | unchanged |
+
+(full grid: `build/` output of the sweep's `containment` mode; tables of section 7 unchanged.)
+
+Containment alone does not subsume the shape test: at the shares that keep flicks it leaves
+26 to 51 of the 151 shape-rescued words as subkeys; to subsume it (40-50 %) it loses a quarter
+or more of the 110-170 px flicks. Combined with the shape test the picture is the same, because
+the flick cost is containment's.
+
+**Decision: not wired as a routing rule.** A straight two-letter stroke and an overshooting
+flick of the same length are the same stroke; containment separates them only by length, and
+the "see"/"by" strokes that type a subkey are as long as the flicks they would have to be told
+from (and as fast: "by" took 93 to 284 ms). At every setting that keeps deliberate flicks, it
+rescues none of the 22 "see" and at most 3 of the 15 "by"; at the maintainer's 50 % it rescues 16
+and 14 and loses a quarter to two thirds of flicks longer than one key. `ShortSwipeShape` stays
+the only word rule in the short zone. The measure itself is in the app
+(`ShortSwipeContainment.shareInside`) and debug builds log it with the shape measures on every
+short swipe (`SHORT_SWIPE_SHAPE … inside=… inside+0.2key=…`), so a few dozen real flicks recorded
+on a phone can set a threshold if their lengths turn out shorter than the synthetic ones; the
+sweep's `containment` mode recomputes the tables from the same code. Duration does not
+separate them either. F2 stays open for that recording; the guard pins the flicks a containment
+threshold would have cost (`deliberateFlicks_swiftKeyStyle_*`, the overshooting corner flick).

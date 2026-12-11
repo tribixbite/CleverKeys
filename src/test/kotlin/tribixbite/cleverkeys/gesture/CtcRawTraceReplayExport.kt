@@ -50,7 +50,6 @@ class CtcRawTraceReplayExport {
         // irrelevant (no keys are offered — only the path is exported).
         config.swipe_smoothing_window = Defaults.SWIPE_SMOOTHING_WINDOW
         config.swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD
-        config.swipe_min_distance = Defaults.SWIPE_MIN_DISTANCE
         every { Config.globalConfig() } returns config
     }
 

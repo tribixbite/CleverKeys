@@ -73,7 +73,13 @@ if (ptr.key != null && !ptr.hasLeftStartingKey) {
 The boundary is a circle around the TOUCH-DOWN point, not the key's edges: at the default 141 %
 it is 272 px (2.5 key widths) on a 1080 px phone, so 63 % of real "the" swipes never cross it
 and are decided at touch-up by the short-swipe branch below. The UP position counts too: a lift
-past the boundary sets the flag like a MOVE past it.
+past the boundary sets the flag like a MOVE past it. Percentages are of the key DIAGONAL: a
+same-row neighbour is 55 %, the neighbour one row up 87 %, `b` to `y` 168 % (table in the
+robustness audit, section 12).
+
+**With short gestures OFF** the boundary is the short-swipe MINIMUM instead (robustness audit
+2026-12-10, F1): there is no short zone, so a word leaves its key as soon as it moves that far.
+Max Distance has no effect then and is hidden; Min Distance stays visible.
 
 ### Short-swipe word routing at touch-up (2026-12-10)
 
@@ -101,6 +107,40 @@ for less than `swipe_min_dwell_time` (7 ms); that time runs from the last sample
 using the `MotionEvent` event time, so a 165 Hz panel (samples 6 ms apart) registers keys like a
 120 Hz one.
 
+### Robustness rules (2026-12-10)
+
+From `docs/audit/2026-12-10-swipe-robustness-and-settings-audit.md` (section 11 lists the
+commits; guard `SwipeRobustnessTest`):
+
+- **Non-character keys** (Backspace, Enter, Shift, bottom row) never start a word: leaving the
+  key does not disqualify a short swipe, and their short/long boundary is the DEFAULT 141 % of
+  their own diagonal whatever the Max Distance slider says (F6).
+- **Short-swipe minimum** = Min Distance % of the key diagonal. Only on a key wider than one
+  unit is it capped at `swipe_dist_px` x 0.8, and never below a one-unit key's minimum (F5).
+- **Return-trip words** ("pop"): a word candidate with at least one key width of path that ends
+  within half its path of its start is a word, whatever its duration (F4).
+- **A hold** is a finger that stayed within 8 dp (`Config.HOLD_STILLNESS_DP`, the platform
+  touch slop) of the touch-down point for the WHOLE long-press timeout
+  (`Pointer.farthestFromDown`), for every key; Backspace's selection mode and TrackPoint keep
+  their movement rules (F7, F9).
+- **Recognizer thresholds** (`swipe_min_distance_percent`, key distance, dwell, noise,
+  high-velocity, smoothing) are fixed per gesture from the owner pointer's snapshot
+  (`RecognizerThresholds`); the coordinator does not re-read the live `swipe_typing_enabled` (F8).
+- **Word-candidacy path** is `swipe_min_distance_percent` of a one-unit key's WIDTH (F3).
+- **Password fields** without the opt-in: the snapshot has swipe typing off
+  (`Config.snapshotSwipeTyping`), so a gesture there is a tap or short swipe; a swipe that still
+  reaches the pipeline types its first letter (F10).
+- **Order**: decodes queue (`PredictionTaskRunner.submitQueued`) and words commit in swipe order
+  (`SwipeCommitOrder`); none is dropped for being late (F11).
+- **Empty slate**: the bar says "No word found for that swipe" (F12).
+- **MotionEvent history** feeds the owner's path (F13; see `Keyboard2View.onTouch`).
+- **Settings**: `circle_sensitivity` removed (dead); the gesture floats, `swipe_dist` and
+  `longpress_timeout` have one range each (slider = import = read clamp); Min Distance is
+  never above Max Distance (S4-S6).
+- **Path containment** (share of the path inside the starting key) is measured and logged in
+  debug builds (`SHORT_SWIPE_SHAPE … inside=`) but decides nothing: it cannot tell a straight
+  two-letter word from an overshooting flick (audit section 12).
+
 **One owner pointer.** The recognizer belongs to one pointer (`Pointers._swipeOwner`). Only the
 owner feeds it, reads its path and candidacy at release, and resets it. A pointer takes it at
 touch-down when nobody owns it, or when a LETTER lands while the owner is an idle character key
@@ -114,11 +154,11 @@ letter tap stays a chord).
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `short_gesture_min_distance` | Int | 28 | Min displacement to trigger a short swipe, as % of key diagonal |
-| `short_gesture_max_distance` | Int | 141 | Single short/long boundary: max displacement (% of key diagonal) still treated as a short swipe; above = long (word) swipe. Honored by both the mid-move latch and the touch-up classifier. ("200 = disabled" was never implemented; retired — disable via the Enable Short Gestures toggle.) |
+| `short_gesture_max_distance` | Int | 141 | Short/long boundary for CHARACTER keys: max displacement (% of key diagonal, from the touch-down point) still treated as a short swipe; above = long (word) swipe. Honored by both the mid-move latch and the touch-up classifier. Non-character keys use the default 141 % whatever this says (F6); with short gestures off it has no effect (F1). |
 | `short_swipes_only` | Boolean | false | GH #147/#87 "Short Swipes Only" (Gesture Tuning). Effective only with short gestures on. While on, every gesture whose displacement reaches the minimum resolves to its direction's subkey (custom mapping first, ±1-bin fuzz) whatever its length: `short_gesture_max_distance` and `hasLeftStartingKey` are ignored at touch-up, and a long hold after such a movement does not repeat or remap the key. A swipe toward an empty direction of a key that has any short swipe types nothing; a key with no short swipe at all keeps its tap. `Config.refresh` forces the live `swipe_typing_enabled` off while it is on (the stored preference is untouched; the Swipe Typing switch shows it disabled), and `Pointers` also refuses every word-swipe route for a snapshot with the mode on. Tests: `PointersShortSwipesOnlyTest`. |
-| `tap_duration_threshold` | Long | 150 | Max ms a gesture that left the key may last and still be a tap (touch-up path) |
-| `circle_sensitivity` | Int | (Defaults.CIRCLE_SENSITIVITY) | Sensitivity for loop/circle gestures (no `circle_gesture_enabled` boolean exists — older drafts listed one that never did) |
-| `swipe_dist` (→ `swipe_dist_px`) | String/Int | 23 | Device-scaled distance: slider/event subkey activation gate + wide-key cap on the short-swipe minimum |
+| `tap_duration_threshold` | Long | 150 | Shown as "Short Two-Letter Swipe Time". Read only by `GestureClassifier`, whose time term decides only for a path under half a key width: reachable only with short gestures off and both Min Distance and Minimum Swipe Distance below half a key. Not used by the return-trip rescue since 2026-12-10 (F4). |
+| `swipe_min_distance_percent` | Int | 67 | Word-candidacy path, % of a one-unit key's WIDTH (15..100). Replaced `swipe_min_distance` (raw px, 72) on 2026-12-10 (F3); `Config.migrate` v7 and the settings import convert old values through the reference 108 px key. |
+| `swipe_dist` (→ `swipe_dist_px`) | String/Int | 23 | Device-scaled distance: slider/event subkey activation gate + cap on the short-swipe minimum of keys wider than one unit (never below a one-unit key's minimum) |
 
 > No `swipe_speed_threshold` / minimum-speed gate exists (it was never in code). Word activation goes through two paths, both gated on `short_gesture_max_distance` — see the canonical [Gesture System Overview](../wiki/specs/gestures/gesture-system-overview-spec.md) "Swipe Typing Activation" section.
 
@@ -237,30 +277,10 @@ private fun calculateSwipeDirection(dx: Float, dy: Float): SwipeDirection {
 
 ### Circle Gesture Detection
 
-Circle gestures detected via rotation accumulation:
-
-```kotlin
-class Gesture {
-    private var totalRotation: Float = 0f
-    private var lastAngle: Float = 0f
-
-    fun addPoint(x: Float, y: Float, centerX: Float, centerY: Float) {
-        val currentAngle = atan2(y - centerY, x - centerX)
-        val delta = normalizeAngle(currentAngle - lastAngle)
-        totalRotation += delta
-        lastAngle = currentAngle
-    }
-
-    fun isCircleComplete(): Boolean {
-        return abs(totalRotation) >= 2 * PI  // Full circle (360 degrees)
-    }
-
-    fun getDirection(): CircleDirection {
-        return if (totalRotation > 0) CircleDirection.CLOCKWISE
-               else CircleDirection.COUNTER_CLOCKWISE
-    }
-}
-```
+Removed. The rotation state machine's driver (`Gesture.changed_direction`) had no caller and its
+setting (`circle_sensitivity`) changed nothing; both were deleted on 2026-12-10 (robustness audit
+S4). `Gesture` now only marks a pointer whose direction was decided mid-move (slider, Event
+subkey).
 
 ### Swipe Typing Activation
 

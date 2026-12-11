@@ -588,8 +588,6 @@
     <string name="input_space_before_opening_punctuation_desc">滑动输入单词后，在 ( \" \' $ @ 等符号前加空格；右侧标点仍紧贴单词</string>
     <string name="input_swipe_distance_threshold_title">滑动距离阈值</string>
     <string name="input_swipe_distance_threshold_desc">滑动过程中激活滑块/事件子键的距离（设备换算单位），例如空格光标滑块。也限制退格等宽键的最小短滑动距离，使快划保持轻松。</string>
-    <string name="input_circle_gesture_title">圆圈手势灵敏度</string>
-    <string name="input_circle_gesture_desc">圆圈/循环手势的灵敏度。</string>
     <string name="input_space_slider_title">空格滑块灵敏度</string>
     <string name="input_space_slider_desc">通过空格键横向滑动移动光标的灵敏度。</string>
     <string name="input_long_press_timeout_title">长按超时</string>
@@ -2715,4 +2713,5 @@
     <string name="settings_support_recurring_title">成为支持者</string>
     <string name="settings_support_recurring_desc">Liberapay · 定期捐赠</string>
     <string name="settings_support_footer">无论是否捐赠，所有功能都保持免费。</string>
+    <string name="swipe_no_word_found">未找到与此滑动匹配的单词</string>
 </resources>

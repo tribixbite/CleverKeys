@@ -24,7 +24,7 @@ class GesturePrefAccessDriftTest {
     private val gesturePrefKeys = listOf(
         "short_gesture_min_distance",  // % of key diagonal
         "short_gesture_max_distance",  // % of key diagonal (the short/long boundary)
-        "swipe_min_distance",          // px (path length)
+        "swipe_min_distance_percent",  // % of a key's width (path length; was px, F3)
         "swipe_min_key_distance",      // px
         "swipe_noise_threshold",       // px
         "swipe_high_velocity_threshold", // px/sec

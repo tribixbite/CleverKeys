@@ -18,6 +18,7 @@ import tribixbite.cleverkeys.PrivateCopyProcessTextActivity
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.SwipeMinDistance
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.ui.settings.sections.setPrivateCopyToolbarComponentEnabled
 import tribixbite.cleverkeys.ui.settings.io.detectAvailableV2Dictionaries
@@ -107,9 +108,6 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             // Gesture sensitivity settings
             "swipe_dist" -> {
                 swipeDistance = prefs.getSafeString(key, Defaults.SWIPE_DIST).toIntOrNull() ?: Defaults.SWIPE_DIST_FALLBACK.toInt()
-            }
-            "circle_sensitivity" -> {
-                circleSensitivity = prefs.getSafeString(key, Defaults.CIRCLE_SENSITIVITY).toIntOrNull() ?: Defaults.CIRCLE_SENSITIVITY_FALLBACK
             }
             // Long press settings
             "longpress_timeout" -> {
@@ -405,7 +403,6 @@ internal fun SettingsActivity.loadCurrentSettings() {
 
         // Gesture sensitivity settings
         swipeDistance = prefs.getSafeString("swipe_dist", Defaults.SWIPE_DIST).toIntOrNull() ?: Defaults.SWIPE_DIST_FALLBACK.toInt()
-        circleSensitivity = prefs.getSafeString("circle_sensitivity", Defaults.CIRCLE_SENSITIVITY).toIntOrNull() ?: Defaults.CIRCLE_SENSITIVITY_FALLBACK
         sliderSensitivity = prefs.getSafeString("slider_sensitivity", Defaults.SLIDER_SENSITIVITY).toIntOrNull() ?: Defaults.SLIDER_SENSITIVITY_FALLBACK.toInt()
 
         // Long press settings
@@ -430,7 +427,8 @@ internal fun SettingsActivity.loadCurrentSettings() {
         doubleSpaceToPeriod = prefs.getSafeBoolean("double_space_to_period", Defaults.DOUBLE_SPACE_TO_PERIOD)
         doubleSpaceThreshold = Config.safeGetIntIn(prefs, "double_space_threshold", Defaults.DOUBLE_SPACE_THRESHOLD,
             SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD)
-        swipeMinDistance = Config.safeGetFloat(prefs, "swipe_min_distance", Defaults.SWIPE_MIN_DISTANCE)
+        swipeMinDistance = Config.safeGetIntIn(prefs, SwipeMinDistance.PREF_KEY, Defaults.SWIPE_MIN_DISTANCE_PERCENT,
+            SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT)
         swipeMinKeyDistance = Config.safeGetFloat(prefs, "swipe_min_key_distance", Defaults.SWIPE_MIN_KEY_DISTANCE)
         swipeMinDwellTime = Config.safeGetIntIn(prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME,
             SettingsRanges.SWIPE_MIN_DWELL_TIME)

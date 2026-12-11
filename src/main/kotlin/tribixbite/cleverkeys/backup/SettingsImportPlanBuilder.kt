@@ -10,6 +10,7 @@ import com.google.gson.JsonParser
 import kotlin.math.roundToInt
 import tribixbite.cleverkeys.LanguagePreferenceKeys
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.SwipeMinDistance
 import tribixbite.cleverkeys.SwipePriority
 
 /**
@@ -294,6 +295,20 @@ object SettingsImportPlanBuilder {
                         // Same key — rewritten in-place; not a SkippedKey entry.
                     }
                 } catch (_: Exception) { /* same as above */ }
+            }
+        }
+
+        // 3. `swipe_min_distance` (raw px) → `swipe_min_distance_percent` (% of key width; robustness
+        //    audit 2026-12-10, F3), the same conversion Config.migrate's v7 step applies on the
+        //    device. A backup that already carries the new key keeps it; the old one is then a
+        //    deprecated key (SettingsValidation.DEPRECATED_KEYS) and drops out downstream.
+        if (out.has(SwipeMinDistance.LEGACY_PREF_KEY) && !out.has(SwipeMinDistance.PREF_KEY)) {
+            val px = try { out.get(SwipeMinDistance.LEGACY_PREF_KEY).asFloat } catch (_: Exception) { Float.NaN }
+            if (px.isFinite()) {
+                out.addProperty(SwipeMinDistance.PREF_KEY, SwipeMinDistance.percentFromLegacyPx(px))
+                out.remove(SwipeMinDistance.LEGACY_PREF_KEY)
+                removes += SwipeMinDistance.LEGACY_PREF_KEY
+                skipped += SkippedKey(SwipeMinDistance.LEGACY_PREF_KEY, "superseded by ${SwipeMinDistance.PREF_KEY}", SkipKind.SUPERSEDED)
             }
         }
 

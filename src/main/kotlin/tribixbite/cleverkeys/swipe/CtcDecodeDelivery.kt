@@ -8,12 +8,12 @@ package tribixbite.cleverkeys.swipe
  * 2026-08-29 only two of them were distinguished:
  *
  *  - **[Disposition.DELIVER]** — a slate. Goes to the bar.
- *  - **[Disposition.DROP]** — the swipe was SUPERSEDED. `PredictionTaskRunner.cancelAndSubmit`
- *    cancels the previous decode with an interrupt, which surfaces either as an
+ *  - **[Disposition.DROP]** — the decode was INTERRUPTED. Since 2026-12-10 (robustness audit
+ *    F11) a newer swipe no longer cancels an older decode (`PredictionTaskRunner.submitQueued`);
+ *    only the adapter's shutdown interrupts one, which surfaces either as an
  *    [InterruptedException] or as some other exception thrown by whatever the interrupt landed
- *    in. The user has already started a newer swipe; the right answer is silence — and
- *    explicitly NOT a geometric re-decode of a gesture the user replaced, which would race the
- *    newer decode for the bar.
+ *    in. The adapter is going away; the right answer is silence — and explicitly NOT a geometric
+ *    re-decode.
  *  - **[Disposition.FALL_BACK]** — a genuine, TRANSIENT decode failure: an ORT fault inside
  *    `session.run`, a decode racing a layout/trie swap, an encoder load that failed for the
  *    first time. This one used to be answered with an empty slate, which the shared pipeline
@@ -44,7 +44,7 @@ object CtcDecodeDelivery {
         /** The decode produced a slate — post it. */
         DELIVER,
 
-        /** Superseded by a newer swipe — post nothing, and do NOT fall back. */
+        /** Interrupted (the adapter is shutting down) — post nothing, and do NOT fall back. */
         DROP,
 
         /** Transient failure — hand this swipe to the geometric engine. */

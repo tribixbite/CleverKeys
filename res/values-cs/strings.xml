@@ -596,8 +596,6 @@
     <string name="input_space_before_opening_punctuation_desc">Po slově zadaném tahem vloží mezeru před ( \" \' $ @ a podobné; uzavírací znaky se dál připojí ke slovu</string>
     <string name="input_swipe_distance_threshold_title">Práh vzdálenosti tahu</string>
     <string name="input_swipe_distance_threshold_desc">Vzdálenost (v jednotkách zařízení) pro aktivaci posuvníku/podkláves uprostřed tahu (např. posuvník kurzoru na mezerníku). Také omezuje minimum krátkého tahu na širokých klávesách jako Backspace, aby jejich krátké tahy zůstaly snadné.</string>
-    <string name="input_circle_gesture_title">Citlivost kruhového gesta</string>
-    <string name="input_circle_gesture_desc">Citlivost na smyčková/kruhová gesta</string>
     <string name="input_space_slider_title">Citlivost posuvníku mezerníku</string>
     <string name="input_space_slider_desc">Citlivost pohybu kurzoru pomocí horizontálního tahu přes mezerník</string>
     <string name="input_long_press_timeout_title">Prodleva dlouhého stisku</string>
@@ -2855,4 +2853,5 @@
     <string name="settings_support_recurring_title">Staňte se podporovatelem</string>
     <string name="settings_support_recurring_desc">Liberapay · Pravidelné dary</string>
     <string name="settings_support_footer">Všechny funkce zůstanou zdarma, ať přispějete, nebo ne.</string>
+    <string name="swipe_no_word_found">Pro tento tah nebylo nalezeno žádné slovo</string>
 </resources>

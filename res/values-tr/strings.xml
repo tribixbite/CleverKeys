@@ -600,8 +600,6 @@
     <string name="input_space_before_opening_punctuation_desc">Kaydırılarak yazılan kelimeden sonra ( \" \' $ @ ve benzerlerinin önüne boşluk koyar; kapanış işaretleri kelimeye bitişik kalır</string>
     <string name="input_swipe_distance_threshold_title">Kaydırma Mesafesi Eşiği</string>
     <string name="input_swipe_distance_threshold_desc">Kaydırma ortasında kaydırıcı/olay alt tuşlarını etkinleştirmek için mesafe (cihaz ölçekli birimler, örn. boşluk çubuğu imleç kaydırıcısı). Ayrıca geri silme gibi geniş tuşlarda kısa kaydırma minimumunu sınırlar; böylece hızlı kaydırmaları kolay kalır.</string>
-    <string name="input_circle_gesture_title">Daire Hareketi Duyarlılığı</string>
-    <string name="input_circle_gesture_desc">Döngü/daire hareketleri için duyarlılık</string>
     <string name="input_space_slider_title">Boşluk Çubuğu Kaydırıcı Duyarlılığı</string>
     <string name="input_space_slider_desc">Boşluk çubuğu yatay kaydırma ile imleç hareketi için duyarlılık</string>
     <string name="input_long_press_timeout_title">Uzun Basma Zaman Aşımı</string>
@@ -2774,4 +2772,5 @@
     <string name="settings_support_recurring_title">Destekçi olun</string>
     <string name="settings_support_recurring_desc">Liberapay · Düzenli bağışlar</string>
     <string name="settings_support_footer">Bağış yapsanız da yapmasanız da tüm özellikler ücretsiz kalır.</string>
+    <string name="swipe_no_word_found">Bu kaydırma için kelime bulunamadı</string>
 </resources>

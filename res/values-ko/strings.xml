@@ -590,8 +590,6 @@
     <string name="input_space_before_opening_punctuation_desc">스와이프한 단어 뒤에 ( \" \' $ @ 등의 앞에 공백을 넣습니다. 닫는 부호는 계속 단어에 붙습니다</string>
     <string name="input_swipe_distance_threshold_title">스와이프 거리 임계값</string>
     <string name="input_swipe_distance_threshold_desc">스와이프 중 슬라이더/이벤트 서브키를 활성화하는 거리（장치 환산 단위）. 스페이스바 커서 슬라이더 등에 사용됩니다. 백스페이스처럼 넓은 키의 짧은 스와이프 최솟값도 제한하여 플릭을 쉽게 유지합니다.</string>
-    <string name="input_circle_gesture_title">원형 제스처 감도</string>
-    <string name="input_circle_gesture_desc">루프/원형 제스처의 감도</string>
     <string name="input_space_slider_title">스페이스바 슬라이더 감도</string>
     <string name="input_space_slider_desc">스페이스바 가로 스와이프를 통한 커서 이동 감도</string>
     <string name="input_long_press_timeout_title">길게 누르기 제한 시간</string>
@@ -2717,4 +2715,5 @@
     <string name="settings_support_recurring_title">후원자 되기</string>
     <string name="settings_support_recurring_desc">Liberapay · 정기 후원</string>
     <string name="settings_support_footer">후원 여부와 관계없이 모든 기능은 계속 무료입니다.</string>
+    <string name="swipe_no_word_found">이 스와이프에 맞는 단어를 찾지 못했습니다</string>
 </resources>

@@ -64,6 +64,9 @@ class SuggestionHandler(
         /** The bar generation recorded when no bar is attached (the echo skip compares it). */
         private const val NO_BAR_GENERATION = -1
 
+        /** How long the empty-slate message ("No word found…", F12) stays in the bar, ms. */
+        private const val NO_WORD_FOUND_MESSAGE_MS = 2000L
+
         /**
          * THE "typed contraction or elision of an active language" predicate (r37, extended by
          * audit A.4): the space commit, the bar injection and the add prompt all read it through
@@ -1299,18 +1302,35 @@ class SuggestionHandler(
         }
 
         // D2: password-field guard. Detect from the tracked mode OR the live editor (the latter holds
-        // in tests / before onStartInputView sets the mode). Suppress the swipe unless the user opted in.
+        // in tests / before onStartInputView sets the mode). Unless the user opted in, the decoded
+        // word never reaches the field or the bar; the swipe types its FIRST LETTER instead, as the
+        // tap it now is in the touch layer (robustness audit 2026-12-10, F10: it used to type
+        // nothing, one bullet too few in a masked field). Shift at the swipe's start capitalises it.
         val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
         if (passwordField && !config.swipe_on_password_fields) {
-            vlog { "SWIPE password field + swipe_on_password_fields=false — suppressing" }
-            sendDebugLog("SWIPE suppressed: password field (swipe_on_password_fields=false)\n")
+            vlog { "SWIPE password field + swipe_on_password_fields=false — typing the first letter only" }
+            sendDebugLog("SWIPE in password field (swipe_on_password_fields=false): first letter only\n")
             suggestionBar?.clearSuggestions()
+            val first = predictions?.firstOrNull()?.takeIf { it.isNotEmpty() }
+            if (first != null && ic != null) {
+                val letter = first.substring(0, first.offsetByCodePoints(0, 1))
+                ic.commitText(if (shiftActive || shiftLocked) letter.uppercase() else letter, 1)
+            }
             return
         }
 
         if (predictions.isNullOrEmpty()) {
-            sendDebugLog("SWIPE: engine returned no candidates — bar cleared\n")
+            // F12 (robustness audit 2026-12-10): both engines found no word for the path (the
+            // router never dead-ends, so an empty slate means that). Say so in the bar instead of
+            // clearing it silently. Nothing is typed: the gesture was a word attempt, so its first
+            // letter would be one more thing to delete, and in a terminal or a remote session it
+            // would go straight to the other side; a message costs nothing and tells the user to
+            // swipe again or tap.
+            sendDebugLog("SWIPE: engine returned no candidates — bar message\n")
             suggestionBar?.clearSuggestions()
+            suggestionBar?.showTemporaryMessage(
+                resources.getString(R.string.swipe_no_word_found), NO_WORD_FOUND_MESSAGE_MS, clearAfter = true
+            )
             return
         }
 

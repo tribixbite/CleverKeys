@@ -9,93 +9,14 @@ import org.junit.Test
  * `Config.initGlobalConfig` anywhere in the process.
  *
  * Before this slice neither class could be tested off-device for its config-dependent
- * behaviour: `Gesture.changed_direction()` reached for `Config.globalConfig()` (which is why
- * `GestureTest` documented it as untestable and skipped it entirely), and
- * `GestureClassifier` needed both a `Context` and an initialised global. Both decisions are
+ * behaviour: `Gesture.changed_direction()` reached for `Config.globalConfig()`, and
+ * `GestureClassifier` needed both a `Context` and an initialised global. (`changed_direction`
+ * and its `circle_sensitivity` were removed on 2026-12-10 as dead code, robustness audit S4;
+ * Gesture reads no configuration now.) Both decisions are
  * now pure functions of their inputs plus a captured snapshot — so the assertions below pin
  * the *decision flip*: identical gesture data, one snapshot field changed, opposite outcome.
  */
 class ConfigSnapshotBehaviorTest {
-
-    // =========================================================================
-    // Gesture — rotation onset is gated by snapshot.circle_sensitivity
-    // =========================================================================
-
-    @Test
-    fun `rotation does not start below the snapshot circle sensitivity`() {
-        val g = Gesture(0, testConfigSnapshot(circle_sensitivity = 3))
-
-        // dirDiff(0, 2) = +2, below the 3-step threshold.
-        assertThat(g.changed_direction(2)).isFalse()
-        assertThat(g.state).isEqualTo(Gesture.State.Swiped)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.Swipe)
-        // Sub-threshold travel must not advance the reference direction either, or the
-        // threshold could be walked past one unnoticed step at a time.
-        assertThat(g.current_direction()).isEqualTo(0)
-    }
-
-    @Test
-    fun `rotation starts once travel reaches the snapshot circle sensitivity`() {
-        val g = Gesture(0, testConfigSnapshot(circle_sensitivity = 3))
-
-        // dirDiff(0, 3) = +3, exactly at the threshold ("< sensitivity" is the reject test).
-        assertThat(g.changed_direction(3)).isTrue()
-        assertThat(g.state).isEqualTo(Gesture.State.Rotating_clockwise)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.Circle)
-        assertThat(g.current_direction()).isEqualTo(3)
-        assertThat(g.is_in_progress()).isTrue()
-    }
-
-    @Test
-    fun `the same direction change flips outcome with the snapshot sensitivity`() {
-        // Identical input, two snapshots — this is the property the read-model buys.
-        val sensitive = Gesture(0, testConfigSnapshot(circle_sensitivity = 2))
-        val dull = Gesture(0, testConfigSnapshot(circle_sensitivity = 3))
-
-        assertThat(sensitive.changed_direction(2)).isTrue()
-        assertThat(sensitive.get_gesture()).isEqualTo(Gesture.Name.Circle)
-
-        assertThat(dull.changed_direction(2)).isFalse()
-        assertThat(dull.get_gesture()).isEqualTo(Gesture.Name.Swipe)
-    }
-
-    @Test
-    fun `anticlockwise travel starts an anticircle`() {
-        val g = Gesture(8, testConfigSnapshot(circle_sensitivity = 2))
-
-        // dirDiff(8, 5) = -3: shortest path is anticlockwise, magnitude 3 >= 2.
-        assertThat(g.changed_direction(5)).isTrue()
-        assertThat(g.state).isEqualTo(Gesture.State.Rotating_anticlockwise)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.Anticircle)
-        assertThat(g.current_direction()).isEqualTo(5)
-    }
-
-    @Test
-    fun `reversing an in-progress rotation cancels the gesture`() {
-        val g = Gesture(0, testConfigSnapshot(circle_sensitivity = 1))
-
-        assertThat(g.changed_direction(4)).isTrue()             // clockwise rotation begins
-        assertThat(g.state).isEqualTo(Gesture.State.Rotating_clockwise)
-
-        assertThat(g.changed_direction(2)).isTrue()             // reverses: -2
-        assertThat(g.state).isEqualTo(Gesture.State.Cancelled)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.None)
-        assertThat(g.is_in_progress()).isFalse()
-    }
-
-    @Test
-    fun `a snapshot captured per gesture is immune to later config changes`() {
-        // The whole point of capture-at-start: two gestures alive at once, each holding the
-        // configuration it began with. A refresh between them changes the second only.
-        val before = testConfigSnapshot(circle_sensitivity = 5)
-        val after = before.copy(circle_sensitivity = 1)
-
-        val started = Gesture(0, before)
-        val startedAfterRefresh = Gesture(0, after)
-
-        assertThat(started.changed_direction(2)).isFalse()      // 2 < 5, still no rotation
-        assertThat(startedAfterRefresh.changed_direction(2)).isTrue()
-    }
 
     // =========================================================================
     // GestureClassifier — TAP/SWIPE decision from the snapshot alone
@@ -155,9 +76,9 @@ class ConfigSnapshotBehaviorTest {
     // =========================================================================
 
     /**
-     * The min threshold is `min(percent-of-diagonal, swipe_dist_px * 0.8)`: the percentage
-     * wins on ordinary keys, the absolute cap wins on wide ones (backspace/shift/space),
-     * which is what stops a wide key from demanding an uncomfortably long swipe.
+     * The min threshold is the percentage of the key diagonal; on a key wider than one unit it
+     * is capped at `swipe_dist_px * 0.8`, which stops a wide key (backspace/shift/space) from
+     * demanding an uncomfortably long swipe, but never below a one-unit key's minimum.
      */
     @Test
     fun `short swipe minimum takes the percentage until the wide-key cap bites`() {
@@ -166,10 +87,35 @@ class ConfigSnapshotBehaviorTest {
             swipe_dist_px = 100f // cap = 80px
         )
 
-        // Ordinary key: 28% of a 200px diagonal = 56px, below the 80px cap.
+        // Ordinary key: 28% of a 200px diagonal = 56px.
         assertThat(snap.shortGestureMinDistancePx(200f)).isWithin(0.01f).of(56f)
-        // Wide key: 28% of a 400px diagonal would be 112px — the cap wins.
-        assertThat(snap.shortGestureMinDistancePx(400f)).isWithin(0.01f).of(80f)
+        // Wide key (400px diagonal, 200px at one unit): 112px would be asked — the cap wins.
+        assertThat(snap.shortGestureMinDistancePx(400f, oneUnitDiagonalPx = 200f)).isWithin(0.01f).of(80f)
+    }
+
+    /**
+     * Robustness audit 2026-12-10, F5: the cap no longer applies to keys of one unit. Min
+     * Distance moves the minimum over its whole range on a letter key (108 x 160 px, diagonal
+     * 193 px; with the default swipe distance the old cap made 42..60 % all 79 px), and a small
+     * Swipe Distance Threshold no longer drags a letter key's minimum to 17 px.
+     */
+    @Test
+    fun `the min-distance slider changes a letter key's minimum over its whole range`() {
+        val diagonal = 193f
+        val at41 = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(41), swipe_dist_px = 99.4f)
+        val at60 = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(60), swipe_dist_px = 99.4f)
+        assertThat(at41.shortGestureMinDistancePx(diagonal)).isWithin(0.01f).of(79.13f)
+        assertThat(at60.shortGestureMinDistancePx(diagonal)).isWithin(0.01f).of(115.8f)
+        val swipeDist5 = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(28), swipe_dist_px = 21.6f)
+        assertThat(swipeDist5.shortGestureMinDistancePx(diagonal)).isWithin(0.01f).of(54.04f)
+    }
+
+    /** F5: on a wide key a tiny cap stops at the one-unit key's minimum, not below it. */
+    @Test
+    fun `a wide key's capped minimum never drops below a one-unit key's`() {
+        val snap = testConfigSnapshot(short_gesture_min_distance = PercentOfKey(28), swipe_dist_px = 21.6f) // cap 17.3px
+        // Backspace 1.5 wide on 108 x 160 px keys: diagonal 228px, 193px at one unit.
+        assertThat(snap.shortGestureMinDistancePx(228f, oneUnitDiagonalPx = 193f)).isWithin(0.01f).of(54.04f)
     }
 
     @Test
@@ -180,7 +126,7 @@ class ConfigSnapshotBehaviorTest {
             short_gesture_min_distance = PercentOfKey(28),
             swipe_dist_px = 0f
         )
-        assertThat(snap.shortGestureMinDistancePx(400f)).isWithin(0.01f).of(112f)
+        assertThat(snap.shortGestureMinDistancePx(400f, oneUnitDiagonalPx = 200f)).isWithin(0.01f).of(112f)
     }
 
     @Test
@@ -238,9 +184,9 @@ class ConfigSnapshotBehaviorTest {
 
     @Test
     fun `neither class needs the global Config to be initialised`() {
-        val snap = testConfigSnapshot(circle_sensitivity = 2, tap_duration_threshold = 150L)
+        val snap = testConfigSnapshot(tap_duration_threshold = 150L)
 
-        Gesture(0, snap).changed_direction(4)
+        Gesture(0)
         classifier.classify(data(totalDistance = 80f, timeElapsed = 40L), snap)
 
         // Nothing above reached for the mutable global — if either class still did, this
