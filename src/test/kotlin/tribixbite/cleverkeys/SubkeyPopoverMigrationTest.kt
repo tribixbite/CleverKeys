@@ -81,7 +81,7 @@ class SubkeyPopoverMigrationTest {
         every { prefs.getBoolean(any(), any()) } answers { if (firstArg<String>() == "keyrepeat_backspace_only") false else secondArg() }
         Config.migrate(prefs)
         verify { editor.putBoolean(SubkeyPopoverMigration.PREF_KEY, false) }
-        verify { editor.putInt("version", 7) }  // v7 since 2026-12-10 (swipe_min_distance -> percent)
+        verify { editor.putInt("version", Config.CONFIG_VERSION) }  // the current version, whatever the latest step
     }
 
     @Test

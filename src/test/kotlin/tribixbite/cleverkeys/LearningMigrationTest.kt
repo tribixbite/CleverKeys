@@ -139,7 +139,7 @@ class LearningMigrationTest {
         Config.migrate(prefs)
         verify { editor.putBoolean("on_device_learning_enabled", true) }
         verify { editor.putBoolean(LearningMigration.SELECTION_HISTORY_RESET_PENDING_KEY, true) }
-        verify { editor.putInt("version", 6) }  // v6 since 2026-11-10 (KeyBorderOpacityMigration)
+        verify { editor.putInt("version", Config.CONFIG_VERSION) }  // the current version, whatever the latest step
     }
 
     @Test
@@ -201,7 +201,7 @@ class LearningMigrationTest {
         verify(exactly = 0) {
             editor.putBoolean(LearningMigration.SELECTION_HISTORY_RESET_PENDING_KEY, any())
         }
-        verify { editor.putInt("version", 6) }  // v6 since 2026-11-10 (KeyBorderOpacityMigration)
+        verify { editor.putInt("version", Config.CONFIG_VERSION) }  // the current version, whatever the latest step
     }
 
     // ── The consuming half (UserAdaptationManager's seam) ────────────────────

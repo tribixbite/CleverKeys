@@ -53,7 +53,7 @@ class KeyBorderOpacityMigrationTest {
         val (prefs, editor) = prefsAt(version = 5, keyOpacity = 35)
         Config.migrate(prefs)
         verify { editor.putInt(KeyBorderOpacityMigration.PREF_KEY, 35) }
-        verify { editor.putInt("version", 6) }
+        verify { editor.putInt("version", Config.CONFIG_VERSION) }  // the current version, whatever the latest step
     }
 
     @Test

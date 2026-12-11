@@ -27,7 +27,6 @@ import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -118,7 +117,6 @@ class SwipeAdapterEdgeCaseTest {
     @Test
     fun `a CTC trace with missing timestamps is answered at once as no swipe`() {
         val adapter = objenesis.newInstance(CtcEngineAdapter::class.java).apply {
-            setField("decodeGeneration", AtomicLong(0))
             // A runner whose work never matters: the degenerate branch must not reach it.
             setField("tasks", runner())
             setField("mainHandler", mockk<Handler>(relaxed = true))
@@ -183,7 +181,6 @@ class SwipeAdapterEdgeCaseTest {
         adapter.setField("userDictionarySource", { _: String -> UserDictionarySnapshot.EMPTY })
         adapter.setField("tasks", runner())
         adapter.setField("mainHandler", handler)
-        adapter.setField("decodeGeneration", AtomicLong(0))
         adapter.setField("dictionaryMemos", LexiconMemo<Any>(capacity = 2))
         return adapter
     }

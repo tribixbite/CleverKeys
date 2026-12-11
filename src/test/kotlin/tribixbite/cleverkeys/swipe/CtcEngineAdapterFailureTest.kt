@@ -227,11 +227,13 @@ class CtcEngineAdapterFailureTest {
     }
 
     /**
-     * A decode finished and its failure is queued for the main thread when the user swipes again:
-     * the newer swipe owns the bar, and the older one's hand-off to geometric is withheld.
+     * A decode finished and its failure is queued for the main thread when the user swipes again.
+     * Since the 2026-12-10 robustness audit (F11) the adapter no longer withholds a superseded
+     * swipe's answer: every swipe is answered exactly once, and InputCoordinator's
+     * SwipeCommitOrder commits them in swipe order (before, the older word was silently dropped).
      */
     @Test
-    fun aSupersededDecodesQueuedFailureIsWithheld() {
+    fun aSupersededDecodesQueuedFailureIsStillDelivered() {
         val adapter = decodingAdapter(lexicon = true, model = null)
         val older = Outcome()
         val newer = Outcome()
@@ -242,13 +244,14 @@ class CtcEngineAdapterFailureTest {
         adapter.decode(newer, points = emptyList(), stamps = emptyList()) // a degenerate newer swipe
         drainMain()
 
-        assertWithMessage("the older decode delivers nothing").that(older.failures + older.results).isEqualTo(0)
+        assertWithMessage("the older decode is answered once (its failure)").that(older.failures + older.results).isEqualTo(1)
+        assertWithMessage("the older decode's answer is the failure").that(older.failures).isEqualTo(1)
         assertWithMessage("the newer swipe got its (empty) result").that(newer.results).isEqualTo(1)
     }
 
-    /** Two real decodes: only the newest one reaches its callback; the older never runs. */
+    /** Two real decodes (F11): both reach their callbacks, each exactly once; ordering is the coordinator's job. */
     @Test
-    fun onlyTheNewestOfTwoQueuedDecodesDelivers() {
+    fun bothOfTwoQueuedDecodesDeliverOnce() {
         val adapter = decodingAdapter(lexicon = true, model = null)
         val older = Outcome()
         val newer = Outcome()
@@ -257,7 +260,8 @@ class CtcEngineAdapterFailureTest {
         adapter.decode(newer)
         worker.runAll(); drainMain()
 
-        assertThat(older.failures + older.results).isEqualTo(0)
+        assertWithMessage("the older decode is answered once").that(older.failures + older.results).isEqualTo(1)
+        assertWithMessage("the newer decode is answered once").that(newer.failures + newer.results).isEqualTo(1)
         assertThat(newer.failures).isEqualTo(1)
     }
 }

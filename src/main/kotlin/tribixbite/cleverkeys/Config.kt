@@ -2318,7 +2318,9 @@ class Config private constructor(
         // so LearningMigration can seed the master gate and stamp the one-time
         // selection-history reset. v1.5.0 devices sit exactly at version == 3.
         // 4 → 5 (2026-09-30): SubkeyPopoverMigration seeds the popover OFF for upgrades.
-        private const val CONFIG_VERSION = 7
+        // 6 → 7 (2026-12-10): swipe_min_distance stored as a share of the key width (robustness audit F3).
+        // internal: migration tests pin the stamped version to this constant, not a literal.
+        internal const val CONFIG_VERSION = 7
 
         /**
          * A hold's stillness radius in dp ([hold_stillness_px]): the platform touch slop
