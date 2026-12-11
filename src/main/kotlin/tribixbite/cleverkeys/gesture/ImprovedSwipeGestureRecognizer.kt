@@ -58,13 +58,13 @@ open class ImprovedSwipeGestureRecognizer(
     /**
      * This gesture's thresholds, fixed at [startSwipe] (robustness audit 2026-12-10, F8): from
      * [setNextGestureThresholds] when the caller gave them ([Pointers], from the owner pointer's
-     * snapshot), else [SwipeThresholds.DEFAULTS]. Never the live global config: a settings write
+     * snapshot), else [RecognizerThresholds.DEFAULTS]. Never the live global config: a settings write
      * that lands mid-swipe applies to the next gesture.
      */
-    private var _thresholds: SwipeThresholds = SwipeThresholds.DEFAULTS
+    private var _thresholds: RecognizerThresholds = RecognizerThresholds.DEFAULTS
 
     /** Thresholds handed over for the next [startSwipe] only. */
-    private var _nextThresholds: SwipeThresholds? = null
+    private var _nextThresholds: RecognizerThresholds? = null
 
     // Thresholds for improved filtering
     private val SMOOTHING_WINDOW: Int
@@ -110,12 +110,12 @@ open class ImprovedSwipeGestureRecognizer(
      * The thresholds the NEXT [startSwipe] fixes for its gesture (consumed by it). [Pointers]
      * calls this with the owner pointer's snapshot just before starting a path.
      */
-    fun setNextGestureThresholds(thresholds: SwipeThresholds) {
+    fun setNextGestureThresholds(thresholds: RecognizerThresholds) {
         _nextThresholds = thresholds
     }
 
     /** The thresholds of the gesture in progress (fixed at [startSwipe]). */
-    fun thresholds(): SwipeThresholds = _thresholds
+    fun thresholds(): RecognizerThresholds = _thresholds
 
     /**
      * Start tracking a new swipe gesture
@@ -124,7 +124,7 @@ open class ImprovedSwipeGestureRecognizer(
      */
     fun startSwipe(x: Float, y: Float, key: KeyboardData.Key?, shiftActive: Boolean = false, shiftLocked: Boolean = false) {
         reset()
-        _thresholds = _nextThresholds ?: SwipeThresholds.DEFAULTS
+        _thresholds = _nextThresholds ?: RecognizerThresholds.DEFAULTS
         _nextThresholds = null
         // v1.2.8: Store shift state at start - critical for autocap after period
         _shiftActiveAtStart = shiftActive

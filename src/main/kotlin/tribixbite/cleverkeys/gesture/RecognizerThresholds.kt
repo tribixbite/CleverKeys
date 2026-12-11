@@ -20,7 +20,7 @@ import tribixbite.cleverkeys.prefs.ConfigSnapshot
  * @property highVelocityThreshold px/s above which the dwell gate applies.
  * @property smoothingWindow points in the moving average of the smoothed path (1 = raw).
  */
-data class SwipeThresholds(
+data class RecognizerThresholds(
     val minSwipeDistancePx: Float,
     val minKeyDistancePx: Float,
     val minDwellTimeMs: Long,
@@ -34,7 +34,7 @@ data class SwipeThresholds(
          * (tests and offline replay exporters that drive it without [Pointers]).
          */
         @JvmField
-        val DEFAULTS = SwipeThresholds(
+        val DEFAULTS = RecognizerThresholds(
             minSwipeDistancePx = Defaults.SWIPE_MIN_DISTANCE,
             minKeyDistancePx = Defaults.SWIPE_MIN_KEY_DISTANCE,
             minDwellTimeMs = Defaults.SWIPE_MIN_DWELL_TIME.toLong(),
@@ -45,7 +45,7 @@ data class SwipeThresholds(
 
         /** The thresholds of a gesture that starts under [snap]. */
         @JvmStatic
-        fun from(snap: ConfigSnapshot): SwipeThresholds = SwipeThresholds(
+        fun from(snap: ConfigSnapshot): RecognizerThresholds = RecognizerThresholds(
             minSwipeDistancePx = snap.swipe_min_distance,
             minKeyDistancePx = snap.swipe_min_key_distance,
             minDwellTimeMs = snap.swipe_min_dwell_time,

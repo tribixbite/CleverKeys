@@ -97,7 +97,7 @@ data class ConfigSnapshot(
     /** Slider step size in px. */
     val slide_step_px: Float,
     val swipe_typing_enabled: Boolean,
-    // ---- Swipe recognizer thresholds — ImprovedSwipeGestureRecognizer via SwipeThresholds ----
+    // ---- Swipe recognizer thresholds — ImprovedSwipeGestureRecognizer via RecognizerThresholds ----
     // Robustness audit 2026-12-10, F8: the recognizer read these from the LIVE config on every
     // sample, so a settings write mid-swipe changed the swipe in flight. They are fixed per
     // gesture now, from the owner pointer's snapshot (Pointers.onTouchDown).

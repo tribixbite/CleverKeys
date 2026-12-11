@@ -1062,7 +1062,7 @@ class Pointers(
             val shiftLocked = _handler.isShiftLocked()
             // The recognizer's thresholds for this gesture come from THIS pointer's snapshot
             // (robustness audit 2026-12-10, F8), like every other threshold of the gesture.
-            _swipeRecognizer.setNextGestureThresholds(SwipeThresholds.from(snap))
+            _swipeRecognizer.setNextGestureThresholds(RecognizerThresholds.from(snap))
             _swipeRecognizer.startSwipe(x, y, key, shiftActive, shiftLocked)
             _handler.onSwipeStart(x, y, key, snap, _swipeRecognizer)
         }

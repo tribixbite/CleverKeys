@@ -206,7 +206,7 @@ class SwipeNonLatinSwipeTypingTest {
          * deterministic under wall-clock timing, and keep the candidacy gates (2 keys + minimum
          * travel) real.
          */
-        val THRESHOLDS = SwipeThresholds(
+        val THRESHOLDS = RecognizerThresholds(
             minSwipeDistancePx = 30f,       // candidacy: total travel required
             minKeyDistancePx = 20f,         // registrar gate 4: travel between keys
             minDwellTimeMs = 0L,            // gate 2 (dwell/velocity) can never fire

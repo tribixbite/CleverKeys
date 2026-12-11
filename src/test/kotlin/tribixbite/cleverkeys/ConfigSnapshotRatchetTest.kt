@@ -65,7 +65,7 @@ class ConfigSnapshotRatchetTest {
         "tribixbite/cleverkeys/gesture/Gesture.kt",           // slice 1 (moved to gesture/ in slice 3)
         "tribixbite/cleverkeys/gesture/GestureClassifier.kt", // slice 1 (moved to gesture/ in slice 3)
         "tribixbite/cleverkeys/Pointers.kt",          // slice 2 — gesture-scoped capture
-        // Robustness audit 2026-12-10, F8: thresholds fixed per gesture (SwipeThresholds).
+        // Robustness audit 2026-12-10, F8: thresholds fixed per gesture (RecognizerThresholds).
         "tribixbite/cleverkeys/gesture/ImprovedSwipeGestureRecognizer.kt"
     )
 

@@ -236,7 +236,7 @@ class SwipeCtcRawTraceTest {
          * candidacy gates kept real but satisfiable by the fixture. Fixed per gesture at
          * startSwipe since the robustness audit's F8.
          */
-        val THRESHOLDS = SwipeThresholds(
+        val THRESHOLDS = RecognizerThresholds(
             minSwipeDistancePx = 30f,
             minKeyDistancePx = 20f,
             minDwellTimeMs = 0L,
