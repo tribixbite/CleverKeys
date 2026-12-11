@@ -177,6 +177,17 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   main nightly 48863513927 (Compose frame on a Dispatchers worker: CalledFromWrongThread);
   translations of the rewritten gesture strings (TODO); emulator budgets need 3 runs; the
   memory-suite tier4/kill phases need limiter status v2 (the Pixel reports v1).
+  Pixel 11 Pro (Android 17 stock, 2026-12-11, develop `9d7431f63`+): full device suite 1,771/1,783
+  (voice WER 1/31, all memory budgets met). Of the 12 failures, 4 were the tests' own (chooser
+  scroll swiped in the nav-gesture zone; a rotation left landscape for later tests), fixed in
+  `1176aca35` and verified (OK 14). The other 8 (clipboard rows over ~16 KB not read back) are
+  THE PHONE'S: its `/proc/sys/kernel/random/boot_id` (`70cf6702-80ff-ffff-…`) no longer matches
+  the `/dev/ashmem<boot_id>` node init made at boot (`c70f6f8d-27f0-…`; no reboot since 12-08), so
+  libcutils cannot open ashmem and CursorWindow cannot grow for ANY app there (Google Tips too).
+  Likely the root setup another agent installed 12-10 (ReSukiSU/KernelSU + boot scripts). Same
+  classes on the Pixel 8 Pro: OK (192). Memory suite on it: OK (10), tier4/kill skipped (limiter
+  status version none). CI follow-ups `b35766b8b` (heap lifecycle test measured before the CTC
+  prewarm finished; autocap scan). Open: tell the Pixel 11 Pro's owner about boot_id/ashmem.
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
   the kept spelling, the kept-on-purpose rules and a verdict column).
