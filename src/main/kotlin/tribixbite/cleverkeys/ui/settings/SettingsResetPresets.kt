@@ -43,7 +43,7 @@ internal data class SwipeThresholds(val minDistance: Int, val minKeyDistance: Fl
 internal object SwipeSensitivityPresets {
     val MIN_DISTANCE_RANGE = SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT.toSliderRange()
     const val MIN_DISTANCE_STEP = 1f
-    val MIN_KEY_DISTANCE_RANGE = 15f..80f
+    val MIN_KEY_DISTANCE_RANGE = SettingsRanges.SWIPE_MIN_KEY_DISTANCE
     const val MIN_KEY_DISTANCE_STEP = 5f
     val MIN_DWELL_RANGE = SettingsRanges.SWIPE_MIN_DWELL_TIME.toSliderRange()
     const val MIN_DWELL_STEP = 1f

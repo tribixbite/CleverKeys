@@ -906,6 +906,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.ShortSwipeContainmentTest',
     // Robustness audit 2026-12-10, F11: swipe results commit in swipe order, none dropped.
     'tribixbite.cleverkeys.SwipeCommitOrderTest',
+    // Robustness audit 2026-12-10, S5/S6: gesture float ranges, swipe_dist, min <= max.
+    'tribixbite.cleverkeys.backup.GestureSettingsImportRangesTest',
     'tribixbite.cleverkeys.ModmapTest',
     'tribixbite.cleverkeys.ComposeKeyPureTest',
     'tribixbite.cleverkeys.KeyValueParserTest',

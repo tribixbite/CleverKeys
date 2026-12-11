@@ -532,6 +532,17 @@ object SettingsValidation {
             // Swipe typing boost parameters (0.0-2.0 range)
             "swipe_rare_words_penalty", "swipe_common_words_boost", "swipe_top5000_boost" -> value in 0.0f..2.0f
 
+            // Robustness audit 2026-12-10, S6: imported at any value and read unclamped before.
+            // Each is its slider's range and the Config read clamp.
+            "swipe_min_key_distance" -> value in SettingsRanges.SWIPE_MIN_KEY_DISTANCE
+            "swipe_noise_threshold" -> value in SettingsRanges.SWIPE_NOISE_THRESHOLD
+            "swipe_high_velocity_threshold" -> value in SettingsRanges.SWIPE_HIGH_VELOCITY_THRESHOLD
+            "slider_speed_smoothing" -> value in SettingsRanges.SLIDER_SPEED_SMOOTHING
+            "slider_speed_max" -> value in SettingsRanges.SLIDER_SPEED_MAX
+            "selection_delete_vertical_speed" -> value in SettingsRanges.SELECTION_DELETE_VERTICAL_SPEED
+            "swipe_trail_width" -> value in SettingsRanges.SWIPE_TRAIL_WIDTH
+            "swipe_trail_glow_radius" -> value in SettingsRanges.SWIPE_TRAIL_GLOW_RADIUS
+
             // Unknown float preference - allow it (version-tolerant)
             else -> true
         }
@@ -590,7 +601,10 @@ object SettingsValidation {
                 value.trim().toIntOrNull()?.let { it in INT_RANGES.getValue(key) } == true
 
             // Swipe distance (string representation)
-            "swipe_dist" -> value.matches(Regex("[0-9]+(\\.[0-9]+)?"))
+            // S6: a number within the import envelope (0 fired the eager slider/Event check on
+            // the first move).
+            "swipe_dist" -> value.matches(Regex("[0-9]+(\\.[0-9]+)?")) &&
+                value.toFloat() in SettingsRanges.ImportEnvelope.SWIPE_DIST
 
             // Swipe engine mode. Deliberately NOT strict: SwipeEngineRouter.fromPref maps any
             // unrecognised value (including the removed "neural"/"hybrid") onto the ctc default

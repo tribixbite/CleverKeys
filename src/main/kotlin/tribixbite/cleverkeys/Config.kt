@@ -778,6 +778,13 @@ data class ClipboardSanitizeSettings(
     }
 }
 
+/**
+ * [this] clamped into [range]; a NaN or infinite read gives [fallback] (robustness audit
+ * 2026-12-10, S6: these floats were read unclamped, and NaN passes no range check by coercion).
+ */
+internal fun Float.coerceInFinite(range: ClosedFloatingPointRange<Float>, fallback: Float): Float =
+    if (isFinite()) coerceIn(range) else fallback
+
 object SettingsRanges {
     /**
      * Keyboard height percent, every orientation and screen (`keyboard_height*`). The sliders
@@ -931,6 +938,35 @@ object SettingsRanges {
      */
     val SWIPE_MIN_DISTANCE_PERCENT: IntRange = 15..100
 
+    // Float settings that were imported at any value and read unclamped (robustness audit
+    // 2026-12-10, S6): each is its slider's range, also the import check and the Config read
+    // clamp, so a hand-edited backup can neither store nor apply a value the UI cannot.
+    /** Travel (px) from the last registered key before another registers (`swipe_min_key_distance`). */
+    val SWIPE_MIN_KEY_DISTANCE: ClosedFloatingPointRange<Float> = 15f..80f
+    /** Moves shorter than this (px) are not path samples (`swipe_noise_threshold`). */
+    val SWIPE_NOISE_THRESHOLD: ClosedFloatingPointRange<Float> = 0.5f..10f
+    /** Speed (px/s) above which the dwell gate applies (`swipe_high_velocity_threshold`). */
+    val SWIPE_HIGH_VELOCITY_THRESHOLD: ClosedFloatingPointRange<Float> = 200f..2000f
+    /** How fast the slider's speed follows the finger (`slider_speed_smoothing`). */
+    val SLIDER_SPEED_SMOOTHING: ClosedFloatingPointRange<Float> = 0.1f..0.95f
+    /** Ceiling on the slider's speed multiplier (`slider_speed_max`). */
+    val SLIDER_SPEED_MAX: ClosedFloatingPointRange<Float> = 1f..10f
+    /**
+     * Vertical repeat speed of Backspace's selection joystick (`selection_delete_vertical_speed`);
+     * a divisor, so 0 made the repeat delay infinite.
+     */
+    val SELECTION_DELETE_VERTICAL_SPEED: ClosedFloatingPointRange<Float> = 0.1f..1f
+    /** Swipe trail stroke width, dp (`swipe_trail_width`). */
+    val SWIPE_TRAIL_WIDTH: ClosedFloatingPointRange<Float> = 2f..20f
+    /** Swipe trail glow radius, dp (`swipe_trail_glow_radius`). */
+    val SWIPE_TRAIL_GLOW_RADIUS: ClosedFloatingPointRange<Float> = 4f..30f
+
+    /**
+     * Short-swipe Min Distance never above Max Distance (S5): both are % of the same diagonal,
+     * and with min above max no short swipe could ever match on any key. The effective minimum.
+     */
+    fun consistentShortGestureMin(minPercent: Int, maxPercent: Int): Int = minOf(minPercent, maxPercent)
+
     /**
      * Sub-key popover neutral zone, percent of the key (`subkey_popover_neutral_width` and
      * `subkey_popover_neutral_height`); Config clamped to these Defaults bounds already.
@@ -970,6 +1006,13 @@ object SettingsRanges {
 
         /** XML `short_gesture_min_distance` slider, 10–95 % of the key diagonal. */
         val SHORT_GESTURE_MIN_DISTANCE: IntRange = 10..95
+
+        /**
+         * `swipe_dist` (a decimal string): the slider offers 5–30. Any positive value up to 50 works
+         * at runtime; 0 fired the eager slider / Event check on the first move (S6), so the import
+         * refuses it and the read clamps into this.
+         */
+        val SWIPE_DIST: ClosedFloatingPointRange<Float> = 1f..50f
 
         /**
          * XML `custom_border_radius` slider, 0–100 %. Theme.kt multiplies the fraction by the
@@ -1630,7 +1673,8 @@ class Config private constructor(
 
         val dpi_ratio = maxOf(dm.xdpi, dm.ydpi) / minOf(dm.xdpi, dm.ydpi)
         val swipe_scaling = minOf(dm.widthPixels, dm.heightPixels) / 10f * dpi_ratio
-        val swipe_dist_value = safeGetString(_prefs, "swipe_dist", Defaults.SWIPE_DIST).toFloatOrNull() ?: Defaults.SWIPE_DIST_FALLBACK
+        val swipe_dist_value = (safeGetString(_prefs, "swipe_dist", Defaults.SWIPE_DIST).toFloatOrNull()
+            ?.takeIf { it.isFinite() } ?: Defaults.SWIPE_DIST_FALLBACK).coerceIn(SettingsRanges.ImportEnvelope.SWIPE_DIST)
         swipe_dist_px = swipe_dist_value / 25f * swipe_scaling
 
         // F-3: floor at 1% (SettingsRanges) — 0 makes slide_step_px 0 and
@@ -1652,7 +1696,8 @@ class Config private constructor(
         haptic_trackpoint_activate = safeGetBoolean(_prefs, "haptic_trackpoint_activate", Defaults.HAPTIC_TRACKPOINT_ACTIVATE)
         haptic_long_press = safeGetBoolean(_prefs, "haptic_long_press", Defaults.HAPTIC_LONG_PRESS)
         haptic_swipe_complete = safeGetBoolean(_prefs, "haptic_swipe_complete", Defaults.HAPTIC_SWIPE_COMPLETE)
-        longPressTimeout = safeGetInt(_prefs, "longpress_timeout", Defaults.LONGPRESS_TIMEOUT).toLong()
+        longPressTimeout = safeGetIntIn(_prefs, "longpress_timeout", Defaults.LONGPRESS_TIMEOUT,
+            SettingsRanges.ImportEnvelope.LONGPRESS_TIMEOUT).toLong()
         longPressInterval = safeGetInt(_prefs, "longpress_interval", Defaults.LONGPRESS_INTERVAL)
             .coerceIn(SettingsRanges.LONGPRESS_INTERVAL.first, SettingsRanges.LONGPRESS_INTERVAL.last).toLong()
         keyrepeat_enabled = safeGetBoolean(_prefs, "keyrepeat_enabled", Defaults.KEYREPEAT_ENABLED)
@@ -1836,8 +1881,13 @@ class Config private constructor(
             .coerceIn(SettingsRanges.FINGER_OCCLUSION_OFFSET)
 
         short_gestures_enabled = safeGetBoolean(_prefs, "short_gestures_enabled", Defaults.SHORT_GESTURES_ENABLED)
-        short_gesture_min_distance = PercentOfKey(safeGetInt(_prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE))
-        short_gesture_max_distance = PercentOfKey(safeGetInt(_prefs, "short_gesture_max_distance", Defaults.SHORT_GESTURE_MAX_DISTANCE))
+        // Clamped into what the import accepts, then min <= max (robustness audit 2026-12-10, S5/S6).
+        short_gesture_max_distance = PercentOfKey(safeGetIntIn(_prefs, "short_gesture_max_distance",
+            Defaults.SHORT_GESTURE_MAX_DISTANCE, SettingsRanges.SHORT_GESTURE_MAX_DISTANCE))
+        short_gesture_min_distance = PercentOfKey(SettingsRanges.consistentShortGestureMin(
+            safeGetIntIn(_prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE,
+                SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE),
+            short_gesture_max_distance.v))
         // GH #147/#87: read after BOTH inputs above. The mode overrides word swipes rather
         // than coexisting with them (see the field KDoc), so the live swipe_typing_enabled —
         // which every swipe consumer reads — is the preference minus this mode.
@@ -1855,6 +1905,7 @@ class Config private constructor(
         selection_delete_vertical_threshold = safeGetIntIn(_prefs, "selection_delete_vertical_threshold",
             Defaults.SELECTION_DELETE_VERTICAL_THRESHOLD, SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)
         selection_delete_vertical_speed = safeGetFloat(_prefs, "selection_delete_vertical_speed", Defaults.SELECTION_DELETE_VERTICAL_SPEED)
+            .coerceInFinite(SettingsRanges.SELECTION_DELETE_VERTICAL_SPEED, Defaults.SELECTION_DELETE_VERTICAL_SPEED)
         // GH #190: any value other than "follow" (including a corrupt one) keeps the
         // historical speed-by-distance joystick.
         selection_delete_follow_finger = safeGetString(_prefs, "selection_delete_mode", Defaults.SELECTION_DELETE_MODE)
@@ -1877,21 +1928,28 @@ class Config private constructor(
         swipe_min_dwell_time = safeGetIntIn(_prefs, "swipe_min_dwell_time", Defaults.SWIPE_MIN_DWELL_TIME,
             SettingsRanges.SWIPE_MIN_DWELL_TIME).toLong()
         swipe_noise_threshold = safeGetFloat(_prefs, "swipe_noise_threshold", Defaults.SWIPE_NOISE_THRESHOLD)
+            .coerceInFinite(SettingsRanges.SWIPE_NOISE_THRESHOLD, Defaults.SWIPE_NOISE_THRESHOLD)
         swipe_high_velocity_threshold = safeGetFloat(_prefs, "swipe_high_velocity_threshold", Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
+            .coerceInFinite(SettingsRanges.SWIPE_HIGH_VELOCITY_THRESHOLD, Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
         swipe_min_distance_percent = safeGetIntIn(_prefs, "swipe_min_distance_percent", Defaults.SWIPE_MIN_DISTANCE_PERCENT,
             SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT)
         swipe_min_key_distance = safeGetFloat(_prefs, "swipe_min_key_distance", Defaults.SWIPE_MIN_KEY_DISTANCE)
+            .coerceInFinite(SettingsRanges.SWIPE_MIN_KEY_DISTANCE, Defaults.SWIPE_MIN_KEY_DISTANCE)
 
         // Slider speed configuration
         slider_speed_smoothing = safeGetFloat(_prefs, "slider_speed_smoothing", Defaults.SLIDER_SPEED_SMOOTHING)
+            .coerceInFinite(SettingsRanges.SLIDER_SPEED_SMOOTHING, Defaults.SLIDER_SPEED_SMOOTHING)
         slider_speed_max = safeGetFloat(_prefs, "slider_speed_max", Defaults.SLIDER_SPEED_MAX)
+            .coerceInFinite(SettingsRanges.SLIDER_SPEED_MAX, Defaults.SLIDER_SPEED_MAX)
 
         // Swipe trail appearance
         swipe_trail_enabled = safeGetBoolean(_prefs, "swipe_trail_enabled", Defaults.SWIPE_TRAIL_ENABLED)
         swipe_trail_effect = safeGetString(_prefs, "swipe_trail_effect", Defaults.SWIPE_TRAIL_EFFECT)
         swipe_trail_color = safeGetInt(_prefs, "swipe_trail_color", Defaults.SWIPE_TRAIL_COLOR)
         swipe_trail_width = safeGetFloat(_prefs, "swipe_trail_width", Defaults.SWIPE_TRAIL_WIDTH)
+            .coerceInFinite(SettingsRanges.SWIPE_TRAIL_WIDTH, Defaults.SWIPE_TRAIL_WIDTH)
         swipe_trail_glow_radius = safeGetFloat(_prefs, "swipe_trail_glow_radius", Defaults.SWIPE_TRAIL_GLOW_RADIUS)
+            .coerceInFinite(SettingsRanges.SWIPE_TRAIL_GLOW_RADIUS, Defaults.SWIPE_TRAIL_GLOW_RADIUS)
 
         custom_terminal_packages = (TerminalUtils.parseCustomPackages(
             safeGetString(_prefs, "custom_terminal_packages", Defaults.CUSTOM_TERMINAL_PACKAGES)

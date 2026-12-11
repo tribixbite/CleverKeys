@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.SettingsRanges
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import tribixbite.cleverkeys.R
@@ -77,7 +78,7 @@ internal fun SettingsActivity.SwipeTrailSection() {
                         title = stringResource(R.string.swipe_trail_width_title),
                         description = stringResource(R.string.swipe_trail_width_desc),
                         value = swipeTrailWidth,
-                        valueRange = 2f..20f,
+                        valueRange = SettingsRanges.SWIPE_TRAIL_WIDTH,
                         increment = 1f,
                         onValueChange = {
                             swipeTrailWidth = it
@@ -93,7 +94,7 @@ internal fun SettingsActivity.SwipeTrailSection() {
                             title = stringResource(R.string.swipe_trail_glow_radius_title),
                             description = stringResource(R.string.swipe_trail_glow_radius_desc),
                             value = swipeTrailGlowRadius,
-                            valueRange = 4f..30f,
+                            valueRange = SettingsRanges.SWIPE_TRAIL_GLOW_RADIUS,
                             increment = 1f,
                             onValueChange = {
                                 swipeTrailGlowRadius = it

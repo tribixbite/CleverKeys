@@ -88,7 +88,8 @@ internal fun SettingsActivity.GestureTuningSection() {
                     valueRange = SettingsRanges.SHORT_GESTURE_MIN_DISTANCE.toSliderRange(),
                     increment = 1f,
                     onValueChange = {
-                        shortGestureMinDistance = it.roundToInt()
+                        // Never above Max Distance (S5): no short swipe could match then.
+                        shortGestureMinDistance = SettingsRanges.consistentShortGestureMin(it.roundToInt(), shortGestureMaxDistance)
                         saveSetting("short_gesture_min_distance", shortGestureMinDistance)
                     },
                     displayValue = "${shortGestureMinDistance}%"
@@ -111,6 +112,11 @@ internal fun SettingsActivity.GestureTuningSection() {
                         onValueChange = {
                             shortGestureMaxDistance = it.roundToInt()
                             saveSetting("short_gesture_max_distance", shortGestureMaxDistance)
+                            // Max below Min pulls Min down with it (S5).
+                            if (shortGestureMinDistance > shortGestureMaxDistance) {
+                                shortGestureMinDistance = shortGestureMaxDistance
+                                saveSetting("short_gesture_min_distance", shortGestureMinDistance)
+                            }
                         },
                         displayValue = "${shortGestureMaxDistance}%",
                         enabled = !shortSwipesOnly
@@ -244,7 +250,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                         title = stringResource(R.string.gesture_vertical_speed_title),
                         description = stringResource(R.string.gesture_vertical_speed_desc),
                         value = selectionDeleteVerticalSpeed,
-                        valueRange = 0.1f..1.0f,
+                        valueRange = SettingsRanges.SELECTION_DELETE_VERTICAL_SPEED,
                         increment = 0.05f,
                         onValueChange = {
                             selectionDeleteVerticalSpeed = it
@@ -363,7 +369,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_noise_filter_title),
                     description = stringResource(R.string.gesture_noise_filter_desc),
                     value = swipeNoiseThreshold,
-                    valueRange = 0.5f..10f,
+                    valueRange = SettingsRanges.SWIPE_NOISE_THRESHOLD,
                     increment = 0.5f,
                     onValueChange = {
                         swipeNoiseThreshold = it
@@ -379,7 +385,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_high_velocity_title),
                     description = stringResource(R.string.gesture_high_velocity_desc),
                     value = swipeHighVelocityThreshold,
-                    valueRange = 200f..2000f,
+                    valueRange = SettingsRanges.SWIPE_HIGH_VELOCITY_THRESHOLD,
                     increment = 100f,
                     onValueChange = {
                         swipeHighVelocityThreshold = it
@@ -399,7 +405,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_speed_smoothing_title),
                     description = stringResource(R.string.gesture_speed_smoothing_desc),
                     value = sliderSpeedSmoothing,
-                    valueRange = 0.1f..0.95f,
+                    valueRange = SettingsRanges.SLIDER_SPEED_SMOOTHING,
                     increment = 0.05f,
                     onValueChange = {
                         sliderSpeedSmoothing = it
@@ -412,7 +418,7 @@ internal fun SettingsActivity.GestureTuningSection() {
                     title = stringResource(R.string.gesture_max_speed_multiplier_title),
                     description = stringResource(R.string.gesture_max_speed_multiplier_desc),
                     value = sliderSpeedMax,
-                    valueRange = 1.0f..10f,
+                    valueRange = SettingsRanges.SLIDER_SPEED_MAX,
                     increment = 0.5f,
                     onValueChange = {
                         sliderSpeedMax = it
