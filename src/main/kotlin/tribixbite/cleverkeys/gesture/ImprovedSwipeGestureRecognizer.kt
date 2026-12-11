@@ -475,6 +475,25 @@ open class ImprovedSwipeGestureRecognizer(
         ShortSwipeShape.measure(_rawPath.size, { _rawPath[it].x }, { _rawPath[it].y }, startX, startY, endX, endY)
 
     /**
+     * Share (0..1) of the current gesture's path, by length, inside the box ([left], [top],
+     * [right], [bottom]) grown by [margin] px: the RAW path (accepted samples from the touch-down
+     * point) plus the release ([releaseX], [releaseY]). See [ShortSwipeContainment].
+     */
+    fun pathShareInside(left: Float, top: Float, right: Float, bottom: Float, margin: Float, releaseX: Float, releaseY: Float): Float {
+        val n = _rawPath.size
+        if (n == 0) return 1f
+        val last = _rawPath[n - 1]
+        val withRelease = releaseX.isFinite() && releaseY.isFinite() && (releaseX != last.x || releaseY != last.y)
+        val count = if (withRelease) n + 1 else n
+        return ShortSwipeContainment.shareInside(
+            count,
+            { if (it < n) _rawPath[it].x else releaseX },
+            { if (it < n) _rawPath[it].y else releaseY },
+            left, top, right, bottom, margin,
+        )
+    }
+
+    /**
      * Get the current swipe path
      */
     fun getSwipePath(): List<PointF> {

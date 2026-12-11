@@ -750,10 +750,22 @@ class Pointers(
                         if (isWordCandidate) {
                             val shape = _swipeRecognizer.pathShape(ptr.downX, ptr.downY, ptr.downX + dx, ptr.downY + dy)
                             vlog {
+                                // Path containment (F2): logged, not routed on. Recordings of real
+                                // flicks from a debug build can settle a threshold (ShortSwipeContainment).
+                                val bounds = _handler.keyBounds(ptr.key)
+                                val keyWidth = _handler.getKeyWidth(ptr.key)
+                                val inside = bounds?.let {
+                                    _swipeRecognizer.pathShareInside(it.left, it.top, it.right, it.bottom, 0f, ptr.downX + dx, ptr.downY + dy)
+                                } ?: Float.NaN
+                                val insideMargin = bounds?.let {
+                                    _swipeRecognizer.pathShareInside(it.left, it.top, it.right, it.bottom,
+                                        ShortSwipeContainment.LOG_MARGIN_KEY_WIDTHS * keyWidth, ptr.downX + dx, ptr.downY + dy)
+                                } ?: Float.NaN
                                 String.format(
                                     java.util.Locale.ROOT,
-                                    "SHORT_SWIPE_SHAPE: bend=%.2f overshoot=%.2f word=%b",
-                                    shape.bend, shape.overshoot, shape.isWordShaped
+                                    "SHORT_SWIPE_SHAPE: bend=%.2f overshoot=%.2f word=%b inside=%.2f inside+%.1fkey=%.2f",
+                                    shape.bend, shape.overshoot, shape.isWordShaped,
+                                    inside, ShortSwipeContainment.LOG_MARGIN_KEY_WIDTHS, insideMargin
                                 )
                             }
                             if (shape.isWordShaped) {
@@ -2942,6 +2954,12 @@ class Pointers(
 
         /** Cell and view sizes for a popover on [key], or null when it cannot be shown. */
         fun subkeyPopoverMetrics(key: KeyboardData.Key): SubkeyPopoverMetrics? = null
+
+        /**
+         * [key]'s bounds in view px, or null when unknown (test fakes): used only to log the
+         * short-swipe containment measure in debug builds ([ShortSwipeContainment]).
+         */
+        fun keyBounds(key: KeyboardData.Key): tribixbite.cleverkeys.a11y.KeyboardGeometry.KeyBounds? = null
 
         /** A popover opened; draw [state] until [onSubkeyPopoverDismiss]. */
         fun onSubkeyPopoverShow(state: SubkeyPopoverState) {}

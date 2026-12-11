@@ -1232,6 +1232,12 @@ class Keyboard2View @JvmOverloads constructor(
     private var _subkeyPopover: SubkeyPopoverState? = null
     private val _subkeyPopoverRenderer = SubkeyPopoverRenderer()
 
+    override fun keyBounds(key: KeyboardData.Key): tribixbite.cleverkeys.a11y.KeyboardGeometry.KeyBounds? {
+        val keyboard = _keyboard ?: return null
+        val params = geometryParams() ?: return null
+        return tribixbite.cleverkeys.a11y.KeyboardGeometry.keyBounds(keyboard, params, key)
+    }
+
     override fun subkeyPopoverMetrics(key: KeyboardData.Key): SubkeyPopoverMetrics? {
         val keyboard = _keyboard ?: return null
         val tc = _tc ?: return null

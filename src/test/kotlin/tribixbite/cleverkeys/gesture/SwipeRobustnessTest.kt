@@ -424,6 +424,32 @@ class SwipeRobustnessTest {
         assertTrue("a still 700 ms hold opens the subkey popover", view.popoverShown)
     }
 
+    // ------------------------------------------------------------------ F2: path containment, measured and not routed on
+
+    /**
+     * F2 follow-up. A "path containment" rule (a word candidate whose path is mostly outside its
+     * key is a word) was measured and NOT wired: it cannot tell an overshooting flick from a
+     * straight two-letter word. These are the flicks a 50 % threshold would have cost: long north
+     * flicks started high on the key on the SwiftKey-style layout (21 % and 35 % of their path
+     * inside `s`), and a 170 px corner flick on the default layout. They keep their subkey.
+     */
+    @Test
+    fun f2_flicksMostlyOutsideTheirKey_keepTheirSubkey() {
+        rows = swiftKeyStyleRows()
+        val high = centre('s').offset(0f, -48f) // 30 % of the key above its centre
+        assertEquals(Outcome.Subkey("#"), play(flick(high, -90.0, 150f, 120)))
+        assertEquals(Outcome.Subkey("#"), play(flick(centre('s'), -88.0, 230f, 150)))
+        rows = defaultRows()
+        assertEquals(Outcome.Subkey("("), play(flick(centre('l'), 225.0, 170f, 130)))
+    }
+
+    /** The harness's key boxes are the layout's (the measure's input in a debug build). */
+    @Test
+    fun f2_keyBounds_areTheKeysBox() {
+        val s = rows[1].keys[1]
+        assertEquals(KeyboardGeometry.KeyBounds(162f, rowH, 270f, 2 * rowH), view.keyBounds(s))
+    }
+
     // ------------------------------------------------------------------ F1: short gestures off
 
     /**
@@ -750,6 +776,7 @@ class SwipeRobustnessTest {
         }
 
         override fun getKeyWidth(key: KeyboardData.Key): Float = key.width * keyW
+        override fun keyBounds(key: KeyboardData.Key): KeyboardGeometry.KeyBounds? = KeyboardGeometry.keyBounds(rows, params(), key)
         override fun onCustomShortSwipe(mapping: ShortSwipeMapping) {}
 
         /** Keyboard2View.subkeyPopoverMetrics: the key's cell and the view size. */

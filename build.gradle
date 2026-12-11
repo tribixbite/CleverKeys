@@ -902,6 +902,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.ShortSwipeShapeTest',
     // Robustness audit 2026-12-10, F3: swipe_min_distance as a share of the key width.
     'tribixbite.cleverkeys.SwipeMinDistanceTest',
+    // Robustness audit 2026-12-10, F2: the path-containment measure (logged, not routed on).
+    'tribixbite.cleverkeys.ShortSwipeContainmentTest',
     'tribixbite.cleverkeys.ModmapTest',
     'tribixbite.cleverkeys.ComposeKeyPureTest',
     'tribixbite.cleverkeys.KeyValueParserTest',
