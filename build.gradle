@@ -1768,6 +1768,9 @@ tasks.register('runMockTests', JavaExec) {
     // "pool", "were") commit the word, never a subkey; deliberate corner flicks keep theirs;
     // a second finger cannot starve, reset or commit the swiping finger's path.
     'tribixbite.cleverkeys.ShortWordSubkeyRouteTest',
+    // docs/audit/2026-12-10-swipe-robustness-and-settings-audit.md: words, taps, flicks and holds
+    // keep their class under non-default settings, other layouts and other key sizes.
+    'tribixbite.cleverkeys.SwipeRobustnessTest',
     // 2026-11-24: after a subkey swipe on a modifier the keys are drawn from the pointers left.
     'tribixbite.cleverkeys.PointersSubkeySwipeRedrawTest',
     // 2026-10-30: an Event subkey on a letter (the voice key on `a`) never hijacks a word
