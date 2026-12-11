@@ -596,6 +596,24 @@ class CtcImportedPackInstrumentedTest {
                     waitForShown(true)
                 }
                 showKeyboard()
+                // The first show prewarms the CTC engine (trie + ORT session, ~35 MiB, 8.5 s for the
+                // English trie on the CI emulator). Since 6678c07f1 a later show keeps a warm-up in
+                // flight instead of restarting it, so it now finishes INSIDE the loop below: the
+                // baseline taken 3 s after this show missed it, and CI on 9d7431f63 read the one-time
+                // load as 35 MiB retained by the cycles. Measure from a built engine.
+                // Called by [within], on the main thread (where the service's fields are written).
+                fun liveCtcBuilt(): Boolean {
+                    val service = tribixbite.cleverkeys.CleverKeysService.getInstance() ?: return false
+                    val coordinator = tribixbite.cleverkeys.CleverKeysService::class.java
+                        .getDeclaredField("_inputCoordinator").apply { isAccessible = true }
+                        .get(service) as tribixbite.cleverkeys.InputCoordinator
+                    val adapter = tribixbite.cleverkeys.InputCoordinator::class.java
+                        .getDeclaredField("ctcAdapter").apply { isAccessible = true }
+                        .get(coordinator) as CtcEngineAdapter? ?: return false
+                    return "en" in adapter.trieLanguagesForTest() && adapter.liveModelAssetsForTest().isNotEmpty()
+                }
+                val engineBuilt = within(60_000L) { liveCtcBuilt() }
+                Log.i("CtcHeapLifecycle", "CTC engine built before the baseline: $engineBuilt")
                 Thread.sleep(3_000L)
                 val baseline = measure("firstShow")
                 repeat(20) {

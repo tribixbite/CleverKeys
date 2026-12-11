@@ -120,7 +120,10 @@ class InlineFieldAutocapShiftTest {
     @Test
     fun theRotationCarriesOnlyTheUsersModifiersAndTheReopenedSearchDropsAutocapsShift() {
         val service = File("src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt").readText()
-        val onConfig = service.substringAfter("override fun onConfigurationChanged(").substringBefore("super.onConfigurationChanged(")
+        // The live path's super call, not the retired-service guard's (KotlinSourceScan.withoutDestroyedGuard).
+        val onConfig = KotlinSourceScan.withoutDestroyedGuard(
+            service.substringAfter("override fun onConfigurationChanged(").substringAfter("{"), "onConfigurationChanged",
+        ).substringBefore("super.onConfigurationChanged(")
         assertWithMessage("the carry takes the user's modifiers only")
             .that(onConfig).contains("_rotationModifiers.onConfigurationChanged(\n            currentEditorRef(), _keyboardView.userHeldModifiers()")
         val reopen = service.substringAfter("private fun reopenRotationPane()").substringBefore("\n    }\n")
