@@ -59,7 +59,10 @@ class PointersFollowFingerSelectionTest {
         selection_delete_vertical_speed = 0.4f,
         selection_delete_follow_finger = followFinger,
         selection_delete_step_px = stepPx,
-        short_gesture_min_distance = PercentOfKey(25),
+        // 15 % of the 200 px diagonal = 30 px. This backspace is one unit wide, so since the
+        // robustness audit's F5 no swipe_dist cap applies to it; 25 % (50 px) would leave the 40 px
+        // entry swipe below the minimum.
+        short_gesture_min_distance = PercentOfKey(15),
         swipe_dist_px = 30f,
         longPressTimeout = 600L
     )
@@ -262,7 +265,7 @@ class PointersFollowFingerSelectionTest {
     // ------------------------------------------------------------------------------ plumbing
 
     /**
-     * A deferred backspace press whose finger moved 40 px right (past the 24 px short-swipe
+     * A deferred backspace press whose finger moved 40 px right (past the 30 px short-swipe
      * minimum) when the long-press fired, i.e. a short swipe + hold.
      */
     private fun enterSelectionMode(followFinger: Boolean): Pointers.Pointer {
