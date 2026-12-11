@@ -61,6 +61,10 @@ class PredictionTaskRunner(
     @Volatile
     private var backgroundTask: Future<*>? = null
 
+    /** What [backgroundTask] was submitted for ([submitBackgroundUnlessRunning]); null for an unkeyed one. */
+    @Volatile
+    private var backgroundKey: Any? = null
+
     /** True once the underlying executor has been shut down. */
     val isShutdown: Boolean
         get() = executor.isShutdown
@@ -93,8 +97,32 @@ class PredictionTaskRunner(
      */
     fun submitBackground(task: Runnable) {
         cancelBackground()
+        backgroundKey = null
         if (executor.isShutdown) return
         backgroundTask = submitGuarded(task)
+    }
+
+    /**
+     * [submitBackground], except that a background task submitted for an equal [key] that is still
+     * queued or running is LEFT ALONE and [task] is dropped. Returns whether [task] was submitted.
+     *
+     * For warm-ups whose result does not depend on anything but [key]: superseding one with an
+     * identical one only throws away the work done so far. Measured 2026-12-11 (CI run
+     * 48715514126, API 34 emulator): `onStartInputView` prewarms the CTC engine on every show,
+     * and with a show every ~0.6 s the en trie build (~0.5-0.7 s there) was cancelled by the next
+     * show 23 times out of 29 during a 30-cycle show/hide loop. It never stayed built, every swipe
+     * after such a burst would have paid the cold build, and each attempt held 20-30 MiB of build
+     * garbage. A decode ([cancelAndSubmit]) still cancels the warm-up as before.
+     *
+     * Call from one thread (the main thread, as the adapters' warm-ups do): the check and the
+     * submission are not atomic with respect to each other.
+     */
+    fun submitBackgroundUnlessRunning(key: Any, task: Runnable): Boolean {
+        val running = backgroundTask
+        if (running != null && !running.isDone && backgroundKey == key) return false
+        submitBackground(task)
+        backgroundKey = key
+        return true
     }
 
     /** Submits [task] with a stale-interrupt clear, swallowing post-shutdown rejection. */
@@ -1005,8 +1033,14 @@ class InputCoordinator(
      * synchronous cold build (geometric: 150-400 ms Tier-A index; ctc: ONNX session +
      * 98k-word trie). Posted to the view so the frame dimensions are the post-layout ones;
      * a no-op unless the router would pick GEOMETRIC or CTC.
+     *
+     * [rewarm] true (a lexicon or settings change, [CleverKeysService.requestGeometricRewarm])
+     * replaces a CTC warm-up already in flight, which may be building the previous lexicon; false
+     * (a keyboard show) keeps one for the same languages running instead of restarting it, so a
+     * show/hide faster than the build no longer restarts it on every show
+     * ([PredictionTaskRunner.submitBackgroundUnlessRunning], 2026-12-11).
      */
-    fun prewarmGeometricEngine() {
+    fun prewarmGeometricEngine(rewarm: Boolean = false) {
         if (closed || !config.swipe_typing_enabled) return
         val mode = SwipeEngineRouter.Mode.fromPref(config.swipe_engine_mode)
         keyboardView.post {
@@ -1043,7 +1077,8 @@ class InputCoordinator(
                             // Same ACTIVE secondary the dispatcher merges (GH #186/#61).
                             val secondary = config.active_secondary_language
                             ctc.warmUpAsync(
-                                keyboard, params, frameW, frameH, language, secondary
+                                keyboard, params, frameW, frameH, language, secondary,
+                                supersedeSameLanguages = rewarm,
                             )
                         }
                         // Keep this call on ONE line: CoreImeHygieneDriftTest source-scans

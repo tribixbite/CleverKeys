@@ -281,7 +281,7 @@ class CleverKeysService : InputMethodService(),
         fun requestGeometricRewarm() {
             val instance = _instance ?: return
             if (!instance::_inputCoordinator.isInitialized) return
-            instance._inputCoordinator.prewarmGeometricEngine()
+            instance._inputCoordinator.prewarmGeometricEngine(rewarm = true)
         }
 
         /**
