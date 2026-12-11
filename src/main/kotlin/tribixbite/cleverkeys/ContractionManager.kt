@@ -285,6 +285,23 @@ class ContractionManager(private val context: Context) : ContractionDemotions {
     }
 
     /**
+     * Empties every mapping: the retired-service release (CleverKeysService.onDestroy). A destroyed
+     * keyboard service can stay reachable through a framework root until system_server collects a
+     * binder proxy, and these maps were the bulk of what one held: 0.50 of its 0.56 MiB on the API 34
+     * emulator (dominator tree of `build/ew-memory-fixed`'s dump, tools/hprof_retention.py,
+     * 2026-12-11). Same in-place clears as [loadTypingMappings]; afterwards every lookup misses,
+     * which is what a destroyed service should see. The next service builds its own manager.
+     */
+    fun release() {
+        nonPairedContractions.clear()
+        pairedContractions.clear()
+        pairedFrequencies.clear()
+        knownContractions.clear()
+        crossLanguageDemotedKeys = emptySet()
+        crossLanguageApostropheForms = emptyMap()
+    }
+
+    /**
      * Reload the typing mappings once, at the first unlock, if the device is still locked now.
      *
      * The IME is directBootAware, so it can be created before the first unlock. Language packs

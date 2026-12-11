@@ -729,6 +729,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.MemoryBudgetTableTest',
     // 2026-12-11: leak-loop growth = floor of the last third − floor of the middle third; GC settling.
     'tribixbite.cleverkeys.MemoryGrowthEstimatorTest',
+    // 2026-12-11: onDestroy marks the service destroyed, releases contractions + views; guards.
+    'tribixbite.cleverkeys.RetiredServiceReleaseDriftTest',
     // Android 17 memory plan F2 (2026-12-10): BlurMaskFilter only in the sparkle sprite.
     'tribixbite.cleverkeys.PerFrameBlurDriftTest',
     // 2026-12-09: sparkle particles are a sprite, not blurred circles (GPU cache fill); same look.
@@ -1684,6 +1686,8 @@ tasks.register('runMockTests', JavaExec) {
   systemProperty 'geoFull', (project.findProperty('geoFull') ?: 'false')
 
   def mockTestClasses = [
+    // 2026-12-11: a retired keyboard service empties its contraction maps and takes its views apart.
+    'tribixbite.cleverkeys.RetiredServiceReleaseTest',
     // 2026-12-10: a microphone prompt dismissed with Back is not recorded as "don't ask again".
     'tribixbite.cleverkeys.stt.MicPermissionAnswerTest',
     // 2026-12-03 coverage baseline, three gaps no JVM test executed: the age shown on clipboard
