@@ -1512,6 +1512,24 @@ class Pointers(
             }
         }
 
+        // Path collection for the recognizer's owner (and the word latch), shared with the
+        // MotionEvent history samples ([onTouchMoveHistorical]).
+        if (collectSwipePath(ptr, x, y, snap)) {
+            // Skip normal gesture processing while tracking potential swipe
+            return
+        }
+
+        // SIMPLIFIED: Legacy curved gesture system removed.
+        // Swipe-to-corner gestures now handled in onTouchUp for unified logic.
+        // Slider mode handled earlier (before swipe typing path collection).
+    }
+
+    /**
+     * Feeds ([x], [y]) to the swipe recognizer when [ptr] owns it and its gesture may still be a
+     * word or a short swipe, and latches a confirmed word (Path A). Returns whether the sample was
+     * collected. Shared by [onTouchMove] and [onTouchMoveHistorical].
+     */
+    private fun collectSwipePath(ptr: Pointer, x: Float, y: Float, snap: ConfigSnapshot): Boolean {
         // CRITICAL: For potential swipe typing, ALWAYS track path during movement
         // Short gesture detection should only happen on touch UP, not during MOVE
         // Also collect path for short gestures on non-Char keys (backspace, ctrl, etc.)
@@ -1572,13 +1590,36 @@ class Pointers(
                 stopLongPress(ptr)
             }
 
-            // Skip normal gesture processing while tracking potential swipe
+            return true
+        }
+        return false
+    }
+
+    /**
+     * A HISTORICAL sample of [pointerId]'s current MOVE event (`MotionEvent.getHistoricalX/Y`,
+     * robustness audit 2026-12-10, F13). Android batches touch samples to the display frame: a
+     * 240 Hz panel on a 120 Hz display delivers half its samples as history, and after a
+     * main-thread stall the missed samples arrive as the history of one event. They were dropped,
+     * so the path cut corners and a key crossed during a stall never registered.
+     *
+     * Only path collection uses them (the recognizer owner's path, the farthest-distance record of
+     * a hold, the short/long boundary and the word latch); the slider, the Event subkeys, the
+     * popover and TrackPoint see the event's current sample only ([onTouchMove] follows). The
+     * caller ([Keyboard2View]) gives the recognizer each sample's own time.
+     */
+    fun onTouchMoveHistorical(x: Float, y: Float, pointerId: Int) {
+        val ptr = getPtr(pointerId) ?: return
+        if (ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_POPOVER_MODE or FLAG_P_TRACKPOINT_MODE or FLAG_P_SELECTION_DELETE_MODE)) return
+        ptr.farthestFromDown = maxOf(ptr.farthestFromDown, hypot(x - ptr.downX, y - ptr.downY))
+        if (!ownsSwipePath(ptr)) return
+        val snap = ptr.snap
+        if (ptr.hasFlagsAny(FLAG_P_SWIPE_TYPING)) {
+            _handler.onSwipeMove(x, y, _swipeRecognizer)
             return
         }
-
-        // SIMPLIFIED: Legacy curved gesture system removed.
-        // Swipe-to-corner gestures now handled in onTouchUp for unified logic.
-        // Slider mode handled earlier (before swipe typing path collection).
+        if (ptr.gesture != null) return
+        noteDistanceFromStart(ptr, x, y, snap)
+        collectSwipePath(ptr, x, y, snap)
     }
 
     // Pointers management

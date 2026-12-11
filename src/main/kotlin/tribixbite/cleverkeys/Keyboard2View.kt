@@ -246,6 +246,12 @@ class Keyboard2View @JvmOverloads constructor(
      * happened to be handled (audit 2026-12-10, fix C).
      */
     private var touchEventTimeMs: Long = -1L
+
+    /**
+     * The time on the recognizer's wall clock of the sample being dispatched when it is a
+     * HISTORICAL one (F13), else -1. Read by [onSwipeMove] like [touchEventTimeMs].
+     */
+    private var touchPathTimeMs: Long = -1L
     private val continuousGate = tribixbite.cleverkeys.gesture.ContinuousSelectionGate()
     private var continuousSpaceBounds: KeyboardGeometry.KeyBounds? = null
     private var continuousInsideSpace = false
@@ -1062,7 +1068,10 @@ class Keyboard2View @JvmOverloads constructor(
         val physicalSpace = x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom
         val wasInside = continuousInsideSpace
         continuousInsideSpace = inside
-        segmenter.sample(x, y, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis(), key?.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, physicalSpace, inside)
+        // A historical sample (F13) carries its own wall and uptime; the current one is "now".
+        val wallMs = touchPathTimeMs.takeIf { it >= 0L } ?: System.currentTimeMillis()
+        val uptimeMs = if (touchPathTimeMs >= 0L) touchEventTimeMs else android.os.SystemClock.uptimeMillis()
+        segmenter.sample(x, y, wallMs, uptimeMs, key?.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, physicalSpace, inside)
         if (!inside) {
             continuousDwell?.let { continuousTimer.removeCallbacks(it) }; continuousDwell = null
         } else if (!wasInside) {
@@ -1076,8 +1085,13 @@ class Keyboard2View @JvmOverloads constructor(
     override fun onSwipeMove(x: Float, y: Float, recognizer: ImprovedSwipeGestureRecognizer) {
         val key = getKeyAtPosition(x, y)
         sampleContinuousSwipe(x, y, key)
-        // The sample's own time: key registration measures time on a key with it (fix C).
-        recognizer.addPoint(x, y, key, eventTimeMs = touchEventTimeMs.takeIf { it >= 0L })
+        // The sample's own time: key registration measures time on a key with it (fix C). A
+        // historical sample also carries its time on the path's clock (F13).
+        recognizer.addPoint(
+            x, y, key,
+            eventTimeMs = touchEventTimeMs.takeIf { it >= 0L },
+            pathTimeMs = touchPathTimeMs.takeIf { it >= 0L },
+        )
         // Always invalidate to show visual trail, even before swipe typing confirmed
         invalidate()
     }
@@ -1718,6 +1732,27 @@ class Keyboard2View @JvmOverloads constructor(
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                // F13 (robustness audit 2026-12-10): the samples Android batched into this event
+                // (a panel faster than the display, or a main-thread stall) feed the swipe path,
+                // oldest first, each with its own event time and its time on the path's wall
+                // clock (handling time minus the sample's age), then the current sample as before.
+                val history = event.historySize
+                if (history > 0) {
+                    val handledAtWall = System.currentTimeMillis()
+                    val latest = event.eventTime
+                    try {
+                        for (h in 0 until history) {
+                            val t = event.getHistoricalEventTime(h)
+                            touchEventTimeMs = t
+                            touchPathTimeMs = handledAtWall - (latest - t)
+                            for (p in 0 until event.pointerCount)
+                                _pointers.onTouchMoveHistorical(event.getHistoricalX(p, h), event.getHistoricalY(p, h), event.getPointerId(p))
+                        }
+                    } finally {
+                        touchEventTimeMs = latest
+                        touchPathTimeMs = -1L
+                    }
+                }
                 for (p in 0 until event.pointerCount)
                     _pointers.onTouchMove(event.getX(p), event.getY(p), event.getPointerId(p))
             }

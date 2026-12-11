@@ -155,12 +155,17 @@ open class ImprovedSwipeGestureRecognizer(
      *   gate 2), so the gate sees when the digitizer took the sample, not when the event was
      *   handled. The path's [_timestamps] stay on [clock] (the CTC trace, the lift sample and the
      *   continuous segmenter share that clock). Null: [clock] is used for both.
+     * @param pathTimeMs the sample's time on [clock]'s timeline when it is older than the moment
+     *   of handling: a `MotionEvent` HISTORICAL sample (robustness audit 2026-12-10, F13), mapped
+     *   by the caller as handling time minus its age. Keeps the path, the CTC trace and the lift
+     *   sample on one clock, and lets a batch of samples handled in the same millisecond through
+     *   (they used to be dropped as duplicates). Null: [clock].
      */
-    fun addPoint(x: Float, y: Float, key: KeyboardData.Key?, eventTimeMs: Long? = null) {
+    fun addPoint(x: Float, y: Float, key: KeyboardData.Key?, eventTimeMs: Long? = null, pathTimeMs: Long? = null) {
         if (_rawPath.isEmpty())
             return
         
-        val now = clock()
+        val now = pathTimeMs ?: clock()
         val timeSinceLastPoint = now - _lastPointTime
 
         // Duplicate or backward timestamp - skip without moving the anchor.

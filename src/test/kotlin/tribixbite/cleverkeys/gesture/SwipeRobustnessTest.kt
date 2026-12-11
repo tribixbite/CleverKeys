@@ -739,14 +739,72 @@ class SwipeRobustnessTest {
 
     /**
      * F3, the other direction. On a 1440 px phone (144 px keys) 72 px was half a key: a sloppy
-     * tap that slid 80 px across the q/w boundary was a two-key "word".
+     * tap that slid 80 px across the w/e boundary was a two-key "word". (`w` has no subkey east,
+     * south-east or north-east-by-east, so the slide, past the short-swipe minimum, types `w`.)
      */
     @Test
     fun f3_largeKeys_halfKeySlideIsATap() {
         keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
         use(snap())
-        val start = centre('q').offset(40f, 0f)
-        assertEquals(Outcome.Tap("q"), play(path(listOf(start, start.offset(80f, 0f)), 90)))
+        val start = centre('w').offset(40f, 0f)
+        assertEquals(Outcome.Tap("w"), play(path(listOf(start, start.offset(80f, 0f)), 90)))
+    }
+
+    // ------------------------------------------------------------------ F13: MotionEvent history
+
+    /**
+     * Plays [samples] the way a stalled main thread delivers them: the touch-down, then ONE move
+     * event whose history holds every sample but the last ([Pointers.onTouchMoveHistorical], each
+     * with its own time on the path clock), then that event's current sample, then the lift. All
+     * of it is handled at the same instant, as `Keyboard2View.onTouch` handles a batched event.
+     */
+    private fun playBatched(samples: List<Sample>): Outcome {
+        val first = samples.first()
+        val startKey = keyAt(first.x, first.y)!!
+        view.clear(); timers.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(first.x, first.y, 0, startKey)
+        val last = samples.last()
+        clockMs = base + last.t // the batch is handled when the last sample arrives
+        for (s in samples.drop(1).dropLast(1)) {
+            view.historicalPathTimeMs = base + s.t
+            pointers.onTouchMoveHistorical(s.x, s.y, 0)
+        }
+        view.historicalPathTimeMs = null
+        pointers.onTouchMove(last.x, last.y, 0)
+        ageDownTime(0, last.t)
+        pointers.onTouchUp(0, last.x, last.y)
+        return outcome(startKey)
+    }
+
+    /**
+     * F13. `MotionEvent` history was not read: after a main-thread stall the samples arrived as
+     * the history of one event and were dropped, so "the" drawn through `h` reached the decoder
+     * as a straight t-to-e stroke. With the history its keys are t, h, e.
+     */
+    @Test
+    fun f13_aBatchedMoveEvent_feedsEveryHistoricalSampleToThePath() {
+        val o = playBatched(path(listOf(centre('t'), centre('h'), centre('e')), 320))
+        assertEquals(Outcome.Word("the"), o)
+    }
+
+    /** F13. History counts toward a hold: a finger that travelled in a batch and came back is not still. */
+    @Test
+    fun f13_historicalSamples_countTowardTheHoldRadius() {
+        val e = centre('e')
+        view.clear(); timers.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(e.first, e.second, 0, keyAt(e.first, e.second)!!)
+        clockMs = base + 50
+        view.historicalPathTimeMs = base + 30
+        pointers.onTouchMoveHistorical(e.first + 60f, e.second, 0)
+        view.historicalPathTimeMs = null
+        pointers.onTouchMove(e.first, e.second, 0)
+        clockMs = base + 700
+        fireDueTimers()
+        assertTrue("a hold whose batched history moved 60 px opens no popover", !view.popoverShown)
     }
 
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
@@ -771,8 +829,11 @@ class SwipeRobustnessTest {
         override fun onPointerFlagsChanged(hapticEvent: HapticEvent?) {}
         override fun onPointerHold(k: KeyValue, mods: Pointers.Modifiers) { holds += k }
 
+        /** A historical sample's time on the path clock while one is dispatched (F13), else null. */
+        var historicalPathTimeMs: Long? = null
+
         override fun onSwipeMove(x: Float, y: Float, recognizer: ImprovedSwipeGestureRecognizer) {
-            recognizer.addPoint(x, y, keyAt(x, y))
+            recognizer.addPoint(x, y, keyAt(x, y), pathTimeMs = historicalPathTimeMs)
         }
 
         override fun onSwipeEnd(recognizer: ImprovedSwipeGestureRecognizer) {
