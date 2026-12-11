@@ -65,6 +65,10 @@ class TestRunnerListDriftTest {
         "tribixbite.cleverkeys.autocorrect.DroppedDoubleMarginEval",
         // docs/eval/2026-11-26-secondary-bypass-gate.md
         "tribixbite.cleverkeys.autocorrect.SecondaryBypassEval",
+        // docs/audit/2026-12-10-swipe-robustness-and-settings-audit.md: reproductions that are red
+        // by design until each finding is fixed. Its file sits in gesture/ but declares the root
+        // package (a directory-only grouping).
+        "tribixbite.cleverkeys.SwipeRobustnessRepro",
     )
 
     // Matches an array literal element: a single-quoted FQCN in build.gradle.
