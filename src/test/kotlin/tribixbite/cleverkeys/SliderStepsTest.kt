@@ -99,7 +99,9 @@ class SliderStepsTest {
     fun theNoiseSliderOffersItsDefault() {
         val src = File("src/main/kotlin/tribixbite/cleverkeys/ui/settings/sections/GestureTuningSection.kt").readText()
         val call = settingsSliderCallSaving(src, "swipe_noise_threshold")
-        assertTrue("valueRange = 0.5f..10f" in call && "increment = 0.5f" in call)
+        // The range is SettingsRanges.SWIPE_NOISE_THRESHOLD (0.5..10) since S6, 2026-12-10.
+        assertTrue("valueRange = SettingsRanges.SWIPE_NOISE_THRESHOLD" in call && "increment = 0.5f" in call)
+        assertEquals(0.5f..10f, tribixbite.cleverkeys.SettingsRanges.SWIPE_NOISE_THRESHOLD)
         assertTrue("the default is an extra stop", "defaultValue = Defaults.SWIPE_NOISE_THRESHOLD" in call)
         assertTrue("two decimals: the default reads 1.26 px, not 1.3 px", "\"%.2f px\"" in call)
         // The shared slider turns an off-grid default into a stop (steps = 0 and its own snap).

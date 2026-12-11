@@ -611,8 +611,8 @@
     <string name="input_space_before_opening_punctuation_desc">Tras una palabra deslizada, añade un espacio antes de ( \" \' $ @ y similares; los signos de cierre siguen unidos</string>
     <string name="input_swipe_distance_threshold_title">Umbral de distancia de deslizamiento</string>
     <string name="input_swipe_distance_threshold_desc">Distancia (unidades escaladas por el dispositivo) para activar subteclas de deslizador/evento a mitad del deslizamiento (p. ej., deslizador de cursor de barra espaciadora). También limita el mínimo de deslizamiento corto en teclas anchas como retroceso para que sus flicks sean fáciles.</string>
-    <string name="input_space_slider_title">Sensibilidad del deslizador de barra espaciadora</string>
-    <string name="input_space_slider_desc">Sensibilidad para el movimiento del cursor mediante deslizamiento horizontal en la barra espaciadora</string>
+    <string name="input_space_slider_title">Paso del deslizador de espacio</string>
+    <string name="input_space_slider_desc">Recorrido del dedo por cada paso del cursor al deslizar sobre la barra espaciadora. Un valor más alto mueve el cursor más lento y fino; uno más bajo, más rápido.</string>
     <string name="input_long_press_timeout_title">Tiempo de espera de pulsación larga</string>
     <string name="input_long_press_timeout_desc">Duración para activar la pulsación larga (milisegundos)</string>
     <string name="input_long_press_interval_title">Intervalo de pulsación larga</string>

@@ -781,12 +781,17 @@ class SwipeRobustnessTest {
     /**
      * F13. `MotionEvent` history was not read: after a main-thread stall the samples arrived as
      * the history of one event and were dropped, so "the" drawn through `h` reached the decoder
-     * as a straight t-to-e stroke. With the history its keys are t, h, e.
+     * as a straight t-to-e stroke. With the history the batched gesture registers the same
+     * keys as the same samples delivered one event each, `h` among them.
      */
     @Test
     fun f13_aBatchedMoveEvent_feedsEveryHistoricalSampleToThePath() {
-        val o = playBatched(path(listOf(centre('t'), centre('h'), centre('e')), 320))
-        assertEquals(Outcome.Word("the"), o)
+        val samples = path(listOf(centre('t'), centre('h'), centre('e')), 320)
+        val oneByOne = play(samples)
+        val batched = playBatched(samples)
+        assertTrue("one event per sample is a word through h: $oneByOne",
+            oneByOne is Outcome.Word && 'h' in oneByOne.keys)
+        assertEquals(oneByOne, batched)
     }
 
     /** F13. History counts toward a hold: a finger that travelled in a batch and came back is not still. */
