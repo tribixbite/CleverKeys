@@ -271,7 +271,7 @@ note "debug app uid $uid, UID cgroup ${uid_cg:-not readable from the shell}, mem
 # packages installed above (--no-install), without clearing the app's data (--keep-data).
 run_classes() { # $1 label
     local dir="$out/$1"
-    ADB_PORT="$ADB_PORT" bash "$DEVICE_SUITE" "$ip" --nested --no-install --keep-data \
+    ADB_PORT="$ADB_PORT" bash "$DEVICE_SUITE" "$serial" --nested --no-install --keep-data \
         --class "$MEMORY_CLASSES" --apk-dir "$apk_dir" --out "$dir" > "$out/$1.log" 2>&1
     local rc=$?
     note "$1: $(rg -m1 '^OK \(|Tests run:' "$dir/summary.txt" 2>/dev/null || echo "no result line (exit $rc): see $1.log")"

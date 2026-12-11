@@ -4,7 +4,7 @@
 # T-runs that pass it were made (T2, Saga, 2026-12-03), and leaving the phone as it was found.
 # Procedure and when to use it: docs/specs/testing-procedure.md §4 and §6.
 #
-#   scripts/device-suite.sh <ip> [--class A,B#m] [--apk-dir DIR] [--out DIR] [--with-chrome]
+#   scripts/device-suite.sh <ip>[:<port>] [--class A,B#m] [--apk-dir DIR] [--out DIR] [--with-chrome]
 #                           [--nested] [--no-install] [--keep-data]
 #
 # Run one per phone; the three targets run in parallel (each takes the phone, not this box):
@@ -75,8 +75,10 @@ while [ $# -gt 0 ]; do
         *) ip="$1"; shift ;;
     esac
 done
-[ -n "$ip" ] || { echo "usage: device-suite.sh <ip> [--class A,B#m] [--apk-dir DIR] [--out DIR] [--with-chrome]" >&2; exit 2; }
-SERIAL="$ip:5555"
+[ -n "$ip" ] || { echo "usage: device-suite.sh <ip>[:<port>] [--class A,B#m] [--apk-dir DIR] [--out DIR] [--with-chrome]" >&2; exit 2; }
+# <ip> or <ip>:<port>: a phone with only its wireless-debugging port open (rotating, no
+# `adb tcpip 5555`, e.g. the Pixel 11 Pro) is reached on that port.
+case "$ip" in *:*) SERIAL="$ip"; ip="${ip%%:*}" ;; *) SERIAL="$ip:5555" ;; esac
 adb_() { adb -P "$ADB_PORT" -s "$SERIAL" "$@"; }
 sh_() { adb_ shell "$@" | tr -d '\r'; }
 log() { echo "device-suite[$ip]: $*"; }
