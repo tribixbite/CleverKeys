@@ -752,7 +752,8 @@
     <!-- TODO(translators, 2026-12-10): meaning widened; the other locales still say only "minimum distance to trigger". -->
     <string name="gesture_min_distance_desc" formatted="false">Shortest move that counts as a short swipe (% of key diagonal); shorter moves are taps. With short gestures off it is how far a swipe must move before it can be a word, and it still splits a tap from a swipe on Backspace and the navigation key.</string>
     <string name="gesture_max_distance_title">Max Distance</string>
-    <string name="gesture_max_distance_desc" formatted="false">The short/long boundary (% of key diagonal): at or below = short swipe, beyond = swipe-typed word. Low values turn slight overshoots into words; high values require longer swipes before word typing starts.</string>
+    <!-- TODO(translators, 2026-12-10): now says which swipes it applies to and that it is measured from the touch-down point; the other locales carry the old text. -->
+    <string name="gesture_max_distance_desc" formatted="false">The short/long boundary for swipes that start on a letter (% of key diagonal, measured from where the finger landed): at or below = short swipe, beyond = swipe-typed word. Low values turn slight overshoots into words; high values require longer swipes before word typing starts. Keys that never start a word (Backspace, Enter, Shift) have no upper limit.</string>
     <string name="gesture_short_swipes_only_title">Short Swipes Only</string>
     <string name="gesture_short_swipes_only_desc">Every swipe of at least the minimum distance types the subkey in its direction, however long it is; a swipe toward a direction with no subkey types nothing. Swipe typing is off while this is on. Needs short gestures.</string>
     <string name="swipe_enable_desc_short_swipes_only">Off while Short Swipes Only is on (Gesture Tuning).</string>

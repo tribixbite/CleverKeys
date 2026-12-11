@@ -512,6 +512,26 @@ class SwipeRobustnessTest {
         assertEquals(Outcome.Tap(describe(kv("backspace"))), play(flick(centreOf("backspace"), 225.0, 20f, 60)))
     }
 
+    // ------------------------------------------------------------------ F6: no upper bound for non-word gestures
+
+    /**
+     * F6. With Max Distance at 50 % a 150 px north-west flick on Backspace (delete last word) was
+     * past the 114 px cap and typed a plain Backspace. Backspace never starts a word, so the
+     * short/long boundary does not apply to it.
+     */
+    @Test
+    fun f6_maxDistance50_backspaceDeleteWordFlick() {
+        use(snap(maxPercent = 50))
+        assertEquals(Outcome.Subkey(describe(kv("delete_last_word"))), play(flick(centreOf("backspace"), 225.0, 150f, 110)))
+    }
+
+    /** F6. A letter start with swipe typing on keeps the boundary: a long straight swipe is a word. */
+    @Test
+    fun f6_letterStart_keepsTheBoundary() {
+        use(snap(maxPercent = 50))
+        assertWord("\"we\" past the 50 % boundary", play(path(listOf(centre('w'), centre('e')), 150)))
+    }
+
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
 
     private inner class ViewModel : Pointers.IPointerEventHandler {

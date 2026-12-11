@@ -660,9 +660,13 @@ class Pointers(
                 // - If sublabel is a word (letters/apostrophe only), capitalize first char when shift active
                 // - Non-word sublabels (punctuation, symbols) output as-is
 
-                // CRITICAL FIX: Allow leaving the key bounds for non-Char keys (like Backspace)
-                // This allows "Short Swipe over Backspace" (which often leaves the key) to trigger delete_last_word
-                val allowLeftKey = !isCharKey
+                // A gesture that can never be a word (Backspace and the other non-character keys,
+                // a digit or punctuation start that was not promoted, any key with swipe typing
+                // off) may leave its key and has no upper bound: beyond Max Distance there is
+                // nothing for it but its own tap, so a long delete-word flick on Backspace typed a
+                // plain Backspace at Max Distance 50 % (robustness audit 2026-12-10, F6). The
+                // short/long boundary exists to hand long gestures to the word decoder.
+                val allowLeftKey = !canSwipeType
 
                 // The release position (UP, see releaseX above), not the swipe path, which is
                 // filtered and smoothed.
@@ -702,8 +706,9 @@ class Pointers(
                     }
 
                     // The max boundary only separates short from long swipes; with short swipes
-                    // only there is no long swipe, so any length at or past the minimum counts.
-                    if (distance >= minDistance && (shortSwipesOnly || distance <= maxDistance)) {
+                    // only, or for a gesture that cannot be a word (allowLeftKey), there is no
+                    // long swipe, so any length at or past the minimum counts.
+                    if (distance >= minDistance && (shortSwipesOnly || allowLeftKey || distance <= maxDistance)) {
                         // Trigger short gesture - calculate direction (same as original repo)
                         val a = atan2(dy, dx) + Math.PI
                         // a is between 0 and 2pi, 0 is pointing to the left
