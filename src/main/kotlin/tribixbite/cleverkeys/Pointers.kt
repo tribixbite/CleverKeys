@@ -860,13 +860,15 @@ class Pointers(
                 // RETURN-TRIP WORD RESCUE: a word whose path returns near its start ("pop",
                 // "lol") ends with displacement below the short-swipe minimum, so it reaches
                 // this plain-tap fallthrough even though the recognizer saw a full word path.
-                // Rescue it as a word when the gesture is a word candidate, lasted longer
-                // than a tap, and the end displacement is small relative to the traced path.
-                // Straight gestures (taps, overshoots, flicks) have displacement ~= path and
-                // can never satisfy the ratio; fast grazes fail the duration check. This
-                // restores the pre-boundary-gate behavior for exactly this gesture class.
+                // Rescue it as a word when the gesture is a word candidate (two letters
+                // registered), traced at least one key width of path, and ends close to where it
+                // started relative to that path. Straight gestures (taps, overshoots, flicks) have
+                // displacement ~= path and can never satisfy the ratio; a tap's path is a few px
+                // and fails the length test. No time threshold decides it (robustness audit
+                // 2026-12-10, F4): the old `timeElapsed > tap_duration_threshold` typed `p` for a
+                // "pop" drawn in under 150 ms, and for a 300 ms "pop" with the slider at 500 ms.
                 if (canSwipeType && ownsPath && _swipeRecognizer.promoteWordCandidacy() &&
-                    timeElapsed > snap.tap_duration_threshold &&
+                    totalDistance >= keyWidth &&
                     distance < totalDistance / 2
                 ) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "RETURN_TRIP_WORD: disp=$distance path=$totalDistance time=${timeElapsed}ms -> word")

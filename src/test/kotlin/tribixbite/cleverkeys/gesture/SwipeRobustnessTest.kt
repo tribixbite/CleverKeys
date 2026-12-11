@@ -459,6 +459,27 @@ class SwipeRobustnessTest {
         assertEquals(Outcome.Tap("t"), play(path(listOf(centre('t'), centre('t').offset(30f, 0f)), 90)))
     }
 
+    // ------------------------------------------------------------------ F4: return-trip words, no time floor
+
+    /**
+     * F4. A return-trip word ("pop": out to `o` and back) is rescued by its path (two letters,
+     * at least a key width of path, ending near its start), not by its duration: it is a word at
+     * 140 ms, and at 300 ms with the tap-duration slider at its top (500 ms).
+     */
+    @Test
+    fun f4_returnTripWord_isAWordWhateverItsDuration() {
+        assertWord("\"pop\" in 140 ms", play(path(listOf(centre('p'), centre('o'), centre('p')), 140)))
+        use(snap(tapMs = 500))
+        assertWord("\"pop\" in 300 ms with tap duration 500 ms", play(path(listOf(centre('p'), centre('o'), centre('p')), 300)))
+    }
+
+    /** F4. A quick press that wobbles a few px and comes back is still a tap. */
+    @Test
+    fun f4_wobblingTap_isATap() {
+        val p = centre('p')
+        assertEquals(Outcome.Tap("p"), play(path(listOf(p, p.offset(-12f, 3f), p.offset(2f, 1f)), 60)))
+    }
+
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
 
     private inner class ViewModel : Pointers.IPointerEventHandler {

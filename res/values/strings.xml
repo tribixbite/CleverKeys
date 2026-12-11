@@ -767,8 +767,11 @@
     <string name="gesture_selection_delete_mode_follow">Follow finger</string>
     <string name="gesture_selection_delete_step_title">Step Size</string>
     <string name="gesture_selection_delete_step_desc">Finger travel needed to select one more character in Follow finger mode. Smaller = faster, larger = more precise.</string>
-    <string name="gesture_tap_duration_title">Tap Duration Threshold</string>
-    <string name="gesture_tap_duration_desc">Maximum duration for a tap gesture (ms). Higher = easier taps but may interfere with swipes.</string>
+    <!-- TODO(translators, 2026-12-10): title and description rewritten to what the setting does
+         since the return-trip word no longer uses it; the other locales still describe "maximum
+         duration for a tap". -->
+    <string name="gesture_tap_duration_title">Short Two-Letter Swipe Time</string>
+    <string name="gesture_tap_duration_desc">Only with short gestures off and both Min Distance and Minimum Swipe Distance below half a key: a swipe that crosses two letters but moves less than half a key is a word when it lasts longer than this, otherwise a tap. No effect in any other case.</string>
     <string name="gesture_double_space_period_title">Double-Space to Period</string>
     <string name="gesture_double_space_period_desc">Tap space twice quickly to insert period. Only triggers after letters/numbers.</string>
     <string name="gesture_double_space_timing_title">Double-Space Timing</string>
