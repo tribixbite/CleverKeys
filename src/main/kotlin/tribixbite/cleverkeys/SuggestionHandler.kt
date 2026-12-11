@@ -1299,12 +1299,20 @@ class SuggestionHandler(
         }
 
         // D2: password-field guard. Detect from the tracked mode OR the live editor (the latter holds
-        // in tests / before onStartInputView sets the mode). Suppress the swipe unless the user opted in.
+        // in tests / before onStartInputView sets the mode). Unless the user opted in, the decoded
+        // word never reaches the field or the bar; the swipe types its FIRST LETTER instead, as the
+        // tap it now is in the touch layer (robustness audit 2026-12-10, F10: it used to type
+        // nothing, one bullet too few in a masked field). Shift at the swipe's start capitalises it.
         val passwordField = isPasswordMode || SuggestionBar.isPasswordField(editorInfo)
         if (passwordField && !config.swipe_on_password_fields) {
-            vlog { "SWIPE password field + swipe_on_password_fields=false — suppressing" }
-            sendDebugLog("SWIPE suppressed: password field (swipe_on_password_fields=false)\n")
+            vlog { "SWIPE password field + swipe_on_password_fields=false — typing the first letter only" }
+            sendDebugLog("SWIPE in password field (swipe_on_password_fields=false): first letter only\n")
             suggestionBar?.clearSuggestions()
+            val first = predictions?.firstOrNull()?.takeIf { it.isNotEmpty() }
+            if (first != null && ic != null) {
+                val letter = first.substring(0, first.offsetByCodePoints(0, 1))
+                ic.commitText(if (shiftActive || shiftLocked) letter.uppercase() else letter, 1)
+            }
             return
         }
 

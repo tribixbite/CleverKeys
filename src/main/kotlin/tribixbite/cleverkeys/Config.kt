@@ -1365,6 +1365,19 @@ class Config private constructor(
     @JvmField var continuous_swipe_enabled = Defaults.CONTINUOUS_SWIPE_ENABLED
     @JvmField var swipe_typing_enabled = Defaults.SWIPE_TYPING_ENABLED
     @JvmField var swipe_on_password_fields = Defaults.SWIPE_ON_PASSWORD_FIELDS  // #39: Reenable swipe typing on password fields
+
+    /**
+     * Runtime state, not a preference: the focused field is a password field
+     * ([setFocusedFieldPassword], from `CleverKeysService.onStartInputView`). With
+     * [swipe_on_password_fields] off, the published snapshot then has swipe typing off
+     * ([snapshotSwipeTyping]), so the touch layer treats every gesture there as a tap or a short
+     * swipe and types its key (robustness audit 2026-12-10, F10). Before, the gesture was decoded
+     * as a word and dropped by the result pipeline: nothing typed in a masked field. The live
+     * [swipe_typing_enabled] (the preference) is left alone: the bar setup and other readers of
+     * it are not about this field.
+     */
+    var focused_field_is_password = false
+        private set
     @JvmField var swipe_show_debug_scores = Defaults.SWIPE_SHOW_DEBUG_SCORES
     @JvmField var suggestion_provenance_markers = Defaults.SUGGESTION_PROVENANCE_MARKERS // Opt-in origin markers in the suggestion bar (audit §2.3 Tier 2)
     @JvmField var show_exact_typed_word = Defaults.SHOW_EXACT_TYPED_WORD  // #42: Tap-to-add exact typed word to dictionary
@@ -1977,6 +1990,16 @@ class Config private constructor(
      * keystroke. `ConfigSnapshot` has no default values, so adding a field to the read-model
      * fails to compile here rather than silently publishing a placeholder.
      */
+    /**
+     * The focused field changed (password or not). Republishes the snapshot only when the answer
+     * changed, so the next gesture starts under the right swipe-typing state; a gesture in
+     * flight keeps the snapshot it captured.
+     */
+    fun setFocusedFieldPassword(isPassword: Boolean) {
+        if (focused_field_is_password == isPassword) return
+        edit { focused_field_is_password = isPassword }
+    }
+
     private fun buildSnapshot(): ConfigSnapshot = ConfigSnapshot(
         circle_sensitivity = circle_sensitivity,
         tap_duration_threshold = tap_duration_threshold,
@@ -2009,7 +2032,7 @@ class Config private constructor(
         primary_language = primary_language,
         swipe_engine_mode = swipe_engine_mode,
         active_secondary_language = active_secondary_language,
-        swipe_typing_enabled = swipe_typing_enabled,
+        swipe_typing_enabled = snapshotSwipeTyping(swipe_typing_enabled, focused_field_is_password, swipe_on_password_fields),
         slider_speed_smoothing = slider_speed_smoothing,
         slider_speed_max = slider_speed_max,
         marginTop = marginTop,
@@ -2251,6 +2274,15 @@ class Config private constructor(
          * (ViewConfiguration's 8 dp), the distance Android itself allows a press to drift.
          */
         const val HOLD_STILLNESS_DP = 8f
+
+        /**
+         * Swipe typing as the touch layer sees it ([ConfigSnapshot.swipe_typing_enabled]): the
+         * effective preference [swipeTypingEnabled], except in a password field without the opt-in
+         * [swipeOnPasswordFields] (robustness audit 2026-12-10, F10). Pure; `PasswordFieldSwipeTest`.
+         */
+        @JvmStatic
+        fun snapshotSwipeTyping(swipeTypingEnabled: Boolean, fieldIsPassword: Boolean, swipeOnPasswordFields: Boolean): Boolean =
+            swipeTypingEnabled && (!fieldIsPassword || swipeOnPasswordFields)
         private const val MARGIN_PREFS_VERSION = 1  // For dp→percentage migration
 
         // `isSwipeTypingSupportedForLayout` (the #9 "QWERTY-Latin only" allowlist) was

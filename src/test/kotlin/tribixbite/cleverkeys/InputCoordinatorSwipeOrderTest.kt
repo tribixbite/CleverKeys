@@ -34,6 +34,9 @@ import java.nio.file.Files
  *   because every engine callback dropped a result that was no longer the newest swipe's. The
  *   requirement (review 2026-11-14 M16) was ORDER, not loss: both words now commit, in the order
  *   they were swiped, whichever decode finishes first.
+ * - **F10.** In a password field with "Swipe on Password Fields" off, a swipe that reaches the
+ *   coordinator is not decoded at all: it types its first letter (through the same result
+ *   pipeline, whose password guard types only that letter).
  * - **F8.** The coordinator no longer re-reads the live `swipe_typing_enabled` at the swipe's
  *   end; the touch layer's verdict, under the snapshot the gesture captured, stands.
  *
@@ -184,5 +187,21 @@ class InputCoordinatorSwipeOrderTest {
         assertWithMessage("decodes dispatched").that(pending).hasSize(1)
         pending[0](result("we"))
         assertWithMessage("committed").that(committed).containsExactly(listOf("we"))
+    }
+
+    /** F10: a password field without the opt-in is never decoded; the first letter is typed. */
+    @Test
+    fun aPasswordFieldWithoutTheOptIn_isNotDecoded_andTypesTheFirstLetter() {
+        swipe(textField(InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        verify(exactly = 0) { ctc.decodeAsync(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        assertWithMessage("committed").that(committed).containsExactly(listOf("w"))
+    }
+
+    /** F10 control: with the opt-in on, a password field decodes as any other field. */
+    @Test
+    fun aPasswordFieldWithTheOptIn_isDecoded() {
+        config.swipe_on_password_fields = true
+        swipe(textField(InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        assertWithMessage("decodes dispatched").that(pending).hasSize(1)
     }
 }

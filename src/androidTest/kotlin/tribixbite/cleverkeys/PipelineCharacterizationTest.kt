@@ -487,7 +487,10 @@ class PipelineCharacterizationTest {
     }
 
     /**
-     * Scenario 7 (D2): password field + swipe_on_password_fields=false → swipe is SUPPRESSED.
+     * Scenario 7 (D2): password field + swipe_on_password_fields=false → the decoded word is
+     * SUPPRESSED and the swipe types its FIRST LETTER instead (robustness audit 2026-12-10, F10:
+     * it used to type nothing — one bullet too few in a masked field, with no notice; the touch
+     * layer now treats a gesture there as a tap, and this pipeline is the last line).
      * ORACLE-FLIP(step 4) LANDED 2026-07-20: the swipe result path now routes through
      * SuggestionHandler.handleSwipePredictionResults, which returns early (clearing the bar) when the
      * field is a password field and the user has not opted into swipe-on-password. Nothing is
@@ -502,8 +505,9 @@ class PipelineCharacterizationTest {
         swipeResults(h, listOf("hunter2"), listOf(300), passwordEditor())
         drainMainThread()
 
-        // Suppressed: empty buffer, no commit, "hunter2" not posted to the bar.
-        assertEquals("", bufferOf(h))
+        // The decoded word is suppressed: "hunter2" is neither committed nor posted to the bar.
+        // Its first letter is typed, as the tap the gesture is in a password field (F10).
+        assertEquals("h", bufferOf(h))
         assertFalse(h.suggestionBar.getCurrentSuggestions().any { it == "hunter2" })
     }
 

@@ -359,9 +359,13 @@ class GeometricSwipeOracleTest {
         }
     }
 
-    /** Parity pin (D2 on the geo path): password field suppresses geo swipe results. */
+    /**
+     * Parity pin (D2 on the geo path): a password field suppresses the geo swipe's words and
+     * types only the top word's first letter (robustness audit 2026-12-10, F10: it used to type
+     * nothing).
+     */
     @Test
-    fun oracle_geo_passwordField_suppressed() {
+    fun oracle_geo_passwordField_typesOnlyTheFirstLetter() {
         val kd = loadLayout("latn_dvorak")
         val params = paramsFor(kd)
         val adapter = GeometricEngineAdapter(context)
@@ -378,7 +382,7 @@ class GeometricSwipeOracleTest {
             }
             drainMainThread()
 
-            assertEquals("", h.inputConnection.bufferText())
+            assertEquals(result.words.first().take(1), h.inputConnection.bufferText())
             assertFalse(h.suggestionBar.getCurrentSuggestions().any { w ->
                 result.words.any { it.equals(w, ignoreCase = true) }
             })

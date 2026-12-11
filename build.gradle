@@ -1780,6 +1780,9 @@ tasks.register('runMockTests', JavaExec) {
     // Robustness audit 2026-12-10, F11/F8/F10: swipe words commit in swipe order, none dropped;
     // the coordinator trusts the gesture; a password field types the first letter.
     'tribixbite.cleverkeys.InputCoordinatorSwipeOrderTest',
+    // Robustness audit 2026-12-10, F10/F12: a password-field swipe types its first letter; an
+    // empty slate says so in the bar.
+    'tribixbite.cleverkeys.SwipeResultFeedbackTest',
     // 2026-11-24: after a subkey swipe on a modifier the keys are drawn from the pointers left.
     'tribixbite.cleverkeys.PointersSubkeySwipeRedrawTest',
     // 2026-10-30: an Event subkey on a letter (the voice key on `a`) never hijacks a word

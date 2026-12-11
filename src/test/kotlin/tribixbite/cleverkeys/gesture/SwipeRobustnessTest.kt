@@ -450,6 +450,25 @@ class SwipeRobustnessTest {
         assertEquals(KeyboardGeometry.KeyBounds(162f, rowH, 270f, 2 * rowH), view.keyBounds(s))
     }
 
+    // ------------------------------------------------------------------ F10: password fields
+
+    /**
+     * F10. In a password field with "Swipe on Password Fields" off, the published snapshot has
+     * swipe typing off (Config.snapshotSwipeTyping), so a slide across two keys is not decoded
+     * (the decoded word used to be dropped: nothing typed) but types its starting key.
+     */
+    @Test
+    fun f10_passwordFieldWithoutTheOptIn_aTwoKeySlideTypesItsStartingKey() {
+        assertTrue("password field, no opt-in: swipe typing off in the snapshot",
+            !Config.snapshotSwipeTyping(swipeTypingEnabled = true, fieldIsPassword = true, swipeOnPasswordFields = false))
+        assertTrue("password field with the opt-in, and any other field: on",
+            Config.snapshotSwipeTyping(true, true, true) && Config.snapshotSwipeTyping(true, false, false))
+        assertTrue("the preference off stays off", !Config.snapshotSwipeTyping(false, false, true))
+        use(snap(swipeTyping = Config.snapshotSwipeTyping(true, fieldIsPassword = true, swipeOnPasswordFields = false)))
+        assertEquals(Outcome.Tap("w"), play(path(listOf(centre('w'), centre('e')), 150)))
+        assertEquals("the key went down at touch-down, not deferred", listOf<KeyValue?>(kv("w")), view.downs)
+    }
+
     // ------------------------------------------------------------------ F1: short gestures off
 
     /**

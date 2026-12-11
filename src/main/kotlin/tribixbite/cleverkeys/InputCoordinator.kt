@@ -620,6 +620,20 @@ class InputCoordinator(
         // Clear auto-inserted word tracking when new swipe starts
         contextTracker.clearLastAutoInsertedWord()
 
+        // F10 (robustness audit 2026-12-10): a password field without the opt-in is never decoded.
+        // The touch layer already treats gestures there as taps (Config.snapshotSwipeTyping); a
+        // swipe that still arrives (the field changed under it) types its first letter, through
+        // the same result pipeline, whose password guard types exactly that letter.
+        if (SuggestionBar.isPasswordField(editorInfo) && !config.swipe_on_password_fields) {
+            val first = swipedKeys.firstOrNull()?.keys?.get(0)?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
+            if (first == null) { commitOrder().abandon(sequence); control?.complete(null); return }
+            commitOrder().deliver(sequence) {
+                handlePredictionResults(listOf(first.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked,
+                    commitGuard = control?.commitGuard)
+                control?.complete(null)
+            }
+            return
+        }
         // No live `swipe_typing_enabled` check here (robustness audit 2026-12-10, F8): the touch
         // layer decided this gesture was a word under the snapshot it captured at touch-down
         // (Pointers only latches or classifies a word with swipe typing on). Re-reading the live
