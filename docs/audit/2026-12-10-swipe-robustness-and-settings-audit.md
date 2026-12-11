@@ -2,8 +2,10 @@
 
 Follow-up to `docs/audit/2026-12-10-short-swipe-subkey-audit.md` (its section 11 fixes A, B, C,
 D and the custom-mapping change are in the audited tree). Audited at `e2a233a6d` on branch
-`agent/audit-swipe-settings` (from `origin/develop`). **No production code was changed.** Added:
-an opt-in reproduction class, a sweep script, two parameters on the route model, this document.
+`agent/audit-swipe-settings` (from `origin/develop`). **No production code was changed** by the
+audit itself. Added: an opt-in reproduction class, a sweep script, two parameters on the route
+model, this document. **Status (2026-12-10, later): fixed on branch `agent/fix-swipe-settings`,
+section 11; F2 measured and left open, section 12.**
 
 Two questions:
 
@@ -676,6 +678,41 @@ Files: `src/test/kotlin/tribixbite/cleverkeys/gesture/SwipeRobustnessRepro.kt` (
   numbers are for `e2a233a6d`.
 - Not examined: the continuous-swipe session beyond its start conditions, TalkBack routes,
   and the emoji / clipboard / GIF panes' own touch handling.
+
+## 11. Fixes landed (2026-12-10)
+
+Branch `agent/fix-swipe-settings` from `9a2ec06e2`, one commit per fix. The opt-in
+`SwipeRobustnessRepro` became the registered mock-tier guard `SwipeRobustnessTest`; each
+finding's case moved in with its fix, plus deliberate-flick controls (short, straight, bowed,
+hooked, overshooting, Backspace, SwiftKey-style north). Fail-first: the repro's 16 red cases on
+the unfixed tree (baseline run) and, for F10/F11/F12, the new coordinator and handler tests run
+in a worktree at the base (6 of 8 red, 2 controls green); messages are in each commit body.
+
+| # | Status | Commit | Change | Guard |
+|---|---|---|---|---|
+| F1 | fixed | `afabd6b96` | short gestures off: the short/long boundary is the short-swipe minimum; Min Distance shown in both states | `f1_*` (3) |
+| F2 | **open** | `461cbb515` | containment measured, not routed on (section 12); measure logged in debug builds | `f2_*`, `ShortSwipeContainmentTest` |
+| F3 | fixed | `e4e6fee85` | `swipe_min_distance_percent` (% of a one-unit key's width, default 67); Config v7 migration and import conversion through the 108 px reference key | `f3_*` (3), `SwipeMinDistanceTest`, import case |
+| F4 | fixed | `1a0820e24` | return-trip rescue by path (two letters, a key width of path, ends near its start); Tap Duration retitled to what it still does | `f4_*` (2) |
+| F5 | fixed | `ec0eb27a9` (+ `cd3b0543e`) | the `swipe_dist_px` x 0.8 cap only on keys wider than one unit, never below a one-unit key's minimum | `f5_*` (3), `ConfigSnapshotBehaviorTest` |
+| F6 | fixed, refined | `9f09ff0b3`, `98878a6e6` | non-character keys use the DEFAULT 141 % boundary whatever the slider says (not "no bound": real word traces starting on Backspace would delete a word, and letters with swipe typing off keep the #83 pin) | `f6_*` (3) |
+| F7 | fixed | `e29a461eb` | a hold = within the stillness radius for the whole timeout (`Pointer.farthestFromDown`), every key; Backspace and TrackPoint keep their rules | `f7*` (5) |
+| F8 | fixed | `f515dc89d`, `e29325242` | `RecognizerThresholds` fixed per gesture from the owner's snapshot; coordinator trusts the gesture | `f8_*` (2), coordinator case |
+| F9 | fixed | `d0b8f2082` | hold radius 8 dp (`Config.HOLD_STILLNESS_DP`) via the snapshot; TrackPoint dead zone left in raw px | `f9_*` (2) |
+| F10 | fixed | `554ebcebf` | snapshot swipe typing off in a password field without the opt-in; coordinator and handler type the first letter; the two oracles assert the new intent | `f10_*`, `InputCoordinatorSwipeOrderTest`, `SwipeResultFeedbackTest` |
+| F11 | fixed | `c10779633` (+ `576850137`) | decodes queue, `SwipeCommitOrder` commits in swipe order, nothing dropped for being late (10 s stale limit) | `InputCoordinatorSwipeOrderTest`, `SwipeCommitOrderTest`, restated M16 tests |
+| F12 | fixed | `bbf88d2ec` | empty slate: bar message "No word found for that swipe" (not the first letter: the gesture was a word attempt, and in blind fields a letter goes straight to the other side) | `SwipeResultFeedbackTest` |
+| F13 | fixed | `52f8766c4` | MotionEvent history feeds the owner's path with per-sample times on the path clock | `f13_*` (2); `Keyboard2View` unpacking untested |
+| S1-S3 | fixed | `bcf27c46e` (+ F1, F3, F4, F6 commits) | descriptions rewritten in English; TODO for translators in `values/strings.xml` | none (text) |
+| S4 | fixed | `d6efe12f9` | `circle_sensitivity` removed (slider, pref, snapshot field, dead `changed_direction`); old backups drop it as deprecated | import case |
+| S5 | fixed | `9aed9c54d` | min <= max on read and in the sliders | `GestureSettingsImportRangesTest` |
+| S6 | fixed | `9aed9c54d` | eight float ranges (slider = import = read clamp), `swipe_dist` 1..50, `longpress_timeout` read clamp | `GestureSettingsImportRangesTest` |
+| S7/S8 | left | | `swipe_min_key_distance`, the noise threshold, the TrackPoint constants and the path-simplification epsilon stay raw px; `swipe_dist_px`/`slide_step_px` stay screen-scaled | |
+
+Behaviour changes worth knowing: with short gestures off, a tap that slides past the
+short-swipe minimum across two letters is a word (F1, as proposed); a finger that wiggles and
+then holds gets no popover or repeat (F7); the later of two quick words waits for the earlier
+decode (F11); Space Bar Slider "Sensitivity" is now "Step" (S2, the value's meaning unchanged).
 
 ## 12. F2 follow-up: the maintainer's premise and the path-containment rule (2026-12-10)
 
