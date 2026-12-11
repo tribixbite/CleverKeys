@@ -419,6 +419,46 @@ class SwipeRobustnessTest {
         assertTrue("a still 700 ms hold opens the subkey popover", view.popoverShown)
     }
 
+    // ------------------------------------------------------------------ F1: short gestures off
+
+    /**
+     * F1. With "Enable Short Gestures" OFF (swipe typing on) a short word that stays inside the
+     * old short/long boundary used to type its first letter: the word routes for it live in the
+     * short-swipe branch. With short gestures off the boundary is now the short-swipe minimum.
+     */
+    @Test
+    fun f1_shortGesturesOff_shortWordsAreStillWords() {
+        use(snap(shortGestures = false))
+        val results = linkedMapOf(
+            "we" to play(path(listOf(centre('w'), centre('e')), 150)),
+            "see" to play(path(listOf(centre('s'), centre('e')), 180)),
+            "as" to play(path(listOf(centre('a'), centre('s')), 150)),
+            "pool" to play(path(listOf(centre('p'), centre('o'), centre('l')), 320)),
+        )
+        val lost = results.filterValues { it !is Outcome.Word }
+        assertTrue("short gestures off: word swipes not typed as words: $lost", lost.isEmpty())
+    }
+
+    /**
+     * F1. Max Distance is hidden while short gestures are off, so it must not decide anything:
+     * "it" (324 px) is a word at 200 % and at 50 %.
+     */
+    @Test
+    fun f1_shortGesturesOff_hiddenMaxDistanceHasNoEffect() {
+        for (max in listOf(50, 200)) {
+            use(snap(shortGestures = false, maxPercent = max))
+            assertWord("\"it\" with short gestures off and the hidden max distance at $max %", play(path(listOf(centre('i'), centre('t')), 200)))
+        }
+    }
+
+    /** F1. With short gestures off a tap, and a small slide inside the key, still type the key. */
+    @Test
+    fun f1_shortGesturesOff_tapsStayTaps() {
+        use(snap(shortGestures = false))
+        assertEquals(Outcome.Tap("t"), play(path(listOf(centre('t'), centre('t').offset(6f, 4f)), 70)))
+        assertEquals(Outcome.Tap("t"), play(path(listOf(centre('t'), centre('t').offset(30f, 0f)), 90)))
+    }
+
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
 
     private inner class ViewModel : Pointers.IPointerEventHandler {

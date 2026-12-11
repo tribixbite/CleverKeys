@@ -1332,10 +1332,22 @@ class Pointers(
      * key's edges: on a 1080 px phone it is 272 px, about 2.5 key widths, so most short words
      * ("the", "pool") never cross it and are decided at touch-up (audit 2026-12-10).
      * Called for every MOVE and for the UP position ([onTouchUp]).
+     *
+     * With short gestures OFF there is no short-swipe zone to protect, so the boundary is the
+     * short-swipe MINIMUM instead (robustness audit 2026-12-10, F1). Before, the hidden Max
+     * Distance still applied: a short word that stayed inside it ("we", "see", "pool") had no
+     * word route left (the shape test and the empty-sector fallback live in the short-swipe
+     * branch) and typed its first letter, 2.83 % of real word swipes at the default and 7.64 % with
+     * Max Distance at 200 %. Now such a word leaves its key at the minimum and the latch (Path A)
+     * or the touch-up classifier (Path B) commits it.
      */
     private fun noteDistanceFromStart(ptr: Pointer, x: Float, y: Float, snap: ConfigSnapshot) {
         if (ptr.hasLeftStartingKey) return
-        val maxAllowedDistance = snap.shortGestureMaxDistancePx(_handler.getKeyHypotenuse(ptr.key))
+        val maxAllowedDistance = if (snap.short_gestures_enabled) {
+            snap.shortGestureMaxDistancePx(_handler.getKeyHypotenuse(ptr.key))
+        } else {
+            shortGestureMinDistancePx(ptr.key, snap)
+        }
         val dx = x - ptr.downX
         val dy = y - ptr.downY
         if (sqrt(dx * dx + dy * dy) > maxAllowedDistance) ptr.hasLeftStartingKey = true

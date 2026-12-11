@@ -77,20 +77,25 @@ internal fun SettingsActivity.GestureTuningSection() {
                     }
                 )
 
-                if (shortGesturesEnabled) {
-                    SettingsSlider(
-                        title = stringResource(R.string.gesture_min_distance_title),
-                        description = stringResource(R.string.gesture_min_distance_desc),
-                        value = shortGestureMinDistance.toFloat(),
-                        valueRange = SettingsRanges.SHORT_GESTURE_MIN_DISTANCE.toSliderRange(),
-                        increment = 1f,
-                        onValueChange = {
-                            shortGestureMinDistance = it.roundToInt()
-                            saveSetting("short_gesture_min_distance", shortGestureMinDistance)
-                        },
-                        displayValue = "${shortGestureMinDistance}%"
-                    )
+                // Shown with short gestures OFF too (robustness audit 2026-12-10, F1): then it is
+                // how far a swipe moves before it can be a word, and it still splits a tap from a
+                // flick on Backspace and the nav key. A hidden slider must not govern gestures.
+                SettingsSlider(
+                    title = stringResource(R.string.gesture_min_distance_title),
+                    description = stringResource(R.string.gesture_min_distance_desc),
+                    value = shortGestureMinDistance.toFloat(),
+                    valueRange = SettingsRanges.SHORT_GESTURE_MIN_DISTANCE.toSliderRange(),
+                    increment = 1f,
+                    onValueChange = {
+                        shortGestureMinDistance = it.roundToInt()
+                        saveSetting("short_gesture_min_distance", shortGestureMinDistance)
+                    },
+                    displayValue = "${shortGestureMinDistance}%"
+                )
 
+                // Max Distance has no effect with short gestures off (Pointers.noteDistanceFromStart
+                // uses the minimum then), so it stays hidden.
+                if (shortGesturesEnabled) {
                     SettingsSlider(
                         title = stringResource(R.string.gesture_max_distance_title),
                         // With short swipes only there is no long swipe, so the boundary is
