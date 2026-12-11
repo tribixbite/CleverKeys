@@ -632,8 +632,6 @@
     <string name="input_space_before_opening_punctuation_desc">Dopo una parola digitata a scorrimento, inserisce uno spazio prima di ( \" \' $ @ e simili; i segni di chiusura restano attaccati</string>
     <string name="input_swipe_distance_threshold_title">Soglia distanza scorrimento</string>
     <string name="input_swipe_distance_threshold_desc">Distanza (unità ridimensionate per il dispositivo) per attivare cursore/sottotasti evento a metà scorrimento (es. cursore spaziatrice). Limita anche il minimo di scorrimento breve sui tasti larghi come Backspace per mantenere i flick semplici.</string>
-    <string name="input_circle_gesture_title">Sensibilità gesto circolare</string>
-    <string name="input_circle_gesture_desc">Sensibilità per i gesti a loop/cerchio</string>
     <string name="input_space_slider_title">Sensibilità cursore barra spaziatrice</string>
     <string name="input_space_slider_desc">Sensibilità per il movimento del cursore tramite scorrimento orizzontale della barra spaziatrice</string>
     <string name="input_long_press_timeout_title">Timeout pressione prolungata</string>

@@ -611,8 +611,6 @@
     <string name="input_space_before_opening_punctuation_desc">Nach einem gewischten Wort ein Leerzeichen vor ( \" \' $ @ und ähnlichen setzen; schließende Zeichen hängen weiter am Wort</string>
     <string name="input_swipe_distance_threshold_title">Wischwegstrecken-Schwelle</string>
     <string name="input_swipe_distance_threshold_desc">Distanz (geräteskalierte Einheiten) zum Aktivieren von Schieber-/Ereignis-Untertasten beim Wischen (z. B. Leertasten-Cursor-Schieber). Begrenzt auch die Kurz-Wisch-Mindestlänge bei breiten Tasten wie Rücktaste, damit deren Flicks einfach bleiben.</string>
-    <string name="input_circle_gesture_title">Kreisgestenempfindlichkeit</string>
-    <string name="input_circle_gesture_desc">Empfindlichkeit für Schleifen-/Kreisgestiken</string>
     <string name="input_space_slider_title">Leertasten-Schieber-Empfindlichkeit</string>
     <string name="input_space_slider_desc">Empfindlichkeit für Cursorbewegung per horizontalem Wischen über die Leertaste</string>
     <string name="input_long_press_timeout_title">Langdruck-Timeout</string>

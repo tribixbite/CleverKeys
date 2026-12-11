@@ -954,13 +954,12 @@ class SettingsImportPlanBuilderTest {
         assertThat(c.type).isEqualTo(ChangeType.MODIFIED)
     }
 
+    /**
+     * `circle_sensitivity` was removed on 2026-12-10 (robustness audit S4: its slider changed
+     * nothing). A backup that carries it imports cleanly and drops the key as deprecated.
+     */
     @Test
-    fun circleSensitivity_stringValue_acceptedNotRejectedAsTypeMismatch() {
-        // `Defaults.CIRCLE_SENSITIVITY = "2"` — the runtime reads it via
-        // `safeGetString` and validates against the regex `[1-5]`. The
-        // validator's `isIntKey()` allowlist wrongly contained this key,
-        // causing String values to be rejected as "expected Int, got String"
-        // and silently dropped from the import. Reported by user 2026-05-15.
+    fun circleSensitivity_removed_isDroppedAsDeprecated() {
         val json = """{"preferences":{"circle_sensitivity": "3"}}"""
         val plan = SettingsImportPlanBuilder.fromJson(
             json,
@@ -968,12 +967,8 @@ class SettingsImportPlanBuilderTest {
             screen = screen,
             defaultSnapshot = SETTINGS_DEFAULTS,
         )
-
-        // Should land in changes (Str("3")), NOT in parseSkippedKeys.
-        assertThat(plan.changes.map { it.key }).contains("circle_sensitivity")
-        assertThat(plan.parseSkippedKeys.map { it.key }).doesNotContain("circle_sensitivity")
-        val c = plan.changes.single { it.key == "circle_sensitivity" }
-        assertThat(c.proposed).isEqualTo(PrefValue.Str("3"))
+        assertThat(plan.changes.map { it.key }).doesNotContain("circle_sensitivity")
+        assertThat(plan.parseSkippedKeys.single { it.key == "circle_sensitivity" }.kind).isEqualTo(SkipKind.DEPRECATED)
     }
 
     @Test

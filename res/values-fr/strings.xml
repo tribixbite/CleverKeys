@@ -599,8 +599,6 @@
     <string name="input_space_before_opening_punctuation_desc">Après un mot glissé, ajoute une espace avant ( \" \' $ @ et similaires ; la ponctuation fermante reste attachée</string>
     <string name="input_swipe_distance_threshold_title">Seuil de distance de glissé</string>
     <string name="input_swipe_distance_threshold_desc">Distance (unités mises à l\'échelle de l\'appareil) pour activer les sous-touches de curseur/événement en milieu de glissé (par ex. curseur de barre d\'espace). Limite également le minimum de glissé court sur les touches larges comme Retour arrière pour que leurs flicks restent faciles.</string>
-    <string name="input_circle_gesture_title">Sensibilité du geste circulaire</string>
-    <string name="input_circle_gesture_desc">Sensibilité pour les gestes en boucle/cercle</string>
     <string name="input_space_slider_title">Sensibilité du curseur de barre d\'espace</string>
     <string name="input_space_slider_desc">Sensibilité pour le déplacement du curseur via le glissé horizontal sur la barre d\'espace</string>
     <string name="input_long_press_timeout_title">Délai d\'appui long</string>

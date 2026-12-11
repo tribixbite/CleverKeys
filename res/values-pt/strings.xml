@@ -593,8 +593,6 @@
     <string name="input_space_before_opening_punctuation_desc">Depois de uma palavra deslizada, coloca um espaço antes de ( \" \' $ @ e semelhantes; os sinais de fechamento continuam colados</string>
     <string name="input_swipe_distance_threshold_title">Limiar de distância de deslize</string>
     <string name="input_swipe_distance_threshold_desc">Distância (unidades dimensionadas pelo dispositivo) para ativar controle deslizante/subteclas de evento durante o deslize (ex.: controle deslizante do cursor da barra de espaço). Também limita o mínimo de deslize curto em teclas largas como Backspace para manter os flicks fáceis.</string>
-    <string name="input_circle_gesture_title">Sensibilidade do gesto circular</string>
-    <string name="input_circle_gesture_desc">Sensibilidade para gestos de loop/círculo</string>
     <string name="input_space_slider_title">Sensibilidade do controle deslizante da barra de espaço</string>
     <string name="input_space_slider_desc">Sensibilidade para movimento do cursor via deslize horizontal da barra de espaço</string>
     <string name="input_long_press_timeout_title">Tempo limite de pressão longa</string>

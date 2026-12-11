@@ -111,6 +111,9 @@ object SettingsValidation {
         "primary_language",
         "auto_detect_language",
         "language_detection_sensitivity",
+        // Removed 2026-12-10 (robustness audit S4): the slider changed nothing, its only reader
+        // (Gesture.changed_direction) had no caller. Old backups may carry it.
+        "circle_sensitivity",
         // Renamed/superseded keys, never read at this name:
         // Raw px, superseded by `swipe_min_distance_percent` (F3, 2026-12-10). The import converts
         // it (SettingsImportPlanBuilder.applyLegacyMigration) when the new key is absent; when both
@@ -458,9 +461,6 @@ object SettingsValidation {
         // the Config read-site clamp (historic coerceIn 1..50).
         put("clipboard_max_media_size_mb", SettingsRanges.CLIPBOARD_MAX_MEDIA_SIZE_MB)
 
-        // Circle sensitivity
-        put("circle_sensitivity", SettingsRanges.CIRCLE_SENSITIVITY)
-
         // Autocorrect tuning ints (max substitutions, dropped-double margin, minimum stem).
         for (k in TUNING_INTS.values) put(k.key, k.range)
 
@@ -577,9 +577,6 @@ object SettingsValidation {
             // Number entry layout
             "number_entry_layout" -> value.matches(Regex("pin|number"))
 
-            // Circle sensitivity (string representation)
-            "circle_sensitivity" -> value.matches(Regex("[1-5]"))
-
             // Slider sensitivity (string representation)
             "slider_sensitivity" -> value.matches(Regex("[0-9]+"))
 
@@ -620,12 +617,11 @@ object SettingsValidation {
         ClipboardHistoryLimits.NUMERIC_KEYS.toSet()
 
     /**
-     * Keys with an [INT_RANGES] bound whose import carries a String: the clipboard limits above
-     * and `circle_sensitivity` (stored as a String, `Defaults.CIRCLE_SENSITIVITY = "2"`).
+     * Keys with an [INT_RANGES] bound whose import carries a String: the clipboard limits above.
      * [validateString] range-checks that form; treating them as Int keys would reject every
      * real export as "expected Int, got String". The Int form is range-checked by [validateInt].
      */
-    private val EXPORTED_AS_TEXT_NUMERIC: Set<String> = EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD + "circle_sensitivity"
+    private val EXPORTED_AS_TEXT_NUMERIC: Set<String> = EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD
 
     /**
      * `true` if the key is stored as an Int — used for type-mismatch detection when a Bool or a
@@ -641,7 +637,7 @@ object SettingsValidation {
      */
     private fun isStringValidatedKey(key: String): Boolean = when (key) {
         "theme", "number_row", "show_numpad", "numpad_layout",
-        "number_entry_layout", "circle_sensitivity", "slider_sensitivity",
+        "number_entry_layout", "slider_sensitivity",
         "swipe_dist", "custom_terminal_packages",
         "selection_delete_mode" -> true
         in EXPORTED_AS_TEXT_NUMERIC_CLIPBOARD -> true

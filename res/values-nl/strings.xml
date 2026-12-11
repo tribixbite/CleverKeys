@@ -592,8 +592,6 @@
     <string name="input_space_before_opening_punctuation_desc">Na een geveegd woord een spatie vóór ( \" \' $ @ en dergelijke; sluitende tekens blijven aan het woord vast</string>
     <string name="input_swipe_distance_threshold_title">Veegafstandsdrempelwaarde</string>
     <string name="input_swipe_distance_threshold_desc">Afstand (apparaatgeschaalde eenheden) om schuifknop/event-subtoetsen te activeren tijdens het vegen (bijv. spatiebalk-cursorschuifregelaar). Beperkt ook het minimale korte-vegen op brede toetsen zoals backspace, zodat hun korte vegen makkelijk blijven.</string>
-    <string name="input_circle_gesture_title">Gevoeligheid cirkelvormig gebaar</string>
-    <string name="input_circle_gesture_desc">Gevoeligheid voor lus-/cirkelgebaren</string>
     <string name="input_space_slider_title">Gevoeligheid spatiebalkschuifregelaar</string>
     <string name="input_space_slider_desc">Gevoeligheid voor cursorbeweging via horizontaal vegen op de spatiebalk</string>
     <string name="input_long_press_timeout_title">Time-out lang indrukken</string>

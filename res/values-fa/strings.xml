@@ -627,8 +627,6 @@
     <string name="input_space_before_opening_punctuation_desc">پس از واژهٔ کشیده‌شده، پیش از ( \" \' $ @ و مانند آن‌ها فاصله می‌گذارد؛ علامت‌های بسته همچنان به واژه می‌چسبند</string>
     <string name="input_swipe_distance_threshold_title">آستانه فاصله کشیدن</string>
     <string name="input_swipe_distance_threshold_desc">فاصله (واحدهای مقیاس‌بندی‌شده دستگاه) برای فعال‌سازی اسلایدر/کلیدهای فرعی رویداد در میانه کشیدن (مانند اسلایدر مکان‌نما نوار فاصله). همچنین حداقل کشیدن کوتاه روی کلیدهای عریض مانند Backspace را محدود می‌کند تا کشیدن‌های کوتاه روی آن‌ها آسان بماند.</string>
-    <string name="input_circle_gesture_title">حساسیت اشاره دایره‌ای</string>
-    <string name="input_circle_gesture_desc">حساسیت برای اشاره‌های حلقه/دایره</string>
     <string name="input_space_slider_title">حساسیت اسلایدر نوار فاصله</string>
     <string name="input_space_slider_desc">حساسیت برای جابه‌جایی مکان‌نما از طریق کشیدن افقی نوار فاصله</string>
     <string name="input_long_press_timeout_title">مهلت فشردن طولانی</string>

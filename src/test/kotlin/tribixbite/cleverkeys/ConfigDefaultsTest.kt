@@ -304,11 +304,6 @@ class ConfigDefaultsTest {
     }
 
     @Test
-    fun `circle sensitivity default is 2`() {
-        assertThat(Defaults.CIRCLE_SENSITIVITY).isEqualTo("2")
-    }
-
-    @Test
     fun `short gestures enabled by default`() {
         assertThat(Defaults.SHORT_GESTURES_ENABLED).isTrue()
     }

@@ -616,8 +616,6 @@
     <string name="input_space_before_opening_punctuation_desc">După un cuvânt glisat, pune un spațiu înainte de ( \" \' $ @ și altele asemenea; semnele de închidere rămân lipite</string>
     <string name="input_swipe_distance_threshold_title">Prag distanță glisare</string>
     <string name="input_swipe_distance_threshold_desc">Distanța (unități scalate pe dispozitiv) pentru a activa cursorul/subtastele de eveniment în mijlocul glisării (ex. cursorul barei de spațiu). Limitează și minimul de glisare scurtă pe taste late precum Backspace pentru a păstra flick-urile ușoare.</string>
-    <string name="input_circle_gesture_title">Sensibilitate gest circular</string>
-    <string name="input_circle_gesture_desc">Sensibilitatea pentru gesturile de buclă/cerc</string>
     <string name="input_space_slider_title">Sensibilitate cursor bară de spațiu</string>
     <string name="input_space_slider_desc">Sensibilitatea pentru mișcarea cursorului prin glisare orizontală a barei de spațiu</string>
     <string name="input_long_press_timeout_title">Timp expirare apăsare lungă</string>

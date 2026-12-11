@@ -1,18 +1,17 @@
 package tribixbite.cleverkeys
 
-import tribixbite.cleverkeys.prefs.ConfigSnapshot
 import kotlin.math.abs
 
 /**
  * Rotation/roundtrip state machine for one directional gesture.
  *
  * @param startingDirection the quadrant (0..15) the pointer left the key in.
- * @param snapshot the configuration captured when this gesture began (ARC-072). Held for the
- *   gesture's lifetime, so a settings change, rotation or fold landing mid-rotation cannot
- *   move the threshold under a rotation already in progress — the new value applies to the
- *   next gesture. Replaces a per-call read of the mutable global [Config].
+ * The rotation states are no longer entered: `changed_direction`, their only driver, had no
+ * caller and was removed with the dead `circle_sensitivity` setting (robustness audit
+ * 2026-12-10, S4). A Gesture now only marks a pointer whose direction was decided mid-move
+ * (a slider or an Event subkey).
  */
-class Gesture(startingDirection: Int, private val snapshot: ConfigSnapshot) {
+class Gesture(startingDirection: Int) {
     /** The pointer direction that caused the last state change.
      * Integer from 0 to 15 (included). */
     var currentDir: Int = startingDirection
@@ -42,7 +41,7 @@ class Gesture(startingDirection: Int, private val snapshot: ConfigSnapshot) {
 
     /**
      * Return the currently recognized gesture. Return [null] if no gesture is
-     * recognized. Might change everytime [changed_direction] return [true].
+     * recognized. 
      */
     fun get_gesture(): Name {
         return when (state) {
@@ -62,40 +61,6 @@ class Gesture(startingDirection: Int, private val snapshot: ConfigSnapshot) {
     }
 
     fun current_direction(): Int = currentDir
-
-    /**
-     * The pointer changed direction. Return [true] if the gesture changed
-     * state and [get_gesture] return a different value.
-     */
-    fun changed_direction(direction: Int): Boolean {
-        val d = dirDiff(currentDir, direction)
-        val clockwise = d > 0
-        return when (state) {
-            State.Swiped -> {
-                if (abs(d) < snapshot.circle_sensitivity) {
-                    return false
-                }
-                // Start a rotation
-                state = if (clockwise) {
-                    State.Rotating_clockwise
-                } else {
-                    State.Rotating_anticlockwise
-                }
-                currentDir = direction
-                true
-            }
-            // Check that rotation is not reversing
-            State.Rotating_clockwise, State.Rotating_anticlockwise -> {
-                currentDir = direction
-                if ((state == State.Rotating_clockwise) == clockwise) {
-                    return false
-                }
-                state = State.Cancelled
-                true
-            }
-            else -> false
-        }
-    }
 
     /**
      * Return [true] if [get_gesture] will return a different value.

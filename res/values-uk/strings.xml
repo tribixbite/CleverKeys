@@ -607,8 +607,6 @@
     <string name="input_space_before_opening_punctuation_desc">Після слова, введеного свайпом, ставить пробіл перед ( \" \' $ @ та подібними; закривні знаки й далі прилипають до слова</string>
     <string name="input_swipe_distance_threshold_title">Поріг відстані свайпу</string>
     <string name="input_swipe_distance_threshold_desc">Відстань (в одиницях, масштабованих під пристрій) для активації слайдера/підклавіш подій посередині свайпу (напр., слайдер курсора на пробілі). Також обмежує мінімум короткого свайпу на широких клавішах, як-от Backspace, щоб їхні короткі рухи лишалися легкими.</string>
-    <string name="input_circle_gesture_title">Чутливість кругового жесту</string>
-    <string name="input_circle_gesture_desc">Чутливість жестів петлі/кола</string>
     <string name="input_space_slider_title">Чутливість слайдера пробілу</string>
     <string name="input_space_slider_desc">Чутливість переміщення курсора горизонтальним свайпом по пробілу</string>
     <string name="input_long_press_timeout_title">Затримка довгого натискання</string>

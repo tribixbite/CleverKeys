@@ -118,7 +118,6 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     // ── Gesture ───────────────────────────────────────────────────────
     "swipe_dist" to PrefValue.Str(Defaults.SWIPE_DIST),
     "slider_sensitivity" to PrefValue.Str(Defaults.SLIDER_SENSITIVITY),
-    "circle_sensitivity" to PrefValue.Str(Defaults.CIRCLE_SENSITIVITY),
     "double_space_to_period" to PrefValue.Bool(Defaults.DOUBLE_SPACE_TO_PERIOD),
     "double_space_threshold" to PrefValue.IntV(Defaults.DOUBLE_SPACE_THRESHOLD),
     "swipe_min_distance_percent" to PrefValue.IntV(Defaults.SWIPE_MIN_DISTANCE_PERCENT),

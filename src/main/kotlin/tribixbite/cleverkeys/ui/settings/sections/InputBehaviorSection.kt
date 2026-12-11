@@ -363,18 +363,6 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     displayValue = "$swipeDistance"
                 )
 
-                SettingsSlider(
-                    title = stringResource(R.string.input_circle_gesture_title),
-                    description = stringResource(R.string.input_circle_gesture_desc),
-                    value = circleSensitivity.toFloat(),
-                    valueRange = SettingsRanges.CIRCLE_SENSITIVITY.toSliderRange(),
-                    increment = 1f,
-                    onValueChange = {
-                        circleSensitivity = it.roundToInt()
-                        saveSetting("circle_sensitivity", circleSensitivity.toString())
-                    },
-                    displayValue = "$circleSensitivity"
-                )
 
                 SettingsSlider(
                     title = stringResource(R.string.input_space_slider_title),

@@ -414,7 +414,6 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
 
     // Gesture sensitivity settings
     internal var swipeDistance by mutableIntStateOf(Defaults.SWIPE_DIST_FALLBACK.toInt())
-    internal var circleSensitivity by mutableIntStateOf(Defaults.CIRCLE_SENSITIVITY_FALLBACK)
     internal var sliderSensitivity by mutableIntStateOf(Defaults.SLIDER_SENSITIVITY_FALLBACK.toInt())
 
     // Long press settings

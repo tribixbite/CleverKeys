@@ -62,7 +62,8 @@ class ConfigSnapshotRatchetTest {
 
     /** Files a landed slice has migrated off the mutable global. Grows per slice. */
     private val migratedHotPathFiles = listOf(
-        "tribixbite/cleverkeys/gesture/Gesture.kt",           // slice 1 (moved to gesture/ in slice 3)
+        // gesture/Gesture.kt (slice 1) reads no configuration since 2026-12-10 (S4: the dead
+        // changed_direction and circle_sensitivity were removed), so it takes no snapshot.
         "tribixbite/cleverkeys/gesture/GestureClassifier.kt", // slice 1 (moved to gesture/ in slice 3)
         "tribixbite/cleverkeys/Pointers.kt"           // slice 2 — gesture-scoped capture
         // (ImprovedSwipeGestureRecognizer left the global on 2026-12-10, F8, but takes a

@@ -1481,7 +1481,7 @@ class Pointers(
                     KeyValue.Kind.Slider -> {
                         // Slider key detected - enter sliding mode instead of swipe typing
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Slider detected at direction $direction, starting sliding mode")
-                        ptr.gesture = Gesture(direction, snap)
+                        ptr.gesture = Gesture(direction)
                         ptr.value = subkeyValue
                         ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         startSliding(ptr, x, adjustedY, dx, dy, subkeyValue)
@@ -1497,7 +1497,7 @@ class Pointers(
                         // Event key detected (e.g., switch_forward, switch_backward)
                         // Trigger immediately and prevent swipe typing from intercepting
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Event key detected at direction $direction: ${subkeyValue.getEvent()}")
-                        ptr.gesture = Gesture(direction, snap)
+                        ptr.gesture = Gesture(direction)
                         ptr.value = subkeyValue
                         ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         // The gesture is decided: drop the path so no swipe trail outlives it.

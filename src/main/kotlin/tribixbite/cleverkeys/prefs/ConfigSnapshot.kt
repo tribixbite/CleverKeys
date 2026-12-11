@@ -51,10 +51,6 @@ import tribixbite.cleverkeys.PercentOfKey
  * session fields, which Keyboard2View captures at touch-down as the phrase's identity.
  */
 data class ConfigSnapshot(
-    // ---- Rotation gestures — Gesture.kt ----
-    /** Angular travel (in 1/16 turns) required before a rotation gesture starts. */
-    val circle_sensitivity: Int,
-
     // ---- Tap/swipe classification — GestureClassifier.kt, Pointers.kt ----
     /** Max press duration still counted as a tap, in ms. */
     val tap_duration_threshold: Long,

@@ -601,8 +601,6 @@
     <string name="input_space_before_opening_punctuation_desc">Setelah kata yang digeser, tambahkan spasi sebelum ( \" \' $ @ dan sejenisnya; tanda penutup tetap menempel</string>
     <string name="input_swipe_distance_threshold_title">Ambang Jarak Geser</string>
     <string name="input_swipe_distance_threshold_desc">Jarak (satuan skala perangkat) untuk mengaktifkan subkey slider/peristiwa di tengah geser (mis. slider kursor bilah spasi). Juga membatasi minimum geser pendek pada tombol lebar seperti backspace agar geser pendeknya tetap mudah.</string>
-    <string name="input_circle_gesture_title">Sensitivitas Gestur Lingkaran</string>
-    <string name="input_circle_gesture_desc">Sensitivitas untuk gestur putaran/lingkaran</string>
     <string name="input_space_slider_title">Sensitivitas Slider Bilah Spasi</string>
     <string name="input_space_slider_desc">Sensitivitas untuk pergerakan kursor melalui geser horizontal bilah spasi</string>
     <string name="input_long_press_timeout_title">Batas Waktu Tekan Lama</string>

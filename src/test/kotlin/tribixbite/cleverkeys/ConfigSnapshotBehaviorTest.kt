@@ -9,93 +9,14 @@ import org.junit.Test
  * `Config.initGlobalConfig` anywhere in the process.
  *
  * Before this slice neither class could be tested off-device for its config-dependent
- * behaviour: `Gesture.changed_direction()` reached for `Config.globalConfig()` (which is why
- * `GestureTest` documented it as untestable and skipped it entirely), and
- * `GestureClassifier` needed both a `Context` and an initialised global. Both decisions are
+ * behaviour: `Gesture.changed_direction()` reached for `Config.globalConfig()`, and
+ * `GestureClassifier` needed both a `Context` and an initialised global. (`changed_direction`
+ * and its `circle_sensitivity` were removed on 2026-12-10 as dead code, robustness audit S4;
+ * Gesture reads no configuration now.) Both decisions are
  * now pure functions of their inputs plus a captured snapshot — so the assertions below pin
  * the *decision flip*: identical gesture data, one snapshot field changed, opposite outcome.
  */
 class ConfigSnapshotBehaviorTest {
-
-    // =========================================================================
-    // Gesture — rotation onset is gated by snapshot.circle_sensitivity
-    // =========================================================================
-
-    @Test
-    fun `rotation does not start below the snapshot circle sensitivity`() {
-        val g = Gesture(0, testConfigSnapshot(circle_sensitivity = 3))
-
-        // dirDiff(0, 2) = +2, below the 3-step threshold.
-        assertThat(g.changed_direction(2)).isFalse()
-        assertThat(g.state).isEqualTo(Gesture.State.Swiped)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.Swipe)
-        // Sub-threshold travel must not advance the reference direction either, or the
-        // threshold could be walked past one unnoticed step at a time.
-        assertThat(g.current_direction()).isEqualTo(0)
-    }
-
-    @Test
-    fun `rotation starts once travel reaches the snapshot circle sensitivity`() {
-        val g = Gesture(0, testConfigSnapshot(circle_sensitivity = 3))
-
-        // dirDiff(0, 3) = +3, exactly at the threshold ("< sensitivity" is the reject test).
-        assertThat(g.changed_direction(3)).isTrue()
-        assertThat(g.state).isEqualTo(Gesture.State.Rotating_clockwise)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.Circle)
-        assertThat(g.current_direction()).isEqualTo(3)
-        assertThat(g.is_in_progress()).isTrue()
-    }
-
-    @Test
-    fun `the same direction change flips outcome with the snapshot sensitivity`() {
-        // Identical input, two snapshots — this is the property the read-model buys.
-        val sensitive = Gesture(0, testConfigSnapshot(circle_sensitivity = 2))
-        val dull = Gesture(0, testConfigSnapshot(circle_sensitivity = 3))
-
-        assertThat(sensitive.changed_direction(2)).isTrue()
-        assertThat(sensitive.get_gesture()).isEqualTo(Gesture.Name.Circle)
-
-        assertThat(dull.changed_direction(2)).isFalse()
-        assertThat(dull.get_gesture()).isEqualTo(Gesture.Name.Swipe)
-    }
-
-    @Test
-    fun `anticlockwise travel starts an anticircle`() {
-        val g = Gesture(8, testConfigSnapshot(circle_sensitivity = 2))
-
-        // dirDiff(8, 5) = -3: shortest path is anticlockwise, magnitude 3 >= 2.
-        assertThat(g.changed_direction(5)).isTrue()
-        assertThat(g.state).isEqualTo(Gesture.State.Rotating_anticlockwise)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.Anticircle)
-        assertThat(g.current_direction()).isEqualTo(5)
-    }
-
-    @Test
-    fun `reversing an in-progress rotation cancels the gesture`() {
-        val g = Gesture(0, testConfigSnapshot(circle_sensitivity = 1))
-
-        assertThat(g.changed_direction(4)).isTrue()             // clockwise rotation begins
-        assertThat(g.state).isEqualTo(Gesture.State.Rotating_clockwise)
-
-        assertThat(g.changed_direction(2)).isTrue()             // reverses: -2
-        assertThat(g.state).isEqualTo(Gesture.State.Cancelled)
-        assertThat(g.get_gesture()).isEqualTo(Gesture.Name.None)
-        assertThat(g.is_in_progress()).isFalse()
-    }
-
-    @Test
-    fun `a snapshot captured per gesture is immune to later config changes`() {
-        // The whole point of capture-at-start: two gestures alive at once, each holding the
-        // configuration it began with. A refresh between them changes the second only.
-        val before = testConfigSnapshot(circle_sensitivity = 5)
-        val after = before.copy(circle_sensitivity = 1)
-
-        val started = Gesture(0, before)
-        val startedAfterRefresh = Gesture(0, after)
-
-        assertThat(started.changed_direction(2)).isFalse()      // 2 < 5, still no rotation
-        assertThat(startedAfterRefresh.changed_direction(2)).isTrue()
-    }
 
     // =========================================================================
     // GestureClassifier — TAP/SWIPE decision from the snapshot alone
@@ -263,9 +184,9 @@ class ConfigSnapshotBehaviorTest {
 
     @Test
     fun `neither class needs the global Config to be initialised`() {
-        val snap = testConfigSnapshot(circle_sensitivity = 2, tap_duration_threshold = 150L)
+        val snap = testConfigSnapshot(tap_duration_threshold = 150L)
 
-        Gesture(0, snap).changed_direction(4)
+        Gesture(0)
         classifier.classify(data(totalDistance = 80f, timeElapsed = 40L), snap)
 
         // Nothing above reached for the mutable global — if either class still did, this

@@ -845,8 +845,6 @@
     <string name="input_space_before_opening_punctuation_desc">After a swiped word, put a space before ( \" \' $ @ and similar; closing marks still attach</string>
     <string name="input_swipe_distance_threshold_title">Swipe Distance Threshold</string>
     <string name="input_swipe_distance_threshold_desc">Distance (device-scaled units) to activate slider/event subkeys mid-swipe (e.g. spacebar cursor slider). Also caps the short-swipe minimum on wide keys like backspace so their flicks stay easy.</string>
-    <string name="input_circle_gesture_title">Circle Gesture Sensitivity</string>
-    <string name="input_circle_gesture_desc">Sensitivity for loop/circle gestures</string>
     <string name="input_space_slider_title">Space Bar Slider Sensitivity</string>
     <string name="input_space_slider_desc">Sensitivity for cursor movement via space bar horizontal swipe</string>
     <string name="input_long_press_timeout_title">Long Press Timeout</string>

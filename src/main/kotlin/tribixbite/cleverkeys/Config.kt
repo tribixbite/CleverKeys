@@ -148,8 +148,6 @@ object Defaults {
     const val SLIDER_SENSITIVITY = "30"
     /** Numeric fallback when the stored `slider_sensitivity` string does not parse (L12). */
     const val SLIDER_SENSITIVITY_FALLBACK = 30f
-    const val CIRCLE_SENSITIVITY = "2"
-    const val CIRCLE_SENSITIVITY_FALLBACK = 2
     const val TAP_DURATION_THRESHOLD = 150
     const val DOUBLE_SPACE_TO_PERIOD = true
     const val DOUBLE_SPACE_THRESHOLD = 500
@@ -894,8 +892,6 @@ object SettingsRanges {
     /** Frames per second of the moving scenes (`look_motion_fps`); 0 = each scene's own rate. */
     val LOOK_MOTION_FPS: IntRange = tribixbite.cleverkeys.theme.SceneMotionTuning.FPS
 
-    /** Circle-gesture sensitivity (`circle_sensitivity`, stored as a String "1".."5"). */
-    val CIRCLE_SENSITIVITY: IntRange = 1..5
 
     /** Shortest word autocorrect touches (`autocorrect_min_word_length`). */
     val AUTOCORRECT_MIN_WORD_LENGTH: IntRange = 2..5
@@ -1328,7 +1324,6 @@ class Config private constructor(
     @JvmField var look_backdrop_motion = Defaults.LOOK_BACKDROP_MOTION
     /** The user's tuning of the moving backdrops (`look_motion_*`, `look_scene_crisp`, `look_scene_true_black`). */
     @JvmField var look_motion_tuning = tribixbite.cleverkeys.theme.SceneMotionTuning.fromPercent(Defaults.LOOK_MOTION_SPEED, Defaults.LOOK_MOTION_INTENSITY, Defaults.LOOK_MOTION_TWINKLE, Defaults.LOOK_SCENE_CRISP)
-    @JvmField var circle_sensitivity = Defaults.CIRCLE_SENSITIVITY_FALLBACK
     @JvmField var clipboard_history_enabled = Defaults.CLIPBOARD_HISTORY_ENABLED
     @JvmField var clipboard_history_limit = Defaults.CLIPBOARD_HISTORY_LIMIT_FALLBACK
     @JvmField var clipboard_pane_height_percent = Defaults.CLIPBOARD_PANE_HEIGHT_PERCENT
@@ -1731,7 +1726,6 @@ class Config private constructor(
         selected_number_layout = NumberLayout.of_string(safeGetString(_prefs, "number_entry_layout", Defaults.NUMBER_ENTRY_LAYOUT))
         current_layout_narrow = safeGetInt(_prefs, "current_layout_portrait", 0)
         current_layout_wide = safeGetInt(_prefs, "current_layout_landscape", 0)
-        circle_sensitivity = safeGetString(_prefs, "circle_sensitivity", Defaults.CIRCLE_SENSITIVITY).toIntOrNull() ?: Defaults.CIRCLE_SENSITIVITY_FALLBACK
         // The capture switches share one stored-settings reader with the clipboard service
         // ([ClipboardCaptureSettings], Fable audit 2026-11-26).
         val clipboardCapture = ClipboardCaptureSettings.fromSettings(_prefs)
@@ -2001,7 +1995,6 @@ class Config private constructor(
     }
 
     private fun buildSnapshot(): ConfigSnapshot = ConfigSnapshot(
-        circle_sensitivity = circle_sensitivity,
         tap_duration_threshold = tap_duration_threshold,
         double_tap_lock_shift = double_tap_lock_shift,
         keyrepeat_enabled = keyrepeat_enabled,

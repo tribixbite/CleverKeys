@@ -618,8 +618,6 @@
     <string name="input_space_before_opening_punctuation_desc">Sau một từ vuốt, thêm dấu cách trước ( \" \' $ @ và các dấu tương tự; dấu đóng vẫn dính vào từ</string>
     <string name="input_swipe_distance_threshold_title">Ngưỡng khoảng cách vuốt</string>
     <string name="input_swipe_distance_threshold_desc">Khoảng cách (đơn vị theo thiết bị) để kích hoạt thanh trượt/phím phụ sự kiện khi vuốt (ví dụ: thanh trượt con trỏ thanh cách). Cũng giới hạn mức tối thiểu vuốt ngắn trên các phím rộng như xóa lùi để flick dễ dàng hơn.</string>
-    <string name="input_circle_gesture_title">Độ nhạy cử chỉ vòng tròn</string>
-    <string name="input_circle_gesture_desc">Độ nhạy cho cử chỉ vòng/tròn</string>
     <string name="input_space_slider_title">Độ nhạy thanh trượt Space</string>
     <string name="input_space_slider_desc">Độ nhạy cho di chuyển con trỏ qua vuốt ngang thanh cách</string>
     <string name="input_long_press_timeout_title">Thời gian chờ nhấn giữ</string>

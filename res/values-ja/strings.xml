@@ -589,8 +589,6 @@
     <string name="input_space_before_opening_punctuation_desc">スワイプ入力した単語の後、( \" \' $ @ などの前にスペースを入れます。閉じ記号は引き続き単語に付きます</string>
     <string name="input_swipe_distance_threshold_title">スワイプ距離の閾値</string>
     <string name="input_swipe_distance_threshold_desc">スワイプ中にスライダー/イベントサブキーを起動する距離（デバイス換算単位）。スペースバーカーソルスライダーなどに使用。バックスペースなど幅広キーのショートスワイプ最小値も制限し、フリックしやすさを保ちます。</string>
-    <string name="input_circle_gesture_title">円ジェスチャー感度</string>
-    <string name="input_circle_gesture_desc">ループ/円ジェスチャーの感度</string>
     <string name="input_space_slider_title">スペースバースライダー感度</string>
     <string name="input_space_slider_desc">スペースバーの横スワイプによるカーソル移動の感度</string>
     <string name="input_long_press_timeout_title">長押しタイムアウト</string>
