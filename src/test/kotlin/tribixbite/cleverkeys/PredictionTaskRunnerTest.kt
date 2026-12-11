@@ -318,4 +318,108 @@ class PredictionTaskRunnerTest {
         assertThat(ran.get()).isFalse()
         assertThat(runner.isShutdown).isTrue()
     }
+
+    // ── submitBackgroundUnlessRunning (2026-12-11): a keyboard show must not restart a warm-up ──
+
+    /**
+     * The CI emulator's show/hide loop: a second warm-up for the same key while the first is still
+     * running is dropped, and the first runs to completion, uninterrupted.
+     */
+    @Test
+    fun aSameKeyBackgroundTaskInFlightIsKeptAndTheNewOneDropped() {
+        val runner = PredictionTaskRunner()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = CountDownLatch(1)
+        val firstInterrupted = AtomicBoolean(false)
+        val secondRan = AtomicBoolean(false)
+        try {
+            assertThat(runner.submitBackgroundUnlessRunning("en") {
+                started.countDown()
+                try {
+                    release.await()
+                    completed.countDown()
+                } catch (e: InterruptedException) {
+                    firstInterrupted.set(true)
+                }
+            }).isTrue()
+            assertThat(started.await(1, TimeUnit.SECONDS)).isTrue()
+            assertThat(runner.submitBackgroundUnlessRunning("en") { secondRan.set(true) }).isFalse()
+            release.countDown()
+            assertThat(completed.await(1, TimeUnit.SECONDS)).isTrue()
+            Thread.sleep(50)
+        } finally {
+            runner.shutdown()
+        }
+        assertThat(firstInterrupted.get()).isFalse()
+        assertThat(secondRan.get()).isFalse()
+    }
+
+    /** A different key (another language pair) still supersedes the running warm-up. */
+    @Test
+    fun aDifferentKeySupersedesTheRunningBackgroundTask() {
+        val runner = PredictionTaskRunner()
+        val started = CountDownLatch(1)
+        val firstInterrupted = CountDownLatch(1)
+        val secondRan = CountDownLatch(1)
+        try {
+            runner.submitBackgroundUnlessRunning("en") {
+                started.countDown()
+                try {
+                    Thread.sleep(10_000)
+                } catch (e: InterruptedException) {
+                    firstInterrupted.countDown()
+                }
+            }
+            assertThat(started.await(1, TimeUnit.SECONDS)).isTrue()
+            assertThat(runner.submitBackgroundUnlessRunning("de") { secondRan.countDown() }).isTrue()
+            assertThat(firstInterrupted.await(1, TimeUnit.SECONDS)).isTrue()
+            assertThat(secondRan.await(1, TimeUnit.SECONDS)).isTrue()
+        } finally {
+            runner.shutdown()
+        }
+    }
+
+    /** Once the keyed task has finished, the same key is submitted again (a later show re-checks). */
+    @Test
+    fun aFinishedSameKeyTaskDoesNotBlockTheNextSubmission() {
+        val runner = PredictionTaskRunner()
+        try {
+            val first = CountDownLatch(1)
+            assertThat(runner.submitBackgroundUnlessRunning("en") { first.countDown() }).isTrue()
+            assertThat(first.await(1, TimeUnit.SECONDS)).isTrue()
+            // The Future is done shortly after the body returns.
+            Thread.sleep(50)
+            val second = CountDownLatch(1)
+            assertThat(runner.submitBackgroundUnlessRunning("en") { second.countDown() }).isTrue()
+            assertThat(second.await(1, TimeUnit.SECONDS)).isTrue()
+        } finally {
+            runner.shutdown()
+        }
+    }
+
+    /** An unkeyed submitBackground (a re-warm) still replaces a keyed one in flight. */
+    @Test
+    fun anUnkeyedSubmissionReplacesAKeyedOneInFlight() {
+        val runner = PredictionTaskRunner()
+        val started = CountDownLatch(1)
+        val interrupted = CountDownLatch(1)
+        val rewarm = CountDownLatch(1)
+        try {
+            runner.submitBackgroundUnlessRunning("en") {
+                started.countDown()
+                try {
+                    Thread.sleep(10_000)
+                } catch (e: InterruptedException) {
+                    interrupted.countDown()
+                }
+            }
+            assertThat(started.await(1, TimeUnit.SECONDS)).isTrue()
+            runner.submitBackground { rewarm.countDown() }
+            assertThat(interrupted.await(1, TimeUnit.SECONDS)).isTrue()
+            assertThat(rewarm.await(1, TimeUnit.SECONDS)).isTrue()
+        } finally {
+            runner.shutdown()
+        }
+    }
 }

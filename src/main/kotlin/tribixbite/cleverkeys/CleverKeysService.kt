@@ -106,6 +106,15 @@ class CleverKeysService : InputMethodService(),
     private var _listenerPrefs: SharedPreferences? = null
 
     /**
+     * Set by [onDestroy]. A retired service can stay reachable for minutes (the framework's IME
+     * back-callback root, see [releaseRetiredViews]) after its views were released, so the
+     * callbacks that touch views return early once it is set; the framework calls none of them
+     * after onDestroy, this guards posted work and test drivers that still hold the instance.
+     */
+    @Volatile
+    private var _destroyed = false
+
+    /**
      * Stale-view detection for the keyboard view: what it was inflated with (style id, effective
      * theme name and, for runtime themes, the colours). An edit of the displayed custom theme
      * changes only the colours, so a name/id comparison missed it (Pixel 2026-10-25).
@@ -281,7 +290,7 @@ class CleverKeysService : InputMethodService(),
         fun requestGeometricRewarm() {
             val instance = _instance ?: return
             if (!instance::_inputCoordinator.isInitialized) return
-            instance._inputCoordinator.prewarmGeometricEngine()
+            instance._inputCoordinator.prewarmGeometricEngine(rewarm = true)
         }
 
         /**
@@ -667,6 +676,7 @@ class CleverKeysService : InputMethodService(),
 
     override fun onDestroy() {
         super.onDestroy()
+        _destroyed = true
         // First: a retired service must not react to any preference write made from here on.
         releasePreferenceListeners()
         Utils.dismiss_ime_dialogs()
@@ -723,6 +733,45 @@ class CleverKeysService : InputMethodService(),
 
         // Cleanup DirectBootManager (v1.1.75: Direct Boot compatibility)
         DirectBootManager.getInstance(this).cleanup()
+
+        // Last: the managers above are shut down; now let go of the contraction maps and the view
+        // tree, what a retired service the framework keeps reachable would otherwise hold.
+        if (::_contractionManager.isInitialized) _contractionManager.release()
+        releaseRetiredViews()
+    }
+
+    /**
+     * Makes a retired service cheap to keep. The framework keeps a destroyed InputMethodService
+     * reachable until system_server collects a binder proxy: a JNI global on
+     * `WindowOnBackInvokedDispatcher$OnBackInvokedCallbackWrapper` → `CallbackRef.mStrongRef` →
+     * InputMethodService's back-callback lambda → this service (proven on emulator dumps,
+     * docs/audit/2026-09-10-memory-oom-root-cause.md; on the API 34 CI emulator all 10 services
+     * retired by ImeMemoryLeakInstrumentedTest#serviceRecreation stayed reachable, on the Pixel 8 Pro
+     * and the Note10+ none did). The app cannot drop that reference, so a retired service must not
+     * hold much: the dictionaries and engines went in [CleanupHandler]; this drops the input view
+     * tree. The views are removed from the platform's input frame (which the service's own
+     * `mInputFrame` / `mWindow` keep) and from each other, and the nullable fields that point at
+     * them are cleared; [_keyboardView] (lateinit) stays, detached and without parent, so a late
+     * read finds a view, not a crash. Every view-touching callback checks [_destroyed] first.
+     * Pinned by RetiredServiceReleaseDriftTest.
+     * TODO(memory plan B9): read the dominator tree of a CI dump of a retired service
+     *  (tools/hprof_retention.py) and release whatever large remains here.
+     */
+    private fun releaseRetiredViews() {
+        if (::_handler.isInitialized) _handler.removeCallbacksAndMessages(null)
+        _windowRefitDecor?.viewTreeObserver?.let { if (it.isAlive) it.removeOnGlobalLayoutListener(_windowRefitListener) }
+        _windowRefitDecor = null
+        RetiredViews.detach(_shownInputView, _inputViewContainer, _contentPaneContainer, _topPane, _scrollView, _emojiPane, _suggestionBar)
+        if (::_keyboardView.isInitialized) RetiredViews.detach(_keyboardView)
+        _shownInputView = null
+        _inputViewContainer = null
+        _contentPaneContainer = null
+        _topPane = null
+        _scrollView = null
+        _emojiPane = null
+        _suggestionBar = null
+        _receiver = null
+        _emojiSearchManager = null
     }
 
     /**
@@ -831,6 +880,7 @@ class CleverKeysService : InputMethodService(),
      * Updates local config reference and propagates to components.
      */
     override fun onConfigChanged(newConfig: Config) {
+        if (_destroyed) return
         // Update cached reference
         _config = newConfig
 
@@ -914,6 +964,7 @@ class CleverKeysService : InputMethodService(),
      * Re-creates keyboard views with new theme.
      */
     override fun onThemeChanged(oldTheme: Int, newTheme: Int) {
+        if (_destroyed) return
         // Timed for the keyboard-look switch budget (space-bar swipe between familiar-style
         // layouts re-inflates the view; docs/specs/layout-system.md "Keyboard looks").
         val rebuildStartNs = System.nanoTime()
@@ -993,6 +1044,7 @@ class CleverKeysService : InputMethodService(),
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        if (_destroyed) return
         // Voice input belongs to the field it started in: a new field ends it (FR-8) without a
         // write — the connection is already the new field's (a clear would delete its selection).
         _voiceInput?.onFieldChanged()
@@ -1763,6 +1815,7 @@ class CleverKeysService : InputMethodService(),
 
     override fun onWindowShown() {
         super.onWindowShown()
+        if (_destroyed) return
         // Before anything else and before the platform shows the window (it calls this first):
         // a configuration change made while hidden must not reach the screen at the old height.
         setWindowHeightBeforeShow()
@@ -1782,6 +1835,7 @@ class CleverKeysService : InputMethodService(),
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        if (_destroyed) return
         _voiceInput?.cancel()
         _windowVisible = false
         if (_windowRefit.releaseHeightOnHide()) wrapWindowHeight()
@@ -1881,6 +1935,10 @@ class CleverKeysService : InputMethodService(),
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        if (_destroyed) {
+            super.onConfigurationChanged(newConfig)
+            return
+        }
         val changedAtMs = android.os.SystemClock.uptimeMillis()
         // The screen may be another one now (a rotation, a size, a density, a fold).
         _usableScreenHeight.invalidate()
@@ -2022,6 +2080,7 @@ class CleverKeysService : InputMethodService(),
         candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (_destroyed) return
         // Selection UI sees every callback, including ranges owned by a suffix
         // edit. Only manual/unowned movement reaches phrase and cursor tracking.
         _keyeventhandler.selection_updated(oldSelStart, newSelStart)
@@ -2051,6 +2110,10 @@ class CleverKeysService : InputMethodService(),
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        if (_destroyed) {
+            super.onFinishInputView(finishingInput)
+            return
+        }
         // Keyboard hidden / field left: stop listening and drop the uncommitted tail (FR-8).
         _voiceInput?.cancel()
         _keyboardView.cancelContinuousSwipe()

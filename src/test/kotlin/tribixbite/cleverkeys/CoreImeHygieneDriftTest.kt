@@ -1444,8 +1444,10 @@ class CoreImeHygieneDriftTest {
             "requestGeometricRewarm must remain the single entry point and must delegate to " +
                 "InputCoordinator.prewarmGeometricEngine, which warms the SERVING engine " +
                 "(ctcPrewarmWarmsTheServingEngine) in the adapter's BACKGROUND slot. A " +
-                "direct warmUpAsync call here would bypass both properties."
-        ).that(service).contains("instance._inputCoordinator.prewarmGeometricEngine()")
+                "direct warmUpAsync call here would bypass both properties. It passes " +
+                "rewarm = true: a re-warm replaces a warm-up in flight, which may be building " +
+                "the previous lexicon version (2026-12-11)."
+        ).that(service).contains("instance._inputCoordinator.prewarmGeometricEngine(rewarm = true)")
     }
 
     /**

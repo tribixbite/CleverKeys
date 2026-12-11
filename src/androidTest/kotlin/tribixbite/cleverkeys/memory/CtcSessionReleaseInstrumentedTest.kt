@@ -37,8 +37,8 @@ import tribixbite.cleverkeys.swipe.CtcInstalledPacks
  *  - [releasingTheSwipeEngineReturnsItsNativeMemoryEveryCycle]: 10 × (new adapter, one decode of
  *    "keyboard", `shutdown()`), as `releaseSwipeEngines` + the next swipe do. After each shutdown:
  *    the adapter holds no live session (`liveModelAssetsForTest()` empty: the session was closed,
- *    not leaked past `SHUTDOWN_AWAIT_MS`) and native live is sampled. Asserts the growth from
- *    cycle 2 to cycle 10 against `memory-budgets.tsv` row `E1.ctcSessionRelease` (plan: ≤ 4 MiB; a
+ *    not leaked past `SHUTDOWN_AWAIT_MS`) and native live is sampled. Asserts the growth over
+ *    cycles 2 to 10 (floor of the last third − floor of the middle third, [MemcgProbe.growthOf]) against `memory-budgets.tsv` row `E1.ctcSessionRelease` (plan: ≤ 4 MiB; a
  *    session is "~3 MB", ten leaked would be 30). Cycle 1 is excluded: it initialises ORT's
  *    process-wide environment, which stays by design.
  *  - [creatingAndClosingTheEncoderSessionLeavesNoArena]: the session alone, created through
@@ -95,7 +95,7 @@ class CtcSessionReleaseInstrumentedTest {
         val fromSecond = afterRelease.drop(1)
         MemoryBudgets.assertWithin(
             "E1.ctcSessionRelease", Metric.NATIVE_GROWTH,
-            MemcgProbe.growthOf(fromSecond) { it.nativeLiveBytes },
+            MemcgProbe.growthOf(fromSecond) { it.nativeLiveBytes }.floorGrowthBytes,
             "native after each release: ${afterRelease.map { MemcgProbe.mib(it.nativeLiveBytes) }}",
         )
     }
@@ -125,7 +125,7 @@ class CtcSessionReleaseInstrumentedTest {
         }
         MemoryBudgets.assertWithin(
             "E1.sessionCreateClose", Metric.NATIVE_GROWTH,
-            MemcgProbe.growthOf(afterClose.drop(1)) { it.nativeLiveBytes },
+            MemcgProbe.growthOf(afterClose.drop(1)) { it.nativeLiveBytes }.floorGrowthBytes,
             "execution provider $provider; native after each close: ${afterClose.map { MemcgProbe.mib(it.nativeLiveBytes) }}",
         )
     }

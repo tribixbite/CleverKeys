@@ -1331,6 +1331,11 @@ class CtcEngineAdapter(
      * but never cancels an in-flight [decodeAsync]. A decode may cancel THIS work —
      * that is intended (the user's swipe owns the thread; the decode then lazily
      * builds whatever the interrupted prewarm didn't finish).
+     *
+     * [supersedeSameLanguages] false (a keyboard show): an older prewarm for the SAME languages
+     * still in flight is kept and this call does nothing. True (a re-warm after the lexicon or the
+     * settings changed, [CleverKeysService.requestGeometricRewarm]): it is replaced, because the
+     * running one may be building the previous lexicon version.
      */
     fun warmUpAsync(
         keyboard: KeyboardData,
@@ -1339,19 +1344,26 @@ class CtcEngineAdapter(
         frameHeightPx: Float,
         language: String,
         secondaryLanguage: String? = null,
+        supersedeSameLanguages: Boolean = true,
     ) {
         if (frameWidthPx <= 0f || frameHeightPx <= 0f) return
         if (!supportsLanguage(language)) return
-        tasks.submitBackground {
+        // A warm-up for the same languages already in flight keeps running: the trie and the ORT
+        // session are what cost (0.5-0.7 s on the CI emulator), and a show/hide faster than that
+        // restarted the build on every show, so it never finished (PredictionTaskRunner
+        // .submitBackgroundUnlessRunning). A different keyboard or frame size in the meantime is
+        // fine: the layout mapping is cheap, and the first swipe maps the live one (layoutFor).
+        val key = WarmUpKey(CtcLanguageSupport.normalize(language), secondaryLanguage?.takeIf { it != "none" && it != language })
+        val warmUp = Runnable {
             try {
                 val mapped = layoutFor(keyboard, params, frameWidthPx, frameHeightPx, language)
-                    ?: return@submitBackground
-                val trie = trieFor(language) ?: return@submitBackground
+                    ?: return@Runnable
+                val trie = trieFor(language) ?: return@Runnable
                 secondaryLanguage
                     ?.takeIf { it != "none" && it != language && supportsLanguage(it) }
                     ?.takeIf { sharesEmissionAlphabet(it, language) }
                     ?.let { trieFor(it) }
-                modelOrNull(language) ?: return@submitBackground
+                modelOrNull(language) ?: return@Runnable
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
                     Log.d(TAG, "warmUp: model+trie(${trie.wordCount})+layout ready " +
                         "(letters=${mapped.layout.alphabet.size})")
@@ -1362,7 +1374,15 @@ class CtcEngineAdapter(
                 Log.e(TAG, "CTC warmUp failed", e)
             }
         }
+        if (supersedeSameLanguages) {
+            tasks.submitBackground(warmUp)
+        } else if (!tasks.submitBackgroundUnlessRunning(key, warmUp) && BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            Log.d(TAG, "warmUp: $key already in flight, kept")
+        }
     }
+
+    /** What a [warmUpAsync] builds, for [PredictionTaskRunner.submitBackgroundUnlessRunning]. */
+    private data class WarmUpKey(val language: String, val secondary: String?)
 
     /**
      * Cancels in-flight work, shuts the background thread down, and releases the ORT session

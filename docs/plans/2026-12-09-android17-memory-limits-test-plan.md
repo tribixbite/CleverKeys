@@ -632,6 +632,47 @@ first runs are CI's `instrumented-full` and `scripts/memory-suite.sh` on the Pix
   17.0/17.1) so A6/D3 can run on this phone.
 - Restore read back identical (limiter overrides, memory.high/max, IMEs, Play Protect's adb check).
 
+### 6.1d CI-only leak-loop growth (branch `agent/mem-ci-growth`, 2026-12-11)
+
+CI run 48715514126 (API 34 emulator, develop `b07c5ec53`) failed B1 (Java +20.7 MiB), B8 (+13.9) and
+B9 (+18.5, `retiredAlive=10/10`) by `last − first`; the Pixel 8 Pro and the Note10+ did not grow
+(the Note10+ failed B1/B8 on a one-time native step instead). What the logs and dumps show:
+- **B1/B8 noise was the CTC prewarm restarting.** Every `onStartInputView` prewarms the engine, and
+  `PredictionTaskRunner.submitBackground` cancelled the warm-up already in flight. With a show every
+  ~0.6 s and an en trie build of 0.5-0.7 s on the emulator, the build restarted on each show: 29
+  builds, 6 finished, each holding 20-30 MiB of build garbage when the sample was taken (B3, which
+  never hides the keyboard, read 67.4 MiB in all 11 samples). Production fix: a show no longer
+  supersedes a warm-up for the same languages (`submitBackgroundUnlessRunning`); a re-warm after a
+  lexicon or settings change still does (`prewarmGeometricEngine(rewarm = true)`).
+- **The Note10+ step** (native 17.5 → 34.7 MiB at the second measured cycle, Java −25 MiB at the
+  same sample) was that same engine built lazily after the warm-up. The loops now swipe once before
+  warming up (`primeSwipeEngine`).
+- **Sampling and estimator:** GC passes repeat until two agree within 256 KiB (at most 6; the floor
+  is recorded, with the pass count and an `unstable` flag) after `waitForIdleSync`. Growth is the
+  floor of the last third minus the floor of the middle third (`MemoryGrowthEstimator`, pinned by
+  `MemoryGrowthEstimatorTest` with the CI and Note10+ series): one-sided noise cannot raise a floor,
+  a step that settles in the first third is not counted, a 0.5 MiB/cycle retention still shows
+  ~6 MiB over 30 cycles. Theil–Sen, the settling step and `last − first` are logged (`MEM_GROWTH`).
+  Warm-ups: B1 12, B8 10, B3 5, B9 3 (+ 6 measured).
+- **Retired services (B9):** the root is the framework's, as the 2026-09-10 audit found: a JNI global
+  on `WindowOnBackInvokedDispatcher$OnBackInvokedCallbackWrapper` → `CallbackRef.mStrongRef` → the
+  IME back-callback lambda → the service; system_server drops it when it collects its proxy, which
+  on an idle emulator it rarely does (phones: 0 of 10 alive). `tools/hprof_retention.py` on the
+  2026-09-10 emulator dump: 0.56 MiB per retired service, 0.50 of it the `ContractionManager` maps,
+  the rest views. `onDestroy` now empties the contraction maps (`ContractionManager.release`) and
+  takes the input views apart (`releaseRetiredViews`, `RetiredViews`); view-touching callbacks
+  return early once `_destroyed` is set (`RetiredServiceReleaseTest`, `RetiredServiceReleaseDriftTest`).
+- **Heap dumps:** a failed leak loop (or every loop with `-e memHeapDump 1`, workflow input
+  `mem-heap-dump`) writes `<loop>.hprof.gz` to the test services' output storage, which
+  `clearPackageData` does not wipe; `emulator-ci.sh` pulls it and `instrumented-full.yml` uploads
+  `memory-heapdumps-api<N>-shard<i>`. `python3 tools/hprof_retention.py <dump>` prints each
+  service's root path, what the retired ones retain (classes and a dominator tree by field) and the
+  app-heap census; pure stdlib, `--self-test` checks it on a synthetic dump, and on the 2026-09-10
+  dump it reproduces that audit's root and its 1.11 MiB (1,107,881 B) total.
+- **Budgets** (`memory-budgets.tsv`): phone rows strict (B1/B8 Java 2, B9 Java 2 = the plan's
+  fresh + 2 MiB), emulator rows from the floor growth of run 48715514126 (B1/B8 Java 4, counted 10;
+  B9 Java 8, counted 16), each with its basis.
+
 ### 6.2 Still open
 
 - **First runs.** Every instrumented class from §6.1 and §6.1b is compiled, none has run on an
@@ -643,11 +684,13 @@ first runs are CI's `instrumented-full` and `scripts/memory-suite.sh` on the Pix
 - **#1** is written (`memory-limiter-probe.sh`); running it on the Pixel (and on the stock Pixel 11
   Pro once paired) is device work: `scripts/memory-limiter-probe.sh <ip>:5555 --pkg tribixbite.cleverkeys`.
   §1.6 item 7 (does an IME get `UI_HIDDEN`) still needs one natural hide with logcat open (C5).
-- **B9 finding.** CI run 48625820529 showed every retired `CleverKeysService` still reachable after a
-  GC (`retiredAlive=5 total=5`) and Java live +0.87 MiB per recreation. B9's Java budget is 8 MiB
-  over 5 cycles, so it is expected to pass on that behaviour (not yet run) and still catches an 18 MiB dictionary retention; the
-  retention path is a TODO in `ImeMemoryLeakInstrumentedTest` (suspect: binder stubs held by
-  system_server). Tighten to the plan's 2 MiB once found.
+- **B9 / CI-only growth (§6.1d).** Not yet run with the 2026-12-11 changes. Owed: one targeted CI
+  dispatch of the memory classes with `mem-heap-dump` on, then `tools/hprof_retention.py` on the B9
+  dump: what a retired service still retains after the contraction and view release (the
+  `TODO(memory plan B9)` in `CleverKeysService.releaseRetiredViews`), and B1/B8 without the restarted
+  prewarm. The emulator rows of `memory-budgets.tsv` come from one run of the OLD code; re-derive
+  them (1.25 × the median of three runs) from runs with these changes. The framework root itself
+  cannot be released by the app; whether API 35/36 images still pin retired services is unmeasured.
 - **A6** runs the memory classes under the 1,024 MiB override, not the full §2.2 stack (pack
   import, the small voice pack, a custom word); `memory.peak` cannot be reset and counts page cache,
   so the 690 MiB check is a warning. TODO: a G6-style pack import under the override.

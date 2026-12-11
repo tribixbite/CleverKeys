@@ -31,11 +31,11 @@ class MemoryBudgetTable private constructor(val budgets: List<Budget>) {
         NATIVE_LIVE("native_live"),
         /** anon + shmem + swap of the cgroup, else of `/proc/self/status` ([MemcgReader]). */
         COUNTED("counted"),
-        /** Growth of [JAVA_LIVE] from the first measured cycle to the last. */
+        /** Growth of [JAVA_LIVE] over the measured cycles: floor of the last third − floor of the middle third ([MemoryGrowthEstimator]). */
         JAVA_GROWTH("java_growth"),
-        /** Growth of [NATIVE_LIVE] from the first measured cycle to the last. */
+        /** Growth of [NATIVE_LIVE] over the measured cycles: floor of the last third − floor of the middle third ([MemoryGrowthEstimator]). */
         NATIVE_GROWTH("native_growth"),
-        /** Growth of [COUNTED] from the first measured cycle to the last. */
+        /** Growth of [COUNTED] over the measured cycles: floor of the last third − floor of the middle third ([MemoryGrowthEstimator]). */
         COUNTED_GROWTH("counted_growth"),
         /** `memory.peak` of the package UID's cgroup (device script, A6). */
         UID_PEAK("uid_peak"),
