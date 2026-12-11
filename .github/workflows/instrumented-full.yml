@@ -45,6 +45,11 @@ on:
         description: 'Optional `-e class` filter (Class or Class#method, comma-separated) for a quick targeted run'
         required: false
         default: ''
+      mem-heap-dump:
+        description: 'Dump the heap at the end of every memory leak loop, not only on failure (-e memHeapDump 1); uploaded as memory-heapdumps-*'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -189,6 +194,7 @@ jobs:
         SHARD_COUNT: '4'
         SHARD_INDEX: ${{ matrix.shard }}
         TEST_CLASS: ${{ github.event.inputs.test-class }}
+        MEM_HEAP_DUMP: ${{ github.event.inputs.mem-heap-dump == 'true' && '1' || '0' }}
       with:
         api-level: ${{ matrix.api-level }}
         target: google_apis
@@ -212,3 +218,17 @@ jobs:
           logcat.txt
         retention-days: 14
         if-no-files-found: warn
+
+    # Heap dumps of the memory leak loops (ImeMemoryLeakInstrumentedTest): written only when a loop
+    # fails, or for every loop with the mem-heap-dump input. Gzipped on the device (an emulator dump
+    # is 120-270 MB raw; gzip took a 125 MB one to 35 MB). Read with `python3 tools/hprof_retention.py <file>`.
+    - name: Upload memory heap dumps
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: memory-heapdumps-api${{ matrix.api-level }}-shard${{ matrix.shard }}
+        path: heapdumps/
+        retention-days: 7
+        if-no-files-found: ignore
+        # Already gzipped.
+        compression-level: 0

@@ -243,6 +243,12 @@ case "$MODE" in
     NOT_CLASSES="tribixbite.cleverkeys.swipe.ctc.CtcOnnxLatencyBenchmarkTest"
     FILTER="-e notClass $NOT_CLASSES"
     [ -z "${TEST_CLASS:-}" ] || FILTER="-e class $TEST_CLASS"
+    # MEM_HEAP_DUMP=1 (workflow input mem-heap-dump): the memory leak loops dump the heap at the end
+    # of every loop, not only when one fails (ImeMemoryLeakInstrumentedTest, MemoryHeapDump).
+    [ "${MEM_HEAP_DUMP:-0}" != "1" ] || FILTER="$FILTER -e memHeapDump 1"
+    # Dumps go to the test services' output storage, which clearPackageData does not wipe; start
+    # the shard with it empty so the artifact holds only this run's.
+    adb shell rm -rf /sdcard/googletest/test_outputfiles/memory-heapdumps || true
     set +e
     adb shell "CLASSPATH=\$(pm path androidx.test.services) app_process / \
       androidx.test.services.shellexecutor.ShellMain am instrument -w \
@@ -265,6 +271,14 @@ case "$MODE" in
     grep -E ' RAN: ' logcat.txt | sed -E 's/^.* RAN: /RAN: /' | sort | uniq -c || true
     echo "--- memory and voice measurements (logcat) ---"
     grep -E ' (MEM[A-Z_]*|VOICE_[A-Z_]+|CTC_RELEASE) ' logcat.txt | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [A-Z] //' || true
+    # Heap dumps of failed (or, with MEM_HEAP_DUMP=1, all) memory leak loops, gzipped on the device;
+    # instrumented-full.yml uploads heapdumps/ as memory-heapdumps-api<N>-shard<i>. Analyse with
+    # `python3 tools/hprof_retention.py heapdumps/<loop>.hprof.gz`.
+    echo "--- memory heap dumps ---"
+    mkdir -p heapdumps
+    adb pull /sdcard/googletest/test_outputfiles/memory-heapdumps/. heapdumps/ >/dev/null 2>&1 || true
+    ls -l heapdumps/ 2>/dev/null | tail -n +2 || true
+    grep -E ' MEM_HEAPDUMP ' logcat.txt | sed -E 's/^.* MEM_HEAPDUMP /MEM_HEAPDUMP /' || true
     echo "--- keyboard re-requests (ImeTestSupport) ---"
     grep -cE 'ImeTestSupport.*re-requested once' logcat.txt || true
     # A test that ends with one of the app's tasks still holding an activity arms a delayed kill
