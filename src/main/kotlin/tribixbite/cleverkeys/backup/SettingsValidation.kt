@@ -112,6 +112,10 @@ object SettingsValidation {
         "auto_detect_language",
         "language_detection_sensitivity",
         // Renamed/superseded keys, never read at this name:
+        // Raw px, superseded by `swipe_min_distance_percent` (F3, 2026-12-10). The import converts
+        // it (SettingsImportPlanBuilder.applyLegacyMigration) when the new key is absent; when both
+        // are present the new one wins and this is dropped here.
+        "swipe_min_distance",
         "double_tap_lock_shift",          // Config reads `lock_double_tap`
         "autocorrect_min_frequency",      // Config reads `autocorrect_confidence_min_frequency`
         "keyboard_height_percent",        // Superseded by `keyboard_height`
@@ -266,7 +270,7 @@ object SettingsValidation {
             "swipe_rare_words_penalty", "swipe_common_words_boost", "swipe_top5000_boost",
             // Advanced gesture tuning floats
             "slider_speed_smoothing", "slider_speed_max",
-            "swipe_min_distance", "swipe_min_key_distance", "swipe_noise_threshold",
+            "swipe_min_key_distance", "swipe_noise_threshold",
             "swipe_high_velocity_threshold",
             // Language detection
             "pref_language_detection_sensitivity",
@@ -469,6 +473,7 @@ object SettingsValidation {
         put("tap_duration_threshold", SettingsRanges.TAP_DURATION_THRESHOLD)
         put("double_space_threshold", SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD)
         put("swipe_min_dwell_time", SettingsRanges.SWIPE_MIN_DWELL_TIME)
+        put("swipe_min_distance_percent", SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT)
         put("subkey_popover_neutral_width", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
         put("subkey_popover_neutral_height", SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
         put("selection_delete_vertical_threshold", SettingsRanges.SELECTION_DELETE_VERTICAL_THRESHOLD)

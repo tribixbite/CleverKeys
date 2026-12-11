@@ -172,9 +172,9 @@ class SwipeRobustnessTest {
         keyRepeat: Boolean = Defaults.KEYREPEAT_ENABLED,
         repeatBackspaceOnly: Boolean = Defaults.KEYREPEAT_BACKSPACE_ONLY,
         popover: Boolean = Defaults.SUBKEY_POPOVER_ENABLED,
-        minSwipePx: Float = Defaults.SWIPE_MIN_DISTANCE,
+        minSwipePercent: Int = Defaults.SWIPE_MIN_DISTANCE_PERCENT,
     ): ConfigSnapshot = testConfigSnapshot(
-        swipe_min_distance = minSwipePx,
+        swipe_min_distance_percent = minSwipePercent,
         short_gestures_enabled = shortGestures,
         swipe_typing_enabled = swipeTyping,
         short_gesture_min_distance = PercentOfKey(minPercent),
@@ -204,7 +204,6 @@ class SwipeRobustnessTest {
 
         config = allocate(Config::class.java)
         config.swipe_smoothing_window = Defaults.SWIPE_SMOOTHING_WINDOW
-        config.swipe_min_distance = Defaults.SWIPE_MIN_DISTANCE
         config.swipe_min_key_distance = Defaults.SWIPE_MIN_KEY_DISTANCE
         config.swipe_min_dwell_time = Defaults.SWIPE_MIN_DWELL_TIME.toLong()
         config.swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD
@@ -653,21 +652,56 @@ class SwipeRobustnessTest {
 
     /**
      * F8. The recognizer read `swipe_min_distance` (and its five sibling thresholds) from the
-     * LIVE config on every sample: a write of 300 that landed after the third sample of a "we"
-     * started under 72 made it a tap of `w`.
+     * LIVE config on every sample: a write of 300 px (278 % of this 108 px key since F3) that
+     * landed after the third sample of a "we" started under 72 px made it a tap of `w`.
      */
     @Test
     fun f8_recognizerThresholds_areFixedForTheGestureInFlight() {
-        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { config.swipe_min_distance = 300f }
+        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { config.swipe_min_distance_percent = 278 }
         assertWord("\"we\" started under swipe_min_distance 72; a write of 300 landed mid-swipe", o)
     }
 
     /** F8. The same with a new snapshot published mid-swipe; the NEXT gesture uses it. */
     @Test
     fun f8_aSnapshotPublishedMidSwipe_appliesFromTheNextGesture() {
-        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { use(snap(minSwipePx = 300f)) }
-        assertWord("\"we\" started under 72 px; 300 px published mid-swipe", o)
+        val o = playWithMidSwipeChange(path(listOf(centre('w'), centre('e')), 150)) { use(snap(minSwipePercent = 278)) }
+        assertWord("\"we\" started under 72 px; 300 px (278 %) published mid-swipe", o)
         assertEquals("the next \"we\" runs under 300 px", Outcome.Tap("w"), play(path(listOf(centre('w'), centre('e')), 150)))
+    }
+
+    // ------------------------------------------------------------------ F3: the word-candidacy path scales with the key
+
+    /**
+     * F3. `swipe_min_distance` was 72 raw px. On 72 px keys (a 720 px phone, or a keyboard at two
+     * thirds width) a neighbour hop is exactly 72 px of path, which is not MORE than 72: never a
+     * word candidate, so "as" typed `a`. It is 67 % of the key width now.
+     */
+    @Test
+    fun f3_smallKeys_neighbourHopIsAWord() {
+        keyW = 72f; rowH = 1280f * 0.27f / 3.95f; screenShort = 720f
+        use(snap())
+        assertWord("\"as\" on 72 px keys", play(path(listOf(centre('a'), centre('s')), 150)))
+    }
+
+    /** F3. A 62 px "we" tilted 5 degrees up on 72 px keys reached `w`'s north-east `2` without candidacy. */
+    @Test
+    fun f3_smallKeys_shortTiltedNeighbourHopIsAWord() {
+        keyW = 72f; rowH = 1280f * 0.27f / 3.95f; screenShort = 720f
+        use(snap())
+        val start = centre('w').offset(10f, 0f)
+        assertWord("\"we\" (62 px, tilted 5 degrees up) on 72 px keys", play(path(listOf(start, start.offset(62f, -5.4f)), 150)))
+    }
+
+    /**
+     * F3, the other direction. On a 1440 px phone (144 px keys) 72 px was half a key: a sloppy
+     * tap that slid 80 px across the q/w boundary was a two-key "word".
+     */
+    @Test
+    fun f3_largeKeys_halfKeySlideIsATap() {
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
+        use(snap())
+        val start = centre('q').offset(40f, 0f)
+        assertEquals(Outcome.Tap("q"), play(path(listOf(start, start.offset(80f, 0f)), 90)))
     }
 
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves

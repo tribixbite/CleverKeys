@@ -153,7 +153,13 @@ object Defaults {
     const val TAP_DURATION_THRESHOLD = 150
     const val DOUBLE_SPACE_TO_PERIOD = true
     const val DOUBLE_SPACE_THRESHOLD = 500
-    const val SWIPE_MIN_DISTANCE = 72f
+    /**
+     * Path a gesture must trace before it can be a word, % of a one-unit key's WIDTH
+     * (`swipe_min_distance_percent`). Was `swipe_min_distance`, 72 raw px (robustness audit
+     * 2026-12-10, F3): 0.67 key widths at 1080 px, 1.0 at 720 px, 0.5 at 1440 px. 67 % is those
+     * 72 px on the reference 108 px key ([SwipeMinDistance]).
+     */
+    const val SWIPE_MIN_DISTANCE_PERCENT = 67
     // 2026-05-15: lowered from 38px to 15px — 38 is too conservative for
     // narrow keys on compact keyboards; many short strokes weren't catching.
     const val SWIPE_MIN_KEY_DISTANCE = 15f
@@ -924,6 +930,12 @@ object SettingsRanges {
     val SWIPE_MIN_DWELL_TIME: IntRange = 0..50
 
     /**
+     * Word-candidacy path, % of a one-unit key's width (`swipe_min_distance_percent`, F3). The
+     * old px slider's 20..100 is 19..93 % of the reference 108 px key.
+     */
+    val SWIPE_MIN_DISTANCE_PERCENT: IntRange = 15..100
+
+    /**
      * Sub-key popover neutral zone, percent of the key (`subkey_popover_neutral_width` and
      * `subkey_popover_neutral_height`); Config clamped to these Defaults bounds already.
      */
@@ -1482,7 +1494,8 @@ class Config private constructor(
     @JvmField var swipe_min_dwell_time = Defaults.SWIPE_MIN_DWELL_TIME.toLong() // Min time to register a key during swipe (ms)
     @JvmField var swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD // Min distance to register movement (pixels)
     @JvmField var swipe_high_velocity_threshold = Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD // Velocity threshold for fast swipes (px/sec)
-    @JvmField var swipe_min_distance = Defaults.SWIPE_MIN_DISTANCE // Minimum total distance to recognize a swipe (pixels)
+    /** Word-candidacy path, % of a one-unit key's width (`swipe_min_distance_percent`, F3). */
+    @JvmField var swipe_min_distance_percent = Defaults.SWIPE_MIN_DISTANCE_PERCENT
     @JvmField var swipe_min_key_distance = Defaults.SWIPE_MIN_KEY_DISTANCE // Minimum distance between keys during swipe (pixels)
 
     // Slider speed configuration
@@ -1858,7 +1871,8 @@ class Config private constructor(
             SettingsRanges.SWIPE_MIN_DWELL_TIME).toLong()
         swipe_noise_threshold = safeGetFloat(_prefs, "swipe_noise_threshold", Defaults.SWIPE_NOISE_THRESHOLD)
         swipe_high_velocity_threshold = safeGetFloat(_prefs, "swipe_high_velocity_threshold", Defaults.SWIPE_HIGH_VELOCITY_THRESHOLD)
-        swipe_min_distance = safeGetFloat(_prefs, "swipe_min_distance", Defaults.SWIPE_MIN_DISTANCE)
+        swipe_min_distance_percent = safeGetIntIn(_prefs, "swipe_min_distance_percent", Defaults.SWIPE_MIN_DISTANCE_PERCENT,
+            SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT)
         swipe_min_key_distance = safeGetFloat(_prefs, "swipe_min_key_distance", Defaults.SWIPE_MIN_KEY_DISTANCE)
 
         // Slider speed configuration
@@ -1985,7 +1999,7 @@ class Config private constructor(
         subkey_popover_neutral_height = subkey_popover_neutral_height,
         swipe_dist_px = swipe_dist_px,
         slide_step_px = slide_step_px,
-        swipe_min_distance = swipe_min_distance,
+        swipe_min_distance_percent = swipe_min_distance_percent,
         swipe_min_key_distance = swipe_min_key_distance,
         swipe_min_dwell_time = swipe_min_dwell_time,
         swipe_noise_threshold = swipe_noise_threshold,
@@ -2230,7 +2244,7 @@ class Config private constructor(
         // so LearningMigration can seed the master gate and stamp the one-time
         // selection-history reset. v1.5.0 devices sit exactly at version == 3.
         // 4 → 5 (2026-09-30): SubkeyPopoverMigration seeds the popover OFF for upgrades.
-        private const val CONFIG_VERSION = 6
+        private const val CONFIG_VERSION = 7
 
         /**
          * A hold's stillness radius in dp ([hold_stillness_px]): the platform touch slop
@@ -2665,6 +2679,17 @@ class Config private constructor(
                 hasExplicitChoice = prefs.contains(KeyBorderOpacityMigration.PREF_KEY),
                 keyOpacityPercent = if (prefs.contains("key_opacity")) safeGetInt(prefs, "key_opacity", Defaults.KEY_OPACITY) else null,
             )?.let { e.putInt(KeyBorderOpacityMigration.PREF_KEY, it) }
+
+            // v7 (2026-12-10): `swipe_min_distance` (raw px) becomes `swipe_min_distance_percent`
+            // (% of key width) — rules in [SwipeMinDistance]. Only a value the user stored moves;
+            // without one the new default applies.
+            if (saved_version < 7 && prefs.contains(SwipeMinDistance.LEGACY_PREF_KEY) &&
+                !prefs.contains(SwipeMinDistance.PREF_KEY)
+            ) {
+                e.putInt(SwipeMinDistance.PREF_KEY,
+                    SwipeMinDistance.percentFromLegacyPx(safeGetFloat(prefs, SwipeMinDistance.LEGACY_PREF_KEY, Float.NaN)))
+            }
+            if (saved_version < 7) e.remove(SwipeMinDistance.LEGACY_PREF_KEY)
 
             if (saved_version < 1) {
                 // v1: the layout list replaces the layout / second_layout / custom_layout trio.

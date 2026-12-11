@@ -780,7 +780,8 @@
     <string name="gesture_sensitivity_preset_title">Sensitivity Preset</string>
     <string name="gesture_sensitivity_preset_desc">Quick presets for swipe recognition. Custom shows when values differ from presets.</string>
     <string name="gesture_min_swipe_distance_title">Minimum Swipe Distance</string>
-    <string name="gesture_min_swipe_distance_desc">Minimum traced path (px) before a gesture can qualify as a swipe-typed word. Lower helps very short words register; raise if stray touches misfire as words. (Short-vs-long is decided by Max Distance above.)</string>
+    <!-- TODO(translators, 2026-12-10): the unit changed from pixels to a share of a key's width; the other locales still say "px". -->
+    <string name="gesture_min_swipe_distance_desc">Minimum traced path before a gesture can qualify as a swipe-typed word, as a share of a key\'s width, so it scales with the keyboard. Lower helps very short words register; raise if stray touches misfire as words. (Short-vs-long is decided by Max Distance above.)</string>
     <string name="gesture_min_key_distance_title">Minimum Key Distance</string>
     <string name="gesture_min_key_distance_desc">Distance between keys during swipe (px). Lower captures more keys but may add noise.</string>
     <string name="gesture_min_key_dwell_title">Minimum Key Dwell Time</string>

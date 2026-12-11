@@ -6,6 +6,7 @@ import tribixbite.cleverkeys.Defaults
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SettingsRanges
+import tribixbite.cleverkeys.SwipeMinDistance
 import tribixbite.cleverkeys.toSliderRange
 
 /**
@@ -23,8 +24,11 @@ internal enum class SwipeSensitivityPreset(@StringRes val labelRes: Int) {
     CUSTOM(R.string.settings_sensitivity_preset_custom),
 }
 
-/** The three thresholds a sensitivity preset sets: swipe distance (px), key distance (px), dwell (ms). */
-internal data class SwipeThresholds(val minDistance: Float, val minKeyDistance: Float, val minDwellMs: Int)
+/**
+ * The three thresholds a sensitivity preset sets: swipe distance (% of a key's width, F3), key
+ * distance (px), dwell (ms).
+ */
+internal data class SwipeThresholds(val minDistance: Int, val minKeyDistance: Float, val minDwellMs: Int)
 
 /**
  * What each [SwipeSensitivityPreset] sets, and the sliders' ranges and steps (Gesture Tuning uses
@@ -37,7 +41,7 @@ internal data class SwipeThresholds(val minDistance: Float, val minKeyDistance: 
  * slider's minimum, so High now shares it.
  */
 internal object SwipeSensitivityPresets {
-    val MIN_DISTANCE_RANGE = 20f..100f
+    val MIN_DISTANCE_RANGE = SettingsRanges.SWIPE_MIN_DISTANCE_PERCENT.toSliderRange()
     const val MIN_DISTANCE_STEP = 1f
     val MIN_KEY_DISTANCE_RANGE = 15f..80f
     const val MIN_KEY_DISTANCE_STEP = 5f
@@ -47,12 +51,13 @@ internal object SwipeSensitivityPresets {
     /** The thresholds [preset] sets, or null for [SwipeSensitivityPreset.CUSTOM] (it sets none). */
     fun thresholds(preset: SwipeSensitivityPreset): SwipeThresholds? = when (preset) {
         // Higher thresholds: less sensitive.
-        SwipeSensitivityPreset.LOW -> SwipeThresholds(80f, 60f, 30)
+        // 74 % and 28 % are the old 80 px and 30 px on the reference 108 px key (F3).
+        SwipeSensitivityPreset.LOW -> SwipeThresholds(74, 60f, 30)
         SwipeSensitivityPreset.MEDIUM -> SwipeThresholds(
-            Defaults.SWIPE_MIN_DISTANCE, Defaults.SWIPE_MIN_KEY_DISTANCE, Defaults.SWIPE_MIN_DWELL_TIME,
+            Defaults.SWIPE_MIN_DISTANCE_PERCENT, Defaults.SWIPE_MIN_KEY_DISTANCE, Defaults.SWIPE_MIN_DWELL_TIME,
         )
         // Lower thresholds: more sensitive.
-        SwipeSensitivityPreset.HIGH -> SwipeThresholds(30f, 15f, 5)
+        SwipeSensitivityPreset.HIGH -> SwipeThresholds(28, 15f, 5)
         SwipeSensitivityPreset.CUSTOM -> null
     }
 
@@ -71,7 +76,7 @@ internal fun SettingsActivity.applySwipeSensitivityPreset(preset: SwipeSensitivi
     swipeMinDistance = t.minDistance
     swipeMinKeyDistance = t.minKeyDistance
     swipeMinDwellTime = t.minDwellMs
-    saveSetting("swipe_min_distance", swipeMinDistance)
+    saveSetting(SwipeMinDistance.PREF_KEY, swipeMinDistance)
     saveSetting("swipe_min_key_distance", swipeMinKeyDistance)
     saveSetting("swipe_min_dwell_time", swipeMinDwellTime)
 }

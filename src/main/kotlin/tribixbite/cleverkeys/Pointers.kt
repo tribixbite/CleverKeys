@@ -1062,7 +1062,7 @@ class Pointers(
             val shiftLocked = _handler.isShiftLocked()
             // The recognizer's thresholds for this gesture come from THIS pointer's snapshot
             // (robustness audit 2026-12-10, F8), like every other threshold of the gesture.
-            _swipeRecognizer.setNextGestureThresholds(RecognizerThresholds.from(snap))
+            _swipeRecognizer.setNextGestureThresholds(RecognizerThresholds.from(snap, unitKeyWidthPx(key)))
             _swipeRecognizer.startSwipe(x, y, key, shiftActive, shiftLocked)
             _handler.onSwipeStart(x, y, key, snap, _swipeRecognizer)
         }
@@ -1128,6 +1128,17 @@ class Pointers(
     private fun shortGestureMinDistancePx(key: KeyboardData.Key, snap: ConfigSnapshot): Float {
         val diagonal = _handler.getKeyHypotenuse(key)
         return snap.shortGestureMinDistancePx(diagonal, oneUnitDiagonalPx(key, diagonal))
+    }
+
+    /**
+     * The width (px) of a one-unit key on [key]'s keyboard: the reference of the word-candidacy
+     * path `swipe_min_distance_percent` (F3). The reference key width when the handler cannot
+     * measure (no layout yet).
+     */
+    private fun unitKeyWidthPx(key: KeyboardData.Key): Float {
+        val widthPx = _handler.getKeyWidth(key)
+        if (!(widthPx > 0f) || !(key.width > 0f)) return SwipeMinDistance.REFERENCE_KEY_WIDTH_PX
+        return widthPx / key.width
     }
 
     /**

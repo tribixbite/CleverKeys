@@ -111,7 +111,9 @@ class PointersGestureRoutingTest {
             swipe_typing_enabled = true
             short_gesture_min_distance = PercentOfKey(28)
             short_gesture_max_distance = PercentOfKey(141)
-            swipe_min_distance = 72f
+            // 60 % of these 120 px keys = 72 px, the path the cases below were written against
+            // (a share of the key width since the robustness audit's F3).
+            swipe_min_distance_percent = 60
             swipe_min_key_distance = 15f
             swipe_noise_threshold = 1.26f
             swipe_min_dwell_time = 7L
@@ -340,7 +342,7 @@ class PointersGestureRoutingTest {
      *  to a tap even though the recognizer held 2 keys + sufficient path at touch-up. */
     @Test
     fun wordGesture_secondKeyOnFinalSample_committsWord() {
-        // Zigzag inside keyB inflates path > swipe_min_distance(72) while staying one key;
+        // Zigzag inside keyB inflates path > swipe_min_distance (72 px) while staying one key;
         // the final 17.7px step crosses into keyC and registers it, then UP fires immediately.
         val moves = listOf(190f to 70f, 205f to 85f, 220f to 70f, 228f to 85f, 245f to 80f)
         drive(keyB, 180f, 80f, moves)

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.ui.settings.sections
 
+import tribixbite.cleverkeys.SwipeMinDistance
 import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -321,14 +322,15 @@ internal fun SettingsActivity.GestureTuningSection() {
                 SettingsSlider(
                     title = stringResource(R.string.gesture_min_swipe_distance_title),
                     description = stringResource(R.string.gesture_min_swipe_distance_desc),
-                    value = swipeMinDistance,
+                    value = swipeMinDistance.toFloat(),
                     valueRange = SwipeSensitivityPresets.MIN_DISTANCE_RANGE,
                     increment = SwipeSensitivityPresets.MIN_DISTANCE_STEP,
                     onValueChange = {
-                        swipeMinDistance = it
-                        saveSetting("swipe_min_distance", swipeMinDistance)
+                        swipeMinDistance = it.roundToInt()
+                        saveSetting(SwipeMinDistance.PREF_KEY, swipeMinDistance)
                     },
-                    displayValue = "%.0f px".format(swipeMinDistance)
+                    // % of a one-unit key's width (robustness audit 2026-12-10, F3).
+                    displayValue = "${swipeMinDistance}%"
                 )
 
                 SettingsSlider(

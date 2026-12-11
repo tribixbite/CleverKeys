@@ -101,8 +101,8 @@ data class ConfigSnapshot(
     // Robustness audit 2026-12-10, F8: the recognizer read these from the LIVE config on every
     // sample, so a settings write mid-swipe changed the swipe in flight. They are fixed per
     // gesture now, from the owner pointer's snapshot (Pointers.onTouchDown).
-    /** Path (px) a gesture must trace before it can be a word candidate. */
-    val swipe_min_distance: Float,
+    /** Path a gesture must trace before it can be a word candidate, % of a one-unit key's width. */
+    val swipe_min_distance_percent: Int,
     /** Travel (px) from the last registration point before another key registers. */
     val swipe_min_key_distance: Float,
     /** Time on a key (ms) a fast-moving finger needs for it to register. */

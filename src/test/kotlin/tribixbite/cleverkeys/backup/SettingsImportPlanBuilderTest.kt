@@ -53,6 +53,26 @@ class SettingsImportPlanBuilderTest {
     }
 
     /**
+     * Robustness audit 2026-12-10, F3: `swipe_min_distance` (raw px) became
+     * `swipe_min_distance_percent` (% of a key's width). A backup from before converts through
+     * the reference 108 px key, as Config.migrate does on the device; a backup carrying both
+     * keeps the new one and drops the old.
+     */
+    @Test
+    fun legacySwipeMinDistancePx_importsAsAPercentOfTheKeyWidth() {
+        val plan = SettingsImportPlanBuilder.fromJson("""{"preferences":{"swipe_min_distance":100.0}}""", emptyMap(), screen)
+        assertThat(plan.changes.single { it.key == "swipe_min_distance_percent" }.proposed).isEqualTo(PrefValue.IntV(93))
+        assertThat(plan.changes.map { it.key }).doesNotContain("swipe_min_distance")
+        assertThat(plan.internalRemoves).contains("swipe_min_distance")
+
+        val both = SettingsImportPlanBuilder.fromJson(
+            """{"preferences":{"swipe_min_distance":100.0,"swipe_min_distance_percent":40}}""", emptyMap(), screen
+        )
+        assertThat(both.changes.single { it.key == "swipe_min_distance_percent" }.proposed).isEqualTo(PrefValue.IntV(40))
+        assertThat(both.changes.map { it.key }).doesNotContain("swipe_min_distance")
+    }
+
+    /**
      * Audit 2026-12-02 (regression from fda0160ae): v1.0-v1.3 offered a 100..5000 KB slider for
      * the largest clipping; v1.4 narrowed it to 64..1024 and migrated a stored value down when
      * Settings opened. A 1.x backup's 1100..5000 was then a skipped INVALID_VALUE row (and a full
@@ -467,7 +487,7 @@ class SettingsImportPlanBuilderTest {
         // legacy method's source comments. Update as the legacy method evolves.
         val expectedFloatKeys = listOf(
             "character_size", "swipe_trail_width", "swipe_trail_glow_radius",
-            "swipe_min_distance", "prediction_context_boost",
+            "swipe_min_key_distance", "prediction_context_boost",
             "autocorrect_char_match_threshold", "slider_speed_max",
         )
         expectedFloatKeys.forEach {

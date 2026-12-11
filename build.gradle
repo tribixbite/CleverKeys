@@ -900,6 +900,8 @@ tasks.register('runPureTests', JavaExec) {
     // docs/audit/2026-12-10-short-swipe-subkey-audit.md fix A: the bend/overshoot measure that
     // tells a word-shaped short swipe from a straight corner flick.
     'tribixbite.cleverkeys.ShortSwipeShapeTest',
+    // Robustness audit 2026-12-10, F3: swipe_min_distance as a share of the key width.
+    'tribixbite.cleverkeys.SwipeMinDistanceTest',
     'tribixbite.cleverkeys.ModmapTest',
     'tribixbite.cleverkeys.ComposeKeyPureTest',
     'tribixbite.cleverkeys.KeyValueParserTest',

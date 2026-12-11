@@ -31,11 +31,12 @@ data class RecognizerThresholds(
     companion object {
         /**
          * The shipped defaults: what a recognizer uses for a gesture nobody gave thresholds to
-         * (tests and offline replay exporters that drive it without [Pointers]).
+         * (tests and offline replay exporters that drive it without [Pointers]); the swipe distance
+         * on the reference key ([SwipeMinDistance.REFERENCE_KEY_WIDTH_PX]).
          */
         @JvmField
         val DEFAULTS = RecognizerThresholds(
-            minSwipeDistancePx = Defaults.SWIPE_MIN_DISTANCE,
+            minSwipeDistancePx = SwipeMinDistance.toPx(Defaults.SWIPE_MIN_DISTANCE_PERCENT, SwipeMinDistance.REFERENCE_KEY_WIDTH_PX),
             minKeyDistancePx = Defaults.SWIPE_MIN_KEY_DISTANCE,
             minDwellTimeMs = Defaults.SWIPE_MIN_DWELL_TIME.toLong(),
             noiseThresholdPx = Defaults.SWIPE_NOISE_THRESHOLD,
@@ -43,10 +44,13 @@ data class RecognizerThresholds(
             smoothingWindow = Defaults.SWIPE_SMOOTHING_WINDOW,
         )
 
-        /** The thresholds of a gesture that starts under [snap]. */
+        /**
+         * The thresholds of a gesture that starts under [snap] on a keyboard whose one-unit key is
+         * [unitKeyWidthPx] wide (the reference of the percentage `swipe_min_distance_percent`, F3).
+         */
         @JvmStatic
-        fun from(snap: ConfigSnapshot): RecognizerThresholds = RecognizerThresholds(
-            minSwipeDistancePx = snap.swipe_min_distance,
+        fun from(snap: ConfigSnapshot, unitKeyWidthPx: Float): RecognizerThresholds = RecognizerThresholds(
+            minSwipeDistancePx = SwipeMinDistance.toPx(snap.swipe_min_distance_percent, unitKeyWidthPx),
             minKeyDistancePx = snap.swipe_min_key_distance,
             minDwellTimeMs = snap.swipe_min_dwell_time,
             noiseThresholdPx = snap.swipe_noise_threshold,

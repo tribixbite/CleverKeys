@@ -180,7 +180,6 @@ class ShortWordSubkeyRouteTest {
         // records every call (too slow and too heavy for a corpus replay).
         config = allocate(Config::class.java)
         config.swipe_smoothing_window = Defaults.SWIPE_SMOOTHING_WINDOW
-        config.swipe_min_distance = Defaults.SWIPE_MIN_DISTANCE
         config.swipe_min_key_distance = Defaults.SWIPE_MIN_KEY_DISTANCE
         config.swipe_min_dwell_time = Defaults.SWIPE_MIN_DWELL_TIME.toLong()
         config.swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD

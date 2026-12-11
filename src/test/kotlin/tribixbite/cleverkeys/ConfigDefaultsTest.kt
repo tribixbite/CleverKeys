@@ -400,8 +400,10 @@ class ConfigDefaultsTest {
     // =========================================================================
 
     @Test
-    fun `swipe min distance default is 72`() {
-        assertThat(Defaults.SWIPE_MIN_DISTANCE).isWithin(0.01f).of(72f)
+    fun `swipe min distance default is 67 percent of a key width, the old 72 px on the reference key`() {
+        assertThat(Defaults.SWIPE_MIN_DISTANCE_PERCENT).isEqualTo(67)
+        assertThat(SwipeMinDistance.toPx(Defaults.SWIPE_MIN_DISTANCE_PERCENT, SwipeMinDistance.REFERENCE_KEY_WIDTH_PX))
+            .isWithin(0.5f).of(72f)
     }
 
     @Test
