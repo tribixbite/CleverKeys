@@ -53,7 +53,7 @@ class RotationHeightClampWiringTest {
 
     @Test
     fun aRotationWhileShownClampsTheWindowBeforeTheRestart() {
-        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val changed = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         val clamp = at(changed, """(?<![\w.])clampWindowForRotation\s*\(\s*newConfig\s*\)""")
         val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
         assertWithMessage("onConfigurationChanged clamps the window for the new screen").that(clamp).isAtLeast(0)
@@ -86,7 +86,7 @@ class RotationHeightClampWiringTest {
             .that(usable).containsMatch("""ScreenHeightCache\.Key\s*\(\s*config\.orientation\s*,\s*config\.screenWidthDp\s*,\s*config\.screenHeightDp\s*,\s*config\.densityDpi\s*\)""")
         val read = body(Regex("""\bprivate\s+fun\s+readUsableScreenHeight\s*\("""))
         assertWithMessage("the window-metrics read is behind the cache").that(read).contains("usableScreenHeightApi30(")
-        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val changed = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         val invalidate = at(changed, """_usableScreenHeight\.invalidate\s*\(\s*\)""")
         assertWithMessage("a configuration change drops it").that(invalidate).isAtLeast(0)
         assertWithMessage("before the rotation clamp reads the new screen")
@@ -107,14 +107,14 @@ class RotationHeightClampWiringTest {
             .that(service).containsMatch(
                 """PendingConfigRestart\s*\(\s*post\s*=\s*\{\s*_handler\.post\s*\(\s*it\s*\)\s*\}\s*,\s*remove\s*=\s*\{\s*_handler\.removeCallbacks\s*\(\s*it\s*\)\s*\}"""
             )
-        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val changed = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         assertWithMessage("a superseding rotation that needs no clamp ends the superseded one's hold")
             .that(changed).containsMatch("""endSupersededClamp\s*=\s*::endSupersededRotationClamp""")
     }
 
     @Test
     fun theClampIsReleasedAfterTheRestartAndAPendingRestartDiesWithTheService() {
-        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val changed = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
         val release = at(changed, """(?<![\w.])releaseRotationClamp\s*\(""")
         assertWithMessage("the window goes back to WRAP_CONTENT after the restart").that(release).isGreaterThan(superCall)
@@ -153,7 +153,7 @@ class RotationHeightClampWiringTest {
 
     @Test
     fun theRestartsResetOfTheHeightIsUndoneUntilTheNewKeyboardHasCappedThePane() {
-        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val changed = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         val superCall = at(changed, """\bsuper\.onConfigurationChanged\s*\(""")
         val restartDone = at(changed, """_rotationClampHold\.onRestartDone\s*\(""")
         assertWithMessage("after the restart (its window show reset the height) the hold decides")
@@ -180,7 +180,7 @@ class RotationHeightClampWiringTest {
         val clampFun = body(Regex("""\bprivate\s+fun\s+clampWindowForRotation\s*\("""))
         assertWithMessage("the clamp takes the open pane out of its layout")
             .that(clampFun).containsMatch("""_receiver\?\.suspendOpenPaneLayout\s*\(""")
-        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val changed = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         assertWithMessage("the restart brings it back")
             .that(at(changed, """_receiver\?\.resumeOpenPaneLayout\s*\(""")).isGreaterThan(at(changed, """\bsuper\.onConfigurationChanged\s*\("""))
         val release = body(Regex("""\bprivate\s+fun\s+releaseRotationClamp\s*\("""))
@@ -195,7 +195,7 @@ class RotationHeightClampWiringTest {
 
     @Test
     fun aRotationReadsTheEditorsConnectionAndALostOneEndsItsShow() {
-        val changed = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val changed = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         assertWithMessage("after the restart's reads the connection is probed")
             .that(at(changed, """(?<![\w.])probeRotationConnection\s*\(""")).isGreaterThan(at(changed, """\bsuper\.onConfigurationChanged\s*\("""))
         val hidden = body(Regex("""\boverride\s+fun\s+onWindowHidden\s*\("""))

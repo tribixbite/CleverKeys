@@ -737,8 +737,11 @@ class PipelineCharacterizationTest {
         swipeResults(h, listOf("hunter2"), listOf(300), textEditor())
         drainMainThread()
 
-        // INVARIANT (D2 control): tracked password mode guards the pipeline — nothing committed.
-        assertEquals("", bufferOf(h))
+        // INVARIANT (D2 control): tracked password mode guards the pipeline. The decoded word
+        // never reaches the field or the bar; only its first letter is typed (robustness audit
+        // 2026-12-10 F10: a word-classed gesture in a password field types its first letter,
+        // never nothing; scenario 7, the EditorInfo leg, pins the same).
+        assertEquals("h", bufferOf(h))
         assertFalse(h.suggestionBar.getCurrentSuggestions().any { it == "hunter2" })
     }
 

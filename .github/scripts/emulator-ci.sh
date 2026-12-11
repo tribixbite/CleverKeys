@@ -249,6 +249,13 @@ case "$MODE" in
     # Dumps go to the test services' output storage, which clearPackageData does not wipe; start
     # the shard with it empty so the artifact holds only this run's.
     adb shell rm -rf /sdcard/googletest/test_outputfiles/memory-heapdumps || true
+    # The test services write that storage from their own process, which on API 30+ may not
+    # create directories in shared storage without all-files access: run 48850624394 (API 34)
+    # logged "Failed to create parent directory .../test_outputfiles/memory-heapdumps", and the
+    # app-dir fallback is wiped by clearPackageData before the pull, so no dump was uploaded.
+    # AGP grants this op when it installs the services; this script installs them itself.
+    adb shell appops set androidx.test.services MANAGE_EXTERNAL_STORAGE allow || true
+    adb shell mkdir -p /sdcard/googletest/test_outputfiles/memory-heapdumps || true
     set +e
     adb shell "CLASSPATH=\$(pm path androidx.test.services) app_process / \
       androidx.test.services.shellexecutor.ShellMain am instrument -w \

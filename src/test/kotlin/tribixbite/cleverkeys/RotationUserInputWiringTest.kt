@@ -130,7 +130,7 @@ class RotationUserInputWiringTest {
      */
     @Test
     fun aRotationIsReportedToTheClipboardCarry() {
-        val config = body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\("""))
+        val config = KotlinSourceScan.withoutDestroyedGuard(body(Regex("""\boverride\s+fun\s+onConfigurationChanged\s*\(""")), "onConfigurationChanged")
         val report = Regex("""(?<![\w.])_clipboardManager\.onOrientationChanged\s*\(\s*newConfig\.orientation\s*\)""").find(config)
         val guard = Regex("""(?<![\w.])_rotationGuard\.onOrientationChanged\s*\(""").find(config)
         val superCall = Regex("""\bsuper\.onConfigurationChanged\s*\(""").find(config)

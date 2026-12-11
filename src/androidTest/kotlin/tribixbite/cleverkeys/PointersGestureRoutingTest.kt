@@ -310,10 +310,13 @@ class PointersGestureRoutingTest {
     @Test
     fun returnTripWord_endsNearStart_committsWord() {
         // b -> into c -> back to b. 15px steps (>= swipe_min_key_distance so keyC registers),
-        // 25ms sampling (deliberate pace, > tap duration). Path ~115px, end displacement ~5px.
+        // 25ms sampling (deliberate pace). Path ~145px, end displacement ~5px. Since the
+        // robustness audit's F4 the rescue needs one key width (120 px here) of traced path, not
+        // a duration: the gesture goes 15 px into keyC, as a real "pop" does (~2 key widths).
+        // Stopping exactly on keyC's edge (path 115 px) is under that floor and stays a tap.
         val inst = InstrumentationRegistry.getInstrumentation()
         inst.runOnMainSync { pointers.onTouchDown(180f, 80f, 0, keyB) }
-        val samples = listOf(195f, 210f, 225f, 240f, 225f, 210f, 195f, 185f) // 240 = keyC
+        val samples = listOf(195f, 210f, 225f, 240f, 255f, 240f, 225f, 210f, 195f, 185f) // >= 240 = keyC
         for (x in samples) {
             Thread.sleep(25)
             inst.runOnMainSync { pointers.onTouchMove(x, 80f, 0) }

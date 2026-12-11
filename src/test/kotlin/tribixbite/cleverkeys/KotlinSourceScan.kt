@@ -28,4 +28,19 @@ internal object KotlinSourceScan {
         val noBlocks = Regex("(?ms)^[ \\t]*/\\*.*?\\*/").replace(src, ::blank)
         return Regex("(?m)^[ \\t]*//.*$").replace(noBlocks, ::blank)
     }
+
+    /**
+     * [body] (a service callback's body) with its leading retired-service guard blanked out.
+     * Since 17268dd46 a destroyed service passes the callback straight to `super.<[superName]>`
+     * and returns; that guard's super call is not the one an ordering test means (the live
+     * path's), and it would be found first. Blanked, not cut, so positions stay those of [body].
+     * Fails when the guard is missing, so every test that uses this also pins the guard.
+     */
+    fun withoutDestroyedGuard(body: String, superName: String): String {
+        val guard = Regex(
+            """^\s*if\s*\(\s*_destroyed\s*\)\s*\{\s*super\.""" + Regex.escape(superName) +
+                """\s*\([^)]*\)\s*return\s*\}"""
+        ).find(body) ?: throw AssertionError("$superName starts with the retired-service guard (if (_destroyed) { super.$superName(...); return })")
+        return body.replaceRange(guard.range, " ".repeat(guard.value.length))
+    }
 }
