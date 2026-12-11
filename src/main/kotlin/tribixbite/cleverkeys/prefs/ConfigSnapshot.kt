@@ -71,6 +71,12 @@ data class ConfigSnapshot(
     val selection_delete_follow_finger: Boolean,
     /** GH #190: follow-finger travel per selected character, in px. */
     val selection_delete_step_px: Float,
+    /**
+     * A hold's stillness radius, px (8 dp at the display's density): a long press opens the
+     * popover, locks a modifier or repeats only when the finger stayed within it of the
+     * touch-down point for the whole timeout.
+     */
+    val hold_stillness_px: Float,
     val short_gestures_enabled: Boolean,
     val short_gesture_min_distance: PercentOfKey,
     val short_gesture_max_distance: PercentOfKey,

@@ -27,6 +27,8 @@ internal fun testConfigSnapshot(
     selection_delete_vertical_threshold: Int = 40,
     selection_delete_follow_finger: Boolean = false,
     selection_delete_step_px: Float = 20f,
+    // The pre-dp radius, so suites written against a 15 px stillness keep their geometry.
+    hold_stillness_px: Float = 15f,
     short_gestures_enabled: Boolean = false,
     short_gesture_min_distance: PercentOfKey = PercentOfKey(25),
     short_gesture_max_distance: PercentOfKey = PercentOfKey(100),
@@ -77,6 +79,7 @@ internal fun testConfigSnapshot(
     selection_delete_vertical_threshold = selection_delete_vertical_threshold,
     selection_delete_follow_finger = selection_delete_follow_finger,
     selection_delete_step_px = selection_delete_step_px,
+    hold_stillness_px = hold_stillness_px,
     short_gestures_enabled = short_gestures_enabled,
     short_gesture_min_distance = short_gesture_min_distance,
     short_gesture_max_distance = short_gesture_max_distance,

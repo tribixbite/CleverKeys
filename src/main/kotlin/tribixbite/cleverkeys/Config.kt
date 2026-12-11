@@ -1465,6 +1465,13 @@ class Config private constructor(
     @JvmField var selection_delete_follow_finger = Defaults.SELECTION_DELETE_MODE == Defaults.SELECTION_DELETE_MODE_FOLLOW
     /** GH #190: follow-finger step, px per character (from `selection_delete_step_dp`). */
     @JvmField var selection_delete_step_px = 0f
+    /**
+     * Stillness radius of a hold, px: [HOLD_STILLNESS_DP] at this display's density. Was a raw
+     * 15 px (robustness audit 2026-12-10, F9): 5.7 dp at 420 dpi, 4.3 dp at 560 dpi, half the
+     * platform touch slop, so a held finger that settled 20 px away on a 1440 px phone got no
+     * popover and no repeat.
+     */
+    @JvmField var hold_stillness_px = 0f
 
     // Gesture timing configuration (exposed hardcoded constants)
     @JvmField var tap_duration_threshold = Defaults.TAP_DURATION_THRESHOLD.toLong() // Max duration for a tap gesture (ms)
@@ -1834,6 +1841,7 @@ class Config private constructor(
             .lowercase(java.util.Locale.ROOT) == Defaults.SELECTION_DELETE_MODE_FOLLOW
         selection_delete_step_px = safeGetInt(_prefs, "selection_delete_step_dp", Defaults.SELECTION_DELETE_STEP_DP)
             .coerceIn(SettingsRanges.SELECTION_DELETE_STEP_DP) * dm.density
+        hold_stillness_px = HOLD_STILLNESS_DP * dm.density
 
         // Gesture timing configuration
         tap_duration_threshold = safeGetIntIn(_prefs, "tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD,
@@ -1967,6 +1975,7 @@ class Config private constructor(
         selection_delete_vertical_threshold = selection_delete_vertical_threshold,
         selection_delete_follow_finger = selection_delete_follow_finger,
         selection_delete_step_px = selection_delete_step_px,
+        hold_stillness_px = hold_stillness_px,
         short_gestures_enabled = short_gestures_enabled,
         short_gesture_min_distance = short_gesture_min_distance,
         short_gesture_max_distance = short_gesture_max_distance,
@@ -2216,6 +2225,12 @@ class Config private constructor(
         // selection-history reset. v1.5.0 devices sit exactly at version == 3.
         // 4 → 5 (2026-09-30): SubkeyPopoverMigration seeds the popover OFF for upgrades.
         private const val CONFIG_VERSION = 6
+
+        /**
+         * A hold's stillness radius in dp ([hold_stillness_px]): the platform touch slop
+         * (ViewConfiguration's 8 dp), the distance Android itself allows a press to drift.
+         */
+        const val HOLD_STILLNESS_DP = 8f
         private const val MARGIN_PREFS_VERSION = 1  // For dp→percentage migration
 
         // `isSwipeTypingSupportedForLayout` (the #9 "QWERTY-Latin only" allowlist) was

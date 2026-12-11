@@ -2120,7 +2120,7 @@ class Pointers(
         // own rule (moved past the short-swipe minimum = selection mode, above; otherwise repeat),
         // as does TrackPoint (above), whose activation is about movement by design.
         // (The current position is folded in for a pointer whose moves were not seen.)
-        if (!isBackspace && maxOf(ptr.farthestFromDown, movementDist) > HOLD_STILLNESS_PX) return
+        if (!isBackspace && maxOf(ptr.farthestFromDown, movementDist) > snap.hold_stillness_px) return
 
         // GH #147/#87: with short swipes only, a finger that has travelled a short-swipe
         // distance is a short swipe in progress, resolved at release — holding it must not
@@ -2982,8 +2982,6 @@ class Pointers(
         private const val HELD_STATE_FLAGS = FLAG_P_LATCHABLE or FLAG_P_LATCHED or FLAG_P_FAKE or
             FLAG_P_DOUBLE_TAP_LOCK or FLAG_P_LOCKED or FLAG_P_CLEAR_LATCHED or FLAG_P_CANT_LOCK
 
-        /** Movement (px) past which a hold is a swipe, not a hold — shared by repeat and popover. */
-        private const val HOLD_STILLNESS_PX = 15f
 
         /**
          * Key events whose hold stays theirs ([isPopoverCommandKey]): the arrows, page and line

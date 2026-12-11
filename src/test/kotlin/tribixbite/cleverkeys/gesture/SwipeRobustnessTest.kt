@@ -49,6 +49,8 @@ class SwipeRobustnessTest {
     private var rowH = 2340f * 0.27f / 3.95f
     /** The screen's short side in px: `Config.refresh` scales `swipe_dist_px` by it, not by the key. */
     private var screenShort = 1080f
+    /** Display density (px per dp): 2.625 for a 1080 px phone at 420 dpi, 3.5 at 1440 px / 560 dpi. */
+    private var density = 2.625f
 
     private fun params() = KeyboardGeometry.Params(keyW, rowH, 0f, 0f)
 
@@ -183,6 +185,8 @@ class SwipeRobustnessTest {
         longPressTimeout = Defaults.LONGPRESS_TIMEOUT.toLong(),
         longPressInterval = Defaults.LONGPRESS_INTERVAL.toLong(),
         subkey_popover_enabled = popover,
+        // Config.refresh: Config.HOLD_STILLNESS_DP at the display's density.
+        hold_stillness_px = Config.HOLD_STILLNESS_DP * density,
     )
 
     private fun use(snapshot: ConfigSnapshot) = setField(config, "snapshot", snapshot)
@@ -412,7 +416,7 @@ class SwipeRobustnessTest {
     /** Control for the hold radius: a still 700 ms hold opens the popover on a 1440 px phone. */
     @Test
     fun control_stillHold_opensThePopover() {
-        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
         use(snap())
         val e = centre('e')
         play(thenRest(listOf(Sample(e.first, e.second, 0L)), 700))
@@ -582,6 +586,32 @@ class SwipeRobustnessTest {
         val t = centre('t')
         play(thenRest(listOf(Sample(t.first, t.second, 0L)), 760))
         assertTrue("a still hold repeats `t`: ${view.holds}", view.holds.isNotEmpty())
+    }
+
+    // ------------------------------------------------------------------ F9: the hold radius is in dp
+
+    /**
+     * F9. The stillness radius was 15 RAW px: on a 1440 px phone (3.5 px per dp) 4.3 dp, half
+     * the platform touch slop. A held finger that settled 20 px (5.7 dp) away got no popover and
+     * typed the plain letter. It is 8 dp now.
+     */
+    @Test
+    fun f9_holdWithA20pxDriftOnA1440Phone_opensThePopover() {
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
+        use(snap())
+        val e = centre('e')
+        play(thenRest(path(listOf(e, e.offset(16f, 12f)), 100), 700))
+        assertTrue("a 700 ms hold that drifted 20 px (5.7 dp) must open the subkey popover", view.popoverShown)
+    }
+
+    /** F9. A drift past 8 dp (40 px = 11 dp on that phone) is a gesture, not a hold. */
+    @Test
+    fun f9_driftPastTheRadius_isNotAHold() {
+        keyW = 144f; rowH = 3120f * 0.27f / 3.95f; screenShort = 1440f; density = 3.5f
+        use(snap())
+        val e = centre('e')
+        play(thenRest(path(listOf(e, e.offset(32f, 24f)), 120), 700))
+        assertTrue("a hold 40 px from its touch-down point opens no popover", !view.popoverShown)
     }
 
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
