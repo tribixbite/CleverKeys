@@ -323,7 +323,8 @@ class SettingsRangeDriftTest {
             ),
             "SWIPE_SMOOTHING_WINDOW" to listOf(
                 "Config.kt", "ui/settings/SettingsPersistence.kt", "ui/settings/sections/GestureTuningSection.kt",
-                "gesture/ImprovedSwipeGestureRecognizer.kt", "backup/SettingsValidation.kt",
+                // The recognizer's per-gesture thresholds clamp it (F8, 2026-12-10).
+                "gesture/RecognizerThresholds.kt", "backup/SettingsValidation.kt",
             ),
             "MARGIN_BOTTOM_PERCENT" to listOf(
                 "Config.kt", "ui/settings/sections/AppearanceSection.kt", "backup/SettingsImportPlanBuilder.kt",

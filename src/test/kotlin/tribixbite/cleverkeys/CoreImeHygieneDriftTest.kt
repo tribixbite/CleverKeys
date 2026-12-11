@@ -571,20 +571,23 @@ class CoreImeHygieneDriftTest {
      * empty result.
      */
     @Test
-    fun ctcDecodeKeepsLanguageGateAndAlwaysClaimsGeneration() {
+    fun ctcDecodeKeepsLanguageGateAndAnswersEveryDecode() {
         val adapter = source("tribixbite/cleverkeys/swipe/CtcEngineAdapter.kt")
-        val decodeBody = adapter.substringAfter("fun decodeAsync(").substringBefore("fun postIfNewest(")
+        val decodeBody = adapter.substringAfter("fun decodeAsync(").substringBefore("fun postToMain(")
 
         assertWithMessage(
             "decodeAsync must keep the language gate (defense-in-depth under the M1 " +
                 "InputCoordinator fallthrough)."
         ).that(decodeBody).contains("supportsLanguage(language)")
 
-        val earlyReturn = decodeBody.substringBefore("tasks.cancelAndSubmit")
-        assertWithMessage(
-            "decodeAsync's early-return branch must claim a decode generation " +
-                "(decodeGeneration.incrementAndGet()) before delivering the empty result."
-        ).that(earlyReturn).contains("decodeGeneration.incrementAndGet()")
+        // Robustness audit 2026-12-10, F11: no decode generation any more. Every decode answers
+        // (the early return with an empty result included) and InputCoordinator's
+        // SwipeCommitOrder puts the answers in swipe order.
+        val earlyReturn = decodeBody.substringBefore("tasks.submitQueued")
+        assertWithMessage("decodeAsync's early-return branch must answer with the empty result")
+            .that(earlyReturn).contains("onResult(PredictionResult(emptyList(), emptyList()))")
+        assertWithMessage("no generation guard may drop an older decode's answer (F11)")
+            .that(adapter).doesNotContain("decodeGeneration")
     }
 
     /**
@@ -990,11 +993,11 @@ class CoreImeHygieneDriftTest {
         val adapter = source("tribixbite/cleverkeys/swipe/CtcEngineAdapter.kt")
         val decodeAsync = adapter
             .substringAfter("fun decodeAsync(")
-            .substringBefore("fun postIfNewest(")
+            .substringBefore("fun postToMain(")
         // Everything the decode THREAD runs. The degenerate-input guard above it legitimately
         // still answers with an empty slate (it is the documented "not a decodable swipe"
         // contract and the dispatcher has already gated on the same conditions).
-        val decodeTask = decodeAsync.substringAfter("tasks.cancelAndSubmit")
+        val decodeTask = decodeAsync.substringAfter("tasks.submitQueued")
 
         assertWithMessage(
             "decodeAsync must accept a failure callback — without one the adapter has no way " +

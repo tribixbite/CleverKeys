@@ -81,7 +81,7 @@ class SubkeyPopoverMigrationTest {
         every { prefs.getBoolean(any(), any()) } answers { if (firstArg<String>() == "keyrepeat_backspace_only") false else secondArg() }
         Config.migrate(prefs)
         verify { editor.putBoolean(SubkeyPopoverMigration.PREF_KEY, false) }
-        verify { editor.putInt("version", 6) }  // v6 since 2026-11-10 (KeyBorderOpacityMigration)
+        verify { editor.putInt("version", 7) }  // v7 since 2026-12-10 (swipe_min_distance -> percent)
     }
 
     @Test

@@ -64,9 +64,10 @@ class ConfigSnapshotRatchetTest {
     private val migratedHotPathFiles = listOf(
         "tribixbite/cleverkeys/gesture/Gesture.kt",           // slice 1 (moved to gesture/ in slice 3)
         "tribixbite/cleverkeys/gesture/GestureClassifier.kt", // slice 1 (moved to gesture/ in slice 3)
-        "tribixbite/cleverkeys/Pointers.kt",          // slice 2 — gesture-scoped capture
-        // Robustness audit 2026-12-10, F8: thresholds fixed per gesture (RecognizerThresholds).
-        "tribixbite/cleverkeys/gesture/ImprovedSwipeGestureRecognizer.kt"
+        "tribixbite/cleverkeys/Pointers.kt"           // slice 2 — gesture-scoped capture
+        // (ImprovedSwipeGestureRecognizer left the global on 2026-12-10, F8, but takes a
+        // RecognizerThresholds built from the owner's snapshot rather than a ConfigSnapshot,
+        // so it is held by MAX_GLOBAL_CONFIG_FILES, not by this per-file pin.)
     )
 
     /**

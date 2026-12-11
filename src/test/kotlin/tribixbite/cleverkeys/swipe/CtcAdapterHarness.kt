@@ -47,7 +47,6 @@ internal class CtcAdapterHarness(private val context: Context) {
         a.setField("modelLoadAttempts", HashMap<String, Int>())
         a.setField("modelSourceIds", java.util.concurrent.ConcurrentHashMap<String, String>())
         a.setField("deadModelAssets", java.util.Collections.synchronizedSet(HashSet<String>()))
-        a.setField("decodeGeneration", AtomicLong(0))
         a.setField("tasks", PredictionTaskRunner(worker))
         val handler = mockk<Handler>(relaxed = true)
         every { handler.post(any()) } answers { main += firstArg<Runnable>(); true }
