@@ -188,6 +188,29 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   classes on the Pixel 8 Pro: OK (192). Memory suite on it: OK (10), tier4/kill skipped (limiter
   status version none). CI follow-ups `b35766b8b` (heap lifecycle test measured before the CTC
   prewarm finished; autocap scan). Open: tell the Pixel 11 Pro's owner about boot_id/ashmem.
+  2026-12-12 on develop (`16de878fd`): CI green at `3acad5db6` and the final `560a2657e` (CI
+  49026628175, instrumented API 34 49026628100); main nightly 49011592064 green on all 12 shards.
+  Heap dumps verified end to end (dispatch 49020183006, `mem-heap-dump`: B1/B3/B8/B9 `.hprof.gz`
+  uploaded and parsed by `tools/hprof_retention.py`). Saga `.202` (Android 14, debug, voice pack):
+  full suite 1,781/1,783 at `3acad5db6` (2 soft-wrap handle injections refused after a stale
+  injected pointer; passed alone 16/16; fixed `560a2657e`), then OK 1,783/1,783 at `560a2657e`
+  (one logged RETRY). Voice tests ran on the pack; all memory budgets met. B9 retiredAlive is 9/9
+  on API 34 only (Saga, CI emulator; 0 on API 31/37): the platform's back-callback lambda held by
+  a JNI global (`WindowOnBackInvokedDispatcher`), about 0.2 MiB each, growth in budget.
+  memory-suite on the version-1 limiter (`cbd4bf1db`, Pixel 8 Pro): kill VERIFIED (PID override
+  sets memory.high 30 MiB, reason 17, app records MEMORY_LIMITER, clipboard DB intact); tier4
+  UNVERIFIED there (`manual -u` accepted but memory.high stayed >= 4096 MiB) and now says so.
+  A1 phone budget rebased on three Pixel 8 Pro runs (224.6/224.7/224.6) -> 281 MiB. Note10+
+  show/hide + rotation + heap lifecycle OK (3), growth 0. Gesture-setting translations done in
+  21 locales (`ebd717896`, machine-reviewed only). F2 plan with benchmark and figures:
+  `docs/plans/2026-12-12-f2-north-subkey-plan.md` (`9119e1d90`). Script leak fixed: suites left
+  an `adb logcat` per run (`16de878fd`).
+  Open: F2 decision (maintainer: cap Max Distance at 141 %?) and flick recordings (D.4 protocol);
+  `LearningDataSectionComposeTest` flake = Compose ui-test 1.6.8's UnconfinedTestDispatcher resumes
+  the LaunchedEffect after `withContext(IO)` on the worker, which then runs the frame (test
+  harness only; production uses Main); fix = ui-test v2 APIs (StandardTestDispatcher) on a
+  Compose upgrade. API 36 shard failure of 48863513927 = `sdkmanager --install emulator`
+  "Premature EOF" in the runner's setup (network), not reproduced. tier4 needs a v2 limiter.
 - Native review of the accent drops (item 37): shareable sheet
   `docs/i18n/review/2026-12-accent-misspelling-review.md` (1,256 removed words, per language, with
   the kept spelling, the kept-on-purpose rules and a verdict column).
