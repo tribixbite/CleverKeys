@@ -214,8 +214,8 @@ exits_since() {
 restore() {
     set +e
     local diffs=""
-    [ -n "${LOGCAT_PID:-}" ] && kill "$LOGCAT_PID" 2>/dev/null
-    [ -n "${HIGH_SAMPLER_PID:-}" ] && kill "$HIGH_SAMPLER_PID" 2>/dev/null
+    [ -n "${LOGCAT_PID:-}" ] && kill -KILL "$LOGCAT_PID" 2>/dev/null
+    [ -n "${HIGH_SAMPLER_PID:-}" ] && kill -KILL "$HIGH_SAMPLER_PID" 2>/dev/null
     # 1. Every limiter override this run set, then read the limiter back.
     if [ "$uid_override" -eq 1 ] && [ -n "$uid" ]; then sh_ am memory-limiter manual -u "$uid" none >/dev/null; fi
     for p in "${overridden_pids[@]:-}"; do [ -n "$p" ] && sh_ am memory-limiter manual "$p" none >/dev/null; done
@@ -336,7 +336,7 @@ if want tier4; then
           done ) &
         HIGH_SAMPLER_PID=$!
         run_classes tier4 || fail "tier4: a memory class failed under the $TIER4_LIMIT limit"
-        kill "$HIGH_SAMPLER_PID" 2>/dev/null; HIGH_SAMPLER_PID=
+        kill -KILL "$HIGH_SAMPLER_PID" 2>/dev/null; HIGH_SAMPLER_PID=
         find_uid_cg
         min_high="$(awk '$1 ~ /^[0-9]+$/ { if (m == "" || $1 < m) m = $1 } END { print m }' "$high_log")"
         limit_bytes=$(( ${TIER4_LIMIT%MB} * 1048576 ))
@@ -394,7 +394,9 @@ if want kill; then
         klog "clipboard databases before: ${db_before:-none}"
         exit_before="$(newest_exit)"; exit_before="${exit_before#timestamp=}"
         # From now on, for the new process's own record of the kill (never `logcat -c`).
-        adb_ logcat -T 1 -v threadtime > "$out/kill-logcat.txt" 2>&1 &
+        # adb itself, not the adb_ function: `fn &` forks a subshell, so $! would be the subshell and
+        # killing it leaves adb streaming forever (8 leaked streamers found 2026-12-12).
+        adb -P "$ADB_PORT" -s "$serial" logcat -T 1 -v threadtime > "$out/kill-logcat.txt" 2>&1 &
         LOGCAT_PID=$!
         if [ -z "$pid1" ]; then
             fail "kill: the debug keyboard's process never started after ime set"
@@ -440,7 +442,7 @@ if want kill; then
             #  and the clipboard ROW count need the keyboard driven in a field; they stay a manual
             #  device-round item (docs/plans/v2.0.0-manual-test-checklist.md).
         fi
-        kill "$LOGCAT_PID" 2>/dev/null; LOGCAT_PID=
+        kill -KILL "$LOGCAT_PID" 2>/dev/null; LOGCAT_PID=
         sh_ ime set "$orig_ime" >/dev/null
     fi
 fi

@@ -180,7 +180,7 @@ sharing_row "| OUT | $scope | $(now) | default IME $orig_ime; rotation accel $or
 result="not run"
 restore() {
     set +e
-    [ -n "${LOGCAT_PID:-}" ] && kill "$LOGCAT_PID" 2>/dev/null
+    [ -n "${LOGCAT_PID:-}" ] && kill -KILL "$LOGCAT_PID" 2>/dev/null
     for p in "$TEST_PKG" "$PKG" "$ORCH_PKG" "$SVC_PKG"; do
         case " ${preinstalled[*]:-} " in *" $p "*) ;; *) sh_ pm uninstall "$p" >/dev/null 2>&1 ;; esac
     done
@@ -244,7 +244,9 @@ else
     excl="$EXCLUDE_DEFAULT"; [ "$with_chrome" -eq 1 ] || excl="$excl,$CHROME_TEST"
     filter="-e notClass $excl"
 fi
-adb_ logcat -T 1 -v threadtime > "$out/logcat.txt" 2>&1 &
+# adb itself, not the adb_ function: `fn &` forks a subshell, so $! would be the subshell and
+# killing it leaves adb streaming forever (8 leaked streamers found 2026-12-12).
+adb -P "$ADB_PORT" -s "$SERIAL" logcat -T 1 -v threadtime > "$out/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 started=$(date +%s)
 log "running ($filter) — a full run takes ~75 min"
