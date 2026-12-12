@@ -28,9 +28,12 @@
 #     scripts/gradle-guard.sh assembleDebug assembleDebugAndroidTest -PtestVoicePack
 #
 # What it never does: reboot, clear any app's data (the instrumented runs keep data: device-suite
-# --keep-data), touch the release app, or leave a limiter override behind. tier4 and kill need the
-# limiter (status version 2, Android 17 QPR2 semantics where `manual` takes MB); on any other phone
-# they are skipped and say why.
+# --keep-data), touch the release app, or leave a limiter override behind. tier4 and kill need an
+# enabled limiter whose `manual` takes a size in MB: status version 2 (17 QPR2), or version 1 when
+# the phone's own `am help` documents the MB/GB suffix (the Pixel 8 Pro's 17.0 build does; the
+# android-17.0.0_r1 source took a percentage instead). Version 1 sets soft limits only
+# (memory.high + memory.swap.max, no memory.max) and kills ~30 s after the AnonSwap notice, so its
+# kill phase waits longer. On any other phone the phases are skipped and say why.
 #
 # Safety frame (as device-suite.sh): refuses this host, a phone on its lock screen and a phone
 # another agent has checked out; writes OUT/IN rows to /sdcard/agent-sharing.md; installs the
@@ -123,11 +126,33 @@ note "memory-suite: $model (API $sdk) $serial at $commit, phases $phases, output
 
 limiter_version="$(sh_ am memory-limiter status version)"
 [[ "$limiter_version" =~ ^[0-9]+$ ]] || limiter_version=none
+# Whether tier4/kill can run, and why not. Version 1 qualifies only when the phone documents the
+# MB form of `manual` (r1 took a percentage: "Set a 10% limit for PID 1234"); a 30MB/1024MB
+# argument to a percentage parser would set the wrong limit, so the help text is the gate.
 limiter_ok=0
-[ "$limiter_version" = 2 ] && limiter_ok=1
+limiter_why=""
+limiter_manual_help="$(sh_ am help 2>/dev/null | awk '/memory-limiter <SUBCOMMAND>/ { on = 1 } on && /^  [a-z]/ && !/memory-limiter/ { on = 0 } on')"
+limiter_enabled_line="$(sh_ am memory-limiter status 2>/dev/null | rg -m1 '^\s*enabled\s')"
+case "$limiter_version" in
+    2) limiter_ok=1 ;;
+    1)
+        if ! has "$limiter_enabled_line" 'limits=true'; then
+            limiter_why="status version 1 but limits are off (${limiter_enabled_line:-no 'enabled' line})"
+        elif has "$limiter_manual_help" 'suffixed with MB'; then
+            limiter_ok=1
+        else
+            limiter_why="status version 1 and \`am help\` does not document the MB form of manual (r1 semantics: a percentage)"
+        fi ;;
+    0) limiter_why="status version 0: the limiter is disabled" ;;
+    *) limiter_why="no memory limiter (status version $limiter_version; needs Android 17)" ;;
+esac
+# Version 1 kills ~30 s after its AnonSwap notice; version 2 enforces memory.max at once.
+KILL_WAIT_S="${KILL_WAIT_S:-$([ "$limiter_version" = 1 ] && echo 120 || echo 60)}"
 
 failed=0
 fail() { failed=1; note "FAIL: $*"; }
+unverified=""   # phases that ran but could not show they tested what they claim
+
 
 # ── probe (read-only) ───────────────────────────────────────────────────────────────────────
 run_probe() { # $1 label
@@ -190,6 +215,7 @@ restore() {
     set +e
     local diffs=""
     [ -n "${LOGCAT_PID:-}" ] && kill "$LOGCAT_PID" 2>/dev/null
+    [ -n "${HIGH_SAMPLER_PID:-}" ] && kill "$HIGH_SAMPLER_PID" 2>/dev/null
     # 1. Every limiter override this run set, then read the limiter back.
     if [ "$uid_override" -eq 1 ] && [ -n "$uid" ]; then sh_ am memory-limiter manual -u "$uid" none >/dev/null; fi
     for p in "${overridden_pids[@]:-}"; do [ -n "$p" ] && sh_ am memory-limiter manual "$p" none >/dev/null; done
@@ -260,12 +286,17 @@ put global verifier_verify_adb_installs "$orig_verifier"
 
 uid="$(sh_ cmd package list packages -U "$PKG" | awk -v p="package:$PKG" '$1 == p { sub(/^uid:/, "", $2); print $2; exit }')"
 [ -n "$uid" ] || die "no uid for $PKG after the install"
-for candidate in "/sys/fs/cgroup/apps/uid_$uid" "/sys/fs/cgroup/uid_$uid"; do
-    if [[ "$(sh_ cat "$candidate/memory.current")" =~ ^[0-9]+$ ]]; then uid_cg="$candidate"; break; fi
-done
+# The UID cgroup exists only while the app has a process, so this runs again before each phase.
+find_uid_cg() {
+    [ -n "$uid_cg" ] && return 0
+    for candidate in "/sys/fs/cgroup/apps/uid_$uid" "/sys/fs/cgroup/uid_$uid"; do
+        if [[ "$(sh_ cat "$candidate/memory.current")" =~ ^[0-9]+$ ]]; then uid_cg="$candidate"; break; fi
+    done
+}
+find_uid_cg
 cg_high_before="$(cg_read memory.high)"
 cg_max_before="$(cg_read memory.max)"
-note "debug app uid $uid, UID cgroup ${uid_cg:-not readable from the shell}, memory.high ${cg_high_before:-n/a}, memory.max ${cg_max_before:-n/a}, limiter status version $limiter_version"
+note "debug app uid $uid, UID cgroup ${uid_cg:-not readable from the shell}, memory.high ${cg_high_before:-n/a}, memory.max ${cg_max_before:-n/a}, limiter status version $limiter_version (tier4/kill: $([ "$limiter_ok" -eq 1 ] && echo runnable || echo "$limiter_why"))"
 
 # The memory classes through device-suite.sh, inside this run's checkout (--nested), on the
 # packages installed above (--no-install), without clearing the app's data (--keep-data).
@@ -291,14 +322,33 @@ fi
 # ── tier4 (A6) ──────────────────────────────────────────────────────────────────────────────
 if want tier4; then
     if [ "$limiter_ok" -ne 1 ]; then
-        note "tier4: SKIPPED: limiter status version is $limiter_version (needs 2: 17 QPR2's MB form of manual)"
+        note "tier4: SKIPPED: $limiter_why"
     else
         events_max_before="$(cg_event max)"; events_oom_before="$(cg_event oom_kill)"
         exit_before="$(newest_exit)"; exit_before="${exit_before#timestamp=}"
         uid_override=1
         note "tier4: $(sh_ am memory-limiter manual -u "$uid" "$TIER4_LIMIT" | head -2 | tr '\n' ' ')"
         note "tier4: UID cgroup under the override: memory.high $(cg_read memory.high) memory.max $(cg_read memory.max)"
+        # Lowest memory.high of the UID cgroup while the classes run (sampled every 5 s).
+        high_log="$out/tier4-memory-high.txt"; : > "$high_log"
+        ( while :; do
+              find_uid_cg; h="$(cg_read memory.high)"; [ -n "$h" ] && echo "$h" >> "$high_log"; sleep 5
+          done ) &
+        HIGH_SAMPLER_PID=$!
         run_classes tier4 || fail "tier4: a memory class failed under the $TIER4_LIMIT limit"
+        kill "$HIGH_SAMPLER_PID" 2>/dev/null; HIGH_SAMPLER_PID=
+        find_uid_cg
+        min_high="$(awk '$1 ~ /^[0-9]+$/ { if (m == "" || $1 < m) m = $1 } END { print m }' "$high_log")"
+        limit_bytes=$(( ${TIER4_LIMIT%MB} * 1048576 ))
+        if [ -z "$min_high" ]; then
+            unverified="$unverified tier4"
+            note "tier4: UNVERIFIED: the UID cgroup's memory.high could not be read during the run, so the override is not shown to have applied"
+        elif [ "$min_high" -gt "$limit_bytes" ]; then
+            unverified="$unverified tier4"
+            note "tier4: UNVERIFIED: \`manual -u $uid $TIER4_LIMIT\` was accepted but the UID cgroup's memory.high never went below $(( min_high / 1048576 )) MiB ($(wc -l < "$high_log") samples): the classes ran WITHOUT the 4 GB-tier limit"
+        else
+            note "tier4: override applied: UID memory.high as low as $(( min_high / 1048576 )) MiB during the run"
+        fi
         events_max_after="$(cg_event max)"; events_oom_after="$(cg_event oom_kill)"
         peak="$(cg_read memory.peak)"
         sh_ am memory-limiter manual -u "$uid" none >/dev/null && uid_override=0
@@ -309,7 +359,7 @@ if want tier4; then
         if [ -n "$new_exits" ]; then
             printf '%s\n' "$new_exits" > "$out/tier4-exits.txt"
             if rg -q 'MEMORY_LIMITER|MemoryLimiter|LOW_MEMORY' <<<"$new_exits"; then
-                fail "tier4: a limiter or low-memory exit during the run: $(rg -o ' reason=[0-9]+ \([A-Z_]+\)' <<<"$new_exits" | head -1)"
+                fail "tier4: a limiter or low-memory exit during the run: $(rg -o ' reason=[0-9]+ \([A-Z_ ]+\)' <<<"$new_exits" | head -1)"
             fi
         fi
         if [[ "$peak" =~ ^[0-9]+$ ]]; then
@@ -323,7 +373,7 @@ fi
 # ── kill (D3) ───────────────────────────────────────────────────────────────────────────────
 if want kill; then
     if [ "$limiter_ok" -ne 1 ]; then
-        note "kill: SKIPPED: limiter status version is $limiter_version (needs 2)"
+        note "kill: SKIPPED: $limiter_why"
     else
         klog() { echo "$*" | tee -a "$out/kill.txt"; }
         : > "$out/kill.txt"
@@ -351,8 +401,10 @@ if want kill; then
         else
             overridden_pids+=("$pid1")
             klog "override: $(sh_ am memory-limiter manual "$pid1" "$KILL_LIMIT" | head -2 | tr '\n' ' ')"
+            find_uid_cg
+            [ -n "$uid_cg" ] && klog "process cgroup after the override: memory.high $(sh_ cat "$uid_cg/pid_$pid1/memory.high" 2>/dev/null) memory.max $(sh_ cat "$uid_cg/pid_$pid1/memory.max" 2>/dev/null)"
             gone=0
-            for _ in $(seq 1 60); do
+            for _ in $(seq 1 "$KILL_WAIT_S"); do
                 [[ " $(sh_ pidof "$PKG") " == *" $pid1 "* ]] || { gone=1; break; }
                 sleep 1
             done
@@ -369,12 +421,12 @@ if want kill; then
             new_exits="$(exits_since "$exit_before")"
             recorder="$(rg 'CleverKeys/Memory.*process exit:' "$out/kill-logcat.txt" | tail -3)"
             db_after="$(clipboard_dbs)"
-            klog "process $pid1 gone: $([ "$gone" -eq 1 ] && echo yes || echo 'NO, after 60 s')"
+            klog "process $pid1 gone: $([ "$gone" -eq 1 ] && echo yes || echo "NO, after $KILL_WAIT_S s")"
             klog "keyboard process after: ${pid2:-none}"
             klog "exit records since: ${new_exits:-none}"
             klog "app's own record: ${recorder:-none}"
             klog "clipboard databases after: ${db_after:-none}"
-            [ "$gone" -eq 1 ] || fail "kill: the process outlived a $KILL_LIMIT limit for 60 s"
+            [ "$gone" -eq 1 ] || fail "kill: the process outlived a $KILL_LIMIT limit for $KILL_WAIT_S s"
             [ -n "$pid2" ] || fail "kill: the keyboard process did not come back within 15 s"
             rg -q 'reason=17|MEMORY_LIMITER|MemoryLimiter' <<<"$new_exits" \
                 || fail "kill: no MEMORY_LIMITER (or OTHER + MemoryLimiter) exit record: ${new_exits:-none}"
@@ -383,7 +435,7 @@ if want kill; then
             for db in $(awk '{ for (i = 1; i <= NF; i += 2) print $i }' <<<"$db_before"); do
                 has " $db_after" " $db " || fail "kill: clipboard database $db is gone after the kill ('$db_after')"
             done
-            note "kill: process $pid1 -> ${pid2:-none} ($([ "$gone" -eq 1 ] && echo killed || echo survived)); exit record: $(rg -o ' reason=[0-9]+ \([A-Z_]+\)' <<<"$new_exits" | head -1 | sed 's/^ //' || true); app's record: $([ -n "$recorder" ] && echo present || echo none); details in kill.txt"
+            note "kill: process $pid1 -> ${pid2:-none} ($([ "$gone" -eq 1 ] && echo killed || echo survived)); exit record: $(rg -o ' reason=[0-9]+ \([A-Z_ ]+\)' <<<"$new_exits" | head -1 | sed 's/^ //' || true); app's record: $([ -n "$recorder" ] && echo present || echo none); details in kill.txt"
             # TODO(memory plan D3): typing a sentence, the composing word, learning older than 30 s
             #  and the clipboard ROW count need the keyboard driven in a field; they stay a manual
             #  device-round item (docs/plans/v2.0.0-manual-test-checklist.md).
@@ -397,4 +449,5 @@ fi
 want probe && run_probe after
 
 result="$([ "$failed" -eq 0 ] && echo "all phases passed or skipped" || echo "a phase FAILED: see summary.txt")"
+[ -n "$unverified" ] && result="$result; UNVERIFIED:$unverified (see summary.txt)"
 note "memory-suite: $result"
