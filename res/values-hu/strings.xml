@@ -518,11 +518,11 @@
     <string name="clipboard_custom_rules_title">Egyéni szabályok használata</string>
     <string name="clipboard_custom_rules_desc">Saját ClearURLs formátumú JSON alkalmazása.</string>
     <string name="gesture_enable_short_title">Rövid gesztusok engedélyezése</string>
-    <string name="gesture_enable_short_desc">Rövid csúsztatások felismerése gyors szavakhoz (it, is, at stb.)</string>
+    <string name="gesture_enable_short_desc">Csúsztasson egy billentyűről valamelyik sarok- vagy szélső feliratának irányába az adott szimbólum beírásához vagy a művelet futtatásához. Kikapcsolva: az ilyen csúsztatások a billentyűt írják be, és a csúsztatásos gépelés továbbra is működik.</string>
     <string name="gesture_min_distance_title">Minimális távolság</string>
-    <string name="gesture_min_distance_desc" formatted="false">Minimális csúsztatási távolság a kiváltáshoz (billentyű átlójának %-a)</string>
+    <string name="gesture_min_distance_desc" formatted="false">A legrövidebb mozdulat, amely rövid csúsztatásnak számít (billentyű átlójának %-a); a rövidebb mozdulatok érintések. Kikapcsolt rövid gesztusoknál ez határozza meg, mennyit kell egy csúsztatásnak elmozdulnia, mielőtt szó lehet belőle, és továbbra is ez választja el az érintést a csúsztatástól a törlő és a navigációs billentyűn.</string>
     <string name="gesture_max_distance_title">Maximális távolság</string>
-    <string name="gesture_max_distance_desc" formatted="false">A rövid/hosszú határ (billentyű átlójának %-a): ennél kisebb vagy egyenlő = rövid csúsztatás, felette = csúsztatott szó. Az alacsony értékek az enyhe túlcsúszásokat szóvá változtatják; a magas értékek hosszabb csúsztatást igényelnek a szóírás megkezdéséhez.</string>
+    <string name="gesture_max_distance_desc" formatted="false">A rövid/hosszú határ a betűn kezdődő csúsztatásokhoz (billentyű átlójának %-a, attól a ponttól mérve, ahol az ujj a képernyőhöz ért): ennél kisebb vagy egyenlő = rövid csúsztatás, felette = csúsztatott szó. Az alacsony értékek az enyhe túlcsúszásokat szóvá változtatják; a magas értékek hosszabb csúsztatást igényelnek a szóírás megkezdéséhez. Azok a billentyűk, amelyek soha nem kezdenek szót (törlő, Enter, Shift), ettől az értéktől függetlenül az alapértelmezett határt használják.</string>
     <string name="gesture_short_swipes_only_title">Csak rövid csúsztatások</string>
     <string name="gesture_short_swipes_only_desc">Minden legalább a minimális távolságú csúsztatás a hosszától függetlenül az irányába eső albillentyűt írja be; albillentyű nélküli irányba csúsztatva semmi sem íródik be. Bekapcsolt állapotban a csúsztatásos gépelés ki van kapcsolva. Rövid gesztusokat igényel.</string>
     <string name="swipe_enable_desc_short_swipes_only">Ki van kapcsolva, amíg a Csak rövid csúsztatások be van kapcsolva (Gesztus hangolás).</string>
@@ -537,8 +537,8 @@
     <string name="gesture_selection_delete_mode_follow">Ujj követése</string>
     <string name="gesture_selection_delete_step_title">Lépésköz</string>
     <string name="gesture_selection_delete_step_desc">Az ujj elmozdulása, amely egy további karakter kijelöléséhez szükséges „Ujj követése” módban. Kisebb = gyorsabb, nagyobb = pontosabb.</string>
-    <string name="gesture_tap_duration_title">Érintési időtartam küszöb</string>
-    <string name="gesture_tap_duration_desc">Érintési gesztus maximális időtartama (ms). Magasabb = könnyebb érintés, de zavarhatja a csúsztatást.</string>
+    <string name="gesture_tap_duration_title">Rövid kétbetűs csúsztatás ideje</string>
+    <string name="gesture_tap_duration_desc">Csak kikapcsolt rövid gesztusoknál, és ha a Minimális távolság és a Minimális csúsztatási távolság is fél billentyű alatt van: a két betűn áthaladó, de fél billentyűnél kevesebbet mozduló csúsztatás szó, ha tovább tart ennél az értéknél, különben érintés. Minden más esetben nincs hatása.</string>
     <string name="gesture_double_space_period_title">Kettős szóköz ponthoz</string>
     <string name="gesture_double_space_period_desc">Gyors dupla szóköznyomás a pont beillesztéséhez. Csak betűk/számok után váltódik ki.</string>
     <string name="gesture_double_space_timing_title">Kettős szóköz időzítése</string>
@@ -546,9 +546,9 @@
     <string name="gesture_sensitivity_preset_title">Érzékenységi előbeállítás</string>
     <string name="gesture_sensitivity_preset_desc">Gyors előbeállítások a csúsztatásfelismeréshez. Egyéni jelenik meg, ha az értékek különböznek az előbeállításoktól.</string>
     <string name="gesture_min_swipe_distance_title">Minimális csúsztatási távolság</string>
-    <string name="gesture_min_swipe_distance_desc">Minimális nyomvonal (px) mielőtt egy gesztus csúsztatott szónak minősülhet. Az alacsonyabb érték segít a nagyon rövid szavak regisztrálásában; növelje, ha véletlen érintések szóként tüzelnek. (A rövid/hosszú a fenti Maximális távolság szerint dől el.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimális nyomvonal, mielőtt egy gesztus csúsztatott szónak minősülhet, a billentyűszélesség arányában, így a billentyűzet méretével együtt változik. Az alacsonyabb érték segít a nagyon rövid szavak regisztrálásában; növelje, ha véletlen érintések szóként tüzelnek. (A rövid/hosszú a fenti Maximális távolság szerint dől el.)</string>
     <string name="gesture_min_key_distance_title">Minimális billentyűtávolság</string>
-    <string name="gesture_min_key_distance_desc">Billentyűk közötti távolság csúsztatás közben (px). Az alacsonyabb érték több billentyűt rögzít, de zajt adhat.</string>
+    <string name="gesture_min_key_distance_desc">Az utoljára rögzített billentyű óta megtett út (px), mielőtt csúsztatás közben a következő billentyű rögzíthető. Az alacsonyabb érték több billentyűt rögzít, de zajt adhat.</string>
     <string name="gesture_min_key_dwell_title">Minimális billentyűn tartózkodási idő</string>
     <string name="gesture_min_key_dwell_desc">Billentyű regisztrálásához szükséges idő csúsztatás közben (ms). Az alacsonyabb érték gyorsabb csúsztatást tesz lehetővé.</string>
     <string name="gesture_noise_filter_title">Mozgászaj-szűrő</string>
@@ -556,7 +556,7 @@
     <string name="gesture_high_velocity_title">Nagy sebességű küszöb</string>
     <string name="gesture_high_velocity_desc">Sebesség a gyors csúsztatás észleléséhez (px/mp). A magasabb érték gyorsabb csúsztatást enged meg.</string>
     <string name="gesture_speed_smoothing_title">Sebességsimítás</string>
-    <string name="gesture_speed_smoothing_desc">Simítási tényező a csúszka mozgásához. A magasabb érték simább, de kevésbé reszponzív.</string>
+    <string name="gesture_speed_smoothing_desc">Milyen gyorsan követi a kurzor sebessége az ujjat a szóköz billentyűn való csúsztatáskor. A magasabb gyorsabban reagál; az alacsonyabb simább.</string>
     <string name="gesture_max_speed_multiplier_title">Maximális sebességszorzó</string>
     <string name="gesture_max_speed_multiplier_desc">Maximális csúszkaagyorsítás. A magasabb érték gyorsabb csúszást tesz lehetővé.</string>
     <string name="gif_enable_title">GIF panel engedélyezése</string>
@@ -597,14 +597,14 @@
     <string name="input_space_before_opening_punctuation_desc">Csúsztatott szó után szóközt tesz a ( \" \' $ @ és hasonlók elé; a záró jelek továbbra is a szóhoz tapadnak</string>
     <string name="input_swipe_distance_threshold_title">Csúsztatási távolság küszöb</string>
     <string name="input_swipe_distance_threshold_desc">Távolság (eszközméretes egységekben) a csúszka/esemény segédgombok aktiválásához csúsztatás közben (pl. szóköz billentyű kurzorcsúszka). Korlátozza a rövid csúsztatás minimumát a széles billentyűkön, hogy a flick-ek könnyűek maradjanak.</string>
-    <string name="input_space_slider_title">Szóközgomb csúszka érzékenysége</string>
-    <string name="input_space_slider_desc">Érzékenység a kurzormozgáshoz szóközgomb vízszintes csúsztatásával</string>
+    <string name="input_space_slider_title">Szóközgomb csúszka lépésköze</string>
+    <string name="input_space_slider_desc">Az ujj elmozdulása kurzorlépésenként a szóköz billentyűn való csúsztatáskor. A magasabb érték lassabban és finomabban mozgatja a kurzort; az alacsonyabb gyorsabban.</string>
     <string name="input_long_press_timeout_title">Hosszú lenyomás időkorlátja</string>
     <string name="input_long_press_timeout_desc">Hosszú lenyomás kiváltásának időtartama (ezredmásodperc)</string>
     <string name="input_long_press_interval_title">Hosszú lenyomás intervalluma</string>
     <string name="input_long_press_interval_desc">Billentyűismétlési intervallum hosszú lenyomáskor (ezredmásodperc)</string>
     <string name="input_key_repeat_title">Billentyűismétlés engedélyezve</string>
-    <string name="input_key_repeat_desc">Billentyűk ismétlésének engedélyezése hosszú lenyomáskor</string>
+    <string name="input_key_repeat_desc">Billentyűk ismétlésének engedélyezése hosszú lenyomáskor. Erre van szükség a kurzor mozgatásához a navigációs billentyű nyomva tartásával (TrackPoint), a szöveg kijelöléséhez a törlő billentyűn csúsztatva és nyomva tartva, valamint az ezeken a billentyűkön lévő rövid várakozáshoz is, amely megkülönbözteti az érintést a csúsztatástól.</string>
     <string name="input_backspace_only_repeat_title">Csak törlőbillentyű ismétlése</string>
     <string name="input_backspace_only_repeat_desc">Csak a törlő/navigációs billentyűk ismétlése, a karakter billentyűké nem</string>
     <string name="input_double_tap_shift_title">Dupla érintés zárolja a Shiftet, a Ctrl-t és az Fn-t</string>
@@ -705,7 +705,7 @@
     <string name="gesture_finger_occlusion_title">Érintési eltolás javítása</string>
     <string name="gesture_finger_occlusion_desc">A csúsztatás érzékelését az ujjbegyhez képest tolja el, egy billentyűsor százalékában. Pozitív, ha a nyomvonal túl magas, negatív, ha túl alacsony. Alapból kikapcsolva.</string>
     <string name="gesture_touch_smoothing_title">Érintés simítása</string>
-    <string name="gesture_touch_smoothing_desc">A mozgóátlaghoz használt pontok száma. 1 = nyers, 3 = ajánlott. Mindkét motorra érvényes.</string>
+    <string name="gesture_touch_smoothing_desc">A mozgóátlaghoz használt pontok száma. 1 = nyers, 3 = ajánlott. A geometriai motor és a csúsztatási nyom használja; az alapértelmezett CTC motor a nyers útvonalat olvassa.</string>
     <string name="swipe_engine_fallback_title">A geometriai motor lesz használva</string>
     <string name="swipe_engine_fallback_desc">A CTC nem rendelkezik %1$s szótárral, ezért a geometriai motor dekódolja a csúsztatást. A CTC nyelvei: %2$s.</string>
     <string name="collision_warning_title">Kontrakciós ütközések találhatók</string>

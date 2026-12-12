@@ -539,11 +539,11 @@
     <string name="clipboard_custom_rules_title">Dùng quy tắc tùy chỉnh</string>
     <string name="clipboard_custom_rules_desc">Áp dụng JSON định dạng ClearURLs của riêng bạn.</string>
     <string name="gesture_enable_short_title">Bật cử chỉ ngắn</string>
-    <string name="gesture_enable_short_desc">Nhận dạng vuốt ngắn cho các từ nhanh (it, is, at, v.v.)</string>
+    <string name="gesture_enable_short_desc">Vuốt từ một phím về phía một trong các nhãn ở góc hoặc cạnh của phím đó để nhập ký hiệu đó hoặc chạy thao tác đó. Tắt: những lần vuốt như vậy nhập chính phím đó, và gõ vuốt vẫn hoạt động.</string>
     <string name="gesture_min_distance_title">Khoảng cách tối thiểu</string>
-    <string name="gesture_min_distance_desc" formatted="false">Khoảng cách vuốt tối thiểu để kích hoạt (% đường chéo phím)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Chuyển động ngắn nhất được tính là vuốt ngắn (% đường chéo phím); chuyển động ngắn hơn là chạm. Khi tắt cử chỉ ngắn, đây là quãng đường một lần vuốt phải đi trước khi có thể thành từ, và vẫn dùng để phân biệt chạm với vuốt trên phím xóa lùi và phím điều hướng.</string>
     <string name="gesture_max_distance_title">Khoảng cách tối đa</string>
-    <string name="gesture_max_distance_desc" formatted="false">Ranh giới ngắn/dài (% đường chéo phím): bằng hoặc nhỏ hơn = vuốt ngắn, lớn hơn = từ được gõ vuốt. Giá trị thấp biến những lần trượt nhẹ thành từ; giá trị cao yêu cầu vuốt dài hơn trước khi bắt đầu gõ từ.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Ranh giới ngắn/dài cho các lần vuốt bắt đầu trên một chữ cái (% đường chéo phím, đo từ điểm ngón tay chạm xuống): bằng hoặc nhỏ hơn = vuốt ngắn, lớn hơn = từ được gõ vuốt. Giá trị thấp biến những lần trượt nhẹ thành từ; giá trị cao yêu cầu vuốt dài hơn trước khi bắt đầu gõ từ. Các phím không bao giờ bắt đầu một từ (xóa lùi, Enter, Shift) luôn giữ ranh giới mặc định, bất kể giá trị này.</string>
     <string name="gesture_short_swipes_only_title">Chỉ vuốt ngắn</string>
     <string name="gesture_short_swipes_only_desc">Mọi lần vuốt dài ít nhất bằng khoảng cách tối thiểu sẽ nhập phím phụ theo hướng của nó, bất kể dài bao nhiêu; vuốt về hướng không có phím phụ sẽ không nhập gì. Gõ vuốt tắt khi tùy chọn này bật. Cần bật cử chỉ ngắn.</string>
     <string name="swipe_enable_desc_short_swipes_only">Tắt khi Chỉ vuốt ngắn đang bật (Điều chỉnh cử chỉ).</string>
@@ -558,8 +558,8 @@
     <string name="gesture_selection_delete_mode_follow">Theo ngón tay</string>
     <string name="gesture_selection_delete_step_title">Kích thước bước</string>
     <string name="gesture_selection_delete_step_desc">Quãng đường ngón tay cần di chuyển để chọn thêm một ký tự ở chế độ “Theo ngón tay”. Nhỏ hơn = nhanh hơn, lớn hơn = chính xác hơn.</string>
-    <string name="gesture_tap_duration_title">Ngưỡng thời lượng chạm</string>
-    <string name="gesture_tap_duration_desc">Thời lượng tối đa cho cử chỉ chạm (ms). Cao hơn = dễ chạm hơn nhưng có thể ảnh hưởng đến vuốt.</string>
+    <string name="gesture_tap_duration_title">Thời gian vuốt ngắn qua hai chữ</string>
+    <string name="gesture_tap_duration_desc">Chỉ khi tắt cử chỉ ngắn và cả Khoảng cách tối thiểu lẫn Khoảng cách vuốt tối thiểu đều dưới nửa phím: một lần vuốt đi qua hai chữ cái nhưng di chuyển ít hơn nửa phím là một từ nếu kéo dài hơn giá trị này, nếu không là một lần chạm. Không có tác dụng trong mọi trường hợp khác.</string>
     <string name="gesture_double_space_period_title">Nhấn kép Space thành dấu chấm</string>
     <string name="gesture_double_space_period_desc">Nhấn Space hai lần nhanh để chèn dấu chấm. Chỉ kích hoạt sau chữ cái/số.</string>
     <string name="gesture_double_space_timing_title">Thời gian nhấn kép Space</string>
@@ -567,9 +567,9 @@
     <string name="gesture_sensitivity_preset_title">Cài đặt trước độ nhạy</string>
     <string name="gesture_sensitivity_preset_desc">Cài đặt trước nhanh cho nhận dạng vuốt. Tùy chỉnh hiển thị khi giá trị khác cài đặt trước.</string>
     <string name="gesture_min_swipe_distance_title">Khoảng cách vuốt tối thiểu</string>
-    <string name="gesture_min_swipe_distance_desc">Đường di chuyển tối thiểu (px) trước khi cử chỉ có thể là từ gõ vuốt. Thấp hơn giúp đăng ký các từ rất ngắn; tăng nếu chạm vô tình kích hoạt từ. (Ngắn hay dài được quyết định bởi Khoảng cách tối đa ở trên.)</string>
+    <string name="gesture_min_swipe_distance_desc">Đường di chuyển tối thiểu trước khi cử chỉ có thể là từ gõ vuốt, tính theo tỷ lệ chiều rộng một phím nên tự thay đổi theo kích thước bàn phím. Thấp hơn giúp đăng ký các từ rất ngắn; tăng nếu chạm vô tình kích hoạt từ. (Ngắn hay dài được quyết định bởi Khoảng cách tối đa ở trên.)</string>
     <string name="gesture_min_key_distance_title">Khoảng cách phím tối thiểu</string>
-    <string name="gesture_min_key_distance_desc">Khoảng cách giữa các phím khi vuốt (px). Thấp hơn nhận nhiều phím hơn nhưng có thể thêm nhiễu.</string>
+    <string name="gesture_min_key_distance_desc">Quãng đường (px) tính từ phím được ghi nhận gần nhất trước khi phím tiếp theo có thể được ghi nhận trong lúc vuốt. Thấp hơn nhận nhiều phím hơn nhưng có thể thêm nhiễu.</string>
     <string name="gesture_min_key_dwell_title">Thời gian dừng phím tối thiểu</string>
     <string name="gesture_min_key_dwell_desc">Thời gian để đăng ký một phím khi vuốt (ms). Thấp hơn cho phép vuốt nhanh hơn.</string>
     <string name="gesture_noise_filter_title">Bộ lọc nhiễu chuyển động</string>
@@ -577,7 +577,7 @@
     <string name="gesture_high_velocity_title">Ngưỡng vận tốc cao</string>
     <string name="gesture_high_velocity_desc">Vận tốc để phát hiện vuốt nhanh (px/giây). Cao hơn cho phép vuốt nhanh hơn.</string>
     <string name="gesture_speed_smoothing_title">Làm mượt tốc độ</string>
-    <string name="gesture_speed_smoothing_desc">Hệ số làm mượt cho chuyển động thanh trượt. Cao hơn mượt hơn nhưng ít nhạy hơn.</string>
+    <string name="gesture_speed_smoothing_desc">Tốc độ con trỏ bám theo ngón tay nhanh đến mức nào khi trượt trên thanh cách. Cao hơn phản ứng nhanh hơn; thấp hơn mượt hơn.</string>
     <string name="gesture_max_speed_multiplier_title">Hệ số tốc độ tối đa</string>
     <string name="gesture_max_speed_multiplier_desc">Gia tốc thanh trượt tối đa. Cao hơn cho phép trượt nhanh hơn.</string>
     <string name="gif_enable_title">Bật bảng GIF</string>
@@ -618,14 +618,14 @@
     <string name="input_space_before_opening_punctuation_desc">Sau một từ vuốt, thêm dấu cách trước ( \" \' $ @ và các dấu tương tự; dấu đóng vẫn dính vào từ</string>
     <string name="input_swipe_distance_threshold_title">Ngưỡng khoảng cách vuốt</string>
     <string name="input_swipe_distance_threshold_desc">Khoảng cách (đơn vị theo thiết bị) để kích hoạt thanh trượt/phím phụ sự kiện khi vuốt (ví dụ: thanh trượt con trỏ thanh cách). Cũng giới hạn mức tối thiểu vuốt ngắn trên các phím rộng như xóa lùi để flick dễ dàng hơn.</string>
-    <string name="input_space_slider_title">Độ nhạy thanh trượt Space</string>
-    <string name="input_space_slider_desc">Độ nhạy cho di chuyển con trỏ qua vuốt ngang thanh cách</string>
+    <string name="input_space_slider_title">Bước thanh trượt Space</string>
+    <string name="input_space_slider_desc">Quãng đường ngón tay cho mỗi bước con trỏ khi trượt trên thanh cách. Cao hơn di chuyển con trỏ chậm và tinh hơn; thấp hơn di chuyển nhanh hơn.</string>
     <string name="input_long_press_timeout_title">Thời gian chờ nhấn giữ</string>
     <string name="input_long_press_timeout_desc">Thời lượng để kích hoạt nhấn giữ (mili giây)</string>
     <string name="input_long_press_interval_title">Khoảng lặp nhấn giữ</string>
     <string name="input_long_press_interval_desc">Khoảng lặp phím khi nhấn giữ (mili giây)</string>
     <string name="input_key_repeat_title">Bật lặp phím</string>
-    <string name="input_key_repeat_desc">Cho phép phím lặp khi nhấn giữ</string>
+    <string name="input_key_repeat_desc">Cho phép phím lặp khi nhấn giữ. Cũng cần cho việc giữ phím điều hướng để di chuyển con trỏ (TrackPoint), vuốt rồi giữ trên phím xóa lùi để chọn văn bản, và khoảng chờ ngắn trên các phím đó để phân biệt chạm với vuốt.</string>
     <string name="input_backspace_only_repeat_title">Chỉ lặp phím xóa lùi</string>
     <string name="input_backspace_only_repeat_desc">Chỉ lặp phím xóa lùi/điều hướng, không lặp phím ký tự</string>
     <string name="input_double_tap_shift_title">Nhấn kép để khóa Shift, Ctrl và Fn</string>
@@ -726,7 +726,7 @@
     <string name="gesture_finger_occlusion_title">Hiệu chỉnh độ lệch chạm</string>
     <string name="gesture_finger_occlusion_desc">Dịch vị trí đọc nét vuốt so với đầu ngón tay, tính theo phần trăm một hàng phím. Dùng số dương nếu nét vuốt nằm trên các phím bạn nhắm tới và số âm nếu nằm dưới. Mặc định tắt.</string>
     <string name="gesture_touch_smoothing_title">Làm mượt cảm ứng</string>
-    <string name="gesture_touch_smoothing_desc">Số điểm dùng cho trung bình trượt của đường vuốt. 1 = dữ liệu thô, 3 = khuyến nghị. Áp dụng cho cả hai bộ máy.</string>
+    <string name="gesture_touch_smoothing_desc">Số điểm dùng cho trung bình trượt của đường vuốt. 1 = dữ liệu thô, 3 = khuyến nghị. Được bộ máy hình học và vệt vuốt sử dụng; bộ máy CTC mặc định đọc đường vuốt thô.</string>
     <string name="swipe_engine_fallback_title">Sẽ dùng bộ máy hình học</string>
     <string name="swipe_engine_fallback_desc">CTC không có từ điển cho %1$s, nên bộ máy hình học sẽ giải mã nét vuốt. CTC hỗ trợ: %2$s.</string>
     <string name="collision_warning_title">Phát hiện xung đột dạng rút gọn</string>

@@ -509,11 +509,11 @@
     <string name="clipboard_custom_rules_title">使用自定义规则</string>
     <string name="clipboard_custom_rules_desc">应用你自己的 ClearURLs 格式 JSON。</string>
     <string name="gesture_enable_short_title">启用短手势</string>
-    <string name="gesture_enable_short_desc">识别用于快速输入词汇（it、is、at 等）的短滑动。</string>
+    <string name="gesture_enable_short_desc">从按键向其角落或边缘的标签之一滑动，即可输入该符号或执行该操作。关闭时：此类滑动会输入按键本身，滑动输入仍可正常使用。</string>
     <string name="gesture_min_distance_title">最小距离</string>
-    <string name="gesture_min_distance_desc" formatted="false">触发所需的最小滑动距离（按键对角线的百分比）。</string>
+    <string name="gesture_min_distance_desc" formatted="false">算作短滑动的最短移动距离（按键对角线的百分比）；更短的移动视为点击。关闭短手势时，它决定滑动需要移动多远才能成为单词，并且仍用于在退格键和导航键上区分点击与滑动。</string>
     <string name="gesture_max_distance_title">最大距离</string>
-    <string name="gesture_max_distance_desc" formatted="false">短/长滑动分界线（按键对角线的百分比）：不超过=短滑动，超过=滑动输入单词。低值使轻微超出变为单词；高值需要更长滑动才能开始单词输入。</string>
+    <string name="gesture_max_distance_desc" formatted="false">从字母键开始的滑动的短/长分界线（按键对角线的百分比，从手指落下的位置起算）：不超过=短滑动，超过=滑动输入单词。低值使轻微超出变为单词；高值需要更长滑动才能开始单词输入。从不开始单词的按键（退格、回车、Shift）无论此处如何设置都保持默认分界线。</string>
     <string name="gesture_short_swipes_only_title">仅短滑动</string>
     <string name="gesture_short_swipes_only_desc">每次达到最小距离的滑动都会输入其方向上的子键，无论滑动多长；朝没有子键的方向滑动不会输入任何内容。开启期间滑动输入关闭。需要启用短手势。</string>
     <string name="swipe_enable_desc_short_swipes_only">“仅短滑动”开启期间关闭（手势调节）。</string>
@@ -528,8 +528,8 @@
     <string name="gesture_selection_delete_mode_follow">跟随手指</string>
     <string name="gesture_selection_delete_step_title">步长</string>
     <string name="gesture_selection_delete_step_desc">“跟随手指”模式下多选一个字符所需的手指移动距离。越小越快，越大越精确。</string>
-    <string name="gesture_tap_duration_title">点击时长阈值</string>
-    <string name="gesture_tap_duration_desc">点击手势的最大持续时间（毫秒）。值越高，点击越容易，但可能干扰滑动。</string>
+    <string name="gesture_tap_duration_title">两字母短滑动时间</string>
+    <string name="gesture_tap_duration_desc">仅在短手势关闭且最小距离和最小滑动距离都小于半个按键时有效：滑过两个字母但移动不足半个按键的滑动，持续时间超过此值时视为单词，否则视为点击。其他情况下无效。</string>
     <string name="gesture_double_space_period_title">双击空格输入句号</string>
     <string name="gesture_double_space_period_desc">快速连续点击两次空格键以插入句号。仅在字母/数字后生效。</string>
     <string name="gesture_double_space_timing_title">双击空格时间间隔</string>
@@ -537,9 +537,9 @@
     <string name="gesture_sensitivity_preset_title">灵敏度预设</string>
     <string name="gesture_sensitivity_preset_desc">滑动识别的快速预设。当值与预设不同时显示「自定义」。</string>
     <string name="gesture_min_swipe_distance_title">最小滑动距离</string>
-    <string name="gesture_min_swipe_distance_desc">手势被识别为滑动输入单词前的最小追踪路径（像素）。低值有助于注册很短的单词；高值可防止误触发为单词。（短/长判断由上方最大距离决定。）</string>
+    <string name="gesture_min_swipe_distance_desc">手势被识别为滑动输入单词前的最小追踪路径，以按键宽度的比例表示，因此会随键盘大小缩放。低值有助于注册很短的单词；高值可防止误触发为单词。（短/长判断由上方最大距离决定。）</string>
     <string name="gesture_min_key_distance_title">最小按键间距</string>
-    <string name="gesture_min_key_distance_desc">滑动过程中按键之间的距离（像素）。低值捕捉更多按键，但可能增加噪声。</string>
+    <string name="gesture_min_key_distance_desc">滑动过程中，从上一个已记录的按键起需要移动的距离（像素），之后才能记录下一个按键。低值捕捉更多按键，但可能增加噪声。</string>
     <string name="gesture_min_key_dwell_title">最小按键停留时间</string>
     <string name="gesture_min_key_dwell_desc">滑动时注册按键所需时间（毫秒）。低值允许更快滑动。</string>
     <string name="gesture_noise_filter_title">运动噪声过滤</string>
@@ -547,7 +547,7 @@
     <string name="gesture_high_velocity_title">高速滑动阈值</string>
     <string name="gesture_high_velocity_desc">快速滑动检测的速度（像素/秒）。值越高，允许越快的滑动。</string>
     <string name="gesture_speed_smoothing_title">速度平滑</string>
-    <string name="gesture_speed_smoothing_desc">滑块运动的平滑系数。值越高越平滑，但响应越慢。</string>
+    <string name="gesture_speed_smoothing_desc">在空格键上滑动时，光标速度跟随手指的快慢。值越高反应越快；值越低越平滑。</string>
     <string name="gesture_max_speed_multiplier_title">最大速度倍率</string>
     <string name="gesture_max_speed_multiplier_desc">滑块的最大加速度。值越高，允许越快的滑动。</string>
     <string name="gif_enable_title">启用 GIF 面板</string>
@@ -588,14 +588,14 @@
     <string name="input_space_before_opening_punctuation_desc">滑动输入单词后，在 ( \" \' $ @ 等符号前加空格；右侧标点仍紧贴单词</string>
     <string name="input_swipe_distance_threshold_title">滑动距离阈值</string>
     <string name="input_swipe_distance_threshold_desc">滑动过程中激活滑块/事件子键的距离（设备换算单位），例如空格光标滑块。也限制退格等宽键的最小短滑动距离，使快划保持轻松。</string>
-    <string name="input_space_slider_title">空格滑块灵敏度</string>
-    <string name="input_space_slider_desc">通过空格键横向滑动移动光标的灵敏度。</string>
+    <string name="input_space_slider_title">空格滑块步长</string>
+    <string name="input_space_slider_desc">在空格键上滑动时，光标每移动一步所需的手指移动距离。值越高，光标移动越慢越精细；值越低，移动越快。</string>
     <string name="input_long_press_timeout_title">长按超时</string>
     <string name="input_long_press_timeout_desc">触发长按所需时间（毫秒）。</string>
     <string name="input_long_press_interval_title">长按重复间隔</string>
     <string name="input_long_press_interval_desc">长按时按键重复间隔（毫秒）。</string>
     <string name="input_key_repeat_title">启用按键重复</string>
-    <string name="input_key_repeat_desc">允许长按时按键重复。</string>
+    <string name="input_key_repeat_desc">允许长按时按键重复。按住导航键移动光标（TrackPoint）、在退格键上滑动并按住以选择文本，以及这些键上用于区分点击与滑动的短暂等待，也都需要此项。</string>
     <string name="input_backspace_only_repeat_title">仅退格重复</string>
     <string name="input_backspace_only_repeat_desc">仅重复退格/导航键，不重复字符键。</string>
     <string name="input_double_tap_shift_title">双击锁定 Shift、Ctrl 和 Fn</string>
@@ -696,7 +696,7 @@
     <string name="gesture_finger_occlusion_title">触摸偏移校正</string>
     <string name="gesture_finger_occlusion_desc">调整相对于指尖读取滑动轨迹的位置，以一行按键高度的百分比计。轨迹高于目标按键时使用正值，低于按键时使用负值。默认关闭。</string>
     <string name="gesture_touch_smoothing_title">触摸平滑</string>
-    <string name="gesture_touch_smoothing_desc">用于轨迹移动平均的点数。1 = 原始输入，3 = 推荐值。适用于两种引擎。</string>
+    <string name="gesture_touch_smoothing_desc">用于轨迹移动平均的点数。1 = 原始输入，3 = 推荐值。用于几何引擎和滑动轨迹；默认的 CTC 引擎读取原始路径。</string>
     <string name="swipe_engine_fallback_title">将使用几何引擎</string>
     <string name="swipe_engine_fallback_desc">CTC 没有 %1$s 的词典，因此将由几何引擎解码滑动轨迹。CTC 当前支持：%2$s。</string>
     <string name="collision_warning_title">发现缩写冲突</string>

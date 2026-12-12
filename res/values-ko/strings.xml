@@ -511,11 +511,11 @@
     <string name="clipboard_custom_rules_title">사용자 정의 규칙 사용</string>
     <string name="clipboard_custom_rules_desc">사용자 정의 ClearURLs 형식 JSON을 적용합니다</string>
     <string name="gesture_enable_short_title">짧은 제스처 활성화</string>
-    <string name="gesture_enable_short_desc">빠른 단어（it, is, at 등）를 위한 짧은 스와이프를 인식합니다</string>
+    <string name="gesture_enable_short_desc">키에서 모서리나 가장자리 라벨 쪽으로 스와이프하면 해당 기호를 입력하거나 해당 동작을 실행합니다. 끄기: 이런 스와이프는 키 자체를 입력하며, 스와이프 입력은 계속 작동합니다.</string>
     <string name="gesture_min_distance_title">최소 거리</string>
-    <string name="gesture_min_distance_desc" formatted="false">트리거에 필요한 최소 스와이프 거리（키 대각선의 %）</string>
+    <string name="gesture_min_distance_desc" formatted="false">짧은 스와이프로 인정되는 가장 짧은 이동 거리（키 대각선의 %）. 이보다 짧은 이동은 탭입니다. 짧은 제스처가 꺼져 있으면 스와이프가 단어가 되기 전에 이동해야 하는 거리를 정하며, 백스페이스와 탐색 키에서는 계속 탭과 스와이프를 구분합니다.</string>
     <string name="gesture_max_distance_title">최대 거리</string>
-    <string name="gesture_max_distance_desc" formatted="false">짧은/긴 스와이프 경계（키 대각선의 %）: 이하=짧은 스와이프, 초과=스와이프 입력 단어. 낮은 값은 약간의 오버슈트를 단어로 변환하고, 높은 값은 더 긴 스와이프가 필요합니다.</string>
+    <string name="gesture_max_distance_desc" formatted="false">글자 키에서 시작하는 스와이프의 짧은/긴 스와이프 경계（키 대각선의 %, 손가락이 닿은 위치부터 측정）: 이하=짧은 스와이프, 초과=스와이프 입력 단어. 낮은 값은 약간의 오버슈트를 단어로 변환하고, 높은 값은 단어 입력이 시작되기 전에 더 긴 스와이프가 필요합니다. 단어를 시작하지 않는 키（백스페이스, 엔터, Shift）는 이 값과 관계없이 기본 경계를 사용합니다.</string>
     <string name="gesture_short_swipes_only_title">짧은 스와이프만</string>
     <string name="gesture_short_swipes_only_desc">최소 거리 이상의 스와이프는 길이에 관계없이 해당 방향의 하위 키를 입력합니다. 하위 키가 없는 방향으로 스와이프하면 아무것도 입력되지 않습니다. 켜져 있는 동안 스와이프 입력은 꺼집니다. 짧은 제스처가 필요합니다.</string>
     <string name="swipe_enable_desc_short_swipes_only">짧은 스와이프만이 켜져 있는 동안 꺼져 있습니다(제스처 조정).</string>
@@ -530,8 +530,8 @@
     <string name="gesture_selection_delete_mode_follow">손가락 따라가기</string>
     <string name="gesture_selection_delete_step_title">단계 크기</string>
     <string name="gesture_selection_delete_step_desc">“손가락 따라가기” 모드에서 한 글자를 더 선택하는 데 필요한 손가락 이동 거리입니다. 작을수록 빠르고, 클수록 정밀합니다.</string>
-    <string name="gesture_tap_duration_title">탭 시간 임계값</string>
-    <string name="gesture_tap_duration_desc">탭 제스처의 최대 지속 시간（ms）. 높을수록 탭이 쉬워지지만 스와이프와 간섭할 수 있습니다.</string>
+    <string name="gesture_tap_duration_title">짧은 두 글자 스와이프 시간</string>
+    <string name="gesture_tap_duration_desc">짧은 제스처가 꺼져 있고 최소 거리와 최소 스와이프 거리가 모두 키 절반 미만일 때만 적용됩니다. 두 글자를 지나지만 키 절반보다 적게 움직인 스와이프는 이 시간보다 오래 지속되면 단어, 그렇지 않으면 탭이 됩니다. 그 밖의 경우에는 효과가 없습니다.</string>
     <string name="gesture_double_space_period_title">스페이스 두 번으로 마침표</string>
     <string name="gesture_double_space_period_desc">스페이스를 빠르게 두 번 탭하면 마침표가 삽입됩니다. 문자/숫자 뒤에서만 작동합니다.</string>
     <string name="gesture_double_space_timing_title">이중 스페이스 타이밍</string>
@@ -539,9 +539,9 @@
     <string name="gesture_sensitivity_preset_title">감도 프리셋</string>
     <string name="gesture_sensitivity_preset_desc">스와이프 인식 빠른 프리셋. 값이 프리셋과 다르면 \"사용자 정의\"가 표시됩니다.</string>
     <string name="gesture_min_swipe_distance_title">최소 스와이프 거리</string>
-    <string name="gesture_min_swipe_distance_desc">제스처가 스와이프 입력으로 인식되기 위한 최소 경로（px）. 낮은 값은 짧은 단어를 인식하기 쉽게 하고, 높은 값은 오탐을 방지합니다（짧은/긴 구분은 위 최대 거리에서 결정）.</string>
+    <string name="gesture_min_swipe_distance_desc">제스처가 스와이프 입력 단어로 인식되기 위한 최소 경로로, 키 너비에 대한 비율이므로 키보드 크기에 맞춰 조정됩니다. 낮은 값은 짧은 단어를 인식하기 쉽게 하고, 높은 값은 오탐을 방지합니다（짧은/긴 구분은 위 최대 거리에서 결정）.</string>
     <string name="gesture_min_key_distance_title">최소 키 간 거리</string>
-    <string name="gesture_min_key_distance_desc">스와이프 중 키 사이의 거리（px）. 낮은 값은 더 많은 키를 감지하지만 노이즈가 증가할 수 있습니다.</string>
+    <string name="gesture_min_key_distance_desc">스와이프 중 마지막으로 인식된 키 이후 다음 키가 인식되기까지 필요한 이동 거리（px）. 낮은 값은 더 많은 키를 감지하지만 노이즈가 증가할 수 있습니다.</string>
     <string name="gesture_min_key_dwell_title">최소 키 체류 시간</string>
     <string name="gesture_min_key_dwell_desc">스와이프 중 키를 등록하는 시간（ms）. 낮은 값은 더 빠른 스와이프를 허용합니다.</string>
     <string name="gesture_noise_filter_title">움직임 노이즈 필터</string>
@@ -549,7 +549,7 @@
     <string name="gesture_high_velocity_title">고속 스와이프 임계값</string>
     <string name="gesture_high_velocity_desc">빠른 스와이프 감지 속도（px/초）. 값이 높을수록 더 빠른 스와이프가 가능합니다.</string>
     <string name="gesture_speed_smoothing_title">속도 스무딩</string>
-    <string name="gesture_speed_smoothing_desc">슬라이더 움직임 스무딩 계수. 높을수록 부드럽지만 반응성이 떨어집니다.</string>
+    <string name="gesture_speed_smoothing_desc">스페이스바에서 슬라이드할 때 커서 속도가 손가락을 얼마나 빨리 따라가는지 정합니다. 높을수록 빠르게 반응하고, 낮을수록 부드럽습니다.</string>
     <string name="gesture_max_speed_multiplier_title">최대 속도 배율</string>
     <string name="gesture_max_speed_multiplier_desc">최대 슬라이더 가속. 높을수록 더 빠른 슬라이딩이 가능합니다.</string>
     <string name="gif_enable_title">GIF 패널 활성화</string>
@@ -590,14 +590,14 @@
     <string name="input_space_before_opening_punctuation_desc">스와이프한 단어 뒤에 ( \" \' $ @ 등의 앞에 공백을 넣습니다. 닫는 부호는 계속 단어에 붙습니다</string>
     <string name="input_swipe_distance_threshold_title">스와이프 거리 임계값</string>
     <string name="input_swipe_distance_threshold_desc">스와이프 중 슬라이더/이벤트 서브키를 활성화하는 거리（장치 환산 단위）. 스페이스바 커서 슬라이더 등에 사용됩니다. 백스페이스처럼 넓은 키의 짧은 스와이프 최솟값도 제한하여 플릭을 쉽게 유지합니다.</string>
-    <string name="input_space_slider_title">스페이스바 슬라이더 감도</string>
-    <string name="input_space_slider_desc">스페이스바 가로 스와이프를 통한 커서 이동 감도</string>
+    <string name="input_space_slider_title">스페이스바 슬라이더 단계</string>
+    <string name="input_space_slider_desc">스페이스바에서 슬라이드할 때 커서 한 단계당 필요한 손가락 이동 거리입니다. 높을수록 커서가 더 느리고 세밀하게 움직이고, 낮을수록 더 빠르게 움직입니다.</string>
     <string name="input_long_press_timeout_title">길게 누르기 제한 시간</string>
     <string name="input_long_press_timeout_desc">길게 누르기를 트리거하는 시간（밀리초）</string>
     <string name="input_long_press_interval_title">길게 누르기 반복 간격</string>
     <string name="input_long_press_interval_desc">길게 누를 때 키 반복 간격（밀리초）</string>
     <string name="input_key_repeat_title">키 반복 활성화</string>
-    <string name="input_key_repeat_desc">길게 누를 때 키를 반복합니다</string>
+    <string name="input_key_repeat_desc">길게 누를 때 키를 반복합니다. 탐색 키를 길게 눌러 커서를 이동하는 기능（TrackPoint）, 백스페이스에서 스와이프한 뒤 누르고 있어 텍스트를 선택하는 기능, 그리고 이 키들에서 탭과 스와이프를 구분하는 짧은 대기에도 필요합니다.</string>
     <string name="input_backspace_only_repeat_title">백스페이스만 반복</string>
     <string name="input_backspace_only_repeat_desc">문자 키는 반복하지 않고 백스페이스/탐색 키만 반복합니다</string>
     <string name="input_double_tap_shift_title">두 번 탭하여 Shift, Ctrl, Fn 잠금</string>
@@ -698,7 +698,7 @@
     <string name="gesture_finger_occlusion_title">터치 위치 보정</string>
     <string name="gesture_finger_occlusion_desc">손끝을 기준으로 스와이프를 읽는 위치를 키 한 줄 높이에 대한 비율로 이동합니다. 궤적이 키보다 위면 양수, 아래면 음수를 사용합니다. 기본값은 꺼짐입니다.</string>
     <string name="gesture_touch_smoothing_title">터치 부드럽게 하기</string>
-    <string name="gesture_touch_smoothing_desc">경로 이동 평균에 사용할 점 수입니다. 1 = 원본, 3 = 권장. 두 엔진 모두에 적용됩니다.</string>
+    <string name="gesture_touch_smoothing_desc">경로 이동 평균에 사용할 점 수입니다. 1 = 원본, 3 = 권장. 기하 방식 엔진과 스와이프 궤적에 사용되며, 기본 CTC 엔진은 원본 경로를 읽습니다.</string>
     <string name="swipe_engine_fallback_title">기하학 엔진을 사용합니다</string>
     <string name="swipe_engine_fallback_desc">CTC에 %1$s 사전이 없으므로 기하학 엔진이 스와이프를 디코딩합니다. CTC 지원 언어: %2$s.</string>
     <string name="collision_warning_title">축약형 충돌 발견</string>

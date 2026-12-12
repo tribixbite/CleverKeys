@@ -527,11 +527,11 @@
     <string name="clipboard_custom_rules_title">Używaj własnych reguł</string>
     <string name="clipboard_custom_rules_desc">Stosuj własny JSON w formacie ClearURLs.</string>
     <string name="gesture_enable_short_title">Włącz krótkie gesty</string>
-    <string name="gesture_enable_short_desc">Rozpoznawaj krótkie gesty przesuwania dla szybkich słów (it, is, at itp.)</string>
+    <string name="gesture_enable_short_desc">Przesuń palcem od klawisza w stronę jednej z jego etykiet narożnych lub brzegowych, aby wpisać ten symbol lub wykonać tę akcję. Wyłączone: takie gesty wpisują sam klawisz, a pisanie gestem nadal działa.</string>
     <string name="gesture_min_distance_title">Minimalna odległość</string>
-    <string name="gesture_min_distance_desc" formatted="false">Minimalna odległość gestu do aktywacji (% przekątnej klawisza)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Najkrótszy ruch liczony jako krótki gest (% przekątnej klawisza); krótsze ruchy są dotknięciami. Przy wyłączonych krótkich gestach określa, jak daleko gest musi się przesunąć, zanim może stać się słowem, i nadal odróżnia dotknięcie od gestu na klawiszu Backspace i klawiszu nawigacji.</string>
     <string name="gesture_max_distance_title">Maksymalna odległość</string>
-    <string name="gesture_max_distance_desc" formatted="false">Granica krótki/długi (% przekątnej klawisza): poniżej lub równo = krótki gest, powyżej = słowo wpisane gestem. Niskie wartości zamieniają nieco za długie krótkie gesty w słowa; wysokie wymagają dłuższych gestów przed rozpoczęciem pisania słów.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Granica krótki/długi dla gestów zaczynających się na literze (% przekątnej klawisza, mierzona od miejsca, w którym palec dotknął ekranu): poniżej lub równo = krótki gest, powyżej = słowo wpisane gestem. Niskie wartości zamieniają nieco za długie krótkie gesty w słowa; wysokie wymagają dłuższych gestów przed rozpoczęciem pisania słów. Klawisze, od których nigdy nie zaczyna się słowo (Backspace, Enter, Shift), zachowują domyślną granicę niezależnie od tej wartości.</string>
     <string name="gesture_short_swipes_only_title">Tylko krótkie gesty</string>
     <string name="gesture_short_swipes_only_desc">Każdy gest o długości co najmniej minimalnej odległości wpisuje podklawisz w swoim kierunku, niezależnie od długości; gest w kierunku bez podklawisza nic nie wpisuje. Pisanie gestem jest wyłączone, dopóki ta opcja jest włączona. Wymaga krótkich gestów.</string>
     <string name="swipe_enable_desc_short_swipes_only">Wyłączone, dopóki włączona jest opcja Tylko krótkie gesty (Dostrajanie gestów).</string>
@@ -546,8 +546,8 @@
     <string name="gesture_selection_delete_mode_follow">Podążaj za palcem</string>
     <string name="gesture_selection_delete_step_title">Wielkość kroku</string>
     <string name="gesture_selection_delete_step_desc">Ruch palca potrzebny do zaznaczenia kolejnego znaku w trybie „Podążaj za palcem”. Mniejszy = szybciej, większy = dokładniej.</string>
-    <string name="gesture_tap_duration_title">Próg czasu dotknięcia</string>
-    <string name="gesture_tap_duration_desc">Maksymalny czas trwania gestu dotknięcia (ms). Wyższy = łatwiejsze dotknięcia, ale może kolidować z gestami.</string>
+    <string name="gesture_tap_duration_title">Czas krótkiego gestu przez dwie litery</string>
+    <string name="gesture_tap_duration_desc">Tylko przy wyłączonych krótkich gestach i gdy zarówno Minimalna odległość, jak i Minimalna odległość gestu są poniżej połowy klawisza: gest, który przechodzi przez dwie litery, ale przesuwa się o mniej niż pół klawisza, jest słowem, jeśli trwa dłużej niż ta wartość, a w przeciwnym razie dotknięciem. W pozostałych przypadkach nie ma wpływu.</string>
     <string name="gesture_double_space_period_title">Podwójna spacja na kropkę</string>
     <string name="gesture_double_space_period_desc">Dwukrotne szybkie naciśnięcie spacji wstawia kropkę. Działa tylko po literach/cyfrach.</string>
     <string name="gesture_double_space_timing_title">Czas podwójnej spacji</string>
@@ -555,9 +555,9 @@
     <string name="gesture_sensitivity_preset_title">Preset czułości</string>
     <string name="gesture_sensitivity_preset_desc">Szybkie presety rozpoznawania gestów. Własny wyświetla się, gdy wartości różnią się od presetów.</string>
     <string name="gesture_min_swipe_distance_title">Minimalna odległość gestu</string>
-    <string name="gesture_min_swipe_distance_desc">Minimalna długość śladu (px), zanim gest może być zakwalifikowany jako słowo wpisane gestem. Niższa pomaga rejestrować bardzo krótkie słowa; zwiększ, jeśli przypadkowe dotknięcia fałszywie aktywują słowa. (O tym, czy gest jest krótki czy długi, decyduje Maksymalna odległość powyżej.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimalna długość śladu, zanim gest może być zakwalifikowany jako słowo wpisane gestem, jako część szerokości klawisza, więc skaluje się razem z klawiaturą. Niższa pomaga rejestrować bardzo krótkie słowa; zwiększ, jeśli przypadkowe dotknięcia fałszywie aktywują słowa. (O tym, czy gest jest krótki czy długi, decyduje Maksymalna odległość powyżej.)</string>
     <string name="gesture_min_key_distance_title">Minimalna odległość klawiszy</string>
-    <string name="gesture_min_key_distance_desc">Odległość między klawiszami podczas gestu (px). Niższy rejestruje więcej klawiszy, ale może dodawać szum.</string>
+    <string name="gesture_min_key_distance_desc">Droga (px) od ostatnio zarejestrowanego klawisza, zanim podczas gestu może zostać zarejestrowany kolejny klawisz. Niższa rejestruje więcej klawiszy, ale może dodawać szum.</string>
     <string name="gesture_min_key_dwell_title">Minimalny czas przebywania na klawiszu</string>
     <string name="gesture_min_key_dwell_desc">Czas rejestracji klawisza podczas gestu (ms). Niższy umożliwia szybsze gestykulowanie.</string>
     <string name="gesture_noise_filter_title">Filtr szumu ruchu</string>
@@ -565,7 +565,7 @@
     <string name="gesture_high_velocity_title">Próg wysokiej prędkości</string>
     <string name="gesture_high_velocity_desc">Prędkość do wykrywania szybkiego gestu (px/sek). Wyższy umożliwia szybsze gesty.</string>
     <string name="gesture_speed_smoothing_title">Wygładzanie prędkości</string>
-    <string name="gesture_speed_smoothing_desc">Współczynnik wygładzania ruchu suwaka. Wyższy jest płynniejszy, ale mniej responsywny.</string>
+    <string name="gesture_speed_smoothing_desc">Jak szybko prędkość kursora podąża za palcem podczas przesuwania po spacji. Wyższa reaguje szybciej; niższa jest płynniejsza.</string>
     <string name="gesture_max_speed_multiplier_title">Maksymalny mnożnik prędkości</string>
     <string name="gesture_max_speed_multiplier_desc">Maksymalne przyspieszenie suwaka. Wyższy umożliwia szybsze przesuwanie.</string>
     <string name="gif_enable_title">Włącz panel GIF</string>
@@ -606,14 +606,14 @@
     <string name="input_space_before_opening_punctuation_desc">Po słowie wpisanym gestem wstawia spację przed ( \" \' $ @ i podobnymi; znaki zamykające nadal dołączają do słowa</string>
     <string name="input_swipe_distance_threshold_title">Próg odległości gestu</string>
     <string name="input_swipe_distance_threshold_desc">Odległość (jednostki skalowane urządzenia) do aktywacji suwaka/podklawiszy w trakcie gestu (np. suwak kursora na spacji). Ogranicza też minimum krótkiego gestu na szerokich klawiszach jak Backspace, aby ich krótkie gesty pozostały łatwe.</string>
-    <string name="input_space_slider_title">Czułość suwaka spacji</string>
-    <string name="input_space_slider_desc">Czułość ruchu kursora przez poziome przesuwanie paska spacji</string>
+    <string name="input_space_slider_title">Krok suwaka spacji</string>
+    <string name="input_space_slider_desc">Droga palca na jeden krok kursora podczas przesuwania po spacji. Wyższa wartość przesuwa kursor wolniej i dokładniej; niższa szybciej.</string>
     <string name="input_long_press_timeout_title">Czas długiego naciśnięcia</string>
     <string name="input_long_press_timeout_desc">Czas do aktywacji długiego naciśnięcia (milisekundy)</string>
     <string name="input_long_press_interval_title">Interwał długiego naciśnięcia</string>
     <string name="input_long_press_interval_desc">Interwał powtarzania przy długim naciśnięciu (milisekundy)</string>
     <string name="input_key_repeat_title">Włączone powtarzanie klawiszy</string>
-    <string name="input_key_repeat_desc">Pozwól klawiszom powtarzać się przy długim naciśnięciu</string>
+    <string name="input_key_repeat_desc">Pozwól klawiszom powtarzać się przy długim naciśnięciu. Potrzebne także do przesuwania kursora przytrzymaniem klawisza nawigacji (TrackPoint), zaznaczania tekstu gestem z przytrzymaniem na klawiszu Backspace oraz do krótkiego oczekiwania na tych klawiszach, które odróżnia dotknięcie od gestu.</string>
     <string name="input_backspace_only_repeat_title">Powtarzaj tylko Backspace</string>
     <string name="input_backspace_only_repeat_desc">Powtarzaj tylko Backspace/klawisze nawigacyjne, nie klawisze znaków</string>
     <string name="input_double_tap_shift_title">Podwójne naciśnięcie blokuje Shift, Ctrl i Fn</string>
@@ -714,7 +714,7 @@
     <string name="gesture_finger_occlusion_title">Korekta przesunięcia dotyku</string>
     <string name="gesture_finger_occlusion_desc">Przesuwa odczyt gestu względem opuszka palca, jako procent jednego rzędu klawiszy. Wartość dodatnia dla śladów nad klawiszami, ujemna dla śladów pod nimi. Domyślnie wyłączone.</string>
     <string name="gesture_touch_smoothing_title">Wygładzanie dotyku</string>
-    <string name="gesture_touch_smoothing_desc">Liczba punktów średniej kroczącej ścieżki. 1 = surowe dane, 3 = zalecane. Dotyczy obu silników.</string>
+    <string name="gesture_touch_smoothing_desc">Liczba punktów średniej kroczącej ścieżki. 1 = surowe dane, 3 = zalecane. Używa jej silnik geometryczny i ślad gestu; domyślny silnik CTC odczytuje surową ścieżkę.</string>
     <string name="swipe_engine_fallback_title">Zostanie użyty silnik geometryczny</string>
     <string name="swipe_engine_fallback_desc">CTC nie ma słownika dla %1$s, więc gesty zdekoduje silnik geometryczny. CTC obsługuje: %2$s.</string>
     <string name="collision_warning_title">Wykryto konflikty skrótów</string>

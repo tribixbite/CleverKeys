@@ -510,11 +510,11 @@
     <string name="clipboard_custom_rules_title">カスタムルールを使用</string>
     <string name="clipboard_custom_rules_desc">独自のClearURLs形式のJSONを適用します</string>
     <string name="gesture_enable_short_title">ショートジェスチャーを有効にする</string>
-    <string name="gesture_enable_short_desc">クイックワード（it、is、atなど）のためのショートスワイプを認識します</string>
+    <string name="gesture_enable_short_desc">キーから隅や端のラベルの方向へスワイプすると、その記号を入力するか、その操作を実行します。オフ：そのようなスワイプはキー自体を入力し、スワイプ入力は引き続き使えます。</string>
     <string name="gesture_min_distance_title">最小距離</string>
-    <string name="gesture_min_distance_desc" formatted="false">トリガーに必要な最小スワイプ距離（キー対角線の%）</string>
+    <string name="gesture_min_distance_desc" formatted="false">ショートスワイプとして扱われる最短の移動距離（キー対角線の%）。これより短い移動はタップになります。ショートジェスチャーがオフのときは、スワイプが単語になるまでに必要な移動距離になり、バックスペースとナビキーでは引き続きタップとスワイプの区別にも使われます。</string>
     <string name="gesture_max_distance_title">最大距離</string>
-    <string name="gesture_max_distance_desc" formatted="false">ショート/ロングの境界（キー対角線の%）：この値以下=ショートスワイプ、超過=スワイプ入力。低い値は少しのオーバーシュートを単語に変え、高い値はより長いスワイプが必要になります。</string>
+    <string name="gesture_max_distance_desc" formatted="false">文字キーから始まるスワイプのショート/ロングの境界（キー対角線の%、指が触れた位置から測定）：この値以下=ショートスワイプ、超過=スワイプ入力。低い値は少しのオーバーシュートを単語に変え、高い値は単語入力が始まるまでにより長いスワイプが必要になります。単語を開始しないキー（バックスペース、Enter、Shift）は、この設定に関係なく既定の境界を使います。</string>
     <string name="gesture_short_swipes_only_title">ショートスワイプのみ</string>
     <string name="gesture_short_swipes_only_desc">最小距離以上のスワイプは、長さに関係なくその方向のサブキーを入力します。サブキーのない方向へのスワイプでは何も入力されません。オンの間はスワイプ入力がオフになります。ショートジェスチャーが必要です。</string>
     <string name="swipe_enable_desc_short_swipes_only">「ショートスワイプのみ」がオンの間はオフです（ジェスチャー調整）。</string>
@@ -529,8 +529,8 @@
     <string name="gesture_selection_delete_mode_follow">指に追従</string>
     <string name="gesture_selection_delete_step_title">ステップ幅</string>
     <string name="gesture_selection_delete_step_desc">「指に追従」モードで1文字多く選択するのに必要な指の移動量です。小さいほど速く、大きいほど正確になります。</string>
-    <string name="gesture_tap_duration_title">タップ時間の閾値</string>
-    <string name="gesture_tap_duration_desc">タップジェスチャーの最大時間（ミリ秒）。高いほどタップしやすくなりますが、スワイプと干渉する場合があります。</string>
+    <string name="gesture_tap_duration_title">2文字ショートスワイプの時間</string>
+    <string name="gesture_tap_duration_desc">ショートジェスチャーがオフで、最小距離と最小スワイプ距離がどちらもキー半分未満の場合のみ有効です。2文字を通過しても移動がキー半分未満のスワイプは、この時間より長く続けば単語、それ以外はタップになります。それ以外の場合は効果がありません。</string>
     <string name="gesture_double_space_period_title">スペースを2回タップでピリオド</string>
     <string name="gesture_double_space_period_desc">スペースを2回素早くタップするとピリオドが入力されます。文字・数字の後にのみ機能します。</string>
     <string name="gesture_double_space_timing_title">ダブルスペースのタイミング</string>
@@ -538,9 +538,9 @@
     <string name="gesture_sensitivity_preset_title">感度プリセット</string>
     <string name="gesture_sensitivity_preset_desc">スワイプ認識のクイックプリセット。値がプリセットと異なる場合は「カスタム」と表示されます。</string>
     <string name="gesture_min_swipe_distance_title">最小スワイプ距離</string>
-    <string name="gesture_min_swipe_distance_desc">ジェスチャーがスワイプ入力として認識されるための最小トレースパス（px）。小さい値は短い単語を認識しやすくし、大きい値は誤タッチを防ぎます（ショート/ロングの判断は上の最大距離で行われます）。</string>
+    <string name="gesture_min_swipe_distance_desc">ジェスチャーがスワイプ入力として認識されるための、なぞった軌跡の最小の長さです。キー幅に対する割合で指定するため、キーボードの大きさに合わせて変わります。小さい値は短い単語を認識しやすくし、大きい値は誤タッチを防ぎます（ショート/ロングの判断は上の最大距離で行われます）。</string>
     <string name="gesture_min_key_distance_title">最小キー間距離</string>
-    <string name="gesture_min_key_distance_desc">スワイプ中のキー間の距離（px）。小さい値はより多くのキーを拾いますが、ノイズが増える場合があります。</string>
+    <string name="gesture_min_key_distance_desc">スワイプ中、最後に認識されたキーから次のキーを認識できるようになるまでの移動距離（px）。小さい値はより多くのキーを拾いますが、ノイズが増える場合があります。</string>
     <string name="gesture_min_key_dwell_title">最小キー滞留時間</string>
     <string name="gesture_min_key_dwell_desc">スワイプ中にキーを認識する時間（ミリ秒）。小さい値ではより速いスワイプが可能です。</string>
     <string name="gesture_noise_filter_title">動きのノイズフィルター</string>
@@ -548,7 +548,7 @@
     <string name="gesture_high_velocity_title">高速スワイプ閾値</string>
     <string name="gesture_high_velocity_desc">高速スワイプ検知の速度（px/秒）。高いほど速いスワイプが可能です。</string>
     <string name="gesture_speed_smoothing_title">スピードスムージング</string>
-    <string name="gesture_speed_smoothing_desc">スライダーの動きのスムージング係数。高いほど滑らかですが応答性が低下します。</string>
+    <string name="gesture_speed_smoothing_desc">スペースバー上でスライドしたときに、カーソル速度が指の動きにどれだけ速く追従するかを設定します。高いほど反応が速く、低いほど滑らかになります。</string>
     <string name="gesture_max_speed_multiplier_title">最大スピード倍率</string>
     <string name="gesture_max_speed_multiplier_desc">スライダーの最大加速度。高いほど速いスライドが可能です。</string>
     <string name="gif_enable_title">GIFパネルを有効にする</string>
@@ -589,14 +589,14 @@
     <string name="input_space_before_opening_punctuation_desc">スワイプ入力した単語の後、( \" \' $ @ などの前にスペースを入れます。閉じ記号は引き続き単語に付きます</string>
     <string name="input_swipe_distance_threshold_title">スワイプ距離の閾値</string>
     <string name="input_swipe_distance_threshold_desc">スワイプ中にスライダー/イベントサブキーを起動する距離（デバイス換算単位）。スペースバーカーソルスライダーなどに使用。バックスペースなど幅広キーのショートスワイプ最小値も制限し、フリックしやすさを保ちます。</string>
-    <string name="input_space_slider_title">スペースバースライダー感度</string>
-    <string name="input_space_slider_desc">スペースバーの横スワイプによるカーソル移動の感度</string>
+    <string name="input_space_slider_title">スペースバースライダーのステップ</string>
+    <string name="input_space_slider_desc">スペースバー上でスライドしたとき、カーソルが1ステップ進むのに必要な指の移動量です。高いほどカーソルがゆっくり細かく動き、低いほど速く動きます。</string>
     <string name="input_long_press_timeout_title">長押しタイムアウト</string>
     <string name="input_long_press_timeout_desc">長押しをトリガーする時間（ミリ秒）</string>
     <string name="input_long_press_interval_title">長押しリピート間隔</string>
     <string name="input_long_press_interval_desc">長押し中のキーリピート間隔（ミリ秒）</string>
     <string name="input_key_repeat_title">キーリピートを有効にする</string>
-    <string name="input_key_repeat_desc">長押し中にキーをリピートします</string>
+    <string name="input_key_repeat_desc">長押し中にキーをリピートします。ナビキーの長押しによるカーソル移動（TrackPoint）、バックスペース上でのスワイプ後長押しによるテキスト選択、これらのキーでタップとスワイプを見分ける短い待機にも必要です。</string>
     <string name="input_backspace_only_repeat_title">バックスペースのみリピート</string>
     <string name="input_backspace_only_repeat_desc">バックスペース/ナビゲーションキーのみリピートし、文字キーはリピートしません</string>
     <string name="input_double_tap_shift_title">ダブルタップでShift・Ctrl・Fnをロック</string>
@@ -697,7 +697,7 @@
     <string name="gesture_finger_occlusion_title">タッチ位置の補正</string>
     <string name="gesture_finger_occlusion_desc">指先に対するスワイプの読み取り位置を、キー1行分の高さに対する割合でずらします。軌跡がキーより上なら正、下なら負にします。初期設定はオフです。</string>
     <string name="gesture_touch_smoothing_title">タッチの平滑化</string>
-    <string name="gesture_touch_smoothing_desc">軌跡の移動平均に使う点数です。1 = 生データ、3 = 推奨。両方のエンジンに適用されます。</string>
+    <string name="gesture_touch_smoothing_desc">軌跡の移動平均に使う点の数です。1 = 生データ、3 = 推奨。幾何エンジンとスワイプの軌跡で使われます。既定の CTC エンジンは生の軌跡を読み取ります。</string>
     <string name="swipe_engine_fallback_title">幾何エンジンを使用します</string>
     <string name="swipe_engine_fallback_desc">CTC には %1$s の辞書がないため、幾何エンジンでスワイプを解析します。CTC の対応言語: %2$s。</string>
     <string name="collision_warning_title">短縮形の競合が見つかりました</string>

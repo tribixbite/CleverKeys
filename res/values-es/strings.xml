@@ -532,11 +532,11 @@
     <string name="clipboard_custom_rules_title">Usar reglas personalizadas</string>
     <string name="clipboard_custom_rules_desc">Aplica tu propio JSON en formato ClearURLs.</string>
     <string name="gesture_enable_short_title">Activar gestos cortos</string>
-    <string name="gesture_enable_short_desc">Reconocer deslizamientos cortos para palabras rápidas (it, is, at, etc.)</string>
+    <string name="gesture_enable_short_desc">Desliza desde una tecla hacia una de sus etiquetas de esquina o de borde para escribir ese símbolo o ejecutar esa acción. Desactivado: esos deslizamientos escriben la tecla y la escritura por deslizamiento sigue funcionando.</string>
     <string name="gesture_min_distance_title">Distancia mínima</string>
-    <string name="gesture_min_distance_desc" formatted="false">Distancia mínima de deslizamiento para activar (% de la diagonal de tecla)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Movimiento más corto que cuenta como deslizamiento corto (% de la diagonal de tecla); los movimientos más cortos son toques. Con los gestos cortos desactivados, indica cuánto debe moverse un deslizamiento antes de poder ser una palabra, y sigue distinguiendo un toque de un deslizamiento en las teclas de retroceso y de navegación.</string>
     <string name="gesture_max_distance_title">Distancia máxima</string>
-    <string name="gesture_max_distance_desc" formatted="false">El límite corto/largo (% de la diagonal de tecla): igual o por debajo = deslizamiento corto, más allá = palabra por deslizamiento. Los valores bajos convierten ligeros excesos en palabras; los valores altos requieren deslizamientos más largos antes de que comience la escritura por palabras.</string>
+    <string name="gesture_max_distance_desc" formatted="false">El límite corto/largo para deslizamientos que empiezan en una letra (% de la diagonal de tecla, medido desde donde se apoyó el dedo): igual o por debajo = deslizamiento corto, más allá = palabra por deslizamiento. Los valores bajos convierten ligeros excesos en palabras; los valores altos requieren deslizamientos más largos antes de que comience la escritura por palabras. Las teclas que nunca empiezan una palabra (retroceso, Intro, Mayús) mantienen el límite predeterminado, sea cual sea este valor.</string>
     <string name="gesture_short_swipes_only_title">Solo deslizamientos cortos</string>
     <string name="gesture_short_swipes_only_desc">Cada deslizamiento de al menos la distancia mínima escribe la subtecla de su dirección, sea cual sea su longitud; un deslizamiento hacia una dirección sin subtecla no escribe nada. La escritura por deslizamiento queda desactivada mientras esté activo. Requiere gestos cortos.</string>
     <string name="swipe_enable_desc_short_swipes_only">Desactivado mientras «Solo deslizamientos cortos» esté activo (Ajuste de gestos).</string>
@@ -551,8 +551,8 @@
     <string name="gesture_selection_delete_mode_follow">Seguir el dedo</string>
     <string name="gesture_selection_delete_step_title">Tamaño del paso</string>
     <string name="gesture_selection_delete_step_desc">Recorrido del dedo necesario para seleccionar un carácter más en el modo «Seguir el dedo». Menor = más rápido, mayor = más preciso.</string>
-    <string name="gesture_tap_duration_title">Umbral de duración de toque</string>
-    <string name="gesture_tap_duration_desc">Duración máxima de un gesto de toque (ms). Mayor = toques más fáciles, pero puede interferir con deslizamientos.</string>
+    <string name="gesture_tap_duration_title">Tiempo de deslizamiento corto de dos letras</string>
+    <string name="gesture_tap_duration_desc">Solo con los gestos cortos desactivados y con Distancia mínima y Distancia mínima de deslizamiento por debajo de media tecla: un deslizamiento que cruza dos letras pero se mueve menos de media tecla es una palabra si dura más que este valor; si no, es un toque. Sin efecto en cualquier otro caso.</string>
     <string name="gesture_double_space_period_title">Doble espacio para punto</string>
     <string name="gesture_double_space_period_desc">Toca el espacio dos veces rápidamente para insertar un punto. Solo se activa después de letras/números.</string>
     <string name="gesture_double_space_timing_title">Tiempo de doble espacio</string>
@@ -560,9 +560,9 @@
     <string name="gesture_sensitivity_preset_title">Ajuste preestablecido de sensibilidad</string>
     <string name="gesture_sensitivity_preset_desc">Ajustes rápidos para el reconocimiento de deslizamiento. \"Personalizado\" se muestra cuando los valores difieren de los ajustes preestablecidos.</string>
     <string name="gesture_min_swipe_distance_title">Distancia mínima de deslizamiento</string>
-    <string name="gesture_min_swipe_distance_desc">Trayectoria mínima trazada (px) antes de que un gesto pueda calificarse como palabra por deslizamiento. Un valor menor ayuda a registrar palabras muy cortas; auméntalo si toques accidentales se detectan erróneamente como palabras. (La distinción corto/largo la decide la Distancia máxima anterior.)</string>
+    <string name="gesture_min_swipe_distance_desc">Trayectoria mínima trazada antes de que un gesto pueda calificarse como palabra por deslizamiento, como fracción del ancho de una tecla, por lo que se adapta al tamaño del teclado. Un valor menor ayuda a registrar palabras muy cortas; auméntalo si toques accidentales se detectan erróneamente como palabras. (La distinción corto/largo la decide la Distancia máxima anterior.)</string>
     <string name="gesture_min_key_distance_title">Distancia mínima entre teclas</string>
-    <string name="gesture_min_key_distance_desc">Distancia entre teclas durante el deslizamiento (px). Menor captura más teclas, pero puede añadir ruido.</string>
+    <string name="gesture_min_key_distance_desc">Recorrido (px) desde la última tecla registrada antes de que pueda registrarse la siguiente durante el deslizamiento. Menor captura más teclas, pero puede añadir ruido.</string>
     <string name="gesture_min_key_dwell_title">Tiempo mínimo de permanencia en tecla</string>
     <string name="gesture_min_key_dwell_desc">Tiempo para registrar una tecla durante el deslizamiento (ms). Menor permite deslizamientos más rápidos.</string>
     <string name="gesture_noise_filter_title">Filtro de ruido de movimiento</string>
@@ -570,7 +570,7 @@
     <string name="gesture_high_velocity_title">Umbral de alta velocidad</string>
     <string name="gesture_high_velocity_desc">Velocidad para la detección de deslizamiento rápido (px/s). Mayor permite deslizamientos más rápidos.</string>
     <string name="gesture_speed_smoothing_title">Suavizado de velocidad</string>
-    <string name="gesture_speed_smoothing_desc">Factor de suavizado para el movimiento del deslizador. Mayor es más suave pero menos sensible.</string>
+    <string name="gesture_speed_smoothing_desc">Con qué rapidez la velocidad del cursor sigue al dedo al deslizar sobre la barra espaciadora. Mayor reacciona más rápido; menor es más suave.</string>
     <string name="gesture_max_speed_multiplier_title">Multiplicador de velocidad máxima</string>
     <string name="gesture_max_speed_multiplier_desc">Aceleración máxima del deslizador. Mayor permite un deslizamiento más rápido.</string>
     <string name="gif_enable_title">Activar panel de GIF</string>
@@ -618,7 +618,7 @@
     <string name="input_long_press_interval_title">Intervalo de pulsación larga</string>
     <string name="input_long_press_interval_desc">Intervalo de repetición de tecla al mantener pulsada (milisegundos)</string>
     <string name="input_key_repeat_title">Repetición de tecla activada</string>
-    <string name="input_key_repeat_desc">Permite que las teclas se repitan al mantener pulsadas</string>
+    <string name="input_key_repeat_desc">Permite que las teclas se repitan al mantener pulsadas. También es necesario para mover el cursor manteniendo pulsada la tecla de navegación (TrackPoint), para seleccionar texto deslizando y manteniendo sobre retroceso y para la breve espera en esas teclas que distingue un toque de un deslizamiento.</string>
     <string name="input_backspace_only_repeat_title">Solo repetir retroceso</string>
     <string name="input_backspace_only_repeat_desc">Solo repite las teclas de retroceso/navegación, no las teclas de caracteres</string>
     <string name="input_double_tap_shift_title">Doble toque para bloquear Mayús, Ctrl y Fn</string>
@@ -720,7 +720,7 @@
     <string name="gesture_finger_occlusion_title">Corrección del desplazamiento táctil</string>
     <string name="gesture_finger_occlusion_desc">Desplaza la lectura del gesto respecto a la yema del dedo, como porcentaje de una fila de teclas. Usa un valor positivo si el trazo queda por encima de las teclas que buscas y negativo si queda por debajo. Desactivado de forma predeterminada.</string>
     <string name="gesture_touch_smoothing_title">Suavizado táctil</string>
-    <string name="gesture_touch_smoothing_desc">Puntos usados para suavizar el trazo con una media móvil. 1 = entrada directa, 3 = recomendado. Se aplica a ambos motores.</string>
+    <string name="gesture_touch_smoothing_desc">Puntos usados para suavizar la trayectoria con una media móvil. 1 = entrada directa, 3 = recomendado. Lo usan el motor geométrico y el trazo de deslizamiento; el motor CTC predeterminado lee la trayectoria sin suavizar.</string>
     <string name="swipe_engine_fallback_title">Se usará el motor geométrico</string>
     <string name="swipe_engine_fallback_desc">CTC no tiene diccionario para %1$s, por lo que el gesto se decodificará con el motor geométrico. CTC admite: %2$s.</string>
     <string name="collision_warning_title">Se encontraron conflictos de contracciones</string>

@@ -532,11 +532,11 @@
     <string name="clipboard_custom_rules_title">Benutzerdefinierte Regeln verwenden</string>
     <string name="clipboard_custom_rules_desc">Eigene ClearURLs-Format-JSON anwenden.</string>
     <string name="gesture_enable_short_title">Kurze Gesten aktivieren</string>
-    <string name="gesture_enable_short_desc">Kurze Wischgesten für schnelle Wörter erkennen (it, is, at usw.)</string>
+    <string name="gesture_enable_short_desc">Wischen Sie von einer Taste zu einer ihrer Eck- oder Randbeschriftungen, um dieses Zeichen einzugeben oder diese Aktion auszuführen. Aus: Solche Wischgesten geben die Taste selbst ein, und die Wischeingabe funktioniert weiterhin.</string>
     <string name="gesture_min_distance_title">Mindestabstand</string>
-    <string name="gesture_min_distance_desc" formatted="false">Mindest-Wischwegstrecke zum Auslösen (% der Tastendiagonale)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Kürzeste Bewegung, die als kurze Wischgeste zählt (% der Tastendiagonale); kürzere Bewegungen sind Tippen. Bei ausgeschalteten kurzen Gesten legt der Wert fest, wie weit sich eine Wischgeste bewegen muss, bevor sie ein Wort sein kann, und er trennt weiterhin Tippen und Wischen auf der Rücktaste und der Navigationstaste.</string>
     <string name="gesture_max_distance_title">Maximalabstand</string>
-    <string name="gesture_max_distance_desc" formatted="false">Die Kurz-/Lang-Grenze (% der Tastendiagonale): bis einschließlich dieses Werts = kurze Wischgeste, darüber = Wischeingabewort. Niedrige Werte lassen leichte Übersteuerungen zu Wörtern werden; hohe Werte erfordern längere Wischgesten, bevor die Worteingabe beginnt.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Die Kurz-/Lang-Grenze für Wischgesten, die auf einem Buchstaben beginnen (% der Tastendiagonale, gemessen ab der Stelle, an der der Finger aufgesetzt hat): bis einschließlich dieses Werts = kurze Wischgeste, darüber = Wischeingabewort. Niedrige Werte lassen leichte Übersteuerungen zu Wörtern werden; hohe Werte erfordern längere Wischgesten, bevor die Worteingabe beginnt. Tasten, die nie ein Wort beginnen (Rücktaste, Eingabetaste, Umschalttaste), behalten unabhängig von diesem Wert die Standardgrenze.</string>
     <string name="gesture_short_swipes_only_title">Nur kurze Wischgesten</string>
     <string name="gesture_short_swipes_only_desc">Jede Wischgeste ab dem Mindestabstand gibt unabhängig von ihrer Länge die Untertaste in ihrer Richtung ein; eine Wischgeste in eine Richtung ohne Untertaste gibt nichts ein. Die Wischeingabe ist währenddessen aus. Erfordert kurze Gesten.</string>
     <string name="swipe_enable_desc_short_swipes_only">Aus, solange „Nur kurze Wischgesten“ aktiv ist (Gesteneinstellungen).</string>
@@ -551,8 +551,8 @@
     <string name="gesture_selection_delete_mode_follow">Finger folgen</string>
     <string name="gesture_selection_delete_step_title">Schrittweite</string>
     <string name="gesture_selection_delete_step_desc">Fingerweg für ein weiteres ausgewähltes Zeichen im Modus „Finger folgen“. Kleiner = schneller, größer = genauer.</string>
-    <string name="gesture_tap_duration_title">Tippdauer-Schwelle</string>
-    <string name="gesture_tap_duration_desc">Maximale Dauer einer Tippgeste (ms). Höher = einfacheres Tippen, kann aber Wischgesten beeinträchtigen.</string>
+    <string name="gesture_tap_duration_title">Zeit für kurze Zwei-Buchstaben-Wischgeste</string>
+    <string name="gesture_tap_duration_desc">Nur bei ausgeschalteten kurzen Gesten und wenn Mindestabstand und Minimale Wischwegstrecke beide unter einer halben Taste liegen: Eine Wischgeste, die zwei Buchstaben überquert, sich aber weniger als eine halbe Taste bewegt, ist ein Wort, wenn sie länger als dieser Wert dauert, sonst ein Tippen. In allen anderen Fällen ohne Wirkung.</string>
     <string name="gesture_double_space_period_title">Doppeltes Leerzeichen als Punkt</string>
     <string name="gesture_double_space_period_desc">Zweimal schnell auf Leerzeichen tippen, um einen Punkt einzufügen. Nur nach Buchstaben/Zahlen aktiv.</string>
     <string name="gesture_double_space_timing_title">Doppeltes-Leerzeichen-Timing</string>
@@ -560,9 +560,9 @@
     <string name="gesture_sensitivity_preset_title">Empfindlichkeitsvoreinstellung</string>
     <string name="gesture_sensitivity_preset_desc">Schnellvoreinstellungen für die Wischerkennung. \"Benutzerdefiniert\" wird angezeigt, wenn die Werte von den Voreinstellungen abweichen.</string>
     <string name="gesture_min_swipe_distance_title">Minimale Wischwegstrecke</string>
-    <string name="gesture_min_swipe_distance_desc">Minimale zurückgelegte Strecke (px), bevor eine Geste als Wischeingabewort qualifiziert werden kann. Niedriger hilft sehr kurzen Wörtern bei der Erkennung; höher stellen, wenn versehentliche Berührungen fälschlicherweise als Wörter erkannt werden. (Kurz-vs.-Lang wird durch den Maximalabstand oben entschieden.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimale zurückgelegte Strecke, bevor eine Geste als Wischeingabewort gewertet werden kann, als Anteil der Tastenbreite, sodass sie mit der Tastatur skaliert. Niedriger hilft sehr kurzen Wörtern bei der Erkennung; höher stellen, wenn versehentliche Berührungen fälschlicherweise als Wörter erkannt werden. (Kurz-vs.-Lang wird durch den Maximalabstand oben entschieden.)</string>
     <string name="gesture_min_key_distance_title">Minimaler Tastenabstand</string>
-    <string name="gesture_min_key_distance_desc">Abstand zwischen Tasten beim Wischen (px). Kleiner erfasst mehr Tasten, kann aber Rauschen hinzufügen.</string>
+    <string name="gesture_min_key_distance_desc">Wegstrecke (px) seit der zuletzt erfassten Taste, bevor beim Wischen die nächste Taste erfasst werden kann. Kleiner erfasst mehr Tasten, kann aber Rauschen hinzufügen.</string>
     <string name="gesture_min_key_dwell_title">Minimale Tastenverweildauer</string>
     <string name="gesture_min_key_dwell_desc">Zeit, um eine Taste beim Wischen zu registrieren (ms). Kleiner ermöglicht schnelleres Wischen.</string>
     <string name="gesture_noise_filter_title">Bewegungsrauschfilter</string>
@@ -570,7 +570,7 @@
     <string name="gesture_high_velocity_title">Hohe-Geschwindigkeit-Schwelle</string>
     <string name="gesture_high_velocity_desc">Geschwindigkeit für schnelle Wischerkennung (px/s). Höher erlaubt schnelleres Wischen.</string>
     <string name="gesture_speed_smoothing_title">Geschwindigkeitsglättung</string>
-    <string name="gesture_speed_smoothing_desc">Glättungsfaktor für Schieberbewegung. Höher ist glatter, aber weniger reaktionsschnell.</string>
+    <string name="gesture_speed_smoothing_desc">Wie schnell die Cursorgeschwindigkeit dem Finger folgt, wenn Sie über die Leertaste wischen. Höher reagiert schneller; niedriger ist gleichmäßiger.</string>
     <string name="gesture_max_speed_multiplier_title">Maximaler Geschwindigkeitsmultiplikator</string>
     <string name="gesture_max_speed_multiplier_desc">Maximale Schieberbeschleunigung. Höher ermöglicht schnelleres Gleiten.</string>
     <string name="gif_enable_title">GIF-Panel aktivieren</string>
@@ -611,14 +611,14 @@
     <string name="input_space_before_opening_punctuation_desc">Nach einem gewischten Wort ein Leerzeichen vor ( \" \' $ @ und ähnlichen setzen; schließende Zeichen hängen weiter am Wort</string>
     <string name="input_swipe_distance_threshold_title">Wischwegstrecken-Schwelle</string>
     <string name="input_swipe_distance_threshold_desc">Distanz (geräteskalierte Einheiten) zum Aktivieren von Schieber-/Ereignis-Untertasten beim Wischen (z. B. Leertasten-Cursor-Schieber). Begrenzt auch die Kurz-Wisch-Mindestlänge bei breiten Tasten wie Rücktaste, damit deren Flicks einfach bleiben.</string>
-    <string name="input_space_slider_title">Leertasten-Schieber-Empfindlichkeit</string>
-    <string name="input_space_slider_desc">Empfindlichkeit für Cursorbewegung per horizontalem Wischen über die Leertaste</string>
+    <string name="input_space_slider_title">Leertasten-Schieber-Schrittweite</string>
+    <string name="input_space_slider_desc">Fingerweg pro Cursorschritt beim Wischen über die Leertaste. Höher bewegt den Cursor langsamer und feiner; niedriger bewegt ihn schneller.</string>
     <string name="input_long_press_timeout_title">Langdruck-Timeout</string>
     <string name="input_long_press_timeout_desc">Dauer zum Auslösen eines langen Drucks (Millisekunden)</string>
     <string name="input_long_press_interval_title">Langdruck-Intervall</string>
     <string name="input_long_press_interval_desc">Tastenwiederholungsintervall bei langem Druck (Millisekunden)</string>
     <string name="input_key_repeat_title">Tastenwiederholung aktiviert</string>
-    <string name="input_key_repeat_desc">Tasten bei langem Druck wiederholen lassen</string>
+    <string name="input_key_repeat_desc">Tasten bei langem Druck wiederholen lassen. Wird außerdem benötigt, um durch Halten der Navigationstaste den Cursor zu bewegen (TrackPoint), um durch Wischen und Halten auf der Rücktaste Text auszuwählen, und für die kurze Wartezeit auf diesen Tasten, die Tippen von Wischen unterscheidet.</string>
     <string name="input_backspace_only_repeat_title">Nur Rücktaste wiederholen</string>
     <string name="input_backspace_only_repeat_desc">Nur Rücktaste/Navigationstasten wiederholen, nicht Zeichentasten</string>
     <string name="input_double_tap_shift_title">Doppeltippen sperrt Umschalt, Strg und Fn</string>
@@ -720,7 +720,7 @@
     <string name="gesture_finger_occlusion_title">Berührungsversatz korrigieren</string>
     <string name="gesture_finger_occlusion_desc">Verschiebt die erfasste Wischposition relativ zur Fingerspitze, in Prozent einer Tastenreihe. Positiv bei zu hohen, negativ bei zu niedrigen Spuren. Standardmäßig aus.</string>
     <string name="gesture_touch_smoothing_title">Berührungen glätten</string>
-    <string name="gesture_touch_smoothing_desc">Punkte für den gleitenden Mittelwert der Wischspur. 1 = roh, 3 = empfohlen. Gilt für beide Wisch-Engines.</string>
+    <string name="gesture_touch_smoothing_desc">Punkte für den gleitenden Mittelwert des Wischpfads. 1 = roh, 3 = empfohlen. Wird von der geometrischen Engine und der Wischspur verwendet; die standardmäßige CTC-Engine liest den unbearbeiteten Pfad.</string>
     <string name="swipe_engine_fallback_title">Geometrische Engine wird verwendet</string>
     <string name="swipe_engine_fallback_desc">CTC hat kein Wörterbuch für %1$s. Wischgesten werden daher geometrisch dekodiert. CTC unterstützt derzeit: %2$s.</string>
     <string name="collision_warning_title">Konflikte bei Kurzformen gefunden</string>

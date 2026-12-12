@@ -520,11 +520,11 @@
     <string name="clipboard_custom_rules_title">Utiliser des règles personnalisées</string>
     <string name="clipboard_custom_rules_desc">Appliquer votre propre JSON au format ClearURLs.</string>
     <string name="gesture_enable_short_title">Activer les gestes courts</string>
-    <string name="gesture_enable_short_desc">Reconnaître les glissés courts pour les mots rapides (it, is, at, etc.)</string>
+    <string name="gesture_enable_short_desc">Glissez d\'une touche vers l\'une de ses étiquettes de coin ou de bord pour saisir ce symbole ou exécuter cette action. Désactivé : ces glissés saisissent la touche, et la saisie par glissé fonctionne toujours.</string>
     <string name="gesture_min_distance_title">Distance minimale</string>
-    <string name="gesture_min_distance_desc" formatted="false">Distance minimale de glissé pour déclencher (% de la diagonale de touche)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Plus petit mouvement compté comme un glissé court (% de la diagonale de touche) ; les mouvements plus courts sont des appuis. Avec les gestes courts désactivés, c\'est la distance qu\'un glissé doit parcourir avant de pouvoir devenir un mot, et elle distingue toujours un appui d\'un glissé sur Retour arrière et la touche de navigation.</string>
     <string name="gesture_max_distance_title">Distance maximale</string>
-    <string name="gesture_max_distance_desc" formatted="false">La limite court/long (% de la diagonale de touche) : jusqu\'à cette valeur incluse = glissé court, au-delà = mot par glissé. Les valeurs basses transforment les légers dépassements en mots ; les valeurs élevées exigent des glissés plus longs avant que la saisie de mots commence.</string>
+    <string name="gesture_max_distance_desc" formatted="false">La limite court/long pour les glissés qui commencent sur une lettre (% de la diagonale de touche, mesuré depuis le point où le doigt s\'est posé) : jusqu\'à cette valeur incluse = glissé court, au-delà = mot par glissé. Les valeurs basses transforment les légers dépassements en mots ; les valeurs élevées exigent des glissés plus longs avant que la saisie de mots commence. Les touches qui ne commencent jamais un mot (Retour arrière, Entrée, Majuscule) gardent la limite par défaut, quelle que soit cette valeur.</string>
     <string name="gesture_short_swipes_only_title">Glissés courts uniquement</string>
     <string name="gesture_short_swipes_only_desc">Chaque glissé d\'au moins la distance minimale saisit la sous-touche de sa direction, quelle que soit sa longueur ; un glissé vers une direction sans sous-touche ne saisit rien. La saisie par glissé est désactivée tant que cette option est active. Nécessite les gestes courts.</string>
     <string name="swipe_enable_desc_short_swipes_only">Désactivé tant que « Glissés courts uniquement » est actif (Réglage des gestes).</string>
@@ -539,8 +539,8 @@
     <string name="gesture_selection_delete_mode_follow">Suivre le doigt</string>
     <string name="gesture_selection_delete_step_title">Taille du pas</string>
     <string name="gesture_selection_delete_step_desc">Déplacement du doigt nécessaire pour sélectionner un caractère de plus en mode « Suivre le doigt ». Plus petit = plus rapide, plus grand = plus précis.</string>
-    <string name="gesture_tap_duration_title">Seuil de durée d\'appui</string>
-    <string name="gesture_tap_duration_desc">Durée maximale d\'un geste d\'appui (ms). Plus élevé = appuis plus faciles, mais peut interférer avec les glissés.</string>
+    <string name="gesture_tap_duration_title">Durée du glissé court sur deux lettres</string>
+    <string name="gesture_tap_duration_desc">Uniquement avec les gestes courts désactivés et lorsque la Distance minimale et la Distance minimale de glissé sont toutes deux inférieures à une demi-touche : un glissé qui traverse deux lettres mais se déplace de moins d\'une demi-touche est un mot s\'il dure plus longtemps que cette valeur, sinon un appui. Sans effet dans tous les autres cas.</string>
     <string name="gesture_double_space_period_title">Double espace pour point</string>
     <string name="gesture_double_space_period_desc">Appuyer deux fois rapidement sur espace pour insérer un point. Ne se déclenche qu\'après des lettres/chiffres.</string>
     <string name="gesture_double_space_timing_title">Timing double espace</string>
@@ -548,9 +548,9 @@
     <string name="gesture_sensitivity_preset_title">Préréglage de sensibilité</string>
     <string name="gesture_sensitivity_preset_desc">Préréglages rapides pour la reconnaissance de glissé. « Personnalisé » s\'affiche quand les valeurs diffèrent des préréglages.</string>
     <string name="gesture_min_swipe_distance_title">Distance minimale de glissé</string>
-    <string name="gesture_min_swipe_distance_desc">Chemin tracé minimal (px) avant qu\'un geste puisse être qualifié de mot par glissé. Une valeur plus basse aide les mots très courts à être reconnus ; augmentez si des touches accidentelles se transforment en mots. (La distinction court/long est déterminée par la distance maximale ci-dessus.)</string>
+    <string name="gesture_min_swipe_distance_desc">Chemin tracé minimal avant qu\'un geste puisse être qualifié de mot par glissé, exprimé en fraction de la largeur d\'une touche pour suivre la taille du clavier. Une valeur plus basse aide les mots très courts à être reconnus ; augmentez si des touches accidentelles se transforment en mots. (La distinction court/long est déterminée par la distance maximale ci-dessus.)</string>
     <string name="gesture_min_key_distance_title">Distance minimale entre touches</string>
-    <string name="gesture_min_key_distance_desc">Distance entre les touches lors du glissé (px). Valeur plus basse capture plus de touches, mais peut ajouter du bruit.</string>
+    <string name="gesture_min_key_distance_desc">Déplacement (px) depuis la dernière touche enregistrée avant que la touche suivante puisse être enregistrée pendant un glissé. Valeur plus basse capture plus de touches, mais peut ajouter du bruit.</string>
     <string name="gesture_min_key_dwell_title">Temps de maintien minimal sur touche</string>
     <string name="gesture_min_key_dwell_desc">Temps pour enregistrer une touche lors du glissé (ms). Valeur plus basse permet un glissé plus rapide.</string>
     <string name="gesture_noise_filter_title">Filtre de bruit de mouvement</string>
@@ -558,7 +558,7 @@
     <string name="gesture_high_velocity_title">Seuil de haute vitesse</string>
     <string name="gesture_high_velocity_desc">Vitesse pour la détection de glissé rapide (px/s). Plus élevé permet des glissés plus rapides.</string>
     <string name="gesture_speed_smoothing_title">Lissage de vitesse</string>
-    <string name="gesture_speed_smoothing_desc">Facteur de lissage pour le mouvement du curseur. Plus élevé est plus fluide, mais moins réactif.</string>
+    <string name="gesture_speed_smoothing_desc">Rapidité avec laquelle la vitesse du curseur suit le doigt lors d\'un glissé sur la barre d\'espace. Plus élevé réagit plus vite ; plus bas est plus fluide.</string>
     <string name="gesture_max_speed_multiplier_title">Multiplicateur de vitesse maximale</string>
     <string name="gesture_max_speed_multiplier_desc">Accélération maximale du curseur. Plus élevé permet un glissement plus rapide.</string>
     <string name="gif_enable_title">Activer le panneau GIF</string>
@@ -599,14 +599,14 @@
     <string name="input_space_before_opening_punctuation_desc">Après un mot glissé, ajoute une espace avant ( \" \' $ @ et similaires ; la ponctuation fermante reste attachée</string>
     <string name="input_swipe_distance_threshold_title">Seuil de distance de glissé</string>
     <string name="input_swipe_distance_threshold_desc">Distance (unités mises à l\'échelle de l\'appareil) pour activer les sous-touches de curseur/événement en milieu de glissé (par ex. curseur de barre d\'espace). Limite également le minimum de glissé court sur les touches larges comme Retour arrière pour que leurs flicks restent faciles.</string>
-    <string name="input_space_slider_title">Sensibilité du curseur de barre d\'espace</string>
-    <string name="input_space_slider_desc">Sensibilité pour le déplacement du curseur via le glissé horizontal sur la barre d\'espace</string>
+    <string name="input_space_slider_title">Pas du curseur de la barre d\'espace</string>
+    <string name="input_space_slider_desc">Déplacement du doigt par pas du curseur lors d\'un glissé sur la barre d\'espace. Plus élevé déplace le curseur plus lentement et plus finement ; plus bas le déplace plus vite.</string>
     <string name="input_long_press_timeout_title">Délai d\'appui long</string>
     <string name="input_long_press_timeout_desc">Durée pour déclencher un appui long (millisecondes)</string>
     <string name="input_long_press_interval_title">Intervalle d\'appui long</string>
     <string name="input_long_press_interval_desc">Intervalle de répétition de touche lors d\'un appui long (millisecondes)</string>
     <string name="input_key_repeat_title">Répétition de touche activée</string>
-    <string name="input_key_repeat_desc">Permettre la répétition des touches lors d\'un appui long</string>
+    <string name="input_key_repeat_desc">Permettre la répétition des touches lors d\'un appui long. Également nécessaire pour déplacer le curseur en maintenant la touche de navigation (TrackPoint), pour sélectionner du texte en glissant puis en maintenant sur Retour arrière, et pour la courte attente sur ces touches qui distingue un appui d\'un glissé.</string>
     <string name="input_backspace_only_repeat_title">Répéter uniquement Retour arrière</string>
     <string name="input_backspace_only_repeat_desc">Ne répéter que les touches Retour arrière/navigation, pas les touches de caractères</string>
     <string name="input_double_tap_shift_title">Double appui pour verrouiller Maj, Ctrl et Fn</string>
@@ -708,7 +708,7 @@
     <string name="gesture_finger_occlusion_title">Correction du décalage tactile</string>
     <string name="gesture_finger_occlusion_desc">Décale la lecture des glissés par rapport au bout du doigt, en pourcentage d\'une rangée de touches. Valeur positive si vos glissés arrivent au-dessus des touches visées, négative s\'ils arrivent en dessous. Désactivé par défaut.</string>
     <string name="gesture_touch_smoothing_title">Lissage tactile</string>
-    <string name="gesture_touch_smoothing_desc">Nombre de points du lissage par moyenne mobile. 1 = tracé brut, 3 = recommandé. S\'applique aux deux moteurs.</string>
+    <string name="gesture_touch_smoothing_desc">Nombre de points du lissage par moyenne mobile. 1 = tracé brut, 3 = recommandé. Utilisé par le moteur géométrique et la traînée de glissé ; le moteur CTC par défaut lit le tracé brut.</string>
     <string name="swipe_engine_fallback_title">Le moteur géométrique sera utilisé</string>
     <string name="swipe_engine_fallback_desc">CTC ne possède pas de dictionnaire pour %1$s. Le moteur géométrique décodera donc les glissés. CTC prend en charge : %2$s.</string>
     <string name="collision_warning_title">Conflits de contractions détectés</string>

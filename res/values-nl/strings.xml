@@ -513,11 +513,11 @@
     <string name="clipboard_custom_rules_title">Aangepaste regels gebruiken</string>
     <string name="clipboard_custom_rules_desc">Eigen JSON in ClearURLs-formaat toepassen.</string>
     <string name="gesture_enable_short_title">Korte gebaren inschakelen</string>
-    <string name="gesture_enable_short_desc">Korte veegbewegingen herkennen voor snelle woorden (het, is, bij enz.)</string>
+    <string name="gesture_enable_short_desc">Veeg vanaf een toets naar een van de hoek- of randlabels om dat symbool te typen of die actie uit te voeren. Uit: zulke vegen typen de toets zelf en veegtypen werkt nog steeds.</string>
     <string name="gesture_min_distance_title">Minimumafstand</string>
-    <string name="gesture_min_distance_desc" formatted="false">Minimale veegafstand om te activeren (% van toetsdiagonaal)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Kortste beweging die als korte veeg telt (% van toetsdiagonaal); kortere bewegingen zijn tikken. Met korte gebaren uit bepaalt dit hoe ver een veeg moet bewegen voordat het een woord kan zijn, en het onderscheidt nog steeds een tik van een veeg op backspace en de navigatietoets.</string>
     <string name="gesture_max_distance_title">Maximumafstand</string>
-    <string name="gesture_max_distance_desc" formatted="false">De grens kort/lang (% van toetsdiagonaal): hieronder of gelijk = korte veeg, daarboven = veeggetypt woord. Lage waarden maken kleine overschrijdingen woorden; hoge waarden vereisen langere vegen voordat het woord typen begint.</string>
+    <string name="gesture_max_distance_desc" formatted="false">De grens kort/lang voor vegen die op een letter beginnen (% van toetsdiagonaal, gemeten vanaf waar de vinger neerkwam): hieronder of gelijk = korte veeg, daarboven = veeggetypt woord. Lage waarden maken kleine overschrijdingen woorden; hoge waarden vereisen langere vegen voordat het woord typen begint. Toetsen die nooit een woord beginnen (backspace, Enter, Shift) houden de standaardgrens, ongeacht deze waarde.</string>
     <string name="gesture_short_swipes_only_title">Alleen korte vegen</string>
     <string name="gesture_short_swipes_only_desc">Elke veeg van minstens de minimumafstand typt de subtoets in zijn richting, hoe lang hij ook is; een veeg naar een richting zonder subtoets typt niets. Veegtypen staat uit zolang dit aan staat. Vereist korte gebaren.</string>
     <string name="swipe_enable_desc_short_swipes_only">Uit zolang Alleen korte vegen aan staat (Gebaarstemming).</string>
@@ -532,8 +532,8 @@
     <string name="gesture_selection_delete_mode_follow">Vinger volgen</string>
     <string name="gesture_selection_delete_step_title">Stapgrootte</string>
     <string name="gesture_selection_delete_step_desc">Vingerbeweging die nodig is om één teken meer te selecteren in de modus ‘Vinger volgen’. Kleiner = sneller, groter = nauwkeuriger.</string>
-    <string name="gesture_tap_duration_title">Tikduurdrempelwaarde</string>
-    <string name="gesture_tap_duration_desc">Maximale duur voor een tikgebaar (ms). Hoger = eenvoudigere tikken maar kan storen met vegen.</string>
+    <string name="gesture_tap_duration_title">Tijd voor korte veeg over twee letters</string>
+    <string name="gesture_tap_duration_desc">Alleen met korte gebaren uit en als zowel Minimumafstand als Minimale veegafstand onder een halve toets liggen: een veeg die twee letters kruist maar minder dan een halve toets beweegt, is een woord als hij langer duurt dan deze waarde, anders een tik. In alle andere gevallen geen effect.</string>
     <string name="gesture_double_space_period_title">Dubbele spatie voor punt</string>
     <string name="gesture_double_space_period_desc">Twee keer snel op spatie tikken om een punt in te voegen. Werkt alleen na letters/cijfers.</string>
     <string name="gesture_double_space_timing_title">Timing dubbele spatie</string>
@@ -541,9 +541,9 @@
     <string name="gesture_sensitivity_preset_title">Gevoeligheidsvoorinstelling</string>
     <string name="gesture_sensitivity_preset_desc">Snelle voorinstellingen voor veegherkenning. Aangepast wordt getoond als waarden afwijken van voorinstellingen.</string>
     <string name="gesture_min_swipe_distance_title">Minimale veegafstand</string>
-    <string name="gesture_min_swipe_distance_desc">Minimale geregistreerde padlengte (px) voordat een gebaar als veeggetypt woord kan worden gekwalificeerd. Lager helpt zeer korte woorden te registreren; verhoog als onbedoelde aanrakingen als woorden worden herkend. (Kort of lang wordt bepaald door Maximumafstand hierboven.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimale geregistreerde padlengte voordat een gebaar als veeggetypt woord kan worden gekwalificeerd, als deel van de toetsbreedte, zodat het meeschaalt met het toetsenbord. Lager helpt zeer korte woorden te registreren; verhoog als onbedoelde aanrakingen als woorden worden herkend. (Kort of lang wordt bepaald door Maximumafstand hierboven.)</string>
     <string name="gesture_min_key_distance_title">Minimale toetsafstand</string>
-    <string name="gesture_min_key_distance_desc">Afstand tussen toetsen tijdens vegen (px). Lager registreert meer toetsen maar kan ruis toevoegen.</string>
+    <string name="gesture_min_key_distance_desc">Afgelegde afstand (px) sinds de laatst geregistreerde toets voordat tijdens het vegen de volgende toets kan worden geregistreerd. Lager registreert meer toetsen maar kan ruis toevoegen.</string>
     <string name="gesture_min_key_dwell_title">Minimale verblijftijd op toets</string>
     <string name="gesture_min_key_dwell_desc">Tijd om een toets te registreren tijdens het vegen (ms). Lager maakt sneller vegen mogelijk.</string>
     <string name="gesture_noise_filter_title">Bewegingsruisfilter</string>
@@ -551,7 +551,7 @@
     <string name="gesture_high_velocity_title">Hoge-snelheidsdrempelwaarde</string>
     <string name="gesture_high_velocity_desc">Snelheid voor snelle veegdetectie (px/sec). Hoger maakt snellere vegen mogelijk.</string>
     <string name="gesture_speed_smoothing_title">Snelheidsafvlakking</string>
-    <string name="gesture_speed_smoothing_desc">Afvlakkingsfactor voor schuifbewegingen. Hoger is vloeiender maar minder responsief.</string>
+    <string name="gesture_speed_smoothing_desc">Hoe snel de cursorsnelheid de vinger volgt bij het schuiven over de spatiebalk. Hoger reageert sneller; lager is vloeiender.</string>
     <string name="gesture_max_speed_multiplier_title">Maximale snelheidsvermenigvuldiger</string>
     <string name="gesture_max_speed_multiplier_desc">Maximale schuifversnelling. Hoger maakt sneller schuiven mogelijk.</string>
     <string name="gif_enable_title">GIF-paneel inschakelen</string>
@@ -592,14 +592,14 @@
     <string name="input_space_before_opening_punctuation_desc">Na een geveegd woord een spatie vóór ( \" \' $ @ en dergelijke; sluitende tekens blijven aan het woord vast</string>
     <string name="input_swipe_distance_threshold_title">Veegafstandsdrempelwaarde</string>
     <string name="input_swipe_distance_threshold_desc">Afstand (apparaatgeschaalde eenheden) om schuifknop/event-subtoetsen te activeren tijdens het vegen (bijv. spatiebalk-cursorschuifregelaar). Beperkt ook het minimale korte-vegen op brede toetsen zoals backspace, zodat hun korte vegen makkelijk blijven.</string>
-    <string name="input_space_slider_title">Gevoeligheid spatiebalkschuifregelaar</string>
-    <string name="input_space_slider_desc">Gevoeligheid voor cursorbeweging via horizontaal vegen op de spatiebalk</string>
+    <string name="input_space_slider_title">Stapgrootte spatiebalkschuifregelaar</string>
+    <string name="input_space_slider_desc">Vingerafstand per cursorstap bij het schuiven over de spatiebalk. Hoger verplaatst de cursor langzamer en fijner; lager verplaatst hem sneller.</string>
     <string name="input_long_press_timeout_title">Time-out lang indrukken</string>
     <string name="input_long_press_timeout_desc">Duur om lang indrukken te activeren (milliseconden)</string>
     <string name="input_long_press_interval_title">Interval lang indrukken</string>
     <string name="input_long_press_interval_desc">Herhalingsinterval bij lang ingedrukt houden (milliseconden)</string>
     <string name="input_key_repeat_title">Toetsherhaling ingeschakeld</string>
-    <string name="input_key_repeat_desc">Toetsen laten herhalen bij lang ingedrukt houden</string>
+    <string name="input_key_repeat_desc">Toetsen laten herhalen bij lang ingedrukt houden. Ook nodig om de cursor te verplaatsen door de navigatietoets vast te houden (TrackPoint), om tekst te selecteren door op backspace te vegen en vast te houden, en voor de korte wachttijd op die toetsen die een tik van een veeg onderscheidt.</string>
     <string name="input_backspace_only_repeat_title">Alleen backspace herhalen</string>
     <string name="input_backspace_only_repeat_desc">Alleen backspace-/navigatietoetsen herhalen, geen tekentoetsen</string>
     <string name="input_double_tap_shift_title">Dubbel tikken vergrendelt Shift, Ctrl en Fn</string>
@@ -700,7 +700,7 @@
     <string name="gesture_finger_occlusion_title">Correctie aanraakoffset</string>
     <string name="gesture_finger_occlusion_desc">Verschuift waar veeggebaren worden gelezen ten opzichte van je vingertop, als percentage van één toetsenrij. Positief als je vegen boven de bedoelde toetsen landen, negatief als ze eronder landen. Standaard uit.</string>
     <string name="gesture_touch_smoothing_title">Aanraking vloeiender maken</string>
-    <string name="gesture_touch_smoothing_desc">Punten voor het voortschrijdend gemiddelde van het veegpad. 1 = onbewerkt, 3 = aanbevolen. Geldt voor beide engines.</string>
+    <string name="gesture_touch_smoothing_desc">Punten voor het voortschrijdend gemiddelde van het veegpad. 1 = onbewerkt, 3 = aanbevolen. Gebruikt door de geometrische engine en de veegsleep; de standaard CTC-engine leest het onbewerkte pad.</string>
     <string name="swipe_engine_fallback_title">Geometrische engine wordt gebruikt</string>
     <string name="swipe_engine_fallback_desc">CTC heeft geen woordenboek voor %1$s. Veeggebaren worden daarom geometrisch gedecodeerd. CTC ondersteunt: %2$s.</string>
     <string name="collision_warning_title">Conflicten met samentrekkingen gevonden</string>

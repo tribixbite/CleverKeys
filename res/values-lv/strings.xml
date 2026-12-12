@@ -526,11 +526,11 @@
     <string name="clipboard_custom_rules_title">Izmantot pielāgotus noteikumus</string>
     <string name="clipboard_custom_rules_desc">Lietot savu ClearURLs formāta JSON.</string>
     <string name="gesture_enable_short_title">Iespējot īsos žestus</string>
-    <string name="gesture_enable_short_desc">Atpazīt īsus vilkumus ātriem vārdiem (it, is, at u.c.)</string>
+    <string name="gesture_enable_short_desc">Velciet no taustiņa uz kādu no tā stūra vai malas uzrakstiem, lai ievadītu šo simbolu vai izpildītu šo darbību. Izslēgts: šādi vilkumi ievada pašu taustiņu, un vilkuma rakstīšana joprojām darbojas.</string>
     <string name="gesture_min_distance_title">Minimālais attālums</string>
-    <string name="gesture_min_distance_desc" formatted="false">Minimālais vilkuma attālums aktivizēšanai (% no taustiņa diagonāles)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Īsākā kustība, kas tiek uzskatīta par īsu vilkumu (% no taustiņa diagonāles); īsākas kustības ir pieskārieni. Ja īsie žesti ir izslēgti, tas nosaka, cik tālu vilkumam jāpārvietojas, pirms tas var kļūt par vārdu, un tas joprojām atšķir pieskārienu no vilkuma uz Backspace un navigācijas taustiņa.</string>
     <string name="gesture_max_distance_title">Maksimālais attālums</string>
-    <string name="gesture_max_distance_desc" formatted="false">Īsā/garā vilkuma robeža (% no taustiņa diagonāles): zemāk vai vienāds = īss vilkums, augstāk = vārds ar vilkumu. Zemas vērtības nelielus pārsniegumus pārvērš vārdos; augstām vērtībām vajag garākus vilkumus, pirms sākas vārdu rakstīšana.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Īsā/garā vilkuma robeža vilkumiem, kas sākas uz burta (% no taustiņa diagonāles, mērot no vietas, kur pirksts pieskārās): zemāk vai vienāds = īss vilkums, augstāk = vārds ar vilkumu. Zemas vērtības nelielus pārsniegumus pārvērš vārdos; augstām vērtībām vajag garākus vilkumus, pirms sākas vārdu rakstīšana. Taustiņi, ar kuriem nekad nesākas vārds (Backspace, Enter, Shift), saglabā noklusējuma robežu neatkarīgi no šīs vērtības.</string>
     <string name="gesture_short_swipes_only_title">Tikai īsie vilkumi</string>
     <string name="gesture_short_swipes_only_desc">Katrs vismaz minimālā attāluma vilkums neatkarīgi no garuma ievada apakštaustiņu tā virzienā; vilkums virzienā bez apakštaustiņa neievada neko. Kamēr šī opcija ir ieslēgta, vilkuma rakstīšana ir izslēgta. Nepieciešami īsie žesti.</string>
     <string name="swipe_enable_desc_short_swipes_only">Izslēgts, kamēr ieslēgts “Tikai īsie vilkumi” (Žestu iestatīšana).</string>
@@ -545,8 +545,8 @@
     <string name="gesture_selection_delete_mode_follow">Sekot pirkstam</string>
     <string name="gesture_selection_delete_step_title">Soļa lielums</string>
     <string name="gesture_selection_delete_step_desc">Pirksta pārvietojums, kas vajadzīgs vēl vienas rakstzīmes atlasei režīmā “Sekot pirkstam”. Mazāks = ātrāk, lielāks = precīzāk.</string>
-    <string name="gesture_tap_duration_title">Pieskaršanās ilguma slieksnis</string>
-    <string name="gesture_tap_duration_desc">Maksimālais pieskaršanās žesta ilgums (ms). Augstāk = vieglāka pieskaršanās, bet var traucēt vilkumiem.</string>
+    <string name="gesture_tap_duration_title">Īsa divu burtu vilkuma laiks</string>
+    <string name="gesture_tap_duration_desc">Tikai tad, ja īsie žesti ir izslēgti un gan Minimālais attālums, gan Minimālais vilkuma attālums ir mazāks par pusi taustiņa: vilkums, kas šķērso divus burtus, bet pārvietojas mazāk par pusi taustiņa, ir vārds, ja tas ilgst ilgāk par šo vērtību, citādi — pieskāriens. Citos gadījumos nav nekādas ietekmes.</string>
     <string name="gesture_double_space_period_title">Dubultā atstarpe → punkts</string>
     <string name="gesture_double_space_period_desc">Divreiz nospiest atstarpi, lai ievietotu punktu. Aktivizējas tikai pēc burtiem/cipariem.</string>
     <string name="gesture_double_space_timing_title">Dubultās atstarpes laiks</string>
@@ -554,9 +554,9 @@
     <string name="gesture_sensitivity_preset_title">Jutīguma priekšiestatījums</string>
     <string name="gesture_sensitivity_preset_desc">Ātrie vilkuma atpazīšanas priekšiestatījumi. “Pielāgota” parādās, kad vērtības atšķiras no priekšiestatījumiem.</string>
     <string name="gesture_min_swipe_distance_title">Minimālais vilkuma attālums</string>
-    <string name="gesture_min_swipe_distance_desc">Minimālais izsektais ceļš (px), lai žests varētu kvalificēties kā vārds ar vilkumu. Zemāk palīdz īsiem vārdiem; augstāk samazina nejaušas aktivizācijas. (Īsu un garu vilkumu nošķir augstāk esošais Maksimālais attālums.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimālais izsektais ceļš, lai žests varētu kvalificēties kā vārds ar vilkumu, izteikts kā daļa no taustiņa platuma, tāpēc tas mainās līdz ar tastatūras izmēru. Zemāk palīdz īsiem vārdiem; augstāk samazina nejaušas aktivizācijas. (Īsu un garu vilkumu nošķir augstāk esošais Maksimālais attālums.)</string>
     <string name="gesture_min_key_distance_title">Minimālais attālums starp taustiņiem</string>
-    <string name="gesture_min_key_distance_desc">Attālums starp taustiņiem vilkuma laikā (px). Zemāk tver vairāk taustiņu, bet var pievienot troksni.</string>
+    <string name="gesture_min_key_distance_desc">Pārvietojums (px) kopš pēdējā reģistrētā taustiņa, pirms vilkuma laikā var reģistrēties nākamais taustiņš. Zemāk tver vairāk taustiņu, bet var pievienot troksni.</string>
     <string name="gesture_min_key_dwell_title">Minimālais uzturēšanās laiks uz taustiņa</string>
     <string name="gesture_min_key_dwell_desc">Laiks, lai reģistrētu taustiņu vilkuma laikā (ms). Zemāk ļauj ātrāk vilkt.</string>
     <string name="gesture_noise_filter_title">Kustības trokšņa filtrs</string>
@@ -564,7 +564,7 @@
     <string name="gesture_high_velocity_title">Augsta ātruma slieksnis</string>
     <string name="gesture_high_velocity_desc">Ātrums ātram vilkuma noteikšanai (px/sek). Augstāk ļauj ātrākus vilkumus.</string>
     <string name="gesture_speed_smoothing_title">Ātruma izlīdzināšana</string>
-    <string name="gesture_speed_smoothing_desc">Slīdņa kustības izlīdzināšanas koeficients. Augstāk = vienmērīgāk, bet mazāk atsaucīgi.</string>
+    <string name="gesture_speed_smoothing_desc">Cik ātri kursora ātrums seko pirkstam, velkot pa atstarpes taustiņu. Augstāk reaģē ātrāk; zemāk ir vienmērīgāk.</string>
     <string name="gesture_max_speed_multiplier_title">Maksimālais ātruma reizinātājs</string>
     <string name="gesture_max_speed_multiplier_desc">Maksimālā slīdņa paātrinājums. Augstāk ļauj ātrāku slīdēšanu.</string>
     <string name="gif_enable_title">Iespējot GIF paneli</string>
@@ -605,14 +605,14 @@
     <string name="input_space_before_opening_punctuation_desc">Pēc ar vilkšanu ievadīta vārda ieliek atstarpi pirms ( \" \' $ @ un līdzīgām; aizverošās zīmes joprojām pievienojas vārdam</string>
     <string name="input_swipe_distance_threshold_title">Vilkuma attāluma slieksnis</string>
     <string name="input_swipe_distance_threshold_desc">Attālums (ierīces vienībās), lai aktivizētu slīdni/apakštaustiņus vilkuma vidū (piem., atstarpes taustiņa kursora slīdni). Ierobežo arī īso vilkumu minimumu uz platiem taustiņiem, piemēram, Backspace, lai to īsie vilkumi paliktu viegli izpildāmi.</string>
-    <string name="input_space_slider_title">Atstarpes slīdņa jutīgums</string>
-    <string name="input_space_slider_desc">Kursora pārvietošanas jutīgums ar horizontālu vilkumu pa atstarpi</string>
+    <string name="input_space_slider_title">Atstarpes slīdņa solis</string>
+    <string name="input_space_slider_desc">Pirksta pārvietojums uz vienu kursora soli, velkot pa atstarpes taustiņu. Augstāk kursors pārvietojas lēnāk un smalkāk; zemāk — ātrāk.</string>
     <string name="input_long_press_timeout_title">Ilgās nospiešanas taimauts</string>
     <string name="input_long_press_timeout_desc">Ilgums, lai aktivizētu ilgu nospiešanu (milisekundes)</string>
     <string name="input_long_press_interval_title">Ilgās nospiešanas intervāls</string>
     <string name="input_long_press_interval_desc">Taustiņa atkārtošanas intervāls ilgas nospiešanas laikā (milisekundes)</string>
     <string name="input_key_repeat_title">Taustiņu atkārtošana</string>
-    <string name="input_key_repeat_desc">Atļaut taustiņiem atkārtoties ilgas nospiešanas laikā</string>
+    <string name="input_key_repeat_desc">Atļaut taustiņiem atkārtoties ilgas nospiešanas laikā. Nepieciešams arī kursora pārvietošanai, turot navigācijas taustiņu (TrackPoint), teksta atlasei, velkot un turot uz Backspace, un īsajai gaidīšanai uz šiem taustiņiem, kas atšķir pieskārienu no vilkuma.</string>
     <string name="input_backspace_only_repeat_title">Atkārtot tikai Backspace</string>
     <string name="input_backspace_only_repeat_desc">Atkārtot tikai Backspace/navigācijas taustiņus, nevis rakstzīmju taustiņus</string>
     <string name="input_double_tap_shift_title">Dubultklikšķis fiksē Shift, Ctrl un Fn</string>
@@ -713,7 +713,7 @@
     <string name="gesture_finger_occlusion_title">Pieskāriena nobīdes korekcija</string>
     <string name="gesture_finger_occlusion_desc">Nobīda vilkšanas nolasīšanu attiecībā pret pirksta galu, procentos no vienas taustiņu rindas. Pozitīva vērtība, ja trajektorija ir virs taustiņiem, negatīva, ja zem. Pēc noklusējuma izslēgts.</string>
     <string name="gesture_touch_smoothing_title">Pieskāriena izlīdzināšana</string>
-    <string name="gesture_touch_smoothing_desc">Punktu skaits trajektorijas slīdošajam vidējam. 1 = neapstrādāts, 3 = ieteicams. Attiecas uz abiem dzinējiem.</string>
+    <string name="gesture_touch_smoothing_desc">Punktu skaits trajektorijas slīdošajam vidējam. 1 = neapstrādāts, 3 = ieteicams. To izmanto ģeometriskais dzinējs un vilkuma pēda; noklusējuma CTC dzinējs nolasa neapstrādāto trajektoriju.</string>
     <string name="swipe_engine_fallback_title">Tiks izmantots ģeometriskais dzinējs</string>
     <string name="swipe_engine_fallback_desc">CTC nav %1$s vārdnīcas, tāpēc vilkšanu atkodēs ģeometriskais dzinējs. CTC atbalsta: %2$s.</string>
     <string name="collision_warning_title">Atrasti saīsinājumu konflikti</string>

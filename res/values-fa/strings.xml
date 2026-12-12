@@ -548,11 +548,11 @@
     <string name="clipboard_custom_rules_title">استفاده از قوانین سفارشی</string>
     <string name="clipboard_custom_rules_desc">JSON با قالب ClearURLs خود را اعمال کنید.</string>
     <string name="gesture_enable_short_title">فعال‌سازی اشاره‌های کوتاه</string>
-    <string name="gesture_enable_short_desc">کشیدن‌های کوتاه را برای واژه‌های سریع بشناسید (it، is، at و غیره)</string>
+    <string name="gesture_enable_short_desc">از یک کلید به سمت یکی از برچسب‌های گوشه یا لبهٔ آن بکشید تا آن نماد تایپ شود یا آن کنش اجرا شود. خاموش: چنین کشیدن‌هایی خود کلید را تایپ می‌کنند و تایپ کشیدنی همچنان کار می‌کند.</string>
     <string name="gesture_min_distance_title">حداقل فاصله</string>
-    <string name="gesture_min_distance_desc" formatted="false">حداقل فاصله کشیدن برای فعال‌سازی (٪ قطر کلید)</string>
+    <string name="gesture_min_distance_desc" formatted="false">کوتاه‌ترین حرکتی که کشیدن کوتاه به شمار می‌آید (٪ قطر کلید)؛ حرکت‌های کوتاه‌تر ضربه هستند. وقتی اشاره‌های کوتاه خاموش است، تعیین می‌کند کشیدن تا چه اندازه باید حرکت کند تا بتواند واژه باشد، و همچنان روی Backspace و کلید ناوبری ضربه را از کشیدن جدا می‌کند.</string>
     <string name="gesture_max_distance_title">حداکثر فاصله</string>
-    <string name="gesture_max_distance_desc" formatted="false">مرز کوتاه/بلند (٪ قطر کلید): در این مقدار یا زیر آن = کشیدن کوتاه، بیشتر از آن = واژه تایپ‌شده با کشیدن. مقادیر پایین انحرافات جزئی را به واژه تبدیل می‌کنند؛ مقادیر بالا نیاز به کشیدن طولانی‌تر دارند.</string>
+    <string name="gesture_max_distance_desc" formatted="false">مرز کوتاه/بلند برای کشیدن‌هایی که روی یک حرف شروع می‌شوند (٪ قطر کلید، اندازه‌گیری‌شده از جایی که انگشت فرود آمد): در این مقدار یا زیر آن = کشیدن کوتاه، بیشتر از آن = واژه تایپ‌شده با کشیدن. مقادیر پایین انحرافات جزئی را به واژه تبدیل می‌کنند؛ مقادیر بالا پیش از شروع تایپ واژه نیاز به کشیدن طولانی‌تر دارند. کلیدهایی که هرگز واژه‌ای را آغاز نمی‌کنند (Backspace، Enter، Shift) صرف‌نظر از این مقدار، مرز پیش‌فرض را نگه می‌دارند.</string>
     <string name="gesture_short_swipes_only_title">فقط کشیدن‌های کوتاه</string>
     <string name="gesture_short_swipes_only_desc">هر کشیدن با دست‌کم حداقل فاصله، صرف‌نظر از طولش، زیرکلید جهت خود را تایپ می‌کند؛ کشیدن به سمتی بدون زیرکلید چیزی تایپ نمی‌کند. تا وقتی این گزینه روشن است، تایپ کشیدنی خاموش است. به اشاره‌های کوتاه نیاز دارد.</string>
     <string name="swipe_enable_desc_short_swipes_only">تا وقتی «فقط کشیدن‌های کوتاه» روشن است خاموش است (تنظیم اشاره).</string>
@@ -567,8 +567,8 @@
     <string name="gesture_selection_delete_mode_follow">دنبال کردن انگشت</string>
     <string name="gesture_selection_delete_step_title">اندازه گام</string>
     <string name="gesture_selection_delete_step_desc">مسافت حرکت انگشت برای انتخاب یک نویسه بیشتر در حالت «دنبال کردن انگشت». کمتر = سریع‌تر، بیشتر = دقیق‌تر.</string>
-    <string name="gesture_tap_duration_title">آستانه مدت ضربه</string>
-    <string name="gesture_tap_duration_desc">حداکثر مدت برای یک اشاره ضربه (میلی‌ثانیه). بالاتر = ضربه‌های آسان‌تر اما ممکن است با کشیدن تداخل داشته باشد.</string>
+    <string name="gesture_tap_duration_title">زمان کشیدن کوتاه دوحرفی</string>
+    <string name="gesture_tap_duration_desc">فقط وقتی اشاره‌های کوتاه خاموش است و هم حداقل فاصله و هم حداقل فاصله کشیدن کمتر از نصف کلید است: کشیدنی که از روی دو حرف می‌گذرد ولی کمتر از نصف کلید حرکت می‌کند، اگر بیشتر از این مقدار طول بکشد واژه است و در غیر این صورت ضربه. در هر حالت دیگری اثری ندارد.</string>
     <string name="gesture_double_space_period_title">دوبار فاصله به نقطه</string>
     <string name="gesture_double_space_period_desc">دو بار سریع روی فاصله ضربه بزنید تا نقطه وارد شود. فقط پس از حروف/اعداد فعال می‌شود.</string>
     <string name="gesture_double_space_timing_title">زمان‌بندی دوبار فاصله</string>
@@ -576,9 +576,9 @@
     <string name="gesture_sensitivity_preset_title">پیش‌تنظیم حساسیت</string>
     <string name="gesture_sensitivity_preset_desc">پیش‌تنظیم‌های سریع برای تشخیص کشیدن. سفارشی نشان داده می‌شود وقتی مقادیر با پیش‌تنظیم‌ها تفاوت دارند.</string>
     <string name="gesture_min_swipe_distance_title">حداقل فاصله کشیدن</string>
-    <string name="gesture_min_swipe_distance_desc">حداقل مسیر ردیابی‌شده (px) قبل از اینکه اشاره بتواند به‌عنوان واژه تایپ‌شده با کشیدن واجد شرایط شود. پایین‌تر به واژه‌های بسیار کوتاه کمک می‌کند ثبت شوند؛ اگر لمس‌های تصادفی به‌عنوان واژه فعال می‌شوند بالاتر بیاورید. (کوتاه یا بلند بودن را حداکثر فاصله در بالا تعیین می‌کند.)</string>
+    <string name="gesture_min_swipe_distance_desc">حداقل مسیر ردیابی‌شده پیش از اینکه اشاره بتواند به‌عنوان واژه تایپ‌شده با کشیدن واجد شرایط شود، به‌صورت کسری از پهنای یک کلید، بنابراین همراه با اندازهٔ صفحه‌کلید تغییر می‌کند. پایین‌تر به ثبت واژه‌های بسیار کوتاه کمک می‌کند؛ اگر لمس‌های تصادفی به‌عنوان واژه فعال می‌شوند بالاتر بیاورید. (کوتاه یا بلند بودن را حداکثر فاصله در بالا تعیین می‌کند.)</string>
     <string name="gesture_min_key_distance_title">حداقل فاصله کلید</string>
-    <string name="gesture_min_key_distance_desc">فاصله بین کلیدها در طول کشیدن (px). پایین‌تر کلیدهای بیشتری را می‌گیرد اما ممکن است نویز اضافه کند.</string>
+    <string name="gesture_min_key_distance_desc">مسافت حرکت (px) از آخرین کلید ثبت‌شده، پیش از آنکه کلید بعدی بتواند در طول کشیدن ثبت شود. پایین‌تر کلیدهای بیشتری را می‌گیرد اما ممکن است نویز اضافه کند.</string>
     <string name="gesture_min_key_dwell_title">حداقل زمان ماندن روی کلید</string>
     <string name="gesture_min_key_dwell_desc">زمان ثبت کلید در طول کشیدن (میلی‌ثانیه). پایین‌تر اجازه می‌دهد سریع‌تر کشیده شود.</string>
     <string name="gesture_noise_filter_title">صافی نویز حرکت</string>
@@ -586,7 +586,7 @@
     <string name="gesture_high_velocity_title">آستانه سرعت بالا</string>
     <string name="gesture_high_velocity_desc">سرعت برای تشخیص کشیدن سریع (px/ثانیه). بالاتر اجازه می‌دهد سریع‌تر کشیده شود.</string>
     <string name="gesture_speed_smoothing_title">صاف‌سازی سرعت</string>
-    <string name="gesture_speed_smoothing_desc">ضریب صاف‌سازی برای حرکت اسلایدر. بالاتر نرم‌تر اما کمتر پاسخگو است.</string>
+    <string name="gesture_speed_smoothing_desc">اینکه سرعت مکان‌نما هنگام کشیدن روی نوار فاصله با چه سرعتی از انگشت پیروی می‌کند. بالاتر سریع‌تر واکنش نشان می‌دهد؛ پایین‌تر نرم‌تر است.</string>
     <string name="gesture_max_speed_multiplier_title">حداکثر ضریب سرعت</string>
     <string name="gesture_max_speed_multiplier_desc">حداکثر شتاب اسلایدر. بالاتر اجازه می‌دهد سریع‌تر اسلاید شود.</string>
     <string name="gif_enable_title">فعال‌سازی پنل گیف</string>
@@ -627,14 +627,14 @@
     <string name="input_space_before_opening_punctuation_desc">پس از واژهٔ کشیده‌شده، پیش از ( \" \' $ @ و مانند آن‌ها فاصله می‌گذارد؛ علامت‌های بسته همچنان به واژه می‌چسبند</string>
     <string name="input_swipe_distance_threshold_title">آستانه فاصله کشیدن</string>
     <string name="input_swipe_distance_threshold_desc">فاصله (واحدهای مقیاس‌بندی‌شده دستگاه) برای فعال‌سازی اسلایدر/کلیدهای فرعی رویداد در میانه کشیدن (مانند اسلایدر مکان‌نما نوار فاصله). همچنین حداقل کشیدن کوتاه روی کلیدهای عریض مانند Backspace را محدود می‌کند تا کشیدن‌های کوتاه روی آن‌ها آسان بماند.</string>
-    <string name="input_space_slider_title">حساسیت اسلایدر نوار فاصله</string>
-    <string name="input_space_slider_desc">حساسیت برای جابه‌جایی مکان‌نما از طریق کشیدن افقی نوار فاصله</string>
+    <string name="input_space_slider_title">گام اسلایدر نوار فاصله</string>
+    <string name="input_space_slider_desc">مسافت حرکت انگشت برای هر گام مکان‌نما هنگام کشیدن روی نوار فاصله. بالاتر مکان‌نما را آهسته‌تر و دقیق‌تر جابه‌جا می‌کند؛ پایین‌تر سریع‌تر.</string>
     <string name="input_long_press_timeout_title">مهلت فشردن طولانی</string>
     <string name="input_long_press_timeout_desc">مدت زمان برای فعال‌سازی فشردن طولانی (میلی‌ثانیه)</string>
     <string name="input_long_press_interval_title">فاصله فشردن طولانی</string>
     <string name="input_long_press_interval_desc">فاصله تکرار کلید هنگام فشردن طولانی (میلی‌ثانیه)</string>
     <string name="input_key_repeat_title">تکرار کلید فعال</string>
-    <string name="input_key_repeat_desc">اجازه دهید کلیدها هنگام فشردن طولانی تکرار شوند</string>
+    <string name="input_key_repeat_desc">اجازه دهید کلیدها هنگام فشردن طولانی تکرار شوند. همچنین برای جابه‌جایی مکان‌نما با نگه داشتن کلید ناوبری (TrackPoint)، انتخاب متن با کشیدن و نگه داشتن روی Backspace، و مکث کوتاه روی این کلیدها که ضربه را از کشیدن تشخیص می‌دهد لازم است.</string>
     <string name="input_backspace_only_repeat_title">تکرار فقط Backspace</string>
     <string name="input_backspace_only_repeat_desc">فقط کلیدهای Backspace/ناوبری را تکرار کنید، نه کلیدهای نویسه</string>
     <string name="input_double_tap_shift_title">دو ضربه برای قفل Shift، Ctrl و Fn</string>
@@ -735,7 +735,7 @@
     <string name="gesture_finger_occlusion_title">اصلاح جابه‌جایی لمس</string>
     <string name="gesture_finger_occlusion_desc">محل خواندن حرکت را نسبت به نوک انگشت، به‌صورت درصدی از یک ردیف کلید، جابه‌جا می‌کند. اگر رد حرکت بالاتر از کلیدهاست مقدار مثبت و اگر پایین‌تر است مقدار منفی بگذارید. پیش‌فرض خاموش است.</string>
     <string name="gesture_touch_smoothing_title">هموارسازی لمس</string>
-    <string name="gesture_touch_smoothing_desc">تعداد نقاط میانگین متحرک مسیر. ۱ = ورودی خام، ۳ = پیشنهادی. برای هر دو موتور اعمال می‌شود.</string>
+    <string name="gesture_touch_smoothing_desc">تعداد نقاط میانگین متحرک مسیر. ۱ = ورودی خام، ۳ = پیشنهادی. موتور هندسی و ردپای کشیدن از آن استفاده می‌کنند؛ موتور پیش‌فرض CTC مسیر خام را می‌خواند.</string>
     <string name="swipe_engine_fallback_title">موتور هندسی استفاده خواهد شد</string>
     <string name="swipe_engine_fallback_desc">CTC برای %1$s واژه‌نامه ندارد؛ حرکت‌ها با موتور هندسی رمزگشایی می‌شوند. زبان‌های CTC: %2$s.</string>
     <string name="collision_warning_title">تداخل اختصارها پیدا شد</string>

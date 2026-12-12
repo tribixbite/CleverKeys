@@ -522,11 +522,11 @@
     <string name="clipboard_custom_rules_title">Gunakan aturan kustom</string>
     <string name="clipboard_custom_rules_desc">Terapkan JSON berformat ClearURLs Anda sendiri.</string>
     <string name="gesture_enable_short_title">Aktifkan Gestur Pendek</string>
-    <string name="gesture_enable_short_desc">Kenali geser pendek untuk kata cepat (it, is, at, dll.)</string>
+    <string name="gesture_enable_short_desc">Geser dari tombol ke arah salah satu label sudut atau tepinya untuk mengetik simbol tersebut atau menjalankan tindakan tersebut. Nonaktif: geseran seperti itu mengetik tombolnya, dan ketik geser tetap berfungsi.</string>
     <string name="gesture_min_distance_title">Jarak Minimum</string>
-    <string name="gesture_min_distance_desc" formatted="false">Jarak geser minimum untuk memicu (% diagonal tombol)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Gerakan terpendek yang dihitung sebagai geser pendek (% diagonal tombol); gerakan yang lebih pendek adalah ketukan. Saat gestur pendek nonaktif, nilai ini menentukan seberapa jauh geser harus bergerak sebelum dapat menjadi kata, dan tetap membedakan ketukan dari geser pada backspace dan tombol navigasi.</string>
     <string name="gesture_max_distance_title">Jarak Maksimum</string>
-    <string name="gesture_max_distance_desc" formatted="false">Batas pendek/panjang (% diagonal tombol): di bawah atau sama dengan = geser pendek, melewati = kata geser. Nilai rendah mengubah sedikit gerakan menjadi kata; nilai tinggi membutuhkan geser lebih panjang.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Batas pendek/panjang untuk geser yang dimulai pada huruf (% diagonal tombol, diukur dari titik jari menyentuh layar): di bawah atau sama dengan = geser pendek, melewati = kata geser. Nilai rendah mengubah sedikit gerakan berlebih menjadi kata; nilai tinggi membutuhkan geser lebih panjang sebelum pengetikan kata dimulai. Tombol yang tidak pernah memulai kata (backspace, Enter, Shift) tetap memakai batas bawaan, berapa pun nilai ini.</string>
     <string name="gesture_short_swipes_only_title">Hanya Geser Pendek</string>
     <string name="gesture_short_swipes_only_desc">Setiap geser sejauh minimal jarak minimum mengetik subtombol di arahnya, berapa pun panjangnya; geser ke arah tanpa subtombol tidak mengetik apa pun. Ketik geser nonaktif selama opsi ini aktif. Memerlukan gestur pendek.</string>
     <string name="swipe_enable_desc_short_swipes_only">Nonaktif selama Hanya Geser Pendek aktif (Penyetelan Gestur).</string>
@@ -541,8 +541,8 @@
     <string name="gesture_selection_delete_mode_follow">Ikuti jari</string>
     <string name="gesture_selection_delete_step_title">Ukuran Langkah</string>
     <string name="gesture_selection_delete_step_desc">Jarak gerakan jari untuk memilih satu karakter lagi dalam mode “Ikuti jari”. Lebih kecil = lebih cepat, lebih besar = lebih presisi.</string>
-    <string name="gesture_tap_duration_title">Ambang Durasi Ketuk</string>
-    <string name="gesture_tap_duration_desc">Durasi maksimum untuk gestur ketuk (ms). Lebih tinggi = ketukan lebih mudah tetapi mungkin mengganggu geser.</string>
+    <string name="gesture_tap_duration_title">Waktu Geser Pendek Dua Huruf</string>
+    <string name="gesture_tap_duration_desc">Hanya saat gestur pendek nonaktif serta Jarak Minimum dan Jarak Geser Minimum keduanya di bawah setengah tombol: geser yang melintasi dua huruf tetapi bergerak kurang dari setengah tombol menjadi kata jika berlangsung lebih lama dari nilai ini, jika tidak menjadi ketukan. Tidak berpengaruh dalam kasus lain.</string>
     <string name="gesture_double_space_period_title">Spasi Dua Kali ke Titik</string>
     <string name="gesture_double_space_period_desc">Ketuk spasi dua kali dengan cepat untuk menyisipkan titik. Hanya aktif setelah huruf/angka.</string>
     <string name="gesture_double_space_timing_title">Waktu Spasi Ganda</string>
@@ -550,9 +550,9 @@
     <string name="gesture_sensitivity_preset_title">Preset Sensitivitas</string>
     <string name="gesture_sensitivity_preset_desc">Preset cepat untuk pengenalan geser. Kustom muncul saat nilai berbeda dari preset.</string>
     <string name="gesture_min_swipe_distance_title">Jarak Geser Minimum</string>
-    <string name="gesture_min_swipe_distance_desc">Jalur terlacak minimum (px) sebelum gestur dapat dikualifikasikan sebagai kata geser. Nilai lebih rendah membantu kata yang sangat pendek terdaftar; naikkan jika sentuhan tak sengaja keliru dikenali sebagai kata. (Pendek atau panjang ditentukan oleh Jarak Maksimum di atas.)</string>
+    <string name="gesture_min_swipe_distance_desc">Jalur terlacak minimum sebelum gestur dapat dikualifikasikan sebagai kata geser, sebagai bagian dari lebar tombol, sehingga menyesuaikan dengan ukuran keyboard. Nilai lebih rendah membantu kata yang sangat pendek terdaftar; naikkan jika sentuhan tak sengaja keliru dikenali sebagai kata. (Pendek atau panjang ditentukan oleh Jarak Maksimum di atas.)</string>
     <string name="gesture_min_key_distance_title">Jarak Tombol Minimum</string>
-    <string name="gesture_min_key_distance_desc">Jarak antar tombol selama geser (px). Lebih rendah menangkap lebih banyak tombol tetapi mungkin menambah noise.</string>
+    <string name="gesture_min_key_distance_desc">Jarak tempuh (px) sejak tombol terakhir yang terdaftar sebelum tombol berikutnya dapat terdaftar selama geser. Lebih rendah menangkap lebih banyak tombol tetapi mungkin menambah noise.</string>
     <string name="gesture_min_key_dwell_title">Waktu Tinggal Tombol Minimum</string>
     <string name="gesture_min_key_dwell_desc">Waktu untuk mendaftarkan tombol selama geser (ms). Lebih rendah memungkinkan geser lebih cepat.</string>
     <string name="gesture_noise_filter_title">Filter Kebisingan Gerakan</string>
@@ -560,7 +560,7 @@
     <string name="gesture_high_velocity_title">Ambang Kecepatan Tinggi</string>
     <string name="gesture_high_velocity_desc">Kecepatan untuk deteksi geser cepat (px/detik). Lebih tinggi memungkinkan geser lebih cepat.</string>
     <string name="gesture_speed_smoothing_title">Penghalusan Kecepatan</string>
-    <string name="gesture_speed_smoothing_desc">Faktor penghalusan untuk pergerakan slider. Lebih tinggi lebih halus tetapi kurang responsif.</string>
+    <string name="gesture_speed_smoothing_desc">Seberapa cepat kecepatan kursor mengikuti jari saat menggeser di bilah spasi. Lebih tinggi bereaksi lebih cepat; lebih rendah lebih halus.</string>
     <string name="gesture_max_speed_multiplier_title">Pengganda Kecepatan Maksimum</string>
     <string name="gesture_max_speed_multiplier_desc">Akselerasi slider maksimum. Lebih tinggi memungkinkan sliding lebih cepat.</string>
     <string name="gif_enable_title">Aktifkan Panel GIF</string>
@@ -601,14 +601,14 @@
     <string name="input_space_before_opening_punctuation_desc">Setelah kata yang digeser, tambahkan spasi sebelum ( \" \' $ @ dan sejenisnya; tanda penutup tetap menempel</string>
     <string name="input_swipe_distance_threshold_title">Ambang Jarak Geser</string>
     <string name="input_swipe_distance_threshold_desc">Jarak (satuan skala perangkat) untuk mengaktifkan subkey slider/peristiwa di tengah geser (mis. slider kursor bilah spasi). Juga membatasi minimum geser pendek pada tombol lebar seperti backspace agar geser pendeknya tetap mudah.</string>
-    <string name="input_space_slider_title">Sensitivitas Slider Bilah Spasi</string>
-    <string name="input_space_slider_desc">Sensitivitas untuk pergerakan kursor melalui geser horizontal bilah spasi</string>
+    <string name="input_space_slider_title">Langkah Slider Bilah Spasi</string>
+    <string name="input_space_slider_desc">Jarak gerak jari per langkah kursor saat menggeser di bilah spasi. Lebih tinggi menggerakkan kursor lebih lambat dan halus; lebih rendah lebih cepat.</string>
     <string name="input_long_press_timeout_title">Batas Waktu Tekan Lama</string>
     <string name="input_long_press_timeout_desc">Durasi untuk memicu tekan lama (milidetik)</string>
     <string name="input_long_press_interval_title">Interval Tekan Lama</string>
     <string name="input_long_press_interval_desc">Interval pengulangan tombol saat tekan lama (milidetik)</string>
     <string name="input_key_repeat_title">Pengulangan Tombol Aktif</string>
-    <string name="input_key_repeat_desc">Izinkan tombol berulang saat tekan lama</string>
+    <string name="input_key_repeat_desc">Izinkan tombol berulang saat tekan lama. Juga diperlukan untuk menahan tombol navigasi guna menggerakkan kursor (TrackPoint), geser-dan-tahan pada backspace untuk memilih teks, dan jeda singkat pada tombol-tombol itu yang membedakan ketukan dari geser.</string>
     <string name="input_backspace_only_repeat_title">Ulang Hanya Backspace</string>
     <string name="input_backspace_only_repeat_desc">Hanya ulangi backspace/tombol navigasi, bukan tombol karakter</string>
     <string name="input_double_tap_shift_title">Ketuk Dua Kali untuk Mengunci Shift, Ctrl, dan Fn</string>
@@ -709,7 +709,7 @@
     <string name="gesture_finger_occlusion_title">Koreksi offset sentuhan</string>
     <string name="gesture_finger_occlusion_desc">Menggeser lokasi pembacaan gestur terhadap ujung jari, dalam persen dari satu baris tombol. Gunakan nilai positif bila jejak berada di atas tombol dan negatif bila di bawah. Nonaktif secara default.</string>
     <string name="gesture_touch_smoothing_title">Penghalusan sentuhan</string>
-    <string name="gesture_touch_smoothing_desc">Jumlah titik untuk rata-rata bergerak jalur. 1 = mentah, 3 = disarankan. Berlaku untuk kedua mesin.</string>
+    <string name="gesture_touch_smoothing_desc">Jumlah titik untuk rata-rata bergerak jalur. 1 = mentah, 3 = disarankan. Dipakai oleh mesin geometris dan jejak geser; mesin CTC bawaan membaca jalur mentah.</string>
     <string name="swipe_engine_fallback_title">Mesin geometris akan digunakan</string>
     <string name="swipe_engine_fallback_desc">CTC tidak memiliki kamus untuk %1$s, jadi gestur akan didekode oleh mesin geometris. CTC mendukung: %2$s.</string>
     <string name="collision_warning_title">Konflik kontraksi ditemukan</string>

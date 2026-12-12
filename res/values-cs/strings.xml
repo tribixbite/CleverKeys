@@ -517,11 +517,11 @@
     <string name="clipboard_custom_rules_title">Použít vlastní pravidla</string>
     <string name="clipboard_custom_rules_desc">Použít vlastní JSON ve formátu ClearURLs.</string>
     <string name="gesture_enable_short_title">Povolit krátká gesta</string>
-    <string name="gesture_enable_short_desc">Rozpoznávat krátká tahová gesta pro rychlá slova (it, is, at atd.)</string>
+    <string name="gesture_enable_short_desc">Tahem z klávesy směrem k jednomu z jejích rohových nebo okrajových popisků napíšete daný symbol nebo spustíte danou akci. Vypnuto: takové tahy napíší samotnou klávesu a psaní tahem nadále funguje.</string>
     <string name="gesture_min_distance_title">Minimální vzdálenost</string>
-    <string name="gesture_min_distance_desc" formatted="false">Minimální vzdálenost tahu pro aktivaci (% úhlopříčky klávesy)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Nejkratší pohyb, který se počítá jako krátký tah (% úhlopříčky klávesy); kratší pohyby jsou klepnutí. Při vypnutých krátkých gestech určuje, jak daleko se musí tah posunout, než může být slovem, a stále odlišuje klepnutí od tahu na klávese Backspace a navigační klávese.</string>
     <string name="gesture_max_distance_title">Maximální vzdálenost</string>
-    <string name="gesture_max_distance_desc" formatted="false">Hranice krátký/dlouhý (% úhlopříčky klávesy): na této hodnotě nebo pod ní = krátký tah, nad ní = tažené slovo. Nízké hodnoty změní mírné přesahy na slova; vysoké hodnoty vyžadují delší tahy před zahájením psaní slov.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Hranice krátký/dlouhý pro tahy začínající na písmenu (% úhlopříčky klávesy, měřeno od místa, kde se prst dotkl): na této hodnotě nebo pod ní = krátký tah, nad ní = tažené slovo. Nízké hodnoty změní mírné přesahy na slova; vysoké hodnoty vyžadují delší tahy před zahájením psaní slov. Klávesy, které nikdy nezačínají slovo (Backspace, Enter, Shift), si bez ohledu na toto nastavení ponechávají výchozí hranici.</string>
     <string name="gesture_short_swipes_only_title">Pouze krátké tahy</string>
     <string name="gesture_short_swipes_only_desc">Každý tah dlouhý alespoň minimální vzdálenost napíše podklávesu ve svém směru bez ohledu na délku; tah směrem bez podklávesy nenapíše nic. Psaní tahem je po dobu zapnutí vypnuté. Vyžaduje krátká gesta.</string>
     <string name="swipe_enable_desc_short_swipes_only">Vypnuto, dokud je zapnuta volba Pouze krátké tahy (Nastavení gest).</string>
@@ -536,8 +536,8 @@
     <string name="gesture_selection_delete_mode_follow">Sledovat prst</string>
     <string name="gesture_selection_delete_step_title">Velikost kroku</string>
     <string name="gesture_selection_delete_step_desc">Pohyb prstu potřebný k výběru dalšího znaku v režimu Sledovat prst. Menší = rychlejší, větší = přesnější.</string>
-    <string name="gesture_tap_duration_title">Práh doby klepnutí</string>
-    <string name="gesture_tap_duration_desc">Maximální doba trvání gesta klepnutí (ms). Vyšší = snadnější klepnutí, ale může rušit tahy.</string>
+    <string name="gesture_tap_duration_title">Čas krátkého dvoupísmenného tahu</string>
+    <string name="gesture_tap_duration_desc">Pouze při vypnutých krátkých gestech a když jsou Minimální vzdálenost i Minimální vzdálenost tahu pod polovinou klávesy: tah, který přejde přes dvě písmena, ale posune se o méně než polovinu klávesy, je slovem, pokud trvá déle než tato hodnota, jinak je klepnutím. V ostatních případech nemá žádný vliv.</string>
     <string name="gesture_double_space_period_title">Dvojitá mezera pro tečku</string>
     <string name="gesture_double_space_period_desc">Dvakrát rychle klepnout na mezerník pro vložení tečky. Aktivuje se pouze po písmenech/číslicích.</string>
     <string name="gesture_double_space_timing_title">Načasování dvojité mezery</string>
@@ -545,9 +545,9 @@
     <string name="gesture_sensitivity_preset_title">Preset citlivosti</string>
     <string name="gesture_sensitivity_preset_desc">Rychlé presety pro rozpoznávání tahů. Vlastní se zobrazí, pokud se hodnoty liší od presetů.</string>
     <string name="gesture_min_swipe_distance_title">Minimální vzdálenost tahu</string>
-    <string name="gesture_min_swipe_distance_desc">Minimální délka trasované dráhy (px) před kvalifikací gesta jako tažené slovo. Nižší pomáhá registrovat velmi krátká slova; zvyšte, pokud náhodné dotyky chybně spouštějí slova. (O krátkém a dlouhém tahu rozhoduje Maximální vzdálenost výše.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimální délka trasované dráhy, než se gesto může kvalifikovat jako tažené slovo, vyjádřená jako podíl šířky klávesy, takže se mění s velikostí klávesnice. Nižší pomáhá registrovat velmi krátká slova; zvyšte, pokud náhodné dotyky chybně spouštějí slova. (O krátkém a dlouhém tahu rozhoduje Maximální vzdálenost výše.)</string>
     <string name="gesture_min_key_distance_title">Minimální vzdálenost kláves</string>
-    <string name="gesture_min_key_distance_desc">Vzdálenost mezi klávesami při tahu (px). Nižší zachytí více kláves, ale může přidat šum.</string>
+    <string name="gesture_min_key_distance_desc">Dráha (px) od poslední zaznamenané klávesy, než se během tahu může zaznamenat další klávesa. Nižší zachytí více kláves, ale může přidat šum.</string>
     <string name="gesture_min_key_dwell_title">Minimální prodlení na klávese</string>
     <string name="gesture_min_key_dwell_desc">Čas pro registraci klávesy při tahu (ms). Nižší umožňuje rychlejší tahání.</string>
     <string name="gesture_noise_filter_title">Filtr pohybového šumu</string>
@@ -555,7 +555,7 @@
     <string name="gesture_high_velocity_title">Práh vysoké rychlosti</string>
     <string name="gesture_high_velocity_desc">Rychlost pro detekci rychlého tahu (px/sek). Vyšší umožňuje rychlejší tahy.</string>
     <string name="gesture_speed_smoothing_title">Vyhlazování rychlosti</string>
-    <string name="gesture_speed_smoothing_desc">Faktor vyhlazení pohybu posuvníku. Vyšší je plynulejší, ale méně citlivé.</string>
+    <string name="gesture_speed_smoothing_desc">Jak rychle rychlost kurzoru sleduje prst při posouvání po mezerníku. Vyšší reaguje rychleji; nižší je plynulejší.</string>
     <string name="gesture_max_speed_multiplier_title">Maximální násobitel rychlosti</string>
     <string name="gesture_max_speed_multiplier_desc">Maximální zrychlení posuvníku. Vyšší umožňuje rychlejší posouvání.</string>
     <string name="gif_enable_title">Povolit panel GIF</string>
@@ -596,14 +596,14 @@
     <string name="input_space_before_opening_punctuation_desc">Po slově zadaném tahem vloží mezeru před ( \" \' $ @ a podobné; uzavírací znaky se dál připojí ke slovu</string>
     <string name="input_swipe_distance_threshold_title">Práh vzdálenosti tahu</string>
     <string name="input_swipe_distance_threshold_desc">Vzdálenost (v jednotkách zařízení) pro aktivaci posuvníku/podkláves uprostřed tahu (např. posuvník kurzoru na mezerníku). Také omezuje minimum krátkého tahu na širokých klávesách jako Backspace, aby jejich krátké tahy zůstaly snadné.</string>
-    <string name="input_space_slider_title">Citlivost posuvníku mezerníku</string>
-    <string name="input_space_slider_desc">Citlivost pohybu kurzoru pomocí horizontálního tahu přes mezerník</string>
+    <string name="input_space_slider_title">Krok posuvníku mezerníku</string>
+    <string name="input_space_slider_desc">Dráha prstu na jeden krok kurzoru při posouvání po mezerníku. Vyšší posouvá kurzor pomaleji a jemněji; nižší rychleji.</string>
     <string name="input_long_press_timeout_title">Prodleva dlouhého stisku</string>
     <string name="input_long_press_timeout_desc">Doba pro aktivaci dlouhého stisku (milisekundy)</string>
     <string name="input_long_press_interval_title">Interval dlouhého stisku</string>
     <string name="input_long_press_interval_desc">Interval opakování při dlouhém stisku (milisekundy)</string>
     <string name="input_key_repeat_title">Opakování klávesy povoleno</string>
-    <string name="input_key_repeat_desc">Umožnit opakování kláves při dlouhém stisku</string>
+    <string name="input_key_repeat_desc">Umožnit opakování kláves při dlouhém stisku. Je potřeba také pro posun kurzoru podržením navigační klávesy (TrackPoint), pro výběr textu tahem a podržením na klávese Backspace a pro krátké čekání na těchto klávesách, které odliší klepnutí od tahu.</string>
     <string name="input_backspace_only_repeat_title">Opakovat pouze Backspace</string>
     <string name="input_backspace_only_repeat_desc">Opakovat pouze Backspace/navigační klávesy, nikoli znakové klávesy</string>
     <string name="input_double_tap_shift_title">Dvojitý stisk zamkne Shift, Ctrl a Fn</string>
@@ -704,7 +704,7 @@
     <string name="gesture_finger_occlusion_title">Oprava posunu dotyku</string>
     <string name="gesture_finger_occlusion_desc">Posune čtení tahu vůči špičce prstu, v procentech jedné řady kláves. Kladná hodnota pro tahy nad klávesami, záporná pro tahy pod nimi. Ve výchozím stavu vypnuto.</string>
     <string name="gesture_touch_smoothing_title">Vyhlazení dotyku</string>
-    <string name="gesture_touch_smoothing_desc">Počet bodů klouzavého průměru dráhy. 1 = bez úprav, 3 = doporučeno. Platí pro oba moduly.</string>
+    <string name="gesture_touch_smoothing_desc">Počet bodů klouzavého průměru dráhy. 1 = bez úprav, 3 = doporučeno. Používá ho geometrický modul a stopa tahu; výchozí modul CTC čte nezpracovanou dráhu.</string>
     <string name="swipe_engine_fallback_title">Použije se geometrický modul</string>
     <string name="swipe_engine_fallback_desc">CTC nemá slovník pro %1$s, proto tahy dekóduje geometrický modul. CTC podporuje: %2$s.</string>
     <string name="collision_warning_title">Nalezeny konflikty kontrakcí</string>

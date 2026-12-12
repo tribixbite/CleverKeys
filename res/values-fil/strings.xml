@@ -522,11 +522,11 @@
     <string name="clipboard_custom_rules_title">Gumamit ng mga custom na panuntunan</string>
     <string name="clipboard_custom_rules_desc">Mag-apply ng iyong sariling ClearURLs-format na JSON.</string>
     <string name="gesture_enable_short_title">I-enable ang Maikling Gesture</string>
-    <string name="gesture_enable_short_desc">Kilalanin ang mga maikling swipe para sa mga mabilis na salita (it, is, at, atbp.)</string>
+    <string name="gesture_enable_short_desc">Mag-swipe mula sa isang key papunta sa isa sa mga label nito sa sulok o gilid para i-type ang simbolong iyon o patakbuhin ang aksyong iyon. Naka-off: tina-type ng ganoong mga swipe ang key mismo, at gumagana pa rin ang swipe typing.</string>
     <string name="gesture_min_distance_title">Minimum na Distansya</string>
-    <string name="gesture_min_distance_desc" formatted="false">Minimum na distansya ng swipe para mag-trigger (% ng diagonal ng key)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Pinakamaikling galaw na itinuturing na maikling swipe (% ng diagonal ng key); tap ang mas maiikling galaw. Kapag naka-off ang mga maikling gesture, ito ang layo na kailangang igalaw ng swipe bago ito maging salita, at pinaghihiwalay pa rin nito ang tap at swipe sa backspace at sa navigation key.</string>
     <string name="gesture_max_distance_title">Maximum na Distansya</string>
-    <string name="gesture_max_distance_desc" formatted="false">Hangganan ng maikli/mahaba (% ng diagonal ng key): sa o mas mababa = maikling swipe, higit pa = salitang na-swipe. Ang mababang halaga ay nagpapalit ng maliit na labis sa mga salita; ang mataas na halaga ay nangangailangan ng mas mahabang swipe.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Hangganan ng maikli/mahaba para sa mga swipe na nagsisimula sa isang titik (% ng diagonal ng key, sinusukat mula sa kung saan lumapat ang daliri): sa o mas mababa = maikling swipe, higit pa = salitang na-swipe. Ang mababang halaga ay nagpapalit ng maliit na labis sa mga salita; ang mataas na halaga ay nangangailangan ng mas mahabang swipe bago magsimula ang pag-type ng salita. Ang mga key na hindi kailanman nagsisimula ng salita (backspace, Enter, Shift) ay nananatili sa default na hangganan anuman ang halagang ito.</string>
     <string name="gesture_short_swipes_only_title">Maikling Swipe Lang</string>
     <string name="gesture_short_swipes_only_desc">Ang bawat swipe na hindi bababa sa minimum na distansya ay nagta-type ng subkey sa direksyon nito, gaano man kahaba; walang tina-type ang swipe papunta sa direksyong walang subkey. Naka-off ang swipe typing habang naka-on ito. Kailangan ang mga maikling gesture.</string>
     <string name="swipe_enable_desc_short_swipes_only">Naka-off habang naka-on ang Maikling Swipe Lang (Gesture Tuning).</string>
@@ -541,8 +541,8 @@
     <string name="gesture_selection_delete_mode_follow">Sundan ang daliri</string>
     <string name="gesture_selection_delete_step_title">Laki ng Hakbang</string>
     <string name="gesture_selection_delete_step_desc">Layo ng galaw ng daliri para pumili ng isa pang character sa mode na “Sundan ang daliri”. Mas maliit = mas mabilis, mas malaki = mas tumpak.</string>
-    <string name="gesture_tap_duration_title">Threshold ng Tagal ng Tap</string>
-    <string name="gesture_tap_duration_desc">Maximum na tagal para sa isang tap gesture (ms). Mas mataas = mas madaling tap ngunit maaaring makagambala sa swipe.</string>
+    <string name="gesture_tap_duration_title">Oras ng Maikling Swipe sa Dalawang Titik</string>
+    <string name="gesture_tap_duration_desc">Kapag naka-off lang ang mga maikling gesture at parehong mas mababa sa kalahating key ang Minimum na Distansya at Minimum na Distansya ng Swipe: ang swipe na dumaraan sa dalawang titik pero gumagalaw nang mas mababa sa kalahating key ay salita kapag mas matagal ito kaysa sa halagang ito, kung hindi ay tap. Walang epekto sa ibang kaso.</string>
     <string name="gesture_double_space_period_title">Double-Space para sa Tuldok</string>
     <string name="gesture_double_space_period_desc">Pindutin ang space nang mabilis nang dalawang beses para mag-insert ng tuldok. Mag-trigger lang pagkatapos ng mga titik/numero.</string>
     <string name="gesture_double_space_timing_title">Timing ng Double-Space</string>
@@ -550,9 +550,9 @@
     <string name="gesture_sensitivity_preset_title">Preset ng Sensitivity</string>
     <string name="gesture_sensitivity_preset_desc">Mabilis na mga preset para sa pagtukoy ng swipe. Ang Custom ay lilitaw kapag naiiba ang mga halaga mula sa mga preset.</string>
     <string name="gesture_min_swipe_distance_title">Minimum na Distansya ng Swipe</string>
-    <string name="gesture_min_swipe_distance_desc">Minimum na natunton na landas (px) bago maging kwalipikado ang gesture bilang salitang na-swipe. Nakakatulong ang mas mababang halaga para mairehistro ang napakaikling salita; itaas kung napagkakamalang salita ang mga di-sinasadyang pagpindot. (Ang maikli kumpara sa mahaba ay itinatakda ng Maximum na Distansya sa itaas.)</string>
+    <string name="gesture_min_swipe_distance_desc">Minimum na natunton na landas bago maging kwalipikado ang gesture bilang salitang na-swipe, bilang bahagi ng lapad ng isang key, kaya sumasabay ito sa laki ng keyboard. Nakakatulong ang mas mababang halaga para mairehistro ang napakaikling salita; itaas kung napagkakamalang salita ang mga di-sinasadyang pagpindot. (Ang maikli kumpara sa mahaba ay itinatakda ng Maximum na Distansya sa itaas.)</string>
     <string name="gesture_min_key_distance_title">Minimum na Distansya ng Key</string>
-    <string name="gesture_min_key_distance_desc">Distansya sa pagitan ng mga key sa panahon ng swipe (px). Ang mas mababa ay kumukuha ng mas maraming key ngunit maaaring magdagdag ng ingay.</string>
+    <string name="gesture_min_key_distance_desc">Layo ng galaw (px) mula sa huling nairehistrong key bago mairehistro ang susunod na key habang nag-swipe. Ang mas mababa ay kumukuha ng mas maraming key ngunit maaaring magdagdag ng ingay.</string>
     <string name="gesture_min_key_dwell_title">Minimum na Oras ng Dwell sa Key</string>
     <string name="gesture_min_key_dwell_desc">Oras para irehistro ang isang key sa panahon ng swipe (ms). Ang mas mababa ay nagpapahintulot ng mas mabilis na pag-swipe.</string>
     <string name="gesture_noise_filter_title">Filter ng Ingay ng Kilusan</string>
@@ -560,7 +560,7 @@
     <string name="gesture_high_velocity_title">Threshold ng Mataas na Bilis</string>
     <string name="gesture_high_velocity_desc">Bilis para sa mabilis na pagtukoy ng swipe (px/sec). Ang mas mataas ay nagpapahintulot ng mas mabilis na pag-swipe.</string>
     <string name="gesture_speed_smoothing_title">Smoothing ng Bilis</string>
-    <string name="gesture_speed_smoothing_desc">Smoothing factor para sa galaw ng slider. Mas mataas ay mas maayos ngunit mas hindi tugon.</string>
+    <string name="gesture_speed_smoothing_desc">Kung gaano kabilis sinusundan ng bilis ng cursor ang daliri kapag nag-slide sa spacebar. Mas mataas ay mas mabilis tumugon; mas mababa ay mas maayos.</string>
     <string name="gesture_max_speed_multiplier_title">Maximum na Speed Multiplier</string>
     <string name="gesture_max_speed_multiplier_desc">Maximum na acceleration ng slider. Ang mas mataas ay nagpapahintulot ng mas mabilis na pag-slide.</string>
     <string name="gif_enable_title">I-enable ang Panel ng GIF</string>
@@ -601,14 +601,14 @@
     <string name="input_space_before_opening_punctuation_desc">Pagkatapos ng salitang na-swipe, maglagay ng espasyo bago ang ( \" \' $ @ at katulad; nakadikit pa rin ang mga pansarang bantas</string>
     <string name="input_swipe_distance_threshold_title">Threshold ng Distansya ng Swipe</string>
     <string name="input_swipe_distance_threshold_desc">Distansya (mga unit na naka-scale sa device) para i-activate ang slider/event subkey sa gitna ng swipe (hal. spacebar cursor slider). Nililimitahan din ang minimum ng maikling swipe sa malalawak na key tulad ng backspace para manatiling madali ang mga flick nila.</string>
-    <string name="input_space_slider_title">Sensitivity ng Space Bar Slider</string>
-    <string name="input_space_slider_desc">Sensitivity para sa paggalaw ng cursor sa pamamagitan ng horizontal swipe ng spacebar</string>
+    <string name="input_space_slider_title">Hakbang ng Space Bar Slider</string>
+    <string name="input_space_slider_desc">Layo ng galaw ng daliri bawat hakbang ng cursor kapag nag-slide sa spacebar. Ang mas mataas ay nagpapabagal at nagpapapino sa galaw ng cursor; ang mas mababa ay nagpapabilis dito.</string>
     <string name="input_long_press_timeout_title">Tagal ng Matagal na Pagpindot</string>
     <string name="input_long_press_timeout_desc">Tagal para mag-trigger ng long press (millisecond)</string>
     <string name="input_long_press_interval_title">Interval ng Matagal na Pagpindot</string>
     <string name="input_long_press_interval_desc">Interval ng pag-uulit ng key kapag matagal na pinindot (millisecond)</string>
     <string name="input_key_repeat_title">Key Repeat na Naka-enable</string>
-    <string name="input_key_repeat_desc">Payagan ang mga key na mag-ulit kapag matagal na pinindot</string>
+    <string name="input_key_repeat_desc">Payagan ang mga key na mag-ulit kapag matagal na pinindot. Kailangan din ito para igalaw ang cursor sa pagpindot nang matagal sa navigation key (TrackPoint), para pumili ng text sa pag-swipe at pagdiin sa backspace, at para sa maikling paghihintay sa mga key na iyon na nagtutukoy kung tap o swipe.</string>
     <string name="input_backspace_only_repeat_title">Backspace Lang ang Umuulit</string>
     <string name="input_backspace_only_repeat_desc">Ulitin lang ang backspace/navigation key, hindi mga character key</string>
     <string name="input_double_tap_shift_title">Double Tap para I-lock ang Shift, Ctrl at Fn</string>
@@ -709,7 +709,7 @@
     <string name="gesture_finger_occlusion_title">Pagwawasto ng touch offset</string>
     <string name="gesture_finger_occlusion_desc">Inililipat kung saan binabasa ang swipe kaugnay ng dulo ng daliri, bilang porsiyento ng isang hanay ng key. Positibo kung nasa itaas ng mga key ang guhit, negatibo kung nasa ibaba. Naka-off bilang default.</string>
     <string name="gesture_touch_smoothing_title">Pagpapakinis ng touch</string>
-    <string name="gesture_touch_smoothing_desc">Mga puntong ginagamit sa moving average ng landas. 1 = raw, 3 = inirerekomenda. Para sa parehong engine.</string>
+    <string name="gesture_touch_smoothing_desc">Mga puntong ginagamit sa moving average ng landas. 1 = raw, 3 = inirerekomenda. Ginagamit ng geometric engine at ng swipe trail; binabasa ng default na CTC engine ang raw na landas.</string>
     <string name="swipe_engine_fallback_title">Gagamitin ang geometric engine</string>
     <string name="swipe_engine_fallback_desc">Walang diksyunaryo ang CTC para sa %1$s, kaya geometric engine ang magde-decode. Sinusuportahan ng CTC: %2$s.</string>
     <string name="collision_warning_title">May nakitang salungatan sa contraction</string>

@@ -517,11 +517,11 @@
     <string name="clipboard_custom_rules_title">Использовать пользовательские правила</string>
     <string name="clipboard_custom_rules_desc">Применять собственный JSON в формате ClearURLs.</string>
     <string name="gesture_enable_short_title">Включить короткие жесты</string>
-    <string name="gesture_enable_short_desc">Распознавать короткие свайпы для быстрых слов (it, is, at и т.д.)</string>
+    <string name="gesture_enable_short_desc">Проведите от клавиши к одной из её угловых или боковых подписей, чтобы ввести этот символ или выполнить это действие. Выкл.: такие свайпы вводят саму клавишу, а свайп-ввод продолжает работать.</string>
     <string name="gesture_min_distance_title">Минимальное расстояние</string>
-    <string name="gesture_min_distance_desc" formatted="false">Минимальное расстояние свайпа для срабатывания (% от диагонали клавиши)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Самое короткое движение, которое считается коротким свайпом (% от диагонали клавиши); более короткие движения — нажатия. При выключенных коротких жестах задаёт, насколько должен сдвинуться свайп, прежде чем он сможет стать словом, и по-прежнему отличает нажатие от свайпа на Backspace и навигационной клавише.</string>
     <string name="gesture_max_distance_title">Максимальное расстояние</string>
-    <string name="gesture_max_distance_desc" formatted="false">Граница короткого/длинного свайпа (% от диагонали клавиши): ниже или равно = короткий свайп, выше = слово по свайпу. Малые значения делают небольшие выходы за границу словами; большие требуют более длинного свайпа.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Граница короткого/длинного свайпа для свайпов, начинающихся на букве (% от диагонали клавиши, отсчитывается от точки касания пальца): ниже или равно = короткий свайп, выше = слово по свайпу. Малые значения делают небольшие выходы за границу словами; большие требуют более длинного свайпа, прежде чем начнётся ввод слова. Клавиши, с которых никогда не начинается слово (Backspace, Enter, Shift), сохраняют границу по умолчанию независимо от этого значения.</string>
     <string name="gesture_short_swipes_only_title">Только короткие свайпы</string>
     <string name="gesture_short_swipes_only_desc">Каждый свайп не короче минимального расстояния вводит подклавишу своего направления независимо от длины; свайп в направлении без подклавиши ничего не вводит. Пока опция включена, свайп-ввод выключен. Требуются короткие жесты.</string>
     <string name="swipe_enable_desc_short_swipes_only">Выключено, пока включено «Только короткие свайпы» (Настройка жестов).</string>
@@ -536,8 +536,8 @@
     <string name="gesture_selection_delete_mode_follow">Следовать за пальцем</string>
     <string name="gesture_selection_delete_step_title">Размер шага</string>
     <string name="gesture_selection_delete_step_desc">Перемещение пальца, нужное для выделения ещё одного символа в режиме «Следовать за пальцем». Меньше = быстрее, больше = точнее.</string>
-    <string name="gesture_tap_duration_title">Порог длительности нажатия</string>
-    <string name="gesture_tap_duration_desc">Максимальная длительность жеста нажатия (мс). Выше = легче нажимать, но может мешать свайпам.</string>
+    <string name="gesture_tap_duration_title">Время короткого свайпа по двум буквам</string>
+    <string name="gesture_tap_duration_desc">Только при выключенных коротких жестах и если «Минимальное расстояние» и «Минимальная длина свайпа» оба меньше половины клавиши: свайп, который проходит через две буквы, но сдвигается меньше чем на половину клавиши, считается словом, если длится дольше этого значения, иначе — нажатием. В остальных случаях не действует.</string>
     <string name="gesture_double_space_period_title">Двойной пробел → точка</string>
     <string name="gesture_double_space_period_desc">Двойное нажатие пробела для вставки точки. Срабатывает только после букв/цифр.</string>
     <string name="gesture_double_space_timing_title">Интервал двойного пробела</string>
@@ -545,9 +545,9 @@
     <string name="gesture_sensitivity_preset_title">Пресет чувствительности</string>
     <string name="gesture_sensitivity_preset_desc">Быстрые пресеты распознавания свайпов. «Пользовательский» отображается, когда значения отличаются от пресетов.</string>
     <string name="gesture_min_swipe_distance_title">Минимальная длина свайпа</string>
-    <string name="gesture_min_swipe_distance_desc">Минимальный путь (пикс.) для квалификации жеста как слова. Ниже = легче короткие слова; выше = меньше ложных срабатываний. (Короткий или длинный свайп определяется параметром «Максимальное расстояние» выше.)</string>
+    <string name="gesture_min_swipe_distance_desc">Минимальный путь для распознавания жеста как слова, в долях ширины клавиши, поэтому он масштабируется вместе с клавиатурой. Ниже = легче вводить короткие слова; выше = меньше ложных срабатываний. (Короткий или длинный свайп определяется параметром «Максимальное расстояние» выше.)</string>
     <string name="gesture_min_key_distance_title">Минимальное расстояние между клавишами</string>
-    <string name="gesture_min_key_distance_desc">Расстояние между клавишами при свайпе (пикс.). Меньше = больше клавиш, но больше шума.</string>
+    <string name="gesture_min_key_distance_desc">Путь (пикс.) от последней зарегистрированной клавиши, после которого во время свайпа может зарегистрироваться следующая клавиша. Меньше = больше клавиш, но больше шума.</string>
     <string name="gesture_min_key_dwell_title">Минимальное время задержки на клавише</string>
     <string name="gesture_min_key_dwell_desc">Время регистрации клавиши при свайпе (мс). Меньше = быстрее свайп.</string>
     <string name="gesture_noise_filter_title">Фильтр шума движения</string>
@@ -555,7 +555,7 @@
     <string name="gesture_high_velocity_title">Порог высокой скорости</string>
     <string name="gesture_high_velocity_desc">Скорость для определения быстрого свайпа (пикс./с). Выше = допускает более быстрые свайпы.</string>
     <string name="gesture_speed_smoothing_title">Сглаживание скорости</string>
-    <string name="gesture_speed_smoothing_desc">Коэффициент сглаживания движения слайдера. Выше = плавнее, но менее отзывчиво.</string>
+    <string name="gesture_speed_smoothing_desc">Насколько быстро скорость курсора следует за пальцем при скольжении по пробелу. Выше = быстрее реакция; ниже = плавнее.</string>
     <string name="gesture_max_speed_multiplier_title">Максимальный множитель скорости</string>
     <string name="gesture_max_speed_multiplier_desc">Максимальное ускорение слайдера. Выше = быстрее скольжение.</string>
     <string name="gif_enable_title">Включить панель GIF</string>
@@ -596,14 +596,14 @@
     <string name="input_space_before_opening_punctuation_desc">После слова, введённого свайпом, ставит пробел перед ( \" \' $ @ и подобными; закрывающие знаки по-прежнему прилипают к слову</string>
     <string name="input_swipe_distance_threshold_title">Порог расстояния свайпа</string>
     <string name="input_swipe_distance_threshold_desc">Расстояние (в единицах устройства) для активации слайдера/подклавиш в середине свайпа (напр., слайдер курсора на пробеле). Также ограничивает минимум коротких свайпов на широких клавишах, таких как Backspace, чтобы их короткие движения оставались лёгкими.</string>
-    <string name="input_space_slider_title">Чувствительность слайдера пробела</string>
-    <string name="input_space_slider_desc">Чувствительность перемещения курсора горизонтальным свайпом по пробелу</string>
+    <string name="input_space_slider_title">Шаг слайдера пробела</string>
+    <string name="input_space_slider_desc">Путь пальца на один шаг курсора при скольжении по пробелу. Чем больше, тем медленнее и точнее движется курсор; чем меньше, тем быстрее.</string>
     <string name="input_long_press_timeout_title">Задержка долгого нажатия</string>
     <string name="input_long_press_timeout_desc">Длительность для активации долгого нажатия (мс)</string>
     <string name="input_long_press_interval_title">Интервал долгого нажатия</string>
     <string name="input_long_press_interval_desc">Интервал повторения при долгом нажатии (мс)</string>
     <string name="input_key_repeat_title">Повторение клавиш</string>
-    <string name="input_key_repeat_desc">Разрешить повторение клавиш при долгом нажатии</string>
+    <string name="input_key_repeat_desc">Разрешить повторение клавиш при долгом нажатии. Также нужно для перемещения курсора удержанием навигационной клавиши (TrackPoint), выделения текста свайпом с удержанием на Backspace и короткого ожидания на этих клавишах, по которому нажатие отличается от свайпа.</string>
     <string name="input_backspace_only_repeat_title">Повторять только Backspace</string>
     <string name="input_backspace_only_repeat_desc">Повторять только Backspace/навигационные клавиши, не символьные</string>
     <string name="input_double_tap_shift_title">Двойное нажатие фиксирует Shift, Ctrl и Fn</string>
@@ -704,7 +704,7 @@
     <string name="gesture_finger_occlusion_title">Коррекция смещения касания</string>
     <string name="gesture_finger_occlusion_desc">Смещает распознавание свайпа относительно кончика пальца, в процентах от одного ряда клавиш. Положительное значение — если след выше клавиш, отрицательное — если ниже. По умолчанию выключено.</string>
     <string name="gesture_touch_smoothing_title">Сглаживание касаний</string>
-    <string name="gesture_touch_smoothing_desc">Число точек для скользящего среднего траектории. 1 = без обработки, 3 = рекомендуется. Для обоих движков.</string>
+    <string name="gesture_touch_smoothing_desc">Число точек для сглаживания траектории скользящим средним. 1 = без обработки, 3 = рекомендуется. Используется геометрическим движком и следом свайпа; движок CTC по умолчанию читает необработанную траекторию.</string>
     <string name="swipe_engine_fallback_title">Будет использован геометрический движок</string>
     <string name="swipe_engine_fallback_desc">У CTC нет словаря для %1$s, поэтому свайпы обработает геометрический движок. CTC поддерживает: %2$s.</string>
     <string name="collision_warning_title">Найдены конфликты сокращений</string>

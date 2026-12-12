@@ -537,11 +537,11 @@
     <string name="clipboard_custom_rules_title">Folosește reguli personalizate</string>
     <string name="clipboard_custom_rules_desc">Aplică propriul JSON în format ClearURLs.</string>
     <string name="gesture_enable_short_title">Activează gesturi scurte</string>
-    <string name="gesture_enable_short_desc">Recunoaște glisări scurte pentru cuvinte rapide (it, is, at etc.)</string>
+    <string name="gesture_enable_short_desc">Glisați de pe o tastă spre una dintre etichetele ei de colț sau de margine pentru a scrie acel simbol sau a executa acea acțiune. Dezactivat: astfel de glisări scriu tasta, iar scrierea prin glisare funcționează în continuare.</string>
     <string name="gesture_min_distance_title">Distanță minimă</string>
-    <string name="gesture_min_distance_desc" formatted="false">Distanța minimă de glisare pentru a se declanșa (% din diagonala tastei)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Cea mai scurtă mișcare care contează ca glisare scurtă (% din diagonala tastei); mișcările mai scurte sunt atingeri. Cu gesturile scurte dezactivate, stabilește cât de mult trebuie să se miște o glisare înainte de a putea fi un cuvânt și separă în continuare atingerea de glisare pe Backspace și pe tasta de navigare.</string>
     <string name="gesture_max_distance_title">Distanță maximă</string>
-    <string name="gesture_max_distance_desc" formatted="false">Granița scurt/lung (% din diagonala tastei): egal sau mai mic = glisare scurtă, mai mare = cuvânt scris prin glisare. Valorile mici transformă ușoarele depășiri în cuvinte; valorile mari necesită glisări mai lungi înainte de a începe scrierea prin glisare.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Granița scurt/lung pentru glisările care încep pe o literă (% din diagonala tastei, măsurat din locul în care a atins degetul): egal sau mai mic = glisare scurtă, mai mare = cuvânt scris prin glisare. Valorile mici transformă ușoarele depășiri în cuvinte; valorile mari necesită glisări mai lungi înainte de a începe scrierea prin glisare. Tastele care nu încep niciodată un cuvânt (Backspace, Enter, Shift) păstrează granița implicită, indiferent de această valoare.</string>
     <string name="gesture_short_swipes_only_title">Doar glisări scurte</string>
     <string name="gesture_short_swipes_only_desc">Fiecare glisare de cel puțin distanța minimă scrie subtasta din direcția sa, indiferent de lungime; o glisare spre o direcție fără subtastă nu scrie nimic. Scrierea prin glisare este dezactivată cât timp această opțiune este activă. Necesită gesturi scurte.</string>
     <string name="swipe_enable_desc_short_swipes_only">Dezactivată cât timp Doar glisări scurte este activă (Reglare gesturi).</string>
@@ -556,8 +556,8 @@
     <string name="gesture_selection_delete_mode_follow">Urmărește degetul</string>
     <string name="gesture_selection_delete_step_title">Mărimea pasului</string>
     <string name="gesture_selection_delete_step_desc">Deplasarea degetului necesară pentru a selecta încă un caracter în modul „Urmărește degetul”. Mai mic = mai rapid, mai mare = mai precis.</string>
-    <string name="gesture_tap_duration_title">Prag durată atingere</string>
-    <string name="gesture_tap_duration_desc">Durata maximă pentru un gest de atingere (ms). Mai mare = atingeri mai ușoare, dar poate interfera cu glisările.</string>
+    <string name="gesture_tap_duration_title">Durata glisării scurte pe două litere</string>
+    <string name="gesture_tap_duration_desc">Doar cu gesturile scurte dezactivate și cu Distanță minimă și Distanță minimă glisare ambele sub o jumătate de tastă: o glisare care trece peste două litere, dar se mișcă mai puțin de o jumătate de tastă, este un cuvânt dacă durează mai mult decât această valoare, altfel o atingere. Fără efect în orice alt caz.</string>
     <string name="gesture_double_space_period_title">Dublu spațiu pentru punct</string>
     <string name="gesture_double_space_period_desc">Atingeți de două ori rapid spațiu pentru a insera un punct. Se declanșează doar după litere/cifre.</string>
     <string name="gesture_double_space_timing_title">Timp dublu spațiu</string>
@@ -565,9 +565,9 @@
     <string name="gesture_sensitivity_preset_title">Presetare sensibilitate</string>
     <string name="gesture_sensitivity_preset_desc">Presetări rapide pentru recunoașterea glisării. Personalizat apare când valorile diferă de presetări.</string>
     <string name="gesture_min_swipe_distance_title">Distanță minimă glisare</string>
-    <string name="gesture_min_swipe_distance_desc">Traseul minim parcurs (px) înainte ca un gest să se califice ca un cuvânt scris prin glisare. Mai mic ajută cuvintele foarte scurte să fie recunoscute; mărește dacă atingerile accidentale declanșează cuvinte. (Granița scurt/lung este decisă de Distanța maximă de mai sus.)</string>
+    <string name="gesture_min_swipe_distance_desc">Traseul minim parcurs înainte ca un gest să se califice ca un cuvânt scris prin glisare, ca fracțiune din lățimea unei taste, astfel încât se scalează odată cu tastatura. Mai mic ajută cuvintele foarte scurte să fie recunoscute; măriți dacă atingerile accidentale declanșează cuvinte. (Granița scurt/lung este decisă de Distanța maximă de mai sus.)</string>
     <string name="gesture_min_key_distance_title">Distanță minimă între taste</string>
-    <string name="gesture_min_key_distance_desc">Distanța dintre taste în timpul glisării (px). Mai mic captează mai multe taste, dar poate adăuga zgomot.</string>
+    <string name="gesture_min_key_distance_desc">Deplasarea (px) de la ultima tastă înregistrată până când următoarea tastă se poate înregistra în timpul glisării. Mai mic captează mai multe taste, dar poate adăuga zgomot.</string>
     <string name="gesture_min_key_dwell_title">Timp minim pe tastă</string>
     <string name="gesture_min_key_dwell_desc">Timp pentru a înregistra o tastă în timpul glisării (ms). Mai mic permite glisări mai rapide.</string>
     <string name="gesture_noise_filter_title">Filtru zgomot mișcare</string>
@@ -575,7 +575,7 @@
     <string name="gesture_high_velocity_title">Prag viteză mare</string>
     <string name="gesture_high_velocity_desc">Viteza pentru detectarea glisării rapide (px/s). Mai mare permite glisări mai rapide.</string>
     <string name="gesture_speed_smoothing_title">Netezire viteză</string>
-    <string name="gesture_speed_smoothing_desc">Factor de netezire pentru mișcarea cursorului. Mai mare = mai fluid, dar mai puțin responsiv.</string>
+    <string name="gesture_speed_smoothing_desc">Cât de repede urmează viteza cursorului degetul la glisarea pe bara de spațiu. Mai mare reacționează mai rapid; mai mic este mai fluid.</string>
     <string name="gesture_max_speed_multiplier_title">Multiplicator viteză maximă</string>
     <string name="gesture_max_speed_multiplier_desc">Accelerarea maximă a cursorului. Mai mare permite glisare mai rapidă.</string>
     <string name="gif_enable_title">Activează panoul GIF</string>
@@ -616,14 +616,14 @@
     <string name="input_space_before_opening_punctuation_desc">După un cuvânt glisat, pune un spațiu înainte de ( \" \' $ @ și altele asemenea; semnele de închidere rămân lipite</string>
     <string name="input_swipe_distance_threshold_title">Prag distanță glisare</string>
     <string name="input_swipe_distance_threshold_desc">Distanța (unități scalate pe dispozitiv) pentru a activa cursorul/subtastele de eveniment în mijlocul glisării (ex. cursorul barei de spațiu). Limitează și minimul de glisare scurtă pe taste late precum Backspace pentru a păstra flick-urile ușoare.</string>
-    <string name="input_space_slider_title">Sensibilitate cursor bară de spațiu</string>
-    <string name="input_space_slider_desc">Sensibilitatea pentru mișcarea cursorului prin glisare orizontală a barei de spațiu</string>
+    <string name="input_space_slider_title">Pasul cursorului barei de spațiu</string>
+    <string name="input_space_slider_desc">Deplasarea degetului pentru fiecare pas al cursorului la glisarea pe bara de spațiu. Mai mare mută cursorul mai lent și mai fin; mai mic îl mută mai repede.</string>
     <string name="input_long_press_timeout_title">Timp expirare apăsare lungă</string>
     <string name="input_long_press_timeout_desc">Durata pentru a declanșa apăsarea lungă (milisecunde)</string>
     <string name="input_long_press_interval_title">Interval apăsare lungă</string>
     <string name="input_long_press_interval_desc">Intervalul de repetare a tastei la apăsare lungă (milisecunde)</string>
     <string name="input_key_repeat_title">Repetare tastă activată</string>
-    <string name="input_key_repeat_desc">Permite tastelor să se repete la apăsare lungă</string>
+    <string name="input_key_repeat_desc">Permite tastelor să se repete la apăsare lungă. Necesar și pentru mutarea cursorului prin menținerea apăsată a tastei de navigare (TrackPoint), pentru selectarea textului prin glisare și menținere pe Backspace și pentru scurta așteptare pe aceste taste care deosebește o atingere de o glisare.</string>
     <string name="input_backspace_only_repeat_title">Repetă doar Backspace</string>
     <string name="input_backspace_only_repeat_desc">Repetă doar Backspace/tastele de navigare, nu tastele de caractere</string>
     <string name="input_double_tap_shift_title">Atingere dublă pentru blocarea Shift, Ctrl și Fn</string>
@@ -725,7 +725,7 @@
     <string name="gesture_finger_occlusion_title">Corectarea decalajului tactil</string>
     <string name="gesture_finger_occlusion_desc">Deplasează citirea glisării față de vârful degetului, ca procent dintr-un rând de taste. Pozitiv dacă traseele sunt deasupra tastelor, negativ dacă sunt dedesubt. Dezactivat implicit.</string>
     <string name="gesture_touch_smoothing_title">Netezirea atingerii</string>
-    <string name="gesture_touch_smoothing_desc">Puncte folosite pentru media mobilă a traseului. 1 = intrare brută, 3 = recomandat. Se aplică ambelor motoare.</string>
+    <string name="gesture_touch_smoothing_desc">Puncte folosite pentru media mobilă a traseului. 1 = intrare brută, 3 = recomandat. Folosit de motorul geometric și de urma de glisare; motorul CTC implicit citește traseul brut.</string>
     <string name="swipe_engine_fallback_title">Va fi folosit motorul geometric</string>
     <string name="swipe_engine_fallback_desc">CTC nu are dicționar pentru %1$s, deci glisările vor fi decodate geometric. CTC acceptă: %2$s.</string>
     <string name="collision_warning_title">S-au găsit conflicte de contracții</string>

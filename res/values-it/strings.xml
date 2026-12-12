@@ -553,11 +553,11 @@
     <string name="clipboard_custom_rules_title">Usa regole personalizzate</string>
     <string name="clipboard_custom_rules_desc">Applica JSON in formato ClearURLs personalizzato.</string>
     <string name="gesture_enable_short_title">Abilita gesti brevi</string>
-    <string name="gesture_enable_short_desc">Riconosce scorrimenti brevi per parole rapide (it, is, at, ecc.)</string>
+    <string name="gesture_enable_short_desc">Scorri da un tasto verso una delle sue etichette d\'angolo o di bordo per digitare quel simbolo o eseguire quell\'azione. Disattivato: questi scorrimenti digitano il tasto e la digitazione a scorrimento continua a funzionare.</string>
     <string name="gesture_min_distance_title">Distanza minima</string>
-    <string name="gesture_min_distance_desc" formatted="false">Distanza minima di scorrimento per attivare (% della diagonale del tasto)</string>
+    <string name="gesture_min_distance_desc" formatted="false">Movimento più breve che conta come scorrimento breve (% della diagonale del tasto); i movimenti più brevi sono tocchi. Con i gesti brevi disattivati indica quanto deve muoversi uno scorrimento prima di poter diventare una parola, e distingue comunque un tocco da uno scorrimento su Backspace e sul tasto di navigazione.</string>
     <string name="gesture_max_distance_title">Distanza massima</string>
-    <string name="gesture_max_distance_desc" formatted="false">Il confine corto/lungo (% della diagonale del tasto): uguale o inferiore = scorrimento breve, superiore = parola digitata a scorrimento. Valori bassi trasformano lievi eccedenze in parole; valori alti richiedono scorrimenti più lunghi prima che inizi la digitazione a scorrimento.</string>
+    <string name="gesture_max_distance_desc" formatted="false">Il confine corto/lungo per gli scorrimenti che iniziano su una lettera (% della diagonale del tasto, misurato dal punto in cui il dito si è appoggiato): uguale o inferiore = scorrimento breve, superiore = parola digitata a scorrimento. Valori bassi trasformano lievi eccedenze in parole; valori alti richiedono scorrimenti più lunghi prima che inizi la digitazione a scorrimento. I tasti che non iniziano mai una parola (Backspace, Invio, Maiusc) mantengono il confine predefinito, qualunque sia questo valore.</string>
     <string name="gesture_short_swipes_only_title">Solo scorrimenti brevi</string>
     <string name="gesture_short_swipes_only_desc">Ogni scorrimento di almeno la distanza minima digita il sottotasto nella sua direzione, qualunque sia la lunghezza; uno scorrimento verso una direzione senza sottotasto non digita nulla. La digitazione a scorrimento è disattivata finché questa opzione è attiva. Richiede i gesti brevi.</string>
     <string name="swipe_enable_desc_short_swipes_only">Disattivata finché «Solo scorrimenti brevi» è attivo (Ottimizzazione gesti).</string>
@@ -572,8 +572,8 @@
     <string name="gesture_selection_delete_mode_follow">Segui il dito</string>
     <string name="gesture_selection_delete_step_title">Dimensione del passo</string>
     <string name="gesture_selection_delete_step_desc">Spostamento del dito necessario per selezionare un carattere in più in modalità «Segui il dito». Più piccolo = più veloce, più grande = più preciso.</string>
-    <string name="gesture_tap_duration_title">Soglia durata tocco</string>
-    <string name="gesture_tap_duration_desc">Durata massima per un gesto di tocco (ms). Più alto = tocchi più facili, ma può interferire con i gesti.</string>
+    <string name="gesture_tap_duration_title">Durata scorrimento breve su due lettere</string>
+    <string name="gesture_tap_duration_desc">Solo con i gesti brevi disattivati e con Distanza minima e Distanza minima scorrimento entrambe sotto mezzo tasto: uno scorrimento che attraversa due lettere ma si sposta di meno di mezzo tasto è una parola se dura più di questo valore, altrimenti un tocco. Nessun effetto in tutti gli altri casi.</string>
     <string name="gesture_double_space_period_title">Doppio spazio per il punto</string>
     <string name="gesture_double_space_period_desc">Tocca due volte rapidamente la barra spaziatrice per inserire un punto. Si attiva solo dopo lettere/numeri.</string>
     <string name="gesture_double_space_timing_title">Tempistica doppio spazio</string>
@@ -581,9 +581,9 @@
     <string name="gesture_sensitivity_preset_title">Preset sensibilità</string>
     <string name="gesture_sensitivity_preset_desc">Preset rapidi per il riconoscimento dello scorrimento. \"Personalizzato\" viene mostrato quando i valori differiscono dai preset.</string>
     <string name="gesture_min_swipe_distance_title">Distanza minima scorrimento</string>
-    <string name="gesture_min_swipe_distance_desc">Percorso minimo tracciato (px) affinché un gesto possa qualificarsi come parola digitata a scorrimento. Valori inferiori aiutano le parole molto brevi a essere registrate; aumenta se i tocchi casuali vengono scambiati per parole. (Il confine corto/lungo è determinato dalla Distanza massima sopra.)</string>
+    <string name="gesture_min_swipe_distance_desc">Percorso minimo tracciato affinché un gesto possa qualificarsi come parola digitata a scorrimento, espresso come frazione della larghezza di un tasto, così si adatta alle dimensioni della tastiera. Valori inferiori aiutano le parole molto brevi a essere registrate; aumenta se i tocchi casuali vengono scambiati per parole. (Il confine corto/lungo è determinato dalla Distanza massima sopra.)</string>
     <string name="gesture_min_key_distance_title">Distanza minima tra tasti</string>
-    <string name="gesture_min_key_distance_desc">Distanza tra i tasti durante lo scorrimento (px). Valori inferiori catturano più tasti ma possono aggiungere rumore.</string>
+    <string name="gesture_min_key_distance_desc">Spostamento (px) dall\'ultimo tasto registrato prima che il tasto successivo possa essere registrato durante lo scorrimento. Valori inferiori catturano più tasti ma possono aggiungere rumore.</string>
     <string name="gesture_min_key_dwell_title">Tempo minimo sul tasto</string>
     <string name="gesture_min_key_dwell_desc">Tempo per registrare un tasto durante lo scorrimento (ms). Valori inferiori consentono scorrimenti più veloci.</string>
     <string name="gesture_noise_filter_title">Filtro rumore movimento</string>
@@ -591,7 +591,7 @@
     <string name="gesture_high_velocity_title">Soglia alta velocità</string>
     <string name="gesture_high_velocity_desc">Velocità per il rilevamento di scorrimento rapido (px/sec). Più alto consente scorrimenti più veloci.</string>
     <string name="gesture_speed_smoothing_title">Smussamento velocità</string>
-    <string name="gesture_speed_smoothing_desc">Fattore di smussamento per il movimento del cursore. Più alto = più fluido ma meno reattivo.</string>
+    <string name="gesture_speed_smoothing_desc">Quanto rapidamente la velocità del cursore segue il dito quando scorri sulla barra spaziatrice. Più alto reagisce più in fretta; più basso è più fluido.</string>
     <string name="gesture_max_speed_multiplier_title">Moltiplicatore velocità massima</string>
     <string name="gesture_max_speed_multiplier_desc">Accelerazione massima del cursore. Valori più alti consentono scorrimenti più veloci.</string>
     <string name="gif_enable_title">Abilita pannello GIF</string>
@@ -632,14 +632,14 @@
     <string name="input_space_before_opening_punctuation_desc">Dopo una parola digitata a scorrimento, inserisce uno spazio prima di ( \" \' $ @ e simili; i segni di chiusura restano attaccati</string>
     <string name="input_swipe_distance_threshold_title">Soglia distanza scorrimento</string>
     <string name="input_swipe_distance_threshold_desc">Distanza (unità ridimensionate per il dispositivo) per attivare cursore/sottotasti evento a metà scorrimento (es. cursore spaziatrice). Limita anche il minimo di scorrimento breve sui tasti larghi come Backspace per mantenere i flick semplici.</string>
-    <string name="input_space_slider_title">Sensibilità cursore barra spaziatrice</string>
-    <string name="input_space_slider_desc">Sensibilità per il movimento del cursore tramite scorrimento orizzontale della barra spaziatrice</string>
+    <string name="input_space_slider_title">Passo cursore barra spaziatrice</string>
+    <string name="input_space_slider_desc">Spostamento del dito per ogni passo del cursore quando scorri sulla barra spaziatrice. Più alto sposta il cursore più lentamente e con più precisione; più basso lo sposta più velocemente.</string>
     <string name="input_long_press_timeout_title">Timeout pressione prolungata</string>
     <string name="input_long_press_timeout_desc">Durata per attivare la pressione prolungata (millisecondi)</string>
     <string name="input_long_press_interval_title">Intervallo pressione prolungata</string>
     <string name="input_long_press_interval_desc">Intervallo di ripetizione tasto durante la pressione prolungata (millisecondi)</string>
     <string name="input_key_repeat_title">Ripetizione tasto attiva</string>
-    <string name="input_key_repeat_desc">Consenti ai tasti di ripetersi quando tenuti premuti a lungo</string>
+    <string name="input_key_repeat_desc">Consenti ai tasti di ripetersi quando tenuti premuti a lungo. Serve anche per spostare il cursore tenendo premuto il tasto di navigazione (TrackPoint), per selezionare il testo scorrendo e tenendo premuto su Backspace e per la breve attesa su quei tasti che distingue un tocco da uno scorrimento.</string>
     <string name="input_backspace_only_repeat_title">Ripeti solo Backspace</string>
     <string name="input_backspace_only_repeat_desc">Ripeti solo Backspace/tasti di navigazione, non i tasti carattere</string>
     <string name="input_double_tap_shift_title">Doppio tocco per bloccare Maiusc, Ctrl e Fn</string>
@@ -741,7 +741,7 @@
     <string name="gesture_finger_occlusion_title">Correzione offset tocco</string>
     <string name="gesture_finger_occlusion_desc">Sposta la lettura del gesto rispetto al polpastrello, in percentuale di una fila di tasti. Positivo se i gesti risultano sopra i tasti, negativo se sotto. Disattivato per impostazione predefinita.</string>
     <string name="gesture_touch_smoothing_title">Smussamento del tocco</string>
-    <string name="gesture_touch_smoothing_desc">Punti usati per la media mobile del percorso. 1 = input grezzo, 3 = consigliato. Vale per entrambi i motori.</string>
+    <string name="gesture_touch_smoothing_desc">Punti usati per la media mobile del percorso. 1 = input grezzo, 3 = consigliato. Usato dal motore geometrico e dalla scia di scorrimento; il motore CTC predefinito legge il percorso grezzo.</string>
     <string name="swipe_engine_fallback_title">Verrà usato il motore geometrico</string>
     <string name="swipe_engine_fallback_desc">CTC non dispone di un dizionario per %1$s; i gesti saranno quindi decodificati dal motore geometrico. CTC supporta: %2$s.</string>
     <string name="collision_warning_title">Trovati conflitti nelle contrazioni</string>
