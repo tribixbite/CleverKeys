@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.text.Selection
+import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -124,6 +125,39 @@ class ClipboardSoftWrapEditTest {
         instrumentation.waitForIdleSync()
     }
 
+    /**
+     * Ends any injected touch stream the input dispatcher still holds open, so the next gesture
+     * starts from "no pointer down". Saga (API 34) full run 2026-12-12: twice the dispatcher logged
+     * "Conflicting pointer actions: Down received while already down or hovering" at the start of a
+     * gesture that followed another injected gesture in the same test, then dropped every later
+     * event ("the pointer is not down") and refused the injection; both tests passed alone. A
+     * CANCEL with no pointer down is dropped harmlessly, so its result is ignored.
+     */
+    private fun resetTouchStream() {
+        val now = SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        cancel.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            instrumentation.uiAutomation.injectInputEvent(cancel, true)
+        } finally {
+            cancel.recycle()
+        }
+        instrumentation.waitForIdleSync()
+    }
+
+    /**
+     * Runs one injected gesture from a clean touch stream; when the dispatcher refuses it, resets
+     * and tries once more, logging the retry. Only injection is retried, never an assertion about
+     * what the gesture did.
+     */
+    private fun gesture(label: String, inject: () -> Boolean) {
+        resetTouchStream()
+        if (inject()) return
+        Log.w(TAG, "RETRY: the input dispatcher refused '$label'; touch stream reset, injecting again")
+        resetTouchStream()
+        assertTrue(label, inject())
+    }
+
     /** The list in a [PANE_HEIGHT_DP] ScrollView showing [entries] on History, editing row 0. */
     private fun hostEditing(entries: List<ClipboardEntry>, tab: ClipboardTab = ClipboardTab.HISTORY): Hosted {
         val scenario = ActivityScenario.launch(ClipboardEditTestActivity::class.java)
@@ -204,7 +238,7 @@ class ClipboardSoftWrapEditTest {
             sy = loc[1] + et.totalPaddingTop - et.scrollY + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2
         }
         val downsBefore = hosted.touchDowns()
-        assertTrue(UiDevice.getInstance(instrumentation).click(sx, sy))
+        gesture("tap at ($sx, $sy)") { UiDevice.getInstance(instrumentation).click(sx, sy) }
         settle()
         assertTrue(
             "the tap at ($sx, $sy) never reached the test window (touch-downs $downsBefore → ${hosted.touchDowns()})" +
@@ -322,7 +356,7 @@ class ClipboardSoftWrapEditTest {
         val layout = et.layout
         val midY = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
         val (px, py) = screenOf(et, layout.getPrimaryHorizontal(offset), midY)
-        assertTrue("long press", UiDevice.getInstance(instrumentation).swipe(px, py, px, py, 120))
+        gesture("long press") { UiDevice.getInstance(instrumentation).swipe(px, py, px, py, 120) }
         settle()
         return selectionOf(et)
     }
@@ -346,19 +380,21 @@ class ClipboardSoftWrapEditTest {
         private val downTime = SystemClock.uptimeMillis()
 
         init {
-            send(MotionEvent.ACTION_DOWN)
+            gesture("finger down") { inject(MotionEvent.ACTION_DOWN) }
             Thread.sleep(60)
         }
 
-        private fun send(action: Int) {
+        private fun inject(action: Int): Boolean {
             val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
-            try {
-                assertTrue("inject", instrumentation.uiAutomation.injectInputEvent(event, true))
+            return try {
+                instrumentation.uiAutomation.injectInputEvent(event, true)
             } finally {
                 event.recycle()
             }
         }
+
+        private fun send(action: Int) = assertTrue("inject", inject(action))
 
         /** Slide to [toX] in [steps] moves a frame apart, then rest so posted work and a redraw run. */
         fun slideTo(toX: Int, steps: Int = 20) {
@@ -371,8 +407,15 @@ class ClipboardSoftWrapEditTest {
             Thread.sleep(300)
         }
 
+        /**
+         * Lifts the finger. Called from `finally`, so a refused UP is logged and the stream reset
+         * instead of throwing: an assertion here would replace the failure that got us here.
+         */
         fun lift() {
-            send(MotionEvent.ACTION_UP)
+            if (!inject(MotionEvent.ACTION_UP)) {
+                Log.w(TAG, "the input dispatcher refused the finger's UP; touch stream reset")
+                resetTouchStream()
+            }
             settle()
         }
     }
@@ -405,7 +448,7 @@ class ClipboardSoftWrapEditTest {
 
             val (hx, hy) = handleBelow(et, inLastWord, 0, dp(0.75f))
             val ex = hx + (layout.getLineRight(0) + dp(16f) - layout.getPrimaryHorizontal(inLastWord)).toInt()
-            assertTrue("handle swipe", UiDevice.getInstance(instrumentation).swipe(hx, hy, ex, hy, 80))
+            gesture("handle swipe") { UiDevice.getInstance(instrumentation).swipe(hx, hy, ex, hy, 80) }
             settle()
 
             val (selStart, selEnd) = selectionOf(et)
@@ -493,7 +536,7 @@ class ClipboardSoftWrapEditTest {
             // The start handle hangs below the line, left of the selection's start; grab it there.
             val (hx, hy) = handleBelow(et, startAt, 1, -dp(0.75f))
             val (ex, _) = screenOf(et, 0f, 0f)
-            assertTrue("handle swipe", UiDevice.getInstance(instrumentation).swipe(hx, hy, (ex - dp(0.75f).roundToInt()).coerceAtLeast(0), hy, 80))
+            gesture("handle swipe") { UiDevice.getInstance(instrumentation).swipe(hx, hy, (ex - dp(0.75f).roundToInt()).coerceAtLeast(0), hy, 80) }
             settle()
 
             val (selStart, selEnd) = selectionOf(et)
@@ -525,7 +568,7 @@ class ClipboardSoftWrapEditTest {
             val midY = (layout.getLineTop(0) + layout.getLineBottom(0)) / 2f
             val (sx, sy) = screenOf(et, x, midY)
             val (ex, _) = screenOf(et, layout.getLineRight(0) + dp(16f), midY)
-            assertTrue("caret drag", UiDevice.getInstance(instrumentation).swipe(sx, sy, ex, sy, 60))
+            gesture("caret drag") { UiDevice.getInstance(instrumentation).swipe(sx, sy, ex, sy, 60) }
             settle()
             val (anchor, caret) = selectionOf(et)
             assertEquals("a drag moves the caret, it does not select", anchor, caret)
@@ -890,6 +933,7 @@ class ClipboardSoftWrapEditTest {
     }
 
     private companion object {
+        const val TAG = "ClipboardSoftWrapIT"
         /** A phone pane above the keyboard: 500 px on the 2.625x Pixel 7 these cases were tuned on. */
         const val PANE_HEIGHT_DP = 190f
 
