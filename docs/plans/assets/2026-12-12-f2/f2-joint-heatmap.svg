@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 350" width="1160" height="350" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Joint Min x Max sweep</title>
+<rect width="1160" height="350" fill="#191919"/>
+<text x="24.0" y="30.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">Min x Max jointly, reference keys, key-diagonal metric</text>
+<text x="24.0" y="50.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="normal">Left: REAL word swipes (98,695) typing a subkey on the SwiftKey-style layout. Right: SYNTHETIC medium north flicks (42-65 dp) keeping their subkey, %. Min above Max is clamped to Max.</text>
+<text x="30.0" y="92.0" font-size="13" fill="#efefef" text-anchor="start" font-weight="600">Real words -&gt; subkey (count; darker = more errors)</text>
+<text x="116.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 50</text>
+<text x="168.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 70</text>
+<text x="220.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 90</text>
+<text x="272.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 100</text>
+<text x="324.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 120</text>
+<text x="376.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 140</text>
+<text x="428.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 141</text>
+<text x="480.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 170</text>
+<text x="532.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 200</text>
+<text x="82.0" y="144.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 10</text>
+<rect x="91.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 10 max 50: 2</title></rect>
+<text x="116.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">2</text>
+<rect x="143.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.13"><title>min 10 max 70: 6</title></rect>
+<text x="168.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">6</text>
+<rect x="195.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.13"><title>min 10 max 90: 11</title></rect>
+<text x="220.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">11</text>
+<rect x="247.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.14"><title>min 10 max 100: 15</title></rect>
+<text x="272.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">15</text>
+<rect x="299.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.16"><title>min 10 max 120: 28</title></rect>
+<text x="324.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">28</text>
+<rect x="351.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.18"><title>min 10 max 140: 49</title></rect>
+<text x="376.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">49</text>
+<rect x="403.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.19"><title>min 10 max 141: 52</title></rect>
+<text x="428.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">52</text>
+<rect x="455.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.38"><title>min 10 max 170: 194</title></rect>
+<text x="480.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">194</text>
+<rect x="507.0" y="121.0" width="50" height="38" fill="#dc3c3d" opacity="0.90"><title>min 10 max 200: 588</title></rect>
+<text x="532.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">588</text>
+<text x="82.0" y="184.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 28</text>
+<rect x="91.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 28 max 50: 2</title></rect>
+<text x="116.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">2</text>
+<rect x="143.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.13"><title>min 28 max 70: 6</title></rect>
+<text x="168.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">6</text>
+<rect x="195.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.13"><title>min 28 max 90: 11</title></rect>
+<text x="220.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">11</text>
+<rect x="247.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.14"><title>min 28 max 100: 15</title></rect>
+<text x="272.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">15</text>
+<rect x="299.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.16"><title>min 28 max 120: 28</title></rect>
+<text x="324.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">28</text>
+<rect x="351.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.18"><title>min 28 max 140: 49</title></rect>
+<text x="376.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">49</text>
+<rect x="403.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.19"><title>min 28 max 141: 52</title></rect>
+<text x="428.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">52</text>
+<rect x="455.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.38"><title>min 28 max 170: 194</title></rect>
+<text x="480.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">194</text>
+<rect x="507.0" y="161.0" width="50" height="38" fill="#dc3c3d" opacity="0.90"><title>min 28 max 200: 588</title></rect>
+<text x="532.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">588</text>
+<text x="82.0" y="224.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 45</text>
+<rect x="91.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 45 max 50: 1</title></rect>
+<text x="116.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">1</text>
+<rect x="143.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.13"><title>min 45 max 70: 5</title></rect>
+<text x="168.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">5</text>
+<rect x="195.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.13"><title>min 45 max 90: 10</title></rect>
+<text x="220.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">10</text>
+<rect x="247.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.14"><title>min 45 max 100: 14</title></rect>
+<text x="272.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">14</text>
+<rect x="299.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.16"><title>min 45 max 120: 27</title></rect>
+<text x="324.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">27</text>
+<rect x="351.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.18"><title>min 45 max 140: 48</title></rect>
+<text x="376.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">48</text>
+<rect x="403.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.19"><title>min 45 max 141: 51</title></rect>
+<text x="428.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">51</text>
+<rect x="455.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.38"><title>min 45 max 170: 193</title></rect>
+<text x="480.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">193</text>
+<rect x="507.0" y="201.0" width="50" height="38" fill="#dc3c3d" opacity="0.90"><title>min 45 max 200: 587</title></rect>
+<text x="532.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">587</text>
+<text x="82.0" y="264.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 60</text>
+<rect x="91.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 60 max 50: 0</title></rect>
+<text x="116.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="143.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 60 max 70: 3</title></rect>
+<text x="168.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">3</text>
+<rect x="195.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.13"><title>min 60 max 90: 8</title></rect>
+<text x="220.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">8</text>
+<rect x="247.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.14"><title>min 60 max 100: 12</title></rect>
+<text x="272.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">12</text>
+<rect x="299.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.15"><title>min 60 max 120: 25</title></rect>
+<text x="324.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">25</text>
+<rect x="351.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.18"><title>min 60 max 140: 46</title></rect>
+<text x="376.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">46</text>
+<rect x="403.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.18"><title>min 60 max 141: 49</title></rect>
+<text x="428.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">49</text>
+<rect x="455.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.37"><title>min 60 max 170: 191</title></rect>
+<text x="480.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">191</text>
+<rect x="507.0" y="241.0" width="50" height="38" fill="#dc3c3d" opacity="0.90"><title>min 60 max 200: 585</title></rect>
+<text x="532.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">585</text>
+<text x="82.0" y="304.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 95</text>
+<rect x="91.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 95 max 50: 0</title></rect>
+<text x="116.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="143.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 95 max 70: 0</title></rect>
+<text x="168.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="195.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 95 max 90: 0</title></rect>
+<text x="220.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="247.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.12"><title>min 95 max 100: 1</title></rect>
+<text x="272.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">1</text>
+<rect x="299.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.14"><title>min 95 max 120: 14</title></rect>
+<text x="324.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">14</text>
+<rect x="351.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.16"><title>min 95 max 140: 33</title></rect>
+<text x="376.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">33</text>
+<rect x="403.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.17"><title>min 95 max 141: 36</title></rect>
+<text x="428.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">36</text>
+<rect x="455.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.36"><title>min 95 max 170: 178</title></rect>
+<text x="480.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">178</text>
+<rect x="507.0" y="281.0" width="50" height="38" fill="#dc3c3d" opacity="0.88"><title>min 95 max 200: 572</title></rect>
+<text x="532.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">572</text>
+<text x="590.0" y="92.0" font-size="13" fill="#efefef" text-anchor="start" font-weight="600">Synthetic medium north flicks kept, % (darker = more kept)</text>
+<text x="676.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 50</text>
+<text x="728.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 70</text>
+<text x="780.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 90</text>
+<text x="832.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 100</text>
+<text x="884.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 120</text>
+<text x="936.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 140</text>
+<text x="988.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 141</text>
+<text x="1040.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 170</text>
+<text x="1092.0" y="114.0" font-size="10" fill="#9c9c9c" text-anchor="middle" font-weight="normal">max 200</text>
+<text x="642.0" y="144.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 10</text>
+<rect x="651.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 10 max 50: 0</title></rect>
+<text x="676.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="703.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.47"><title>min 10 max 70: 45</title></rect>
+<text x="728.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">45</text>
+<rect x="755.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 10 max 90: 99</title></rect>
+<text x="780.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="807.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 10 max 100: 99</title></rect>
+<text x="832.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="859.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 10 max 120: 99</title></rect>
+<text x="884.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="911.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 10 max 140: 99</title></rect>
+<text x="936.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="963.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 10 max 141: 99</title></rect>
+<text x="988.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="1015.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 10 max 170: 99</title></rect>
+<text x="1040.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="1067.0" y="121.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 10 max 200: 99</title></rect>
+<text x="1092.0" y="144.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<text x="642.0" y="184.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 28</text>
+<rect x="651.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 28 max 50: 0</title></rect>
+<text x="676.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="703.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.47"><title>min 28 max 70: 45</title></rect>
+<text x="728.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">45</text>
+<rect x="755.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 28 max 90: 99</title></rect>
+<text x="780.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="807.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 28 max 100: 99</title></rect>
+<text x="832.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="859.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 28 max 120: 99</title></rect>
+<text x="884.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="911.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 28 max 140: 99</title></rect>
+<text x="936.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="963.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 28 max 141: 99</title></rect>
+<text x="988.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="1015.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 28 max 170: 99</title></rect>
+<text x="1040.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="1067.0" y="161.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 28 max 200: 99</title></rect>
+<text x="1092.0" y="184.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<text x="642.0" y="224.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 45</text>
+<rect x="651.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 45 max 50: 0</title></rect>
+<text x="676.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="703.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.47"><title>min 45 max 70: 45</title></rect>
+<text x="728.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">45</text>
+<rect x="755.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 45 max 90: 99</title></rect>
+<text x="780.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="807.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 45 max 100: 99</title></rect>
+<text x="832.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="859.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 45 max 120: 99</title></rect>
+<text x="884.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="911.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 45 max 140: 99</title></rect>
+<text x="936.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="963.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 45 max 141: 99</title></rect>
+<text x="988.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="1015.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 45 max 170: 99</title></rect>
+<text x="1040.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<rect x="1067.0" y="201.0" width="50" height="38" fill="#338ced" opacity="0.90"><title>min 45 max 200: 99</title></rect>
+<text x="1092.0" y="224.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">99</text>
+<text x="642.0" y="264.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 60</text>
+<rect x="651.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 60 max 50: 0</title></rect>
+<text x="676.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="703.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.38"><title>min 60 max 70: 34</title></rect>
+<text x="728.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">34</text>
+<rect x="755.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.81"><title>min 60 max 90: 88</title></rect>
+<text x="780.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">88</text>
+<rect x="807.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.81"><title>min 60 max 100: 88</title></rect>
+<text x="832.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">88</text>
+<rect x="859.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.81"><title>min 60 max 120: 88</title></rect>
+<text x="884.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">88</text>
+<rect x="911.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.81"><title>min 60 max 140: 88</title></rect>
+<text x="936.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">88</text>
+<rect x="963.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.81"><title>min 60 max 141: 88</title></rect>
+<text x="988.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">88</text>
+<rect x="1015.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.81"><title>min 60 max 170: 88</title></rect>
+<text x="1040.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">88</text>
+<rect x="1067.0" y="241.0" width="50" height="38" fill="#338ced" opacity="0.81"><title>min 60 max 200: 88</title></rect>
+<text x="1092.0" y="264.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">88</text>
+<text x="642.0" y="304.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">min 95</text>
+<rect x="651.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 50: 0</title></rect>
+<text x="676.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="703.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 70: 0</title></rect>
+<text x="728.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="755.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 90: 0</title></rect>
+<text x="780.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="807.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 100: 0</title></rect>
+<text x="832.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="859.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 120: 0</title></rect>
+<text x="884.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="911.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 140: 0</title></rect>
+<text x="936.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="963.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 141: 0</title></rect>
+<text x="988.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="1015.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 170: 0</title></rect>
+<text x="1040.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+<rect x="1067.0" y="281.0" width="50" height="38" fill="#338ced" opacity="0.12"><title>min 95 max 200: 0</title></rect>
+<text x="1092.0" y="304.0" font-size="11" fill="#efefef" text-anchor="middle" font-weight="normal">0</text>
+</svg>

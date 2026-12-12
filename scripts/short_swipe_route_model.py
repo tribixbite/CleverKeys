@@ -26,9 +26,23 @@ SUB = {  # effective default latn_qwerty_us after LayoutModifier (extra keys pla
 DIR16 = ['n','ne','ne','e','e','se','se','s','s','sw','sw','w','w','nw','nw','n']
 
 class Geo:
-    def __init__(s, W=1080., rowH=160.):
+    def __init__(s, W=1080., rowH=160., density=2.625):
         s.W=W; s.kw=W/10; s.rowH=rowH; s.H=3*rowH
         s.diag=math.hypot(s.kw,rowH)
+        # px per dp (420 dpi by default): only the hold radius and physical flick lengths use it.
+        s.density=density
+    def ref_len(s,c,metric,dx=0.,dy=0.):
+        """The length a short-gesture percentage is taken of, for key c (F2 plan, 2026-12-12).
+        'diag': the key diagonal (as built, Keyboard2View.getKeyHypotenuse). 'mean': the mean key
+        size (w+h)/2. 'dir': the key's extent along the gesture's own direction (dx, dy), which is
+        h due north, w due east and the diagonal along the key's diagonal (exploratory)."""
+        l,t,r,b=s.rect(c); w=r-l; h=b-t
+        if metric=='diag': return math.hypot(w,h)
+        if metric=='mean': return (w+h)/2
+        if metric=='dir':
+            d=math.hypot(dx,dy)
+            return math.hypot(w,h) if d==0 else (abs(dx)*w+abs(dy)*h)/d
+        raise ValueError(metric)
     def key_at(s,x,y):
         r=int(y//s.rowH)
         if r<0 or r>2: return None
@@ -106,7 +120,8 @@ PROBE_MARGINS=(0.0,0.1,0.2,0.3,0.4,0.5)
 
 
 def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swipe=72., min_key=15., noise=1.26, detail=False, rule='current', ratio_min=1.3, bend_min=0.3, over_min=0.6, dwell='gap', short_gestures=True, sub=None,
-          contain=None, contain_margin=0.0, contain_by='length', contain_scope='cand', probe=False, specials=False):
+          contain=None, contain_margin=0.0, contain_by='length', contain_scope='cand', probe=False, specials=False,
+          metric='diag', min_cap='all', rescue='time', nonchar_max=None):
     """pts: [(x,y,t_ms)] px. Returns (outcome, info).
 
     rule: 'current' (as built at 5faf26e4d) or 'shape2' (fix A, the bend/overshoot test).
@@ -126,6 +141,14 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
     info['shares'] without acting on it, and the exact-sector subkey in info['v'], so policies
     can be compared on one routing pass. specials=True lets a gesture start on Shift or
     Backspace (never a word candidate; flick tests).
+
+    The tree after the robustness audit's fixes (2026-12-10, section 11) is CURRENT / current(g):
+    min_cap='wide' (F5: the swipe_dist_px x 0.8 cap of the short-swipe minimum only on keys wider
+    than one unit, never below a one-unit key's minimum; 'all' = every key, as built before),
+    rescue='path' (F4: the return-trip rescue needs a key width of path, no time test; 'time' =
+    the old duration test), nonchar_max=141 (F6: a non-character key keeps the default boundary
+    at release whatever the slider says), min_swipe = 67 % of the key width (F3).
+    metric: what minPct / maxPct are percentages of, see Geo.ref_len ('diag' as built).
     """
     if sub is None: sub=SUB
     if swipe_dist_px is None: swipe_dist_px=23/25*g.kw
@@ -138,12 +161,12 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
     touched=[k0] if is_letter else []; recent=collections.deque(touched,maxlen=5); lastreg=(x0,y0)
     under=k0; entry=None; prev_t=None  # fix C: key under the finger and its entry bound
     typing=False; left=False; latched=False
-    maxB=maxPct/100*diag; lx,ly=x0,y0; maxdisp=0.
+    lx,ly=x0,y0; maxdisp=0.
     for (x,y,t) in pts[1:]:
         lx,ly=x,y
         d0=math.hypot(x-x0,y-y0); maxdisp=max(maxdisp,d0)
         if latched: continue
-        if d0>maxB: left=True
+        if d0>maxPct/100*g.ref_len(k0,metric,x-x0,y-y0): left=True
         # addPoint
         dt=t-last_t
         if dt<=0: pass
@@ -187,7 +210,15 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
     def share(margin_keys, by):
         return contained_share(cpath, rect, margin_keys*g.kw, by)
     if short_gestures and (not left or not is_letter) and dist>0:
-        mind=min(minPct/100*diag, swipe_dist_px*0.8)
+        ref=g.ref_len(k0,metric,dx,dy)
+        if min_cap=='wide':
+            # F5: only a key wider than one unit is capped, and never below a one-unit key's minimum.
+            l_,t_,r_,b_=rect; unit=g.ref_len('q',metric,dx,dy) if (r_-l_)>g.kw*1.001 else ref
+            mind=minPct/100*ref if not ref>unit else min(minPct/100*ref, max(swipe_dist_px*0.8, minPct/100*unit))
+        else:
+            mind=min(minPct/100*ref, swipe_dist_px*0.8)
+        maxB=maxPct/100*ref
+        if not is_letter and nonchar_max is not None: maxB=nonchar_max/100*diag  # F6
         if mind<=dist<=maxB:
             d=direction(dx,dy); info['dir']=DIR16[d]
             cand=promote(); info['cand']=cand
@@ -216,8 +247,150 @@ def route(pts, g, maxPct=141, minPct=28, swipe_dist_px=None, tap_ms=150, min_swi
                     if v: break
             if v: return ('SUBKEY',dict(info,val=v))
             if cand: return ('WORD_FALLBACK',info)
-    if promote() and dur>tap_ms and dist<smd/2: return ('WORD_RETURN',info)
+    if rescue=='path':
+        l_,t_,r_,b_=rect
+        if promote() and smd>=(r_-l_) and dist<smd/2: return ('WORD_RETURN',info)
+    elif promote() and dur>tap_ms and dist<smd/2: return ('WORD_RETURN',info)
     return ('TAP',info)
+
+
+#: The router after the 2026-12-10 fixes of both audits (F3's min_swipe needs the geometry: current(g)).
+CURRENT=dict(rule='shape2', dwell='entry', min_cap='wide', rescue='path', nonchar_max=141)
+#: swipe_min_distance_percent default (Defaults.SWIPE_MIN_DISTANCE_PERCENT), % of a one-unit key's width.
+SWIPE_MIN_DISTANCE_PERCENT=67
+#: Config.HOLD_STILLNESS_DP and Defaults.LONGPRESS_TIMEOUT.
+HOLD_STILLNESS_DP=8.; LONGPRESS_TIMEOUT_MS=600
+
+
+def current(g, **kw):
+    """route() keyword arguments for the current tree on geometry g, overridden by kw."""
+    return {**CURRENT, 'min_swipe': SWIPE_MIN_DISTANCE_PERCENT/100*g.kw, **kw}
+
+AXIS_DEG={'n':-90.,'ne':-45.,'e':0.,'se':45.,'s':90.,'sw':135.,'w':180.,'nw':-135.}
+METRICS=('diag','mean','dir')
+
+
+def trace_features(pts, g, min_swipe=None, min_key=15., noise=1.26, dwell='entry', bend_min=0.3, over_min=0.6,
+                   timeout_ms=LONGPRESS_TIMEOUT_MS, shares=False):
+    """One recognizer pass over a letter-start gesture, keeping everything the router's verdict
+    depends on EXCEPT the short-gesture thresholds, so that route_fast() can give the outcome
+    under any (minPct, maxPct, metric, subkey table) without replaying the trace (F2 plan,
+    2026-12-12: joint threshold sweeps). The loop is route()'s; `selfcheck` in
+    swipe_settings_sweep.py asserts route_fast(trace_features(..)) == route(.., **current(g)).
+
+    Why one pass is enough: the recognizer never reads the thresholds, and the mid-move latch is
+    "word candidacy in the loop AND some sample farther than max from the touch-down point", which
+    is `typing and maxrel > maxPct` once the farthest sample is known.
+
+    Returns None for a start that is not on a letter. Distances relative to each metric's
+    reference length are percentages (`maxrel`, `rel`). Extra measures for candidate signals:
+    `offaxis` (degrees between the release vector and its sector's axis), `core` (release inside
+    the middle 60 % box of another letter key), `vend` (px/s over the last 40 ms before the lift),
+    `share0` (path share inside the start key, with shares=True), `hold` (the finger stayed
+    within the hold radius for the whole long-press timeout: Pointers.handleLongPress)."""
+    if min_swipe is None: min_swipe=SWIPE_MIN_DISTANCE_PERCENT/100*g.kw
+    x0,y0,t0=pts[0]
+    k0=g.key_at(x0,y0)
+    if k0 is None: return None
+    raw=[(x0,y0)]; sm=[(x0,y0)]; total=0.; last_t=t0
+    touched=[k0]; recent=collections.deque(touched,maxlen=5); lastreg=(x0,y0)
+    under=k0; entry=None; prev_t=None
+    typing=False; lx,ly=x0,y0
+    l,t_,r,b=g.rect(k0); w=r-l; h=b-t_; dg=math.hypot(w,h); mean=(w+h)/2
+    maxdisp=0.; maxdir=0.; far_hold=0.
+    for (x,y,t) in pts[1:]:
+        lx,ly=x,y
+        ddx=x-x0; ddy=y-y0
+        d0=math.hypot(ddx,ddy)
+        if d0>maxdisp: maxdisp=d0
+        if d0>0:
+            rd=d0*d0/(abs(ddx)*w+abs(ddy)*h)
+            if rd>maxdir: maxdir=rd
+        if t-t0<timeout_ms and d0>far_hold: far_hold=d0
+        dt=t-last_t
+        if dt<=0: pass
+        elif dt>500: last_t=t
+        else:
+            px,py=raw[-1]; d=math.hypot(x-px,y-py)
+            if d>=noise:
+                vel=d/dt*1000; raw.append((x,y)); last_t=t; total+=d
+                if len(raw)<3: sm.append((x,y))
+                else:
+                    w3=raw[-3:]; sm.append((sum(p[0] for p in w3)/3,sum(p[1] for p in w3)/3))
+                if not typing and total>min_swipe: typing = len(touched)>=2
+                k=g.key_at(x,y)
+                if dwell=='entry':
+                    if k!=under: under=k; entry=prev_t if prev_t is not None else t
+                    if entry is None: entry=t
+                    on_key=t-entry
+                else:
+                    on_key=dt
+                prev_t=t
+                if k is not None and (not touched or k!=touched[-1]) and not (on_key<7 and vel>1000) and k not in recent \
+                   and math.hypot(x-lastreg[0],y-lastreg[1])>=min_key:
+                    touched.append(k); recent.append(k); lastreg=(x,y)
+    dur=pts[-1][2]-t0
+    smd=sum(math.hypot(sm[i][0]-sm[i-1][0],sm[i][1]-sm[i-1][1]) for i in range(1,len(sm)))
+    dx,dy=lx-x0,ly-y0; dist=math.hypot(dx,dy)
+    F=dict(k0=k0,keys=''.join(touched),typing=typing,promo=len(touched)>=2 and total>min_swipe,total=total,smd=smd,
+           dur=dur,dx=dx,dy=dy,dist=dist,maxdisp=maxdisp,kw=g.kw,kw0=w,
+           maxrel={'diag':100*maxdisp/dg,'mean':100*maxdisp/mean,'dir':100*maxdir},
+           hold=dur>=timeout_ms and far_hold<=HOLD_STILLNESS_DP*g.density)
+    if dist>0:
+        ext=(abs(dx)*w+abs(dy)*h)/dist
+        F['rel']={'diag':100*dist/dg,'mean':100*dist/mean,'dir':100*dist/ext}
+        d=direction(dx,dy); F['d']=d; F['dir']=DIR16[d]
+        ux,uy=dx/dist,dy/dist; bend=0.; over=0.
+        for (px,py) in raw:
+            rx,ry=px-x0,py-y0; along=rx*ux+ry*uy; perp=abs(rx*uy-ry*ux)
+            bend=max(bend,perp); over=max(over,along-dist,-along)
+        F['bend']=bend/dist; F['over']=over/dist
+        F['shape_word']=F['bend']>=bend_min or F['over']>=over_min
+        a=math.degrees(math.atan2(dy,dx))-AXIS_DEG[DIR16[d]]
+        F['offaxis']=abs((a+180.)%360.-180.)
+        ke=g.key_at(lx,ly); core=False
+        if ke is not None and ke!=k0:
+            cx,cy=g.center(ke); core=abs(lx-cx)<=0.3*g.kw and abs(ly-cy)<=0.3*g.rowH
+        F['core']=core
+        te=pts[-1][2]; j=len(pts)-1
+        while j>0 and te-pts[j-1][2]<=40: j-=1
+        j=max(0,min(j,len(pts)-2))
+        span=te-pts[j][2]
+        F['vend']=(sum(math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]) for i in range(j,len(pts)-1))/span*1000) if span>0 else 0.
+        if shares:
+            cpath=raw+([(lx,ly)] if raw[-1]!=(lx,ly) else [])
+            F['share0']=contained_share(cpath,(l,t_,r,b),0.)
+    return F
+
+
+def route_fast(F, minPct=28, maxPct=141, metric='diag', sub=None, tap_ms=150, signal=None):
+    """The current tree's outcome for a letter-start gesture from its trace_features():
+    (outcome, subkey value or None), outcome named as route() names it. `signal` adds one
+    candidate rule at the only point F2 is decided, a straight word candidate about to take the
+    subkey of its release sector: a callable F -> True when the gesture should be a word instead
+    (outcome 'WORD_SIGNAL'). None = the shipped tree."""
+    if sub is None: sub=SUB
+    left=F['maxrel'][metric]>maxPct
+    if F['typing'] and left: return ('WORD_LATCH',None)
+    promo=F['promo']
+    if left:
+        if (F['smd']>=F['kw']/2 or F['dur']>tap_ms) and promo: return ('WORD_CLASSIFY',None)
+    elif F['dist']>0 and minPct<=F['rel'][metric]<=maxPct:
+        subs=sub.get(F['k0'],{})
+        if promo:
+            if F['shape_word']: return ('WORD_SHAPE',None)
+            v=subs.get(F['dir'])
+            if v:
+                if signal is not None and signal(F): return ('WORD_SIGNAL',None)
+                return ('SUBKEY',v)
+            return ('WORD_FALLBACK',None)
+        d=F['d']
+        for i in (0,-1,1):
+            v=subs.get(DIR16[(d+i)%16])
+            if v: return ('SUBKEY',v)
+    if promo and F['smd']>=F['kw0'] and F['dist']<F['smd']/2: return ('WORD_RETURN',None)
+    return ('TAP',None)
+
 
 def load(path, g, words=None, limit=None):
     n=0

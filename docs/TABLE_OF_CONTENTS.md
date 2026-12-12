@@ -51,6 +51,7 @@ review counts are not a current full-tree audit.
 | File | Purpose | Status |
 |------|---------|--------|
 | `docs/plans/v2.0.0-manual-test-checklist.md` | v2.0.0 manual test checklist (maintainer-owned; carries uncommitted edits — do not stage) | ✅ Active |
+| `docs/plans/2026-12-12-f2-north-subkey-plan.md` | F2 (north-subkey collision): gesture decision map, Min x Max / metric benchmark on 98,695 real swipes, figures (`assets/2026-12-12-f2/`), recommendation and flick recording protocol; no production change | 📋 Plan |
 | `scripts/test-keyboard-automated.sh` | ADB testing script | ✅ Active |
 | `docs/specs/testing-procedure.md` | Which test suite runs where and when (local, CI, GitHub emulators, emulator.wtf, phones), ew-cli frugality, pre-tag runs (2026-12-03) | ✅ Active |
 | `docs/specs/testing-strategy.md` | Suite inventory and executed evidence (pure 4,537 / mock 3,170 / instrumented ~1,650 per API as of 2026-12-03) | ✅ Active |

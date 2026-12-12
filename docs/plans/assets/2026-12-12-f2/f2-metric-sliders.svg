@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 850" width="1240" height="850" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Diagonal against mean key size at the slider ends</title>
+<rect width="1240" height="850" fill="#191919"/>
+<text x="24.0" y="30.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">Short-swipe window at the bottom, default and top of both sliders: key diagonal (as built) against mean key size</text>
+<text x="24.0" y="50.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="normal">Reference keys 108 x 160 px, touch-down at the centre of "s". Inner ring = Min Distance, outer ring = Max Distance. Shaded: the north sector between them.</text>
+<text x="24.0" y="68.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="normal">Green path: the real word swipe with the smallest reach that is still committed as a word on the SwiftKey-style layout under that setting (captured trace).</text>
+<text x="24.0" y="100.0" font-size="13" fill="#efefef" text-anchor="start" font-weight="600">percent of the key DIAGONAL (193 px)</text>
+<rect x="40.0" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="62.7" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">q</text>
+<rect x="85.4" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="108.0" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">w</text>
+<rect x="130.7" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="153.4" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">e</text>
+<rect x="176.1" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="198.8" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">r</text>
+<rect x="221.4" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="244.1" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">t</text>
+<rect x="266.8" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="289.5" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">y</text>
+<rect x="62.7" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="85.4" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">a</text>
+<rect x="108.0" y="227.2" width="45.4" height="67.2" rx="5" fill="#2c2c2c" stroke="#efefef" stroke-width="2"/>
+<text x="130.7" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">s</text>
+<rect x="153.4" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="176.1" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">d</text>
+<rect x="198.8" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="221.4" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">f</text>
+<rect x="244.1" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="266.8" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">g</text>
+<rect x="108.0" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="130.7" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">z</text>
+<rect x="153.4" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="176.1" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">x</text>
+<rect x="198.8" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="221.4" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">c</text>
+<rect x="244.1" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="266.8" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">v</text>
+<clipPath id="c00"><rect x="30" y="144" width="380" height="250"/></clipPath>
+<g clip-path="url(#c00)"><path d="M127.6 253.3 L115.2 223.3 A40.5 40.5 0 0 1 146.2 223.3 L133.8 253.3 A8.1 8.1 0 0 0 127.6 253.3 Z" fill="#338ced" opacity="0.25"/><circle cx="130.7" cy="260.8" r="8.1" fill="none" stroke="#efefef" stroke-width="1.3"/><circle cx="130.7" cy="260.8" r="40.5" fill="none" stroke="#efefef" stroke-width="1.3"/><path d="M130.7 260.8 L140.3 264.3 L143.8 265.5 L147.4 267.9 L149.8 269.0 L159.3 270.2" fill="none" stroke="#0aac23" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/><circle cx="159.3" cy="270.2" r="2.6" fill="#0aac23" opacity="0.9"/></g>
+<text x="40.0" y="122.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="normal">bottom of both sliders: min 10 %, max 50 %</text>
+<text x="40.0" y="137.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">19 to 96 px = 0.18 to 0.89 key widths = 0.12 to 0.60 key heights</text>
+<text x="40.0" y="411.5" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">shortest accepted word: "as", reach 72 px (fallback)</text>
+<rect x="440.0" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="462.7" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">q</text>
+<rect x="485.4" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="508.0" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">w</text>
+<rect x="530.7" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="553.4" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">e</text>
+<rect x="576.1" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="598.8" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">r</text>
+<rect x="621.4" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="644.1" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">t</text>
+<rect x="666.8" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="689.5" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">y</text>
+<rect x="462.7" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="485.4" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">a</text>
+<rect x="508.0" y="227.2" width="45.4" height="67.2" rx="5" fill="#2c2c2c" stroke="#efefef" stroke-width="2"/>
+<text x="530.7" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">s</text>
+<rect x="553.4" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="576.1" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">d</text>
+<rect x="598.8" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="621.4" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">f</text>
+<rect x="644.1" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="666.8" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">g</text>
+<rect x="508.0" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="530.7" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">z</text>
+<rect x="553.4" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="576.1" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">x</text>
+<rect x="598.8" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="621.4" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">c</text>
+<rect x="644.1" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="666.8" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">v</text>
+<clipPath id="c01"><rect x="430" y="144" width="380" height="250"/></clipPath>
+<g clip-path="url(#c01)"><path d="M522.0 239.8 L487.0 155.2 A114.3 114.3 0 0 1 574.5 155.2 L539.4 239.8 A22.7 22.7 0 0 0 522.0 239.8 Z" fill="#338ced" opacity="0.25"/><circle cx="530.7" cy="260.8" r="22.7" fill="none" stroke="#efefef" stroke-width="1.3"/><circle cx="530.7" cy="260.8" r="114.3" fill="none" stroke="#efefef" stroke-width="1.3"/><path d="M530.7 260.8 L540.3 264.3 L543.8 265.5 L547.4 267.9 L549.8 269.0 L559.3 270.2" fill="none" stroke="#0aac23" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/><circle cx="559.3" cy="270.2" r="2.6" fill="#0aac23" opacity="0.9"/></g>
+<text x="440.0" y="122.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="normal">defaults: min 28 %, max 141 %</text>
+<text x="440.0" y="137.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">54 to 272 px = 0.50 to 2.52 key widths = 0.34 to 1.70 key heights</text>
+<text x="440.0" y="411.5" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">shortest accepted word: "as", reach 72 px (fallback)</text>
+<rect x="840.0" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="862.7" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">q</text>
+<rect x="885.4" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="908.0" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">w</text>
+<rect x="930.7" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="953.4" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">e</text>
+<rect x="976.1" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="998.8" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">r</text>
+<rect x="1021.4" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1044.1" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">t</text>
+<rect x="1066.8" y="160.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1089.5" y="198.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">y</text>
+<rect x="862.7" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="885.4" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">a</text>
+<rect x="908.0" y="227.2" width="45.4" height="67.2" rx="5" fill="#2c2c2c" stroke="#efefef" stroke-width="2"/>
+<text x="930.7" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">s</text>
+<rect x="953.4" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="976.1" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">d</text>
+<rect x="998.8" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1021.4" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">f</text>
+<rect x="1044.1" y="227.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1066.8" y="265.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">g</text>
+<rect x="908.0" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="930.7" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">z</text>
+<rect x="953.4" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="976.1" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">x</text>
+<rect x="998.8" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1021.4" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">c</text>
+<rect x="1044.1" y="294.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1066.8" y="332.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">v</text>
+<clipPath id="c02"><rect x="830" y="144" width="380" height="250"/></clipPath>
+<g clip-path="url(#c02)"><path d="M912.1 215.8 L868.7 111.0 A162.1 162.1 0 0 1 992.8 111.0 L949.3 215.8 A48.6 48.6 0 0 0 912.1 215.8 Z" fill="#338ced" opacity="0.25"/><circle cx="930.7" cy="260.8" r="48.6" fill="none" stroke="#efefef" stroke-width="1.3"/><circle cx="930.7" cy="260.8" r="162.1" fill="none" stroke="#efefef" stroke-width="1.3"/><path d="M930.7 260.8 L930.8 261.0 L930.8 261.5 L930.7 261.8 L930.5 262.3 L929.3 265.1 L927.8 267.7 L926.3 270.5 L924.9 273.3 L923.3 276.1 L922.2 278.9 L921.0 280.9 L920.1 282.4 L919.6 283.2 L919.3 283.7 L919.1 284.0 L919.0 284.2 L919.2 284.0 L919.2 283.7 L919.5 283.7 L919.8 283.4 L920.0 282.9 L920.3 282.7 L921.0 281.9 L921.6 281.7 L922.4 281.2 L923.8 280.9 L925.3 280.1 L927.3 279.4 L929.3 278.4 L932.0 277.4 L935.2 276.3 L938.2 274.8 L941.5 273.3 L944.9 272.0 L948.0 270.2 L950.9 268.9 L953.5 267.4 L955.9 266.1 L958.0 265.3 L960.0 264.3 L962.3 263.8 L964.1 263.3 L965.8 262.8 L967.6 262.6 L969.1 261.8 L970.5 261.0 L971.6 260.5 L972.3 260.3 L973.1 260.0 L973.8 260.0 L974.1 259.8 L974.5 260.0 L974.1 260.3 L973.9 260.5 L973.6 260.8 L973.1 261.0 L972.7 261.3 L972.3 261.3" fill="none" stroke="#0aac23" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/><circle cx="972.3" cy="261.3" r="2.6" fill="#0aac23" opacity="0.9"/></g>
+<text x="840.0" y="122.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="normal">top of both sliders: min 60 %, max 200 %</text>
+<text x="840.0" y="137.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">116 to 386 px = 1.07 to 3.57 key widths = 0.72 to 2.41 key heights</text>
+<text x="840.0" y="411.5" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">shortest accepted word: "wear", reach 104 px (return)</text>
+<text x="24.0" y="460.0" font-size="13" fill="#efefef" text-anchor="start" font-weight="600">the same numbers as percent of the MEAN key size (134 px)</text>
+<rect x="40.0" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="62.7" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">q</text>
+<rect x="85.4" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="108.0" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">w</text>
+<rect x="130.7" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="153.4" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">e</text>
+<rect x="176.1" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="198.8" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">r</text>
+<rect x="221.4" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="244.1" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">t</text>
+<rect x="266.8" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="289.5" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">y</text>
+<rect x="62.7" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="85.4" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">a</text>
+<rect x="108.0" y="587.2" width="45.4" height="67.2" rx="5" fill="#2c2c2c" stroke="#efefef" stroke-width="2"/>
+<text x="130.7" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">s</text>
+<rect x="153.4" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="176.1" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">d</text>
+<rect x="198.8" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="221.4" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">f</text>
+<rect x="244.1" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="266.8" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">g</text>
+<rect x="108.0" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="130.7" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">z</text>
+<rect x="153.4" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="176.1" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">x</text>
+<rect x="198.8" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="221.4" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">c</text>
+<rect x="244.1" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="266.8" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">v</text>
+<clipPath id="c10"><rect x="30" y="504" width="380" height="250"/></clipPath>
+<g clip-path="url(#c10)"><path d="M128.6 615.6 L120.0 594.8 A28.1 28.1 0 0 1 141.5 594.8 L132.9 615.6 A5.6 5.6 0 0 0 128.6 615.6 Z" fill="#338ced" opacity="0.25"/><circle cx="130.7" cy="620.8" r="5.6" fill="none" stroke="#efefef" stroke-width="1.3"/><circle cx="130.7" cy="620.8" r="28.1" fill="none" stroke="#efefef" stroke-width="1.3"/><path d="M130.7 620.8 L140.3 624.3 L143.8 625.5 L147.4 627.9 L149.8 629.0 L159.3 630.2" fill="none" stroke="#0aac23" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/><circle cx="159.3" cy="630.2" r="2.6" fill="#0aac23" opacity="0.9"/></g>
+<text x="40.0" y="482.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="normal">bottom of both sliders: min 10 %, max 50 %</text>
+<text x="40.0" y="497.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">13 to 67 px = 0.12 to 0.62 key widths = 0.08 to 0.42 key heights</text>
+<text x="40.0" y="771.5" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">shortest accepted word: "as", reach 72 px (classify)</text>
+<rect x="440.0" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="462.7" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">q</text>
+<rect x="485.4" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="508.0" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">w</text>
+<rect x="530.7" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="553.4" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">e</text>
+<rect x="576.1" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="598.8" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">r</text>
+<rect x="621.4" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="644.1" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">t</text>
+<rect x="666.8" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="689.5" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">y</text>
+<rect x="462.7" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="485.4" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">a</text>
+<rect x="508.0" y="587.2" width="45.4" height="67.2" rx="5" fill="#2c2c2c" stroke="#efefef" stroke-width="2"/>
+<text x="530.7" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">s</text>
+<rect x="553.4" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="576.1" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">d</text>
+<rect x="598.8" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="621.4" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">f</text>
+<rect x="644.1" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="666.8" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">g</text>
+<rect x="508.0" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="530.7" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">z</text>
+<rect x="553.4" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="576.1" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">x</text>
+<rect x="598.8" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="621.4" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">c</text>
+<rect x="644.1" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="666.8" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">v</text>
+<clipPath id="c11"><rect x="430" y="504" width="380" height="250"/></clipPath>
+<g clip-path="url(#c11)"><path d="M524.7 606.2 L500.4 547.5 A79.3 79.3 0 0 1 561.1 547.5 L536.7 606.2 A15.8 15.8 0 0 0 524.7 606.2 Z" fill="#338ced" opacity="0.25"/><circle cx="530.7" cy="620.8" r="15.8" fill="none" stroke="#efefef" stroke-width="1.3"/><circle cx="530.7" cy="620.8" r="79.3" fill="none" stroke="#efefef" stroke-width="1.3"/><path d="M530.7 620.8 L540.3 624.3 L543.8 625.5 L547.4 627.9 L549.8 629.0 L559.3 630.2" fill="none" stroke="#0aac23" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/><circle cx="559.3" cy="630.2" r="2.6" fill="#0aac23" opacity="0.9"/></g>
+<text x="440.0" y="482.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="normal">defaults: min 28 %, max 141 %</text>
+<text x="440.0" y="497.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">38 to 189 px = 0.35 to 1.75 key widths = 0.23 to 1.18 key heights</text>
+<text x="440.0" y="771.5" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">shortest accepted word: "as", reach 72 px (fallback)</text>
+<rect x="840.0" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="862.7" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">q</text>
+<rect x="885.4" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="908.0" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">w</text>
+<rect x="930.7" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="953.4" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">e</text>
+<rect x="976.1" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="998.8" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">r</text>
+<rect x="1021.4" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1044.1" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">t</text>
+<rect x="1066.8" y="520.0" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1089.5" y="558.6" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">y</text>
+<rect x="862.7" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="885.4" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">a</text>
+<rect x="908.0" y="587.2" width="45.4" height="67.2" rx="5" fill="#2c2c2c" stroke="#efefef" stroke-width="2"/>
+<text x="930.7" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">s</text>
+<rect x="953.4" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="976.1" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">d</text>
+<rect x="998.8" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1021.4" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">f</text>
+<rect x="1044.1" y="587.2" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1066.8" y="625.8" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">g</text>
+<rect x="908.0" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="930.7" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">z</text>
+<rect x="953.4" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="976.1" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">x</text>
+<rect x="998.8" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1021.4" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">c</text>
+<rect x="1044.1" y="654.4" width="45.4" height="67.2" rx="5" fill="#232323" stroke="#474747" stroke-width="1"/>
+<text x="1066.8" y="692.9" font-size="15" fill="#9c9c9c" text-anchor="middle" font-weight="normal">v</text>
+<clipPath id="c12"><rect x="830" y="504" width="380" height="250"/></clipPath>
+<g clip-path="url(#c12)"><path d="M917.8 589.6 L887.7 516.8 A112.5 112.5 0 0 1 973.8 516.8 L943.6 589.6 A33.8 33.8 0 0 0 917.8 589.6 Z" fill="#338ced" opacity="0.25"/><circle cx="930.7" cy="620.8" r="33.8" fill="none" stroke="#efefef" stroke-width="1.3"/><circle cx="930.7" cy="620.8" r="112.5" fill="none" stroke="#efefef" stroke-width="1.3"/><path d="M930.7 620.8 L937.7 619.6 L942.4 617.2 L947.0 616.1 L950.5 616.1 L952.9 614.9 L956.3 614.9 L959.8 616.1 L964.4 617.2" fill="none" stroke="#0aac23" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/><circle cx="964.4" cy="617.2" r="2.6" fill="#0aac23" opacity="0.9"/></g>
+<text x="840.0" y="482.0" font-size="12" fill="#efefef" text-anchor="start" font-weight="normal">top of both sliders: min 60 %, max 200 %</text>
+<text x="840.0" y="497.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">80 to 268 px = 0.74 to 2.48 key widths = 0.50 to 1.68 key heights</text>
+<text x="840.0" y="771.5" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">shortest accepted word: "as", reach 81 px (fallback)</text>
+</svg>

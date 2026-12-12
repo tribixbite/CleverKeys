@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 470" width="1100" height="470" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Error rates against Min Distance</title>
+<rect width="1100" height="470" fill="#191919"/>
+<text x="24.0" y="30.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">Min Distance against tap and flick errors, reference keys, SwiftKey-style layout (max 141 %); all gestures SYNTHETIC</text>
+<text x="24.0" y="50.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="normal">A press that drifts past the minimum types a subkey; a flick shorter than the minimum types the plain letter. 8 dp is Android's touch slop.</text>
+<line x1="80.0" y1="400.0" x2="800.0" y2="400.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="404.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">0</text>
+<line x1="80.0" y1="325.0" x2="800.0" y2="325.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="329.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">25</text>
+<line x1="80.0" y1="250.0" x2="800.0" y2="250.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="254.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">50</text>
+<line x1="80.0" y1="175.0" x2="800.0" y2="175.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="179.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">75</text>
+<line x1="80.0" y1="100.0" x2="800.0" y2="100.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="104.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">100</text>
+<line x1="120.0" y1="400.0" x2="120.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="120.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">10</text>
+<line x1="200.0" y1="400.0" x2="200.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="200.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">20</text>
+<line x1="280.0" y1="400.0" x2="280.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="280.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">30</text>
+<line x1="360.0" y1="400.0" x2="360.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="360.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">40</text>
+<line x1="440.0" y1="400.0" x2="440.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="440.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">50</text>
+<line x1="520.0" y1="400.0" x2="520.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="520.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">60</text>
+<line x1="600.0" y1="400.0" x2="600.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="600.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">70</text>
+<line x1="680.0" y1="400.0" x2="680.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="680.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">80</text>
+<line x1="760.0" y1="400.0" x2="760.0" y2="405.0" stroke="#474747" stroke-width="1"/>
+<text x="760.0" y="419.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">90</text>
+<line x1="80.0" y1="400.0" x2="800.0" y2="400.0" stroke="#474747" stroke-width="1"/>
+<line x1="120.0" y1="100.0" x2="120.0" y2="400.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="124.0" y="111.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">slider min 10</text>
+<line x1="264.0" y1="100.0" x2="264.0" y2="400.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="268.0" y="111.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">default 28</text>
+<line x1="520.0" y1="100.0" x2="520.0" y2="400.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="524.0" y="111.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">slider max 60</text>
+<line x1="800.0" y1="100.0" x2="800.0" y2="400.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="796.0" y="111.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">import max 95</text>
+<path d="M80.0 315.4 L120.0 366.9 L160.0 400.0 L200.0 400.0 L240.0 400.0 L280.0 400.0 L320.0 400.0 L360.0 400.0 L400.0 400.0 L440.0 400.0 L480.0 400.0 L520.0 400.0 L560.0 400.0 L600.0 400.0 L640.0 400.0 L680.0 400.0 L720.0 400.0 L760.0 400.0 L800.0 400.0" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="315.4" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 28.2051 at 5</title></circle>
+<circle cx="120.0" cy="366.9" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 11.0256 at 10</title></circle>
+<circle cx="160.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 15</title></circle>
+<circle cx="200.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 20</title></circle>
+<circle cx="240.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 25</title></circle>
+<circle cx="280.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 30</title></circle>
+<circle cx="320.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 35</title></circle>
+<circle cx="360.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 40</title></circle>
+<circle cx="400.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 45</title></circle>
+<circle cx="440.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 50</title></circle>
+<circle cx="480.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 55</title></circle>
+<circle cx="520.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 60</title></circle>
+<circle cx="560.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 65</title></circle>
+<circle cx="600.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 70</title></circle>
+<circle cx="640.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 75</title></circle>
+<circle cx="680.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 80</title></circle>
+<circle cx="720.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 85</title></circle>
+<circle cx="760.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 90</title></circle>
+<circle cx="800.0" cy="400.0" r="5" fill="transparent"><title>rolling tap 4-10 dp -&gt; subkey: 0 at 95</title></circle>
+<path d="M80.0 315.4 L120.0 315.4 L160.0 325.4 L200.0 358.1 L240.0 385.8 L280.0 400.0 L320.0 400.0 L360.0 400.0 L400.0 400.0 L440.0 400.0 L480.0 400.0 L520.0 400.0 L560.0 400.0 L600.0 400.0 L640.0 400.0 L680.0 400.0 L720.0 400.0 L760.0 400.0 L800.0 400.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="315.4" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 28.2051 at 5</title></circle>
+<circle cx="120.0" cy="315.4" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 28.2051 at 10</title></circle>
+<circle cx="160.0" cy="325.4" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 24.8718 at 15</title></circle>
+<circle cx="200.0" cy="358.1" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 13.9744 at 20</title></circle>
+<circle cx="240.0" cy="385.8" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 4.74359 at 25</title></circle>
+<circle cx="280.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 30</title></circle>
+<circle cx="320.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 35</title></circle>
+<circle cx="360.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 40</title></circle>
+<circle cx="400.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 45</title></circle>
+<circle cx="440.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 50</title></circle>
+<circle cx="480.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 55</title></circle>
+<circle cx="520.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 60</title></circle>
+<circle cx="560.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 65</title></circle>
+<circle cx="600.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 70</title></circle>
+<circle cx="640.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 75</title></circle>
+<circle cx="680.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 80</title></circle>
+<circle cx="720.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 85</title></circle>
+<circle cx="760.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 90</title></circle>
+<circle cx="800.0" cy="400.0" r="5" fill="transparent"><title>sliding tap 10-20 dp -&gt; subkey: 0 at 95</title></circle>
+<path d="M80.0 322.7 L120.0 322.7 L160.0 360.8 L200.0 400.0 L240.0 400.0 L280.0 400.0 L320.0 400.0 L360.0 400.0 L400.0 400.0 L440.0 400.0 L480.0 400.0 L520.0 400.0 L560.0 400.0 L600.0 400.0 L640.0 400.0 L680.0 400.0 L720.0 400.0 L760.0 400.0 L800.0 400.0" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="322.7" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 25.7692 at 5</title></circle>
+<circle cx="120.0" cy="322.7" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 25.7692 at 10</title></circle>
+<circle cx="160.0" cy="360.8" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 13.0769 at 15</title></circle>
+<circle cx="200.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 20</title></circle>
+<circle cx="240.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 25</title></circle>
+<circle cx="280.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 30</title></circle>
+<circle cx="320.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 35</title></circle>
+<circle cx="360.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 40</title></circle>
+<circle cx="400.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 45</title></circle>
+<circle cx="440.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 50</title></circle>
+<circle cx="480.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 55</title></circle>
+<circle cx="520.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 60</title></circle>
+<circle cx="560.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 65</title></circle>
+<circle cx="600.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 70</title></circle>
+<circle cx="640.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 75</title></circle>
+<circle cx="680.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 80</title></circle>
+<circle cx="720.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 85</title></circle>
+<circle cx="760.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 90</title></circle>
+<circle cx="800.0" cy="400.0" r="5" fill="transparent"><title>drifting hold 8-14 dp -&gt; subkey: 0 at 95</title></circle>
+<path d="M80.0 400.0 L120.0 400.0 L160.0 400.0 L200.0 400.0 L240.0 400.0 L280.0 400.0 L320.0 350.8 L360.0 285.8 L400.0 229.6 L440.0 171.2 L480.0 119.6 L520.0 100.0 L560.0 100.0 L600.0 100.0 L640.0 100.0 L680.0 100.0 L720.0 100.0 L760.0 100.0 L800.0 100.0" fill="none" stroke="#d28e05" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 3"/>
+<circle cx="80.0" cy="400.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 0 at 5</title></circle>
+<circle cx="120.0" cy="400.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 0 at 10</title></circle>
+<circle cx="160.0" cy="400.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 0 at 15</title></circle>
+<circle cx="200.0" cy="400.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 0 at 20</title></circle>
+<circle cx="240.0" cy="400.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 0 at 25</title></circle>
+<circle cx="280.0" cy="400.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 0 at 30</title></circle>
+<circle cx="320.0" cy="350.8" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 16.4103 at 35</title></circle>
+<circle cx="360.0" cy="285.8" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 38.0769 at 40</title></circle>
+<circle cx="400.0" cy="229.6" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 56.7949 at 45</title></circle>
+<circle cx="440.0" cy="171.2" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 76.2821 at 50</title></circle>
+<circle cx="480.0" cy="119.6" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 93.4615 at 55</title></circle>
+<circle cx="520.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 60</title></circle>
+<circle cx="560.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 65</title></circle>
+<circle cx="600.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 70</title></circle>
+<circle cx="640.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 75</title></circle>
+<circle cx="680.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 80</title></circle>
+<circle cx="720.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 85</title></circle>
+<circle cx="760.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 90</title></circle>
+<circle cx="800.0" cy="100.0" r="5" fill="transparent"><title>short north flick 23-42 dp -&gt; plain letter: 100 at 95</title></circle>
+<circle cx="810.0" cy="96.0" r="4" fill="#d28e05"/>
+<text x="818.0" y="100.0" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">short north flick 23-42 dp -&gt; plain letter</text>
+<circle cx="810.0" cy="396.0" r="4" fill="#00a888"/>
+<text x="818.0" y="400.0" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">drifting hold 8-14 dp -&gt; subkey</text>
+<circle cx="810.0" cy="409.0" r="4" fill="#338ced"/>
+<text x="818.0" y="413.0" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">rolling tap 4-10 dp -&gt; subkey</text>
+<circle cx="810.0" cy="422.0" r="4" fill="#e76624"/>
+<text x="818.0" y="426.0" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">sliding tap 10-20 dp -&gt; subkey</text>
+<text x="440.0" y="438.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="normal">Min Distance, % of key diagonal (193 px; 10 % = 7.4 dp, 28 % = 20.6 dp, 60 % = 44 dp)</text>
+<text x="36.0" y="250.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="normal" transform="rotate(-90 36.0 250.0)">% of gestures</text>
+</svg>

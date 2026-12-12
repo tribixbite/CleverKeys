@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 730" width="1010" height="730" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Error rates against Max Distance</title>
+<rect width="1010" height="730" fill="#191919"/>
+<text x="24.0" y="30.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">Max Distance against both errors, reference keys, SwiftKey-style layout (min 28 %)</text>
+<text x="24.0" y="50.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="normal">Top: REAL word swipes that type a north subkey. Bottom: SYNTHETIC straight north flicks that still type their subkey, by assumed flick length.</text>
+<text x="80.0" y="88.0" font-size="13" fill="#efefef" text-anchor="start" font-weight="600">Real words -&gt; north subkey (word -&gt; flick error)</text>
+<line x1="80.0" y1="330.0" x2="840.0" y2="330.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="334.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">0</text>
+<line x1="80.0" y1="272.5" x2="840.0" y2="272.5" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="276.5" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">20</text>
+<line x1="80.0" y1="215.0" x2="840.0" y2="215.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="219.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">40</text>
+<line x1="80.0" y1="157.5" x2="840.0" y2="157.5" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="161.5" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">60</text>
+<line x1="80.0" y1="100.0" x2="840.0" y2="100.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="104.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">80</text>
+<line x1="80.0" y1="330.0" x2="80.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="80.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">40</text>
+<line x1="175.0" y1="330.0" x2="175.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="175.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">60</text>
+<line x1="270.0" y1="330.0" x2="270.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="270.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">80</text>
+<line x1="365.0" y1="330.0" x2="365.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="365.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">100</text>
+<line x1="460.0" y1="330.0" x2="460.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="460.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">120</text>
+<line x1="555.0" y1="330.0" x2="555.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="555.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">140</text>
+<line x1="650.0" y1="330.0" x2="650.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="650.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">160</text>
+<line x1="745.0" y1="330.0" x2="745.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="745.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">180</text>
+<line x1="840.0" y1="330.0" x2="840.0" y2="335.0" stroke="#474747" stroke-width="1"/>
+<text x="840.0" y="349.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">200</text>
+<line x1="80.0" y1="330.0" x2="840.0" y2="330.0" stroke="#474747" stroke-width="1"/>
+<line x1="127.5" y1="100.0" x2="127.5" y2="330.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="131.5" y="111.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">slider min 50</text>
+<line x1="559.8" y1="100.0" x2="559.8" y2="330.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="563.8" y="111.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">default 141</text>
+<line x1="840.0" y1="100.0" x2="840.0" y2="330.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="836.0" y="111.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">slider max 200</text>
+<path d="M80.0 330.0 L103.8 330.0 L127.5 330.0 L151.2 330.0 L175.0 330.0 L198.8 330.0 L222.5 330.0 L246.2 323.3 L270.0 316.6 L293.8 316.6 L317.5 316.6 L341.2 309.9 L365.0 303.3 L388.8 276.5 L412.5 256.5 L436.2 243.1 L460.0 243.1 L483.8 223.0 L507.5 203.0 L531.2 189.6 L555.0 182.9 L578.8 182.9 L602.5 182.9 L626.2 176.2 L650.0 176.2 L673.8 176.2 L697.5 176.2 L721.2 176.2 L745.0 176.2 L768.8 176.2 L792.5 176.2 L816.2 176.2 L840.0 176.2" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="330.0" r="5" fill="transparent"><title>"see" (43 traces): 0 at 40</title></circle>
+<circle cx="103.8" cy="330.0" r="5" fill="transparent"><title>"see" (43 traces): 0 at 45</title></circle>
+<circle cx="127.5" cy="330.0" r="5" fill="transparent"><title>"see" (43 traces): 0 at 50</title></circle>
+<circle cx="151.2" cy="330.0" r="5" fill="transparent"><title>"see" (43 traces): 0 at 55</title></circle>
+<circle cx="175.0" cy="330.0" r="5" fill="transparent"><title>"see" (43 traces): 0 at 60</title></circle>
+<circle cx="198.8" cy="330.0" r="5" fill="transparent"><title>"see" (43 traces): 0 at 65</title></circle>
+<circle cx="222.5" cy="330.0" r="5" fill="transparent"><title>"see" (43 traces): 0 at 70</title></circle>
+<circle cx="246.2" cy="323.3" r="5" fill="transparent"><title>"see" (43 traces): 2.32558 at 75</title></circle>
+<circle cx="270.0" cy="316.6" r="5" fill="transparent"><title>"see" (43 traces): 4.65116 at 80</title></circle>
+<circle cx="293.8" cy="316.6" r="5" fill="transparent"><title>"see" (43 traces): 4.65116 at 85</title></circle>
+<circle cx="317.5" cy="316.6" r="5" fill="transparent"><title>"see" (43 traces): 4.65116 at 90</title></circle>
+<circle cx="341.2" cy="309.9" r="5" fill="transparent"><title>"see" (43 traces): 6.97674 at 95</title></circle>
+<circle cx="365.0" cy="303.3" r="5" fill="transparent"><title>"see" (43 traces): 9.30233 at 100</title></circle>
+<circle cx="388.8" cy="276.5" r="5" fill="transparent"><title>"see" (43 traces): 18.6047 at 105</title></circle>
+<circle cx="412.5" cy="256.5" r="5" fill="transparent"><title>"see" (43 traces): 25.5814 at 110</title></circle>
+<circle cx="436.2" cy="243.1" r="5" fill="transparent"><title>"see" (43 traces): 30.2326 at 115</title></circle>
+<circle cx="460.0" cy="243.1" r="5" fill="transparent"><title>"see" (43 traces): 30.2326 at 120</title></circle>
+<circle cx="483.8" cy="223.0" r="5" fill="transparent"><title>"see" (43 traces): 37.2093 at 125</title></circle>
+<circle cx="507.5" cy="203.0" r="5" fill="transparent"><title>"see" (43 traces): 44.186 at 130</title></circle>
+<circle cx="531.2" cy="189.6" r="5" fill="transparent"><title>"see" (43 traces): 48.8372 at 135</title></circle>
+<circle cx="555.0" cy="182.9" r="5" fill="transparent"><title>"see" (43 traces): 51.1628 at 140</title></circle>
+<circle cx="578.8" cy="182.9" r="5" fill="transparent"><title>"see" (43 traces): 51.1628 at 145</title></circle>
+<circle cx="602.5" cy="182.9" r="5" fill="transparent"><title>"see" (43 traces): 51.1628 at 150</title></circle>
+<circle cx="626.2" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 155</title></circle>
+<circle cx="650.0" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 160</title></circle>
+<circle cx="673.8" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 165</title></circle>
+<circle cx="697.5" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 170</title></circle>
+<circle cx="721.2" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 175</title></circle>
+<circle cx="745.0" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 180</title></circle>
+<circle cx="768.8" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 185</title></circle>
+<circle cx="792.5" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 190</title></circle>
+<circle cx="816.2" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 195</title></circle>
+<circle cx="840.0" cy="176.2" r="5" fill="transparent"><title>"see" (43 traces): 53.4884 at 200</title></circle>
+<path d="M80.0 330.0 L103.8 330.0 L127.5 330.0 L151.2 330.0 L175.0 330.0 L198.8 330.0 L222.5 330.0 L246.2 330.0 L270.0 329.7 L293.8 329.7 L317.5 329.7 L341.2 329.7 L365.0 329.7 L388.8 329.7 L412.5 329.3 L436.2 329.3 L460.0 329.0 L483.8 329.0 L507.5 328.3 L531.2 326.9 L555.0 325.5 L578.8 323.1 L602.5 321.0 L626.2 315.1 L650.0 307.1 L673.8 293.2 L697.5 278.6 L721.2 253.6 L745.0 233.5 L768.8 212.3 L792.5 192.2 L816.2 168.9 L840.0 143.2" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 40</title></circle>
+<circle cx="103.8" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 45</title></circle>
+<circle cx="127.5" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 50</title></circle>
+<circle cx="151.2" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 55</title></circle>
+<circle cx="175.0" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 60</title></circle>
+<circle cx="198.8" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 65</title></circle>
+<circle cx="222.5" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 70</title></circle>
+<circle cx="246.2" cy="330.0" r="5" fill="transparent"><title>"by" (828): 0 at 75</title></circle>
+<circle cx="270.0" cy="329.7" r="5" fill="transparent"><title>"by" (828): 0.120773 at 80</title></circle>
+<circle cx="293.8" cy="329.7" r="5" fill="transparent"><title>"by" (828): 0.120773 at 85</title></circle>
+<circle cx="317.5" cy="329.7" r="5" fill="transparent"><title>"by" (828): 0.120773 at 90</title></circle>
+<circle cx="341.2" cy="329.7" r="5" fill="transparent"><title>"by" (828): 0.120773 at 95</title></circle>
+<circle cx="365.0" cy="329.7" r="5" fill="transparent"><title>"by" (828): 0.120773 at 100</title></circle>
+<circle cx="388.8" cy="329.7" r="5" fill="transparent"><title>"by" (828): 0.120773 at 105</title></circle>
+<circle cx="412.5" cy="329.3" r="5" fill="transparent"><title>"by" (828): 0.241546 at 110</title></circle>
+<circle cx="436.2" cy="329.3" r="5" fill="transparent"><title>"by" (828): 0.241546 at 115</title></circle>
+<circle cx="460.0" cy="329.0" r="5" fill="transparent"><title>"by" (828): 0.362319 at 120</title></circle>
+<circle cx="483.8" cy="329.0" r="5" fill="transparent"><title>"by" (828): 0.362319 at 125</title></circle>
+<circle cx="507.5" cy="328.3" r="5" fill="transparent"><title>"by" (828): 0.603865 at 130</title></circle>
+<circle cx="531.2" cy="326.9" r="5" fill="transparent"><title>"by" (828): 1.08696 at 135</title></circle>
+<circle cx="555.0" cy="325.5" r="5" fill="transparent"><title>"by" (828): 1.57005 at 140</title></circle>
+<circle cx="578.8" cy="323.1" r="5" fill="transparent"><title>"by" (828): 2.41546 at 145</title></circle>
+<circle cx="602.5" cy="321.0" r="5" fill="transparent"><title>"by" (828): 3.1401 at 150</title></circle>
+<circle cx="626.2" cy="315.1" r="5" fill="transparent"><title>"by" (828): 5.19324 at 155</title></circle>
+<circle cx="650.0" cy="307.1" r="5" fill="transparent"><title>"by" (828): 7.97101 at 160</title></circle>
+<circle cx="673.8" cy="293.2" r="5" fill="transparent"><title>"by" (828): 12.8019 at 165</title></circle>
+<circle cx="697.5" cy="278.6" r="5" fill="transparent"><title>"by" (828): 17.8744 at 170</title></circle>
+<circle cx="721.2" cy="253.6" r="5" fill="transparent"><title>"by" (828): 26.57 at 175</title></circle>
+<circle cx="745.0" cy="233.5" r="5" fill="transparent"><title>"by" (828): 33.5749 at 180</title></circle>
+<circle cx="768.8" cy="212.3" r="5" fill="transparent"><title>"by" (828): 40.942 at 185</title></circle>
+<circle cx="792.5" cy="192.2" r="5" fill="transparent"><title>"by" (828): 47.9469 at 190</title></circle>
+<circle cx="816.2" cy="168.9" r="5" fill="transparent"><title>"by" (828): 56.0386 at 195</title></circle>
+<circle cx="840.0" cy="143.2" r="5" fill="transparent"><title>"by" (828): 64.9758 at 200</title></circle>
+<path d="M80.0 330.0 L103.8 330.0 L127.5 330.0 L151.2 330.0 L175.0 330.0 L198.8 330.0 L222.5 330.0 L246.2 330.0 L270.0 330.0 L293.8 330.0 L317.5 330.0 L341.2 330.0 L365.0 330.0 L388.8 330.0 L412.5 330.0 L436.2 330.0 L460.0 330.0 L483.8 330.0 L507.5 330.0 L531.2 330.0 L555.0 330.0 L578.8 327.8 L602.5 325.6 L626.2 325.6 L650.0 323.4 L673.8 323.4 L697.5 319.0 L721.2 316.8 L745.0 314.6 L768.8 314.6 L792.5 314.6 L816.2 312.4 L840.0 312.4" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 40</title></circle>
+<circle cx="103.8" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 45</title></circle>
+<circle cx="127.5" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 50</title></circle>
+<circle cx="151.2" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 55</title></circle>
+<circle cx="175.0" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 60</title></circle>
+<circle cx="198.8" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 65</title></circle>
+<circle cx="222.5" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 70</title></circle>
+<circle cx="246.2" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 75</title></circle>
+<circle cx="270.0" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 80</title></circle>
+<circle cx="293.8" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 85</title></circle>
+<circle cx="317.5" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 90</title></circle>
+<circle cx="341.2" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 95</title></circle>
+<circle cx="365.0" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 100</title></circle>
+<circle cx="388.8" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 105</title></circle>
+<circle cx="412.5" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 110</title></circle>
+<circle cx="436.2" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 115</title></circle>
+<circle cx="460.0" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 120</title></circle>
+<circle cx="483.8" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 125</title></circle>
+<circle cx="507.5" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 130</title></circle>
+<circle cx="531.2" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 135</title></circle>
+<circle cx="555.0" cy="330.0" r="5" fill="transparent"><title>"no" (131): 0 at 140</title></circle>
+<circle cx="578.8" cy="327.8" r="5" fill="transparent"><title>"no" (131): 0.763359 at 145</title></circle>
+<circle cx="602.5" cy="325.6" r="5" fill="transparent"><title>"no" (131): 1.52672 at 150</title></circle>
+<circle cx="626.2" cy="325.6" r="5" fill="transparent"><title>"no" (131): 1.52672 at 155</title></circle>
+<circle cx="650.0" cy="323.4" r="5" fill="transparent"><title>"no" (131): 2.29008 at 160</title></circle>
+<circle cx="673.8" cy="323.4" r="5" fill="transparent"><title>"no" (131): 2.29008 at 165</title></circle>
+<circle cx="697.5" cy="319.0" r="5" fill="transparent"><title>"no" (131): 3.81679 at 170</title></circle>
+<circle cx="721.2" cy="316.8" r="5" fill="transparent"><title>"no" (131): 4.58015 at 175</title></circle>
+<circle cx="745.0" cy="314.6" r="5" fill="transparent"><title>"no" (131): 5.34351 at 180</title></circle>
+<circle cx="768.8" cy="314.6" r="5" fill="transparent"><title>"no" (131): 5.34351 at 185</title></circle>
+<circle cx="792.5" cy="314.6" r="5" fill="transparent"><title>"no" (131): 5.34351 at 190</title></circle>
+<circle cx="816.2" cy="312.4" r="5" fill="transparent"><title>"no" (131): 6.10687 at 195</title></circle>
+<circle cx="840.0" cy="312.4" r="5" fill="transparent"><title>"no" (131): 6.10687 at 200</title></circle>
+<circle cx="850.0" cy="139.2" r="4" fill="#e76624"/>
+<text x="858.0" y="143.2" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">"by" (828)</text>
+<circle cx="850.0" cy="172.2" r="4" fill="#338ced"/>
+<text x="858.0" y="176.2" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">"see" (43 traces)</text>
+<circle cx="850.0" cy="308.4" r="4" fill="#00a888"/>
+<text x="858.0" y="312.4" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">"no" (131)</text>
+<text x="460.0" y="368.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="normal">Max Distance, % of key diagonal (193 px)</text>
+<text x="36.0" y="215.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="normal" transform="rotate(-90 36.0 215.0)">% typed a subkey</text>
+<text x="80.0" y="428.0" font-size="13" fill="#efefef" text-anchor="start" font-weight="600">Synthetic north flicks kept (the rest become a word or the plain letter)</text>
+<line x1="80.0" y1="670.0" x2="840.0" y2="670.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="674.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">0</text>
+<line x1="80.0" y1="612.5" x2="840.0" y2="612.5" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="616.5" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">25</text>
+<line x1="80.0" y1="555.0" x2="840.0" y2="555.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="559.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">50</text>
+<line x1="80.0" y1="497.5" x2="840.0" y2="497.5" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="501.5" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">75</text>
+<line x1="80.0" y1="440.0" x2="840.0" y2="440.0" stroke="#303030" stroke-width="1"/>
+<text x="72.0" y="444.0" font-size="11" fill="#9c9c9c" text-anchor="end" font-weight="normal">100</text>
+<line x1="80.0" y1="670.0" x2="80.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="80.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">40</text>
+<line x1="175.0" y1="670.0" x2="175.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="175.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">60</text>
+<line x1="270.0" y1="670.0" x2="270.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="270.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">80</text>
+<line x1="365.0" y1="670.0" x2="365.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="365.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">100</text>
+<line x1="460.0" y1="670.0" x2="460.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="460.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">120</text>
+<line x1="555.0" y1="670.0" x2="555.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="555.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">140</text>
+<line x1="650.0" y1="670.0" x2="650.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="650.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">160</text>
+<line x1="745.0" y1="670.0" x2="745.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="745.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">180</text>
+<line x1="840.0" y1="670.0" x2="840.0" y2="675.0" stroke="#474747" stroke-width="1"/>
+<text x="840.0" y="689.0" font-size="11" fill="#9c9c9c" text-anchor="middle" font-weight="normal">200</text>
+<line x1="80.0" y1="670.0" x2="840.0" y2="670.0" stroke="#474747" stroke-width="1"/>
+<line x1="127.5" y1="440.0" x2="127.5" y2="670.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="131.5" y="451.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">slider min 50</text>
+<line x1="559.8" y1="440.0" x2="559.8" y2="670.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="563.8" y="451.0" font-size="10" fill="#9c9c9c" text-anchor="start" font-weight="normal">default 141</text>
+<line x1="840.0" y1="440.0" x2="840.0" y2="670.0" stroke="#9c9c9c" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="836.0" y="451.0" font-size="10" fill="#9c9c9c" text-anchor="end" font-weight="normal">slider max 200</text>
+<path d="M80.0 582.4 L103.8 539.7 L127.5 494.8 L151.2 455.6 L175.0 440.6 L198.8 440.6 L222.5 440.6 L246.2 440.6 L270.0 440.6 L293.8 440.6 L317.5 440.6 L341.2 440.6 L365.0 440.6 L388.8 440.6 L412.5 440.6 L436.2 440.6 L460.0 440.6 L483.8 440.6 L507.5 440.6 L531.2 440.6 L555.0 440.6 L578.8 440.6 L602.5 440.6 L626.2 440.6 L650.0 440.6 L673.8 440.6 L697.5 440.6 L721.2 440.6 L745.0 440.6 L768.8 440.6 L792.5 440.6 L816.2 440.6 L840.0 440.6" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="582.4" r="5" fill="transparent"><title>short, 23-42 dp: 38.0769 at 40</title></circle>
+<circle cx="103.8" cy="539.7" r="5" fill="transparent"><title>short, 23-42 dp: 56.6667 at 45</title></circle>
+<circle cx="127.5" cy="494.8" r="5" fill="transparent"><title>short, 23-42 dp: 76.1538 at 50</title></circle>
+<circle cx="151.2" cy="455.6" r="5" fill="transparent"><title>short, 23-42 dp: 93.2051 at 55</title></circle>
+<circle cx="175.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 60</title></circle>
+<circle cx="198.8" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 65</title></circle>
+<circle cx="222.5" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 70</title></circle>
+<circle cx="246.2" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 75</title></circle>
+<circle cx="270.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 80</title></circle>
+<circle cx="293.8" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 85</title></circle>
+<circle cx="317.5" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 90</title></circle>
+<circle cx="341.2" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 95</title></circle>
+<circle cx="365.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 100</title></circle>
+<circle cx="388.8" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 105</title></circle>
+<circle cx="412.5" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 110</title></circle>
+<circle cx="436.2" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 115</title></circle>
+<circle cx="460.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 120</title></circle>
+<circle cx="483.8" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 125</title></circle>
+<circle cx="507.5" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 130</title></circle>
+<circle cx="531.2" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 135</title></circle>
+<circle cx="555.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 140</title></circle>
+<circle cx="578.8" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 145</title></circle>
+<circle cx="602.5" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 150</title></circle>
+<circle cx="626.2" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 155</title></circle>
+<circle cx="650.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 160</title></circle>
+<circle cx="673.8" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 165</title></circle>
+<circle cx="697.5" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 170</title></circle>
+<circle cx="721.2" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 175</title></circle>
+<circle cx="745.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 180</title></circle>
+<circle cx="768.8" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 185</title></circle>
+<circle cx="792.5" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 190</title></circle>
+<circle cx="816.2" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 195</title></circle>
+<circle cx="840.0" cy="440.6" r="5" fill="transparent"><title>short, 23-42 dp: 99.7436 at 200</title></circle>
+<path d="M80.0 670.0 L103.8 670.0 L127.5 670.0 L151.2 670.0 L175.0 644.1 L198.8 606.0 L222.5 566.2 L246.2 529.6 L270.0 492.8 L293.8 461.8 L317.5 441.2 L341.2 441.2 L365.0 441.2 L388.8 441.2 L412.5 441.2 L436.2 441.2 L460.0 441.2 L483.8 441.2 L507.5 441.2 L531.2 441.2 L555.0 441.2 L578.8 441.2 L602.5 441.2 L626.2 441.2 L650.0 441.2 L673.8 441.2 L697.5 441.2 L721.2 441.2 L745.0 441.2 L768.8 441.2 L792.5 441.2 L816.2 441.2 L840.0 441.2" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="670.0" r="5" fill="transparent"><title>medium, 42-65 dp: 0 at 40</title></circle>
+<circle cx="103.8" cy="670.0" r="5" fill="transparent"><title>medium, 42-65 dp: 0 at 45</title></circle>
+<circle cx="127.5" cy="670.0" r="5" fill="transparent"><title>medium, 42-65 dp: 0 at 50</title></circle>
+<circle cx="151.2" cy="670.0" r="5" fill="transparent"><title>medium, 42-65 dp: 0 at 55</title></circle>
+<circle cx="175.0" cy="644.1" r="5" fill="transparent"><title>medium, 42-65 dp: 11.2821 at 60</title></circle>
+<circle cx="198.8" cy="606.0" r="5" fill="transparent"><title>medium, 42-65 dp: 27.8205 at 65</title></circle>
+<circle cx="222.5" cy="566.2" r="5" fill="transparent"><title>medium, 42-65 dp: 45.1282 at 70</title></circle>
+<circle cx="246.2" cy="529.6" r="5" fill="transparent"><title>medium, 42-65 dp: 61.0256 at 75</title></circle>
+<circle cx="270.0" cy="492.8" r="5" fill="transparent"><title>medium, 42-65 dp: 77.0513 at 80</title></circle>
+<circle cx="293.8" cy="461.8" r="5" fill="transparent"><title>medium, 42-65 dp: 90.5128 at 85</title></circle>
+<circle cx="317.5" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 90</title></circle>
+<circle cx="341.2" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 95</title></circle>
+<circle cx="365.0" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 100</title></circle>
+<circle cx="388.8" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 105</title></circle>
+<circle cx="412.5" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 110</title></circle>
+<circle cx="436.2" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 115</title></circle>
+<circle cx="460.0" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 120</title></circle>
+<circle cx="483.8" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 125</title></circle>
+<circle cx="507.5" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 130</title></circle>
+<circle cx="531.2" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 135</title></circle>
+<circle cx="555.0" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 140</title></circle>
+<circle cx="578.8" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 145</title></circle>
+<circle cx="602.5" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 150</title></circle>
+<circle cx="626.2" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 155</title></circle>
+<circle cx="650.0" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 160</title></circle>
+<circle cx="673.8" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 165</title></circle>
+<circle cx="697.5" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 170</title></circle>
+<circle cx="721.2" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 175</title></circle>
+<circle cx="745.0" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 180</title></circle>
+<circle cx="768.8" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 185</title></circle>
+<circle cx="792.5" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 190</title></circle>
+<circle cx="816.2" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 195</title></circle>
+<circle cx="840.0" cy="441.2" r="5" fill="transparent"><title>medium, 42-65 dp: 99.4872 at 200</title></circle>
+<path d="M80.0 670.0 L103.8 670.0 L127.5 670.0 L151.2 670.0 L175.0 670.0 L198.8 670.0 L222.5 670.0 L246.2 670.0 L270.0 670.0 L293.8 670.0 L317.5 659.4 L341.2 632.8 L365.0 607.2 L388.8 578.3 L412.5 556.5 L436.2 530.2 L460.0 507.2 L483.8 483.3 L507.5 462.7 L531.2 441.5 L555.0 441.5 L578.8 441.5 L602.5 441.5 L626.2 441.5 L650.0 441.5 L673.8 441.5 L697.5 441.5 L721.2 441.5 L745.0 441.5 L768.8 441.5 L792.5 441.5 L816.2 441.5 L840.0 441.5" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="80.0" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 40</title></circle>
+<circle cx="103.8" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 45</title></circle>
+<circle cx="127.5" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 50</title></circle>
+<circle cx="151.2" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 55</title></circle>
+<circle cx="175.0" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 60</title></circle>
+<circle cx="198.8" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 65</title></circle>
+<circle cx="222.5" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 70</title></circle>
+<circle cx="246.2" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 75</title></circle>
+<circle cx="270.0" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 80</title></circle>
+<circle cx="293.8" cy="670.0" r="5" fill="transparent"><title>long, 65-99 dp: 0 at 85</title></circle>
+<circle cx="317.5" cy="659.4" r="5" fill="transparent"><title>long, 65-99 dp: 4.61538 at 90</title></circle>
+<circle cx="341.2" cy="632.8" r="5" fill="transparent"><title>long, 65-99 dp: 16.1538 at 95</title></circle>
+<circle cx="365.0" cy="607.2" r="5" fill="transparent"><title>long, 65-99 dp: 27.3077 at 100</title></circle>
+<circle cx="388.8" cy="578.3" r="5" fill="transparent"><title>long, 65-99 dp: 39.8718 at 105</title></circle>
+<circle cx="412.5" cy="556.5" r="5" fill="transparent"><title>long, 65-99 dp: 49.359 at 110</title></circle>
+<circle cx="436.2" cy="530.2" r="5" fill="transparent"><title>long, 65-99 dp: 60.7692 at 115</title></circle>
+<circle cx="460.0" cy="507.2" r="5" fill="transparent"><title>long, 65-99 dp: 70.7692 at 120</title></circle>
+<circle cx="483.8" cy="483.3" r="5" fill="transparent"><title>long, 65-99 dp: 81.1538 at 125</title></circle>
+<circle cx="507.5" cy="462.7" r="5" fill="transparent"><title>long, 65-99 dp: 90.1282 at 130</title></circle>
+<circle cx="531.2" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 135</title></circle>
+<circle cx="555.0" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 140</title></circle>
+<circle cx="578.8" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 145</title></circle>
+<circle cx="602.5" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 150</title></circle>
+<circle cx="626.2" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 155</title></circle>
+<circle cx="650.0" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 160</title></circle>
+<circle cx="673.8" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 165</title></circle>
+<circle cx="697.5" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 170</title></circle>
+<circle cx="721.2" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 175</title></circle>
+<circle cx="745.0" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 180</title></circle>
+<circle cx="768.8" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 185</title></circle>
+<circle cx="792.5" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 190</title></circle>
+<circle cx="816.2" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 195</title></circle>
+<circle cx="840.0" cy="441.5" r="5" fill="transparent"><title>long, 65-99 dp: 99.359 at 200</title></circle>
+<circle cx="850.0" cy="436.6" r="4" fill="#338ced"/>
+<text x="858.0" y="440.6" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">short, 23-42 dp</text>
+<circle cx="850.0" cy="449.6" r="4" fill="#e76624"/>
+<text x="858.0" y="453.6" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">medium, 42-65 dp</text>
+<circle cx="850.0" cy="462.6" r="4" fill="#00a888"/>
+<text x="858.0" y="466.6" font-size="11" fill="#9c9c9c" text-anchor="start" font-weight="normal">long, 65-99 dp</text>
+<text x="460.0" y="708.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="normal">Max Distance, % of key diagonal (193 px)</text>
+<text x="36.0" y="555.0" font-size="12" fill="#9c9c9c" text-anchor="middle" font-weight="normal" transform="rotate(-90 36.0 555.0)">% kept their subkey</text>
+</svg>
