@@ -11,22 +11,38 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import tribixbite.cleverkeys.ml.PlaygroundPayload
 import tribixbite.cleverkeys.ml.PlaygroundTraceRecorder
 import tribixbite.cleverkeys.ml.SwipeMLDataStore
+import tribixbite.cleverkeys.ml.gesture.Expectation
+import tribixbite.cleverkeys.ml.gesture.GestureOutcome
+import tribixbite.cleverkeys.ml.gesture.GestureSession
+import tribixbite.cleverkeys.ml.gesture.GestureSessionExport
+import tribixbite.cleverkeys.ml.gesture.GestureTraceChannel
+import tribixbite.cleverkeys.ml.gesture.LayoutDescriptions
+import tribixbite.cleverkeys.ml.gesture.PromptSource
+import tribixbite.cleverkeys.ml.gesture.RecordedGesture
+import tribixbite.cleverkeys.ml.gesture.SessionActivity
+import tribixbite.cleverkeys.ml.gesture.SessionPrompt
+import java.io.File
 import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,7 +61,13 @@ import java.util.concurrent.Executors
  *    (source `"playground"`; see [PlaygroundTraceRecorder] for the explicit-session
  *    privacy rationale and duplicate-avoidance vs the gated global collection);
  *  - offers Export (JSON file + ACTION_SEND share sheet, absolute path shown for
- *    `adb pull`) and Clear (playground-only or all trace rows).
+ *    `adb pull`) and Clear (playground-only or all trace rows);
+ *  - runs RECORDED SESSIONS picked from the Activity dropdown ([SessionActivity]): one prompt
+ *    at a time, every press of the session traced by the IME (raw points, key geometry,
+ *    thresholds, classification: [tribixbite.cleverkeys.ml.gesture.GestureTraceJson]) with what
+ *    the field received, then a per-block summary and a JSON export or copy
+ *    ([GestureSessionExport]). The first is the F2 short/long collision protocol (plan §D.4).
+ *    Spec: docs/specs/swipe-playground.md § Recorded sessions.
  *
  * Recording is playground-local AND visibility-scoped: debug mode is enabled in
  * [onStart] and disabled in [onStop] (I-1, comprehensive audit 2026-09-06 — the old
@@ -69,6 +91,42 @@ class SwipeDebugActivity : Activity() {
     private lateinit var traceCount: TextView
     private lateinit var exportTracesButton: Button
     private lateinit var clearTracesButton: Button
+    private lateinit var activitySpinner: Spinner
+    private lateinit var sessionPanel: View
+    private lateinit var sessionProgress: TextView
+    private lateinit var sessionPrompt: TextView
+    private lateinit var sessionStatus: TextView
+    private lateinit var sessionUndo: Button
+    private lateinit var sessionSkip: Button
+    private lateinit var donePanel: View
+    private lateinit var doneTitle: TextView
+    private lateinit var doneSummary: TextView
+
+    /** Activities in dropdown order (position = ordinal). */
+    private val activities = SessionActivity.entries
+
+    /** Set while the dropdown is moved from code, so the move does not start or stop anything. */
+    private var spinnerFromCode = false
+
+    /**
+     * The press that arrived for the current prompt and is waiting for the field to show what it
+     * typed (a word swipe's decode lands asynchronously, after the press). Not kept across a
+     * recreation: a press pending during a rotation is dropped.
+     */
+    private var pending: PendingGesture? = null
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val finalizeRunnable = Runnable { finalizePending() }
+
+    /** The last word the decoder committed and when (uptime ms), for a result that beats its press. */
+    private var lastDecodedWord: Pair<String, Long>? = null
+
+    /** SHA-256 of the installed APK, computed once off the main thread for exports. */
+    @Volatile private var apkSha256: String? = null
+
+    private class PendingGesture(val gesture: RecordedGesture) {
+        var decodedWord: String? = null
+        val extras = mutableListOf<JSONObject>()
+    }
 
     private val logBuffer = StringBuilder()
 
@@ -80,6 +138,39 @@ class SwipeDebugActivity : Activity() {
         const val ACTION_DEBUG_LOG = "tribixbite.cleverkeys.DEBUG_LOG"
         const val EXTRA_LOG_MESSAGE = "log_message"
         private const val REQUEST_CREATE_FILE = 1001
+
+        /** A tap, flick or hold types synchronously; this leaves time for the field to update. */
+        private const val SETTLE_MS = 300L
+
+        /** After a word's decode result arrives, time for its commit to reach the field. */
+        private const val WORD_SETTLE_MS = 150L
+
+        /** A word swipe whose decode result never arrives is recorded with the field as it is. */
+        private const val WORD_TIMEOUT_MS = 2500L
+
+        /** A decode result this recent counts for a word press that arrives after it. */
+        private const val DECODE_MATCH_WINDOW_MS = 1500L
+
+        /**
+         * The session in progress or finished, kept across activity recreation (rotation) for
+         * the life of the process; null in free play. [heldSessionSaved] is true once it was
+         * exported or copied, so closing it does not ask first.
+         */
+        private var heldSession: GestureSession? = null
+        private var heldSessionSaved = false
+    }
+
+    /** One recorded press from the IME ([GestureTraceChannel]): kept only inside a session. */
+    private val gestureTraceReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (GestureTraceChannel.ACTION_GESTURE_TRACE != intent.action) return
+            val raw = intent.getStringExtra(GestureTraceChannel.EXTRA_PAYLOAD) ?: return
+            try {
+                onGestureTrace(JSONObject(raw))
+            } catch (e: Exception) {
+                appendLog("(malformed gesture trace: ${e.message})\n")
+            }
+        }
     }
 
     private val logReceiver = object : BroadcastReceiver() {
@@ -100,6 +191,7 @@ class SwipeDebugActivity : Activity() {
             val raw = intent.getStringExtra(PlaygroundTraceRecorder.EXTRA_PAYLOAD) ?: return
             try {
                 val payload = JSONObject(raw)
+                onDecodedWord(payload.optString("committed_word", ""))
                 showSwipeResult(payload)
                 appendLog(PlaygroundPayload.formatLogBlock(payload))
                 refreshTraceCount()
@@ -128,6 +220,17 @@ class SwipeDebugActivity : Activity() {
         traceCount = findViewById(R.id.trace_count)
         exportTracesButton = findViewById(R.id.export_traces_button)
         clearTracesButton = findViewById(R.id.clear_traces_button)
+        activitySpinner = findViewById(R.id.activity_spinner)
+        sessionPanel = findViewById(R.id.session_panel)
+        sessionProgress = findViewById(R.id.session_progress)
+        sessionPrompt = findViewById(R.id.session_prompt)
+        sessionStatus = findViewById(R.id.session_status)
+        sessionUndo = findViewById(R.id.session_undo)
+        sessionSkip = findViewById(R.id.session_skip)
+        donePanel = findViewById(R.id.session_done_panel)
+        doneTitle = findViewById(R.id.session_done_title)
+        doneSummary = findViewById(R.id.session_summary)
+        setUpSessionControls()
 
         // Back button closes activity
         backButton.setOnClickListener {
@@ -191,6 +294,7 @@ class SwipeDebugActivity : Activity() {
 
         appendLog(getString(R.string.swipe_debug_session_intro) + "\n\n")
         refreshTraceCount()
+        renderSession()
     }
 
     override fun onStart() {
@@ -213,6 +317,7 @@ class SwipeDebugActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        uiHandler.removeCallbacks(finalizeRunnable)
 
         // Unregister broadcast receivers
         try {
@@ -222,6 +327,11 @@ class SwipeDebugActivity : Activity() {
         }
         try {
             unregisterReceiver(swipeResultReceiver)
+        } catch (e: Exception) {
+            // Already unregistered
+        }
+        try {
+            unregisterReceiver(gestureTraceReceiver)
         } catch (e: Exception) {
             // Already unregistered
         }
@@ -238,6 +348,7 @@ class SwipeDebugActivity : Activity() {
     private fun registerPlaygroundReceivers() {
         PrivateReceivers.register(this, logReceiver, IntentFilter(ACTION_DEBUG_LOG))
         PrivateReceivers.register(this, swipeResultReceiver, IntentFilter(PlaygroundTraceRecorder.ACTION_SWIPE_RESULT))
+        PrivateReceivers.register(this, gestureTraceReceiver, IntentFilter(GestureTraceChannel.ACTION_GESTURE_TRACE))
     }
 
     // SetTextI18n: this is the Swipe Debug Log viewer — raw diagnostic log text,
@@ -448,6 +559,361 @@ class SwipeDebugActivity : Activity() {
                 runOnUiThread {
                     Toast.makeText(this, getString(R.string.swipe_debug_toast_clear_failed, errorDetail(e)), Toast.LENGTH_LONG).show()
                 }
+            }
+        }
+    }
+
+    // ── Recorded sessions (docs/specs/swipe-playground.md § Recorded sessions) ───────────────
+
+    private fun setUpSessionControls() {
+        val labels = activities.map { getString(activityLabel(it)) }
+        // Light text on the screen's dark bars, in the closed spinner and its dropdown alike.
+        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                super.getView(position, convertView, parent).also { (it as? TextView)?.setTextColor(0xFFFFFFFF.toInt()) }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View =
+                super.getDropDownView(position, convertView, parent).also { (it as? TextView)?.setTextColor(0xFFFFFFFF.toInt()) }
+        }
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        activitySpinner.adapter = adapter
+        setSpinnerFromCode(heldSession?.activity ?: SessionActivity.FREE_PLAY)
+        activitySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (spinnerFromCode) return
+                onActivityChosen(activities[position])
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        sessionUndo.setOnClickListener { undoLast() }
+        sessionSkip.setOnClickListener { skipPrompt() }
+        findViewById<Button>(R.id.session_abandon).setOnClickListener { confirmAbandon() }
+        findViewById<Button>(R.id.session_export).setOnClickListener { exportSession() }
+        findViewById<Button>(R.id.session_copy).setOnClickListener { copySession() }
+        findViewById<Button>(R.id.session_close).setOnClickListener { closeSession(askFirst = true) }
+    }
+
+    private fun activityLabel(a: SessionActivity): Int = when (a) {
+        SessionActivity.FREE_PLAY -> R.string.debug_activity_free_play
+        SessionActivity.SHORT_LONG_COLLISIONS -> R.string.debug_activity_short_long
+    }
+
+    /** Move the dropdown without its listener starting or stopping a session. */
+    private fun setSpinnerFromCode(a: SessionActivity) {
+        spinnerFromCode = true
+        activitySpinner.setSelection(a.ordinal, false)
+        // The selection callback is posted; clear the guard after it has run.
+        activitySpinner.post { spinnerFromCode = false }
+    }
+
+    /** The user picked [chosen] in the dropdown. */
+    private fun onActivityChosen(chosen: SessionActivity) {
+        val session = heldSession
+        when {
+            session != null && session.activity == chosen -> return
+            // Leaving a running session: the same question as Abandon.
+            session != null && !session.isFinished -> {
+                setSpinnerFromCode(session.activity)
+                confirmAbandon()
+            }
+            // A finished, unsaved session: ask before replacing it.
+            session != null && !heldSessionSaved -> {
+                setSpinnerFromCode(session.activity)
+                confirmDiscard { switchTo(chosen) }
+            }
+            else -> switchTo(chosen)
+        }
+    }
+
+    private fun switchTo(chosen: SessionActivity) {
+        dropPending()
+        heldSession = null
+        heldSessionSaved = false
+        if (chosen.recordsSession) startSession(chosen)
+        setSpinnerFromCode(chosen)
+        renderSession()
+    }
+
+    /**
+     * Build the prompts from the layout the keyboard shows now (its letters and subkeys, minus
+     * slots the user remapped), or the plan's lists when the keyboard is not running.
+     */
+    private fun startSession(activity: SessionActivity) {
+        val customs = tribixbite.cleverkeys.customization.ShortSwipeCustomizationManager.getInstance(applicationContext)
+        val layout = CleverKeysService.currentLayoutOrNull()?.let { kd ->
+            LayoutDescriptions.describe(kd) { letter, dir ->
+                val direction = if (dir == "n") tribixbite.cleverkeys.customization.SwipeDirection.N
+                    else tribixbite.cleverkeys.customization.SwipeDirection.NE
+                customs.getMapping(letter, direction) != null
+            }
+        }
+        val seed = System.currentTimeMillis() xor System.nanoTime()
+        val built = activity.buildPrompts(layout, seed)
+        heldSession = GestureSession(activity, built.prompts, seed, built.source, layout?.name, System.currentTimeMillis())
+        heldSessionSaved = false
+        inputText.setText("")
+        appendLog("── SESSION ${activity.id}: ${built.prompts.size} prompts, seed=$seed, prompts from ${built.source.wire}" +
+            (layout?.name?.let { " ($it)" } ?: "") + " ──\n")
+        if (built.source == PromptSource.FALLBACK) {
+            Toast.makeText(this, R.string.debug_session_layout_fallback, Toast.LENGTH_LONG).show()
+        }
+        if (apkSha256 == null) dbExecutor.execute { apkSha256 = computeApkSha256() }
+    }
+
+    /** Show the panel the session's state calls for: none, the prompt, or the summary. */
+    private fun renderSession() {
+        val session = heldSession
+        sessionPanel.visibility = if (session != null && !session.isFinished) View.VISIBLE else View.GONE
+        donePanel.visibility = if (session != null && session.isFinished) View.VISIBLE else View.GONE
+        if (session == null) return
+        if (session.isFinished) {
+            doneTitle.setText(
+                if (session.status == tribixbite.cleverkeys.ml.gesture.SessionStatus.COMPLETED) R.string.debug_session_done_title
+                else R.string.debug_session_abandoned_title
+            )
+            doneSummary.text = GestureSessionExport.summaryText(session.summary())
+            return
+        }
+        val prompt = session.current ?: return
+        sessionProgress.text = getString(R.string.debug_session_progress, prompt.block.id, session.cursor + 1, session.prompts.size)
+        sessionPrompt.text = promptText(prompt)
+        sessionUndo.isEnabled = session.cursor > 0 || pending != null
+        sessionSkip.isEnabled = pending == null
+    }
+
+    private fun promptText(p: SessionPrompt): String = when (p.expected) {
+        Expectation.SUBKEY -> when {
+            p.keyLabel == null && p.direction == "ne" -> getString(R.string.debug_prompt_flick_ne_nokey, p.target)
+            p.keyLabel == null -> getString(R.string.debug_prompt_flick_n_nokey, p.target)
+            p.direction == "ne" -> getString(R.string.debug_prompt_flick_ne, p.keyLabel, p.target)
+            else -> getString(R.string.debug_prompt_flick_n, p.keyLabel, p.target)
+        }
+        Expectation.WORD -> getString(R.string.debug_prompt_word, p.target)
+        Expectation.TAP -> getString(R.string.debug_prompt_tap, p.target, p.context ?: p.target)
+        Expectation.POPOVER -> getString(R.string.debug_prompt_hold, p.keyLabel ?: p.target)
+    }
+
+    /**
+     * A press arrived from the IME. Outside a running session it is ignored (free play keeps
+     * nothing). The first press of a prompt waits for the field to settle ([finalizePending]); a
+     * further press before that is kept with it as an extra, never as the next prompt's answer.
+     */
+    private fun onGestureTrace(payload: JSONObject) {
+        val session = heldSession ?: return
+        if (session.isFinished) return
+        pending?.let { it.extras += payload; return }
+        val gesture = RecordedGesture.parse(payload)
+        val p = PendingGesture(gesture)
+        pending = p
+        uiHandler.removeCallbacks(finalizeRunnable)
+        if (gesture.outcome == GestureOutcome.WORD_SWIPE) {
+            val recent = lastDecodedWord?.takeIf { android.os.SystemClock.uptimeMillis() - it.second <= DECODE_MATCH_WINDOW_MS }
+            if (recent != null) {
+                p.decodedWord = recent.first
+                lastDecodedWord = null
+                uiHandler.postDelayed(finalizeRunnable, WORD_SETTLE_MS)
+            } else {
+                uiHandler.postDelayed(finalizeRunnable, WORD_TIMEOUT_MS)
+            }
+        } else {
+            uiHandler.postDelayed(finalizeRunnable, SETTLE_MS)
+        }
+        sessionStatus.setText(R.string.debug_session_waiting)
+        renderSession()
+    }
+
+    /** The decoder committed [word] (playground payload): the result of a pending word press. */
+    private fun onDecodedWord(word: String) {
+        val p = pending
+        if (p != null && p.gesture.outcome == GestureOutcome.WORD_SWIPE && p.decodedWord == null) {
+            p.decodedWord = word
+            uiHandler.removeCallbacks(finalizeRunnable)
+            uiHandler.postDelayed(finalizeRunnable, WORD_SETTLE_MS)
+        } else {
+            lastDecodedWord = word to android.os.SystemClock.uptimeMillis()
+        }
+    }
+
+    /** Record the pending press with what the field now holds, clear the field, show the next prompt. */
+    // SetTextI18n: internal diagnostic tool, deliberately not localized (see class KDoc).
+    @SuppressLint("SetTextI18n")
+    private fun finalizePending() {
+        val p = pending ?: return
+        pending = null
+        val session = heldSession ?: return
+        val committed = inputText.text?.toString() ?: ""
+        val result = session.record(p.gesture, committed, p.decodedWord, p.extras.toList(), System.currentTimeMillis())
+        inputText.setText("")
+        if (result != null) {
+            sessionStatus.text = getString(
+                R.string.debug_session_last,
+                result.gesture.outcome?.wire ?: "?",
+                result.committed,
+                getString(if (result.matched) R.string.debug_session_matched else R.string.debug_session_missed)
+            )
+            appendLog("── ${session.cursor}/${session.prompts.size} ${session.prompts[session.cursor - 1].block.id} " +
+                "${result.gesture.outcome?.wire} \"${result.committed}\" ${if (result.matched) "ok" else "MISS"} " +
+                "${"%.1f".format(java.util.Locale.ROOT, result.gesture.distDp)} dp ──\n")
+        }
+        renderSession()
+    }
+
+    /** Forget a pending press (undo, abandon, switching activity) and its scheduled settle. */
+    private fun dropPending() {
+        uiHandler.removeCallbacks(finalizeRunnable)
+        pending = null
+    }
+
+    private fun skipPrompt() {
+        val session = heldSession ?: return
+        if (pending != null) return
+        if (session.skip(System.currentTimeMillis())) {
+            sessionStatus.setText(R.string.debug_session_skipped)
+            renderSession()
+        }
+    }
+
+    /** Undo the pending press if there is one, else the last recorded or skipped prompt. */
+    private fun undoLast() {
+        val session = heldSession ?: return
+        if (pending != null) {
+            dropPending()
+        } else if (!session.undo()) {
+            return
+        }
+        inputText.setText("")
+        sessionStatus.setText(R.string.debug_session_hint)
+        renderSession()
+    }
+
+    private fun confirmAbandon() {
+        val session = heldSession ?: return
+        if (session.isFinished) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.debug_session_abandon_title)
+            .setMessage(R.string.debug_session_abandon_message)
+            .setPositiveButton(R.string.debug_session_abandon) { _, _ ->
+                dropPending()
+                session.abandon(System.currentTimeMillis())
+                inputText.setText("")
+                renderSession()
+            }
+            .setNegativeButton(R.string.common_cancel, null)
+            .show()
+    }
+
+    private fun confirmDiscard(then: () -> Unit) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.debug_session_discard_title)
+            .setMessage(R.string.debug_session_discard_message)
+            .setPositiveButton(R.string.debug_session_discard_confirm) { _, _ -> then() }
+            .setNegativeButton(R.string.common_cancel, null)
+            .show()
+    }
+
+    /** Done on the summary: back to free play (asking first when the session was never saved). */
+    private fun closeSession(askFirst: Boolean) {
+        if (askFirst && heldSession != null && !heldSessionSaved) {
+            confirmDiscard { closeSession(askFirst = false) }
+            return
+        }
+        switchTo(SessionActivity.FREE_PLAY)
+    }
+
+    /** Build and device facts for the export header. */
+    private fun exportMeta(): GestureSessionExport.Meta {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        return GestureSessionExport.Meta(
+            versionName = info.versionName ?: "",
+            versionCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info),
+            applicationId = packageName,
+            buildType = BuildConfig.BUILD_TYPE,
+            localBuild = BuildConfig.ENABLE_VERBOSE_LOGGING,
+            apkSha256 = apkSha256 ?: computeApkSha256().also { apkSha256 = it },
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            device = Build.DEVICE,
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+        )
+    }
+
+    /** SHA-256 (hex) of the installed base APK, or null when it cannot be read. */
+    private fun computeApkSha256(): String? = try {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        File(applicationInfo.sourceDir).inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Write the session JSON next to the trace exports (getExternalFilesDir/swipe_ml_export/, the
+     * FileProvider path the trace export already shares), log the path for `adb pull`, and offer
+     * it through the share sheet, as [exportRecordedTraces] does.
+     */
+    private fun exportSession() {
+        val session = heldSession ?: return
+        dbExecutor.execute {
+            try {
+                val json = GestureSessionExport.build(session, exportMeta())
+                val dir = File(getExternalFilesDir(null), "swipe_ml_export").apply { mkdirs() }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val file = File(dir, "gesture_session_${session.activity.id}_$stamp.json")
+                file.writeText(json.toString(1), Charsets.UTF_8)
+                runOnUiThread {
+                    heldSessionSaved = true
+                    appendLog("── SESSION EXPORT ──\n${file.absolutePath}\n(adb pull that path, or share below)\n\n")
+                    Toast.makeText(this, getString(R.string.debug_session_exported, file.name), Toast.LENGTH_SHORT).show()
+                    shareExportedFile(file)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, getString(R.string.common_export_failed_detail, errorDetail(e)), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    /**
+     * Copy the session JSON (compact) to the clipboard. A clip travels through one binder
+     * transaction (about 1 MB), so past [GestureSessionExport.CLIPBOARD_MAX_CHARS] it is refused
+     * with the size and Export file is the way out.
+     */
+    private fun copySession() {
+        val session = heldSession ?: return
+        dbExecutor.execute {
+            val text = try {
+                GestureSessionExport.build(session, exportMeta()).toString()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, getString(R.string.common_export_failed_detail, errorDetail(e)), Toast.LENGTH_LONG).show()
+                }
+                return@execute
+            }
+            runOnUiThread {
+                if (text.length > GestureSessionExport.CLIPBOARD_MAX_CHARS) {
+                    Toast.makeText(this, getString(R.string.debug_session_copy_too_large, text.length * 2 / 1024), Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = ClipData.newPlainText("CleverKeys gesture session", text)
+                // As the log copy: kept out of clipboard histories (CleverKeys' own included).
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+                clipboard.setPrimaryClip(clip)
+                heldSessionSaved = true
+                Toast.makeText(this, R.string.debug_session_copied, Toast.LENGTH_SHORT).show()
             }
         }
     }
