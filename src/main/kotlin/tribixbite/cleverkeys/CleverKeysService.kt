@@ -369,6 +369,20 @@ class CleverKeysService : InputMethodService(),
             }
         }
 
+        /**
+         * The layout the keyboard shows now, for the Swipe Debug screen's recorded sessions to
+         * build their subkey prompts from; null when the keyboard is not running.
+         */
+        @JvmStatic
+        fun currentLayoutOrNull(): KeyboardData? {
+            val instance = _instance ?: return null
+            return try {
+                instance.current_layout()
+            } catch (e: Exception) {
+                null
+            }
+        }
+
         /** See [layoutSourceSnapshot]. */
         data class LayoutSourceSnapshot(
             val entryIndex: Int,
@@ -804,6 +818,20 @@ class CleverKeysService : InputMethodService(),
     private fun sendDebugLog(message: String) {
         _debugLoggingManager.sendDebugLog(message)
     }
+
+    /** The keyboard height setting in effect (orientation and fold resolved), -1 before config loads. */
+    fun keyboardHeightPercentForTrace(): Int = _config?.keyboardHeightPercent ?: -1
+
+    /**
+     * Whether presses are traced for the Swipe Debug screen's recorded sessions
+     * (`Pointers.IPointerEventHandler.gestureTraceActive`): debug mode is on, which the screen
+     * holds only while visible (I-1), AND the bound editor is this app's own field, the same
+     * second fence as `PlaygroundTraceRecorder` and `DebugLoggingManager.sendDebugLog`. Debug mode
+     * off (every ordinary keyboard use) answers on the first test.
+     */
+    fun isGestureTraceRecording(): Boolean =
+        ::_debugLoggingManager.isInitialized && _debugLoggingManager.isDebugMode() &&
+            currentInputEditorInfo?.packageName == packageName
 
     /**
      * DebugLogger implementation for SuggestionHandler.

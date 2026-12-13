@@ -14,6 +14,8 @@ import tribixbite.cleverkeys.customization.CommandRouting
 import tribixbite.cleverkeys.customization.ShortSwipeCustomizationManager
 import tribixbite.cleverkeys.customization.ShortSwipeMapping
 import tribixbite.cleverkeys.customization.SwipeDirection
+import tribixbite.cleverkeys.ml.gesture.GestureOutcome
+import tribixbite.cleverkeys.ml.gesture.GestureTrace
 import tribixbite.cleverkeys.popover.PopoverSlot
 import tribixbite.cleverkeys.popover.SubkeyAssignRequest
 import tribixbite.cleverkeys.popover.SubkeyPopoverGeometry
@@ -392,6 +394,85 @@ class Pointers(
         return restored
     }
 
+    // Recorded gesture sessions (Swipe Debug screen, docs/specs/swipe-playground.md)
+
+    /** The event time of the touch being handled, on the MotionEvent clock (uptime ms). */
+    private fun traceTimeMs(): Long =
+        _handler.touchEventTimeMs().takeIf { it >= 0L } ?: (System.nanoTime() / 1_000_000L)
+
+    /**
+     * A new trace for [ptr]: the touched key, its geometry and the thresholds this gesture will
+     * be decided under, all from the pointer's captured [snap] (ARC-072), converted to px the
+     * way the release does ([shortGestureMinDistancePx], [ConfigSnapshot.shortGestureMaxDistancePx]).
+     */
+    private fun newTrace(ptr: Pointer, snap: ConfigSnapshot): GestureTrace {
+        val key = ptr.key
+        val diagonal = _handler.getKeyHypotenuse(key)
+        val width = _handler.getKeyWidth(key)
+        val bounds = _handler.keyBounds(key)
+        val height = bounds?.let { it.bottom - it.top }
+            ?: sqrt(maxOf(0f, diagonal * diagonal - width * width))
+        val subkeys = LinkedHashMap<String, String>()
+        for (i in key.keys.indices) {
+            val kv = key.keys[i] ?: continue
+            TRACE_SLOT_NAMES.getOrNull(i)?.let { subkeys[it] = traceText(kv) }
+        }
+        return GestureTrace(
+            keyLabel = key.keys.getOrNull(0)?.let(::traceText) ?: "",
+            subkeys = subkeys,
+            downX = ptr.downX,
+            downY = ptr.downY,
+            downTimeMs = traceTimeMs(),
+            geometry = GestureTrace.KeyGeometry(
+                widthPx = width,
+                heightPx = height,
+                diagonalPx = diagonal,
+                bounds = bounds?.let { GestureTrace.Bounds(it.left, it.top, it.right, it.bottom) },
+            ),
+            thresholds = GestureTrace.Thresholds(
+                shortMinPercent = snap.short_gesture_min_distance.v,
+                shortMaxPercent = snap.short_gesture_max_distance.v,
+                shortMinPx = shortGestureMinDistancePx(key, snap),
+                shortMaxPx = snap.shortGestureMaxDistancePx(diagonal),
+                swipeMinDistancePercent = snap.swipe_min_distance_percent,
+                longPressTimeoutMs = snap.longPressTimeout,
+                holdStillnessPx = snap.hold_stillness_px,
+                tapDurationThresholdMs = snap.tap_duration_threshold,
+                shortGesturesEnabled = snap.short_gestures_enabled,
+                shortSwipesOnly = snap.short_swipes_only,
+                swipeTypingEnabled = snap.swipe_typing_enabled,
+                subkeyPopoverEnabled = snap.subkey_popover_enabled,
+            ),
+        )
+    }
+
+    /**
+     * Close [trace] for [ptr] and hand it to the handler. A release no branch claimed typed the
+     * key itself: a TAP of [Pointer.value]. Never throws: a recording fault must not break typing.
+     */
+    private fun finishTrace(ptr: Pointer, trace: GestureTrace) {
+        try {
+            if (trace.outcome == null) {
+                trace.resolve(GestureOutcome.TAP)
+                if (trace.emitted == null) trace.emitted = ptr.value?.let(::traceText)
+            }
+            trace.hasLeftStartingKey = ptr.hasLeftStartingKey
+            trace.farthestFromDownPx = maxOf(
+                ptr.farthestFromDown, hypot(trace.releaseX - ptr.downX, trace.releaseY - ptr.downY)
+            )
+            _handler.onGestureTraced(trace)
+        } catch (e: Exception) {
+            Log.w("Pointers", "gesture trace dropped: ${e.message}")
+        }
+    }
+
+    /** A key value as the text it types, or its name for keys that type none. */
+    private fun traceText(kv: KeyValue): String = when (kv.getKind()) {
+        KeyValue.Kind.Char -> kv.getChar().toString()
+        KeyValue.Kind.String -> kv.getString()
+        else -> kv.getString().ifEmpty { kv.toString() }
+    }
+
     // Receiving events
 
     /**
@@ -401,6 +482,32 @@ class Pointers(
      */
     fun onTouchUp(pointerId: Int, liftX: Float = Float.NaN, liftY: Float = Float.NaN) {
         val ptr = getPtr(pointerId) ?: return
+        // Recorded-session tracing (Swipe Debug screen only): null outside its window, so an
+        // ordinary release pays this one check. The release's branches note what they decided on
+        // `ptr.trace`; `finally` detaches it (a latchable key's pointer outlives its release) and
+        // hands it over, whatever path the release took.
+        val trace = ptr.trace ?: return releasePointer(ptr, pointerId, liftX, liftY)
+        val releaseX = if (liftX.isFinite()) liftX else ptr.lastX
+        val releaseY = if (liftY.isFinite()) liftY else ptr.lastY
+        val releaseT = traceTimeMs()
+        trace.addPoint(releaseX, releaseY, releaseT)
+        trace.releaseX = releaseX
+        trace.releaseY = releaseY
+        trace.releaseTimeMs = releaseT
+        try {
+            releasePointer(ptr, pointerId, liftX, liftY)
+        } finally {
+            ptr.trace = null
+            finishTrace(ptr, trace)
+        }
+    }
+
+    /**
+     * The release itself ([onTouchUp]). `ptr.trace` is non-null only during a recorded session;
+     * every use of it is a `?.` write that records what the release decided and changes nothing.
+     */
+    private fun releasePointer(ptr: Pointer, pointerId: Int, liftX: Float, liftY: Float) {
+        val trace = ptr.trace
         // Where the finger left the glass. Every short-swipe decision below (tap or swipe, and
         // which sector) measures the release to HERE, not to the last MOVE: the UP event can
         // carry movement no MOVE reported, and measuring to the last MOVE let a lift high on
@@ -411,7 +518,8 @@ class Pointers(
         // Every word-swipe end below goes through this, so the CTC trace gets exactly one
         // sample at the moment THIS pointer lifted (short-word fix, 2026-10-07). It is recorded
         // only where the swipe actually ends, never for another finger's release.
-        fun endWordSwipe() {
+        fun endWordSwipe(route: String) {
+            trace?.resolve(GestureOutcome.WORD_SWIPE, route)
             _swipeRecognizer.recordLift(releaseX, releaseY)
             _handler.onSwipeEnd(_swipeRecognizer)
         }
@@ -429,7 +537,7 @@ class Pointers(
         // Handle swipe typing completion
         if (snap.swipe_typing_enabled && ptr.hasFlagsAny(FLAG_P_SWIPE_TYPING)) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: SWIPE_TYPING completion")
-            endWordSwipe()
+            endWordSwipe("latched_mid_move")
             _swipeRecognizer.reset()
             removePtr(ptr)
             return
@@ -437,6 +545,7 @@ class Pointers(
 
         // Subkey popover: the release resolves whatever slot is selected (or nothing).
         if (ptr.hasFlagsAny(FLAG_P_POPOVER_MODE)) {
+            trace?.resolve(GestureOutcome.POPOVER)
             finishSubkeyPopover(ptr, snap)
             return
         }
@@ -444,6 +553,7 @@ class Pointers(
         // Handle TrackPoint mode completion
         if (ptr.hasFlagsAny(FLAG_P_TRACKPOINT_MODE)) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: TRACKPOINT completion")
+            trace?.resolve(GestureOutcome.TRACKPOINT)
             stopTrackPointRepeat(ptr)
             removePtr(ptr)
             // Clear visual highlight
@@ -455,6 +565,7 @@ class Pointers(
         if (ptr.hasFlagsAny(FLAG_P_SELECTION_DELETE_MODE)) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: SELECTION_DELETE completion - deleting selected text")
             stopSelectionDeleteRepeat(ptr)
+            trace?.resolve(GestureOutcome.SELECTION_DELETE)
             // Send DELETE key to delete the selected text
             val deleteKey = KeyValue.keyeventKey(0xE003, android.view.KeyEvent.KEYCODE_DEL, 0)
             _handler.onPointerDown(deleteKey, false)
@@ -495,6 +606,7 @@ class Pointers(
                     val navKey = getNearestKeyAtDirection(ptr, direction)
                     if (navKey != null) {
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Null-key0 nav swipe, direction=$direction, key=$navKey")
+                        trace?.let { it.resolve(GestureOutcome.SHORT_SWIPE, "nav_null_key0"); it.direction16 = direction; it.emitted = traceText(navKey) }
                         _handler.onPointerDown(navKey, true)
                         clearLatched(notify = false) // the key's release redraws ([clearLatched])
                         removePtr(ptr)
@@ -532,6 +644,7 @@ class Pointers(
 
         if (ptr.hasFlagsAny(FLAG_P_SLIDING)) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: SLIDING")
+            trace?.resolve(GestureOutcome.SLIDER)
             clearLatched()
             ptr.sliding?.onTouchUp(ptr)
             return
@@ -628,6 +741,7 @@ class Pointers(
                 gestureType
             }
 
+            trace?.let { it.classifierVerdict = gestureType.name; it.classifierEffective = effectiveGestureType.name }
             vlog {
                 "Gesture classified as: $gestureType (effective=$effectiveGestureType) " +
                     "(hasLeftKey=${ptr.hasLeftStartingKey} " +
@@ -638,7 +752,7 @@ class Pointers(
             if (effectiveGestureType == GestureClassifier.GestureType.SWIPE) {
                 // This is a swipe gesture - send to the swipe decoder
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Sending to swipe decoder")
-                endWordSwipe()
+                endWordSwipe("classifier")
                 clearLatched() // Clear shift after swipe word completes
                 _swipeRecognizer.reset()
                 removePtr(ptr)
@@ -735,6 +849,11 @@ class Pointers(
 
                         // Word candidacy (recognizer saw >=2 keys + min path), owner pointer only.
                         val isWordCandidate = canSwipeType && ownsPath && _swipeRecognizer.promoteWordCandidacy()
+                        trace?.let {
+                            it.direction16 = direction
+                            it.sector = posName
+                            it.wordCandidate = isWordCandidate
+                        }
 
                         // PATH SHAPE (audit 2026-12-10, route 1): a word candidate whose path
                         // bends away from its down-to-release chord, or runs well past either
@@ -749,6 +868,17 @@ class Pointers(
                         // same stroke as an overshooting flick and keep the subkey too.
                         if (isWordCandidate) {
                             val shape = _swipeRecognizer.pathShape(ptr.downX, ptr.downY, ptr.downX + dx, ptr.downY + dy)
+                            if (trace != null) {
+                                // The same figures the verbose SHORT_SWIPE_SHAPE line logs, so a
+                                // recorded session carries them without a verbose build (F2 §D.4).
+                                trace.bend = shape.bend
+                                trace.overshoot = shape.overshoot
+                                _handler.keyBounds(ptr.key)?.let { b ->
+                                    trace.insideShare = _swipeRecognizer.pathShareInside(
+                                        b.left, b.top, b.right, b.bottom, 0f, ptr.downX + dx, ptr.downY + dy
+                                    )
+                                }
+                            }
                             vlog {
                                 // Path containment (F2): logged, not routed on. Recordings of real
                                 // flicks from a debug build can settle a threshold (ShortSwipeContainment).
@@ -770,7 +900,7 @@ class Pointers(
                             }
                             if (shape.isWordShaped) {
                                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE->WORD: word-shaped path, committing word swipe")
-                                endWordSwipe()
+                                endWordSwipe("shape")
                                 clearLatched()
                                 _swipeRecognizer.reset()
                                 removePtr(ptr)
@@ -849,7 +979,7 @@ class Pointers(
                             // hasLeftStartingKey.
                             if (isWordCandidate) {
                                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE->WORD: no subkey in direction $direction, committing word swipe")
-                                endWordSwipe()
+                                endWordSwipe("empty_sector")
                                 clearLatched()
                                 _swipeRecognizer.reset()
                                 removePtr(ptr)
@@ -862,6 +992,7 @@ class Pointers(
                             // so a sloppy press on Enter or Shift is not dropped.
                             if (shortSwipesOnly && keyHasAnyShortSwipe(ptr, keyCode)) {
                                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_SWIPES_ONLY: no subkey near direction $direction, gesture ignored")
+                                trace?.resolve(GestureOutcome.IGNORED, "short_swipes_only_empty")
                                 resetSwipePathFor(ptr)
                                 removePtr(ptr)
                                 _handler.onPointerFlagsChanged(null)
@@ -893,7 +1024,7 @@ class Pointers(
                     distance < totalDistance / 2
                 ) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "RETURN_TRIP_WORD: disp=$distance path=$totalDistance time=${timeElapsed}ms -> word")
-                    endWordSwipe()
+                    endWordSwipe("return_trip")
                     clearLatched()
                     _swipeRecognizer.reset()
                     removePtr(ptr)
@@ -977,6 +1108,16 @@ class Pointers(
     }
 
     fun onTouchCancel() {
+        // A recorded session keeps cancelled gestures too: the cancel is data (F2 §D.4).
+        for (p in _ptrs) {
+            val trace = p.trace ?: continue
+            p.trace = null
+            trace.releaseX = p.lastX
+            trace.releaseY = p.lastY
+            trace.releaseTimeMs = traceTimeMs()
+            trace.resolve(GestureOutcome.CANCELLED)
+            finishTrace(p, trace)
+        }
         _handler.onSwipeCancel()
         clear()
         // The cancelled gesture's path must not stay drawn as a trail (2026-10-30).
@@ -1091,6 +1232,9 @@ class Pointers(
         val ptr = make_pointer(pointerId, key, value, x, y, mods, snap)
         ptr.pressedAt = now()
         _ptrs.add(ptr)
+        // Recorded session only (Swipe Debug screen visible, its own field bound): one handler
+        // call per press otherwise, which answers false.
+        if (_handler.gestureTraceActive()) ptr.trace = newTrace(ptr, snap)
         if (takesSwipePath) _swipeOwner = ptr
 
         // CRITICAL FIX: Detect if this might be the start of a swipe gesture
@@ -1286,6 +1430,10 @@ class Pointers(
                     "${mapping.keyCode}:${mapping.direction} -> ${mapping.actionType}:${mapping.actionValue}"
             )
         }
+        ptr.trace?.let {
+            it.resolve(GestureOutcome.CUSTOM_SHORT_SWIPE, "custom_mapping")
+            it.emitted = "${mapping.actionType}:${mapping.actionValue}"
+        }
         // Modifiers, dead keys, compose, timestamp/macro/slider keys only work when pressed
         // through the key pipeline (CommandRouting): emit them like a layout subkey.
         val pipelineValue = CommandRouting.keyPipelineValue(mapping)
@@ -1408,6 +1556,7 @@ class Pointers(
 
     fun onTouchMove(x: Float, y: Float, pointerId: Int) {
         val ptr = getPtr(pointerId) ?: return
+        ptr.trace?.addPoint(x, y, traceTimeMs())
 
         // Update last known position
         ptr.lastX = x
@@ -1609,6 +1758,8 @@ class Pointers(
      */
     fun onTouchMoveHistorical(x: Float, y: Float, pointerId: Int) {
         val ptr = getPtr(pointerId) ?: return
+        // Raw samples whatever the pointer's mode, so a recorded trace is the whole path.
+        ptr.trace?.addPoint(x, y, traceTimeMs())
         if (ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_POPOVER_MODE or FLAG_P_TRACKPOINT_MODE or FLAG_P_SELECTION_DELETE_MODE)) return
         ptr.farthestFromDown = maxOf(ptr.farthestFromDown, hypot(x - ptr.downX, y - ptr.downY))
         if (!ownsSwipePath(ptr)) return
@@ -2107,6 +2258,7 @@ class Pointers(
 
     /** A pointer is long pressing. */
     private fun handleLongPress(ptr: Pointer) {
+        ptr.trace?.longPressFired = true
         // Skip if already in TrackPoint mode (movement handled in onTouchMove)
         if (ptr.hasFlagsAny(FLAG_P_TRACKPOINT_MODE)) {
             return
@@ -2202,6 +2354,7 @@ class Pointers(
         // Hold-then-select subkey popover: replaces key repeat on the keys it applies to.
         // The stillness test above already holds for every key the popover opens on.
         if (snap.subkey_popover_enabled && tryOpenSubkeyPopover(ptr, snap)) {
+            ptr.trace?.popoverOpened = true
             return
         }
 
@@ -2462,6 +2615,11 @@ class Pointers(
         }
 
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SHORT_GESTURE SUCCESS: triggering ${gestureValue}")
+        ptr.trace?.let {
+            // A popover release already resolved POPOVER; a custom pipeline mapping CUSTOM_SHORT_SWIPE.
+            it.resolve(GestureOutcome.SHORT_SWIPE, "subkey")
+            it.emitted = traceText(gestureValue)
+        }
 
         // v1.1.88: Handle latchable keys (modifiers/dead keys) correctly
         // Dead keys like accent_aigu should LATCH, not output immediately
@@ -2713,6 +2871,12 @@ class Pointers(
          * opened the edit screen: the press is spent and its release does nothing.
          */
         var popover: SubkeyPopoverState? = null
+
+        /**
+         * This press's recorded trace, only while the Swipe Debug screen records a session
+         * ([IPointerEventHandler.gestureTraceActive] at touch-down); null otherwise.
+         */
+        var trace: GestureTrace? = null
 
         fun hasFlagsAny(has: Int): Boolean {
             return (flags and has) != 0
@@ -2990,6 +3154,21 @@ class Pointers(
         /** Execute a custom short swipe mapping defined by the user. */
         fun onCustomShortSwipe(mapping: ShortSwipeMapping)
 
+        // ---- Recorded gesture sessions (Swipe Debug screen). Defaults: never recording. ----
+
+        /**
+         * Whether the press starting now is to be traced: true only while the Swipe Debug
+         * screen is visible (debug mode) and CleverKeys' own field is bound. Asked once per
+         * touch-down.
+         */
+        fun gestureTraceActive(): Boolean = false
+
+        /** A traced press resolved (released or cancelled); called on the UI thread. */
+        fun onGestureTraced(trace: GestureTrace) {}
+
+        /** The event time of the MotionEvent being handled (uptime ms), or -1 when unknown. */
+        fun touchEventTimeMs(): Long = -1L
+
         // ---- Subkey popover (docs/specs/subkey-popover.md). Defaults keep test fakes and any
         // host without a popover surface working: no metrics = the popover never opens. ----
 
@@ -3164,6 +3343,9 @@ class Pointers(
         // Maps 16 directions (0-15) to 9 key positions (c=0, nw=1, ne=2, sw=3, se=4, w=5, e=6, n=7, s=8)
         // Direction wheel: 0=N, 4=E, 8=S, 12=W (each step is 22.5°)
         // v1.2.2 FIX: Restored dir 4 to E (was SE, causing horizontal swipes to trigger NE subkey)
+        /** [KeyboardData.Key.keys] index -> compass name (`1 7 2 / 5 0 6 / 3 8 4`), for traces. */
+        private val TRACE_SLOT_NAMES = arrayOf("c", "nw", "ne", "sw", "se", "w", "e", "n", "s")
+
         @JvmField
         val DIRECTION_TO_INDEX = intArrayOf(
             7, 2, 2, 6, 6, 4, 4, 8, 8, 3, 3, 5, 5, 1, 1, 7
