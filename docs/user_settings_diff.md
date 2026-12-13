@@ -31,7 +31,7 @@
 | `swipe_min_distance` | `71.8px` | `46.4px` | 55% longer min swipe travel |
 | `swipe_min_key_distance` | `38.2px` | `35.2px` | 8% longer key-to-key distance |
 | `short_gesture_min_distance` | `37` | `40` | Short swipes trigger 8% earlier |
-| `short_gesture_max_distance` | `141` | `200` (disabled) | Short swipe cutoff at 141% key size |
+| `short_gesture_max_distance` | `140` (141 until 2026-12-13) | `200` (disabled) | Short swipe cutoff at 141% key size |
 | `swipe_common_words_boost` | `1.0625` | `1.0` | 6% boost to common words |
 | **Custom Dictionary** ||||
 | `disabled_words` | `{aa, b, ral}` | `{}` (empty) | 3 words blocklisted |

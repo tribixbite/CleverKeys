@@ -536,6 +536,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
         shortGesturesEnabled = prefs.getSafeBoolean("short_gestures_enabled", Defaults.SHORT_GESTURES_ENABLED)
         shortGestureMinDistance = Config.safeGetInt(prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE)
         shortGestureMaxDistance = Config.safeGetInt(prefs, "short_gesture_max_distance", Defaults.SHORT_GESTURE_MAX_DISTANCE)
+            .coerceIn(SettingsRanges.SHORT_GESTURE_MAX_DISTANCE) // the slider shows the value Config applies
         shortSwipesOnly = prefs.getSafeBoolean("short_swipes_only", Defaults.SHORT_SWIPES_ONLY)
 
         // Subkey popover settings

@@ -70,8 +70,8 @@ if (ptr.key != null && !ptr.hasLeftStartingKey) {
 }
 ```
 
-The boundary is a circle around the TOUCH-DOWN point, not the key's edges: at the default 141 %
-it is 272 px (2.5 key widths) on a 1080 px phone, so 63 % of real "the" swipes never cross it
+The boundary is a circle around the TOUCH-DOWN point, not the key's edges: at the default 140 %
+it is 270 px (2.5 key widths) on a 1080 px phone, so 63 % of real "the" swipes never cross it
 and are decided at touch-up by the short-swipe branch below. The UP position counts too: a lift
 past the boundary sets the flag like a MOVE past it. Percentages are of the key DIAGONAL: a
 same-row neighbour is 55 %, the neighbour one row up 87 %, `b` to `y` 168 % (table in the
@@ -113,7 +113,7 @@ From `docs/audit/2026-12-10-swipe-robustness-and-settings-audit.md` (section 11 
 commits; guard `SwipeRobustnessTest`):
 
 - **Non-character keys** (Backspace, Enter, Shift, bottom row) never start a word: leaving the
-  key does not disqualify a short swipe, and their short/long boundary is the DEFAULT 141 % of
+  key does not disqualify a short swipe, and their short/long boundary is the DEFAULT 140 % of
   their own diagonal whatever the Max Distance slider says (F6).
 - **Short-swipe minimum** = Min Distance % of the key diagonal. Only on a key wider than one
   unit is it capped at `swipe_dist_px` x 0.8, and never below a one-unit key's minimum (F5).
@@ -154,7 +154,7 @@ letter tap stays a chord).
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `short_gesture_min_distance` | Int | 28 | Min displacement to trigger a short swipe, as % of key diagonal |
-| `short_gesture_max_distance` | Int | 141 | Short/long boundary for CHARACTER keys: max displacement (% of key diagonal, from the touch-down point) still treated as a short swipe; above = long (word) swipe. Honored by both the mid-move latch and the touch-up classifier. Non-character keys use the default 141 % whatever this says (F6); with short gestures off it has no effect (F1). |
+| `short_gesture_max_distance` | Int | 140 | Short/long boundary for CHARACTER keys: max displacement (% of key diagonal, from the touch-down point) still treated as a short swipe; above = long (word) swipe. Honored by both the mid-move latch and the touch-up classifier. Slider and import range 50-140 since 2026-12-13 (F2: 140 is both the default and the top; the v8 migration lowers a stored 141-200 to 140 and a backup's 141-200 imports as 140). Non-character keys use the default 140 % whatever this says (F6); with short gestures off it has no effect (F1). |
 | `short_swipes_only` | Boolean | false | GH #147/#87 "Short Swipes Only" (Gesture Tuning). Effective only with short gestures on. While on, every gesture whose displacement reaches the minimum resolves to its direction's subkey (custom mapping first, ±1-bin fuzz) whatever its length: `short_gesture_max_distance` and `hasLeftStartingKey` are ignored at touch-up, and a long hold after such a movement does not repeat or remap the key. A swipe toward an empty direction of a key that has any short swipe types nothing; a key with no short swipe at all keeps its tap. `Config.refresh` forces the live `swipe_typing_enabled` off while it is on (the stored preference is untouched; the Swipe Typing switch shows it disabled), and `Pointers` also refuses every word-swipe route for a snapshot with the mode on. Tests: `PointersShortSwipesOnlyTest`. |
 | `tap_duration_threshold` | Long | 150 | Shown as "Short Two-Letter Swipe Time". Read only by `GestureClassifier`, whose time term decides only for a path under half a key width: reachable only with short gestures off and both Min Distance and Minimum Swipe Distance below half a key. Not used by the return-trip rescue since 2026-12-10 (F4). |
 | `swipe_min_distance_percent` | Int | 67 | Word-candidacy path, % of a one-unit key's WIDTH (15..100). Replaced `swipe_min_distance` (raw px, 72) on 2026-12-10 (F3); `Config.migrate` v7 and the settings import convert old values through the reference 108 px key. |

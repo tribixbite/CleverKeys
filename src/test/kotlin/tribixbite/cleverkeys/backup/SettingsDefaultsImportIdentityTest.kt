@@ -140,9 +140,12 @@ class SettingsDefaultsImportIdentityTest {
 
             // One step outside: never stored as written. Refused with a visible row, or (a legacy
             // wider range) brought inside the range; what is forbidden is the out-of-range write.
+            // The device holds a mid-range value, so a legacy value brought to an end of the range
+            // is a visible change even where that end is the default (Max Distance: 140, F2).
+            val mid = (range.first + range.last) / 2
             for (outside in listOf(range.first - 1, range.last + 1)) {
                 val plan = SettingsImportPlanBuilder.fromJson(
-                    """{"preferences":{"$key":$outside}}""", mapOf(key to default.v), screen, SETTINGS_DEFAULTS,
+                    """{"preferences":{"$key":$outside}}""", mapOf(key to mid), screen, SETTINGS_DEFAULTS,
                 )
                 val written = (plan.changes.singleOrNull { it.key == key }?.proposed as? PrefValue.IntV)?.v
                 assertWithMessage("$key=$outside is outside $range and must not be written as-is")

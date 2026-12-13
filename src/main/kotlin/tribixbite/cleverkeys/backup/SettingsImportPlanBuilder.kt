@@ -428,9 +428,13 @@ object SettingsImportPlanBuilder {
      * to 64..1024 since fda0160ae, so a 1.x backup's 1100..5000 was skipped and the limit fell
      * back to the 512 default (audit 2026-12-02). The other keys that commit added
      * (`clipboard_size_limit_mb`, 1..100 in every 1.x) never went beyond today's 0..100.
+     *
+     * `short_gesture_max_distance`: 50..200 until 2026-12-13, then 50..140 (F2); a backup's
+     * 141..200 imports as 140, as the v8 migration lowers a stored one.
      */
     private val LEGACY_WIDER_INT_RANGES: Map<String, IntRange> = mapOf(
         "clipboard_max_item_size_kb" to 100..5000,
+        "short_gesture_max_distance" to SettingsRanges.SHORT_GESTURE_MAX_DISTANCE_BEFORE_F2,
     )
 
     /** [value] clamped into today's range when it lies in [LEGACY_WIDER_INT_RANGES]' older range. */

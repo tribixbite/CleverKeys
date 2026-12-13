@@ -170,7 +170,12 @@ object Defaults {
     // Short gestures
     const val SHORT_GESTURES_ENABLED = true
     const val SHORT_GESTURE_MIN_DISTANCE = 28
-    const val SHORT_GESTURE_MAX_DISTANCE = 141
+    /**
+     * Short/long boundary, % of key diagonal. 140 since 2026-12-13 (was 141): the F2 plan
+     * (`docs/plans/2026-12-12-f2-north-subkey-plan.md` §D.5) measured word swipes typing a subkey
+     * multiply about elevenfold from here to 200 %, so this is now the slider's top as well.
+     */
+    const val SHORT_GESTURE_MAX_DISTANCE = 140
     /**
      * GH #147/#87 "short swipes only": every gesture past the short-gesture MINIMUM resolves
      * to its direction's subkey, whatever its length; word swipes are off while it is on.
@@ -909,8 +914,17 @@ object SettingsRanges {
     /** Short-swipe minimum, percent of key diagonal (`short_gesture_min_distance`). See [ImportEnvelope]. */
     val SHORT_GESTURE_MIN_DISTANCE: IntRange = 10..60
 
-    /** Short/long swipe boundary, percent of key diagonal (`short_gesture_max_distance`). */
-    val SHORT_GESTURE_MAX_DISTANCE: IntRange = 50..200
+    /**
+     * Short/long swipe boundary, percent of key diagonal (`short_gesture_max_distance`). The top
+     * is the default (maintainer, 2026-12-13, F2): above it real word swipes turn into subkeys.
+     * Until then the range was 50..200; a stored value above 140 is lowered by the v8 migration
+     * and an imported one is converted, not skipped (`SettingsImportPlanBuilder`'s
+     * LEGACY_WIDER_INT_RANGES).
+     */
+    val SHORT_GESTURE_MAX_DISTANCE: IntRange = 50..Defaults.SHORT_GESTURE_MAX_DISTANCE
+
+    /** The range [SHORT_GESTURE_MAX_DISTANCE] had until 2026-12-13; backups may hold any of it. */
+    val SHORT_GESTURE_MAX_DISTANCE_BEFORE_F2: IntRange = 50..200
 
     /** Custom key corner radius, percent of key width (`custom_border_radius`). See [ImportEnvelope]. */
     val CUSTOM_BORDER_RADIUS: IntRange = 0..20
@@ -1506,7 +1520,7 @@ class Config private constructor(
     // px-vs-percent comparisons no longer compile. (Value classes can't be @JvmField;
     // the codebase is pure Kotlin, so nothing needed the Java field exposure.)
     var short_gesture_min_distance = PercentOfKey(Defaults.SHORT_GESTURE_MIN_DISTANCE)
-    var short_gesture_max_distance = PercentOfKey(Defaults.SHORT_GESTURE_MAX_DISTANCE) // The short/long boundary (50-200): at/below = short swipe, beyond = word swipe. ("200=disabled" was a UI label that was never implemented; retired.)
+    var short_gesture_max_distance = PercentOfKey(Defaults.SHORT_GESTURE_MAX_DISTANCE) // The short/long boundary (50-140 since 2026-12-13, F2): at/below = short swipe, beyond = word swipe. ("200=disabled" was a UI label that was never implemented; retired.)
     /**
      * EFFECTIVE "short swipes only" mode (GH #147/#87): the `short_swipes_only` preference AND
      * [short_gestures_enabled] (the mode is a variant of short swipes, so it means nothing with
@@ -2319,8 +2333,9 @@ class Config private constructor(
         // selection-history reset. v1.5.0 devices sit exactly at version == 3.
         // 4 → 5 (2026-09-30): SubkeyPopoverMigration seeds the popover OFF for upgrades.
         // 6 → 7 (2026-12-10): swipe_min_distance stored as a share of the key width (robustness audit F3).
+        // 7 → 8 (2026-12-13): short_gesture_max_distance above the new 140 % top is lowered to it (F2).
         // internal: migration tests pin the stamped version to this constant, not a literal.
-        internal const val CONFIG_VERSION = 7
+        internal const val CONFIG_VERSION = 8
 
         /**
          * A hold's stillness radius in dp ([hold_stillness_px]): the platform touch slop
@@ -2775,6 +2790,16 @@ class Config private constructor(
                     SwipeMinDistance.percentFromLegacyPx(safeGetFloat(prefs, SwipeMinDistance.LEGACY_PREF_KEY, Float.NaN)))
             }
             if (saved_version < 7) e.remove(SwipeMinDistance.LEGACY_PREF_KEY)
+
+            // v8 (2026-12-13): Max Distance's range became 50..140 (F2). A stored value above
+            // it is WRITTEN down to 140, not only clamped on read, so the slider shows the value
+            // in effect. Values inside the range, and installs that never stored one, are untouched.
+            if (saved_version < 8 && prefs.contains("short_gesture_max_distance")) {
+                val stored = safeGetInt(prefs, "short_gesture_max_distance", Defaults.SHORT_GESTURE_MAX_DISTANCE)
+                if (stored > SettingsRanges.SHORT_GESTURE_MAX_DISTANCE.last) {
+                    e.putInt("short_gesture_max_distance", SettingsRanges.SHORT_GESTURE_MAX_DISTANCE.last)
+                }
+            }
 
             if (saved_version < 1) {
                 // v1: the layout list replaces the layout / second_layout / custom_layout trio.

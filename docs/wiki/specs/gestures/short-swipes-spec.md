@@ -58,7 +58,7 @@ val DIRECTION_TO_INDEX = intArrayOf(
 // Config.kt
 object Defaults {
     const val SHORT_GESTURE_MIN_DISTANCE = 28   // % of key DIAGONAL (hypotenuse)
-    const val SHORT_GESTURE_MAX_DISTANCE = 141  // % of key DIAGONAL; also the short/long boundary
+    const val SHORT_GESTURE_MAX_DISTANCE = 140  // % of key DIAGONAL; also the short/long boundary
 }
 ```
 
@@ -172,7 +172,7 @@ fun drawSwipeTrail(canvas: Canvas, points: List<PointF>) {
 | Setting | Key | Default | Range |
 |---------|-----|---------|-------|
 | **Min Distance** | `short_gesture_min_distance` | 28 (% of key diagonal) | 10-60 (`Config.kt:119`) |
-| **Max Distance** (short/long boundary) | `short_gesture_max_distance` | 141 (% of key diagonal) | 50-200 (`Config.kt:120`) |
+| **Max Distance** (short/long boundary) | `short_gesture_max_distance` | 140 (% of key diagonal) | 50-140 (`SettingsRanges`); 141-200 from before 2026-12-13 is lowered to 140 on upgrade and on import |
 | **Enable Short Swipes** | `short_gestures_enabled` | true | boolean (`Config.kt:118`) |
 
 `short_gesture_max_distance` is the short/long boundary: displacement at or below it is a short swipe (subkey); beyond it the gesture continues as a word swipe. The old "200 = disabled" UI label was never implemented and has been retired (`Config.kt:571`). Both distances are stored as `PercentOfKey` — a value class that makes raw-pixel vs percent confusion uncompilable (`Config.kt:570-571`).
@@ -182,7 +182,7 @@ fun drawSwipeTrail(canvas: Canvas, points: List<PointF>) {
 `ShortSwipeCalibrationActivity.kt` provides:
 
 1. Visual tutorial with animated diagram
-2. Slider controls for min distance and the short/long boundary — same `%`-of-key-diagonal units and ranges (10–60 / 50–200) as the Settings sliders; saving calls `Config.refresh()` so the engine picks the values up immediately
+2. Slider controls for min distance and the short/long boundary — same `%`-of-key-diagonal units and ranges (10–60 / 50–140) as the Settings sliders; saving calls `Config.refresh()` so the engine picks the values up immediately
 3. Interactive practice area — measured displacement is converted to % through a representative key diagonal (width = narrow-side/10, height from the configured keyboard height over 4 rows) so feedback matches the engine's interpretation; the real engine uses the touched key's actual diagonal
 4. Real-time gesture type feedback (TAP / SHORT SWIPE / LONG SWIPE → word)
 

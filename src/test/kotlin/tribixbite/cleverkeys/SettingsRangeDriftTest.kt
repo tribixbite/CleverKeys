@@ -292,7 +292,7 @@ class SettingsRangeDriftTest {
         assertThat(SettingsRanges.MARGIN_SIDE_PERCENT).isEqualTo(0..45)
         assertThat(SettingsRanges.LONGPRESS_TIMEOUT).isEqualTo(200..1000)
         assertThat(SettingsRanges.SHORT_GESTURE_MIN_DISTANCE).isEqualTo(10..60)
-        assertThat(SettingsRanges.SHORT_GESTURE_MAX_DISTANCE).isEqualTo(50..200)
+        assertThat(SettingsRanges.SHORT_GESTURE_MAX_DISTANCE).isEqualTo(50..140)
         assertThat(SettingsRanges.CUSTOM_BORDER_RADIUS).isEqualTo(0..20)
         assertThat(SettingsRanges.VIBRATE_DURATION).isEqualTo(5..100)
     }
@@ -343,7 +343,7 @@ class SettingsRangeDriftTest {
             ),
             "SHORT_GESTURE_MAX_DISTANCE" to listOf(
                 "ui/settings/sections/GestureTuningSection.kt", "activities/ShortSwipeCalibrationActivity.kt",
-                "backup/SettingsValidation.kt",
+                "backup/SettingsValidation.kt", "ui/settings/SettingsPersistence.kt",
             ),
             "CUSTOM_BORDER_RADIUS" to listOf("ui/settings/sections/AppearanceSection.kt"),
             "VIBRATE_DURATION" to listOf("ui/settings/sections/AccessibilitySection.kt"),

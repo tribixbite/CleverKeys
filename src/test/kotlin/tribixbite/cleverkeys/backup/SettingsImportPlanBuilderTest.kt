@@ -98,6 +98,33 @@ class SettingsImportPlanBuilderTest {
         }
     }
 
+    /**
+     * F2 (maintainer, 2026-12-13): Max Distance's range became 50..140. A backup's 141..200 was
+     * valid when exported, so it imports converted to 140 (as the v8 migration lowers a stored
+     * value) instead of being skipped; outside the old 50..200 it is still refused.
+     */
+    @Test
+    fun legacyMaxDistance_above140_importsAs140() {
+        val key = "short_gesture_max_distance"
+        fun plan(literal: String) =
+            // The device holds 100, so the converted 140 is a change row (at the default 140 the
+            // converted value would be no change at all, and the plan correctly shows none).
+            SettingsImportPlanBuilder.fromJson("""{"preferences":{"$key":$literal}}""", mapOf(key to 100), screen)
+        for (literal in listOf("200", "175", "141")) { // an Int pref: a quoted "175" is a type error, as for every Int key
+            val p = plan(literal)
+            assertThat(p.parseSkippedKeys.map { it.key }).doesNotContain(key)
+            val proposed = p.changes.single { it.key == key }.proposed
+            assertThat(proposed).isEqualTo(PrefValue.IntV(140))
+        }
+        // In range: unchanged (140 is the default, so it may be no change at all).
+        assertThat(plan("120").changes.single { it.key == key }.proposed).isEqualTo(PrefValue.IntV(120))
+        for (literal in listOf("201", "49")) {
+            val p = plan(literal)
+            assertThat(p.changes.map { it.key }).doesNotContain(key)
+            assertThat(p.parseSkippedKeys.single { it.key == key }.kind).isEqualTo(SkipKind.INVALID_VALUE)
+        }
+    }
+
     private val screen = ScreenMetrics(width = 1080, height = 2400, density = 3.0f)
 
     // ── D2: Swiss German spelling (pref_german_swiss_spelling) ──────────────────────────────

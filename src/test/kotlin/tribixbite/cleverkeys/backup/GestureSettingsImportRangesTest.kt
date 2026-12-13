@@ -54,6 +54,6 @@ class GestureSettingsImportRangesTest {
     @Test
     fun minDistance_neverExceedsMaxDistance() {
         assertThat(SettingsRanges.consistentShortGestureMin(60, 50)).isEqualTo(50)
-        assertThat(SettingsRanges.consistentShortGestureMin(28, 141)).isEqualTo(28)
+        assertThat(SettingsRanges.consistentShortGestureMin(28, 140)).isEqualTo(28)
     }
 }

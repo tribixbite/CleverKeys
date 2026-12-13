@@ -314,8 +314,9 @@ class ConfigDefaultsTest {
     }
 
     @Test
-    fun `short gesture max distance default is 141`() {
-        assertThat(Defaults.SHORT_GESTURE_MAX_DISTANCE).isEqualTo(141)
+    fun `short gesture max distance default is 140`() {
+        // 141 until 2026-12-13; 140 is now also the slider's top (F2).
+        assertThat(Defaults.SHORT_GESTURE_MAX_DISTANCE).isEqualTo(140)
     }
 
     @Test
@@ -331,9 +332,9 @@ class ConfigDefaultsTest {
     }
 
     @Test
-    fun `short gesture max distance is within valid range 50-200`() {
+    fun `short gesture max distance is within valid range 50-140`() {
         assertThat(Defaults.SHORT_GESTURE_MAX_DISTANCE).isAtLeast(50)
-        assertThat(Defaults.SHORT_GESTURE_MAX_DISTANCE).isAtMost(200)
+        assertThat(Defaults.SHORT_GESTURE_MAX_DISTANCE).isAtMost(140)
     }
 
     // =========================================================================

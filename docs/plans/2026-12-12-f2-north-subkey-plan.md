@@ -505,6 +505,13 @@ not. This is the question the recording answers first.
 
 ### D.3 Existing settings and imported backups
 
+> **Decided 2026-12-13 (maintainer):** Max Distance is capped AND defaulted at **140 %** (not 141),
+> stored and imported values above it become 140; diagonal units, north-subkey placement and Min
+> Distance behaviour are unchanged (the Min range and the Max >= Min + 30 rule below were NOT
+> adopted); containment stays off. Implemented as `CONFIG_VERSION` 8, the read clamp, and the
+> import's `LEGACY_WIDER_INT_RANGES` conversion. Lowering the default further or a release-angle
+> rule waits for the human recordings (D.4).
+
 As built: `short_gesture_max_distance` is clamped to 50-200 when read and a backup value outside
 50-200 is SKIPPED ("out of range"), not clamped; `short_gesture_min_distance` is read and
 imported over 10-95 (the `ImportEnvelope`, wider than the 10-60 slider on purpose so old

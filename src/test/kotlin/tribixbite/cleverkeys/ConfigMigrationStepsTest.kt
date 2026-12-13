@@ -86,6 +86,40 @@ class ConfigMigrationStepsTest {
         }
     }
 
+    // ------------------------------------------------- v8 Max Distance cap (F2, 2026-12-13)
+
+    @Test
+    fun version7_lowersAStoredMaxDistanceAbove140To140() {
+        for (stored in listOf(141, 170, 200)) {
+            val after = migrated(mapOf("version" to 7, "short_gesture_max_distance" to stored))
+            assertThat(after["short_gesture_max_distance"]).isEqualTo(140)
+            assertThat(after["version"]).isEqualTo(Config.CONFIG_VERSION)
+        }
+    }
+
+    @Test
+    fun version7_leavesAMaxDistanceInRangeOrAbsentAlone() {
+        for (stored in listOf(50, 90, 140)) {
+            val after = migrated(mapOf("version" to 7, "short_gesture_max_distance" to stored))
+            assertThat(after["short_gesture_max_distance"]).isEqualTo(stored)
+        }
+        // Never stored: the new default applies through the read, nothing is written.
+        assertThat(migrated(mapOf("version" to 7))).doesNotContainKey("short_gesture_max_distance")
+    }
+
+    @Test
+    fun version8_doesNotRunTheMaxDistanceStepAgain() {
+        // Already migrated: the read clamp is the only line (the value cannot be set above 140).
+        val after = migrated(mapOf("version" to Config.CONFIG_VERSION, "short_gesture_max_distance" to 200))
+        assertThat(after["short_gesture_max_distance"]).isEqualTo(200)
+    }
+
+    @Test
+    fun theMaxDistanceDefaultIsTheTopOfItsRange() {
+        assertThat(Defaults.SHORT_GESTURE_MAX_DISTANCE).isEqualTo(140)
+        assertThat(SettingsRanges.SHORT_GESTURE_MAX_DISTANCE.last).isEqualTo(Defaults.SHORT_GESTURE_MAX_DISTANCE)
+    }
+
     // ------------------------------------------------------------- L5 margin migration
 
     /** 1000×2000 px screen at density 2: 1 dp = 2 px = 0.2 % of width = 0.1 % of height. */
