@@ -205,8 +205,18 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   21 locales (`ebd717896`, machine-reviewed only). F2 plan with benchmark and figures:
   `docs/plans/2026-12-12-f2-north-subkey-plan.md` (`9119e1d90`). Script leak fixed: suites left
   an `adb logcat` per run (`16de878fd`).
-  Open: F2 decision (maintainer: cap Max Distance at 141 %?) and flick recordings (D.4 protocol);
-  `LearningDataSectionComposeTest` flake = Compose ui-test 1.6.8's UnconfinedTestDispatcher resumes
+  2026-12-13 maintainer decisions: Max Distance capped AND defaulted at 140 % (stored/imported
+  141-200 -> 140; diagonal units, north subkeys, Min Distance unchanged; containment off) — on
+  develop `1cb2023ff` (CONFIG_VERSION 8). Flick data: HUMAN recordings via the new Swipe Debug
+  "Short/long swipe collisions" session (`914f57b57`, spec `docs/specs/swipe-playground.md`);
+  debug build `020a250ea` installed 12-13 on Pixel 8 Pro, Pixel 11 Pro, Note10+, Sagas .202/.83
+  (Sagas .224/1.130 and Seeker unreachable); session checked end to end on the Pixel 8 Pro.
+  Waiting on: maintainer's exports; then decide a lower Max default / release-angle rule.
+  Compose ui-test upgrade deferred until after the tag. No-subkey long-hold: keep as is.
+  Pixel 11 Pro: the 8 large-row clipboard tests rerun 12-13 with fresh processes FAIL 8/8, same
+  cause (libcutils stats `/dev/ashmem70cf6702-80ff-ffff-b41a-1cb26e398b7f` = current boot_id:
+  ENOENT; only `/dev/ashmemc70f6f8d-27f0-4d5f-b41a-1cb26e398b7f` exists) -> phone's owner.
+  Previously open: `LearningDataSectionComposeTest` flake = Compose ui-test 1.6.8's UnconfinedTestDispatcher resumes
   the LaunchedEffect after `withContext(IO)` on the worker, which then runs the frame (test
   harness only; production uses Main); fix = ui-test v2 APIs (StandardTestDispatcher) on a
   Compose upgrade. API 36 shard failure of 48863513927 = `sdkmanager --install emulator`
