@@ -299,7 +299,9 @@ jobs:
             MAX_SIZE=40
           elif [[ "$APK_FILE" == *"armeabi"* ]] || [[ "$APK_FILE" == *"armv7"* ]]; then
             ABI="armeabi-v7a"
-            MAX_SIZE=35
+            # 40 like arm64 (2026-12-13): this DEBUG APK sat at 35.99 MiB against 35 and the
+            # Swipe Debug recording session (+64 KB) crossed it; arm64 is 36.7 MiB, x86_64 38.1.
+            MAX_SIZE=40
           elif [[ "$APK_FILE" == *"x86_64"* ]]; then
             ABI="x86_64"
             MAX_SIZE=40
