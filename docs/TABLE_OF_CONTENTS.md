@@ -77,6 +77,7 @@ review counts are not a current full-tree audit.
 | `ctc-architecture-and-multiscript-guide.md` | CTC graph contract, routing rule, multi-script recipe | 📖 Reference |
 | `ctc-context-rescoring-and-tunables.md` | Bigram/trigram swipe rescoring (built, closed default-OFF 2026-08-26) and the decode-time tunables inventory | 📖 Reference |
 | `geometric-swipe-engine.md` | Layout-agnostic geometric swipe decoder (standalone) | ✅ Implemented |
+| `swipe-playground.md` | Swipe Debug Log / playground and its recorded gesture sessions (F2 short/long collision protocol, gesture and export JSON schemas) | ✅ Implemented 2026-12-13 |
 | `context-learning-and-next-word.md` | Persistent context LM, master learning privacy gate, next-word prediction (on by default), suggestion provenance, learned-data manager | ✅ Implemented |
 | `cursor-aware-predictions.md` | Cursor sync + cursor-park next-word integration | ✅ Implemented |
 | `dictionary-and-language-system.md` | Dictionary lookup, ranking, user dictionary, import size limits | ✅ Implemented |

@@ -371,6 +371,42 @@
     <string name="debug_export_traces" translatable="false">Export</string>
     <string name="debug_clear_traces" translatable="false">Clear traces</string>
     <string name="debug_privacy_note" translatable="false">⚠ Recording while this screen is open — recorded traces contain the words you swipe.</string>
+    <!-- Recorded gesture sessions (2026-12-13, docs/specs/swipe-playground.md). Same
+         non-localized policy as the rest of this internal diagnostic screen. -->
+    <string name="debug_activity_label" translatable="false">Activity</string>
+    <string name="debug_activity_free_play" translatable="false">Free play</string>
+    <string name="debug_activity_short_long" translatable="false">Short/long swipe collisions</string>
+    <string name="debug_session_progress" translatable="false">Block %1$s · %2$d / %3$d</string>
+    <string name="debug_prompt_flick_n" translatable="false">Flick north on %1$s → %2$s</string>
+    <string name="debug_prompt_flick_ne" translatable="false">Flick north-east on %1$s → %2$s</string>
+    <string name="debug_prompt_flick_n_nokey" translatable="false">Flick north to type %1$s</string>
+    <string name="debug_prompt_flick_ne_nokey" translatable="false">Flick north-east to type %1$s</string>
+    <string name="debug_prompt_word" translatable="false">Swipe the word: %1$s</string>
+    <string name="debug_prompt_tap" translatable="false">Tap: %1$s   (in “%2$s”)</string>
+    <string name="debug_prompt_hold" translatable="false">Hold %1$s until the popover opens, then lift without moving</string>
+    <string name="debug_session_hint" translatable="false">One gesture per prompt, at your normal speed. A wrong result is not retried: it is data. Undo only a touch you did not mean.</string>
+    <string name="debug_session_waiting" translatable="false">Recorded, waiting for the keyboard’s result…</string>
+    <string name="debug_session_last" translatable="false">Last: %1$s → “%2$s” (%3$s)</string>
+    <string name="debug_session_matched" translatable="false">as asked</string>
+    <string name="debug_session_missed" translatable="false">not as asked</string>
+    <string name="debug_session_skipped" translatable="false">Last prompt skipped</string>
+    <string name="debug_session_layout_fallback" translatable="false">Keyboard layout not readable: subkey prompts use the F2 plan’s default list, without keys.</string>
+    <string name="debug_session_undo" translatable="false">Undo last</string>
+    <string name="debug_session_skip" translatable="false">Skip</string>
+    <string name="debug_session_abandon" translatable="false">Abandon</string>
+    <string name="debug_session_done_title" translatable="false">Session complete</string>
+    <string name="debug_session_abandoned_title" translatable="false">Session abandoned</string>
+    <string name="debug_session_export" translatable="false">Export file</string>
+    <string name="debug_session_copy" translatable="false">Copy JSON</string>
+    <string name="debug_session_close" translatable="false">Done</string>
+    <string name="debug_session_abandon_title" translatable="false">Abandon the session?</string>
+    <string name="debug_session_abandon_message" translatable="false">The gestures recorded so far stay available to export or copy.</string>
+    <string name="debug_session_discard_title" translatable="false">Discard the session?</string>
+    <string name="debug_session_discard_message" translatable="false">It has not been exported or copied yet.</string>
+    <string name="debug_session_discard_confirm" translatable="false">Discard</string>
+    <string name="debug_session_copied" translatable="false">Session JSON copied</string>
+    <string name="debug_session_copy_too_large" translatable="false">Too large for the clipboard (%1$d KB). Use Export file.</string>
+    <string name="debug_session_exported" translatable="false">Exported %1$s</string>
 
     <!-- ══════════════════════════════════════════════════════════════════
          WP8 — Compose Text-literal extraction (theme picker, short-swipe &

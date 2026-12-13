@@ -1286,6 +1286,37 @@ class Keyboard2View @JvmOverloads constructor(
     /** TalkBack's touch exploration: the subkey popover stays closed (it has no a11y nodes). */
     override fun isTouchExplorationEnabled(): Boolean = _a11yManager?.isTouchExplorationEnabled == true
 
+    // ---- Recorded gesture sessions (Swipe Debug screen, docs/specs/swipe-playground.md) ----
+
+    /** Only a keyboard bound to the service, and only while it records (see the service's KDoc). */
+    override fun gestureTraceActive(): Boolean = _keyboard2?.isGestureTraceRecording() == true
+
+    override fun touchEventTimeMs(): Long = touchEventTimeMs
+
+    /**
+     * Add what only this view knows (density, keyboard height setting, orientation, layout) and
+     * send the trace to the Swipe Debug screen. Re-checks the recording window at release: a
+     * press that began in the playground field and ended after the field lost focus is dropped.
+     */
+    override fun onGestureTraced(trace: tribixbite.cleverkeys.ml.gesture.GestureTrace) {
+        val service = _keyboard2 ?: return
+        if (!service.isGestureTraceRecording()) return
+        val res = context.resources
+        val ctx = tribixbite.cleverkeys.ml.gesture.GestureTraceJson.Context(
+            densityDpi = res.displayMetrics.densityDpi,
+            // Through the service: this view may read only `snapshot` and `handler` of its live
+            // Config (ConfigSnapshotRatchetTest), and the snapshot does not carry the height.
+            keyboardHeightPercent = service.keyboardHeightPercentForTrace(),
+            orientation = if (res.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                "landscape" else "portrait",
+            layoutName = _keyboard?.name,
+            viewWidthPx = width,
+            viewHeightPx = height,
+        )
+        val payload = tribixbite.cleverkeys.ml.gesture.GestureTraceJson.build(trace, ctx)
+        tribixbite.cleverkeys.ml.gesture.GestureTraceChannel.send(service, payload.toString())
+    }
+
     /**
      * Execute a custom short swipe mapping defined by the user.
      * This is called from Pointers when a custom mapping is found for a short swipe gesture.

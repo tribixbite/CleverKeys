@@ -534,6 +534,15 @@ None of this is implemented.
 
 ### D.4 Recording protocol (the missing evidence)
 
+> **Superseded for capture (2026-12-13):** the Swipe Debug Log's Activity dropdown now runs this
+> protocol in the app ("Short/long swipe collisions"): blocks N, NE, W, T, H with a recorded seed,
+> prompts built from the running layout's own subkeys, every press traced with its raw points, key
+> geometry, thresholds and classification, and a JSON export or copy at the end. No verbose build,
+> adb or logcat is needed, and steps 1 (Min 10 / Max 200 for the window) and 2 below no longer
+> apply: the raw path is kept whatever the classification. Spec and schemas:
+> `docs/specs/swipe-playground.md` § Recorded sessions. Steps 3-6 (blocks, devices and heights,
+> reduction, decisions) stand.
+
 Purpose: the length and aim of deliberate flicks, and the drift of taps and holds. No new build
 is needed: a local release build already logs every short gesture in verbose mode
 (`SHORT_SWIPE: key= dx= dy= dist= angle= dir=`, `SHORT_SWIPE_SHAPE: bend= overshoot= inside=`,
