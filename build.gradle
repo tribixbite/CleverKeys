@@ -1446,6 +1446,11 @@ tasks.register('runPureTests', JavaExec) {
     // relabelled with the word the user chose; the original label is kept as corrected_from.
     'tribixbite.cleverkeys.ml.SwipeMLDataRelabelTest',
     'tribixbite.cleverkeys.ml.PlaygroundPayloadTest',
+    // Recorded gesture sessions of the Swipe Debug screen (2026-12-13, F2 §D.4): prompt
+    // generation, seed shuffle, skip/undo, summary maths, gesture and export JSON schemas.
+    'tribixbite.cleverkeys.ml.gesture.GestureSessionTest',
+    'tribixbite.cleverkeys.ml.gesture.GestureTraceJsonTest',
+    'tribixbite.cleverkeys.ml.gesture.GestureSessionExportTest',
     // Release-record burn-down (2026-09-03): claims pinned by waves UA-UD
     'tribixbite.cleverkeys.customization.ReleaseClaimCommandCatalogueTest',
     // Every catalogue command reaches a path that performs it (2026-10-01).
@@ -1778,6 +1783,10 @@ tasks.register('runMockTests', JavaExec) {
     // its direction's subkey, never a word swipe or a tap of the start key; OFF unchanged.
     'tribixbite.cleverkeys.PointersShortSwipesOnlyTest',
     'tribixbite.cleverkeys.PointersSwipeStartKeyTest',
+    // Recorded gesture sessions (2026-12-13): a traced press is released exactly as an untraced
+    // one and reports its outcome; the running layout's north / north-east subkeys for prompts.
+    'tribixbite.cleverkeys.PointersGestureTraceTest',
+    'tribixbite.cleverkeys.ml.gesture.LayoutDescriptionsTest',
     // docs/audit/2026-12-10-short-swipe-subkey-audit.md: word-shaped short swipes ("the",
     // "pool", "were") commit the word, never a subkey; deliberate corner flicks keep theirs;
     // a second finger cannot starve, reset or commit the swiping finger's path.
