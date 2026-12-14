@@ -216,6 +216,12 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
   Pixel 11 Pro: the 8 large-row clipboard tests rerun 12-13 with fresh processes FAIL 8/8, same
   cause (libcutils stats `/dev/ashmem70cf6702-80ff-ffff-b41a-1cb26e398b7f` = current boot_id:
   ENOENT; only `/dev/ashmemc70f6f8d-27f0-4d5f-b41a-1cb26e398b7f` exists) -> phone's owner.
+  12-14 (UTC): with the phone agent's temporary hard link `/dev/ashmem<current boot_id>` -> the
+  existing node (inode 670), the same 8 pass 8/8 in 9 fresh processes, 0 ashmem/CursorWindow lines
+  (run `...-20261213-2302`); link then removed. Full clipboard group (18 `Clipboard*` classes, 397
+  tests) without the link: 389 pass, the same 8 fail, 263 `Unable to stat ashmem` lines (run
+  `...-20261213-2303`). So the fault is the device's ashmem node alone, no app bug. Persistent
+  fix (link in `ksu_boot_setup.sh`, commit `fb6cb5d` in the phone agent's repo) awaits the owner.
   Previously open: `LearningDataSectionComposeTest` flake = Compose ui-test 1.6.8's UnconfinedTestDispatcher resumes
   the LaunchedEffect after `withContext(IO)` on the worker, which then runs the frame (test
   harness only; production uses Main); fix = ui-test v2 APIs (StandardTestDispatcher) on a
