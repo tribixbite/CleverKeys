@@ -49,6 +49,11 @@ is still v1.5.0, so F-Droid ignores it; the notes carry the Obtainium RC link). 
 again at the RC1 commit**: blocker fixes only (each with a fail-first test and green CI), then M1 on
 RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
 
+**2026-12-14 maintainer:** merge develop into main BEFORE the tag (RC1 had no soak or feedback);
+main fast-forwarded to develop `bdddb65c9`; next RC2 from main, then tag from it. CHANGELOG and
+RELEASE_RECORD fold in the develop work (`00d738c41..bdddb65c9`). After the tag: main = release
+branch, develop = work again.
+
 **Done 2026-12-05/06** (lanes landed on main, docs/scripts/tests only):
 - Device benchmarks v1.5.0 → pre-memory (220a5c0d1; the 36e6973a2 dry run failed the Italian
   register test) → RC1 on Pixel/Saga/Note10+, English and en+es(+fr/de alternates):
@@ -71,7 +76,8 @@ RC1 (or an RC2 holding only blocker fixes), tag from the soaked RC.
 - **Branches**: main stays the frozen release branch (blocker fixes + release docs only); all other
   work lands on `develop` (created 2026-12-06 from `2ee57d11d`; its instrumented-full.yml also
   triggers on develop pushes, main's copy unchanged). Merge main → develop after each main commit;
-  develop → main after the v2.0.0 tag. `scripts/agent-worktree.sh` now starts from origin/develop.
+  develop → main after the v2.0.0 tag (superseded 2026-12-14: merged before the tag, see above).
+  `scripts/agent-worktree.sh` now starts from origin/develop.
 - Recommended path: M1 soak on RC1 (the 15 unchecked rows: real voice, TalkBack, RustDesk); M2 ship
   the AI-reviewed strings (native review → 2.0.x); tag main's head (APK inputs identical to RC1)
   unless the soak finds a blocker (then RC2 with it + the false FAQ clipboard string); PR #206 after

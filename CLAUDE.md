@@ -39,7 +39,9 @@ candidate, it takes only blocker fixes (with approval) and release docs (CHANGEL
 RELEASE_RECORD, tracking). All other work (features, refactors, tests, scripts, docs) lands
 on **`develop`**: start from `origin/develop` (`scripts/agent-worktree.sh add` does) and push there.
 CI runs the JVM suites and the instrumented suite on `develop` pushes. Merge `main` into `develop`
-after each main commit; after the tag, merge `develop` into `main`. Verification may break code on
+after each main commit. For 2.0.0 the maintainer merged `develop` into `main` BEFORE the tag
+(2026-12-14: main fast-forwarded to `bdddb65c9`, RC2 and the tag come from it), so the two are level;
+after the tag, resume main = release branch, develop = work. Verification may break code on
 a throwaway branch (fail-first, mutation runs), never merged.
 Pushes to origin/main and origin/develop are authorized (maintainer, 2026-10-07/10-21,
 2026-12-06); a tag, version bump, release or GitHub post is not. Push state: `git status -sb` (hashes written in docs go stale).

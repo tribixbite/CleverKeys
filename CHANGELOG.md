@@ -28,7 +28,9 @@ editor that used to be listed here already ship in 2.0.)
 > Not tagged yet. The section was first drafted 2026-09-09; everything in the release
 > candidate v2.0.0-rc.1 (`00d738c41`, 2026-12-05) is folded in, including on-device voice input (moved here from the
 > proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
-> (2026-10-31).
+> (2026-10-31). The work on `develop` after RC1, up to `bdddb65c9` (2026-12-14), is folded in as
+> well: 2.0.0 ships from that code (maintainer decision 2026-12-14), through a second release
+> candidate.
 
 > Note: this file has gaps — v1.2.1, v1.2.2, v1.2.5 and v1.2.6 were tagged and shipped
 > but never given entries here. They are not backfilled by this release.
@@ -496,6 +498,12 @@ editor that used to be listed here already ship in 2.0.)
 - **App language on Android 13 and later.** CleverKeys is listed in Android's per-app language
   setting (Settings → Apps → CleverKeys → Language) with English and its 21 translations, so its
   text can differ from the phone's language.
+- Swipe Debug Log (Settings → Advanced, a diagnostic screen in English only): an **Activity** menu
+  with Free play, as before, and **Short/long swipe collisions**, a guided session (2026-12-13).
+  It asks for short swipes, words, taps and holds built from the current layout's own keys, one
+  at a time with Undo, Skip and Abandon, keeps what each press typed, and ends with counts per
+  block and a session file to export (app version, device, the session's seed); nothing leaves
+  the phone unless you share it.
 
 ### Changed
 
@@ -641,6 +649,36 @@ editor that used to be listed here already ship in 2.0.)
 - Ctrl's swipe-up edge no longer shows "ABC", which only closed an open clipboard, emoji or GIF
   pane and did nothing otherwise; each pane still closes with its own close button or the key that
   opened it. That edge is Ctrl lock now, and 123+ is on Ctrl's bottom-right corner (see above).
+- **Max Distance** (Gesture Tuning) ends at 140 % of the key diagonal, which is also its default
+  (141 % before). A stored value above 140 % is lowered to 140 % on upgrade, and a backup holding
+  141–200 % imports as 140 % (2026-12-13).
+- **Minimum Swipe Distance** is a share of a key's width (15–100 %, default 67 %) instead of
+  pixels, so it scales with the keyboard: 72 px was two thirds of a key on a 1080 px phone, a
+  whole key on a 720 px one and half a key on a 1440 px one. A stored or backed-up pixel value is
+  converted once (72 px becomes 67 %), and the swipe Sensitivity Presets set 74 % (Low), 67 %
+  (Medium) and 28 % (High).
+- A word-shaped swipe released inside the short-swipe zone commits the word even when a custom
+  short swipe is mapped in the direction it was released; a straight flick toward a custom
+  mapping still runs it (maintainer decision 2026-12-10).
+- In a password field with Swipe on Password Fields off (the default), a gesture that would have
+  been a word swipe types the key it started on, as a tap does; before, nothing was typed and the
+  masked field was one character short.
+- When neither swipe engine finds a word for a swipe, the suggestion bar says "No word found for
+  that swipe" for 2 seconds; nothing happened before. Nothing is typed, also in terminals and
+  remote-desktop fields.
+- Backspace, Enter, Shift and the other keys that cannot start a word keep the default short/long
+  boundary whatever Max Distance is set to, so a long delete-word flick on Backspace deletes the
+  word at a low Max Distance (it typed a plain Backspace). Letter keys follow the slider as
+  before.
+- With **Enable Short Gestures** off, Min Distance stays shown and sets how far a swipe must move
+  before it can be a word; Max Distance has no effect then.
+- Settings descriptions say what the settings do, in all 22 languages: Enable Short Gestures,
+  Touch Smoothing (used by the geometric engine and the trail; CTC reads the raw path), Minimum
+  Key Distance, Speed Smoothing, Key Repeat (also what TrackPoint and the Backspace
+  swipe-and-hold selection need), Min Distance, Max Distance and Minimum Swipe Distance. Tap
+  Duration Threshold is now **Short Two-Letter Swipe Time**, the only case it still decides, and
+  Space Bar Slider Sensitivity is now **Space Bar Slider Step** (a higher value is a larger step
+  and a slower cursor).
 
 ### Removed
 
@@ -671,8 +709,10 @@ editor that used to be listed here already ship in 2.0.)
   common-words boost, top-5000 boost, rare-words penalty) and the fuzzy-algorithm dropdown,
   which moved and persisted but drove nothing. Two controls first removed with them act on the
   raw touch path, not on an engine, and are back under Gesture Tuning: **Touch Smoothing**
-  (unchanged; both engines decode the smoothed path) and **Touch Offset Correction** (the former
+  (unchanged; the geometric engine and the trail use the smoothed path, CTC the raw one) and **Touch Offset Correction** (the former
   Finger Occlusion Compensation, now signed and off by default).
+- The **Circle Gesture Sensitivity** setting (Input Behavior): nothing read it, so the slider
+  changed nothing. A backup that carries it imports without it.
 
 ### Fixed
 
@@ -1664,13 +1704,83 @@ editor that used to be listed here already ship in 2.0.)
   test, 9.2 MiB there before), and when Android asks the keyboard to free
   memory it now releases the emoji index (keyboard hidden) and the swipe engines (in the
   background); they are rebuilt the next time the keyboard opens.
+- Swiping a short word inside a key's short-swipe zone commits the word instead of the subkey in
+  the direction it was released: "the" lifted a little high on `e` typed `%`, "were" typed `2`,
+  and "pool" typed a subkey on `p`. A path that bends or overshoots its start-to-release line is a
+  word; a straight flick keeps its subkey. On 15,000 recorded real swipes, words that ended as a
+  subkey went from 33 to 4.
+- A short swipe is measured to where the finger lifted, not to the last reported move: a quick
+  flick whose last stretch arrived with the lift typed the key's letter.
+- On screens that report touches every 6 ms or faster, a fast swipe could register no key and type
+  a subkey or its first letter; a key now registers by how long the finger has been on it, the
+  same at any report rate.
+- A swipe started while the thumb that typed the space is still down is a word swipe (it typed
+  `%` or `t`). A second finger tapping during a swipe types its own key without cutting the swipe
+  short, and its release no longer commits the first finger's half-drawn word.
+- With Enable Short Gestures off, a short word ("we", "see", "as") swiped within the hidden Max
+  Distance typed its first letter (2.8 % of real word swipes at the default settings); it is a
+  word now.
+- A word whose path comes back near its start ("pop", "lol") is a word however fast it is drawn;
+  a quick one typed its first letter.
+- Min Distance changes the short-swipe threshold over its whole range on letter keys (above 41 %
+  it stopped changing on a phone-size key), and a low Swipe Distance Threshold no longer turns a
+  tap that slid 20 px into a subkey. Wide keys such as Space and Backspace keep their cap.
+- A hold opens the subkey popover or repeats the key only when the finger stayed still for the
+  whole long-press timeout. A slow word that came back to its first letter opened the popover and
+  was lost, or typed and repeated that letter before the word; with swipe typing off, a slow
+  corner flick repeated its letter. "Still" is 8 dp on every screen (it was 15 px, under 6 dp on
+  most phones), so a resting finger that drifts a little still opens the popover.
+- Changing a gesture setting while a swipe is in progress no longer changes that swipe, and
+  turning swipe typing off (Short Swipes Only does) right after a swipe no longer drops its word.
+- Two quick swipes commit both words, in the order swiped. When the first decode was slow (the
+  first swipe after a start, a busy phone) the first word was dropped with no message; the second
+  word now waits for it.
+- Touch samples that Android delivers in one batch (a fast screen, or after a pause of the
+  keyboard) all reach the swipe path, so a key crossed in between registers and corners are not
+  cut.
+- Showing the keyboard again and again no longer restarts the swipe engine's warm-up each time;
+  the first swipe after such a burst waited for a cold start.
+- Swipe and slider settings out of range (from a backup or an older version) are clamped to their
+  slider's range: nine swipe, trail and slider values, Swipe Distance Threshold and the long-press
+  timeout. A Vertical Speed of 0 stopped Selection Delete's repeat, and a Min Distance above Max
+  Distance made every short swipe impossible; Min Distance now stays at or below Max Distance.
+- The space-bar cursor slider's second step is timed from the start of the slide; it always ran
+  at close to the top speed, however slowly the finger moved.
+- Moving the cursor into earlier text predicts from the words before the cursor, not from the
+  last words typed; after a sentence end it predicts without context. Terminals and
+  remote-desktop fields keep their typed context.
+- A dictionary load that runs out of memory is reported as a failed load and the last dictionary
+  keeps serving; the keyboard stayed "loading" with no new dictionary until it restarted.
+- Switching the secondary language to one whose pack cannot be read stops the previous secondary
+  language; its words kept being suggested and corrected to while Settings showed the new one.
+- A language or voice pack shared to CleverKeys, or opened with it from a file manager, goes to
+  its own import; the GIF import unpacked it and then refused it as an invalid GIF pack. A ZIP
+  that is no pack is refused without being unpacked.
+- Importing a GIF pack whose `pack.db` is damaged no longer deletes every installed GIF pack (the
+  system's corruption handling deleted the GIF database); the pack is refused.
+- Replacing an installed GIF pack with one that fails to import keeps the installed pack; both
+  were lost.
+- Cyberpunk and Hot Pink show the glyphs on Enter, Backspace, the arrows and the other special
+  keys, which were drawn in almost the key's own colour.
+- Dismissing the microphone permission prompt with Back no longer makes Settings say microphone
+  access is blocked; the prompt shows again the next time.
+- Android's Auto Backup and device-to-device transfer carry custom themes and the Material You
+  theme settings. The rules named files the app never writes, so only recent emoji were carried.
+- Memory: the swipe trail no longer fills the graphics cache. On a Pixel 8 Pro 15 swipes grew the
+  keyboard's GPU memory from 14 MB to about 250 MB; after 30 swipes it is now about 85 MB, and a
+  two-language typing run with an animated scene measured 307 MB instead of 523 MB and 168 mW
+  less. Each opening of the GIF pane built a new image cache (up to 32 MB) that was never freed;
+  closing the pane frees it. When Android asks the hidden keyboard to free memory, an idle voice
+  engine (130–220 MB, by pack) is released at once instead of 60 s after the last dictation; the
+  next voice key press loads it again.
 
 ### Known issues
 
 - Removing the language pack of the primary language leaves that language selected with no
   dictionary. Choose another primary language in Settings, or import the pack again.
-- Sharing a ZIP file to CleverKeys, or opening one with it, imports it as a GIF pack straight
-  away, without asking first. A confirmation is planned for 2.1.
+- Sharing a pack ZIP to CleverKeys, or opening one with it, imports it straight away (a GIF,
+  language or voice pack each with its own import), without asking first. A confirmation is
+  planned for 2.1.
 
 ---
 
