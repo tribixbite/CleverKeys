@@ -1318,4 +1318,3 @@ mention we take as correct. Thank you!
 | tva | två | |
 | té | te | |
 | umea | umeå | |
-

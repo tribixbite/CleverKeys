@@ -550,4 +550,3 @@ Left open:
   (instrumented) compiles here but was not run: it runs in CI's instrumented suite.
 - No phone run of the fixed build: the Pixel `%` script is covered on the JVM only
   (`the_pixel8ProGestureThatTypedPercent_isAWord`).
-

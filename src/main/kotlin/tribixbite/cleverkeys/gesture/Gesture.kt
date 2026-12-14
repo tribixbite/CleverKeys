@@ -41,7 +41,7 @@ class Gesture(startingDirection: Int) {
 
     /**
      * Return the currently recognized gesture. Return [null] if no gesture is
-     * recognized. 
+     * recognized.
      */
     fun get_gesture(): Name {
         return when (state) {

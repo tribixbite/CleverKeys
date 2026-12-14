@@ -94,7 +94,7 @@ open class ImprovedSwipeGestureRecognizer(
     // This captures the shift state when the user begins swiping, not when they lift their finger
     private var _shiftActiveAtStart: Boolean = false
     private var _shiftLockedAtStart: Boolean = false
-    
+
     /**
      * Set the current keyboard for probabilistic detection
      * @param marginLeft Left margin offset for touch coordinate mapping (screen-relative to keyboard-relative)
@@ -105,7 +105,7 @@ open class ImprovedSwipeGestureRecognizer(
             _probabilisticDetector = ProbabilisticKeyDetector(keyboard, width, height, marginLeft)
         }
     }
-    
+
     /**
      * The thresholds the NEXT [startSwipe] fixes for its gesture (consumed by it). [Pointers]
      * calls this with the owner pointer's snapshot just before starting a path.
@@ -133,20 +133,20 @@ open class ImprovedSwipeGestureRecognizer(
         val startPoint = PointF(x, y)
         _rawPath.add(startPoint)
         _smoothedPath.add(startPoint)
-        
+
         _startTime = clock()
         _lastPointTime = _startTime
         _timestamps.add(_startTime)
-        
+
         // Only register starting key if it's alphabetic
         if (key != null && isValidAlphabeticKey(key)) {
             _registrar.registerStartKey(key, x, y)
         }
-        
+
         _totalDistance = 0f
         _recentVelocity = 0f
     }
-    
+
     /**
      * Add a point to the current swipe path with improved filtering.
      *
@@ -164,7 +164,7 @@ open class ImprovedSwipeGestureRecognizer(
     fun addPoint(x: Float, y: Float, key: KeyboardData.Key?, eventTimeMs: Long? = null, pathTimeMs: Long? = null) {
         if (_rawPath.isEmpty())
             return
-        
+
         val now = pathTimeMs ?: clock()
         val timeSinceLastPoint = now - _lastPointTime
 
@@ -183,17 +183,17 @@ open class ImprovedSwipeGestureRecognizer(
             _lastPointTime = now
             return
         }
-        
+
         val lastRawPoint = _rawPath.last()
         val dx = x - lastRawPoint.x
         val dy = y - lastRawPoint.y
         val distance = sqrt(dx * dx + dy * dy)
-        
+
         // Ignore tiny movements (noise)
         if (distance < NOISE_THRESHOLD) {
             return
         }
-        
+
         // Calculate velocity, over the sample clock when the caller supplied event times (the
         // handling-time gap of two events can be far from the time between their samples).
         val sampleTime = eventTimeMs ?: now
@@ -211,7 +211,7 @@ open class ImprovedSwipeGestureRecognizer(
         // Apply smoothing (also uses object pool)
         val smoothedPoint = applySmoothing(x, y)
         _smoothedPath.add(smoothedPoint)
-        
+
         // Check if this should be considered swipe typing.
         // NOTE: this runs BEFORE registerKeyWithFiltering below, so a key registered by
         // THIS sample is not seen until the next sample's promotion check. Touch-up paths
@@ -219,12 +219,12 @@ open class ImprovedSwipeGestureRecognizer(
         if (!_isSwipeTyping && _totalDistance > MIN_SWIPE_DISTANCE) {
             _isSwipeTyping = shouldConsiderSwipeTyping()
         }
-        
+
         // Process key registration with improved filtering. Every accepted sample is offered,
         // a non-letter one as null, so the time on a key restarts when the finger leaves it.
         registerKeyWithFiltering(key?.takeIf { isValidAlphabeticKey(it) }, x, y, sampleTime)
     }
-    
+
     /**
      * Apply moving average smoothing to coordinates.
      * Uses object pool to avoid allocation on every touch event.
@@ -249,7 +249,7 @@ open class ImprovedSwipeGestureRecognizer(
 
         return PointF(avgX / count, avgY / count)
     }
-    
+
     /**
      * Register key with improved filtering logic — delegates to [SwipeKeyRegistrar], the
      * extracted pure core holding the four gates (same-key, dwell/velocity, recent
@@ -270,25 +270,25 @@ open class ImprovedSwipeGestureRecognizer(
     fun endSwipe(): SwipeResult {
         // Apply endpoint stabilization
         stabilizeEndpoints()
-        
+
         // Re-evaluate swipe typing status after stabilization
         // This handles cases where the swipe was too fast/short to trigger detection during movement,
         // but endpoint stabilization found a second valid key (e.g. "for", "not", "it")
         if (!_isSwipeTyping && _touchedKeys.size >= 2 && _totalDistance > MIN_SWIPE_DISTANCE) {
             _isSwipeTyping = shouldConsiderSwipeTyping()
         }
-        
+
         if (_isSwipeTyping && _touchedKeys.size >= 2) {
             val finalKeys: MutableList<KeyboardData.Key>
-            
+
             // Try probabilistic detection if available
             if (_probabilisticDetector != null && _smoothedPath.size > 5) {
                 // Apply Ramer-Douglas-Peucker simplification first
                 val simplifiedPath = ProbabilisticKeyDetector.simplifyPath(_smoothedPath, 15.0f)
-                
+
                 // Get probabilistic key detection
                 val probabilisticKeys = _probabilisticDetector!!.detectKeys(simplifiedPath)
-                
+
                 // If probabilistic detection gives good results, use it
                 if (probabilisticKeys != null && probabilisticKeys.size >= 2) {
                     finalKeys = probabilisticKeys.toMutableList()
@@ -306,7 +306,7 @@ open class ImprovedSwipeGestureRecognizer(
                 // Use traditional detection
                 finalKeys = applyFinalFiltering(_touchedKeys)
             }
-            
+
             return SwipeResult(
                 finalKeys,
                 _smoothedPath.toList(), // Changed to .toList()
@@ -328,21 +328,21 @@ open class ImprovedSwipeGestureRecognizer(
         }
         return SwipeResult(null, null, null, 0f, false)
     }
-    
+
     /**
      * Stabilize first and last keys using multiple points
      */
     private fun stabilizeEndpoints() {
         if (_smoothedPath.size < 10 || _touchedKeys.size < 2)
             return
-        
+
         // Check first key stability
         val avgStart = calculateAveragePoint(_smoothedPath, 0, 5)
         val stableStartKey = findKeyAtPoint(avgStart)
         if (stableStartKey != null && isValidAlphabeticKey(stableStartKey)) {
             _touchedKeys[0] = stableStartKey
         }
-        
+
         // Check last key stability
         val endIdx = _smoothedPath.size - 1
         val avgEnd = calculateAveragePoint(_smoothedPath, max(0, endIdx - 5), endIdx)
@@ -351,7 +351,7 @@ open class ImprovedSwipeGestureRecognizer(
             _touchedKeys[_touchedKeys.size - 1] = stableEndKey
         }
     }
-    
+
     /**
      * Calculate average point over a range.
      * Uses object pool to avoid allocation.
@@ -370,7 +370,7 @@ open class ImprovedSwipeGestureRecognizer(
 
         return PointF(sumX / count, sumY / count)
     }
-    
+
     /**
      * Find key at a given point (placeholder - needs keyboard layout)
      */
@@ -379,23 +379,23 @@ open class ImprovedSwipeGestureRecognizer(
         if (_probabilisticDetector != null) {
             return _probabilisticDetector!!.getKeyAt(point.x, point.y)
         }
-        
+
         // Fallback if detector not available (shouldn't happen if setKeyboard called)
         return null
     }
-    
+
     /**
      * Apply final filtering to remove obvious noise
      */
     private fun applyFinalFiltering(keys: List<KeyboardData.Key>): MutableList<KeyboardData.Key> {
         if (keys.size <= 3)
             return keys.toMutableList() // Ensure mutable list is returned for small sizes
-        
+
         val filtered = mutableListOf<KeyboardData.Key>()
-        
+
         // Always keep first key
         filtered.add(keys[0])
-        
+
         // Keep all middle keys. A zigzag/noise filter based on key positions was
         // never implemented (the old isLikelyNoise() was a no-op stub returning
         // false, so every middle key was always retained). Preserve that behavior.
@@ -451,7 +451,7 @@ open class ImprovedSwipeGestureRecognizer(
         }
         return true
     }
-    
+
     /**
      * Check if a key is a valid alphabetic key — i.e. its CENTRE value is a single letter
      * in ANY script.
@@ -469,7 +469,7 @@ open class ImprovedSwipeGestureRecognizer(
      */
     private fun isValidAlphabeticKey(key: KeyboardData.Key): Boolean =
         KeyLetter.centreLetterOf(key.keys.getOrNull(0)) != null
-    
+
     /**
      * Shape of the current gesture's RAW path (accepted samples, unsmoothed, starting with the
      * touch-down point) against the chord from ([startX], [startY]) to the release
@@ -504,7 +504,7 @@ open class ImprovedSwipeGestureRecognizer(
     fun getSwipePath(): List<PointF> {
         return _smoothedPath.toList()
     }
-    
+
     /**
      * Records the finger-lift sample (ACTION_UP position, lift time on [clock]). Called by
      * [Pointers] immediately before it ends a word swipe. A later call replaces an earlier
@@ -533,7 +533,7 @@ open class ImprovedSwipeGestureRecognizer(
     fun getTimestamps(): List<Long> {
         return _timestamps.toList()
     }
-    
+
     /**
      * Check if currently swipe typing
      */
