@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import tribixbite.cleverkeys.testsupport.UncaughtErrorRecorder
 
 /**
  * Pre-tag review 2026-11-25 S2: Settings imports ran in the activity's `lifecycleScope`, which a
@@ -175,10 +176,15 @@ class ImportTrackerTest {
     }
 
     @Test
-    fun anErrorEscapingTheWorkStillReleasesTheButtons() = runBlocking {
-        val tracker = tracker()
-        tracker.start("Importing…") { throw StackOverflowError("simulated") }
-        assertThat(tracker.awaitIdle().status).isNull()
+    fun anErrorEscapingTheWorkStillReleasesTheButtons() = UncaughtErrorRecorder().use { recorder ->
+        runBlocking {
+            val tracker = tracker()
+            val error = StackOverflowError("simulated")
+            tracker.start("Importing…") { throw error }
+            assertThat(tracker.awaitIdle().status).isNull()
+            // The tracker releases the buttons but does not swallow the Error.
+            assertWithMessage("the Error reaches the uncaught-exception handler").that(recorder.awaitEscaped(error)).isTrue()
+        }
     }
 
     @Test

@@ -1,12 +1,14 @@
 package tribixbite.cleverkeys.ui.settings.io
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
 import org.junit.Test
+import tribixbite.cleverkeys.testsupport.UncaughtErrorRecorder
 
 /**
  * Review 2026-11-14 (low): a voice-pack import ran in the Settings activity's lifecycleScope with
@@ -72,11 +74,16 @@ class VoicePackImportTrackerTest {
     }
 
     @Test
-    fun anErrorEscapingTheImportStillReleasesTheButton() = runBlocking {
-        val tracker = tracker()
-        tracker.start("Importing…") { throw StackOverflowError("simulated") }
-        val done = withTimeout(5_000) { tracker.state.first { !it.inProgress } }
-        assertThat(done.status).isNull()
+    fun anErrorEscapingTheImportStillReleasesTheButton() = UncaughtErrorRecorder().use { recorder ->
+        runBlocking {
+            val tracker = tracker()
+            val error = StackOverflowError("simulated")
+            tracker.start("Importing…") { throw error }
+            val done = withTimeout(5_000) { tracker.state.first { !it.inProgress } }
+            assertThat(done.status).isNull()
+            // The tracker releases the button but does not swallow the Error.
+            assertWithMessage("the Error reaches the uncaught-exception handler").that(recorder.awaitEscaped(error)).isTrue()
+        }
     }
 
     @Test
