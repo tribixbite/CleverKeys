@@ -173,7 +173,7 @@ if (ext.VERSION_MINOR >= 100 || ext.VERSION_PATCH >= 100) {
     throw new GradleException("versionCode scheme collision: MINOR/PATCH must stay < 100 (see build.gradle versionCode formula)")
 }
 ext.versionNameStr = "${ext.VERSION_MAJOR}.${ext.VERSION_MINOR}.${ext.VERSION_PATCH}"
-// Release candidates: release.yml (mode release-candidate) builds with -PversionNameSuffix=-rc.N,
+// Release candidates: release-candidate.yml (which runs release.yml) builds with -PversionNameSuffix=-rc.N,
 // so the APK and the Settings version card name the candidate. versionCode stays the release's:
 // Android installs an equal versionCode over the candidate, and F-Droid never sees a candidate
 // (it reads /releases/latest, which skips pre-releases). Only "-rc.<number>" is accepted.

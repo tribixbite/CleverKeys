@@ -1,0 +1,23 @@
+name: Release dry run
+
+# Every release gate and the unsigned per-ABI build on the chosen ref, with the release body,
+# uploaded as the `release-unsigned` artifact. No secret is read, nothing is signed, tagged or
+# published. Use it before a tag so tag day is not the pipeline's first run.
+# Actions > Release dry run > Run workflow (any branch); or
+#   gh workflow run release-dry-run.yml --ref <branch>
+# The pipeline itself is release.yml; see its header for the three entry points.
+run-name: Release dry run on ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+
+jobs:
+  dry-run:
+    name: Release dry run
+    uses: ./.github/workflows/release.yml
+    # The pipeline's workflow-level permissions ask for contents: write; a caller must grant at
+    # least that or the call is rejected. A dry run never reaches `publish`, the only writer.
+    permissions:
+      contents: write
+    with:
+      mode: dry-run

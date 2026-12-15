@@ -1,0 +1,31 @@
+name: Release candidate
+
+# Signed GitHub PRE-release vX.Y.Z-rc.N from main, for testers; never F-Droid, never "latest".
+# Actions > Release candidate > Run workflow (branch main), enter N; or
+#   gh workflow run release-candidate.yml --ref main -f rc=N
+# Runs the whole release pipeline (release.yml: gates, per-ABI build, then `publish`, which
+# waits for the maintainer's approval in the `release` environment before it signs anything).
+# A tag vX.Y.Z (no suffix) is the real release and starts release.yml itself; see its header.
+run-name: Release candidate rc.${{ inputs.rc }} from ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      rc:
+        description: 'Candidate number N: publishes pre-release vX.Y.Z-rc.N (X.Y.Z from build.gradle); must be a new N'
+        type: number
+        required: true
+
+jobs:
+  candidate:
+    name: Release candidate
+    uses: ./.github/workflows/release.yml
+    # The called workflow cannot raise the token's permissions: grant `publish` its write here.
+    permissions:
+      contents: write
+    with:
+      mode: release-candidate
+      rc: ${{ inputs.rc }}
+    # Signing secrets live in the `release` environment (read there by `publish`); inherit covers
+    # any still kept at repository level.
+    secrets: inherit

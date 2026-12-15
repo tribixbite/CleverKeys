@@ -1,32 +1,38 @@
 name: Release
 
-# Three ways in (2026-12-04):
-#  - push of a tag vX.Y.Z: the release. Gates, the unsigned per-ABI build (`build`), then `publish`
-#    signs the APKs and publishes the GitHub release; F-Droid follows /releases/latest.
-#  - Actions > Release > Run workflow, mode dry-run: every gate and the per-ABI build on the chosen
-#    ref, then the unsigned APKs and the release body are uploaded as an artifact. No secret is
-#    read, no tag or release is made. Use it before a tag so tag day is not the first run.
-#  - mode release-candidate (from main only): as the dry run, then `publish` signs the APKs and
-#    publishes a GitHub PRE-release tagged vX.Y.Z-rc.N whose APKs say versionName X.Y.Z-rc.N.
-#    F-Droid never sees it: its UpdateCheckData reads /releases/latest, which skips pre-releases.
-#    Obtainium skips it unless the user turns on pre-releases. The tag is made by the release API
-#    with GITHUB_TOKEN, which starts no workflow, and the tag filter below ignores v*-* tags.
+# One pipeline, three entry points, one per workflow so the Actions list tells them apart
+# (maintainer, 2026-12-14: "a separate workflow for rc, or at least a clearer delineation"):
+#  - release.yml (this file), push of a tag vX.Y.Z: THE release. Gates, the unsigned per-ABI
+#    build (`build`), then `publish` signs the APKs and publishes the GitHub release, which
+#    becomes /releases/latest; F-Droid follows that. Nothing else starts this file except the
+#    two callers below.
+#  - release-candidate.yml ("Release candidate", Run workflow from main, number N): every gate
+#    and the build, then `publish` signs and publishes a GitHub PRE-release vX.Y.Z-rc.N whose APKs
+#    say versionName X.Y.Z-rc.N. F-Droid never sees it: its UpdateCheckData reads
+#    /releases/latest, which skips pre-releases. Obtainium skips it unless the user turns on
+#    pre-releases. The tag is made by the release API with GITHUB_TOKEN, which starts no workflow,
+#    and the tag filter below ignores v*-* tags.
+#  - release-dry-run.yml ("Release dry run", any ref): every gate and the build, then the unsigned
+#    APKs and the release body are uploaded as an artifact. No secret is read, no tag or release
+#    is made. Use it before a tag so tag day is not the first run.
+# The callers run this file through `workflow_call`; inside it `github.*` (event, ref, sha) is
+# the caller's, so a candidate still sees event_name workflow_dispatch and the ref it ran on.
 on:
   push:
     tags:
       - 'v*'
       - '!v*-*'
-  workflow_dispatch:
+  workflow_call:
     inputs:
       mode:
-        description: 'dry-run (no signing, no release) or release-candidate (signed GitHub pre-release vX.Y.Z-rc.N, not F-Droid)'
-        type: choice
-        options: [dry-run, release-candidate]
-        default: dry-run
+        description: 'dry-run or release-candidate (a tag push is the release and passes none)'
+        type: string
+        required: true
       rc:
-        description: 'Release-candidate number N (tag vX.Y.Z-rc.N); ignored by a dry run'
+        description: 'Release-candidate number N (tag vX.Y.Z-rc.N); 0 for a dry run'
+        type: number
         required: false
-        default: '1'
+        default: 0
 
 permissions:
   contents: write
@@ -38,6 +44,8 @@ concurrency:
 env:
   # dry-run | release-candidate | release (a tag push).
   RELEASE_MODE: ${{ github.event_name == 'push' && 'release' || inputs.mode }}
+  # The candidate number, read by the scripts from the environment, never spliced into them.
+  RC: ${{ inputs.rc }}
 
 jobs:
   # GATE: run the full JVM + MockK test suites before publishing. A red suite
@@ -65,9 +73,9 @@ jobs:
     - name: Release candidate tag must be new
       if: env.RELEASE_MODE == 'release-candidate'
       run: |
-        case "${{ inputs.rc }}" in ''|*[!0-9]*) echo "::error::rc must be a number, got '${{ inputs.rc }}'"; exit 1;; esac
+        case "$RC" in ''|0|*[!0-9]*) echo "::error::rc must be a whole number from 1, got '$RC'"; exit 1;; esac
         V="$(sed -n 's/^ext.VERSION_MAJOR = //p' build.gradle).$(sed -n 's/^ext.VERSION_MINOR = //p' build.gradle).$(sed -n 's/^ext.VERSION_PATCH = //p' build.gradle)"
-        TAG="v$V-rc.${{ inputs.rc }}"
+        TAG="v$V-rc.$RC"
         if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
           echo "::error::tag $TAG already exists; pick the next rc number"; exit 1
         fi
@@ -336,7 +344,7 @@ jobs:
         # candidate (built with -PversionNameSuffix; versionCode stays the release's).
         SUFFIX=""
         if [ "$RELEASE_MODE" = release-candidate ]; then
-          SUFFIX="-rc.${{ inputs.rc }}"
+          SUFFIX="-rc.$RC"
           TAG_NAME="v$VERSION$SUFFIX"
         fi
         VERSION_LABEL="$VERSION$SUFFIX"

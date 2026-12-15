@@ -70,7 +70,7 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
 
 Before step 2, on the commit to be tagged: `CHANGELOG.md` and `docs/RELEASE_RECORD.md` complete
 for every change since RC1 (RC1 itself is folded in, additions 2026-12-06); a `release.yml`
-dry run (`-f mode=dry-run`) on that commit. If the maintainer approves: re-upload the six stale
+dry run (`release-dry-run.yml`; before 2026-12-14 `release.yml -f mode=dry-run`) on that commit. If the maintainer approves: re-upload the six stale
 packs on `langpacks` (de es fr it pt sv, uploaded 2026-11-25; the repo copies were rebuilt by
 `f3b74626f` / `b2a181bd6` and their sha256 differ).
 
