@@ -54,6 +54,30 @@ main fast-forwarded to develop `bdddb65c9`; next RC2 from main, then tag from it
 RELEASE_RECORD fold in the develop work (`00d738c41..bdddb65c9`). After the tag: main = release
 branch, develop = work again.
 
+**RC2 published 2026-12-14** (maintainer's go): pre-release `v2.0.0-rc.2` at `10384ec9a` (release run
+49368235357, all jobs green after the whitespace fix `10384ec9a`; the first dispatch failed the
+`git diff --check v1.5.0..HEAD` preflight). arm64 APK sha256 `0666e5b1…`, signer 3c70de88… (checked);
+installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak now runs on RC2.
+- Release workflows split (`a5c4838ae`, maintainer asked): `release.yml` = tag push only (plus
+  `workflow_call`), `release-candidate.yml` (`gh workflow run release-candidate.yml --ref main -f rc=N`),
+  `release-dry-run.yml`. First dry run through the new path green (run 49438700238 at `a5c4838ae`).
+- The 3 red "simulated" annotations on passing test jobs were two tests' deliberate escaped Error
+  printed by the JVM default handler (GitHub's Java matcher); `testsupport.UncaughtErrorRecorder`
+  (`e63bc4bcc`). Left: Node 20 / setup-java v4 deprecation warnings = 9 action major bumps
+  across ~17 workflows, after the tag (with H17).
+- Tab S11 full suite (API 37, develop app code `bdddb65c9`, run `SM-X730-192.168.0.68-20261214-1339`):
+  1782/1783 in 50 min, memory budgets ok, 9 rotation tests skipped (landscape start). One flake:
+  `BackupPasswordUiStateTest` "component is not displayed" after `performScrollTo()` in landscape;
+  rerun 1 fail (another method) then 3/3 OK. Likely the IME still closing (unconfirmed); fix idea:
+  wait for the IME to hide before asserting. `device-suite.sh`: two runs started in the same minute
+  share (and overwrite) one run dir; agent TODO.
+- Flick sessions: Note10+ done (`docs/eval/2026-12-14-flick-recording-note10plus.md`, no N block on
+  QWERTY US). An N-block session needs the QWERTY (SwiftKey-style) LAYOUT active when the session
+  starts (the SwiftKey look alone adds no subkeys; its corner hints show only with Appearance →
+  "Show gesture hints on familiar looks").
+- FAQ clipboard string (below) is still false in RC2; develop now goes into the tag, so it can land
+  before 2.0.0 if the maintainer wants (22 locales).
+
 **Done 2026-12-05/06** (lanes landed on main, docs/scripts/tests only):
 - Device benchmarks v1.5.0 → pre-memory (220a5c0d1; the 36e6973a2 dry run failed the Italian
   register test) → RC1 on Pixel/Saga/Note10+, English and en+es(+fr/de alternates):
