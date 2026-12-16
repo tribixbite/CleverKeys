@@ -116,8 +116,24 @@ case "$last_row" in "| OUT |"*) die "checked out by another agent: $last_row" ;;
 
 model="$(sh_ getprop ro.product.model | tr ' ' '_')"
 sdk="$(sh_ getprop ro.build.version.sdk)"
-[ -n "$out" ] || out="$REPO_DIR/build/memory-runs/${model}-${ip}-$(date +%Y%m%d-%H%M)"
-mkdir -p "$out"
+# A fresh run directory under $1 named $2: plain `mkdir` (no -p) is atomic, so two runs started
+# in the same minute (or at once, e.g. two phones from one loop) get "<name>", "<name>-2", ...
+# instead of sharing one directory and overwriting each other's logs (Tab S11, 2026-12-14).
+new_run_dir() {
+    local parent="$1" name="$2" dir n=1
+    mkdir -p "$parent"
+    dir="$parent/$name"
+    until mkdir "$dir" 2>/dev/null; do
+        n=$((n + 1)); dir="$parent/$name-$n"
+        [ "$n" -le 99 ] || { echo "new_run_dir: no free name for $parent/$name" >&2; return 1; }
+    done
+    printf '%s\n' "$dir"
+}
+if [ -n "$out" ]; then
+    mkdir -p "$out"
+else
+    out="$(new_run_dir "$REPO_DIR/build/memory-runs" "${model}-${ip}-$(date +%Y%m%d-%H%M)")" || exit 1
+fi
 commit="$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 summary="$out/summary.txt"
 : > "$summary"
