@@ -131,6 +131,9 @@
     <string name="private_copy_expose_dialog_message">Această intrare a fost copiată privat. Copierea ei în clipboard-ul sistemului expune textul aplicației din prim-plan și altor manageri de clipboard. Copiați oricum?</string>
     <string name="private_copy_expose_dialog_confirm">Copiază oricum</string>
     <string name="private_copy_expose_dialog_cancel">Anulează</string>
+    <string name="private_share_expose_dialog_title">Partajați textul privat?</string>
+    <string name="private_share_expose_dialog_message">Această intrare a fost copiată privat. Partajarea ei predă textul selectat aplicației pe care o alegeți. Partajați oricum?</string>
+    <string name="private_share_expose_dialog_confirm">Partajează oricum</string>
     <!-- Shown when a clipboard item exceeds the per-item size cap. %1$d = item size (KB), %2$d = limit (KB). -->
     <string name="private_copy_too_large">Elementul din clipboard este prea mare (%1$d KB). Limita este %2$d KB.</string>
     <!-- #156 Private-only filter (clipboard filter dialog, all tabs) -->
@@ -1269,7 +1272,7 @@
     <string name="settings_faq_emoji_q">Cum accesez emoji-urile?</string>
     <string name="settings_faq_emoji_a">Glisați spre SUD-VEST pe tasta Fn pentru a deschide selectorul de emoji. Căutarea se completează automat cu textul din apropiere. Selectorul include categorii, recente, căutare și 119 emoticoane text (kaomoji). Puteți căuta după cuvânt-cheie sau după numele emoji-ului.</string>
     <string name="settings_faq_clipboard_q">Cum folosesc clipboardul?</string>
-    <string name="settings_faq_clipboard_a">Glisați spre SUD-VEST pe tasta Ctrl pentru a deschide istoricul clipboardului. Panoul are file pentru Istoric, Fixate și De făcut. Atingeți conținutul unui element pentru a-l extinde; folosiți butoanele cu pictograme pentru a lipi, a muta la fixate sau a copia ca sarcină de făcut. Notă: copierea din nou a unui text aflat deja în istoric nu îl duplică și nu îl reordonează (sfat: folosiți căutarea). Clipurile din managerele de parole și cele marcate ca „sensibile” sunt excluse implicit.</string>
+    <string name="settings_faq_clipboard_a">Glisați spre SUD-VEST pe tasta Ctrl pentru a deschide istoricul clipboardului. Panoul are file pentru Istoric, Fixate și De făcut. Atingeți conținutul unui element pentru a-l extinde; folosiți butoanele cu pictograme pentru a lipi, a fixa (ca o copie: rămâne și în Istoric) sau a copia ca sarcină de făcut. Copierea unui text aflat deja în Istoric mută acea intrare în partea de sus, în loc să adauge un duplicat. Clipurile din managerele de parole și cele marcate ca „sensibile” sunt excluse implicit.</string>
     <string name="settings_faq_swipe_typing_q">Cum funcționează tastarea prin glisare?</string>
     <string name="settings_faq_swipe_typing_a">Atingeți prima literă a cuvântului, glisați degetul prin fiecare literă fără a-l ridica, apoi ridicați-l pe ultima literă. O viteză mai mare poate da rezultate mai bune. Pentru a alege decodorul, accesați Setări → Tastare prin glisare → Motor de predicție: CTC pentru limbile și aranjamentele pe care le acceptă sau Geometric, care funcționează cu orice aranjament.</string>
     <string name="settings_faq_other_languages_q">Pot glisa în alte limbi?</string>

@@ -131,6 +131,9 @@
     <string name="private_copy_expose_dialog_message">Questa voce è stata copiata in privato. Copiandola negli appunti di sistema il testo viene esposto all\'app in primo piano e ad altri gestori degli appunti. Copiare comunque?</string>
     <string name="private_copy_expose_dialog_confirm">Copia comunque</string>
     <string name="private_copy_expose_dialog_cancel">Annulla</string>
+    <string name="private_share_expose_dialog_title">Condividere il testo privato?</string>
+    <string name="private_share_expose_dialog_message">Questa voce è stata copiata in privato. Condividendola, il testo selezionato viene passato all\'app che scegli. Condividere comunque?</string>
+    <string name="private_share_expose_dialog_confirm">Condividi comunque</string>
     <string name="private_copy_too_large">Elemento degli appunti troppo grande (%1$d KB). Il limite è %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Solo privati</string>
@@ -1282,7 +1285,7 @@
     <string name="settings_faq_emoji_q">Come accedo alle emoji?</string>
     <string name="settings_faq_emoji_a">Scorri verso SUD-OVEST sul tasto Fn per aprire il selettore emoji. La ricerca viene precompilata con il testo vicino. Il selettore include categorie, emoji recenti, ricerca e 119 emoticon testuali (kaomoji). Puoi cercare per parola chiave o per nome dell\'emoji.</string>
     <string name="settings_faq_clipboard_q">Come uso gli appunti?</string>
-    <string name="settings_faq_clipboard_a">Scorri verso SUD-OVEST sul tasto Ctrl per aprire la cronologia degli appunti. Il pannello ha le schede Cronologia, Elementi fissati ed Elementi To-do. Tocca il contenuto di un elemento per espanderlo; usa i pulsanti a icona per incollare, spostare tra gli elementi fissati o copiare come To-do. Nota: copiare di nuovo un testo già presente nella cronologia non lo duplica né lo riordina (suggerimento: usa invece la ricerca). I ritagli dei gestori di password e quelli contrassegnati come \"sensibili\" sono esclusi per impostazione predefinita.</string>
+    <string name="settings_faq_clipboard_a">Scorri verso SUD-OVEST sul tasto Ctrl per aprire la cronologia degli appunti. Il pannello ha le schede Cronologia, Elementi fissati ed Elementi To-do. Tocca il contenuto di un elemento per espanderlo; usa i pulsanti a icona per incollare, fissare (come copia: resta anche nella Cronologia) o copiare come To-do. Copiare un testo già presente nella Cronologia sposta quella voce in cima invece di aggiungere un duplicato. I ritagli dei gestori di password e quelli contrassegnati come \"sensibili\" sono esclusi per impostazione predefinita.</string>
     <string name="settings_faq_swipe_typing_q">Come funziona la digitazione a scorrimento?</string>
     <string name="settings_faq_swipe_typing_a">Tocca la prima lettera della parola, fai scorrere il dito su ogni lettera senza sollevarlo, poi rilascia sull\'ultima lettera. Un gesto più veloce può dare risultati migliori. Per scegliere il decodificatore, vai in Impostazioni → Digitazione a scorrimento → Motore di previsione: CTC per le lingue e i layout che supporta, oppure Geometrico, che funziona con qualsiasi layout.</string>
     <string name="settings_faq_other_languages_q">Posso usare lo scorrimento in altre lingue?</string>

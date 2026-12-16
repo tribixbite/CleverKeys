@@ -99,6 +99,9 @@
     <string name="private_copy_expose_dialog_message">Cette entrée a été copiée en privé. La copier dans le presse-papiers système expose le texte à l\'application au premier plan et aux autres gestionnaires de presse-papiers. Copier quand même ?</string>
     <string name="private_copy_expose_dialog_confirm">Copier quand même</string>
     <string name="private_copy_expose_dialog_cancel">Annuler</string>
+    <string name="private_share_expose_dialog_title">Partager le texte privé ?</string>
+    <string name="private_share_expose_dialog_message">Cette entrée a été copiée en privé. La partager transmet le texte sélectionné à l\'application que vous choisissez. Partager quand même ?</string>
+    <string name="private_share_expose_dialog_confirm">Partager quand même</string>
     <string name="private_copy_too_large">Élément du presse-papiers trop volumineux (%1$d Ko). La limite est de %2$d Ko.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Privé uniquement</string>
@@ -1252,7 +1255,7 @@
     <string name="settings_faq_emoji_q">Comment accéder aux emojis ?</string>
     <string name="settings_faq_emoji_a">Faites un glissé vers le SUD-OUEST sur la touche Fn pour ouvrir le sélecteur d\'emojis. La recherche est préremplie avec le texte environnant. Le sélecteur comprend des catégories, les emojis récents, une recherche et 119 émoticônes textuelles (kaomoji). Vous pouvez rechercher par mot-clé ou par nom d\'emoji.</string>
     <string name="settings_faq_clipboard_q">Comment utiliser le presse-papiers ?</string>
-    <string name="settings_faq_clipboard_a">Faites un glissé vers le SUD-OUEST sur la touche Ctrl pour ouvrir l\'historique du presse-papiers. Le panneau comporte les onglets Historique, Éléments épinglés et Tâches à faire. Appuyez sur le contenu d\'un élément pour le développer ; utilisez les boutons à icône pour coller, déplacer vers les éléments épinglés ou copier comme tâche. Remarque : recopier un texte déjà présent dans l\'historique ne le duplique pas et ne le déplace pas (astuce : utilisez plutôt la recherche). Les extraits provenant de gestionnaires de mots de passe ou marqués « sensibles » sont exclus par défaut.</string>
+    <string name="settings_faq_clipboard_a">Faites un glissé vers le SUD-OUEST sur la touche Ctrl pour ouvrir l\'historique du presse-papiers. Le panneau comporte les onglets Historique, Éléments épinglés et Tâches à faire. Appuyez sur le contenu d\'un élément pour le développer ; utilisez les boutons à icône pour coller, épingler (une copie : l\'élément reste aussi dans l\'Historique) ou copier comme tâche. Copier un texte déjà présent dans l\'Historique remonte cet élément en haut au lieu d\'ajouter un doublon. Les extraits provenant de gestionnaires de mots de passe ou marqués « sensibles » sont exclus par défaut.</string>
     <string name="settings_faq_swipe_typing_q">Comment fonctionne la saisie par glissé ?</string>
     <string name="settings_faq_swipe_typing_a">Touchez la première lettre de votre mot, faites glisser votre doigt sur chaque lettre sans le lever, puis relâchez sur la dernière lettre. Un geste plus rapide peut donner de meilleurs résultats. Pour choisir le décodeur, allez dans Paramètres → Saisie par glissé → Moteur de prédiction : CTC pour les langues et dispositions qu\'il prend en charge, ou Géométrique, qui fonctionne avec toutes les dispositions.</string>
     <string name="settings_faq_other_languages_q">Puis-je saisir d\'autres langues par glissé ?</string>

@@ -2048,9 +2048,10 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      * [pasteToEditText], so they keep its rules — the #156 confirmation before a private entry's
      * text reaches Android's clipboard (the platform's copy and cut skipped it) and one undo step.
      * The cut / copied fragment stays on Android's clipboard after Save. Copy then collapses the
-     * selection to its end, as the platform's does, which also closes the toolbar. Everything else
-     * (select all, share, the text classifier's actions) stays the platform's: false.
-     * TODO: Share on a private entry still hands its text to the share sheet unasked (#156).
+     * selection to its end, as the platform's does, which also closes the toolbar. Share on a
+     * PRIVATE entry asks first ([confirmPrivateShare], #156): the platform's Share would hand the
+     * text to the share sheet unasked; on any other entry it stays the platform's. Everything else
+     * (select all, the text classifier's actions) stays the platform's: false.
      */
     private fun onEditFieldMenuItem(id: Int): Boolean {
         if (!isEditing()) return false
@@ -2068,8 +2069,40 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 pasteToEditText()
                 true
             }
+            android.R.id.shareText -> {
+                if (!editingIsPrivate) return false
+                activeEditingEditText?.let { et ->
+                    val snapshot = editSnapshotOf(et)
+                    val lo = minOf(snapshot.selectionStart, snapshot.selectionEnd)
+                    val hi = maxOf(snapshot.selectionStart, snapshot.selectionEnd)
+                    // Collapse to the end, as the platform's Share does; it also closes the toolbar.
+                    et.setSelection(hi)
+                    if (lo != hi) confirmPrivateShare(snapshot.text.substring(lo, hi))
+                }
+                // Consumed either way: the platform's own Share must never run on a private entry.
+                true
+            }
             else -> false
         }
+    }
+
+    /**
+     * Ask before handing private [text] (the edit field's selection) to the share sheet (#156);
+     * shares it only on confirmation, through the IME's own chooser ([TextActionLauncher.share]).
+     * Internal so the JVM test can stand in for the dialog (ClipboardEditCutFollowTest).
+     */
+    internal fun confirmPrivateShare(text: String) {
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(R.string.private_share_expose_dialog_title)
+            .setMessage(R.string.private_share_expose_dialog_message)
+            .setPositiveButton(R.string.private_share_expose_dialog_confirm) { _, _ ->
+                TextActionLauncher.share(context, text) { message ->
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.private_copy_expose_dialog_cancel, null)
+            .create()
+        Utils.show_dialog_on_ime(dialog, windowToken)
     }
 
     /**

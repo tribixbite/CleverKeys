@@ -103,6 +103,9 @@
     <string name="private_copy_expose_dialog_message">This entry was copied privately. Copying it to the system clipboard exposes the text to the foreground app and other clipboard managers. Copy anyway?</string>
     <string name="private_copy_expose_dialog_confirm">Copy anyway</string>
     <string name="private_copy_expose_dialog_cancel">Cancel</string>
+    <string name="private_share_expose_dialog_title">Share private text?</string>
+    <string name="private_share_expose_dialog_message">This entry was copied privately. Sharing it hands the selected text to the app you pick. Share anyway?</string>
+    <string name="private_share_expose_dialog_confirm">Share anyway</string>
     <!-- Shown when a clipboard item exceeds the per-item size cap. %1$d = item size (KB), %2$d = limit (KB). -->
     <string name="private_copy_too_large">Clipboard item too large (%1$d KB). Limit is %2$d KB.</string>
     <!-- #156 Private-only filter (clipboard filter dialog, all tabs) -->
@@ -1694,7 +1697,7 @@
     <string name="settings_faq_emoji_q">How do I access emojis?</string>
     <string name="settings_faq_emoji_a">Swipe SOUTHWEST on the Fn key to open the emoji picker. Search will auto-populate with nearby text. The picker includes categories, recents, search, and 119 text emoticons (kaomoji). You can search by keyword or emoji name.</string>
     <string name="settings_faq_clipboard_q">How do I use the clipboard?</string>
-    <string name="settings_faq_clipboard_a">Swipe SOUTHWEST on the Ctrl key to open clipboard history. The panel has tabs for History, Pinned, and Todos. Tap an item\'s content to expand it; use the icon buttons to paste, move to pinned, or copy as todo. Note: re-copying text already in history won\'t duplicate or reorder it (tip: use search instead). Password manager and \'sensitive\' flagged clippings are excluded by default.</string>
+    <string name="settings_faq_clipboard_a">Swipe SOUTHWEST on the Ctrl key to open clipboard history. The panel has tabs for History, Pinned, and Todos. Tap an item\'s content to expand it; use the icon buttons to paste, pin it (a copy: it stays in History too), or copy it as a todo. Copying text that is already in History moves that entry to the top instead of adding a duplicate. Password manager and \'sensitive\' flagged clippings are excluded by default.</string>
     <string name="settings_faq_swipe_typing_q">How does swipe typing work?</string>
     <string name="settings_faq_swipe_typing_a">Touch the first letter of your word, slide your finger through each letter without lifting, then release on the last letter. Faster may yield better results. To choose the decoder, go to Settings → Swipe Typing → Prediction Engine: CTC for the languages and layouts it supports, or Geometric, which works on every layout.</string>
     <string name="settings_faq_other_languages_q">Can I swipe other languages?</string>

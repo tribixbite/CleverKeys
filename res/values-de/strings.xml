@@ -111,6 +111,9 @@
     <string name="private_copy_expose_dialog_message">Dieser Eintrag wurde privat kopiert. Wenn Sie ihn in die Systemzwischenablage kopieren, wird der Text für die Vordergrund-App und andere Zwischenablage-Manager sichtbar. Trotzdem kopieren?</string>
     <string name="private_copy_expose_dialog_confirm">Trotzdem kopieren</string>
     <string name="private_copy_expose_dialog_cancel">Abbrechen</string>
+    <string name="private_share_expose_dialog_title">Privaten Text teilen?</string>
+    <string name="private_share_expose_dialog_message">Dieser Eintrag wurde privat kopiert. Beim Teilen wird der ausgewählte Text an die von Ihnen gewählte App übergeben. Trotzdem teilen?</string>
+    <string name="private_share_expose_dialog_confirm">Trotzdem teilen</string>
     <string name="private_copy_too_large">Zwischenablage-Eintrag zu groß (%1$d KB). Das Limit beträgt %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Nur privat</string>
@@ -1259,7 +1262,7 @@
     <string name="settings_faq_emoji_q">Wie greife ich auf Emojis zu?</string>
     <string name="settings_faq_emoji_a">Wischen Sie auf der Fn-Taste nach SÜDWESTEN, um die Emoji-Auswahl zu öffnen. Die Suche wird automatisch mit Text in der Nähe befüllt. Die Auswahl bietet Kategorien, zuletzt verwendete Emojis, eine Suche und 119 Text-Emoticons (Kaomoji). Sie können nach Stichwort oder Emoji-Namen suchen.</string>
     <string name="settings_faq_clipboard_q">Wie verwende ich die Zwischenablage?</string>
-    <string name="settings_faq_clipboard_a">Wischen Sie auf der Ctrl-Taste nach SÜDWESTEN, um den Zwischenablageverlauf zu öffnen. Das Panel hat Tabs für Verlauf, Angeheftete Elemente und Aufgaben. Tippen Sie auf den Inhalt eines Eintrags, um ihn auszuklappen; mit den Symbolschaltflächen können Sie einfügen, anheften oder als Aufgabe kopieren. Hinweis: Erneutes Kopieren von Text, der bereits im Verlauf ist, erzeugt weder ein Duplikat noch ändert es die Reihenfolge (Tipp: stattdessen die Suche verwenden). Clips aus Passwort-Managern und als „vertraulich“ markierte Clips werden standardmäßig ausgeschlossen.</string>
+    <string name="settings_faq_clipboard_a">Wischen Sie auf der Ctrl-Taste nach SÜDWESTEN, um den Zwischenablageverlauf zu öffnen. Das Panel hat Tabs für Verlauf, Angeheftete Elemente und Aufgaben. Tippen Sie auf den Inhalt eines Eintrags, um ihn auszuklappen; mit den Symbolschaltflächen können Sie einfügen, anheften (als Kopie: der Eintrag bleibt auch im Verlauf) oder als Aufgabe kopieren. Wenn Sie Text kopieren, der bereits im Verlauf ist, wird dieser Eintrag nach oben verschoben, statt ein Duplikat anzulegen. Clips aus Passwort-Managern und als „vertraulich“ markierte Clips werden standardmäßig ausgeschlossen.</string>
     <string name="settings_faq_swipe_typing_q">Wie funktioniert die Wischeingabe?</string>
     <string name="settings_faq_swipe_typing_a">Berühren Sie den ersten Buchstaben des Wortes, ziehen Sie den Finger ohne Absetzen über jeden Buchstaben und lassen Sie auf dem letzten Buchstaben los. Schneller kann bessere Ergebnisse liefern. Den Decoder wählen Sie unter Einstellungen → Wischeingabe → Vorhersage-Engine: CTC für die unterstützten Sprachen und Layouts oder Geometrisch, das mit jedem Layout funktioniert.</string>
     <string name="settings_faq_other_languages_q">Kann ich in anderen Sprachen wischen?</string>

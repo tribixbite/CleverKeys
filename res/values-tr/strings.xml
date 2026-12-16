@@ -106,6 +106,9 @@
     <string name="private_copy_expose_dialog_message">Bu kayıt gizli olarak kopyalanmıştı. Sistem panosuna kopyalamak, metni ön plandaki uygulamaya ve diğer pano yöneticilerine açık hale getirir. Yine de kopyalansın mı?</string>
     <string name="private_copy_expose_dialog_confirm">Yine de kopyala</string>
     <string name="private_copy_expose_dialog_cancel">İptal</string>
+    <string name="private_share_expose_dialog_title">Gizli metin paylaşılsın mı?</string>
+    <string name="private_share_expose_dialog_message">Bu kayıt gizli olarak kopyalanmıştı. Paylaşmak, seçili metni seçtiğiniz uygulamaya verir. Yine de paylaşılsın mı?</string>
+    <string name="private_share_expose_dialog_confirm">Yine de paylaş</string>
     <string name="private_copy_too_large">Pano öğesi çok büyük (%1$d KB). Sınır %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Yalnızca gizli</string>
@@ -1250,7 +1253,7 @@
     <string name="settings_faq_emoji_q">Emojilere nasıl erişirim?</string>
     <string name="settings_faq_emoji_a">Emoji seçiciyi açmak için Fn tuşunda GÜNEYBATI yönüne kaydırın. Arama, yakındaki metinle otomatik olarak doldurulur. Seçici; kategoriler, son kullanılanlar, arama ve 119 metin ifadesi (kaomoji) içerir. Anahtar kelimeye veya emoji adına göre arama yapabilirsiniz.</string>
     <string name="settings_faq_clipboard_q">Panoyu nasıl kullanırım?</string>
-    <string name="settings_faq_clipboard_a">Pano geçmişini açmak için Ctrl tuşunda GÜNEYBATI yönüne kaydırın. Panelde Geçmiş, Sabitlenmiş ve Yapılacaklar sekmeleri bulunur. Genişletmek için bir öğenin içeriğine dokunun; yapıştırmak, sabitlenmişlere taşımak veya yapılacak olarak kopyalamak için simge düğmelerini kullanın. Not: geçmişte zaten bulunan bir metni yeniden kopyalamak onu çoğaltmaz veya yeniden sıralamaz (ipucu: bunun yerine aramayı kullanın). Parola yöneticisinden gelen ve \'hassas\' olarak işaretlenen kopyalar varsayılan olarak hariç tutulur.</string>
+    <string name="settings_faq_clipboard_a">Pano geçmişini açmak için Ctrl tuşunda GÜNEYBATI yönüne kaydırın. Panelde Geçmiş, Sabitlenmiş ve Yapılacaklar sekmeleri bulunur. Genişletmek için bir öğenin içeriğine dokunun; yapıştırmak, sabitlemek (bir kopya oluşturur: öğe Geçmiş\'te de kalır) veya yapılacak olarak kopyalamak için simge düğmelerini kullanın. Geçmiş\'te zaten bulunan bir metni kopyalamak, yinelenen bir kayıt eklemek yerine o kaydı en üste taşır. Parola yöneticisinden gelen ve \'hassas\' olarak işaretlenen kopyalar varsayılan olarak hariç tutulur.</string>
     <string name="settings_faq_swipe_typing_q">Kaydırarak yazma nasıl çalışır?</string>
     <string name="settings_faq_swipe_typing_a">Kelimenizin ilk harfine dokunun, parmağınızı kaldırmadan her harfin üzerinden kaydırın, ardından son harfte bırakın. Daha hızlı kaydırmak daha iyi sonuç verebilir. Kod çözücüyü seçmek için Ayarlar → Kaydırarak yazma → Tahmin motoru bölümüne gidin: CTC desteklediği diller ve düzenler için, Geometrik ise her düzenle çalışır.</string>
     <string name="settings_faq_other_languages_q">Başka dillerde kaydırarak yazabilir miyim?</string>

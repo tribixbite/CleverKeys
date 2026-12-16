@@ -106,6 +106,9 @@
     <string name="private_copy_expose_dialog_message">此条目是私密复制的。复制到系统剪贴板会将文本暴露给前台应用及其他剪贴板管理器。仍要复制吗？</string>
     <string name="private_copy_expose_dialog_confirm">仍要复制</string>
     <string name="private_copy_expose_dialog_cancel">取消</string>
+    <string name="private_share_expose_dialog_title">分享私密文本？</string>
+    <string name="private_share_expose_dialog_message">此条目是私密复制的。分享会将所选文本交给你选择的应用。仍要分享吗？</string>
+    <string name="private_share_expose_dialog_confirm">仍要分享</string>
     <string name="private_copy_too_large">剪贴内容过大（%1$d KB）。上限为 %2$d KB。</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">仅私密</string>
@@ -1234,7 +1237,7 @@
     <string name="settings_faq_emoji_q">如何使用表情符号？</string>
     <string name="settings_faq_emoji_a">在 Fn 键上向西南滑动可打开表情选择器。搜索框会自动填入附近的文字。选择器包含分类、最近使用、搜索以及 119 个文字表情（颜文字）。你可以按关键词或表情名称搜索。</string>
     <string name="settings_faq_clipboard_q">如何使用剪贴板？</string>
-    <string name="settings_faq_clipboard_a">在 Ctrl 键上向西南滑动可打开剪贴板历史。面板包含“历史”“已固定”和“待办”标签页。点击条目内容可展开；使用图标按钮可粘贴、移至已固定或复制为待办。注意：再次复制已在历史中的文字不会产生重复，也不会改变顺序（提示：请改用搜索）。密码管理器的内容以及标记为“敏感”的剪贴内容默认会被排除。</string>
+    <string name="settings_faq_clipboard_a">在 Ctrl 键上向西南滑动可打开剪贴板历史。面板包含“历史”“已固定”和“待办”标签页。点击条目内容可展开；使用图标按钮可粘贴、固定（会创建副本，条目仍保留在“历史”中）或复制为待办。复制已在“历史”中的文字时，该条目会移到顶部，而不会新增重复项。密码管理器的内容以及标记为“敏感”的剪贴内容默认会被排除。</string>
     <string name="settings_faq_swipe_typing_q">滑动输入如何使用？</string>
     <string name="settings_faq_swipe_typing_a">按住单词的第一个字母，手指不离开屏幕依次滑过每个字母，最后在最后一个字母上松开。滑得快一些效果可能更好。要选择解码器，请前往 设置 → 滑动输入 → 预测引擎：CTC 适用于其支持的语言和布局，几何 适用于所有布局。</string>
     <string name="settings_faq_other_languages_q">可以滑动输入其他语言吗？</string>

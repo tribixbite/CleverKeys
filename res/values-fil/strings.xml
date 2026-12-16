@@ -106,6 +106,9 @@
     <string name="private_copy_expose_dialog_message">Ang entry na ito ay na-copy nang pribado. Kapag na-copy ito sa system clipboard, malalantad ang teksto sa foreground app at iba pang clipboard manager. I-copy pa rin?</string>
     <string name="private_copy_expose_dialog_confirm">I-copy pa rin</string>
     <string name="private_copy_expose_dialog_cancel">Kanselahin</string>
+    <string name="private_share_expose_dialog_title">I-share ang pribadong text?</string>
+    <string name="private_share_expose_dialog_message">Ang entry na ito ay na-copy nang pribado. Kapag ini-share ito, ibibigay ang napiling text sa app na pipiliin mo. I-share pa rin?</string>
+    <string name="private_share_expose_dialog_confirm">I-share pa rin</string>
     <string name="private_copy_too_large">Masyadong malaki ang item sa clipboard (%1$d KB). Ang limitasyon ay %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Private lang</string>
@@ -1251,7 +1254,7 @@
     <string name="settings_faq_emoji_q">Paano ko maa-access ang mga emoji?</string>
     <string name="settings_faq_emoji_a">Mag-swipe pa-TIMOG-KANLURAN sa Fn key para buksan ang emoji picker. Awtomatikong mapupunan ang paghahanap ng kalapit na text. Kasama sa picker ang mga kategorya, mga kamakailan, paghahanap, at 119 na text emoticon (kaomoji). Maaari kang maghanap ayon sa keyword o pangalan ng emoji.</string>
     <string name="settings_faq_clipboard_q">Paano ko gagamitin ang clipboard?</string>
-    <string name="settings_faq_clipboard_a">Mag-swipe pa-TIMOG-KANLURAN sa Ctrl key para buksan ang history ng clipboard. May mga tab ang panel para sa History, Naka-pin, at Mga Todo. I-tap ang nilalaman ng isang item para palawakin ito; gamitin ang mga icon button para mag-paste, ilipat sa naka-pin, o kopyahin bilang todo. Tandaan: ang muling pagkopya ng text na nasa history na ay hindi magdo-doble o magbabago ng pagkakasunod nito (tip: gamitin na lang ang paghahanap). Hindi kasama bilang default ang mga clip mula sa password manager at ang mga may \'sensitive\' na flag.</string>
+    <string name="settings_faq_clipboard_a">Mag-swipe pa-TIMOG-KANLURAN sa Ctrl key para buksan ang history ng clipboard. May mga tab ang panel para sa History, Naka-pin, at Mga Todo. I-tap ang nilalaman ng isang item para palawakin ito; gamitin ang mga icon button para mag-paste, i-pin ito (isang kopya: mananatili rin ito sa History), o kopyahin bilang todo. Kapag kinopya mo ang text na nasa History na, aakyat sa itaas ang entry na iyon sa halip na magdagdag ng duplicate. Hindi kasama bilang default ang mga clip mula sa password manager at ang mga may \'sensitive\' na flag.</string>
     <string name="settings_faq_swipe_typing_q">Paano gumagana ang swipe typing?</string>
     <string name="settings_faq_swipe_typing_a">Pindutin ang unang letra ng iyong salita, i-slide ang iyong daliri sa bawat letra nang hindi inaangat, pagkatapos ay bitawan sa huling letra. Maaaring mas maganda ang resulta kapag mas mabilis. Para pumili ng decoder, pumunta sa Mga Setting → Swipe Typing → Makina ng hula: CTC para sa mga wika at layout na sinusuportahan nito, o Geometric, na gumagana sa bawat layout.</string>
     <string name="settings_faq_other_languages_q">Puwede ba akong mag-swipe sa ibang wika?</string>

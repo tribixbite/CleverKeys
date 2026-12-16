@@ -173,8 +173,8 @@ internal class ClipboardEditorRowFixture(
 
     companion object {
         /** A spied entry whose formatted texts need no resources (only normal rows use them). */
-        fun entry(content: String, ts: Long = 1_700_000_000_000L): ClipboardEntry =
-            spyk(ClipboardEntry(content = content, timestamp = ts)) {
+        fun entry(content: String, ts: Long = 1_700_000_000_000L, isPrivate: Boolean = false): ClipboardEntry =
+            spyk(ClipboardEntry(content = content, timestamp = ts, isPrivate = isPrivate)) {
                 every { getFormattedText(any(), any(), any()) } returns mockk<Spannable>(relaxed = true)
                 every { getFormattedTodoText(any(), any(), any(), any(), any()) } returns mockk<Spannable>(relaxed = true)
             }

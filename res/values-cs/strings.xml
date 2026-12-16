@@ -107,6 +107,9 @@
     <string name="private_copy_expose_dialog_message">Tato položka byla zkopírována soukromě. Jejím zkopírováním do systémové schránky se text zpřístupní aplikaci v popředí a dalším správcům schránky. Přesto zkopírovat?</string>
     <string name="private_copy_expose_dialog_confirm">Přesto zkopírovat</string>
     <string name="private_copy_expose_dialog_cancel">Zrušit</string>
+    <string name="private_share_expose_dialog_title">Sdílet soukromý text?</string>
+    <string name="private_share_expose_dialog_message">Tato položka byla zkopírována soukromě. Sdílením předáte vybraný text aplikaci, kterou zvolíte. Přesto sdílet?</string>
+    <string name="private_share_expose_dialog_confirm">Přesto sdílet</string>
     <!-- Shown when a clipboard item exceeds the per-item size cap. %1$d = item size (KB), %2$d = limit (KB). -->
     <string name="private_copy_too_large">Položka schránky je příliš velká (%1$d KB). Limit je %2$d KB.</string>
     <!-- #156 Private-only filter (clipboard filter dialog, all tabs) -->
@@ -1245,7 +1248,7 @@
     <string name="settings_faq_emoji_q">Jak otevřít emoji?</string>
     <string name="settings_faq_emoji_a">Tahem na JIHOZÁPAD na klávese Fn otevřete výběr emoji. Vyhledávání se automaticky předvyplní okolním textem. Výběr obsahuje kategorie, nedávné, vyhledávání a 119 textových emotikonů (kaomoji). Hledat můžete podle klíčového slova nebo názvu emoji.</string>
     <string name="settings_faq_clipboard_q">Jak používat schránku?</string>
-    <string name="settings_faq_clipboard_a">Tahem na JIHOZÁPAD na klávese Ctrl otevřete historii schránky. Panel má záložky Historie, Připnuté a Úkoly. Klepnutím na obsah položky ji rozbalíte; ikonovými tlačítky ji vložíte, přesunete do připnutých nebo zkopírujete jako úkol. Poznámka: opětovné zkopírování textu, který už v historii je, nevytvoří duplikát ani nezmění jeho pořadí (tip: použijte raději vyhledávání). Položky ze správců hesel a položky označené jako „citlivé“ jsou ve výchozím stavu vyloučeny.</string>
+    <string name="settings_faq_clipboard_a">Tahem na JIHOZÁPAD na klávese Ctrl otevřete historii schránky. Panel má záložky Historie, Připnuté a Úkoly. Klepnutím na obsah položky ji rozbalíte; ikonovými tlačítky ji vložíte, připnete (jako kopii: zůstane i v Historii) nebo zkopírujete jako úkol. Zkopírování textu, který už v Historii je, přesune tuto položku nahoru, místo aby se přidal duplikát. Položky ze správců hesel a položky označené jako „citlivé“ jsou ve výchozím stavu vyloučeny.</string>
     <string name="settings_faq_swipe_typing_q">Jak funguje psaní tahem?</string>
     <string name="settings_faq_swipe_typing_a">Dotkněte se prvního písmene slova, přejeďte prstem přes všechna písmena bez zvednutí a pusťte na posledním písmenu. Rychlejší tah může dávat lepší výsledky. Dekodér zvolíte v Nastavení → Psaní tahem → Modul předpovědí: CTC pro jazyky a rozložení, které podporuje, nebo Geometrický, který funguje s každým rozložením.</string>
     <string name="settings_faq_other_languages_q">Mohu psát tahem i v jiných jazycích?</string>

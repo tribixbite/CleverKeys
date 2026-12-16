@@ -106,6 +106,9 @@
     <string name="private_copy_expose_dialog_message">Entri ini disalin secara pribadi. Menyalinnya ke clipboard sistem akan memaparkan teks ke aplikasi latar depan dan pengelola clipboard lainnya. Tetap salin?</string>
     <string name="private_copy_expose_dialog_confirm">Tetap salin</string>
     <string name="private_copy_expose_dialog_cancel">Batal</string>
+    <string name="private_share_expose_dialog_title">Bagikan teks pribadi?</string>
+    <string name="private_share_expose_dialog_message">Entri ini disalin secara pribadi. Membagikannya akan menyerahkan teks yang dipilih ke aplikasi yang Anda pilih. Tetap bagikan?</string>
+    <string name="private_share_expose_dialog_confirm">Tetap bagikan</string>
     <string name="private_copy_too_large">Item clipboard terlalu besar (%1$d KB). Batasnya %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Hanya pribadi</string>
@@ -1248,7 +1251,7 @@
     <string name="settings_faq_emoji_q">Bagaimana cara mengakses emoji?</string>
     <string name="settings_faq_emoji_a">Geser ke BARAT DAYA pada tombol Fn untuk membuka pemilih emoji. Pencarian akan terisi otomatis dengan teks di sekitarnya. Pemilih mencakup kategori, terbaru, pencarian, dan 119 emotikon teks (kaomoji). Anda dapat mencari berdasarkan kata kunci atau nama emoji.</string>
     <string name="settings_faq_clipboard_q">Bagaimana cara menggunakan clipboard?</string>
-    <string name="settings_faq_clipboard_a">Geser ke BARAT DAYA pada tombol Ctrl untuk membuka riwayat clipboard. Panel memiliki tab Riwayat, Disematkan, dan Todo. Ketuk konten item untuk membukanya; gunakan tombol ikon untuk menempel, memindahkan ke tersematkan, atau menyalin sebagai todo. Catatan: menyalin ulang teks yang sudah ada di riwayat tidak akan menduplikasi atau mengubah urutannya (tips: gunakan pencarian). Klip dari pengelola kata sandi dan yang ditandai \'sensitif\' dikecualikan secara default.</string>
+    <string name="settings_faq_clipboard_a">Geser ke BARAT DAYA pada tombol Ctrl untuk membuka riwayat clipboard. Panel memiliki tab Riwayat, Disematkan, dan Todo. Ketuk konten item untuk membukanya; gunakan tombol ikon untuk menempel, menyematkan (sebagai salinan: item tetap ada di Riwayat), atau menyalin sebagai todo. Menyalin teks yang sudah ada di Riwayat akan memindahkan entri tersebut ke atas, bukan menambahkan duplikat. Klip dari pengelola kata sandi dan yang ditandai \'sensitif\' dikecualikan secara default.</string>
     <string name="settings_faq_swipe_typing_q">Bagaimana cara kerja ketik geser?</string>
     <string name="settings_faq_swipe_typing_a">Sentuh huruf pertama kata Anda, geser jari melewati setiap huruf tanpa mengangkatnya, lalu lepaskan pada huruf terakhir. Lebih cepat bisa memberi hasil lebih baik. Untuk memilih dekoder, buka Pengaturan → Ketik Geser → Mesin prediksi: CTC untuk bahasa dan tata letak yang didukungnya, atau Geometris, yang berfungsi di semua tata letak.</string>
     <string name="settings_faq_other_languages_q">Bisakah saya menggeser dalam bahasa lain?</string>

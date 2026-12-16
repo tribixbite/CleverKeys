@@ -3,13 +3,18 @@ package tribixbite.cleverkeys.clipboard
 import android.util.Log
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import tribixbite.cleverkeys.TextActionLauncher
 import tribixbite.cleverkeys.clipboard.ClipboardEditorRowFixture.Companion.entry
 
 /**
@@ -53,14 +58,19 @@ class ClipboardEditCutFollowTest {
         unmockkAll()
     }
 
-    /** Replace the row fixture's field with a [ClipboardEditField] mock; returns its toolbar handler. */
-    private fun withEditFieldMock(): () -> ((Int) -> Boolean)? {
+    /**
+     * Replace the row fixture's field with a [ClipboardEditField] mock over a row that is
+     * [private] or not; returns its toolbar handler.
+     */
+    private fun withEditFieldMock(private: Boolean = false): () -> ((Int) -> Boolean)? {
         var handler: ((Int) -> Boolean)? = null
         val field = mockk<ClipboardEditField>(relaxed = true)
         every { field.textMenuHandler = any() } answers { handler = firstArg() }
         every { field.textMenuHandler } answers { handler }
         rowFixture.clear()
-        rowFixture = ClipboardEditorRowFixture(listOf(entry(url)), service = services.service, field = field, context = services.context)
+        rowFixture = ClipboardEditorRowFixture(
+            listOf(entry(url, isPrivate = private)), service = services.service, field = field, context = services.context,
+        )
         return { handler }
     }
 
@@ -156,7 +166,28 @@ class ClipboardEditCutFollowTest {
         openAndSelectTheOrg()
 
         assertWithMessage("select all is the platform's").that(handler()?.invoke(android.R.id.selectAll)).isFalse()
-        assertWithMessage("share is the platform's").that(handler()?.invoke(android.R.id.shareText)).isFalse()
+        assertWithMessage("share on an ordinary entry is the platform's").that(handler()?.invoke(android.R.id.shareText)).isFalse()
+    }
+
+    /**
+     * #156: the toolbar's Share on a PRIVATE entry asks first. Before the fix the platform's Share
+     * ran (the handler returned false) and the selection reached the share sheet unasked. The
+     * confirmation dialog itself is stood in for (Android's AlertDialog is a stub on the JVM).
+     */
+    @Test
+    fun theTextToolbarsShareOnAPrivateEntryAsksFirst() {
+        val handler = withEditFieldMock(private = true)
+        mockkObject(TextActionLauncher)
+        every { TextActionLauncher.share(any(), any(), any()) } just Runs
+        every { rowFixture.view.confirmPrivateShare(any()) } just Runs
+        services.systemClip = "meet at 5"
+        openAndSelectTheOrg()
+
+        assertWithMessage("the editor takes the toolbar's Share on a private entry, so the platform's never runs")
+            .that(handler()?.invoke(android.R.id.shareText)).isTrue()
+        verify(exactly = 1) { rowFixture.view.confirmPrivateShare("rustdesk") }
+        verify(exactly = 0) { TextActionLauncher.share(any(), any(), any()) }
+        assertWithMessage("sharing never touches Android's clipboard").that(services.systemClip).isEqualTo("meet at 5")
     }
 
     @Test

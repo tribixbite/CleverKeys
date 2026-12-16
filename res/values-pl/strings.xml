@@ -106,6 +106,9 @@
     <string name="private_copy_expose_dialog_message">Ten wpis został skopiowany prywatnie. Skopiowanie go do schowka systemowego udostępni tekst aplikacji na pierwszym planie oraz innym menedżerom schowka. Skopiować mimo to?</string>
     <string name="private_copy_expose_dialog_confirm">Skopiuj mimo to</string>
     <string name="private_copy_expose_dialog_cancel">Anuluj</string>
+    <string name="private_share_expose_dialog_title">Udostępnić prywatny tekst?</string>
+    <string name="private_share_expose_dialog_message">Ten wpis został skopiowany prywatnie. Udostępnienie go przekaże zaznaczony tekst wybranej przez Ciebie aplikacji. Udostępnić mimo to?</string>
+    <string name="private_share_expose_dialog_confirm">Udostępnij mimo to</string>
     <string name="private_copy_too_large">Element schowka jest za duży (%1$d KB). Limit to %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Tylko prywatne</string>
@@ -1255,7 +1258,7 @@
     <string name="settings_faq_emoji_q">Jak otworzyć emoji?</string>
     <string name="settings_faq_emoji_a">Wykonaj gest na POŁUDNIOWY ZACHÓD na klawiszu Fn, aby otworzyć wybór emoji. Wyszukiwanie zostanie automatycznie wypełnione pobliskim tekstem. Wybór zawiera kategorie, ostatnio używane, wyszukiwanie i 119 emotikonów tekstowych (kaomoji). Możesz szukać według słowa kluczowego lub nazwy emoji.</string>
     <string name="settings_faq_clipboard_q">Jak korzystać ze schowka?</string>
-    <string name="settings_faq_clipboard_a">Wykonaj gest na POŁUDNIOWY ZACHÓD na klawiszu Ctrl, aby otworzyć historię schowka. Panel ma karty Historia, Przypięte i Zadania. Dotknij treści elementu, aby go rozwinąć; przyciskami z ikonami wkleisz go, przeniesiesz do przypiętych lub skopiujesz jako zadanie. Uwaga: ponowne skopiowanie tekstu, który już jest w historii, nie utworzy duplikatu ani nie zmieni kolejności (wskazówka: użyj wyszukiwania). Elementy z menedżerów haseł i oznaczone jako „wrażliwe” są domyślnie pomijane.</string>
+    <string name="settings_faq_clipboard_a">Wykonaj gest na POŁUDNIOWY ZACHÓD na klawiszu Ctrl, aby otworzyć historię schowka. Panel ma karty Historia, Przypięte i Zadania. Dotknij treści elementu, aby go rozwinąć; przyciskami z ikonami wkleisz go, przypniesz (jako kopię: zostaje też w Historii) lub skopiujesz jako zadanie. Skopiowanie tekstu, który już jest w Historii, przenosi ten wpis na górę zamiast dodawać duplikat. Elementy z menedżerów haseł i oznaczone jako „wrażliwe” są domyślnie pomijane.</string>
     <string name="settings_faq_swipe_typing_q">Jak działa pisanie gestem?</string>
     <string name="settings_faq_swipe_typing_a">Dotknij pierwszej litery słowa, przeciągnij palec przez kolejne litery bez odrywania go, a potem puść na ostatniej literze. Szybszy ruch może dawać lepsze wyniki. Dekoder wybierzesz w Ustawienia → Pisanie gestem → Silnik przewidywania: CTC dla obsługiwanych języków i układów albo Geometryczny, który działa z każdym układem.</string>
     <string name="settings_faq_other_languages_q">Czy mogę pisać gestem w innych językach?</string>

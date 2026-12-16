@@ -107,6 +107,9 @@
     <string name="private_copy_expose_dialog_message">Dit item is privé gekopieerd. Het naar het systeemklembord kopiëren stelt de tekst bloot aan de app op de voorgrond en andere klembordbeheerders. Toch kopiëren?</string>
     <string name="private_copy_expose_dialog_confirm">Toch kopiëren</string>
     <string name="private_copy_expose_dialog_cancel">Annuleren</string>
+    <string name="private_share_expose_dialog_title">Privétekst delen?</string>
+    <string name="private_share_expose_dialog_message">Dit item is privé gekopieerd. Bij delen gaat de geselecteerde tekst naar de app die je kiest. Toch delen?</string>
+    <string name="private_share_expose_dialog_confirm">Toch delen</string>
     <!-- Shown when a clipboard item exceeds the per-item size cap. %1$d = item size (KB), %2$d = limit (KB). -->
     <string name="private_copy_too_large">Klemborditem te groot (%1$d KB). De limiet is %2$d KB.</string>
     <!-- #156 Private-only filter (clipboard filter dialog, all tabs) -->
@@ -1239,7 +1242,7 @@
     <string name="settings_faq_emoji_q">Hoe open ik emoji\'s?</string>
     <string name="settings_faq_emoji_a">Veeg ZUIDWEST op de Fn-toets om de emojikiezer te openen. De zoekopdracht wordt automatisch gevuld met tekst in de buurt. De kiezer bevat categorieën, recent gebruikte emoji\'s, zoeken en 119 tekstemoticons (kaomoji). Je kunt zoeken op trefwoord of emojinaam.</string>
     <string name="settings_faq_clipboard_q">Hoe gebruik ik het klembord?</string>
-    <string name="settings_faq_clipboard_a">Veeg ZUIDWEST op de Ctrl-toets om de klembordgeschiedenis te openen. Het paneel heeft tabbladen voor Geschiedenis, Vastgezette items en To-do-items. Tik op de inhoud van een item om het uit te vouwen; gebruik de pictogramknoppen om te plakken, vast te zetten of als to-do te kopiëren. Let op: tekst die al in de geschiedenis staat opnieuw kopiëren maakt geen duplicaat en verandert de volgorde niet (tip: gebruik in plaats daarvan zoeken). Knipsels uit wachtwoordbeheerders en knipsels met de markering \'gevoelig\' worden standaard uitgesloten.</string>
+    <string name="settings_faq_clipboard_a">Veeg ZUIDWEST op de Ctrl-toets om de klembordgeschiedenis te openen. Het paneel heeft tabbladen voor Geschiedenis, Vastgezette items en To-do-items. Tik op de inhoud van een item om het uit te vouwen; gebruik de pictogramknoppen om te plakken, vast te zetten (als kopie: het blijft ook in Geschiedenis staan) of als to-do te kopiëren. Tekst kopiëren die al in Geschiedenis staat, verplaatst dat item naar boven in plaats van een duplicaat toe te voegen. Knipsels uit wachtwoordbeheerders en knipsels met de markering \'gevoelig\' worden standaard uitgesloten.</string>
     <string name="settings_faq_swipe_typing_q">Hoe werkt veegtypen?</string>
     <string name="settings_faq_swipe_typing_a">Raak de eerste letter van je woord aan, schuif je vinger zonder los te laten over elke letter en laat los op de laatste letter. Sneller kan betere resultaten geven. Kies de decoder via Instellingen → Veegtypen → Voorspellingsengine: CTC voor de talen en indelingen die het ondersteunt, of Geometrisch, dat met elke indeling werkt.</string>
     <string name="settings_faq_other_languages_q">Kan ik in andere talen vegen?</string>

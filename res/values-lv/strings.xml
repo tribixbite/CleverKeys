@@ -106,6 +106,9 @@
     <string name="private_copy_expose_dialog_message">Šis ieraksts tika nokopēts privāti. Tā kopēšana uz sistēmas starpliktuvi atklās tekstu priekšplāna lietotnei un citiem starpliktuves pārvaldniekiem. Vai tomēr kopēt?</string>
     <string name="private_copy_expose_dialog_confirm">Tomēr kopēt</string>
     <string name="private_copy_expose_dialog_cancel">Atcelt</string>
+    <string name="private_share_expose_dialog_title">Kopīgot privāto tekstu?</string>
+    <string name="private_share_expose_dialog_message">Šis ieraksts tika nokopēts privāti. Kopīgojot to, atlasītais teksts tiek nodots jūsu izvēlētajai lietotnei. Vai tomēr kopīgot?</string>
+    <string name="private_share_expose_dialog_confirm">Tomēr kopīgot</string>
     <string name="private_copy_too_large">Starpliktuves vienums ir pārāk liels (%1$d KB). Ierobežojums ir %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Tikai privātie</string>
@@ -1253,7 +1256,7 @@
     <string name="settings_faq_emoji_q">Kā piekļūt emocijzīmēm?</string>
     <string name="settings_faq_emoji_a">Velciet uz DIENVIDRIETUMIEM uz Fn taustiņa, lai atvērtu emocijzīmju atlasītāju. Meklēšana tiek automātiski aizpildīta ar tuvumā esošo tekstu. Atlasītājā ir kategorijas, nesen lietotās, meklēšana un 119 teksta emocijzīmes (kaomoji). Varat meklēt pēc atslēgvārda vai emocijzīmes nosaukuma.</string>
     <string name="settings_faq_clipboard_q">Kā izmantot starpliktuvi?</string>
-    <string name="settings_faq_clipboard_a">Velciet uz DIENVIDRIETUMIEM uz Ctrl taustiņa, lai atvērtu starpliktuves vēsturi. Panelī ir cilnes Vēsture, Piespraustie un Uzdevumi. Pieskarieties vienuma saturam, lai to izvērstu; ar ikonu pogām varat ielīmēt, pārvietot uz piespraustajiem vai kopēt kā uzdevumu. Piezīme: atkārtoti kopējot tekstu, kas jau ir vēsturē, tas netiek dublēts un secība nemainās (padoms: izmantojiet meklēšanu). Paroļu pārvaldnieku un kā “sensitīvi” atzīmēti fragmenti pēc noklusējuma netiek iekļauti.</string>
+    <string name="settings_faq_clipboard_a">Velciet uz DIENVIDRIETUMIEM uz Ctrl taustiņa, lai atvērtu starpliktuves vēsturi. Panelī ir cilnes Vēsture, Piespraustie un Uzdevumi. Pieskarieties vienuma saturam, lai to izvērstu; ar ikonu pogām varat ielīmēt, piespraust (kā kopiju: tas paliek arī Vēsturē) vai kopēt kā uzdevumu. Kopējot tekstu, kas jau ir Vēsturē, šis ieraksts tiek pārvietots uz augšu, nevis pievienots kā dublikāts. Paroļu pārvaldnieku un kā “sensitīvi” atzīmēti fragmenti pēc noklusējuma netiek iekļauti.</string>
     <string name="settings_faq_swipe_typing_q">Kā darbojas rakstīšana ar vilkšanu?</string>
     <string name="settings_faq_swipe_typing_a">Pieskarieties vārda pirmajam burtam, velciet pirkstu cauri katram burtam, to nepaceļot, un atlaidiet uz pēdējā burta. Ātrāka kustība var dot labākus rezultātus. Dekodētāju var izvēlēties sadaļā Iestatījumi → Vilkšanas rakstīšana → Prognozēšanas dzinis: CTC atbalstītajām valodām un izkārtojumiem vai Ģeometriskais, kas darbojas ar jebkuru izkārtojumu.</string>
     <string name="settings_faq_other_languages_q">Vai varu vilkt citās valodās?</string>

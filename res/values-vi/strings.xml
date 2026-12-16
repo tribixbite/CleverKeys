@@ -136,6 +136,9 @@
     <string name="private_copy_expose_dialog_message">Mục này đã được sao chép riêng tư. Sao chép nó vào bộ nhớ tạm hệ thống sẽ để lộ văn bản cho ứng dụng nền trước và các trình quản lý bộ nhớ tạm khác. Vẫn sao chép?</string>
     <string name="private_copy_expose_dialog_confirm">Vẫn sao chép</string>
     <string name="private_copy_expose_dialog_cancel">Hủy</string>
+    <string name="private_share_expose_dialog_title">Chia sẻ văn bản riêng tư?</string>
+    <string name="private_share_expose_dialog_message">Mục này đã được sao chép riêng tư. Chia sẻ sẽ chuyển văn bản đã chọn cho ứng dụng bạn chọn. Vẫn chia sẻ?</string>
+    <string name="private_share_expose_dialog_confirm">Vẫn chia sẻ</string>
     <string name="private_copy_too_large">Mục bộ nhớ tạm quá lớn (%1$d KB). Giới hạn là %2$d KB.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">Chỉ riêng tư</string>
@@ -1264,7 +1267,7 @@
     <string name="settings_faq_emoji_q">Làm sao để dùng biểu tượng cảm xúc?</string>
     <string name="settings_faq_emoji_a">Vuốt về hướng TÂY NAM trên phím Fn để mở bộ chọn biểu tượng cảm xúc. Ô tìm kiếm sẽ tự điền văn bản ở gần. Bộ chọn có danh mục, mục dùng gần đây, tìm kiếm và 119 biểu tượng cảm xúc dạng chữ (kaomoji). Bạn có thể tìm theo từ khóa hoặc tên biểu tượng.</string>
     <string name="settings_faq_clipboard_q">Làm sao để dùng bảng tạm?</string>
-    <string name="settings_faq_clipboard_a">Vuốt về hướng TÂY NAM trên phím Ctrl để mở lịch sử bảng tạm. Bảng này có các tab Lịch sử, Đã ghim và Việc cần làm. Chạm vào nội dung của một mục để mở rộng; dùng các nút biểu tượng để dán, chuyển vào mục đã ghim hoặc sao chép thành việc cần làm. Lưu ý: sao chép lại văn bản đã có trong lịch sử sẽ không tạo bản trùng hay thay đổi thứ tự (mẹo: hãy dùng tìm kiếm). Nội dung từ trình quản lý mật khẩu và các mục được gắn cờ \'nhạy cảm\' mặc định bị loại trừ.</string>
+    <string name="settings_faq_clipboard_a">Vuốt về hướng TÂY NAM trên phím Ctrl để mở lịch sử bảng tạm. Bảng này có các tab Lịch sử, Đã ghim và Việc cần làm. Chạm vào nội dung của một mục để mở rộng; dùng các nút biểu tượng để dán, ghim (tạo một bản sao: mục vẫn nằm trong Lịch sử) hoặc sao chép thành việc cần làm. Sao chép văn bản đã có trong Lịch sử sẽ đưa mục đó lên đầu thay vì thêm một bản trùng. Nội dung từ trình quản lý mật khẩu và các mục được gắn cờ \'nhạy cảm\' mặc định bị loại trừ.</string>
     <string name="settings_faq_swipe_typing_q">Gõ vuốt hoạt động thế nào?</string>
     <string name="settings_faq_swipe_typing_a">Chạm vào chữ cái đầu tiên của từ, lướt ngón tay qua từng chữ cái mà không nhấc lên, rồi thả ra ở chữ cái cuối. Vuốt nhanh hơn có thể cho kết quả tốt hơn. Để chọn bộ giải mã, vào Cài đặt → Gõ vuốt → Công cụ dự đoán: CTC cho các ngôn ngữ và bố cục được hỗ trợ, hoặc Hình học, hoạt động với mọi bố cục.</string>
     <string name="settings_faq_other_languages_q">Tôi có thể vuốt các ngôn ngữ khác không?</string>

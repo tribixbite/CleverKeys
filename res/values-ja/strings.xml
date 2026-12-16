@@ -107,6 +107,9 @@
     <string name="private_copy_expose_dialog_message">この項目はプライベートにコピーされています。システムのクリップボードにコピーすると、前面のアプリや他のクリップボードマネージャーにテキストが公開されます。それでもコピーしますか?</string>
     <string name="private_copy_expose_dialog_confirm">コピーする</string>
     <string name="private_copy_expose_dialog_cancel">キャンセル</string>
+    <string name="private_share_expose_dialog_title">プライベートなテキストを共有しますか?</string>
+    <string name="private_share_expose_dialog_message">この項目はプライベートにコピーされています。共有すると、選択したテキストが選んだアプリに渡されます。それでも共有しますか?</string>
+    <string name="private_share_expose_dialog_confirm">共有する</string>
     <string name="private_copy_too_large">クリップボードの項目が大きすぎます(%1$d KB)。上限は %2$d KB です。</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">プライベートのみ</string>
@@ -1235,7 +1238,7 @@
     <string name="settings_faq_emoji_q">絵文字はどうやって使いますか？</string>
     <string name="settings_faq_emoji_a">Fn キーで「南西」にスワイプすると、絵文字ピッカーが開きます。検索欄には近くのテキストが自動的に入力されます。ピッカーには、カテゴリ、最近使用したもの、検索、119 個の顔文字が含まれます。キーワードや絵文字の名前で検索できます。</string>
     <string name="settings_faq_clipboard_q">クリップボードはどうやって使いますか？</string>
-    <string name="settings_faq_clipboard_a">Ctrl キーで「南西」にスワイプすると、クリップボード履歴が開きます。パネルには「履歴」「ピン留め」「Todo」のタブがあります。項目の内容をタップすると展開されます。アイコンボタンで、貼り付け、ピン留めへの移動、Todo としてのコピーができます。注: 履歴にすでにあるテキストをもう一度コピーしても、重複したり並び順が変わったりしません(ヒント: 代わりに検索を使用してください)。パスワードマネージャーのクリップと、「機密」フラグが付いたクリップは、デフォルトで除外されます。</string>
+    <string name="settings_faq_clipboard_a">Ctrl キーで「南西」にスワイプすると、クリップボード履歴が開きます。パネルには「履歴」「ピン留め」「Todo」のタブがあります。項目の内容をタップすると展開されます。アイコンボタンで、貼り付け、ピン留め(コピーが作成され、「履歴」にも残ります)、Todo としてのコピーができます。「履歴」にすでにあるテキストをコピーすると、重複して追加されるのではなく、その項目が先頭に移動します。パスワードマネージャーのクリップと、「機密」フラグが付いたクリップは、デフォルトで除外されます。</string>
     <string name="settings_faq_swipe_typing_q">スワイプ入力はどのように機能しますか？</string>
     <string name="settings_faq_swipe_typing_a">単語の最初の文字に触れ、指を離さずに各文字の上を通るように滑らせて、最後の文字で指を離します。速く動かすほうが良い結果になる場合があります。デコーダーは 設定 → スワイプ入力 → 予測エンジン で選べます。CTC は対応している言語とレイアウトで使え、幾何 はすべてのレイアウトで動作します。</string>
     <string name="settings_faq_other_languages_q">他の言語でもスワイプできますか？</string>
