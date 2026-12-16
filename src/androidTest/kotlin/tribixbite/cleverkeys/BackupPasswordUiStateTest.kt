@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import android.net.Uri
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -78,6 +81,34 @@ class BackupPasswordUiStateTest {
         compose.waitForIdle()
     }
 
+    /**
+     * Scrolls the Settings node matching [matcher] into view and asserts it is displayed, once the
+     * layout has settled after a dialog with a text field closed.
+     *
+     * Why (Tab S11, landscape, 2026-12-14): the password dialog's soft keyboard was still hiding
+     * when the test scrolled, so the window's insets and the list's viewport changed under
+     * `performScrollTo()`, and `assertIsDisplayed()` then found the row outside the visible area
+     * ("The component is not displayed!", 1 run in 4). The test now waits for the IME to be gone
+     * and retries scroll + assert until both hold, so only a row that never becomes visible fails.
+     */
+    private fun scrollIntoViewAndAssertDisplayed(matcher: SemanticsMatcher) {
+        compose.waitUntil(IME_SETTLE_TIMEOUT_MS) {
+            var imeVisible = false
+            compose.runOnUiThread {
+                val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                imeVisible = insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            }
+            !imeVisible
+        }
+        compose.waitUntil(IME_SETTLE_TIMEOUT_MS) {
+            runCatching {
+                compose.onNode(matcher).performScrollTo().assertIsDisplayed()
+            }.isSuccess
+        }
+        // Once more outside waitUntil, so a failure reports Compose's own message.
+        compose.onNode(matcher).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun theUnencryptedExportOfferAppearsOnceAPasswordIsSet() {
         openBackupSection()
@@ -85,27 +116,22 @@ class BackupPasswordUiStateTest {
 
         setPassword("ui-state-test-passphrase")
 
-        compose.onNodeWithText(text(R.string.backup_section_plaintext_offer))
-            .performScrollTo()
-            .assertIsDisplayed()
+        scrollIntoViewAndAssertDisplayed(hasText(text(R.string.backup_section_plaintext_offer)))
     }
 
     @Test
     fun theArmedLabelEndsWhenAnExportUsesIt() {
         openBackupSection()
         setPassword("ui-state-test-passphrase")
-        compose.onNodeWithText(text(R.string.backup_section_plaintext_offer)).performScrollTo().performClick()
+        scrollIntoViewAndAssertDisplayed(hasText(text(R.string.backup_section_plaintext_offer)))
+        compose.onNodeWithText(text(R.string.backup_section_plaintext_offer)).performClick()
         compose.onNode(inDialog(text(R.string.backup_section_plaintext_dialog_confirm))).performClick()
-        compose.onNodeWithText(text(R.string.backup_section_plaintext_armed))
-            .performScrollTo()
-            .assertIsDisplayed()
+        scrollIntoViewAndAssertDisplayed(hasText(text(R.string.backup_section_plaintext_armed)))
 
         // What the next export does when it starts (SettingsBackupHandlers.exportPolicy).
         compose.runOnUiThread { compose.activity.consumePlaintextOptOut() }
 
-        compose.onNodeWithText(text(R.string.backup_section_plaintext_offer))
-            .performScrollTo()
-            .assertIsDisplayed()
+        scrollIntoViewAndAssertDisplayed(hasText(text(R.string.backup_section_plaintext_offer)))
         compose.onNodeWithText(text(R.string.backup_section_plaintext_armed)).assertDoesNotExist()
     }
 
@@ -131,5 +157,10 @@ class BackupPasswordUiStateTest {
         compose.runOnIdle {
             check(compose.activity.backupRestoreViewModel.pendingPassphraseImport == null)
         }
+    }
+
+    private companion object {
+        /** Long enough for a slow IME hide animation on a loaded phone; a real miss still fails. */
+        const val IME_SETTLE_TIMEOUT_MS = 5_000L
     }
 }
