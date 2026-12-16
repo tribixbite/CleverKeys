@@ -68,15 +68,28 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 - Tab S11 full suite (API 37, develop app code `bdddb65c9`, run `SM-X730-192.168.0.68-20261214-1339`):
   1782/1783 in 50 min, memory budgets ok, 9 rotation tests skipped (landscape start). One flake:
   `BackupPasswordUiStateTest` "component is not displayed" after `performScrollTo()` in landscape;
-  rerun 1 fail (another method) then 3/3 OK. Likely the IME still closing (unconfirmed); fix idea:
-  wait for the IME to hide before asserting. `device-suite.sh`: two runs started in the same minute
-  share (and overwrite) one run dir; agent TODO.
+  rerun 1 fail (another method) then 3/3 OK. Fixed on develop 2026-12-16 (`10c5c85b3`): the test
+  waits for the IME inset to hide, then retries scroll-and-assert (not yet rerun on the tablet).
+  Same-minute runs sharing one run dir: fixed (`353a0a848`, `new_run_dir` takes `-2`, `-3`).
 - Flick sessions: Note10+ done (`docs/eval/2026-12-14-flick-recording-note10plus.md`, no N block on
   QWERTY US). An N-block session needs the QWERTY (SwiftKey-style) LAYOUT active when the session
   starts (the SwiftKey look alone adds no subkeys; its corner hints show only with Appearance →
   "Show gesture hints on familiar looks").
-- FAQ clipboard string (below) is still false in RC2; develop now goes into the tag, so it can land
-  before 2.0.0 if the maintainer wants (22 locales).
+- FAQ clipboard string: corrected on develop 2026-12-16 (`3ad3947c5`, 22 locales, see below);
+  RC2/main still has the false text.
+
+**2026-12-16 (agent, develop `3ad3947c5`, CI 49757433580 + instrumented 49757433624 green):**
+- #156 gap closed: the text toolbar's Share on a PRIVATE entry being edited now asks first
+  ("Share private text?"), like Cut and Copy; ordinary entries keep the platform's Share.
+  `ClipboardEditCutFollowTest` (8). 3 new strings in 22 locales: the 21 translations are machine
+  (Opus), not native-reviewed (M2).
+- Not on main: RC2 lacks this fix and the FAQ string. RC3, or carry them into the tag with the
+  develop → main merge: maintainer.
+- December-build full suites at develop `8e3c50461`, API 37, both OK (1783 tests), only the 2 opt-in
+  skips, memory budgets ok, settings read back identical, IN rows written:
+  Pixel 11 Pro (`Pixel_11_Pro-192.168.0.168-20261216-0350`, 46 min; 0 "Unable to stat ashmem",
+  so the boot_id/ashmem fault is gone after its reboot, the 8 large-row clipboard tests pass) and
+  Pixel 8 Pro GrapheneOS (`Pixel_8_Pro-192.168.0.196-20261216-0318`, 150 min).
 
 **Done 2026-12-05/06** (lanes landed on main, docs/scripts/tests only):
 - Device benchmarks v1.5.0 → pre-memory (220a5c0d1; the 36e6973a2 dry run failed the Italian
@@ -402,17 +415,16 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   the repo copies were rebuilt since (`f3b74626f` dropped `im`/`nt`/`ive` from six lists,
   `b2a181bd6` German `ber`, Italian clitics) and their sha256 differ from the release assets.
   Re-uploading them is a publish (checklist §3).
-- **In-app FAQ clipboard answer is false** maintainer, post-tag or RC2: `settings_faq_clipboard_a`
-  (`res/values/strings.xml`) says re-copying text already in history won't reorder it, but a
-  duplicate moves to the top (`ClipboardDatabase.addClipboardEntry`, #108), and "move to pinned"
-  is a copy (schema V5). An app string change in 22 locales, so not under the freeze.
+- **In-app FAQ clipboard answer** maintainer: corrected on develop `3ad3947c5` (a duplicate moves
+  to the top, #108; pinning is a copy, schema V5; 22 locales, 21 machine-translated). Still false
+  on main/RC2 until the develop → main merge or an RC3.
 - **PR #206** maintainer: Italian 300k-word vocabulary and elision-safe contractions (opened
   2026-12-03, not reviewed). Needs a call: pack size against the 100,000-word import cap (#184)
   and the contraction changes. [tracker](../docs/audit/gh-issue-resolution.md)
 - **Benchmark "to look at" notes** (Done 2026-12-05/06 above: "adn" not corrected with a Spanish
   secondary, Pixel janky frames 0.7 % → 1.5 %, packs lost on uninstall): no owner yet; the
   maintainer assigns or drops each.
-- **Code TODOs** (53 on 2026-12-03): `scripts/code-todos.sh` lists them by tag. They are the
+- **Code TODOs** (56 on 2026-12-16; #156 Share removed one): `scripts/code-todos.sh` lists them by tag. They are the
   record of deliberately deferred code work; this file does not copy them.
 
 ### Numbered items (1–42)
@@ -574,9 +586,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
-EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.105` (GrapheneOS since 2026-12-08, Android 17,
-sandboxed Play; `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08;
-paired with this box, NO :5555: wireless-debugging port only, `37595` on 2026-12-11, rotates; `adb -P 5038 connect`), Galaxy Note10+ `192.168.0.55`, Sagas
+EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.196` (2026-12-16; GrapheneOS since 2026-12-08, Android 17,
+sandboxed Play; `.105`, `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08;
+paired with this box, NO :5555: wireless-debugging port only, `37595` on 2026-12-11, `38423` on 2026-12-16, rotates; `adb -P 5038 connect`), Galaxy Note10+ `192.168.0.55`, Sagas
 `192.168.0.83` (ROOTED, `persist.adb.tcp.port=5555`), `192.168.0.224` (was `.144` until 2026-12-04; same phone, its agent-sharing log continues) and `192.168.1.130`. From
 this box use the second adb server: `adb -P 5038 -s <ip>:5555`. Unrooted phones keep 5555 until a
 reboot; the host cron `~/git/termux-tools/tools/adb-pin-5555.sh` (list
