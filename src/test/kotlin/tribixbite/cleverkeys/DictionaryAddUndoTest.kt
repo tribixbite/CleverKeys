@@ -481,7 +481,7 @@ class DictionaryAddUndoTest {
     @Test
     fun typingALetterDismissesTheConfirmation() {
         handler().handleRegularTyping("a", ic, field())
-        verify(exactly = 1) { bar.dismissUndoableMessage() }
+        verify(exactly = 1) { bar.dismissMessageOnInput() }
     }
 
     @Test
@@ -489,7 +489,7 @@ class DictionaryAddUndoTest {
         val handler = handler()
         handler.handleRegularTyping(" ", ic, field())
         handler.handleRegularTyping(".", ic, field())
-        verify(exactly = 2) { bar.dismissUndoableMessage() }
+        verify(exactly = 2) { bar.dismissMessageOnInput() }
     }
 
     // ------------------------------------------- multi-language list (2026-11-26)
@@ -589,7 +589,7 @@ class DictionaryAddUndoTest {
     @Test
     fun backspaceDismissesTheConfirmation() {
         handler().handleBackspace()
-        verify(exactly = 1) { bar.dismissUndoableMessage() }
+        verify(exactly = 1) { bar.dismissMessageOnInput() }
     }
 
     @Test

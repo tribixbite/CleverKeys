@@ -4714,9 +4714,10 @@ class SuggestionHandler(
         contextTracker.noteTypedText(text)
         wordEditReceipt = null
         imeDeletionPending = false
-        // Any typing dismisses an undoable "Added …" confirmation — BEFORE the prediction update
-        // below, which a showing bar message would otherwise swallow.
-        suggestionBar?.dismissUndoableMessage()
+        // Any typing dismisses a bar message (an undoable "Added …" confirmation, "No word found
+        // for that swipe") — BEFORE the prediction update below, which a showing bar message would
+        // otherwise swallow.
+        suggestionBar?.dismissMessageOnInput()
 
         // Handle password mode: update password display, skip predictions
         if (isPasswordMode) {
@@ -5122,7 +5123,7 @@ class SuggestionHandler(
         pastedTextAtCaret = false
         // The keyboard's own deletion: its selection update may prove a first word gone (A3).
         imeDeletionPending = true
-        suggestionBar?.dismissUndoableMessage()
+        suggestionBar?.dismissMessageOnInput()
 
         // Handle password mode: update password display
         if (isPasswordMode) {
@@ -5805,7 +5806,7 @@ class SuggestionHandler(
      */
     fun handleDeleteLastWord(ic: InputConnection?, editorInfo: EditorInfo?) {
         dismissBarPrompt()
-        suggestionBar?.dismissUndoableMessage()
+        suggestionBar?.dismissMessageOnInput()
         if (ic == null) return
 
         // Terminal editors use native control-key deletion rather than a document API.

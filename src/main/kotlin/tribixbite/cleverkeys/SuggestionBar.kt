@@ -133,7 +133,10 @@ class SuggestionBar : LinearLayout {
      */
     private var activeUndoable: UndoableBarMessage? = null
 
-    private val restoreRunnable = Runnable {
+    private val restoreRunnable = Runnable { endMessageAndRestore() }
+
+    /** Ends the temporary message (an undoable one without undoing) and shows what was saved. */
+    private fun endMessageAndRestore() {
         activeUndoable?.finish()
         activeUndoable = null
         isShowingTemporaryMessage = false
@@ -955,6 +958,23 @@ class SuggestionBar : LinearLayout {
         if (activeUndoable == null) return false
         mainHandler.removeCallbacks(restoreRunnable)
         restoreRunnable.run()
+        return true
+    }
+
+    /**
+     * The user typed or deleted: drop ANY temporary message (an undoable confirmation without
+     * undoing it, or a plain [showTemporaryMessage]) and put back what the bar saved, so the
+     * prediction update that follows is not refused by [setSuggestionsWithScores]. Change audit
+     * 2026-12-18, finding 5: "No word found for that swipe" asks the user to tap the word
+     * instead, and while it showed the taps got no predictions for 2 s, then the bar emptied
+     * mid-word when it expired.
+     *
+     * @return true when a message was dismissed
+     */
+    fun dismissMessageOnInput(): Boolean {
+        if (!isShowingTemporaryMessage) return false
+        mainHandler.removeCallbacks(restoreRunnable)
+        endMessageAndRestore()
         return true
     }
 

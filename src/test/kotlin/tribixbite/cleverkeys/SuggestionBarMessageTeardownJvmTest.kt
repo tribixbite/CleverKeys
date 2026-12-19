@@ -111,6 +111,22 @@ class SuggestionBarMessageTeardownJvmTest {
     }
 
     @Test
+    fun `typing ends a plain message at once so the bar takes predictions again`() {
+        // Change audit 2026-12-18, finding 5: "No word found for that swipe" is a plain message,
+        // which dismissUndoableMessage (typing's old call) left on screen for its 2 s.
+        showMessageOverTheBar("No word found for that swipe")
+
+        assertWithMessage("an undoable-only dismissal leaves a plain message")
+            .that(bar.dismissUndoableMessage()).isFalse()
+        assertWithMessage("typing's dismissal ends it").that(bar.dismissMessageOnInput()).isTrue()
+
+        assertWithMessage("the message is over").that(bar.isShowingMessage()).isFalse()
+        assertWithMessage("the bar's children once typing ended the message (the message view must be gone)")
+            .that(children).isEmpty()
+        assertWithMessage("nothing left to dismiss").that(bar.dismissMessageOnInput()).isFalse()
+    }
+
+    @Test
     fun `an identical empty list leaves children that are no message alone`() {
         // Inline autofill chips sit on the bar outside the suggestion pools too, and an empty
         // prediction post must not wipe them: the skip still applies when no message was shown.
