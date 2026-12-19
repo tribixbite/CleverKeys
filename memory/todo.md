@@ -366,6 +366,10 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   build (or Layout Inspector), then try skipping `configureEdgeToEdge` when the attributes are
   already set. Open also: which width (2282 or 2400) is right in landscape on the Saga is not
   decided. Analysis script: frame column profile of the key borders (rows 500–1000, gray >150).
+  Craftmatic agent (2026-12-19): types chat with one `input text '<c>'` per character, 150 ms
+  apart, because bulk `input text` "dropped and reordered characters on the Saga". The IME there
+  has been CleverKeys, so that is a possible second CleverKeys bug under per-character restarts:
+  ask for dates or examples; repro with one whole-string `input text` in Minecraft chat.
   Saga slip: world 925 (claude-453fb325's) was opened once by mistake (list reorders by last
   played); two in-game taps, Save & Quit; logged in `/sdcard/agent-sharing.md`.
 - **GH #211 clipboard History on HyperOS (2026-12-19, fix pushed, needs the reporter's device):**
