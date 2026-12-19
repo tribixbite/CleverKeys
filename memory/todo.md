@@ -350,11 +350,21 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   one character every ~0.33 s, `screenrecord` 1257 frames (~90 fps): after every character the
   key rows sit at a second width for ~5 frames, then return (left edge fixed; the right margin
   differs by ~120 px, the Saga's 118 px cutout). Same with the DEBUG build (020a250ea) on its
-  default theme (1263 frames), so not the Aurora look. Fix `201c2dccf`: `setInputView` skips the
-  remove/re-add when the view is already shown and attached (`ServiceTileAndMinimizeTest`, 2 tests).
-  Open: (1) A/B the fixed debug build on `.83` (CI apk-debug of `201c2dccf`, `ime set` the debug
-  keyboard, same recording; restore IME + `ime disable`); (2) two steady states remain: the first
-  show measured without the cutout margin, after a restart with it; which one is right is not
+  default theme (1263 frames), so not the Aurora look. **Two fixes tried, NEITHER stops it**
+  (A/B with the CI debug APKs on `.83`): `201c2dccf` (skip the `setInputView` remove/re-add on a
+  restart; 1268 frames, still blinks; removed again in `a97765e1f`) and `a97765e1f` (`setKeyboard`
+  pre-computes key width from the view's laid-out width, not `displayMetrics`; kept as a
+  correctness fix, 1267 frames, still blinks). What the frames show: the whole key area (not one
+  margin) is 118 px wider for ~4–5 frames after each character; the IME window's own nav-bar icons
+  (back, IME switcher) do not move; the IME window frame is `[0,410][2400,1080]`, cutout mode
+  `shortEdges`; uiautomator bounds of every IME view end at 2282 in the resting state (may be
+  clipping). First show at rest = the wide state; after the first restart the rest state is
+  narrow. Suspects next: `WindowLayoutUtils.configureEdgeToEdge` re-writing the window attributes
+  + `setDecorFitsSystemWindows(false)` + a new background drawable on EVERY `onStartInputView`
+  (API 30–34 branch), i.e. a per-restart window relayout; and which ancestor applies the cutout.
+  Next session: log the keyboard view's `width`/`_insets_*`/parent padding per measure in a debug
+  build (or Layout Inspector), then try skipping `configureEdgeToEdge` when the attributes are
+  already set. Open also: which width (2282 or 2400) is right in landscape on the Saga is not
   decided. Analysis script: frame column profile of the key borders (rows 500–1000, gray >150).
   Saga slip: world 925 (claude-453fb325's) was opened once by mistake (list reorders by last
   played); two in-game taps, Save & Quit; logged in `/sdcard/agent-sharing.md`.
