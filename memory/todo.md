@@ -91,6 +91,10 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   Pixel 11 Pro (`Pixel_11_Pro-192.168.0.168-20261216-0350`, 46 min; 0 "Unable to stat ashmem",
   so the boot_id/ashmem fault is gone after its reboot, the 8 large-row clipboard tests pass) and
   Pixel 8 Pro GrapheneOS (`Pixel_8_Pro-192.168.0.196-20261216-0318`, 150 min).
+- Pixel 11 Pro after its system update (CP4A.261205.008.B2, API 37), develop `0dd9361a6` (Minecraft
+  resize fix + GH #211): full device suite OK (1783 tests), 64 min, only the opt-in and voice-pack
+  skips, memory budgets ok, settings read back identical, IN row written
+  (`Pixel_11_Pro-192.168.0.168-20261219-1512`). CI and instrumented CI on `0dd9361a6`: success.
 
 **2026-12-18 (agent):** dead `GESTURE` modifier removed (`d5af9a56d`). Two Fable audits:
 - `docs/audit/2026-12-18-develop-change-audit.md` (range `e2a233a6d..d5af9a56d`): no high, three
