@@ -228,6 +228,11 @@ Languages available through the wordfreq Python package:
 
 - **European**: Swedish (sv), Norwegian (nb), Danish (da), Finnish (fi), Polish (pl), Czech (cs), German (de), French (fr), Spanish (es), Italian (it), Portuguese (pt)
 - **Asian**: Japanese (ja), Korean (ko), Chinese (zh)
+
+wordfreq having a word list does not make a language typeable. A pack works for languages whose
+words are spelled key by key. Chinese and Japanese need a composing input method (Pinyin or kana →
+a candidate list of characters), which CleverKeys does not have yet (#177; contributor PR #183,
+not merged). Korean Hangul is composed from jamo on its own layout.
 - **Other**: Russian (ru), Arabic (ar), Hebrew (he), Hindi (hi), Turkish (tr)
 
 ## Managing Language Packs

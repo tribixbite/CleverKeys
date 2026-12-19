@@ -69,7 +69,8 @@ class KeyValue private constructor(
      */
     enum class Modifier {
         SHIFT,
-        GESTURE,
+        // GESTURE (the curved round-trip / circle gestures' modifier) removed 2026-12-18: nothing
+        // set it since those gestures went. The ordinal only lives in the in-memory KeyValue code.
         CTRL,
         ALT,
         META,

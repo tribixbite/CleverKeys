@@ -149,7 +149,6 @@ object KeyModifier {
             KeyValue.Modifier.ALT,
             KeyValue.Modifier.META -> turnIntoKeyevent(k)
             KeyValue.Modifier.FN -> applyFn(k)
-            KeyValue.Modifier.GESTURE -> applyGesture(k)
             KeyValue.Modifier.SHIFT -> applyShift(k)
             KeyValue.Modifier.GRAVE -> applyComposeOrDeadChar(k, ComposeKeyData.ACCENT_GRAVE, '\u02CB')
             KeyValue.Modifier.AIGU -> applyComposeOrDeadChar(k, ComposeKeyData.ACCENT_AIGU, '\u00B4')
@@ -472,35 +471,6 @@ object KeyModifier {
             else -> return k
         }
         return k.withKeyevent(e)
-    }
-
-    /** Modify a key affected by a round-trip or a clockwise circle gesture. */
-    // TODO: dead since the curved gestures were removed (Pointers: apply_gesture() is gone and
-    //  nothing sets Modifier.GESTURE, checked 2026-11-22); remove with the GESTURE modifier.
-    private fun applyGesture(k: KeyValue): KeyValue {
-        var modified = applyShift(k)
-        if (modified != k) return modified
-
-        modified = applyFn(k)
-        if (modified != k) return modified
-
-        val name: String? = when (k.getKind()) {
-            KeyValue.Kind.Modifier -> {
-                when (k.getModifier()) {
-                    KeyValue.Modifier.SHIFT -> "capslock"
-                    else -> null
-                }
-            }
-            KeyValue.Kind.Keyevent -> {
-                when (k.getKeyevent()) {
-                    KeyEvent.KEYCODE_DEL -> "delete_word"
-                    KeyEvent.KEYCODE_FORWARD_DEL -> "forward_delete_word"
-                    else -> null
-                }
-            }
-            else -> null
-        }
-        return if (name == null) k else KeyValue.getKeyByName(name)
     }
 
     private fun applySelectionMode(k: KeyValue): KeyValue {
