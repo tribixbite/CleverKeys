@@ -93,12 +93,15 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 
 **2026-12-18 (agent):** dead `GESTURE` modifier removed (`d5af9a56d`). Two Fable audits:
 - `docs/audit/2026-12-18-develop-change-audit.md` (range `e2a233a6d..d5af9a56d`): no high, three
-  medium, open (agent): (1) key repeat stops for good once the finger drifts past the hold
-  stillness radius (`Pointers.kt:2345`, F7 `e29a461eb`; checked: `farthestFromDown` is re-tested on
-  every repeat); (2) `memory-suite.sh` exits 0 on `die` (its EXIT trap's `exit "$failed"`);
-  (3) `scripts/testing/memory-scripts-test.sh` red (63/1) and not in CI. Lows in the doc; its two
-  red repro tests stay on `agent/change-audit` until fixed. #156 NOT proven closed: text-classifier
-  actions and drag-out of a private entry's selection bypass the new gate (needs a device check).
+  medium. Fixed on develop (`ee6ccd7ea..7ecae80cd`): key repeat survives a small drift and stops
+  on a deliberate slide (1); memory-suite exits non-zero on abort (2); script test green and run
+  by CI's new "Device script tests" job (3); bar messages end on typing (5); one touch clock (6);
+  queued swipes keep their own trace (7); bad setting reads refused before any write, both
+  suites (8); stale swipes acknowledge (9); infinite budgets rejected; release comment corrected.
+  Open: (4) the `release` environment's deployment branch/tag policy (`main`, `v*`) is a
+  maintainer setting; (10) the release-candidate and tag paths have not run since the split.
+  Device check owed for (1) and (5) on a phone. #156 NOT proven closed: text-classifier actions
+  and drag-out of a private entry's selection bypass the new gate (needs a device check).
 - `docs/audit/2026-12-18-pinyin-pr183-integration-audit.md` (#177/#183, maintainer decision):
   recommends in-house with reuse (keep the PR's pack schema, seams and tests; rewrite the
   controller, CKPY format and candidate engine), develop-only, not 2.0. Trial merge on
