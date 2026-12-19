@@ -326,46 +326,20 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 
 ### Agent and device work open now
 
-- **Minecraft landscape resize (2026-12-19, open, agent):** maintainer video (2026-12-18 19:34
-  local, landscape, gesture nav): on keystrokes single camera frames show every key label doubled
-  sideways, the gap growing left to right, so the keys were drawn at two widths for a frame or
-  two (left edge fixed, right edge on the cutout side moving). The Pixel 8 Pro's
-  `dumpsys input_method` history shows Minecraft (1.26.71.1) calling `restartInput` on every
-  character (31 `APP_CALLED_RESTART_INPUT_API` in ~120 ms, 23:43:40 local). Each restart runs
-  `onStartInputView` → `installPredictionViews` → `setInputView` (the platform removes and
-  re-adds the input view) plus `setKeyboard`. Lead, not proven: a restart of the same field
-  should not reinstall the view. Next: reproduce on the Pixel 8 Pro (screenrecord, Minecraft
-  chat, landscape; Minecraft and world belong to `claude-453fb325`'s setup, log OUT/IN), then
-  skip the view reinstall on `restarting` when the view is attached, with a test that counts
-  `setInputView` calls on restart.
-  **Correction + first repro (2026-12-19 06:40Z):** the video is the ROOTED Saga `.83` (Android 13,
-  gesture nav, theme `look_aurora`, other prefs default); its history shows the same per-character
-  restarts (32 in 5 s). Pixel 8 Pro (GrapheneOS, plain dark theme, RC2) does NOT reproduce:
-  Minecraft chat, `screenrecord` 721 + 600 frames, taps (2 restarts) and `input text` (22
-  restarts, one per character): key-row edges and keyboard top identical in every frame. So the
-  restarts alone do not resize; Saga-side variables left: the Aurora look (its backdrop stops and
-  wakes on each detach/attach) and Android 13 / Saga cutout. Next: same recording on `.83` when
-  free (OUT to `claude-453fb325` until 09:22Z), or the Pixel with `look_aurora` (restore theme).
-  **Reproduced on `.83` (2026-12-19 15:50Z):** Minecraft chat in world `blank (1)`, `input text`
-  one character every ~0.33 s, `screenrecord` 1257 frames (~90 fps): after every character the
-  key rows sit at a second width for ~5 frames, then return (left edge fixed; the right margin
-  differs by ~120 px, the Saga's 118 px cutout). Same with the DEBUG build (020a250ea) on its
-  default theme (1263 frames), so not the Aurora look. **Two fixes tried, NEITHER stops it**
-  (A/B with the CI debug APKs on `.83`): `201c2dccf` (skip the `setInputView` remove/re-add on a
-  restart; 1268 frames, still blinks; removed again in `a97765e1f`) and `a97765e1f` (`setKeyboard`
-  pre-computes key width from the view's laid-out width, not `displayMetrics`; kept as a
-  correctness fix, 1267 frames, still blinks). What the frames show: the whole key area (not one
-  margin) is 118 px wider for ~4–5 frames after each character; the IME window's own nav-bar icons
-  (back, IME switcher) do not move; the IME window frame is `[0,410][2400,1080]`, cutout mode
-  `shortEdges`; uiautomator bounds of every IME view end at 2282 in the resting state (may be
-  clipping). First show at rest = the wide state; after the first restart the rest state is
-  narrow. Suspects next: `WindowLayoutUtils.configureEdgeToEdge` re-writing the window attributes
-  + `setDecorFitsSystemWindows(false)` + a new background drawable on EVERY `onStartInputView`
-  (API 30–34 branch), i.e. a per-restart window relayout; and which ancestor applies the cutout.
-  Next session: log the keyboard view's `width`/`_insets_*`/parent padding per measure in a debug
-  build (or Layout Inspector), then try skipping `configureEdgeToEdge` when the attributes are
-  already set. Open also: which width (2282 or 2400) is right in landscape on the Saga is not
-  decided. Analysis script: frame column profile of the key borders (rows 500–1000, gray >150).
+- **Minecraft landscape resize (2026-12-19, FIXED `18861deb3`, verified on `.83`):** the
+  maintainer's video of the rooted Saga (Android 13, landscape, 118 px camera cutout on the right).
+  Root cause from `CkResize` logging (throwaway branch `agent/resize-diag`, never merged): Minecraft
+  re-shows the keyboard after every character; each `onWindowShown` ran
+  `setWindowHeightBeforeShow`, which measured the input column at `displayMetrics.widthPixels`
+  (2282 px, cutout left out) although the IME window is 2400 px. `Keyboard2View` keeps the key
+  width of its last measure and no layout followed, so the keys sat at 204.2 px (118 px short of
+  the window) at rest and at the correct 216.0 px for ~5 frames after each restart's real layout:
+  the blink. Fix: that measure only after a configuration change made while hidden (its only use,
+  `WindowHeightRefit.wantsHeightBeforeShow`), followed by a `requestLayout`. A/B on `.83` with the
+  fixed diagnostic build: 1264 frames, one key-row state, every measure 2400, every draw 216.0
+  (before: blink after every character in 1257/1263/1268/1267-frame runs). Earlier attempts
+  `201c2dccf` (removed again) and `a97765e1f` (kept: `setKeyboard` uses the laid-out width) did
+  not fix it. The Pixel 8 Pro never showed it (its view and display widths agree).
   Craftmatic agent (2026-12-19): types chat with one `input text '<c>'` per character, 150 ms
   apart, because bulk `input text` "dropped and reordered characters on the Saga". UNCONFIRMED for
   CleverKeys: recorded once, 2026-10-05 (craftmatic `a116cdf6`, `354cb7b2`), Saga unknown (likely
