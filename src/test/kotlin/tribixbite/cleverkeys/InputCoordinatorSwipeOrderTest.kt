@@ -57,6 +57,8 @@ class InputCoordinatorSwipeOrderTest {
     private val pending = ArrayList<(PredictionResult) -> Unit>()
     /** The prediction lists the coordinator handed to the result pipeline, in order. */
     private val committed = ArrayList<List<String>>()
+    /** The ML capture's registered keys the coordinator offered at each commit, in order. */
+    private val capturedKeys = ArrayList<List<String>?>()
 
     @Before
     fun setUp() {
@@ -108,7 +110,10 @@ class InputCoordinatorSwipeOrderTest {
         delegate = mockk(relaxed = true)
         every {
             delegate.handleSwipePredictionResults(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } answers { committed += firstArg<List<String>?>().orEmpty() }
+        } answers {
+            committed += firstArg<List<String>?>().orEmpty()
+            capturedKeys += coordinator.getCurrentSwipeData()?.getRegisteredKeys()
+        }
 
         coordinator = ObjenesisStd().newInstance(InputCoordinator::class.java)
         coordinator.setField("config", config)
@@ -137,10 +142,14 @@ class InputCoordinatorSwipeOrderTest {
             inputType = InputType.TYPE_CLASS_TEXT or variation
         }
 
-    private fun swipe(editor: EditorInfo = textField(), keys: List<KeyboardData.Key> = listOf(letterKey('w'), letterKey('e'))) =
+    private fun swipe(
+        editor: EditorInfo = textField(),
+        keys: List<KeyboardData.Key> = listOf(letterKey('w'), letterKey('e')),
+        control: InputCoordinator.SwipeCommitControl? = null,
+    ) =
         coordinator.handleSwipeTyping(
             swipedKeys = keys, swipePath = path, timestamps = times,
-            ic = ic, editorInfo = editor, resources = resources,
+            ic = ic, editorInfo = editor, resources = resources, control = control,
         )
 
     private fun result(word: String) = PredictionResult(listOf(word), listOf(100))
@@ -173,6 +182,45 @@ class InputCoordinatorSwipeOrderTest {
         pending[0](PredictionResult(emptyList(), emptyList()))
         assertWithMessage("the second word commits once the first resolved")
             .that(committed.last()).isEqualTo(listOf("two"))
+    }
+
+    /**
+     * Change audit 2026-12-18, finding 7: with two swipes queued, the first word is stored with
+     * ITS trace. The capture used to be a field written at dispatch, so the first commit read
+     * the second swipe's trace.
+     */
+    @Test
+    fun queuedSwipes_eachCommitCarriesItsOwnTrace() {
+        swipe(keys = listOf(letterKey('w'), letterKey('e')))
+        swipe(keys = listOf(letterKey('t'), letterKey('o')))
+        pending[0](result("we"))
+        pending[1](result("to"))
+        assertWithMessage("the registered keys of the capture offered with each word")
+            .that(capturedKeys).containsExactly(listOf("w", "e"), listOf("t", "o")).inOrder()
+    }
+
+    /**
+     * Change audit 2026-12-18, finding 9: a swipe the commit order abandoned as stale (another
+     * swipe claimed after 10 s) still acknowledges its control when its decode answers late, or
+     * a continuous phrase waiting on it stalls.
+     */
+    @Test
+    fun aStaleAbandonedSwipe_stillCompletesItsControlWhenItsDecodeAnswers() {
+        var clock = 0L
+        coordinator.setField("_commitOrder", SwipeCommitOrder(nowMs = { clock }))
+        val completions = ArrayList<String?>()
+        val control = InputCoordinator.SwipeCommitControl(isCurrent = { true }, complete = { completions += it })
+        swipe(control = control)
+        clock += SwipeCommitOrder.DEFAULT_STALE_AFTER_MS + 1_000L
+        swipe()
+        pending[1](result("two"))
+        assertWithMessage("the second word does not wait for the stale first swipe")
+            .that(committed).containsExactly(listOf("two"))
+        assertWithMessage("not yet acknowledged: its decode has not answered").that(completions).isEmpty()
+
+        pending[0](result("one"))
+        assertWithMessage("the late first word is not committed").that(committed).containsExactly(listOf("two"))
+        assertWithMessage("the stale swipe's control is acknowledged once").that(completions).containsExactly(null)
     }
 
     /**
