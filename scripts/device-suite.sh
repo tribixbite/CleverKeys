@@ -89,9 +89,31 @@ put() { # $1 namespace, $2 key, $3 original value ("null" = it was unset)
     # Single-quoted for the PHONE's shell: enabled_input_methods holds `;` (subtype ids), and
     # unquoted the phone ran the rest as commands and kept only the first IME (Note10+,
     # 2026-12-03). No setting value we restore contains a single quote; refuse one that does.
-    case "$3" in *"'"*) echo "device-suite[$ip]: cannot restore $2 safely: $3" >&2; return 1 ;; esac
-    if [ "$3" = null ] || [ -z "$3" ]; then sh_ settings delete "$1" "$2" >/dev/null
+    # An empty value is refused, never read as "unset" (valid_setting() keeps one from being
+    # recorded; `settings get` prints `null` for an unset key).
+    case "$3" in
+        "") echo "device-suite[$ip]: cannot restore $2: no recorded value" >&2; return 1 ;;
+        *"'"*) echo "device-suite[$ip]: cannot restore $2 safely: $3" >&2; return 1 ;;
+    esac
+    if [ "$3" = null ]; then sh_ settings delete "$1" "$2" >/dev/null
     else sh_ "settings put $1 $2 '$3'"; fi
+}
+# Whether $2 is a plausible `settings get` answer for the kind $1 (audit 2026-12-18 finding 8): a
+# failed read (empty stdout, or an error line) must stop the run before anything changes, not be
+# written back to the phone on exit. Kinds: component (null or pkg/cls), imes (`:`-separated
+# pkg/cls[;subtype] ids, at least one `/`), number (null or an integer). Same rule as
+# memory-suite.sh's valid_setting(); keep the two in step. Patterns in variables: unquoted in
+# [[ =~ ]], `;` and `$` would need escapes that also put a backslash into the bracket expression.
+RE_COMPONENT='^[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$'
+RE_IMES='^[A-Za-z0-9_.$/:;-]+$'
+RE_NUMBER='^(null|-?[0-9]+)$'
+valid_setting() {
+    case "$1" in
+        component) [[ "$2" == null || "$2" =~ $RE_COMPONENT ]] ;;
+        imes) [[ "$2" == */* && "$2" =~ $RE_IMES ]] ;;
+        number) [[ "$2" =~ $RE_NUMBER ]] ;;
+        *) return 1 ;;
+    esac
 }
 # Compares a setting with its recorded value; prints the difference, if any.
 check() { # $1 namespace, $2 key, $3 recorded value
@@ -182,6 +204,16 @@ orig_user_rot="$(sh_ settings get system user_rotation)"
 orig_stay="$(sh_ settings get global stay_on_while_plugged_in)"
 orig_verifier="$(sh_ settings get global verifier_verify_adb_installs)"
 orig_front="$(sh_ dumpsys window | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^/}]*\).*/\1/p' | head -1)"
+# Nothing on the phone has changed yet (the OUT row below is the first write): a bad read stops here.
+need_setting() { # $1 kind, $2 namespace, $3 key, $4 recorded value
+    valid_setting "$1" "$4" || die "unreadable or unexpected setting $2 $3: '$4'; nothing was changed"
+}
+need_setting component secure default_input_method "$orig_ime"
+need_setting imes secure enabled_input_methods "$orig_enabled"
+need_setting number system accelerometer_rotation "$orig_accel"
+need_setting number system user_rotation "$orig_user_rot"
+need_setting number global stay_on_while_plugged_in "$orig_stay"
+need_setting number global verifier_verify_adb_installs "$orig_verifier"
 [ "$orig_ime" != "$PKG/tribixbite.cleverkeys.CleverKeysService" ] \
     || die "the DEBUG CleverKeys is the default IME: the tests need another default (set it back by hand first)"
 preinstalled=()

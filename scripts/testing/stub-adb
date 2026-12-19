@@ -18,7 +18,9 @@
 # fake UID cgroup's memory.high / memory.max (as the limiter does) and `none` puts the originals
 # back; `manual <pid> <N>MB` on the keyboard's pid kills it: a new pid, and a MEMORY_LIMITER exit
 # record plus the app's own `CleverKeys/Memory` log line. Fault switches: STUB_LOCKED=1 (lock
-# screen), STUB_STICKY_OVERRIDE=1 (`none` is ignored: an override that does not go away).
+# screen), STUB_STICKY_OVERRIDE=1 (`none` is ignored: an override that does not go away),
+# STUB_BAD_READ=<namespace>.<key> (`settings get` of that key fails as a dropped connection does:
+# adb's error on stderr, exit 1) and STUB_EMPTY_READ=<namespace>.<key> (it prints nothing).
 mode="${STUB_MODE:-pixel}"
 echo "adb $*" >> "${STUB_LOG:-/dev/null}"
 if [ "$mode" = offline ]; then echo "error: device offline" >&2; exit 1; fi
@@ -124,7 +126,11 @@ case "$cmd" in
   "am memory-limiter manual"*)
      [ $mode = old ] && { echo "Unknown command: memory-limiter"; exit 0; }
      echo "$cmd" >> "${STUB_LOG:-/dev/null}.manual"; limiter_manual ;;
-  "settings get "*) set -- $cmd; v="$(sget "settings/$3.$4")"; echo "${v:-null}" ;;
+  "settings get "*)
+     set -- $cmd
+     [ "${STUB_BAD_READ:-}" = "$3.$4" ] && { echo "error: closed" >&2; exit 1; }
+     [ "${STUB_EMPTY_READ:-}" = "$3.$4" ] && exit 0
+     v="$(sget "settings/$3.$4")"; echo "${v:-null}" ;;
   "settings put "*) eval "set -- $cmd"; sput "settings/$3.$4" "$5" ;;
   "settings delete "*) set -- $cmd; sdel "settings/$3.$4" ;;
   "ime enable "*) echo "Input method ${cmd#ime enable } enabled" ;;

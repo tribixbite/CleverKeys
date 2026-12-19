@@ -44,7 +44,9 @@
 # the exit status is 3.
 #
 # Output: build/memory-runs/<model>-<ip>-<time>/ (probe-*.txt, instrumented/, tier4/, kill.txt,
-# summary.txt). Exit status: 0 all phases passed or skipped, 1 a phase failed, 2 usage, 3 not restored.
+# summary.txt). Exit status: 0 all phases passed or skipped, 1 a phase failed or the run aborted
+# (a refused precondition, an unreadable setting, a failed install, SIGINT/SIGTERM/SIGHUP), 2 usage,
+# 3 not restored (wins over 1: the phone needs a hand fix).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -88,16 +90,50 @@ for p in ${phases//,/ }; do case "$p" in probe|instrumented|tier4|kill) ;; *) ec
 adb_() { adb -P "$ADB_PORT" -s "$serial" "$@"; }
 sh_() { adb_ shell "$@" 2>&1 | tr -d '\r'; }
 log() { echo "memory-suite[$ip]: $*"; }
-die() { echo "memory-suite[$ip]: $*" >&2; exit 1; }
+# Aborts with exit 1. Sets `failed` and `result` too, so the EXIT trap's restore() reports the abort
+# in its IN row and exits non-zero even if the exit status were lost on the way (audit 2026-12-18
+# finding 2: restore() ended with `exit "$failed"`, and every abort after the trap exited 0).
+failed=0
+result="not run"
+die() { failed=1; result="ABORTED: $*"; echo "memory-suite[$ip]: $*" >&2; exit 1; }
+# A signal ends the run through die: exit 1, and once the phone is checked out the EXIT trap
+# restores. Without these traps restore() saw $? = 0 after SIGTERM and SIGHUP (bash 5.3, checked
+# 2026-12-18) and its own `exit` decided the status.
+for sig in INT TERM HUP; do trap "die 'interrupted (SIG$sig)'" "$sig"; done
 # `grep` is a wrapped shell function on this box: rg, and no early-closing pipes under pipefail.
 has() { [[ "$1" == *"$2"* ]]; }
 now() { date '+%Y-%m-%d %H:%M %Z'; }
-# Restores setting $2 of namespace $1 to $3 ("null" or empty = it was unset). Single-quoted for the
+# Restores setting $2 of namespace $1 to $3 ("null" = it was unset). Single-quoted for the
 # PHONE's shell: enabled_input_methods holds `;` (device-suite.sh's put(), Note10+ 2026-12-03).
+# An empty $3 is refused, never read as "unset": valid_setting() keeps one from being recorded.
 put() {
-    case "$3" in *"'"*) echo "memory-suite[$ip]: cannot restore $2 safely: $3" >&2; return 1 ;; esac
-    if [ "$3" = null ] || [ -z "$3" ]; then sh_ settings delete "$1" "$2" >/dev/null
+    case "$3" in
+        "") echo "memory-suite[$ip]: cannot restore $2: no recorded value" >&2; return 1 ;;
+        *"'"*) echo "memory-suite[$ip]: cannot restore $2 safely: $3" >&2; return 1 ;;
+    esac
+    if [ "$3" = null ]; then sh_ settings delete "$1" "$2" >/dev/null
     else sh_ "settings put $1 $2 '$3'" >/dev/null; fi
+}
+# Whether $2 is a plausible `settings get` answer for the kind $1 (audit 2026-12-18 finding 8).
+# sh_ merges stderr, so a failed read records adb's error text ("error: closed"), and an empty read
+# would be restored as "delete the key": either would then be written back to the phone on exit.
+# `settings get` prints `null` for an unset key, so null passes; empty never does.
+#   component  default_input_method: null or pkg/cls
+#   imes       enabled_input_methods: `:`-separated pkg/cls[;subtype] ids, at least one `/`
+#   number     null or an integer
+# Same rule as device-suite.sh's valid_setting(); keep the two in step.
+# The patterns live in variables: unquoted in [[ =~ ]], `;` and `$` would need escapes that also
+# put a backslash into the bracket expression.
+RE_COMPONENT='^[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$'
+RE_IMES='^[A-Za-z0-9_.$/:;-]+$'
+RE_NUMBER='^(null|-?[0-9]+)$'
+valid_setting() {
+    case "$1" in
+        component) [[ "$2" == null || "$2" =~ $RE_COMPONENT ]] ;;
+        imes) [[ "$2" == */* && "$2" =~ $RE_IMES ]] ;;
+        number) [[ "$2" =~ $RE_NUMBER ]] ;;
+        *) return 1 ;;
+    esac
 }
 
 # ── Preconditions: nothing on the phone changes before these pass ───────────────────────────
@@ -165,7 +201,6 @@ esac
 # Version 1 kills ~30 s after its AnonSwap notice; version 2 enforces memory.max at once.
 KILL_WAIT_S="${KILL_WAIT_S:-$([ "$limiter_version" = 1 ] && echo 120 || echo 60)}"
 
-failed=0
 fail() { failed=1; note "FAIL: $*"; }
 unverified=""   # phases that ran but could not show they tested what they claim
 
@@ -193,6 +228,10 @@ orig_ime="$(sh_ settings get secure default_input_method)"
 orig_enabled="$(sh_ settings get secure enabled_input_methods)"
 orig_verifier="$(sh_ settings get global verifier_verify_adb_installs)"
 orig_status="$(sh_ am memory-limiter status)"
+# Nothing on the phone has changed yet (the OUT row below is the first write): a bad read stops here.
+valid_setting component "$orig_ime" || die "unreadable or unexpected setting secure default_input_method: '$orig_ime'; nothing was changed"
+valid_setting imes "$orig_enabled" || die "unreadable or unexpected setting secure enabled_input_methods: '$orig_enabled'; nothing was changed"
+valid_setting number "$orig_verifier" || die "unreadable or unexpected setting global verifier_verify_adb_installs: '$orig_verifier'; nothing was changed"
 [ "$orig_ime" != "$IME_COMPONENT" ] || die "the DEBUG CleverKeys is the default IME: set the phone's own keyboard back by hand first"
 preinstalled=()
 for p in "$PKG" "$TEST_PKG" "$ORCH_PKG" "$SVC_PKG"; do
@@ -208,7 +247,6 @@ cg_high_before=
 cg_max_before=
 overridden_pids=()
 uid_override=0
-result="not run"
 
 # The UID cgroup's single-value file $1, or empty when it cannot be read.
 cg_read() { [ -n "$uid_cg" ] || return 0; local v; v="$(sh_ cat "$uid_cg/$1")"; [[ "$v" =~ ^([0-9]+|max)$ ]] && echo "$v"; }
@@ -228,7 +266,13 @@ exits_since() {
 }
 
 restore() {
+    # First line: the status the script is exiting with (die's 1, a signal trap's 1, or the end of
+    # the script's `exit "$failed"`); restore must not replace a failure with 0.
+    local rc=$?
     set +e
+    # Restoring is what protects the phone: a second Ctrl-C must not cut it short. Ignored
+    # dispositions are inherited by the adb children too.
+    trap '' INT TERM HUP
     local diffs=""
     [ -n "${LOGCAT_PID:-}" ] && kill -KILL "$LOGCAT_PID" 2>/dev/null
     [ -n "${HIGH_SAMPLER_PID:-}" ] && kill -KILL "$HIGH_SAMPLER_PID" 2>/dev/null
@@ -274,7 +318,8 @@ restore() {
     note "restore: $after"
     sharing_row "| IN | CleverKeys (agent, scripts/memory-suite.sh) | $(now) | $result. $after; packages added by the run uninstalled (kept: ${preinstalled[*]:-none}). Log: build/memory-runs/$(basename "$out") on the host. |"
     [ -z "$diffs" ] || exit 3
-    exit "$failed"
+    [ "$rc" -eq 0 ] && [ "$failed" -eq 0 ] && exit 0
+    exit 1
 }
 trap restore EXIT
 
@@ -459,7 +504,7 @@ if want kill; then
             #  device-round item (docs/plans/v2.0.0-manual-test-checklist.md).
         fi
         kill -KILL "$LOGCAT_PID" 2>/dev/null; LOGCAT_PID=
-        sh_ ime set "$orig_ime" >/dev/null
+        [ "$orig_ime" != null ] && sh_ ime set "$orig_ime" >/dev/null
     fi
 fi
 
@@ -469,3 +514,4 @@ want probe && run_probe after
 result="$([ "$failed" -eq 0 ] && echo "all phases passed or skipped" || echo "a phase FAILED: see summary.txt")"
 [ -n "$unverified" ] && result="$result; UNVERIFIED:$unverified (see summary.txt)"
 note "memory-suite: $result"
+exit "$failed"

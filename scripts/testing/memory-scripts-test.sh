@@ -4,7 +4,11 @@
 # scripts/testing/stub-adb (a fake phone) and checks what they print and what they leave behind:
 # the probe's tolerance of a missing limiter, missing or refused cgroup files and an unreachable
 # phone; memory-suite's limiter override in force during tier 4 and cleared and read back after
-# every run, the kill phase's checks, its refusals, and exit 3 when an override does not go away.
+# every run, the kill phase's checks, its refusals, exit 3 when an override does not go away, exit 1
+# when a run aborts or is interrupted, and both scripts (memory-suite.sh and device-suite.sh)
+# stopping before any write when a setting they will restore reads back empty or as an error.
+# Runs on CI (ci.yml "Device script tests"); needs bash, rg, awk, curl and sha256sum (the pinned
+# test-runner APKs are fetched into ~/.cache/cleverkeys-test/test-runner-apks once).
 #
 #   bash scripts/testing/memory-scripts-test.sh
 #
@@ -97,6 +101,8 @@ mkdir -p "$out"
 echo "$args" >> "$STUB_STATE/device-suite-calls"
 cat "$STUB_FS/sys/fs/cgroup/apps/uid_10200/memory.high" >> "$STUB_STATE/device-suite-high"
 printf 'Pixel_8_Pro API 37\nOK (14 tests)\n--- ran past their assumptions (logcat RAN:) ---\n      1 RAN: MemoryBudgetInstrumentedTest#hiddenEnglish venue=phone\n' > "$out/summary.txt"
+# FAKE_SUITE_SIGNAL=TERM: interrupt memory-suite.sh (the parent) while the classes "run".
+[ -n "${FAKE_SUITE_SIGNAL:-}" ] && kill -"$FAKE_SUITE_SIGNAL" "$PPID"
 exit "${FAKE_SUITE_RC:-0}"
 FAKE
 mkdir -p "$work/apk/debug" "$work/apk/androidTest/debug"
@@ -114,7 +120,7 @@ new_state() {
 suite() {
     PATH="$work/bin:$PATH" STUB_FS="$work/fs" STUB_STATE="$work/state" STUB_LOG="$work/adb.log" \
         DEVICE_SUITE="$work/fake-device-suite.sh" KILL_RECORD_WAIT_S=1 ADB_PORT=5038 \
-        bash "$repo/scripts/memory-suite.sh" "$@" --apk-dir "$work/apk" 2>&1
+        bash "$repo/scripts/memory-suite.sh" --apk-dir "$work/apk" "$@" 2>&1
 }
 high_file="$work/fs/sys/fs/cgroup/apps/uid_10200/memory.high"
 
@@ -145,7 +151,53 @@ check suite-red "$out rc=$rc" "FAIL: instrumented memory classes" "restore: limi
 # No limiter: tier4 and kill are skipped, not failed.
 new_state
 out="$(STUB_MODE=old suite 10.0.0.2 --phases tier4,kill --out "$work/run-old")"; rc=$?
-check suite-old "$out rc=$rc" "tier4: SKIPPED: limiter status version is none" "kill: SKIPPED" "rc=0"
+check suite-old "$out rc=$rc" "tier4: SKIPPED: no memory limiter (status version none; needs Android 17)" \
+    "kill: SKIPPED: no memory limiter" "rc=0"
+
+# An abort after the phone is checked out (here: no APKs) restores, says so in the IN row, and
+# exits 1 (audit 2026-12-18 finding 2: it exited 0). A later --apk-dir overrides suite()'s.
+new_state
+mkdir -p "$work/no-apk"
+out="$(STUB_MODE=pixel suite 10.0.0.1 --phases instrumented --apk-dir "$work/no-apk" --out "$work/run-abort")"; rc=$?
+check suite-abort "$out rc=$rc" "no debug arm64 + androidTest APKs" "restore: limiter overrides cleared" "rc=1"
+check suite-abort-row "$(tail -1 "$work/state/sharing.md")" "| IN | CleverKeys (agent, scripts/memory-suite.sh)" "ABORTED: no debug arm64"
+
+# An interrupt while the classes run: exit 1 and restored. Needs signals delivered to this shell's
+# children; a Claude Code Bash tool child has nearly all of them blocked, so there it is skipped.
+if ( trap 'exit 7' USR1; kill -USR1 "$BASHPID"; sleep 0.2; exit 0 ); [ $? -eq 7 ]; then
+    new_state
+    out="$(STUB_MODE=pixel FAKE_SUITE_SIGNAL=TERM suite 10.0.0.1 --phases instrumented --out "$work/run-term")"; rc=$?
+    check suite-interrupt "$out rc=$rc" "interrupted (SIGTERM)" "restore: limiter overrides cleared" "rc=1"
+    check suite-interrupt-restored "installed=$(ls "$work/state/installed" 2>/dev/null | wc -l)" "installed=0"
+else
+    echo "SKIP [suite-interrupt]: signals are blocked in this process (run outside a sandboxed tool shell)"
+fi
+
+# A setting read that failed (adb error text) or came back empty stops the run before anything on
+# the phone changes: no OUT row, no install, no settings write (audit 2026-12-18 finding 8).
+# writes <adb log>: the calls that would change the phone.
+writes() { rg -c 'settings put|settings delete|ime set|ime enable| install | push |memory-limiter manual' "$1" || echo 0; }
+# Each case: the stub's fault switch | its key | the message expected.
+for bad in "BAD_READ|secure.enabled_input_methods|secure enabled_input_methods: 'error: closed'" \
+           "BAD_READ|secure.default_input_method|secure default_input_method: 'error: closed'" \
+           "EMPTY_READ|global.verifier_verify_adb_installs|global verifier_verify_adb_installs: ''"; do
+    IFS='|' read -r kind key want <<<"$bad"
+    new_state
+    : > "$work/adb.log"
+    out="$(export "STUB_$kind=$key"; STUB_MODE=pixel suite 10.0.0.1 --phases instrumented --out "$work/run-badread")"; rc=$?
+    check "suite-$kind-$key" "$out rc=$rc writes=$(writes "$work/adb.log") sharing=$( [ -f "$work/state/sharing.md" ] && echo yes || echo none)" \
+        "unreadable or unexpected setting $want" "rc=1" "writes=0" "sharing=none"
+done
+
+# device-suite.sh: the same rule for its six recorded settings (it reads them without stderr, so a
+# failed read is empty there).
+new_state
+: > "$work/adb.log"
+out="$(PATH="$work/bin:$PATH" STUB_MODE=pixel STUB_EMPTY_READ=system.user_rotation STUB_STATE="$work/state" \
+    STUB_FS="$work/fs" STUB_LOG="$work/adb.log" ADB_PORT=5038 \
+    bash "$repo/scripts/device-suite.sh" 10.0.0.1 --apk-dir "$work/apk" --out "$work/ds-badread" 2>&1)"; rc=$?
+check device-suite-empty-read "$out rc=$rc writes=$(writes "$work/adb.log") sharing=$( [ -f "$work/state/sharing.md" ] && echo yes || echo none)" \
+    "unreadable or unexpected setting system user_rotation: ''" "rc=1" "writes=0" "sharing=none"
 
 # Refusals leave the phone untouched (no OUT row).
 new_state
