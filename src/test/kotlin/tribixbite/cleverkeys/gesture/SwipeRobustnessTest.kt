@@ -812,6 +812,70 @@ class SwipeRobustnessTest {
         assertTrue("a hold whose batched history moved 60 px opens no popover", !view.popoverShown)
     }
 
+    // ------------------------------------------------------------------ change audit 2026-12-18 (reproductions, red by design)
+
+    /**
+     * Change audit 2026-12-18, finding 1 (docs/audit/2026-12-18-develop-change-audit.md). RED: a
+     * reproduction, not a regression pin. The F7 stillness test in `handleLongPress` runs on EVERY
+     * fire of the long-press timer, and key repeat re-enters `handleLongPress` for each repeat. So
+     * a repeat that is already running stops for good the first time the finger has ever been
+     * more than 8 dp from its touch-down point, where before the fix a started repeat ran until
+     * the release. Key repeat for all keys, popover off: `t` held still for 800 ms (repeating
+     * since 600 ms), then the finger rolls 40 px (15 dp) and keeps holding until 1500 ms.
+     */
+    @Test
+    fun audit1218_aRepeatAlreadyRunning_survivesAFingerThatDriftsPastTheHoldRadius() {
+        use(snap(repeatBackspaceOnly = false, popover = false))
+        val t = centre('t')
+        val still = thenRest(listOf(Sample(t.first, t.second, 0L)), 1500)
+        play(still)
+        val stillRepeats = view.holds.size
+        val drifted = still.map { s ->
+            when {
+                s.t <= 800 -> s
+                s.t >= 900 -> Sample(s.x + 40f, s.y, s.t)
+                else -> Sample(s.x + 40f * (s.t - 800) / 100f, s.y, s.t)
+            }
+        }
+        play(drifted)
+        val driftedRepeats = view.holds.size
+        assertTrue("the still hold repeats for 900 ms: $stillRepeats", stillRepeats >= 20)
+        assertTrue(
+            "a repeat running since 600 ms stopped when the finger rolled 40 px at 800-900 ms: " +
+                "$driftedRepeats repeats against $stillRepeats for the still hold",
+            driftedRepeats >= stillRepeats - 2,
+        )
+    }
+
+    /**
+     * Change audit 2026-12-18, finding 6. RED: a reproduction. `Keyboard2View` stamps a HISTORICAL
+     * sample on the path clock as "handling time minus the sample's age", and the event's current
+     * sample with the handling time itself. When one event is handled late (here 24 ms) and the
+     * next one promptly, the next event's history lands BEFORE the previous current sample on
+     * that clock, and `addPoint` drops it as a backward timestamp: the F13 samples are lost in
+     * the frames after a stall, the case the fix names.
+     */
+    @Test
+    fun audit1218_historyOfTheEventAfterALateOne_isKeptOnThePath() {
+        val t = centre('t')
+        view.clear(); timers.clear()
+        val base = clockMs + 10_000L
+        clockMs = base
+        pointers.onTouchDown(t.first, t.second, 0, keyAt(t.first, t.second)!!)
+        // Event 1: sampled at base+16, handled 24 ms late.
+        clockMs = base + 40
+        pointers.onTouchMove(t.first + 20f, t.second, 0)
+        // Event 2: sampled at base+32, handled at base+41; its history sample is from base+24,
+        // so Keyboard2View gives it 41 - (32 - 24) = base+33 on the path clock.
+        clockMs = base + 41
+        view.historicalPathTimeMs = base + 33
+        pointers.onTouchMoveHistorical(t.first + 40f, t.second, 0)
+        view.historicalPathTimeMs = null
+        pointers.onTouchMove(t.first + 60f, t.second, 0)
+        val xs = recognizer.ctcTrace()!!.points.map { it.x - t.first }
+        assertEquals("down, event 1, event 2's history, event 2: $xs", 4, xs.size)
+    }
+
     // ------------------------------------------------------------------ the view, as Keyboard2View behaves
 
     private inner class ViewModel : Pointers.IPointerEventHandler {
