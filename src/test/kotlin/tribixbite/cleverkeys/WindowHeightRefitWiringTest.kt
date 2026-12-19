@@ -120,6 +120,14 @@ class WindowHeightRefitWiringTest {
             .that(set).containsMatch("""_windowRefit\.heightToSetBeforeShow\s*\(\s*wanted\s*,\s*window\.decorView\.height\s*\)""")
         assertWithMessage("and is set on the IME window")
             .that(calls(set, "WindowLayoutUtils.updateLayoutHeightOf")).isTrue()
+        // Minecraft landscape resize (Saga .83, 2026-12-19): no measure at the display's width on
+        // an ordinary re-show, and a real layout after the one that does run.
+        val guard = Regex("""if\s*\(\s*!\s*_windowRefit\.wantsHeightBeforeShow\s*\)\s*return""").find(set)?.range?.first ?: -1
+        assertWithMessage("an ordinary show returns before measuring").that(guard).isAtLeast(0)
+        assertWithMessage("an ordinary show returns before measuring")
+            .that(guard).isLessThan(Regex("""view\.measure\s*\(""").find(set)!!.range.first)
+        assertWithMessage("the display-width measure is followed by a real layout")
+            .that(set).containsMatch("""view\.measure\s*\([\s\S]*view\.requestLayout\s*\(\s*\)""")
         val check = body(Regex("""\bprivate\s+fun\s+checkWindowHeight\s*\("""))
         assertWithMessage("the first shown layout releases it")
             .that(check).containsMatch("""_windowRefit\.releaseHeightAfterLayout\s*\(\s*isTileWindowVisible\s*\(\s*\)\s*\)""")

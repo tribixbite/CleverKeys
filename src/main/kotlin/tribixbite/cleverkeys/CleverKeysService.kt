@@ -1330,6 +1330,10 @@ class CleverKeysService : InputMethodService(),
      * input area fills the window, nor for a view other than the input column (the minimized key).
      */
     private fun setWindowHeightBeforeShow() {
+        // Only after a configuration change made while hidden: an ordinary re-show (Minecraft
+        // re-shows the keyboard after every character) measured the view at the display's width
+        // and left the keys drawn at it (Minecraft landscape resize, Saga .83, 2026-12-19).
+        if (!_windowRefit.wantsHeightBeforeShow) return
         val view = _shownInputView as? LinearLayout ?: return
         if (view.orientation != LinearLayout.VERTICAL || isFullscreenMode) return
         val window = window?.window ?: return
@@ -1339,6 +1343,10 @@ class CleverKeysService : InputMethodService(),
             View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST),
         )
         val wanted = wantedHeight(view)
+        // The measure above used the display's width, which is not the IME window's where the
+        // window extends into a cutout: lay the view out again at the window's own width before
+        // it is drawn (Keyboard2View keeps the key width of its last measure).
+        view.requestLayout()
         val height = _windowRefit.heightToSetBeforeShow(wanted, window.decorView.height) ?: return
         // A hidden window can read 0 (Note10+ r37); the old height is then its last shown one.
         Log.i("CleverKeysService", "Window ${_windowRefit.oldHeightForLog(window.decorView.height)} px " +

@@ -12,6 +12,23 @@ import org.junit.Test
  */
 class WindowHeightRefitTest {
 
+    /**
+     * Minecraft landscape resize (Saga .83, 2026-12-19): the service measures the input view at
+     * the display's width before a show only when this says so, i.e. only after a configuration
+     * change made while hidden, and only for the one show after it.
+     */
+    @Test
+    fun onlyAConfigurationChangeWhileHiddenWantsAHeightBeforeTheNextShow() {
+        val refit = WindowHeightRefit()
+        assertThat(refit.wantsHeightBeforeShow).isFalse()
+        refit.onConfigurationChanged(windowVisible = true)
+        assertThat(refit.wantsHeightBeforeShow).isFalse()
+        refit.onConfigurationChanged(windowVisible = false)
+        assertThat(refit.wantsHeightBeforeShow).isTrue()
+        refit.heightToSetBeforeShow(wantedHeight = 700, windowHeight = 600)
+        assertThat(refit.wantsHeightBeforeShow).isFalse()
+    }
+
     /** The Saga numbers: portrait content 886 px, window left at the landscape 760 px. */
     private val wanted = 886
     private val stale = 760

@@ -74,6 +74,17 @@ class WindowHeightRefit {
     /** True while the layouts after the last configuration change are being checked. */
     val isArmed: Boolean get() = armed
 
+    /**
+     * Will the next show set the window's height ([heightToSetBeforeShow] may return a value)?
+     * Only after a configuration change made while hidden. The caller measures the input view at
+     * the display's width only then: Minecraft landscape resize (Saga .83, 2026-12-19), that
+     * measure ran on every show, and Minecraft re-shows the keyboard after every character. The
+     * display's width (2282 px, the cutout left out) is not the IME window's (2400 px), and the
+     * keyboard kept the key width of that measure, 118 px short of the window, until the next
+     * real layout.
+     */
+    val wantsHeightBeforeShow: Boolean get() = changedWhileHidden
+
     /** True while the window's height is held at the value [heightToSetBeforeShow] returned. */
     val isHeightSet: Boolean get() = heightSet
 
