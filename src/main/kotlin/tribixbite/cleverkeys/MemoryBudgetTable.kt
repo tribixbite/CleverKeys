@@ -95,7 +95,8 @@ class MemoryBudgetTable private constructor(val budgets: List<Budget>) {
                 val m = requireNotNull(Metric.of(metric)) { "$where: unknown metric '$metric' (${Metric.entries.map { it.key }})" }
                 val v = requireNotNull(Venue.of(venue)) { "$where: unknown venue '$venue' (${Venue.entries.map { it.key }})" }
                 val mib = requireNotNull(limit.toDoubleOrNull()) { "$where: limit_mib '$limit' is not a number" }
-                require(mib > 0.0) { "$where: limit_mib must be positive" }
+                // `toDoubleOrNull` also reads "Infinity" and "NaN": a limit that can never fail.
+                require(mib.isFinite() && mib > 0.0) { "$where: limit_mib must be a positive finite number" }
                 require(basis.isNotEmpty()) { "$where: empty basis (say where the number comes from)" }
                 Budget(id, m, v, mib, basis)
             }

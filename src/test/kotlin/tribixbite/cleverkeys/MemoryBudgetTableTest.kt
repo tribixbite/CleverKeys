@@ -47,6 +47,8 @@ class MemoryBudgetTableTest {
         assertWithMessage("venue").that(rejected("$header\nA1.x\tcounted\tlab\t100\tb\n")).contains("unknown venue 'lab'")
         assertWithMessage("number").that(rejected("$header\nA1.x\tcounted\tall\tlots\tb\n")).contains("not a number")
         assertWithMessage("positive").that(rejected("$header\nA1.x\tcounted\tall\t0\tb\n")).contains("positive")
+        assertWithMessage("infinite").that(rejected("$header\nA1.x\tcounted\tall\tInfinity\tb\n")).contains("finite")
+        assertWithMessage("NaN").that(rejected("$header\nA1.x\tcounted\tall\tNaN\tb\n")).contains("finite")
         assertWithMessage("basis").that(rejected("$header\nA1.x\tcounted\tall\t10\t \n")).contains("empty basis")
         assertWithMessage("duplicate").that(rejected("$header\nA1.x\tcounted\tall\t10\tb\nA1.x\tcounted\tall\t20\tc\n")).contains("duplicate")
     }

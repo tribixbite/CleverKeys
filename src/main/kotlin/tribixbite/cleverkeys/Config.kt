@@ -2346,7 +2346,8 @@ class Config private constructor(
         /**
          * Swipe typing as the touch layer sees it ([ConfigSnapshot.swipe_typing_enabled]): the
          * effective preference [swipeTypingEnabled], except in a password field without the opt-in
-         * [swipeOnPasswordFields] (robustness audit 2026-12-10, F10). Pure; `PasswordFieldSwipeTest`.
+         * [swipeOnPasswordFields] (robustness audit 2026-12-10, F10). Pure; `SwipeRobustnessTest` (F10) and
+         * `InputCoordinatorSwipeOrderTest`.
          */
         @JvmStatic
         fun snapshotSwipeTyping(swipeTypingEnabled: Boolean, fieldIsPassword: Boolean, swipeOnPasswordFields: Boolean): Boolean =

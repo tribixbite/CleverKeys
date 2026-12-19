@@ -628,7 +628,11 @@ jobs:
     # The signing job runs in the `release` environment (audit H19). GitHub creates it
     # on first use with no rules; the maintainer then adds a required reviewer and moves
     # SIGNING_KEY, KEY_STORE_PASSWORD, KEY_PASSWORD and ALIAS into it as environment
-    # secrets, after which no workflow on another branch can read them.
+    # secrets. The reviewer's approval is what guards them: "Release candidate" can be
+    # dispatched from any ref and runs that ref's copy of this file, so a branch that drops
+    # the "commit on main" check still reaches this job (change audit 2026-12-18, finding 4).
+    # Only a deployment branch and tag policy on the environment (main, v*) keeps the
+    # secrets from other refs; it was not set on 2026-12-18 (maintainer's setting).
     environment: release
     env:
       TAG_NAME: ${{ needs.build.outputs.tag_name }}

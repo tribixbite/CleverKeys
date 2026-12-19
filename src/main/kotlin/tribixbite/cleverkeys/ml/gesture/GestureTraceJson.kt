@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 
 /**
  * Wire format of one [GestureTrace] (schema [VERSION]), broadcast by the IME to the Swipe Debug
- * screen and embedded verbatim in a session export ([FlickSessionExport]). org.json only, so the
+ * screen and embedded verbatim in a session export ([GestureSessionExport]). org.json only, so the
  * schema is pinned by pure JVM tests (`GestureTraceJsonTest`).
  *
  * Coordinates are keyboard-view px rounded to 0.1; times are ms since touch-down. Distances in dp
