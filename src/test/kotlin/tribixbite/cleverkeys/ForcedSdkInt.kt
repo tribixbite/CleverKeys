@@ -22,6 +22,11 @@ object ForcedSdkInt {
         val unsafe = unsafeField.get(null)
         val unsafeClass = unsafe.javaClass
         val field = Build.VERSION::class.java.getField("SDK_INT")
+        // Initialise Build.VERSION BEFORE the write (2026-12-19): Unsafe writes do not trigger class
+        // initialisation, but the reflective read-back below does, and the stub's <clinit> then
+        // resets SDK_INT to 0 over the value just written. A class whose first test is also the
+        // first user of Build.VERSION in the JVM (ClipboardCatchUpTest run alone) failed here.
+        field.getInt(null)
         val base = unsafeClass.getMethod("staticFieldBase", java.lang.reflect.Field::class.java).invoke(unsafe, field)
         val offset = unsafeClass.getMethod("staticFieldOffset", java.lang.reflect.Field::class.java)
             .invoke(unsafe, field) as Long
