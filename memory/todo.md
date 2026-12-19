@@ -73,7 +73,8 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   Same-minute runs sharing one run dir: fixed (`353a0a848`, `new_run_dir` takes `-2`, `-3`).
 - Flick sessions: Note10+ done (`docs/eval/2026-12-14-flick-recording-note10plus.md`, no N block on
   QWERTY US). An N-block session needs the QWERTY (SwiftKey-style) LAYOUT active when the session
-  starts (the SwiftKey look alone adds no subkeys; its corner hints show only with Appearance →
+  starts (Layouts → Add → Predefined: unsorted, ~row 77, after "Julow QWERTY (US)" and "QWERTY
+  (Samsung-style)"; `latn_qwerty_us_swiftkey_style`; the SwiftKey look alone adds no subkeys; its corner hints show only with Appearance →
   "Show gesture hints on familiar looks").
 - FAQ clipboard string: corrected on develop 2026-12-16 (`3ad3947c5`, 22 locales, see below);
   RC2/main still has the false text.
@@ -345,6 +346,29 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   restarts alone do not resize; Saga-side variables left: the Aurora look (its backdrop stops and
   wakes on each detach/attach) and Android 13 / Saga cutout. Next: same recording on `.83` when
   free (OUT to `claude-453fb325` until 09:22Z), or the Pixel with `look_aurora` (restore theme).
+  **Reproduced on `.83` (2026-12-19 15:50Z):** Minecraft chat in world `blank (1)`, `input text`
+  one character every ~0.33 s, `screenrecord` 1257 frames (~90 fps): after every character the
+  key rows sit at a second width for ~5 frames, then return (left edge fixed; the right margin
+  differs by ~120 px, the Saga's 118 px cutout). Same with the DEBUG build (020a250ea) on its
+  default theme (1263 frames), so not the Aurora look. Fix `201c2dccf`: `setInputView` skips the
+  remove/re-add when the view is already shown and attached (`ServiceTileAndMinimizeTest`, 2 tests).
+  Open: (1) A/B the fixed debug build on `.83` (CI apk-debug of `201c2dccf`, `ime set` the debug
+  keyboard, same recording; restore IME + `ime disable`); (2) two steady states remain: the first
+  show measured without the cutout margin, after a restart with it; which one is right is not
+  decided. Analysis script: frame column profile of the key borders (rows 500–1000, gray >150).
+  Saga slip: world 925 (claude-453fb325's) was opened once by mistake (list reorders by last
+  played); two in-game taps, Save & Quit; logged in `/sdcard/agent-sharing.md`.
+- **GH #211 clipboard History on HyperOS (2026-12-19, fix pushed, needs the reporter's device):**
+  POCO HyperOS 3 / SDK 37 returns LatinIME for the app's `DEFAULT_INPUT_METHOD` read while
+  CleverKeys is selected, so the listener gate never passed. Fix `774308e69`:
+  `IMEStatusHelper.isDefaultIME` also accepts `InputMethodManager.getCurrentInputMethodInfo()`
+  (API 34+) and our running IME service; used by the clipboard gate, the reminder toast, the QS
+  tile and the launcher card. Host tests: `ImeDefaultDetectionTest` (+6), `ClipboardCatchUpTest`
+  (+4: masked setting registers and records; another keyboard registers and reads nothing; debug
+  build's selection refused). Still owed: a build on the reporter's POCO (they offered; a GitHub
+  reply is the maintainer's call), and the on-device synthetic-clip check on a stock phone (one
+  ordinary clip records once; nothing recorded with History off, a sensitive clip, or another
+  keyboard selected).
 - **A3** device: the rotation guard's end-of-guard word drop (`b33f94c16`) never ran on a phone
   (0 Chrome blurs in 35 r44 trials); `RotationShowGuardTest` only. Check it at the next blur a
   round produces. [r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)
