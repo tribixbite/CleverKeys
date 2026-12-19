@@ -100,7 +100,10 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   suites (8); stale swipes acknowledge (9); infinite budgets rejected; release comment corrected.
   Open: (4) the `release` environment's deployment branch/tag policy (`main`, `v*`) is a
   maintainer setting; (10) the release-candidate and tag paths have not run since the split.
-  Device check owed for (1) and (5) on a phone. #156 NOT proven closed: text-classifier actions
+  Device check owed for (1) and (5) on a phone. CI green at `87c93c83a` (all jobs incl. the new
+  "Device script tests"); instrumented green at `7ecae80cd`. Also 2026-12-19: site/bun.lock vite
+  CVE-2026-140097 (CRITICAL) fixed on develop (`87c93c83a`); main/RC2 still carries vite 7.3.7, so
+  main's security gate (CI, release dry run) fails until the fix is merged there (maintainer). #156 NOT proven closed: text-classifier actions
   and drag-out of a private entry's selection bypass the new gate (needs a device check).
 - `docs/audit/2026-12-18-pinyin-pr183-integration-audit.md` (#177/#183, maintainer decision):
   recommends in-house with reuse (keep the PR's pack schema, seams and tests; rewrite the
