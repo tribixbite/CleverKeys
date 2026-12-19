@@ -79,7 +79,7 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   RC2/main still has the false text.
 
 **2026-12-16 (agent, develop `3ad3947c5`, CI 49757433580 + instrumented 49757433624 green):**
-- #156 gap closed: the text toolbar's Share on a PRIVATE entry being edited now asks first
+- #156 Share gap: the text toolbar's Share on a PRIVATE entry being edited now asks first
   ("Share private text?"), like Cut and Copy; ordinary entries keep the platform's Share.
   `ClipboardEditCutFollowTest` (8). 3 new strings in 22 locales: the 21 translations are machine
   (Opus), not native-reviewed (M2).
@@ -90,6 +90,21 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   Pixel 11 Pro (`Pixel_11_Pro-192.168.0.168-20261216-0350`, 46 min; 0 "Unable to stat ashmem",
   so the boot_id/ashmem fault is gone after its reboot, the 8 large-row clipboard tests pass) and
   Pixel 8 Pro GrapheneOS (`Pixel_8_Pro-192.168.0.196-20261216-0318`, 150 min).
+
+**2026-12-18 (agent):** dead `GESTURE` modifier removed (`d5af9a56d`). Two Fable audits:
+- `docs/audit/2026-12-18-develop-change-audit.md` (range `e2a233a6d..d5af9a56d`): no high, three
+  medium, open (agent): (1) key repeat stops for good once the finger drifts past the hold
+  stillness radius (`Pointers.kt:2345`, F7 `e29a461eb`; checked: `farthestFromDown` is re-tested on
+  every repeat); (2) `memory-suite.sh` exits 0 on `die` (its EXIT trap's `exit "$failed"`);
+  (3) `scripts/testing/memory-scripts-test.sh` red (63/1) and not in CI. Lows in the doc; its two
+  red repro tests stay on `agent/change-audit` until fixed. #156 NOT proven closed: text-classifier
+  actions and drag-out of a private entry's selection bypass the new gate (needs a device check).
+- `docs/audit/2026-12-18-pinyin-pr183-integration-audit.md` (#177/#183, maintainer decision):
+  recommends in-house with reuse (keep the PR's pack schema, seams and tests; rewrite the
+  controller, CKPY format and candidate engine), develop-only, not 2.0. Trial merge on
+  `agent/pinyin-audit` (`681d53b2c`): 11 files conflict, compiles after ports. P0s: candidate bar
+  cleared by the cursor-sync echo (mock repro), committed-text fallback can never fire (IC results
+  are IPC success), composing region in blind/terminal fields. No pack data yet.
 
 **Done 2026-12-05/06** (lanes landed on main, docs/scripts/tests only):
 - Device benchmarks v1.5.0 → pre-memory (220a5c0d1; the 36e6973a2 dry run failed the Italian
