@@ -337,6 +337,14 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   chat, landscape; Minecraft and world belong to `claude-453fb325`'s setup, log OUT/IN), then
   skip the view reinstall on `restarting` when the view is attached, with a test that counts
   `setInputView` calls on restart.
+  **Correction + first repro (2026-12-19 06:40Z):** the video is the ROOTED Saga `.83` (Android 13,
+  gesture nav, theme `look_aurora`, other prefs default); its history shows the same per-character
+  restarts (32 in 5 s). Pixel 8 Pro (GrapheneOS, plain dark theme, RC2) does NOT reproduce:
+  Minecraft chat, `screenrecord` 721 + 600 frames, taps (2 restarts) and `input text` (22
+  restarts, one per character): key-row edges and keyboard top identical in every frame. So the
+  restarts alone do not resize; Saga-side variables left: the Aurora look (its backdrop stops and
+  wakes on each detach/attach) and Android 13 / Saga cutout. Next: same recording on `.83` when
+  free (OUT to `claude-453fb325` until 09:22Z), or the Pixel with `look_aurora` (restore theme).
 - **A3** device: the rotation guard's end-of-guard word drop (`b33f94c16`) never ran on a phone
   (0 Chrome blurs in 35 r44 trials); `RotationShowGuardTest` only. Check it at the next blur a
   round produces. [r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)
