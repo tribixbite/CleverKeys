@@ -623,7 +623,7 @@ class Keyboard2View @JvmOverloads constructor(
             // filed (and later served) under the previous generation's key.
             val snap = _config.snapshot
             val dm = resources.displayMetrics
-            val screenWidth = dm.widthPixels
+            val screenWidth = keyGeometryWidth(width, dm.widthPixels)
             val marginLeft = maxOf(snap.margin_left, _insets_left.toFloat())
             val marginRight = maxOf(snap.margin_right, _insets_right.toFloat())
             _keyWidth = (screenWidth - marginLeft - marginRight) / kw.keysWidth
@@ -3017,6 +3017,21 @@ class Keyboard2View @JvmOverloads constructor(
     // Pinned by DeadPlumbingDriftTest.
 
     companion object {
+        /**
+         * The width [setKeyboard] pre-computes the key width from: the view's own width once it
+         * has been laid out, the display's only before the first layout.
+         *
+         * Minecraft landscape resize (Saga .83, 2026-12-19): Minecraft Bedrock's chat restarts
+         * input on every character, and every restart calls [setKeyboard]. It used the display
+         * width (2400 px) while [onMeasure] uses the view's (the Saga's landscape IME window
+         * leaves out its 118 px camera cutout), and its [reset] draws at once while the layout
+         * it requests lands a few frames later: for ~5 frames per character the key rows were
+         * 118 px wider, left edge fixed, then snapped back. Where the view spans the display
+         * (Pixel 8 Pro, cutout mode ALWAYS on API 35+) the two widths agree and nothing moved.
+         */
+        internal fun keyGeometryWidth(viewWidth: Int, displayWidth: Int): Int =
+            if (viewWidth > 0) viewWidth else displayWidth
+
         private var _currentWhat = 0
         private val _tmpRect = RectF()
         /** Key-press preview paints (a look's), allocated once. */

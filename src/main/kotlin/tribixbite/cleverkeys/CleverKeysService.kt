@@ -1229,20 +1229,6 @@ class CleverKeysService : InputMethodService(),
         // While minimized the requested view is remembered as the one to expand back to, and
         // the minimized view stays (gh #175).
         val shown = _minimizer.resolve(v)
-        // Minecraft landscape resize (Saga .83, 2026-12-19): an app that restarts input on every
-        // character (Minecraft Bedrock's chat with injected text) runs onStartInputView, and with
-        // it this method, each time. Taking the view out and putting it back detached and
-        // re-attached the keyboard, and on the Saga (Android 13, 118 px camera cutout on the
-        // landscape side) the re-attached keyboard was laid out for ~5 frames without the cutout
-        // inset: the key rows widened to that side and snapped back after every character.
-        // The view already shown, still in the window, needs no reinstall; only the window's
-        // layout parameters are refreshed. A different view, or one whose window the platform
-        // replaced (initViews after a configuration change detaches the old frame), still goes
-        // through the full install below.
-        if (shown === _shownInputView && shown.isAttachedToWindow && shown.parent != null) {
-            updateSoftInputWindowLayoutParams()
-            return
-        }
         val parent = shown.parent
         if (parent != null && parent is ViewGroup) {
             parent.removeView(shown)

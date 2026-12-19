@@ -180,54 +180,6 @@ class ServiceTileAndMinimizeTest {
         showWindow()
     }
 
-    // ------------------------------------------- restart without a reinstall (2026-12-19)
-
-    /**
-     * Minecraft landscape resize (Saga .83, 2026-12-19): Minecraft Bedrock's chat restarts input
-     * on every injected character, and every restart reached `setInputView`. Removing and adding
-     * the shown view again re-attached the keyboard, which the Saga laid out for ~5 frames
-     * without its cutout inset (the key rows widened and snapped back per character). The view
-     * already shown and still in the window is not reinstalled: no `removeView`, no second
-     * platform `setInputView`, and so no detach and attach.
-     */
-    @Test
-    fun aRestartWithTheShownViewStillInTheWindowDoesNotReinstallIt() {
-        val view = detachedViewMock()
-        service.setInputView(view)
-        assertWithMessage("the first show installs the view")
-            .that(FrameworkStubBodies.callsOf("setInputView")).hasSize(1)
-
-        // The platform put it in its input frame: attached, with a parent.
-        val frame = mockk<android.view.ViewGroup>(relaxed = true)
-        every { view.parent } returns frame
-        every { view.isAttachedToWindow } returns true
-        repeat(3) { service.setInputView(view) }
-
-        assertWithMessage("restarts with the same attached view do not reinstall it")
-            .that(FrameworkStubBodies.callsOf("setInputView")).hasSize(1)
-        verify(exactly = 0) { frame.removeView(any()) }
-    }
-
-    /** A view whose window the platform replaced, or another view, is still installed. */
-    @Test
-    fun aDetachedOrDifferentViewIsStillInstalled() {
-        val view = detachedViewMock()
-        service.setInputView(view)
-        val oldFrame = mockk<android.view.ViewGroup>(relaxed = true)
-        every { view.parent } returns oldFrame
-        // initViews after a configuration change: the old frame left the window.
-        every { view.isAttachedToWindow } returns false
-        service.setInputView(view)
-        assertWithMessage("a view out of the window is installed again")
-            .that(FrameworkStubBodies.callsOf("setInputView")).hasSize(2)
-        verify(exactly = 1) { oldFrame.removeView(view) }
-
-        val other = detachedViewMock()
-        service.setInputView(other)
-        assertWithMessage("another view is installed")
-            .that(lastShownView()).isSameInstanceAs(other)
-    }
-
     /** Insets as the platform hands them over, with recognisable values and a recording region. */
     private fun insets(): Pair<InputMethodService.Insets, Region> {
         val region = mockk<Region>(relaxed = true)

@@ -95,4 +95,18 @@ class Keyboard2ViewPopoverMetricsTest {
         }
         throw AssertionError("field $name not found on ${javaClass.name}")
     }
+
+    /**
+     * Minecraft landscape resize (Saga .83, 2026-12-19): setKeyboard, which every input restart
+     * calls, pre-computed the key width from the DISPLAY width while onMeasure uses the view's;
+     * on the Saga's landscape window (118 px cutout left out) the keys were drawn 118 px too wide
+     * for ~5 frames per character. Once laid out, the view's own width is the one to use.
+     */
+    @Test
+    fun setKeyboardTakesTheKeyWidthFromTheLaidOutViewNotTheDisplay() {
+        assertTrue("laid out: the view's width (Saga landscape, cutout excluded)",
+            Keyboard2View.keyGeometryWidth(2282, 2400) == 2282)
+        assertTrue("before the first layout: the display's width",
+            Keyboard2View.keyGeometryWidth(0, 2400) == 2400)
+    }
 }
