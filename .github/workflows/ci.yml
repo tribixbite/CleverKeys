@@ -203,6 +203,35 @@ jobs:
     - name: Dependency analysis
       run: ./gradlew dependencies --stacktrace
 
+  # memory-suite.sh, memory-limiter-probe.sh and device-suite.sh against scripts/testing/stub-adb,
+  # a fake phone: exit codes, restore and read-back, refusals before any write (audit 2026-12-18
+  # findings 2, 3, 8: the test was red for days because nothing ran it). No JDK, no Gradle; it
+  # fetches the two pinned test-runner APKs (sha256 checked) the scripts install.
+  script-tests:
+    name: Device script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+    # The scripts use rg; the runner image has bash, awk, curl, unzip and sha256sum already.
+    - name: Install ripgrep
+      run: |
+        for attempt in 1 2 3; do
+          if sudo apt-get update -o Acquire::Retries=3 \
+             && sudo apt-get install -y -o Acquire::Retries=3 ripgrep; then
+            rg --version | head -1; exit 0
+          fi
+          echo "apt attempt $attempt failed"
+          [ $attempt -lt 3 ] && sleep $((attempt * 30))
+        done
+        exit 1
+
+    - name: Run the device script tests
+      run: bash scripts/testing/memory-scripts-test.sh
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest

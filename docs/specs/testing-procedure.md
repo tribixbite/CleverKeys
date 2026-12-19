@@ -16,7 +16,7 @@ Wall times were measured 2026-12-03.
 | Suite | Where | What it runs | Size | Wall time | Trigger |
 |---|---|---|---|---|---|
 | **Touched classes** | this box, `scripts/gradle-guard.sh runPureTests/runMockTests -PtestClass=…` | the classes you changed or that cover what you changed | a few classes | 2–10 min (mostly compile) | you, before every push |
-| **CI** (`ci.yml`) | GitHub, every push to `main`/PR | assembleDebug, all pure tests, all mock tests (3 parallel shards since 2026-12-03), debug lint, release lint, dependency and security scans | pure 4,537 / mock 3,170 | 15 min since the 3-shard split (first run 47247899146; was ~25 with the mock tier in one job) | push |
+| **CI** (`ci.yml`) | GitHub, every push to `main`/PR | assembleDebug, all pure tests, all mock tests (3 parallel shards since 2026-12-03), debug lint, release lint, dependency and security scans, the device script tests (`memory-scripts-test.sh` against a fake phone, since 2026-12-18) | pure 4,537 / mock 3,170 | 15 min since the 3-shard split (first run 47247899146; was ~25 with the mock tier in one job) | push |
 | **Nightly** (`nightly.yml`) | GitHub, 02:30 UTC | pure + mock, then publishes the `nightly` prerelease | as CI | ~25 min | schedule |
 | **Instrumented on push** (`instrumented-full.yml`) | GitHub emulators, API 34 × 4 orchestrated shards | as the nightly | ~1,650 | ~27 min | every push to `main` touching `src/main`, `src/androidTest*`, `build.gradle`, `gradle/` or the emulator script (since 2026-12-03). A post-push check: a newer push cancels it; a red run is the next task |
 | **Instrumented full** (`instrumented-full.yml`) | GitHub emulators, API 34 / 35 / 36 × 4 orchestrated shards, data cleared per test | every androidTest except `CtcOnnxLatencyBenchmarkTest`; the test APK is built with `-PtestVoicePack` (the tiny voice pack and its sample only), so `VoiceInputInstrumentedTest` and `VoiceEngineReleaseInstrumentedTest` run (§6.1) | ~1,650 per API | ~27 min | 03:30 UTC nightly, skipped when `main` has not moved since the last green nightly; `gh workflow run` on demand |
@@ -45,7 +45,7 @@ A red CI result is the next task. It never waits until the end of the session.
 | androidTest code, or app code only an instrumented test covers (IME window, views, services) | compile: `assembleDebug assembleDebugAndroidTest` | the push run (API 34) covers it; for an answer sooner, a targeted CI dispatch of those classes on `[34]`, or `scripts/device-suite.sh <ip> --class …` on an unlocked phone; ew-cli only by §3 |
 | CI workflow or `emulator-ci.sh` | `bash -n`, a YAML parse | dispatch the workflow (targeted first) and read it |
 | A cache, an ONNX session, a draw path, `onTrimMemory` or the service lifecycle | `MemcgReaderTest`/`MemoryBudgetTableTest` if the budget table changed; compile the androidTest | a targeted dispatch of the memory classes (§6.2) and read their `MEM_BUDGET` lines |
-| `scripts/memory-suite.sh`, `memory-limiter-probe.sh` or `stub-adb` | `bash scripts/testing/memory-scripts-test.sh` (a fake phone, no device) | a probe run on a phone when convenient |
+| `scripts/memory-suite.sh`, `memory-limiter-probe.sh`, `device-suite.sh` or `stub-adb` | `bash scripts/testing/memory-scripts-test.sh` (a fake phone, no device; skips its interrupt case inside a Claude Code Bash tool, where signals are blocked) | CI's "Device script tests" job runs it on every push; a probe run on a phone when convenient |
 | Behaviour that needs a real keyboard on a real phone (touch feel, RustDesk, TalkBack, Chrome) | the relevant tests | a device check over adb on a LAN phone (`device-testing.md`); never the Termux host |
 | Before a tag | everything in §4 | |
 
@@ -204,7 +204,7 @@ earlier figures: replace each with 1.25 × the median of its first three runs an
 | `tribixbite.cleverkeys.stt.VoiceEngineReleaseInstrumentedTest` | instrumented, voice pack (§6.1) | E3 |
 | `scripts/memory-limiter-probe.sh <serial> [--pkg P]` | any phone, read-only | the limiter status, the UID cgroup, meminfo and exit records in one summary |
 | `scripts/memory-suite.sh <ip> [--phases …]` | a phone with the limiter (API 37, status version 2) | probe, the four classes, A6 (`am memory-limiter manual -u <uid> 1024MB`, the classes again), D3 (`manual <pid> 30MB` on the keyboard's process, recovery checks); restores and reads back every override |
-| `bash scripts/testing/memory-scripts-test.sh` | this box | both scripts against `scripts/testing/stub-adb`, a fake phone |
+| `bash scripts/testing/memory-scripts-test.sh` | this box, and CI (`ci.yml` "Device script tests", every push) | the probe, memory-suite.sh and device-suite.sh's setting checks against `scripts/testing/stub-adb`, a fake phone |
 
 "Counted" is anon + shmem + swap: of the package UID's cgroup where the test can read it (API 37
 phones), else RssAnon + RssShmem + VmSwap of `/proc/self/status` (the CI images), else PSS minus
@@ -233,6 +233,9 @@ scripts/memory-suite.sh <ip>                       # ~35 min; build/memory-runs/
 `memory-suite.sh` never reboots, never clears data (it runs the classes through `device-suite.sh
 --nested --no-install --keep-data`), and on any exit clears its limiter overrides and reads back the
 limiter status, the UID cgroup's `memory.high`/`memory.max`, the IMEs and the install check; a
-difference is printed and the exit status is 3. Without the limiter (status version other than 2)
+difference is printed and the exit status is 3. An abort after the phone is checked out (a failed install, an
+interrupt) restores too and exits 1; a refusal before that changes nothing and exits 1. Before it changes anything it checks the settings it will restore
+read back as real values (a failed or empty `settings get` stops the run; `device-suite.sh` does the
+same). Without the limiter (status version other than 2)
 the A6 and D3 phases say SKIPPED and the rest runs. What D3 does not cover (typing, the composing
 word, learning older than 30 s, clipboard row counts) stays in the manual device round.
