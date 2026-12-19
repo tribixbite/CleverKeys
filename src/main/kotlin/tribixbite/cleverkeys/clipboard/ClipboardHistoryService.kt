@@ -293,21 +293,14 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     /**
-     * Check if this keyboard is set as the default input method.
-     * Required for clipboard access on Android 10+.
+     * Is this keyboard the selected input method? Required for clipboard access on Android 10+.
+     * GH #211: not the `DEFAULT_INPUT_METHOD` read alone, which HyperOS 3 masks with the platform
+     * keyboard; [IMEStatusHelper.isDefaultIME] also asks the input-method manager and counts our
+     * running keyboard service. With another keyboard selected all three say no, so a
+     * registration from Settings ([set_history_enabled]) still records nothing.
      */
-    private fun isDefaultIme(): Boolean {
-        return try {
-            val defaultIme = android.provider.Settings.Secure.getString(
-                _context.contentResolver,
-                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
-            )
-            isOurDefaultIme(defaultIme, _context.packageName)
-        } catch (e: Exception) {
-            android.util.Log.e("ClipboardHistory", "Failed to check default IME status", e)
-            false
-        }
-    }
+    private fun isDefaultIme(): Boolean =
+        IMEStatusHelper.isDefaultIME(_context, _context.packageName, CleverKeysService::class.java.name)
 
     /**
      * Get clipboard feature status for user feedback.
@@ -1549,7 +1542,8 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     companion object {
         /**
          * Does [defaultIme] (`Settings.Secure.DEFAULT_INPUT_METHOD`) name this build's keyboard?
-         * Gates the clipboard listener and the status text on API 29+. An exact component match
+         * The setting half of the API 29+ gate; since GH #211 the gate itself is
+         * [IMEStatusHelper.isDefaultIME], which applies this same rule. An exact component match
          * ([IMEStatusHelper.namesOurIme]): a prefix match on the package let the release build
          * (`tribixbite.cleverkeys`) claim the debug build's selection
          * (`tribixbite.cleverkeys.debug/…`) on a phone with both installed (audit 2026-12-03).

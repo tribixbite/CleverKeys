@@ -125,22 +125,10 @@ object IMEStatusHelper {
                 return // Already prompted this boot (possibly in an earlier process)
             }
 
-            // Get InputMethodManager
-            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            if (imm == null) {
-                Log.w(TAG, "InputMethodManager not available")
-                return
-            }
-
-            // Get default IME from system settings
-            val defaultIme = Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.DEFAULT_INPUT_METHOD
-            )
-
-            // Check if we're the default
-            Log.i(TAG, "reminder: default IME is ${defaultIme ?: "unset"}")
-            if (!namesOurIme(defaultIme, packageName, serviceClassName)) {
+            // Check if we're the selected keyboard (GH #211: never on the setting alone)
+            val selected = isDefaultIME(context, packageName, serviceClassName)
+            Log.i(TAG, "reminder: our keyboard selected = $selected")
+            if (!selected) {
                 // I-7 (comprehensive audit 2026-09-06): the message names THIS app via
                 // its app_name resource — the old hardcoded constant said "Unexpected
                 // Keyboard" in an app named CleverKeys. It also points at the permanent
@@ -195,12 +183,32 @@ object IMEStatusHelper {
     }
 
     /**
-     * Check if the keyboard is currently the default IME.
+     * Is our keyboard the one Android has selected? Every "are we the keyboard" question in the
+     * app asks this: the clipboard listener gate, the "set as default" reminder, the Quick
+     * Settings tile and the launcher's setup card.
      *
-     * @param context Application context
-     * @param packageName The package name of the keyboard app
-     * @param serviceClassName The full class name of the IME service
-     * @return true if this keyboard is the default IME, false otherwise or on error
+     * GH #211 (POCO, HyperOS 3, SDK 37): `Settings.Secure.DEFAULT_INPUT_METHOD` read by the app
+     * returned the platform keyboard (LatinIME) while `settings get` from the shell and
+     * `dumpsys input_method` both showed CleverKeys selected. The ROM masks the setting for app
+     * reads, so a check built on that read alone never registered the clipboard listener and
+     * History stayed empty. Any one of three signals now proves the selection:
+     *
+     *  1. the setting names us (stock Android; the only signal before API 34 without a live
+     *     service);
+     *  2. API 34+: `InputMethodManager.getCurrentInputMethodInfo()`, the input-method manager's
+     *     own record of the selected keyboard, names us;
+     *  3. our input-method service is alive in this process. Android binds an input method only
+     *     while it is the selected one and destroys it when another keyboard is chosen
+     *     (`CleverKeysService.onDestroy` clears the instance), so a live instance is the
+     *     selection itself.
+     *
+     * None of the three can claim another build's selection: 1 and 2 are exact component
+     * matches ([namesOurIme]) and 3 is per process, so the release and debug builds stay apart.
+     *
+     * @param context any context of this app
+     * @param packageName the package name of the keyboard app
+     * @param serviceClassName the full class name of the IME service
+     * @return true if this keyboard is the selected IME, false otherwise or on error
      */
     @JvmStatic
     fun isDefaultIME(
@@ -208,16 +216,63 @@ object IMEStatusHelper {
         packageName: String,
         serviceClassName: String
     ): Boolean {
-        return try {
-            val defaultIme = Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.DEFAULT_INPUT_METHOD
-            )
-            namesOurIme(defaultIme, packageName, serviceClassName)
+        val setting = try {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
         } catch (e: Exception) {
-            Log.e(TAG, "Error checking if default IME", e)
-            false
+            Log.e(TAG, "Error reading the default IME setting", e)
+            null
         }
+        if (namesOurIme(setting, packageName, serviceClassName)) return true
+        if (currentImeId(context)?.let { namesOurIme(it, packageName, serviceClassName) } == true) {
+            Log.i(TAG, "selected IME: the setting reads ${setting ?: "unset"}, the input-method manager names us")
+            return true
+        }
+        if (serviceAlive()) {
+            Log.i(TAG, "selected IME: the setting reads ${setting ?: "unset"}, our keyboard service is running")
+            return true
+        }
+        return false
+    }
+
+    /** [isDefaultIME] for this app's own keyboard service. */
+    @JvmStatic
+    fun isOurImeSelected(context: Context): Boolean =
+        isDefaultIME(context, context.packageName, CleverKeysService::class.java.name)
+
+    /**
+     * The id (`pkg/.Cls`, `ComponentName.flattenToShortString`) of the keyboard the
+     * input-method manager has selected, API 34+; null below 34, when there is none, or on error.
+     */
+    @android.annotation.SuppressLint("NewApi") // guarded by platformSdk(), which lint cannot see (a test seam)
+    private fun currentImeId(context: Context): String? {
+        if (platformSdk() < 34) return null
+        return try {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.currentInputMethodInfo?.id
+        } catch (e: Exception) {
+            Log.e(TAG, "Error asking the input-method manager for the selected IME", e)
+            null
+        }
+    }
+
+    /**
+     * The platform level [isDefaultIME] branches on. A seam because host tests cannot set
+     * `Build.VERSION.SDK_INT`; production never replaces it.
+     */
+    @Volatile
+    internal var platformSdk: () -> Int = { android.os.Build.VERSION.SDK_INT }
+
+    /**
+     * Is our input-method service alive in this process (signal 3 of [isDefaultIME])? A seam so
+     * host tests need not construct the service; production never replaces it.
+     */
+    @Volatile
+    internal var serviceAlive: () -> Boolean = { CleverKeysService.getInstance() != null }
+
+    /** Puts both seams back (host-test teardown). */
+    internal fun resetSeams() {
+        platformSdk = { android.os.Build.VERSION.SDK_INT }
+        serviceAlive = { CleverKeysService.getInstance() != null }
     }
 
     // resetSessionPrompt was deleted with the I-7 rework (2026-09-08): it had zero

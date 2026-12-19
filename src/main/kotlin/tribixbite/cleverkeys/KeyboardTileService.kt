@@ -147,13 +147,19 @@ class KeyboardTileService : TileService() {
         }
     }
 
-    /** Whether the system's selected IME is CleverKeys; see [tileStateFor]. */
+    /**
+     * Whether the system's selected IME is CleverKeys; see [tileStateFor]. GH #211: a ROM that
+     * masks the setting (HyperOS 3 returns the platform keyboard) is caught by
+     * [IMEStatusHelper.isOurImeSelected], which also asks the input-method manager and counts
+     * our running keyboard service.
+     */
     private fun isCleverKeysCurrent(): Boolean {
         val currentIme = Settings.Secure.getString(
             contentResolver,
             Settings.Secure.DEFAULT_INPUT_METHOD
         )
-        return tileStateFor(currentIme, packageName) == Tile.STATE_ACTIVE
+        return tileStateFor(currentIme, packageName) == Tile.STATE_ACTIVE ||
+            IMEStatusHelper.isOurImeSelected(this)
     }
 
     private fun updateTileState() {

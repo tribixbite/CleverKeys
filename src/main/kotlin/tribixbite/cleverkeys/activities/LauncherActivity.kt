@@ -574,18 +574,11 @@ private fun isCleverKeysEnabled(context: Context): Boolean {
     }
 }
 
-// Helper function to check if CleverKeys is the selected keyboard
-private fun isCleverKeysSelected(context: Context): Boolean {
-    return try {
-        val currentIme = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.DEFAULT_INPUT_METHOD
-        )
-        currentIme?.contains(context.packageName) == true
-    } catch (e: Exception) {
-        false
-    }
-}
+// Helper function to check if CleverKeys is the selected keyboard. GH #211: the exact check in
+// IMEStatusHelper, which does not trust the DEFAULT_INPUT_METHOD read alone (HyperOS 3 masks it
+// with the platform keyboard) and no longer counts the debug build as the release one.
+private fun isCleverKeysSelected(context: Context): Boolean =
+    IMEStatusHelper.isOurImeSelected(context)
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable

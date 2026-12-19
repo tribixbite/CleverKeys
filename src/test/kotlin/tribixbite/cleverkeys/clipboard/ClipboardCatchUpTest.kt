@@ -9,6 +9,8 @@ import android.content.Context
 import android.os.PersistableBundle
 import android.provider.Settings
 import android.util.Log
+import android.view.inputmethod.InputMethodInfo
+import android.view.inputmethod.InputMethodManager
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -27,6 +29,7 @@ import org.junit.Test
 import tribixbite.cleverkeys.ClipboardHistoryService
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.DirectBootAwarePreferences
+import tribixbite.cleverkeys.IMEStatusHelper
 import tribixbite.cleverkeys.TypedFakePreferences
 import tribixbite.cleverkeys.MockSharedPreferences
 import java.lang.reflect.Field
@@ -75,6 +78,9 @@ class ClipboardCatchUpTest {
         every { Log.e(any(), any<String>()) } returns 0
         every { Log.e(any(), any<String>(), any()) } returns 0
         setSdkInt(34)
+        // GH #211 signals 2 and 3 of IMEStatusHelper.isDefaultIME off unless a test turns them on.
+        IMEStatusHelper.platformSdk = { 33 }
+        IMEStatusHelper.serviceAlive = { false }
 
         cm = mockk(relaxed = true)
         context = mockk(relaxed = true)
@@ -124,6 +130,7 @@ class ClipboardCatchUpTest {
         setGlobalConfig(null)
         setSdkInt(0)
         tribixbite.cleverkeys.ClipboardHistoryService.resetPlatformSdk()
+        IMEStatusHelper.resetSeams()
         unmockkAll()
     }
 
@@ -255,6 +262,79 @@ class ClipboardCatchUpTest {
         service.onKeyboardShown()
         verify(exactly = 1) { cm.addPrimaryClipChangedListener(any()) }
         verify(exactly = 1) { service.addClip("copied while unregistered") }
+    }
+
+    // ------------------------------------------------------------------ GH #211 (HyperOS 3)
+
+    /** The masked read GH #211 reported: the app sees the platform keyboard, not ours. */
+    private fun maskedSettingReadsLatinIme() {
+        mockkStatic(Settings.Secure::class)
+        every { Settings.Secure.getString(any(), Settings.Secure.DEFAULT_INPUT_METHOD) } returns
+            "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+    }
+
+    /** API 34+: the input-method manager reports [id] as the selected keyboard. */
+    private fun inputMethodManagerSelects(id: String) {
+        IMEStatusHelper.platformSdk = { 34 }
+        val info = mockk<InputMethodInfo> { every { this@mockk.id } returns id }
+        val imm = mockk<InputMethodManager> { every { currentInputMethodInfo } returns info }
+        every { context.getSystemService(Context.INPUT_METHOD_SERVICE) } returns imm
+    }
+
+    /**
+     * GH #211: on HyperOS 3 the setting read returned LatinIME while CleverKeys was selected, so
+     * the listener never registered and History stayed empty. The keyboard service showing its
+     * keyboard is itself the selection: the listener registers and the current clip is recorded.
+     */
+    @Test
+    fun maskedSetting_runningKeyboardService_registersAndRecords() {
+        setBooleanField(service, "_isListenerRegistered", false)
+        maskedSettingReadsLatinIme()
+        IMEStatusHelper.serviceAlive = { true }
+        every { cm.primaryClip } returns clip("copied on hyperos", 1_000)
+        service.onKeyboardShown()
+        verify(exactly = 1) { cm.addPrimaryClipChangedListener(any()) }
+        verify(exactly = 1) { service.addClip("copied on hyperos") }
+    }
+
+    /** GH #211: on API 34+ the input-method manager's own answer overrides the masked setting. */
+    @Test
+    fun maskedSetting_inputMethodManagerNamesUs_registersAndRecords() {
+        setBooleanField(service, "_isListenerRegistered", false)
+        maskedSettingReadsLatinIme()
+        inputMethodManagerSelects("tribixbite.cleverkeys/.CleverKeysService")
+        every { cm.primaryClip } returns clip("copied on hyperos", 1_000)
+        service.onKeyboardShown()
+        verify(exactly = 1) { cm.addPrimaryClipChangedListener(any()) }
+        verify(exactly = 1) { service.addClip("copied on hyperos") }
+    }
+
+    /**
+     * The gate still holds with another keyboard selected (all three signals say no): a
+     * registration attempt (e.g. History switched on in Settings while Gboard is the keyboard)
+     * neither registers the listener nor reads or records the clip.
+     */
+    @Test
+    fun anotherKeyboardSelected_registersNothingAndRecordsNothing() {
+        setBooleanField(service, "_isListenerRegistered", false)
+        maskedSettingReadsLatinIme()
+        inputMethodManagerSelects("com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME")
+        every { cm.primaryClip } returns clip("copied with gboard", 1_000)
+        service.registerClipboardListener()
+        service.onKeyboardShown()
+        verify(exactly = 0) { cm.addPrimaryClipChangedListener(any()) }
+        verify(exactly = 0) { cm.primaryClip }
+        verify(exactly = 0) { service.addClip(any()) }
+    }
+
+    /** The release build must not take the debug build's selection from the manager either. */
+    @Test
+    fun inputMethodManagerNamesTheDebugBuild_releaseDoesNotRegister() {
+        setBooleanField(service, "_isListenerRegistered", false)
+        maskedSettingReadsLatinIme()
+        inputMethodManagerSelects("tribixbite.cleverkeys.debug/tribixbite.cleverkeys.CleverKeysService")
+        service.onKeyboardShown()
+        verify(exactly = 0) { cm.addPrimaryClipChangedListener(any()) }
     }
 
     // ------------------------------------------------------------------ 2026-10-08 audit

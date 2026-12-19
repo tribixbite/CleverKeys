@@ -78,11 +78,15 @@ class ImeDefaultDetectionTest {
         every { prefs.getLong(LAST_BOOT_KEY, any()) } returns 0L
 
         handler = mockk(relaxed = true)
+        // GH #211 signals 2 and 3 of isDefaultIME off unless a test turns them on.
+        IMEStatusHelper.platformSdk = { 33 }
+        IMEStatusHelper.serviceAlive = { false }
     }
 
     @After
     fun tearDown() {
         SystemClock.elapsed = 0L
+        IMEStatusHelper.resetSeams()
         unmockkStatic(Settings.Secure::class)
         unmockkStatic(Log::class)
     }
@@ -347,6 +351,75 @@ class ImeDefaultDetectionTest {
         } finally {
             unmockkStatic(android.widget.Toast::class)
         }
+    }
+
+    // =========================================================================
+    // GH #211: a ROM that masks DEFAULT_INPUT_METHOD (HyperOS 3 returns LatinIME)
+    // =========================================================================
+
+    private val latinIme = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+
+    /** API 34+: the input-method manager reports [id] as the selected keyboard. */
+    private fun inputMethodManagerSelects(id: String?) {
+        IMEStatusHelper.platformSdk = { 34 }
+        val info = id?.let { v -> mockk<android.view.inputmethod.InputMethodInfo> { every { this@mockk.id } returns v } }
+        val imm = mockk<InputMethodManager> { every { currentInputMethodInfo } returns info }
+        every { context.getSystemService(Context.INPUT_METHOD_SERVICE) } returns imm
+    }
+
+    @Test
+    fun `masked setting - the input-method manager naming us is the selection`() {
+        systemDefaultIme(latinIme)
+        inputMethodManagerSelects("$PACKAGE/.CleverKeysService")
+        assertWithMessage("API 34+ manager answer overrides the masked read")
+            .that(IMEStatusHelper.isDefaultIME(context, PACKAGE, SERVICE)).isTrue()
+    }
+
+    @Test
+    fun `masked setting - our running keyboard service is the selection`() {
+        systemDefaultIme(latinIme)
+        IMEStatusHelper.serviceAlive = { true }
+        assertWithMessage("Android runs an input method only while it is selected")
+            .that(IMEStatusHelper.isDefaultIME(context, PACKAGE, SERVICE)).isTrue()
+    }
+
+    @Test
+    fun `below API 34 the input-method manager is not asked`() {
+        systemDefaultIme(latinIme)
+        inputMethodManagerSelects("$PACKAGE/.CleverKeysService")
+        IMEStatusHelper.platformSdk = { 33 }
+        assertWithMessage("getCurrentInputMethodInfo does not exist before API 34")
+            .that(IMEStatusHelper.isDefaultIME(context, PACKAGE, SERVICE)).isFalse()
+    }
+
+    @Test
+    fun `another keyboard selected - all three signals say no`() {
+        systemDefaultIme(latinIme)
+        inputMethodManagerSelects(latinIme)
+        assertWithMessage("Gboard selected, our service not running")
+            .that(IMEStatusHelper.isDefaultIME(context, PACKAGE, SERVICE)).isFalse()
+        inputMethodManagerSelects(null)
+        assertWithMessage("the manager has no selection")
+            .that(IMEStatusHelper.isDefaultIME(context, PACKAGE, SERVICE)).isFalse()
+    }
+
+    @Test
+    fun `the manager naming the debug build is not the release build's selection`() {
+        systemDefaultIme(latinIme)
+        inputMethodManagerSelects("$PACKAGE.debug/$SERVICE")
+        assertWithMessage("exact component match, as for the setting")
+            .that(IMEStatusHelper.isDefaultIME(context, PACKAGE, SERVICE)).isFalse()
+    }
+
+    /** GH #211 related observation: the masked read also fired the "set as default" toast. */
+    @Test
+    fun `no prompt when the setting is masked but the manager names us`() {
+        systemDefaultIme(latinIme)
+        inputMethodManagerSelects("$PACKAGE/.CleverKeysService")
+
+        IMEStatusHelper.checkAndPromptDefaultIME(context, handler, prefs, PACKAGE, SERVICE)
+
+        verify(exactly = 0) { handler.postDelayed(any(), any()) }
     }
 
     // =========================================================================
