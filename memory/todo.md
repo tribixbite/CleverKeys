@@ -325,6 +325,18 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 
 ### Agent and device work open now
 
+- **Minecraft landscape resize (2026-12-19, open, agent):** maintainer video (2026-12-18 19:34
+  local, landscape, gesture nav): on keystrokes single camera frames show every key label doubled
+  sideways, the gap growing left to right, so the keys were drawn at two widths for a frame or
+  two (left edge fixed, right edge on the cutout side moving). The Pixel 8 Pro's
+  `dumpsys input_method` history shows Minecraft (1.26.71.1) calling `restartInput` on every
+  character (31 `APP_CALLED_RESTART_INPUT_API` in ~120 ms, 23:43:40 local). Each restart runs
+  `onStartInputView` → `installPredictionViews` → `setInputView` (the platform removes and
+  re-adds the input view) plus `setKeyboard`. Lead, not proven: a restart of the same field
+  should not reinstall the view. Next: reproduce on the Pixel 8 Pro (screenrecord, Minecraft
+  chat, landscape; Minecraft and world belong to `claude-453fb325`'s setup, log OUT/IN), then
+  skip the view reinstall on `restarting` when the view is attached, with a test that counts
+  `setInputView` calls on restart.
 - **A3** device: the rotation guard's end-of-guard word drop (`b33f94c16`) never ran on a phone
   (0 Chrome blurs in 35 r44 trials); `RotationShowGuardTest` only. Check it at the next blur a
   round produces. [r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)
