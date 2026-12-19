@@ -121,8 +121,13 @@ open class ImprovedSwipeGestureRecognizer(
      * Start tracking a new swipe gesture
      * @param shiftActive v1.2.8: Capture shift state at swipe start for proper autocap
      * @param shiftLocked v1.2.8: Capture shift lock state at swipe start for caps lock
+     * @param startTimeMs the touch-down sample's time on [clock]'s timeline when the caller maps
+     *   samples by their own event times (see [addPoint]'s `pathTimeMs`); null: [clock].
      */
-    fun startSwipe(x: Float, y: Float, key: KeyboardData.Key?, shiftActive: Boolean = false, shiftLocked: Boolean = false) {
+    fun startSwipe(
+        x: Float, y: Float, key: KeyboardData.Key?,
+        shiftActive: Boolean = false, shiftLocked: Boolean = false, startTimeMs: Long? = null,
+    ) {
         reset()
         _thresholds = _nextThresholds ?: RecognizerThresholds.DEFAULTS
         _nextThresholds = null
@@ -134,7 +139,7 @@ open class ImprovedSwipeGestureRecognizer(
         _rawPath.add(startPoint)
         _smoothedPath.add(startPoint)
 
-        _startTime = clock()
+        _startTime = startTimeMs ?: clock()
         _lastPointTime = _startTime
         _timestamps.add(_startTime)
 
@@ -155,11 +160,13 @@ open class ImprovedSwipeGestureRecognizer(
      *   gate 2), so the gate sees when the digitizer took the sample, not when the event was
      *   handled. The path's [_timestamps] stay on [clock] (the CTC trace, the lift sample and the
      *   continuous segmenter share that clock). Null: [clock] is used for both.
-     * @param pathTimeMs the sample's time on [clock]'s timeline when it is older than the moment
-     *   of handling: a `MotionEvent` HISTORICAL sample (robustness audit 2026-12-10, F13), mapped
-     *   by the caller as handling time minus its age. Keeps the path, the CTC trace and the lift
-     *   sample on one clock, and lets a batch of samples handled in the same millisecond through
-     *   (they used to be dropped as duplicates). Null: [clock].
+     * @param pathTimeMs the sample's time on [clock]'s timeline, mapped by the caller from the
+     *   sample's own event time (Keyboard2View: event time + the wall-minus-uptime offset fixed at
+     *   touch-down), for current and `MotionEvent` HISTORICAL samples alike (F13). One mapping for
+     *   every sample keeps them in order: stamping a historical sample "handling time minus its
+     *   age" and the current one "handling time" dropped the history of the event after a late
+     *   one as a backward timestamp (change audit 2026-12-18, finding 6). Also lets a batch of
+     *   samples handled in the same millisecond through. Null: [clock].
      */
     fun addPoint(x: Float, y: Float, key: KeyboardData.Key?, eventTimeMs: Long? = null, pathTimeMs: Long? = null) {
         if (_rawPath.isEmpty())
@@ -506,14 +513,15 @@ open class ImprovedSwipeGestureRecognizer(
     }
 
     /**
-     * Records the finger-lift sample (ACTION_UP position, lift time on [clock]). Called by
+     * Records the finger-lift sample (ACTION_UP position, lift time on [clock], or [timeMs]: the
+     * up event's time mapped like [addPoint]'s `pathTimeMs`, never before the last sample). Called by
      * [Pointers] immediately before it ends a word swipe. A later call replaces an earlier
      * one, so a trace never carries more than one lift sample. No-op without an active path
      * or for non-finite coordinates.
      */
-    fun recordLift(x: Float, y: Float) {
+    fun recordLift(x: Float, y: Float, timeMs: Long? = null) {
         if (_rawPath.isEmpty() || !x.isFinite() || !y.isFinite()) return
-        _lift = ContinuousSwipe.Sample(x, y, clock())
+        _lift = ContinuousSwipe.Sample(x, y, maxOf(timeMs ?: clock(), _lastPointTime))
     }
 
     /** The lift sample recorded for the current gesture, if any (continuous segments). */

@@ -520,7 +520,7 @@ class Pointers(
         // only where the swipe actually ends, never for another finger's release.
         fun endWordSwipe(route: String) {
             trace?.resolve(GestureOutcome.WORD_SWIPE, route)
-            _swipeRecognizer.recordLift(releaseX, releaseY)
+            _swipeRecognizer.recordLift(releaseX, releaseY, _handler.touchPathTimeMs().takeIf { it >= 0L })
             _handler.onSwipeEnd(_swipeRecognizer)
         }
 
@@ -1216,7 +1216,10 @@ class Pointers(
             // The recognizer's thresholds for this gesture come from THIS pointer's snapshot
             // (robustness audit 2026-12-10, F8), like every other threshold of the gesture.
             _swipeRecognizer.setNextGestureThresholds(RecognizerThresholds.from(snap, unitKeyWidthPx(key)))
-            _swipeRecognizer.startSwipe(x, y, key, shiftActive, shiftLocked)
+            _swipeRecognizer.startSwipe(
+                x, y, key, shiftActive, shiftLocked,
+                startTimeMs = _handler.touchPathTimeMs().takeIf { it >= 0L },
+            )
             _handler.onSwipeStart(x, y, key, snap, _swipeRecognizer)
         }
 
@@ -2342,7 +2345,17 @@ class Pointers(
         // own rule (moved past the short-swipe minimum = selection mode, above; otherwise repeat),
         // as does TrackPoint (above), whose activation is about movement by design.
         // (The current position is folded in for a pointer whose moves were not seen.)
-        if (!isBackspace && maxOf(ptr.farthestFromDown, movementDist) > snap.hold_stillness_px) return
+        // The test decides whether a press IS a hold; it does not end a repeat already running
+        // (change audit 2026-12-18, finding 1: re-tested on every fire, a 1.3 mm finger roll
+        // ended the repeat for good). A running repeat stops on a deliberate slide instead: the
+        // finger now a short-swipe distance from where it landed.
+        if (!isBackspace) {
+            if (ptr.repeating) {
+                if (movementDist >= shortGestureMinDistancePx(ptr.key, snap)) return
+            } else if (maxOf(ptr.farthestFromDown, movementDist) > snap.hold_stillness_px) {
+                return
+            }
+        }
 
         // GH #147/#87: with short swipes only, a finger that has travelled a short-swipe
         // distance is a short swipe in progress, resolved at release — holding it must not
@@ -2401,6 +2414,7 @@ class Pointers(
                 ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()  // Clear deferred flag
                 _handler.onPointerDown(kv, false)  // Output initial character
             }
+            ptr.repeating = true
             _handler.onPointerHold(kv, ptr.modifiers)
             _longpress_handler.sendEmptyMessageDelayed(
                 ptr.timeoutWhat,
@@ -2815,6 +2829,12 @@ class Pointers(
          */
         var farthestFromDown: Float = 0f
 
+        /**
+         * This press's key repeat has started ([handleLongPress]): later fires of the timer skip
+         * the stillness test and stop only on a deliberate slide (change audit 2026-12-18).
+         */
+        var repeating: Boolean = false
+
         /** Gesture state, see [Gesture]. [null] means the pointer has not moved out of the center region. */
         var gesture: Gesture? = null
 
@@ -3168,6 +3188,13 @@ class Pointers(
 
         /** The event time of the MotionEvent being handled (uptime ms), or -1 when unknown. */
         fun touchEventTimeMs(): Long = -1L
+
+        /**
+         * The sample being handled on the swipe path's wall clock (its own event time mapped onto
+         * that clock), or -1 when unknown (the recognizer then reads its clock). The swipe's start,
+         * every move sample and its lift share this clock (change audit 2026-12-18, finding 6).
+         */
+        fun touchPathTimeMs(): Long = -1L
 
         // ---- Subkey popover (docs/specs/subkey-popover.md). Defaults keep test fakes and any
         // host without a popover surface working: no metrics = the popover never opens. ----

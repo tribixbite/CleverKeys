@@ -248,10 +248,27 @@ class Keyboard2View @JvmOverloads constructor(
     private var touchEventTimeMs: Long = -1L
 
     /**
-     * The time on the recognizer's wall clock of the sample being dispatched when it is a
-     * HISTORICAL one (F13), else -1. Read by [onSwipeMove] like [touchEventTimeMs].
+     * The sample being dispatched on the recognizer's wall clock: its own event time plus
+     * [wallMinusUptimeMs], for the current sample and HISTORICAL ones (F13) alike; -1 before the
+     * first touch. Read by [onSwipeMove] like [touchEventTimeMs], and by Pointers for the swipe's
+     * start and lift ([touchPathTimeMs]). One mapping for every sample keeps the path in order
+     * (change audit 2026-12-18, finding 6: historical samples stamped "handling time minus their
+     * age" fell before the previous event's "handling time" after a late event and were dropped).
      */
     private var touchPathTimeMs: Long = -1L
+
+    /**
+     * Wall clock minus uptime, fixed at each first touch-down: maps a `MotionEvent` time (uptime
+     * ms) onto the recognizer's wall clock. Fixed per gesture so two reads of the two clocks
+     * cannot reorder a gesture's samples by a millisecond.
+     */
+    private var wallMinusUptimeMs: Long? = null
+
+    private fun pathTimeOf(eventTimeMs: Long): Long {
+        val offset = wallMinusUptimeMs
+            ?: (System.currentTimeMillis() - android.os.SystemClock.uptimeMillis()).also { wallMinusUptimeMs = it }
+        return eventTimeMs + offset
+    }
     private val continuousGate = tribixbite.cleverkeys.gesture.ContinuousSelectionGate()
     private var continuousSpaceBounds: KeyboardGeometry.KeyBounds? = null
     private var continuousInsideSpace = false
@@ -1068,7 +1085,7 @@ class Keyboard2View @JvmOverloads constructor(
         val physicalSpace = x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom
         val wasInside = continuousInsideSpace
         continuousInsideSpace = inside
-        // A historical sample (F13) carries its own wall and uptime; the current one is "now".
+        // Every sample (current or historical, F13) carries its own wall and uptime.
         val wallMs = touchPathTimeMs.takeIf { it >= 0L } ?: System.currentTimeMillis()
         val uptimeMs = if (touchPathTimeMs >= 0L) touchEventTimeMs else android.os.SystemClock.uptimeMillis()
         segmenter.sample(x, y, wallMs, uptimeMs, key?.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, physicalSpace, inside)
@@ -1292,6 +1309,8 @@ class Keyboard2View @JvmOverloads constructor(
     override fun gestureTraceActive(): Boolean = _keyboard2?.isGestureTraceRecording() == true
 
     override fun touchEventTimeMs(): Long = touchEventTimeMs
+
+    override fun touchPathTimeMs(): Long = touchPathTimeMs
 
     /**
      * Add what only this view knows (density, keyboard height setting, orientation, layout) and
@@ -1722,6 +1741,10 @@ class Keyboard2View @JvmOverloads constructor(
         if (event == null) return false
         // Read by onSwipeMove, which Pointers calls from inside this dispatch.
         touchEventTimeMs = event.eventTime
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            wallMinusUptimeMs = System.currentTimeMillis() - android.os.SystemClock.uptimeMillis()
+        }
+        touchPathTimeMs = pathTimeOf(event.eventTime)
 
         val action = event.actionMasked
         // Typing (a key press, or a finger tracing a swipe) holds a moving backdrop still; it
@@ -1765,23 +1788,22 @@ class Keyboard2View @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> {
                 // F13 (robustness audit 2026-12-10): the samples Android batched into this event
                 // (a panel faster than the display, or a main-thread stall) feed the swipe path,
-                // oldest first, each with its own event time and its time on the path's wall
-                // clock (handling time minus the sample's age), then the current sample as before.
+                // oldest first, each with its own event time and that time on the path's clock
+                // ([pathTimeOf]), then the current sample as before.
                 val history = event.historySize
                 if (history > 0) {
-                    val handledAtWall = System.currentTimeMillis()
                     val latest = event.eventTime
                     try {
                         for (h in 0 until history) {
                             val t = event.getHistoricalEventTime(h)
                             touchEventTimeMs = t
-                            touchPathTimeMs = handledAtWall - (latest - t)
+                            touchPathTimeMs = pathTimeOf(t)
                             for (p in 0 until event.pointerCount)
                                 _pointers.onTouchMoveHistorical(event.getHistoricalX(p, h), event.getHistoricalY(p, h), event.getPointerId(p))
                         }
                     } finally {
                         touchEventTimeMs = latest
-                        touchPathTimeMs = -1L
+                        touchPathTimeMs = pathTimeOf(latest)
                     }
                 }
                 for (p in 0 until event.pointerCount)
