@@ -169,17 +169,37 @@ class InputCoordinatorEngineInputTest {
         verify(exactly = 0) { ctc.decodeAsync(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
-    /** The ML capture keeps the smoothed path and adds the raw CTC trace (both engines). */
+    /**
+     * The ML capture keeps the smoothed path and adds the raw CTC trace (both engines). Since the
+     * change audit 2026-12-18 (finding 7) a swipe's capture becomes current when that swipe
+     * COMMITS, so each swipe here is decoded and committed before its capture is read.
+     */
     @Test
     fun `the ML capture records the raw trace beside the smoothed path`() {
+        setField(coordinator, "swipeResultDelegate", mockk<SuggestionHandler>(relaxed = true))
+        val ic = mockk<android.view.inputmethod.InputConnection>(relaxed = true)
+        val onCtc = slot<(PredictionResult) -> Unit>()
+        every { ctc.decodeAsync(any(), any(), any(), any(), any(), any(), any(), any(), any(), capture(onCtc)) } returns Unit
+        val onGeo = slot<(PredictionResult) -> Unit>()
+        every { geometric.decodeAsync(any(), any(), any(), any(), any(), any(), any(), capture(onGeo)) } returns Unit
+
+        fun swipeAndCommit(engine: SwipeEngineRouter.Engine, trace: RawSwipeTrace?) {
+            coordinator.handleSwipeTyping(
+                swipedKeys = emptyList(), swipePath = smoothed, timestamps = smoothedTimes,
+                ic = ic, editorInfo = null, resources = resources, ctcTrace = trace,
+            )
+            val done = PredictionResult(listOf("we"), listOf(100))
+            if (engine == SwipeEngineRouter.Engine.CTC) onCtc.captured(done) else onGeo.captured(done)
+        }
+
         for (engine in listOf(SwipeEngineRouter.Engine.CTC, SwipeEngineRouter.Engine.GEOMETRIC)) {
             route(engine)
-            swipe(raw)
+            swipeAndCommit(engine, raw)
             val capture = requireNotNull(coordinator.getCurrentSwipeData()) { "$engine" }
             assertWithMessage("$engine smoothed").that(capture.getTracePoints()).hasSize(smoothed.size)
             assertWithMessage("$engine raw").that(capture.getRawTracePoints()).hasSize(raw.points.size)
 
-            swipe(null)
+            swipeAndCommit(engine, null)
             assertWithMessage("$engine without a raw trace")
                 .that(requireNotNull(coordinator.getCurrentSwipeData()).getRawTracePoints()).isNull()
         }
