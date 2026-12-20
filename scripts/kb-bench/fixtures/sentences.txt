@@ -1,0 +1,33 @@
+# 30 everyday sentences, lower case, no punctuation, no contractions. Every word of two or
+# more letters has a held-out FUTO swipe trace (test or val split), so the same sentence can
+# be replayed from real traces; one-letter words (a, i) are tapped in every mode.
+the meeting is at noon on friday
+can you send me the address
+we are going to the park today
+she said the food was very good
+please call me when you get home
+i will be there in five hours
+the weather is nice this morning
+do you want to have dinner with us
+he left his phone at the office
+thank you for your help yesterday
+let me know if you need anything
+the train was late again this month
+my sister lives in a small town
+we should try the new place
+what time does the market open
+i think the show begins at eight
+they have a house near the river
+the children are playing at school
+could you please check the report
+the plane leaves early tomorrow
+he works in the city center
+i love the music in this place
+the team played the game at night
+she is writing a book about history
+we need more water for the office
+the price of food went up again
+please turn off the light
+my friend sent me a nice message
+it was a long day at work
+the doctor said everything looks fine

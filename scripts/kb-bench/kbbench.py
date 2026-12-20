@@ -1,0 +1,1143 @@
+#!/usr/bin/env python3
+"""Cross-keyboard benchmark harness (CleverKeys vs Gboard vs SwiftKey vs FUTO vs HeliBoard).
+
+Every keyboard types into the same host app (hostapp/, one plain EditText that logs every text
+change, the IME insets and touches under logcat tag KBB with CLOCK_MONOTONIC nanoseconds). Input
+is injected by one on-phone process per batch (injector/Inj.java through app_process, as the
+shell user), so the timing of a whole swipe or word does not depend on adb round trips; the
+injector prints the same monotonic clock, so tap/insets/text timings line up without the host.
+
+Subcommands (all take --phone note|saga|pixel):
+  snapshot        record the settings the bench may change (json in the run dir)
+  restore         put them back from the snapshot and read them back
+  setup KB        launch the host app and select keyboard KB (ime enable + ime set)
+  calibrate KB    probe-tap the keyboard to measure its key hit areas (geometry json)
+  verify KB       tap a..z once with the measured geometry and check the field reads them
+  load KB         cold and warm keyboard show latency (--reps)
+  run KB MODE SET tap | synth | replay over contractions | long | short | sentences | typos
+  voice KB        play the LibriSpeech clips through the speaker while KB dictates
+  score           aggregate every results file of a run dir into CSV + a markdown table
+
+Results go to --out (default docs/eval/2026-12-2x-keyboard-bench-data/<phone>/). Raw logcat and
+injector output for every batch are kept next to the parsed jsonl, so every number can be
+re-derived. Coordinates are display pixels (the logical size `wm size` reports, which is also
+what screencap and input injection use).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import random
+import re
+import statistics
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+FIX = HERE / "fixtures"
+OUT_DEFAULT = REPO / "docs/eval/2026-12-2x-keyboard-bench-data"
+HOST_PKG = "org.kbbench.host"
+HOST_ACT = f"{HOST_PKG}/.MainActivity"
+ADB_PORT = "5038"
+SEED = 20261220
+
+PHONES: Dict[str, str] = {
+    "pixel": "192.168.0.210:5555",
+    "note": "192.168.0.111:5555",
+    "saga": "192.168.0.202:5555",
+}
+# Never touch these (other agents / the host dev phone / reserved phones).
+FORBIDDEN = {"192.168.0.81", "127.0.0.1", "emulator-5554", "192.168.0.83", "192.168.0.168",
+             "192.168.0.68"}
+
+
+@dataclass(frozen=True)
+class Keyboard:
+    key: str
+    name: str
+    pkg: str
+    ime: str  # component for `ime set`
+
+
+KEYBOARDS: Dict[str, Keyboard] = {k.key: k for k in [
+    Keyboard("cleverkeys", "CleverKeys", "tribixbite.cleverkeys",
+             "tribixbite.cleverkeys/.CleverKeysService"),
+    Keyboard("gboard", "Gboard", "com.google.android.inputmethod.latin",
+             "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"),
+    Keyboard("swiftkey", "Microsoft SwiftKey", "com.touchtype.swiftkey",
+             "com.touchtype.swiftkey/com.touchtype.KeyboardService"),
+    Keyboard("futo", "FUTO Keyboard", "org.futo.inputmethod.latin",
+             "org.futo.inputmethod.latin/.LatinIME"),
+    Keyboard("heliboard", "HeliBoard", "helium314.keyboard", "helium314.keyboard/.latin.LatinIME"),
+]}
+
+# Settings the bench may touch; snapshot/restore covers all of them.
+SETTINGS: List[Tuple[str, str]] = [
+    ("secure", "default_input_method"), ("secure", "enabled_input_methods"),
+    ("system", "accelerometer_rotation"), ("system", "user_rotation"),
+    ("global", "stay_on_while_plugged_in"), ("global", "verifier_verify_adb_installs"),
+    ("global", "window_animation_scale"), ("global", "transition_animation_scale"),
+    ("global", "animator_duration_scale"), ("global", "zen_mode"),
+]
+
+
+# ─────────────────────────────── device ────────────────────────────────
+
+class Phone:
+    """adb wrapper bound to one test phone (always -P 5038 -s SERIAL)."""
+
+    def __init__(self, name: str, out: Path):
+        if name not in PHONES:
+            sys.exit(f"unknown phone {name}")
+        self.name = name
+        self.serial = PHONES[name]
+        if self.serial.split(":")[0] in FORBIDDEN:
+            sys.exit("refusing a forbidden device")
+        self.out = out / name
+        self.out.mkdir(parents=True, exist_ok=True)
+        self._size: Optional[Tuple[int, int]] = None
+
+    def adb(self, *args: str, timeout: float = 120, check: bool = False,
+            binary: bool = False) -> subprocess.CompletedProcess:
+        cmd = ["adb", "-P", ADB_PORT, "-s", self.serial, *args]
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout,
+                           text=not binary)
+        if check and r.returncode != 0:
+            raise RuntimeError(f"adb {' '.join(args)} failed: {r.stderr}")
+        return r
+
+    def sh(self, cmd: str, timeout: float = 120) -> str:
+        return self.adb("shell", cmd, timeout=timeout).stdout.replace("\r", "")
+
+    def size(self) -> Tuple[int, int]:
+        if self._size is None:
+            out = self.sh("wm size")
+            m = re.findall(r"(\d+)x(\d+)", out)
+            w, h = map(int, m[-1])  # override size if present (last line)
+            self._size = (w, h)
+        return self._size
+
+    def focus(self) -> str:
+        for line in self.sh("dumpsys window | grep -m1 mCurrentFocus").splitlines():
+            return line.strip()
+        return ""
+
+    def guard(self, want: str = HOST_PKG) -> None:
+        """Refuse to inject unless `want` holds input focus (taps would land elsewhere)."""
+        f = self.focus()
+        if want not in f:
+            raise RuntimeError(f"GUARD: focus is {f!r}, wanted {want}")
+
+    def current_ime(self) -> str:
+        return self.sh("settings get secure default_input_method").strip()
+
+    def logcat_clear(self) -> None:
+        # Only our own tag is read back; clearing the main buffer would lose other evidence,
+        # so instead remember the time and read with -T.
+        self._lc_since = self.sh("date +%m-%d\\ %H:%M:%S.000").strip()
+
+    def logcat_kbb(self) -> List[str]:
+        since = getattr(self, "_lc_since", None)
+        args = ["logcat", "-d", "-v", "raw", "-s", "KBB:I"]
+        if since:
+            args[2:2] = ["-T", since]
+        return [l for l in self.adb(*args, timeout=60).stdout.replace("\r", "").splitlines()
+                if l and not l.startswith("-----")]
+
+    def broadcast(self, action: str, extra: str = "") -> None:
+        self.sh(f"am broadcast -p {HOST_PKG} -a org.kbbench.{action} {extra}")
+
+    def screenshot(self, name: str) -> Path:
+        """Full-resolution PNG plus a <1000 px JPEG copy for viewing (< 2000 px, < 4 MB)."""
+        d = self.out / "shots"
+        d.mkdir(exist_ok=True)
+        png = d / f"{name}.png"
+        png.write_bytes(self.adb("exec-out", "screencap -p", binary=True).stdout)
+        try:
+            from PIL import Image
+            im = Image.open(png)
+            sc = min(1.0, 1000 / max(im.size))
+            im.convert("RGB").resize((int(im.size[0] * sc), int(im.size[1] * sc))).save(
+                d / f"{name}-s.jpg", quality=80)
+        except ImportError:
+            pass
+        return png
+
+    def push_injector(self) -> None:
+        self.adb("push", str(HERE / "out/inj.dex"), "/data/local/tmp/kbb-inj.dex", check=True)
+
+    def inject(self, script: str, tag: str, timeout: float = 600) -> List[str]:
+        """Run an injector script on the phone; return its output lines (UP/DOWN/MARK...)."""
+        local = self.out / "raw" / f"{tag}.inj"
+        local.parent.mkdir(exist_ok=True)
+        local.write_text(script)
+        self.adb("push", str(local), "/data/local/tmp/kbb-script.txt", check=True)
+        self.guard()
+        out = self.sh("CLASSPATH=/data/local/tmp/kbb-inj.dex app_process / Inj "
+                      "/data/local/tmp/kbb-script.txt", timeout=timeout)
+        (self.out / "raw" / f"{tag}.injout").write_text(out)
+        return out.splitlines()
+
+
+# ───────────────────────────── host app log ────────────────────────────
+
+@dataclass
+class TextEvent:
+    t: int          # CLOCK_MONOTONIC ns
+    comp: Tuple[int, int]
+    text: str
+
+
+def unescape(s: str) -> str:
+    return re.sub(r"\\(.)", lambda m: {"n": "\n", "r": "\r", "t": "\t"}.get(m.group(1),
+                                                                         m.group(1)), s)
+
+
+def parse_kbb(lines: Sequence[str]) -> Tuple[List[TextEvent], List[Tuple[str, int, List[str]]]]:
+    """-> (text events, other events (kind, t_ns, fields))."""
+    texts, other = [], []
+    for l in lines:
+        if l.startswith("TXT "):
+            m = re.match(r"TXT (\d+) (-?\d+) (-?\d+) (-?\d+) \|(.*)\|$", l, re.S)
+            if m:
+                texts.append(TextEvent(int(m.group(1)), (int(m.group(2)), int(m.group(3))),
+                                       unescape(m.group(5))))
+        else:
+            f = l.split()
+            if len(f) >= 2 and f[1].isdigit():
+                other.append((f[0], int(f[1]), f[2:]))
+    return texts, other
+
+
+def text_at(texts: Sequence[TextEvent], t_ns: int, default: str = "") -> str:
+    """Field text as of monotonic time t_ns (the last change at or before it)."""
+    cur = default
+    for e in texts:
+        if e.t <= t_ns:
+            cur = e.text
+        else:
+            break
+    return cur
+
+
+def parse_inj(lines: Sequence[str]) -> Dict[str, Tuple[float, int]]:
+    """'KIND LABEL wall mono' lines -> {KIND:LABEL: (wall_ms, mono_ns)} (last wins)."""
+    d = {}
+    for l in lines:
+        f = l.split()
+        if len(f) >= 4 and f[0] in ("UP", "DOWN", "MARK", "EXEC"):
+            try:
+                d[f"{f[0]}:{f[1]}"] = (float(f[2]), int(f[3]))
+            except ValueError:
+                pass
+    return d
+
+
+# ────────────────────────────── fixtures ───────────────────────────────
+
+def read_list(name: str) -> List[str]:
+    return [l.strip() for l in (FIX / name).read_text().splitlines()
+            if l.strip() and not l.startswith("#")]
+
+
+@dataclass
+class Item:
+    target: str        # what should land in the field
+    letters: List[str]  # word(s) as typed/swiped: letters only, one entry per word
+    ambiguous: bool = False
+    source: str = ""
+
+
+def load_set(name: str) -> List[Item]:
+    if name == "contractions":
+        out = []
+        for l in read_list("contractions.tsv"):
+            t, le, a = l.split("\t")
+            out.append(Item(t, [le], a == "1"))
+        return out
+    if name in ("long", "short"):
+        return [Item(w, [w]) for w in read_list(f"{name}.txt")]
+    if name == "sentences":
+        return [Item(s, s.split()) for s in read_list("sentences.txt")]
+    if name == "typos":
+        out = []
+        for l in read_list("typos.tsv"):
+            typo, target, src = l.split("\t")
+            out.append(Item(target, [typo], source=src))
+        return out
+    raise SystemExit(f"unknown set {name}")
+
+
+def load_traces() -> Dict[str, dict]:
+    d = {}
+    for l in (FIX / "replay_traces.jsonl").read_text().splitlines():
+        r = json.loads(l)
+        d[r["word"]] = r
+    return d
+
+
+FUTO_LAYOUT = json.loads((REPO / "web_demo/demo/models/en_qwerty.json").read_text())
+FUTO_CENTRE = {k["letter"]: (k["cx"], k["cy"]) for k in FUTO_LAYOUT["keys"]}
+ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+
+
+# ───────────────────────────── geometry ────────────────────────────────
+
+@dataclass
+class Geometry:
+    """Measured key hit areas of one keyboard on one phone (display px)."""
+    keyboard: str
+    phone: str
+    width: int
+    height: int
+    kb_top: int                       # IME window top (from the host app's IME insets)
+    rows_y: List[float]               # centre y of the q-row, a-row, z-row
+    row_spans: List[Tuple[int, int]]  # y extent of each letter row's hit area
+    keys: Dict[str, Tuple[float, float]] = field(default_factory=dict)  # letter -> centre
+    key_w: float = 0.0
+    space: Tuple[float, float] = (0.0, 0.0)
+    notes: str = ""
+
+    def save(self, path: Path) -> None:
+        path.write_text(json.dumps(self.__dict__, indent=1))
+
+    @staticmethod
+    def load(path: Path) -> "Geometry":
+        d = json.loads(path.read_text())
+        d["keys"] = {k: tuple(v) for k, v in d["keys"].items()}
+        d["row_spans"] = [tuple(s) for s in d["row_spans"]]
+        d["space"] = tuple(d["space"])
+        return Geometry(**d)
+
+
+def geom_path(ph: Phone, kb: str) -> Path:
+    return ph.out / f"geometry-{kb}.json"
+
+
+def ime_inset(ph: Phone) -> int:
+    """Current IME bottom inset (px) from the host app's last INS line."""
+    ph.logcat_clear()
+    ph.broadcast("DUMP")
+    time.sleep(0.3)
+    ins = [l.split() for l in ph.logcat_kbb() if l.startswith("INS ")]
+    if ins and len(ins[-1]) >= 4 and ins[-1][2] == "1":
+        return int(ins[-1][3])
+    return 0
+
+
+def diff_char(before: str, after: str) -> str:
+    """Classify what one probe tap did to the field: a letter, 'SPACE', 'DEL', 'NONE', '?'."""
+    if after == before:
+        return "NONE"
+    if len(after) < len(before) and before.startswith(after):
+        return "DEL"
+    if after.startswith(before):
+        add = after[len(before):]
+        if add.strip() == "":
+            return "SPACE"
+        a = add.strip()
+        if len(a) == 1 and a.isalpha():
+            return a.lower()
+        return "?" + a
+    # a rewrite (autocorrect of the composing word, or a capitalised first letter): use the
+    # last character if the length grew by one
+    if len(after) == len(before) + 1 and after[-1].isalpha():
+        return after[-1].lower()
+    return "?"
+
+
+def run_probe(ph: Phone, points: List[Tuple[float, float]], tag: str,
+              gap_ms: int = 260, clear_every: int = 25) -> List[str]:
+    """Tap each point once (clearing the field every `clear_every` taps) and classify what
+    each tap did to the field."""
+    script = [f"exec clear0 am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR", "sleep 500"]
+    for i, (x, y) in enumerate(points):
+        if i and i % clear_every == 0:
+            script += [f"exec clear{i} am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR",
+                       "sleep 500"]
+        script += [f"tap p{i} {x:.0f} {y:.0f}", f"sleep {gap_ms}", f"mark e{i}"]
+    ph.logcat_clear()
+    inj = parse_inj(ph.inject("\n".join(script), tag))
+    lines = ph.logcat_kbb()
+    (ph.out / "raw" / f"{tag}.kbb").write_text("\n".join(lines))
+    texts, _ = parse_kbb(lines)
+    res = []
+    for i in range(len(points)):
+        if f"UP:p{i}" not in inj or f"MARK:e{i}" not in inj:
+            res.append("?")
+            continue
+        down_ns = inj[f"UP:p{i}"][1] - 60_000_000  # just before this tap's DOWN
+        before = text_at(texts, down_ns)
+        after = text_at(texts, inj[f"MARK:e{i}"][1])
+        res.append(diff_char(before, after))
+    return res
+
+
+def runs(xs: List[float], labels: List[str]) -> List[Tuple[str, float, float]]:
+    """Group consecutive equal labels -> (label, first_x, last_x)."""
+    out: List[Tuple[str, float, float]] = []
+    for x, l in zip(xs, labels):
+        if out and out[-1][0] == l:
+            out[-1] = (l, out[-1][1], x)
+        else:
+            out.append((l, x, x))
+    return out
+
+
+def row_ys(ys: Sequence[float], labels: Sequence[str], ri: int) -> List[float]:
+    """The probe y's whose tap typed a letter of QWERTY row `ri`."""
+    return [y for y, l in zip(ys, labels) if len(l) == 1 and l in ROWS[ri]]
+
+
+def calibrate(ph: Phone, kb: str) -> Geometry:
+    """Measure the keyboard's letter hit areas by probe taps into the host app.
+
+    1. The IME inset gives the keyboard's top edge. 2. A vertical probe at x = 0.43 W from the
+    bottom up (first the lower 66 % of the keyboard, then only as high as the q-row can be, so
+    the suggestion strip / toolbar on top is never tapped) finds the space bar and the three
+    letter rows (t/f/c column on QWERTY).
+    3. A horizontal probe across each row's centre line every W/72 px finds every letter's hit
+    span; the key centre is the span's middle. Theme-independent: it reads what each tap typed.
+    """
+    w, h = ph.size()
+    inset = ime_inset(ph)
+    if inset <= 0:
+        raise RuntimeError("keyboard not shown (no IME inset)")
+    # Prime: one tap in the middle of the keyboard, so a suggestion bar that only appears
+    # with the first input (CleverKeys) is up before anything is measured; then clear.
+    ph.inject(f"tap prime {0.5 * w:.0f} {h - 0.45 * inset:.0f}\nsleep 600\n"
+              f"exec c am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR\nsleep 600",
+              f"probe-{kb}-prime")
+    inset = ime_inset(ph)
+    kb_top = h - inset
+    ph.screenshot(f"kb-{kb}")
+    step_y = max(6.0, inset / 70)
+    x0 = 0.43 * w
+    # Stage 1: the lower two thirds of the keyboard (space bar, z-row, a-row).
+    ys = []
+    y = h - 8.0
+    while y > h - 0.66 * inset:
+        ys.append(y)
+        y -= step_y
+    vlab = run_probe(ph, [(x0, yy) for yy in ys], f"probe-{kb}-vertical")
+    # Stage 2: upwards only as far as the q-row can be (a-row top minus 1.25 a-row heights),
+    # so the suggestion strip / toolbar above it is never tapped (Gboard's toolbar opens
+    # dialogs: a probe that reached it opened the Translate consent, 2026-12-20).
+    a_ys = row_ys(ys, vlab, 1)
+    if len(a_ys) < 2:
+        raise RuntimeError(f"stage 1 found no a-row: {runs(ys, vlab)}")
+    a_top, a_bottom = min(a_ys), max(a_ys)
+    limit = a_top - 1.25 * (a_bottom - a_top + step_y)
+    ys2 = []
+    while y > limit:
+        ys2.append(y)
+        y -= step_y
+    vlab += run_probe(ph, [(x0, yy) for yy in ys2], f"probe-{kb}-vertical2")
+    ys += ys2
+    vr = runs(ys, vlab)
+    # Each letter row: the y's whose tap typed a letter of that row. Keyboards with an
+    # adaptive touch model (Gboard) blur the edges (a tap between c and the space bar can type
+    # a space after a letter), so take the median y of the row's hits as its centre and the
+    # hit extent as its span.
+    spans, rows_y = [], []
+    for ri in range(3):
+        r_ys = row_ys(ys, vlab, ri)
+        if len(r_ys) < 2:
+            raise RuntimeError(f"vertical probe: row {ri} not found: {vr}")
+        spans.append((int(min(r_ys)), int(max(r_ys))))
+        rows_y.append(float(statistics.median(r_ys)))
+    # The probe stops below the strip, so the q-row's measured span can be cut at its top:
+    # then centre it one full row height above its (measured) bottom edge.
+    full = (spans[1][1] - spans[1][0] + spans[2][1] - spans[2][0]) / 2 + step_y
+    if spans[0][1] - spans[0][0] + step_y < 0.85 * full:
+        rows_y[0] = spans[0][1] + step_y / 2 - full / 2
+    space_ys = [yy for yy, l in zip(ys, vlab) if l == "SPACE" and yy > spans[2][1]]
+    space_y = float(statistics.median(space_ys)) if space_ys else h - 0.12 * inset
+
+    # Horizontal probes. The field is cleared every 4 taps so a keyboard's language model sees
+    # only short prefixes (an adaptive touch model leans ambiguous taps towards likely
+    # continuations of a long composing word). QWERTY letter keys are equally spaced within a
+    # row, so each row's centres come from a least-squares line x = x0 + i * pitch through the
+    # median hit x of every letter except the row's two end letters (their hit areas run to
+    # the screen edge, so their median is not their key centre).
+    keys: Dict[str, Tuple[float, float]] = {}
+    step_x = w / 72
+    xs = [step_x / 2 + i * step_x for i in range(72)]
+    med: Dict[str, float] = {}
+    for ri, ry in enumerate(rows_y):
+        lab = run_probe(ph, [(xx, ry) for xx in xs], f"probe-{kb}-row{ri}", clear_every=4)
+        for c in ROWS[ri]:
+            hit = [xx for xx, l in zip(xs, lab) if l == c]
+            if hit:
+                med[c] = float(statistics.median(hit))
+    missing = [c for r in ROWS for c in r if c not in med]
+    notes = f"no probe hit: {''.join(missing)}" if missing else ""
+    for ri, r in enumerate(ROWS):
+        pts = [(i, med[c]) for i, c in enumerate(r) if c in med and 0 < i < len(r) - 1]
+        n = len(pts)
+        if n < 2:
+            raise RuntimeError(f"row {ri}: too few letters found {med}")
+        mi = sum(i for i, _ in pts) / n
+        mx = sum(x for _, x in pts) / n
+        pitch = (sum((i - mi) * (x - mx) for i, x in pts) / sum((i - mi) ** 2 for i, _ in pts))
+        resid = max(abs(mx + (i - mi) * pitch - x) for i, x in pts)
+        notes += f" row{ri}: pitch {pitch:.1f} px, max |median - fit| {resid:.1f} px;"
+        for i, c in enumerate(r):
+            keys[c] = (mx + (i - mi) * pitch, rows_y[ri])
+    ys_note = f" probe medians: {json.dumps(med)}"
+    notes += ys_note
+    kw = (keys["p"][0] - keys["q"][0]) / 9
+    g = Geometry(kb, ph.name, w, h, kb_top, rows_y, spans, keys, kw, (w / 2, space_y), notes)
+    g.save(geom_path(ph, kb))
+    return g
+
+
+# ───────────────────────────── gestures ────────────────────────────────
+
+def tap_script(g: Geometry, letters: str, label: str, gap: int = 140) -> List[str]:
+    out = []
+    for i, c in enumerate(letters):
+        x, y = g.keys[c]
+        out += [f"tap {label}.{i} {x:.0f} {y:.0f}", f"sleep {gap}"]
+    return out
+
+
+def map_futo_point(g: Geometry, nx: float, ny: float) -> Tuple[float, float]:
+    """Map a FUTO-normalised point onto this keyboard. y: piecewise linear through the three
+    row centres (FUTO 1/6, 1/2, 5/6 -> measured rows_y), extrapolated with the nearest segment.
+    x: per row, the least-squares line from FUTO key centres to measured key centres; between
+    rows the two adjacent rows' lines are blended by the y fraction. So a touch 30 % of a key
+    left of 'g' on FUTO's canvas lands 30 % of a key left of 'g' here."""
+    fy = [FUTO_CENTRE["q"][1], FUTO_CENTRE["a"][1], FUTO_CENTRE["z"][1]]
+    ty = g.rows_y
+    seg = 0 if ny < fy[1] else 1
+    y = ty[seg] + (ny - fy[seg]) * (ty[seg + 1] - ty[seg]) / (fy[seg + 1] - fy[seg])
+    lines = []
+    for r in ROWS:
+        fx = [FUTO_CENTRE[c][0] for c in r]
+        tx = [g.keys[c][0] for c in r]
+        n = len(fx)
+        mx, my = sum(fx) / n, sum(tx) / n
+        sxx = sum((a - mx) ** 2 for a in fx)
+        sxy = sum((a - mx) * (b - my) for a, b in zip(fx, tx))
+        k = sxy / sxx
+        lines.append((k, my - k * mx))
+    frac = min(1.0, max(0.0, (ny - fy[seg]) / (fy[seg + 1] - fy[seg])))
+    (k0, b0), (k1, b1) = lines[seg], lines[seg + 1]
+    x = (1 - frac) * (k0 * nx + b0) + frac * (k1 * nx + b1)
+    return x, y
+
+
+def replay_trace(g: Geometry, tr: dict) -> List[Tuple[int, float, float]]:
+    pts = [(int(round(t)), *map_futo_point(g, x, y)) for x, y, t in tr["pts"]]
+    # keep strictly increasing times (the injector schedules on them)
+    out: List[Tuple[int, float, float]] = []
+    for t, x, y in pts:
+        if out and t <= out[-1][0]:
+            t = out[-1][0] + 1
+        out.append((t, min(max(x, 1), g.width - 2), min(max(y, g.kb_top + 2), g.height - 2)))
+    return out
+
+
+def synth_trace(g: Geometry, word: str, rng: random.Random) -> List[Tuple[int, float, float]]:
+    """Synthetic swipe through the key centres with human-like noise and timing.
+
+    Anchors: each distinct consecutive letter's centre, jittered by N(0, 0.18 key) per axis
+    (start and end N(0, 0.12)). The path is a centripetal Catmull-Rom spline through the
+    anchors (corners are rounded as people do), sampled every 8 ms at a speed that ramps up
+    and down: 2.0 key widths per 100 ms at full speed (mean ~1.4, the median of the
+    held-out FUTO traces), with a 60 ms dwell at the start."""
+    letters = [c for i, c in enumerate(word) if i == 0 or c != word[i - 1]]
+    kw = g.key_w
+    anchors = []
+    for i, c in enumerate(letters):
+        s = 0.12 if i in (0, len(letters) - 1) else 0.18
+        x, y = g.keys[c]
+        anchors.append((x + rng.gauss(0, s) * kw, y + rng.gauss(0, s) * kw))
+    if len(anchors) == 1:
+        anchors.append((anchors[0][0] + 0.25 * kw, anchors[0][1] + 0.05 * kw))
+    # densify with Catmull-Rom (uniform parameter; endpoints duplicated)
+    P = [anchors[0]] + anchors + [anchors[-1]]
+    dense: List[Tuple[float, float]] = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for j in range(20):
+            t = j / 20
+            t2, t3 = t * t, t * t * t
+            dense.append(tuple(0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t
+                                      + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+                                      + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
+                               for k in range(2)))
+    dense.append(anchors[-1])
+    # arc length
+    cum = [0.0]
+    for a, b in zip(dense, dense[1:]):
+        cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    total = cum[-1]
+    vmax = 2.0 * kw / 100.0  # px per ms (mean ~1.4 kw/100 ms, the FUTO held-out median)
+    ramp = min(total / 2, 1.2 * kw)
+    # time to traverse with linear ramps up/down over `ramp` px (min speed 25 % of vmax)
+    def speed(s: float) -> float:
+        f = min(1.0, s / ramp if ramp else 1.0, (total - s) / ramp if ramp else 1.0)
+        return vmax * (0.25 + 0.75 * max(0.0, f))
+    out = [(0, *dense[0])]
+    t, s, idx = 60.0, 0.0, 0
+    out.append((60, *dense[0]))
+    while s < total:
+        s = min(total, s + speed(s) * 8)
+        t += 8
+        while idx < len(cum) - 2 and cum[idx + 1] < s:
+            idx += 1
+        seg = cum[idx + 1] - cum[idx]
+        f = (s - cum[idx]) / seg if seg > 0 else 0
+        a, b = dense[idx], dense[idx + 1]
+        out.append((int(t), a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+    out.append((int(t) + 30, *out[-1][1:]))
+    return out
+
+
+def trace_line(label: str, pts: List[Tuple[int, float, float]]) -> str:
+    return f"trace {label} " + " ".join(f"{t} {x:.1f} {y:.1f}" for t, x, y in pts)
+
+
+# ───────────────────────────── scoring ─────────────────────────────────
+
+def norm_text(s: str) -> str:
+    """Lower case, curly apostrophes straightened, punctuation except ' removed, spaces
+    collapsed: what a reader would call the same words."""
+    s = s.replace("’", "'").replace("‘", "'").lower()
+    s = re.sub(r"[^a-z0-9' ]+", " ", s)
+    return " ".join(s.split())
+
+
+def word_errors(ref: str, hyp: str) -> Tuple[int, int]:
+    """(word edit distance, reference word count)."""
+    r, h = ref.split(), hyp.split()
+    d = list(range(len(h) + 1))
+    for i in range(1, len(r) + 1):
+        prev, d[0] = d[0], i
+        for j in range(1, len(h) + 1):
+            cur = min(d[j] + 1, d[j - 1] + 1, prev + (r[i - 1] != h[j - 1]))
+            prev, d[j] = d[j], cur
+    return d[len(h)], len(r)
+
+
+def char_errors(ref: str, hyp: str) -> Tuple[int, int]:
+    d = list(range(len(hyp) + 1))
+    for i in range(1, len(ref) + 1):
+        prev, d[0] = d[0], i
+        for j in range(1, len(hyp) + 1):
+            cur = min(d[j] + 1, d[j - 1] + 1, prev + (ref[i - 1] != hyp[j - 1]))
+            prev, d[j] = d[j], cur
+    return d[len(hyp)], len(ref)
+
+
+# ─────────────────────────────── modes ─────────────────────────────────
+
+def ensure_host(ph: Phone) -> None:
+    """Host app in front with its field focused and the keyboard shown."""
+    if HOST_PKG not in ph.focus():
+        ph.sh(f"am start -W -n {HOST_ACT}")
+        time.sleep(1.5)
+    ph.guard()
+
+
+def focus_field(ph: Phone) -> None:
+    """Tap the field (top of the screen) if the keyboard is not shown."""
+    ensure_host(ph)
+    if ime_inset(ph) <= 0:
+        w, h = ph.size()
+        ph.guard()
+        ph.sh(f"input tap {w // 2} {int(h * 0.12)}")
+        time.sleep(1.5)
+
+
+def setup(ph: Phone, kb: str) -> None:
+    k = KEYBOARDS[kb]
+    ph.sh(f"ime enable {k.ime}")
+    ph.sh(f"ime set {k.ime}")
+    time.sleep(1.0)
+    cur = ph.current_ime()
+    if cur != k.ime:
+        raise RuntimeError(f"ime set failed: current {cur}")
+    ensure_host(ph)
+    ph.broadcast("HIDE")
+    time.sleep(0.8)
+    focus_field(ph)
+
+
+def verify(ph: Phone, kb: str) -> bool:
+    g = Geometry.load(geom_path(ph, kb))
+    alpha = "".join(ROWS)
+    script = [f"exec c am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR", "sleep 500"]
+    script += tap_script(g, alpha, "v", 200) + ["sleep 600", "mark end"]
+    ph.logcat_clear()
+    inj = parse_inj(ph.inject("\n".join(script), f"verify-{kb}"))
+    lines = ph.logcat_kbb()
+    (ph.out / "raw" / f"verify-{kb}.kbb").write_text("\n".join(lines))
+    texts, _ = parse_kbb(lines)
+    got = text_at(texts, inj["MARK:end"][1]).lower()
+    ok = got.replace(" ", "") == alpha
+    print(f"verify {kb}: {'OK' if ok else 'MISMATCH'} field={got!r}")
+    return ok
+
+
+def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
+            offset: int = 0) -> Path:
+    """Type/swipe every item of a set; one injector batch per item group; jsonl results."""
+    g = Geometry.load(geom_path(ph, kb))
+    items = load_set(set_name)
+    if set_name == "typos" and mode != "tap":
+        raise SystemExit("typos are a tap test")
+    traces = load_traces() if mode == "replay" else {}
+    rng = random.Random(f"{SEED}:{set_name}:{mode}")  # same noise for every keyboard
+    sel = items[offset: offset + limit] if limit else items[offset:]
+    if offset:
+        for _ in range(offset):  # keep the per-item random stream aligned with a full run
+            rng.random()
+    res_path = ph.out / f"results-{kb}-{mode}-{set_name}.jsonl"
+    rows = []
+    batch: List[str] = []
+    meta: List[Tuple[int, Item, str]] = []
+    for idx, it in enumerate(sel, start=offset):
+        lab = f"i{idx}"
+        b = [f"exec {lab}.clear am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR", "sleep 600",
+             f"mark {lab}.start"]
+        note = ""
+        for wi, word in enumerate(it.letters):
+            if mode == "tap" or len(word) == 1:
+                b += tap_script(g, word, f"{lab}.w{wi}")
+                if mode == "tap" or wi < len(it.letters) - 1:
+                    b += [f"tap {lab}.sp{wi} {g.space[0]:.0f} {g.space[1]:.0f}", "sleep 250"]
+            elif mode == "synth":
+                b += [trace_line(f"{lab}.w{wi}", synth_trace(g, word, rng)), "sleep 450"]
+            else:  # replay
+                tr = traces.get(word)
+                if tr is None:
+                    note = f"no held-out trace for {word}"
+                    break
+                b += [trace_line(f"{lab}.w{wi}", replay_trace(g, tr)), "sleep 450"]
+        if note:
+            rows.append({"i": idx, "target": it.target, "letters": " ".join(it.letters),
+                         "skipped": note})
+            continue
+        b += ["sleep 1100", f"mark {lab}.end"]
+        batch += b
+        meta.append((idx, it, lab))
+        if len(meta) == 10 or idx == offset + len(sel) - 1:
+            rows += _run_batch(ph, kb, mode, set_name, batch, meta)
+            batch, meta = [], []
+    if meta:
+        rows += _run_batch(ph, kb, mode, set_name, batch, meta)
+    with open(res_path, "a") as fh:
+        for r in rows:
+            fh.write(json.dumps(r) + "\n")
+    scored = [r for r in rows if "ok" in r]
+    if scored:
+        print(f"{kb} {mode} {set_name}: {sum(r['ok'] for r in scored)}/{len(scored)} exact")
+    return res_path
+
+
+def _run_batch(ph: Phone, kb: str, mode: str, set_name: str, batch: List[str],
+               meta: List[Tuple[int, Item, str]]) -> List[dict]:
+    tag = f"{kb}-{mode}-{set_name}-{meta[0][0]:03d}"
+    ensure_host(ph)
+    if ph.current_ime() != KEYBOARDS[kb].ime:
+        raise RuntimeError(f"IME changed to {ph.current_ime()}")
+    ph.logcat_clear()
+    inj = parse_inj(ph.inject("\n".join(batch), tag, timeout=900))
+    lines = ph.logcat_kbb()
+    (ph.out / "raw" / f"{tag}.kbb").write_text("\n".join(lines))
+    texts, _ = parse_kbb(lines)
+    out = []
+    for idx, it, lab in meta:
+        end = inj.get(f"MARK:{lab}.end")
+        got = text_at(texts, end[1]) if end else None
+        rec = {"i": idx, "keyboard": kb, "phone": ph.name, "mode": mode, "set": set_name,
+               "target": it.target, "letters": " ".join(it.letters), "ambiguous": it.ambiguous,
+               "source": it.source, "field": got}
+        if got is not None:
+            ref, hyp = norm_text(it.target), norm_text(got)
+            we, wn = word_errors(ref, hyp)
+            ce, cn = char_errors(ref, hyp)
+            rec.update(ok=ref == hyp, word_err=we, words=wn, char_err=ce, chars=cn)
+        out.append(rec)
+    return out
+
+
+def load_test(ph: Phone, kb: str, reps: int) -> Path:
+    """Cold and warm keyboard-show latency in the host app.
+
+    Android keeps the selected keyboard's process bound at all times: `am force-stop` of the
+    current keyboard makes the system fall back to another one, and re-selecting it (`ime set`)
+    starts its process at once, before any field is tapped (checked on the Note10+ and the
+    Saga). Without root a "tap with no keyboard process" cannot be produced, and it is not what
+    users meet either: when Android kills a keyboard it rebinds it at once. So:
+
+    cold: host app sent to the background (launcher in front), `am force-stop` the keyboard,
+          `ime set` it again (fresh process, nothing shown yet), 3 s, host app to the front,
+          tap the field: the keyboard's first show in a new process (view inflation, first
+          layout and draw, whatever the keyboard defers to its first show).
+    warm: keyboard hidden for 1.5 s (field blurred by the host app), tap the field.
+
+    Measured from the injected tap's UP (injector clock) to (a) the host app's first
+    IME-insets-visible dispatch (the window manager reports the IME window drawn) and (b) the
+    end of the IME insets animation (keyboard fully in place). Both sides read
+    CLOCK_MONOTONIC on the phone, so no host round trip is in the measurement."""
+    k = KEYBOARDS[kb]
+    w, h = ph.size()
+    path = ph.out / f"load-{kb}.jsonl"
+    rows = []
+    for rep in range(reps):
+        for kind in ("cold", "warm"):
+            ensure_host(ph)
+            ph.broadcast("HIDE")
+            time.sleep(1.5)
+            if kind == "cold":
+                ph.sh("input keyevent HOME")
+                time.sleep(1.5)
+                ph.sh(f"am force-stop {k.pkg}")
+                time.sleep(1.0)
+                ph.sh(f"ime set {k.ime}")
+                time.sleep(3.0)
+                ph.sh(f"am start -n {HOST_ACT}")
+                time.sleep(1.5)
+            ime_before = ph.current_ime()
+            if ime_before != k.ime:
+                raise RuntimeError(f"current IME is {ime_before}, not {k.ime}")
+            pid_before = ph.sh(f"pidof {k.pkg}").strip()
+            ph.logcat_clear()
+            inj = parse_inj(ph.inject(
+                f"tap field {w // 2} {int(h * 0.12)}\nsleep 4000\nmark end",
+                f"load-{kb}-{kind}-{rep}"))
+            lines = ph.logcat_kbb()
+            (ph.out / "raw" / f"load-{kb}-{kind}-{rep}.kbb").write_text("\n".join(lines))
+            _, other = parse_kbb(lines)
+            up = inj["UP:field"][1]
+            vis = next((t for kd, t, f in other if kd == "INS" and t > up - 100_000_000
+                        and f and f[0] == "1"), None)
+            aend = next((t for kd, t, f in other if kd == "ANIM_END" and t > up
+                         and f and f[0] == "1"), None)
+            rec = {"keyboard": kb, "phone": ph.name, "kind": kind, "rep": rep,
+                   "pid_before_tap": pid_before, "pid_after": ph.sh(f"pidof {k.pkg}").strip(),
+                   "shown_ms": round((vis - up) / 1e6, 1) if vis else None,
+                   "anim_end_ms": round((aend - up) / 1e6, 1) if aend else None}
+            print(rec)
+            rows.append(rec)
+    with open(path, "a") as fh:
+        for r in rows:
+            fh.write(json.dumps(r) + "\n")
+    return path
+
+
+# ─────────────────────────────── voice ─────────────────────────────────
+
+def voice_clips() -> List[Tuple[str, str]]:
+    """(asset name, reference transcript) for the 18 LibriSpeech clips."""
+    d = None
+    for c in (REPO / "src/androidTestModels/assets/voicepack/bench",
+              Path.home() / "git/swype/cleverkeys/src/androidTestModels/assets/voicepack/bench"):
+        if c.is_dir():
+            d = c
+            break
+    if d is None:
+        raise SystemExit("voice bench clips not found")
+    return [(f"voice/{p.stem}.wav", p.with_suffix(".txt").read_text().strip())
+            for p in sorted(d.glob("*.wav"))]
+
+
+def wav_seconds(name: str) -> float:
+    for c in (REPO / "src/androidTestModels/assets/voicepack/bench",
+              Path.home() / "git/swype/cleverkeys/src/androidTestModels/assets/voicepack/bench"):
+        p = c / Path(name).name
+        if p.exists():
+            import wave
+            with wave.open(str(p)) as w:
+                return w.getnframes() / w.getframerate()
+    return 10.0
+
+
+def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
+               stop_tap: bool, hold_ms: int = 0) -> Path:
+    """For each clip: clear, tap the keyboard's microphone key at `mic`, wait 1.5 s, play the
+    clip from the host app (phone loudspeaker), wait for it to end + 4 s, read the field.
+    `stop_tap`: tap the mic key again after the clip (keyboards that keep listening).
+    `hold_ms`: long-press the key instead of tapping it (SwiftKey: voice is on the comma key's
+    long press when its toolbar has no microphone)."""
+    allc = voice_clips()
+    path = ph.out / f"voice-{kb}.jsonl"
+    rows = []
+    for ci in clips:
+        asset, ref = allc[ci]
+        dur = wav_seconds(asset)
+        lab = f"c{ci}"
+        script = [f"exec {lab}.clear am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR",
+                  "sleep 700",
+                  (f"trace {lab}.mic 0 {mic[0]} {mic[1]} {hold_ms} {mic[0]} {mic[1]}" if hold_ms
+                   else f"tap {lab}.mic {mic[0]} {mic[1]}"), "sleep 1500",
+                  f"exec {lab}.play am broadcast -p {HOST_PKG} -a org.kbbench.PLAY --es asset {asset}",
+                  f"sleep {int(dur * 1000) + 4000}"]
+        if stop_tap:
+            script += [f"tap {lab}.stop {mic[0]} {mic[1]}", "sleep 2500"]
+        script += [f"mark {lab}.end"]
+        ensure_host(ph)
+        ph.logcat_clear()
+        inj = parse_inj(ph.inject("\n".join(script), f"voice-{kb}-{ci}"))
+        lines = ph.logcat_kbb()
+        (ph.out / "raw" / f"voice-{kb}-{ci}.kbb").write_text("\n".join(lines))
+        texts, other = parse_kbb(lines)
+        got = text_at(texts, inj[f"MARK:{lab}.end"][1])
+        play_end = next((t for kd, t, f in other if kd == "PLAY_END"), None)
+        last_change = texts[-1].t if texts else None
+        ref_n, hyp_n = norm_text(ref), norm_text(got)
+        we, wn = word_errors(ref_n, hyp_n)
+        ce, cn = char_errors(ref_n, hyp_n)
+        rec = {"keyboard": kb, "phone": ph.name, "clip": asset, "ref": ref_n, "field": got,
+               "word_err": we, "words": wn, "char_err": ce, "chars": cn,
+               "final_after_audio_ms": round((last_change - play_end) / 1e6)
+               if play_end and last_change else None}
+        print(f"{asset}: WER {we}/{wn} -> {got!r}")
+        rows.append(rec)
+        ph.broadcast("HIDE")
+        time.sleep(1.0)
+        focus_field(ph)
+    with open(path, "a") as fh:
+        for r in rows:
+            fh.write(json.dumps(r) + "\n")
+    return path
+
+
+# ─────────────────────── onboarding UI helpers ─────────────────────────
+
+def ui_nodes(ph: Phone) -> List[Tuple[str, str, str, Tuple[int, int, int, int], bool]]:
+    """uiautomator dump of the screen -> (text, content-desc, resource-id, bounds, clickable)."""
+    import xml.etree.ElementTree as ET
+    ph.sh("uiautomator dump /data/local/tmp/kbb-ui.xml >/dev/null 2>&1")
+    xml = ph.sh("cat /data/local/tmp/kbb-ui.xml")
+    out = []
+    try:
+        root = ET.fromstring(xml[xml.find("<?xml"):] if "<?xml" in xml else xml)
+    except ET.ParseError:
+        return out
+    for n in root.iter("node"):
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+        if m:
+            out.append((n.get("text", ""), n.get("content-desc", ""), n.get("resource-id", ""),
+                        tuple(map(int, m.groups())), n.get("clickable") == "true"))
+    return out
+
+
+def ui_tap(ph: Phone, pattern: str, pkg: str) -> bool:
+    """Tap the first node whose text or content-desc fully matches `pattern` (case-insensitive),
+    only while `pkg` holds focus (used for the keyboards' own first-run screens)."""
+    for t, d, rid, (x1, y1, x2, y2), _ in ui_nodes(ph):
+        if re.fullmatch(pattern, t, re.I | re.S) or re.fullmatch(pattern, d, re.I | re.S):
+            time.sleep(0.8)  # a tap right after a dump can be dropped
+            ph.guard(pkg)
+            ph.sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            print(f"tapped {t or d!r} at {(x1 + x2) // 2},{(y1 + y2) // 2}")
+            return True
+    print(f"no node matches {pattern!r}")
+    return False
+
+
+# ──────────────────────────── summary ──────────────────────────────────
+
+def summarize(out: Path) -> None:
+    """Aggregate every phone dir under `out` into summary.csv and summary.md.
+
+    Accuracy rows: keyboard, phone, mode, set, n, exact (%), WER/CER (%); the contractions
+    set is split into `contractions` (unambiguous, the headline) and `contractions-ambiguous`.
+    A re-run of the same item (same keyboard/phone/mode/set/i) replaces the earlier row.
+    Load rows: median and p90 of shown_ms / anim_end_ms per kind. Voice rows: total WER/CER."""
+    import csv
+    acc: Dict[Tuple[str, str, str, str], Dict[int, dict]] = {}
+    loads: Dict[Tuple[str, str, str], List[dict]] = {}
+    voice: Dict[Tuple[str, str], List[dict]] = {}
+    for pdir in sorted(p for p in out.iterdir() if p.is_dir()):
+        for f in sorted(pdir.glob("results-*.jsonl")):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                if "ok" not in r:
+                    continue
+                st = r["set"]
+                if st == "contractions" and r.get("ambiguous"):
+                    st = "contractions-ambiguous"
+                acc.setdefault((r["keyboard"], r["phone"], r["mode"], st), {})[r["i"]] = r
+        for f in sorted(pdir.glob("load-*.jsonl")):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                loads.setdefault((r["keyboard"], r["phone"], r["kind"]), []).append(r)
+        for f in sorted(pdir.glob("voice-*.jsonl")):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                voice.setdefault((r["keyboard"], r["phone"]), []).append(r)
+
+    def pct(a: float, b: float) -> str:
+        return f"{100 * a / b:.1f}" if b else "-"
+
+    def q(vals: List[float], f: float) -> str:
+        v = sorted(x for x in vals if x is not None)
+        if not v:
+            return "-"
+        return f"{v[min(len(v) - 1, int(round(f * (len(v) - 1))))]:.0f}"
+
+    rows = []
+    for (kb, ph, mode, st), d in sorted(acc.items()):
+        rs = list(d.values())
+        n = len(rs)
+        rows.append({"kind": "accuracy", "keyboard": kb, "phone": ph, "mode": mode, "set": st,
+                     "n": n, "exact_pct": pct(sum(r["ok"] for r in rs), n),
+                     "wer_pct": pct(sum(r["word_err"] for r in rs), sum(r["words"] for r in rs)),
+                     "cer_pct": pct(sum(r["char_err"] for r in rs), sum(r["chars"] for r in rs))})
+    for (kb, ph, kind), rs in sorted(loads.items()):
+        rows.append({"kind": f"load-{kind}", "keyboard": kb, "phone": ph, "n": len(rs),
+                     "shown_ms_p50": q([r["shown_ms"] for r in rs], 0.5),
+                     "shown_ms_p90": q([r["shown_ms"] for r in rs], 0.9),
+                     "anim_end_ms_p50": q([r["anim_end_ms"] for r in rs], 0.5)})
+    for (kb, ph), rs in sorted(voice.items()):
+        rows.append({"kind": "voice", "keyboard": kb, "phone": ph, "n": len(rs),
+                     "wer_pct": pct(sum(r["word_err"] for r in rs), sum(r["words"] for r in rs)),
+                     "cer_pct": pct(sum(r["char_err"] for r in rs), sum(r["chars"] for r in rs))})
+    keys = sorted({k for r in rows for k in r}, key=lambda k: (k not in ("kind", "keyboard",
+                  "phone", "mode", "set", "n"), k))
+    with open(out / "summary.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=keys)
+        w.writeheader()
+        w.writerows(rows)
+    lines = ["| Phone | Test | " + " | ".join(KEYBOARDS[k].name for k in KEYBOARDS) + " |",
+             "|---|---|" + "---|" * len(KEYBOARDS)]
+    tests = sorted({(r["phone"], r["kind"], r.get("mode", ""), r.get("set", "")) for r in rows})
+    for ph, kind, mode, st in tests:
+        cells = []
+        for kb in KEYBOARDS:
+            r = next((x for x in rows if x["phone"] == ph and x["kind"] == kind
+                      and x.get("mode", "") == mode and x.get("set", "") == st
+                      and x["keyboard"] == kb), None)
+            if r is None:
+                cells.append("")
+            elif kind == "accuracy":
+                extra = f", WER {r['wer_pct']}" if st == "sentences" else ""
+                cells.append(f"{r['exact_pct']} % (n={r['n']}{extra})")
+            elif kind.startswith("load"):
+                cells.append(f"{r['shown_ms_p50']} ms (p90 {r['shown_ms_p90']}, n={r['n']})")
+            else:
+                cells.append(f"WER {r['wer_pct']} % (n={r['n']})")
+        label = f"{mode} {st}" if kind == "accuracy" else kind
+        lines.append(f"| {ph} | {label} | " + " | ".join(cells) + " |")
+    (out / "summary.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
+# ──────────────────────────── snapshot ─────────────────────────────────
+
+def snapshot(ph: Phone) -> Path:
+    d = {f"{ns} {k}": ph.sh(f"settings get {ns} {k}").strip() for ns, k in SETTINGS}
+    d["volume_music"] = ph.sh("cmd media_session volume --stream 3 --get 2>/dev/null | tail -1")
+    d["focus"] = ph.focus()
+    m = re.search(r"u0 ([\w.]+)/", d["focus"])
+    d["front_pkg"] = m.group(1) if m else ""
+    p = ph.out / f"snapshot-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    p.write_text(json.dumps(d, indent=1))
+    print(p)
+    return p
+
+
+def restore(ph: Phone, snap: Path) -> None:
+    d = json.loads(snap.read_text())
+    for ns, k in SETTINGS:
+        v = d[f"{ns} {k}"]
+        if v == "null":
+            ph.sh(f"settings delete {ns} {k}")
+        else:
+            ph.sh(f"settings put {ns} {k} '{v}'")
+    ime = d["secure default_input_method"]
+    ph.sh(f"ime set {ime}")
+    bad = []
+    for ns, k in SETTINGS:
+        now = ph.sh(f"settings get {ns} {k}").strip()
+        if now != d[f"{ns} {k}"]:
+            bad.append(f"{ns} {k}: {now!r} != {d[f'{ns} {k}']!r}")
+    print("restore read-back:", "all identical" if not bad else bad)
+
+
+# ──────────────────────────────── cli ──────────────────────────────────
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--phone", choices=sorted(PHONES), help="required for every command but score")
+    ap.add_argument("--out", type=Path, default=OUT_DEFAULT)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("snapshot")
+    sub.add_parser("score")
+    sub.add_parser("ui-list")
+    s = sub.add_parser("ui-tap")
+    s.add_argument("pattern")
+    s.add_argument("pkg", help="package that must hold focus for the tap")
+    r = sub.add_parser("restore")
+    r.add_argument("snapshot", type=Path)
+    for name in ("setup", "calibrate", "verify"):
+        s = sub.add_parser(name)
+        s.add_argument("kb", choices=sorted(KEYBOARDS))
+    s = sub.add_parser("load")
+    s.add_argument("kb", choices=sorted(KEYBOARDS))
+    s.add_argument("--reps", type=int, default=5)
+    s = sub.add_parser("run")
+    s.add_argument("kb", choices=sorted(KEYBOARDS))
+    s.add_argument("mode", choices=["tap", "synth", "replay"])
+    s.add_argument("set", choices=["contractions", "long", "short", "sentences", "typos"])
+    s.add_argument("--limit", type=int, default=0)
+    s.add_argument("--offset", type=int, default=0)
+    s = sub.add_parser("voice")
+    s.add_argument("kb", choices=sorted(KEYBOARDS))
+    s.add_argument("--mic", required=True, help="x,y of the keyboard's microphone key")
+    s.add_argument("--clips", default="", help="comma-separated clip indexes (default all 18)")
+    s.add_argument("--stop-tap", action="store_true")
+    s.add_argument("--hold-ms", type=int, default=0, help="long-press the mic key this long")
+    a = ap.parse_args()
+    if a.cmd == "score":
+        summarize(a.out)
+        return
+    if not a.phone:
+        ap.error("--phone is required")
+    ph = Phone(a.phone, a.out)
+    if a.cmd == "snapshot":
+        snapshot(ph)
+    elif a.cmd == "ui-list":
+        print(ph.focus())
+        for t, d, rid, b, c in ui_nodes(ph):
+            if t or d:
+                print(f"{'*' if c else ' '} {b} {t!r} {d!r} {rid}")
+    elif a.cmd == "ui-tap":
+        ui_tap(ph, a.pattern, a.pkg)
+    elif a.cmd == "restore":
+        restore(ph, a.snapshot)
+    else:
+        ph.push_injector()
+        if a.cmd == "setup":
+            setup(ph, a.kb)
+        elif a.cmd == "calibrate":
+            setup(ph, a.kb)
+            g = calibrate(ph, a.kb)
+            print(json.dumps(g.__dict__))
+        elif a.cmd == "verify":
+            verify(ph, a.kb)
+        elif a.cmd == "load":
+            setup(ph, a.kb)
+            load_test(ph, a.kb, a.reps)
+        elif a.cmd == "run":
+            run_set(ph, a.kb, a.mode, a.set, a.limit, a.offset)
+        elif a.cmd == "voice":
+            x, y = map(int, a.mic.split(","))
+            clips = [int(c) for c in a.clips.split(",")] if a.clips else list(range(18))
+            voice_test(ph, a.kb, (x, y), clips, a.stop_tap, a.hold_ms)
+
+
+if __name__ == "__main__":
+    main()
