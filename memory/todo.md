@@ -157,8 +157,10 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 - Pixel 11 Pro power A/B (**device**, half done): `docs/eval/2026-12-20-pixel11-power-rc3.md`.
   - A (installed 2.0.0 / 200002) measured, 9 × 90 s: typing 1483 ± 8 mW `VSYS_ALL`, CPU rails 220,
     CK 29.7 s CPU, 172 MB PSS.
-  - B (signed rc.3) not run yet: first rc.3 publish cancelled, rebuild waiting for approval.
-  - Next: repeat the A drift baseline, `adb install -r` rc.3 arm64, `scripts/series.sh B 3`.
+  - B (signed rc.3, published ~22:20Z) not run: since another session's fastboot reboot (16:41Z),
+    the phone's `adb shell` fails with "exec /system/bin/sh: Permission denied".
+  - Next, once the shell works: repeat the A drift baseline, `adb install -r` rc.3 arm64,
+    `scripts/series.sh B 3`.
 
 **Done 2026-12-05/06** (lanes landed on main, docs/scripts/tests only):
 - Device benchmarks v1.5.0 → pre-memory (220a5c0d1; the 36e6973a2 dry run failed the Italian

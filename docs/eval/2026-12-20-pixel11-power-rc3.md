@@ -1,9 +1,15 @@
 # Power, CPU and memory on the Pixel 11 Pro: installed release vs v2.0.0-rc.3 (2026-12-20)
 
-Status: **A measured (9 runs); B not yet measured.** The signed v2.0.0-rc.3 pre-release did not
-exist during this session. The first rc.3 release run (`50622936009`) was cancelled before its
-publish (signing) job. The rebuilt run (`50640378529`, started 14:55Z) was still waiting for the
-maintainer's approval at 20:31Z. The method below is ready for B: install, then the same series.
+Status: **A measured (9 runs); B not measured.**
+
+- The first rc.3 release run (`50622936009`) was cancelled before its publish (signing) job.
+- The rebuilt run (`50640378529`) published `v2.0.0-rc.3` at ~22:20Z.
+- By then the phone could no longer run a shell over adb. Every `adb shell` fails with
+  `exec '/system/bin/sh' failed: Permission denied`; file sync (`adb pull`) still works.
+  - This followed another session's reboot to fastboot at 16:41Z (sharing log).
+  - It blocks install, Perfetto, dumpsys and settings, so B could not run. The phone was not
+    checked out again, and nothing was changed on it.
+- The method below is ready for B: install, then the same series.
 
 Method: `docs/eval/2026-12-09-graphene-pixel-latency-power-ram.md` (Pixel 8 Pro), replicated as
 closely as this phone allows. The deviations are listed under Setup.
@@ -21,8 +27,11 @@ closely as this phone allows. The deviations are listed under Setup.
   - base.apk SHA-256 `c364949c…59a263cb`;
   - signer SHA-256 `3c70de88…aedfb97e` (CN=CleverKeys, O=tribixbite).
   - It's a quiet build, so latency isn't in its logcat; this round measures no latency.
-- **Build B:** v2.0.0-rc.3 arm64-v8a from the signed GitHub pre-release, `adb install -r` over A
-  (same signer and versionCode, data kept). **Not yet run.**
+- **Build B:** `CleverKeys-v2.0.0-rc.3-arm64-v8a.apk` from the GitHub pre-release, to go
+  `adb install -r` over A. **Not run.**
+  - versionName 2.0.0-rc.3, versionCode 200002 (the same as A, so the data is kept).
+  - SHA-256 `03939cc8…1cd6e4a8`.
+  - Signer SHA-256 `3c70de88…aedfb97e`, the same as A's.
 - **Field:** a new Chrome tab holding one textarea plus "clear" and "blur" buttons
   (`scripts/openpage.sh`).
   - Chrome on this phone shows a blank page for `data:` URLs sent by intent. The intent only opens
@@ -114,8 +123,8 @@ Mobile data was on and airplane mode off, as found; neither was touched.
 
 ### Build B (v2.0.0-rc.3)
 
-Not measured: the signed pre-release had not been published (see Status). The run is ready to
-start:
+Not measured: the phone's adb shell broke before the pre-release was published (see Status).
+Once `adb shell` works again, the run is ready to start:
 
 1. Check the phone out.
 2. Repeat one A idle-shown and one hidden run to catch drift over the gap.
