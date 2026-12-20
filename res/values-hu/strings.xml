@@ -173,7 +173,7 @@
     <string name="dict_swipe_priority_highest">Legmagasabb</string>
     <string name="dict_swipe_priority_help">A gyakoriság (1–255) a szótárhoz képest rangsorolja a szót; a 255 már a maximum. A csúsztatási prioritás ezen felül fix előnyt ad annak a szónak, amely csúsztatáskor még mindig veszít: a Magas mérsékelt, a Legmagasabb erős. A kiemelt szó a hasonló szavak egyes csúsztatásait is elnyeri (például „ad” az „as” helyett). A gépelési javaslatok nem változnak.</string>
     <string name="dict_word_frequency_swipe_priority">Gyakoriság: %1$d · Csúsztatási prioritás: %2$s</string>
-    <string name="dict_swipe_priority_frequency_raised">A gyakoriság a legmagasabb, %1$d értékre emelkedett: alacsonyabb gyakoriság részben semlegesítené a csúsztatási prioritást.</string>
+    <string name="dict_swipe_priority_frequency_raised">A gyakoriság %1$d értékre emelkedett: alacsonyabb gyakoriság részben semlegesítené a csúsztatási prioritást.</string>
     <plurals name="dict_legacy_freq_notice">
         <item quantity="one">%1$d egyéni szó még a régi alapértelmezett %2$d gyakoriságot használja. Emeli %3$d értékre?</item>
         <item quantity="other">%1$d egyéni szó még a régi alapértelmezett %2$d gyakoriságot használja. Emeli %3$d értékre?</item>
@@ -281,7 +281,7 @@
     <string name="short_swipe_reset_all_confirm">Összes visszaállítása</string>
     <plurals name="short_swipe_reset_all_done"><item quantity="one">%1$d leképezés eltávolítva</item><item quantity="other">%1$d leképezés eltávolítva</item></plurals>
     <string name="short_swipe_reset_all_undo">Visszavonás</string>
-    <string name="short_swipe_tap_hint">Koppintson az alábbi billentyűk bármelyikére a rövid csúsztatási geszt testreszabásához</string>
+    <string name="short_swipe_tap_hint">Koppintson az alábbi billentyűk bármelyikére a hozzá tartozó rövid csúsztatási gesztusok testreszabásához</string>
     <string name="short_swipe_instruction_title">Koppintson bármelyik billentyűre a testreszabáshoz</string>
     <string name="short_swipe_instruction_body">Az alábbi billentyűzet a valódi CleverKeys billentyűzete.\nKoppintson egy billentyűre rövid csúsztatási műveletek hozzáadásához.</string>
 
@@ -562,7 +562,7 @@
     <string name="gesture_speed_smoothing_title">Sebességsimítás</string>
     <string name="gesture_speed_smoothing_desc">Milyen gyorsan követi a kurzor sebessége az ujjat a szóköz billentyűn való csúsztatáskor. A magasabb gyorsabban reagál; az alacsonyabb simább.</string>
     <string name="gesture_max_speed_multiplier_title">Maximális sebességszorzó</string>
-    <string name="gesture_max_speed_multiplier_desc">Maximális csúszkaagyorsítás. A magasabb érték gyorsabb csúszást tesz lehetővé.</string>
+    <string name="gesture_max_speed_multiplier_desc">Maximális csúszkagyorsítás. A magasabb érték gyorsabb csúszást tesz lehetővé.</string>
     <string name="gif_enable_title">GIF panel engedélyezése</string>
     <string name="gif_enable_desc">GIF billentyű megjelenítése a billentyűzeten és reakcióválasztó engedélyezése</string>
     <string name="gif_key_panel_off">A GIF panel ki van kapcsolva. Bekapcsolás: Beállítások → GIF panel.</string>
@@ -713,7 +713,7 @@
     <string name="swipe_engine_fallback_title">A geometriai motor lesz használva</string>
     <string name="swipe_engine_fallback_desc">A CTC nem rendelkezik %1$s szótárral, ezért a geometriai motor dekódolja a csúsztatást. A CTC nyelvei: %2$s.</string>
     <string name="collision_warning_title">Kontrakciós ütközések találhatók</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d importált gyorsparancs valódi szót írt volna felül a másik aktív nyelvben (%2$s). Mostantól választható javaslat.</item><item quantity="other">%1$d importált gyorsparancs valódi szavakat írt volna felül a másik aktív nyelvben (%2$s). Mostantól választható javaslatok.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d importált gyorsparancs valódi szót írt volna felül a másik aktív nyelvben (%2$s). Mostantól választható javaslat, így mindkét írásmód elérhető marad.</item><item quantity="other">%1$d importált gyorsparancs valódi szavakat írt volna felül a másik aktív nyelvben (%2$s). Mostantól választható javaslatok, így mindkét írásmód elérhető marad.</item></plurals>
     <string name="collision_warning_examples">Érintett gyorsparancsok:</string>
     <string name="swipe_context_rescoring_title">Kontextus használata a rangsoroláshoz</string>
     <string name="swipe_context_rescoring_desc">A készüléken már beírt szópárok alapján rendezi át a csúsztatási javaslatokat. Csak a szinte egyforma eredmények között dönt — az egyértelműen felismert csúsztatást soha nem írja felül. Addig nincs hatása, amíg a billentyűzet nem tanult a gépeléséből; ehhez be kell kapcsolni az eszközön való tanulást.</string>
@@ -1154,7 +1154,7 @@
     <!-- Privacy & Data: learned-context surface (bigram/trigram/vocabulary counts)
          and the localized collected-data delete dialog. Added 2026-09-09. -->
     <string name="privacy_learned_data_header">Megtanult nyelvi adatok</string>
-    <string name="privacy_learned_data_desc">A gépeléseidből ezen az eszközön felépített kifejezés- és szóhasználati modellek.</string>
+    <string name="privacy_learned_data_desc">A gépeléseiből ezen az eszközön felépített kifejezés- és szóhasználati modellek.</string>
     <string name="privacy_learned_counts">Szópárok: %1$d • Szóhármasok: %2$d • Szavak: %3$d</string>
     <string name="privacy_learned_none">Még nincs megtanult adat.</string>
     <string name="privacy_learned_sources">Jelenleg rögzítve: %1$s</string>

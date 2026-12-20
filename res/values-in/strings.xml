@@ -24,7 +24,7 @@
     <string name="key_descr_capslock">Kunci kapital</string>
     <string name="key_descr_ctrl_lock">Kunci Ctrl</string>
     <string name="key_descr_compose">Compose</string>
-    <string name="key_descr_switch_greekmath">Greek &amp; Simbol matematika</string>
+    <string name="key_descr_switch_greekmath">Simbol Yunani &amp; matematika</string>
     <string name="key_descr_switch_forward">Beralih ke tata letak keyboard berikutnya</string>
     <string name="key_descr_switch_backward">Beralih ke tata letak keyboard sebelumnya</string>
     <string name="key_descr_change_method">Beralih keyboard</string>
@@ -52,8 +52,8 @@
     <string name="key_descr_dead_key">Tombol mati</string>
     <string name="key_descr_zwj">Joiner lebar nol</string>
     <string name="key_descr_zwnj">Lebar nol non-joiner</string>
-    <string name="key_descr_nbsp">Spasi non-pecah</string>
-    <string name="key_descr_nnbsp">Spasi sempit non-pecah</string>
+    <string name="key_descr_nbsp">Spasi tak terputus</string>
+    <string name="key_descr_nnbsp">Spasi sempit tak terputus</string>
     <string name="key_descr_delete_word">Hapus satu kata</string>
     <string name="key_descr_forward_delete_word">Hapus satu kata di sebelah kanan</string>
     <string name="key_descr_gesture">Gestur</string>
@@ -372,7 +372,7 @@
     <string name="accessibility_long_press_title">Tekan Lama</string>
     <string name="accessibility_long_press_desc">Bergetar saat mengunci tombol modifier</string>
     <string name="accessibility_swipe_complete_title">Geser Selesai</string>
-    <string name="accessibility_swipe_complete_desc">Bergetar saat gesture geser selesai</string>
+    <string name="accessibility_swipe_complete_desc">Bergetar saat gestur geser selesai</string>
     <string name="advanced_ime_prompt_title">Pengingat keyboard default</string>
     <string name="advanced_ime_prompt_desc">Ingatkan sekali per boot untuk menjadikan CleverKeys keyboard default. Matikan agar tidak pernah bertanya lagi.</string>
     <string name="advanced_swipe_debug_log_title">Log Debug Geser</string>
@@ -717,7 +717,7 @@
     <string name="swipe_engine_fallback_title">Mesin geometris akan digunakan</string>
     <string name="swipe_engine_fallback_desc">CTC tidak memiliki kamus untuk %1$s, jadi gestur akan didekode oleh mesin geometris. CTC mendukung: %2$s.</string>
     <string name="collision_warning_title">Konflik kontraksi ditemukan</string>
-    <plurals name="collision_warning_body"><item quantity="other">%1$d pintasan dari paket impor akan menimpa kata asli dalam bahasa aktif lain (%2$s). Kini menjadi saran opsional.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="other">%1$d pintasan dari paket bahasa yang diimpor berpotensi menimpa kata yang valid dalam bahasa aktif lain yang Anda gunakan (%2$s). Pintasan tersebut kini menjadi saran opsional, sehingga kedua ejaan tetap tersedia.</item></plurals>
     <string name="collision_warning_examples">Pintasan yang terpengaruh:</string>
     <string name="swipe_context_rescoring_title">Gunakan konteks untuk mengurutkan gestur</string>
     <string name="swipe_context_rescoring_desc">Mengurutkan ulang saran gestur dengan pasangan kata yang sudah Anda ketik di perangkat ini. Hanya memutuskan hasil yang hampir seri — gestur yang terbaca jelas tidak pernah diganti. Tidak berpengaruh sampai keyboard belajar dari ketikan Anda, yang memerlukan pembelajaran di perangkat diaktifkan.</string>
@@ -1169,8 +1169,8 @@
     <string name="privacy_learned_forget">Lupakan yang Dipelajari</string>
     <string name="privacy_learned_forget_body">Menghapus semua pasangan dan tripel kata yang dipelajari, hitungan penggunaan kata, riwayat pemilihan saran, serta catatan koreksi geser. Kamus dan pengaturan tidak terpengaruh.</string>
     <string name="privacy_delete_data_title">Hapus Data yang Dikumpulkan</string>
-    <string name="privacy_delete_data_body">Ini akan menghapus permanen semua data gesekan yang dikumpulkan.\n\nTindakan ini tidak dapat dibatalkan.</string>
-    <string name="privacy_delete_data_done">Semua data gesekan dihapus</string>
+    <string name="privacy_delete_data_body">Ini akan menghapus secara permanen semua data geser yang dikumpulkan.\n\nTindakan ini tidak dapat dibatalkan.</string>
+    <string name="privacy_delete_data_done">Semua data geser dihapus</string>
     <string name="privacy_delete_data_error">Gagal menghapus data: %1$s</string>
 
     <!-- 2026-09-29 device findings: localized expand/collapse + pager descriptions (reviewer=model) -->
@@ -2178,10 +2178,10 @@
     <string name="cmd_compose_cancel_desc">Batalkan urutan compose</string>
     <string name="cmd_space">Spasi</string>
     <string name="cmd_space_desc">Karakter spasi biasa</string>
-    <string name="cmd_nbsp">Spasi non-pecah</string>
-    <string name="cmd_nbsp_desc">Spasi non-pecah (tanpa pindah baris)</string>
+    <string name="cmd_nbsp">Spasi tak terputus</string>
+    <string name="cmd_nbsp_desc">Spasi tak terputus (tanpa pindah baris)</string>
     <string name="cmd_nnbsp">NBSP sempit</string>
-    <string name="cmd_nnbsp_desc">Spasi sempit non-pecah</string>
+    <string name="cmd_nnbsp_desc">Spasi sempit tak terputus</string>
     <string name="cmd_backslash_t">Karakter tab</string>
     <string name="cmd_backslash_t_desc">Karakter tabulasi</string>
     <string name="cmd_backslash_n">Baris baru</string>
@@ -2670,7 +2670,7 @@
     <string name="theme_bar_quote_typed">Kata yang diketik dalam tanda kutip</string>
     <string name="theme_bar_emphasis_commit">Koreksi tertunda ditebalkan</string>
     <string name="theme_bar_emphasis_centre">Kata samping diredupkan</string>
-    <string name="theme_bar_separators">Pemisah antar-saran</string>
+    <string name="theme_bar_separators">Pemisah antarsaran</string>
     <string name="theme_bar_separators_show">Tampilkan</string>
     <string name="theme_bar_separators_hide">Sembunyikan</string>
     <!-- Voice input: on-device dictation with an imported voice pack (docs/specs/voice-input.md, 2026-10-29) -->

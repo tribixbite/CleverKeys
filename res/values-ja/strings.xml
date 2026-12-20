@@ -705,8 +705,8 @@
     <string name="swipe_engine_fallback_title">幾何エンジンを使用します</string>
     <string name="swipe_engine_fallback_desc">CTC には %1$s の辞書がないため、幾何エンジンでスワイプを解析します。CTC の対応言語: %2$s。</string>
     <string name="collision_warning_title">短縮形の競合が見つかりました</string>
-    <plurals name="collision_warning_body"><item quantity="other">インポートした言語パックの %1$d 件のショートカットが、別の有効な言語 (%2$s) の実在語を書き換える可能性がありました。現在は任意候補です。</item></plurals>
-    <string name="collision_warning_examples">影響するショートカット:</string>
+    <plurals name="collision_warning_body"><item quantity="other">インポートした言語パックの %1$d 件のショートカットが、別の有効な言語 (%2$s) の実在語を書き換えてしまうところでした。現在は候補として表示するだけなので、どちらのつづりも引き続き使えます。</item></plurals>
+    <string name="collision_warning_examples">影響を受けるショートカット:</string>
     <string name="swipe_context_rescoring_title">文脈でスワイプ候補を並べ替える</string>
     <string name="swipe_context_rescoring_desc">この端末で入力済みの単語ペアを使ってスワイプ候補を並べ替えます。僅差のときだけ順位を決め、明確に認識されたスワイプは変更しません。キーボードが入力内容から学習するまでは効果がなく、学習には端末内学習を有効にする必要があります。</string>
     <!-- ARC-067 batch (2026-09-01): machine translations pending native review -->

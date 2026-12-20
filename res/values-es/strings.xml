@@ -229,7 +229,7 @@
     <string name="clipboard_toggle_regex">Alternar búsqueda con regex</string>
     <string name="clipboard_date_filter">Filtro por fecha</string>
     <string name="clipboard_close">Cerrar portapapeles</string>
-    <string name="clipboard_media_thumbnail">Miniatura del medio</string>
+    <string name="clipboard_media_thumbnail">Miniatura del contenido multimedia</string>
     <string name="clipboard_animated">Animado</string>
     <string name="clipboard_private_entry">Entrada privada</string>
     <string name="clipboard_entry_expand_descr">Expandir o contraer entrada</string>
@@ -508,7 +508,7 @@
     <string name="clipboard_text_only_title">Solo texto</string>
     <string name="clipboard_text_only_desc">Ocultar entradas multimedia y desactivar captura multimedia</string>
     <string name="clipboard_media_enabled_title">Guardar entradas multimedia</string>
-    <string name="clipboard_media_enabled_desc">Conservar imágenes y otros archivos multimedia copiados en el historial del portapapeles (cuando la vista solo-texto está desactivada)</string>
+    <string name="clipboard_media_enabled_desc">Conservar imágenes y otros archivos multimedia copiados en el historial del portapapeles (cuando la vista de solo texto está desactivada)</string>
     <string name="clipboard_max_media_size_title">Tamaño máx. de multimedia</string>
     <string name="clipboard_max_media_size_desc">Omitir multimedia copiado que supere este tamaño</string>
     <string name="clipboard_pinned_tab_title">Pestaña anclada</string>
@@ -728,7 +728,7 @@
     <string name="swipe_engine_fallback_title">Se usará el motor geométrico</string>
     <string name="swipe_engine_fallback_desc">CTC no tiene diccionario para %1$s, por lo que el gesto se decodificará con el motor geométrico. CTC admite: %2$s.</string>
     <string name="collision_warning_title">Se encontraron conflictos de contracciones</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d atajo de un paquete importado habría sustituido una palabra real del otro idioma activo (%2$s). Ahora es una sugerencia opcional.</item><item quantity="many">%1$d atajos de un paquete importado habrían sustituido palabras reales del otro idioma activo (%2$s). Ahora son sugerencias opcionales.</item><item quantity="other">%1$d atajos de un paquete importado habrían sustituido palabras reales del otro idioma activo (%2$s). Ahora son sugerencias opcionales.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d atajo de un paquete importado habría sustituido una palabra real del otro idioma activo (%2$s). Ahora es una sugerencia opcional, así que ambas grafías siguen disponibles.</item><item quantity="many">%1$d atajos de un paquete importado habrían sustituido palabras reales del otro idioma activo (%2$s). Ahora son sugerencias opcionales, así que ambas grafías siguen disponibles.</item><item quantity="other">%1$d atajos de un paquete importado habrían sustituido palabras reales del otro idioma activo (%2$s). Ahora son sugerencias opcionales, así que ambas grafías siguen disponibles.</item></plurals>
     <string name="collision_warning_examples">Atajos afectados:</string>
     <string name="swipe_context_rescoring_title">Usar contexto para ordenar gestos</string>
     <string name="swipe_context_rescoring_desc">Reordena las sugerencias de deslizamiento con los pares de palabras que ya escribiste en este dispositivo. Solo desempata resultados muy próximos: un deslizamiento reconocido con claridad nunca se sustituye. No hace nada hasta que el teclado haya aprendido de tu escritura, lo que requiere activar el aprendizaje en el dispositivo.</string>
@@ -849,11 +849,11 @@
     <string name="backup_section_clipboard_text_only">Solo texto (JSON)</string>
     <string name="backup_section_export_clip">Exportar historial</string>
     <string name="backup_section_import_clip">Importar historial</string>
-    <string name="backup_section_clipboard_zip">Copia completa (ZIP con medios)</string>
+    <string name="backup_section_clipboard_zip">Copia completa (ZIP con archivos multimedia)</string>
     <string name="backup_section_export_zip">Exportar ZIP</string>
     <string name="backup_section_import_zip">Importar ZIP</string>
     <string name="backup_section_full_backup">Copia de seguridad completa</string>
-    <string name="backup_section_full_backup_desc">Exporta todo (ajustes, diccionario, portapapeles, medios) en un único archivo ZIP con fecha.</string>
+    <string name="backup_section_full_backup_desc">Exporta todo (ajustes, diccionario, portapapeles, archivos multimedia) en un único archivo ZIP con fecha.</string>
     <string name="backup_section_export_full">Exportar copia completa</string>
     <string name="backup_section_import_full">Importar copia completa</string>
     <string name="backup_section_plaintext_armed">La próxima exportación será SIN CIFRAR — toca un botón de exportar</string>
@@ -1085,7 +1085,7 @@
     <string name="import_preview_short_swipe_skip">Omitir — no importar</string>
     <string name="import_preview_short_swipe_merge">Combinar — en conflicto gana el archivo, el resto se conserva (recomendado)</string>
     <string name="import_preview_short_swipe_replace">Reemplazar — borra lo existente, instala el conjunto del archivo</string>
-    <plurals name="import_preview_short_swipe_warning"><item quantity="one">Esto REEMPLAZARÁ todas tus personalizaciones de deslizamiento corto por la %1$d asignación del archivo.</item><item quantity="many">Esto REEMPLAZARÁ todas tus personalizaciones de deslizamiento corto por las %1$d asignaciones del archivo.</item><item quantity="other">Esto REEMPLAZARÁ todas tus personalizaciones de deslizamiento corto por las %1$d asignaciones del archivo.</item></plurals>
+    <plurals name="import_preview_short_swipe_warning"><item quantity="one">Esto REEMPLAZARÁ todas tus personalizaciones de deslizamiento corto por %1$d asignación del archivo.</item><item quantity="many">Esto REEMPLAZARÁ todas tus personalizaciones de deslizamiento corto por las %1$d asignaciones del archivo.</item><item quantity="other">Esto REEMPLAZARÁ todas tus personalizaciones de deslizamiento corto por las %1$d asignaciones del archivo.</item></plurals>
     <plurals name="import_preview_custom_themes_count"><item quantity="one">%1$d tema personalizado en esta copia</item><item quantity="many">%1$d temas personalizados en esta copia</item><item quantity="other">%1$d temas personalizados en esta copia</item></plurals>
     <string name="import_preview_custom_themes_merge">Combinar — en conflicto gana el archivo, los demás temas se conservan (recomendado)</string>
     <string name="import_preview_custom_themes_replace">Reemplazar — borra tus temas personalizados, instala el conjunto del archivo</string>
@@ -1495,10 +1495,10 @@
     <string name="clipboard_backup_import_failed_title">Error al importar el portapapeles</string>
     <string name="clipboard_backup_import_failed">No se pudo importar el historial del portapapeles:\n\n%1$s\n\nAsegúrate de que el archivo sea una copia de seguridad válida del portapapeles de CleverKeys.</string>
     <string name="clipboard_backup_zip_export_success_title">Portapapeles completo exportado</string>
-    <string name="clipboard_backup_zip_saved">Copia del portapapeles con medios guardada.</string>
-    <string name="clipboard_backup_zip_restore_hint">Restaura con «Importar ZIP» para recuperar todas las entradas, incluidas imágenes, vídeos y otros medios.</string>
+    <string name="clipboard_backup_zip_saved">Copia del portapapeles con archivos multimedia guardada.</string>
+    <string name="clipboard_backup_zip_restore_hint">Restaura con «Importar ZIP» para recuperar todas las entradas, incluidas imágenes, vídeos y otros archivos multimedia.</string>
     <string name="clipboard_backup_zip_export_failed_title">Error al exportar el ZIP del portapapeles</string>
-    <string name="clipboard_backup_zip_export_failed">No se pudo exportar el historial del portapapeles con medios:\n\n%1$s</string>
+    <string name="clipboard_backup_zip_export_failed">No se pudo exportar el historial del portapapeles con archivos multimedia:\n\n%1$s</string>
     <string name="clipboard_backup_zip_import_success_title">Portapapeles completo importado</string>
     <string name="clipboard_backup_zip_import_completed">Importación completa del portapapeles finalizada.</string>
     <string name="clipboard_backup_zip_media_restored_note">Se restauraron todos los archivos multimedia y las miniaturas.</string>
@@ -2016,9 +2016,9 @@
     <string name="clipboard_filter_dialog_title">Filtros</string>
     <string name="clipboard_filter_match_all">Coincidir: todas</string>
     <string name="clipboard_filter_match_any">Coincidir: cualquiera</string>
-    <string name="clipboard_paste_media_unsupported">No se pueden pegar medios aquí</string>
+    <string name="clipboard_paste_media_unsupported">No se puede pegar contenido multimedia aquí</string>
     <string name="clipboard_paste_incomplete">Pegado incompleto: la aplicación no aceptó todo el recorte.</string>
-    <string name="clipboard_paste_media_private_refused">Esta app no acepta medios directamente: las entradas privadas nunca se colocan en el portapapeles del sistema</string>
+    <string name="clipboard_paste_media_private_refused">Esta app no acepta contenido multimedia directamente: las entradas privadas nunca se colocan en el portapapeles del sistema</string>
     <string name="clipboard_time_just_now">Ahora mismo</string>
     <string name="clipboard_time_yesterday">Ayer</string>
     <string name="clipboard_todo_prefix_done">[hecho]</string>
@@ -2754,7 +2754,7 @@
     <string name="theme_pill_enter">Intro como píldora</string>
     <string name="theme_pill_action">Tecla de acción como píldora</string>
     <string name="theme_pill_numbers">Tecla 123 como píldora</string>
-    <string name="theme_letter_emoji">Tecla de emoji dibujada como una letra</string>
+    <string name="theme_letter_emoji">Tecla de emoji dibujada como una tecla de letra</string>
     <string name="theme_function_chars">Caracteres dibujados como teclas de función</string>
     <string name="theme_dynamic_color">Seguir los colores del fondo de pantalla (Android 12+)</string>
     <string name="theme_shape_function_label_scale">Tamaño del texto de teclas de función</string>

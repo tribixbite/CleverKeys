@@ -717,7 +717,7 @@
     <string name="swipe_engine_fallback_title">Gagamitin ang geometric engine</string>
     <string name="swipe_engine_fallback_desc">Walang diksyunaryo ang CTC para sa %1$s, kaya geometric engine ang magde-decode. Sinusuportahan ng CTC: %2$s.</string>
     <string name="collision_warning_title">May nakitang salungatan sa contraction</string>
-    <plurals name="collision_warning_body"><item quantity="one">Papalitan sana ng %1$d shortcut mula sa imported pack ang totoong salita sa ibang aktibong wika (%2$s). Opsyonal na mungkahi na ito ngayon.</item><item quantity="other">Papalitan sana ng %1$d shortcut mula sa imported pack ang mga totoong salita sa ibang aktibong wika (%2$s). Opsyonal na mungkahi na ang mga ito ngayon.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">Papalitan sana ng %1$d shortcut mula sa na-import na language pack ang totoong salita sa iba mo pang aktibong wika (%2$s). Opsyonal na mungkahi na ito ngayon, kaya magagamit pa rin ang dalawang baybay.</item><item quantity="other">Papalitan sana ng %1$d shortcut mula sa na-import na language pack ang mga totoong salita sa iba mo pang aktibong wika (%2$s). Opsyonal na mungkahi na ang mga ito ngayon, kaya magagamit pa rin ang dalawang baybay.</item></plurals>
     <string name="collision_warning_examples">Mga apektadong shortcut:</string>
     <string name="swipe_context_rescoring_title">Gamitin ang konteksto sa pag-rank</string>
     <string name="swipe_context_rescoring_desc">Inaayos muli ang mga mungkahi sa swipe gamit ang mga pares ng salitang na-type mo na sa device na ito. Halos magkapantay na resulta lang ang pinagpapasyahan — hindi kailanman pinapalitan ang malinaw na nakilalang swipe. Walang epekto hangga\'t hindi pa natututo ang keyboard mula sa iyong pag-type, na nangangailangang naka-on ang on-device na pagkatuto.</string>
@@ -810,7 +810,7 @@
     <string name="backup_password_change">Palitan ang Password</string>
     <string name="backup_password_remove">Tanggalin</string>
     <string name="backup_password_allow_intent_title">Payagan ang password sa pamamagitan ng automation intent</string>
-    <string name="backup_password_allow_intent_desc">Naka-off bilang default. Kapag naka-on, ang IMPORT sa pamamagitan ng am start ay maaaring magpasa ng --es passphrase. Tumutulo sa shell history — gumamit ng HISTIGNORE / space sa unahan.</string>
+    <string name="backup_password_allow_intent_desc">Naka-off bilang default. Kapag naka-on, ang IMPORT sa pamamagitan ng am start ay maaaring magpasa ng --es passphrase. Puwedeng malantad ang passphrase sa shell history — gumamit ng HISTIGNORE / space sa unahan.</string>
     <string name="backup_password_set_dialog_title">Itakda ang Password ng Backup</string>
     <string name="backup_password_change_dialog_title">Palitan ang Password ng Backup</string>
     <string name="backup_password_remove_dialog_title">Tanggalin ang Password ng Backup</string>
@@ -2702,7 +2702,7 @@
     <string name="theme_pill_enter">Enter bilang pill</string>
     <string name="theme_pill_action">Action key bilang pill</string>
     <string name="theme_pill_numbers">123 key bilang pill</string>
-    <string name="theme_letter_emoji">Emoji key na iginuhit na parang letra</string>
+    <string name="theme_letter_emoji">Emoji key na iginuhit na parang key ng letra</string>
     <string name="theme_function_chars">Mga character na iginuhit bilang function key</string>
     <string name="theme_dynamic_color">Sundin ang mga kulay ng wallpaper (Android 12+)</string>
     <string name="theme_shape_function_label_scale">Laki ng Teksto ng Function Key</string>

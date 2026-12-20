@@ -257,7 +257,7 @@
     <string name="clipboard_entry_expand_descr">Espandi o comprimi la voce</string>
     <string name="clipboard_entry_edit_descr">Modifica voce</string>
     <string name="clipboard_entry_pin_descr">Fissa voce</string>
-    <string name="clipboard_entry_unpin_descr">Sblocca voce</string>
+    <string name="clipboard_entry_unpin_descr">Rimuovi dagli elementi fissati</string>
     <string name="clipboard_entry_todo_descr">Aggiungi alle attività</string>
     <string name="clipboard_entry_done_descr">Attiva/disattiva completata</string>
     <string name="clipboard_entry_status_descr">Cambia stato attività</string>
@@ -373,7 +373,7 @@
     <string name="activities_layout_title">Gestione layout</string>
     <string name="activities_layout_desc">QWERTY, Dvorak, Colemak &amp; altro</string>
     <string name="activities_calibration_title">Calibrazione scorrimenti brevi</string>
-    <string name="activities_calibration_desc">Esercita e regola la sensibilità dei gesti</string>
+    <string name="activities_calibration_desc">Esercitati e regola la sensibilità dei gesti</string>
     <string name="activities_whats_new_title">Novità</string>
     <string name="activities_whats_new_desc">Scopri le ultime funzionalità e il registro delle modifiche</string>
 
@@ -749,7 +749,7 @@
     <string name="swipe_engine_fallback_title">Verrà usato il motore geometrico</string>
     <string name="swipe_engine_fallback_desc">CTC non dispone di un dizionario per %1$s; i gesti saranno quindi decodificati dal motore geometrico. CTC supporta: %2$s.</string>
     <string name="collision_warning_title">Trovati conflitti nelle contrazioni</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d scorciatoia di un pacchetto importato avrebbe sostituito una parola reale nell’altra lingua attiva (%2$s). Ora è un suggerimento facoltativo.</item><item quantity="many">%1$d scorciatoie di un pacchetto importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi.</item><item quantity="other">%1$d scorciatoie di un pacchetto importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d scorciatoia di un pacchetto lingua importato avrebbe sostituito una parola reale nell’altra lingua attiva (%2$s). Ora è un suggerimento facoltativo, quindi entrambe le grafie restano disponibili.</item><item quantity="many">%1$d scorciatoie di un pacchetto lingua importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi, quindi entrambe le grafie restano disponibili.</item><item quantity="other">%1$d scorciatoie di un pacchetto lingua importato avrebbero sostituito parole reali nell’altra lingua attiva (%2$s). Ora sono suggerimenti facoltativi, quindi entrambe le grafie restano disponibili.</item></plurals>
     <string name="collision_warning_examples">Scorciatoie interessate:</string>
     <string name="swipe_context_rescoring_title">Usa il contesto per ordinare</string>
     <string name="swipe_context_rescoring_desc">Riordina i suggerimenti di scorrimento usando le coppie di parole che hai già digitato su questo dispositivo. Interviene solo sui risultati quasi alla pari: un gesto riconosciuto con chiarezza non viene mai scavalcato. Non ha effetto finché la tastiera non ha imparato dalla tua digitazione, il che richiede l’apprendimento sul dispositivo attivo.</string>
@@ -2776,7 +2776,7 @@
     <string name="theme_pill_enter">Invio a pillola</string>
     <string name="theme_pill_action">Tasto azione a pillola</string>
     <string name="theme_pill_numbers">Tasto 123 a pillola</string>
-    <string name="theme_letter_emoji">Tasto emoji disegnato come una lettera</string>
+    <string name="theme_letter_emoji">Tasto emoji disegnato come un tasto con una lettera</string>
     <string name="theme_function_chars">Caratteri disegnati come tasti funzione</string>
     <string name="theme_dynamic_color">Segui i colori dello sfondo (Android 12+)</string>
     <string name="theme_shape_function_label_scale">Dimensione testo tasti funzione</string>

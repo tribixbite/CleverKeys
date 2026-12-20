@@ -614,10 +614,10 @@
     <string name="input_show_exact_typed_title">نمایش واژهٔ دقیقاً تایپ‌شده</string>
     <string name="input_show_exact_typed_desc">حروفی که واقعاً تایپ کرده‌اید به‌عنوان پیشنهاد نمایش داده می‌شود؛ با لمس به واژه‌نامه افزوده می‌شود</string>
     <string name="input_context_aware_title">پیش‌بینی‌های آگاه به زمینه</string>
-    <string name="input_context_aware_desc">از الگوهای تایپ یاد بگیرید (مدل N-gram)</string>
+    <string name="input_context_aware_desc">یادگیری از الگوهای تایپ (مدل N-gram)</string>
     <string name="input_personalized_learning_title">یادگیری شخصی‌سازی‌شده</string>
     <string name="input_personalized_learning_desc">یادگیری واژه‌هایی که زیاد تایپ می‌کنید</string>
-    <string name="input_learning_aggression_title">تهاجم یادگیری</string>
+    <string name="input_learning_aggression_title">شدت یادگیری</string>
     <string name="input_learning_aggression_desc">چقدر عادت‌ها بر پیش‌بینی‌ها تأثیر می‌گذارند</string>
     <string name="input_context_boost_title">ضریب تقویت زمینه</string>
     <string name="input_context_boost_desc">چقدر زمینه بر پیش‌بینی‌ها تأثیر می‌گذارد (۰٫۵ تا ۵٫۰)</string>
@@ -785,7 +785,7 @@
     <string name="provenance_frequency_score">امتیاز بسامد: %1$.2f</string>
     <string name="provenance_recency_score">امتیاز تازگی: %1$.2f</string>
     <string name="provenance_base_boost">تقویت پایه: %1$.2f</string>
-    <string name="provenance_aggression">تهاجم: %1$s (%2$.2f×)</string>
+    <string name="provenance_aggression">شدت یادگیری: %1$s (%2$.2f×)</string>
     <string name="provenance_final_boost">تقویت نهایی: %1$.2f</string>
     <string name="provenance_aggression_conservative">محافظه‌کارانه</string>
     <string name="provenance_aggression_balanced">متعادل</string>

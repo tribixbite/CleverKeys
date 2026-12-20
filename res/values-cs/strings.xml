@@ -48,7 +48,7 @@
     <string name="key_descr_doc_home">Začátek dokumentu</string>
     <string name="key_descr_doc_end">Konec dokumentu</string>
     <string name="key_descr_clipboard">Správce schránky</string>
-    <string name="key_descr_combining">Kombinace diakritiky</string>
+    <string name="key_descr_combining">Kombinující diakritika</string>
     <string name="key_descr_dead_key">Mrtvá klávesa</string>
     <string name="key_descr_zwj">Spojka nulové šířky (ZWJ)</string>
     <string name="key_descr_zwnj">Oddělovač nulové šířky (ZWNJ)</string>
@@ -531,7 +531,7 @@
     <string name="swipe_enable_desc_short_swipes_only">Vypnuto, dokud je zapnuta volba Pouze krátké tahy (Nastavení gest).</string>
     <string name="gesture_max_distance_desc_short_swipes_only">Nepoužívá se, dokud je zapnuta volba Pouze krátké tahy: každý tah od minimální vzdálenosti výše je krátký tah.</string>
     <string name="gesture_vertical_threshold_title">Svislý práh</string>
-    <string name="gesture_vertical_threshold_desc" formatted="false">% výšky klávesy, o které musí prst pohybovat, aby se aktivoval výběr řádku. Vyšší = obtížnější náhodné vybrání řádků.</string>
+    <string name="gesture_vertical_threshold_desc" formatted="false">% výšky klávesy, o kolik se musí prst posunout, aby se aktivoval výběr řádku. Vyšší = obtížnější náhodné vybrání řádků.</string>
     <string name="gesture_vertical_speed_title">Svislá rychlost</string>
     <string name="gesture_vertical_speed_desc">Násobitel rychlosti pro výběr řádku (nižší = pomalejší). Výběr znaků zůstává na plné rychlosti.</string>
     <string name="gesture_selection_delete_mode_title">Pohyb výběru</string>
@@ -583,7 +583,7 @@
     <string name="input_show_exact_typed_title">Zobrazit přesně napsané slovo</string>
     <string name="input_show_exact_typed_desc">Nabídnout skutečně napsaná písmena jako návrh; klepnutím je přidáte do slovníku</string>
     <string name="input_context_aware_title">Předpovědi se znalostí kontextu</string>
-    <string name="input_context_aware_desc">Učit se z vzorů psaní (N-gramový model)</string>
+    <string name="input_context_aware_desc">Učit se ze vzorů psaní (N-gramový model)</string>
     <string name="input_personalized_learning_title">Personalizované učení</string>
     <string name="input_personalized_learning_desc">Učit se, která slova často píšete</string>
     <string name="input_learning_aggression_title">Agresivita učení</string>
@@ -712,7 +712,7 @@
     <string name="swipe_engine_fallback_title">Použije se geometrický modul</string>
     <string name="swipe_engine_fallback_desc">CTC nemá slovník pro %1$s, proto tahy dekóduje geometrický modul. CTC podporuje: %2$s.</string>
     <string name="collision_warning_title">Nalezeny konflikty kontrakcí</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d zkratka z importovaného balíčku by přepsala skutečné slovo v druhém aktivním jazyce (%2$s). Nyní je jen volitelným návrhem.</item><item quantity="few">%1$d zkratky z importovaného balíčku by přepsaly skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy.</item><item quantity="many">%1$d zkratky z importovaného balíčku by přepsaly skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy.</item><item quantity="other">%1$d zkratek z importovaného balíčku by přepsalo skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d zkratka z importovaného balíčku by přepsala skutečné slovo v druhém aktivním jazyce (%2$s). Nyní je jen volitelným návrhem, takže obě podoby zůstávají dostupné.</item><item quantity="few">%1$d zkratky z importovaného balíčku by přepsaly skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy, takže obě podoby zůstávají dostupné.</item><item quantity="many">%1$d zkratky z importovaného balíčku by přepsaly skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy.</item><item quantity="other">%1$d zkratek z importovaného balíčku by přepsalo skutečná slova v druhém aktivním jazyce (%2$s). Nyní jsou jen volitelnými návrhy, takže obě podoby zůstávají dostupné.</item></plurals>
     <string name="collision_warning_examples">Dotčené zkratky:</string>
     <string name="swipe_context_rescoring_title">Řadit tahy podle kontextu</string>
     <string name="swipe_context_rescoring_desc">Přeřadí návrhy tahů podle dvojic slov, které jste už napsali v tomto zařízení. Rozhoduje jen téměř vyrovnané výsledky — jasně rozpoznaný tah nikdy nepřepíše. Nic nedělá, dokud se klávesnice nenaučí z vašeho psaní, k čemuž musí být zapnuté učení na zařízení.</string>
@@ -1207,7 +1207,7 @@
     <string name="layout_language_xml_invalid">Atribut language musí být kód jazyka, například fa nebo pt_br</string>
     <string name="keyboard_lang_layout_active">Jazyk: %1$s</string>
     <string name="keyboard_lang_layout_missing">Jazyk: %1$s (slovník není nainstalován)</string>
-    <string name="keyboard_lang_bound_by_layout">Jazyk určuje toto rozložení: %1$s</string>
+    <string name="keyboard_lang_bound_by_layout">Toto rozložení určuje jazyk: %1$s</string>
     <string name="multilang_layout_binding_hint">Každé rozložení může mít vlastní jazyk (Správce rozložení). Když je takové rozložení aktivní, nahrazuje tato nastavení jazyků.</string>
     <string name="multilang_layout_bound_note">Rozložení s vlastním jazykem: %1$s</string>
     <string name="text_action_assist_name">Asistent textu</string>
@@ -2782,7 +2782,7 @@
     <string name="theme_pill_enter">Enter jako ovál</string>
     <string name="theme_pill_action">Akční klávesa jako ovál</string>
     <string name="theme_pill_numbers">Klávesa 123 jako ovál</string>
-    <string name="theme_letter_emoji">Klávesa emoji vykreslená jako písmeno</string>
+    <string name="theme_letter_emoji">Klávesa emoji vykreslená jako písmenová klávesa</string>
     <string name="theme_function_chars">Znaky vykreslené jako funkční klávesy</string>
     <string name="theme_dynamic_color">Barvy podle tapety (Android 12+)</string>
     <string name="theme_shape_function_label_scale">Velikost textu funkčních kláves</string>

@@ -39,8 +39,8 @@
     <string name="key_descr_pasteAsPlainText">일반 텍스트로 붙여넣기</string>
     <string name="key_descr_undo">실행 취소</string>
     <string name="key_descr_redo">다시 실행</string>
-    <string name="key_descr_ª">순서 표시기</string>
-    <string name="key_descr_º">순서 표시기</string>
+    <string name="key_descr_ª">서수 표시 기호</string>
+    <string name="key_descr_º">서수 표시 기호</string>
     <string name="key_descr_superscript">위 첨자</string>
     <string name="key_descr_subscript">아래 첨자</string>
     <string name="key_descr_page_up">페이지 위</string>
@@ -91,7 +91,7 @@
     <string name="key_descr_switch_numeric">숫자 및 기호 키보드</string>
     <string name="key_descr_switch_emoji">이모지 키보드</string>
     <string name="key_descr_switch_gif">GIF 키보드</string>
-    <string name="clipboard_remove_confirm">이 클립보드를 제거하시겠습니까?</string>
+    <string name="clipboard_remove_confirm">이 클립보드 항목을 제거하시겠습니까?</string>
     <string name="clipboard_remove_confirmed">예</string>
     <string name="toast_no_voice_input">설치된 음성 입력 앱이 없습니다</string>
 
@@ -106,7 +106,7 @@
     <string name="private_copy_toast">CleverKeys에 비공개로 복사했습니다</string>
     <string name="private_copy_expose_dialog_title">시스템 클립보드에 복사하시겠습니까?</string>
     <string name="private_copy_expose_dialog_message">이 항목은 비공개로 복사되었습니다. 시스템 클립보드에 복사하면 포그라운드 앱과 다른 클립보드 관리자에 텍스트가 노출됩니다. 그래도 복사하시겠습니까?</string>
-    <string name="private_copy_expose_dialog_confirm">복사</string>
+    <string name="private_copy_expose_dialog_confirm">그래도 복사</string>
     <string name="private_copy_expose_dialog_cancel">취소</string>
     <string name="private_share_expose_dialog_title">비공개 텍스트를 공유하시겠습니까?</string>
     <string name="private_share_expose_dialog_message">이 항목은 비공개로 복사되었습니다. 공유하면 선택한 텍스트가 사용자가 고른 앱으로 전달됩니다. 그래도 공유하시겠습니까?</string>
@@ -504,8 +504,8 @@
     <string name="clipboard_move_to_top">맨 위로 이동</string>
     <string name="clipboard_reorder_unavailable">순서를 바꾸려면 검색과 필터를 지우세요</string>
     <string name="clipboard_reorder_moved">%2$d개 중 %1$d번째로 이동함</string>
-    <string name="clipboard_private_copy_other_apps_title">다른 앱에서 개인 복사</string>
-    <string name="clipboard_private_copy_other_apps_desc">다른 앱의 텍스트 선택 메뉴에 \"개인 복사\"를 추가합니다. 선택한 텍스트를 CleverKeys에만 복사하고 시스템 클립보드에는 저장하지 않습니다. 활성화하면 다른 앱에서 볼 수 있는 앱 항목이 추가됩니다.</string>
+    <string name="clipboard_private_copy_other_apps_title">다른 앱에서 비공개 복사</string>
+    <string name="clipboard_private_copy_other_apps_desc">다른 앱의 텍스트 선택 메뉴에 \"비공개 복사\"를 추가합니다. 선택한 텍스트를 CleverKeys에만 복사하고 시스템 클립보드에는 저장하지 않습니다. 활성화하면 다른 앱에서 볼 수 있는 앱 항목이 추가됩니다.</string>
     <string name="clipboard_sanitize_links_title">추적 매개변수 제거</string>
     <string name="clipboard_sanitize_links_desc">복사한 URL에서 utm_*, fbclid 등을 제거합니다. ClearURLs를 기반으로 합니다.</string>
     <string name="clipboard_sanitize_system_title">시스템 클립보드도 정리</string>
@@ -1428,7 +1428,7 @@
     <string name="backup_section_label_clipboard_media">클립보드 미디어 파일</string>
     <string name="backup_section_label_learned_data">학습된 언어 데이터</string>
     <string name="backup_result_oversized_excluded">• 너무 커서 읽을 수 없어 이 백업에 포함되지 않은 클립보드 항목: %1$d</string>
-    <string name="backup_result_source_oversized">• 이 백업이 너무 커서 읽을 수 없다며 제외한 클립보드 항목: %1$d</string>
+    <string name="backup_result_source_oversized">• 너무 커서 읽을 수 없어 이 백업에서 제외된 클립보드 항목: %1$d</string>
     <string name="backup_headless_private_target_refused">거부됨: 해당 위치는 CleverKeys의 비공개 저장소 안에 있습니다. /sdcard/Download 같은 공유 폴더를 사용하세요.</string>
     <string name="backup_result_full_clipboard_imported">• 가져온 클립보드 항목: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• 건너뛴 클립보드 항목: %1$d(중복)</string>
