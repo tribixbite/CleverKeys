@@ -884,15 +884,18 @@ def wav_seconds(name: str) -> float:
 
 
 def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
-               stop_tap: bool, hold_ms: int = 0) -> Path:
+               stop_tap: bool, hold_ms: int = 0, variant: str = "",
+               mic_to: Optional[Tuple[int, int]] = None) -> Path:
     """For each clip: clear, tap the keyboard's microphone key at `mic`, wait 1.5 s, play the
     clip from the host app (phone loudspeaker), wait for it to end + 8 s (cloud recognisers
     commit their last words late: SwiftKey lost them at + 4 s in the pilot), read the field.
     `stop_tap`: tap the mic key again after the clip (keyboards that keep listening).
     `hold_ms`: long-press the key instead of tapping it (SwiftKey: voice is on the comma key's
-    long press when its toolbar has no microphone)."""
+    long press when its toolbar has no microphone).
+    `mic_to`: swipe from `mic` to here instead (CleverKeys: voice is a short swipe to a key
+    corner). `variant`: a label kept with every row (e.g. the CleverKeys voice pack)."""
     allc = voice_clips()
-    path = ph.out / f"voice-{kb}.jsonl"
+    path = ph.out / f"voice-{kb}{'-' + variant if variant else ''}.jsonl"
     rows = []
     for ci in clips:
         asset, ref = allc[ci]
@@ -900,7 +903,10 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         lab = f"c{ci}"
         script = [f"exec {lab}.clear am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR",
                   "sleep 700",
-                  (f"trace {lab}.mic 0 {mic[0]} {mic[1]} {hold_ms} {mic[0]} {mic[1]}" if hold_ms
+                  (f"trace {lab}.mic 0 {mic[0]} {mic[1]} 40 {(mic[0] + mic_to[0]) / 2:.0f} "
+                   f"{(mic[1] + mic_to[1]) / 2:.0f} 80 {mic_to[0]} {mic_to[1]} 100 {mic_to[0]} {mic_to[1]}"
+                   if mic_to else
+                   f"trace {lab}.mic 0 {mic[0]} {mic[1]} {hold_ms} {mic[0]} {mic[1]}" if hold_ms
                    else f"tap {lab}.mic {mic[0]} {mic[1]}"), "sleep 1500",
                   f"exec {lab}.play am broadcast -p {HOST_PKG} -a org.kbbench.PLAY --es asset {asset}",
                   f"sleep {int(dur * 1000) + 8000}"]
@@ -919,10 +925,14 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         ref_n, hyp_n = norm_text(ref), norm_text(got)
         we, wn = word_errors(ref_n, hyp_n)
         ce, cn = char_errors(ref_n, hyp_n)
-        rec = {"keyboard": kb, "phone": ph.name, "clip": asset, "ref": ref_n, "field": got,
+        rec = {"keyboard": kb, "variant": variant, "phone": ph.name, "clip": asset, "ref": ref_n,
+               "field": got,
                "word_err": we, "words": wn, "char_err": ce, "chars": cn,
                "final_after_audio_ms": round((last_change - play_end) / 1e6)
                if play_end and last_change else None}
+        # keyboard process memory right after the clip (engine still loaded): TOTAL PSS / RSS kB
+        mem = ph.sh(f"dumpsys meminfo {KEYBOARDS[kb].pkg} | grep -m1 -E '^ *TOTAL'").split()
+        rec["meminfo_total"] = mem[1:4] if len(mem) > 3 else mem
         print(f"{asset}: WER {we}/{wn} -> {got!r}")
         rows.append(rec)
         ph.broadcast("HIDE")
@@ -981,7 +991,7 @@ def summarize(out: Path) -> None:
     acc: Dict[Tuple[str, str, str, str], Dict[int, dict]] = {}
     loads: Dict[Tuple[str, str, str], List[dict]] = {}
     voice: Dict[Tuple[str, str], List[dict]] = {}
-    for pdir in sorted(p for p in out.iterdir() if p.is_dir()):
+    for pdir in sorted(p for p in out.iterdir() if p.is_dir() and not p.name.startswith("pilot")):
         for f in sorted(pdir.glob("results-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
@@ -998,7 +1008,8 @@ def summarize(out: Path) -> None:
         for f in sorted(pdir.glob("voice-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                voice.setdefault((r["keyboard"], r["phone"]), []).append(r)
+                kbv = r["keyboard"] + (f"-{r['variant']}" if r.get("variant") else "")
+                voice.setdefault((kbv, r["phone"]), []).append(r)
 
     def pct(a: float, b: float) -> str:
         return f"{100 * a / b:.1f}" if b else "-"
@@ -1056,6 +1067,44 @@ def summarize(out: Path) -> None:
     print("\n".join(lines))
 
 
+# ───────────────────────────── misses ──────────────────────────────────
+
+def export_misses(out: Path, keyboards: Sequence[str]) -> None:
+    """For every missed item of `keyboards`, write <phone>/misses/<kb>-<mode>-<set>-i<N>.inj
+    (the exact injector lines of that item: CLEAR, every tap/trace with its points and times)
+    and a .json with the result row, so the item can be re-injected on its own:
+      adb push X.inj /data/local/tmp/kbb-script.txt && adb shell CLASSPATH=... app_process / Inj ...
+    The lines are cut from the batch's raw/<tag>.inj by the item label (i<N>.)."""
+    for pdir in sorted(p for p in out.iterdir() if p.is_dir() and not p.name.startswith("pilot")):
+        mdir = pdir / "misses"
+        for f in sorted(pdir.glob("results-*.jsonl")):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                if r.get("ok", True) or r["keyboard"] not in keyboards:
+                    continue
+                tag = f"{r['keyboard']}-{r['mode']}-{r['set']}"
+                lab = f"i{r['i']}."
+                lines: List[str] = []
+                for inj in sorted((pdir / "raw").glob(f"{tag}-*.inj")):
+                    inside = False
+                    for il in inj.read_text().splitlines():  # the block i<N>.clear .. i<N>.end
+                        fld = il.split()
+                        if len(fld) > 1 and fld[1] == f"{lab}clear":
+                            inside = True
+                        if inside:
+                            lines.append(il)
+                        if len(fld) > 1 and fld[1] == f"{lab}end":
+                            inside = False
+                if not lines:
+                    continue
+                mdir.mkdir(exist_ok=True)
+                stem = mdir / f"{tag}-i{r['i']:03d}"
+                stem.with_suffix(".inj").write_text("\n".join(lines) + "\n")
+                stem.with_suffix(".json").write_text(json.dumps(r, indent=1))
+        if mdir.exists():
+            print(f"{pdir.name}: {len(list(mdir.glob('*.inj')))} miss scripts in {mdir}")
+
+
 # ──────────────────────────── snapshot ─────────────────────────────────
 
 def snapshot(ph: Phone) -> Path:
@@ -1097,6 +1146,8 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("snapshot")
     sub.add_parser("score")
+    s = sub.add_parser("misses")
+    s.add_argument("keyboards", nargs="*", default=["cleverkeys"])
     sub.add_parser("ui-list")
     s = sub.add_parser("ui-tap")
     s.add_argument("pattern")
@@ -1121,9 +1172,14 @@ def main() -> None:
     s.add_argument("--clips", default="", help="comma-separated clip indexes (default all 18)")
     s.add_argument("--stop-tap", action="store_true")
     s.add_argument("--hold-ms", type=int, default=0, help="long-press the mic key this long")
+    s.add_argument("--mic-to", default="", help="x,y: swipe from --mic to here instead of a tap")
+    s.add_argument("--variant", default="", help="label for this run (e.g. tiny / small)")
     a = ap.parse_args()
     if a.cmd == "score":
         summarize(a.out)
+        return
+    if a.cmd == "misses":
+        export_misses(a.out, a.keyboards)
         return
     if not a.phone:
         ap.error("--phone is required")
@@ -1157,7 +1213,8 @@ def main() -> None:
         elif a.cmd == "voice":
             x, y = map(int, a.mic.split(","))
             clips = [int(c) for c in a.clips.split(",")] if a.clips else list(range(18))
-            voice_test(ph, a.kb, (x, y), clips, a.stop_tap, a.hold_ms)
+            to = tuple(map(int, a.mic_to.split(","))) if a.mic_to else None
+            voice_test(ph, a.kb, (x, y), clips, a.stop_tap, a.hold_ms, a.variant, to)
 
 
 if __name__ == "__main__":
