@@ -385,6 +385,16 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 
 ### Agent and device work open now
 
+- **Bench pilot swipe misses (2026-12-20, agent):** every CleverKeys miss of the Note10+ pilot
+  replayed on the JVM ([doc](../docs/eval/2026-12-20-bench-pilot-swipe-misses.md),
+  `KbBenchPilotReplayTest`). FIXED: replayed `I've` committed nothing because its DOWN fell in the
+  3 dp `margin_top` band, which had no key (`KeyboardGeometry` now gives it to the first row).
+  Synthetic `very`/`good`/`there` (and the `call`/`food` near ties) are the harness's constant-speed
+  paths: a 20 ms hold per key fixes them; recommendations sent to the bench owner in the doc. OPEN
+  (agent, needs a pre-registered held-out gate before any ranking change): `noon`→`non` (`non` 209 >
+  `noon` 187 in `en_enhanced.json`), `you're`→`your` and `I've`→`one` on human traces too; the same
+  dead strip left of rows without `a` (`tx < marginLeft` → no key).
+
 - **Minecraft landscape resize (2026-12-19, FIXED `18861deb3`, verified on `.83`):** the
   maintainer's video of the rooted Saga (Android 13, landscape, 118 px camera cutout on the right).
   Root cause from `CkResize` logging (throwaway branch `agent/resize-diag`, never merged): Minecraft
