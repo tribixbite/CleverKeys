@@ -1,0 +1,19 @@
+TXT 6306345075211504 -1 -1 0 ||
+TXT 6306345075458379 -1 -1 0 ||
+PLAY_START 6306347403761295 voice/s-6930-75918-0002.wav
+TXT 6306348839676190 0 4 4 |Cong|
+TXT 6306348919908169 0 7 7 |Congrat|
+TXT 6306349034657492 0 9 9 |Congratul|
+TXT 6306349310425305 0 15 15 |Congratulations|
+TXT 6306350065769783 0 22 22 |Congratulations report|
+TXT 6306350622769158 0 26 26 |Congratulations report and|
+TXT 6306350700792179 0 25 25 |Congratulations report in|
+TXT 6306350772252075 0 29 29 |Congratulations report and up|
+TXT 6306350907974731 0 31 31 |Congratulations report and upon|
+TXT 6306350962887127 0 35 35 |Congratulations report and upon the|
+TXT 6306351219940200 0 44 44 |Congratulations report and upon the princess|
+TXT 6306352239132960 0 55 55 |Congratulations report and upon the princess everywhere|
+TXT 6306352425084157 0 62 62 |Congratulations report and upon the princess everywhere during|
+TXT 6306352754611345 0 66 66 |Congratulations report and upon the princess everywhere during her|
+PLAY_END 6306352860840147 voice/s-6930-75918-0002.wav
+TXT 6306353043283793 0 74 74 |Congratulations report and upon the princess everywhere during her journey|

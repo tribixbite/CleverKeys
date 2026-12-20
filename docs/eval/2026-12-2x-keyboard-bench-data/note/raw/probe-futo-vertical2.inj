@@ -1,0 +1,38 @@
+exec clear0 am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 500
+tap p0 464 1696
+sleep 260
+mark e0
+tap p1 464 1683
+sleep 260
+mark e1
+tap p2 464 1671
+sleep 260
+mark e2
+tap p3 464 1658
+sleep 260
+mark e3
+tap p4 464 1646
+sleep 260
+mark e4
+tap p5 464 1633
+sleep 260
+mark e5
+tap p6 464 1621
+sleep 260
+mark e6
+tap p7 464 1608
+sleep 260
+mark e7
+tap p8 464 1595
+sleep 260
+mark e8
+tap p9 464 1583
+sleep 260
+mark e9
+tap p10 464 1570
+sleep 260
+mark e10
+tap p11 464 1558
+sleep 260
+mark e11

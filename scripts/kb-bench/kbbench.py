@@ -534,8 +534,28 @@ def map_futo_point(g: Geometry, nx: float, ny: float) -> Tuple[float, float]:
     return x, y
 
 
+MAX_START_DWELL_MS = 150
+
+
+def cap_start_dwell(raw: List[List[float]]) -> List[List[float]]:
+    """Shorten a trace's initial stationary dwell to MAX_START_DWELL_MS.
+
+    FUTO's collection keyboard had no long-press popups, so some writers rest on the first key
+    for 300+ ms before moving. Replayed on a keyboard with a long-press delay that becomes an
+    accent popup instead of a swipe (pilot: Gboard typed "ẞ" for "please"). Points before the
+    finger first moves half a key (0.05 in FUTO x) are dropped except the DOWN, and the rest
+    of the trace is moved earlier so the dwell is at most MAX_START_DWELL_MS."""
+    x0, y0, t0 = raw[0]
+    i = next((k for k, (x, y, _) in enumerate(raw)
+              if math.hypot(x - x0, (y - y0) * 0.3) > 0.05), len(raw) - 1)
+    lag = raw[i][2] - t0 - MAX_START_DWELL_MS
+    if lag <= 0 or i == 0:
+        return raw
+    return [raw[0]] + [[x, y, t - lag] for x, y, t in raw[i:]]
+
+
 def replay_trace(g: Geometry, tr: dict) -> List[Tuple[int, float, float]]:
-    pts = [(int(round(t)), *map_futo_point(g, x, y)) for x, y, t in tr["pts"]]
+    pts = [(int(round(t)), *map_futo_point(g, x, y)) for x, y, t in cap_start_dwell(tr["pts"])]
     # keep strictly increasing times (the injector schedules on them)
     out: List[Tuple[int, float, float]] = []
     for t, x, y in pts:
@@ -866,7 +886,8 @@ def wav_seconds(name: str) -> float:
 def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
                stop_tap: bool, hold_ms: int = 0) -> Path:
     """For each clip: clear, tap the keyboard's microphone key at `mic`, wait 1.5 s, play the
-    clip from the host app (phone loudspeaker), wait for it to end + 4 s, read the field.
+    clip from the host app (phone loudspeaker), wait for it to end + 8 s (cloud recognisers
+    commit their last words late: SwiftKey lost them at + 4 s in the pilot), read the field.
     `stop_tap`: tap the mic key again after the clip (keyboards that keep listening).
     `hold_ms`: long-press the key instead of tapping it (SwiftKey: voice is on the comma key's
     long press when its toolbar has no microphone)."""
@@ -882,7 +903,7 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
                   (f"trace {lab}.mic 0 {mic[0]} {mic[1]} {hold_ms} {mic[0]} {mic[1]}" if hold_ms
                    else f"tap {lab}.mic {mic[0]} {mic[1]}"), "sleep 1500",
                   f"exec {lab}.play am broadcast -p {HOST_PKG} -a org.kbbench.PLAY --es asset {asset}",
-                  f"sleep {int(dur * 1000) + 4000}"]
+                  f"sleep {int(dur * 1000) + 8000}"]
         if stop_tap:
             script += [f"tap {lab}.stop {mic[0]} {mic[1]}", "sleep 2500"]
         script += [f"mark {lab}.end"]

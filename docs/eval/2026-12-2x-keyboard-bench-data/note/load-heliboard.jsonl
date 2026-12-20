@@ -1,0 +1,6 @@
+{"keyboard": "heliboard", "phone": "note", "kind": "cold", "rep": 0, "pid_before_tap": "19282", "pid_after": "19282", "shown_ms": 183.1, "anim_end_ms": 500.7}
+{"keyboard": "heliboard", "phone": "note", "kind": "warm", "rep": 0, "pid_before_tap": "19282", "pid_after": "19282", "shown_ms": 118.3, "anim_end_ms": 436.4}
+{"keyboard": "heliboard", "phone": "note", "kind": "cold", "rep": 1, "pid_before_tap": "19516", "pid_after": "19516", "shown_ms": 210.4, "anim_end_ms": 528.2}
+{"keyboard": "heliboard", "phone": "note", "kind": "warm", "rep": 1, "pid_before_tap": "19516", "pid_after": "19516", "shown_ms": 114.3, "anim_end_ms": 431.2}
+{"keyboard": "heliboard", "phone": "note", "kind": "cold", "rep": 2, "pid_before_tap": "19774", "pid_after": "19774", "shown_ms": 154.0, "anim_end_ms": 471.6}
+{"keyboard": "heliboard", "phone": "note", "kind": "warm", "rep": 2, "pid_before_tap": "19774", "pid_after": "19774", "shown_ms": 120.5, "anim_end_ms": 437.7}

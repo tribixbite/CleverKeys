@@ -1,0 +1,56 @@
+exec c am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 500
+tap v.0 64 1598
+sleep 200
+tap v.1 169 1598
+sleep 200
+tap v.2 275 1598
+sleep 200
+tap v.3 381 1598
+sleep 200
+tap v.4 486 1598
+sleep 200
+tap v.5 592 1598
+sleep 200
+tap v.6 698 1598
+sleep 200
+tap v.7 803 1598
+sleep 200
+tap v.8 909 1598
+sleep 200
+tap v.9 1014 1598
+sleep 200
+tap v.10 107 1752
+sleep 200
+tap v.11 215 1752
+sleep 200
+tap v.12 324 1752
+sleep 200
+tap v.13 432 1752
+sleep 200
+tap v.14 540 1752
+sleep 200
+tap v.15 648 1752
+sleep 200
+tap v.16 756 1752
+sleep 200
+tap v.17 865 1752
+sleep 200
+tap v.18 973 1752
+sleep 200
+tap v.19 212 1909
+sleep 200
+tap v.20 321 1909
+sleep 200
+tap v.21 430 1909
+sleep 200
+tap v.22 540 1909
+sleep 200
+tap v.23 650 1909
+sleep 200
+tap v.24 759 1909
+sleep 200
+tap v.25 868 1909
+sleep 200
+sleep 600
+mark end

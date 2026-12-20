@@ -64,6 +64,9 @@ animation, and touches on the field, each with `System.nanoTime()` (CLOCK_MONOTO
 are read from that log, not from `uiautomator dump` (which needs a round trip per read and does
 not timestamp anything).
 
+The host app is debug-key signed and is removed from a phone after its session when that was
+promised in the phone's log (Note10+); it stays on the Saga and the Pixel for phase 2.
+
 Control broadcasts reset state between items: `CLEAR` sets the text to "" (TextView restarts the
 IME's input, so every keyboard starts each item from the same clean state, capitalisation on);
 `HIDE` blurs the field; `PLAY` plays a bundled LibriSpeech clip through the loudspeaker.
@@ -98,6 +101,12 @@ reading what each tap typed.
 
 A keyboard whose suggestion bar appears only with the first input (CleverKeys) is primed with
 one tap before anything is measured. The geometry files are in the data directory.
+
+**Replay start dwell.** FUTO's collection keyboard had no long-press popups, so some writers rest
+on the first key for 300 ms or more before moving; on a keyboard with a long-press delay that is
+an accent popup, not a swipe (pilot: Gboard typed `ẞ` for `please`). Since the pilot, the
+initial stationary dwell of a replayed trace is capped at 150 ms (28 of the 198 traces are
+affected; `kbbench.cap_start_dwell`). The pilot rows below were recorded before the cap.
 
 ### Word sets (fixed; `scripts/kb-bench/fixtures/`)
 
@@ -160,15 +169,117 @@ bundled into the host APK, not tracked in git) are played by the host app throug
 loudspeaker while the keyboard dictates into the field (acoustic path speaker → microphone, as in
 the earlier CleverKeys voice device tests). The harness taps the keyboard's own microphone key
 (position read from a screenshot per keyboard), waits 1.5 s, plays the clip, waits for the clip
-plus 4 s, then reads the field.
+plus 8 s (cloud recognisers commit their last words late: at + 4 s SwiftKey had not yet written
+"future open for them" in the pilot), then reads the field. `RECORD_AUDIO` is granted with
+`pm grant` to the keyboard under test for its run only and revoked afterwards.
 
-## Onboarding and settings
+Voice per keyboard:
 
-To be completed per phone in phase 2; pilot notes below.
+| Keyboard | Voice | Where it runs |
+|---|---|---|
+| CleverKeys | Moonshine voice pack (opt-in, imported in Settings); mic is a corner gesture on the enter cluster | on device |
+| Gboard | toolbar mic | Google speech services (no consent screen; whether on device or server is Google's choice) |
+| SwiftKey | toolbar mic ("SwiftKey Voice Typing") | its consent screen says the audio is sent to Google Services |
+| FUTO | mic at the right of the suggestion strip, built-in Whisper-family model | on device ("This app doesn't connect to the internet") |
+| HeliBoard | none of its own (it does not request `RECORD_AUDIO`; its voice key only switches to another voice input method) | not tested |
 
-## Pilot (Note10+, 2026-12-20): numbers are a small sample to prove the harness
+## Onboarding and settings (done in phase 1 on all three phones)
 
-(filled in below)
+All keyboards run in English (US) QWERTY (the phones' locale, every keyboard's default) with their
+default settings. Gesture typing is on by default in Gboard ("Glide typing"), SwiftKey ("Flow"),
+FUTO and CleverKeys; HeliBoard turns it on by itself once the library is loaded. No default was
+changed.
+
+- **Gboard**: no first-run screens. Its "Tap to enable contact suggestions" strip and the Translate
+  consent (opened once by an early version of the calibration probe on the Note10+, then
+  cancelled; the probe no longer reaches the toolbar) were declined.
+- **SwiftKey** (Saga, Pixel: fresh installs): "Language(s) enabled: English (US)" → OK;
+  installer "Let's set up SwiftKey" → "Try your keyboard"; notification permission → Don't
+  allow; "Welcome to SwiftKey" / sign-in never opened. Settings → Privacy has no data-sharing
+  switch, only policy links. Voice: "SwiftKey Voice Typing … your audio data will be sent to
+  Google Services" → Continue on the Saga (needed for the voice test; the audio is public
+  LibriSpeech). **The Note10+'s SwiftKey is the maintainer's own, signed in** (it shows "We need
+  to refresh your Microsoft sign-in", left untouched) with a number row and an arrow-key row:
+  its results there are of a personalised keyboard, not defaults.
+- **FUTO**: "Updates Notice" → Dismiss. Nothing else is offered (no network permission).
+- **HeliBoard**: setup wizard → Configure the keyboard; library loaded through Advanced →
+  Load gesture typing library (system file picker, Downloads); "Gesture data gathering"
+  invitation → Don't show again; the copy in Downloads deleted afterwards.
+- **Gboard on the Note10+** was 11.2.10 (2022) from Play; it was updated in place (data kept) to
+  the same 18.8.4 build as the other two phones, so all three run one Gboard version.
+
+## Pilot (Note10+, 2026-12-20): a small sample to prove the harness
+
+Six items per set (the first six of each fixed list; for replayed contractions only those with a
+held-out trace), three cold and three warm loads per keyboard, all five keyboards. CleverKeys =
+the release app on the phone, 2.0.0 (versionCode 200002). Voice on the Saga (two clips) because the
+Note10+ has the system Microphone access switch off (see Problems). **These numbers are too few
+to rank keyboards**; they show that every part of the harness works on every keyboard.
+
+| Test (Note10+) | CleverKeys | Gboard | SwiftKey (signed in) | FUTO | HeliBoard |
+|---|---|---|---|---|---|
+| tap typos → corrected | 6/6 | 5/6 | 3/6 | 2/6 | 5/6 |
+| tap contractions (unambiguous) | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| tap long / short / sentences | 6/6 · 6/6 · 6/6 | 6/6 · 6/6 · 6/6 | 6/6 · 6/6 · 6/6 | 6/6 · 6/6 · 6/6 | 6/6 · 6/6 · 6/6 |
+| synth contractions (unambiguous) | 3/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| synth long / short | 6/6 · 6/6 | 6/6 · 6/6 | 6/6 · 6/6 | 5/6 · 6/6 | 6/6 · 6/6 |
+| synth sentences (exact, WER) | 2/6, 14.6 % | 6/6, 0 % | 6/6, 0 % | 5/6, 2.4 % | 6/6, 0 % |
+| replay contractions (unambiguous) | 2/4 | 4/4 | 4/4 | 3/4 | 4/4 |
+| replay long / short | 6/6 · 6/6 | 6/6 · 6/6 | 6/6 · 6/6 | 6/6 · 6/6 | 6/6 · 5/6 |
+| replay sentences (exact, WER) | 3/6, 7.3 % | 4/6, 7.3 % | 2/6, 22.0 % | 4/6, 4.9 % | 3/6, 12.2 % |
+| show, cold (median of 3) | 138 ms | 401 ms | 263 ms | 190 ms | 183 ms |
+| show, warm (median of 3) | 93 ms | 162 ms | 113 ms | 132 ms | 118 ms |
+| voice, Saga, 2 clips (42 words) WER | not run | 26.2 % | 23.8 % | 9.5 % | — |
+
+What the pilot already shows (to be confirmed at full size):
+
+- CleverKeys lost 4 of 6 synthetic sentences where Gboard, SwiftKey and HeliBoard lost none:
+  `food` → `god`, `very good` → `bet god`, `call` → `cal`, `there` → `the`, `noon` → `non`. Single
+  synthetic words were 18/18. Sentences are one swipe per word 450 ms apart; the same gestures
+  go to every keyboard. Worth a look before phase 2 (double letters and fast word-to-word swipes).
+- Replayed `you're` gave `Your` on CleverKeys, and replayed `I've` committed nothing at all (empty
+  field; the other four keyboards typed a word); synthetic `you're` also gave `Your`. `I'll`/`I'd` typed without the apostrophe
+  stay `Ill`/`Id` on CleverKeys (the ambiguous group, not in the headline).
+- Gboard's cold show (401 ms) is the slowest; CleverKeys is the fastest cold and warm.
+- Voice: Gboard and SwiftKey dropped or garbled the end of the long clip (read 4.6 s and 4.2 s
+  after the audio ended, so the wait is now 8 s); SwiftKey then appended its final text a second
+  time after the read.
+- Raw rows: `2026-12-2x-keyboard-bench-data/note/results-*.jsonl`, `load-*.jsonl`,
+  `saga/voice-*.jsonl`, the injector scripts and logcat of every batch under `*/raw/`;
+  aggregate `summary.csv` / `summary.md`.
+
+## Problems found in phase 1 and how they are handled
+
+- **Cold start cannot be "no process"** (see Keyboard show latency): Android rebinds the selected
+  keyboard at once after a force-stop. Cold = first show in a fresh process.
+- **The first calibration probe reached Gboard's toolbar** and opened its Translate consent
+  (cancelled). The vertical probe now stops where the q-row must end.
+- **Gboard's adaptive touch model** blurs hit areas (a tap between `c` and the space bar types a
+  space after a letter): row centres are medians, key centres a fitted line, the field is cleared
+  every 4 probe taps; verified a–z on every keyboard.
+- **Note10+: Microphone access is off system-wide** (Android 12 privacy toggle). FUTO's mic key
+  raised the system "Turn on Microphone access?" prompt; it was cancelled and the toggle left
+  off. Voice on the Note10+ needs the maintainer to turn that on (or skip the Note10+ for voice).
+- **SwiftKey on the Note10+ is signed in and personalised** (see Onboarding): its Note10+ numbers
+  are not default-settings numbers; the Saga and Pixel copies are fresh.
+- **CleverKeys voice**: the release app needs the Moonshine voice pack imported (Settings →
+  Voice) and its mic is a corner gesture, not a key. Not run in the pilot; phase 2 needs the
+  maintainer's OK to import the pack into the RC3 app on each phone (and revoke the microphone
+  after).
+- **Pixel 8 Pro collision**: another session typed into the host app on the Pixel during setup
+  (around 12:00Z). No measurement was taken on the Pixel in phase 1; the Pixel is set up only.
+- **HeliBoard** has no voice input of its own.
+- **Saga media volume** cannot be set with `cmd media_session volume --set` (known); it is raised
+  to 17/25 with Volume Up key events while a clip plays and lowered the same way afterwards.
+
+## Phase 2 plan and time
+
+Per phone: `kbbench.py --phone P snapshot`, `run_phone.sh P 0 5` (all items, 5 cold + 5 warm loads,
+all keyboards; calibrates any keyboard without a geometry file), voice (18 clips per keyboard that
+has voice), `restore`. Per keyboard ≈ 463 items at ~6 s plus loads and verify ≈ 50 min, so
+≈ 4.2 h per phone for the accuracy matrix, + ~25 min calibration on the Saga and Pixel, + ~25 min
+voice. The three phones can run at the same time (one process each): about 5 h wall, ~15 h if run
+one after another.
 
 ## Caveats
 
@@ -178,3 +289,8 @@ To be completed per phone in phase 2; pilot notes below.
   check.
 - Taps at exact key centres measure correction, not touch tolerance.
 - Keyboards that learn from what is typed (all of them) see the same items in the same order.
+- Gboard on the Saga is the phone's own Play install (beta channel, 18.8.4), possibly with learned
+  words; the same build was sideloaded on the other two phones.
+- Voice through a loudspeaker into the phone's own microphone measures the acoustic path too;
+  absolute WERs are not comparable with clean-audio benchmarks, only between keyboards on one
+  phone at one volume.

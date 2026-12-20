@@ -1,0 +1,6 @@
+{"i": 4, "target": "I'd", "letters": "id", "skipped": "no held-out trace for id"}
+{"i": 0, "keyboard": "heliboard", "phone": "note", "mode": "replay", "set": "contractions", "target": "don't", "letters": "dont", "ambiguous": false, "source": "", "field": "Don't", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 5}
+{"i": 1, "keyboard": "heliboard", "phone": "note", "mode": "replay", "set": "contractions", "target": "I'm", "letters": "im", "ambiguous": false, "source": "", "field": "I'm", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 3}
+{"i": 2, "keyboard": "heliboard", "phone": "note", "mode": "replay", "set": "contractions", "target": "I've", "letters": "ive", "ambiguous": false, "source": "", "field": "I've", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 4}
+{"i": 3, "keyboard": "heliboard", "phone": "note", "mode": "replay", "set": "contractions", "target": "I'll", "letters": "ill", "ambiguous": true, "source": "", "field": "I'll", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 4}
+{"i": 5, "keyboard": "heliboard", "phone": "note", "mode": "replay", "set": "contractions", "target": "you're", "letters": "youre", "ambiguous": false, "source": "", "field": "You're", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 6}

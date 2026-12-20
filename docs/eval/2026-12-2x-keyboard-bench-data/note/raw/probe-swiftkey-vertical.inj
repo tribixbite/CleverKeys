@@ -1,0 +1,142 @@
+exec clear0 am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 500
+tap p0 464 2272
+sleep 260
+mark e0
+tap p1 464 2252
+sleep 260
+mark e1
+tap p2 464 2232
+sleep 260
+mark e2
+tap p3 464 2212
+sleep 260
+mark e3
+tap p4 464 2192
+sleep 260
+mark e4
+tap p5 464 2172
+sleep 260
+mark e5
+tap p6 464 2152
+sleep 260
+mark e6
+tap p7 464 2132
+sleep 260
+mark e7
+tap p8 464 2113
+sleep 260
+mark e8
+tap p9 464 2093
+sleep 260
+mark e9
+tap p10 464 2073
+sleep 260
+mark e10
+tap p11 464 2053
+sleep 260
+mark e11
+tap p12 464 2033
+sleep 260
+mark e12
+tap p13 464 2013
+sleep 260
+mark e13
+tap p14 464 1993
+sleep 260
+mark e14
+tap p15 464 1973
+sleep 260
+mark e15
+tap p16 464 1953
+sleep 260
+mark e16
+tap p17 464 1933
+sleep 260
+mark e17
+tap p18 464 1913
+sleep 260
+mark e18
+tap p19 464 1893
+sleep 260
+mark e19
+tap p20 464 1873
+sleep 260
+mark e20
+tap p21 464 1853
+sleep 260
+mark e21
+tap p22 464 1834
+sleep 260
+mark e22
+tap p23 464 1814
+sleep 260
+mark e23
+tap p24 464 1794
+sleep 260
+mark e24
+exec clear25 am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 500
+tap p25 464 1774
+sleep 260
+mark e25
+tap p26 464 1754
+sleep 260
+mark e26
+tap p27 464 1734
+sleep 260
+mark e27
+tap p28 464 1714
+sleep 260
+mark e28
+tap p29 464 1694
+sleep 260
+mark e29
+tap p30 464 1674
+sleep 260
+mark e30
+tap p31 464 1654
+sleep 260
+mark e31
+tap p32 464 1634
+sleep 260
+mark e32
+tap p33 464 1614
+sleep 260
+mark e33
+tap p34 464 1594
+sleep 260
+mark e34
+tap p35 464 1575
+sleep 260
+mark e35
+tap p36 464 1555
+sleep 260
+mark e36
+tap p37 464 1535
+sleep 260
+mark e37
+tap p38 464 1515
+sleep 260
+mark e38
+tap p39 464 1495
+sleep 260
+mark e39
+tap p40 464 1475
+sleep 260
+mark e40
+tap p41 464 1455
+sleep 260
+mark e41
+tap p42 464 1435
+sleep 260
+mark e42
+tap p43 464 1415
+sleep 260
+mark e43
+tap p44 464 1395
+sleep 260
+mark e44
+tap p45 464 1375
+sleep 260
+mark e45

@@ -1,0 +1,404 @@
+exec i0.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i0.start
+tap i0.w0.0 502 1606
+sleep 140
+tap i0.w0.1 660 1749
+sleep 140
+tap i0.w0.2 288 1606
+sleep 140
+tap i0.sp0 540 2076
+sleep 250
+tap i0.w1.0 882 1906
+sleep 140
+tap i0.w1.1 288 1606
+sleep 140
+tap i0.w1.2 288 1606
+sleep 140
+tap i0.w1.3 502 1606
+sleep 140
+tap i0.w1.4 824 1606
+sleep 140
+tap i0.w1.5 774 1906
+sleep 140
+tap i0.w1.6 552 1749
+sleep 140
+tap i0.sp1 540 2076
+sleep 250
+tap i0.w2.0 824 1606
+sleep 140
+tap i0.w2.1 227 1749
+sleep 140
+tap i0.sp2 540 2076
+sleep 250
+tap i0.w3.0 119 1749
+sleep 140
+tap i0.w3.1 502 1606
+sleep 140
+tap i0.sp3 540 2076
+sleep 250
+tap i0.w4.0 774 1906
+sleep 140
+tap i0.w4.1 931 1606
+sleep 140
+tap i0.w4.2 931 1606
+sleep 140
+tap i0.w4.3 774 1906
+sleep 140
+tap i0.sp4 540 2076
+sleep 250
+tap i0.w5.0 931 1606
+sleep 140
+tap i0.w5.1 774 1906
+sleep 140
+tap i0.sp5 540 2076
+sleep 250
+tap i0.w6.0 444 1749
+sleep 140
+tap i0.w6.1 395 1606
+sleep 140
+tap i0.w6.2 824 1606
+sleep 140
+tap i0.w6.3 335 1749
+sleep 140
+tap i0.w6.4 119 1749
+sleep 140
+tap i0.w6.5 609 1606
+sleep 140
+tap i0.sp6 540 2076
+sleep 250
+sleep 1100
+mark i0.end
+exec i1.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i1.start
+tap i1.w0.0 450 1906
+sleep 140
+tap i1.w0.1 119 1749
+sleep 140
+tap i1.w0.2 774 1906
+sleep 140
+tap i1.sp0 540 2076
+sleep 250
+tap i1.w1.0 609 1606
+sleep 140
+tap i1.w1.1 931 1606
+sleep 140
+tap i1.w1.2 717 1606
+sleep 140
+tap i1.sp1 540 2076
+sleep 250
+tap i1.w2.0 227 1749
+sleep 140
+tap i1.w2.1 288 1606
+sleep 140
+tap i1.w2.2 774 1906
+sleep 140
+tap i1.w2.3 335 1749
+sleep 140
+tap i1.sp2 540 2076
+sleep 250
+tap i1.w3.0 882 1906
+sleep 140
+tap i1.w3.1 288 1606
+sleep 140
+tap i1.sp3 540 2076
+sleep 250
+tap i1.w4.0 502 1606
+sleep 140
+tap i1.w4.1 660 1749
+sleep 140
+tap i1.w4.2 288 1606
+sleep 140
+tap i1.sp4 540 2076
+sleep 250
+tap i1.w5.0 119 1749
+sleep 140
+tap i1.w5.1 335 1749
+sleep 140
+tap i1.w5.2 335 1749
+sleep 140
+tap i1.w5.3 395 1606
+sleep 140
+tap i1.w5.4 288 1606
+sleep 140
+tap i1.w5.5 227 1749
+sleep 140
+tap i1.w5.6 227 1749
+sleep 140
+tap i1.sp5 540 2076
+sleep 250
+sleep 1100
+mark i1.end
+exec i2.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i2.start
+tap i2.w0.0 181 1606
+sleep 140
+tap i2.w0.1 288 1606
+sleep 140
+tap i2.sp0 540 2076
+sleep 250
+tap i2.w1.0 119 1749
+sleep 140
+tap i2.w1.1 395 1606
+sleep 140
+tap i2.w1.2 288 1606
+sleep 140
+tap i2.sp1 540 2076
+sleep 250
+tap i2.w2.0 552 1749
+sleep 140
+tap i2.w2.1 931 1606
+sleep 140
+tap i2.w2.2 824 1606
+sleep 140
+tap i2.w2.3 774 1906
+sleep 140
+tap i2.w2.4 552 1749
+sleep 140
+tap i2.sp2 540 2076
+sleep 250
+tap i2.w3.0 502 1606
+sleep 140
+tap i2.w3.1 931 1606
+sleep 140
+tap i2.sp3 540 2076
+sleep 250
+tap i2.w4.0 502 1606
+sleep 140
+tap i2.w4.1 660 1749
+sleep 140
+tap i2.w4.2 288 1606
+sleep 140
+tap i2.sp4 540 2076
+sleep 250
+tap i2.w5.0 1038 1606
+sleep 140
+tap i2.w5.1 119 1749
+sleep 140
+tap i2.w5.2 395 1606
+sleep 140
+tap i2.w5.3 876 1749
+sleep 140
+tap i2.sp5 540 2076
+sleep 250
+tap i2.w6.0 502 1606
+sleep 140
+tap i2.w6.1 931 1606
+sleep 140
+tap i2.w6.2 335 1749
+sleep 140
+tap i2.w6.3 119 1749
+sleep 140
+tap i2.w6.4 609 1606
+sleep 140
+tap i2.sp6 540 2076
+sleep 250
+sleep 1100
+mark i2.end
+exec i3.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i3.start
+tap i3.w0.0 227 1749
+sleep 140
+tap i3.w0.1 660 1749
+sleep 140
+tap i3.w0.2 288 1606
+sleep 140
+tap i3.sp0 540 2076
+sleep 250
+tap i3.w1.0 227 1749
+sleep 140
+tap i3.w1.1 119 1749
+sleep 140
+tap i3.w1.2 824 1606
+sleep 140
+tap i3.w1.3 335 1749
+sleep 140
+tap i3.sp1 540 2076
+sleep 250
+tap i3.w2.0 502 1606
+sleep 140
+tap i3.w2.1 660 1749
+sleep 140
+tap i3.w2.2 288 1606
+sleep 140
+tap i3.sp2 540 2076
+sleep 250
+tap i3.w3.0 444 1749
+sleep 140
+tap i3.w3.1 931 1606
+sleep 140
+tap i3.w3.2 931 1606
+sleep 140
+tap i3.w3.3 335 1749
+sleep 140
+tap i3.sp3 540 2076
+sleep 250
+tap i3.w4.0 181 1606
+sleep 140
+tap i3.w4.1 119 1749
+sleep 140
+tap i3.w4.2 227 1749
+sleep 140
+tap i3.sp4 540 2076
+sleep 250
+tap i3.w5.0 558 1906
+sleep 140
+tap i3.w5.1 288 1606
+sleep 140
+tap i3.w5.2 395 1606
+sleep 140
+tap i3.w5.3 609 1606
+sleep 140
+tap i3.sp5 540 2076
+sleep 250
+tap i3.w6.0 552 1749
+sleep 140
+tap i3.w6.1 931 1606
+sleep 140
+tap i3.w6.2 931 1606
+sleep 140
+tap i3.w6.3 335 1749
+sleep 140
+tap i3.sp6 540 2076
+sleep 250
+sleep 1100
+mark i3.end
+exec i4.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i4.start
+tap i4.w0.0 1038 1606
+sleep 140
+tap i4.w0.1 985 1749
+sleep 140
+tap i4.w0.2 288 1606
+sleep 140
+tap i4.w0.3 119 1749
+sleep 140
+tap i4.w0.4 227 1749
+sleep 140
+tap i4.w0.5 288 1606
+sleep 140
+tap i4.sp0 540 2076
+sleep 250
+tap i4.w1.0 450 1906
+sleep 140
+tap i4.w1.1 119 1749
+sleep 140
+tap i4.w1.2 985 1749
+sleep 140
+tap i4.w1.3 985 1749
+sleep 140
+tap i4.sp1 540 2076
+sleep 250
+tap i4.w2.0 882 1906
+sleep 140
+tap i4.w2.1 288 1606
+sleep 140
+tap i4.sp2 540 2076
+sleep 250
+tap i4.w3.0 181 1606
+sleep 140
+tap i4.w3.1 660 1749
+sleep 140
+tap i4.w3.2 288 1606
+sleep 140
+tap i4.w3.3 774 1906
+sleep 140
+tap i4.sp3 540 2076
+sleep 250
+tap i4.w4.0 609 1606
+sleep 140
+tap i4.w4.1 931 1606
+sleep 140
+tap i4.w4.2 717 1606
+sleep 140
+tap i4.sp4 540 2076
+sleep 250
+tap i4.w5.0 552 1749
+sleep 140
+tap i4.w5.1 288 1606
+sleep 140
+tap i4.w5.2 502 1606
+sleep 140
+tap i4.sp5 540 2076
+sleep 250
+tap i4.w6.0 660 1749
+sleep 140
+tap i4.w6.1 931 1606
+sleep 140
+tap i4.w6.2 882 1906
+sleep 140
+tap i4.w6.3 288 1606
+sleep 140
+tap i4.sp6 540 2076
+sleep 250
+sleep 1100
+mark i4.end
+exec i5.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i5.start
+tap i5.w0.0 824 1606
+sleep 140
+tap i5.sp0 540 2076
+sleep 250
+tap i5.w1.0 181 1606
+sleep 140
+tap i5.w1.1 824 1606
+sleep 140
+tap i5.w1.2 985 1749
+sleep 140
+tap i5.w1.3 985 1749
+sleep 140
+tap i5.sp1 540 2076
+sleep 250
+tap i5.w2.0 666 1906
+sleep 140
+tap i5.w2.1 288 1606
+sleep 140
+tap i5.sp2 540 2076
+sleep 250
+tap i5.w3.0 502 1606
+sleep 140
+tap i5.w3.1 660 1749
+sleep 140
+tap i5.w3.2 288 1606
+sleep 140
+tap i5.w3.3 395 1606
+sleep 140
+tap i5.w3.4 288 1606
+sleep 140
+tap i5.sp3 540 2076
+sleep 250
+tap i5.w4.0 824 1606
+sleep 140
+tap i5.w4.1 774 1906
+sleep 140
+tap i5.sp4 540 2076
+sleep 250
+tap i5.w5.0 444 1749
+sleep 140
+tap i5.w5.1 824 1606
+sleep 140
+tap i5.w5.2 558 1906
+sleep 140
+tap i5.w5.3 288 1606
+sleep 140
+tap i5.sp5 540 2076
+sleep 250
+tap i5.w6.0 660 1749
+sleep 140
+tap i5.w6.1 931 1606
+sleep 140
+tap i5.w6.2 717 1606
+sleep 140
+tap i5.w6.3 395 1606
+sleep 140
+tap i5.w6.4 227 1749
+sleep 140
+tap i5.sp6 540 2076
+sleep 250
+sleep 1100
+mark i5.end

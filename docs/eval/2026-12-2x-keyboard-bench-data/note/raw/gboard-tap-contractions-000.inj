@@ -1,0 +1,80 @@
+exec i0.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i0.start
+tap i0.w0.0 335 1749
+sleep 140
+tap i0.w0.1 931 1606
+sleep 140
+tap i0.w0.2 774 1906
+sleep 140
+tap i0.w0.3 502 1606
+sleep 140
+tap i0.sp0 540 2076
+sleep 250
+sleep 1100
+mark i0.end
+exec i1.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i1.start
+tap i1.w0.0 824 1606
+sleep 140
+tap i1.w0.1 882 1906
+sleep 140
+tap i1.sp0 540 2076
+sleep 250
+sleep 1100
+mark i1.end
+exec i2.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i2.start
+tap i2.w0.0 824 1606
+sleep 140
+tap i2.w0.1 558 1906
+sleep 140
+tap i2.w0.2 288 1606
+sleep 140
+tap i2.sp0 540 2076
+sleep 250
+sleep 1100
+mark i2.end
+exec i3.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i3.start
+tap i3.w0.0 824 1606
+sleep 140
+tap i3.w0.1 985 1749
+sleep 140
+tap i3.w0.2 985 1749
+sleep 140
+tap i3.sp0 540 2076
+sleep 250
+sleep 1100
+mark i3.end
+exec i4.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i4.start
+tap i4.w0.0 824 1606
+sleep 140
+tap i4.w0.1 335 1749
+sleep 140
+tap i4.sp0 540 2076
+sleep 250
+sleep 1100
+mark i4.end
+exec i5.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i5.start
+tap i5.w0.0 609 1606
+sleep 140
+tap i5.w0.1 931 1606
+sleep 140
+tap i5.w0.2 717 1606
+sleep 140
+tap i5.w0.3 395 1606
+sleep 140
+tap i5.w0.4 288 1606
+sleep 140
+tap i5.sp0 540 2076
+sleep 250
+sleep 1100
+mark i5.end
