@@ -563,7 +563,7 @@
     <string name="gesture_min_key_distance_title">Minimalna odległość klawiszy</string>
     <string name="gesture_min_key_distance_desc">Droga (px) od ostatnio zarejestrowanego klawisza, zanim podczas gestu może zostać zarejestrowany kolejny klawisz. Niższa rejestruje więcej klawiszy, ale może dodawać szum.</string>
     <string name="gesture_min_key_dwell_title">Minimalny czas przebywania na klawiszu</string>
-    <string name="gesture_min_key_dwell_desc">Czas rejestracji klawisza podczas gestu (ms). Niższy umożliwia szybsze gestykulowanie.</string>
+    <string name="gesture_min_key_dwell_desc">Czas rejestracji klawisza podczas gestu (ms). Niższy umożliwia szybsze pisanie gestem.</string>
     <string name="gesture_noise_filter_title">Filtr szumu ruchu</string>
     <string name="gesture_noise_filter_desc">Minimalny ruch do rejestracji (px). Wyższy filtruje jitter, ale może tracić dane.</string>
     <string name="gesture_high_velocity_title">Próg wysokiej prędkości</string>
@@ -722,7 +722,7 @@
     <string name="swipe_engine_fallback_title">Zostanie użyty silnik geometryczny</string>
     <string name="swipe_engine_fallback_desc">CTC nie ma słownika dla %1$s, więc gesty zdekoduje silnik geometryczny. CTC obsługuje: %2$s.</string>
     <string name="collision_warning_title">Wykryto konflikty skrótów</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d skrót z importowanego pakietu zastąpiłby prawdziwe słowo w innym aktywnym języku (%2$s). Jest teraz opcjonalną sugestią.</item><item quantity="few">%1$d skróty z importowanego pakietu zastąpiłyby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi sugestiami.</item><item quantity="many">%1$d skrótów z importowanego pakietu zastąpiłoby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi sugestiami.</item><item quantity="other">%1$d skrótów z importowanego pakietu zastąpiłoby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi sugestiami.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d skrót z importowanego pakietu zastąpiłby prawdziwe słowo w innym aktywnym języku (%2$s). Jest teraz opcjonalną podpowiedzią, więc obie pisownie pozostają dostępne.</item><item quantity="few">%1$d skróty z importowanego pakietu zastąpiłyby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi podpowiedziami, więc obie pisownie pozostają dostępne.</item><item quantity="many">%1$d skrótów z importowanego pakietu zastąpiłoby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi podpowiedziami, więc obie pisownie pozostają dostępne.</item><item quantity="other">%1$d skrótów z importowanego pakietu zastąpiłoby prawdziwe słowa w innym aktywnym języku (%2$s). Są teraz opcjonalnymi sugestiami.</item></plurals>
     <string name="collision_warning_examples">Skróty, których dotyczy problem:</string>
     <string name="swipe_context_rescoring_title">Używaj kontekstu do kolejności gestów</string>
     <string name="swipe_context_rescoring_desc">Zmienia kolejność podpowiedzi gestów według par słów, które już wpisano na tym urządzeniu. Rozstrzyga tylko niemal remisowe wyniki — wyraźnie rozpoznany gest nigdy nie zostaje zastąpiony. Nie działa, dopóki klawiatura nie nauczy się z Twojego pisania, co wymaga włączonej nauki na urządzeniu.</string>
@@ -959,7 +959,7 @@
     <string name="subkey_dialog_layout_hint">Podklawisze układu %1$s i własne krótkie gesty. Dotknij kierunku, aby go zmienić.</string>
     <string name="subkey_edit_layout_source">Podklawisz układu %1$s.</string>
     <string name="subkey_layout_copy_title">Zmienić podklawisz układu?</string>
-    <string name="subkey_layout_copy_body">Ten podklawisz definiuje %1$s. Wbudowany układ pozostaje bez zmian: zmiana zostaje zapisana w kopii %2$s, która zastępuje go na liście układów. W Menedżerze układów można wrócić do oryginału.</string>
+    <string name="subkey_layout_copy_body">%1$s definiuje ten podklawisz. Wbudowany układ pozostaje bez zmian: zmiana zostaje zapisana w kopii %2$s, która zastępuje go na liście układów. W Menedżerze układów można wrócić do oryginału.</string>
     <string name="subkey_layout_copy_confirm">Utwórz kopię</string>
     <string name="subkey_layout_copy_global">Zmień we wszystkich układach</string>
     <string name="subkey_layout_copy_name">%1$s (zmieniony)</string>
@@ -1479,8 +1479,8 @@
     <string name="backup_result_oversized_excluded">• Wpisy schowka zbyt duże do odczytu, brak w tej kopii: %1$d</string>
     <string name="backup_result_source_oversized">• Wpisy schowka pominięte w tej kopii jako zbyt duże do odczytu: %1$d</string>
     <string name="backup_headless_private_target_refused">Odrzucono: ta lokalizacja znajduje się w prywatnej pamięci CleverKeys. Użyj folderu współdzielonego, np. /sdcard/Download.</string>
-    <string name="backup_result_full_clipboard_imported">• Zaimportowane ze schowka: %1$d</string>
-    <string name="backup_result_full_clipboard_skipped">• Pominięte ze schowka: %1$d (duplikaty)</string>
+    <string name="backup_result_full_clipboard_imported">• Zaimportowane wpisy schowka: %1$d</string>
+    <string name="backup_result_full_clipboard_skipped">• Pominięte wpisy schowka: %1$d (duplikaty)</string>
     <string name="backup_result_media_restored">• Przywrócone pliki multimedialne: %1$d</string>
     <string name="backup_result_full_import_failed_title">Import pełnej kopii nie powiódł się</string>
     <string name="backup_result_full_import_failed">Nie udało się zaimportować pełnej kopii zapasowej:\n\n%1$s</string>

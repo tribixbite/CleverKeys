@@ -489,9 +489,9 @@
     <string name="clipboard_max_media_size_title">媒体最大大小</string>
     <string name="clipboard_max_media_size_desc">跳过大于此大小的复制媒体</string>
     <string name="clipboard_pinned_tab_title">固定标签页</string>
-    <string name="clipboard_pinned_tab_desc">显示用于保存重要剪辑的固定标签页。</string>
+    <string name="clipboard_pinned_tab_desc">显示用于保存重要剪贴项的固定标签页。</string>
     <string name="clipboard_todo_tab_title">待办标签页</string>
-    <string name="clipboard_todo_tab_desc">显示用于将剪辑标记为任务的待办标签页。</string>
+    <string name="clipboard_todo_tab_desc">显示用于将剪贴项标记为任务的待办标签页。</string>
     <string name="clipboard_swipe_delete_title">滑动删除剪贴板条目</string>
     <string name="clipboard_swipe_delete_desc">向左或向右滑动条目即可将其从当前标签页删除。%1$d 秒内可撤销。</string>
     <string name="clipboard_swipe_deleted">已删除</string>
@@ -545,9 +545,9 @@
     <string name="gesture_min_key_distance_title">最小按键间距</string>
     <string name="gesture_min_key_distance_desc">滑动过程中，从上一个已记录的按键起需要移动的距离（像素），之后才能记录下一个按键。低值捕捉更多按键，但可能增加噪声。</string>
     <string name="gesture_min_key_dwell_title">最小按键停留时间</string>
-    <string name="gesture_min_key_dwell_desc">滑动时注册按键所需时间（毫秒）。低值允许更快滑动。</string>
+    <string name="gesture_min_key_dwell_desc">滑动时识别按键所需时间（毫秒）。低值允许更快滑动。</string>
     <string name="gesture_noise_filter_title">运动噪声过滤</string>
-    <string name="gesture_noise_filter_desc">注册的最小移动量（像素）。值越高，过滤抖动越多，但可能丢失数据。</string>
+    <string name="gesture_noise_filter_desc">计入的最小移动量（像素）。值越高，过滤抖动越多，但可能丢失数据。</string>
     <string name="gesture_high_velocity_title">高速滑动阈值</string>
     <string name="gesture_high_velocity_desc">快速滑动检测的速度（像素/秒）。值越高，允许越快的滑动。</string>
     <string name="gesture_speed_smoothing_title">速度平滑</string>
@@ -567,7 +567,7 @@
     <string name="input_auto_space_after_title">选词后自动空格</string>
     <string name="input_auto_space_after_desc">选择候选词时在末尾添加空格。</string>
     <string name="input_auto_space_before_title">候选词前自动空格</string>
-    <string name="input_auto_space_before_desc">点击候选词前插入前置空格（滑动始终添加空格）。</string>
+    <string name="input_auto_space_before_desc">在点击的候选词前插入空格（滑动始终添加空格）。</string>
     <string name="input_backspace_undo_swipe_title">退格撤销滑动</string>
     <string name="input_backspace_undo_swipe_desc">滑动输入后立即点击退格键，删除整个单词。</string>
     <string name="input_delete_word_url_pairs_title">每次删除一个键=值对</string>
@@ -704,7 +704,7 @@
     <string name="swipe_engine_fallback_title">将使用几何引擎</string>
     <string name="swipe_engine_fallback_desc">CTC 没有 %1$s 的词典，因此将由几何引擎解码滑动轨迹。CTC 当前支持：%2$s。</string>
     <string name="collision_warning_title">发现缩写冲突</string>
-    <plurals name="collision_warning_body"><item quantity="other">导入语言包中的 %1$d 个快捷形式可能改写另一个启用语言（%2$s）中的真实单词。现已改为可选建议。</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="other">导入语言包中的 %1$d 个快捷形式可能改写另一个启用语言（%2$s）中的真实单词。现已改为可选建议，因此两种拼写仍然可用。</item></plurals>
     <string name="collision_warning_examples">受影响的快捷形式：</string>
     <string name="swipe_context_rescoring_title">使用上下文排列滑动建议</string>
     <string name="swipe_context_rescoring_desc">使用你已在此设备上输入过的词对重新排列滑动建议。只在结果几乎相同时调整顺序——明确识别的滑动绝不会被覆盖。在键盘从你的输入中学习之前不起作用，而学习需要启用设备端学习。</string>

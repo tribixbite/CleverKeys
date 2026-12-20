@@ -222,7 +222,7 @@
     <!-- Clipboard tabs and controls -->
     <string name="clipboard_tab_history">Histórico recente da área de transferência</string>
     <string name="clipboard_tab_pinned">Itens fixados</string>
-    <string name="clipboard_tab_todos">Itens To-do</string>
+    <string name="clipboard_tab_todos">Itens de tarefas</string>
     <string name="clipboard_search_hint">Buscar…</string>
     <string name="clipboard_clear_search">Limpar busca</string>
     <string name="clipboard_toggle_regex">Alternar busca por regex</string>
@@ -248,7 +248,7 @@
     <string name="clipboard_no_tags">Sem tags</string>
     <string name="clipboard_new_tag_hint">Nova tag…</string>
     <string name="clipboard_close_tag_panel">Fechar painel de tags</string>
-    <string name="clipboard_tag_error_empty">Introduza um nome de etiqueta</string>
+    <string name="clipboard_tag_error_empty">Digite um nome de etiqueta</string>
     <string name="clipboard_tag_error_duplicate">A etiqueta já existe</string>
 
     <!-- Emoji picker -->
@@ -365,8 +365,8 @@
     <string name="accessibility_long_press_desc">Vibrar ao travar modificador</string>
     <string name="accessibility_swipe_complete_title">Deslize concluído</string>
     <string name="accessibility_swipe_complete_desc">Vibrar quando o gesto de deslize termina</string>
-    <string name="advanced_ime_prompt_title">Lembrete de teclado predefinido</string>
-    <string name="advanced_ime_prompt_desc">Lembrar uma vez por arranque de definir o CleverKeys como teclado predefinido. Desligue para nunca mais perguntar.</string>
+    <string name="advanced_ime_prompt_title">Lembrete de teclado padrão</string>
+    <string name="advanced_ime_prompt_desc">Lembrar uma vez por inicialização de definir o CleverKeys como teclado padrão. Desative para nunca mais perguntar.</string>
     <string name="advanced_swipe_debug_log_title">Log de depuração de deslize</string>
     <string name="advanced_swipe_debug_log_desc">Análise da pipeline em tempo real para gestos de deslize (requer logcat)</string>
     <string name="advanced_detailed_logging_title">Registro detalhado</string>
@@ -484,18 +484,18 @@
     <string name="clipboard_max_item_size_title">Tamanho máximo do item</string>
     <string name="clipboard_max_item_size_desc">Tamanho máximo por entrada na área de transferência (limite do Binder Android: ~1 MB)</string>
     <string name="clipboard_exclude_password_managers_title">Excluir gerenciadores de senhas</string>
-    <string name="clipboard_exclude_password_managers_desc">Melhor esforço: uma cópia só é ignorada quando o Android revela que um gestor de palavras-passe conhecido está em primeiro plano — raramente possível sem acesso de utilização (nunca pedido). Para proteção fiável, use a definição de conteúdo sensível abaixo.</string>
+    <string name="clipboard_exclude_password_managers_desc">Melhor esforço: uma cópia só é ignorada quando o Android revela que um gerenciador de senhas conhecido está em primeiro plano — raramente possível sem acesso de uso (nunca solicitado). Para uma proteção confiável, use a configuração de conteúdo sensível abaixo.</string>
     <string name="clipboard_respect_sensitive_title">Respeitar flag sensível</string>
     <string name="clipboard_respect_sensitive_desc">Ignorar área de transferência marcada como sensível por gerenciadores de senhas (Android 13+)</string>
     <string name="clipboard_text_only_title">Somente texto</string>
     <string name="clipboard_text_only_desc">Ocultar entradas de mídia e desativar a captura de mídia</string>
-    <string name="clipboard_media_enabled_title">Guardar entradas multimédia</string>
-    <string name="clipboard_media_enabled_desc">Manter imagens e outros conteúdos multimédia copiados no histórico da área de transferência (quando a vista só-texto está desligada)</string>
-    <string name="clipboard_max_media_size_title">Tamanho máx. de multimédia</string>
-    <string name="clipboard_max_media_size_desc">Ignorar multimédia copiado maior do que este tamanho</string>
+    <string name="clipboard_media_enabled_title">Salvar entradas de mídia</string>
+    <string name="clipboard_media_enabled_desc">Manter imagens e outras mídias copiadas no histórico da área de transferência (quando a exibição somente texto está desativada)</string>
+    <string name="clipboard_max_media_size_title">Tamanho máx. de mídia</string>
+    <string name="clipboard_max_media_size_desc">Ignorar mídia copiada maior do que este tamanho</string>
     <string name="clipboard_pinned_tab_title">Aba fixada</string>
     <string name="clipboard_pinned_tab_desc">Mostrar aba fixada para salvar clipes importantes</string>
-    <string name="clipboard_todo_tab_title">Aba To-do</string>
+    <string name="clipboard_todo_tab_title">Aba de tarefas</string>
     <string name="clipboard_todo_tab_desc">Mostrar aba de tarefas para marcar clipes como tarefas</string>
     <string name="clipboard_swipe_delete_title">Deslizar para excluir entradas da área de transferência</string>
     <string name="clipboard_swipe_delete_desc">Deslize uma entrada para a esquerda ou para a direita para excluí-la da aba atual. É possível desfazer por %1$d segundos.</string>
@@ -690,7 +690,7 @@
     <string name="input_personalization_max_words_title">Máximo de palavras aprendidas</string>
     <string name="input_personalization_max_words_desc">Limite do vocabulário aprendido; as palavras menos valiosas são removidas primeiro (padrão 5000)</string>
     <string name="privacy_on_device_learning_title">Aprender com a minha digitação</string>
-    <string name="privacy_on_device_learning_desc">Criar no dispositivo modelos privados de frases e de uso de palavras a partir do que você digita. Desative para interromper todo o registo automático do comportamento de digitação — nada de novo é armazenado enquanto estiver desativado. Os dados que você cria explicitamente são separados: as estatísticas de desempenho das previsões e os dados aprendidos restaurados de uma cópia de segurança.</string>
+    <string name="privacy_on_device_learning_desc">Criar no dispositivo modelos privados de frases e de uso de palavras a partir do que você digita. Desative para interromper todo o registro automático do comportamento de digitação — nada de novo é armazenado enquanto estiver desativado. Os dados que você cria explicitamente são separados: as estatísticas de desempenho das previsões e os dados aprendidos restaurados de um backup.</string>
     <string name="privacy_use_learned_header">Usar dados aprendidos</string>
     <string name="privacy_use_learned_desc">Aprender com a minha digitação decide o que é registrado. Estes interruptores decidem onde os dados já aprendidos são usados, mesmo com a aprendizagem desligada. Os campos de senha nunca os usam e nada é aprendido em campos privados (anônimos).</string>
     <string name="privacy_next_word_use_learned_title">Sugestões aprendidas da próxima palavra</string>
@@ -708,9 +708,9 @@
     <string name="gesture_touch_smoothing_title">Suavização do toque</string>
     <string name="gesture_touch_smoothing_desc">Pontos usados na média móvel do trajeto. 1 = entrada bruta, 3 = recomendado. Usado pelo motor geométrico e pelo rastro de deslize; o motor CTC padrão lê o trajeto bruto.</string>
     <string name="swipe_engine_fallback_title">Será usado o motor geométrico</string>
-    <string name="swipe_engine_fallback_desc">O CTC não tem dicionário para %1$s; os gestos serão descodificados pelo motor geométrico. O CTC suporta: %2$s.</string>
+    <string name="swipe_engine_fallback_desc">O CTC não tem dicionário para %1$s; os deslizes serão decodificados pelo motor geométrico. Atualmente, o CTC suporta: %2$s.</string>
     <string name="collision_warning_title">Foram encontrados conflitos de contrações</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d atalho de um pacote importado teria substituído uma palavra real no outro idioma ativo (%2$s). Agora é uma sugestão opcional.</item><item quantity="many">%1$d atalhos de um pacote importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais.</item><item quantity="other">%1$d atalhos de um pacote importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d atalho de um pacote de idioma importado teria substituído uma palavra real no outro idioma ativo (%2$s). Agora é uma sugestão opcional, então as duas grafias continuam disponíveis.</item><item quantity="many">%1$d atalhos de um pacote de idioma importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais, então as duas grafias continuam disponíveis.</item><item quantity="other">%1$d atalhos de um pacote de idioma importado teriam substituído palavras reais no outro idioma ativo (%2$s). Agora são sugestões opcionais, então as duas grafias continuam disponíveis.</item></plurals>
     <string name="collision_warning_examples">Atalhos afetados:</string>
     <string name="swipe_context_rescoring_title">Usar contexto para ordenar gestos</string>
     <string name="swipe_context_rescoring_desc">Reordena as sugestões de deslize usando os pares de palavras que você já digitou neste dispositivo. Só desempata resultados muito próximos — um deslize decodificado com clareza nunca é substituído. Não faz nada até que o teclado tenha aprendido com a sua digitação, o que exige o aprendizado no dispositivo ativado.</string>
@@ -2738,7 +2738,7 @@
     <string name="theme_pill_numbers">Tecla 123 em forma de pílula</string>
     <string name="theme_letter_emoji">Tecla de emoji desenhada como uma letra</string>
     <string name="theme_function_chars">Caracteres desenhados como teclas de função</string>
-    <string name="theme_dynamic_color">Seguir as cores do fundo (Android 12+)</string>
+    <string name="theme_dynamic_color">Seguir as cores do papel de parede (Android 12+)</string>
     <string name="theme_shape_function_label_scale">Tamanho do texto das teclas de função</string>
     <string name="theme_shape_key_fill_opacity">Opacidade do preenchimento das teclas</string>
     <string name="theme_shape_key_border_opacity">Opacidade do contorno das teclas</string>

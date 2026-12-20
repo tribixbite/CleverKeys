@@ -227,7 +227,7 @@
     <string name="clipboard_entry_pin_descr">Закрепить запись</string>
     <string name="clipboard_entry_unpin_descr">Открепить запись</string>
     <string name="clipboard_entry_todo_descr">Добавить в задачи</string>
-    <string name="clipboard_entry_done_descr">Переключить выполнено</string>
+    <string name="clipboard_entry_done_descr">Переключить отметку «выполнено»</string>
     <string name="clipboard_entry_status_descr">Сменить статус задачи</string>
     <string name="clipboard_entry_tags_descr">Редактировать теги</string>
     <string name="clipboard_tags_header">Теги: %1$s</string>
@@ -515,8 +515,8 @@
     <string name="clipboard_sanitize_links_title">Очистка параметров отслеживания</string>
     <string name="clipboard_sanitize_links_desc">Удалять utm_*, fbclid и т.д. из скопированных URL. Работает на основе ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Также очищать системный буфер обмена</string>
-    <string name="clipboard_sanitize_system_desc">При очистке скопированного URL перезаписывать системный буфер обмена, чтобы вставки в любом приложении были очищены.</string>
-    <string name="clipboard_embed_enrich_title">Обогащать вставки для публикации</string>
+    <string name="clipboard_sanitize_system_desc">При очистке скопированного URL перезаписывать и системный буфер обмена, чтобы вставки в любом приложении были очищены, а не только в панели CleverKeys.</string>
+    <string name="clipboard_embed_enrich_title">Улучшать превью ссылок при отправке</string>
     <string name="clipboard_embed_enrich_desc">Заменять x.com → fxtwitter.com, reddit.com → rxddit.com и т.д.</string>
     <string name="clipboard_custom_rules_title">Использовать пользовательские правила</string>
     <string name="clipboard_custom_rules_desc">Применять собственный JSON в формате ClearURLs.</string>
@@ -583,7 +583,7 @@
     <string name="input_show_exact_typed_title">Показывать точно введённое слово</string>
     <string name="input_show_exact_typed_desc">Предлагать фактически введённые буквы как подсказку; нажмите, чтобы добавить в словарь</string>
     <string name="input_context_aware_title">Контекстные предсказания</string>
-    <string name="input_context_aware_desc">Обучаться на основе паттернов набора (N-грамм модель)</string>
+    <string name="input_context_aware_desc">Обучаться на основе паттернов набора (N-граммная модель)</string>
     <string name="input_personalized_learning_title">Персонализированное обучение</string>
     <string name="input_personalized_learning_desc">Запоминать, какие слова вы часто набираете</string>
     <string name="input_learning_aggression_title">Агрессивность обучения</string>
@@ -712,7 +712,7 @@
     <string name="swipe_engine_fallback_title">Будет использован геометрический движок</string>
     <string name="swipe_engine_fallback_desc">У CTC нет словаря для %1$s, поэтому свайпы обработает геометрический движок. CTC поддерживает: %2$s.</string>
     <string name="collision_warning_title">Найдены конфликты сокращений</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d сокращение из импортированного пакета заменило бы настоящее слово другого активного языка (%2$s). Теперь это необязательная подсказка.</item><item quantity="few">%1$d сокращения из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки.</item><item quantity="many">%1$d сокращений из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки.</item><item quantity="other">%1$d сокращений из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d сокращение из импортированного пакета заменило бы настоящее слово другого активного языка (%2$s). Теперь это необязательная подсказка, так что оба написания остаются доступными.</item><item quantity="few">%1$d сокращения из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки, так что оба написания остаются доступными.</item><item quantity="many">%1$d сокращений из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки, так что оба написания остаются доступными.</item><item quantity="other">%1$d сокращений из импортированного пакета заменили бы настоящие слова другого активного языка (%2$s). Теперь это необязательные подсказки.</item></plurals>
     <string name="collision_warning_examples">Затронутые сокращения:</string>
     <string name="swipe_context_rescoring_title">Учитывать контекст при ранжировании</string>
     <string name="swipe_context_rescoring_desc">Меняет порядок подсказок для свайпа по парам слов, уже введённым на этом устройстве. Решает только почти равные случаи — чётко распознанный свайп никогда не заменяется. Ничего не делает, пока клавиатура не научится на вашем наборе, а для этого должно быть включено обучение на устройстве.</string>
@@ -1104,7 +1104,7 @@
     <string name="ctc_settings_intro">Настройка свайп-движка CTC (раскладки на латинице, кириллице, греческом и иврите при движке предсказаний CTC). Константы оценки откалиброваны офлайн и не настраиваются пользователем.</string>
     <string name="ctc_settings_beam_section">Лучевой поиск</string>
     <string name="ctc_settings_beam_width_title">Ширина луча</string>
-    <string name="ctc_settings_beam_width_desc">Гипотез, сохраняемых на кадр в лучевом поиске по trie. 100 — проверенное значение по умолчанию; большее тратит CPU на каждый свайп ради незначительной точности.</string>
+    <string name="ctc_settings_beam_width_desc">Гипотез, сохраняемых на кадр в лучевом поиске по trie. 100 — проверенное значение по умолчанию; большее тратит CPU на каждый свайп ради незначительного прироста точности.</string>
     <string name="ctc_settings_inference_section">Инференс</string>
     <string name="ctc_settings_threads_title">Потоки ONNX</string>
     <string name="ctc_settings_threads_desc">Потоки CPU для инференса XNNPACK в сессии ONNX Runtime, выполняющей энкодер CTC. Применяется при следующем создании сессии (перезапустите клавиатуру).</string>
@@ -1948,7 +1948,7 @@
     <string name="theme_category_pastel">Пастель</string>
     <string name="theme_category_nature">Природа</string>
     <string name="theme_category_utilitarian">Строгие</string>
-    <string name="theme_category_modern">Модерн</string>
+    <string name="theme_category_modern">Современные</string>
     <string name="theme_custom_created_today">Пользовательская тема, создана сегодня</string>
     <string name="theme_custom_created_yesterday">Пользовательская тема, создана вчера</string>
     <string name="extra_key_title_voice">Голос</string>

@@ -128,7 +128,7 @@
     <string name="settings_section_input">📝 Ievades uzvedība</string>
     <string name="settings_auto_capitalization_title">Automātiskie lielie burti</string>
     <string name="settings_auto_capitalization_desc">Automātiski rakstīt teikuma sākumu ar lielo burtu</string>
-    <string name="settings_vibration_title">Vibrācijas atsauksme</string>
+    <string name="settings_vibration_title">Vibrācijas atgriezeniskā saite</string>
     <string name="settings_vibration_desc">Vibrēt, nospiežot taustiņus</string>
 
     <!-- Accessibility Section -->
@@ -356,7 +356,7 @@
     <!-- WP8 new strings — added for lv -->
     <string name="settings_section_autocorrection">✏️ Autokorektūra</string>
     <string name="settings_section_backup_restore">💾 Dublēšana un atjaunošana</string>
-    <string name="settings_section_clipboard">📋 Starpliktuves</string>
+    <string name="settings_section_clipboard">📋 Starpliktuve</string>
     <string name="settings_section_gesture_tuning">👆 Žestu iestatīšana</string>
     <string name="settings_section_gif_panel">🎬 GIF panelis</string>
     <string name="settings_section_help">❓ Palīdzība un BUJ</string>
@@ -420,7 +420,7 @@
     <string name="appearance_character_size_title">Rakstzīmju izmērs</string>
     <string name="appearance_character_size_desc">Taustiņu uzrakstu izmēra reizinātājs</string>
     <string name="appearance_secondary_label_size_title">Sekundārā uzraksta izmērs</string>
-    <string name="appearance_secondary_label_size_desc">Mazo stūra (flick) uzrakstu izmērs neatkarīgi no rakstzīmju izmēra</string>
+    <string name="appearance_secondary_label_size_desc">Mazo stūra (īsā vilkuma) uzrakstu izmērs neatkarīgi no rakstzīmju izmēra</string>
     <string name="appearance_key_vertical_margin_title">Taustiņu vertikālā mala</string>
     <string name="appearance_key_vertical_margin_desc">Vertikālais atstatums starp taustiņiem</string>
     <string name="appearance_key_horizontal_margin_title">Taustiņu horizontālā mala</string>
@@ -524,7 +524,7 @@
     <string name="clipboard_sanitize_links_title">Attīrīt izsekošanas parametrus</string>
     <string name="clipboard_sanitize_links_desc">Noņemt utm_*, fbclid u.c. no kopētajiem URL. Izmanto ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Attīrīt arī sistēmas starpliktuvi</string>
-    <string name="clipboard_sanitize_system_desc">Kad kopēts URL tiek attīrīts, pārrakstīt arī sistēmas starpliktuvi, lai ielīmēšana jebkurā lietotnē būtu attīrīta.</string>
+    <string name="clipboard_sanitize_system_desc">Kad kopēts URL tiek attīrīts, pārrakstīt arī sistēmas starpliktuvi, lai ielīmēšana jebkurā lietotnē būtu attīrīta — ne tikai CleverKeys panelī.</string>
     <string name="clipboard_embed_enrich_title">Bagātināt iegultnes kopīgošanai</string>
     <string name="clipboard_embed_enrich_desc">Aizstāt x.com → fxtwitter.com, reddit.com → rxddit.com u.c.</string>
     <string name="clipboard_custom_rules_title">Izmantot pielāgotus noteikumus</string>
@@ -566,11 +566,11 @@
     <string name="gesture_noise_filter_title">Kustības trokšņa filtrs</string>
     <string name="gesture_noise_filter_desc">Minimālā kustība, lai reģistrētu (px). Augstāk filtrē drebēšanu, bet var zaudēt datus.</string>
     <string name="gesture_high_velocity_title">Augsta ātruma slieksnis</string>
-    <string name="gesture_high_velocity_desc">Ātrums ātram vilkuma noteikšanai (px/sek). Augstāk ļauj ātrākus vilkumus.</string>
+    <string name="gesture_high_velocity_desc">Ātrums ātra vilkuma noteikšanai (px/sek). Augstāk ļauj ātrākus vilkumus.</string>
     <string name="gesture_speed_smoothing_title">Ātruma izlīdzināšana</string>
     <string name="gesture_speed_smoothing_desc">Cik ātri kursora ātrums seko pirkstam, velkot pa atstarpes taustiņu. Augstāk reaģē ātrāk; zemāk ir vienmērīgāk.</string>
     <string name="gesture_max_speed_multiplier_title">Maksimālais ātruma reizinātājs</string>
-    <string name="gesture_max_speed_multiplier_desc">Maksimālā slīdņa paātrinājums. Augstāk ļauj ātrāku slīdēšanu.</string>
+    <string name="gesture_max_speed_multiplier_desc">Maksimālais slīdņa paātrinājums. Augstāk ļauj ātrāku slīdēšanu.</string>
     <string name="gif_enable_title">Iespējot GIF paneli</string>
     <string name="gif_enable_desc">Rādīt GIF taustiņu uz tastatūras un iespējot reakciju atlasītāju</string>
     <string name="gif_key_panel_off">GIF panelis ir izslēgts. Ieslēdziet to sadaļā Iestatījumi → GIF panelis.</string>
@@ -721,7 +721,7 @@
     <string name="swipe_engine_fallback_title">Tiks izmantots ģeometriskais dzinējs</string>
     <string name="swipe_engine_fallback_desc">CTC nav %1$s vārdnīcas, tāpēc vilkšanu atkodēs ģeometriskais dzinējs. CTC atbalsta: %2$s.</string>
     <string name="collision_warning_title">Atrasti saīsinājumu konflikti</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d saīsne no importētas pakotnes pārrakstītu īstu vārdu otrā aktīvajā valodā (%2$s). Tagad tā ir izvēles iespēja.</item><item quantity="zero">%1$d saīsnes no importētas pakotnes pārrakstītu īstus vārdus otrā aktīvajā valodā (%2$s). Tagad tās ir izvēles iespējas.</item><item quantity="other">%1$d saīsnes no importētas pakotnes pārrakstītu īstus vārdus otrā aktīvajā valodā (%2$s). Tagad tās ir izvēles iespējas.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d saīsne no importētas valodu pakotnes pārrakstītu īstu vārdu jūsu otrā aktīvajā valodā (%2$s). Tagad tā ir neobligāts ieteikums, tāpēc abas rakstības paliek pieejamas.</item><item quantity="zero">%1$d saīšņu no importētas valodu pakotnes pārrakstītu īstus vārdus jūsu otrā aktīvajā valodā (%2$s). Tagad tās ir neobligāti ieteikumi, tāpēc abas rakstības paliek pieejamas.</item><item quantity="other">%1$d saīsnes no importētas valodu pakotnes pārrakstītu īstus vārdus jūsu otrā aktīvajā valodā (%2$s). Tagad tās ir neobligāti ieteikumi, tāpēc abas rakstības paliek pieejamas.</item></plurals>
     <string name="collision_warning_examples">Ietekmētās saīsnes:</string>
     <string name="swipe_context_rescoring_title">Izmantot kontekstu vilkumu kārtošanai</string>
     <string name="swipe_context_rescoring_desc">Pārkārto vilkuma ieteikumus pēc šajā ierīcē jau rakstītiem vārdu pāriem. Izšķir tikai gandrīz vienādus rezultātus — skaidri atpazītu vilkumu nekad neaizstāj. Nedarbojas, kamēr tastatūra nav mācījusies no jūsu rakstīšanas, un tam nepieciešama ieslēgta mācīšanās uz ierīces.</string>
@@ -1012,7 +1012,7 @@
     <string name="command_palette_custom_text_title">Pielāgots teksts</string>
     <string name="command_palette_custom_text_desc">Ievadiet jebkuru ievietojamo tekstu (makro, fragmenti u.c.)</string>
     <string name="command_palette_send_intent_title">Sūtīt nolūku (intent)</string>
-    <string name="command_palette_send_intent_desc">Izveidot paplašinātu Android nolūku (aktivitāte, serviss, apraide)</string>
+    <string name="command_palette_send_intent_desc">Izveidot paplašinātu Android nolūku (aktivitāte, pakalpojums, apraide)</string>
     <string name="command_palette_timestamp_title">Laikspiedols</string>
     <string name="command_palette_timestamp_desc">Ievietot formatētu datumu/laiku (piem., yyyy-MM-dd HH:mm)</string>
     <string name="command_palette_count_available">Pieejamas %1$d komandas</string>
@@ -1891,7 +1891,7 @@
     <string name="theme_predefined_pastel_sky_blue">Debeszilā</string>
     <string name="theme_predefined_pastel_sky_blue_desc">Maiga zilā ar mīkstiem, gaisīgiem toņiem</string>
     <string name="theme_predefined_pastel_mint_green">Piparmētru zaļā</string>
-    <string name="theme_predefined_pastel_mint_green_desc">Maiga piparmētru ar mīkstiem, svaigiem toņiem</string>
+    <string name="theme_predefined_pastel_mint_green_desc">Maiga piparmētru zaļā ar mīkstiem, svaigiem toņiem</string>
     <string name="theme_predefined_nature_forest">Mežs</string>
     <string name="theme_predefined_nature_forest_desc">Tumši meža zaļie toņi, mežu iedvesmoti</string>
     <string name="theme_predefined_nature_ocean">Okeāns</string>

@@ -23,7 +23,7 @@
     <string name="key_action_send">Gönder</string>
     <string name="key_descr_capslock">CapsLock</string>
     <string name="key_descr_ctrl_lock">Ctrl kilidi</string>
-    <string name="key_descr_compose">Oluştur</string>
+    <string name="key_descr_compose">Compose</string>
     <string name="key_descr_switch_greekmath">Yunan harfleri ve matematik sembolleri</string>
     <string name="key_descr_switch_forward">Sonraki klavye düzenine geç</string>
     <string name="key_descr_switch_backward">Önceki klavye düzenine geç</string>
@@ -37,8 +37,8 @@
     <string name="key_descr_pasteAsPlainText">Düz metin olarak yapıştır</string>
     <string name="key_descr_undo">Geri al</string>
     <string name="key_descr_redo">İleri al</string>
-    <string name="key_descr_ª">Sıralı göstergesi</string>
-    <string name="key_descr_º">Sıralı göstergesi</string>
+    <string name="key_descr_ª">Sıra göstergesi</string>
+    <string name="key_descr_º">Sıra göstergesi</string>
     <string name="key_descr_superscript">Üst simge</string>
     <string name="key_descr_subscript">Alt simge</string>
     <string name="key_descr_page_up">Sayfa yukarı</string>
@@ -285,7 +285,7 @@
     <plurals name="short_swipe_reset_all_done"><item quantity="one">%1$d eşleme kaldırıldı</item><item quantity="other">%1$d eşleme kaldırıldı</item></plurals>
     <string name="short_swipe_reset_all_undo">Geri al</string>
     <string name="short_swipe_tap_hint">Kısa kaydırma hareketini özelleştirmek için aşağıdaki herhangi bir tuşa dokunun</string>
-    <string name="short_swipe_instruction_title">Özelleştirmek için herhangi bir tuşa yazın</string>
+    <string name="short_swipe_instruction_title">Özelleştirmek için herhangi bir tuşa basın</string>
     <string name="short_swipe_instruction_body">Aşağıdaki klavye gerçek CleverKeys klavyenizdir.\nBir tuşa kısa kaydırma eylemleri eklemek için ona dokunun.</string>
 
     <!-- Tema ayarları / Theme Settings -->
@@ -546,7 +546,7 @@
     <string name="gesture_selection_delete_step_desc">“Parmağı takip et” modunda bir karakter daha seçmek için gereken parmak hareketi. Küçük = daha hızlı, büyük = daha hassas.</string>
     <string name="gesture_tap_duration_title">Kısa İki Harfli Kaydırma Süresi</string>
     <string name="gesture_tap_duration_desc">Yalnızca kısa hareketler kapalıyken ve Min. Mesafe ile Minimum Kaydırma Mesafesi yarım tuşun altındayken: iki harfin üzerinden geçen ama yarım tuştan az ilerleyen bir kaydırma, bu süreden uzun sürerse sözcük, aksi halde dokunma sayılır. Diğer durumlarda etkisi yoktur.</string>
-    <string name="gesture_double_space_period_title">Çift Boşluk Nokta Ekle</string>
+    <string name="gesture_double_space_period_title">Çift Boşlukla Nokta Ekle</string>
     <string name="gesture_double_space_period_desc">Nokta eklemek için boşluğa iki kez hızlıca dokunun. Yalnızca harf/sayıdan sonra tetiklenir.</string>
     <string name="gesture_double_space_timing_title">Çift Boşluk Zamanlaması</string>
     <string name="gesture_double_space_timing_desc">Nokta tetiklemek için boşluklar arasındaki maksimum süre (ms)</string>
@@ -1074,7 +1074,7 @@
     <string name="import_preview_diff_changed">~%1$d değişti</string>
     <string name="import_preview_diff_unchanged">(%1$d değişmedi)</string>
     <plurals name="import_preview_short_swipe_count"><item quantity="one">Bu yedekte %1$d kısa kaydırma eşlemesi var</item><item quantity="other">Bu yedekte %1$d kısa kaydırma eşlemesi var</item></plurals>
-    <string name="import_preview_short_swipe_skip">Atla — içe aktarma</string>
+    <string name="import_preview_short_swipe_skip">Atla — içe aktarılmasın</string>
     <string name="import_preview_short_swipe_merge">Birleştir — çakışmada dosya kazanır, diğerleri korunur (önerilen)</string>
     <string name="import_preview_short_swipe_replace">Değiştir — mevcut olanları sil, dosyadaki kümeyi yükle</string>
     <plurals name="import_preview_short_swipe_warning"><item quantity="one">Bu, mevcut tüm kısa kaydırma özelleştirmelerinizi dosyadaki %1$d eşlemeyle DEĞİŞTİRİR.</item><item quantity="other">Bu, mevcut tüm kısa kaydırma özelleştirmelerinizi dosyadaki %1$d eşlemeyle DEĞİŞTİRİR.</item></plurals>
@@ -1824,7 +1824,7 @@
     <string name="short_swipe_pinned_read_failed">Sabitlenmiş kayıt okunamadı</string>
     <string name="intent_preset_open_browser">Tarayıcıyı Aç</string>
     <string name="intent_preset_share_text">Metni Paylaş</string>
-    <string name="intent_preset_dial_phone">Telefonu Ara</string>
+    <string name="intent_preset_dial_phone">Numara Çevir</string>
     <string name="intent_preset_send_email">E-posta Gönder</string>
     <string name="intent_preset_open_settings">Ayarları Aç</string>
     <string name="intent_preset_wifi_settings">Wi-Fi Ayarları</string>

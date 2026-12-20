@@ -142,7 +142,7 @@
 
     <!-- Settings Activity (Material 3) -->
     <string name="settings_title">⚙️ Setări CleverKeys</string>
-    <string name="settings_description">Configurează setările tastaturii pentru o experiență de scriere optimă.</string>
+    <string name="settings_description">Configurați setările tastaturii pentru o experiență de scriere optimă.</string>
 
     <!-- Swipe Typing Section -->
     <string name="settings_section_swipe_typing">👆 Tastare prin glisare</string>
@@ -237,7 +237,7 @@
     <string name="clipboard_filter_status_active">Activ</string>
     <string name="clipboard_filter_status_planned">Planificat</string>
     <string name="clipboard_filter_status_completed">Finalizat</string>
-    <string name="clipboard_filter_status_hint">Selectează cel puțin o stare</string>
+    <string name="clipboard_filter_status_hint">Selectați cel puțin o stare</string>
     <string name="clipboard_filter_tags">Etichete</string>
     <string name="clipboard_filter_no_tags">Nicio etichetă încă</string>
     <string name="clipboard_filter_clear">Golește</string>
@@ -477,7 +477,7 @@
     <string name="autocorrect_backspace_undo_title">Anulează autocorectarea cu Backspace</string>
     <string name="autocorrect_backspace_undo_desc">Apăsarea Backspace imediat după autocorectare revine la cuvântul original</string>
     <string name="autocorrect_min_word_length_title">Lungime minimă cuvânt</string>
-    <string name="autocorrect_min_word_length_desc">Nu corija cuvintele mai scurte decât aceasta (2–5 litere)</string>
+    <string name="autocorrect_min_word_length_desc">Nu corectează cuvintele mai scurte decât această valoare (2–5 litere)</string>
     <string name="autocorrect_char_match_threshold_title">Prag potrivire caractere</string>
     <string name="autocorrect_char_match_threshold_desc">Câte caractere trebuie să corespundă (0,5–0,9)</string>
     <string name="autocorrect_min_word_frequency_title">Frecvență minimă cuvânt</string>
@@ -666,7 +666,7 @@
     <string name="privacy_swipe_pattern_title">Date tipar glisare</string>
     <string name="privacy_swipe_pattern_desc">Stochează traiectoriile de glisare local pentru învățare pe dispozitiv</string>
     <string name="privacy_performance_metrics_title">Indicatori de performanță</string>
-    <string name="privacy_performance_metrics_desc">Stochează datele de sincronizare local pentru optimizare</string>
+    <string name="privacy_performance_metrics_desc">Stochează datele de cronometrare local pentru optimizare</string>
     <string name="swipe_trail_enable_title">Activează urma de glisare</string>
     <string name="swipe_trail_enable_desc">Afișează urmă vizuală în timp ce glisați peste taste</string>
     <string name="swipe_trail_effect_title">Efect urmă</string>
@@ -701,7 +701,7 @@
     <!-- END auto-generated translations (wp8b) -->
     <!-- Context-LM / next-word / swipe-engine settings -->
     <string name="swipe_engine_mode_title">Motor de predicție</string>
-    <string name="swipe_engine_mode_desc">CTC: folosește CTC pe dispozitiv când limba și aranjamentul selectate sunt acceptate; verifică mai jos starea acestei configurații. Geometric: disponibil pentru toate aranjamentele.</string>
+    <string name="swipe_engine_mode_desc">CTC: folosește CTC pe dispozitiv când limba și aranjamentul selectate sunt acceptate; verificați mai jos starea acestei configurații. Geometric: disponibil pentru toate aranjamentele.</string>
     <string name="advanced_provenance_markers_title">Marcaje de origine a sugestiilor</string>
     <string name="advanced_provenance_markers_desc">Afișează pe fiecare sugestie un punct colorat care indică motorul care a generat-o (apăsare lungă pe o sugestie pentru toate detaliile)</string>
     <string name="input_next_word_title">Predicția cuvântului următor</string>
@@ -733,7 +733,7 @@
     <string name="swipe_engine_fallback_title">Va fi folosit motorul geometric</string>
     <string name="swipe_engine_fallback_desc">CTC nu are dicționar pentru %1$s, deci glisările vor fi decodate geometric. CTC acceptă: %2$s.</string>
     <string name="collision_warning_title">S-au găsit conflicte de contracții</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d scurtătură dintr-un pachet importat ar fi înlocuit un cuvânt real din cealaltă limbă activă (%2$s). Acum este o sugestie opțională.</item><item quantity="few">%1$d scurtături dintr-un pachet importat ar fi înlocuit cuvinte reale din cealaltă limbă activă (%2$s). Acum sunt sugestii opționale.</item><item quantity="other">%1$d scurtături dintr-un pachet importat ar fi înlocuit cuvinte reale din cealaltă limbă activă (%2$s). Acum sunt sugestii opționale.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d scurtătură dintr-un pachet importat ar fi înlocuit un cuvânt real din cealaltă limbă activă (%2$s). Acum este o sugestie opțională, astfel că ambele ortografii rămân disponibile.</item><item quantity="few">%1$d scurtături dintr-un pachet importat ar fi înlocuit cuvinte reale din cealaltă limbă activă (%2$s). Acum sunt sugestii opționale, astfel că ambele ortografii rămân disponibile.</item><item quantity="other">%1$d de scurtături dintr-un pachet importat ar fi înlocuit cuvinte reale din cealaltă limbă activă (%2$s). Acum sunt sugestii opționale, astfel că ambele ortografii rămân disponibile.</item></plurals>
     <string name="collision_warning_examples">Scurtături afectate:</string>
     <string name="swipe_context_rescoring_title">Folosește contextul pentru ordonare</string>
     <string name="swipe_context_rescoring_desc">Reordonează sugestiile de glisare folosind perechile de cuvinte pe care le-ați tastat deja pe acest dispozitiv. Decide doar între rezultate aproape egale — o glisare recunoscută clar nu este niciodată înlocuită. Nu are efect până când tastatura nu a învățat din tastarea dvs., ceea ce necesită activarea învățării pe dispozitiv.</string>

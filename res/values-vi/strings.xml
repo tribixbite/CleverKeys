@@ -260,7 +260,7 @@
     <string name="clipboard_entry_pin_descr">Ghim mục</string>
     <string name="clipboard_entry_unpin_descr">Bỏ ghim mục</string>
     <string name="clipboard_entry_todo_descr">Thêm vào việc cần làm</string>
-    <string name="clipboard_entry_done_descr">Chuyển đổi hoàn thành</string>
+    <string name="clipboard_entry_done_descr">Đánh dấu hoặc bỏ đánh dấu hoàn thành</string>
     <string name="clipboard_entry_status_descr">Đổi trạng thái việc cần làm</string>
     <string name="clipboard_entry_tags_descr">Chỉnh sửa thẻ</string>
 
@@ -513,7 +513,7 @@
     <string name="clipboard_respect_sensitive_title">Tôn trọng cờ nhạy cảm</string>
     <string name="clipboard_respect_sensitive_desc">Bỏ qua bảng tạm được đánh dấu nhạy cảm bởi trình quản lý mật khẩu (Android 13+)</string>
     <string name="clipboard_text_only_title">Chỉ văn bản</string>
-    <string name="clipboard_text_only_desc">Ẩn mục đa phương tiện và tắt chụp đa phương tiện</string>
+    <string name="clipboard_text_only_desc">Ẩn mục đa phương tiện và tắt lưu đa phương tiện</string>
     <string name="clipboard_media_enabled_title">Lưu mục phương tiện</string>
     <string name="clipboard_media_enabled_desc">Giữ hình ảnh và phương tiện khác đã sao chép trong lịch sử bộ nhớ tạm (khi chế độ chỉ-văn-bản tắt)</string>
     <string name="clipboard_max_media_size_title">Kích thước phương tiện tối đa</string>
@@ -575,9 +575,9 @@
     <string name="gesture_min_key_distance_title">Khoảng cách phím tối thiểu</string>
     <string name="gesture_min_key_distance_desc">Quãng đường (px) tính từ phím được ghi nhận gần nhất trước khi phím tiếp theo có thể được ghi nhận trong lúc vuốt. Thấp hơn nhận nhiều phím hơn nhưng có thể thêm nhiễu.</string>
     <string name="gesture_min_key_dwell_title">Thời gian dừng phím tối thiểu</string>
-    <string name="gesture_min_key_dwell_desc">Thời gian để đăng ký một phím khi vuốt (ms). Thấp hơn cho phép vuốt nhanh hơn.</string>
+    <string name="gesture_min_key_dwell_desc">Thời gian để ghi nhận một phím khi vuốt (ms). Thấp hơn cho phép vuốt nhanh hơn.</string>
     <string name="gesture_noise_filter_title">Bộ lọc nhiễu chuyển động</string>
-    <string name="gesture_noise_filter_desc">Chuyển động tối thiểu để đăng ký (px). Cao hơn lọc rung nhưng có thể mất dữ liệu.</string>
+    <string name="gesture_noise_filter_desc">Chuyển động tối thiểu để được ghi nhận (px). Cao hơn lọc rung nhưng có thể mất dữ liệu.</string>
     <string name="gesture_high_velocity_title">Ngưỡng vận tốc cao</string>
     <string name="gesture_high_velocity_desc">Vận tốc để phát hiện vuốt nhanh (px/giây). Cao hơn cho phép vuốt nhanh hơn.</string>
     <string name="gesture_speed_smoothing_title">Làm mượt tốc độ</string>
@@ -602,7 +602,7 @@
     <string name="input_backspace_undo_swipe_desc">Nhấn xóa lùi ngay sau từ được vuốt sẽ xóa toàn bộ từ</string>
     <string name="input_delete_word_url_pairs_title">Xóa từng cặp khóa=giá trị</string>
     <string name="input_delete_word_url_pairs_desc">Trong liên kết hoặc văn bản khác có các cặp khóa=giá trị nối bằng &amp; (?a=1&amp;b=2), Xóa một từ xóa một cặp mỗi lần nhấn</string>
-    <string name="input_show_exact_typed_title">Hiện từ đã gõ chính xác</string>
+    <string name="input_show_exact_typed_title">Hiện đúng từ đã gõ</string>
     <string name="input_show_exact_typed_desc">Đề xuất đúng các chữ cái bạn đã gõ; chạm để thêm vào từ điển</string>
     <string name="input_context_aware_title">Dự đoán theo ngữ cảnh</string>
     <string name="input_context_aware_desc">Học từ mẫu gõ phím (mô hình N-gram)</string>
@@ -1147,7 +1147,7 @@
     <string name="provenance_origin_contraction">Chèn dạng rút gọn</string>
     <string name="provenance_origin_ctc">Vuốt CTC (chùm trie)</string>
     <string name="provenance_origin_dictionary_prefix">Khớp tiền tố từ điển</string>
-    <string name="provenance_origin_exact_add">Từ gõ chính xác (chạm để thêm)</string>
+    <string name="provenance_origin_exact_add">Đúng từ đã gõ (chạm để thêm)</string>
     <string name="provenance_origin_geometric">Bộ giải mã vuốt hình học</string>
     <string name="provenance_origin_next_word">Dự đoán từ tiếp theo</string>
     <string name="provenance_origin_possessive">Dạng sở hữu</string>
@@ -2661,7 +2661,7 @@
     <string name="theme_section_key_preview">Xem trước khi nhấn phím</string>
     <string name="theme_preview_none">Không có</string>
     <string name="theme_preview_bubble">Bong bóng</string>
-    <string name="theme_preview_balloon">Quả bóng</string>
+    <string name="theme_preview_balloon">Bóng bay</string>
     <string name="theme_preview_column">Cột</string>
     <string name="theme_preview_plate">Tấm</string>
     <string name="theme_preview_width">Chiều rộng xem trước</string>

@@ -367,7 +367,7 @@
     <string name="settings_section_swipe_trail">✨ Слід свайпу</string>
     <string name="accessibility_system_vibration_title">Системна вібрація</string>
     <string name="accessibility_system_vibration_desc">Використовується вбудований тактильний патерн телефону (мінімальна затримка). Вимкніть, щоб задати власну тривалість.</string>
-    <string name="accessibility_custom_duration_title">Тривалість (додатково)</string>
+    <string name="accessibility_custom_duration_title">Власна тривалість (необов’язково)</string>
     <string name="accessibility_custom_duration_desc">Тривалість вібрації, коли системну вібрацію вимкнено.</string>
     <string name="accessibility_key_press_title">Натискання клавіші</string>
     <string name="accessibility_key_press_desc">Вібрувати під час натискання клавіші</string>
@@ -526,7 +526,7 @@
     <string name="clipboard_sanitize_links_title">Очищення параметрів відстеження</string>
     <string name="clipboard_sanitize_links_desc">Видаляти utm_*, fbclid тощо зі скопійованих URL. Базується на ClearURLs.</string>
     <string name="clipboard_sanitize_system_title">Також очищати системний буфер обміну</string>
-    <string name="clipboard_sanitize_system_desc">При очищенні скопійованого URL перезаписувати системний буфер обміну, щоб вставки в будь-якому застосунку були очищені.</string>
+    <string name="clipboard_sanitize_system_desc">При очищенні скопійованого URL перезаписувати системний буфер обміну, щоб вставки в будь-якому застосунку були очищені, а не лише на панелі CleverKeys.</string>
     <string name="clipboard_embed_enrich_title">Збагачувати вставки для публікації</string>
     <string name="clipboard_embed_enrich_desc">Замінювати x.com → fxtwitter.com, reddit.com → rxddit.com тощо.</string>
     <string name="clipboard_custom_rules_title">Використовувати власні правила</string>
@@ -558,7 +558,7 @@
     <string name="gesture_double_space_timing_title">Інтервал подвійного пробілу</string>
     <string name="gesture_double_space_timing_desc">Максимальний час між пробілами для вставки крапки (мс)</string>
     <string name="gesture_sensitivity_preset_title">Пресет чутливості</string>
-    <string name="gesture_sensitivity_preset_desc">Швидкі пресети розпізнавання свайпів. «Користувацький» відображається, коли значення відрізняються від пресетів.</string>
+    <string name="gesture_sensitivity_preset_desc">Швидкі пресети розпізнавання свайпів. «Власна» відображається, коли значення відрізняються від пресетів.</string>
     <string name="gesture_min_swipe_distance_title">Мінімальна довжина свайпу</string>
     <string name="gesture_min_swipe_distance_desc">Мінімальний шлях для розпізнавання жесту як слова, у частках ширини клавіші, тому він масштабується разом із клавіатурою. Менше = легше вводити короткі слова; більше = менше хибних спрацювань. (Короткий чи довгий свайп визначає параметр «Максимальна відстань» вище.)</string>
     <string name="gesture_min_key_distance_title">Мінімальна відстань між клавішами</string>
@@ -723,7 +723,7 @@
     <string name="swipe_engine_fallback_title">Буде використано геометричний рушій</string>
     <string name="swipe_engine_fallback_desc">CTC не має словника для %1$s, тому свайпи декодуватиме геометричний рушій. CTC підтримує: %2$s.</string>
     <string name="collision_warning_title">Знайдено конфлікти скорочень</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d скорочення з імпортованого пакета замінило б справжнє слово іншої активної мови (%2$s). Тепер це необов’язкова пропозиція.</item><item quantity="few">%1$d скорочення з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові пропозиції.</item><item quantity="many">%1$d скорочень з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові пропозиції.</item><item quantity="other">%1$d скорочень з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові пропозиції.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d скорочення з імпортованого пакета замінило б справжнє слово іншої активної мови (%2$s). Тепер це необов’язкова підказка, тож обидва написання залишаються доступними.</item><item quantity="few">%1$d скорочення з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові підказки, тож обидва написання залишаються доступними.</item><item quantity="many">%1$d скорочень з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові підказки, тож обидва написання залишаються доступними.</item><item quantity="other">%1$d скорочень з імпортованого пакета замінили б справжні слова іншої активної мови (%2$s). Тепер це необов’язкові пропозиції.</item></plurals>
     <string name="collision_warning_examples">Зачеплені скорочення:</string>
     <string name="swipe_context_rescoring_title">Ураховувати контекст для ранжування</string>
     <string name="swipe_context_rescoring_desc">Змінює порядок пропозицій для свайпу за парами слів, уже введеними на цьому пристрої. Розв’язує лише майже рівні випадки — чітко розпізнаний свайп ніколи не замінюється. Нічого не робить, доки клавіатура не навчиться з вашого набору, а для цього має бути ввімкнене навчання на пристрої.</string>
@@ -739,7 +739,7 @@
     <string name="autocorrect_reset">Скинути до типових</string>
     <string name="autocorrect_settings_title">Налаштування автовиправлення</string>
     <string name="backup_base64_too_large">Помилка імпорту: вбудовані дані резервної копії завеликі</string>
-    <string name="backup_passphrase_prompt_body">Ця резервна копія зашифрована. Введіть її пароль резервної копії.</string>
+    <string name="backup_passphrase_prompt_body">Ця резервна копія зашифрована. Введіть пароль цієї резервної копії.</string>
     <string name="backup_passphrase_prompt_decrypt">Розшифрувати</string>
     <string name="backup_passphrase_prompt_label">Пароль резервної копії</string>
     <string name="backup_passphrase_prompt_title">Зашифрована резервна копія</string>
@@ -972,7 +972,7 @@
     <string name="import_preview_expand">Розгорнути</string>
     <string name="import_preview_hide">Сховати</string>
     <string name="import_preview_learned_bigrams">Пар слів до злиття: %1$d</string>
-    <string name="import_preview_learned_desc">Вивчені лічильники фраз зливаються групою. Якщо ця копія містить особистий словниковий запас, він замінює поточний список вивчених слів.</string>
+    <string name="import_preview_learned_desc">Лічильники вивчених фраз зливаються групою. Якщо ця копія містить особистий словниковий запас, він замінює поточний список вивчених слів.</string>
     <string name="import_preview_learned_title">Вивчені дані</string>
     <string name="import_preview_learned_trigrams">Трійок слів до злиття: %1$d</string>
     <plurals name="import_preview_learned_vocabulary"><item quantity="one">Особистий словниковий запас буде замінено %1$d словом</item><item quantity="few">Особистий словниковий запас буде замінено %1$d словами</item><item quantity="many">Особистий словниковий запас буде замінено %1$d словами</item><item quantity="other">Особистий словниковий запас буде замінено %1$d словами</item></plurals>
