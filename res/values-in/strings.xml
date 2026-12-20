@@ -35,8 +35,8 @@
     <string name="key_descr_cut">Potong</string>
     <string name="key_descr_selectAll">Pilih semua</string>
     <string name="key_descr_pasteAsPlainText">Tempel sebagai teks biasa</string>
-    <string name="key_descr_undo">Undo</string>
-    <string name="key_descr_redo">Redo</string>
+    <string name="key_descr_undo">Urungkan</string>
+    <string name="key_descr_redo">Ulangi</string>
     <string name="key_descr_ª">Indikator ordinal</string>
     <string name="key_descr_º">Indikator ordinal</string>
     <string name="key_descr_superscript">Superscript</string>
@@ -341,7 +341,7 @@
     <string name="activities_layout_title">Pengelola Tata Letak</string>
     <string name="activities_layout_desc">QWERTY, Dvorak, Colemak &amp; lainnya</string>
     <string name="activities_calibration_title">Kalibrasi Geser Pendek</string>
-    <string name="activities_calibration_desc">Praktik dan sesuaikan sensitivitas gestur</string>
+    <string name="activities_calibration_desc">Berlatih dan sesuaikan sensitivitas gestur</string>
     <string name="activities_whats_new_title">Yang Baru</string>
     <string name="activities_whats_new_desc">Lihat fitur terbaru dan catatan perubahan</string>
 
@@ -498,7 +498,7 @@
     <string name="clipboard_text_only_title">Hanya Teks</string>
     <string name="clipboard_text_only_desc">Sembunyikan entri media dan nonaktifkan pengambilan media</string>
     <string name="clipboard_media_enabled_title">Simpan entri media</string>
-    <string name="clipboard_media_enabled_desc">Simpan gambar dan media lain yang disalin dalam riwayat papan klip (saat tampilan hanya-teks mati)</string>
+    <string name="clipboard_media_enabled_desc">Simpan gambar dan media lain yang disalin dalam riwayat clipboard (saat tampilan hanya-teks mati)</string>
     <string name="clipboard_max_media_size_title">Ukuran media maks</string>
     <string name="clipboard_max_media_size_desc">Lewati media tersalin yang lebih besar dari ukuran ini</string>
     <string name="clipboard_pinned_tab_title">Tab Tersematkan</string>
@@ -559,14 +559,14 @@
     <string name="gesture_min_key_distance_desc">Jarak tempuh (px) sejak tombol terakhir yang terdaftar sebelum tombol berikutnya dapat terdaftar selama geser. Lebih rendah menangkap lebih banyak tombol tetapi mungkin menambah noise.</string>
     <string name="gesture_min_key_dwell_title">Waktu Tinggal Tombol Minimum</string>
     <string name="gesture_min_key_dwell_desc">Waktu untuk mendaftarkan tombol selama geser (ms). Lebih rendah memungkinkan geser lebih cepat.</string>
-    <string name="gesture_noise_filter_title">Filter Kebisingan Gerakan</string>
+    <string name="gesture_noise_filter_title">Filter Derau Gerakan</string>
     <string name="gesture_noise_filter_desc">Gerakan minimum untuk didaftarkan (px). Lebih tinggi menyaring jitter tetapi mungkin kehilangan data.</string>
     <string name="gesture_high_velocity_title">Ambang Kecepatan Tinggi</string>
     <string name="gesture_high_velocity_desc">Kecepatan untuk deteksi geser cepat (px/detik). Lebih tinggi memungkinkan geser lebih cepat.</string>
     <string name="gesture_speed_smoothing_title">Penghalusan Kecepatan</string>
     <string name="gesture_speed_smoothing_desc">Seberapa cepat kecepatan kursor mengikuti jari saat menggeser di bilah spasi. Lebih tinggi bereaksi lebih cepat; lebih rendah lebih halus.</string>
     <string name="gesture_max_speed_multiplier_title">Pengganda Kecepatan Maksimum</string>
-    <string name="gesture_max_speed_multiplier_desc">Akselerasi slider maksimum. Lebih tinggi memungkinkan sliding lebih cepat.</string>
+    <string name="gesture_max_speed_multiplier_desc">Akselerasi slider maksimum. Lebih tinggi memungkinkan penggeseran lebih cepat.</string>
     <string name="gif_enable_title">Aktifkan Panel GIF</string>
     <string name="gif_enable_desc">Tampilkan tombol GIF di keyboard dan aktifkan pemilih reaksi</string>
     <string name="gif_key_panel_off">Panel GIF nonaktif. Aktifkan di Setelan → Panel GIF.</string>
@@ -594,7 +594,7 @@
     <string name="input_learning_aggression_title">Agresivitas Pembelajaran</string>
     <string name="input_learning_aggression_desc">Seberapa kuat kebiasaan memengaruhi prediksi</string>
     <string name="input_context_boost_title">Pengganda Dorongan Konteks</string>
-    <string name="input_context_boost_desc">Seberapa kuat konteks mempengaruhi prediksi (0.5–5.0)</string>
+    <string name="input_context_boost_desc">Seberapa kuat konteks memengaruhi prediksi (0.5–5.0)</string>
     <string name="input_frequency_scale_title">Skala Frekuensi</string>
     <string name="input_frequency_scale_desc">Seimbangkan kata umum vs tidak umum (100–5000)</string>
     <string name="input_capitalize_i_title">Kapitalkan Kata I</string>
@@ -871,7 +871,7 @@
     <string name="gif_remove_all_body">Ini akan menghapus semua paket GIF yang diimpor, gambar mini, dan basis data. Tindakan ini tidak dapat dibatalkan.</string>
     <string name="gif_remove_all_confirm">Hapus Semua</string>
     <string name="gif_remove_pack_body">Ini akan menghapus semua GIF dari paket ini dan mengosongkan ruang penyimpanan.</string>
-    <string name="privacy_section_intro">CleverKeys sepenuhnya luring — tidak ada data yang pernah meninggalkan perangkat Anda. Pengaturan opsional ini menyimpan data secara lokal agar Anda dapat meninjau, mengekspor, atau menghapusnya; data gesekan yang diekspor dapat dipakai untuk melatih model di tempat lain.</string>
+    <string name="privacy_section_intro">CleverKeys sepenuhnya luring — tidak ada data yang pernah meninggalkan perangkat Anda. Pengaturan opsional ini menyimpan data secara lokal agar Anda dapat meninjau, mengekspor, atau menghapusnya; data geser yang diekspor dapat dipakai untuk melatih model di tempat lain.</string>
     <string name="privacy_on_device_learning_header">Pembelajaran di Perangkat</string>
     <string name="privacy_forget_learned_title">Lupakan juga data yang dipelajari?</string>
     <string name="privacy_forget_learned_body">Pembelajaran kini nonaktif — tidak ada hal baru yang akan dicatat. Apakah Anda juga ingin menghapus semua yang sudah dipelajari (pola frasa, penggunaan kata, riwayat pemilihan saran, dan koreksi geser)? Tindakan ini tidak dapat dibatalkan.</string>
@@ -1115,7 +1115,7 @@
     <string name="geo_settings_max_suggestions_title">Saran Maksimum</string>
     <string name="geo_settings_max_suggestions_desc">Kandidat berperingkat yang dihasilkan per geser (bilah saran menampilkan beberapa teratas).</string>
     <string name="geo_settings_freq_weight_title">Bobot Frekuensi</string>
-    <string name="geo_settings_freq_weight_desc">Kecenderungan ke kata umum vs. kesetiaan bentuk persis. Lebih tinggi = kata umum lebih sering menang; 0 = pencocokan bentuk murni.</string>
+    <string name="geo_settings_freq_weight_desc">Kecenderungan ke kata umum vs. ketepatan bentuk persis. Lebih tinggi = kata umum lebih sering menang; 0 = pencocokan bentuk murni.</string>
     <string name="geo_settings_endpoint_title">Toleransi Titik Ujung</string>
     <string name="geo_settings_endpoint_desc">Kelonggaran untuk posisi awal/akhir geser yang meleset, dalam lebar tombol. Lebih tinggi = lebih longgar; terlalu tinggi dapat memunculkan huruf pertama/terakhir yang salah.</string>
     <string name="geo_settings_reset">Setel Ulang ke Default Terkalibrasi</string>
@@ -1355,7 +1355,7 @@
     <string name="clipboard_url_handling_header">Penanganan URL</string>
     <string name="clipboard_custom_rules_browse">Cari custom.substitutions.json</string>
     <string name="clipboard_custom_rules_replace">Ganti aturan kustom</string>
-    <string name="clipboard_url_handling_note">Catatan: pembersihan berjalan saat CleverKeys menyimpan klip ke riwayatnya, sehingga tempel dari panel CleverKeys selalu bersih. Dengan \"Bersihkan juga clipboard sistem\" aktif, clipboard sistem Android juga ditimpa dengan URL yang sudah dibersihkan, sehingga tempel di aplikasi lain juga bersih (upaya terbaik — hanya selama keyboard memiliki akses clipboard). Jika nonaktif, aplikasi lain tetap melihat URL asli.</string>
+    <string name="clipboard_url_handling_note">Catatan: pembersihan berjalan saat CleverKeys menyimpan klip ke riwayatnya, sehingga hasil tempel dari panel CleverKeys selalu bersih. Dengan \"Bersihkan juga clipboard sistem\" aktif, clipboard sistem Android juga ditimpa dengan URL yang sudah dibersihkan, sehingga hasil tempel di aplikasi lain juga bersih (upaya terbaik — hanya selama keyboard memiliki akses clipboard). Jika nonaktif, aplikasi lain tetap melihat URL asli.</string>
     <string name="input_context_source_both">Bawaan + Dipelajari</string>
     <string name="input_context_source_learned_only">Hanya yang Dipelajari</string>
     <string name="input_context_source_static_only">Hanya Bawaan</string>
@@ -1436,11 +1436,11 @@
     <string name="backup_result_full_disabled_words">• Kata dinonaktifkan: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• Data bahasa yang dipelajari: beberapa entri tidak dapat dibaca dan dilewati</string>
     <string name="backup_result_sections_missing">• Tidak ada di cadangan ini, tidak dapat dibaca: %1$s</string>
-    <string name="backup_section_label_clipboard">riwayat papan klip</string>
-    <string name="backup_section_label_clipboard_media">file media papan klip</string>
+    <string name="backup_section_label_clipboard">riwayat clipboard</string>
+    <string name="backup_section_label_clipboard_media">file media clipboard</string>
     <string name="backup_section_label_learned_data">data bahasa yang dipelajari</string>
-    <string name="backup_result_oversized_excluded">• Entri papan klip terlalu besar untuk dibaca, tidak ada di cadangan ini: %1$d</string>
-    <string name="backup_result_source_oversized">• Entri papan klip yang dihilangkan cadangan ini karena terlalu besar untuk dibaca: %1$d</string>
+    <string name="backup_result_oversized_excluded">• Entri clipboard terlalu besar untuk dibaca, tidak ada di cadangan ini: %1$d</string>
+    <string name="backup_result_source_oversized">• Entri clipboard yang dihilangkan cadangan ini karena terlalu besar untuk dibaca: %1$d</string>
     <string name="backup_headless_private_target_refused">Ditolak: lokasi itu berada di dalam penyimpanan pribadi CleverKeys. Gunakan folder bersama seperti /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Clipboard diimpor: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Clipboard dilewati: %1$d (duplikat)</string>
@@ -2335,7 +2335,7 @@
     <string name="cmd_volume_down">Turunkan volume</string>
     <string name="cmd_volume_down_desc">Kurangi volume</string>
     <string name="cmd_volume_mute">Bisukan</string>
-    <string name="cmd_volume_mute_desc">Aktifkan atau nonaktifkan bisu</string>
+    <string name="cmd_volume_mute_desc">Aktifkan atau nonaktifkan mode bisu</string>
     <string name="cmd_brightness_up">Naikkan kecerahan</string>
     <string name="cmd_brightness_up_desc">Tingkatkan kecerahan layar</string>
     <string name="cmd_brightness_down">Turunkan kecerahan</string>
@@ -2574,9 +2574,9 @@
     <string name="continuous_swipe_desc">Tahan sebentar di bagian tengah bilah spasi di antara kata tanpa mengangkat jari. Lintasan cepat akan mempertahankan satu kata.</string>
     <string name="continuous_swipe_stopped">Geser terus-menerus dihentikan; periksa teks sebelum melanjutkan.</string>
     <string name="cmd_append_possessive">Tambahkan \'s di akhir</string>
-    <string name="cmd_append_possessive_desc">Lampirkan \'s ke kata terverifikasi terakhir; satu backspace hanya menghapus akhiran</string>
+    <string name="cmd_append_possessive_desc">Tambahkan \'s ke kata terverifikasi terakhir; satu backspace hanya menghapus akhiran</string>
     <string name="cmd_append_apostrophe">Tambahkan apostrof di akhir</string>
-    <string name="cmd_append_apostrophe_desc">Lampirkan apostrof ke kata terverifikasi terakhir (parents\'); satu backspace hanya menghapus akhiran</string>
+    <string name="cmd_append_apostrophe_desc">Tambahkan apostrof ke kata terverifikasi terakhir (parents\'); satu backspace hanya menghapus akhiran</string>
     <!-- Per-layout theme binding (Layout Manager theme row, picker, backup preview) -->
     <string name="layout_theme_chip">Tema: %1$s</string>
     <string name="layout_theme_title">Tema tata letak</string>

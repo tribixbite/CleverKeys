@@ -524,13 +524,13 @@
     <string name="clipboard_text_only_title">فقط متن</string>
     <string name="clipboard_text_only_desc">ورودی‌های رسانه را پنهان کنید و گرفتن رسانه را غیرفعال کنید</string>
     <string name="clipboard_media_enabled_title">ذخیرهٔ موارد رسانه‌ای</string>
-    <string name="clipboard_media_enabled_desc">نگه‌داشتن تصاویر و سایر رسانه‌های کپی‌شده در تاریخچهٔ کلیپ‌بورد (وقتی نمایش فقط-متن خاموش است)</string>
+    <string name="clipboard_media_enabled_desc">نگه‌داشتن تصاویر و سایر رسانه‌های کپی‌شده در تاریخچهٔ بریده‌دان (وقتی نمایش فقط-متن خاموش است)</string>
     <string name="clipboard_max_media_size_title">حداکثر اندازهٔ رسانه</string>
     <string name="clipboard_max_media_size_desc">رسانه‌های کپی‌شدهٔ بزرگ‌تر از این اندازه ذخیره نمی‌شوند</string>
     <string name="clipboard_pinned_tab_title">زبانهٔ سنجاق‌شده</string>
-    <string name="clipboard_pinned_tab_desc">زبانهٔ سنجاق‌شده را برای ذخیره کلیپ‌های مهم نمایش دهید</string>
+    <string name="clipboard_pinned_tab_desc">زبانهٔ سنجاق‌شده را برای ذخیرهٔ بریده‌های مهم نمایش دهید</string>
     <string name="clipboard_todo_tab_title">زبانهٔ کارها</string>
-    <string name="clipboard_todo_tab_desc">زبانهٔ کارها را برای علامت‌گذاری کلیپ‌ها به‌عنوان وظایف نمایش دهید</string>
+    <string name="clipboard_todo_tab_desc">زبانهٔ کارها را برای علامت‌گذاری بریده‌ها به‌عنوان وظایف نمایش دهید</string>
     <string name="clipboard_swipe_delete_title">حذف ورودی‌های بریده‌دان با کشیدن</string>
     <string name="clipboard_swipe_delete_desc">یک ورودی را به چپ یا راست بکشید تا از زبانهٔ فعلی حذف شود. تا %1$d ثانیه می‌توانید آن را واگرد کنید.</string>
     <string name="clipboard_swipe_deleted">حذف شد</string>
@@ -604,7 +604,7 @@
     <string name="input_suggestion_bar_opacity_title">کدری نوار پیشنهاد</string>
     <string name="input_suggestion_bar_opacity_desc">شفافیت نوار پیشنهاد</string>
     <string name="input_auto_space_after_title">فاصله خودکار پس از پیشنهاد</string>
-    <string name="input_auto_space_after_desc">هنگام انتخاب پیشنهاد، فاصله دنباله اضافه کنید</string>
+    <string name="input_auto_space_after_desc">هنگام انتخاب پیشنهاد، پس از آن فاصله اضافه کنید</string>
     <string name="input_auto_space_before_title">فاصله خودکار پیش از پیشنهاد</string>
     <string name="input_auto_space_before_desc">قبل از پیشنهاد انتخاب‌شده فاصله پیشرو اضافه کنید (کشیدن همیشه فاصله اضافه می‌کند)</string>
     <string name="input_backspace_undo_swipe_title">واگرد کشیدن با Backspace</string>
@@ -743,7 +743,7 @@
     <string name="swipe_engine_fallback_title">موتور هندسی استفاده خواهد شد</string>
     <string name="swipe_engine_fallback_desc">CTC برای %1$s واژه‌نامه ندارد؛ حرکت‌ها با موتور هندسی رمزگشایی می‌شوند. زبان‌های CTC: %2$s.</string>
     <string name="collision_warning_title">تداخل اختصارها پیدا شد</string>
-    <plurals name="collision_warning_body"><item quantity="one">%1$d میانبر از بستهٔ واردشده ممکن بود واژه‌ای واقعی را در زبان فعال دیگر (%2$s) بازنویسی کند. اکنون پیشنهاد اختیاری است.</item><item quantity="other">%1$d میانبر از بستهٔ واردشده ممکن بود واژه‌های واقعی را در زبان فعال دیگر (%2$s) بازنویسی کنند. اکنون پیشنهادهای اختیاری هستند.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">%1$d میانبر از بستهٔ واردشده ممکن بود واژه‌ای واقعی را در زبان فعال دیگر (%2$s) بازنویسی کند. اکنون پیشنهاد اختیاری است، بنابراین هر دو املا در دسترس می‌مانند.</item><item quantity="other">%1$d میانبر از بستهٔ واردشده ممکن بود واژه‌های واقعی را در زبان فعال دیگر (%2$s) بازنویسی کنند. اکنون پیشنهادهای اختیاری هستند، بنابراین هر دو املا در دسترس می‌مانند.</item></plurals>
     <string name="collision_warning_examples">میانبرهای تحت تأثیر:</string>
     <string name="swipe_context_rescoring_title">استفاده از زمینه برای رتبه‌بندی</string>
     <string name="swipe_context_rescoring_desc">پیشنهادهای کشیدن را با جفت‌واژه‌هایی که پیش‌تر در این دستگاه تایپ کرده‌اید دوباره مرتب می‌کند. فقط نتیجه‌های تقریباً برابر را جابه‌جا می‌کند — کشیدنی که به‌روشنی تشخیص داده شده هرگز کنار گذاشته نمی‌شود. تا وقتی صفحه‌کلید از تایپ شما یاد نگرفته باشد کاری نمی‌کند، و برای این کار یادگیری روی دستگاه باید روشن باشد.</string>
@@ -816,7 +816,7 @@
     <string name="learning_data_forget_phrases">فراموشی عبارت‌ها</string>
     <string name="learning_data_forget_words">فراموشی واژه‌ها</string>
     <string name="learning_data_forget_phrases_title">الگوهای عبارت فراموش شوند؟</string>
-    <plurals name="learning_data_forget_phrases_body"><item quantity="one">%1$d جفت و سه‌تایی واژهٔ آموخته‌شده در همهٔ زبان‌ها حذف شود؟ پیشنهادهای آگاه به زمینه از تایپ شما دوباره یاد می‌گیرند.</item><item quantity="other">%1$d جفت و سه‌تایی واژهٔ آموخته‌شده در همهٔ زبان‌ها حذف شود؟ پیشنهادهای آگاه به زمینه از تایپ شما دوباره یاد می‌گیرند.</item></plurals>
+    <plurals name="learning_data_forget_phrases_body"><item quantity="one">%1$d جفت یا سه‌تایی واژهٔ آموخته‌شده در همهٔ زبان‌ها حذف شود؟ پیشنهادهای آگاه به زمینه از تایپ شما دوباره یاد می‌گیرند.</item><item quantity="other">%1$d جفت و سه‌تایی واژهٔ آموخته‌شده در همهٔ زبان‌ها حذف شود؟ پیشنهادهای آگاه به زمینه از تایپ شما دوباره یاد می‌گیرند.</item></plurals>
     <string name="learning_data_forget_words_title">کاربرد واژه‌ها فراموش شود؟</string>
     <plurals name="learning_data_forget_words_body"><item quantity="one">%1$d واژهٔ آموخته‌شده حذف شود؟ تقویت شخصی‌سازی‌شده از تایپ شما دوباره یاد می‌گیرد.</item><item quantity="other">%1$d واژهٔ آموخته‌شده حذف شود؟ تقویت شخصی‌سازی‌شده از تایپ شما دوباره یاد می‌گیرد.</item></plurals>
     <string name="learning_data_phrases_dialog_title">عبارت‌های آموخته‌شده</string>
@@ -1049,7 +1049,7 @@
     <string name="command_palette_quick_suggestions">پیشنهادهای سریع:</string>
     <string name="command_palette_use_text">استفاده از این متن</string>
     <string name="command_palette_timestamp_dialog_title">الگوی برچسب زمانی</string>
-    <string name="command_palette_timestamp_dialog_desc">از الگوهای java.text.SimpleDateFormat استفاده می‌کند. حروف: y M d H h m s a E. متن تحت‌اللفظی را داخل نقل‌قول تکی بگذارید.</string>
+    <string name="command_palette_timestamp_dialog_desc">از الگوهای java.text.SimpleDateFormat استفاده می‌کند. حروف: y M d H h m s a E. متن ثابت را داخل نقل‌قول تکی بگذارید.</string>
     <string name="command_palette_pattern_label">الگو</string>
     <string name="command_palette_pattern_preview">پیش‌نمایش: %1$s</string>
     <string name="command_palette_pattern_blank">الگو نمی‌تواند خالی باشد</string>
@@ -1133,7 +1133,7 @@
     <string name="ctc_settings_intro">تنظیم موتور کشیدن CTC (چیدمان‌های لاتین، سیریلیک، یونانی و عبری با موتور پیش‌بینی CTC). ثابت‌های امتیازدهی به‌صورت آفلاین واسنجی شده‌اند و توسط کاربر قابل تنظیم نیستند.</string>
     <string name="ctc_settings_beam_section">جستجوی پرتویی</string>
     <string name="ctc_settings_beam_width_title">پهنای پرتو</string>
-    <string name="ctc_settings_beam_width_desc">فرضیه‌های نگه‌داشته‌شده در هر فریم در پرتو ترای. ۱۰۰ پیش‌فرض تأییدشده است؛ بیشتر، به ازای دقت اندک، برای هر کشیدن CPU بیشتری مصرف می‌کند.</string>
+    <string name="ctc_settings_beam_width_desc">فرضیه‌های نگه‌داشته‌شده در هر فریم در پرتو ترای. ۱۰۰ پیش‌فرض تأییدشده است؛ مقدار بیشتر، به ازای بهبود اندک دقت، برای هر کشیدن CPU بیشتری مصرف می‌کند.</string>
     <string name="ctc_settings_inference_section">استنتاج</string>
     <string name="ctc_settings_threads_title">رشته‌های ONNX</string>
     <string name="ctc_settings_threads_desc">رشته‌های CPU برای استنتاج XNNPACK در نشست ONNX Runtime که رمزگذار CTC را اجرا می‌کند. در ساخت بعدی نشست اعمال می‌شود (صفحه‌کلید را دوباره راه‌اندازی کنید).</string>
@@ -1382,11 +1382,11 @@
     <string name="clipboard_entry_duration_desc_default">مدت نگه‌داری موارد پیش از حذف خودکار (‎-1 = هرگز)</string>
     <string name="clipboard_entry_duration_never">بدون انقضا</string>
     <string name="clipboard_private_copy_header">🔒 کپی خصوصی</string>
-    <string name="clipboard_private_copy_in_app_note">درون برنامه: کنش ویرایشی «کپی خصوصی» را می‌توان به یک کشیدن کوتاه یا کلید اضافی اختصاص داد (سفارشی‌سازی کشیدن کوتاه). این کنش انتخاب کنونی را بدون دست زدن به بریده‌دان سامانه، در بریده‌دان خصوصی CleverKeys ذخیره می‌کند. موارد خصوصی نشان 🔒 دارند؛ برون‌بری هر یک از آن‌ها به بریده‌دان سامانه همیشه ابتدا تأیید می‌خواهد، و پشتیبان‌های متن ساده آن‌ها را شامل نمی‌شوند (پشتیبان‌های رمزگذاری‌شده شامل می‌شوند).</string>
+    <string name="clipboard_private_copy_in_app_note">درون برنامه: کنش ویرایشی «کپی خصوصی» را می‌توان به یک کشیدن کوتاه یا کلید اضافی اختصاص داد (سفارشی‌سازی کشیدن کوتاه). این کنش انتخاب کنونی را بدون دست زدن به بریده‌دان سامانه، در بریده‌دان خصوصی CleverKeys ذخیره می‌کند. موارد خصوصی نشان 🔒 دارند؛ برون‌بری هر یک از آن‌ها به بریده‌دان سامانه همیشه ابتدا تأیید می‌خواهد، و پشتیبان‌های متن ساده آن‌ها را شامل نمی‌شوند (پشتیبان‌های رمزگذاری‌شده آن‌ها را شامل می‌شوند).</string>
     <string name="clipboard_url_handling_header">مدیریت URL</string>
     <string name="clipboard_custom_rules_browse">انتخاب فایل custom.substitutions.json</string>
     <string name="clipboard_custom_rules_replace">جایگزینی قواعد سفارشی</string>
-    <string name="clipboard_url_handling_note">توجه: پاک‌سازی هنگامی انجام می‌شود که CleverKeys یک کلیپ را در تاریخچهٔ خود ذخیره می‌کند، بنابراین چسباندن از پنل CleverKeys همیشه پاک‌سازی‌شده است. وقتی «بریده‌دان سامانه هم پاک‌سازی شود» روشن باشد، بریده‌دان سامانهٔ اندروید نیز با URL پاک‌سازی‌شده بازنویسی می‌شود، بنابراین چسباندن در برنامه‌های دیگر هم پاک‌سازی‌شده است (با بیشترین تلاش — فقط تا زمانی که صفحه‌کلید به بریده‌دان دسترسی دارد). وقتی خاموش باشد، برنامه‌های دیگر همچنان URL اصلی را می‌بینند.</string>
+    <string name="clipboard_url_handling_note">توجه: پاک‌سازی هنگامی انجام می‌شود که CleverKeys یک بریده را در تاریخچهٔ خود ذخیره می‌کند، بنابراین چسباندن از پنل CleverKeys همیشه پاک‌سازی‌شده است. وقتی «بریده‌دان سامانه هم پاک‌سازی شود» روشن باشد، بریده‌دان سامانهٔ اندروید نیز با URL پاک‌سازی‌شده بازنویسی می‌شود، بنابراین چسباندن در برنامه‌های دیگر هم پاک‌سازی‌شده است (در حد امکان — فقط تا زمانی که صفحه‌کلید به بریده‌دان دسترسی دارد). وقتی خاموش باشد، برنامه‌های دیگر همچنان URL اصلی را می‌بینند.</string>
     <string name="input_context_source_both">داخلی + آموخته</string>
     <string name="input_context_source_learned_only">فقط آموخته</string>
     <string name="input_context_source_static_only">فقط داخلی</string>
@@ -1475,11 +1475,11 @@
     <string name="backup_result_full_disabled_words">• واژه‌های غیرفعال: %1$d</string>
     <string name="backup_result_learned_data_incomplete">• داده‌های زبانی آموخته‌شده: برخی موارد خوانده نشدند و نادیده گرفته شدند</string>
     <string name="backup_result_sections_missing">• در این پشتیبان نیست، خوانده نشد: %1$s</string>
-    <string name="backup_section_label_clipboard">تاریخچهٔ کلیپ‌بورد</string>
-    <string name="backup_section_label_clipboard_media">فایل‌های رسانه‌ای کلیپ‌بورد</string>
+    <string name="backup_section_label_clipboard">تاریخچهٔ بریده‌دان</string>
+    <string name="backup_section_label_clipboard_media">فایل‌های رسانه‌ای بریده‌دان</string>
     <string name="backup_section_label_learned_data">داده‌های زبانی آموخته‌شده</string>
-    <string name="backup_result_oversized_excluded">• موارد کلیپ‌بورد که برای خواندن بیش از حد بزرگ‌اند، در این پشتیبان نیستند: %1$d</string>
-    <string name="backup_result_source_oversized">• موارد کلیپ‌بورد که این پشتیبان به‌دلیل بزرگی بیش از حد کنار گذاشته است: %1$d</string>
+    <string name="backup_result_oversized_excluded">• موارد بریده‌دان که برای خواندن بیش از حد بزرگ‌اند، در این پشتیبان نیستند: %1$d</string>
+    <string name="backup_result_source_oversized">• موارد بریده‌دان که این پشتیبان به‌دلیل بزرگی بیش از حد کنار گذاشته است: %1$d</string>
     <string name="backup_headless_private_target_refused">رد شد: این مکان درون فضای ذخیره‌سازی خصوصی CleverKeys است. از یک پوشهٔ مشترک مانند /sdcard/Download استفاده کنید.</string>
     <string name="backup_result_full_clipboard_imported">• موارد بریده‌دانِ واردشده: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• موارد بریده‌دانِ ردشده: %1$d (تکراری)</string>
@@ -2189,7 +2189,7 @@
     <string name="cmd_theme_previous">تم قبلی</string>
     <string name="cmd_theme_previous_desc">تم قبلی را به ترتیب مدیر تم‌ها اعمال می‌کند</string>
     <string name="theme_cycle_message">تم: %1$s</string>
-    <string name="cmd_toggle_scene_motion">روشن/خاموش صحنه‌های متحرک</string>
+    <string name="cmd_toggle_scene_motion">روشن/خاموش کردن صحنه‌های متحرک</string>
     <string name="cmd_toggle_scene_motion_desc">پس‌زمینه‌های متحرک صحنه را روشن یا خاموش می‌کند</string>
     <string name="scene_motion_on_message">صحنه‌های متحرک روشن</string>
     <string name="scene_motion_off_message">صحنه‌های متحرک خاموش</string>
@@ -2639,7 +2639,7 @@
     <string name="advanced_custom_terminal_limit">حداکثر از %1$d نام بسته متمایز استفاده کنید.</string>
     <string name="advanced_custom_terminal_input_limit">فهرست بیش از حد طولانی است (حداکثر %1$d نویسه).</string>
     <string name="command_palette_template_title">الگوی پویا</string>
-    <string name="command_palette_template_help">گسترش {clipboard}، {selection}، {uuid} و یک {cursor}. از {{ و }} برای آکولادهای لفظی استفاده کنید. کنش‌های متنی موجود به‌صورت لفظی باقی می‌مانند.</string>
+    <string name="command_palette_template_help">گسترش {clipboard}، {selection}، {uuid} و یک {cursor}. از {{ و }} برای خودِ آکولادها استفاده کنید. کنش‌های متنی موجود عیناً باقی می‌مانند.</string>
     <string name="dynamic_action_unavailable">عملیات در این ویرایشگر یا پانل در دسترس نیست</string>
     <string name="dynamic_template_invalid">الگوی نامعتبر: نشانه‌ها، آکولادها و نشانگرهای مکان‌نما را بررسی کنید.</string>
     <string name="continuous_swipe_title">کشیدن پیوسته</string>
@@ -2688,7 +2688,7 @@
     <string name="theme_mode_dark">حالت تیره</string>
     <string name="theme_color_not_set">تعیین نشده</string>
     <string name="theme_color_clear">پاک کردن</string>
-    <string name="theme_color_label_pressed">برچسب کلید فشرده</string>
+    <string name="theme_color_label_pressed">برچسب کلید فشرده‌شده</string>
     <string name="theme_color_locked_label">برچسب Caps Lock</string>
     <string name="theme_color_enter_key">کلید Enter</string>
     <string name="theme_color_enter_label">برچسب کلید Enter</string>

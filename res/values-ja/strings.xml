@@ -134,7 +134,7 @@
 
     <!-- Accessibility Section -->
     <string name="settings_section_accessibility">♿ ユーザー補助</string>
-    <string name="settings_screen_reader_note">✓ スクリーンリーダー(TalkBack)は常に有効です</string>
+    <string name="settings_screen_reader_note">✓ スクリーンリーダー(TalkBack)への対応は常に有効です</string>
 
     <!-- Advanced Section -->
     <string name="settings_section_advanced">🔧 詳細設定</string>
@@ -321,7 +321,7 @@
     <string name="settings_search_words_hint">単語を検索…</string>
     <string name="settings_perf_stats_title">パフォーマンス統計</string>
     <string name="settings_copy_version_desc">バージョン情報をコピー</string>
-    <string name="settings_version_long_click_label">バージョン情報をコピー</string>
+    <string name="settings_version_long_click_label">バージョン情報をコピーする</string>
     <string name="activities_section_title">📱 アクティビティ</string>
     <string name="activities_dictionary_title">辞書マネージャー</string>
     <string name="activities_dictionary_desc">カスタム単語、無効化単語、語彙</string>
@@ -1260,7 +1260,7 @@
     <string name="autocorrect_ranking_band">スコア帯、次に頻度</string>
     <string name="autocorrect_ranking_channel">編集コスト＋頻度</string>
     <string name="autocorrect_band_gap_title">スコア帯の幅</string>
-    <string name="autocorrect_band_gap_desc">スコアの差がこの値未満の単語は同点とみなし、より一般的な単語を選びます。大きくすると、頻度がより多くの誤りを上回ります。</string>
+    <string name="autocorrect_band_gap_desc">スコアの差がこの値未満の単語は同点とみなし、より一般的な単語を選びます。大きくすると、より多くの誤りがあっても頻度が優先されます。</string>
     <string name="autocorrect_transposition_penalty_title">入れ替わり文字のペナルティ</string>
     <string name="autocorrect_transposition_penalty_desc">隣り合う2文字を入れ替えて得られる単語が失うスコア（teh → the）を単語の長さで割った値</string>
     <string name="autocorrect_dropped_double_title">抜けた重ね文字を補う</string>
@@ -1304,7 +1304,7 @@
     <string name="autocorrect_unfinished_word_mode_off_desc">スペースは tomorr を通常の入力ミスとして扱い、別の単語（timor）に変えることがあります。</string>
     <string name="autocorrect_max_correction_cost_off">オフ</string>
     <string name="autocorrect_short_deletion_scope_title">削除コストの適用範囲</string>
-    <string name="autocorrect_short_deletion_scope_desc">ヘブライ語の1文字の接頭辞にはこのコストが役立ちます。英語では2文字の単語の横の余分な文字(tpo → to)は本当の打ち間違いなので、他の文字では既定でオフです。</string>
+    <string name="autocorrect_short_deletion_scope_desc">ヘブライ語の1文字の接頭辞にはこのコストが役立ちます。英語では2文字の単語の横の余分な文字(tpo → to)は本当の打ち間違いなので、他の文字体系では既定でオフです。</string>
     <string name="autocorrect_short_deletion_scope_hebrew">ヘブライ文字のみ</string>
     <string name="autocorrect_short_deletion_scope_all">すべての言語</string>
     <string name="autocorrect_frequency_ignored">頻度は無視され、編集だけで決まります。</string>
@@ -1427,7 +1427,7 @@
     <string name="backup_section_label_clipboard_media">クリップボードのメディアファイル</string>
     <string name="backup_section_label_learned_data">学習した言語データ</string>
     <string name="backup_result_oversized_excluded">• 大きすぎて読み取れず、このバックアップに含まれていないクリップボード項目: %1$d</string>
-    <string name="backup_result_source_oversized">• このバックアップが大きすぎて読み取れないとして除外したクリップボード項目: %1$d</string>
+    <string name="backup_result_source_oversized">• 大きすぎて読み取れないため、このバックアップから除外されたクリップボード項目: %1$d</string>
     <string name="backup_headless_private_target_refused">拒否しました: その場所は CleverKeys の非公開ストレージ内です。/sdcard/Download などの共有フォルダを使ってください。</string>
     <string name="backup_result_full_clipboard_imported">• インポートしたクリップボード項目: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• スキップしたクリップボード項目: %1$d(重複)</string>
@@ -1547,7 +1547,7 @@
         <item quantity="other">インポート済み: %1$s(GIF %2$d 件)</item>
     </plurals>
     <plurals name="privacy_swipe_data_exported">
-        <item quantity="other">%1$d 件のスワイプデータを %2$s でエクスポートしました</item>
+        <item quantity="other">%1$d 件のスワイプデータを %2$s にエクスポートしました</item>
     </plurals>
     <plurals name="backup_headless_settings_imported">
         <item quantity="other">%1$d 件の設定をインポートしました</item>
@@ -2112,7 +2112,7 @@
     <string name="cmd_toggle_true_black_desc">純黒のシーンをオンまたはオフにします</string>
     <string name="scene_true_black_on_message">純黒をオンにしました</string>
     <string name="scene_true_black_off_message">純黒をオフにしました</string>
-    <string name="theme_scenes_true_black_desc">シーンを純黒の夜景で表示します。OLED 画面では電池の消費が減ります</string>
+    <string name="theme_scenes_true_black_desc">シーンの夜景版を純黒の背景に表示します。OLED 画面では電池の消費が減ります</string>
     <string name="cmd_shift">Shift</string>
     <string name="cmd_shift_desc">Shift 修飾キー(大文字/記号)</string>
     <string name="cmd_ctrl">Ctrl</string>

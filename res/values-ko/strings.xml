@@ -706,7 +706,7 @@
     <string name="swipe_engine_fallback_title">기하학 엔진을 사용합니다</string>
     <string name="swipe_engine_fallback_desc">CTC에 %1$s 사전이 없으므로 기하학 엔진이 스와이프를 디코딩합니다. CTC 지원 언어: %2$s.</string>
     <string name="collision_warning_title">축약형 충돌 발견</string>
-    <plurals name="collision_warning_body"><item quantity="other">가져온 언어 팩의 바로가기 %1$d개가 다른 활성 언어(%2$s)의 실제 단어를 바꿀 수 있었습니다. 이제 선택적 제안으로 표시됩니다.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="other">가져온 언어 팩의 바로가기 %1$d개가 다른 활성 언어(%2$s)의 실제 단어를 바꿀 수 있었습니다. 이제 선택적 추천으로 표시되므로 두 철자 모두 계속 사용할 수 있습니다.</item></plurals>
     <string name="collision_warning_examples">영향받는 바로가기:</string>
     <string name="swipe_context_rescoring_title">문맥으로 스와이프 순위 지정</string>
     <string name="swipe_context_rescoring_desc">이 기기에서 이미 입력한 단어 쌍으로 스와이프 제안 순서를 바꿉니다. 거의 비슷한 결과만 정하며, 명확하게 인식된 스와이프는 절대 바꾸지 않습니다. 키보드가 입력 내용에서 학습하기 전에는 효과가 없으며, 학습하려면 기기 내 학습을 켜야 합니다.</string>
@@ -914,7 +914,7 @@
     <!-- Subkey popover (hold-then-select), docs/specs/subkey-popover.md -->
     <string name="gesture_subkey_popover_header">길게 눌러 하위 키 표시</string>
     <string name="gesture_subkey_popover_title">길게 누를 때 하위 키 팝업</string>
-    <string name="gesture_subkey_popover_desc">키를 길게 누르면 손가락 주위에 해당 키의 하위 키가 표시됩니다. 손가락을 하나로 옮긴 뒤 떼면 입력되고, 가운데에서 떼면 취소됩니다. 빈 칸을 선택하면 동작을 할당할 수 있고, 하위 키 위에 3초 동안 머무르면 편집할 수 있습니다. 문자 키에서는 키 반복을 대신합니다. 두 번 탭 잠금이 켜져 있으면 Shift, Ctrl, Fn, Alt 또는 Meta도 길게 누를 때 잠기는 대신 하위 키가 표시됩니다.</string>
+    <string name="gesture_subkey_popover_desc">키를 길게 누르면 손가락 주위에 해당 키의 하위 키가 표시됩니다. 손가락을 하위 키 중 하나로 옮긴 뒤 떼면 입력되고, 가운데에서 떼면 취소됩니다. 빈 칸을 선택하면 동작을 할당할 수 있고, 하위 키 위에 3초 동안 머무르면 편집할 수 있습니다. 문자 키에서는 키 반복을 대신합니다. 두 번 탭 잠금이 켜져 있으면 Shift, Ctrl, Fn, Alt 또는 Meta도 길게 누를 때 잠기는 대신 하위 키가 표시됩니다.</string>
     <string name="gesture_popover_neutral_width_title">중립 영역 너비</string>
     <string name="gesture_popover_neutral_width_desc" formatted="false">손을 떼도 아무 일도 일어나지 않는 가운데 영역의 너비(키 너비 대비 %)</string>
     <string name="gesture_popover_neutral_height_title">중립 영역 높이</string>
@@ -1062,7 +1062,7 @@
     <plurals name="import_preview_short_swipe_count"><item quantity="other">이 백업에 짧은 스와이프 매핑 %1$d개가 있습니다</item></plurals>
     <string name="import_preview_short_swipe_skip">건너뛰기 — 가져오지 않음</string>
     <string name="import_preview_short_swipe_merge">병합 — 충돌 시 파일 우선, 나머지는 유지(권장)</string>
-    <string name="import_preview_short_swipe_replace">교체 — 기존을 지우고 파일의 세트 설치</string>
+    <string name="import_preview_short_swipe_replace">교체 — 기존 항목을 지우고 파일의 세트 설치</string>
     <plurals name="import_preview_short_swipe_warning"><item quantity="other">기존의 모든 짧은 스와이프 사용자 지정이 파일의 매핑 %1$d개로 교체됩니다.</item></plurals>
     <plurals name="import_preview_custom_themes_count"><item quantity="other">이 백업에 사용자 지정 테마 %1$d개가 있습니다</item></plurals>
     <string name="import_preview_custom_themes_merge">병합 — 충돌 시 파일 우선, 다른 테마는 유지(권장)</string>
@@ -1258,7 +1258,7 @@
     <string name="autocorrect_tuning_header">순위 및 세부 조정</string>
     <string name="autocorrect_ranking_title">수정 순위</string>
     <string name="autocorrect_ranking_desc">자동 수정이 사전에서 비슷한 여러 단어 중 하나를 고르는 방식입니다. 아래에는 선택한 방식의 가중치만 표시됩니다.</string>
-    <string name="autocorrect_ranking_band">점수 구간, 다음 빈도</string>
+    <string name="autocorrect_ranking_band">점수 구간, 그다음 빈도</string>
     <string name="autocorrect_ranking_channel">편집 비용 + 빈도</string>
     <string name="autocorrect_band_gap_title">점수 구간 폭</string>
     <string name="autocorrect_band_gap_desc">점수 차이가 이 값보다 작은 단어는 동점으로 보고 더 흔한 단어를 고릅니다. 값이 클수록 빈도가 더 많은 오류를 이깁니다.</string>
@@ -1310,7 +1310,7 @@
     <string name="autocorrect_short_deletion_scope_all">모든 언어</string>
     <string name="autocorrect_frequency_ignored">빈도는 무시하고 편집만으로 결정합니다.</string>
     <string name="autocorrect_channel_inflection_cost_title">단어 형태 유지 비용</string>
-    <string name="autocorrect_channel_inflection_cost_desc">어미가 붙은 아는 단어를 바꾸려면 수정이 얼마나 더 나아야 하는지입니다. 최대값에서는 이런 단어를 항상 유지합니다.</string>
+    <string name="autocorrect_channel_inflection_cost_desc">어미가 붙은 아는 단어를 바꾸려면 수정이 얼마나 더 나아야 하는지입니다. 최댓값에서는 이런 단어를 항상 유지합니다.</string>
     <string name="autocorrect_value_always_keep">항상 유지</string>
     <string name="autocorrect_tuning_reset">순위 및 세부 조정 초기화</string>
     <string name="autocorrect_tuning_reset_body">순위 및 세부 조정의 모든 설정을 기본값으로 되돌릴까요? 다른 자동 수정 설정은 바뀌지 않습니다.</string>
@@ -1343,7 +1343,7 @@
     <string name="clipboard_url_handling_header">URL 처리</string>
     <string name="clipboard_custom_rules_browse">custom.substitutions.json 찾아보기</string>
     <string name="clipboard_custom_rules_replace">사용자 정의 규칙 교체</string>
-    <string name="clipboard_url_handling_note">참고: 정리는 CleverKeys가 클립을 기록에 저장할 때 실행되므로, CleverKeys 패널에서 붙여넣는 내용은 항상 정리되어 있습니다. \"시스템 클립보드도 정리\"가 켜져 있으면 Android 시스템 클립보드도 정리된 URL로 덮어쓰므로 다른 앱에서 붙여넣을 때도 정리됩니다(최선 노력 — 키보드에 클립보드 접근 권한이 있는 동안에만). 꺼져 있으면 다른 앱에는 원래 URL이 그대로 보입니다.</string>
+    <string name="clipboard_url_handling_note">참고: 정리는 CleverKeys가 클립을 기록에 저장할 때 실행되므로, CleverKeys 패널에서 붙여넣는 내용은 항상 정리되어 있습니다. \"시스템 클립보드도 정리\"가 켜져 있으면 Android 시스템 클립보드도 정리된 URL로 덮어쓰므로 다른 앱에서 붙여넣을 때도 정리됩니다(가능한 범위 내에서 — 키보드에 클립보드 접근 권한이 있는 동안에만). 꺼져 있으면 다른 앱에는 원래 URL이 그대로 보입니다.</string>
     <string name="input_context_source_both">기본 제공 + 학습됨</string>
     <string name="input_context_source_learned_only">학습된 데이터만</string>
     <string name="input_context_source_static_only">기본 제공만</string>

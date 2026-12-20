@@ -39,7 +39,7 @@
     <string name="key_descr_doc_home">В начало документа</string>
     <string name="key_descr_doc_end">В конец документа</string>
     <string name="key_descr_clipboard">Менеджер буфера обмена</string>
-    <string name="key_descr_combining">Составной диакритический знак</string>
+    <string name="key_descr_combining">Комбинируемый диакритический знак</string>
     <string name="key_descr_dead_key">Немая клавиша</string>
     <string name="key_descr_zwj">Соединитель нулевой ширины</string>
     <string name="key_descr_zwnj">Разделитель нулевой ширины</string>
@@ -400,13 +400,13 @@
     <string name="appearance_right_margin_landscape_desc" formatted="false">Правый отступ в % от ширины экрана</string>
     <string name="appearance_label_brightness_title">Яркость меток</string>
     <string name="appearance_label_brightness_desc" formatted="false">Яркость меток клавиш (0–100%)</string>
-    <string name="appearance_keyboard_opacity_title">Прозрачность клавиатуры</string>
+    <string name="appearance_keyboard_opacity_title">Непрозрачность клавиатуры</string>
     <string name="appearance_keyboard_opacity_desc">Непрозрачность фона клавиатуры</string>
     <string name="appearance_key_opacity_title">Непрозрачность фона клавиш</string>
     <string name="appearance_key_opacity_desc">Непрозрачность заливки каждой клавиши</string>
     <string name="appearance_key_border_opacity_title">Непрозрачность рамки клавиш</string>
     <string name="appearance_key_border_opacity_desc">Непрозрачность контура каждой клавиши</string>
-    <string name="appearance_activated_key_opacity_title">Прозрачность нажатой клавиши</string>
+    <string name="appearance_activated_key_opacity_title">Непрозрачность нажатой клавиши</string>
     <string name="appearance_activated_key_opacity_desc">Непрозрачность при нажатии клавиши</string>
     <string name="appearance_character_size_title">Размер символов</string>
     <string name="appearance_character_size_desc">Множитель размера меток клавиш</string>
@@ -468,9 +468,9 @@
     <string name="autocorrect_typo_forgiveness_desc">Максимальная разница символов (0–5)</string>
     <string name="autocorrect_starting_letter_title">Точность начальной буквы</string>
     <string name="autocorrect_starting_letter_desc">Буквы в начале слова, которые автокоррекция не меняет. При 0 исправляется и неверная первая буква; при 1 и больше — никогда.</string>
-    <string name="backup_protection_state_keystore">Задан — защищён Android Keystore; экспорт шифруется</string>
-    <string name="backup_protection_state_legacy">Задан — устаревшая защита в частном хранилище приложения (Android 5); экспорт шифруется</string>
-    <string name="backup_protection_state_not_set">Не задан</string>
+    <string name="backup_protection_state_keystore">Задана — под защитой Android Keystore; экспорт шифруется</string>
+    <string name="backup_protection_state_legacy">Задана — устаревшая защита в частном хранилище приложения (Android 5); экспорт шифруется</string>
+    <string name="backup_protection_state_not_set">Не задана</string>
     <string name="backup_protection_status">Защита паролем: %1$s</string>
     <string name="backup_passphrase_storage_unavailable">Не удалось безопасно сохранить пароль резервной копии, поэтому он не сохранён. %1$s</string>
     <string name="clipboard_history_title">История буфера обмена</string>
@@ -493,7 +493,7 @@
     <string name="clipboard_text_only_title">Только текст</string>
     <string name="clipboard_text_only_desc">Скрывать медиазаписи и отключить захват медиа</string>
     <string name="clipboard_media_enabled_title">Сохранять медиазаписи</string>
-    <string name="clipboard_media_enabled_desc">Хранить скопированные изображения и другие медиафайлы в истории буфера обмена (когда режим только-текст выключен)</string>
+    <string name="clipboard_media_enabled_desc">Хранить скопированные изображения и другие медиафайлы в истории буфера обмена (когда режим «Только текст» выключен)</string>
     <string name="clipboard_max_media_size_title">Макс. размер медиа</string>
     <string name="clipboard_max_media_size_desc">Пропускать скопированные медиафайлы больше этого размера</string>
     <string name="clipboard_pinned_tab_title">Вкладка «Закреплённые»</string>
@@ -531,9 +531,9 @@
     <string name="swipe_enable_desc_short_swipes_only">Выключено, пока включено «Только короткие свайпы» (Настройка жестов).</string>
     <string name="gesture_max_distance_desc_short_swipes_only">Не используется, пока включено «Только короткие свайпы»: любой свайп от минимального расстояния — короткий свайп.</string>
     <string name="gesture_vertical_threshold_title">Вертикальный порог</string>
-    <string name="gesture_vertical_threshold_desc" formatted="false">% высоты клавиши, на который нужно сдвинуть палец для выбора строки. Выше = сложнее случайно выбрать строку.</string>
+    <string name="gesture_vertical_threshold_desc" formatted="false">% высоты клавиши, на который нужно сдвинуть палец для выделения строк. Выше = сложнее случайно выделить строки.</string>
     <string name="gesture_vertical_speed_title">Вертикальная скорость</string>
-    <string name="gesture_vertical_speed_desc">Множитель скорости выбора строки (ниже = медленнее). Выбор символа остаётся на полной скорости.</string>
+    <string name="gesture_vertical_speed_desc">Множитель скорости выделения строк (ниже = медленнее). Выделение символов остаётся на полной скорости.</string>
     <string name="gesture_selection_delete_mode_title">Движение выделения</string>
     <string name="gesture_selection_delete_mode_desc">Как движение пальца меняет выделение. «Следовать за пальцем» выделяет по одному символу на каждый шаг перемещения; движение назад уменьшает выделение.</string>
     <string name="gesture_selection_delete_mode_speed">Скорость по расстоянию</string>
@@ -593,7 +593,7 @@
     <string name="input_frequency_scale_title">Масштаб частоты</string>
     <string name="input_frequency_scale_desc">Баланс между частыми и редкими словами (100–5000)</string>
     <string name="input_capitalize_i_title">Заглавная «I»</string>
-    <string name="input_capitalize_i_desc">Автоматически делать заглавной букву «I» и сокращения (I\'m, I\'ll, I\'d, I\'ve)</string>
+    <string name="input_capitalize_i_desc">Автоматически писать с заглавной буквы «I» и сокращения (I\'m, I\'ll, I\'d, I\'ve)</string>
     <string name="input_smart_punctuation_title">Умная пунктуация</string>
     <string name="input_smart_punctuation_desc">Присоединять знаки препинания к словам (убирать пробел перед . , ! ? и т.д.)</string>
     <string name="input_space_before_opening_punctuation_title">Пробел перед открывающими знаками</string>
@@ -674,7 +674,7 @@
     <string name="theme_color_high_confidence">Высокая уверенность</string>
     <string name="theme_color_keyboard_background">Фон клавиатуры</string>
     <string name="theme_color_keyboard_surface">Поверхность клавиатуры</string>
-    <plurals name="short_swipe_mappings_summary"><item quantity="one">%1$d назначение • доступно %2$d команд</item><item quantity="few">%1$d назначения • доступно %2$d команд</item><item quantity="many">%1$d назначений • доступно %2$d команд</item><item quantity="other">%1$d назначений • доступно %2$d команд</item></plurals>
+    <plurals name="short_swipe_mappings_summary"><item quantity="one">%1$d назначение • доступно команд: %2$d</item><item quantity="few">%1$d назначения • доступно команд: %2$d</item><item quantity="many">%1$d назначений • доступно команд: %2$d</item><item quantity="other">%1$d назначений • доступно %2$d команд</item></plurals>
     <string name="short_swipe_last_key">Последняя клавиша: %1$s</string>
     <string name="short_swipe_customize_key">Настроить клавишу «%1$s»</string>
     <string name="extra_keys_enabled_count">%1$d из %2$d дополнительных клавиш включено</string>
@@ -692,7 +692,7 @@
     <string name="input_personalization_max_words_title">Максимум выученных слов</string>
     <string name="input_personalization_max_words_desc">Ограничение выученного словаря; наименее ценные слова удаляются первыми (по умолчанию 5000)</string>
     <string name="privacy_on_device_learning_title">Учиться на моём наборе</string>
-    <string name="privacy_on_device_learning_desc">Строить прямо на устройстве частные модели сочетаний и словоупотребления на основе набранного текста. Выключение останавливает всю автоматическую запись поведения при наборе — пока опция выключена, ничего нового не сохраняется. Данные, создаваемые вами явно, хранятся отдельно: статистика качества предсказаний и выученные данные, восстановленные из резервной копии.</string>
+    <string name="privacy_on_device_learning_desc">Строить прямо на устройстве приватные модели сочетаний и словоупотребления на основе набранного текста. Выключение останавливает всю автоматическую запись поведения при наборе — пока опция выключена, ничего нового не сохраняется. Данные, создаваемые вами явно, хранятся отдельно: статистика качества предсказаний и выученные данные, восстановленные из резервной копии.</string>
     <string name="privacy_use_learned_header">Использовать выученные данные</string>
     <string name="privacy_use_learned_desc">«Учиться на моём наборе» определяет, что записывается. Эти переключатели определяют, где используются уже выученные данные, даже когда обучение выключено. Поля паролей никогда их не используют, а в приватных полях (инкогнито) ничего не запоминается.</string>
     <string name="privacy_next_word_use_learned_title">Выученные подсказки следующего слова</string>
@@ -1104,7 +1104,7 @@
     <string name="ctc_settings_intro">Настройка свайп-движка CTC (раскладки на латинице, кириллице, греческом и иврите при движке предсказаний CTC). Константы оценки откалиброваны офлайн и не настраиваются пользователем.</string>
     <string name="ctc_settings_beam_section">Лучевой поиск</string>
     <string name="ctc_settings_beam_width_title">Ширина луча</string>
-    <string name="ctc_settings_beam_width_desc">Гипотез, сохраняемых на кадр в лучевом поиске по trie. 100 — проверенное значение по умолчанию; большее тратит CPU на каждый свайп ради незначительного прироста точности.</string>
+    <string name="ctc_settings_beam_width_desc">Число гипотез, сохраняемых на кадр в лучевом поиске по trie. 100 — проверенное значение по умолчанию; большее тратит CPU на каждый свайп ради незначительного прироста точности.</string>
     <string name="ctc_settings_inference_section">Инференс</string>
     <string name="ctc_settings_threads_title">Потоки ONNX</string>
     <string name="ctc_settings_threads_desc">Потоки CPU для инференса XNNPACK в сессии ONNX Runtime, выполняющей энкодер CTC. Применяется при следующем создании сессии (перезапустите клавиатуру).</string>
@@ -1113,7 +1113,7 @@
     <string name="geo_settings_intro">Настройте геометрический (сопоставление форм) свайп-движок, используемый на раскладках, отличных от QWERTY, в гибридном режиме или на всех раскладках в геометрическом режиме. Остальные параметры движка откалиброваны по измеренной точности и не настраиваются.</string>
     <string name="geo_settings_decoding_section">Декодирование</string>
     <string name="geo_settings_max_suggestions_title">Максимум подсказок</string>
-    <string name="geo_settings_max_suggestions_desc">Ранжированных кандидатов на один свайп (панель подсказок показывает первые несколько).</string>
+    <string name="geo_settings_max_suggestions_desc">Число ранжированных кандидатов на один свайп (панель подсказок показывает первые несколько).</string>
     <string name="geo_settings_freq_weight_title">Вес частоты</string>
     <string name="geo_settings_freq_weight_desc">Смещение в пользу частых слов против точного соответствия форме. Выше = частые слова побеждают чаще; 0 = чистое сопоставление формы.</string>
     <string name="geo_settings_endpoint_title">Допуск конечных точек</string>
@@ -1277,7 +1277,7 @@
     <string name="autocorrect_band_gap_title">Ширина полосы оценки</string>
     <string name="autocorrect_band_gap_desc">Слова, оценки которых различаются меньше чем на это значение, считаются равными, и побеждает более частое. Большее значение позволяет частоте перевешивать больше ошибок.</string>
     <string name="autocorrect_transposition_penalty_title">Штраф за переставленные буквы</string>
-    <string name="autocorrect_transposition_penalty_desc">Сколько оценки теряет слово, получаемое перестановкой двух соседних букв (teh → the), делённое на длину слова</string>
+    <string name="autocorrect_transposition_penalty_desc">Снижение оценки слова, получаемого перестановкой двух соседних букв (teh → the), делённое на длину слова</string>
     <string name="autocorrect_dropped_double_title">Восстанавливать удвоенную букву</string>
     <string name="autocorrect_dropped_double_desc">Исправлять удвоенную букву, набранную один раз (helo → hello), даже если другое исправление — более частое слово</string>
     <string name="autocorrect_dropped_double_margin_title">Запас частоты для удвоенных букв</string>
@@ -1470,7 +1470,7 @@
     <string name="backup_result_sections_missing">• Нет в этой копии, не удалось прочитать: %1$s</string>
     <string name="backup_section_label_clipboard">история буфера обмена</string>
     <string name="backup_section_label_clipboard_media">медиафайлы буфера обмена</string>
-    <string name="backup_section_label_learned_data">изученные языковые данные</string>
+    <string name="backup_section_label_learned_data">выученные языковые данные</string>
     <string name="backup_result_oversized_excluded">• Записи буфера обмена, слишком большие для чтения, нет в этой копии: %1$d</string>
     <string name="backup_result_source_oversized">• Записи буфера обмена, пропущенные этой копией как слишком большие для чтения: %1$d</string>
     <string name="backup_headless_private_target_refused">Отклонено: это расположение находится в личном хранилище CleverKeys. Используйте общую папку, например /sdcard/Download.</string>
@@ -2056,7 +2056,7 @@
     <string name="perf_stats_empty">Статистики пока нет.\nНачните пользоваться свайп-вводом, чтобы собрать данные!</string>
     <string name="perf_stats_header">Статистика предсказаний свайпа</string>
     <string name="perf_stats_usage_heading">Использование:</string>
-    <string name="perf_stats_total_selections">Всего выборов: %1$d</string>
+    <string name="perf_stats_total_selections">Всего выбрано: %1$d</string>
     <string name="perf_stats_days_tracked">Дней отслеживания: %1$d</string>
     <string name="perf_stats_accuracy_heading">Точность:</string>
     <string name="perf_stats_top1_accuracy">Топ-1: %1$d%%</string>

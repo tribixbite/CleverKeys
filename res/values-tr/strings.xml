@@ -492,7 +492,7 @@
     <string name="clipboard_max_item_size_desc">Pano girişi başına maksimum boyut (Android Binder sınırı: ~1MB)</string>
     <string name="clipboard_exclude_password_managers_title">Parola Yöneticilerini Hariç Tut</string>
     <string name="clipboard_exclude_password_managers_desc">Elden gelen çaba: yalnızca Android bilinen bir parola yöneticisinin ön planda olduğunu gösterirse kopya atlanır — kullanım erişimi olmadan (hiç istenmez) bu nadiren mümkündür. Güvenilir koruma için aşağıdaki hassas içerik ayarını kullanın.</string>
-    <string name="clipboard_respect_sensitive_title">Hassas Bayrağa Saygı Göster</string>
+    <string name="clipboard_respect_sensitive_title">Hassas İçerik İşaretini Dikkate Al</string>
     <string name="clipboard_respect_sensitive_desc">Parola yöneticileri tarafından hassas olarak işaretlenmiş panoyu atla (Android 13+)</string>
     <string name="clipboard_text_only_title">Yalnızca Metin</string>
     <string name="clipboard_text_only_desc">Medya girişlerini gizle ve medya yakalamayı devre dışı bırak</string>
@@ -644,7 +644,7 @@
     <string name="multilang_alternate_secondary_title">Alternatif İkincil</string>
     <string name="multilang_toggle_between">%1$s ↔ %2$s arasında geçiş</string>
     <string name="swipe_enable_title">Kaydırarak Yazmayı Etkinleştir</string>
-    <string name="swipe_enable_desc">Sözcükleri tek seferde yazmak için tuşları kaydırın.</string>
+    <string name="swipe_enable_desc">Kelimeleri tek seferde yazmak için tuşlar üzerinde kaydırın.</string>
     <string name="swipe_password_title">Şifre Alanlarında Kaydır</string>
     <string name="swipe_password_desc" tools:ignore="Typos">Şifre alanlarında bile kaydırarak yazmayı etkinleştir. Tahminler gösterilecek ancak tek tek yazılan karakterler gizli kalacak.</string>
     <string name="privacy_swipe_pattern_title">Kaydırma Düzeni Verisi</string>
@@ -716,7 +716,7 @@
     <string name="swipe_engine_fallback_title">Geometrik motor kullanılacak</string>
     <string name="swipe_engine_fallback_desc">CTC, %1$s için sözlük içermediğinden kaydırmalar geometrik motorla çözülecek. CTC dilleri: %2$s.</string>
     <string name="collision_warning_title">Kısaltma çakışmaları bulundu</string>
-    <plurals name="collision_warning_body"><item quantity="one">İçe aktarılan paketteki %1$d kısayol, diğer etkin dildeki (%2$s) gerçek bir sözcüğü değiştirecekti. Artık isteğe bağlı öneridir.</item><item quantity="other">İçe aktarılan paketteki %1$d kısayol, diğer etkin dildeki (%2$s) gerçek sözcükleri değiştirecekti. Artık isteğe bağlı önerilerdir.</item></plurals>
+    <plurals name="collision_warning_body"><item quantity="one">İçe aktarılan dil paketindeki %1$d kısayol, diğer etkin dilinizdeki (%2$s) gerçek bir kelimeyi değiştirecekti. Artık isteğe bağlı öneridir; böylece her iki yazım da kullanılabilir kalır.</item><item quantity="other">İçe aktarılan dil paketindeki %1$d kısayol, diğer etkin dilinizdeki (%2$s) gerçek kelimeleri değiştirecekti. Artık isteğe bağlı önerilerdir; böylece her iki yazım da kullanılabilir kalır.</item></plurals>
     <string name="collision_warning_examples">Etkilenen kısayollar:</string>
     <string name="swipe_context_rescoring_title">Kaydırmaları sıralamak için bağlamı kullan</string>
     <string name="swipe_context_rescoring_desc">Kaydırma önerilerini bu cihazda daha önce yazdığınız sözcük çiftlerine göre yeniden sıralar. Yalnızca neredeyse eşit sonuçlar arasında karar verir — açıkça tanınan bir kaydırma asla geçersiz kılınmaz. Klavye yazdıklarınızdan öğrenene kadar etkisi yoktur; bunun için cihaz üzerinde öğrenmenin açık olması gerekir.</string>
@@ -789,7 +789,7 @@
     <string name="learning_data_forget_phrases">İfadeleri unut</string>
     <string name="learning_data_forget_words">Kelimeleri unut</string>
     <string name="learning_data_forget_phrases_title">İfade kalıpları unutulsun mu?</string>
-    <plurals name="learning_data_forget_phrases_body"><item quantity="one">Tüm dillerdeki %1$d öğrenilmiş kelime çifti ve üçlüsü silinsin mi? Bağlama duyarlı öneriler yazdıklarınızdan yeniden öğrenecek.</item><item quantity="other">Tüm dillerdeki %1$d öğrenilmiş kelime çifti ve üçlüsü silinsin mi? Bağlama duyarlı öneriler yazdıklarınızdan yeniden öğrenecek.</item></plurals>
+    <plurals name="learning_data_forget_phrases_body"><item quantity="one">Tüm dillerdeki %1$d öğrenilmiş kelime çifti veya üçlüsü silinsin mi? Bağlama duyarlı öneriler yazdıklarınızdan yeniden öğrenecek.</item><item quantity="other">Tüm dillerdeki %1$d öğrenilmiş kelime çifti ve üçlüsü silinsin mi? Bağlama duyarlı öneriler yazdıklarınızdan yeniden öğrenecek.</item></plurals>
     <string name="learning_data_forget_words_title">Kelime kullanımı unutulsun mu?</string>
     <plurals name="learning_data_forget_words_body"><item quantity="one">%1$d öğrenilmiş kelime silinsin mi? Kişiselleştirilmiş artırım yazdıklarınızdan yeniden öğrenecek.</item><item quantity="other">%1$d öğrenilmiş kelime silinsin mi? Kişiselleştirilmiş artırım yazdıklarınızdan yeniden öğrenecek.</item></plurals>
     <string name="learning_data_phrases_dialog_title">Öğrenilen ifadeler</string>
@@ -841,7 +841,7 @@
     <string name="backup_section_export_zip">ZIP Dışa Aktar</string>
     <string name="backup_section_import_zip">ZIP İçe Aktar</string>
     <string name="backup_section_full_backup">Tam Yedek</string>
-    <string name="backup_section_full_backup_desc">Her şeyi (ayarlar, sözlük, pano, medya) tarihli tek bir ZIP dosyasına aktar.</string>
+    <string name="backup_section_full_backup_desc">Her şeyi (ayarlar, sözlük, pano, medya) tarihli tek bir ZIP dosyasına aktarın.</string>
     <string name="backup_section_export_full">Tam Yedeği Dışa Aktar</string>
     <string name="backup_section_import_full">Tam Yedeği İçe Aktar</string>
     <string name="backup_section_plaintext_armed">Sonraki dışa aktarma ŞİFRESİZ olacak — bir Dışa Aktar düğmesine dokunun</string>
@@ -884,7 +884,7 @@
     <string name="privacy_performance_header">Performans Metrikleri</string>
     <string name="privacy_perf_stats">Tahmin: %1$d • Ort: %2$d ms • İlk-1: %%%3$d</string>
     <string name="privacy_no_perf_data">Henüz performans verisi toplanmadı. Yukarıdan toplamayı etkinleştirin ve kaydırarak yazmayı kullanın.</string>
-    <string name="multilang_secondary_note">İkincil sözlük, klavye bir sonraki açılışında yüklenecek. Her iki dilin sözcükleri tahminlerde görünecek.</string>
+    <string name="multilang_secondary_note">İkincil sözlük, klavyenin bir sonraki açılışında yüklenecek. Her iki dilin kelimeleri tahminlerde görünecek.</string>
     <string name="multilang_swiss_spelling_title">İsviçre yazımı (ß yerine ss)</string>
     <string name="multilang_swiss_spelling_desc">Almanca sözcükler ß yerine ss ile önerilir: Strasse, gross, weiss. Kendi eklediğiniz sözcüklerin yazımı değişmez.</string>
     <string name="multilang_quick_toggle_header">Hızlı Dil Geçişi</string>
@@ -1109,7 +1109,7 @@
     <string name="ctc_settings_beam_width_desc">Trie beam\'inde kare başına tutulan hipotez sayısı. 100 doğrulanmış varsayılandır; daha yükseği marjinal doğruluk için kaydırma başına CPU harcar.</string>
     <string name="ctc_settings_inference_section">Çıkarım</string>
     <string name="ctc_settings_threads_title">ONNX İş Parçacıkları</string>
-    <string name="ctc_settings_threads_desc">CTC kodlayıcısını çalıştıran ONNX Runtime oturumundaki XNNPACK çıkarımı için CPU iş parçacıkları. Oturum bir sonraki oluşturulduğunda uygulanır (klavyeyi yeniden başlatın).</string>
+    <string name="ctc_settings_threads_desc">CTC kodlayıcısını çalıştıran ONNX Runtime oturumundaki XNNPACK çıkarımı için CPU iş parçacıkları. Oturum bir sonraki kez oluşturulduğunda uygulanır (klavyeyi yeniden başlatın).</string>
     <string name="ctc_settings_reset">Doğrulanmış Varsayılana Sıfırla</string>
     <string name="geo_settings_title">Geometrik Motor Ayarları</string>
     <string name="geo_settings_intro">Hibrit modda QWERTY olmayan düzenlerde veya Geometrik modda tüm düzenlerde kullanılan geometrik (şekil eşleştirme) kaydırma motorunu ayarlayın. Diğer motor parametreleri ölçülen doğruluğa göre kalibre edilmiştir ve ayarlanamaz.</string>
@@ -1650,7 +1650,7 @@
     <string name="dict_sort_a_z">A-Z</string>
     <string name="dict_sort_z_a">Z-A</string>
     <string name="dict_error_title">Hata</string>
-    <string name="dict_error_toggle_word">Kelime değiştirilemedi: %1$s</string>
+    <string name="dict_error_toggle_word">Kelime durumu değiştirilemedi: %1$s</string>
     <string name="dict_error_delete_word">Kelime silinemedi: %1$s</string>
     <string name="dict_error_add_word">Kelime eklenemedi: %1$s</string>
     <string name="dict_error_update_word">Kelime güncellenemedi: %1$s</string>
@@ -1697,9 +1697,9 @@
     <string name="short_swipe_direction_short_w">B</string>
     <string name="short_swipe_direction_short_nw">KB</string>
     <string name="calibration_feedback_idle">Test etmek için dokunup sürükleyin</string>
-    <string name="calibration_feedback_tap">DOKUNMA (tuşun %%%1$d\'i)</string>
-    <string name="calibration_feedback_short">KISA KAYDIRMA ✓ (tuşun %%%1$d\'i)</string>
-    <string name="calibration_feedback_long">UZUN KAYDIRMA → kelime (tuşun %%%1$d\'i)</string>
+    <string name="calibration_feedback_tap">DOKUNMA (tuş: %%%1$d)</string>
+    <string name="calibration_feedback_short">KISA KAYDIRMA ✓ (tuş: %%%1$d)</string>
+    <string name="calibration_feedback_long">UZUN KAYDIRMA → kelime (tuş: %%%1$d)</string>
     <string name="calibration_reset_defaults_desc">Varsayılanlara sıfırla</string>
     <string name="calibration_legend_tap">DOKUN</string>
     <string name="calibration_legend_short">KISA</string>
@@ -1965,7 +1965,7 @@
     <string name="clipboard_search_hint_typing">Aşağıdaki klavyeyle yazın…</string>
     <string name="clipboard_filter_dialog_title">Filtreler</string>
     <string name="clipboard_filter_match_all">Eşleşme: Tümü</string>
-    <string name="clipboard_filter_match_any">Eşleşme: Herhangi</string>
+    <string name="clipboard_filter_match_any">Eşleşme: Herhangi biri</string>
     <string name="clipboard_paste_media_unsupported">Medya buraya yapıştırılamaz</string>
     <string name="clipboard_paste_incomplete">Yapıştırma tamamlanmadı: uygulama kırpmanın tamamını kabul etmedi.</string>
     <string name="clipboard_paste_media_private_refused">Bu uygulama doğrudan medya kabul etmiyor — özel kayıtlar asla sistem panosuna konmaz</string>
