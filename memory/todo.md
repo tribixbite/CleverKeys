@@ -134,10 +134,20 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   their swipes to commit (Pixel 11 Pro: 60/60, 30/30), Swipe Debug late decodes / trace cap 4000
   / empty session, v7a size gate 39 MiB, version-card TalkBack long-press label (21 locales,
   machine). Residual: a timed-out swipe that never decodes drops the next decode within 10 s.
-- 12-18 audit device checks (1) and (5), Saga .202: NOT reachable over adb. (1) on the default
-  QWERTY every letter long-presses to a subkey and arrows live on the space-bar TrackPoint (exempt),
-  so the drift case needs a layout with arrow keys; (5) the no-word message needs both engines to
-  return nothing, which adb swipes never produced. Unit tests stand for both.
+- 12-18 audit device check (1) DONE 2026-12-20 on Saga .83, debug app develop `a081a63fc` (has the
+  fix `86f4adc6c`), portrait: a running key repeat survives a drift past the 8 dp hold radius.
+  Custom layout (prefs `layouts` = QWERTY plus a row of two width-5 `left`/`right` keys, no subkeys),
+  LauncherActivity test field with 300 chars; `input motionevent` DOWN / sleep / UP in one phone
+  shell script (78 ms per call), drift = 4 MOVE steps at 1.0-1.3 s, UP at ~2.65 s; cursor moves read
+  by typing a marker X and its index in `uiautomator dump`. Left arrow, 3 runs each: held still
+  76/77/77, drift 39 px (15 dp) 78/78/76, 52 px (20 dp) 77/78/77, 66 px (25 dp) 78/78/77; control
+  slide 200 px (76 dp, past the short-swipe stop) 21/22/21, so a stop at the drift would show.
+  Letter `k` with key repeat for all keys and the subkey popover off (with it on, a held letter
+  opens the popover, no repeat): still 64/68/69, drift 34 px (13 dp) 71/72/73 chars. Prefs, IMEs
+  and rotation restored and read back. Trap: `am force-stop` of the SELECTED debug IME makes
+  Android fall back to Gboard (default_input_method changed): re-`ime set` after a force-stop.
+- 12-18 audit device check (5), Saga .202: NOT reachable over adb; the no-word message needs both
+  engines to return nothing, which adb swipes never produced. The unit test stands.
 - Tab S11 (192.168.0.68, wireless port 46649): unlocked by the user; `BackupPasswordUiStateTest`
   5 runs, 15/15 OK (fix `10c5c85b3` holds on the device). CI instrumented on `aa5c83e18`: 1790 OK
   over 4 API 34 shards, incl. A14 (7) and `ClipboardCaptureGateInstrumentedTest` (4, sensitive case ran).

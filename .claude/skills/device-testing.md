@@ -108,3 +108,11 @@ phone ran the rest as commands and kept only the first IME (Note10+, first `devi
 run). Quote it: `adb shell "settings put secure enabled_input_methods '$v'"`, then read it back
 and compare. `scripts/device-suite.sh` does both. Also: a `while read` loop on the host that
 calls `adb shell` inside needs `</dev/null` on the adb call, or adb eats the loop's input.
+
+## Force-stopping the selected IME switches the default IME (2026-12-20)
+
+`am force-stop` of the package whose IME is selected (e.g. to edit its prefs file as root) makes
+Android fall back to another enabled IME (Saga: Gboard), and later `input` gestures land on that
+keyboard. Re-run `ime set` after any force-stop and check `default_input_method` before each
+gesture. Dedicated repeating keys for a hold test: a custom layout row with `left`/`right` keys
+(no subkeys); a held letter repeats only with "key repeat for all keys" AND the subkey popover off.
