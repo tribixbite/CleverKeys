@@ -15,6 +15,7 @@ K=(python3 -I "$D/kbbench.py" --phone "$PHONE")
 mkdir -p "$OUT"; LOG="$OUT/run.log"
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 lim=(); [ "$LIMIT" -gt 0 ] && lim=(--limit "$LIMIT")
+"${K[@]}" builds >>"$LOG" 2>&1
 for kb in "${KBS[@]}"; do
   say "== $kb"
   "${K[@]}" setup "$kb" >>"$LOG" 2>&1 || { say "$kb: setup failed"; continue; }
@@ -26,6 +27,7 @@ for kb in "${KBS[@]}"; do
   "${K[@]}" setup "$kb" >>"$LOG" 2>&1
   for ms in "tap typos" "tap contractions" "tap long" "tap short" "tap sentences" \
             "synth contractions" "synth long" "synth short" "synth sentences" \
+            "synthflat contractions" "synthflat long" "synthflat short" "synthflat sentences" \
             "replay contractions" "replay long" "replay short" "replay sentences"; do
     # shellcheck disable=SC2086
     "${K[@]}" run "$kb" $ms "${lim[@]}" 2>&1 | tee -a "$LOG" | tail -1 || say "$kb $ms failed"

@@ -402,8 +402,10 @@ def calibrate(ph: Phone, kb: str) -> Geometry:
     bottom up (first the lower 66 % of the keyboard, then only as high as the q-row can be, so
     the suggestion strip / toolbar on top is never tapped) finds the space bar and the three
     letter rows (t/f/c column on QWERTY).
-    3. A horizontal probe across each row's centre line every W/72 px finds every letter's hit
-    span; the key centre is the span's middle. Theme-independent: it reads what each tap typed.
+    3. A horizontal probe across each row's centre line every W/96 px finds the boundaries
+    between neighbouring letters; interior keys' centres (middle of their two boundaries) give
+    one pitch fitted jointly over the three rows plus a per-row offset. Theme-independent: it
+    reads what each tap typed.
     """
     w, h = ph.size()
     inset = ime_inset(ph)
@@ -460,36 +462,61 @@ def calibrate(ph: Phone, kb: str) -> Geometry:
     space_ys = [yy for yy, l in zip(ys, vlab) if l == "SPACE" and yy > spans[2][1]]
     space_y = float(statistics.median(space_ys)) if space_ys else h - 0.12 * inset
 
-    # Horizontal probes. The field is cleared every 4 taps so a keyboard's language model sees
-    # only short prefixes (an adaptive touch model leans ambiguous taps towards likely
-    # continuations of a long composing word). QWERTY letter keys are equally spaced within a
-    # row, so each row's centres come from a least-squares line x = x0 + i * pitch through the
-    # median hit x of every letter except the row's two end letters (their hit areas run to
-    # the screen edge, so their median is not their key centre).
+    # Horizontal probes every W/96 along each row's centre line. The field is cleared every 4
+    # taps so a keyboard's language model sees only short prefixes (an adaptive touch model
+    # leans ambiguous taps towards likely continuations of a long composing word). The
+    # per-letter medians are kept in the notes for reference; the centres come from key edges.
     keys: Dict[str, Tuple[float, float]] = {}
-    step_x = w / 72
-    xs = [step_x / 2 + i * step_x for i in range(72)]
+    step_x = w / 96  # ~11 px on these phones
+    xs = [step_x / 2 + i * step_x for i in range(96)]
     med: Dict[str, float] = {}
+    row_labels: List[List[str]] = []
     for ri, ry in enumerate(rows_y):
         lab = run_probe(ph, [(xx, ry) for xx in xs], f"probe-{kb}-row{ri}", clear_every=4)
+        row_labels.append(lab)
         for c in ROWS[ri]:
             hit = [xx for xx, l in zip(xs, lab) if l == c]
             if hit:
                 med[c] = float(statistics.median(hit))
     missing = [c for r in ROWS for c in r if c not in med]
     notes = f"no probe hit: {''.join(missing)}" if missing else ""
+    # Key centres from key EDGES: the boundary between two neighbouring letters is the midpoint
+    # between the last probe x that typed the left one and the first that typed the right one;
+    # an interior key's centre is the middle of its two boundaries. All QWERTY letter keys on
+    # these keyboards share one width, so one pitch is fitted jointly over the three rows
+    # (least squares, per-row offset): probe medians alone are quantised to W/72 and skewed by
+    # the gap each key owns, which put a/l/z/m ~10 px off on the Note10+ (pilot).
+    centres: List[Tuple[int, int, float]] = []  # (row, index in row, centre x)
     for ri, r in enumerate(ROWS):
-        pts = [(i, med[c]) for i, c in enumerate(r) if c in med and 0 < i < len(r) - 1]
-        n = len(pts)
-        if n < 2:
-            raise RuntimeError(f"row {ri}: too few letters found {med}")
-        mi = sum(i for i, _ in pts) / n
-        mx = sum(x for _, x in pts) / n
-        pitch = (sum((i - mi) * (x - mx) for i, x in pts) / sum((i - mi) ** 2 for i, _ in pts))
-        resid = max(abs(mx + (i - mi) * pitch - x) for i, x in pts)
-        notes += f" row{ri}: pitch {pitch:.1f} px, max |median - fit| {resid:.1f} px;"
+        lab = row_labels[ri]
+        bounds: Dict[int, float] = {}
+        for i in range(len(r) - 1):
+            left = [xx for xx, l in zip(xs, lab) if l == r[i]]
+            right = [xx for xx, l in zip(xs, lab) if l == r[i + 1]]
+            if left and right and max(left) < min(right):
+                bounds[i] = (max(left) + min(right)) / 2
+        for i in range(1, len(r) - 1):
+            if i - 1 in bounds and i in bounds:
+                centres.append((ri, i, (bounds[i - 1] + bounds[i]) / 2))
+    if len({ri for ri, _, _ in centres}) < 3:
+        raise RuntimeError(f"edge fit: rows missing, centres {centres}")
+    # joint fit x = off_r + pitch * i
+    by_row = {ri: [(i, x) for rr, i, x in centres if rr == ri] for ri in range(3)}
+    num = den = 0.0
+    for ri, pts in by_row.items():
+        mi = sum(i for i, _ in pts) / len(pts)
+        mx = sum(x for _, x in pts) / len(pts)
+        num += sum((i - mi) * (x - mx) for i, x in pts)
+        den += sum((i - mi) ** 2 for i, _ in pts)
+    pitch = num / den
+    for ri, r in enumerate(ROWS):
+        pts = by_row[ri]
+        off = sum(x - pitch * i for i, x in pts) / len(pts)
+        resid = max(abs(off + pitch * i - x) for i, x in pts)
+        notes += f" row{ri}: {len(pts)} edge centres, max |edge centre - fit| {resid:.1f} px;"
         for i, c in enumerate(r):
-            keys[c] = (mx + (i - mi) * pitch, rows_y[ri])
+            keys[c] = (off + pitch * i, rows_y[ri])
+    notes += f" joint pitch {pitch:.1f} px;"
     ys_note = f" probe medians: {json.dumps(med)}"
     notes += ys_note
     kw = (keys["p"][0] - keys["q"][0]) / 9
@@ -556,59 +583,105 @@ def cap_start_dwell(raw: List[List[float]]) -> List[List[float]]:
 
 def replay_trace(g: Geometry, tr: dict) -> List[Tuple[int, float, float]]:
     pts = [(int(round(t)), *map_futo_point(g, x, y)) for x, y, t in cap_start_dwell(tr["pts"])]
+    # Keep y within 0.4 row of the outer letter-row centres: a FUTO point at the very top edge
+    # of the q-row would otherwise land in whatever a keyboard has above it (CleverKeys: a 3 dp
+    # margin, then the suggestion bar), i.e. on no key, differently per keyboard.
+    row = (g.rows_y[2] - g.rows_y[0]) / 2
+    y_lo, y_hi = g.rows_y[0] - 0.4 * row, g.rows_y[2] + 0.4 * row
     # keep strictly increasing times (the injector schedules on them)
     out: List[Tuple[int, float, float]] = []
     for t, x, y in pts:
         if out and t <= out[-1][0]:
             t = out[-1][0] + 1
-        out.append((t, min(max(x, 1), g.width - 2), min(max(y, g.kb_top + 2), g.height - 2)))
+        out.append((t, min(max(x, 1), g.width - 2), min(max(y, y_lo), y_hi)))
     return out
 
 
-def synth_trace(g: Geometry, word: str, rng: random.Random) -> List[Tuple[int, float, float]]:
+# Synthetic timing profile, fitted to the 198 held-out FUTO traces (mapped onto the Note10+
+# geometry) with `kbbench.py fit-timing`, by a grid search over these four constants against
+# five statistics measured the same way on both (timing_stats). FUTO / synth with these values:
+# median speed 1.35 / 1.34 key widths per 100 ms; min speed within 0.3 key of an interior key
+# 0.36 / 0.28 of the trace median; at a doubled letter 0.073 / 0.084; time within 0.3 key of an
+# interior key 142 / 112 ms, of a doubled letter 251 / 304 ms. The floors are fractions of full
+# speed (vmax); SLOW_RADIUS is the half-width of the slow zone around a key, in key widths.
+SYNTH_VMAX_KW_PER_100MS = 2.2
+SYNTH_FLOOR_INTERIOR = 0.20
+SYNTH_FLOOR_DOUBLE = 0.04
+SYNTH_SLOW_RADIUS = 0.6
+
+
+def synth_trace(g: Geometry, word: str, rng: random.Random,
+                cues: bool = True) -> List[Tuple[int, float, float]]:
     """Synthetic swipe through the key centres with human-like noise and timing.
 
     Anchors: each distinct consecutive letter's centre, jittered by N(0, 0.18 key) per axis
-    (start and end N(0, 0.12)). The path is a centripetal Catmull-Rom spline through the
-    anchors (corners are rounded as people do), sampled every 8 ms at a speed that ramps up
-    and down: 2.0 key widths per 100 ms at full speed (mean ~1.4, the median of the
-    held-out FUTO traces), with a 60 ms dwell at the start."""
+    (start and end N(0, 0.12)). The path is a Catmull-Rom spline through the anchors (corners
+    are rounded as people do), sampled every 8 ms, with a 60 ms dwell at the start.
+    Speed: ramps up from and down to 25 % of full speed over the first/last 1.2 keys.
+    cues=True (the default "synth" mode): the speed also dips near every interior key to
+    SYNTH_FLOOR_INTERIOR of full speed (SYNTH_FLOOR_DOUBLE at a doubled letter, so the finger
+    stays about twice as long there), with a quadratic profile over SYNTH_SLOW_RADIUS keys.
+    cues=False ("synthflat", the pilot's generator): no dips, a doubled letter is drawn like a
+    single one. The random draws are the same in both, so the two paths are identical in space
+    and differ only in timing."""
     letters = [c for i, c in enumerate(word) if i == 0 or c != word[i - 1]]
+    doubled = [False] * len(letters)
+    j = 0
+    for i, c in enumerate(word):
+        if i and c == word[i - 1]:
+            doubled[j - 1] = True
+        else:
+            j += 1
     kw = g.key_w
     anchors = []
     for i, c in enumerate(letters):
-        s = 0.12 if i in (0, len(letters) - 1) else 0.18
+        sd = 0.12 if i in (0, len(letters) - 1) else 0.18
         x, y = g.keys[c]
-        anchors.append((x + rng.gauss(0, s) * kw, y + rng.gauss(0, s) * kw))
-    if len(anchors) == 1:
+        anchors.append((x + rng.gauss(0, sd) * kw, y + rng.gauss(0, sd) * kw))
+    single = len(anchors) == 1
+    if single:
         anchors.append((anchors[0][0] + 0.25 * kw, anchors[0][1] + 0.05 * kw))
-    # densify with Catmull-Rom (uniform parameter; endpoints duplicated)
     P = [anchors[0]] + anchors + [anchors[-1]]
     dense: List[Tuple[float, float]] = []
     for i in range(1, len(P) - 2):
         p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
-        for j in range(20):
-            t = j / 20
+        for k in range(20):
+            t = k / 20
             t2, t3 = t * t, t * t * t
-            dense.append(tuple(0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t
-                                      + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
-                                      + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
-                               for k in range(2)))
+            dense.append(tuple(0.5 * ((2 * p1[d]) + (-p0[d] + p2[d]) * t
+                                      + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2
+                                      + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)
+                               for d in range(2)))
     dense.append(anchors[-1])
-    # arc length
     cum = [0.0]
     for a, b in zip(dense, dense[1:]):
         cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
     total = cum[-1]
-    vmax = 2.0 * kw / 100.0  # px per ms (mean ~1.4 kw/100 ms, the FUTO held-out median)
+    # arc position of every anchor (anchor k is dense index 20 k) and its slow-down floor
+    zones = []
+    if cues:
+        for k in range(1, len(anchors) - 1):
+            zones.append((cum[20 * k], SYNTH_FLOOR_DOUBLE if doubled[k] else SYNTH_FLOOR_INTERIOR))
+        if doubled[0] and not single:      # a doubled first or last letter: dwell there
+            zones.append((0.0, SYNTH_FLOOR_DOUBLE))
+        if doubled[-1] and not single:
+            zones.append((total, SYNTH_FLOOR_DOUBLE))
+    # px per ms; synthflat keeps the pilot's 2.0 kw/100 ms (mean ~1.4, the FUTO median speed)
+    vmax = (SYNTH_VMAX_KW_PER_100MS if cues else 2.0) * kw / 100.0
     ramp = min(total / 2, 1.2 * kw)
-    # time to traverse with linear ramps up/down over `ramp` px (min speed 25 % of vmax)
+    rad = SYNTH_SLOW_RADIUS * kw
+
     def speed(s: float) -> float:
         f = min(1.0, s / ramp if ramp else 1.0, (total - s) / ramp if ramp else 1.0)
-        return vmax * (0.25 + 0.75 * max(0.0, f))
-    out = [(0, *dense[0])]
+        v = 0.25 + 0.75 * max(0.0, f)
+        for zs, fl in zones:
+            d = abs(s - zs) / rad
+            if d < 1:
+                v = min(v, fl + (1 - fl) * d * d)
+        return vmax * v
+
+    out = [(0, *dense[0]), (60, *dense[0])]
     t, s, idx = 60.0, 0.0, 0
-    out.append((60, *dense[0]))
     while s < total:
         s = min(total, s + speed(s) * 8)
         t += 8
@@ -620,6 +693,67 @@ def synth_trace(g: Geometry, word: str, rng: random.Random) -> List[Tuple[int, f
         out.append((int(t), a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
     out.append((int(t) + 30, *out[-1][1:]))
     return out
+
+
+def timing_stats(paths: List[Tuple[str, List[Tuple[float, float, float]]]],
+                 g: Geometry) -> Dict[str, float]:
+    """Timing cues of swipe paths in screen px: (word, [(t_ms, x, y)]).
+
+    speed = 3-sample smoothed px/ms in key widths per 100 ms. For every interior letter (not
+    first or last) the minimum speed within 0.3 key of its key centre, divided by the trace's
+    median speed; reported as the median over all interior letters, split by whether the letter
+    is doubled in the word. Also the median trace speed and the median time spent within 0.3 key
+    of interior single vs doubled letters."""
+    single_r, double_r, med_v, dwell_s, dwell_d = [], [], [], [], []
+    kw = g.key_w
+    for word, pts in paths:
+        if len(pts) < 5:
+            continue
+        v = []
+        for i in range(1, len(pts) - 1):
+            dt = pts[i + 1][0] - pts[i - 1][0]
+            dd = math.hypot(pts[i + 1][1] - pts[i - 1][1], pts[i + 1][2] - pts[i - 1][2])
+            v.append((pts[i], dd / dt * 100 / kw if dt > 0 else None))
+        vs = [x for _, x in v if x is not None]
+        if not vs:
+            continue
+        mv = statistics.median(vs)
+        if mv <= 0:
+            continue
+        med_v.append(mv)
+        letters = [c for i, c in enumerate(word) if i == 0 or c != word[i - 1]]
+        dbl = {i for i in range(len(letters)) if word.count(letters[i] * 2)}
+        for k in range(1, len(letters) - 1):
+            if letters[k] not in g.keys:
+                continue
+            cx, cy = g.keys[letters[k]]
+            near = [(p, x) for p, x in v if x is not None
+                    and math.hypot(p[1] - cx, p[2] - cy) < 0.3 * kw]
+            if not near:
+                continue
+            ratio = min(x for _, x in near) / mv
+            dwell = near[-1][0][0] - near[0][0][0]
+            (double_r if k in dbl else single_r).append(ratio)
+            (dwell_d if k in dbl else dwell_s).append(dwell)
+    md = lambda xs: round(statistics.median(xs), 3) if xs else float("nan")
+    return {"traces": len(med_v), "median_speed_kw_per_100ms": md(med_v),
+            "interior_min_over_median": md(single_r), "n_interior": len(single_r),
+            "doubled_min_over_median": md(double_r), "n_doubled": len(double_r),
+            "interior_dwell_ms": md(dwell_s), "doubled_dwell_ms": md(dwell_d)}
+
+
+def fit_timing(geom: Path) -> None:
+    """Compare the timing cues of the held-out FUTO traces (mapped onto `geom`) with the
+    synthetic generator's, with and without cues, over the same words."""
+    g = Geometry.load(geom)
+    traces = load_traces()
+    futo = [(w, [(t, x, y) for t, x, y in replay_trace(g, tr)]) for w, tr in traces.items()]
+    rng = random.Random(SEED)
+    syn = [(w, synth_trace(g, w, rng)) for w in traces]
+    rng = random.Random(SEED)
+    flat = [(w, synth_trace(g, w, rng, cues=False)) for w in traces]
+    for name, ps in (("FUTO held-out", futo), ("synth (cues)", syn), ("synthflat", flat)):
+        print(f"{name:14s} {timing_stats(ps, g)}")
 
 
 def trace_line(label: str, pts: List[Tuple[int, float, float]]) -> str:
@@ -716,7 +850,8 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
     if set_name == "typos" and mode != "tap":
         raise SystemExit("typos are a tap test")
     traces = load_traces() if mode == "replay" else {}
-    rng = random.Random(f"{SEED}:{set_name}:{mode}")  # same noise for every keyboard
+    # same noise for every keyboard; synth and synthflat share it (same paths, other timing)
+    rng = random.Random(f"{SEED}:{set_name}:{'synth' if mode == 'synthflat' else mode}")
     sel = items[offset: offset + limit] if limit else items[offset:]
     if offset:
         for _ in range(offset):  # keep the per-item random stream aligned with a full run
@@ -735,8 +870,9 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
                 b += tap_script(g, word, f"{lab}.w{wi}")
                 if mode == "tap" or wi < len(it.letters) - 1:
                     b += [f"tap {lab}.sp{wi} {g.space[0]:.0f} {g.space[1]:.0f}", "sleep 250"]
-            elif mode == "synth":
-                b += [trace_line(f"{lab}.w{wi}", synth_trace(g, word, rng)), "sleep 450"]
+            elif mode in ("synth", "synthflat"):
+                b += [trace_line(f"{lab}.w{wi}", synth_trace(g, word, rng, mode == "synth")),
+                      "sleep 450"]
             else:  # replay
                 tr = traces.get(word)
                 if tr is None:
@@ -988,7 +1124,7 @@ def summarize(out: Path) -> None:
     A re-run of the same item (same keyboard/phone/mode/set/i) replaces the earlier row.
     Load rows: median and p90 of shown_ms / anim_end_ms per kind. Voice rows: total WER/CER."""
     import csv
-    acc: Dict[Tuple[str, str, str, str], Dict[int, dict]] = {}
+    acc: Dict[Tuple[str, str, str, str], Dict[object, dict]] = {}
     loads: Dict[Tuple[str, str, str], List[dict]] = {}
     voice: Dict[Tuple[str, str], List[dict]] = {}
     for pdir in sorted(p for p in out.iterdir() if p.is_dir() and not p.name.startswith("pilot")):
@@ -1001,6 +1137,10 @@ def summarize(out: Path) -> None:
                 if st == "contractions" and r.get("ambiguous"):
                     st = "contractions-ambiguous"
                 acc.setdefault((r["keyboard"], r["phone"], r["mode"], st), {})[r["i"]] = r
+                # words with a doubled letter, across the word sets, as their own group
+                if st != "sentences" and st != "typos" and re.search(r"(.)\1", r["letters"]):
+                    acc.setdefault((r["keyboard"], r["phone"], r["mode"], "double-letter words"),
+                                   {})[f"{st}:{r['i']}"] = r
         for f in sorted(pdir.glob("load-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
@@ -1065,6 +1205,37 @@ def summarize(out: Path) -> None:
         lines.append(f"| {ph} | {label} | " + " | ".join(cells) + " |")
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
+
+
+# ───────────────────────────── builds ──────────────────────────────────
+
+def record_builds(ph: Phone) -> Path:
+    """Exact build of every keyboard (and the host app) on the phone: versionName, versionCode,
+    lastUpdateTime and the sha256 of each installed APK file, into <phone>/builds.json."""
+    d = {"phone": ph.name, "model": ph.sh("getprop ro.product.model").strip(),
+         "android": ph.sh("getprop ro.build.version.release").strip(),
+         "sdk": ph.sh("getprop ro.build.version.sdk").strip(),
+         "build": ph.sh("getprop ro.build.fingerprint").strip(),
+         "recorded": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "packages": {}}
+    for pkg in [k.pkg for k in KEYBOARDS.values()] + [HOST_PKG]:
+        dump = ph.sh(f"dumpsys package {pkg}")
+        vn = re.search(r"versionName=(\S+)", dump)
+        vc = re.search(r"versionCode=(\d+)", dump)
+        lu = re.search(r"lastUpdateTime=(.+)", dump)
+        apks = [l.split(":", 1)[1].strip() for l in ph.sh(f"pm path {pkg}").splitlines()
+                if l.startswith("package:")]
+        shas = {}
+        for a in apks:
+            o = ph.sh(f"sha256sum '{a}'").split()
+            shas[a.rsplit("/", 1)[-1]] = o[0] if o else ""
+        d["packages"][pkg] = {"versionName": vn.group(1) if vn else None,
+                              "versionCode": vc.group(1) if vc else None,
+                              "lastUpdateTime": lu.group(1).strip() if lu else None,
+                              "apk_sha256": shas}
+    p = ph.out / "builds.json"
+    p.write_text(json.dumps(d, indent=1))
+    print(json.dumps({k: (v["versionName"], v["versionCode"]) for k, v in d["packages"].items()}))
+    return p
 
 
 # ───────────────────────────── misses ──────────────────────────────────
@@ -1146,9 +1317,12 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("snapshot")
     sub.add_parser("score")
+    s = sub.add_parser("fit-timing")
+    s.add_argument("geometry", type=Path)
     s = sub.add_parser("misses")
     s.add_argument("keyboards", nargs="*", default=["cleverkeys"])
     sub.add_parser("ui-list")
+    sub.add_parser("builds")
     s = sub.add_parser("ui-tap")
     s.add_argument("pattern")
     s.add_argument("pkg", help="package that must hold focus for the tap")
@@ -1162,7 +1336,7 @@ def main() -> None:
     s.add_argument("--reps", type=int, default=5)
     s = sub.add_parser("run")
     s.add_argument("kb", choices=sorted(KEYBOARDS))
-    s.add_argument("mode", choices=["tap", "synth", "replay"])
+    s.add_argument("mode", choices=["tap", "synth", "synthflat", "replay"])
     s.add_argument("set", choices=["contractions", "long", "short", "sentences", "typos"])
     s.add_argument("--limit", type=int, default=0)
     s.add_argument("--offset", type=int, default=0)
@@ -1178,6 +1352,9 @@ def main() -> None:
     if a.cmd == "score":
         summarize(a.out)
         return
+    if a.cmd == "fit-timing":
+        fit_timing(a.geometry)
+        return
     if a.cmd == "misses":
         export_misses(a.out, a.keyboards)
         return
@@ -1186,6 +1363,8 @@ def main() -> None:
     ph = Phone(a.phone, a.out)
     if a.cmd == "snapshot":
         snapshot(ph)
+    elif a.cmd == "builds":
+        record_builds(ph)
     elif a.cmd == "ui-list":
         print(ph.focus())
         for t, d, rid, b, c in ui_nodes(ph):

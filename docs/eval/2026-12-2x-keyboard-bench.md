@@ -92,10 +92,15 @@ reading what each tap typed.
    keyboard, then only as high as the q-row can be: the suggestion strip and toolbar are never
    tapped) finds the space bar and the three letter rows; a row's centre is the median y of
    the taps that typed one of its letters.
-3. A horizontal probe every W/72 across each row's centre line; the field is cleared every 4
-   taps so an adaptive touch model (Gboard) sees only short prefixes. Letter keys are equally
-   spaced within a QWERTY row, so the centres are a least-squares line through the median hit
-   x of every letter except the row's two end letters.
+3. A horizontal probe every W/96 (~11 px) across each row's centre line; the field is cleared
+   every 4 taps so an adaptive touch model (Gboard) sees only short prefixes. The boundary
+   between two neighbouring letters is the midpoint between the last probe that typed the left
+   one and the first that typed the right one; an interior key's centre is the middle of its
+   two boundaries. All QWERTY letter keys share one width on these keyboards, so one pitch is
+   fitted jointly over the three rows with a per-row offset. (The pilot fitted each row through
+   per-letter probe medians at W/72; on the Note10+ that put CleverKeys' a/l/z/m 9–11 px off
+   centre, pitch 108–109.5 px for 105.7 px keys. The edge fit gives pitch 106.3 px, q/a/z at
+   62/115/221 px vs 64/117/223 px measured from the screenshot.)
 4. `verify` taps a–z once at the computed centres; the field must read exactly
    `qwertyuiopasdfghjklzxcvbnm`.
 
@@ -125,11 +130,29 @@ affected; `kbbench.cap_start_dwell`). The pilot rows below were recorded before 
   so the score is "did autocorrect produce the intended word". For `long`, `short`,
   `contractions` and `sentences` the letters are correct (contractions without the apostrophe),
   so the score is "did the keyboard leave correct words alone / add the apostrophe".
-- **synth** (synthetic swipe): a centripetal Catmull-Rom path through the key centres, every
-  anchor jittered by N(0, 0.18 key width) (start and end N(0, 0.12)), sampled every 8 ms at a
-  speed that ramps up to 2.0 key widths per 100 ms (mean ~1.4, the median of the held-out FUTO
-  traces), 60 ms dwell at the start. The random stream is seeded per set and mode, so every
-  keyboard gets the identical gestures (in its own geometry).
+- **synth** (synthetic swipe with timing cues): a Catmull-Rom path through the key centres,
+  every anchor jittered by N(0, 0.18 key width) (start and end N(0, 0.12)), sampled every 8 ms,
+  60 ms dwell at the start, ramping up from and down to 25 % of full speed over the first and
+  last 1.2 keys. The finger slows near every interior key (quadratic dip over ±0.6 key down to
+  20 % of full speed) and further at a doubled letter (4 %, so it stays about twice as long),
+  instead of drawing a doubled letter like a single one. The four constants were fitted by grid
+  search to the 198 held-out FUTO traces, measuring both the same way (`kbbench.py fit-timing`):
+
+  | Statistic (same measurement on both) | FUTO held-out | synth | synthflat |
+  |---|---|---|---|
+  | median speed (key widths / 100 ms) | 1.35 | 1.34 | 2.20 |
+  | min speed within 0.3 key of an interior key / trace median | 0.36 | 0.28 | 0.78 |
+  | same at a doubled letter | 0.073 | 0.084 | 0.95 |
+  | time within 0.3 key of an interior key (ms) | 142 | 112 | 24 |
+  | same at a doubled letter (ms) | 251 | 304 | 16 |
+
+  (The JVM analysis of the pilot misses, `2026-12-20-bench-pilot-swipe-misses.md`, measured
+  ~0.10 and ~0.05 with a different window; the fit above uses one measurement for both sides.)
+- **synthflat** (no timing cues, secondary row): the pilot's generator, constant 2.0 key widths
+  per 100 ms between the ramps and a doubled letter drawn once. Same random draws as `synth`,
+  so the paths are identical in space and differ only in timing. Gboard, SwiftKey and HeliBoard
+  type these well; CleverKeys' encoder, trained on human traces, reads letters from the
+  slow-downs (pilot: 2/6 sentences flat, 5/6 with cues).
 - **replay**: real human traces from the FUTO swipe dataset (`swipe.futo.org`, MIT), **held-out
   splits only** (test first, else val; CleverKeys' CTC encoder was trained on the train split,
   so train traces would favour it). One trace per word, seeded choice. FUTO's coordinates are
@@ -139,13 +162,21 @@ affected; `kbbench.cap_start_dwell`). The pilot rows below were recorded before 
   row by the least-squares line from FUTO's key centres to the measured ones, blended between
   rows), so a touch 30 % of a key left of `g` lands 30 % of a key left of `g`. Original
   timestamps are kept. 27 of the 40 contractions have no held-out trace and are not replayed.
+  Mapped y is kept within 0.4 row of the outer letter-row centres: a FUTO point at the very top
+  edge of the q-row would otherwise land in whatever lies above a keyboard's q-row (CleverKeys:
+  a 3 dp margin, then the suggestion bar; the pilot's replayed `I've` started there and was
+  dropped).
 - Swiped sentences are one gesture per word, 450 ms apart, with no space taps (every keyboard
   inserts the space between swiped words itself).
 
 **Scoring.** After each item (1.1 s after the last input) the field text is compared with the
 target after normalising: lower case, curly apostrophes straightened, other punctuation dropped,
 spaces collapsed. Word items: exact match (commit-level top-1: what landed in the field).
-Sentences: exact sentence match plus WER and CER. Voice: WER/CER per clip.
+Sentences: exact sentence match plus WER and CER. Voice: WER/CER per clip. Words with a doubled
+letter (from the contraction, long and short sets) are also reported as their own group.
+Every miss of CleverKeys is saved as a standalone injector script with its result
+(`<phone>/misses/`, `kbbench.py misses`) so it can be replayed. Each phone's `builds.json`
+records every keyboard's versionName, versionCode, install time and APK sha256.
 
 ### Keyboard show latency
 
@@ -210,6 +241,11 @@ changed.
 
 ## Pilot (Note10+, 2026-12-20): a small sample to prove the harness
 
+Data: `pilot-note/` (the pilot, CleverKeys 2.0.0 = the rc.2 release, which predates the
+2026-12-18 touch-timing fix), `pilot-saga/` (voice), `pilot-check-note/` (a 6-item check of the
+revised harness: timing cues, replay clamp, edge calibration). These are not part of the
+phase 2 results.
+
 Six items per set (the first six of each fixed list; for replayed contractions only those with a
 held-out trace), three cold and three warm loads per keyboard, all five keyboards. CleverKeys =
 the release app on the phone, 2.0.0 (versionCode 200002). Voice on the Saga (two clips) because the
@@ -244,8 +280,10 @@ What the pilot already shows (to be confirmed at full size):
 - Voice: Gboard and SwiftKey dropped or garbled the end of the long clip (read 4.6 s and 4.2 s
   after the audio ended, so the wait is now 8 s); SwiftKey then appended its final text a second
   time after the read.
-- Raw rows: `2026-12-2x-keyboard-bench-data/note/results-*.jsonl`, `load-*.jsonl`,
-  `saga/voice-*.jsonl`, the injector scripts and logcat of every batch under `*/raw/`;
+- Revised-harness check (`pilot-check-note/`, same rc.2 app): CleverKeys synth sentences 5/6
+  with timing cues vs 2/6 without (the pilot's failures reproduce exactly on the flat paths);
+  Gboard 6/6 both; replayed `I've` now reaches the keyboard and reads `One` (with the y clamp).
+- Raw rows: `pilot-note/results-*.jsonl`, `load-*.jsonl`, `pilot-saga/voice-*.jsonl`, the injector scripts and logcat of every batch under `*/raw/`;
   aggregate `summary.csv` / `summary.md`.
 
 ## Problems found in phase 1 and how they are handled
