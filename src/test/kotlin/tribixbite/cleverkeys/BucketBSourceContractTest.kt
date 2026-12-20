@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import java.io.File
 
@@ -60,6 +61,24 @@ class BucketBSourceContractTest {
             cardBody.contains("onLongClick") ||
             cardBody.contains("detectTapGestures")
         assertThat(hasLongClickHandler).isTrue()  // RED until #94 fix lands
+    }
+
+    /**
+     * Pre-tag checklist §4 (2026-12-03 test audit): the long-press had no `onLongClickLabel`, so
+     * TalkBack announced a bare "double-tap and hold" with no action. The label must be a string
+     * resource (translated), not a literal.
+     */
+    @Test
+    fun `issue 94 — VersionInfoCard long-press has a TalkBack action label`() {
+        val source = File("src/main/kotlin/tribixbite/cleverkeys/ui/settings/SettingsInfoCards.kt").readText()
+        val cardStart = source.indexOf("fun SettingsActivity.VersionInfoCard")
+        assertThat(cardStart).isAtLeast(0)
+        val cardBody = source.substring(cardStart, minOf(cardStart + 4000, source.length))
+        val label = Regex("""onLongClickLabel = (\w+)""").find(cardBody)
+        assertWithMessage("VersionInfoCard's combinedClickable needs onLongClickLabel").that(label).isNotNull()
+        val name = label!!.groupValues[1]
+        assertWithMessage("`$name` must come from a string resource").that(cardBody)
+            .containsMatch("""val $name = stringResource\(R\.string\.\w+\)""")
     }
 
     @Test

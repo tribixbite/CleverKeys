@@ -354,6 +354,7 @@
     <string name="settings_search_words_hint">جستجوی واژه‌ها…</string>
     <string name="settings_perf_stats_title">آمار کارایی</string>
     <string name="settings_copy_version_desc">کپی اطلاعات نسخه</string>
+    <string name="settings_version_long_click_label">کپی اطلاعات نسخه</string>
 
     <!-- فعالیت‌ها / Activities -->
     <string name="activities_section_title">📱 فعالیت‌ها</string>

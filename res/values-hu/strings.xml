@@ -325,6 +325,7 @@
     <string name="settings_search_words_hint">Szavak keresése…</string>
     <string name="settings_perf_stats_title">Teljesítménystatisztikák</string>
     <string name="settings_copy_version_desc">Verzióinformáció másolása</string>
+    <string name="settings_version_long_click_label">verzióinformáció másolása</string>
 
     <!-- Tevékenységek / Activities -->
     <string name="activities_section_title">📱 Tevékenységek</string>

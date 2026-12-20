@@ -328,6 +328,7 @@
     <string name="settings_search_words_hint">Hledat slova…</string>
     <string name="settings_perf_stats_title">Statistiky výkonu</string>
     <string name="settings_copy_version_desc">Kopírovat informace o verzi</string>
+    <string name="settings_version_long_click_label">kopírovat informace o verzi</string>
     <string name="activities_section_title">📱 Aktivity</string>
     <string name="activities_dictionary_title">Správce slovníku</string>
     <string name="activities_dictionary_desc">Vlastní slova, zakázaná slova &amp; slovní zásoba</string>

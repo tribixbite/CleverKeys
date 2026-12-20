@@ -326,6 +326,7 @@
     <string name="settings_search_words_hint">Rechercher des mots…</string>
     <string name="settings_perf_stats_title">Statistiques de performances</string>
     <string name="settings_copy_version_desc">Copier les informations de version</string>
+    <string name="settings_version_long_click_label">copier les informations de version</string>
 
     <!-- Cartes d'activités -->
     <string name="activities_section_title">📱 Activités</string>

@@ -348,6 +348,7 @@
     <string name="settings_search_words_hint">Caută cuvinte…</string>
     <string name="settings_perf_stats_title">Statistici de performanță</string>
     <string name="settings_copy_version_desc">Copiază informațiile despre versiune</string>
+    <string name="settings_version_long_click_label">copia informațiile despre versiune</string>
     <string name="activities_section_title">📱 Activități</string>
     <string name="activities_dictionary_title">Manager dicționar</string>
     <string name="activities_dictionary_desc">Cuvinte personalizate, cuvinte dezactivate &amp; vocabular</string>

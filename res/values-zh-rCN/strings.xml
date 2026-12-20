@@ -320,6 +320,7 @@
     <string name="settings_search_words_hint">搜索单词…</string>
     <string name="settings_perf_stats_title">性能统计</string>
     <string name="settings_copy_version_desc">复制版本信息</string>
+    <string name="settings_version_long_click_label">复制版本信息</string>
     <string name="activities_section_title">📱 活动</string>
     <string name="activities_dictionary_title">词典管理器</string>
     <string name="activities_dictionary_desc">自定义词汇、禁用词汇 &amp; 词库</string>

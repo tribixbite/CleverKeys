@@ -350,6 +350,7 @@
     <string name="settings_search_words_hint">Tìm kiếm từ…</string>
     <string name="settings_perf_stats_title">Thống kê hiệu suất</string>
     <string name="settings_copy_version_desc">Sao chép thông tin phiên bản</string>
+    <string name="settings_version_long_click_label">sao chép thông tin phiên bản</string>
     <string name="activities_section_title">📱 Hoạt động</string>
     <string name="activities_dictionary_title">Trình quản lý từ điển</string>
     <string name="activities_dictionary_desc">Từ tùy chỉnh, từ bị vô hiệu hóa &amp; vốn từ vựng</string>

@@ -322,6 +322,7 @@
     <string name="settings_search_words_hint">단어 검색…</string>
     <string name="settings_perf_stats_title">성능 통계</string>
     <string name="settings_copy_version_desc">버전 정보 복사</string>
+    <string name="settings_version_long_click_label">버전 정보 복사</string>
     <string name="activities_section_title">📱 활동</string>
     <string name="activities_dictionary_title">사전 관리자</string>
     <string name="activities_dictionary_desc">사용자 지정 단어, 비활성화된 단어 &amp; 어휘</string>

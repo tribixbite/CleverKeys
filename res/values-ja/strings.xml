@@ -321,6 +321,7 @@
     <string name="settings_search_words_hint">単語を検索…</string>
     <string name="settings_perf_stats_title">パフォーマンス統計</string>
     <string name="settings_copy_version_desc">バージョン情報をコピー</string>
+    <string name="settings_version_long_click_label">バージョン情報をコピー</string>
     <string name="activities_section_title">📱 アクティビティ</string>
     <string name="activities_dictionary_title">辞書マネージャー</string>
     <string name="activities_dictionary_desc">カスタム単語、無効化単語、語彙</string>

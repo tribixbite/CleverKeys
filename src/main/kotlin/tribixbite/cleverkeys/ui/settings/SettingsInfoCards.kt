@@ -55,6 +55,8 @@ internal fun SettingsActivity.VersionInfoCard() {
     val toastCopied = stringResource(R.string.settings_version_copied)
     // Hoisted out of the semantics {} lambda (not a composable scope).
     val copyVersionDesc = stringResource(R.string.settings_copy_version_desc)
+    // TalkBack announces the long-press as "double-tap and hold to <label>" (checklist §4, #94).
+    val copyVersionAction = stringResource(R.string.settings_version_long_click_label)
 
     Card(
         modifier = Modifier
@@ -63,6 +65,7 @@ internal fun SettingsActivity.VersionInfoCard() {
             .semantics { contentDescription = copyVersionDesc }
             .combinedClickable(
                 onClick = {},
+                onLongClickLabel = copyVersionAction,
                 onLongClick = {
                     val payload = buildVersionCopyPayload(
                         title = title,

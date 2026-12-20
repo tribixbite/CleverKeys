@@ -328,6 +328,7 @@
     <string name="settings_search_words_hint">Maghanap ng mga salita…</string>
     <string name="settings_perf_stats_title">Mga Istatistika ng Performance</string>
     <string name="settings_copy_version_desc">Kopyahin ang impormasyon ng bersyon</string>
+    <string name="settings_version_long_click_label">kopyahin ang impormasyon ng bersyon</string>
 
     <!-- Mga aktibidad / Activities -->
     <string name="activities_section_title">📱 Mga Aktibidad</string>

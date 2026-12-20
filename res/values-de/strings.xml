@@ -338,6 +338,7 @@
     <string name="settings_search_words_hint">Wörter suchen…</string>
     <string name="settings_perf_stats_title">Leistungsstatistiken</string>
     <string name="settings_copy_version_desc">Versionsinformationen kopieren</string>
+    <string name="settings_version_long_click_label">Versionsinformationen kopieren</string>
 
     <!-- Aktivitätskarten -->
     <string name="activities_section_title">📱 Aktivitäten</string>

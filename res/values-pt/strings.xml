@@ -325,6 +325,7 @@
     <string name="settings_search_words_hint">Buscar palavras…</string>
     <string name="settings_perf_stats_title">Estatísticas de desempenho</string>
     <string name="settings_copy_version_desc">Copiar informações da versão</string>
+    <string name="settings_version_long_click_label">copiar informações da versão</string>
     <string name="activities_section_title">📱 Atividades</string>
     <string name="activities_dictionary_title">Gerenciador de dicionário</string>
     <string name="activities_dictionary_desc">Palavras personalizadas, palavras desativadas &amp; vocabulário</string>

@@ -497,6 +497,8 @@
     <string name="settings_search_words_hint">Search words…</string>
     <string name="settings_perf_stats_title">Performance Statistics</string>
     <string name="settings_copy_version_desc">Copy version info</string>
+    <!-- TalkBack reads it after "Double-tap and hold to": an action, lower case. -->
+    <string name="settings_version_long_click_label">copy version info</string>
 
     <!-- ActivitiesSection cards -->
     <string name="activities_section_title">📱 Activities</string>

@@ -334,6 +334,7 @@
     <string name="settings_search_words_hint">Szukaj słów…</string>
     <string name="settings_perf_stats_title">Statystyki wydajności</string>
     <string name="settings_copy_version_desc">Kopiuj informacje o wersji</string>
+    <string name="settings_version_long_click_label">skopiować informacje o wersji</string>
 
     <!-- Activities section (wp8 batch) -->
     <string name="activities_section_title">📱 Narzędzia</string>

@@ -328,6 +328,7 @@
     <string name="settings_search_words_hint">Cari kata…</string>
     <string name="settings_perf_stats_title">Statistik Performa</string>
     <string name="settings_copy_version_desc">Salin info versi</string>
+    <string name="settings_version_long_click_label">salin info versi</string>
 
     <!-- Aktivitas / Activities -->
     <string name="activities_section_title">📱 Aktivitas</string>

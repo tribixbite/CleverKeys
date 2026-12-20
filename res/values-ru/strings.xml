@@ -323,6 +323,7 @@
     <string name="settings_search_words_hint">Поиск слов…</string>
     <string name="settings_perf_stats_title">Статистика производительности</string>
     <string name="settings_copy_version_desc">Копировать информацию о версии</string>
+    <string name="settings_version_long_click_label">скопировать информацию о версии</string>
 
     <!-- Activities section (wp8 batch) -->
     <string name="activities_section_title">📱 Инструменты</string>

@@ -324,6 +324,7 @@
     <string name="settings_search_words_hint">Woorden zoeken…</string>
     <string name="settings_perf_stats_title">Prestatiestatistieken</string>
     <string name="settings_copy_version_desc">Versie-informatie kopiëren</string>
+    <string name="settings_version_long_click_label">versie-informatie kopiëren</string>
     <string name="activities_section_title">📱 Activiteiten</string>
     <string name="activities_dictionary_title">Woordenboekbeheer</string>
     <string name="activities_dictionary_desc">Aangepaste woorden, uitgeschakelde woorden &amp; woordenschat</string>
