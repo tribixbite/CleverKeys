@@ -202,7 +202,8 @@ class KeyboardGeometryTest {
         val rects = KeyboardGeometry.computeAccessibilityKeyRects(rtlRows, p, hostWidth = 300f)
 
         assertThat(rects.map { it.kv.getChar() }).containsExactly('ת', 'ש', 'ר', 'ק').inOrder()
-        assertThat(rects[0].bounds.top).isEqualTo(p.marginTop)
+        // The first row's rects reach the view top: the margin_top band is that row's hit area.
+        assertThat(rects[0].bounds.top).isEqualTo(0f)
         assertThat(rects[0].bounds.bottom).isEqualTo(p.marginTop + 1.25f * p.rowHeight)
         assertThat(rects[2].bounds.top).isEqualTo(rects[0].bounds.bottom)
 
@@ -214,10 +215,33 @@ class KeyboardGeometryTest {
     }
 
     @Test
-    fun aboveKeyboardReturnsNull() {
+    fun topMarginBandBelongsToTheFirstRow() {
         val p = params()
-        // y above marginTop → no row.
-        assertThat(KeyboardGeometry.keyAt(rows, p, 100f, /*ty*/ 5f)).isNull()
+        // y inside the view but above marginTop: the first row owns that band, so a touch there
+        // types (or starts a swipe on) the key below it instead of being dropped.
+        val hit = KeyboardGeometry.keyAt(rows, p, 100f, /*ty*/ 5f)
+        assertThat(hit).isSameInstanceAs(KeyboardGeometry.keyAt(rows, p, 100f, p.marginTop + 1f))
+        assertThat(hit!!.keys[0]!!.getChar()).isEqualTo('q')
+        assertThat(KeyboardGeometry.keyAt(rows, p, 100f, 0f)).isSameInstanceAs(hit)
+        // Above the view (a finger that slid up past the keyboard mid-swipe): still no key.
+        assertThat(KeyboardGeometry.keyAt(rows, p, 100f, -1f)).isNull()
+    }
+
+    /**
+     * Cross-keyboard bench pilot (Note10+, 2026-12-20): the replayed FUTO trace for `I've`
+     * started at the very top edge of the q-row (FUTO y 0.004), screen (878, 1536.7). The
+     * keyboard view starts at 1532 (IME top 1427 + the 40 dp suggestion bar), so the DOWN was at
+     * view y 4.7, inside the 3 dp (7.875 px) `margin_top` band. `keyAt` returned null there,
+     * `Keyboard2View` ignored the DOWN, and the whole swipe typed nothing: the bench's empty
+     * commit. Note10+ geometry from `KbBenchPilotReplayTest.NoteGeometry`.
+     * Evidence: `docs/eval/2026-12-20-bench-pilot-swipe-misses.md`.
+     */
+    @Test
+    fun benchPilotIveDownInTheTopMarginStartsOnItsKey() {
+        val note = KeyboardGeometry.Params(keyWidth = 105.7f, rowHeight = 156f, marginTop = 7.875f, marginLeft = 11.5f)
+        val down = KeyboardGeometry.keyAt(rows, note, 878f, 1536.7f - 1532f)
+        assertWithMessage("DOWN of the replayed I've trace").that(down).isNotNull()
+        assertThat(down!!.keys[0]!!.getChar()).isEqualTo('o')
     }
 
     @Test

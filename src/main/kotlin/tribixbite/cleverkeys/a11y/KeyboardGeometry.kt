@@ -72,6 +72,8 @@ object KeyboardGeometry {
      *  - gap slop: if `tx < xRight` for a key, return that key (the gap before a
      *    key belongs to it).
      *  - right slop: if past the last key's right edge, return the last key.
+     *  - top slop: the `margin_top` band above the first row (`0 <= ty < marginTop`) belongs to
+     *    the first row (2026-12-20).
      */
     fun keyAt(keyboard: KeyboardData, params: Params, tx: Float, ty: Float): KeyboardData.Key? =
         keyAt(keyboard.rows, params, tx, ty)
@@ -143,7 +145,13 @@ object KeyboardGeometry {
         var y = params.marginTop
 
         if (ty < y) {
-            return null
+            // The `margin_top` band (3 dp) above the first row is inside the view and belongs to
+            // that row. It used to return null, and a DOWN there found no key, so Keyboard2View
+            // ignored the whole touch: a swipe starting at the top edge of the q-row typed nothing
+            // (cross-keyboard bench pilot, 2026-12-20, replayed `I've`;
+            // docs/eval/2026-12-20-bench-pilot-swipe-misses.md). Above the view (a finger that slid
+            // up past the keyboard mid-swipe) is still no row.
+            return if (ty >= 0f) rows.firstOrNull() else null
         }
 
         for (row in rows) {
@@ -257,8 +265,11 @@ object KeyboardGeometry {
         val rects = ArrayList<KeyRect>()
         var y = params.marginTop
         var virtualId = 0
-        for (row in rows) {
+        for ((rowIndex, row) in rows.withIndex()) {
             val yBottom = y + (row.shift + row.height) * params.rowHeight
+            // The first row owns the margin_top band in [keyAt] (rowAt), so its TalkBack rects
+            // start at the view top too.
+            val rowTop = if (rowIndex == 0) 0f else y
             var x = params.marginLeft
             val extendLeftToEdge = rowContainsAAndL(row)
             for ((index, key) in row.keys.withIndex()) {
@@ -270,11 +281,11 @@ object KeyboardGeometry {
                     val right = if (index == row.keys.lastIndex) hostWidth else physicalRight
                     val boundedLeft = left.coerceIn(0f, hostWidth)
                     val boundedRight = right.coerceIn(0f, hostWidth)
-                    if (boundedRight > boundedLeft && yBottom > y) {
+                    if (boundedRight > boundedLeft && yBottom > rowTop) {
                         rects.add(
                             KeyRect(
                                 virtualId++, key, kv,
-                                KeyBounds(boundedLeft, y, boundedRight, yBottom),
+                                KeyBounds(boundedLeft, rowTop, boundedRight, yBottom),
                             )
                         )
                     }
