@@ -120,6 +120,9 @@ class SwipeDebugActivity : Activity() {
     /** The last word the decoder committed and when (uptime ms), for a result that beats its press. */
     private var lastDecodedWord: Pair<String, Long>? = null
 
+    /** Decodes owed to word presses already recorded by the timeout: never the next prompt's. */
+    private val lateDecodes = tribixbite.cleverkeys.ml.gesture.LateDecodeFilter()
+
     /** SHA-256 of the installed APK, computed once off the main thread for exports. */
     @Volatile private var apkSha256: String? = null
 
@@ -653,6 +656,8 @@ class SwipeDebugActivity : Activity() {
         val built = activity.buildPrompts(layout, seed)
         heldSession = GestureSession(activity, built.prompts, seed, built.source, layout?.name, System.currentTimeMillis())
         heldSessionSaved = false
+        lateDecodes.reset()
+        lastDecodedWord = null
         inputText.setText("")
         appendLog("── SESSION ${activity.id}: ${built.prompts.size} prompts, seed=$seed, prompts from ${built.source.wire}" +
             (layout?.name?.let { " ($it)" } ?: "") + " ──\n")
@@ -726,6 +731,12 @@ class SwipeDebugActivity : Activity() {
 
     /** The decoder committed [word] (playground payload): the result of a pending word press. */
     private fun onDecodedWord(word: String) {
+        // The result of a word press already recorded by WORD_TIMEOUT_MS: drop it, and strip
+        // its text from the next record's field (LateDecodeFilter).
+        if (heldSession?.isFinished == false && lateDecodes.isLate(word, android.os.SystemClock.uptimeMillis())) {
+            appendLog("── late decode \"$word\" (a timed-out press's): not counted for the next prompt ──\n")
+            return
+        }
         val p = pending
         if (p != null && p.gesture.outcome == GestureOutcome.WORD_SWIPE && p.decodedWord == null) {
             p.decodedWord = word
@@ -743,7 +754,12 @@ class SwipeDebugActivity : Activity() {
         val p = pending ?: return
         pending = null
         val session = heldSession ?: return
-        val committed = inputText.text?.toString() ?: ""
+        // A word press recorded without its decode still owes one; when it lands it is not this
+        // or the next prompt's (LateDecodeFilter).
+        if (p.gesture.outcome == GestureOutcome.WORD_SWIPE && p.decodedWord == null) {
+            lateDecodes.pressTimedOut(android.os.SystemClock.uptimeMillis())
+        }
+        val committed = lateDecodes.stripLateCommit(inputText.text?.toString() ?: "")
         val result = session.record(p.gesture, committed, p.decodedWord, p.extras.toList(), System.currentTimeMillis())
         inputText.setText("")
         if (result != null) {

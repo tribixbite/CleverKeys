@@ -70,14 +70,34 @@ class GestureTrace(
     /** Number of recorded samples (touch-down and release included). */
     val pointCount: Int get() = sampleCount
 
-    /** Append a sample. An exact repeat of the previous sample (same x, y, t) is dropped. */
+    /**
+     * Samples that did not fit under [MAX_POINTS]: each one replaced the last stored sample, so
+     * the trace keeps its first [MAX_POINTS] - 1 samples plus the newest (the release, once it
+     * comes). Exported as `points_dropped` when non-zero; the path length then undercounts.
+     */
+    var droppedPoints: Int = 0
+        private set
+
+    /**
+     * Append a sample. An exact repeat of the previous sample (same x, y, t) is dropped. Past
+     * [MAX_POINTS] the newest sample overwrites the last one ([droppedPoints]), so a press held
+     * and moved for a very long time stays within the broadcast's size and keeps its release.
+     */
     fun addPoint(x: Float, y: Float, eventTimeMs: Long) {
         val t = (eventTimeMs - downTimeMs).toFloat()
         if (sampleCount > 0) {
             val o = (sampleCount - 1) * 3
             if (samples[o] == x && samples[o + 1] == y && samples[o + 2] == t) return
         }
-        if ((sampleCount + 1) * 3 > samples.size) samples = samples.copyOf(samples.size * 2)
+        if (sampleCount >= MAX_POINTS) {
+            val o = (sampleCount - 1) * 3
+            samples[o] = x
+            samples[o + 1] = y
+            samples[o + 2] = t
+            droppedPoints++
+            return
+        }
+        if ((sampleCount + 1) * 3 > samples.size) samples = samples.copyOf(minOf(samples.size * 2, MAX_POINTS * 3))
         val o = sampleCount * 3
         samples[o] = x
         samples[o + 1] = y
@@ -142,9 +162,20 @@ class GestureTrace(
         if (route != null) this.route = route
     }
 
-    private companion object {
+    companion object {
         /** A flick is ~10-30 samples at 120 Hz; a word swipe grows the array as needed. */
-        const val INITIAL_CAPACITY = 32
+        private const val INITIAL_CAPACITY = 32
+
+        /**
+         * Most samples one trace keeps (change audit 2026-12-18, nit: the array grew without
+         * bound while the finger moved). The trace travels as one JSON string in a broadcast
+         * Intent ([GestureTraceChannel]); a point is about 22 characters (`[1234.5,1234.5,12345],`),
+         * 44 bytes once parcelled as UTF-16, so 4000 points are about 180 KB: well under the
+         * 1 MB binder transaction buffer (which the whole process shares, so a broadcast near it
+         * already fails), with room for the rest of the payload. At a 240 Hz touch rate, 4000
+         * samples are 16 s of continuous movement; a word swipe is a few hundred.
+         */
+        const val MAX_POINTS = 4000
     }
 }
 

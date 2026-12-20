@@ -71,6 +71,8 @@ object GestureTraceJson {
                     put(JSONArray().put(r1(trace.x(i))).put(r1(trace.y(i))).put(trace.t(i).roundToInt()))
                 }
             })
+            // Only when the trace hit GestureTrace.MAX_POINTS: samples replaced by newer ones.
+            if (trace.droppedPoints > 0) put("points_dropped", trace.droppedPoints)
             put("release", JSONObject().apply {
                 put("x", r1(trace.releaseX)); put("y", r1(trace.releaseY))
                 put("dx", r1(dx)); put("dy", r1(dy))

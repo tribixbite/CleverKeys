@@ -177,6 +177,23 @@ class GestureSessionTest {
         assertThat(s.record(gesture(GestureOutcome.TAP, 1.0), "e", null, emptyList(), 3_000L)).isNull()
     }
 
+    /**
+     * Change audit 2026-12-18 (nit): a layout that yields no prompt left the session IN_PROGRESS
+     * with no current prompt, so the screen showed a panel whose only way out was Abandon.
+     */
+    @Test
+    fun aSessionWithNoPromptsIsCompleteAtOnce() {
+        val s = session(emptyList())
+        assertThat(s.status).isEqualTo(SessionStatus.COMPLETED)
+        assertThat(s.isFinished).isTrue()
+        assertThat(s.finishedAtMs).isEqualTo(1_000L)
+        assertThat(s.current).isNull()
+        assertThat(s.skip(2_000L)).isFalse()
+        assertThat(s.undo()).isFalse()
+        assertThat(s.record(gesture(GestureOutcome.TAP, 1.0), "g", null, emptyList(), 2_000L)).isNull()
+        assertThat(s.summary()).isEmpty()
+    }
+
     // ── matching ──────────────────────────────────────────────────────────────────────────
 
     @Test

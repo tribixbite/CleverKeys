@@ -271,6 +271,16 @@ class GestureSession(
     var finishedAtMs: Long? = null
         private set
 
+    init {
+        // A layout that yields no prompt of any kind (change audit 2026-12-18, nit): nothing to
+        // ask, so the run is complete at once and the screen shows its (empty) summary, not an
+        // "in progress" panel whose only way out is Abandon.
+        if (prompts.isEmpty()) {
+            status = SessionStatus.COMPLETED
+            finishedAtMs = startedAtMs
+        }
+    }
+
     val current: SessionPrompt? get() = prompts.getOrNull(cursor)
 
     val isFinished: Boolean get() = status != SessionStatus.IN_PROGRESS

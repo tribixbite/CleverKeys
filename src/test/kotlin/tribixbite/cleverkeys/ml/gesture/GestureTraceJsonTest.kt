@@ -44,6 +44,33 @@ class GestureTraceJsonTest {
         assertThat(t.y(102)).isEqualTo(180f)
     }
 
+    /**
+     * Change audit 2026-12-18 (nit): the sample array grew without bound while the finger moved,
+     * and a trace past the binder limit was dropped whole. Past [GestureTrace.MAX_POINTS] the
+     * newest sample replaces the last stored one: the start of the path and the release stay,
+     * and the export says how many were replaced.
+     */
+    @Test
+    fun aVeryLongPressIsCappedAndKeepsItsRelease() {
+        val t = trace()
+        val max = GestureTrace.MAX_POINTS
+        repeat(max + 500) { t.addPoint(500f + (it % 50), 300f, 10_001L + it) }
+        assertThat(t.pointCount).isEqualTo(max)
+        assertThat(t.droppedPoints).isEqualTo(501) // max + 500 added after touch-down, max - 1 slots
+        t.addPoint(620f, 310f, 99_000L) // the release
+        assertThat(t.pointCount).isEqualTo(max)
+        assertThat(t.x(max - 1)).isEqualTo(620f)
+        assertThat(t.t(max - 1)).isEqualTo(89_000f)
+        assertThat(t.x(0)).isEqualTo(500f) // touch-down kept
+        assertThat(t.x(1)).isEqualTo(500f)
+        assertThat(t.t(1)).isEqualTo(1f)
+        val json = GestureTraceJson.build(t, ctx)
+        assertThat(json.getJSONArray("points").length()).isEqualTo(max)
+        assertThat(json.getInt("points_dropped")).isEqualTo(502)
+        // A trace under the cap carries no such field.
+        assertThat(GestureTraceJson.build(trace(), ctx).has("points_dropped")).isFalse()
+    }
+
     @Test
     fun resolveKeepsTheFirstOutcome() {
         val t = trace()
