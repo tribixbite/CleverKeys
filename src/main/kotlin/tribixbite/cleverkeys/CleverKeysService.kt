@@ -827,11 +827,15 @@ class CleverKeysService : InputMethodService(),
      * (`Pointers.IPointerEventHandler.gestureTraceActive`): debug mode is on, which the screen
      * holds only while visible (I-1), AND the bound editor is this app's own field, the same
      * second fence as `PlaygroundTraceRecorder` and `DebugLoggingManager.sendDebugLog`. Debug mode
-     * off (every ordinary keyboard use) answers on the first test.
+     * off (every ordinary keyboard use) answers on the first test. The decision itself is
+     * [tribixbite.cleverkeys.ml.gesture.GestureTraceFence] (pure, `GestureTraceFenceTest`).
      */
     fun isGestureTraceRecording(): Boolean =
-        ::_debugLoggingManager.isInitialized && _debugLoggingManager.isDebugMode() &&
-            currentInputEditorInfo?.packageName == packageName
+        ::_debugLoggingManager.isInitialized && tribixbite.cleverkeys.ml.gesture.GestureTraceFence.isRecording(
+            debugMode = _debugLoggingManager.isDebugMode(),
+            editorPackage = currentInputEditorInfo?.packageName,
+            ownPackage = packageName,
+        )
 
     /**
      * DebugLogger implementation for SuggestionHandler.

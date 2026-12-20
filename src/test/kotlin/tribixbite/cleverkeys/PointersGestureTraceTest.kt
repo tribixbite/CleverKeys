@@ -80,7 +80,9 @@ class PointersGestureTraceTest {
         ptrs = ArrayList()
         pointers = allocate(Pointers::class.java)
         setField(pointers, "_handler", handler)
-        setField(pointers, "_config", mockk<Config>(relaxed = true))
+        val config = mockk<Config>(relaxed = true)
+        every { config.snapshot } returns snap
+        setField(pointers, "_config", config)
         setField(pointers, "_longpress_handler", mockk<Handler>(relaxed = true))
         setField(pointers, "_ptrs", ptrs)
         setField(pointers, "_swipeRecognizer", recognizer)
@@ -182,6 +184,35 @@ class PointersGestureTraceTest {
         assertTrue("nothing typed", handler.ups.isEmpty())
     }
 
+    // ------------------------------------------------------------------ the recording window
+
+    /**
+     * Change audit 2026-12-18 ("Test gaps", gesture-trace privacy fence): a press only gets a
+     * trace when the handler says the recording window is open at touch-down
+     * (`Keyboard2View.gestureTraceActive`, i.e. `CleverKeysService.isGestureTraceRecording`).
+     * Driven through the REAL [Pointers.onTouchDown] and [Pointers.onTouchUp]: with the window
+     * closed the same tap types the same letter and nothing is reported. Fails if the
+     * `gestureTraceActive()` test at touch-down is removed.
+     */
+    @Test
+    fun aPressBegunOutsideTheRecordingWindowIsNeverTraced() {
+        handler.traceActive = false
+        pointers.onTouchDown(100f, 100f, 0, keyA)
+        pointers.onTouchUp(0, 101f, 100f)
+        assertEquals(listOf("a"), typed())
+        assertTrue("window closed: no trace reaches the handler, got ${handler.traces}", handler.traces.isEmpty())
+        assertTrue("the hook was asked at touch-down", handler.traceQueries > 0)
+
+        handler.ups.clear()
+        handler.traceActive = true
+        pointers.onTouchDown(100f, 100f, 0, keyA)
+        pointers.onTouchUp(0, 101f, 100f)
+        assertEquals("the window does not change what is typed", listOf("a"), typed())
+        assertEquals(1, handler.traces.size)
+        assertEquals(GestureOutcome.TAP, handler.traces.single().outcome)
+        assertEquals("a", handler.traces.single().keyLabel)
+    }
+
     // ------------------------------------------------------------------ harness
 
     private class RecordingHandler : Pointers.IPointerEventHandler {
@@ -203,6 +234,11 @@ class PointersGestureTraceTest {
         override fun getKeyWidth(key: KeyboardData.Key): Float = 120f
         override fun onCustomShortSwipe(mapping: ShortSwipeMapping) {}
         override fun onGestureTraced(trace: GestureTrace) { traces += trace }
+
+        /** What [gestureTraceActive] answers (the recording window), and how often it was asked. */
+        var traceActive = false
+        var traceQueries = 0
+        override fun gestureTraceActive(): Boolean { traceQueries++; return traceActive }
         override fun touchEventTimeMs(): Long = 20_250L
     }
 

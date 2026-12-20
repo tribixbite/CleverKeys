@@ -1451,6 +1451,9 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.ml.gesture.GestureSessionTest',
     'tribixbite.cleverkeys.ml.gesture.GestureTraceJsonTest',
     'tribixbite.cleverkeys.ml.gesture.GestureSessionExportTest',
+    // Change audit 2026-12-18: the recording privacy fence (debug mode AND this app's own field)
+    // and its wiring; a decode that lands after its press timed out is not the next prompt's.
+    'tribixbite.cleverkeys.ml.gesture.GestureTraceFenceTest',
     // Release-record burn-down (2026-09-03): claims pinned by waves UA-UD
     'tribixbite.cleverkeys.customization.ReleaseClaimCommandCatalogueTest',
     // Every catalogue command reaches a path that performs it (2026-10-01).
@@ -2323,6 +2326,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.LayoutLanguageBindingConfigTest',
     // 2026-11-26: a stored secondary with no dictionary on this phone is no secondary (read time).
     'tribixbite.cleverkeys.ConfigUnavailableSecondaryTest',
+    // Change audit 2026-12-18 (F10 wiring): a password field turns swipe typing off in the
+    // published snapshot, through onStartInputView's setFocusedFieldPassword.
+    'tribixbite.cleverkeys.PasswordFieldSwipeWiringTest',
     // 2026-11-26 (Fable C1/C3/C4/C5): Dictionary Manager's German list in Swiss spelling, through
     // the real MainDictionarySource (refresh, toggle, search before load, cache spelling).
     'tribixbite.cleverkeys.MainDictionarySourceSpellingTest',
