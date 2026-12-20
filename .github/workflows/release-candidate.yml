@@ -25,7 +25,11 @@ jobs:
       contents: write
     with:
       mode: release-candidate
-      rc: ${{ inputs.rc }}
+      # A dispatch input reaches `inputs` as a STRING even when declared `type: number` (the
+      # REST/gh dispatch sends "3"), and release.yml's `rc` is `type: number`: passing the string
+      # fails the run at startup ("evaluate reusable workflow inputs ... Unexpected value '3'",
+      # rc.3's first attempt, 2026-12-20). fromJSON gives the number for "3" and for 3 alike.
+      rc: ${{ fromJSON(inputs.rc) }}
     # Signing secrets live in the `release` environment (read there by `publish`); inherit covers
     # any still kept at repository level.
     secrets: inherit
