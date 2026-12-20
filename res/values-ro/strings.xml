@@ -584,7 +584,7 @@
     <string name="gesture_max_speed_multiplier_desc">Accelerarea maximă a cursorului. Mai mare permite glisare mai rapidă.</string>
     <string name="gif_enable_title">Activează panoul GIF</string>
     <string name="gif_enable_desc">Afișează tasta GIF pe tastatură și activează selectorul de reacții</string>
-    <string name="gif_key_panel_off">Panoul GIF este dezactivat. Activează-l în Setări → Panou GIF.</string>
+    <string name="gif_key_panel_off">Panoul GIF este dezactivat. Activați-l în Setări → Panou GIF.</string>
     <string name="gif_grid_columns_title">Coloane grilă</string>
     <string name="gif_grid_columns_desc">Numărul de coloane în grila de selectare GIF</string>
     <string name="gif_remove_pack_confirm">Eliminați %1$s?</string>
@@ -1482,7 +1482,7 @@
     <string name="backup_section_label_learned_data">datele lingvistice învățate</string>
     <string name="backup_result_oversized_excluded">• Intrări din clipboard prea mari pentru a fi citite, nu sunt în această copie: %1$d</string>
     <string name="backup_result_source_oversized">• Intrări din clipboard omise de această copie ca prea mari pentru a fi citite: %1$d</string>
-    <string name="backup_headless_private_target_refused">Refuzat: acea locație se află în spațiul de stocare privat al CleverKeys. Folosește un dosar partajat, de exemplu /sdcard/Download.</string>
+    <string name="backup_headless_private_target_refused">Refuzat: acea locație se află în spațiul de stocare privat al CleverKeys. Folosiți un dosar partajat, de exemplu /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Clipboard importat: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Clipboard omis: %1$d (duplicate)</string>
     <string name="backup_result_media_restored">• Fișiere media restaurate: %1$d</string>

@@ -110,7 +110,7 @@
     <string name="private_copy_expose_dialog_cancel">취소</string>
     <string name="private_share_expose_dialog_title">비공개 텍스트를 공유하시겠습니까?</string>
     <string name="private_share_expose_dialog_message">이 항목은 비공개로 복사되었습니다. 공유하면 선택한 텍스트가 사용자가 고른 앱으로 전달됩니다. 그래도 공유하시겠습니까?</string>
-    <string name="private_share_expose_dialog_confirm">공유</string>
+    <string name="private_share_expose_dialog_confirm">그래도 공유</string>
     <string name="private_copy_too_large">클립보드 항목이 너무 큽니다(%1$d KB). 제한은 %2$d KB입니다.</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">비공개만</string>

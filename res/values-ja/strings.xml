@@ -109,7 +109,7 @@
     <string name="private_copy_expose_dialog_cancel">キャンセル</string>
     <string name="private_share_expose_dialog_title">プライベートなテキストを共有しますか?</string>
     <string name="private_share_expose_dialog_message">この項目はプライベートにコピーされています。共有すると、選択したテキストが選んだアプリに渡されます。それでも共有しますか?</string>
-    <string name="private_share_expose_dialog_confirm">共有する</string>
+    <string name="private_share_expose_dialog_confirm">それでも共有する</string>
     <string name="private_copy_too_large">クリップボードの項目が大きすぎます(%1$d KB)。上限は %2$d KB です。</string>
     <!-- #156 Private-only filter -->
     <string name="clipboard_filter_private_only">プライベートのみ</string>

@@ -541,7 +541,7 @@
     <string name="gesture_sensitivity_preset_title">灵敏度预设</string>
     <string name="gesture_sensitivity_preset_desc">滑动识别的快速预设。当值与预设不同时显示「自定义」。</string>
     <string name="gesture_min_swipe_distance_title">最小滑动距离</string>
-    <string name="gesture_min_swipe_distance_desc">手势被识别为滑动输入单词前的最小追踪路径，以按键宽度的比例表示，因此会随键盘大小缩放。低值有助于注册很短的单词；高值可防止误触发为单词。（短/长判断由上方最大距离决定。）</string>
+    <string name="gesture_min_swipe_distance_desc">手势被识别为滑动输入单词前的最小追踪路径，以按键宽度的比例表示，因此会随键盘大小缩放。低值有助于识别很短的单词；高值可防止误触发为单词。（短/长判断由上方最大距离决定。）</string>
     <string name="gesture_min_key_distance_title">最小按键间距</string>
     <string name="gesture_min_key_distance_desc">滑动过程中，从上一个已记录的按键起需要移动的距离（像素），之后才能记录下一个按键。低值捕捉更多按键，但可能增加噪声。</string>
     <string name="gesture_min_key_dwell_title">最小按键停留时间</string>

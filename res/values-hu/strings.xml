@@ -550,7 +550,7 @@
     <string name="gesture_sensitivity_preset_title">Érzékenységi előbeállítás</string>
     <string name="gesture_sensitivity_preset_desc">Gyors előbeállítások a csúsztatásfelismeréshez. Egyéni jelenik meg, ha az értékek különböznek az előbeállításoktól.</string>
     <string name="gesture_min_swipe_distance_title">Minimális csúsztatási távolság</string>
-    <string name="gesture_min_swipe_distance_desc">Minimális nyomvonal, mielőtt egy gesztus csúsztatott szónak minősülhet, a billentyűszélesség arányában, így a billentyűzet méretével együtt változik. Az alacsonyabb érték segít a nagyon rövid szavak regisztrálásában; növelje, ha véletlen érintések szóként tüzelnek. (A rövid/hosszú a fenti Maximális távolság szerint dől el.)</string>
+    <string name="gesture_min_swipe_distance_desc">A szónak felismerhető csúsztatás minimális útvonala a billentyű szélességéhez viszonyítva, így az érték a billentyűzet méretével együtt változik. Az alacsonyabb érték megkönnyíti a nagyon rövid szavak felismerését; növelje, ha a billentyűzet véletlen érintéseket is szónak ismer fel. (A rövid és hosszú csúsztatás közötti határt a fenti Maximális távolság szabja meg.)</string>
     <string name="gesture_min_key_distance_title">Minimális billentyűtávolság</string>
     <string name="gesture_min_key_distance_desc">Az utoljára rögzített billentyű óta megtett út (px), mielőtt csúsztatás közben a következő billentyű rögzíthető. Az alacsonyabb érték több billentyűt rögzít, de zajt adhat.</string>
     <string name="gesture_min_key_dwell_title">Minimális billentyűn tartózkodási idő</string>
@@ -1448,7 +1448,7 @@
     <string name="backup_section_label_learned_data">tanult nyelvi adatok</string>
     <string name="backup_result_oversized_excluded">• Túl nagy, nem olvasható vágólap-bejegyzések, nincsenek ebben a mentésben: %1$d</string>
     <string name="backup_result_source_oversized">• Vágólap-bejegyzések, amelyeket ez a mentés túl nagyként kihagyott: %1$d</string>
-    <string name="backup_headless_private_target_refused">Elutasítva: ez a hely a CleverKeys privát tárhelyén belül van. Használj egy megosztott mappát, például: /sdcard/Download.</string>
+    <string name="backup_headless_private_target_refused">Elutasítva: ez a hely a CleverKeys privát tárhelyén belül van. Használjon egy megosztott mappát, például: /sdcard/Download.</string>
     <string name="backup_result_full_clipboard_imported">• Importált vágólap-bejegyzések: %1$d</string>
     <string name="backup_result_full_clipboard_skipped">• Kihagyott vágólap-bejegyzések: %1$d (duplikátumok)</string>
     <string name="backup_result_media_restored">• Visszaállított médiafájlok: %1$d</string>
