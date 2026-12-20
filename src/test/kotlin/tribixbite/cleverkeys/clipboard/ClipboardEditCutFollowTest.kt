@@ -67,12 +67,17 @@ class ClipboardEditCutFollowTest {
         val field = mockk<ClipboardEditField>(relaxed = true)
         every { field.textMenuHandler = any() } answers { handler = firstArg() }
         every { field.textMenuHandler } answers { handler }
+        guardWrites.clear()
+        every { field.guardsPrivateText = any() } answers { guardWrites += firstArg<Boolean>() }
         rowFixture.clear()
         rowFixture = ClipboardEditorRowFixture(
             listOf(entry(url, isPrivate = private)), service = services.service, field = field, context = services.context,
         )
         return { handler }
     }
+
+    /** Every value the list wrote to the field's [ClipboardEditField.guardsPrivateText], in order. */
+    private val guardWrites = mutableListOf<Boolean>()
 
     /** Open the URL row; select the first `rustdesk` (the org segment). */
     private fun openAndSelectTheOrg() {
@@ -188,6 +193,49 @@ class ClipboardEditCutFollowTest {
         verify(exactly = 1) { rowFixture.view.confirmPrivateShare("rustdesk") }
         verify(exactly = 0) { TextActionLauncher.share(any(), any(), any()) }
         assertWithMessage("sharing never touches Android's clipboard").that(services.systemClip).isEqualTo("meet at 5")
+    }
+
+    /**
+     * #156: the field of a PRIVATE entry being edited is told to guard its text (no text
+     * classifier, no other app's toolbar action, no drag out: ClipboardEditField.guardsPrivateText),
+     * and stops guarding when the row is bound outside the edit again. Before the fix the list
+     * never told it, so the classifier's actions, PROCESS_TEXT items and a drag carried the
+     * selection out without the confirmation Cut, Copy and Share ask for.
+     */
+    @Test
+    fun aPrivateEntrysEditFieldGuardsItsTextUntilTheEditEnds() {
+        withEditFieldMock(private = true)
+        openAndSelectTheOrg()
+        assertWithMessage("the edited private row's field guards its text").that(guardWrites.lastOrNull()).isTrue()
+
+        rowFixture.view.cancelEdit()
+        rowFixture.render()
+        assertWithMessage("bound outside the edit, the recycled field guards nothing").that(guardWrites.lastOrNull()).isFalse()
+    }
+
+    @Test
+    fun anOrdinaryEntrysEditFieldKeepsThePlatformsBehaviour() {
+        withEditFieldMock(private = false)
+        openAndSelectTheOrg()
+        assertWithMessage("an ordinary entry's field is never guarded").that(guardWrites).doesNotContain(true)
+    }
+
+    /**
+     * #156: the text classifier's assist item (Call, Open, Translate) reaches the toolbar handler
+     * on API 26–27; on a PRIVATE entry the editor swallows it, on an ordinary one it stays the
+     * platform's.
+     */
+    @Test
+    fun theClassifiersAssistItemOnAPrivateEntryIsSwallowed() {
+        val handler = withEditFieldMock(private = true)
+        openAndSelectTheOrg()
+        assertWithMessage("a private entry's assist item never runs")
+            .that(handler()?.invoke(PrivateTextGuard.TEXT_ASSIST_ID)).isTrue()
+
+        val ordinary = withEditFieldMock(private = false)
+        openAndSelectTheOrg()
+        assertWithMessage("an ordinary entry's assist item is the platform's")
+            .that(ordinary()?.invoke(PrivateTextGuard.TEXT_ASSIST_ID)).isFalse()
     }
 
     @Test

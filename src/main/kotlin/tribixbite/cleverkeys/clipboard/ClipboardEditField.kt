@@ -2,10 +2,16 @@ package tribixbite.cleverkeys.clipboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.text.Layout
 import android.text.Selection
 import android.util.AttributeSet
+import android.view.ActionMode
+import android.view.DragEvent
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.textclassifier.TextClassifier
 import android.widget.EditText
 
 /**
@@ -24,6 +30,9 @@ import android.widget.EditText
  *    a handle or long-pressed. Before, only the keyboard's own edits moved the tracked caret, so a
  *    re-bind (a refused save showing its reason, a page move, a load landing during the edit) put
  *    the caret back where the keyboard last left it: "it is just in the wrong place".
+ *  - While a PRIVATE entry is edited ([guardsPrivateText], #156), its selected text cannot leave
+ *    the IME through the text toolbar's other apps' actions or a drag; the toolbar's Cut, Copy and
+ *    Share ask first ([textMenuHandler]).
  *
  * A plain [EditText], not AppCompatEditText: the IME's theme is never a Theme.AppCompat
  * (same reason as `EmojiGridView.EmojiView`).
@@ -251,6 +260,88 @@ class ClipboardEditField @JvmOverloads constructor(
         textMenuHandler?.invoke(id) == true || super.onTextContextMenuItem(id)
 
     /**
+     * True while the entry being edited is PRIVATE (#156; the list sets it on every bind of the
+     * edited row and clears it when the field is recycled). Cut, Copy and Share ask first
+     * ([textMenuHandler]); every other way the platform offers to hand the selection to another
+     * app is closed while this is on ([PrivateTextGuard] has the paths):
+     *
+     *  - the text classifier is the no-op one (API 26+), so the platform makes no assist items
+     *    (Call, Open, Translate) and no smart selection; off again, the platform's default returns;
+     *  - the toolbar's PROCESS_TEXT and assist items that do appear are hidden
+     *    ([PrivateTextMenuFilter]);
+     *  - a long press inside the selection, which would drag the text out, is taken by this view
+     *    ([onLongPress]), and a text drag that starts anyway (a mouse) is cancelled at its start,
+     *    before any drop ([onDragEvent]).
+     *
+     * Off (an ordinary entry, no edit), the platform's behaviour is unchanged.
+     */
+    var guardsPrivateText: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            // null puts back the platform's default classifier (TextView.getTextClassifier).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setTextClassifier(if (value) TextClassifier.NO_OP else null)
+        }
+
+    /**
+     * The offset the current touch went down on, or -1 outside a touch: what [onLongPress] asks
+     * about, as the Editor asks its own last-down position.
+     */
+    private var downOffset = -1
+
+    /**
+     * The custom selection-toolbar callback: hides the outbound items of a private entry's toolbar
+     * ([PrivateTextGuard.hideOutboundItems]). The Editor adds the PROCESS_TEXT items after this
+     * callback's create and fires them before its click, so the hiding happens on prepare, which
+     * runs after both and again on every refresh of the toolbar. A click on an assist item, which
+     * does reach this callback first, is swallowed as well. For an ordinary entry it changes nothing.
+     */
+    private inner class PrivateTextMenuFilter : ActionMode.Callback {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = true
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+            if (guardsPrivateText) PrivateTextGuard.hideOutboundItems(menu)
+            return true
+        }
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean =
+            guardsPrivateText && PrivateTextGuard.isOutbound(item)
+
+        override fun onDestroyActionMode(mode: ActionMode) = Unit
+    }
+
+    /**
+     * A long press on a private entry's selection, where the platform would drag the text out of
+     * the field ([PrivateTextGuard.startsDragOut]), is consumed here. The View then reports the
+     * long press as handled, so the Editor neither drags nor reselects, and the selection and its
+     * toolbar stay. Every other long press (and every long press on an ordinary entry) is the
+     * platform's.
+     */
+    private fun onLongPress(): Boolean =
+        guardsPrivateText && PrivateTextGuard.startsDragOut(selectionStart, selectionEnd, downOffset)
+
+    /**
+     * A text drag from a TextView of the IME starting while a private entry is edited (the mouse
+     * path, which does not go through a long press) is cancelled on its start, before any window
+     * can receive a drop; drop targets see the text only at the drop. The field stays out of that
+     * drag. Every other drag event (a drop INTO the field included) is the platform's.
+     */
+    override fun onDragEvent(event: DragEvent): Boolean {
+        if (event.action == DragEvent.ACTION_DRAG_STARTED && guardsPrivateText &&
+            PrivateTextGuard.isEditorTextDrag(event.localState)
+        ) {
+            cancelDragAndDrop()
+            return false
+        }
+        return super.onDragEvent(event)
+    }
+
+    init {
+        customSelectionActionModeCallback = PrivateTextMenuFilter()
+        setOnLongClickListener { onLongPress() }
+    }
+
+    /**
      * The platform's offset for a touch at ([x], [y]), with the soft-wrap correction of
      * [SoftWrapTap]. The Editor maps a tap (and a long press, a double tap, a drop) through this
      * public method, so overriding it moves exactly those; a drag across the text goes through the
@@ -304,6 +395,7 @@ class ClipboardEditField @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
         val dragging = action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP
+        if (action == MotionEvent.ACTION_DOWN) downOffset = getOffsetForPosition(event.x, event.y)
         val anchorBefore = selectionStart
         val focusBefore = selectionEnd
         val atCorrectedEnd = dragging && correctedFocus >= 0 && focusBefore == correctedFocus
@@ -319,6 +411,8 @@ class ClipboardEditField @JvmOverloads constructor(
                 hapticsSuppressedForDrag = false
             }
         }
+        // The long press of this touch, if any, has happened by its lift.
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) downOffset = -1
         if (!dragging) {
             // A new gesture, a cancelled one, another finger: nothing is being dragged any more.
             correctedFocus = -1

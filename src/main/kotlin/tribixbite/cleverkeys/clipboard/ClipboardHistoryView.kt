@@ -39,6 +39,7 @@ import tribixbite.cleverkeys.clipboard.ClipboardPendingDeletion
 import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
 import tribixbite.cleverkeys.clipboard.ClipboardEditDraft
 import tribixbite.cleverkeys.clipboard.ClipboardEditField
+import tribixbite.cleverkeys.clipboard.PrivateTextGuard
 import tribixbite.cleverkeys.clipboard.ClipboardEditLineJump
 import tribixbite.cleverkeys.clipboard.ClipboardEditPages
 import tribixbite.cleverkeys.clipboard.ClipboardPreviewPolicy
@@ -2050,8 +2051,10 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
      * The cut / copied fragment stays on Android's clipboard after Save. Copy then collapses the
      * selection to its end, as the platform's does, which also closes the toolbar. Share on a
      * PRIVATE entry asks first ([confirmPrivateShare], #156): the platform's Share would hand the
-     * text to the share sheet unasked; on any other entry it stays the platform's. Everything else
-     * (select all, the text classifier's actions) stays the platform's: false.
+     * text to the share sheet unasked; on any other entry it stays the platform's. The text
+     * classifier's assist item on a PRIVATE entry is swallowed (API 26–27 send it here; the field
+     * also hides it and the PROCESS_TEXT items, ClipboardEditField.guardsPrivateText). Everything
+     * else (select all, an ordinary entry's assist item) stays the platform's: false.
      */
     private fun onEditFieldMenuItem(id: Int): Boolean {
         if (!isEditing()) return false
@@ -2082,6 +2085,8 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 // Consumed either way: the platform's own Share must never run on a private entry.
                 true
             }
+            // The classifier's Call / Open / Translate would hand a private selection to another app.
+            PrivateTextGuard.TEXT_ASSIST_ID -> editingIsPrivate
             else -> false
         }
     }
@@ -3137,6 +3142,9 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 // The field's text toolbar (long press, double tap, the Paste bubble) cuts, copies
                 // and pastes through the editor's own paths ([onEditFieldMenuItem]).
                 (editField as? ClipboardEditField)?.textMenuHandler = { id -> onEditFieldMenuItem(id) }
+                // A private entry's selection leaves the IME only through those confirmations:
+                // no other app's toolbar action, no text classifier, no drag out (#156).
+                (editField as? ClipboardEditField)?.guardsPrivateText = editingIsPrivate
 
                 // Save button state — reflects current content on every render
                 val saveButton = view.findViewById<View>(R.id.clipboard_entry_save)
@@ -3239,6 +3247,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             (editField as? ClipboardEditField)?.let {
                 it.selectionListener = null
                 it.textMenuHandler = null
+                it.guardsPrivateText = false
             }
 
             // ── Media thumbnail rendering ──

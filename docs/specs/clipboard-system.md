@@ -1047,8 +1047,18 @@ media row, no duplicate), and, instrumented and not run yet,
   left it. getView reads that caret before its `setText`.
 - The text toolbar's Cut / Copy / Paste go through the editor's own cut / copy / paste
   (`textMenuHandler`): the #156 confirmation before a private entry's text reaches Android's
-  clipboard and an undo step; the fragment stays on the clipboard (below). Select all, Share and
-  the text classifier's actions stay the platform's (Share on a private entry is a TODO).
+  clipboard and an undo step; the fragment stays on the clipboard (below). Share on a PRIVATE
+  entry asks first ("Share private text?"); on an ordinary entry Share and Select all stay the
+  platform's.
+- While a PRIVATE entry is edited the field guards its text (`guardsPrivateText`, decisions in
+  `PrivateTextGuard`, #156, 2026-12-19): the text classifier is `TextClassifier.NO_OP` (API 26+:
+  no Call / Open / Translate assist items, no smart selection), the selection toolbar hides every
+  item that carries an intent (PROCESS_TEXT: Translate, dictionaries) or belongs to the assist
+  group, a long press inside the selection (the platform's drag-out) is consumed, and a text drag
+  that starts anyway (a mouse) is cancelled at `ACTION_DRAG_STARTED`, before any drop. Ordinary
+  entries keep the platform's toolbar, classifier and drag. Tests: `PrivateTextGuardTest`,
+  `ClipboardEditCutFollowTest`, instrumented `ClipboardPrivateTextGuardFieldTest`; the long-press
+  and drag paths still need a device check.
 
 **Cursor movement.** A cursor slider routed to the editor picks its arrow by the repeat's sign as
 well as its kind (a slide that turns back sends a negative repeat; zero moves nothing). Left /
