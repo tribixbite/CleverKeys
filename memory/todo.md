@@ -365,6 +365,18 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   `docs/eval/2026-12-02-correction-origins.tsv` and `TODO(maintainer review)` in
   `scripts/build_correction_origins.py`; held-back blocklist words en `jai`, sv `nt`; fr `T'EN`,
   it `piú`, de `br` ([history](../docs/history/todo-status-2026-12-01-to-12-02.md)).
+- **M7** maintainer, from the rc.3 release-flow audit (2026-12-20, develop `f42d6eb3d`; dry run
+  50617454781 green; local arm64 build byte-identical to CI's unsigned APK, details in
+  `.claude/skills/release-process.md` "Local reproducibility check"): (a) the four signing secrets
+  are still REPOSITORY secrets (the `release` environment has the reviewer, no secret and no
+  branch policy: M5/H19 half done); (b) reproducibility depends on CI and F-Droid both lacking NDK
+  27.0.12077973 (with it AGP strips the two onnxruntime libs): decide on
+  `packaging.jniLibs.keepDebugSymbols`; (c) CHANGELOG 2.0.0 and `docs/RELEASE_RECORD.md` were last
+  touched before rc.2: fold in the fixes since (#211 capture gate, #156 private selection guard,
+  Minecraft landscape resize, key repeat drift, "No word found", A14) before the final tag;
+  (d) `release.yml` jobs all get `contents: write` (only `publish` needs it) and its sign step
+  comments still name `inplace-fix.py`; (e) `release-candidate.yml` has never run (rc.1/rc.2 used
+  the old `release.yml` dispatch): rc.3 is the first run of the `workflow_call` publish path.
 
 ### Agent and device work open now
 

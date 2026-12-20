@@ -428,7 +428,7 @@ done
 - `metadata/fdroid/tribixbite.cleverkeys.yml` is the F-Droid build recipe — versionCode, commit, ABI splits, prebuild hooks. Don't put release notes here. Its `CurrentVersion:` field is auto-updated by F-Droid's bot post-publish, not manually.
 - Release notes for F-Droid go in `fastlane/metadata/android/en-US/changelogs/{baseCode}{abi}.txt` — **THREE separate files per release**, one per ABI.
 - The local `metadata/fdroid/tribixbite.cleverkeys.yml` is a **verbatim mirror of upstream
-  fdroiddata** (last synced 2026-10-31, through 1.5.0): `curl -sL
+  fdroiddata** (last synced 2026-12-20, through 1.5.0; upstream added the `Clipboard` category): `curl -sL
   https://gitlab.com/fdroid/fdroiddata/-/raw/master/metadata/tribixbite.cleverkeys.yml -o
   metadata/fdroid/tribixbite.cleverkeys.yml` after F-Droid publishes a release. Never hand-add
   the next version's `Builds:` entries or bump `CurrentVersion` — `AutoUpdateMode`/checkupdates
@@ -550,7 +550,7 @@ F-Droid requires byte-identical builds. If verification fails:
 2. Verify Java 17, SDK 34, build-tools 34.0.0
 3. See `.github/workflows/release.yml` for exact build steps
 
-### Local reproducibility check (run before tagging; last run 2026-11-01)
+### Local reproducibility check (run before tagging; last run 2026-12-20)
 F-Droid's recipe is `binary:` + `AllowedAPKSigningKeys`: it builds each ABI UNSIGNED from a fresh
 clone in its own directory (prebuild `sed … include '<abi>'`), then `apksigcopier` copies the
 signature of the GitHub binary onto its build and verifies it. Reproduce that locally:
@@ -565,22 +565,42 @@ signature of the GitHub binary onto its build and verifies it. Reproduce that lo
 3. JDK 17 on Termux: the `openjdk-17` package's libs carry a RUNPATH into java-21's lib dir and
    die with `JNU_GetStringPlatformCharsStrict`; export `JAVA_HOME=$PREFIX/lib/jvm/java-17-openjdk`
    AND `LD_LIBRARY_PATH=$JAVA_HOME/lib`.
+   This shell's profile exports `RELEASE_KEYSTORE*` (todo M5/H21): `unset` all four in the
+   build's own shell and check the APK is unsigned (`apksigner verify` says "Missing
+   META-INF/MANIFEST.MF") and `BuildConfig.ENABLE_VERBOSE_LOGGING = false`.
 4. Compare: `sha256sum` of the two unsigned APKs; then sign a copy of one with a throwaway key
    (`apksigner sign`, exactly what `release.yml` does to the gradle output) and run
    `apksigcopier compare signed.apk --unsigned other.apk` — the F-Droid verification path
    (`apksigcopier compare` needs a SIGNED first argument; two unsigned APKs cannot be compared
    with it).
 
-Result 2026-11-01 (R8 + resource shrinking on, AGP 8.8.2, JDK 17.0.15; clone 1 at `0b5eb513`, clone 2
-at `b4b5fe39`, which differs only in `docs/`, `memory/` and an unpackaged script): the two
-unsigned arm64 APKs were byte-identical (25,870,625 B, sha256 `45deee47…0d076c`, 1,001 entries,
-same order/timestamps/methods), and `apksigcopier compare` (1.1.1) exited 0. `normalizeApkPaths`
-found nothing to rename and copied the APK unchanged (it does not sign it). Not covered: a
-cross-builder comparison — the local build uses Termux's native aapt2 and Termux JDK 17, and no
-CI release artifact exists for an untagged commit (`release.yml` runs on `v*` tags only;
-`ci.yml`, `build-apk.yml` and `nightly.yml` upload debug APKs), so the first cross-builder check
-is F-Droid's own verification of the tagged release. `release.yml` signs the gradle output
-directly with `apksigner`; there is no `inplace-fix.py` step (an older note said so).
+Result 2026-12-20 at `f42d6eb3d` (develop, before v2.0.0-rc.3; AGP 8.8.2, R8 8.8.34, Termux JDK
+17.0.15, clones at `…/rc3-audit/a` and `…/rc3-audit/clone-two-longer-path/cleverkeys-b`): the two
+unsigned arm64 APKs were byte-identical (24,373,547 B, sha256 `99e56fb0…a85cfa`, 1,015 entries)
+and `apksigcopier compare` (1.1.1) exited 0.
+
+**Cross-builder check, and the NDK trap.** A dry run (`release-dry-run.yml`) uploads the unsigned
+per-ABI APKs as the `release-unsigned` artifact (`gh run download <id> -n release-unsigned`), so
+the local build can be compared with CI's before any tag. Against run 50617454781 (same commit,
+ubuntu runner, Temurin 17.0.21, x86_64 aapt2) the first local APK differed in exactly two of
+1,015 entries, `lib/arm64-v8a/libonnxruntime.so` and `libonnxruntime4j_jni.so`: this box has NDK
+27.0.12077973 (AGP 8.8.2's default version) under `~/android-sdk/ndk`, so
+`stripReleaseDebugSymbols` stripped them, while CI and F-Droid have no matching NDK and log
+"Unable to strip the following libraries, packaging them as they are" (CI's entries equal the
+onnxruntime AAR's, CRC for CRC). Rebuilt with `local.properties` `sdk.dir` pointing at a
+directory of symlinks to every SDK entry except `ndk/` (and `ANDROID_HOME`/`ANDROID_SDK_ROOT`/
+`ANDROID_NDK*` unset), the local APK was byte-identical to CI's (24,378,999 B, sha256
+`40ca5be8…69a8e`) and `apksigcopier compare <CI apk signed with a throwaway key> --unsigned
+<local apk>` exited 0. So: hide the NDK for this check, and the release depends on CI and
+F-Droid both NOT having that NDK version. `packaging.jniLibs.keepDebugSymbols += '**/*.so'`
+would remove the dependency (not done: a build-config change is the maintainer's call; it must
+give the same bytes as today's unstripped build, check with a dry run). TODO(maintainer):
+decide before the final v2.0.0 tag (todo.md release gate M7).
+
+`normalizeApkPaths` finds nothing to rename and copies the APK unchanged (it does not sign it).
+`release.yml` signs the gradle output directly with `apksigner`; there is no `inplace-fix.py`
+step (two comments in its "Sign release APKs" step still say so). Earlier result (2026-11-01,
+`0b5eb513`/`b4b5fe39`): two local clones identical, 25,870,625 B, no cross-builder check.
 
 ## API Reference
 
