@@ -5,7 +5,7 @@
 # Procedure and when to use it: docs/specs/testing-procedure.md §4 and §6.
 #
 #   scripts/device-suite.sh <ip>[:<port>] [--class A,B#m] [--apk-dir DIR] [--out DIR] [--with-chrome]
-#                           [--nested] [--no-install] [--keep-data]
+#                           [--nested] [--no-install] [--keep-data] [--arg KEY=VALUE]...
 #
 # Run one per phone; the three targets run in parallel (each takes the phone, not this box):
 #   for ip in 192.168.0.216 192.168.0.83 192.168.0.55; do scripts/device-suite.sh $ip & done; wait
@@ -38,6 +38,11 @@
 #   --no-install  use the debug app, androidTest and test runner already installed (the caller
 #                 installed them, and removes them); fails if one is missing
 #   --keep-data   run the orchestrator without clearPackageData (the debug app's data is kept)
+#
+# Opt-in tests (they skip unless asked): --arg KEY=VALUE, repeatable, adds `-e KEY VALUE` to the
+# instrumentation, e.g. --arg voiceBench=1 --arg lookBarShowcase=1 --arg chromeDiag=1 (the
+# Chrome diagnostic also needs --with-chrome or an explicit --class). KEY and VALUE take
+# [A-Za-z0-9_.,#-] only: they go through the phone's shell.
 
 set -uo pipefail
 
@@ -61,6 +66,7 @@ with_chrome=0
 nested=0
 no_install=0
 keep_data=0
+extra_args=
 while [ $# -gt 0 ]; do
     case "$1" in
         --class) classes="$2"; shift 2 ;;
@@ -70,6 +76,9 @@ while [ $# -gt 0 ]; do
         --nested) nested=1; shift ;;
         --no-install) no_install=1; shift ;;
         --keep-data) keep_data=1; shift ;;
+        --arg)
+            [[ "${2:-}" =~ ^[A-Za-z0-9_.]+=[A-Za-z0-9_.,#-]+$ ]] || { echo "device-suite: --arg takes KEY=VALUE ([A-Za-z0-9_.,#-]), got '${2:-}'" >&2; exit 2; }
+            extra_args="$extra_args -e ${2%%=*} ${2#*=}"; shift 2 ;;
         -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/, ""); print; next} NR>2 {exit}' "$0"; exit 0 ;;
         -*) echo "device-suite: unknown option $1" >&2; exit 2 ;;
         *) ip="$1"; shift ;;
@@ -297,12 +306,12 @@ fi
 adb -P "$ADB_PORT" -s "$SERIAL" logcat -T 1 -v threadtime > "$out/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 started=$(date +%s)
-log "running ($filter) — a full run takes ~75 min"
+log "running ($filter$extra_args) — a full run takes ~75 min"
 clear_data="-e clearPackageData true"
 [ "$keep_data" -eq 0 ] || clear_data=""
 adb_ shell "CLASSPATH=\$(pm path $SVC_PKG) app_process / \
   androidx.test.services.shellexecutor.ShellMain am instrument -w \
-  -e targetInstrumentation $runner $clear_data $filter -e disableAnalytics true \
+  -e targetInstrumentation $runner $clear_data $filter$extra_args -e disableAnalytics true \
   $ORCH_PKG/.AndroidTestOrchestrator" 2>&1 | tr -d '\r' > "$out/instrumentation.log"
 mins=$(( ($(date +%s) - started) / 60 ))
 
