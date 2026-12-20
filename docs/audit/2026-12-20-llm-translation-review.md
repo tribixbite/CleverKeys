@@ -10,6 +10,10 @@ and every `<plurals>` item, 55,788 items in total. English was not changed; no k
 
 ## 1. Result
 
+- **Second pass, same day (§11):** the 16 locales below got their second complete blind read
+  (Gemini 4 Neon through the Antigravity CLI, Claude Opus 5.5 as arbiter): 236 more corrections
+  in `3d8dae44b`, **424 in total**. Every string in all 21 locales has now been read blind by
+  two models of different families. The bullets below describe the first pass.
 - **188 corrections in 21 locales**, in three commits on `develop`: `bbb260652` (12, strings new
   since 2026-11-23), `f752d0b0a` (103, de lv nl pl pt ro ru tr uk vi zh-rCN) and `146c91ed5`
   (73, cs es fa fil fr hu in it ja ko).
@@ -470,6 +474,8 @@ Open glossary questions, each a block that was deliberately not half-changed:
 
 ## 9. Not done
 
+Items 1, 3 and 4 were done in the second pass (§11); the list is kept as written after the first.
+
 1. **A second complete blind read for 16 locales** (es fa fil fr in it ja ko lv nl pt ro ru tr uk
    vi). It needs either OpenRouter credit (about 200 chunks) or about 44 Gemini calls through
    PAL, one at a time, at three to four minutes each.
@@ -489,3 +495,136 @@ Open glossary questions, each a block that was deliberately not half-changed:
 | `bbb260652` | the four Translation* classes, `runPureTests` through `gradle-guard.sh` | `OK (19 tests)`, 19 of 19 ran |
 | `f752d0b0a` | the same | `OK (19 tests)`, 19 of 19 ran |
 | `146c91ed5` | the same | `OK (19 tests)`, 19 of 19 ran |
+
+## 11. Second pass: second blind read of 16 locales (2026-12-20, later the same day)
+
+The maintainer asked for the remaining reads to be finished with the Antigravity CLI (`agy`)
+and the Codex CLI instead of OpenRouter. Codex could not be used: its login token was revoked
+(HTTP 401) for the whole session. OpenRouter and PAL were not used again.
+
+**Method.** The strings were extracted again from the tree after the first pass. Gemini 4 Neon
+(`gemini-4-neon-high`, through `agy -p`, the whole prompt in one argument, no tools) read every
+item of es fa fil fr in it ja ko lv nl pt ro ru tr uk vi blind, in six chunks per locale (96
+calls, about 2.7 M input and 2.1 M output tokens, two processes at a time). Its 683 findings,
+together with any earlier proposal for the same string, went to Claude Opus 5.5
+(`claude-opus-5-5-high`, also through `agy`, 18 calls) as arbiter: Google proposes, Anthropic
+confirms, and in 394 of the 683 an earlier reviewer (GPT, Mistral or Fable) had flagged the same
+string. The same rules R1 to R4, the same mechanical filter and the same coordinator check
+against the file followed. One guard was added: a Persian proposal may not lose zero-width
+non-joiners (three accepted proposals had dropped all of theirs).
+
+| locale | first blind read | second-read candidates | arbiter accepted | fixed | accepted, not applied | disputed |
+|---|---|---|---|---|---|---|
+| es | GPT-6.2 Sol | 37 | 12 | 8 | 4 | 17 |
+| fa | GPT-6.2 Sol | 41 | 22 | 18 | 4 | 11 |
+| fil | GPT-6.2 Sol | 58 | 28 | 17 | 11 | 28 |
+| fr | GPT-6.2 Sol | 40 | 29 | 24 | 5 | 3 |
+| in | GPT-6.2 Sol | 37 | 28 | 17 | 11 | 8 |
+| it | GPT-6.2 Sol | 39 | 20 | 8 | 12 | 16 |
+| ja | GPT-6.2 Sol | 22 | 8 | 7 | 1 | 13 |
+| ko | GPT-6.2 Sol | 29 | 18 | 6 | 12 | 10 |
+| lv | Fable 5.2 | 72 | 59 | 21 | 38 | 2 |
+| nl | Fable 5.2 | 31 | 22 | 17 | 5 | 1 |
+| pt | Fable 5.2 | 28 | 23 | 18 | 5 | 1 |
+| ro | Fable 5.2 | 47 | 30 | 18 | 12 | 1 |
+| ru | Fable 5.2 | 50 | 25 | 19 | 6 | 2 |
+| tr | Fable 5.2 | 87 | 18 | 13 | 5 | 36 |
+| uk | Fable 5.2 | 31 | 13 | 10 | 3 | 7 |
+| vi | Fable 5.2 | 34 | 19 | 13 | 6 | 5 |
+| **total** | | **683** | **374** | **234** | **140** | **161** |
+
+The Opus arbiter accepted 55 % of what it was shown, against 8.7 % for Gemini Flash in the
+first pass, so more of the filtering fell to the coordinator check: 140 accepted proposals
+were dropped (the commit message says 139). Their reasons are the same classes as in §6.1:
+
+- a partial terminology swap that would split a term the file uses consistently: lv *klips* →
+  *ieraksts* (30 plural items; about 11 other strings keep *klips*), lv *playground*, ko
+  full-width parentheses (11 of 39 strings), in *adegan* → *pemandangan* (2 of 20), in
+  *joiner* / *superscript*, ro *combinat*, ro *sanitiz-*, uk *Комбіновані*, vi *ứng viên*;
+- two different renderings proposed for one English word (es and it *flick*, ko and it "best
+  effort", vi and ro *clips*);
+- a claim that could not be verified: the Go / Next / Prev action-key labels in in, it, ja and
+  ro; lv gender of "All / None"; nl *cyrillische*;
+- button labels the English abbreviates on purpose (fr and pt Export/Import Clip);
+- rewrites and preferences.
+
+Keys, by locale:
+
+| locale | keys |
+|---|---|
+| es | `appearance_secondary_label_size_desc`, `ctc_settings_beam_width_desc`, `theme_save_failed`, `input_swipe_distance_threshold_desc` |
+| fa | `input_auto_space_before_desc`, `clipboard_sanitize_system_desc`, `import_preview_learned_trigrams`, `input_smart_punctuation_title` |
+| fil | `settings_description`, `settings_section_input`, `dict_legacy_freq_dialog_message`, `input_learning_aggression_desc`, `input_context_boost_desc`, `input_frequency_scale_desc`, `autocorrect_activity_enable_desc`, `theme_shift_filled`, `autocorrect_char_match_threshold_title`, `privacy_on_device_learning_desc`, `import_preview_learned_desc` |
+| fr | `gesture_max_speed_multiplier_desc`, `backup_section_export_clip`, `backup_section_import_clip`, `input_numpad_layout_high_first`, `input_numpad_layout_low_first` |
+| in | `key_action_go`, `key_descr_superscript`, `key_descr_subscript`, `key_descr_zwnj`, `clipboard_sanitize_system_desc`, `input_swipe_distance_threshold_desc`, `theme_section_scenes`, `theme_scenes_desc`, `cmd_zwj_desc`, `cmd_zwnj_desc`, `settings_version_long_click_label` |
+| it | `clipboard_exclude_password_managers_desc`, `input_swipe_distance_threshold_desc`, `clipboard_custom_rules_browse`, `theme_save_failed`, `clipboard_paste_incomplete`, `cmd_paste_pinned_1`, `cmd_paste_pinned_2`, `cmd_paste_pinned_3`, `cmd_paste_pinned_4`, `cmd_paste_pinned_5`, `voice_pack_error_sample_rate`, `key_action_next` |
+| ja | `key_action_prev` |
+| ko | `clipboard_exclude_password_managers_desc`, `accessibility_custom_duration_title`, `advanced_swipe_debug_log_desc`, `appearance_height_portrait_title`, `appearance_height_landscape_title`, `appearance_bottom_margin_portrait_title`, `appearance_bottom_margin_landscape_title`, `appearance_left_margin_portrait_title`, `appearance_right_margin_portrait_title`, `appearance_left_margin_landscape_title`, `appearance_right_margin_landscape_title`, `appearance_label_brightness_desc` |
+| lv | `swipe_debug_trace_count`, `clipboard_delete_selected_title`, `clipboard_delete_selected_result`, `clipboard_added_to_pinned_result`, `clipboard_added_to_todos_result`, `clipboard_bulk_media_skipped`, `clipboard_merge_title`, `clipboard_merge_result`, `clipboard_clean_title`, `clipboard_clean_result`, `settings_version_long_click_label`, `theme_hints_all`, `theme_hints_none`, `theme_look_aurora_desc`, `clipboard_paste_incomplete`, `theme_pill_enter`, `theme_pill_action`, `theme_pill_numbers` |
+| nl | `ctc_settings_intro`, `cmd_capslock_desc`, `cmd_backslash_n_desc`, `cmd_selection_mode_desc`, `theme_preview_bubble` |
+| pt | `provenance_note_typo_correction_of`, `backup_section_export_clip`, `backup_section_import_clip`, `clipboard_todo_prefix_planned`, `backup_result_sections_missing` |
+| ro | `key_action_go`, `clipboard_pinned_tab_desc`, `clipboard_backup_imported_entries`, `clipboard_backup_skipped_duplicates`, `key_descr_combining`, `settings_section_info`, `appearance_look_motion_fps_scene`, `clipboard_sanitize_links_title`, `clipboard_sanitize_system_desc`, `extra_keys_group_combining_characters`, `cmd_redo`, `cmd_redo_desc` |
+| ru | `learning_data_forget_phrases_body`, `autocorrect_short_deletion_scope_title`, `backup_result_oversized_excluded`, `backup_password_weak_warning`, `theme_predefined_neon_electric_blue_desc`, `import_preview_skip_invalid_value` |
+| tr | `clipboard_merge_result`, `clipboard_backup_skipped_too_large`, `appearance_label_brightness_desc` |
+| uk | `backup_password_weak_warning`, `provenance_score_components`, `extra_keys_group_combining_characters` |
+| vi | `input_swipe_distance_threshold_desc`, `clipboard_todo_tab_desc`, `key_descr_compose`, `clipboard_sanitize_system_desc`, `cmd_replace_text_menu_desc`, `clipboard_filter_size_hint` |
+
+The 161 disputed rows of this pass (flagged by two families, kept by the arbiter) are mostly
+GPT proposals from the first pass that Neon's reading of the same string happened to touch;
+they are not listed again.
+
+**The three items left open in §9.**
+
+- `collision_warning_body` now carries the clause in fa, ko and tr. The fraction-only plural
+  items (cs `#many`; pl, ru, uk `#other`) still do not.
+- **TalkBack.** The template is `template_custom_hint_for_long_clickable_actions` in
+  `strings_compositor.xml` of the public TalkBack sources (English: "%1$s and hold to %2$s";
+  the label is %2$s). It was fetched for all 21 locales, and Gemini 4 Neon and Claude Opus 5.5
+  were each asked whether the label is grammatical in its slot. Both, and the coordinator,
+  agree on three changes: de *Kopieren der Versionsinformationen* ("Zum … doppeltippen und
+  halten"), ja *バージョン情報をコピーする* ("…には"), ro *a copia informațiile despre versiune*
+  ("pentru …"). tr *kopyalamak* ("… için") is confirmed. Open: nl (both models say the object
+  cannot stand between "te" and the verb, with different fixes), cs (Opus only: a verbal noun
+  after "K akci"), in (Neon only: *menyalin*). The lv proposal *kopētu* of the first pass was
+  wrong: the Latvian template is "Ja vēlaties %2$s", which takes the infinitive. A check with
+  TalkBack on a phone is still the real test.
+
+| locale | TalkBack template | label after this pass |
+|---|---|---|
+| cs | K akci %2$s slouží %1$s a podržení | kopírovat informace o verzi |
+| de | Zum %2$s %1$s und halten | Kopieren der Versionsinformationen |
+| es | %1$s y mantén pulsado para %2$s | copiar información de versión |
+| fa | برای %2$s، ‏%1$s و نگه دارید | کپی اطلاعات نسخه |
+| fil | %1$s at mag-hold para %2$s | kopyahin ang impormasyon ng bersyon |
+| fr | %1$s et maintenir enfoncé pour %2$s | copier les informations de version |
+| hu | %1$s és tartsa lenyomva a következőhöz: %2$s | verzióinformáció másolása |
+| in | %1$s dan tahan untuk %2$s | salin info versi |
+| it | %1$s e tieni premuto per %2$s | copiare le informazioni sulla versione |
+| ja | %2$sには%1$sして長押しします | バージョン情報をコピーする |
+| ko | %2$s하려면 %1$s하고 유지하세요 | 버전 정보 복사 |
+| lv | Ja vēlaties %2$s, %1$s un turiet | kopēt versijas informāciju |
+| nl | %1$s en houd vast om te %2$s | versie-informatie kopiëren |
+| pl | %1$s i przytrzymaj, aby %2$s | skopiować informacje o wersji |
+| pt | %1$s e mantenha pressionado para %2$s | copiar informações da versão |
+| ro | %1$s lung pentru %2$s | a copia informațiile despre versiune |
+| ru | %1$s и удерживайте, чтобы %2$s | скопировать информацию о версии |
+| tr | %2$s için %1$s ve basılı tutun | sürüm bilgisini kopyalamak |
+| uk | %1$s і утримуйте, щоб %2$s | скопіювати інформацію про версію |
+| vi | %1$s và giữ để %2$s | sao chép thông tin phiên bản |
+| zh-rCN | %1$s并按住即可%2$s | 复制版本信息 |
+
+**Glossary, second pass.** Enforced: fa *بریده‌دان* (all five remaining *کلیپ‌بورد*), in
+*clipboard* (all five *papan klip*) and *data geser* (the last *gesekan*), pt *layout* (132
+against 1) and *deslize rápido* for flick, fr *disposition* in the add/remove layout pair and
+*glissé court* for flick, ro *decupaj* and *glisare scurtă*, ru *выделение* for text selection
+(37 uses), *приватный*, *выученный*, *Комбинируемый*, uk *підказка*, lv *sediļa* (all five
+cedilla strings), tr *kelime* in the four strings it fixed for other reasons, vi *đoạn cắt* and
+*vuốt ngắn*. New open questions: lv *klips* or *ieraksts* for a clipping, and the `#zero` forms
+of seven clipboard plurals (three model families say they need the genitive plural); lv and de
+"pill" (*tablete*, *Pille*); ko full-width parentheses; in *adegan*; ru and uk
+`input_suggestion_bar_opacity_title` still says "transparency".
+
+**Tests.** The four Translation* classes: `OK (19 tests)`, 19 of 19 ran, before the rebase and again on the rebased tree.
+
+**Still not done.** A native-speaker review; `lintDebug`; device checks; Codex as a third
+reviewer (login revoked); the review sheets of `docs/i18n/review/2026-11/` were not re-exported.
