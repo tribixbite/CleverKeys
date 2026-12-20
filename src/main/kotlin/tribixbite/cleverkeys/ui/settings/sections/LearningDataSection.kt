@@ -40,6 +40,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,6 +80,25 @@ private const val DELETE_ROW_GLYPH = "✕"
  * Rendered inside the Advanced Prediction block of [InputBehaviorSection].
  * All store reads/writes happen off the main thread.
  */
+/**
+ * Runs [block] on [dispatcher] and returns its result ON THE MAIN THREAD, for an effect that
+ * writes Compose state with it (A14). In the app an effect already resumes on the main thread and
+ * the extra `Main.immediate` hop does not dispatch. Under Compose ui-test 1.6 (v1 API) an effect
+ * runs on an unconfined test dispatcher, so after a bare `withContext` it resumed on the IO or
+ * Default worker; the state write there woke the recomposer on that worker, which ran a frame
+ * and touched views: `CalledFromWrongThreadException` from `TestMonotonicFrameClock.performFrame`
+ * (CI runs 47475749620, 48863513927, 50582930760). Coming back to the main thread first keeps
+ * the write and the frame there. A test-side `effectContext = StandardTestDispatcher()` was tried
+ * and left the activity's first composition unadvanced (Pixel 11 Pro, 2026-12-20).
+ */
+private suspend inline fun <T> offMainThenMain(
+    dispatcher: CoroutineDispatcher,
+    crossinline block: suspend CoroutineScope.() -> T,
+): T {
+    val result = withContext(dispatcher) { block() }
+    return withContext(Dispatchers.Main.immediate) { result }
+}
+
 @Composable
 internal fun SettingsActivity.LearningDataManagerBlock() {
     // Hoisted out of the `remember { }` calculation lambdas — those are not
@@ -95,7 +116,7 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
     var showBrowseWords by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(refreshKey) {
-        val stats = withContext(Dispatchers.IO) {
+        val stats = offMainThenMain(Dispatchers.IO) {
             val store = BigramStore.getInstance(this@LearningDataManagerBlock)
             val trigrams = TrigramStore.getInstance(this@LearningDataManagerBlock)
             val activity = this@LearningDataManagerBlock
@@ -165,7 +186,7 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
     // (and no stats refresh) when already within the cap.
     LaunchedEffect(personalizationMaxWords) {
         delay(600)
-        val evicted = withContext(Dispatchers.IO) {
+        val evicted = offMainThenMain(Dispatchers.IO) {
             UserVocabulary.getInstance(this@LearningDataManagerBlock).enforceCap()
         }
         if (evicted > 0) refreshKey++
@@ -432,11 +453,11 @@ private fun <T> LearnedBrowserDialog(
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
-        snapshot = withContext(Dispatchers.IO) { load() }
+        snapshot = offMainThenMain(Dispatchers.IO) { load() }
     }
     LaunchedEffect(snapshot, query) {
         val rows = snapshot ?: return@LaunchedEffect
-        matches = withContext(Dispatchers.Default) { LearnedBrowsePolicy.filter(rows, query) }
+        matches = offMainThenMain(Dispatchers.Default) { LearnedBrowsePolicy.filter(rows, query) }
     }
     // Lazy paging: add a page when the last laid-out row nears the end of the shown rows.
     LaunchedEffect(listState, matches) {
