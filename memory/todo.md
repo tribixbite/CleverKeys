@@ -108,14 +108,40 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   Device check owed for (1) and (5) on a phone. CI green at `87c93c83a` (all jobs incl. the new
   "Device script tests"); instrumented green at `7ecae80cd`. Also 2026-12-19: site/bun.lock vite
   CVE-2026-140097 (CRITICAL) fixed on develop (`87c93c83a`); main/RC2 still carries vite 7.3.7, so
-  main's security gate (CI, release dry run) fails until the fix is merged there (maintainer). #156 NOT proven closed: text-classifier actions
-  and drag-out of a private entry's selection bypass the new gate (needs a device check).
+  main's security gate (CI, release dry run) fails until the fix is merged there (maintainer). #156: text-classifier actions,
+  PROCESS_TEXT items and drag-out of a private entry's selection now guarded (`7f93675ba`,
+  `ClipboardEditField.guardsPrivateText`; mock tests 17/17, 5 red without the fix; instrumented
+  `ClipboardPrivateTextGuardFieldTest` OK on Pixel 11 Pro and Note10+). Still a HUMAN check owed on
+  a phone: the toolbar + overflow on a private entry show no Translate/search/Call/Open, a long
+  press inside the selection starts no drag; an ordinary entry keeps them. Not covered:
+  accessibility services' process-text actions.
 - `docs/audit/2026-12-18-pinyin-pr183-integration-audit.md` (#177/#183, maintainer decision):
   recommends in-house with reuse (keep the PR's pack schema, seams and tests; rewrite the
   controller, CKPY format and candidate engine), develop-only, not 2.0. Trial merge on
   `agent/pinyin-audit` (`681d53b2c`): 11 files conflict, compiles after ports. P0s: candidate bar
   cleared by the cursor-sync echo (mock repro), committed-text fallback can never fire (IC results
   are IPC success), composing region in blind/terminal fields. No pack data yet.
+
+**2026-12-20 (agent, develop `aa5c83e18`):**
+- Opt-in and skipped tests run on Pixel 11 Pro (API 37, test APK with -PtestModels): OK (20) —
+  voice input/release/benchmark (tiny en: 14/353 word errors, median 139 ms, load 166 ms), the
+  look showcase, `CtcOnnxLatencyBenchmarkTest` (ch128 XNNPACK p50 1.17 ms; decode path TOTAL p50
+  29 ms), the Chrome diagnostic (flags and debug-app cleared after). `device-suite.sh --arg K=V`
+  passes the opt-in `-e` flags (`ddaa056bd`).
+- 12-18 audit gaps closed (`f2852c3e7..0210fd69b`): gesture-trace fence and F10 wiring pinned
+  (`GestureTraceFenceTest`, `PasswordFieldSwipeWiringTest`), B3/A2 memory workloads require half
+  their swipes to commit (Pixel 11 Pro: 60/60, 30/30), Swipe Debug late decodes / trace cap 4000
+  / empty session, v7a size gate 39 MiB, version-card TalkBack long-press label (21 locales,
+  machine). Residual: a timed-out swipe that never decodes drops the next decode within 10 s.
+- 12-18 audit device checks (1) and (5), Saga .202: NOT reachable over adb. (1) on the default
+  QWERTY every letter long-presses to a subkey and arrows live on the space-bar TrackPoint (exempt),
+  so the drift case needs a layout with arrow keys; (5) the no-word message needs both engines to
+  return nothing, which adb swipes never produced. Unit tests stand for both.
+- Tab S11 (192.168.0.68, wireless port 46649): on its lock screen, `BackupPasswordUiStateTest`
+  rerun not done (needs the user to unlock it).
+- Saga .202 debug app updated to `ddaa056bd`: Play Protect BLOCKED the plain `adb install`
+  ("Harmful app blocked"); installs need `verifier_verify_adb_installs 0` for the install only,
+  as `device-suite.sh` does. Note10+ debug app updated to `0210fd69b` (data kept; still default).
 
 **Done 2026-12-05/06** (lanes landed on main, docs/scripts/tests only):
 - Device benchmarks v1.5.0 → pre-memory (220a5c0d1; the 36e6973a2 dry run failed the Italian
@@ -360,10 +386,12 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   (API 34+) and our running IME service; used by the clipboard gate, the reminder toast, the QS
   tile and the launcher card. Host tests: `ImeDefaultDetectionTest` (+6), `ClipboardCatchUpTest`
   (+4: masked setting registers and records; another keyboard registers and reads nothing; debug
-  build's selection refused). Still owed: a build on the reporter's POCO (they offered; a GitHub
-  reply is the maintainer's call), and the on-device synthetic-clip check on a stock phone (one
-  ordinary clip records once; nothing recorded with History off, a sensitive clip, or another
-  keyboard selected).
+  build's selection refused). Stock-phone check DONE 2026-12-20 as an instrumented test,
+  `ClipboardCaptureGateInstrumentedTest` (`ddaa056bd`; copies with no app activity in front, so
+  only the default-IME path delivers): one row per copy and none added by a keyboard show; nothing
+  with History off, IS_SENSITIVE (API 33+) or another keyboard selected; each negative has an
+  ordinary control after it. Pixel 11 Pro OK (4), Note10+ (API 31) OK. Still owed: a build on the
+  reporter's POCO (they offered; a GitHub reply is the maintainer's call).
 - **A3** device: the rotation guard's end-of-guard word drop (`b33f94c16`) never ran on a phone
   (0 Chrome blurs in 35 r44 trials); `RotationShowGuardTest` only. Check it at the next blur a
   round produces. [r44](../docs/history/todo-status-2026-10-31-to-12-01.md#status-2026-12-01-r44)
@@ -403,8 +431,11 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   `DefaultDispatcher` worker through `TestMonotonicFrameClock.performFrame`. The app code
   (`LearnedBrowseDialog`: `withContext(Dispatchers.Default)` in a `LaunchedEffect`, a
   `scope.launch(Dispatchers.IO)` delete) is correct on the main dispatcher; the v1 ui-test API of
-  Compose 1.6 (BOM 2024.06.00) resumes effects unconfined. Unconfirmed (PAL out of credits);
-  likely fixed by the Compose BOM bump (H17, after the tag). Red again = investigate the test.
+  Compose 1.6 (BOM 2024.06.00) resumes effects unconfined. Third red 2026-12-20 (run
+  50582930760, `forgetWordsDelete…`): FIXED `aa5c83e18`, the four state-writing effects return to
+  `Dispatchers.Main.immediate` (`offMainThenMain`, a no-op in the app). Pixel 11 Pro OK (7) x3. A
+  test-side `effectContext = StandardTestDispatcher()` left the activity's first composition
+  unadvanced (7/7 red). Red again = the fix did not hold.
 - **A15** agent, local only: `ForcedSdkInt.set(34)` once read back 0 on this box
   (`ClipboardCatchUpTest#differentTextInsideTheWindow_andSameTextAfterIt_areEachCaptured`, run
   with WindowLayoutUtilsTest and KeyboardReceiverEventRoutingTest); green on CI. Watch.
