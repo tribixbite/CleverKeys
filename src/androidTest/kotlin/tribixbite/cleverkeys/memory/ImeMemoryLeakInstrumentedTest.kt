@@ -120,9 +120,18 @@ class ImeMemoryLeakInstrumentedTest {
         ime.open()
         logRan(TAG, "ImeMemoryLeakInstrumentedTest#languageSwitches venue=${MemoryBudgets.venue.key}")
         // No priming: every round swipes in each language, so the warm-up builds the engines.
+        var swipes = 0
+        var committed = 0
         val samples = cycles(B3, warmups = 5, measured = 10) {
-            for ((language, word) in LANGUAGE_ROUND) switchPrimaryAndSwipe(language, word)
+            for ((language, word) in LANGUAGE_ROUND) {
+                swipes++
+                if (switchPrimaryAndSwipe(language, word)) committed++
+            }
         }
+        Log.i(TAG, "MEM_WORKLOAD $B3 swipes=$swipes committed=$committed")
+        // A workload whose decodes deliver nothing passes the budget with lower figures (change
+        // audit 2026-12-18): the decoders' per-language state is what B3 measures.
+        ime.requireDecodesDelivered(B3, swipes, committed)
         verified(B3) { assertGrowth(B3, samples) }
     }
 
@@ -242,14 +251,18 @@ class ImeMemoryLeakInstrumentedTest {
         )
     }
 
-    /** Sets the primary language, waits until the keyboard serves it, and swipes [word] once. */
-    private fun switchPrimaryAndSwipe(language: String, word: String) {
+    /**
+     * Sets the primary language, waits until the keyboard serves it, and swipes [word] once.
+     * Returns whether the swipe committed text ([ImeMemoryHarness.swipe]).
+     */
+    private fun switchPrimaryAndSwipe(language: String, word: String): Boolean {
         ime.setPrefs(LanguagePrefs.PRIMARY to language)
         val switched = ime.within(15_000L) { CleverKeysService.getInstance()?.getConfig()?.activeLanguages()?.primary == language }
         check(switched) { "the keyboard did not switch to $language (${ime.state()})" }
         check(tribixbite.cleverkeys.ImeTestSupport.awaitPredictorReady()) { "no dictionary after switching to $language (${ime.state()})" }
-        ime.swipe(word)
+        val committed = ime.swipe(word)
         ime.tap(" ")
+        return committed
     }
 
     private companion object {

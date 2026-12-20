@@ -73,8 +73,9 @@ class MemoryBudgetInstrumentedTest {
     fun typingEnglish() {
         ime.open()
         logRan(TAG, "MemoryBudgetInstrumentedTest#typingEnglish venue=${MemoryBudgets.venue.key}")
-        ime.typeWorkload(ENGLISH_WORDS, SWIPES, TAPS)
+        val committed = ime.typeWorkload(ENGLISH_WORDS, SWIPES, TAPS)
         assertTyped()
+        ime.requireDecodesDelivered(A2_EN, SWIPES, committed)
         assertTypingBudgets(A2_EN, MemcgProbe.sample(A2_EN))
     }
 
@@ -91,8 +92,9 @@ class MemoryBudgetInstrumentedTest {
         val bilingual = ime.within(30_000L) { tribixbite.cleverkeys.CleverKeysService.getInstance()?.getConfig()?.activeLanguages()?.secondary == "de" }
         check(bilingual) { "German never became the secondary language (${ime.state()})" }
         logRan(TAG, "MemoryBudgetInstrumentedTest#typingBilingualWithScene venue=${MemoryBudgets.venue.key}")
-        ime.typeWorkload(ENGLISH_WORDS.zip(GERMAN_WORDS) { a, b -> listOf(a, b) }.flatten(), SWIPES, TAPS)
+        val committed = ime.typeWorkload(ENGLISH_WORDS.zip(GERMAN_WORDS) { a, b -> listOf(a, b) }.flatten(), SWIPES, TAPS)
         assertTyped()
+        ime.requireDecodesDelivered(A2_DE, SWIPES, committed)
         assertTypingBudgets(A2_DE, MemcgProbe.sample(A2_DE))
     }
 

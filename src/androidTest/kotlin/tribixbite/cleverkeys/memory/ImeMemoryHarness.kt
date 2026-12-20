@@ -347,7 +347,22 @@ internal class ImeMemoryHarness(private val tag: String) {
         return committed
     }
 
+    /**
+     * At least [MIN_COMMITTED_SHARE] of a workload's [swipes] [committed] text (change audit
+     * 2026-12-18: the workloads only logged it). A synthetic swipe can miss, so not all of them;
+     * a decoder that delivers nothing for most means the workload did not exercise the decode
+     * path the memory budgets describe, and a budget passed with lower figures proves nothing.
+     */
+    fun requireDecodesDelivered(id: String, swipes: Int, committed: Int) {
+        check(committed >= swipes * MIN_COMMITTED_SHARE) {
+            "$id: only $committed of $swipes swipes committed text: the decode path delivered " +
+                "nothing for most of the workload (${state()})"
+        }
+    }
+
     private companion object {
+        /** Share of a workload's swipes that must commit text ([requireDecodesDelivered]). */
+        const val MIN_COMMITTED_SHARE = 0.5
         const val SWIPE_STEPS = 12
         const val TAP_HOLD_MS = 30L
         const val TAP_GAP_MS = 60L
