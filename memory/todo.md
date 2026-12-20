@@ -69,7 +69,8 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   1782/1783 in 50 min, memory budgets ok, 9 rotation tests skipped (landscape start). One flake:
   `BackupPasswordUiStateTest` "component is not displayed" after `performScrollTo()` in landscape;
   rerun 1 fail (another method) then 3/3 OK. Fixed on develop 2026-12-16 (`10c5c85b3`): the test
-  waits for the IME inset to hide, then retries scroll-and-assert (not yet rerun on the tablet).
+  waits for the IME inset to hide, then retries scroll-and-assert. Rerun on the tablet 2026-12-20
+  (APKs at `aa5c83e18`): 5 consecutive runs, 3/3 OK each (15/15), every setting read back identical.
   Same-minute runs sharing one run dir: fixed (`353a0a848`, `new_run_dir` takes `-2`, `-3`).
 - Flick sessions: Note10+ done (`docs/eval/2026-12-14-flick-recording-note10plus.md`, no N block on
   QWERTY US). An N-block session needs the QWERTY (SwiftKey-style) LAYOUT active when the session
@@ -137,8 +138,9 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   QWERTY every letter long-presses to a subkey and arrows live on the space-bar TrackPoint (exempt),
   so the drift case needs a layout with arrow keys; (5) the no-word message needs both engines to
   return nothing, which adb swipes never produced. Unit tests stand for both.
-- Tab S11 (192.168.0.68, wireless port 46649): on its lock screen, `BackupPasswordUiStateTest`
-  rerun not done (needs the user to unlock it).
+- Tab S11 (192.168.0.68, wireless port 46649): unlocked by the user; `BackupPasswordUiStateTest`
+  5 runs, 15/15 OK (fix `10c5c85b3` holds on the device). CI instrumented on `aa5c83e18`: 1790 OK
+  over 4 API 34 shards, incl. A14 (7) and `ClipboardCaptureGateInstrumentedTest` (4, sensitive case ran).
 - Saga .202 debug app updated to `ddaa056bd`: Play Protect BLOCKED the plain `adb install`
   ("Harmful app blocked"); installs need `verifier_verify_adb_installs 0` for the install only,
   as `device-suite.sh` does. Note10+ debug app updated to `0210fd69b` (data kept; still default).
