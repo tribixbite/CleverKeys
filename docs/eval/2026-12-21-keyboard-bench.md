@@ -3,8 +3,7 @@
 Status: **measured** (2026-12-20/21). CleverKeys **v2.0.0-rc.3** (the signed GitHub pre-release)
 against Gboard, Microsoft SwiftKey, FUTO Keyboard and HeliBoard on three phones: Note10+
 (Android 12), Saga (Android 14), Pixel 8 Pro (GrapheneOS, Android 17). Typing on all three;
-voice on the Note10+ and the Saga (the Pixel's voice runs were stopped by the maintainer before
-any clip played). Harness: [`scripts/kb-bench/`](../../scripts/kb-bench/); raw data:
+voice on all three (SwiftKey not on the Pixel 8 Pro, which has no speech recogniser). Harness: [`scripts/kb-bench/`](../../scripts/kb-bench/); raw data:
 [`2026-12-21-keyboard-bench-data/`](2026-12-21-keyboard-bench-data/) (per-batch injector scripts
 and logcat in `raw.tar.xz`).
 
@@ -76,7 +75,7 @@ What the typing numbers say:
 
 ### Voice (18 LibriSpeech clips, 353 words, through the phone's loudspeaker)
 
-Played one phone at a time (see Method → Voice). WER = word errors / reference words; CER the
+Played one phone at a time on the open bench; the two Pixels, each in its own sound chamber, in parallel (see Method → Voice). WER = word errors / reference words; CER the
 same over characters; "empty" = clips that left nothing in the field; PSS = the keyboard
 process's total PSS right after a clip (median, MiB; the engine is loaded then).
 
@@ -94,7 +93,11 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
 | Saga | SwiftKey | 62.9 % (222/353) | 60.6 % | 7 | 108 | Google Services |
 | Saga | Gboard, run 1 | 64.3 % (227/353) | 61.9 % | 5 | 168 | Google speech services |
 | Saga | Gboard, run 2 (2026-12-21 06:22) | 60.6 % (214/353) | 59.1 % | 7 | | Google speech services |
-| Pixel 8 Pro | all | not run (stopped by maintainer) | | | | |
+| Pixel 8 Pro | CleverKeys, Moonshine tiny | **9.1 %** (32/353) | 5.3 % | 0 | 345 | on device |
+| Pixel 8 Pro | CleverKeys, Moonshine small | **2.3 %** (8/353) | 1.2 % | 0 | 582 | on device |
+| Pixel 8 Pro | Gboard | 13.3 % (47/353) | 11.1 % | 0 | 296 | Gboard's own (no Google speech service on the phone) |
+| Pixel 8 Pro | FUTO | 17.6 % (62/353) | 12.0 % | 0 | 393 | on device |
+| Pixel 8 Pro | SwiftKey | n/a: no speech recogniser on the phone (see below) | | | | |
 | any | HeliBoard | no voice input of its own | | | | |
 
 - CleverKeys with the tiny pack has the lowest WER on both phones; the small pack (142 MB, ~170 MB
@@ -113,8 +116,20 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
   while the Saga's Gboard listened: three were transcribed (3/21, 1/18, 3/16 errors), two stayed
   empty, so the Saga's own playback being filtered (echo cancellation) explains part of it but
   not all; the cells are kept as measured, both runs reported.
-- SwiftKey on the Pixel cannot dictate at all on this phone: its voice key asks to install Google
-  Voice Search, which needs a Google account (GrapheneOS, none). Cancelled.
+- **SwiftKey on the Pixel 8 Pro cannot dictate** (GrapheneOS, sandboxed Play, no Google
+  account). Its voice key first asked to install Google Voice Search; the maintainer installed
+  the Google app (17.84.16), and the mic still did nothing. SwiftKey dictates through the system
+  speech recogniser (its manifest queries `android.speech.RecognitionService`), and this phone
+  has none: `cmd package query-services -a android.speech.RecognitionService` and
+  `query-activities -a android.speech.action.RECOGNIZE_SPEECH` find nothing,
+  `voice_recognition_service` is unset, and Android logs "no available voice recognition
+  services found" when the Google app is installed. The Google app declares its recogniser but
+  disables it on Android 13 and later (`android:enabled` = `bool/speech_services_enabled`, false
+  for API 33+); there it lives in "Speech Recognition & Synthesis from Google"
+  (`com.google.android.tts`), which is the Pixel 11 Pro's default recogniser and is not
+  installed on the Pixel 8 Pro. GrapheneOS' own `app.grapheneos.speechservices` provides
+  text-to-speech only.
+- The Pixel 8 Pro rows were measured at speaker index 17/25 (pre-bench 9, restored).
 
 ## What is compared
 
@@ -160,7 +175,7 @@ exact file HeliBoard checks for. Gesture typing was then switched on in HeliBoar
 |---|---|---|---|
 | Note10+ SM-N975U1 | 12 (API 31) | 1080x2280 (override of 1440x3040), 420 dpi | gesture navigation; system Microphone access switch off (turned on only for its voice clips) |
 | Saga | 14 (API 34) | 1080x2400, 420 dpi | 3-button navigation |
-| Pixel 8 Pro, GrapheneOS | 17 (API 37) | 1008x2244, 360 dpi | sandboxed Play, no Google account; no Google app |
+| Pixel 8 Pro, GrapheneOS | 17 (API 37) | 1008x2244, 360 dpi | sandboxed Play, no Google account; the Google app installed by the maintainer for SwiftKey voice on 2026-12-21 (did not help, see Voice) |
 
 Every keyboard's exact build per phone (versionName, versionCode, install time, APK sha256):
 `<phone>/builds.json`. All phones ran the same five builds; the Saga's Gboard is its own Play
@@ -468,9 +483,11 @@ What the pilot already shows (to be confirmed at full size):
   in front. No guard fired in the runs.
 - **Pixel 8 Pro locked** at the first phase-2 attempt (keyboard runs refused to start; released,
   never unlocked by the harness, which now also refuses to run on a locked phone); the maintainer
-  removed its screen lock and the typing runs then completed. Its voice runs were stopped by the
-  maintainer before any clip played; its media volume was left at 17/25 by the stopped run and
-  could not be set back over adb (`--set 9` did not take; the maintainer was informed).
+  removed its screen lock and the typing runs then completed. Its first voice runs were stopped
+  by the maintainer before any clip played; its media volume was left at 17/25 by the stopped
+  run and could not be set back over adb (`--set 9` did not take; the maintainer was informed).
+  The voice set ran on 2026-12-21 07:19-08:09 EST, the speaker set with the volume keys and read
+  back from `dumpsys audio` (17 for the run, 9 afterwards).
 - **Voice crosstalk, first voice attempt, small-pack import**: see Method → Voice.
 - **Saga, Gboard voice rerun, first clip: the host app lost focus during the clip.** 0.8 s after
   playback started the keyboard was hidden and Chrome came to the front; the field stayed empty.
@@ -508,8 +525,7 @@ What the pilot already shows (to be confirmed at full size):
 - Keyboards that learn from what is typed (all of them) see the same items in the same order.
 - Gboard on the Saga is the phone's own Play install (beta channel, 18.8.4), possibly with learned
   words; the same build was sideloaded on the other two phones.
-- The Pixel 8 Pro has typing and keyboard-show numbers only: its voice runs were stopped by the
-  maintainer before any clip played. SwiftKey's voice row on the Note10+ is the same copy as its
+- SwiftKey has no voice numbers on the Pixel 8 Pro (no speech recogniser there). SwiftKey's voice row on the Note10+ is the same copy as its
   signed-in typing column, signed out for voice.
 - Voice through a loudspeaker into the phone's own microphone measures the acoustic path too;
   absolute WERs are not comparable with clean-audio benchmarks, only between keyboards on one
