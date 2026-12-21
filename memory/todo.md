@@ -392,6 +392,14 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 
 ### Agent and device work open now
 
+- **No choice between installed voice packs (2026-12-21, agent, found by the keyboard bench):**
+  `VoicePackManager.activePack` returns the first installed pack for the language in manifest-name
+  order, so with `tiny` and `small` English both installed, `small` wins only because "small" sorts
+  before "tiny"; the user cannot pick either, and a later or smaller pack is silently ignored. The
+  bench had to remove `small` to measure `tiny`. OPEN: an explicit per-language active-pack setting
+  in Voice settings (default: the most recently imported, or the only one), covered by a pure test
+  of the selection rule; ties into roadmap item 1's "several dictionary/voice packs per language".
+
 - **Bench pilot swipe misses (2026-12-20, agent):** every CleverKeys miss of the Note10+ pilot
   replayed on the JVM ([doc](../docs/eval/2026-12-20-bench-pilot-swipe-misses.md),
   `KbBenchPilotReplayTest`). FIXED: replayed `I've` committed nothing because its DOWN fell in the
