@@ -15,3 +15,8 @@
 | Swipe, synthetic without timing cues: whole sentences exact | 72 % (65/90), WER 5.1 % | 98 % (88/90), WER 2.2 % | 93 % (56/60), WER 1.5 % | 86 % (77/90), WER 2.2 % | 100 % (90/90), WER 0.0 % | 97 % (29/30), WER 0.5 % |
 | Keyboard shown, cold (median) | 129 ms | 319 ms | 231 ms | 185 ms | 181 ms | 273 ms |
 | Keyboard shown, warm (median) | 76 ms | 128 ms | 83 ms | 95 ms | 85 ms | 106 ms |
+| Voice WER, cleverkeys-small (36 clips, 2 phones) | 7.9 % |  |  |  |  |  |
+| Voice WER, cleverkeys-tiny (36 clips, 2 phones) | 12.7 % |  |  |  |  |  |
+| Voice WER, futo (36 clips, 2 phones) |  |  |  | 26.2 % |  |  |
+| Voice WER, gboard (36 clips, 2 phones) |  | 39.4 % |  |  |  |  |
+| Voice WER, swiftkey (18 clips, 1 phones) |  |  | 62.9 % |  |  |  |

@@ -13,7 +13,7 @@ declare -A PKG=([cleverkeys]=tribixbite.cleverkeys [gboard]=com.google.android.i
                 [swiftkey]=com.touchtype.swiftkey [futo]=org.futo.inputmethod.latin)
 A=(adb -P 5038 -s "${SER[$PHONE]}")
 K=(python3 -I "$D/kbbench.py" --phone "$PHONE")
-OUT="$D/../../docs/eval/2026-12-2x-keyboard-bench-data/$PHONE"; LOG="$OUT/voice.log"
+OUT="$D/../../docs/eval/2026-12-21-keyboard-bench-data/$PHONE"; LOG="$OUT/voice.log"
 "${A[@]}" shell pm grant "${PKG[$KB]}" android.permission.RECORD_AUDIO </dev/null
 "${K[@]}" setup "$KB" >>"$LOG" 2>&1
 args=(voice "$KB" --mic "$MIC")

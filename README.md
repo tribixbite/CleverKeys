@@ -103,6 +103,40 @@ CleverKeys is a feature-rich open-source keyboard for Android. On-device swipe t
 
 </details>
 
+### Measured against other keyboards (December 2026)
+
+The same fixed words, sentences and real misspellings, injected the same way into the same text
+field on three phones (Note10+ / Android 12, Saga / Android 14, Pixel 8 Pro / GrapheneOS
+Android 17); CleverKeys v2.0.0-rc.3, Gboard 18.8.4, Microsoft SwiftKey 9.13.21.4, FUTO Keyboard
+0.1.30, HeliBoard 4.2 (with the gesture library). Percent of items right, all phones pooled.
+Method, every version and per-phone numbers: [docs/eval/2026-12-21-keyboard-bench.md](docs/eval/2026-12-21-keyboard-bench.md).
+
+| Test | CleverKeys | Gboard | SwiftKey¹ | FUTO | HeliBoard |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Typed misspellings corrected (40 per phone) | **85 %** | 48 % | 65 % | 52 % | 80 % |
+| Contractions typed without the apostrophe get it | 100 % | 99 % | 100 % | 100 % | 100 % |
+| Swipe, synthetic: long words (10+ letters) | 100 % | 100 % | 100 % | 100 % | 100 % |
+| Swipe, synthetic: short words (2–3 letters) | 100 % | 98 % | 95 % | 100 % | 100 % |
+| Swipe, synthetic: contractions | 89 % | **97 %** | 92 % | 89 % | 94 % |
+| Swipe, synthetic: whole sentences exact | 93 % | 97 % | 97 % | **100 %** | **100 %** |
+| Swipe, real human traces²: long words | 90 % | **94 %** | 75 % | 90 % | 87 % |
+| Swipe, real human traces²: short words | **98 %** | 93 % | 90 % | 95 % | 87 % |
+| Swipe, real human traces²: contractions | 79 % | **100 %** | **100 %** | 83 % | **100 %** |
+| Swipe, real human traces²: whole sentences exact | 59 % | 74 % | 67 % | **79 %** | 67 % |
+| Keyboard shown, cold start (median) | **129 ms** | 319 ms | 231 ms | 185 ms | 181 ms |
+| Keyboard shown, warm (median) | **76 ms** | 128 ms | 83 ms | 95 ms | 85 ms |
+| Voice, word error rate³ (Note10+ / Saga) | **5.1 % / 20.4 %** tiny, **3.7 % / 12.2 %** small | 14.4 % / 64.3 % | 19.3 % / 62.9 % | 20.7 % / 31.7 % | no voice input |
+| Voice runs on | the phone | Google's servers⁴ | Google's servers | the phone | — |
+
+<sub>¹ SwiftKey's typing numbers are the fresh copies on the Saga and the Pixel; the Note10+'s
+copy was the owner's signed-in, personalised one (reported separately in the doc). ² Held-out
+traces from the FUTO swipe dataset, which CleverKeys' model was trained on (other traces of it),
+so this row favours CleverKeys; the synthetic rows are the neutral check. ³ 18 LibriSpeech clips
+(353 words) played through the phone's own speaker, one phone at a time; the Saga's speaker and
+microphone path is harder for every keyboard. Pixel 8 Pro: not run (stopped by the maintainer).
+CleverKeys tiny / small = the 45 MB / 142 MB Moonshine voice pack. ⁴ Gboard shows no consent
+screen; whether it transcribes on the phone or a server is Google's choice.</sub>
+
 ### Why CleverKeys?
 
 Most keyboard apps do one thing well. CleverKeys does many things well:

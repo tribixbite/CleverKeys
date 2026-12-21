@@ -1,0 +1,1 @@
+These 18 rows were run as 'small' but the small pack import had failed (the Settings screen was in landscape and the picker flow lost its place), so CleverKeys still used tiny. Discarded; rerun after the import was redone in portrait (2026-12-21).

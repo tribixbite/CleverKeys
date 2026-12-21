@@ -1,11 +1,11 @@
 # Bench pilot: why CleverKeys lost swipe items the other keyboards got (2026-12-20)
 
 Scope: the CleverKeys swipe misses of the cross-keyboard bench pilot
-([`2026-12-2x-keyboard-bench.md`](2026-12-2x-keyboard-bench.md), Note10+, CleverKeys 2.0.0
+([`2026-12-21-keyboard-bench.md`](2026-12-21-keyboard-bench.md), Note10+, CleverKeys 2.0.0
 versionCode 200002 = the rc.2 release, 6 items per set). Every injected gesture was replayed through
 the shipped decoders on the JVM: `KbBenchPilotReplayTest` (pure tier, real ONNX encoder + trie beam
 via `CtcReplayEngine`, geometric engine via `GeometricSwipeEngine`), reading the committed injector
-scripts `2026-12-2x-keyboard-bench-data/note/raw/cleverkeys-{synth,replay}-*.inj`.
+scripts `2026-12-21-keyboard-bench-data/note/raw/cleverkeys-{synth,replay}-*.inj`.
 
 JVM totals on the pilot's gestures (CTC top 1 = target): synthetic 52/58 words, replayed 52/57.
 `KbBenchPilotReplayTest` (registered in `pureTestClasses`, runs on CI from the committed data)

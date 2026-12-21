@@ -18,7 +18,7 @@ Subcommands (all take --phone note|saga|pixel):
   voice KB        play the LibriSpeech clips through the speaker while KB dictates
   score           aggregate every results file of a run dir into CSV + a markdown table
 
-Results go to --out (default docs/eval/2026-12-2x-keyboard-bench-data/<phone>/). Raw logcat and
+Results go to --out (default docs/eval/2026-12-21-keyboard-bench-data/<phone>/). Raw logcat and
 injector output for every batch are kept next to the parsed jsonl, so every number can be
 re-derived. Coordinates are display pixels (the logical size `wm size` reports, which is also
 what screencap and input injection use).
@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 FIX = HERE / "fixtures"
-OUT_DEFAULT = REPO / "docs/eval/2026-12-2x-keyboard-bench-data"
+OUT_DEFAULT = REPO / "docs/eval/2026-12-21-keyboard-bench-data"
 HOST_PKG = "org.kbbench.host"
 HOST_ACT = f"{HOST_PKG}/.MainActivity"
 ADB_PORT = "5038"

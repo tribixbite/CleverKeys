@@ -121,3 +121,20 @@ Android fall back to another enabled IME (Saga: Gboard), and later `input` gestu
 keyboard. Re-run `ime set` after any force-stop and check `default_input_method` before each
 gesture. Dedicated repeating keys for a hold test: a custom layout row with `left`/`right` keys
 (no subkeys); a held letter repeats only with "key repeat for all keys" AND the subkey popover off.
+
+## Cross-keyboard bench lessons (2026-12-20/21, `scripts/kb-bench/`)
+
+- **Batch injection needs an on-phone focus guard, not only a host check.** A probe tap at the
+  screen's bottom edge hit the Saga's 3-button nav (Home) and the rest of the batch typed into the
+  Google app. Keep taps above the nav bar (the host app logs its inset) and start every batch with
+  the injector's `guard LABEL PKG`.
+- **Phones side by side hear each other's speaker.** Two voice runs at once gave CleverKeys
+  186/353 word errors; alone 18/353. Play audio on one phone at a time (`kbbench.py` holds a
+  host-wide lock per clip) and never before 04:00 EST (quiet hours).
+- **Gboard and SwiftKey reopen an open voice session when the keyboard is shown again**, so a
+  second mic tap turns dictation off. Start every clip from a fresh keyboard process
+  (force-stop + `ime set`) and give cloud recognisers a 3 s lead-in.
+- **The Note10+ lies in landscape with auto-rotate on**: Settings opens rotated and scripted
+  picker flows lose their place. Lock rotation for UI flows (record and restore both settings).
+- `am force-stop` of the selected keyboard makes Android fall back to another one and `ime set`
+  restarts its process at once: a "no process" cold start does not exist without root.

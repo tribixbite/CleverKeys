@@ -15,10 +15,10 @@ import kotlin.math.hypot
 
 /**
  * Replays the cross-keyboard bench pilot's CleverKeys swipes (Note10+, 2026-12-20,
- * `docs/eval/2026-12-2x-keyboard-bench.md`) through the shipped decoders on the JVM.
+ * `docs/eval/2026-12-21-keyboard-bench.md`) through the shipped decoders on the JVM.
  *
  * The injected gestures are read from the committed injector scripts
- * (`docs/eval/2026-12-2x-keyboard-bench-data/pilot-note/raw/cleverkeys-{synth,replay}-*-000.inj`,
+ * (`docs/eval/2026-12-21-keyboard-bench-data/pilot-note/raw/cleverkeys-{synth,replay}-*-000.inj`,
  * kept unpacked beside `raw.tar.xz` for this test; screen px
  * with per-point times; the last point is the UP) and mapped onto the keyboard view the way the
  * phone saw them: see [NoteGeometry]. The recognizer's sample filter (noise threshold, the 500 ms
@@ -236,7 +236,7 @@ class KbBenchPilotReplayTest {
     private companion object {
         // The rc.2 pilot on the Note10+, not phase 2's `note/` (rc.3, y clamp): the assertions below
         // pin facts of the pilot run.
-        const val DATA = "docs/eval/2026-12-2x-keyboard-bench-data/pilot-note"
+        const val DATA = "docs/eval/2026-12-21-keyboard-bench-data/pilot-note"
         /** `Defaults.SWIPE_NOISE_THRESHOLD`. */
         const val NOISE_PX = 1.26f
     }

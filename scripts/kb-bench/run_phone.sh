@@ -10,7 +10,7 @@ set -uo pipefail
 PHONE=$1; LIMIT=${2:-0}; REPS=${3:-5}; shift 3 2>/dev/null || shift $#
 KBS=("$@"); [ ${#KBS[@]} -gt 0 ] || KBS=(cleverkeys gboard swiftkey futo heliboard)
 D="$(cd "$(dirname "$0")" && pwd)"
-OUT="$D/../../docs/eval/2026-12-2x-keyboard-bench-data/$PHONE"
+OUT="$D/../../docs/eval/2026-12-21-keyboard-bench-data/$PHONE"
 K=(python3 -I "$D/kbbench.py" --phone "$PHONE")
 mkdir -p "$OUT"; LOG="$OUT/run.log"
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }

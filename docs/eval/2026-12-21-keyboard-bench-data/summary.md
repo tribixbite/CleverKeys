@@ -27,6 +27,7 @@
 | note | tap typos | 85.0 % (n=40) | 50.0 % (n=40) | 67.5 % (n=40) | 52.5 % (n=40) | 80.0 % (n=40) |
 | note | load-cold | 129 ms (p90 135, n=5) | 379 ms (p90 407, n=5) | 273 ms (p90 313, n=5) | 185 ms (p90 212, n=5) | 181 ms (p90 183, n=5) |
 | note | load-warm | 103 ms (p90 109, n=5) | 191 ms (p90 199, n=5) | 106 ms (p90 139, n=5) | 126 ms (p90 147, n=5) | 115 ms (p90 120, n=5) |
+| note | voice |  | WER 14.4 % (n=18) | WER 19.3 % (n=18) | WER 20.7 % (n=18) |  |
 | pixel | replay contractions | 87.5 % (n=8) | 100.0 % (n=8) | 100.0 % (n=8) | 75.0 % (n=8) | 100.0 % (n=8) |
 | pixel | replay contractions-ambiguous | 40.0 % (n=5) | 80.0 % (n=5) | 80.0 % (n=5) | 60.0 % (n=5) | 60.0 % (n=5) |
 | pixel | replay double-letter words | 87.5 % (n=16) | 87.5 % (n=16) | 62.5 % (n=16) | 81.2 % (n=16) | 75.0 % (n=16) |
@@ -81,3 +82,4 @@
 | saga | tap typos | 85.0 % (n=40) | 40.0 % (n=40) | 65.0 % (n=40) | 52.5 % (n=40) | 80.0 % (n=40) |
 | saga | load-cold | 79 ms (p90 104, n=5) | 149 ms (p90 151, n=5) | 176 ms (p90 194, n=5) | 137 ms (p90 152, n=5) | 120 ms (p90 173, n=5) |
 | saga | load-warm | 78 ms (p90 84, n=5) | 74 ms (p90 98, n=5) | 100 ms (p90 119, n=5) | 89 ms (p90 129, n=5) | 83 ms (p90 99, n=5) |
+| saga | voice |  | WER 64.3 % (n=18) | WER 62.9 % (n=18) | WER 31.7 % (n=18) |  |

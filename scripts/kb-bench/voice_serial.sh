@@ -12,7 +12,7 @@
 set -uo pipefail
 QUIET_END=${QUIET_END:-04:00}
 D="$(cd "$(dirname "$0")" && pwd)"
-DATA="$D/../../docs/eval/2026-12-2x-keyboard-bench-data"
+DATA="$D/../../docs/eval/2026-12-21-keyboard-bench-data"
 PACKS=${PACKS:-$HOME/claudetmp/kb-bench/dl-voicepacks}
 V="$D/voice_phone.sh"
 declare -A SER=([note]=192.168.0.111:5555 [saga]=192.168.0.202:5555 [pixel]=192.168.0.210:5555)
