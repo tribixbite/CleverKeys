@@ -1,0 +1,19 @@
+exec i36.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i36.start
+tap i36.w0.0 912 1709
+sleep 140
+tap i36.w0.1 753 2038
+sleep 140
+tap i36.w0.2 540 2038
+sleep 140
+tap i36.w0.3 274 1709
+sleep 140
+tap i36.w0.4 381 1709
+sleep 140
+tap i36.w0.5 487 1709
+sleep 140
+tap i36.sp0 540 2196
+sleep 250
+sleep 1100
+mark i36.end

@@ -1,0 +1,15 @@
+exec i12.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i12.start
+tap i12.w0.0 168 1709
+sleep 140
+tap i12.w0.1 274 1709
+sleep 140
+tap i12.w0.2 381 1709
+sleep 140
+tap i12.w0.3 274 1709
+sleep 140
+tap i12.sp0 540 2196
+sleep 250
+sleep 1100
+mark i12.end

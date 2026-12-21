@@ -1,4 +1,0 @@
-tap prime 540 1883
-sleep 600
-exec c am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
-sleep 600

@@ -1,0 +1,13 @@
+exec i3.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i3.start
+tap i3.w0.0 750 1601
+sleep 140
+tap i3.w0.1 897 1760
+sleep 140
+tap i3.w0.2 897 1760
+sleep 140
+tap i3.sp0 504 2066
+sleep 250
+sleep 1100
+mark i3.end

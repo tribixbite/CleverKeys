@@ -182,6 +182,9 @@ class Phone:
         out = self.sh("CLASSPATH=/data/local/tmp/kbb-inj.dex app_process / Inj "
                       "/data/local/tmp/kbb-script.txt", timeout=timeout)
         (self.out / "raw" / f"{tag}.injout").write_text(out)
+        if "GUARDFAIL" in out:
+            raise RuntimeError(f"injector stopped: focus left the host app ({tag}): "
+                               + next(l for l in out.splitlines() if "GUARDFAIL" in l))
         return out.splitlines()
 
 
@@ -327,6 +330,7 @@ def ime_inset(ph: Phone) -> int:
     time.sleep(0.3)
     ins = [l.split() for l in ph.logcat_kbb() if l.startswith("INS ")]
     if ins and len(ins[-1]) >= 4 and ins[-1][2] == "1":
+        ph.nav_bar = int(ins[-1][4]) if len(ins[-1]) >= 5 else 0
         return int(ins[-1][3])
     return 0
 
@@ -359,7 +363,8 @@ def run_probe(ph: Phone, points: List[Tuple[float, float]], tag: str,
     script = [f"exec clear0 am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR", "sleep 500"]
     for i, (x, y) in enumerate(points):
         if i and i % clear_every == 0:
-            script += [f"exec clear{i} am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR",
+            script += [f"guard g{i} {HOST_PKG}",
+                       f"exec clear{i} am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR",
                        "sleep 500"]
         script += [f"tap p{i} {x:.0f} {y:.0f}", f"sleep {gap_ms}", f"mark e{i}"]
     ph.logcat_clear()
@@ -423,7 +428,10 @@ def calibrate(ph: Phone, kb: str) -> Geometry:
     x0 = 0.43 * w
     # Stage 1: the lower two thirds of the keyboard (space bar, z-row, a-row).
     ys = []
-    y = h - 8.0
+    # start above the navigation bar (3-button nav on the Saga: a probe at the bottom edge hit
+    # Home, 2026-12-20) and never below the space bar's own row
+    nav = getattr(ph, "nav_bar", 0)
+    y = h - nav - 8.0
     while y > h - 0.66 * inset:
         ys.append(y)
         y -= step_y
@@ -795,7 +803,13 @@ def char_errors(ref: str, hyp: str) -> Tuple[int, int]:
 # ─────────────────────────────── modes ─────────────────────────────────
 
 def ensure_host(ph: Phone) -> None:
-    """Host app in front with its field focused and the keyboard shown."""
+    """Host app in front (the notification shade collapsed first: on the Pixel another session
+    leaves it open, and it holds focus over the app)."""
+    if "isKeyguardShowing=true" in ph.sh("dumpsys window | grep -m1 isKeyguardShowing"):
+        raise RuntimeError("phone is locked: stop (never unlock it from the harness)")
+    if "NotificationShade" in ph.focus():
+        ph.sh("cmd statusbar collapse")
+        time.sleep(1.0)
     if HOST_PKG not in ph.focus():
         ph.sh(f"am start -W -n {HOST_ACT}")
         time.sleep(1.5)
@@ -862,7 +876,8 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
     meta: List[Tuple[int, Item, str]] = []
     for idx, it in enumerate(sel, start=offset):
         lab = f"i{idx}"
-        b = [f"exec {lab}.clear am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR", "sleep 600",
+        b = [f"guard {lab}.guard {HOST_PKG}",
+             f"exec {lab}.clear am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR", "sleep 600",
              f"mark {lab}.start"]
         note = ""
         for wi, word in enumerate(it.letters):
@@ -994,6 +1009,26 @@ def load_test(ph: Phone, kb: str, reps: int) -> Path:
 
 # ─────────────────────────────── voice ─────────────────────────────────
 
+VOICE_LOCK = Path.home() / ".cache" / "kb-bench-voice.lock"
+
+
+class voice_lock:
+    """Host-wide exclusive lock (fcntl.flock, blocking) held while a phone plays a clip, so no
+    two phones ever play audio at the same time."""
+
+    def __enter__(self) -> "voice_lock":
+        import fcntl
+        VOICE_LOCK.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = open(VOICE_LOCK, "w")
+        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        import fcntl
+        fcntl.flock(self.fh, fcntl.LOCK_UN)
+        self.fh.close()
+
+
 def voice_clips() -> List[Tuple[str, str]]:
     """(asset name, reference transcript) for the 18 LibriSpeech clips."""
     d = None
@@ -1022,7 +1057,8 @@ def wav_seconds(name: str) -> float:
 def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
                stop_tap: bool, hold_ms: int = 0, variant: str = "",
                mic_to: Optional[Tuple[int, int]] = None) -> Path:
-    """For each clip: clear, tap the keyboard's microphone key at `mic`, wait 1.5 s, play the
+    """For each clip: fresh keyboard process (see below), clear, tap the keyboard's microphone
+    key at `mic`, wait 3 s (cloud recognisers need a moment to open), play the
     clip from the host app (phone loudspeaker), wait for it to end + 8 s (cloud recognisers
     commit their last words late: SwiftKey lost them at + 4 s in the pilot), read the field.
     `stop_tap`: tap the mic key again after the clip (keyboards that keep listening).
@@ -1043,15 +1079,33 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
                    f"{(mic[1] + mic_to[1]) / 2:.0f} 80 {mic_to[0]} {mic_to[1]} 100 {mic_to[0]} {mic_to[1]}"
                    if mic_to else
                    f"trace {lab}.mic 0 {mic[0]} {mic[1]} {hold_ms} {mic[0]} {mic[1]}" if hold_ms
-                   else f"tap {lab}.mic {mic[0]} {mic[1]}"), "sleep 1500",
+                   else f"tap {lab}.mic {mic[0]} {mic[1]}"), "sleep 3000",
                   f"exec {lab}.play am broadcast -p {HOST_PKG} -a org.kbbench.PLAY --es asset {asset}",
                   f"sleep {int(dur * 1000) + 8000}"]
         if stop_tap:
             script += [f"tap {lab}.stop {mic[0]} {mic[1]}", "sleep 2500"]
         script += [f"mark {lab}.end"]
+        # Every clip starts from a fresh keyboard process in typing mode: keyboards remember an
+        # open voice session across hide/show (Gboard and SwiftKey reopened listening, so the
+        # next mic tap turned it OFF: phase 2 Saga, clips 2-18 lost), so hide, force-stop,
+        # re-select, wait, show.
         ensure_host(ph)
+        ph.broadcast("HIDE")
+        ph.sh(f"am force-stop {KEYBOARDS[kb].pkg}")
+        time.sleep(1.0)
+        ph.sh(f"ime set {KEYBOARDS[kb].ime}")
+        time.sleep(3.0)
+        focus_field(ph)
+        time.sleep(1.5)
         ph.logcat_clear()
-        inj = parse_inj(ph.inject("\n".join(script), f"voice-{kb}-{ci}"))
+        # One phone plays at a time: the phones sit side by side, and each microphone heard the
+        # other phone's loudspeaker when two voice runs overlapped (2026-12-20; those rows are in
+        # voice-crosstalk-discarded/). The host-wide lock covers the mic tap, the 3 s lead-in,
+        # the clip and the 8 s tail; the host times are kept in the row as proof.
+        with voice_lock():
+            t_lock = time.time()
+            inj = parse_inj(ph.inject("\n".join(script), f"voice-{kb}-{ci}"))
+            t_unlock = time.time()
         lines = ph.logcat_kbb()
         (ph.out / "raw" / f"voice-{kb}-{ci}.kbb").write_text("\n".join(lines))
         texts, other = parse_kbb(lines)
@@ -1062,7 +1116,7 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         we, wn = word_errors(ref_n, hyp_n)
         ce, cn = char_errors(ref_n, hyp_n)
         rec = {"keyboard": kb, "variant": variant, "phone": ph.name, "clip": asset, "ref": ref_n,
-               "field": got,
+               "field": got, "host_t_start": round(t_lock, 3), "host_t_end": round(t_unlock, 3),
                "word_err": we, "words": wn, "char_err": ce, "chars": cn,
                "final_after_audio_ms": round((last_change - play_end) / 1e6)
                if play_end and last_change else None}
@@ -1071,9 +1125,9 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         rec["meminfo_total"] = mem[1:4] if len(mem) > 3 else mem
         print(f"{asset}: WER {we}/{wn} -> {got!r}")
         rows.append(rec)
+        ph.broadcast("STOP")
         ph.broadcast("HIDE")
         time.sleep(1.0)
-        focus_field(ph)
     with open(path, "a") as fh:
         for r in rows:
             fh.write(json.dumps(r) + "\n")
@@ -1112,6 +1166,57 @@ def ui_tap(ph: Phone, pattern: str, pkg: str) -> bool:
             return True
     print(f"no node matches {pattern!r}")
     return False
+
+
+# ──────────────────────── CleverKeys voice packs ───────────────────────
+
+def import_voicepack(ph: Phone, zip_path: Path) -> bool:
+    """Import a voice pack into the CleverKeys app under test (Settings → Voice input → Import
+    voice pack → the system file picker). The pack is pushed to Download for the picker and
+    deleted there afterwards; RECORD_AUDIO is granted for the import (it requests it) and left
+    to the caller to revoke. Returns True when Settings lists the pack as installed."""
+    name = zip_path.name
+    ph.adb("push", str(zip_path), f"/sdcard/Download/{name}", check=True, timeout=600)
+    ph.sh("pm grant tribixbite.cleverkeys android.permission.RECORD_AUDIO")
+    ph.sh("am start -n tribixbite.cleverkeys/.SettingsActivity")
+    time.sleep(3)
+    ui_tap(ph, "Search settings…", "tribixbite.cleverkeys")
+    time.sleep(1.5)
+    ph.guard("cleverkeys.SettingsActivity")
+    ph.sh("input text voice")
+    time.sleep(2)
+    ui_tap(ph, "Import voice pack", "tribixbite.cleverkeys")   # the search hit
+    time.sleep(3)
+    ui_tap(ph, "Import voice pack", "tribixbite.cleverkeys")   # the button
+    time.sleep(3)
+    picked = ui_tap(ph, re.escape(name), "documentsui")
+    if not picked:
+        # the picker may open on "Recent": go to Downloads, else search for the file
+        ui_tap(ph, "Show roots", "documentsui")
+        time.sleep(1.5)
+        ui_tap(ph, "Downloads", "documentsui")
+        time.sleep(2.5)
+        picked = ui_tap(ph, re.escape(name), "documentsui")
+    if not picked:
+        ui_tap(ph, "Search", "documentsui")
+        time.sleep(1.5)
+        ph.guard("documentsui")
+        ph.sh(f"input text {name.split('.')[0]}")
+        ph.sh("input keyevent ENTER")
+        time.sleep(2.5)
+        ui_tap(ph, re.escape(name), "documentsui")
+    variant = "small" if "small" in name else "tiny"
+    ok = False
+    for _ in range(30):
+        time.sleep(2)
+        # the pack's own row ("English — Moonshine v2 small (streaming)"); the "Installed …"
+        # header can be scrolled off on a short screen (Pixel)
+        if any(re.search(rf"Moonshine v2 {variant}", t) for t, *_ in ui_nodes(ph)):
+            ok = True
+            break
+    ph.sh(f"rm /sdcard/Download/{name}")
+    print(f"import {name}: {'installed' if ok else 'NOT confirmed'}")
+    return ok
 
 
 # ──────────────────────────── summary ──────────────────────────────────
@@ -1205,6 +1310,101 @@ def summarize(out: Path) -> None:
         lines.append(f"| {ph} | {label} | " + " | ".join(cells) + " |")
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
+
+
+# ─────────────────────────── pooled table ──────────────────────────────
+
+# Rows of the README / headline table: (label, mode, set) for accuracy rows.
+HEADLINE_ACC = [
+    ("Autocorrect: typed misspellings fixed (tap)", "tap", "typos"),
+    ("Tap: contraction letters get the apostrophe", "tap", "contractions"),
+    ("Tap: correct words and sentences left alone", "tap", "long+short+sentences"),
+    ("Swipe, synthetic: contractions", "synth", "contractions"),
+    ("Swipe, synthetic: long words (10+ letters)", "synth", "long"),
+    ("Swipe, synthetic: short words (2-3 letters)", "synth", "short"),
+    ("Swipe, synthetic: words with a doubled letter", "synth", "double-letter words"),
+    ("Swipe, synthetic: whole sentences exact", "synth", "sentences"),
+    ("Swipe, replayed human traces: contractions", "replay", "contractions"),
+    ("Swipe, replayed human traces: long words", "replay", "long"),
+    ("Swipe, replayed human traces: short words", "replay", "short"),
+    ("Swipe, replayed human traces: whole sentences exact", "replay", "sentences"),
+    ("Swipe, synthetic without timing cues: whole sentences exact", "synthflat", "sentences"),
+]
+# The Note10+'s SwiftKey is the maintainer's signed-in copy: shown apart, never pooled.
+EXCLUDE_FROM_POOL = {("swiftkey", "note")}
+
+
+def pooled_table(out: Path) -> str:
+    """Markdown table pooled over the phones: item-level % exact (correct / items, all phones),
+    sentence WER, median cold/warm show latency, voice WER. SwiftKey on the Note10+ is left out
+    of the pool (EXCLUDE_FROM_POOL) and given as its own column."""
+    rows: Dict[Tuple[str, str, str, str], Dict[object, dict]] = {}
+    loads: Dict[Tuple[str, str], List[float]] = {}
+    voice: Dict[str, List[dict]] = {}
+    phones = sorted(p.name for p in out.iterdir() if p.is_dir() and not p.name.startswith("pilot"))
+    for ph in phones:
+        pdir = out / ph
+        for f in pdir.glob("results-*.jsonl"):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                if "ok" not in r:
+                    continue
+                st = r["set"]
+                if st == "contractions" and r.get("ambiguous"):
+                    continue
+                keys = [st]
+                if st in ("long", "short", "sentences"):
+                    keys.append("long+short+sentences")
+                if st in ("contractions", "long", "short") and re.search(r"(.)\1", r["letters"]):
+                    keys.append("double-letter words")
+                for k in keys:
+                    rows.setdefault((r["keyboard"], ph, r["mode"], k), {})[f"{st}:{r['i']}"] = r
+        for f in pdir.glob("load-*.jsonl"):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                if r.get("shown_ms") is not None:
+                    loads.setdefault((r["keyboard"], ph, r["kind"]), []).append(r["shown_ms"])
+        for f in pdir.glob("voice-*.jsonl"):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                kbv = r["keyboard"] + (f"-{r['variant']}" if r.get("variant") else "")
+                voice.setdefault(f"{kbv}@{ph}", []).append(r)
+    cols = [(k, KEYBOARDS[k].name) for k in KEYBOARDS] + [("swiftkey@note", "SwiftKey, signed in (Note10+)")]
+
+    def acc(kb: str, mode: str, st: str) -> str:
+        sel_ph = ["note"] if kb == "swiftkey@note" else [p for p in phones if (kb, p) not in EXCLUDE_FROM_POOL]
+        k = "swiftkey" if kb == "swiftkey@note" else kb
+        rs = [r for p in sel_ph for r in rows.get((k, p, mode, st), {}).values()]
+        if not rs:
+            return "-"
+        n = sum(r["ok"] for r in rs)
+        cell = f"{100 * n / len(rs):.0f} % ({n}/{len(rs)})"
+        if st == "sentences":
+            we, wn = sum(r["word_err"] for r in rs), sum(r["words"] for r in rs)
+            cell += f", WER {100 * we / wn:.1f} %"
+        return cell
+
+    def lat(kb: str, kind: str) -> str:
+        sel_ph = ["note"] if kb == "swiftkey@note" else [p for p in phones if (kb, p) not in EXCLUDE_FROM_POOL]
+        k = "swiftkey" if kb == "swiftkey@note" else kb
+        v = sorted(x for p in sel_ph for x in loads.get((k, p, kind), []))
+        return f"{statistics.median(v):.0f} ms" if v else "-"
+
+    lines = ["| Test | " + " | ".join(n for _, n in cols) + " |", "|---|" + "---|" * len(cols)]
+    for label, mode, st in HEADLINE_ACC:
+        lines.append(f"| {label} | " + " | ".join(acc(k, mode, st) for k, _ in cols) + " |")
+    for kind, label in (("cold", "Keyboard shown, cold (median)"), ("warm", "Keyboard shown, warm (median)")):
+        lines.append(f"| {label} | " + " | ".join(lat(k, kind) for k, _ in cols) + " |")
+    vkeys = sorted({k.split("@")[0] for k in voice})
+    for vk in vkeys:
+        rs = [r for k, v in voice.items() if k.split("@")[0] == vk for r in v
+              if not (vk == "swiftkey" and k.endswith("@note"))]
+        we, wn = sum(r["word_err"] for r in rs), sum(r["words"] for r in rs)
+        ph_n = len({r["phone"] for r in rs})
+        lines.append(f"| Voice WER, {vk} ({len(rs)} clips, {ph_n} phones) | "
+                     + " | ".join((f"{100 * we / wn:.1f} %" if vk.split("-")[0] == k else "")
+                                  for k, _ in cols) + " |")
+    return "\n".join(lines) + "\n"
 
 
 # ───────────────────────────── builds ──────────────────────────────────
@@ -1323,6 +1523,8 @@ def main() -> None:
     s.add_argument("keyboards", nargs="*", default=["cleverkeys"])
     sub.add_parser("ui-list")
     sub.add_parser("builds")
+    s = sub.add_parser("import-voicepack")
+    s.add_argument("zip", type=Path)
     s = sub.add_parser("ui-tap")
     s.add_argument("pattern")
     s.add_argument("pkg", help="package that must hold focus for the tap")
@@ -1351,6 +1553,8 @@ def main() -> None:
     a = ap.parse_args()
     if a.cmd == "score":
         summarize(a.out)
+        (a.out / "pooled.md").write_text(pooled_table(a.out))
+        print(pooled_table(a.out))
         return
     if a.cmd == "fit-timing":
         fit_timing(a.geometry)
@@ -1363,6 +1567,8 @@ def main() -> None:
     ph = Phone(a.phone, a.out)
     if a.cmd == "snapshot":
         snapshot(ph)
+    elif a.cmd == "import-voicepack":
+        sys.exit(0 if import_voicepack(ph, a.zip) else 1)
     elif a.cmd == "builds":
         record_builds(ph)
     elif a.cmd == "ui-list":

@@ -1,6 +1,7 @@
 // Copied from docs/eval/2026-12-06-device-benchmarks-data/tools/Inj.java (2026-12-06 bench);
 // kb-bench adds "trace LABEL T X Y ..." (timed gestures for replayed and synthetic swipes) and
-// "exec LABEL CMD..." (run a command, e.g. am broadcast to the host app, between items).
+// "exec LABEL CMD..." (run a command, e.g. am broadcast to the host app, between items) and
+// "guard LABEL PKG" (abort the script unless PKG has input focus).
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.InputEvent;
@@ -171,6 +172,24 @@ public class Inj {
                         if (i == 0) System.out.println("DOWN " + p[1] + " " + wall());
                     }
                     System.out.println("UP " + p[1] + " " + wall());
+                    break;
+                }
+                case "guard": {
+                    // guard LABEL PKG : stop the whole script unless PKG holds input focus, so a
+                    // tap that changed the foreground app (a nav-bar hit, a dialog) can never
+                    // send the following input into another app (kb-bench, 2026-12-20).
+                    Process pr = Runtime.getRuntime().exec(new String[]{"dumpsys", "window"});
+                    BufferedReader in = new BufferedReader(new java.io.InputStreamReader(pr.getInputStream()));
+                    String l, focus = "";
+                    while ((l = in.readLine()) != null) {
+                        if (l.contains("mCurrentFocus")) { focus = l.trim(); break; }
+                    }
+                    pr.destroy();
+                    if (!focus.contains(p[2])) {
+                        System.out.println("GUARDFAIL " + p[1] + " " + wall() + " " + focus);
+                        System.out.flush();
+                        System.exit(3);
+                    }
                     break;
                 }
                 case "exec": {

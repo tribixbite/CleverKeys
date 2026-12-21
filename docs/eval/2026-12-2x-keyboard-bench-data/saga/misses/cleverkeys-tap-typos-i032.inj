@@ -1,0 +1,17 @@
+exec i32.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i32.start
+tap i32.w0.0 487 1709
+sleep 140
+tap i32.w0.1 593 1709
+sleep 140
+tap i32.w0.2 487 1709
+sleep 140
+tap i32.w0.3 274 1709
+sleep 140
+tap i32.w0.4 221 1874
+sleep 140
+tap i32.sp0 540 2196
+sleep 250
+sleep 1100
+mark i32.end

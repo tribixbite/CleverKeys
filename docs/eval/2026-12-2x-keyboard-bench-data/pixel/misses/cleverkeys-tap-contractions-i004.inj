@@ -1,0 +1,11 @@
+exec i4.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i4.start
+tap i4.w0.0 750 1601
+sleep 140
+tap i4.w0.1 307 1760
+sleep 140
+tap i4.sp0 504 2066
+sleep 250
+sleep 1100
+mark i4.end

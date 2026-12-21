@@ -34,7 +34,7 @@ import java.util.List;
  * System.nanoTime() (CLOCK_MONOTONIC, the clock the injector also prints), one event per line:
  *
  *   KBB TXT <nanos> <compStart> <compEnd> <selEnd> <escaped text>   after every text change
- *   KBB INS <nanos> <imeVisible 0|1> <imeBottomPx>                  every insets dispatch
+ *   KBB INS <nanos> <imeVisible 0|1> <imeBottomPx> <navBarPx>       every insets dispatch
  *   KBB ANIM_START|ANIM_END <nanos> <imeVisible 0|1> <imeBottomPx>  IME insets animation
  *   KBB TOUCH <nanos> <action> <eventTimeMs>                        touches on the field
  *   KBB FOCUS <nanos> <0|1>                                         field focus changes
@@ -77,10 +77,13 @@ public class MainActivity extends Activity {
                 + " |" + esc(e) + "|");
     }
 
+    /** "imeVisible imeBottomPx navBarBottomPx" (the nav bar height lets the harness keep its
+     *  probe taps off the navigation buttons). */
     private static String imeState(WindowInsets in) {
         boolean vis = in.isVisible(WindowInsets.Type.ime());
         int bottom = in.getInsets(WindowInsets.Type.ime()).bottom;
-        return (vis ? "1" : "0") + " " + bottom;
+        int nav = in.getInsets(WindowInsets.Type.navigationBars()).bottom;
+        return (vis ? "1" : "0") + " " + bottom + " " + nav;
     }
 
     private final BroadcastReceiver control = new BroadcastReceiver() {

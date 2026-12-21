@@ -1,0 +1,40 @@
+{"i": 4, "target": "I'd", "letters": "id", "skipped": "no held-out trace for id"}
+{"i": 6, "target": "you'll", "letters": "youll", "skipped": "no held-out trace for youll"}
+{"i": 7, "target": "you've", "letters": "youve", "skipped": "no held-out trace for youve"}
+{"i": 8, "target": "you'd", "letters": "youd", "skipped": "no held-out trace for youd"}
+{"i": 9, "target": "he's", "letters": "hes", "skipped": "no held-out trace for hes"}
+{"i": 10, "target": "she's", "letters": "shes", "skipped": "no held-out trace for shes"}
+{"i": 14, "target": "we've", "letters": "weve", "skipped": "no held-out trace for weve"}
+{"i": 15, "target": "they're", "letters": "theyre", "skipped": "no held-out trace for theyre"}
+{"i": 16, "target": "they'll", "letters": "theyll", "skipped": "no held-out trace for theyll"}
+{"i": 17, "target": "they've", "letters": "theyve", "skipped": "no held-out trace for theyve"}
+{"i": 19, "target": "won't", "letters": "wont", "skipped": "no held-out trace for wont"}
+{"i": 0, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "don't", "letters": "dont", "ambiguous": false, "source": "", "field": "Don't", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 5}
+{"i": 1, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "I'm", "letters": "im", "ambiguous": false, "source": "", "field": "I'm", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 3}
+{"i": 2, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "I've", "letters": "ive", "ambiguous": false, "source": "", "field": "I've", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 4}
+{"i": 3, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "I'll", "letters": "ill", "ambiguous": true, "source": "", "field": "I'll", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 4}
+{"i": 5, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "you're", "letters": "youre", "ambiguous": false, "source": "", "field": "You're", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 6}
+{"i": 11, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "it's", "letters": "its", "ambiguous": true, "source": "", "field": "It's", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 4}
+{"i": 12, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "we're", "letters": "were", "ambiguous": true, "source": "", "field": "Were", "ok": false, "word_err": 1, "words": 1, "char_err": 1, "chars": 5}
+{"i": 13, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "we'll", "letters": "well", "ambiguous": true, "source": "", "field": "Week", "ok": false, "word_err": 1, "words": 1, "char_err": 3, "chars": 5}
+{"i": 18, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "can't", "letters": "cant", "ambiguous": true, "source": "", "field": "Can't", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 5}
+{"i": 20, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "didn't", "letters": "didnt", "ambiguous": false, "source": "", "field": "Didn't", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 6}
+{"i": 21, "target": "doesn't", "letters": "doesnt", "skipped": "no held-out trace for doesnt"}
+{"i": 23, "target": "aren't", "letters": "arent", "skipped": "no held-out trace for arent"}
+{"i": 24, "target": "wasn't", "letters": "wasnt", "skipped": "no held-out trace for wasnt"}
+{"i": 25, "target": "weren't", "letters": "werent", "skipped": "no held-out trace for werent"}
+{"i": 26, "target": "haven't", "letters": "havent", "skipped": "no held-out trace for havent"}
+{"i": 27, "target": "hasn't", "letters": "hasnt", "skipped": "no held-out trace for hasnt"}
+{"i": 28, "target": "hadn't", "letters": "hadnt", "skipped": "no held-out trace for hadnt"}
+{"i": 29, "target": "wouldn't", "letters": "wouldnt", "skipped": "no held-out trace for wouldnt"}
+{"i": 30, "target": "couldn't", "letters": "couldnt", "skipped": "no held-out trace for couldnt"}
+{"i": 31, "target": "shouldn't", "letters": "shouldnt", "skipped": "no held-out trace for shouldnt"}
+{"i": 34, "target": "there's", "letters": "theres", "skipped": "no held-out trace for theres"}
+{"i": 35, "target": "here's", "letters": "heres", "skipped": "no held-out trace for heres"}
+{"i": 36, "target": "let's", "letters": "lets", "skipped": "no held-out trace for lets"}
+{"i": 37, "target": "who's", "letters": "whos", "skipped": "no held-out trace for whos"}
+{"i": 38, "target": "where's", "letters": "wheres", "skipped": "no held-out trace for wheres"}
+{"i": 39, "target": "it'll", "letters": "itll", "skipped": "no held-out trace for itll"}
+{"i": 22, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "isn't", "letters": "isnt", "ambiguous": false, "source": "", "field": "Isn't", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 5}
+{"i": 32, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "that's", "letters": "thats", "ambiguous": false, "source": "", "field": "That's", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 6}
+{"i": 33, "keyboard": "heliboard", "phone": "saga", "mode": "replay", "set": "contractions", "target": "what's", "letters": "whats", "ambiguous": false, "source": "", "field": "What's", "ok": true, "word_err": 0, "words": 1, "char_err": 0, "chars": 6}

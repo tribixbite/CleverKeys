@@ -1,2 +1,5 @@
 # full-resolution screenshots stay local; the < 1000 px JPEG copies are kept
 */shots/*.png
+# per-batch injector scripts and logcat are kept only inside raw.tar.xz (41 MB unpacked)
+*/raw/
+*/*/raw/

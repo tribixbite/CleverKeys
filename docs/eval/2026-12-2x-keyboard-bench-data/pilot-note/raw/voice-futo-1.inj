@@ -1,7 +1,0 @@
-exec c1.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
-sleep 700
-tap c1.mic 1018 1454
-sleep 1500
-exec c1.play am broadcast -p org.kbbench.host -a org.kbbench.PLAY --es asset voice/01-6930-75918-0004.wav
-sleep 15065
-mark c1.end

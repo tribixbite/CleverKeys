@@ -1,95 +1,406 @@
 keyboard,kind,mode,n,phone,set,anim_end_ms_p50,cer_pct,exact_pct,shown_ms_p50,shown_ms_p90,wer_pct
-cleverkeys,accuracy,replay,4,note,contractions,,33.3,50.0,,,50.0
-cleverkeys,accuracy,replay,1,note,contractions-ambiguous,,0.0,100.0,,,0.0
-cleverkeys,accuracy,replay,6,note,long,,0.0,100.0,,,0.0
-cleverkeys,accuracy,replay,6,note,sentences,,4.4,50.0,,,7.3
-cleverkeys,accuracy,replay,6,note,short,,0.0,100.0,,,0.0
-cleverkeys,accuracy,synth,4,note,contractions,,11.1,75.0,,,25.0
-cleverkeys,accuracy,synth,2,note,contractions-ambiguous,,0.0,100.0,,,0.0
-cleverkeys,accuracy,synth,6,note,long,,0.0,100.0,,,0.0
-cleverkeys,accuracy,synth,6,note,sentences,,5.5,33.3,,,14.6
-cleverkeys,accuracy,synth,6,note,short,,0.0,100.0,,,0.0
-cleverkeys,accuracy,tap,4,note,contractions,,0.0,100.0,,,0.0
-cleverkeys,accuracy,tap,2,note,contractions-ambiguous,,28.6,0.0,,,100.0
-cleverkeys,accuracy,tap,6,note,long,,0.0,100.0,,,0.0
-cleverkeys,accuracy,tap,6,note,sentences,,0.0,100.0,,,0.0
-cleverkeys,accuracy,tap,6,note,short,,0.0,100.0,,,0.0
-cleverkeys,accuracy,tap,6,note,typos,,0.0,100.0,,,0.0
-futo,accuracy,replay,4,note,contractions,,16.7,75.0,,,25.0
-futo,accuracy,replay,1,note,contractions-ambiguous,,0.0,100.0,,,0.0
-futo,accuracy,replay,6,note,long,,0.0,100.0,,,0.0
-futo,accuracy,replay,6,note,sentences,,3.9,66.7,,,4.9
-futo,accuracy,replay,6,note,short,,0.0,100.0,,,0.0
-futo,accuracy,synth,4,note,contractions,,0.0,100.0,,,0.0
-futo,accuracy,synth,2,note,contractions-ambiguous,,28.6,50.0,,,50.0
-futo,accuracy,synth,6,note,long,,6.5,83.3,,,16.7
-futo,accuracy,synth,6,note,sentences,,1.1,83.3,,,2.4
-futo,accuracy,synth,6,note,short,,0.0,100.0,,,0.0
-futo,accuracy,tap,4,note,contractions,,0.0,100.0,,,0.0
-futo,accuracy,tap,2,note,contractions-ambiguous,,0.0,100.0,,,0.0
-futo,accuracy,tap,6,note,long,,0.0,100.0,,,0.0
-futo,accuracy,tap,6,note,sentences,,0.0,100.0,,,0.0
-futo,accuracy,tap,6,note,short,,0.0,100.0,,,0.0
-futo,accuracy,tap,6,note,typos,,11.8,33.3,,,66.7
-gboard,accuracy,replay,4,note,contractions,,0.0,100.0,,,0.0
-gboard,accuracy,replay,1,note,contractions-ambiguous,,0.0,100.0,,,0.0
-gboard,accuracy,replay,6,note,long,,0.0,100.0,,,0.0
-gboard,accuracy,replay,6,note,sentences,,7.7,66.7,,,7.3
-gboard,accuracy,replay,6,note,short,,0.0,100.0,,,0.0
-gboard,accuracy,synth,4,note,contractions,,0.0,100.0,,,0.0
-gboard,accuracy,synth,2,note,contractions-ambiguous,,14.3,50.0,,,50.0
-gboard,accuracy,synth,6,note,long,,0.0,100.0,,,0.0
-gboard,accuracy,synth,6,note,sentences,,0.0,100.0,,,0.0
-gboard,accuracy,synth,6,note,short,,0.0,100.0,,,0.0
-gboard,accuracy,tap,4,note,contractions,,0.0,100.0,,,0.0
-gboard,accuracy,tap,2,note,contractions-ambiguous,,14.3,50.0,,,50.0
-gboard,accuracy,tap,6,note,long,,0.0,100.0,,,0.0
-gboard,accuracy,tap,6,note,sentences,,0.0,100.0,,,0.0
-gboard,accuracy,tap,6,note,short,,0.0,100.0,,,0.0
-gboard,accuracy,tap,6,note,typos,,2.0,83.3,,,16.7
-heliboard,accuracy,replay,4,note,contractions,,0.0,100.0,,,0.0
-heliboard,accuracy,replay,1,note,contractions-ambiguous,,0.0,100.0,,,0.0
-heliboard,accuracy,replay,6,note,long,,0.0,100.0,,,0.0
-heliboard,accuracy,replay,6,note,sentences,,8.3,50.0,,,12.2
-heliboard,accuracy,replay,6,note,short,,8.3,83.3,,,16.7
-heliboard,accuracy,synth,4,note,contractions,,0.0,100.0,,,0.0
-heliboard,accuracy,synth,2,note,contractions-ambiguous,,0.0,100.0,,,0.0
-heliboard,accuracy,synth,6,note,long,,0.0,100.0,,,0.0
-heliboard,accuracy,synth,6,note,sentences,,0.0,100.0,,,0.0
-heliboard,accuracy,synth,6,note,short,,0.0,100.0,,,0.0
-heliboard,accuracy,tap,4,note,contractions,,0.0,100.0,,,0.0
-heliboard,accuracy,tap,2,note,contractions-ambiguous,,0.0,100.0,,,0.0
-heliboard,accuracy,tap,6,note,long,,0.0,100.0,,,0.0
-heliboard,accuracy,tap,6,note,sentences,,0.0,100.0,,,0.0
-heliboard,accuracy,tap,6,note,short,,0.0,100.0,,,0.0
-heliboard,accuracy,tap,6,note,typos,,2.0,83.3,,,16.7
-swiftkey,accuracy,replay,4,note,contractions,,0.0,100.0,,,0.0
-swiftkey,accuracy,replay,1,note,contractions-ambiguous,,0.0,100.0,,,0.0
-swiftkey,accuracy,replay,6,note,long,,0.0,100.0,,,0.0
-swiftkey,accuracy,replay,6,note,sentences,,17.1,33.3,,,22.0
-swiftkey,accuracy,replay,6,note,short,,0.0,100.0,,,0.0
-swiftkey,accuracy,synth,4,note,contractions,,0.0,100.0,,,0.0
-swiftkey,accuracy,synth,2,note,contractions-ambiguous,,28.6,50.0,,,50.0
-swiftkey,accuracy,synth,6,note,long,,0.0,100.0,,,0.0
-swiftkey,accuracy,synth,6,note,sentences,,0.0,100.0,,,0.0
-swiftkey,accuracy,synth,6,note,short,,0.0,100.0,,,0.0
-swiftkey,accuracy,tap,4,note,contractions,,0.0,100.0,,,0.0
-swiftkey,accuracy,tap,2,note,contractions-ambiguous,,0.0,100.0,,,0.0
-swiftkey,accuracy,tap,6,note,long,,0.0,100.0,,,0.0
-swiftkey,accuracy,tap,6,note,sentences,,0.0,100.0,,,0.0
-swiftkey,accuracy,tap,6,note,short,,0.0,100.0,,,0.0
-swiftkey,accuracy,tap,6,note,typos,,7.8,50.0,,,50.0
-cleverkeys,load-cold,,3,note,,454,,,138,157,
-cleverkeys,load-warm,,3,note,,408,,,93,110,
-futo,load-cold,,3,note,,507,,,190,200,
-futo,load-warm,,3,note,,450,,,132,160,
-gboard,load-cold,,3,note,,719,,,401,402,
-gboard,load-warm,,3,note,,480,,,162,188,
-heliboard,load-cold,,3,note,,501,,,183,210,
-heliboard,load-warm,,3,note,,436,,,118,120,
-swiftkey,load-cold,,3,note,,581,,,263,273,
-swiftkey,load-warm,,3,note,,430,,,113,130,
-futo,voice,,2,note,,,100.0,,,,100.0
-futo,voice,,2,saga,,,2.8,,,,9.5
-gboard,voice,,2,saga,,,19.9,,,,26.2
-swiftkey,voice,,2,saga,,,23.5,,,,23.8
+cleverkeys,accuracy,replay,8,note,contractions,,12.2,75.0,,,25.0
+cleverkeys,accuracy,replay,5,note,contractions-ambiguous,,13.0,40.0,,,60.0
+cleverkeys,accuracy,replay,16,note,double-letter words,,3.5,87.5,,,12.5
+cleverkeys,accuracy,replay,40,note,long,,3.5,90.0,,,10.0
+cleverkeys,accuracy,replay,30,note,sentences,,3.1,60.0,,,6.6
+cleverkeys,accuracy,replay,40,note,short,,1.0,97.5,,,2.5
+cleverkeys,accuracy,synth,30,note,contractions,,3.8,90.0,,,10.0
+cleverkeys,accuracy,synth,10,note,contractions-ambiguous,,10.6,60.0,,,40.0
+cleverkeys,accuracy,synth,19,note,double-letter words,,1.9,89.5,,,10.5
+cleverkeys,accuracy,synth,40,note,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synth,30,note,sentences,,0.2,93.3,,,1.0
+cleverkeys,accuracy,synth,40,note,short,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synthflat,30,note,contractions,,6.6,83.3,,,16.7
+cleverkeys,accuracy,synthflat,10,note,contractions-ambiguous,,14.9,50.0,,,50.0
+cleverkeys,accuracy,synthflat,19,note,double-letter words,,1.2,89.5,,,10.5
+cleverkeys,accuracy,synthflat,40,note,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synthflat,30,note,sentences,,1.9,73.3,,,5.1
+cleverkeys,accuracy,synthflat,40,note,short,,1.0,97.5,,,2.5
+cleverkeys,accuracy,tap,30,note,contractions,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,10,note,contractions-ambiguous,,10.6,50.0,,,50.0
+cleverkeys,accuracy,tap,19,note,double-letter words,,1.2,89.5,,,10.5
+cleverkeys,accuracy,tap,40,note,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,30,note,sentences,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,40,note,short,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,40,note,typos,,2.0,85.0,,,15.0
+cleverkeys,accuracy,replay,8,pixel,contractions,,4.9,87.5,,,12.5
+cleverkeys,accuracy,replay,5,pixel,contractions-ambiguous,,13.0,40.0,,,60.0
+cleverkeys,accuracy,replay,16,pixel,double-letter words,,3.5,87.5,,,12.5
+cleverkeys,accuracy,replay,40,pixel,long,,3.5,90.0,,,10.0
+cleverkeys,accuracy,replay,30,pixel,sentences,,3.1,60.0,,,6.6
+cleverkeys,accuracy,replay,40,pixel,short,,1.0,97.5,,,2.5
+cleverkeys,accuracy,synth,30,pixel,contractions,,4.9,86.7,,,13.3
+cleverkeys,accuracy,synth,10,pixel,contractions-ambiguous,,10.6,60.0,,,40.0
+cleverkeys,accuracy,synth,19,pixel,double-letter words,,1.9,89.5,,,10.5
+cleverkeys,accuracy,synth,40,pixel,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synth,30,pixel,sentences,,0.2,93.3,,,1.0
+cleverkeys,accuracy,synth,40,pixel,short,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synthflat,30,pixel,contractions,,7.7,80.0,,,20.0
+cleverkeys,accuracy,synthflat,10,pixel,contractions-ambiguous,,14.9,50.0,,,50.0
+cleverkeys,accuracy,synthflat,19,pixel,double-letter words,,1.2,89.5,,,10.5
+cleverkeys,accuracy,synthflat,40,pixel,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synthflat,30,pixel,sentences,,1.7,73.3,,,4.5
+cleverkeys,accuracy,synthflat,40,pixel,short,,1.0,97.5,,,2.5
+cleverkeys,accuracy,tap,30,pixel,contractions,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,10,pixel,contractions-ambiguous,,10.6,50.0,,,50.0
+cleverkeys,accuracy,tap,19,pixel,double-letter words,,1.2,89.5,,,10.5
+cleverkeys,accuracy,tap,40,pixel,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,30,pixel,sentences,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,40,pixel,short,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,40,pixel,typos,,2.0,85.0,,,15.0
+cleverkeys,accuracy,replay,8,saga,contractions,,12.2,75.0,,,25.0
+cleverkeys,accuracy,replay,5,saga,contractions-ambiguous,,13.0,40.0,,,60.0
+cleverkeys,accuracy,replay,16,saga,double-letter words,,3.5,87.5,,,12.5
+cleverkeys,accuracy,replay,40,saga,long,,3.5,90.0,,,10.0
+cleverkeys,accuracy,replay,30,saga,sentences,,4.1,56.7,,,7.1
+cleverkeys,accuracy,replay,40,saga,short,,1.0,97.5,,,2.5
+cleverkeys,accuracy,synth,30,saga,contractions,,3.8,90.0,,,10.0
+cleverkeys,accuracy,synth,10,saga,contractions-ambiguous,,10.6,60.0,,,40.0
+cleverkeys,accuracy,synth,19,saga,double-letter words,,1.9,89.5,,,10.5
+cleverkeys,accuracy,synth,40,saga,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synth,30,saga,sentences,,0.2,93.3,,,1.0
+cleverkeys,accuracy,synth,40,saga,short,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synthflat,30,saga,contractions,,9.3,76.7,,,23.3
+cleverkeys,accuracy,synthflat,10,saga,contractions-ambiguous,,14.9,50.0,,,50.0
+cleverkeys,accuracy,synthflat,19,saga,double-letter words,,1.2,89.5,,,10.5
+cleverkeys,accuracy,synthflat,40,saga,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,synthflat,30,saga,sentences,,2.1,70.0,,,5.6
+cleverkeys,accuracy,synthflat,40,saga,short,,1.0,97.5,,,2.5
+cleverkeys,accuracy,tap,30,saga,contractions,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,10,saga,contractions-ambiguous,,10.6,50.0,,,50.0
+cleverkeys,accuracy,tap,19,saga,double-letter words,,1.2,89.5,,,10.5
+cleverkeys,accuracy,tap,40,saga,long,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,30,saga,sentences,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,40,saga,short,,0.0,100.0,,,0.0
+cleverkeys,accuracy,tap,40,saga,typos,,2.0,85.0,,,15.0
+futo,accuracy,replay,8,note,contractions,,7.3,87.5,,,12.5
+futo,accuracy,replay,5,note,contractions-ambiguous,,8.7,60.0,,,40.0
+futo,accuracy,replay,16,note,double-letter words,,7.0,81.2,,,18.8
+futo,accuracy,replay,40,note,long,,4.4,90.0,,,10.0
+futo,accuracy,replay,30,note,sentences,,2.5,76.7,,,4.0
+futo,accuracy,replay,40,note,short,,4.0,95.0,,,5.0
+futo,accuracy,synth,30,note,contractions,,4.9,86.7,,,13.3
+futo,accuracy,synth,10,note,contractions-ambiguous,,8.5,70.0,,,30.0
+futo,accuracy,synth,19,note,double-letter words,,0.6,94.7,,,5.3
+futo,accuracy,synth,40,note,long,,0.0,100.0,,,0.0
+futo,accuracy,synth,30,note,sentences,,0.0,100.0,,,0.0
+futo,accuracy,synth,40,note,short,,0.0,100.0,,,0.0
+futo,accuracy,synthflat,30,note,contractions,,8.8,80.0,,,20.0
+futo,accuracy,synthflat,10,note,contractions-ambiguous,,12.8,60.0,,,40.0
+futo,accuracy,synthflat,19,note,double-letter words,,3.1,89.5,,,10.5
+futo,accuracy,synthflat,40,note,long,,0.9,97.5,,,2.5
+futo,accuracy,synthflat,30,note,sentences,,0.7,86.7,,,2.0
+futo,accuracy,synthflat,40,note,short,,0.0,100.0,,,0.0
+futo,accuracy,tap,30,note,contractions,,0.0,100.0,,,0.0
+futo,accuracy,tap,10,note,contractions-ambiguous,,6.4,70.0,,,30.0
+futo,accuracy,tap,19,note,double-letter words,,0.6,94.7,,,5.3
+futo,accuracy,tap,40,note,long,,0.0,100.0,,,0.0
+futo,accuracy,tap,30,note,sentences,,0.0,100.0,,,0.0
+futo,accuracy,tap,40,note,short,,0.0,100.0,,,0.0
+futo,accuracy,tap,40,note,typos,,8.5,52.5,,,47.5
+futo,accuracy,replay,8,pixel,contractions,,17.1,75.0,,,25.0
+futo,accuracy,replay,5,pixel,contractions-ambiguous,,8.7,60.0,,,40.0
+futo,accuracy,replay,16,pixel,double-letter words,,7.0,81.2,,,18.8
+futo,accuracy,replay,40,pixel,long,,4.4,90.0,,,10.0
+futo,accuracy,replay,30,pixel,sentences,,2.4,80.0,,,3.5
+futo,accuracy,replay,40,pixel,short,,4.0,95.0,,,5.0
+futo,accuracy,synth,30,pixel,contractions,,3.8,90.0,,,10.0
+futo,accuracy,synth,10,pixel,contractions-ambiguous,,8.5,70.0,,,30.0
+futo,accuracy,synth,19,pixel,double-letter words,,0.6,94.7,,,5.3
+futo,accuracy,synth,40,pixel,long,,0.0,100.0,,,0.0
+futo,accuracy,synth,30,pixel,sentences,,0.0,100.0,,,0.0
+futo,accuracy,synth,40,pixel,short,,0.0,100.0,,,0.0
+futo,accuracy,synthflat,30,pixel,contractions,,12.1,73.3,,,26.7
+futo,accuracy,synthflat,10,pixel,contractions-ambiguous,,8.5,70.0,,,30.0
+futo,accuracy,synthflat,19,pixel,double-letter words,,6.2,84.2,,,15.8
+futo,accuracy,synthflat,40,pixel,long,,0.9,97.5,,,2.5
+futo,accuracy,synthflat,30,pixel,sentences,,1.1,80.0,,,3.0
+futo,accuracy,synthflat,40,pixel,short,,0.0,100.0,,,0.0
+futo,accuracy,tap,30,pixel,contractions,,0.0,100.0,,,0.0
+futo,accuracy,tap,10,pixel,contractions-ambiguous,,6.4,70.0,,,30.0
+futo,accuracy,tap,19,pixel,double-letter words,,0.6,94.7,,,5.3
+futo,accuracy,tap,40,pixel,long,,0.0,100.0,,,0.0
+futo,accuracy,tap,30,pixel,sentences,,0.0,100.0,,,0.0
+futo,accuracy,tap,40,pixel,short,,0.0,100.0,,,0.0
+futo,accuracy,tap,40,pixel,typos,,8.5,52.5,,,47.5
+futo,accuracy,replay,8,saga,contractions,,9.8,87.5,,,12.5
+futo,accuracy,replay,5,saga,contractions-ambiguous,,8.7,60.0,,,40.0
+futo,accuracy,replay,16,saga,double-letter words,,7.0,81.2,,,18.8
+futo,accuracy,replay,40,saga,long,,4.7,90.0,,,10.0
+futo,accuracy,replay,30,saga,sentences,,2.4,80.0,,,3.5
+futo,accuracy,replay,40,saga,short,,4.0,95.0,,,5.0
+futo,accuracy,synth,30,saga,contractions,,3.8,90.0,,,10.0
+futo,accuracy,synth,10,saga,contractions-ambiguous,,8.5,70.0,,,30.0
+futo,accuracy,synth,19,saga,double-letter words,,0.6,94.7,,,5.3
+futo,accuracy,synth,40,saga,long,,0.0,100.0,,,0.0
+futo,accuracy,synth,30,saga,sentences,,0.0,100.0,,,0.0
+futo,accuracy,synth,40,saga,short,,0.0,100.0,,,0.0
+futo,accuracy,synthflat,30,saga,contractions,,9.3,80.0,,,20.0
+futo,accuracy,synthflat,10,saga,contractions-ambiguous,,12.8,60.0,,,40.0
+futo,accuracy,synthflat,19,saga,double-letter words,,2.5,89.5,,,10.5
+futo,accuracy,synthflat,40,saga,long,,0.7,97.5,,,2.5
+futo,accuracy,synthflat,30,saga,sentences,,0.5,90.0,,,1.5
+futo,accuracy,synthflat,40,saga,short,,0.0,100.0,,,0.0
+futo,accuracy,tap,30,saga,contractions,,0.0,100.0,,,0.0
+futo,accuracy,tap,10,saga,contractions-ambiguous,,6.4,70.0,,,30.0
+futo,accuracy,tap,19,saga,double-letter words,,0.6,94.7,,,5.3
+futo,accuracy,tap,40,saga,long,,0.0,100.0,,,0.0
+futo,accuracy,tap,30,saga,sentences,,0.1,96.7,,,0.5
+futo,accuracy,tap,40,saga,short,,0.0,100.0,,,0.0
+futo,accuracy,tap,40,saga,typos,,8.8,52.5,,,47.5
+gboard,accuracy,replay,8,note,contractions,,0.0,100.0,,,0.0
+gboard,accuracy,replay,5,note,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,replay,16,note,double-letter words,,3.5,87.5,,,12.5
+gboard,accuracy,replay,40,note,long,,3.0,95.0,,,5.0
+gboard,accuracy,replay,30,note,sentences,,5.4,73.3,,,5.6
+gboard,accuracy,replay,40,note,short,,8.0,92.5,,,7.5
+gboard,accuracy,synth,30,note,contractions,,0.5,96.7,,,3.3
+gboard,accuracy,synth,10,note,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,synth,19,note,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,synth,40,note,long,,0.0,100.0,,,0.0
+gboard,accuracy,synth,30,note,sentences,,0.0,100.0,,,0.0
+gboard,accuracy,synth,40,note,short,,0.0,100.0,,,0.0
+gboard,accuracy,synthflat,30,note,contractions,,0.0,100.0,,,0.0
+gboard,accuracy,synthflat,10,note,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,synthflat,19,note,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,synthflat,40,note,long,,0.0,100.0,,,0.0
+gboard,accuracy,synthflat,30,note,sentences,,0.0,100.0,,,0.0
+gboard,accuracy,synthflat,40,note,short,,0.0,100.0,,,0.0
+gboard,accuracy,tap,30,note,contractions,,0.0,100.0,,,0.0
+gboard,accuracy,tap,10,note,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,tap,19,note,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,tap,40,note,long,,0.0,100.0,,,0.0
+gboard,accuracy,tap,30,note,sentences,,0.0,100.0,,,0.0
+gboard,accuracy,tap,40,note,short,,0.0,100.0,,,0.0
+gboard,accuracy,tap,40,note,typos,,6.7,50.0,,,50.0
+gboard,accuracy,replay,8,pixel,contractions,,0.0,100.0,,,0.0
+gboard,accuracy,replay,5,pixel,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,replay,16,pixel,double-letter words,,7.0,87.5,,,12.5
+gboard,accuracy,replay,40,pixel,long,,4.2,95.0,,,5.0
+gboard,accuracy,replay,30,pixel,sentences,,4.9,76.7,,,5.1
+gboard,accuracy,replay,40,pixel,short,,7.0,95.0,,,5.0
+gboard,accuracy,synth,30,pixel,contractions,,0.5,96.7,,,3.3
+gboard,accuracy,synth,10,pixel,contractions-ambiguous,,12.8,70.0,,,30.0
+gboard,accuracy,synth,19,pixel,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,synth,40,pixel,long,,0.0,100.0,,,0.0
+gboard,accuracy,synth,30,pixel,sentences,,0.0,100.0,,,0.0
+gboard,accuracy,synth,40,pixel,short,,2.0,97.5,,,2.5
+gboard,accuracy,synthflat,30,pixel,contractions,,0.5,96.7,,,3.3
+gboard,accuracy,synthflat,10,pixel,contractions-ambiguous,,6.4,80.0,,,20.0
+gboard,accuracy,synthflat,19,pixel,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,synthflat,40,pixel,long,,0.0,100.0,,,0.0
+gboard,accuracy,synthflat,30,pixel,sentences,,0.0,100.0,,,0.0
+gboard,accuracy,synthflat,40,pixel,short,,2.0,97.5,,,2.5
+gboard,accuracy,tap,30,pixel,contractions,,0.5,96.7,,,3.3
+gboard,accuracy,tap,10,pixel,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,tap,19,pixel,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,tap,40,pixel,long,,0.0,100.0,,,0.0
+gboard,accuracy,tap,30,pixel,sentences,,0.0,100.0,,,0.0
+gboard,accuracy,tap,40,pixel,short,,0.0,100.0,,,0.0
+gboard,accuracy,tap,40,pixel,typos,,6.1,55.0,,,45.0
+gboard,accuracy,replay,8,saga,contractions,,0.0,100.0,,,0.0
+gboard,accuracy,replay,5,saga,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,replay,16,saga,double-letter words,,3.5,87.5,,,12.5
+gboard,accuracy,replay,40,saga,long,,5.4,92.5,,,7.5
+gboard,accuracy,replay,30,saga,sentences,,5.2,73.3,,,5.6
+gboard,accuracy,replay,40,saga,short,,9.0,92.5,,,7.5
+gboard,accuracy,synth,30,saga,contractions,,0.5,96.7,,,3.3
+gboard,accuracy,synth,10,saga,contractions-ambiguous,,6.4,80.0,,,20.0
+gboard,accuracy,synth,19,saga,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,synth,40,saga,long,,0.0,100.0,,,0.0
+gboard,accuracy,synth,30,saga,sentences,,9.7,90.0,,,10.1
+gboard,accuracy,synth,40,saga,short,,2.0,97.5,,,2.5
+gboard,accuracy,synthflat,30,saga,contractions,,1.6,93.3,,,6.7
+gboard,accuracy,synthflat,10,saga,contractions-ambiguous,,6.4,80.0,,,20.0
+gboard,accuracy,synthflat,19,saga,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,synthflat,40,saga,long,,0.0,100.0,,,0.0
+gboard,accuracy,synthflat,30,saga,sentences,,6.3,93.3,,,6.6
+gboard,accuracy,synthflat,40,saga,short,,2.0,97.5,,,2.5
+gboard,accuracy,tap,30,saga,contractions,,0.0,100.0,,,0.0
+gboard,accuracy,tap,10,saga,contractions-ambiguous,,4.3,80.0,,,20.0
+gboard,accuracy,tap,19,saga,double-letter words,,0.6,94.7,,,5.3
+gboard,accuracy,tap,40,saga,long,,0.0,100.0,,,0.0
+gboard,accuracy,tap,30,saga,sentences,,0.0,100.0,,,0.0
+gboard,accuracy,tap,40,saga,short,,0.0,100.0,,,0.0
+gboard,accuracy,tap,40,saga,typos,,8.2,40.0,,,60.0
+heliboard,accuracy,replay,8,note,contractions,,0.0,100.0,,,0.0
+heliboard,accuracy,replay,5,note,contractions-ambiguous,,17.4,60.0,,,40.0
+heliboard,accuracy,replay,16,note,double-letter words,,13.3,75.0,,,25.0
+heliboard,accuracy,replay,40,note,long,,6.3,87.5,,,12.5
+heliboard,accuracy,replay,30,note,sentences,,6.6,66.7,,,8.1
+heliboard,accuracy,replay,40,note,short,,11.0,85.0,,,15.0
+heliboard,accuracy,synth,30,note,contractions,,2.2,93.3,,,6.7
+heliboard,accuracy,synth,10,note,contractions-ambiguous,,8.5,70.0,,,30.0
+heliboard,accuracy,synth,19,note,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,synth,40,note,long,,0.0,100.0,,,0.0
+heliboard,accuracy,synth,30,note,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,synth,40,note,short,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,30,note,contractions,,2.2,93.3,,,6.7
+heliboard,accuracy,synthflat,10,note,contractions-ambiguous,,12.8,60.0,,,40.0
+heliboard,accuracy,synthflat,19,note,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,synthflat,40,note,long,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,30,note,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,40,note,short,,2.0,97.5,,,2.5
+heliboard,accuracy,tap,30,note,contractions,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,10,note,contractions-ambiguous,,6.4,70.0,,,30.0
+heliboard,accuracy,tap,19,note,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,tap,40,note,long,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,30,note,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,40,note,short,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,40,note,typos,,3.8,80.0,,,20.0
+heliboard,accuracy,replay,8,pixel,contractions,,0.0,100.0,,,0.0
+heliboard,accuracy,replay,5,pixel,contractions-ambiguous,,17.4,60.0,,,40.0
+heliboard,accuracy,replay,16,pixel,double-letter words,,10.5,75.0,,,25.0
+heliboard,accuracy,replay,40,pixel,long,,5.4,87.5,,,12.5
+heliboard,accuracy,replay,30,pixel,sentences,,4.2,70.0,,,6.6
+heliboard,accuracy,replay,40,pixel,short,,10.0,87.5,,,12.5
+heliboard,accuracy,synth,30,pixel,contractions,,1.1,96.7,,,3.3
+heliboard,accuracy,synth,10,pixel,contractions-ambiguous,,8.5,70.0,,,30.0
+heliboard,accuracy,synth,19,pixel,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,synth,40,pixel,long,,0.0,100.0,,,0.0
+heliboard,accuracy,synth,30,pixel,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,synth,40,pixel,short,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,30,pixel,contractions,,1.1,96.7,,,3.3
+heliboard,accuracy,synthflat,10,pixel,contractions-ambiguous,,8.5,70.0,,,30.0
+heliboard,accuracy,synthflat,19,pixel,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,synthflat,40,pixel,long,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,30,pixel,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,40,pixel,short,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,30,pixel,contractions,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,10,pixel,contractions-ambiguous,,6.4,70.0,,,30.0
+heliboard,accuracy,tap,19,pixel,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,tap,40,pixel,long,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,30,pixel,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,40,pixel,short,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,40,pixel,typos,,3.8,80.0,,,20.0
+heliboard,accuracy,replay,8,saga,contractions,,0.0,100.0,,,0.0
+heliboard,accuracy,replay,5,saga,contractions-ambiguous,,17.4,60.0,,,40.0
+heliboard,accuracy,replay,16,saga,double-letter words,,13.3,75.0,,,25.0
+heliboard,accuracy,replay,40,saga,long,,8.4,85.0,,,15.0
+heliboard,accuracy,replay,30,saga,sentences,,14.4,63.3,,,16.7
+heliboard,accuracy,replay,40,saga,short,,10.0,87.5,,,12.5
+heliboard,accuracy,synth,30,saga,contractions,,2.2,93.3,,,6.7
+heliboard,accuracy,synth,10,saga,contractions-ambiguous,,4.3,80.0,,,20.0
+heliboard,accuracy,synth,19,saga,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,synth,40,saga,long,,0.0,100.0,,,0.0
+heliboard,accuracy,synth,30,saga,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,synth,40,saga,short,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,30,saga,contractions,,3.3,90.0,,,10.0
+heliboard,accuracy,synthflat,10,saga,contractions-ambiguous,,12.8,60.0,,,40.0
+heliboard,accuracy,synthflat,19,saga,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,synthflat,40,saga,long,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,30,saga,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,synthflat,40,saga,short,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,30,saga,contractions,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,10,saga,contractions-ambiguous,,6.4,70.0,,,30.0
+heliboard,accuracy,tap,19,saga,double-letter words,,0.6,94.7,,,5.3
+heliboard,accuracy,tap,40,saga,long,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,30,saga,sentences,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,40,saga,short,,0.0,100.0,,,0.0
+heliboard,accuracy,tap,40,saga,typos,,3.8,80.0,,,20.0
+swiftkey,accuracy,replay,8,note,contractions,,0.0,100.0,,,0.0
+swiftkey,accuracy,replay,5,note,contractions-ambiguous,,4.3,80.0,,,20.0
+swiftkey,accuracy,replay,16,note,double-letter words,,28.0,56.2,,,50.0
+swiftkey,accuracy,replay,40,note,long,,16.3,75.0,,,27.5
+swiftkey,accuracy,replay,30,note,sentences,,10.3,53.3,,,15.2
+swiftkey,accuracy,replay,40,note,short,,16.0,90.0,,,12.5
+swiftkey,accuracy,synth,30,note,contractions,,2.2,93.3,,,6.7
+swiftkey,accuracy,synth,10,note,contractions-ambiguous,,6.4,80.0,,,20.0
+swiftkey,accuracy,synth,19,note,double-letter words,,2.5,89.5,,,10.5
+swiftkey,accuracy,synth,40,note,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,synth,30,note,sentences,,0.1,96.7,,,0.5
+swiftkey,accuracy,synth,40,note,short,,4.0,95.0,,,5.0
+swiftkey,accuracy,synthflat,30,note,contractions,,3.8,90.0,,,10.0
+swiftkey,accuracy,synthflat,10,note,contractions-ambiguous,,6.4,80.0,,,20.0
+swiftkey,accuracy,synthflat,19,note,double-letter words,,1.9,89.5,,,10.5
+swiftkey,accuracy,synthflat,40,note,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,synthflat,30,note,sentences,,0.1,96.7,,,0.5
+swiftkey,accuracy,synthflat,40,note,short,,3.0,95.0,,,5.0
+swiftkey,accuracy,tap,30,note,contractions,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,10,note,contractions-ambiguous,,2.1,90.0,,,10.0
+swiftkey,accuracy,tap,19,note,double-letter words,,0.6,94.7,,,5.3
+swiftkey,accuracy,tap,40,note,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,30,note,sentences,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,40,note,short,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,40,note,typos,,5.6,67.5,,,35.0
+swiftkey,accuracy,replay,8,pixel,contractions,,0.0,100.0,,,0.0
+swiftkey,accuracy,replay,5,pixel,contractions-ambiguous,,4.3,80.0,,,20.0
+swiftkey,accuracy,replay,16,pixel,double-letter words,,25.2,62.5,,,37.5
+swiftkey,accuracy,replay,40,pixel,long,,16.3,75.0,,,25.0
+swiftkey,accuracy,replay,30,pixel,sentences,,6.9,66.7,,,10.1
+swiftkey,accuracy,replay,40,pixel,short,,13.0,90.0,,,12.5
+swiftkey,accuracy,synth,30,pixel,contractions,,2.7,90.0,,,10.0
+swiftkey,accuracy,synth,10,pixel,contractions-ambiguous,,6.4,80.0,,,20.0
+swiftkey,accuracy,synth,19,pixel,double-letter words,,1.9,89.5,,,10.5
+swiftkey,accuracy,synth,40,pixel,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,synth,30,pixel,sentences,,0.1,96.7,,,0.5
+swiftkey,accuracy,synth,40,pixel,short,,3.0,95.0,,,5.0
+swiftkey,accuracy,synthflat,30,pixel,contractions,,1.6,93.3,,,6.7
+swiftkey,accuracy,synthflat,10,pixel,contractions-ambiguous,,6.4,80.0,,,20.0
+swiftkey,accuracy,synthflat,19,pixel,double-letter words,,1.9,89.5,,,10.5
+swiftkey,accuracy,synthflat,40,pixel,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,synthflat,30,pixel,sentences,,0.1,96.7,,,0.5
+swiftkey,accuracy,synthflat,40,pixel,short,,3.0,95.0,,,5.0
+swiftkey,accuracy,tap,30,pixel,contractions,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,10,pixel,contractions-ambiguous,,2.1,90.0,,,10.0
+swiftkey,accuracy,tap,19,pixel,double-letter words,,0.6,94.7,,,5.3
+swiftkey,accuracy,tap,40,pixel,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,30,pixel,sentences,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,40,pixel,short,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,40,pixel,typos,,5.3,65.0,,,37.5
+swiftkey,accuracy,replay,8,saga,contractions,,0.0,100.0,,,0.0
+swiftkey,accuracy,replay,5,saga,contractions-ambiguous,,4.3,80.0,,,20.0
+swiftkey,accuracy,replay,16,saga,double-letter words,,25.2,62.5,,,37.5
+swiftkey,accuracy,replay,40,saga,long,,16.3,75.0,,,25.0
+swiftkey,accuracy,replay,30,saga,sentences,,6.2,66.7,,,8.1
+swiftkey,accuracy,replay,40,saga,short,,11.0,90.0,,,10.0
+swiftkey,accuracy,synth,30,saga,contractions,,1.6,93.3,,,6.7
+swiftkey,accuracy,synth,10,saga,contractions-ambiguous,,6.4,80.0,,,20.0
+swiftkey,accuracy,synth,19,saga,double-letter words,,1.9,89.5,,,10.5
+swiftkey,accuracy,synth,40,saga,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,synth,30,saga,sentences,,0.1,96.7,,,0.5
+swiftkey,accuracy,synth,40,saga,short,,3.0,95.0,,,5.0
+swiftkey,accuracy,synthflat,30,saga,contractions,,5.5,90.0,,,10.0
+swiftkey,accuracy,synthflat,10,saga,contractions-ambiguous,,6.4,80.0,,,20.0
+swiftkey,accuracy,synthflat,19,saga,double-letter words,,1.9,89.5,,,10.5
+swiftkey,accuracy,synthflat,40,saga,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,synthflat,30,saga,sentences,,1.5,90.0,,,2.5
+swiftkey,accuracy,synthflat,40,saga,short,,3.0,95.0,,,5.0
+swiftkey,accuracy,tap,30,saga,contractions,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,10,saga,contractions-ambiguous,,2.1,90.0,,,10.0
+swiftkey,accuracy,tap,19,saga,double-letter words,,0.6,94.7,,,5.3
+swiftkey,accuracy,tap,40,saga,long,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,30,saga,sentences,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,40,saga,short,,0.0,100.0,,,0.0
+swiftkey,accuracy,tap,40,saga,typos,,5.6,65.0,,,37.5
+cleverkeys,load-cold,,5,note,,446,,,129,135,
+cleverkeys,load-warm,,5,note,,416,,,103,109,
+cleverkeys,load-cold,,5,pixel,,500,,,198,232,
+cleverkeys,load-warm,,5,pixel,,370,,,67,76,
+cleverkeys,load-cold,,5,saga,,377,,,79,104,
+cleverkeys,load-warm,,5,saga,,378,,,78,84,
+futo,load-cold,,5,note,,502,,,185,212,
+futo,load-warm,,5,note,,444,,,126,147,
+futo,load-cold,,5,pixel,,538,,,237,294,
+futo,load-warm,,5,pixel,,388,,,88,95,
+futo,load-cold,,5,saga,,436,,,137,152,
+futo,load-warm,,5,saga,,388,,,89,129,
+gboard,load-cold,,5,note,,696,,,379,407,
+gboard,load-warm,,5,note,,509,,,191,199,
+gboard,load-cold,,5,pixel,,621,,,319,364,
+gboard,load-warm,,5,pixel,,429,,,128,136,
+gboard,load-cold,,5,saga,,449,,,149,151,
+gboard,load-warm,,5,saga,,373,,,74,98,
+heliboard,load-cold,,5,note,,499,,,181,183,
+heliboard,load-warm,,5,note,,429,,,115,120,
+heliboard,load-cold,,5,pixel,,540,,,238,249,
+heliboard,load-warm,,5,pixel,,383,,,83,85,
+heliboard,load-cold,,5,saga,,420,,,120,173,
+heliboard,load-warm,,5,saga,,383,,,83,99,
+swiftkey,load-cold,,5,note,,591,,,273,313,
+swiftkey,load-warm,,5,note,,423,,,106,139,
+swiftkey,load-cold,,5,pixel,,577,,,276,283,
+swiftkey,load-warm,,5,pixel,,370,,,67,75,
+swiftkey,load-cold,,5,saga,,474,,,176,194,
+swiftkey,load-warm,,5,saga,,399,,,100,119,

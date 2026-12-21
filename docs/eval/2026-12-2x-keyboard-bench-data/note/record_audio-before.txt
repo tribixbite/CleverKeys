@@ -1,0 +1,10 @@
+# RECORD_AUDIO before the bench first touched it (read with dumpsys package, 2026-12-20 07:43 EST,
+# before the first pm grant; transcribed from the session log). tribixbite.cleverkeys.debug was
+# never granted or revoked by the bench (read again 2026-12-20 23:00: granted=false).
+tribixbite.cleverkeys granted=false
+com.google.android.inputmethod.latin granted=false
+com.touchtype.swiftkey granted=false
+org.futo.inputmethod.latin granted=false
+helium314.keyboard (does not request RECORD_AUDIO)
+com.google.android.googlequicksearchbox granted=true (not touched by the bench)
+tribixbite.cleverkeys.debug granted=false (not touched by the bench)

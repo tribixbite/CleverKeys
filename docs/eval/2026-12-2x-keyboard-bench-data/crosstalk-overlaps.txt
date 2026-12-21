@@ -1,0 +1,145 @@
+# Voice clips of the first phase-2 voice runs (2026-12-20 22:43-23:24 EST): per clip, the
+# phone wall-clock interval from the CLEAR before the mic tap (lead-in included) to the read,
+# and the other phone's clips it overlapped. Raw timing survives for 140 clips (a rerun of the
+# same keyboard overwrote the raw files of the run before it); 131 overlap. Every voice row of
+# these runs was discarded (voice-crosstalk-discarded/) and rerun one phone at a time.
+note voice-cleverkeys-0 22:43:56 22:44:16 overlaps: none
+saga voice-cleverkeys-1 22:44:25 22:44:48 overlaps: note:voice-cleverkeys-1
+note voice-cleverkeys-1 22:44:30 22:44:53 overlaps: saga:voice-cleverkeys-1
+saga voice-cleverkeys-2 22:45:00 22:45:22 overlaps: note:voice-cleverkeys-2
+note voice-cleverkeys-2 22:45:08 22:45:29 overlaps: saga:voice-cleverkeys-2
+saga voice-cleverkeys-3 22:45:34 22:45:55 overlaps: note:voice-cleverkeys-3
+note voice-cleverkeys-3 22:45:44 22:46:05 overlaps: saga:voice-cleverkeys-3
+saga voice-cleverkeys-4 22:46:08 22:46:27 overlaps: note:voice-cleverkeys-4
+note voice-cleverkeys-4 22:46:19 22:46:39 overlaps: saga:voice-cleverkeys-4
+saga voice-cleverkeys-5 22:46:39 22:46:58 overlaps: note:voice-cleverkeys-5
+note voice-cleverkeys-5 22:46:53 22:47:13 overlaps: saga:voice-cleverkeys-5 saga:voice-cleverkeys-6
+saga voice-cleverkeys-6 22:47:10 22:47:30 overlaps: note:voice-cleverkeys-6 note:voice-cleverkeys-5
+note voice-cleverkeys-6 22:47:27 22:47:47 overlaps: saga:voice-cleverkeys-7 saga:voice-cleverkeys-6
+saga voice-cleverkeys-7 22:47:42 22:48:01 overlaps: note:voice-cleverkeys-6 note:voice-cleverkeys-7
+note voice-cleverkeys-7 22:48:01 22:48:20 overlaps: saga:voice-cleverkeys-7 saga:voice-cleverkeys-8
+saga voice-cleverkeys-8 22:48:13 22:48:31 overlaps: note:voice-cleverkeys-7
+note voice-cleverkeys-8 22:48:34 22:48:52 overlaps: saga:voice-cleverkeys-9
+saga voice-cleverkeys-9 22:48:43 22:49:01 overlaps: note:voice-cleverkeys-8
+note voice-cleverkeys-9 22:49:06 22:49:24 overlaps: saga:voice-cleverkeys-10
+saga voice-cleverkeys-10 22:49:14 22:49:31 overlaps: note:voice-cleverkeys-9
+note voice-cleverkeys-10 22:49:38 22:49:56 overlaps: saga:voice-cleverkeys-11
+saga voice-cleverkeys-11 22:49:43 22:50:01 overlaps: note:voice-cleverkeys-10
+note voice-cleverkeys-11 22:50:09 22:50:27 overlaps: saga:voice-cleverkeys-12
+saga voice-cleverkeys-12 22:50:13 22:50:30 overlaps: note:voice-cleverkeys-11
+note voice-cleverkeys-12 22:50:41 22:50:58 overlaps: saga:voice-cleverkeys-13
+saga voice-cleverkeys-13 22:50:42 22:51:00 overlaps: note:voice-cleverkeys-12
+note voice-cleverkeys-13 22:51:11 22:51:29 overlaps: saga:voice-cleverkeys-14
+saga voice-cleverkeys-14 22:51:12 22:51:29 overlaps: note:voice-cleverkeys-13
+saga voice-cleverkeys-15 22:51:41 22:51:57 overlaps: note:voice-cleverkeys-14
+note voice-cleverkeys-14 22:51:43 22:52:00 overlaps: saga:voice-cleverkeys-15
+saga voice-cleverkeys-16 22:52:09 22:52:26 overlaps: note:voice-cleverkeys-15
+note voice-cleverkeys-15 22:52:14 22:52:31 overlaps: saga:voice-cleverkeys-16
+saga voice-cleverkeys-17 22:52:38 22:52:54 overlaps: note:voice-cleverkeys-16
+note voice-cleverkeys-16 22:52:45 22:53:02 overlaps: saga:voice-cleverkeys-17
+saga voice-futo-0 22:53:13 22:53:33 overlaps: note:voice-cleverkeys-17
+note voice-cleverkeys-17 22:53:16 22:53:32 overlaps: saga:voice-futo-0
+saga voice-futo-1 22:53:45 22:54:08 overlaps: note:voice-futo-0
+note voice-futo-0 22:53:55 22:54:15 overlaps: saga:voice-futo-1
+saga voice-futo-2 22:54:20 22:54:41 overlaps: note:voice-futo-1
+note voice-futo-1 22:54:29 22:54:52 overlaps: saga:voice-futo-2
+saga voice-futo-3 22:54:53 22:55:15 overlaps: note:voice-futo-2
+note voice-futo-2 22:55:05 22:55:27 overlaps: saga:voice-futo-3
+saga voice-futo-4 22:55:27 22:55:46 overlaps: note:voice-futo-3
+note voice-futo-3 22:55:41 22:56:02 overlaps: saga:voice-futo-5 saga:voice-futo-4
+saga voice-futo-5 22:55:58 22:56:17 overlaps: note:voice-futo-3 note:voice-futo-4
+note voice-futo-4 22:56:16 22:56:35 overlaps: saga:voice-futo-5 saga:voice-futo-6
+saga voice-futo-6 22:56:30 22:56:49 overlaps: note:voice-futo-5 note:voice-futo-4
+note voice-futo-5 22:56:48 22:57:08 overlaps: saga:voice-futo-7 saga:voice-futo-6
+saga voice-futo-7 22:57:01 22:57:20 overlaps: note:voice-futo-5
+note voice-futo-6 22:57:22 22:57:41 overlaps: saga:voice-futo-8
+saga voice-futo-8 22:57:32 22:57:50 overlaps: note:voice-futo-6
+note voice-futo-7 22:57:55 22:58:14 overlaps: saga:voice-futo-9
+saga voice-futo-9 22:58:02 22:58:21 overlaps: note:voice-futo-7
+note voice-futo-8 22:58:27 22:58:46 overlaps: saga:voice-futo-10
+saga voice-futo-10 22:58:33 22:58:49 overlaps: note:voice-futo-8
+note voice-futo-9 22:58:59 22:59:18 overlaps: saga:voice-futo-11
+saga voice-futo-11 22:59:01 22:59:19 overlaps: note:voice-futo-9
+saga voice-futo-12 22:59:31 22:59:48 overlaps: note:voice-futo-10
+note voice-futo-10 22:59:32 22:59:49 overlaps: saga:voice-futo-12
+saga voice-futo-13 23:00:00 23:00:17 overlaps: note:voice-futo-11
+note voice-futo-11 23:00:03 23:00:20 overlaps: saga:voice-futo-13
+saga voice-futo-14 23:00:30 23:00:46 overlaps: note:voice-futo-12
+note voice-futo-12 23:00:34 23:00:51 overlaps: saga:voice-futo-14
+saga voice-futo-15 23:00:59 23:01:15 overlaps: note:voice-futo-13
+note voice-futo-13 23:01:05 23:01:23 overlaps: saga:voice-futo-15
+saga voice-futo-16 23:01:27 23:01:44 overlaps: note:voice-futo-14
+note voice-futo-14 23:01:37 23:01:54 overlaps: saga:voice-futo-16
+saga voice-futo-17 23:01:56 23:02:13 overlaps: note:voice-futo-15
+note voice-futo-15 23:02:08 23:02:24 overlaps: saga:voice-futo-17
+saga voice-gboard-0 23:02:32 23:02:52 overlaps: note:voice-futo-16
+note voice-futo-16 23:02:38 23:02:55 overlaps: saga:voice-gboard-0
+saga voice-gboard-1 23:03:04 23:03:27 overlaps: note:voice-futo-17
+note voice-futo-17 23:03:08 23:03:25 overlaps: saga:voice-gboard-1
+saga voice-gboard-2 23:03:39 23:04:00 overlaps: note:voice-gboard-0
+note voice-gboard-0 23:03:47 23:04:07 overlaps: saga:voice-gboard-2
+saga voice-gboard-3 23:04:12 23:04:33 overlaps: note:voice-gboard-1
+note voice-gboard-1 23:04:21 23:04:44 overlaps: saga:voice-gboard-3
+saga voice-gboard-4 23:04:46 23:05:05 overlaps: note:voice-gboard-2
+note voice-gboard-2 23:04:57 23:05:18 overlaps: saga:voice-gboard-4 saga:voice-gboard-5
+saga voice-gboard-5 23:05:17 23:05:36 overlaps: note:voice-gboard-2 note:voice-gboard-3
+note voice-gboard-3 23:05:32 23:05:53 overlaps: saga:voice-gboard-5 saga:voice-gboard-6
+saga voice-gboard-6 23:05:47 23:06:07 overlaps: note:voice-gboard-3
+note voice-gboard-4 23:06:07 23:06:26 overlaps: saga:voice-gboard-7
+saga voice-gboard-7 23:06:18 23:06:37 overlaps: note:voice-gboard-4
+note voice-gboard-5 23:06:40 23:06:59 overlaps: saga:voice-gboard-8
+saga voice-gboard-8 23:06:49 23:07:07 overlaps: note:voice-gboard-5
+note voice-gboard-6 23:07:13 23:07:33 overlaps: saga:voice-gboard-9
+saga voice-gboard-9 23:07:20 23:07:38 overlaps: note:voice-gboard-6
+note voice-gboard-7 23:07:47 23:08:06 overlaps: saga:voice-gboard-10
+saga voice-gboard-10 23:07:51 23:08:08 overlaps: note:voice-gboard-7
+saga voice-gboard-11 23:08:20 23:08:38 overlaps: note:voice-gboard-8
+note voice-gboard-8 23:08:21 23:08:39 overlaps: saga:voice-gboard-11
+saga voice-gboard-12 23:08:50 23:09:07 overlaps: note:voice-gboard-9
+note voice-gboard-9 23:08:53 23:09:12 overlaps: saga:voice-gboard-12
+saga voice-gboard-13 23:09:19 23:09:37 overlaps: note:voice-gboard-10
+note voice-gboard-10 23:09:26 23:09:43 overlaps: saga:voice-gboard-13
+saga voice-gboard-14 23:09:49 23:10:06 overlaps: note:voice-gboard-11
+note voice-gboard-11 23:09:57 23:10:15 overlaps: saga:voice-gboard-14
+saga voice-gboard-15 23:10:18 23:10:34 overlaps: note:voice-gboard-12
+note voice-gboard-12 23:10:29 23:10:46 overlaps: saga:voice-gboard-15
+saga voice-gboard-16 23:10:47 23:11:04 overlaps: note:voice-gboard-13
+note voice-gboard-13 23:11:00 23:11:18 overlaps: saga:voice-gboard-17 saga:voice-gboard-16
+saga voice-gboard-17 23:11:16 23:11:32 overlaps: note:voice-gboard-14 note:voice-gboard-13
+note voice-gboard-14 23:11:32 23:11:49 overlaps: saga:voice-gboard-17
+saga voice-swiftkey-0 23:11:52 23:12:11 overlaps: note:voice-gboard-15
+note voice-gboard-15 23:12:03 23:12:19 overlaps: saga:voice-swiftkey-0
+saga voice-swiftkey-1 23:12:24 23:12:47 overlaps: note:voice-gboard-16
+note voice-gboard-16 23:12:33 23:12:50 overlaps: saga:voice-swiftkey-1
+saga voice-swiftkey-2 23:12:59 23:13:21 overlaps: note:voice-gboard-17
+note voice-gboard-17 23:13:04 23:13:20 overlaps: saga:voice-swiftkey-2
+saga voice-swiftkey-3 23:13:33 23:13:54 overlaps: none
+saga voice-swiftkey-4 23:14:05 23:14:25 overlaps: none
+saga voice-swiftkey-5 23:14:36 23:14:55 overlaps: none
+saga voice-swiftkey-6 23:15:07 23:15:27 overlaps: none
+saga voice-swiftkey-7 23:15:39 23:15:57 overlaps: note:voice-swiftkey-0
+note voice-swiftkey-0 23:15:55 23:16:15 overlaps: saga:voice-swiftkey-8 saga:voice-swiftkey-7
+saga voice-swiftkey-8 23:16:09 23:16:27 overlaps: note:voice-swiftkey-0
+note voice-swiftkey-1 23:16:29 23:16:53 overlaps: saga:voice-swiftkey-9
+saga voice-swiftkey-9 23:16:39 23:16:57 overlaps: note:voice-swiftkey-1
+note voice-swiftkey-2 23:17:07 23:17:29 overlaps: saga:voice-swiftkey-10
+saga voice-swiftkey-10 23:17:09 23:17:26 overlaps: note:voice-swiftkey-2
+saga voice-swiftkey-11 23:17:38 23:17:56 overlaps: note:voice-swiftkey-3
+note voice-swiftkey-3 23:17:43 23:18:05 overlaps: saga:voice-swiftkey-11
+saga voice-swiftkey-12 23:18:08 23:18:25 overlaps: note:voice-swiftkey-4
+note voice-swiftkey-4 23:18:19 23:18:39 overlaps: saga:voice-swiftkey-12 saga:voice-swiftkey-13
+saga voice-swiftkey-13 23:18:37 23:18:54 overlaps: note:voice-swiftkey-5 note:voice-swiftkey-4
+note voice-swiftkey-5 23:18:53 23:19:13 overlaps: saga:voice-swiftkey-14 saga:voice-swiftkey-13
+saga voice-swiftkey-14 23:19:06 23:19:23 overlaps: note:voice-swiftkey-5
+note voice-swiftkey-6 23:19:27 23:19:47 overlaps: saga:voice-swiftkey-15
+saga voice-swiftkey-15 23:19:36 23:19:52 overlaps: note:voice-swiftkey-6
+note voice-swiftkey-7 23:20:01 23:20:20 overlaps: saga:voice-swiftkey-16
+saga voice-swiftkey-16 23:20:04 23:20:21 overlaps: note:voice-swiftkey-7
+saga voice-swiftkey-17 23:20:33 23:20:50 overlaps: note:voice-swiftkey-8
+note voice-swiftkey-8 23:20:34 23:20:53 overlaps: saga:voice-swiftkey-17
+note voice-swiftkey-9 23:21:08 23:21:27 overlaps: none
+note voice-swiftkey-10 23:21:41 23:21:58 overlaps: none
+note voice-swiftkey-11 23:22:13 23:22:31 overlaps: none
+note voice-swiftkey-12 23:22:45 23:23:03 overlaps: none
+saga voice-cleverkeys-0 23:23:14 23:23:34 overlaps: note:voice-swiftkey-13
+note voice-swiftkey-13 23:23:17 23:23:35 overlaps: saga:voice-cleverkeys-0

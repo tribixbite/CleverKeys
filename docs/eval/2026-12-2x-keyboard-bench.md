@@ -283,7 +283,9 @@ What the pilot already shows (to be confirmed at full size):
 - Revised-harness check (`pilot-check-note/`, same rc.2 app): CleverKeys synth sentences 5/6
   with timing cues vs 2/6 without (the pilot's failures reproduce exactly on the flat paths);
   Gboard 6/6 both; replayed `I've` now reaches the keyboard and reads `One` (with the y clamp).
-- Raw rows: `pilot-note/results-*.jsonl`, `load-*.jsonl`, `pilot-saga/voice-*.jsonl`, the injector scripts and logcat of every batch under `*/raw/`;
+- Raw rows: `pilot-note/results-*.jsonl`, `load-*.jsonl`, `pilot-saga/voice-*.jsonl`, the injector scripts and logcat of every batch, packed in
+  `raw.tar.xz` (paths `<phone>/raw/…`; `tar -xJf raw.tar.xz` restores them; the replayable
+  misses stay unpacked under `*/misses/`);
   aggregate `summary.csv` / `summary.md`.
 
 ## Problems found in phase 1 and how they are handled
