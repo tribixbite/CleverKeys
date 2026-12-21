@@ -15,7 +15,7 @@ D="$(cd "$(dirname "$0")" && pwd)"
 DATA="$D/../../docs/eval/2026-12-21-keyboard-bench-data"
 PACKS=${PACKS:-$HOME/claudetmp/kb-bench/dl-voicepacks}
 V="$D/voice_phone.sh"
-declare -A SER=([note]=192.168.0.111:5555 [saga]=192.168.0.202:5555 [pixel]=192.168.0.210:5555)
+declare -A SER=([note]=192.168.0.111:5555 [saga]=192.168.0.202:5555 [pixel]=192.168.0.210:5555 [p11]=192.168.0.168:5555)
 # playback volume (about two thirds of the range on each) and the pre-bench original
 declare -A PLAY=([note]=10 [saga]=17 [pixel]=17)
 declare -A ORIG=([note]=8 [saga]=9 [pixel]=9)

@@ -8,7 +8,7 @@
 set -uo pipefail
 PHONE=$1; KB=$2; MIC=$3; TO=${4:-}; VAR=${5:-}; HOLD=${6:-}
 D="$(cd "$(dirname "$0")" && pwd)"
-declare -A SER=([note]=192.168.0.111:5555 [saga]=192.168.0.202:5555 [pixel]=192.168.0.210:5555)
+declare -A SER=([note]=192.168.0.111:5555 [saga]=192.168.0.202:5555 [pixel]=192.168.0.210:5555 [p11]=192.168.0.168:5555)
 declare -A PKG=([cleverkeys]=tribixbite.cleverkeys [gboard]=com.google.android.inputmethod.latin
                 [swiftkey]=com.touchtype.swiftkey [futo]=org.futo.inputmethod.latin)
 A=(adb -P 5038 -s "${SER[$PHONE]}")

@@ -1,0 +1,14 @@
+# RECORD_AUDIO before the bench (read 2026-12-21 06:18:45 EST)
+tribixbite.cleverkeys android.permission.RECORD_AUDIO:granted=false,flags=[USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+tribixbite.cleverkeys.debug android.permission.RECORD_AUDIO:granted=false,flags=[USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+com.google.android.inputmethod.latin android.permission.RECORD_AUDIO:granted=false,flags=[USER_SENSITIVE_WHEN_GRANTED]
+com.touchtype.swiftkey android.permission.RECORD_AUDIO:granted=false,flags=[USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+org.futo.inputmethod.latin 
+helium314.keyboard 
+# media volume (dumpsys audio STREAM_MUSIC)
+   Current: 2 (speaker): 8, 40000000 (default): 8
+# other
+0
+4
+300000
+0

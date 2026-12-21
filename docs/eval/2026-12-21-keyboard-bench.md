@@ -84,14 +84,16 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
 |---|---|---|---|---|---|---|
 | Note10+ | CleverKeys, Moonshine tiny | **5.1 %** (18/353) | 2.4 % | 0 | 356 | on device |
 | Note10+ | CleverKeys, Moonshine small | **3.7 %** (13/353) | 1.4 % | 0 | 529 | on device |
-| Note10+ | Gboard | 14.4 % (51/353) | 12.5 % | 0 | 170 | Google speech services |
+| Note10+ | Gboard, run 1 | 14.4 % (51/353) | 12.5 % | 0 | 170 | Google speech services |
+| Note10+ | Gboard, run 2 (2026-12-21 06:31) | 26.9 % (95/353) | 24.3 % | 0 | | Google speech services |
 | Note10+ | SwiftKey (signed out for voice) | 19.3 % (68/353) | 17.8 % | 0 | 151 | Google Services (its consent screen) |
 | Note10+ | FUTO | 20.7 % (73/353) | 17.8 % | 0 | 271 | on device |
 | Saga | CleverKeys, Moonshine tiny | **20.4 %** (72/353) | 12.5 % | 0 | 377 | on device |
 | Saga | CleverKeys, Moonshine small | **12.2 %** (43/353) | 6.0 % | 0 | 632 | on device |
 | Saga | FUTO | 31.7 % (112/353) | 27.7 % | 0 | 257 | on device |
 | Saga | SwiftKey | 62.9 % (222/353) | 60.6 % | 7 | 108 | Google Services |
-| Saga | Gboard | 64.3 % (227/353) | 61.9 % | 5 | 168 | Google speech services |
+| Saga | Gboard, run 1 | 64.3 % (227/353) | 61.9 % | 5 | 168 | Google speech services |
+| Saga | Gboard, run 2 (2026-12-21 06:22) | 60.6 % (214/353) | 59.1 % | 7 | | Google speech services |
 | Pixel 8 Pro | all | not run (stopped by maintainer) | | | | |
 | any | HeliBoard | no voice input of its own | | | | |
 
@@ -101,6 +103,16 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
   keyboard's WER roughly doubles or more. On the Saga, Gboard and SwiftKey (both cloud) often
   started transcribing late (the first second or two of a clip lost, the recorder running from the
   tap) and left 5 and 7 clips empty; kept as measured.
+- **Gboard rerun (maintainer's request).** Both phones' Gboard sets were run a second time,
+  each clip now with a mid-clip screenshot and the phone's audio-recorder events. On the Saga
+  the empty clips reproduced (7 of 18): the recorder ran for the whole clip (`rec update` …
+  `rec stop` for Gboard's uid) while Gboard's strip still showed "Speak now", i.e. Gboard
+  received audio and returned no words. The Note10+'s second run is worse than its first
+  (26.9 % vs 14.4 %) with no empty clip: Gboard's cloud results vary run to run. **Echo
+  test**: five of the Saga's empty clips were played from the neighbouring Note10+'s speaker
+  while the Saga's Gboard listened: three were transcribed (3/21, 1/18, 3/16 errors), two stayed
+  empty, so the Saga's own playback being filtered (echo cancellation) explains part of it but
+  not all; the cells are kept as measured, both runs reported.
 - SwiftKey on the Pixel cannot dictate at all on this phone: its voice key asks to install Google
   Voice Search, which needs a Google account (GrapheneOS, none). Cancelled.
 
@@ -456,6 +468,15 @@ What the pilot already shows (to be confirmed at full size):
   maintainer before any clip played; its media volume was left at 17/25 by the stopped run and
   could not be set back over adb (`--set 9` did not take; the maintainer was informed).
 - **Voice crosstalk, first voice attempt, small-pack import**: see Method → Voice.
+- **Saga, Gboard voice rerun, first clip: the host app lost focus during the clip.** 0.8 s after
+  playback started the keyboard was hidden and Chrome came to the front; the field stayed empty.
+  The voice path checked focus only when the batch was pushed, not during or after the clip, so
+  the clip was scored. What brought Chrome forward was not established: the Saga's front app
+  before the run was the same Chrome page (it became the front app again a minute after the
+  run ended), and no harness step opens Chrome. Since then every voice clip runs an on-phone
+  focus guard before the mic press and after the tail; a clip whose guard fails, or after which
+  the host app is not in front, is recorded as `focus-lost`, excluded from scoring, and the run
+  stops. The affected clip was rerun.
 - **Scale of the raw data**: the per-batch injector scripts and logcat (about 4,400 files) are
   packed into `raw.tar.xz` (deterministic: `tar --sort=name`, `xz -9e`); only the 8 pilot
   scripts that `KbBenchPilotReplayTest` reads are kept unpacked.

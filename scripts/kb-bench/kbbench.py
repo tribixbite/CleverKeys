@@ -51,10 +51,10 @@ PHONES: Dict[str, str] = {
     "pixel": "192.168.0.210:5555",
     "note": "192.168.0.111:5555",
     "saga": "192.168.0.202:5555",
+    "p11": "192.168.0.168:5555",  # Pixel 11 Pro (added 2026-12-21, maintainer)
 }
 # Never touch these (other agents / the host dev phone / reserved phones).
-FORBIDDEN = {"192.168.0.81", "127.0.0.1", "emulator-5554", "192.168.0.83", "192.168.0.168",
-             "192.168.0.68"}
+FORBIDDEN = {"192.168.0.81", "127.0.0.1", "emulator-5554", "192.168.0.83", "192.168.0.68"}
 
 
 @dataclass(frozen=True)
@@ -1073,7 +1073,10 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         asset, ref = allc[ci]
         dur = wav_seconds(asset)
         lab = f"c{ci}"
-        script = [f"exec {lab}.clear am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR",
+        # host app focused before the clip and still focused after it (same rule as typing):
+        # the injector stops at a failed guard and the clip is recorded as focus-lost
+        script = [f"guard {lab}.pre {HOST_PKG}",
+                  f"exec {lab}.clear am broadcast -p {HOST_PKG} -a org.kbbench.CLEAR",
                   "sleep 700",
                   (f"trace {lab}.mic 0 {mic[0]} {mic[1]} 40 {(mic[0] + mic_to[0]) / 2:.0f} "
                    f"{(mic[1] + mic_to[1]) / 2:.0f} 80 {mic_to[0]} {mic_to[1]} 100 {mic_to[0]} {mic_to[1]}"
@@ -1084,7 +1087,7 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
                   f"sleep {int(dur * 1000) + 8000}"]
         if stop_tap:
             script += [f"tap {lab}.stop {mic[0]} {mic[1]}", "sleep 2500"]
-        script += [f"mark {lab}.end"]
+        script += [f"guard {lab}.post {HOST_PKG}", f"mark {lab}.end"]
         # Every clip starts from a fresh keyboard process in typing mode: keyboards remember an
         # open voice session across hide/show (Gboard and SwiftKey reopened listening, so the
         # next mic tap turned it OFF: phase 2 Saga, clips 2-18 lost), so hide, force-stop,
@@ -1104,11 +1107,36 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         # the clip and the 8 s tail; the host times are kept in the row as proof.
         with voice_lock():
             t_lock = time.time()
-            inj = parse_inj(ph.inject("\n".join(script), f"voice-{kb}-{ci}"))
+            # Diagnostics (2026-12-21, Saga Gboard empties): a screenshot of the keyboard while
+            # the clip plays (what the keyboard says: listening, error, offline) and the audio
+            # recorder events of the clip, both kept with the row.
+            shot_name = f"voice-{kb}{'-' + variant if variant else ''}-{ci}"
+            import threading
+            th = threading.Thread(target=lambda: (time.sleep(0.7 + 3.0 + dur * 0.5),
+                                                  ph.screenshot(shot_name)), daemon=True)
+            th.start()
+            focus_lost = ""
+            try:
+                inj = parse_inj(ph.inject("\n".join(script), f"voice-{kb}-{ci}"))
+            except RuntimeError as e:   # GUARDFAIL: focus left the host app before or during
+                focus_lost = str(e)
+                ph.broadcast("STOP")
+                inj = {}
+            if not focus_lost and HOST_PKG not in ph.focus():
+                focus_lost = f"after the clip: {ph.focus()}"
+            th.join(30)
             t_unlock = time.time()
+            rec_events = [l.strip() for l in ph.sh(
+                "dumpsys audio | grep -E 'rec (start|stop|update)'").splitlines()[-6:]]
         lines = ph.logcat_kbb()
         (ph.out / "raw" / f"voice-{kb}-{ci}.kbb").write_text("\n".join(lines))
         texts, other = parse_kbb(lines)
+        if focus_lost:
+            rec = {"keyboard": kb, "variant": variant, "phone": ph.name, "clip": asset,
+                   "focus_lost": focus_lost, "discarded": True}
+            print(f"{asset}: FOCUS LOST, discarded, stopping: {focus_lost}")
+            rows.append(rec)
+            break
         got = text_at(texts, inj[f"MARK:{lab}.end"][1])
         play_end = next((t for kd, t, f in other if kd == "PLAY_END"), None)
         last_change = texts[-1].t if texts else None
@@ -1117,6 +1145,7 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         ce, cn = char_errors(ref_n, hyp_n)
         rec = {"keyboard": kb, "variant": variant, "phone": ph.name, "clip": asset, "ref": ref_n,
                "field": got, "host_t_start": round(t_lock, 3), "host_t_end": round(t_unlock, 3),
+               "rec_events_tail": rec_events, "screenshot": f"shots/{shot_name}-s.jpg",
                "word_err": we, "words": wn, "char_err": ce, "chars": cn,
                "final_after_audio_ms": round((last_change - play_end) / 1e6)
                if play_end and last_change else None}
@@ -1253,6 +1282,8 @@ def summarize(out: Path) -> None:
         for f in sorted(pdir.glob("voice-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
+                if r.get("discarded"):
+                    continue
                 kbv = r["keyboard"] + (f"-{r['variant']}" if r.get("variant") else "")
                 voice.setdefault((kbv, r["phone"]), []).append(r)
 
@@ -1367,6 +1398,8 @@ def pooled_table(out: Path) -> str:
         for f in pdir.glob("voice-*.jsonl"):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
+                if r.get("discarded"):
+                    continue
                 kbv = r["keyboard"] + (f"-{r['variant']}" if r.get("variant") else "")
                 voice.setdefault(f"{kbv}@{ph}", []).append(r)
     cols = [(k, KEYBOARDS[k].name) for k in KEYBOARDS] + [("swiftkey@note", "SwiftKey, signed in (Note10+)")]
