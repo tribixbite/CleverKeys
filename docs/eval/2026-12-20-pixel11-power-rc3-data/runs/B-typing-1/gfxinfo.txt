@@ -1,0 +1,89 @@
+Applications Graphics Acceleration Info:
+Uptime: 4423329 Realtime: 4423329
+
+** Graphics info for pid 17939 [tribixbite.cleverkeys] (user 0) **
+
+Stats since: 4328754710479ns
+Total frames rendered: 3115
+Janky frames: 10 (0.32%)
+Janky frames (legacy): 1171 (37.59%)
+50th percentile: 7ms
+90th percentile: 12ms
+95th percentile: 13ms
+99th percentile: 15ms
+Number Missed Vsync: 1
+Number High input latency: 17
+Number Slow UI thread: 7
+Number Slow bitmap uploads: 0
+Number Slow issue draw commands: 1
+Number Frame deadline missed: 10
+Number Frame deadline missed (legacy): 1170
+HISTOGRAM: 5ms=1118 6ms=330 7ms=270 8ms=269 9ms=279 10ms=271 11ms=229 12ms=169 13ms=103 14ms=43 15ms=23 16ms=2 17ms=2 18ms=3 19ms=1 20ms=2 21ms=1 22ms=0 23ms=0 24ms=0 25ms=0 26ms=0 27ms=0 28ms=0 29ms=0 30ms=0 31ms=0 32ms=0 34ms=0 36ms=0 38ms=0 40ms=0 42ms=0 44ms=0 46ms=0 48ms=0 53ms=0 57ms=0 61ms=0 65ms=0 69ms=0 73ms=0 77ms=0 81ms=0 85ms=0 89ms=0 93ms=0 97ms=0 101ms=0 105ms=0 109ms=0 113ms=0 117ms=0 121ms=0 125ms=0 129ms=0 133ms=0 150ms=0 200ms=0 250ms=0 300ms=0 350ms=0 400ms=0 450ms=0 500ms=0 550ms=0 600ms=0 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 1ms
+90th gpu percentile: 2ms
+95th gpu percentile: 2ms
+99th gpu percentile: 2ms
+GPU HISTOGRAM: 1ms=2492 2ms=622 3ms=1 4ms=0 5ms=0 6ms=0 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 4950ms=0
+
+Pipeline=Skia (Vulkan)
+Memory policy:
+  Max surface area: 3655680
+  Max resource usage: 175.47MB (x48)
+  Background retention: 50% (altUiHidden = true)
+  GPU Context timeout: 10
+Contexts: 1 (stopped = 0)
+CPU Caches:
+  Glyph Cache: 142.21 KB (1 entry)
+  Glyph Count: 34 
+Total CPU memory usage:
+  145623 bytes, 142.21 KB (0.00 bytes is purgeable)
+GPU Caches:
+  Other:
+    Other: 70.95 KB (1 entry)
+  SW Path Mask:
+    Surface: 1.63 KB (2 entries)
+  Image:
+    Surface: 75.10 KB (5 entries)
+  Scratch:
+    Surface: 28.29 MB (21 entries)
+    Buffer Object: 6.42 MB (199 entries)
+Total GPU memory usage:
+  36551612 bytes, 34.86 MB (12.38 MB is purgeable)
+Pipeline Cache: inactive
+GraphicBufferAllocator buffers:
+            Handle |         Size |     W (Stride) x H | Layers |   Format |      Usage | Requestor
+0xb400007240441b50 |  3774.00 KiB | 1080 (1088) x  888 |      1 |        1 | 0x     b00 | VRI[InputMethod]#2(BLAST Consumer)2
+0xb4000072404549f0 |  3774.00 KiB | 1080 (1088) x  888 |      1 |        1 | 0x     b00 | VRI[InputMethod]#2(BLAST Consumer)2
+0xb4000072404644d0 |    25.00 KiB |   76 (  80) x   80 |      1 |        1 | 0x     100 | AHardwareBuffer pid [17939]
+0xb400007240465100 |  3774.00 KiB | 1080 (1088) x  888 |      1 |        1 | 0x     b00 | VRI[InputMethod]#2(BLAST Consumer)2
+0xb400007240466c30 |    25.00 KiB |   76 (  80) x   80 |      1 |        1 | 0x     100 | AHardwareBuffer pid [17939]
+0xb400007240466de0 |    12.91 KiB |   55 (  56) x   59 |      1 |        1 | 0x     100 | AHardwareBuffer pid [17939]
+0xb400007240467b00 |    12.91 KiB |   55 (  56) x   59 |      1 |        1 | 0x     100 | AHardwareBuffer pid [17939]
+0xb40000724046d260 |  3774.00 KiB | 1080 (1088) x  888 |      1 |        1 | 0x     b00 | VRI[InputMethod]#2(BLAST Consumer)2
+0xb40000724046e850 |  3774.00 KiB | 1080 (1088) x  888 |      1 |        1 | 0x     b00 | VRI[InputMethod]#2(BLAST Consumer)2
+Total allocated by GraphicBufferAllocator (estimate): 18945.81 KB
+Imported gralloc buffers:
++ name:VRI[InputMethod]#2(BLAST Consumer)2, id:3643, size:3801.53KiB, w/h:1080x888, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:AHardwareBuffer pid [17939], id:3629, size:27.03KiB, w/h:55x59, usage: 0x100, req fmt:1, fourcc/mod:875708993/10520408729537478690, dataspace: 0x0, compressed: true
++ name:AHardwareBuffer pid [17939], id:3623, size:38.03KiB, w/h:76x80, usage: 0x100, req fmt:1, fourcc/mod:875708993/10520408729537478690, dataspace: 0x0, compressed: true
++ name:VRI[InputMethod]#2(BLAST Consumer)2, id:3645, size:3801.53KiB, w/h:1080x888, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:VRI[InputMethod]#2(BLAST Consumer)2, id:3651, size:3801.53KiB, w/h:1080x888, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:AHardwareBuffer pid [17939], id:3627, size:27.03KiB, w/h:55x59, usage: 0x100, req fmt:1, fourcc/mod:875708993/10520408729537478690, dataspace: 0x0, compressed: true
++ name:VRI[InputMethod]#2(BLAST Consumer)2, id:3647, size:3801.53KiB, w/h:1080x888, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
++ name:AHardwareBuffer pid [17939], id:3625, size:38.03KiB, w/h:76x80, usage: 0x100, req fmt:1, fourcc/mod:875708993/10520408729537478690, dataspace: 0x0, compressed: true
++ name:VRI[InputMethod]#2(BLAST Consumer)2, id:3649, size:3801.53KiB, w/h:1080x888, usage: 0xb00, req fmt:1, fourcc/mod:875708993/10520408729537478695, dataspace: 0x8810000, compressed: true
+Total imported by gralloc: 19137.78KiB
+
+Profile data in ms:
+
+	InputMethod/android.view.ViewRootImpl@a9e799c (visibility=0)
+View hierarchy:
+
+  InputMethod/android.view.ViewRootImpl@a9e799c
+  54 views, 149.84 kB of render nodes
+
+
+Total ViewRootImpl   : 1
+Total attached Views : 54
+Total RenderNode     : 149.84 kB (used) / 629.20 kB (capacity)
+

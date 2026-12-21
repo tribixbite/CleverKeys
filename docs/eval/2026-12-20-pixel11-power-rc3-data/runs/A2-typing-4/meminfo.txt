@@ -1,0 +1,75 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 3484304 Realtime: 3484304
+
+** MEMINFO in pid 2741 [tribixbite.cleverkeys] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    33196    32976      204      960    38268    47120    38846     3828
+  Dalvik Heap    55233    54688      512      328    61208   262144    45432   216712
+ Dalvik Other     2348     1644       20       52     3868                           
+        Stack      920      876       44      112      928                           
+    Other dev        8        0        8        0      332                           
+     .so mmap    14230      536    12504       20    57504                           
+    .jar mmap      688        0        0        0    39960                           
+    .apk mmap      844        0      788        0     2496                           
+    .ttf mmap      119        0       84        0      384                           
+    .dex mmap     5888        0     5884        0     6700                           
+    .oat mmap      205        0        0        0    12360                           
+    .art mmap     1369      920      316       84    24232                           
+   Other mmap      346        4        0        0     1908                           
+   EGL mtrack    19048    19048        0        0    19048                           
+    GL mtrack    36888    36888        0        0    36888                           
+        Memfd       13        0        0        0     1656                           
+      Unknown      763      472      288      234     2496                           
+        TOTAL   173896   148052    20652     1790   310236   309264    84278   220540
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    55924                          85440
+         Native Heap:    32976                          38268
+                Code:    19824                         120792
+               Stack:      876                            928
+            Graphics:    55936                          55936
+       Private Other:     3168
+              System:     5192
+             Unknown:                                    8872
+ 
+           TOTAL PSS:   173896            TOTAL RSS:   310236       TOTAL SWAP PSS:     1790
+ 
+ Objects
+               Views:       65         ViewRootImpl:        1
+         AppContexts:        6           Activities:        0
+              Assets:       39        AssetManagers:        0
+       Local Binders:      299        Proxy Binders:       57
+       Parcel memory:       14         Parcel count:       56
+    Death Recipients:        0             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):      761                             71
+ Other (nonmalloced):      798                            411
+   Bitmap (malloced):        1                              2
+Bitmap (nonmalloced):        4                            130
+    Other (malloced):        5                              0
+ 
+ Shared Bitmaps
+                         Count                       Size(KB)
+                        ------                         ------
+              Mapped:        0                              0
+  (Enable debug.hwui.bitmap_ashmem_long_name sysprop to count unique bitmap allocations)
+ 
+ SQL
+         MEMORY_USED:      108
+  PAGECACHE_OVERFLOW:       42          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4       68             82     7    52     8  /data/user/0/tribixbite.cleverkeys/databases/clipboard_history.db
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+              7            53             8  /data/user/0/tribixbite.cleverkeys/databases/clipboard_history.db
+ 

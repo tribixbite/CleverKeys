@@ -1,0 +1,20 @@
+uptime:  19:12:07 up 46 min,  0 users,  load average: 0.48, 1.05, 0.98
+host-uptime:  19:12:07 up 8 days, 13:07,  load average: 13.25, 13.02, 12.13
+  AC powered: true
+  USB powered: false
+  Wireless powered: false
+  status: 2
+  level: 100
+  temperature: 296
+  Capacity level: 5
+IsStatusOverride: false
+Thermal Status: 0
+	Temperature{mValue=31.651646, mType=-1, mName=VIRTUAL-SKIN-ODPM-MODEL, mStatus=0}
+	Temperature{mValue=31.952827, mType=-1, mName=VIRTUAL-SKIN-MODEL, mStatus=0}
+	Temperature{mValue=32.035374, mType=-1, mName=VIRTUAL-SKIN-CHARGE-BOOST, mStatus=0}
+	Temperature{mValue=32.035374, mType=3, mName=VIRTUAL-SKIN, mStatus=0}
+	Temperature{mValue=29.080215, mType=-1, mName=VIRTUAL-SKIN-SPEAKER, mStatus=0}
+	Temperature{mValue=32.04094, mType=-1, mName=VIRTUAL-SKIN-PREDICTION-MODEL, mStatus=0}
+	Temperature{mValue=31.651646, mType=-1, mName=VIRTUAL-SKIN-LEGACY, mStatus=0}
+	Temperature{mValue=32.035374, mType=-1, mName=VIRTUAL-SKIN-CHARGE, mStatus=0}
+brightness: 0 100

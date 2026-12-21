@@ -154,13 +154,12 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 - Saga .202 debug app updated to `ddaa056bd`: Play Protect BLOCKED the plain `adb install`
   ("Harmful app blocked"); installs need `verifier_verify_adb_installs 0` for the install only,
   as `device-suite.sh` does. Note10+ debug app updated to `0210fd69b` (data kept; still default).
-- Pixel 11 Pro power A/B (**device**, half done): `docs/eval/2026-12-20-pixel11-power-rc3.md`.
-  - A (installed 2.0.0 / 200002) measured, 9 × 90 s: typing 1483 ± 8 mW `VSYS_ALL`, CPU rails 220,
-    CK 29.7 s CPU, 172 MB PSS.
-  - B (signed rc.3, published ~22:20Z) not run: since another session's fastboot reboot (16:41Z),
-    the phone's `adb shell` fails with "exec /system/bin/sh: Permission denied".
-  - Next, once the shell works: repeat the A drift baseline, `adb install -r` rc.3 arm64,
-    `scripts/series.sh B 3`.
+- Pixel 11 Pro power A/B DONE (`docs/eval/2026-12-20-pixel11-power-rc3.md`): v2.0.0-rc.3 vs 2.0.0,
+  3 × 90 s per case after a reboot.
+  - Typing: B−A +5 mW total (noise ±29), CK CPU 29.3 s both, frames equal; idle shown and hidden
+    also within noise.
+  - The reboot moved the display rail −65 mW, so morning-A is kept separate.
+  - rc.3 now installed on the phone (speed-profile compiled).
 
 **Done 2026-12-05/06** (lanes landed on main, docs/scripts/tests only):
 - Device benchmarks v1.5.0 → pre-memory (220a5c0d1; the 36e6973a2 dry run failed the Italian

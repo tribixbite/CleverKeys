@@ -1,0 +1,11 @@
+    renderRate=120.00 Hz
+    renderRate=120.00 Hz
+              mode:{
+              mode:{
+              mode:{
+              mode:{
+              mode:{
+              mode:{
+            mode_requests:[
+modeset_multi_display: false
+ 19:04:00 up 38 min,  0 users,  load average: 1.13, 0.98, 0.89

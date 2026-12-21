@@ -1,0 +1,11 @@
+default_ime=tribixbite.cleverkeys/.CleverKeysService
+enabled_imes=com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService:com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME;1594443099:tribixbite.cleverkeys/.CleverKeysService
+accel_rot=1
+user_rot=0
+stay_on=15
+bright_mode=0
+bright=4
+timeout=300000
+verifier=0
+  mCurrentFocus=Window{5a19113 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    versionName=2.0.0-rc.3
