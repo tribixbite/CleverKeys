@@ -1219,18 +1219,38 @@ def audio_intervals(dev: str, text: str, now: float) -> List[Tuple[str, str, flo
     return out
 
 
-def voice_overlaps(out: Path, phone: str, mark: bool) -> None:
+def voice_overlaps(out: Path, phone: str, mark: bool,
+                   inaudible_from: Optional[Dict[str, float]] = None,
+                   dumps: Optional[Path] = None) -> None:
     """List (and with `mark`, discard) the phone's voice clips that overlapped other audio on
     any watched device, from one read-only `dumpsys audio` per device. Discarded rows keep
-    the overlap; their clips are to be rerun (`voice --clips`)."""
+    the overlap; their clips are to be rerun (`voice --clips`).
+    `inaudible_from` {device: epoch}: from that moment the device could not be heard by the
+    phone (moved to another room): an overlap with it in a clip starting at or after that
+    moment is recorded on the row as `overlap_not_audible`, not discarded. A clip starting
+    before it is contaminated as usual.
+    `dumps`: a directory of saved `dumpsys audio` texts (<device>.txt, with the read-out time
+    as its first line). If it holds them they are used, so a later classification sees the
+    same history; otherwise the devices are read and, if given, the texts saved there. The
+    texts name household apps, so keep the directory outside the repository."""
+    inaudible_from = inaudible_from or {}
     ivs: List[Tuple[str, str, float, float]] = []
     for dev, serial in AUDIO_WATCH.items():
+        saved = dumps / f"{dev}.txt" if dumps else None
+        if saved and saved.exists():
+            read_at, text = saved.read_text().split("\n", 1)
+            ivs += audio_intervals(dev, text, float(read_at))
+            continue
         r = subprocess.run(["adb", "-P", ADB_PORT, "-s", serial, "shell", "dumpsys audio"],
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         if r.returncode != 0 or not r.stdout:
             print(f"{dev}: no audio history ({r.stderr.strip()[:80]})")
             continue
-        ivs += audio_intervals(dev, r.stdout, time.time())
+        now = time.time()
+        if saved:
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(f"{now}\n{r.stdout}")
+        ivs += audio_intervals(dev, r.stdout, now)
     # older dumps name a player by uid only: map our own packages' uids on the phone
     own = list(OWN_AUDIO)
     pk = subprocess.run(["adb", "-P", ADB_PORT, "-s", PHONES[phone], "shell",
@@ -1253,14 +1273,25 @@ def voice_overlaps(out: Path, phone: str, mark: bool) -> None:
                                     or (iv[1].startswith("playback uid") and a + 2 <= iv[2] <= a + 6)))]
             if not hits:
                 continue
-            # household devices: which app played is not recorded, only that audio was active
-            desc = [f"{d}: {w if d in PHONES else w.split()[0] + ' (an app)'} "
-                    f"{time.strftime('%H:%M:%S', time.localtime(s0))}-"
-                    f"{time.strftime('%H:%M:%S', time.localtime(e0))}" for d, w, s0, e0 in hits]
-            print(f"{f.name} {r['clip']} {time.strftime('%H:%M:%S', time.localtime(a))}: "
-                  + "; ".join(desc))
+
+            def describe(hs: List[Tuple[str, str, float, float]]) -> List[str]:
+                # household devices: which app played is not recorded, only that audio was active
+                return [f"{d}: {w if d in PHONES else w.split()[0] + ' (an app)'} "
+                        f"{time.strftime('%H:%M:%S', time.localtime(s0))}-"
+                        f"{time.strftime('%H:%M:%S', time.localtime(e0))}" for d, w, s0, e0 in hs]
+            harmless = [iv for iv in hits if iv[0] in inaudible_from and a >= inaudible_from[iv[0]]]
+            bad = [iv for iv in hits if iv not in harmless]
+            when = time.strftime('%H:%M:%S', time.localtime(a))
+            if bad:
+                print(f"{f.name} {r['clip']} {when}: CONTAMINATED: " + "; ".join(describe(bad)))
+            if harmless:
+                print(f"{f.name} {r['clip']} {when}: not audible: " + "; ".join(describe(harmless)))
             if mark:
-                r["discarded"], r["overlap"], changed = True, desc, True
+                if bad:
+                    r["discarded"], r["overlap"] = True, describe(bad)
+                if harmless:
+                    r["overlap_not_audible"] = describe(harmless)
+                changed = True
         if changed:
             f.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
@@ -1858,6 +1889,11 @@ def main() -> None:
     s.add_argument("geometry", type=Path)
     s = sub.add_parser("overlaps")   # voice clips that overlapped other audio (read-only)
     s.add_argument("--mark", action="store_true", help="discard the overlapping rows")
+    s.add_argument("--inaudible-from", action="append", default=[], metavar="DEV=TIME",
+                   help="device not audible from this local time on (HH:MM[:SS] today, or "
+                        "YYYY-MM-DDTHH:MM[:SS]); repeatable")
+    s.add_argument("--dumps", default="", help="directory of saved dumpsys audio texts "
+                                               "(read if present, else written)")
     sub.add_parser("mark-lost")   # flag items whose logcat was overwritten (lost_log)
     s = sub.add_parser("misses")
     s.add_argument("keyboards", nargs="*", default=["cleverkeys"])
@@ -1907,7 +1943,14 @@ def main() -> None:
     if a.cmd == "overlaps":
         if not a.phone:
             ap.error("--phone is required")
-        voice_overlaps(a.out, a.phone, a.mark)
+        inaud: Dict[str, float] = {}
+        for spec in a.inaudible_from:
+            dev, _, t = spec.partition("=")
+            if "T" not in t:
+                t = time.strftime("%Y-%m-%dT") + t
+            fmt = "%Y-%m-%dT%H:%M:%S" if t.count(":") == 2 else "%Y-%m-%dT%H:%M"
+            inaud[dev] = time.mktime(time.strptime(t, fmt))
+        voice_overlaps(a.out, a.phone, a.mark, inaud, Path(a.dumps) if a.dumps else None)
         return
     if a.cmd == "mark-lost":
         mark_lost_logs(a.out)
