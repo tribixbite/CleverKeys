@@ -122,7 +122,7 @@ ext.VERSION_PATCH = 0
 ### Device testing
 ```bash
 # Termux cannot run local ADB against the same device. Use the pinned ew-cli
-# workflow or GitHub emulator workflow in .claude/skills/ew-cli-testing.md.
+# workflow or GitHub emulator workflow in .claude/skills/ew-cli-testing/SKILL.md.
 ```
 
 ---

@@ -24,7 +24,7 @@ the 2026-12-01 Fable results and the decisions' full text:
 ### Release gates (maintainer)
 
 Agent-side release documents are done; the F-Droid scanner problem is resolved in the repo
-(`a9e4a6c14`, placeholders, no fdroiddata MR; recheck recipe in `.claude/skills/release-process.md`).
+(`a9e4a6c14`, placeholders, no fdroiddata MR; recheck recipe in `.claude/skills/release-process/SKILL.md`).
 Before the tag: only these three.
 
 - **M1** maintainer: soak sign-off on a minified release build. Covers items 8, 9 and 30 (real

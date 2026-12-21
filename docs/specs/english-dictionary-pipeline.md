@@ -6,7 +6,7 @@
 **Last Updated**: 2026-09-26 (source-diagram correction)
 
 ### Summary
-The English dictionary pipeline generates `en_enhanced.bin` (V2 binary format, **98,140 words**, V4) via `scripts/build_wordlist.py` (né `build_en_wordlist.py` — renamed via `git mv` on 2026-07-20 when the classifier went multi-language; all mentions below use the current name) — a one-pass evidence classifier over wordfreq's top-150k candidates (hunspell/aspell/NLTK/pyspellchecker/AOSP-LatinIME positive oracles; ed1-typo, foreign-dominance and blocklist negatives; curated allowlist), with accent normalization and contraction support. See the V4 section below and `.claude/skills/dictionary-pipeline.md`.
+The English dictionary pipeline generates `en_enhanced.bin` (V2 binary format, **98,140 words**, V4) via `scripts/build_wordlist.py` (né `build_en_wordlist.py` — renamed via `git mv` on 2026-07-20 when the classifier went multi-language; all mentions below use the current name) — a one-pass evidence classifier over wordfreq's top-150k candidates (hunspell/aspell/NLTK/pyspellchecker/AOSP-LatinIME positive oracles; ed1-typo, foreign-dominance and blocklist negatives; curated allowlist), with accent normalization and contraction support. See the V4 section below and `.claude/skills/dictionary-pipeline/SKILL.md`.
 
 ### Motivation
 A keyboard dictionary must contain only legitimate words. Misspellings in the dictionary become suggestions, undermining user trust. The contraction system must correctly map apostrophe-free swipe input to proper English contractions.
@@ -78,7 +78,7 @@ SuggestionHandler.replaceModeContractionFor("cant")        // SuggestionHandler.
 Pairing bases (`contraction_pairings.json`) are never replaced: `isContractionKey` /
 `isKnownContraction` (`SuggestionHandler.kt:1547-1552`) keep `well`, `shell`, … as words and
 offer the paired forms as candidates. The four guards, the display-vs-key model and the
-regeneration commands are in `.claude/skills/contraction-system.md` (authoritative).
+regeneration commands are in `.claude/skills/contraction-system/SKILL.md` (authoritative).
 
 ## Key Files
 
@@ -139,7 +139,7 @@ them is read by `build_wordlist.py`.
 > rather than becoming `we'll`), and `contractions_en.json` repeats 14 of those bases — so the
 > loader must refuse to re-add a key that is already PAIRED. Anything modelling English
 > (the sidecar generator, the runtime scanner, a data test) must subtract the pairings.
-> See `.claude/skills/contraction-system.md` §3.
+> See `.claude/skills/contraction-system/SKILL.md` §3.
 
 ### Runtime Kotlin Classes
 
@@ -238,7 +238,7 @@ python3 build_wordlist.py --lang en
 # Regenerate en_words.txt + en_enhanced.{json,bin} (assets + scripts copies) + verify
 python3 build_wordlist.py --lang en --write
 ```
-See `.claude/skills/dictionary-pipeline.md` for the full one-pass evidence classifier pipeline.
+See `.claude/skills/dictionary-pipeline/SKILL.md` for the full one-pass evidence classifier pipeline.
 
 ### Rebuild Contractions
 ```bash

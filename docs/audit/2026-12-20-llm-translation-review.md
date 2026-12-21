@@ -71,7 +71,7 @@ and every `<plurals>` item, 55,788 items in total. English was not changed; no k
    -PtestClass=TranslationFormatParityTest,TranslationGlossaryTest,TranslationCoverageDriftTest,TranslationLengthTest`
    → `OK (19 tests)`, 19 of 19 ran their assertions, three times (one per commit). The first
    attempt at the default 1 GiB heap died in `compileDebugKotlin` with `OutOfMemoryError` before
-   any test ran, as `.claude/skills/build-and-tooling.md` describes. `lintDebug` was not run
+   any test ran, as `.claude/skills/build-and-tooling/SKILL.md` describes. `lintDebug` was not run
    (CI runs it).
 
 The scripts (extract, review caller, merge, decide, apply) were throwaway files in the session

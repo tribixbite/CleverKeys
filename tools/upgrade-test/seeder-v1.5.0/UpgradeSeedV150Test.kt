@@ -35,7 +35,7 @@ import java.io.FileOutputStream
  * `tools/upgrade-test/seeder-v1.5.0/` and is copied into a `git worktree` of the
  * v1.5.0 tag by `tools/upgrade-test/run-upgrade-test.sh`; it compiles only there.
  * The orchestrator APK runs it with `am instrument` (see the recipe in
- * `.claude/skills/ew-cli-testing.md`).
+ * `.claude/skills/ew-cli-testing/SKILL.md`).
  *
  * Every write goes through a 1.x API (ClipboardHistoryService.addClip, the
  * ClipboardDatabase pin/todo/tag/import methods, ClipboardMediaManager,

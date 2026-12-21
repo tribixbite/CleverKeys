@@ -379,7 +379,7 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   it `piú`, de `br` ([history](../docs/history/todo-status-2026-12-01-to-12-02.md)).
 - **M7** maintainer, from the rc.3 release-flow audit (2026-12-20, develop `f42d6eb3d`; dry run
   50617454781 green; local arm64 build byte-identical to CI's unsigned APK, details in
-  `.claude/skills/release-process.md` "Local reproducibility check"): (a) the four signing secrets
+  `.claude/skills/release-process/SKILL.md` "Local reproducibility check"): (a) the four signing secrets
   are still REPOSITORY secrets (the `release` environment has the reviewer, no secret and no
   branch policy: M5/H19 half done); (b) reproducibility depends on CI and F-Droid both lacking NDK
   27.0.12077973 (with it AGP strips the two onnxruntime libs): decide on

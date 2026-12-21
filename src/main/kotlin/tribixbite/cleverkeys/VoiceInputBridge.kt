@@ -18,7 +18,7 @@ import tribixbite.cleverkeys.stt.VoiceTextOp
  * [VoiceHost] over the keyboard service: classifies the focused field with the keyboard's own
  * routing rules and applies dictation through the same channels typing uses.
  *
- * Field kinds (docs/specs/voice-input.md FR-5, `.claude/skills/ime-key-routing.md`):
+ * Field kinds (docs/specs/voice-input.md FR-5, `.claude/skills/ime-key-routing/SKILL.md`):
  *  - an active inline field (clipboard search/editor/tag, emoji/GIF search) → INLINE, written
  *    through [InlineTextTarget] (the app behind the panel is never touched);
  *  - a password field → PASSWORD (refused);

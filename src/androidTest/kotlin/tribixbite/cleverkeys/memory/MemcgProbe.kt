@@ -27,7 +27,7 @@ import tribixbite.cleverkeys.MemoryGrowthEstimator
  *  - **Graphics**: `summary.graphics` of `Debug.MemoryInfo`, logged only: the limiter does not
  *    count it and an emulator's figure is its software renderer's.
  *
- * Heap-probe rule (`.claude/skills/device-testing.md`): this holds no reference to any app object;
+ * Heap-probe rule (`.claude/skills/device-testing/SKILL.md`): this holds no reference to any app object;
  * callers read service state on the main thread and keep only primitives.
  */
 internal object MemcgProbe {

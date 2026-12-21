@@ -75,7 +75,7 @@ import java.nio.FloatBuffer
  * `features [1,2,64]` f32, `layout_keys [1,64,2]` f32, `layout_mask [1,64]` bool; outputs
  * `log_emissions [1,32,65]` f32 (+ `coefficients`/`lambda` diagnostics, never fetched).
  *
- * Run (see `.claude/skills/ew-cli-testing.md` — the `EW_VERSION` pin is required):
+ * Run (see `.claude/skills/ew-cli-testing/SKILL.md` — the `EW_VERSION` pin is required):
  * ```
  * EW_VERSION=1.3.4 ew-cli \
  *   --app build/outputs/apk/debug/CleverKeys-*-x86_64.apk \

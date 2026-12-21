@@ -39,7 +39,7 @@ import java.lang.ref.WeakReference
  * IME process exists (one logged re-request in `awaitKeyboard`); the dictionary loading 6.7 s after
  * the keyboard shows on a fresh install (`awaitPredictorReady`).
  *
- * Heap-probe rule (`.claude/skills/device-testing.md`): no app object (service, view, keyboard
+ * Heap-probe rule (`.claude/skills/device-testing/SKILL.md`): no app object (service, view, keyboard
  * data) is kept in a field or returned to the test frame; every read happens inside [onMain] and
  * hands back primitives or a [WeakReference].
  */

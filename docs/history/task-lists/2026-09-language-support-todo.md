@@ -84,7 +84,7 @@ confirmed in code). Companion: `docs/guides/adding-a-new-language.md`.
   `Config.kt:311` cite is off by one (constant at `:312`).
 - [x] `docs/audit/2026-08-28-archive-verification.md` writes
   `SERVED_BUT_NOT_YET_ANNOUNCED = {ru}` — stale by one script (= {ru, el} at HEAD).
-- [x] `.claude/skills/dictionary-pipeline.md` (7 items): names deleted `OptimizedVocabulary` as
+- [x] `.claude/skills/dictionary-pipeline/SKILL.md` (7 items): names deleted `OptimizedVocabulary` as
   the runtime loader (real: `BinaryDictionaryLoader`/`DictionaryDataSource`/`WordPredictor`/
   `CkdtDictionaryReader`); tier lists miss he (C) and uk/bg/mk (D); `--bootstrap` undocumented;
   supported-languages list omits the four new packs; "available via wordfreq" still lists

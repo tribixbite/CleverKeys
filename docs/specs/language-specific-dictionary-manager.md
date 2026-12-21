@@ -153,7 +153,7 @@ fun setupViewPager() {
   default is 255 since `4525eb9c`. `LegacyCustomWordFrequency` (pure) drives the Custom-tab
   offer, `CustomDictionarySource.raiseLegacyFrequencies` raises only words still at 100, and the
   dismissal is the per-language pref `legacy_custom_freq_offer_dismissed`
-  (`.claude/skills/dictionary-pipeline.md` "Legacy frequency 100").
+  (`.claude/skills/dictionary-pipeline/SKILL.md` "Legacy frequency 100").
 
 ## Data Sources
 

@@ -162,7 +162,7 @@ The Tatoeba exports rotate weekly; a later download needs `--allow-unpinned` and
 
 The CKLM vocabulary names contractions by their DISPLAY form (en `don't`, fr `c'est`, it
 `l'acqua`), but every dictionary stores them apostrophe-free (`dont`, `cest`;
-`.claude/skills/contraction-system.md` §1), so the tap predictor's candidate — and a previous
+`.claude/skills/contraction-system/SKILL.md` §1), so the tap predictor's candidate — and a previous
 word committed as the key — is `dont`. `StaticContextLm` looked the key up literally. As the
 candidate it received only the previous word's backoff ratio (shipped en model: `i → dont`
 0.51 against `i → don't` 27.5, which the multiplier clamps to 10); as the previous word it had

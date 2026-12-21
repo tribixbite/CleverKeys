@@ -56,7 +56,7 @@ Open rows are carried by `memory/todo.md` "2.1 roadmap" 14 (status re-checked 20
   go down and still send their UP after the field opens, or the 11-23 Flutter stuck-modifier bug
   returns. DONE 2026-12-03 (`KeyEventHandler.appMetaState`: the app gets a modifier's UP exactly
   when it got its DOWN; a modifier still held when the field closes goes down before the next key;
-  `ModifierKeyEventMetaStateTest`, six new cases; `.claude/skills/ime-key-routing.md` "Modifiers
+  `ModifierKeyEventMetaStateTest`, six new cases; `.claude/skills/ime-key-routing/SKILL.md` "Modifiers
   behind an inline field"). Phone PASS 2026-12-03 on Saga .130 in Chrome and RustDesk (r50,
   final pre-tag checklist §1).
 - **ime P1:** overlapping posted rotation restarts: DONE `9c061c11e`. **P2:** blocking

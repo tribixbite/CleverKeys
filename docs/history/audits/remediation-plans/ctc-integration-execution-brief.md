@@ -69,7 +69,7 @@ Verify with `git ls-files` after commit.
 
 ## 5. Phased execution checklist (each phase compiles + greens independently)
 
-Conventions: `sh gradlew compileDebugKotlin`, `sh gradlew runPureTests [-PtestClass=X]` (Termux: `LD_PRELOAD=$PREFIX/lib/libtermux-exec.so` for scripts that nest gradle); ew-cli per `.claude/skills/ew-cli-testing.md`.
+Conventions: `sh gradlew compileDebugKotlin`, `sh gradlew runPureTests [-PtestClass=X]` (Termux: `LD_PRELOAD=$PREFIX/lib/libtermux-exec.so` for scripts that nest gradle); ew-cli per `.claude/skills/ew-cli-testing/SKILL.md`.
 
 - **P0 — decision sync (no code).** Re-read `CleverKeys-ML/ctc/RESULTS.md` top (Phases G/H/I-A move fast); get user sign-off on Q1-Q3 below; read `memory/todo.md` latency numbers; confirm fixture triple-consistency (asset sha == fixture `source_onnx_sha256`; preset == fixture `preset`; fixture sha vs RESULTS.md).
 - **P1 — assets + fixtures.** Copy chosen model → `src/main/assets/models/ctc_swipe_encoder.onnx` (sha-verify); OVERWRITE the stale ignored `src/test/resources/ctc/ctc_golden.json` with `ctc/artifacts/ctc_model_golden.json` (sha `ce3b5456…` for resbn80g) + copy to `src/androidTest/assets/ctc/`; fix `.gitignore` (negations) or `git add -f`; verify `git ls-files` shows both. Gate: `runPureTests -PtestClass=CtcParityTest` green (featurize cases now exercised).

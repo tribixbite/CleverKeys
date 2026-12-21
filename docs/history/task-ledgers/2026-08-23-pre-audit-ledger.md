@@ -635,7 +635,7 @@ Outstanding, in priority order:
 bit-identical — keep 98,140 + identical reason-Counter). Regenerated: bundled es 50k,
 fr/de/it/pt/sv 25k→40k; langpacks nl 40k, ru 50k (re-curated), el 39,860, tr 40k,
 id 28,637, ms 25,861, tl 27,922 (Tier-D corpus ceilings), sw determinism-fixed. Oracle
-tiers A–D per `.claude/skills/dictionary-pipeline.md`; AOSP snapshots + sha256 in
+tiers A–D per `.claude/skills/dictionary-pipeline/SKILL.md`; AOSP snapshots + sha256 in
 `scripts/data/PROVENANCE.md`; As-Built in `docs/specs/typo-drop-rescue-pipeline.md`.
 Validation: full suite OK (1653), geo synthetic fr/de/ru re-measured (ru improved all
 tiers; fr/de SLOPPY dips root-caused as sample-composition — see GeoAccuracyThresholds),
@@ -1041,7 +1041,7 @@ FOLLOW-UPS:
   * 2 (tge→age, tfe→tie): my disabled-word test disabled "the" and restored prefs with async
     apply() — orchestrator kills the process, restore write LOST, disabled={"the"} leaked into
     later tests. Fixed: commit() both writes + inert word (zebra/zebrq). Lesson recorded in
-    .claude/skills/ew-cli-testing.md.
+    .claude/skills/ew-cli-testing/SKILL.md.
   * 2 (teh tests): latent since 2026-06-17 junk removal — "teh" corrected to "ten" because
     transposition wasn't modeled ("the" can't pass the 50% exact gate at 1/3). Fixed PROPERLY:
     Damerau adjacent-transposition fast path in autoCorrect same-length scoring
@@ -2158,7 +2158,7 @@ reveals on expand with correct tab-specific icons, no whitespace issues, timesta
 - Fix 3 (ROOT CAUSE): KeyEventReceiverBridge.kt was missing tag mode delegation methods
   (isClipboardTagMode, insertToClipboardTag, backspaceClipboardTag). KeyEventHandler.recv is the
   bridge, not KeyboardReceiver directly — calls fell through to IReceiver defaults (false/no-op).
-  Same bug class as emoji search (#41 v7). Skill updated: .claude/skills/ime-key-routing.md
+  Same bug class as emoji search (#41 v7). Skill updated: .claude/skills/ime-key-routing/SKILL.md
 
 **Filter dialog extension (023b5da)**:
 - Renamed clipboard_date_filter_dialog → clipboard_filter_dialog (ScrollView-wrapped)
@@ -2527,7 +2527,7 @@ Issues already implemented, need user verification + close:
 ## Completed (2026-02-17)
 - ✅ **Dictionary pipeline spec + skill**: Full architecture documentation
   - `docs/specs/english-dictionary-pipeline.md` — build flow, contraction system, quality issues
-  - `.claude/skills/dictionary-pipeline.md` — build commands, key files, pitfalls
+  - `.claude/skills/dictionary-pipeline/SKILL.md` — build commands, key files, pitfalls
   - Traced en_enhanced.bin lineage: V1 (upstream 49k) → V3 (curated 52k, 15 typos removed)
   - Identified remaining misspellings: teh, wich, hav still in V3 dictionary
   - Identified vestigial files: en_enhanced.txt (V1, not loaded), contractions_en.json (duplicate)
@@ -2753,7 +2753,7 @@ Issues already implemented, need user verification + close:
 - ✅ Respect Greek/Math disabled in numeric layer (#77)
 - ✅ Password manager clipboard exclusions: KeePassDX Libre, Chrome, Edge, Firefox (#86)
 - ✅ Android 13+ IS_SENSITIVE flag support (user setting, defaults on) (#86)
-- ✅ Created ew-cli testing skill (.claude/skills/ew-cli-testing.md)
+- ✅ Created ew-cli testing skill (.claude/skills/ew-cli-testing/SKILL.md)
 - ✅ Settings toggles now update Config immediately (fixes #81, #82 taking effect)
 - ✅ Added SettingsToggleTest for #81, #82, #86 verification
 - ✅ Fixed auto-space after tap suggestion (#82) - bug was in SuggestionHandler.kt

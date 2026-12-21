@@ -5362,7 +5362,7 @@ class SuggestionHandler(
      *
      * Leaves the typed history alone when the editor cannot be trusted or read:
      *  - terminal and blind (REMOTE) fields: the readback is not the user's text and unseen text
-     *    is never read (ime-key-routing.md; the sync itself skips them, so [synced] is the
+     *    is never read (.claude/skills/ime-key-routing/SKILL.md; the sync itself skips them, so [synced] is the
      *    keystroke-tracked word there);
      *  - the word at the caret did not come from the sync, or the editor no longer shows it
      *    before the caret (it changed between the sync's read and this one);

@@ -107,7 +107,7 @@ object StaticLmLanguageData {
      *  - English: `contractions_non_paired.json` (the JSON twin of `contractions.bin`) minus every
      *    `contraction_pairings.json` base (the 2026-07-23 reclassification), then
      *    `contractions_en.json` EARLIER-WINS, again skipping pairing bases (the re-add guard in
-     *    `loadContractionsFromStream`). `.claude/skills/contraction-system.md` §3: 107 keys.
+     *    `loadContractionsFromStream`). `.claude/skills/contraction-system/SKILL.md` §3: 107 keys.
      *  - Every other language: `contractions_<lang>.json`. Its PAIRED file
      *    (`contraction_pairs_<lang>.json`) never aliases — those keys are words (`lune`).
      */

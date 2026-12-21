@@ -126,7 +126,7 @@ The commits are the record; the evidence pointers stay here. Device dirs `build/
   byte-identical (compile/target 34). Harness-only fixes: espresso 3.7.0 stack (API 36 removed
   `InputManager.getInstance`), `ShowImeWithHardKeyboardRule` (36/37 images ship
   `show_ime_with_hard_keyboard=0`), clipboard-overlay swipe in the process-text test, 9 stale
-  `TYPE_NULL` fixtures. `.claude/skills/ew-cli-testing.md` "API 35–37 coverage". targetSdk
+  `TYPE_NULL` fixtures. `.claude/skills/ew-cli-testing/SKILL.md` "API 35–37 coverage". targetSdk
   prerequisites → Open now 12.
 - [x] Terminal taps never delete (`80207612`) and no dictionary offer there (`fd3eec40`): the
   device evidence and the one remaining re-test are in Open now 1.

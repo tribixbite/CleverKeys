@@ -404,7 +404,7 @@ alternates on swipe/autocorrect commits (flags 0), items 7–8 `word_left`/`word
 ordinal and the name still resolves, so a saved mapping shows a "no longer supported" bar
 message. `replaceTextMenu` is now "Replacement Suggestions (Editor)" (not "Spelling
 suggestions": it also offers the swipe alternatives of item 6). How each behaves where:
-`.claude/skills/ime-key-routing.md` "Editor commands: case, share, process text, word/line".
+`.claude/skills/ime-key-routing/SKILL.md` "Editor commands: case, share, process text, word/line".
 Still unverified on a device: chooser result forwarding on OEM choosers, selection survival
 across the trampoline, Ctrl+Shift+arrow extension in EditText, SuggestionSpan in Chrome and
 Compose.

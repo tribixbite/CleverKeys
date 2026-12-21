@@ -174,7 +174,7 @@ pane comes back with it. `RotationShowGuard` (pure) decides; the service drives 
 
 Not possible: shrinking the keyboard before the app measures the new screen. The IME learns of
 the rotation at the same moment as the app (stowing the pane during the rotation: still 9/10
-closed). Diagnosis recipe and log lines: `.claude/skills/keyboard-tile-and-minimize.md`
+closed). Diagnosis recipe and log lines: `.claude/skills/keyboard-tile-and-minimize/SKILL.md`
 "Keyboard kept up across a rotation".
 
 ## Architecture

@@ -67,7 +67,7 @@ audit's leads), and whether to add this release-docs line to the manual checklis
 `- [ ] Release docs: docs/RELEASE_RECORD.md v2.0.0 covers every claim in fastlane 200002.txt and
 CHANGELOG 2.0.0; ReleaseRecordDriftTest and ReleaseMetadataDriftTest green. At tag time: publish
 date in the header, v2.0.0 out of PENDING_RELEASES, hash into versionBlockSha256
-(.claude/skills/release-process.md § Release Record).`
+(.claude/skills/release-process/SKILL.md § Release Record).`
 
 **2026-10-21 pointer.** Everything through `a05ce50f` is PUSHED (maintainer authorized pushes
 2026-10-21); CI green at `fd7a4155` including the Security Scan (vite CVE fixed in `5bdf60ad`).

@@ -56,33 +56,33 @@ ledgers live in `docs/history/` and `docs/audit/`; never treat them as an open q
 
 | Trigger phrase | Skill file |
 |---|---|
-| "release", "tag", "publish", "version bump", "F-Droid", "fastlane", "changelog" | `.claude/skills/release-process.md` |
-| "adb", "test phone", "Seeker", "Saga", "uiautomator", "screencap", "instrumented on a phone", "heap probe", "RELEASE_RECORD anchor", test rename | `.claude/skills/device-testing.md` |
-| Compose `Dialog`/`Slider`/`produceState`, "lint NewApi", Kotlin init order, `Regex` native memory, `<permission>`/authority names | `.claude/skills/android-platform-lessons.md` |
-| "gradle-guard", "OOM", "Metaspace", "in-process Kotlin", `ENABLE_VERBOSE_LOGGING`, "WSL checkout" | `.claude/skills/build-and-tooling.md` |
-| "clipboard", "pinned", "todo", "tag" (clipboard) | `.claude/skills/clipboard-panel-architecture.md`, `clipboard-tag-system.md`, `clipboard-todo-system.md` |
-| "IME toast", "feedback", "pulse" | `.claude/skills/ime-visual-feedback.md` |
-| "key routing", "edit mode", "search mode" in IME | `.claude/skills/ime-key-routing.md` |
-| "ew-cli", "instrumented test", "emulator.wtf", "which tests to run", "CI" | `docs/specs/testing-procedure.md`, then `.claude/skills/ew-cli-testing.md` |
-| "dictionary", "VocabularyTrie", "predictor", "accent misspelling", "unaccented words", "blocklist", "build_wordlist" | `.claude/skills/dictionary-pipeline.md` |
-| "contraction", "apostrophe", "elision", "collision", `don't`/`c'est` display | `.claude/skills/contraction-system.md` |
-| "settings", "SharedPreferences" | `.claude/skills/settings-preferences.md` |
-| "wiki", "Astro", "site docs" | `.claude/skills/wiki-documentation.md` |
-| "emoji panel" | `.claude/skills/emoji-panel.md` |
-| "content pane layout", "GIF pane", "topPane" | `.claude/skills/content-pane-layout.md` |
-| "theme", "Monet", "Material You", "DIY theme", "Theme Manager", "per-layout theme", "magnifier colours" | `.claude/skills/theme-system.md` |
-| "Quick Settings tile", "minimize", "floating button", "FAB", "summon", "hide_keyboard", "overlay permission", "rotation hides the keyboard", "RotationShowGuard" | `.claude/skills/keyboard-tile-and-minimize.md` |
-| "autocorrect ranking", "channel ranking", "κ"/"kappa", "δ"/"delta", "Ranking & Tuning", "AutocorrectTuning" | `.claude/skills/settings-preferences.md` § Autocorrect Knobs + `autocorrect/AutocorrectTuning.kt` + `docs/eval/2026-10-18-channel-autocorrect-ranking.md` |
-| "editor commands", "RustDesk", "blind field", "terminal", "TYPE_NULL", "process-text", "inline field" | `.claude/skills/ime-key-routing.md` |
-| "swipe-to-delete", "Undo" (clipboard rows) | `.claude/skills/clipboard-panel-architecture.md` § Swipe to delete a row |
-| "Persian", "half-space", "ZWNJ", "U+200C", "ArabicScriptFold", "WordChars" | `.claude/skills/dictionary-pipeline.md` § Arabic-script lookup fold, `ime-key-routing.md`, `contraction-system.md`; spec `docs/specs/dictionary-and-language-system.md` |
+| "release", "tag", "publish", "version bump", "F-Droid", "fastlane", "changelog" | `.claude/skills/release-process/SKILL.md` |
+| "adb", "test phone", "Seeker", "Saga", "uiautomator", "screencap", "instrumented on a phone", "heap probe", "RELEASE_RECORD anchor", test rename | `.claude/skills/device-testing/SKILL.md` |
+| Compose `Dialog`/`Slider`/`produceState`, "lint NewApi", Kotlin init order, `Regex` native memory, `<permission>`/authority names | `.claude/skills/android-platform-lessons/SKILL.md` |
+| "gradle-guard", "OOM", "Metaspace", "in-process Kotlin", `ENABLE_VERBOSE_LOGGING`, "WSL checkout" | `.claude/skills/build-and-tooling/SKILL.md` |
+| "clipboard", "pinned", "todo", "tag" (clipboard) | `.claude/skills/clipboard-panel-architecture/SKILL.md`, `.claude/skills/clipboard-tag-system/SKILL.md`, `.claude/skills/clipboard-todo-system/SKILL.md` |
+| "IME toast", "feedback", "pulse" | `.claude/skills/ime-visual-feedback/SKILL.md` |
+| "key routing", "edit mode", "search mode" in IME | `.claude/skills/ime-key-routing/SKILL.md` |
+| "ew-cli", "instrumented test", "emulator.wtf", "which tests to run", "CI" | `docs/specs/testing-procedure.md`, then `.claude/skills/ew-cli-testing/SKILL.md` |
+| "dictionary", "VocabularyTrie", "predictor", "accent misspelling", "unaccented words", "blocklist", "build_wordlist" | `.claude/skills/dictionary-pipeline/SKILL.md` |
+| "contraction", "apostrophe", "elision", "collision", `don't`/`c'est` display | `.claude/skills/contraction-system/SKILL.md` |
+| "settings", "SharedPreferences" | `.claude/skills/settings-preferences/SKILL.md` |
+| "wiki", "Astro", "site docs" | `.claude/skills/wiki-documentation/SKILL.md` |
+| "emoji panel" | `.claude/skills/emoji-panel/SKILL.md` |
+| "content pane layout", "GIF pane", "topPane" | `.claude/skills/content-pane-layout/SKILL.md` |
+| "theme", "Monet", "Material You", "DIY theme", "Theme Manager", "per-layout theme", "magnifier colours" | `.claude/skills/theme-system/SKILL.md` |
+| "Quick Settings tile", "minimize", "floating button", "FAB", "summon", "hide_keyboard", "overlay permission", "rotation hides the keyboard", "RotationShowGuard" | `.claude/skills/keyboard-tile-and-minimize/SKILL.md` |
+| "autocorrect ranking", "channel ranking", "κ"/"kappa", "δ"/"delta", "Ranking & Tuning", "AutocorrectTuning" | `.claude/skills/settings-preferences/SKILL.md` § Autocorrect Knobs + `autocorrect/AutocorrectTuning.kt` + `docs/eval/2026-10-18-channel-autocorrect-ranking.md` |
+| "editor commands", "RustDesk", "blind field", "terminal", "TYPE_NULL", "process-text", "inline field" | `.claude/skills/ime-key-routing/SKILL.md` |
+| "swipe-to-delete", "Undo" (clipboard rows) | `.claude/skills/clipboard-panel-architecture/SKILL.md` § Swipe to delete a row |
+| "Persian", "half-space", "ZWNJ", "U+200C", "ArabicScriptFold", "WordChars" | `.claude/skills/dictionary-pipeline/SKILL.md` § Arabic-script lookup fold, `.claude/skills/ime-key-routing/SKILL.md`, `.claude/skills/contraction-system/SKILL.md`; spec `docs/specs/dictionary-and-language-system.md` |
 | "voice input", "speech", "dictation", "STT", "voice pack", "Moonshine", "microphone" | `docs/specs/voice-input.md` (engine-neutral `stt/`, only `stt/moonshine/` knows the engine — `SttArchitectureDriftTest`); research `docs/research/2026-10-28-stt-engine-deep-dive.md` |
-| "translations", "strings audit", "locale", `formatted="false"`, escaped quotes | `.claude/skills/translations.md` + `docs/audit/2026-10-22-translation-audit.md` (tool matrix) + `TranslationFormatParityTest` |
-| "scene", "aurora", "animated backdrop", "Animated scenes", "frame cost", "gfxinfo", "power rails", "Perfetto", "SurfaceControl" | `.claude/skills/scene-backdrops-and-power.md`; spec `docs/specs/scene-backdrops-and-power.md` |
-| "ORT arena", "XNNPACK", "STT harness", `moonshine_stream_ort.py`, voice engine memory | `.claude/skills/voice-input-engine.md` |
-| "static LM", "cklm", `build_static_lm.py`, "FLOOR_ONE", "short-word CTC", `ad`/`wet`, swipe ranking experiment | `.claude/skills/language-model-and-swipe-evals.md` |
+| "translations", "strings audit", "locale", `formatted="false"`, escaped quotes | `.claude/skills/translations/SKILL.md` + `docs/audit/2026-10-22-translation-audit.md` (tool matrix) + `TranslationFormatParityTest` |
+| "scene", "aurora", "animated backdrop", "Animated scenes", "frame cost", "gfxinfo", "power rails", "Perfetto", "SurfaceControl" | `.claude/skills/scene-backdrops-and-power/SKILL.md`; spec `docs/specs/scene-backdrops-and-power.md` |
+| "ORT arena", "XNNPACK", "STT harness", `moonshine_stream_ort.py`, voice engine memory | `.claude/skills/voice-input-engine/SKILL.md` |
+| "static LM", "cklm", `build_static_lm.py`, "FLOOR_ONE", "short-word CTC", `ad`/`wet`, swipe ranking experiment | `.claude/skills/language-model-and-swipe-evals/SKILL.md` |
 
-**Release-specific reminder**: When user says any release-related word, READ `.claude/skills/release-process.md` FIRST. It documents the fastlane changelog model (`fastlane/metadata/android/en-US/changelogs/{baseCode}{abi}.txt`), the F-Droid API queries for current state, and the version-code math. Do NOT confuse `metadata/fdroid/tribixbite.cleverkeys.yml` (build recipe) with the fastlane changelogs (release notes).
+**Release-specific reminder**: When user says any release-related word, READ `.claude/skills/release-process/SKILL.md` FIRST. It documents the fastlane changelog model (`fastlane/metadata/android/en-US/changelogs/{baseCode}{abi}.txt`), the F-Droid API queries for current state, and the version-code math. Do NOT confuse `metadata/fdroid/tribixbite.cleverkeys.yml` (build recipe) with the fastlane changelogs (release notes).
 
 ---
 
@@ -113,7 +113,7 @@ permission), a clipboard manager, language packs and voice input.
   `gh workflow run instrumented-full.yml -f test-class=…`), on emulator.wtf only by that doc's §3
   (access restored 2026-12-03 under an open-source grant: batched, frugal), on the three LAN phones
   before a tag (`scripts/device-suite.sh <ip>`, that doc's §6); ADB for what none of them covers (visual checks, real-IME feel, device state).
-  Phone recipes and dated lessons: `.claude/skills/device-testing.md`.
+  Phone recipes and dated lessons: `.claude/skills/device-testing/SKILL.md`.
 - Saga hard rules stand: **never** framework restart (`stop`/`start` — bricks it), leave no
   trace (return focus, reinstall nothing extra), restore any settings you change (e.g. `ime set`).
 - PAL: Gemini 3.8 (`gemini-3.8-flash`) only, never 3.1; if PAL fails, proceed locally with
@@ -195,7 +195,7 @@ CI's `build-apk.yml` makes debug APKs only; the user's release copy is
 scripts/gradle-guard.sh compileDebugKotlin --continue   # compilation errors
 logcat -s "CleverKeys" "System.err" "AndroidRuntime"   # logs
 ```
-Build traps (const-inlined verbose flag, memory caps, WSL environment): `.claude/skills/build-and-tooling.md`.
+Build traps (const-inlined verbose flag, memory caps, WSL environment): `.claude/skills/build-and-tooling/SKILL.md`.
 
 A comment or doc citing `CLAUDE.md "<section>"` for a section not in this file: the section moved
 verbatim to a skill, listed in `docs/history/claude-md-moved-sections.md`.

@@ -2,7 +2,7 @@
 
 > **CLOSED 2026-12-03, archived.** Every open row of §3 is carried by `memory/todo.md` "Open now"
 > (M5, M6, A3–A9, H, the numbered items, 2.1 roadmap 14–17); §4's emulator-only failures were
-> traced and fixed the same day (`.claude/skills/ew-cli-testing.md` "Keyboard tests on CI
+> traced and fixed the same day (`.claude/skills/ew-cli-testing/SKILL.md` "Keyboard tests on CI
 > emulators"; `docs/audit/2026-12-03-final-pre-tag-checklist.md` §4). Paths below are as written.
 
 Maintainer 2026-12-02: "finish any partially implemented or unfinished work" before the tag. This

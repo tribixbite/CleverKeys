@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
  *   app200 / test200  2.0 debug app + its androidTest APK with UpgradeInstallVerifyTest
  *   rel150 / rel200   the GitHub v1.5.0 release APK and a 2.0 release APK (same key)
  * Report: /sdcard/upgrade-out/ (pulled with `--directories-to-pull`).
- * Recipe: `.claude/skills/ew-cli-testing.md` "Real 1.x → 2.0 upgrade install".
+ * Recipe: `.claude/skills/ew-cli-testing/SKILL.md` "Real 1.x → 2.0 upgrade install".
  */
 @RunWith(AndroidJUnit4::class)
 class UpgradeInstallOrchestratorTest {

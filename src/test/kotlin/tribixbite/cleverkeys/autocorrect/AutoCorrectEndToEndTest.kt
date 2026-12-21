@@ -498,7 +498,7 @@ class AutoCorrectEndToEndTest {
 
     // ─────────────────────────────────────────────────────────────────────
     // C-5 (2026-09-06 audit): contraction guard #4 on the AUTOCORRECT path.
-    // `.claude/skills/contraction-system.md` §5 — a REPLACE-mode mapping takes
+    // `.claude/skills/contraction-system/SKILL.md` §5 — a REPLACE-mode mapping takes
     // the typed word's slot, so it must never fire on a word the user added by
     // hand. SuggestionHandler.replaceModeContractionFor enforces this for the
     // suggestion bar; autoCorrect's step 0 (and the two alias reroutes) run the

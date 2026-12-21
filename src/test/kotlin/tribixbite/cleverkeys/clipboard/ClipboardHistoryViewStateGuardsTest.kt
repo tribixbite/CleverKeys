@@ -41,7 +41,7 @@ import tribixbite.cleverkeys.R
  *   todo to planned made it vanish looking like deletion).
  *
  * D-7 — `save_edit()` on a non-Success result must KEEP the edit session: it used to
- *   Toast (invisible inside the IME window — see ime-visual-feedback.md) and then
+ *   Toast (invisible inside the IME window — see .claude/skills/ime-visual-feedback/SKILL.md) and then
  *   unconditionally cancelEdit(), silently discarding the user's in-progress edit.
  */
 class ClipboardHistoryViewStateGuardsTest {

@@ -205,7 +205,7 @@ also a real word and the joined string cannot say where a split belongs. So:
   variants for a joined *prefix* (`میش` → `می‌شود`) and for the secondary dictionary.
 
 Word-character rules for the half-space (ZWNJ is a word character only between Arabic-script
-letters) are in `dictionary-and-language-system.md` and `.claude/skills/dictionary-pipeline.md`;
+letters) are in `dictionary-and-language-system.md` and `.claude/skills/dictionary-pipeline/SKILL.md`;
 the Persian word list in `docs/eval/2026-10-23-fa-wordlist.md`.
 
 ## 8. Evidence and tests

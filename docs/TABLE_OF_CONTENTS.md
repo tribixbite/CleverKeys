@@ -45,7 +45,7 @@ review counts are not a current full-tree audit.
 | `docs/specs/ctc-swipe-engine.md` | CTC swipe engine spec | ✅ Active |
 | `docs/specs/geometric-swipe-engine.md` | Geometric swipe engine spec | ✅ Active |
 | `docs/history/neural-engine/` | The removed ONNX transformer engine (ADR-011) | 📚 Archived |
-| `.claude/skills/ew-cli-testing.md` | Pinned cloud testing workflow | ✅ Active |
+| `.claude/skills/ew-cli-testing/SKILL.md` | Pinned cloud testing workflow | ✅ Active |
 
 #### Testing
 | File | Purpose | Status |

@@ -26,7 +26,7 @@ interface CustomThemeStore {
 /**
  * The real store. [manager] must be `ThemeProvider.getInstance(context).customThemeManager`:
  * a second `CustomThemeManager` would leave the provider's in-memory list — the one the keyboard
- * renders from — stale (theme-system.md rule 4, audit H-4).
+ * renders from — stale (.claude/skills/theme-system/SKILL.md rule 4, audit H-4).
  */
 class RealCustomThemeStore(private val manager: CustomThemeManager) : CustomThemeStore {
     override fun exportThemesJson(): String = manager.exportAllThemesJson()

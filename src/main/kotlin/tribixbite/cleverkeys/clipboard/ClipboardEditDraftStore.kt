@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
  * Disk copy of a suspended clipboard edit, so a draft also survives Android killing the keyboard
  * process while the keyboard is hidden (pure JVM; maintainer request 2026-11-29).
  *
- * Privacy decisions (documented in `.claude/skills/clipboard-panel-architecture.md` Edit Mode):
+ * Privacy decisions (documented in `.claude/skills/clipboard-panel-architecture/SKILL.md` Edit Mode):
  *  - A draft of a PRIVATE (#156 `is_private`) row is never written: [write] deletes any file
  *    instead. Its text stays in memory only, like the edit session itself, so it dies with the
  *    process. A private row's text already sits in the clipboard database, but a second plain

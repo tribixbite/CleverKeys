@@ -426,4 +426,4 @@ default `merged_results_xml,coverage,pulled_dirs`, so that invocation writes no 
 and a stale one from an earlier run stays in `--outputs-dir`. Counts above were taken from the
 run's logcat (`TestRunner: run finished: 48 tests, 0 failed, 0 ignored`) plus ew-cli's own
 `All tests passed`. Use `--outputs merged_results_xml,logcat` next time; noted in
-`.claude/skills/ew-cli-testing.md`.
+`.claude/skills/ew-cli-testing/SKILL.md`.

@@ -61,7 +61,7 @@ maintainability; **P3** nit.
    existed at the PR's own base. Reproduced at the mock tier with the real `InputCoordinator` and `SuggestionHandler` (section 1); not yet seen on a phone.
 2. **P0-2 The "committed-text fallback" cannot trigger on a device.** It keys on
    `setComposingText` returning false. The IME-side connection returns the IPC result, never the
-   editor's answer (`.claude/skills/ime-key-routing.md` "IME-side InputConnection results",
+   editor's answer (`.claude/skills/ime-key-routing/SKILL.md` "IME-side InputConnection results",
    2026-10-21). The spec's open question Q1 is therefore not resolved, and the test that covers
    the fallback models nothing real.
 3. **P0-3 Blind and terminal fields get a composing region.** The controller only knows
@@ -268,7 +268,7 @@ Any preference added later (fuzzy pinyin, space behaviour, punctuation width) ne
 ### 5.11 Translations
 
 One new string in the PR (`provenance_origin_pinyin`), English only. The port adds two or three
-import-failure strings and a pack-state string. All need the 22 locale files (`.claude/skills/translations.md`).
+import-failure strings and a pack-state string. All need the 22 locale files (`.claude/skills/translations/SKILL.md`).
 
 ### 5.12 Tests
 

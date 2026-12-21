@@ -395,7 +395,7 @@ Conventions:
   `Debug.getNativeHeapAllocatedSize()` (the voice skill: "not RSS (RSS swings ±50 MB with freed
   pages)"); **graphics** = `Debug.MemoryInfo.getMemoryStat("summary.graphics")` plus the
   `Scratch:` line of `dumpsys gfxinfo`.
-- Heap-probe rule from `.claude/skills/device-testing.md`: never hold a service object or a
+- Heap-probe rule from `.claude/skills/device-testing/SKILL.md`: never hold a service object or a
   `WeakReference.get()` result in a long-lived test frame; read on `runOnMainSync` and return
   primitives.
 - Thresholds marked *provisional* are ceilings derived from existing PSS figures. Each is replaced

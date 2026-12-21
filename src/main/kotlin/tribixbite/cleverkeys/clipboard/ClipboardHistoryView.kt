@@ -548,7 +548,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
     // confirm-before-expose dialog copyEntryToSystemClipboard uses.
     private var editingIsPrivate: Boolean = false
     // D-7: string resource of the current save_edit failure, rendered inline in the edit row
-    // (Toasts are invisible in IME context — ime-visual-feedback.md). Non-null only while an
+    // (Toasts are invisible in IME context — .claude/skills/ime-visual-feedback/SKILL.md). Non-null only while an
     // edit session is showing an error; cleared on text change, cancel, and successful save.
     private var editingErrorRes: Int? = null
     // Cursor position preserved across view recycling — updated after every text op
@@ -1193,7 +1193,7 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 cancelEdit()
             }
             // D-7: every failure keeps the edit session ALIVE. The old path Toasted (invisible
-            // inside the IME window — ime-visual-feedback.md) and then unconditionally
+            // inside the IME window — .claude/skills/ime-visual-feedback/SKILL.md) and then unconditionally
             // cancelEdit()ed, silently discarding the user's in-progress edit. Instead the
             // error renders inline in the edit row and the user can fix or deliberately cancel.
             is EditEntryResult.DuplicateConflict -> showEditError(R.string.clipboard_edit_duplicate)

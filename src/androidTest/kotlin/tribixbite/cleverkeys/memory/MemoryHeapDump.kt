@@ -29,7 +29,7 @@ import java.util.zip.GZIPOutputStream
  * CleverKeysService, the bytes the retired ones retain and by which of their fields, and the app
  * heap census.
  *
- * Heap-probe rule (`.claude/skills/device-testing.md`): call it from a test frame that holds only
+ * Heap-probe rule (`.claude/skills/device-testing/SKILL.md`): call it from a test frame that holds only
  * weak references and primitives, or the dump shows the test as the root.
  */
 internal object MemoryHeapDump {

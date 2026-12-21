@@ -59,7 +59,7 @@ open item is in `memory/todo.md` "Open now".
    inside a word, and a ZWNJ key on the layout to type them) or fold them; whether unspaced
    `میشود` should autocorrect to `می‌شود`; Arabic ي/ك → Persian ی/ک normalisation. Then build
    (`build_wordlist.py` LANG_CONFIG entry + layout XML + `build_langpack.py`;
-   `docs/guides/adding-a-new-language.md`, `.claude/skills/dictionary-pipeline.md`), then on a
+   `docs/guides/adding-a-new-language.md`, `.claude/skills/dictionary-pipeline/SKILL.md`), then on a
    phone: a custom layout bound to `fa` with the pack imported ("Language: Persian" bar, a
    Persian typo autocorrected, Latin restores EN), the en/de/fr three-layout cycle, the
    uninstalled-language warning. Saga Latin→German PASS 2026-10-07.
@@ -646,7 +646,7 @@ open item is in `memory/todo.md` "Open now".
     and media columns read back). The committed `ClipboardDatabaseV5MigrationTest` mirrors the
     ALTERs instead of calling `migrateV4toV5`. Real 1.x-APK → 2.0 over-install DONE later that
     day on emulator.wtf (`tools/upgrade-test/`, `e2007ffb`/`e0c95c87`, recipe in
-    `.claude/skills/ew-cli-testing.md`): v1.5.0 debug seeded by its own code → `pm install -r`
+    `.claude/skills/ew-cli-testing/SKILL.md`): v1.5.0 debug seeded by its own code → `pm install -r`
     2.0 debug (`81d65663`) → 45 checks, then backup → uninstall → fresh → import → 36 checks,
     0 failures on API 34, 36, 37; GitHub v1.5.0 release → same-key 2.0 release over it: update
     accepted, IME binds, no crash. FIXED 2026-10-26: debug and release could not coexist

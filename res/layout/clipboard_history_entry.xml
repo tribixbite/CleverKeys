@@ -191,7 +191,7 @@
       tools:ignore="LabelFor"/>
 
   <!-- D-7: inline save_edit failure (duplicate/invalid/db error). Toasts render behind the
-       IME window (ime-visual-feedback.md), so edit-save errors surface here and the edit
+       IME window (.claude/skills/ime-visual-feedback/SKILL.md), so edit-save errors surface here and the edit
        session stays open instead of silently discarding the user's changes. -->
   <TextView
       android:id="@+id/clipboard_entry_edit_error"

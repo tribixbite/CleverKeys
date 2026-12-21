@@ -13,7 +13,7 @@ import android.view.KeyEvent
  * Enter and the arrows) and the IME action (Go / Search / Send) went to the app hidden behind the
  * panel: Chrome's URL bar navigated, its caret moved, Delete removed a character of its text.
  *
- * Decisions, per field (documented in `.claude/skills/ime-key-routing.md`):
+ * Decisions, per field (documented in `.claude/skills/ime-key-routing/SKILL.md`):
  * - Clipboard entry editor (multi-line, has a caret): the IME action breaks the line as Enter
  *   does there ([Action.LINE_BREAK]); Forward Delete deletes the selection or the character after
  *   the caret ([Action.FORWARD_DELETE]); Tab inserts a tab, as a multi-line EditText does with a

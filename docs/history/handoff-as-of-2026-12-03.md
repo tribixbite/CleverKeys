@@ -23,7 +23,7 @@ the ARC ledger is `docs/audit/2026-08-28-archive-verification.md`; per-issue sta
 `docs/audit/gh-issue-resolution.md`. `metadata/fdroid/tribixbite.cleverkeys.yml` is a verbatim copy
 of upstream fdroiddata (1.5.0): checkupdates writes the 2.0.0 blocks and `CurrentVersion` itself,
 so do not add them by hand; its two stale `scanignore` lines are satisfied by placeholder files
-(`a9e4a6c14`, `.claude/skills/release-process.md` "Stale scanignore lines").
+(`a9e4a6c14`, `.claude/skills/release-process/SKILL.md` "Stale scanignore lines").
 
 This file holds only what does not change from round to round: rules, standing decisions and
 verification still owed. The dated pointers (2026-10-18 → 11-17), the post-campaign state

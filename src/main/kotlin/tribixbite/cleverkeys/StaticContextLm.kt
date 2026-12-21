@@ -40,7 +40,7 @@ import kotlin.math.sqrt
  *
  * The model names contractions by their DISPLAY form (`don't`, `c'est`, `l'acqua`) — that is
  * what the corpus contains and what the bar shows. Every dictionary, however, stores them
- * apostrophe-free (`dont`, `cest`; `.claude/skills/contraction-system.md` §1), so the tap
+ * apostrophe-free (`dont`, `cest`; `.claude/skills/contraction-system/SKILL.md` §1), so the tap
  * predictor's candidate — and a previous word committed as the key — is `dont`. Without help the
  * lookup missed: as the candidate it got only the backoff ratio (en `i → dont` 0.51 against
  * `i → don't` 27.5), as the previous word its continuations were never read.

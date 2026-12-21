@@ -3,7 +3,7 @@
 The procedure every session follows for CleverKeys tests. It replaces ad-hoc choices between the
 local box, GitHub CI, emulator.wtf and the LAN phones. The test-writing rules (what a test must
 assert) stay in `docs/specs/testing-strategy.md`. The ew-cli flags and traps are in
-`.claude/skills/ew-cli-testing.md`, and the phone recipes in `.claude/skills/device-testing.md`.
+`.claude/skills/ew-cli-testing/SKILL.md`, and the phone recipes in `.claude/skills/device-testing/SKILL.md`.
 
 Aims, in order: catch regressions before the user does, never wait idle on a run that could run
 elsewhere, and spend emulator.wtf minutes (an open-source grant since 2026-12-03, not unlimited)
@@ -46,7 +46,7 @@ A red CI result is the next task. It never waits until the end of the session.
 | CI workflow or `emulator-ci.sh` | `bash -n`, a YAML parse | dispatch the workflow (targeted first) and read it |
 | A cache, an ONNX session, a draw path, `onTrimMemory` or the service lifecycle | `MemcgReaderTest`/`MemoryBudgetTableTest` if the budget table changed; compile the androidTest | a targeted dispatch of the memory classes (§6.2) and read their `MEM_BUDGET` lines |
 | `scripts/memory-suite.sh`, `memory-limiter-probe.sh`, `device-suite.sh` or `stub-adb` | `bash scripts/testing/memory-scripts-test.sh` (a fake phone, no device; skips its interrupt case inside a Claude Code Bash tool, where signals are blocked) | CI's "Device script tests" job runs it on every push; a probe run on a phone when convenient |
-| Behaviour that needs a real keyboard on a real phone (touch feel, RustDesk, TalkBack, Chrome) | the relevant tests | a device check over adb on a LAN phone (`device-testing.md`); never the Termux host |
+| Behaviour that needs a real keyboard on a real phone (touch feel, RustDesk, TalkBack, Chrome) | the relevant tests | a device check over adb on a LAN phone (`.claude/skills/device-testing/SKILL.md`); never the Termux host |
 | Before a tag | everything in §4 | |
 
 Mock-tier memory: the whole mock tier in one JVM overflows the heap here. Run one shard,
@@ -94,7 +94,7 @@ All on the candidate commit:
 
 | Change | Why |
 |---|---|
-| CI emulator preparation (`emulator-ci.sh full`): stock IME default, `clearPackageData`, show IME with hardware keyboard, rotation lock, screen on, pixel_7 AVD, a focus probe, logcat upload | 38 environment failures down to 0 (lane K; `ew-cli-testing.md`) |
+| CI emulator preparation (`emulator-ci.sh full`): stock IME default, `clearPackageData`, show IME with hardware keyboard, rotation lock, screen on, pixel_7 AVD, a focus probe, logcat upload | 38 environment failures down to 0 (lane K; `.claude/skills/ew-cli-testing/SKILL.md`) |
 | `ImeTestSupport` select/await helpers with one logged re-request and full state in timeout messages | the keyboard-binding stall; a red run now names its cause |
 | Mock tier in 3 parallel CI jobs (`-PmockShard`) | it was 14 of 25 minutes on the critical path of every push |
 | `-PtestModels` opt-in for the voice pack and ctc_bench encoders | test APK 185 → 10 MB: emulator.wtf uploads and phone installs |
@@ -185,7 +185,7 @@ When:
 - never as a substitute for CI: a phone run holds a shared device that other projects' agents use.
 
 Device rounds (typing in Chrome over CDP, screenshots, TalkBack) stay manual agent work under
-`.claude/skills/device-testing.md` and the release checklist; the script does not drive Chrome.
+`.claude/skills/device-testing/SKILL.md` and the release checklist; the script does not drive Chrome.
 
 ### 6.2 The memory suite (Android 17 memory limits, 2026-12-10)
 

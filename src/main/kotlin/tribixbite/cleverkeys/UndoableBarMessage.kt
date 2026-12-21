@@ -6,7 +6,7 @@ package tribixbite.cleverkeys
  * timers.
  *
  * The confirmation is a bar message, not a Toast — Toasts render beneath the IME window and are
- * invisible (`.claude/skills/ime-visual-feedback.md`), and they cannot be tapped anyway. So the
+ * invisible (`.claude/skills/ime-visual-feedback/SKILL.md`), and they cannot be tapped anyway. So the
  * message itself is the control:
  *
  * ```

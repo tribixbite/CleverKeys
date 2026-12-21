@@ -94,7 +94,7 @@ So speed scales 0 → max from dead zone to keyboard edge.
 The keyboard panel dims its key labels to 40% alpha when `_fullTrackpadActive` is true. Implementation:
 
 - `Keyboard2View.onDraw()` checks the flag and applies `paint.alpha = 0.4 * 255` to text glyphs (NOT background) when the mode is active.
-- A brief toast or in-IME overlay (per `ime-visual-feedback.md` — toasts are invisible behind the IME panel, so use an in-view fadeable TextView) shows: "TRACKPAD MODE — quick-tap anywhere to exit".
+- A brief toast or in-IME overlay (per `.claude/skills/ime-visual-feedback/SKILL.md` — toasts are invisible behind the IME panel, so use an in-view fadeable TextView) shows: "TRACKPAD MODE — quick-tap anywhere to exit".
 - The overlay fades after 2 seconds. The dimming persists until exit.
 
 Optional phase-2 additions:

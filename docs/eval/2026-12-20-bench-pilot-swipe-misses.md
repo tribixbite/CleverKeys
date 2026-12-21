@@ -102,7 +102,7 @@ and template matching, not on emissions learned from human timing).
 1. **`noon` → `non`** on both the synthetic and the human trace: `en_enhanced.json` ranks `non`
    (209) above `noon` (187); `non` is mostly the tokenised prefix of `non-profit` etc. The human
    trace has its hold on `o` and still loses. Any change is a lexicon-frequency/ranking change and
-   needs a pre-registered held-out gate (`.claude/skills/language-model-and-swipe-evals.md`).
+   needs a pre-registered held-out gate (`.claude/skills/language-model-and-swipe-evals/SKILL.md`).
 2. **`you're` → `your`** on both traces: `youre` enters the trie at 220 (contraction table) vs
    `your` 233, and the encoder's emission for the trailing `e` after `r` does not outweigh that
    (the human trace even continues to `w`). Same family as the final-letter drops in

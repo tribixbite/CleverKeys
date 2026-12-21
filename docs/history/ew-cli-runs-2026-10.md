@@ -1,6 +1,6 @@
 # emulator.wtf full-suite results, October 2026
 
-Moved verbatim from `.claude/skills/ew-cli-testing.md` on 2026-12-03 (dated results, not
+Moved verbatim from `.claude/skills/ew-cli-testing/SKILL.md` on 2026-12-03 (dated results, not
 procedure). The lessons are kept in the skill's "Instrumented tests on API 36+" section.
 
 ## October 6 complete feature gate

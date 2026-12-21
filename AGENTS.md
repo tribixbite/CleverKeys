@@ -31,14 +31,14 @@ Repository skills under `.claude/skills/` are mandatory references when their to
 
 | Work area | Required reference |
 |---|---|
-| Release, version, tag, changelog, Fastlane, F-Droid | `.claude/skills/release-process.md` |
-| Dictionary, lexicon, vocabulary, language support | `.claude/skills/dictionary-pipeline.md` |
-| Contractions, apostrophes, canonical display, collisions | `.claude/skills/contraction-system.md` |
-| Settings or SharedPreferences | `.claude/skills/settings-preferences.md` |
-| Any test run: which suite, where (local / GitHub CI / emulator.wtf / test phones) and when | `docs/specs/testing-procedure.md` (read first), then `.claude/skills/ew-cli-testing.md` (emulator.wtf) or `.claude/skills/device-testing.md` (phones over adb) |
+| Release, version, tag, changelog, Fastlane, F-Droid | `.claude/skills/release-process/SKILL.md` |
+| Dictionary, lexicon, vocabulary, language support | `.claude/skills/dictionary-pipeline/SKILL.md` |
+| Contractions, apostrophes, canonical display, collisions | `.claude/skills/contraction-system/SKILL.md` |
+| Settings or SharedPreferences | `.claude/skills/settings-preferences/SKILL.md` |
+| Any test run: which suite, where (local / GitHub CI / emulator.wtf / test phones) and when | `docs/specs/testing-procedure.md` (read first), then `.claude/skills/ew-cli-testing/SKILL.md` (emulator.wtf) or `.claude/skills/device-testing/SKILL.md` (phones over adb) |
 | Writing or reviewing a test (what it must assert) | `docs/specs/testing-strategy.md` |
-| Wiki, Astro, public specs | `.claude/skills/wiki-documentation.md` |
-| Clipboard UI/data behavior | `.claude/skills/clipboard-panel-architecture.md` and the matching tag/todo skill when applicable |
+| Wiki, Astro, public specs | `.claude/skills/wiki-documentation/SKILL.md` |
+| Clipboard UI/data behavior | `.claude/skills/clipboard-panel-architecture/SKILL.md` and the matching tag/todo skill when applicable |
 
 The complete trigger table is in `CLAUDE.md` ("SKILL FILES"); this table lists the most common. Also follow any session-provided global skill whose trigger matches. Record reusable architecture or workflow decisions in this handbook and the canonical spec instead of relying on chat history.
 

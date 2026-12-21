@@ -341,7 +341,7 @@ Each phase ends green (compiles + tests pass) and is independently committable. 
 **Global verification commands** (per [CLAUDE.md](../CLAUDE.md) / MEMORY constraints — `grep` is shimmed, `./gradlew` needs termux-exec):
 - Compile: `sh gradlew compileDebugKotlin`
 - Pure tests: `sh gradlew runPureTests`
-- Instrumented (settings UI lives here, so this is the real safety net): ew-cli with `--use-orchestrator --timeout 25m --device model=Pixel7,version=34` against the **debug** APK, `--outputs-dir ~/ew-output`. See `.claude/skills/ew-cli-testing.md`.
+- Instrumented (settings UI lives here, so this is the real safety net): ew-cli with `--use-orchestrator --timeout 25m --device model=Pixel7,version=34` against the **debug** APK, `--outputs-dir ~/ew-output`. See `.claude/skills/ew-cli-testing/SKILL.md`.
 
 ---
 

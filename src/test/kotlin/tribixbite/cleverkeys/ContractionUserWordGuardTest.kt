@@ -18,7 +18,7 @@ import java.io.File
  * The user-word guard on REPLACE-mode contractions, end to end and **case-total**.
  *
  * `SuggestionHandler.replaceModeContractionFor` is guard #4 of the four in
- * `.claude/skills/contraction-system.md` §5: a REPLACE mapping takes the typed word's slot, so
+ * `.claude/skills/contraction-system/SKILL.md` §5: a REPLACE mapping takes the typed word's slot, so
  * it must never fire on a word the user added by hand. The shipped French table alone holds
  * ~18k `d'X` aliases — `dangle`, `dalliance`, `dorange` — that are ordinary strings someone may
  * have added as a name or a term of art.

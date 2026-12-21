@@ -23,7 +23,7 @@ import android.widget.TextView
  * Builds a programmatic layout into a provided [LinearLayout] container within
  * [clipboard_pane.xml]. This replaces the entry list while active, keeping the
  * keyboard visible below. Key events are routed via the standard IME key routing
- * chain (see `ime-key-routing.md` skill).
+ * chain (see `.claude/skills/ime-key-routing/SKILL.md` skill).
  *
  * Layout, top to bottom:
  * - Input row: EditText for a new tag + Add button + Close button
@@ -138,7 +138,7 @@ object ClipboardTagPanel {
         container.addView(inputRow)
 
         // D-7: inline error line for the Add button — Toasts are invisible in IME context
-        // (they render behind the keyboard window, see ime-visual-feedback.md), so the two
+        // (they render behind the keyboard window, see .claude/skills/ime-visual-feedback/SKILL.md), so the two
         // validation failures surface here instead. Hidden until the first failure.
         val errorLabel = TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)

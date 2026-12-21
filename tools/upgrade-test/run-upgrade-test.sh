@@ -22,7 +22,7 @@
 #        REL200_APK=<path>        2.0 release x86_64 APK (default: main build output)
 #        EW_DEVICES="model=Pixel7,version=34 model=Pixel7,version=36"
 #        OUT_DIR=$HOME/ew-output/upgrade-<date>
-# Recipe and results: .claude/skills/ew-cli-testing.md "Real 1.x → 2.0 upgrade install".
+# Recipe and results: .claude/skills/ew-cli-testing/SKILL.md "Real 1.x → 2.0 upgrade install".
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -75,7 +75,7 @@ wiring, ew-cli run `1a851d40`, Pixel7/API34). Ordering is position-independent b
 The real defect is isolated to `id`: it receives **no contraction injection at all** — neither
 REPLACE (correct: "id" is a real word) nor PAIRED (the its→it's pattern that should apply).
 The fix is a contraction-DATA decision (add `id → i'd` as a paired contraction, subject to the
-four guards in `.claude/skills/contraction-system.md`), not a ranking signal. A sentence-start
+four guards in `.claude/skills/contraction-system/SKILL.md`), not a ranking signal. A sentence-start
 boost would fix nothing here.
 
 Secondary finding: the doubled `I'll` at ranks 0 and 1 for typed `ill` — two injection paths

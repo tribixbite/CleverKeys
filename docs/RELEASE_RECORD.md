@@ -16,7 +16,7 @@ note gets one row, anchored to the code that implements it today and the test th
    exists and still contains the named symbol.
 3. **Completeness is enforced.** The set of releases is derived from
    `fastlane/metadata/android/en-US/changelogs/` (the load-bearing changelog channel — see
-   `.claude/skills/release-process.md`). Ship a changelog without appending a section here and
+   `.claude/skills/release-process/SKILL.md`). Ship a changelog without appending a section here and
    the suite goes red.
 4. **Source of truth for the note text** is the fastlane changelog for that version's
    arm64 ABI code (`{baseCode}2.txt`). The three per-ABI copies are byte-identical; two legacy

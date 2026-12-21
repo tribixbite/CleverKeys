@@ -138,7 +138,7 @@ Status legend: ☐ todo · ◐ in progress · ☑ done
   transpositions can lose to a 1-sub competitor (documented edge, no fix).
 
 ### Docs / cleanup
-- ☑ DOC-1 `.claude/skills/dictionary-pipeline.md:33` (en_enhanced.txt "can be deleted" — already deleted),
+- ☑ DOC-1 `.claude/skills/dictionary-pipeline/SKILL.md:33` (en_enhanced.txt "can be deleted" — already deleted),
   `:92` word_count=52042 → 98140; `docs/specs/english-dictionary-pipeline.md` Vestigial/Rebuild sections stale.
 - ☑ DOC-2 Stale "50k" comments: OptimizedVocabulary.kt:992,1005,1010; DictionaryDataSource.kt (×6).
 - ☑ DOC-3 `detect_misspellings.py:16` lists `metaphone` dep never imported — drop from docstring.

@@ -426,7 +426,7 @@ class CursorSyncManualMoveTest {
 
     /**
      * Terminal and blind (REMOTE) fields: the editor readback is not the user's text, so the
-     * keystroke-tracked context stays (ime-key-routing.md, blind fields) and the cursor sync does
+     * keystroke-tracked context stays (.claude/skills/ime-key-routing/SKILL.md, blind fields) and the cursor sync does
      * not replace it.
      */
     @Test

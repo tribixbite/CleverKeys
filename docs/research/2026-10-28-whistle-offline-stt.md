@@ -361,7 +361,7 @@ atomic; Chrome does not answer `getTextBeforeCursor` inside a batch edit (2026-1
 results go through `LargeTextCommit` chunking (192 KiB wire budget). Committed dictation should
 enter through the same `sendText`/`KeyEventHandler` path as typed text so auto-space,
 capitalisation after `.`, owned-suffix bookkeeping and the suggestion bar stay consistent, and
-should bypass learning funnels the way inline fields do (`.claude/skills/ime-key-routing.md`
+should bypass learning funnels the way inline fields do (`.claude/skills/ime-key-routing/SKILL.md`
 "Swipe typing into inline fields": "Learning: none").
 
 **Blind/REMOTE and terminal fields.** `TerminalUtils.editorKind` returns `TERMINAL` for Termux

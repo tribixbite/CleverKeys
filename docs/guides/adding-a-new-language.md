@@ -6,7 +6,7 @@
 | document | question it answers |
 |---|---|
 | `docs/specs/ctc-architecture-and-multiscript-guide.md` | how the CTC engine works and why one model serves all Latin layouts |
-| `.claude/skills/dictionary-pipeline.md` | dictionary classifier internals (⚠ carries stale sections — see `memory/language-support-todo.md` §D) |
+| `.claude/skills/dictionary-pipeline/SKILL.md` | dictionary classifier internals (⚠ carries stale sections — see `memory/language-support-todo.md` §D) |
 | `docs/history/task-lists/2026-09-language-support-todo.md` | the 2026-09-02 audit's list (CLOSED 2026-12-02; open language work is in `memory/todo.md`) |
 | `CleverKeys-ML/ctc/APP_WIRING_CHECKLIST.md` §2 | ML-side artifact hashes for the six trained scripts |
 

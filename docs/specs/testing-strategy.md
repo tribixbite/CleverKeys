@@ -17,7 +17,7 @@ Which suite runs where and when: `docs/specs/testing-procedure.md`.
 The run records below are dated evidence of specific builds (2,741 → 2,757 → 2,790 pure; 953 →
 974 → 991 mock; 1,588 instrumented on API 34) and are left as written; they are not the current
 suite size. Later additions include the editor-command / process-text suites
-(`.claude/skills/ime-key-routing.md`), the 2026-10-17 keyboard-tile and 2026-10-20 foldable
+(`.claude/skills/ime-key-routing/SKILL.md`), the 2026-10-17 keyboard-tile and 2026-10-20 foldable
 height tests, and `TranslationFormatParityTest` (2026-10-22).
 
 ## Expanded-coverage baseline (`ef36222c`)
@@ -157,7 +157,7 @@ Read the final CLI verdict and merged XML together; missing tests after timeout 
 skips do not establish full completion. Orchestrator discovery/start messages can
 count a test twice in logcat: count distinct executed test names, not raw starts.
 Never print `EW_API_TOKEN`. The exact workflow and troubleshooting are in
-[ew-cli skill](../../.claude/skills/ew-cli-testing.md).
+[ew-cli skill](../../.claude/skills/ew-cli-testing/SKILL.md).
 
 Cloud tests use debug x86_64 APKs with matching debug signatures. Seeker device checks
 use the signed, minified ARM64 release build. A debug cloud pass does not replace R8,

@@ -161,7 +161,7 @@ var onEditModeExited:  (() -> Unit)?
 | Edit | `ClipboardHistoryView.editingOriginalContent != null` | Tap edit button | Save/cancel | 2 |
 | Search | `ClipboardManager.searchMode: Boolean` | Tap search box | Tap X | 3 (lowest) |
 
-Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-routing.md`).
+Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-routing/SKILL.md`).
 
 ## Implementation Plan
 
@@ -247,11 +247,11 @@ Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-ro
 | EditText lost during view recycling | `activeEditingEditText` dynamic property: visibility + windowToken check + child-view fallback |
 
 ## Documentation Updates
-- [x] `.claude/skills/clipboard-panel-architecture.md` — high-level pane structure
-- [x] `.claude/skills/clipboard-tag-system.md` — tag storage + UI (new)
-- [x] `.claude/skills/clipboard-todo-system.md` — status cycle + rendering (new)
-- [x] `.claude/skills/ime-visual-feedback.md` — tab pulse pattern (new)
-- [x] `.claude/skills/ime-key-routing.md` — key routing chain, tag/edit/search priority
+- [x] `.claude/skills/clipboard-panel-architecture/SKILL.md` — high-level pane structure
+- [x] `.claude/skills/clipboard-tag-system/SKILL.md` — tag storage + UI (new)
+- [x] `.claude/skills/clipboard-todo-system/SKILL.md` — status cycle + rendering (new)
+- [x] `.claude/skills/ime-visual-feedback/SKILL.md` — tab pulse pattern (new)
+- [x] `.claude/skills/ime-key-routing/SKILL.md` — key routing chain, tag/edit/search priority
 - [x] `docs/specs/clipboard-privacy.md` — password manager + media privacy
 - [x] `docs/specs/clipboard-system.md` — this document
 - [x] `memory/MEMORY.md` — V4 schema notes, IME visual-feedback gotchas
@@ -1001,7 +1001,7 @@ paste function didn't paste it". Commits `584860d70`, `1a76f195e`, `8f7717df5`, 
 InvalidContent, Error) keeps the edit open and shows its reason on `clipboard_entry_edit_error`
 (D-7). The re-bind that shows it used to run `setText` with the previous bind's TextWatcher still
 attached; that watcher read the re-bind as typing and hid the line. getView now removes the old
-watcher before `setText` (`ime-key-routing.md` "ListView Scrap View Architecture"). Device check
+watcher before `setText` (`.claude/skills/ime-key-routing/SKILL.md` "ListView Scrap View Architecture"). Device check
 (Note10+, release r22, 2026-11-26): with a `…/tribixbite/rustdesk-server` row already in History
 the checkmark did nothing and showed no message, and deleting that row made the same edit save at
 once — the duplicate refusal, hidden, was the whole cause. The other hypothesis (the

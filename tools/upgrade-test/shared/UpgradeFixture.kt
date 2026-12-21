@@ -2,7 +2,7 @@ package tribixbite.cleverkeys
 
 /**
  * The data the real 1.x → 2.0 over-install test seeds and then checks
- * (`tools/upgrade-test/`, recipe in `.claude/skills/ew-cli-testing.md`).
+ * (`tools/upgrade-test/`, recipe in `.claude/skills/ew-cli-testing/SKILL.md`).
  *
  * This file is copied VERBATIM into two different source trees — the v1.5.0
  * worktree's androidTest (seeder) and the 2.0 worktree's androidTest

@@ -23,7 +23,7 @@ import org.junit.Test
  *     naming the release whose promise you just broke.
  *  2. **The book must be complete.** The set of released versions is derived from
  *     `fastlane/metadata/android/en-US/changelogs/` — the load-bearing changelog channel
- *     (see `.claude/skills/release-process.md`). Ship a new version's changelog without
+ *     (see `.claude/skills/release-process/SKILL.md`). Ship a new version's changelog without
  *     appending its section here and the suite goes red.
  *  3. **History must be immutable.** Every existing section's markdown is pinned by SHA-256
  *     in [versionBlockSha256]. Appending a release = adding one map entry. *Editing* a

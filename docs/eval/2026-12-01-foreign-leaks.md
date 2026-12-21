@@ -465,7 +465,7 @@ top-1 83.55 → 83.55, top-3 93.33 → 93.33, 0 regressions, 0 slate changes (no
    Same in an inline field (clipboard search). Russian or Greek layout (geometric): a two-key
    swipe never commits a one-letter word (`я`, `в`); Bengali: swiping `কি` still works.
    *Withdrawn 2026-12-02: the one-key filter (`f7b78bc88`) was reverted before the tag (maintainer;
-   reasons in `.claude/skills/dictionary-pipeline.md` "One-letter words").*
+   reasons in `.claude/skills/dictionary-pipeline/SKILL.md` "One-letter words").*
 10. English: `dom't` + space → `don't`, `embeer's` → `ember's`, `dont` → `don't` (unchanged).
 11. English + French and French + English: `dom't` + space → `don't`, `c'esst` + space →
     `c'est`, `do'nt` → `don't`; `dont` + space stays `dont`. French only `dom't`, English only

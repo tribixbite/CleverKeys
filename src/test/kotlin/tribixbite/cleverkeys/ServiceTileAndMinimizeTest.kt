@@ -27,7 +27,7 @@ import tribixbite.cleverkeys.testsupport.FrameworkStubBodies
 
 /**
  * The service side of the Quick Settings tile and of the minimized keyboard (audit 2026-12-09
- * rows 18 and 27; `.claude/skills/keyboard-tile-and-minimize.md`). The decision table
+ * rows 18 and 27; `.claude/skills/keyboard-tile-and-minimize/SKILL.md`). The decision table
  * (`KeyboardTileActionTest`), the tile session (`TileShowSessionTest`) and the minimizer
  * (`KeyboardMinimizerTest`) are tested alone; these drive them through the real service:
  *

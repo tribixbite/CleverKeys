@@ -196,7 +196,7 @@ What changed since 2026-09-05:
 | #183 Pinyin composing IME (+2934) | #177 | review; owes device validation + pack data |
 | #182 Arabic 50k-word pack | #88 | reviewed 2026-12-06 (data = wordfreq, no attribution); superseded by the pack rebuilt through `build_wordlist.py` (`875f63a02`, on main) and published on the `langpacks` release 2026-12-06; credit the contributor |
 | #164 landscape height | #161 | superseded by `a9c22871`; close with thanks |
-| #206 Italian 300k-word vocabulary and elision-safe contractions (opened 2026-12-03 by aleloizz) | Italian pack / contractions | not reviewed; needs a maintainer call (pack size against the 100,000-word import cap of #184, contraction changes against `.claude/skills/contraction-system.md`) |
+| #206 Italian 300k-word vocabulary and elision-safe contractions (opened 2026-12-03 by aleloizz) | Italian pack / contractions | not reviewed; needs a maintainer call (pack size against the 100,000-word import cap of #184, contraction changes against `.claude/skills/contraction-system/SKILL.md`) |
 | #185 actions bump, #173 README star chart | — | routine |
 
 ## Maintainer-reported (no GH issue)

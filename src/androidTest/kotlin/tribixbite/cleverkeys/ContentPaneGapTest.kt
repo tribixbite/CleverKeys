@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
  *
  * Both release-record rows were PRESENT-UNTESTED and both are anchored at
  * `emoji/EmojiGridView.kt#EmojiGridView`, but the gap was never an emoji-grid property — the
- * bug history in `.claude/skills/content-pane-layout.md` records the cause as a ViewFlipper with
+ * bug history in `.claude/skills/content-pane-layout/SKILL.md` records the cause as a ViewFlipper with
  * `MATCH_PARENT` heights and the fix as "simple topPane FrameLayout with explicit heights".
  * The code that carries that fix is [SuggestionBarPane.switchToContentPaneMode] /
  * [SuggestionBarPane.switchToSuggestionBarMode], and it is what this file drives.

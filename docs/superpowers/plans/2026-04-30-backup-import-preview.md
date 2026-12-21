@@ -2898,7 +2898,7 @@ class SettingsImportPreviewDialogComposeTest {
 ./gradlew assembleDebugAndroidTest
 ```
 
-- [ ] **Step 4.7.3: Run via ew-cli.** (Reference `.claude/skills/ew-cli-testing.md` for the exact command. Target this single class: `--test-targets "class tribixbite.cleverkeys.SettingsImportPreviewDialogComposeTest"`.)
+- [ ] **Step 4.7.3: Run via ew-cli.** (Reference `.claude/skills/ew-cli-testing/SKILL.md` for the exact command. Target this single class: `--test-targets "class tribixbite.cleverkeys.SettingsImportPreviewDialogComposeTest"`.)
 
 - [ ] **Step 4.7.4: Commit.**
 ```bash

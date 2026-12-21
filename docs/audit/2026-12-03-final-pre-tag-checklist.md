@@ -66,7 +66,7 @@ defaults (H15); lane D the release-gate test, H9, ime F7, H8 CI triage
    lookup, `prerelease: false` / `make_latest: true`, and the changelog path under a real tag.
 5. Publish only the APKs `release.yml` signs. A `build-on-termux.sh` APK has `LOCAL_BUILD=true`
    (verbose logging of typed text): never attach or hand one out, including the dev-phone copy.
-6. F-Droid check after 24–48 h (`.claude/skills/release-process.md`).
+6. F-Droid check after 24–48 h (`.claude/skills/release-process/SKILL.md`).
 
 Before step 2, on the commit to be tagged: `CHANGELOG.md` and `docs/RELEASE_RECORD.md` complete
 for every change since RC1 (RC1 itself is folded in, additions 2026-12-06); a `release.yml`
@@ -81,7 +81,7 @@ packs on `langpacks` (de es fr it pt sv, uploaded 2026-11-25; the repo copies we
   post-push check, not a blocking gate. Its 38 failures of 2026-12-02/03 were five environment causes, none an app bug: the debug IME
   left as default, app data leaking between tests, a 320×640 AVD, the IME selection undone by the
   data clear, a launcher ANR dialog on a fresh emulator, typing before the dictionary loaded, and
-  a stale key-position report (lane K, `d3e475cc2`; `.claude/skills/ew-cli-testing.md`). A
+  a stale key-position report (lane K, `d3e475cc2`; `.claude/skills/ew-cli-testing/SKILL.md`). A
   keyboard test re-requests the keyboard at most once and logs it; its final assertion is kept.
 - **Left from the 2026-12-03 test audit**: the #94 version card has no `onLongClickLabel`
   (TalkBack); `LanguageDetector.detectLanguage` returns a language only for text dense in common

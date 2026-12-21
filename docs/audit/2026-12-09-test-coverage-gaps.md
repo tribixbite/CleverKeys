@@ -25,7 +25,7 @@ run, no phone was touched. Nothing here is fixed; each row is a candidate test t
    searched so it can be rechecked. Not examined per invariant: `layout-system.md`,
    `short-swipe-customization.md`, `subkey-customization-current.md`, the
    `settings-preferences.md` and `clipboard-panel-architecture.md` skills, and
-   `.claude/skills/scene-backdrops-and-power.md`. Test bodies were opened for the rows below, not
+   `.claude/skills/scene-backdrops-and-power/SKILL.md`. Test bodies were opened for the rows below, not
    for all 9,131 test methods.
 
 Searches are `rg -n '<pattern>' src/test src/androidTest src/androidTestModels` unless a row says

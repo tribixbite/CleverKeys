@@ -9,7 +9,7 @@ import java.util.Locale
  * ## Why (Saga release r21, 2026-11-26, case 10)
  *
  * A paired contraction is shown only for the surface the beam decodes: `we'll` is the display of
- * the surface `well` (a PAIRED key — `well` is a word of its own, `contraction-system.md` §1 and
+ * the surface `well` (a PAIRED key — `well` is a word of its own, `.claude/skills/contraction-system/SKILL.md` §1 and
  * §6c rule 1). Disabling `well` in Dictionary Manager drops it from the merged lexicon, and the
  * alias-key injection puts the key back only at the FLOOR frequency (`CtcContractionKeys`), where
  * `ell`, `will`, `wall` and `wel` outrank it: the w-e-l-l path then offered neither `well` nor

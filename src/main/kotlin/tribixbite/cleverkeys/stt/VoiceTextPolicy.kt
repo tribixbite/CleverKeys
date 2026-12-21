@@ -2,7 +2,7 @@ package tribixbite.cleverkeys.stt
 
 /**
  * Where dictated text goes, as the voice controller classifies the focused editor.
- * Mirrors the keyboard's own routing rules (.claude/skills/ime-key-routing.md).
+ * Mirrors the keyboard's own routing rules (.claude/skills/ime-key-routing/SKILL.md).
  */
 enum class VoiceFieldKind {
     /** An ordinary app editor: readable, composing text allowed. */

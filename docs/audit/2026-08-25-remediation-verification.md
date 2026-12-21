@@ -424,7 +424,7 @@ memory with the existing `MemoryProbe` opt-in.
 ### 4.12 CK-150-036 — German `ß` vocabulary decision (product, not code)
 
 Decide with the maintainer: regenerate `de_enhanced.bin` from a `ß`-preserving wordlist via the
-dictionary pipeline (see `.claude/skills/dictionary-pipeline.md`), which makes the already-landed
+dictionary pipeline (see `.claude/skills/dictionary-pipeline/SKILL.md`), which makes the already-landed
 `ß→ss` expansion live for German — then run the German held-out evaluation. Otherwise add one
 sentence to the release notes' German claim. Until decided this stays out of the v1.6 gate.
 

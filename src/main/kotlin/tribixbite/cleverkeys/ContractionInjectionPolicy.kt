@@ -6,7 +6,7 @@ package tribixbite.cleverkeys
  *
  * PAIRED mode means the typed key IS a real word (`its`, `well`, `id`), so the literal keeps its
  * slot and the contraction is offered ALONGSIDE it — never in place of it. See
- * `.claude/skills/contraction-system.md` §2 for why "which bucket an entry lives in" is the data
+ * `.claude/skills/contraction-system/SKILL.md` §2 for why "which bucket an entry lives in" is the data
  * model. This object owns only the *injection* question; the bucket itself is resolved at data
  * generation time.
  *

@@ -17,7 +17,7 @@ import tribixbite.cleverkeys.stt.VoiceTextOp
 
 /**
  * [VoiceInputBridge]: which kind of field dictation is writing to, and what each kind receives
- * (audit 2026-12-09 row 9; voice spec FR-5, `.claude/skills/ime-key-routing.md`).
+ * (audit 2026-12-09 row 9; voice spec FR-5, `.claude/skills/ime-key-routing/SKILL.md`).
  *
  *  - precedence: an open inline field (clipboard/emoji search) > password > terminal or remote
  *    (blind) > text. A password app with a clipboard search open dictates into the search; a
