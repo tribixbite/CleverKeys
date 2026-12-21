@@ -136,5 +136,10 @@ gesture. Dedicated repeating keys for a hold test: a custom layout row with `lef
   (force-stop + `ime set`) and give cloud recognisers a 3 s lead-in.
 - **The Note10+ lies in landscape with auto-rotate on**: Settings opens rotated and scripted
   picker flows lose their place. Lock rotation for UI flows (record and restore both settings).
+- **Focus is not proof that nobody is using a shared phone.** A Pixel voice run waited for the
+  launcher to have focus, then played clips while someone else was using the phone. Before any
+  input require 120 s without user activity that is not yours: `dumpsys power` prints
+  `lastUserActivityTime=… (N ms ago)`; injected input counts too, so record when your own input
+  ended and ignore activity at or before it (`kbbench.py` `Phone.wait_user_idle`).
 - `am force-stop` of the selected keyboard makes Android fall back to another one and `ime set`
   restarts its process at once: a "no process" cold start does not exist without root.

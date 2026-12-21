@@ -477,6 +477,18 @@ What the pilot already shows (to be confirmed at full size):
   focus guard before the mic press and after the tail; a clip whose guard fails, or after which
   the host app is not in front, is recorded as `focus-lost`, excluded from scoring, and the run
   stops. The affected clip was rerun.
+- **Pixel 8 Pro voice run started while someone was using the phone** (2026-12-21, 06:50 EST).
+  The run waited only for the power menu to close and for focus on the launcher or host app; it
+  then played 8 CleverKeys clips (all empty: CleverKeys' own *Enable voice input* switch was off
+  on this phone) while the phone was in someone's hands, and opened CleverKeys Settings for the
+  small-pack import before the focus guard stopped it. The speaker was left at 17. Those clips
+  are in `pixel/voice-inuse-discarded/` and are not scored; the set was restarted from the
+  beginning. Since then nothing is sent to a phone until it has had no user activity for 120 s
+  that is not the harness's own input (`dumpsys power` `lastUserActivityTime`; the harness
+  records when its own input ended), checked before every input and before every keyboard
+  switch, and after every clip: activity later than the clip's last injected event discards the
+  clip as `focus-lost` and stops the run. `kbbench.py wait-idle` blocks until the phone is idle
+  and unlocked.
 - **Scale of the raw data**: the per-batch injector scripts and logcat (about 4,400 files) are
   packed into `raw.tar.xz` (deterministic: `tar --sort=name`, `xz -9e`); only the 8 pilot
   scripts that `KbBenchPilotReplayTest` reads are kept unpacked.

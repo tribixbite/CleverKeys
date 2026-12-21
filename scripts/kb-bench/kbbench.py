@@ -56,6 +56,17 @@ PHONES: Dict[str, str] = {
 # Never touch these (other agents / the host dev phone / reserved phones).
 FORBIDDEN = {"192.168.0.81", "127.0.0.1", "emulator-5554", "192.168.0.83", "192.168.0.68"}
 
+# Someone else's hands on the phone (2026-12-21: the Pixel 8 Pro was in use by a family member
+# while a voice run waited on focus alone): before any input the phone must have seen no user
+# activity for USER_IDLE_S, except activity that is our own input. Android's PowerManager counts
+# every touch and key, real or injected, so the harness records when its own input last ended
+# (one file per phone, shared by every process of a run) and treats activity at or before that
+# moment (+ USER_INPUT_SLACK_S for the adb round trip) as ours.
+USER_IDLE_S = 120
+USER_INPUT_SLACK_S = 5.0
+USER_IDLE_MAX_WAIT_S = 3600
+USER_IDLE_POLL_S = 30
+
 
 @dataclass(frozen=True)
 class Keyboard:
@@ -113,7 +124,59 @@ class Phone:
         return r
 
     def sh(self, cmd: str, timeout: float = 120) -> str:
-        return self.adb("shell", cmd, timeout=timeout).stdout.replace("\r", "")
+        out = self.adb("shell", cmd, timeout=timeout).stdout.replace("\r", "")
+        if re.match(r"\s*input\b", cmd) or "app_process" in cmd:
+            self.mark_input()   # touches/keys we just sent: our own user activity
+        return out
+
+    # ── someone else using the phone ──
+
+    @property
+    def _input_mark(self) -> Path:
+        return Path.home() / ".cache" / f"kb-bench-lastinput-{self.name}"
+
+    def mark_input(self) -> None:
+        """Record (host epoch) that our own input to this phone ended now."""
+        self._input_mark.parent.mkdir(parents=True, exist_ok=True)
+        self._input_mark.write_text(f"{time.time():.3f}\n")
+
+    def user_activity_age(self) -> float:
+        """Seconds since the phone's last user activity (PowerManager: any touch or key)."""
+        out = self.adb("shell", "dumpsys power", timeout=60).stdout
+        m = re.search(r"\blastUserActivityTime=\d+ \((\d+) ms ago\)", out)
+        if not m:
+            raise RuntimeError("dumpsys power has no lastUserActivityTime: cannot tell if in use")
+        return int(m.group(1)) / 1000.0
+
+    def foreign_activity_after(self, wall_ms: float) -> Optional[float]:
+        """Phone wall-clock ms of the last user activity if it came more than
+        USER_INPUT_SLACK_S after `wall_ms` (our own last injected event, phone clock), else None.
+        Catches someone picking the phone up while a clip plays."""
+        out = self.sh("date +%s%3N; dumpsys power | grep -m1 -E '^ *lastUserActivityTime='")
+        m = re.search(r"^(\d{13})\s.*?\((\d+) ms ago\)", out, re.S)
+        if not m:
+            raise RuntimeError(f"cannot read user activity: {out!r}")
+        act = int(m.group(1)) - int(m.group(2))
+        return float(act) if act > wall_ms + USER_INPUT_SLACK_S * 1000 else None
+
+    def wait_user_idle(self) -> None:
+        """Block until nobody but us has touched the phone for USER_IDLE_S (poll every
+        USER_IDLE_POLL_S); give up with an error after USER_IDLE_MAX_WAIT_S."""
+        deadline = time.time() + USER_IDLE_MAX_WAIT_S
+        while True:
+            age = self.user_activity_age()
+            act_t = time.time() - age
+            try:
+                ours = float(self._input_mark.read_text())
+            except (OSError, ValueError):
+                ours = 0.0
+            if age >= USER_IDLE_S or act_t <= ours + USER_INPUT_SLACK_S:
+                return
+            if time.time() > deadline:
+                raise RuntimeError(f"phone in use for {USER_IDLE_MAX_WAIT_S} s: stop")
+            print(f"{time.strftime('%F %T')} {self.name}: user activity {age:.0f} s ago "
+                  f"(not ours): waiting", flush=True)
+            time.sleep(USER_IDLE_POLL_S)
 
     def size(self) -> Tuple[int, int]:
         if self._size is None:
@@ -129,7 +192,9 @@ class Phone:
         return ""
 
     def guard(self, want: str = HOST_PKG) -> None:
-        """Refuse to inject unless `want` holds input focus (taps would land elsewhere)."""
+        """Refuse to inject unless `want` holds input focus (taps would land elsewhere). Called
+        before every input, so it first waits until no one else has used the phone lately."""
+        self.wait_user_idle()
         f = self.focus()
         if want not in f:
             raise RuntimeError(f"GUARD: focus is {f!r}, wanted {want}")
@@ -804,7 +869,9 @@ def char_errors(ref: str, hyp: str) -> Tuple[int, int]:
 
 def ensure_host(ph: Phone) -> None:
     """Host app in front (the notification shade collapsed first: on the Pixel another session
-    leaves it open, and it holds focus over the app)."""
+    leaves it open, and it holds focus over the app). Nothing is done while someone else is
+    using the phone (Phone.wait_user_idle)."""
+    ph.wait_user_idle()
     if "isKeyguardShowing=true" in ph.sh("dumpsys window | grep -m1 isKeyguardShowing"):
         raise RuntimeError("phone is locked: stop (never unlock it from the harness)")
     if "NotificationShade" in ph.focus():
@@ -828,6 +895,7 @@ def focus_field(ph: Phone) -> None:
 
 def setup(ph: Phone, kb: str) -> None:
     k = KEYBOARDS[kb]
+    ph.wait_user_idle()   # before switching the keyboard under someone's hands
     ph.sh(f"ime enable {k.ime}")
     ph.sh(f"ime set {k.ime}")
     time.sleep(1.0)
@@ -1124,6 +1192,14 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
                 inj = {}
             if not focus_lost and HOST_PKG not in ph.focus():
                 focus_lost = f"after the clip: {ph.focus()}"
+            if not focus_lost:
+                # someone touched the phone during the clip (after our last injected event)
+                ours = max((w for key, (w, _) in inj.items()
+                            if key.startswith(("DOWN:", "UP:"))), default=0.0)
+                foreign = ph.foreign_activity_after(ours)
+                if foreign:
+                    focus_lost = (f"user activity during the clip at phone time {foreign:.0f} "
+                                  f"(our last input {ours:.0f})")
             th.join(30)
             t_unlock = time.time()
             rec_events = [l.strip() for l in ph.sh(
@@ -1205,9 +1281,11 @@ def import_voicepack(ph: Phone, zip_path: Path) -> bool:
     deleted there afterwards; RECORD_AUDIO is granted for the import (it requests it) and left
     to the caller to revoke. Returns True when Settings lists the pack as installed."""
     name = zip_path.name
+    ph.wait_user_idle()
     ph.adb("push", str(zip_path), f"/sdcard/Download/{name}", check=True, timeout=600)
     ph.sh("pm grant tribixbite.cleverkeys android.permission.RECORD_AUDIO")
-    ph.sh("am start -n tribixbite.cleverkeys/.SettingsActivity")
+    # -S: a fresh task, so Settings opens at its top (the search field), not at a page left open
+    ph.sh("am start -S -n tribixbite.cleverkeys/.SettingsActivity")
     time.sleep(3)
     ui_tap(ph, "Search settings…", "tribixbite.cleverkeys")
     time.sleep(1.5)
@@ -1549,6 +1627,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=OUT_DEFAULT)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("snapshot")
+    sub.add_parser("wait-idle")   # block until 120 s without someone else's touch, no keyguard
     sub.add_parser("score")
     s = sub.add_parser("fit-timing")
     s.add_argument("geometry", type=Path)
@@ -1598,6 +1677,18 @@ def main() -> None:
     if not a.phone:
         ap.error("--phone is required")
     ph = Phone(a.phone, a.out)
+    if a.cmd == "wait-idle":
+        deadline = time.time() + USER_IDLE_MAX_WAIT_S
+        while True:
+            ph.wait_user_idle()
+            if "isKeyguardShowing=true" not in ph.sh("dumpsys window | grep -m1 isKeyguardShowing"):
+                break
+            if time.time() > deadline:
+                sys.exit("keyguard showing for too long")
+            print(f"{time.strftime('%F %T')} {ph.name}: keyguard showing: waiting", flush=True)
+            time.sleep(USER_IDLE_POLL_S)
+        print(f"{time.strftime('%F %T')} {ph.name}: idle, unlocked")
+        return
     if a.cmd == "snapshot":
         snapshot(ph)
     elif a.cmd == "import-voicepack":
