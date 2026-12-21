@@ -125,7 +125,7 @@ Method, every version and per-phone numbers: [docs/eval/2026-12-21-keyboard-benc
 | Swipe, real human traces²: whole sentences exact | 59 % | 74 % | 67 % | **79 %** | 67 % |
 | Keyboard shown, cold start (median) | **129 ms** | 319 ms | 231 ms | 185 ms | 181 ms |
 | Keyboard shown, warm (median) | **76 ms** | 128 ms | 83 ms | 95 ms | 85 ms |
-| Voice, word error rate³ (Note10+ / Saga / Pixel 8 Pro) | **5.1 % / 20.4 % / 9.1 %** tiny, **3.7 % / 12.2 % / 2.3 %** small | 14.4–26.9 % / 60.6–64.3 %⁵ / 13.3 % | 19.3 % / 62.9 % / n/a⁶ | 20.7 % / 31.7 % / 17.6 % | no voice input |
+| Voice, word error rate³ (Note10+ / Saga / Pixel 8 Pro) | **5.1 % / 20.4 % / 9.1 %** tiny, **3.7 % / 12.2 % / 2.3 %** small | 14.4–26.9 % / 60.6–64.3 %⁵ / 13.3 % | 19.3 % / 62.9 % / 32.9 %⁶ | 20.7 % / 31.7 % / 17.6 % | no voice input |
 | Voice runs on | the phone | Google's servers⁴ | Google's servers | the phone | — |
 
 <sub>¹ SwiftKey's typing numbers are the fresh copies on the Saga and the Pixel; the Note10+'s
@@ -138,7 +138,8 @@ CleverKeys tiny / small = the 45 MB / 142 MB Moonshine voice pack. ⁴ Gboard sh
 screen; whether it transcribes on the phone or a server is Google's choice. ⁵ Two runs each; on
 the Saga Gboard heard the audio (recorder active) but returned nothing for 5–7 of 18 clips;
 SwiftKey, which dictates through Google's speech service, left 7 empty there. ⁶ The Pixel 8 Pro
-(GrapheneOS, no Google account) has no system speech recogniser, which SwiftKey's voice needs.</sub>
+(GrapheneOS, no Google account) had no system speech recogniser, which SwiftKey's voice needs:
+Google's (`com.google.android.tts`) was installed and set as the default for its run.</sub>
 
 ### Why CleverKeys?
 

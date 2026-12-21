@@ -3,7 +3,7 @@
 Status: **measured** (2026-12-20/21). CleverKeys **v2.0.0-rc.3** (the signed GitHub pre-release)
 against Gboard, Microsoft SwiftKey, FUTO Keyboard and HeliBoard on three phones: Note10+
 (Android 12), Saga (Android 14), Pixel 8 Pro (GrapheneOS, Android 17). Typing on all three;
-voice on all three (SwiftKey not on the Pixel 8 Pro, which has no speech recogniser). Harness: [`scripts/kb-bench/`](../../scripts/kb-bench/); raw data:
+voice on all three. Harness: [`scripts/kb-bench/`](../../scripts/kb-bench/); raw data:
 [`2026-12-21-keyboard-bench-data/`](2026-12-21-keyboard-bench-data/) (per-batch injector scripts
 and logcat in `raw.tar.xz`).
 
@@ -97,7 +97,7 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
 | Pixel 8 Pro | CleverKeys, Moonshine small | **2.3 %** (8/353) | 1.2 % | 0 | 582 | on device |
 | Pixel 8 Pro | Gboard | 13.3 % (47/353) | 11.1 % | 0 | 296 | Gboard's own (no Google speech service on the phone) |
 | Pixel 8 Pro | FUTO | 17.6 % (62/353) | 12.0 % | 0 | 393 | on device |
-| Pixel 8 Pro | SwiftKey | n/a: no speech recogniser on the phone (see below) | | | | |
+| Pixel 8 Pro | SwiftKey (after `com.google.android.tts` was installed, see below) | 32.9 % (116/353) | 31.5 % | 2 | 277 | Google Services (its consent screen) |
 | any | HeliBoard | no voice input of its own | | | | |
 
 - CleverKeys with the tiny pack has the lowest WER on both phones; the small pack (142 MB, ~170 MB
@@ -128,7 +128,22 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
   for API 33+); there it lives in "Speech Recognition & Synthesis from Google"
   (`com.google.android.tts`), which is the Pixel 11 Pro's default recogniser and is not
   installed on the Pixel 8 Pro. GrapheneOS' own `app.grapheneos.speechservices` provides
-  text-to-speech only.
+  text-to-speech only. At the maintainer's request `com.google.android.tts` (googletts
+  20261109.02, Google-signed, copied from the Pixel 11 Pro's Play install) was then installed and
+  kept. SwiftKey still needed three more things, each restored afterwards and read back:
+  1. Its own consent screen ("SwiftKey Voice Typing … your audio data will be sent to Google
+     Services") was accepted. No account sign-in and no Play prompt were involved.
+  2. The default recogniser (`voice_recognition_service`, originally unset) was set to
+     `com.google.android.tts/…GoogleTTSRecognitionService`. While it was unset, SwiftKey's strip
+     said "Oops, something went wrong!".
+  3. `com.google.android.tts` was granted `RECORD_AUDIO` for the run (originally not granted).
+     Without it, SwiftKey showed "Language not supported". Logcat gave the real cause: the
+     recogniser's own microphone request was denied (`MICROPHONE_UNAVAILABLE`, error code 102),
+     which it reports as a language-pack error.
+
+  No offline English pack is installed, so the recogniser used its online path (Google's
+  servers). SwiftKey's voice key is the long press of the comma key. Its set ran 10:31–10:43
+  EST at speaker index 17/25.
 - The Pixel 8 Pro rows were measured at speaker index 17/25 (pre-bench 9, restored).
 
 ## What is compared
@@ -525,7 +540,8 @@ What the pilot already shows (to be confirmed at full size):
 - Keyboards that learn from what is typed (all of them) see the same items in the same order.
 - Gboard on the Saga is the phone's own Play install (beta channel, 18.8.4), possibly with learned
   words; the same build was sideloaded on the other two phones.
-- SwiftKey has no voice numbers on the Pixel 8 Pro (no speech recogniser there). SwiftKey's voice row on the Note10+ is the same copy as its
+- SwiftKey's Pixel 8 Pro voice row needed Google's speech recogniser added to the phone and set
+  as the default (see Voice). SwiftKey's voice row on the Note10+ is the same copy as its
   signed-in typing column, signed out for voice.
 - Voice through a loudspeaker into the phone's own microphone measures the acoustic path too;
   absolute WERs are not comparable with clean-audio benchmarks, only between keyboards on one
