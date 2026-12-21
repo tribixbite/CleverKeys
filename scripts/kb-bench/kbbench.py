@@ -203,16 +203,48 @@ class Phone:
         return self.sh("settings get secure default_input_method").strip()
 
     def logcat_clear(self) -> None:
-        # Only our own tag is read back; clearing the main buffer would lose other evidence,
-        # so instead remember the time and read with -T.
+        """Start reading the host app's log (tag KBB) from now on, streamed to the host for the
+        whole batch. Reading the ring buffer once after the batch (`logcat -d`, until
+        2026-12-21) lost the first items of long Gboard batches on phones with a 256 KiB
+        buffer: the buffer overran before it was read. The phone's buffer size is a device
+        setting and is left alone. The main buffer is never cleared either (other evidence);
+        the stream starts at the phone's current time (-T)."""
+        self._lc_stop()
         self._lc_since = self.sh("date +%m-%d\\ %H:%M:%S.000").strip()
+        d = self.out / "raw"
+        d.mkdir(exist_ok=True)
+        self._lc_path = d / ".kbb-stream"
+        self._lc_fh = open(self._lc_path, "w")
+        self._lc_proc = subprocess.Popen(
+            ["adb", "-P", ADB_PORT, "-s", self.serial, "logcat", "-T", self._lc_since,
+             "-v", "raw", "-s", "KBB:I"],
+            stdin=subprocess.DEVNULL, stdout=self._lc_fh, stderr=subprocess.DEVNULL)
+
+    def _lc_stop(self) -> None:
+        proc = getattr(self, "_lc_proc", None)
+        if proc is None:
+            return
+        # SIGKILL: signals other than KILL can be blocked in processes this runs under
+        proc.kill()
+        proc.wait(10)
+        self._lc_fh.close()
+        self._lc_proc = None
 
     def logcat_kbb(self) -> List[str]:
-        since = getattr(self, "_lc_since", None)
-        args = ["logcat", "-d", "-v", "raw", "-s", "KBB:I"]
-        if since:
-            args[2:2] = ["-T", since]
-        return [l for l in self.adb(*args, timeout=60).stdout.replace("\r", "").splitlines()
+        """The host app's log lines since logcat_clear(): stop the stream (after a moment for
+        the last events to arrive) and return it. Without a stream, read the buffer once."""
+        if getattr(self, "_lc_proc", None) is not None:
+            time.sleep(1.0)
+            self._lc_stop()
+            text = self._lc_path.read_text(errors="replace")
+            self._lc_path.unlink()
+        else:
+            since = getattr(self, "_lc_since", None)
+            args = ["logcat", "-d", "-v", "raw", "-s", "KBB:I"]
+            if since:
+                args[2:2] = ["-T", since]
+            text = self.adb(*args, timeout=60).stdout
+        return [l for l in text.replace("\r", "").splitlines()
                 if l and not l.startswith("-----")]
 
     def broadcast(self, action: str, extra: str = "") -> None:
@@ -925,8 +957,12 @@ def verify(ph: Phone, kb: str) -> bool:
 
 
 def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
-            offset: int = 0) -> Path:
-    """Type/swipe every item of a set; one injector batch per item group; jsonl results."""
+            offset: int = 0, only: Optional[Sequence[int]] = None,
+            batch_size: int = 10) -> Path:
+    """Type/swipe every item of a set; one injector batch per item group; jsonl results.
+    `only`: rerun just these items, each in its own batch. The scripts of all items before
+    them are still generated (not run), so the synthetic random paths are drawn exactly as in
+    the full run and a rerun swipes the same path."""
     g = Geometry.load(geom_path(ph, kb))
     items = load_set(set_name)
     if set_name == "typos" and mode != "tap":
@@ -934,6 +970,8 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
     traces = load_traces() if mode == "replay" else {}
     # same noise for every keyboard; synth and synthflat share it (same paths, other timing)
     rng = random.Random(f"{SEED}:{set_name}:{'synth' if mode == 'synthflat' else mode}")
+    if only is not None:
+        offset, limit, batch_size = 0, max(only) + 1, 1
     sel = items[offset: offset + limit] if limit else items[offset:]
     if offset:
         for _ in range(offset):  # keep the per-item random stream aligned with a full run
@@ -962,14 +1000,16 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
                     note = f"no held-out trace for {word}"
                     break
                 b += [trace_line(f"{lab}.w{wi}", replay_trace(g, tr)), "sleep 450"]
-        if note:
+        if note and (only is None or idx in only):
             rows.append({"i": idx, "target": it.target, "letters": " ".join(it.letters),
                          "skipped": note})
             continue
         b += ["sleep 1100", f"mark {lab}.end"]
+        if only is not None and idx not in only:
+            continue   # generated for the random stream only
         batch += b
         meta.append((idx, it, lab))
-        if len(meta) == 10 or idx == offset + len(sel) - 1:
+        if len(meta) == batch_size or idx == offset + len(sel) - 1:
             rows += _run_batch(ph, kb, mode, set_name, batch, meta)
             batch, meta = [], []
     if meta:
@@ -989,11 +1029,23 @@ def _run_batch(ph: Phone, kb: str, mode: str, set_name: str, batch: List[str],
     ensure_host(ph)
     if ph.current_ime() != KEYBOARDS[kb].ime:
         raise RuntimeError(f"IME changed to {ph.current_ime()}")
-    ph.logcat_clear()
-    inj = parse_inj(ph.inject("\n".join(batch), tag, timeout=900))
-    lines = ph.logcat_kbb()
-    (ph.out / "raw" / f"{tag}.kbb").write_text("\n".join(lines))
-    texts, _ = parse_kbb(lines)
+    # Self-check: every item starts with CLEAR, which the host logs as an empty-text event
+    # between the item's clear and start marks. A batch whose log lacks one is incomplete (the
+    # log was not fully read): it is run again, and never scored; after 3 tries its items are
+    # recorded as lost_log.
+    missing: List[str] = []
+    for attempt in range(3):
+        ph.logcat_clear()
+        inj = parse_inj(ph.inject("\n".join(batch), tag, timeout=900))
+        lines = ph.logcat_kbb()
+        (ph.out / "raw" / f"{tag}.kbb").write_text("\n".join(lines))
+        texts, _ = parse_kbb(lines)
+        missing = [lab for _, _, lab in meta if not batch_item_logged(texts, inj, lab)]
+        if not missing:
+            break
+        print(f"{tag}: log lacks the start of {missing} (attempt {attempt + 1}): rerunning the batch",
+              flush=True)
+        ensure_host(ph)
     out = []
     for idx, it, lab in meta:
         end = inj.get(f"MARK:{lab}.end")
@@ -1001,13 +1053,25 @@ def _run_batch(ph: Phone, kb: str, mode: str, set_name: str, batch: List[str],
         rec = {"i": idx, "keyboard": kb, "phone": ph.name, "mode": mode, "set": set_name,
                "target": it.target, "letters": " ".join(it.letters), "ambiguous": it.ambiguous,
                "source": it.source, "field": got}
-        if got is not None:
+        if lab in missing:
+            rec["lost_log"] = True
+        elif got is not None:
             ref, hyp = norm_text(it.target), norm_text(got)
             we, wn = word_errors(ref, hyp)
             ce, cn = char_errors(ref, hyp)
             rec.update(ok=ref == hyp, word_err=we, words=wn, char_err=ce, chars=cn)
         out.append(rec)
     return out
+
+
+def batch_item_logged(texts: Sequence[TextEvent], inj: Dict[str, Tuple[float, int]],
+                      lab: str) -> bool:
+    """True if the log holds the item's start: an empty-text event (the host's CLEAR) between
+    the item's clear and start marks (monotonic ns)."""
+    clr, st = inj.get(f"EXEC:{lab}.clear"), inj.get(f"MARK:{lab}.start")
+    if not clr or not st:
+        return False
+    return any(clr[1] <= t.t <= st[1] and t.text == "" for t in texts)
 
 
 def load_test(ph: Phone, kb: str, reps: int) -> Path:
@@ -1078,10 +1142,11 @@ def load_test(ph: Phone, kb: str, reps: int) -> Path:
 # ─────────────────────────────── voice ─────────────────────────────────
 
 VOICE_LOCK = Path.home() / ".cache" / "kb-bench-voice.lock"
-# Phones that each sit in their own sound chamber (maintainer, 2026-12-21): they cannot hear
-# each other, so they may play at the same time; the phones on the open bench (Note10+, Saga)
-# hear every other phone and play alone.
-CHAMBERED_PHONES = {"pixel", "p11"}
+# Phones allowed to play at the same time as each other (shared lock). Empty: every phone plays
+# alone. The two Pixels shared the lock for a few hours on 2026-12-21 (sound chambers) until
+# Gboard on the Pixel 11 Pro transcribed speech from some other device in the room; the
+# maintainer then had all audio serialized again.
+CHAMBERED_PHONES: set = set()
 
 
 class voice_lock:
@@ -1104,6 +1169,100 @@ class voice_lock:
         import fcntl
         fcntl.flock(self.fh, fcntl.LOCK_UN)
         self.fh.close()
+
+
+# Devices whose audio history is read (read-only `dumpsys audio`) after a voice set, to find
+# clips that overlapped other sound: the bench phones and the household tablet (Tab S11, on
+# the FORBIDDEN list for everything else; the maintainer allowed this read on 2026-12-21).
+AUDIO_WATCH: Dict[str, str] = {**PHONES, "tab-s11": "192.168.0.68:46649"}
+# Our own audio on the phone under test: host playback, the keyboards and the recogniser.
+OWN_AUDIO = ("org.kbbench.host", "com.google.android.tts", "inputmethod", "touchtype",
+             "futo", "cleverkeys", "helium314")
+
+
+def audio_intervals(dev: str, text: str, now: float) -> List[Tuple[str, str, float, float]]:
+    """(device, what, start, end) from a `dumpsys audio`: player started..stopped/released,
+    audio focus request..abandon (a request never abandoned is skipped: focus passes on
+    implicitly, so its end is unknown), and call-audio focus."""
+    ts_re = re.compile(r"^\s*(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d):(\d{3}) (.*)$")
+    year = time.localtime(now).tm_year
+    out: List[Tuple[str, str, float, float]] = []
+    open_p: Dict[str, float] = {}
+    open_f: Dict[str, Tuple[float, str, str]] = {}
+    pkg: Dict[str, str] = {}
+    for line in text.splitlines():
+        m = ts_re.match(line)
+        if not m:
+            continue
+        ts = time.mktime((year, int(m[1]), int(m[2]), int(m[3]), int(m[4]), int(m[5]), 0, 0, -1)) \
+            + int(m[6]) / 1000
+        rest = m[7]
+        n = re.match(r"new player piid:(\d+) uid/pid:(\d+)\S*(?: package:([\w.]+))?", rest)
+        if n:
+            pkg[n[1]] = n[3] or f"uid {n[2]}"
+        n = re.match(r"player piid:(\d+) event:started", rest)
+        if n:
+            open_p[n[1]] = ts
+        n = re.match(r"(?:player piid:(\d+) event:(?:stopped|paused))|(?:releasing player piid:(\d+))", rest)
+        if n and (n[1] or n[2]) in open_p:
+            pid = n[1] or n[2]
+            out.append((dev, f"playback {pkg.get(pid, '?')}", open_p.pop(pid), ts))
+        n = re.match(r"requestAudioFocus\(\) .*?AA=(\S+) clientId=(\S+) callingPack=(\S+)", rest)
+        if n:
+            open_f[n[2]] = (ts, n[3], n[1])
+        n = re.match(r"abandonAudioFocus\(\) .*?clientId=(\S+)", rest)
+        if n and n[1] in open_f:
+            s0, p0, aa = open_f.pop(n[1])
+            out.append((dev, f"focus {p0} {aa}", s0, ts))
+    for pid, s0 in open_p.items():
+        out.append((dev, f"playback {pkg.get(pid, '?')} (playing at read-out)", s0, now))
+    return out
+
+
+def voice_overlaps(out: Path, phone: str, mark: bool) -> None:
+    """List (and with `mark`, discard) the phone's voice clips that overlapped other audio on
+    any watched device, from one read-only `dumpsys audio` per device. Discarded rows keep
+    the overlap; their clips are to be rerun (`voice --clips`)."""
+    ivs: List[Tuple[str, str, float, float]] = []
+    for dev, serial in AUDIO_WATCH.items():
+        r = subprocess.run(["adb", "-P", ADB_PORT, "-s", serial, "shell", "dumpsys audio"],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        if r.returncode != 0 or not r.stdout:
+            print(f"{dev}: no audio history ({r.stderr.strip()[:80]})")
+            continue
+        ivs += audio_intervals(dev, r.stdout, time.time())
+    # older dumps name a player by uid only: map our own packages' uids on the phone
+    own = list(OWN_AUDIO)
+    pk = subprocess.run(["adb", "-P", ADB_PORT, "-s", PHONES[phone], "shell",
+                         "pm list packages -U"], stdin=subprocess.DEVNULL, capture_output=True,
+                        text=True, timeout=60).stdout
+    for m in re.finditer(r"package:(\S+) uid:(\d+)", pk):
+        if any(o in m[1] for o in OWN_AUDIO):
+            own.append(f"uid {m[2]}")
+    for f in sorted((out / phone).glob("voice-*.jsonl")):
+        rows = [json.loads(l) for l in f.read_text().splitlines()]
+        changed = False
+        for r in rows:
+            if r.get("discarded") or "host_t_start" not in r:
+                continue
+            a, b = r["host_t_start"], r["host_t_end"]
+            hits = [iv for iv in ivs if iv[2] < b and iv[3] > a and not (
+                iv[0] == phone and (any(o in iv[1] for o in own)
+                                    # the clip itself, logged by uid of a since-removed host app:
+                                    # it starts after the mic press and 3 s lead-in
+                                    or (iv[1].startswith("playback uid") and a + 2 <= iv[2] <= a + 6)))]
+            if not hits:
+                continue
+            # household devices: which app played is not recorded, only that audio was active
+            desc = [f"{d}: {w if d in PHONES else w.split()[0] + ' (an app)'} "
+                    f"{time.strftime('%H:%M:%S', time.localtime(s0))}-"
+                    f"{time.strftime('%H:%M:%S', time.localtime(e0))}" for d, w, s0, e0 in hits]
+            print(f"{f.name} {r['clip']} {time.strftime('%H:%M:%S', time.localtime(a))}: "
+                  + "; ".join(desc))
+            if mark:
+                r["discarded"], r["overlap"], changed = True, desc, True
+        if changed:
+            f.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
 def voice_clips() -> List[Tuple[str, str]]:
@@ -1214,6 +1373,12 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
             t_unlock = time.time()
             rec_events = [l.strip() for l in ph.sh(
                 "dumpsys audio | grep -E 'rec (start|stop|update)'").splitlines()[-6:]]
+            # Close the keyboard's voice session before another phone may play: a recogniser
+            # keeps its audio focus (and Gboard plays its end tone) for 2-3 s after the tail,
+            # which overlapped the next clip on the other Pixel (2026-12-21).
+            ph.broadcast("STOP")
+            ph.broadcast("HIDE")
+            time.sleep(4.0)
         lines = ph.logcat_kbb()
         (ph.out / "raw" / f"voice-{kb}-{ci}.kbb").write_text("\n".join(lines))
         texts, other = parse_kbb(lines)
@@ -1353,7 +1518,9 @@ def summarize(out: Path) -> None:
         for f in sorted(pdir.glob("results-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                if "ok" not in r:
+                # lost_log: the item's logcat lines were overwritten before they were read
+                # (Pixel 11 Pro, 256 KiB buffer, Gboard sentences): no measurement, not a miss
+                if "ok" not in r or r.get("lost_log"):
                     continue
                 st = r["set"]
                 if st == "contractions" and r.get("ambiguous"):
@@ -1370,7 +1537,9 @@ def summarize(out: Path) -> None:
         for f in sorted(pdir.glob("voice-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                if r.get("discarded"):
+                # discarded clips, and side experiments that are not a keyboard's voice set
+                # (saga/voice-gboard-aec-check.jsonl: clips played from another phone)
+                if r.get("discarded") or "keyboard" not in r:
                     continue
                 kbv = r["keyboard"] + (f"-{r['variant']}" if r.get("variant") else "")
                 voice.setdefault((kbv, r["phone"]), []).append(r)
@@ -1451,22 +1620,28 @@ HEADLINE_ACC = [
 ]
 # The Note10+'s SwiftKey is the maintainer's signed-in copy: shown apart, never pooled.
 EXCLUDE_FROM_POOL = {("swiftkey", "note")}
+# The headline pool: the three phones of the original bench. The Pixel 11 Pro (added
+# 2026-12-21, after the headline had been published) gets its own table (pooled-p11.md) rather
+# than shifting the pooled numbers.
+POOL_PHONES = ("note", "saga", "pixel")
 
 
-def pooled_table(out: Path) -> str:
+def pooled_table(out: Path, only: Sequence[str] = POOL_PHONES) -> str:
     """Markdown table pooled over the phones: item-level % exact (correct / items, all phones),
     sentence WER, median cold/warm show latency, voice WER. SwiftKey on the Note10+ is left out
     of the pool (EXCLUDE_FROM_POOL) and given as its own column."""
     rows: Dict[Tuple[str, str, str, str], Dict[object, dict]] = {}
     loads: Dict[Tuple[str, str], List[float]] = {}
     voice: Dict[str, List[dict]] = {}
-    phones = sorted(p.name for p in out.iterdir() if p.is_dir() and not p.name.startswith("pilot"))
+    phones = sorted(p.name for p in out.iterdir() if p.is_dir() and p.name in only)
     for ph in phones:
         pdir = out / ph
         for f in pdir.glob("results-*.jsonl"):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                if "ok" not in r:
+                # lost_log: the item's logcat lines were overwritten before they were read
+                # (Pixel 11 Pro, 256 KiB buffer, Gboard sentences): no measurement, not a miss
+                if "ok" not in r or r.get("lost_log"):
                     continue
                 st = r["set"]
                 if st == "contractions" and r.get("ambiguous"):
@@ -1486,11 +1661,15 @@ def pooled_table(out: Path) -> str:
         for f in pdir.glob("voice-*.jsonl"):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                if r.get("discarded"):
+                # discarded clips, and side experiments that are not a keyboard's voice set
+                # (saga/voice-gboard-aec-check.jsonl: clips played from another phone)
+                if r.get("discarded") or "keyboard" not in r:
                     continue
                 kbv = r["keyboard"] + (f"-{r['variant']}" if r.get("variant") else "")
                 voice.setdefault(f"{kbv}@{ph}", []).append(r)
-    cols = [(k, KEYBOARDS[k].name) for k in KEYBOARDS] + [("swiftkey@note", "SwiftKey, signed in (Note10+)")]
+    cols = [(k, KEYBOARDS[k].name) for k in KEYBOARDS]
+    if "note" in phones:
+        cols.append(("swiftkey@note", "SwiftKey, signed in (Note10+)"))
 
     def acc(kb: str, mode: str, st: str) -> str:
         sel_ph = ["note"] if kb == "swiftkey@note" else [p for p in phones if (kb, p) not in EXCLUDE_FROM_POOL]
@@ -1561,6 +1740,42 @@ def record_builds(ph: Phone) -> Path:
 
 # ───────────────────────────── misses ──────────────────────────────────
 
+def mark_lost_logs(out: Path) -> None:
+    """Flag result rows whose measurement was lost, not missed: the batch's logcat (read once,
+    after the batch) no longer held any of the item's lines, because the phone's log ring
+    buffer overran during the batch (256 KiB `main` buffer; Gboard logs heavily, so its
+    10-sentence batches lost their first items). Such an item's last text event is after its
+    end mark, so its field reads back empty. The row gets "lost_log": true and is left out of
+    scoring and miss export; rows already flagged stay flagged. Prints what it flagged."""
+    for pdir in sorted(p for p in out.iterdir() if p.is_dir() and not p.name.startswith("pilot")):
+        lost: Dict[str, set] = {}
+        for kbb in sorted((pdir / "raw").glob("*-[0-9][0-9][0-9].kbb")):
+            injout = kbb.with_suffix(".injout")
+            if not injout.exists():
+                continue
+            texts = [int(l.split()[1]) for l in kbb.read_text().splitlines() if l.startswith("TXT ")]
+            first = min(texts) if texts else None
+            tag = kbb.stem.rsplit("-", 1)[0]          # <kb>-<mode>-<set>
+            for l in injout.read_text().splitlines():
+                f = l.split()
+                if len(f) >= 4 and f[0] == "MARK" and re.fullmatch(r"i\d+\.end", f[1]):
+                    if first is None or int(f[3]) < first:
+                        lost.setdefault(tag, set()).add(int(f[1][1:-4]))
+        for tag, idx in sorted(lost.items()):
+            path = pdir / f"results-{tag}.jsonl"
+            if not path.exists():
+                continue
+            rows = [json.loads(l) for l in path.read_text().splitlines()]
+            flagged = []
+            for r in rows:
+                if r.get("i") in idx and "field" in r and not r["field"].strip():
+                    if not r.get("lost_log"):
+                        r["lost_log"] = True
+                    flagged.append(r["i"])
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            print(f"{pdir.name} {tag}: lost_log {sorted(flagged)}")
+
+
 def export_misses(out: Path, keyboards: Sequence[str]) -> None:
     """For every missed item of `keyboards`, write <phone>/misses/<kb>-<mode>-<set>-i<N>.inj
     (the exact injector lines of that item: CLEAR, every tap/trace with its points and times)
@@ -1572,7 +1787,7 @@ def export_misses(out: Path, keyboards: Sequence[str]) -> None:
         for f in sorted(pdir.glob("results-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                if r.get("ok", True) or r["keyboard"] not in keyboards:
+                if r.get("ok", True) or r.get("lost_log") or r["keyboard"] not in keyboards:
                     continue
                 tag = f"{r['keyboard']}-{r['mode']}-{r['set']}"
                 lab = f"i{r['i']}."
@@ -1641,6 +1856,9 @@ def main() -> None:
     sub.add_parser("score")
     s = sub.add_parser("fit-timing")
     s.add_argument("geometry", type=Path)
+    s = sub.add_parser("overlaps")   # voice clips that overlapped other audio (read-only)
+    s.add_argument("--mark", action="store_true", help="discard the overlapping rows")
+    sub.add_parser("mark-lost")   # flag items whose logcat was overwritten (lost_log)
     s = sub.add_parser("misses")
     s.add_argument("keyboards", nargs="*", default=["cleverkeys"])
     sub.add_parser("ui-list")
@@ -1664,6 +1882,7 @@ def main() -> None:
     s.add_argument("set", choices=["contractions", "long", "short", "sentences", "typos"])
     s.add_argument("--limit", type=int, default=0)
     s.add_argument("--offset", type=int, default=0)
+    s.add_argument("--only", default="", help="comma-separated item indexes to rerun, one per batch")
     s = sub.add_parser("voice")
     s.add_argument("kb", choices=sorted(KEYBOARDS))
     s.add_argument("--mic", required=True, help="x,y of the keyboard's microphone key")
@@ -1676,6 +1895,7 @@ def main() -> None:
     if a.cmd == "score":
         summarize(a.out)
         (a.out / "pooled.md").write_text(pooled_table(a.out))
+        (a.out / "pooled-p11.md").write_text(pooled_table(a.out, ("p11",)))
         print(pooled_table(a.out))
         return
     if a.cmd == "fit-timing":
@@ -1683,6 +1903,14 @@ def main() -> None:
         return
     if a.cmd == "misses":
         export_misses(a.out, a.keyboards)
+        return
+    if a.cmd == "overlaps":
+        if not a.phone:
+            ap.error("--phone is required")
+        voice_overlaps(a.out, a.phone, a.mark)
+        return
+    if a.cmd == "mark-lost":
+        mark_lost_logs(a.out)
         return
     if not a.phone:
         ap.error("--phone is required")
@@ -1728,7 +1956,8 @@ def main() -> None:
             setup(ph, a.kb)
             load_test(ph, a.kb, a.reps)
         elif a.cmd == "run":
-            run_set(ph, a.kb, a.mode, a.set, a.limit, a.offset)
+            run_set(ph, a.kb, a.mode, a.set, a.limit, a.offset,
+                    [int(x) for x in a.only.split(",")] if a.only else None)
         elif a.cmd == "voice":
             x, y = map(int, a.mic.split(","))
             clips = [int(c) for c in a.clips.split(",")] if a.clips else list(range(18))

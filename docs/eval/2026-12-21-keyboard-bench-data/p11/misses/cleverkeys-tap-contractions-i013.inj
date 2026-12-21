@@ -1,0 +1,15 @@
+exec i13.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i13.start
+tap i13.w0.0 168 1717
+sleep 140
+tap i13.w0.1 274 1717
+sleep 140
+tap i13.w0.2 965 1882
+sleep 140
+tap i13.w0.3 965 1882
+sleep 140
+tap i13.sp0 540 2206
+sleep 250
+sleep 1100
+mark i13.end

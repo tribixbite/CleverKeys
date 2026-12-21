@@ -1,0 +1,23 @@
+exec i6.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i6.start
+tap i6.w0.0 221 1882
+sleep 140
+tap i6.w0.1 646 1882
+sleep 140
+tap i6.w0.2 806 1717
+sleep 140
+tap i6.w0.3 753 2047
+sleep 140
+tap i6.w0.4 274 1717
+sleep 140
+tap i6.w0.5 806 1717
+sleep 140
+tap i6.w0.6 753 2047
+sleep 140
+tap i6.w0.7 540 1882
+sleep 140
+tap i6.sp0 540 2206
+sleep 250
+sleep 1100
+mark i6.end

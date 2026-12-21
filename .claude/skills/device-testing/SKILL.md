@@ -136,6 +136,19 @@ gesture. Dedicated repeating keys for a hold test: a custom layout row with `lef
   (force-stop + `ime set`) and give cloud recognisers a 3 s lead-in.
 - **The Note10+ lies in landscape with auto-rotate on**: Settings opens rotated and scripted
   picker flows lose their place. Lock rotation for UI flows (record and restore both settings).
+- **`logcat -d` after a long batch can miss its start**: a 256 KiB `main` buffer (Pixel 11 Pro,
+  Saga) overran during 10 Gboard sentences and the first items read back empty, scored as
+  misses. Stream `adb logcat -T <start> -s TAG` to the host for the batch, and check every item's
+  start marker is in what you read; never change the phone's buffer size.
+- **Audio from other devices in the house reaches voice tests.** After a voice set, read every
+  device's `dumpsys audio` once (players started/stopped, focus request/abandon, call focus) and
+  compare with each clip's lock times (`kbbench.py overlaps`). A SIM phone takes calls mid-clip;
+  a recogniser keeps audio focus 2–3 s past the clip, so hold the cross-phone lock until the
+  keyboard is hidden + a few seconds.
+- **SwiftKey voice needs a system recogniser** (`voice_recognition_service`): GrapheneOS has none
+  and the Google app disables its own on API 33+; `com.google.android.tts` provides one but needs
+  its own `RECORD_AUDIO` (denied mic shows as "Language not supported") and downloads its en-US
+  on-device pack by itself after first use.
 - **Focus is not proof that nobody is using a shared phone.** A Pixel voice run waited for the
   launcher to have focus, then played clips while someone else was using the phone. Before any
   input require 120 s without user activity that is not yours: `dumpsys power` prints

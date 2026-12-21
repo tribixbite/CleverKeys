@@ -1,0 +1,21 @@
+exec i29.clear am broadcast -p org.kbbench.host -a org.kbbench.CLEAR
+sleep 600
+mark i29.start
+tap i29.w0.0 434 1882
+sleep 140
+tap i29.w0.1 806 1717
+sleep 140
+tap i29.w0.2 753 2047
+sleep 140
+tap i29.w0.3 806 1717
+sleep 140
+tap i29.w0.4 221 1882
+sleep 140
+tap i29.w0.5 274 1717
+sleep 140
+tap i29.w0.6 327 1882
+sleep 140
+tap i29.sp0 540 2206
+sleep 250
+sleep 1100
+mark i29.end
