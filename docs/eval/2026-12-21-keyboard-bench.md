@@ -339,6 +339,10 @@ timing as overlapping). The final runs play **one phone at a time**: `voice_seri
 phones in turn and `kbbench.py` also holds a host-wide lock (`~/.cache/kb-bench-voice.lock`)
 for the whole of each clip (mic press, lead-in, clip, tail); each row keeps the host times it
 held the lock. No audio was played between 23:25 and 04:00 EST (quiet hours, maintainer).
+The Pixel 8 Pro and the Pixel 11 Pro ran their voice sets **in parallel, each in its own sound
+chamber** (maintainer, 2026-12-21): they take the lock shared, so they may play at the same time
+as each other, while the Note10+ and the Saga, on the open bench, take it exclusively and never
+play alongside any other phone.
 
 **Packs.** CleverKeys ran with the tiny pack imported alone, then with the small pack added
 (CleverKeys uses the larger pack when both are installed); both are kept on the phones. On the

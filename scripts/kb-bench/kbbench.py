@@ -1078,17 +1078,26 @@ def load_test(ph: Phone, kb: str, reps: int) -> Path:
 # ─────────────────────────────── voice ─────────────────────────────────
 
 VOICE_LOCK = Path.home() / ".cache" / "kb-bench-voice.lock"
+# Phones that each sit in their own sound chamber (maintainer, 2026-12-21): they cannot hear
+# each other, so they may play at the same time; the phones on the open bench (Note10+, Saga)
+# hear every other phone and play alone.
+CHAMBERED_PHONES = {"pixel", "p11"}
 
 
 class voice_lock:
-    """Host-wide exclusive lock (fcntl.flock, blocking) held while a phone plays a clip, so no
-    two phones ever play audio at the same time."""
+    """Host-wide lock (fcntl.flock, blocking) held while a phone plays a clip. A phone on the
+    open bench takes it exclusively, so nothing else plays at the same time; a phone in a sound
+    chamber takes it shared, so chambered phones play in parallel with each other but never
+    while an open-bench phone plays."""
+
+    def __init__(self, phone: str = ""):
+        self.shared = phone in CHAMBERED_PHONES
 
     def __enter__(self) -> "voice_lock":
         import fcntl
         VOICE_LOCK.parent.mkdir(parents=True, exist_ok=True)
         self.fh = open(VOICE_LOCK, "w")
-        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        fcntl.flock(self.fh, fcntl.LOCK_SH if self.shared else fcntl.LOCK_EX)
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -1169,11 +1178,12 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         focus_field(ph)
         time.sleep(1.5)
         ph.logcat_clear()
-        # One phone plays at a time: the phones sit side by side, and each microphone heard the
+        # Open-bench phones play alone: they sit side by side, and each microphone heard the
         # other phone's loudspeaker when two voice runs overlapped (2026-12-20; those rows are in
-        # voice-crosstalk-discarded/). The host-wide lock covers the mic tap, the 3 s lead-in,
+        # voice-crosstalk-discarded/). The two Pixels, each in its own sound chamber, may play
+        # together (voice_lock). The host-wide lock covers the mic tap, the 3 s lead-in,
         # the clip and the 8 s tail; the host times are kept in the row as proof.
-        with voice_lock():
+        with voice_lock(ph.name):
             t_lock = time.time()
             # Diagnostics (2026-12-21, Saga Gboard empties): a screenshot of the keyboard while
             # the clip plays (what the keyboard says: listening, error, offline) and the audio
