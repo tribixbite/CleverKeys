@@ -95,6 +95,7 @@ SETTINGS: List[Tuple[str, str]] = [
     ("global", "stay_on_while_plugged_in"), ("global", "verifier_verify_adb_installs"),
     ("global", "window_animation_scale"), ("global", "transition_animation_scale"),
     ("global", "animator_duration_scale"), ("global", "zen_mode"),
+    ("system", "screen_off_timeout"),   # raised for a run on battery (Pixel 8 Pro, 2026-12-21)
 ]
 
 
@@ -158,6 +159,31 @@ class Phone:
             raise RuntimeError(f"cannot read user activity: {out!r}")
         act = int(m.group(1)) - int(m.group(2))
         return float(act) if act > wall_ms + USER_INPUT_SLACK_S * 1000 else None
+
+    def screen_ready(self) -> bool:
+        """True when the screen is on with no keyguard, waking the phone if it only dozes.
+        `isKeyguardShowing=true` also means "screen off" on a phone with no lock screen
+        (Pixel 8 Pro, 2026-12-21: the maintainer removed its lock); waking such a phone is not
+        unlocking it. Wake only when `dumpsys trust` says deviceLocked=0 for the current user
+        and `locksettings get-disabled` is true (lock screen None); refuse when the device is
+        locked, and refuse if a keyguard is still there after waking (a credential or swipe
+        prompt is never answered by the harness)."""
+        if "isKeyguardShowing=true" not in self.sh("dumpsys window | grep -m1 isKeyguardShowing"):
+            return True
+        trust = self.sh("dumpsys trust | grep -m1 '(current)'")
+        disabled = self.sh("locksettings get-disabled").strip() == "true"
+        if "deviceLocked=0" not in trust or not disabled:
+            return False
+        self.sh("input keyevent KEYCODE_WAKEUP")
+        time.sleep(1.5)
+        return "isKeyguardShowing=true" not in self.sh("dumpsys window | grep -m1 isKeyguardShowing")
+
+    def battery_ok(self, floor: int = 30) -> bool:
+        """False when the phone runs on battery below `floor` % (pause and report)."""
+        out = self.sh("dumpsys battery")
+        powered = re.search(r"(AC|USB|Wireless) powered: true", out) is not None
+        m = re.search(r"\blevel: (\d+)", out)
+        return powered or (m is not None and int(m[1]) >= floor)
 
     def wait_user_idle(self) -> None:
         """Block until nobody but us has touched the phone for USER_IDLE_S (poll every
@@ -363,8 +389,8 @@ def load_set(name: str) -> List[Item]:
         return out
     if name in ("long", "short"):
         return [Item(w, [w]) for w in read_list(f"{name}.txt")]
-    if name == "sentences":
-        return [Item(s, s.split()) for s in read_list("sentences.txt")]
+    if name in ("sentences", "jargon"):
+        return [Item(s, s.split()) for s in read_list(f"{name}.txt")]
     if name == "typos":
         out = []
         for l in read_list("typos.tsv"):
@@ -861,6 +887,22 @@ def fit_timing(geom: Path) -> None:
         print(f"{name:14s} {timing_stats(ps, g)}")
 
 
+# Faster swipes (maintainer, 2026-12-21): the same paths as `synth` (timed, same random
+# stream) or `replay`, with the whole timeline compressed by the factor (shape and pauses kept).
+# The factor divides every time stamp: 1.5 / 2 = faster (duration x0.67 / x0.5), 1/1.5 and 1/2 =
+# slower (duration x1.5 / x2).
+SPEED_MODES: Dict[str, Tuple[str, float]] = {
+    "synthfast15": ("synth", 1.5), "synthfast2": ("synth", 2.0),
+    "replayfast15": ("replay", 1.5), "replayfast2": ("replay", 2.0),
+    "synthslow15": ("synth", 1 / 1.5), "synthslow2": ("synth", 0.5),
+    "replayslow15": ("replay", 1 / 1.5), "replayslow2": ("replay", 0.5),
+}
+
+
+def faster(pts: List[Tuple[int, float, float]], factor: float) -> List[Tuple[int, float, float]]:
+    return [(int(round(t / factor)), x, y) for t, x, y in pts] if factor != 1.0 else pts
+
+
 def trace_line(label: str, pts: List[Tuple[int, float, float]]) -> str:
     return f"trace {label} " + " ".join(f"{t} {x:.1f} {y:.1f}" for t, x, y in pts)
 
@@ -904,7 +946,9 @@ def ensure_host(ph: Phone) -> None:
     leaves it open, and it holds focus over the app). Nothing is done while someone else is
     using the phone (Phone.wait_user_idle)."""
     ph.wait_user_idle()
-    if "isKeyguardShowing=true" in ph.sh("dumpsys window | grep -m1 isKeyguardShowing"):
+    if not ph.battery_ok():
+        raise RuntimeError("battery below 30 % and not charging: pause and report")
+    if not ph.screen_ready():
         raise RuntimeError("phone is locked: stop (never unlock it from the harness)")
     if "NotificationShade" in ph.focus():
         ph.sh("cmd statusbar collapse")
@@ -967,9 +1011,11 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
     items = load_set(set_name)
     if set_name == "typos" and mode != "tap":
         raise SystemExit("typos are a tap test")
-    traces = load_traces() if mode == "replay" else {}
-    # same noise for every keyboard; synth and synthflat share it (same paths, other timing)
-    rng = random.Random(f"{SEED}:{set_name}:{'synth' if mode == 'synthflat' else mode}")
+    base, factor = SPEED_MODES.get(mode, (mode, 1.0))
+    traces = load_traces() if base == "replay" else {}
+    # same noise for every keyboard; synth, synthflat and synthfast* share it (same paths,
+    # other timing)
+    rng = random.Random(f"{SEED}:{set_name}:{'synth' if base == 'synthflat' else base}")
     if only is not None:
         offset, limit, batch_size = 0, max(only) + 1, 1
     sel = items[offset: offset + limit] if limit else items[offset:]
@@ -991,15 +1037,16 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
                 b += tap_script(g, word, f"{lab}.w{wi}")
                 if mode == "tap" or wi < len(it.letters) - 1:
                     b += [f"tap {lab}.sp{wi} {g.space[0]:.0f} {g.space[1]:.0f}", "sleep 250"]
-            elif mode in ("synth", "synthflat"):
-                b += [trace_line(f"{lab}.w{wi}", synth_trace(g, word, rng, mode == "synth")),
+            elif base in ("synth", "synthflat"):
+                b += [trace_line(f"{lab}.w{wi}",
+                                 faster(synth_trace(g, word, rng, base == "synth"), factor)),
                       "sleep 450"]
             else:  # replay
                 tr = traces.get(word)
                 if tr is None:
                     note = f"no held-out trace for {word}"
                     break
-                b += [trace_line(f"{lab}.w{wi}", replay_trace(g, tr)), "sleep 450"]
+                b += [trace_line(f"{lab}.w{wi}", faster(replay_trace(g, tr), factor)), "sleep 450"]
         if note and (only is None or idx in only):
             rows.append({"i": idx, "target": it.target, "letters": " ".join(it.letters),
                          "skipped": note})
@@ -1035,9 +1082,10 @@ def _run_batch(ph: Phone, kb: str, mode: str, set_name: str, batch: List[str],
     # recorded as lost_log.
     missing: List[str] = []
     for attempt in range(3):
-        ph.logcat_clear()
-        inj = parse_inj(ph.inject("\n".join(batch), tag, timeout=900))
-        lines = ph.logcat_kbb()
+        with phone_lock(ph.name):
+            ph.logcat_clear()
+            inj = parse_inj(ph.inject("\n".join(batch), tag, timeout=900))
+            lines = ph.logcat_kbb()
         (ph.out / "raw" / f"{tag}.kbb").write_text("\n".join(lines))
         texts, _ = parse_kbb(lines)
         missing = [lab for _, _, lab in meta if not batch_item_logged(texts, inj, lab)]
@@ -1296,6 +1344,27 @@ def voice_overlaps(out: Path, phone: str, mark: bool,
             f.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
+class phone_lock:
+    """Per-phone exclusive lock (fcntl.flock, blocking) held by a typing batch and by a voice
+    clip, so voice never starts while a typing batch holds the phone (and the reverse), even
+    when two runs are started for one phone by mistake."""
+
+    def __init__(self, phone: str):
+        self.path = Path.home() / ".cache" / f"kb-bench-phone-{phone}.lock"
+
+    def __enter__(self) -> "phone_lock":
+        import fcntl
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = open(self.path, "w")
+        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        import fcntl
+        fcntl.flock(self.fh, fcntl.LOCK_UN)
+        self.fh.close()
+
+
 def voice_clips() -> List[Tuple[str, str]]:
     """(asset name, reference transcript) for the 18 LibriSpeech clips."""
     d = None
@@ -1373,7 +1442,7 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         # voice-crosstalk-discarded/). The two Pixels, each in its own sound chamber, may play
         # together (voice_lock). The host-wide lock covers the mic tap, the 3 s lead-in,
         # the clip and the 8 s tail; the host times are kept in the row as proof.
-        with voice_lock(ph.name):
+        with phone_lock(ph.name), voice_lock(ph.name):
             t_lock = time.time()
             # Diagnostics (2026-12-21, Saga Gboard empties): a screenshot of the keyboard while
             # the clip plays (what the keyboard says: listening, error, offline) and the audio
@@ -1532,6 +1601,48 @@ def import_voicepack(ph: Phone, zip_path: Path) -> bool:
     return ok
 
 
+def remove_voicepack(ph: Phone, variant: str) -> bool:
+    """Remove one installed CleverKeys voice pack ("tiny" / "small") in Settings → Voice input
+    (its row's Remove button; no confirmation). CleverKeys has no pack chooser: with both packs
+    installed it uses the first by name (small), so a tiny run needs the small pack removed and
+    re-imported afterwards. Returns True when the pack's row is gone."""
+    ph.wait_user_idle()
+    ph.sh("am start -S -n tribixbite.cleverkeys/.SettingsActivity")
+    time.sleep(3)
+    ui_tap(ph, "Search settings…", "tribixbite.cleverkeys")
+    time.sleep(1.5)
+    ph.guard("cleverkeys.SettingsActivity")
+    ph.sh("input text voice")
+    time.sleep(2)
+    # a search hit opens the Voice input section; which hits are listed varies by screen size
+    if not ui_tap(ph, "Import voice pack", "tribixbite.cleverkeys"):
+        ui_tap(ph, "Enable voice input", "tribixbite.cleverkeys")
+    time.sleep(3)
+    nodes = ui_nodes(ph)
+    texts = [t for t, *_ in nodes]
+    if not any(t in ("Installed voice pack", "No voice pack installed.") for t in texts):
+        print("the Voice input section's pack list is not on screen")
+        return False
+    row = next((b for t, _, _, b, _ in nodes if re.search(rf"Moonshine v2 {variant}\b", t)
+                and not t.startswith("Installed")), None)
+    if row is None:
+        print(f"no {variant} pack listed")
+        return True
+    rm = sorted((b for t, _, _, b, _ in nodes if t == "Remove" and b[1] > row[1]),
+                key=lambda b: b[1])
+    if not rm:
+        print("no Remove button below the pack (scrolled off?)")
+        return False
+    x1, y1, x2, y2 = rm[0]
+    ph.guard("cleverkeys.SettingsActivity")
+    ph.sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+    time.sleep(3)
+    gone = not any(re.search(rf"Moonshine v2 {variant}\b", t) and not t.startswith("Installed")
+                   for t, *_ in ui_nodes(ph))
+    print(f"remove {variant} pack: {'removed' if gone else 'STILL LISTED'}")
+    return gone
+
+
 # ──────────────────────────── summary ──────────────────────────────────
 
 def summarize(out: Path) -> None:
@@ -1558,7 +1669,7 @@ def summarize(out: Path) -> None:
                     st = "contractions-ambiguous"
                 acc.setdefault((r["keyboard"], r["phone"], r["mode"], st), {})[r["i"]] = r
                 # words with a doubled letter, across the word sets, as their own group
-                if st != "sentences" and st != "typos" and re.search(r"(.)\1", r["letters"]):
+                if st not in ("sentences", "typos", "jargon") and re.search(r"(.)\1", r["letters"]):
                     acc.setdefault((r["keyboard"], r["phone"], r["mode"], "double-letter words"),
                                    {})[f"{st}:{r['i']}"] = r
         for f in sorted(pdir.glob("load-*.jsonl")):
@@ -1619,7 +1730,7 @@ def summarize(out: Path) -> None:
             if r is None:
                 cells.append("")
             elif kind == "accuracy":
-                extra = f", WER {r['wer_pct']}" if st == "sentences" else ""
+                extra = f", WER {r['wer_pct']}" if st in ("sentences", "jargon") else ""
                 cells.append(f"{r['exact_pct']} % (n={r['n']}{extra})")
             elif kind.startswith("load"):
                 cells.append(f"{r['shown_ms_p50']} ms (p90 {r['shown_ms_p90']}, n={r['n']})")
@@ -1629,6 +1740,169 @@ def summarize(out: Path) -> None:
         lines.append(f"| {ph} | {label} | " + " | ".join(cells) + " |")
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
+
+
+# ───────────────────────── jargon word table ───────────────────────────
+
+# Words of the jargon set scored one by one (maintainer, 2026-12-21).
+JARGON_HARD = ("rebooted linux github bulbasaur pokemon chatgpt lowkey mid wifi laptop doordash "
+               "rizz selfie instagram ubuntu nvidia spotify airpods bluetooth minecraft javascript "
+               "openai kubernetes sus googled tiktok ghosted localhost pikachu zelda bussin tbh idk "
+               "python pwned fortnite adulting repo youtube texted yeet config").split()
+JARGON_MODES = ("tap", "synth", "synthflat")
+
+
+def aligned_correct(ref: str, hyp: str) -> List[bool]:
+    """Per reference word: did it come out exactly, at its place (difflib word alignment of the
+    normalised texts)."""
+    import difflib
+    r, h = norm_text(ref).split(), norm_text(hyp).split()
+    ok = [False] * len(r)
+    for a, _, n in difflib.SequenceMatcher(None, r, h, autojunk=False).get_matching_blocks():
+        for k in range(a, a + n):
+            ok[k] = True
+    return ok
+
+
+def jargon_table(out: Path, phones: Sequence[str]) -> str:
+    """Markdown for the jargon set over `phones`: sentence exact / WER per keyboard and mode
+    (SwiftKey on the Note10+ apart, as everywhere), then each hard word right / tries over the
+    phones and modes, with whether CleverKeys' English dictionary has the word."""
+    rows: Dict[Tuple[str, str, str], Dict[int, dict]] = {}
+    for ph in phones:
+        for f in (out / ph).glob("results-*-jargon.jsonl"):
+            for l in f.read_text().splitlines():
+                r = json.loads(l)
+                if "ok" not in r or r.get("lost_log"):
+                    continue
+                kb = "swiftkey@note" if (r["keyboard"], ph) in EXCLUDE_FROM_POOL else r["keyboard"]
+                rows.setdefault((kb, ph, r["mode"]), {})[r["i"]] = r
+    cols = [(k, KEYBOARDS[k].name) for k in KEYBOARDS]
+    if any(k[0] == "swiftkey@note" for k in rows):
+        cols.append(("swiftkey@note", "SwiftKey, signed in (Note10+)"))
+    lines = ["| Jargon sentences | " + " | ".join(n for _, n in cols) + " |",
+             "|---|" + "---|" * len(cols)]
+    for mode in JARGON_MODES:
+        cells = []
+        for kb, _ in cols:
+            rs = [r for (k, _, m), d in rows.items() if k == kb and m == mode for r in d.values()]
+            if not rs:
+                cells.append("-")
+                continue
+            n = sum(r["ok"] for r in rs)
+            we, wn = sum(r["word_err"] for r in rs), sum(r["words"] for r in rs)
+            cells.append(f"{100 * n / len(rs):.0f} % ({n}/{len(rs)}), WER {100 * we / wn:.1f} %")
+        lines.append(f"| {mode}, whole sentence exact | " + " | ".join(cells) + " |")
+    try:
+        ck_dict = json.loads((REPO / "src/main/assets/dictionaries/en_enhanced.json").read_text())
+    except OSError:
+        ck_dict = {}
+    hard: Dict[Tuple[str, str], List[bool]] = {}
+    for (kb, _, _), d in rows.items():
+        for r in d.values():
+            for w, ok in zip(norm_text(r["target"]).split(), aligned_correct(r["target"], r["field"])):
+                if w in JARGON_HARD:
+                    hard.setdefault((w, kb), []).append(ok)
+    lines += ["", "| Word | in CleverKeys' dictionary | " + " | ".join(n for _, n in cols) + " |",
+              "|---|---|" + "---|" * len(cols)]
+    totals: Dict[str, List[bool]] = {}
+    for w in JARGON_HARD:
+        cells = []
+        for kb, _ in cols:
+            v = hard.get((w, kb), [])
+            totals.setdefault(kb, []).extend(v)
+            cells.append(f"{sum(v)}/{len(v)}" if v else "-")
+        lines.append(f"| {w} | {'yes' if w in ck_dict else '**no**'} | " + " | ".join(cells) + " |")
+    lines.append("| **all hard words** | | " + " | ".join(
+        f"{100 * sum(totals[k]) / len(totals[k]):.0f} % ({sum(totals[k])}/{len(totals[k])})"
+        if totals.get(k) else "-" for k, _ in cols) + " |")
+    return "\n".join(lines) + "\n"
+
+
+# ───────────────────────────── speed curve ─────────────────────────────
+
+# duration factor -> mode, per path kind (x1 = the normal timed run)
+SPEED_CURVE = {
+    "synth": [(0.5, "synthfast2"), (0.67, "synthfast15"), (1.0, "synth"),
+              (1.5, "synthslow15"), (2.0, "synthslow2")],
+    "replay": [(0.5, "replayfast2"), (0.67, "replayfast15"), (1.0, "replay"),
+               (1.5, "replayslow15"), (2.0, "replayslow2")],
+}
+
+
+def speed_rows(out: Path, phones: Sequence[str], kind: str, set_name: str = "sentences"
+               ) -> Dict[str, List[Optional[Tuple[float, float, int]]]]:
+    """keyboard -> per duration factor (exact %, WER %, n) of `set_name` over `phones`, or None.
+    SwiftKey on the Note10+ is left out (EXCLUDE_FROM_POOL)."""
+    res: Dict[str, List[Optional[Tuple[float, float, int]]]] = {}
+    for kb in KEYBOARDS:
+        cells: List[Optional[Tuple[float, float, int]]] = []
+        for _, mode in SPEED_CURVE[kind]:
+            rs: List[dict] = []
+            for ph in phones:
+                if (kb, ph) in EXCLUDE_FROM_POOL:
+                    continue
+                f = out / ph / f"results-{kb}-{mode}-{set_name}.jsonl"
+                if f.exists():
+                    d = {}
+                    for l in f.read_text().splitlines():
+                        r = json.loads(l)
+                        if "ok" in r and not r.get("lost_log"):
+                            d[r["i"]] = r
+                    rs += d.values()
+            if rs:
+                n = len(rs)
+                cells.append((100 * sum(r["ok"] for r in rs) / n,
+                              100 * sum(r["word_err"] for r in rs) / max(1, sum(r["words"] for r in rs)), n))
+            else:
+                cells.append(None)
+        res[kb] = cells
+    return res
+
+
+def speed_table(out: Path, phones: Sequence[str]) -> str:
+    lines = []
+    for kind in SPEED_CURVE:
+        lines += [f"| {kind} sentences, duration | " + " | ".join(f"x{f:g}" for f, _ in SPEED_CURVE[kind])
+                  + " |", "|---|" + "---|" * len(SPEED_CURVE[kind])]
+        for kb, cells in speed_rows(out, phones, kind).items():
+            lines.append(f"| {KEYBOARDS[kb].name} | " + " | ".join(
+                f"{c[0]:.0f} % / {c[1]:.1f} % (n={c[2]})" if c else "-" for c in cells) + " |")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def speed_chart(out: Path, phones: Sequence[str], png: Path) -> None:
+    """Exact-sentence rate against swipe duration, one line per keyboard, synth and replay side
+    by side; 960x420 px PNG (PIL; no plotting library on this host)."""
+    from PIL import Image, ImageDraw
+    W, H, pad = 960, 420, 50
+    colors = {"cleverkeys": (124, 77, 255), "gboard": (66, 133, 244), "swiftkey": (0, 150, 136),
+              "futo": (255, 152, 0), "heliboard": (233, 30, 99)}
+    im = Image.new("RGB", (W, H), (18, 18, 22))
+    d = ImageDraw.Draw(im)
+    pw = (W - 3 * pad) // 2
+    for pi, kind in enumerate(SPEED_CURVE):
+        x0, y0, x1, y1 = pad + pi * (pw + pad), pad, pad + pi * (pw + pad) + pw, H - pad
+        d.rectangle([x0, y0, x1, y1], outline=(90, 90, 100))
+        d.text((x0, 15), f"{kind}: whole sentences exact vs duration", fill=(230, 230, 230))
+        facs = [f for f, _ in SPEED_CURVE[kind]]
+        fx = lambda f: x0 + (f - facs[0]) / (facs[-1] - facs[0]) * (x1 - x0)
+        fy = lambda v: y1 - v / 100 * (y1 - y0)
+        for v in (0, 50, 100):
+            d.line([x0, fy(v), x1, fy(v)], fill=(50, 50, 58))
+            d.text((x0 - 32, fy(v) - 6), f"{v}%", fill=(170, 170, 170))
+        for f in facs:
+            d.text((fx(f) - 10, y1 + 6), f"x{f:g}", fill=(170, 170, 170))
+        for kb, cells in speed_rows(out, phones, kind).items():
+            pts = [(fx(f), fy(c[0])) for f, c in zip(facs, cells) if c]
+            if len(pts) > 1:
+                d.line(pts, fill=colors[kb], width=3)
+            for x, y in pts:
+                d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=colors[kb])
+    for i, kb in enumerate(KEYBOARDS):
+        d.text((pad + i * 170, H - 18), KEYBOARDS[kb].name, fill=colors[kb])
+    im.save(png)
 
 
 # ─────────────────────────── pooled table ──────────────────────────────
@@ -1860,6 +2134,8 @@ def snapshot(ph: Phone) -> Path:
 def restore(ph: Phone, snap: Path) -> None:
     d = json.loads(snap.read_text())
     for ns, k in SETTINGS:
+        if f"{ns} {k}" not in d:   # a snapshot from before the setting was tracked
+            continue
         v = d[f"{ns} {k}"]
         if v == "null":
             ph.sh(f"settings delete {ns} {k}")
@@ -1869,6 +2145,8 @@ def restore(ph: Phone, snap: Path) -> None:
     ph.sh(f"ime set {ime}")
     bad = []
     for ns, k in SETTINGS:
+        if f"{ns} {k}" not in d:
+            continue
         now = ph.sh(f"settings get {ns} {k}").strip()
         if now != d[f"{ns} {k}"]:
             bad.append(f"{ns} {k}: {now!r} != {d[f'{ns} {k}']!r}")
@@ -1898,6 +2176,8 @@ def main() -> None:
     s = sub.add_parser("misses")
     s.add_argument("keyboards", nargs="*", default=["cleverkeys"])
     sub.add_parser("ui-list")
+    s = sub.add_parser("remove-voicepack")
+    s.add_argument("variant", choices=["tiny", "small"])
     sub.add_parser("builds")
     s = sub.add_parser("import-voicepack")
     s.add_argument("zip", type=Path)
@@ -1914,8 +2194,8 @@ def main() -> None:
     s.add_argument("--reps", type=int, default=5)
     s = sub.add_parser("run")
     s.add_argument("kb", choices=sorted(KEYBOARDS))
-    s.add_argument("mode", choices=["tap", "synth", "synthflat", "replay"])
-    s.add_argument("set", choices=["contractions", "long", "short", "sentences", "typos"])
+    s.add_argument("mode", choices=["tap", "synth", "synthflat", "replay", *SPEED_MODES])
+    s.add_argument("set", choices=["contractions", "long", "short", "sentences", "typos", "jargon"])
     s.add_argument("--limit", type=int, default=0)
     s.add_argument("--offset", type=int, default=0)
     s.add_argument("--only", default="", help="comma-separated item indexes to rerun, one per batch")
@@ -1932,6 +2212,19 @@ def main() -> None:
         summarize(a.out)
         (a.out / "pooled.md").write_text(pooled_table(a.out))
         (a.out / "pooled-p11.md").write_text(pooled_table(a.out, ("p11",)))
+        jl = ["# Jargon, slang and proper nouns (generated by `kbbench.py score`)", ""]
+        for title, phs in (("Pooled: Note10+, Saga, Pixel 8 Pro", POOL_PHONES),
+                           ("Note10+", ("note",)), ("Saga", ("saga",)),
+                           ("Pixel 8 Pro", ("pixel",)), ("Pixel 11 Pro", ("p11",))):
+            jl += [f"## {title}", "", jargon_table(a.out, phs)]
+        (a.out / "jargon.md").write_text("\n".join(jl))
+        sl = ["# Swipe speed: whole sentences exact / WER by duration (generated by `kbbench.py score`)",
+              "", "x1 = the normal timed run; x0.5 = twice as fast; x2 = half as fast.", ""]
+        for title, phs in (("Pooled: Note10+, Saga, Pixel 8 Pro", POOL_PHONES),
+                           ("Pixel 11 Pro", ("p11",))):
+            sl += [f"## {title}", "", speed_table(a.out, phs)]
+        (a.out / "speed.md").write_text("\n".join(sl))
+        speed_chart(a.out, POOL_PHONES, a.out / "speed-curve.png")
         print(pooled_table(a.out))
         return
     if a.cmd == "fit-timing":
@@ -1962,7 +2255,9 @@ def main() -> None:
         deadline = time.time() + USER_IDLE_MAX_WAIT_S
         while True:
             ph.wait_user_idle()
-            if "isKeyguardShowing=true" not in ph.sh("dumpsys window | grep -m1 isKeyguardShowing"):
+            if not ph.battery_ok():
+                sys.exit("battery below 30 % and not charging: pause and report")
+            if ph.screen_ready():
                 break
             if time.time() > deadline:
                 sys.exit("keyguard showing for too long")
@@ -1972,6 +2267,8 @@ def main() -> None:
         return
     if a.cmd == "snapshot":
         snapshot(ph)
+    elif a.cmd == "remove-voicepack":
+        sys.exit(0 if remove_voicepack(ph, a.variant) else 1)
     elif a.cmd == "import-voicepack":
         sys.exit(0 if import_voicepack(ph, a.zip) else 1)
     elif a.cmd == "builds":

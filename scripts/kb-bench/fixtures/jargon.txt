@@ -1,0 +1,34 @@
+# 30 sentences with tech words, young-person slang and proper nouns (maintainer, 2026-12-21),
+# lower case, letters only. No held-out FUTO traces exist for most of these words, so this set
+# runs in tap, synth and synthflat only. JARGON_HARD in kbbench.py lists the words scored one
+# by one.
+my pc rebooted after the linux update
+i pushed the fix to github last night
+bulbasaur is the best starter pokemon
+ask chatgpt to summarize the article
+lowkey that movie was kind of mid
+the wifi keeps dropping on my laptop
+we ordered doordash because nobody wanted to cook
+his rizz is honestly unmatched
+she posted a selfie on instagram
+the server runs ubuntu with nvidia drivers
+that new song on spotify is a vibe
+my airpods will not connect over bluetooth
+he spent all weekend playing minecraft
+the javascript build failed again
+openai released a new model today
+we deployed it to kubernetes on friday
+that is sus and you know it
+i googled the error and found nothing
+the tiktok trend went viral overnight
+she ghosted him after the second date
+run it on localhost before you merge
+pikachu and zelda showed up in the trailer
+this pizza is bussin no cap
+tbh i have no idea what you mean
+idk if the python script still works
+he got pwned in fortnite again
+adulting is harder than it looks
+my repo has too many open issues
+check the youtube link i texted you
+yeet the old config and start fresh
