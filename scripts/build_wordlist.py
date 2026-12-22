@@ -455,6 +455,28 @@ def _is_wordlike(word: str, script: str) -> bool:
     return word.isalpha()
 
 
+def read_supplement(path: Path) -> dict[str, float]:
+    """`word<TAB>zipf` rows of a `<lang>_supplement.tsv`; empty when the language has none."""
+    if not path.exists():
+        return {}
+    rows: dict[str, float] = {}
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        word, _, zipf = line.partition("\t")
+        if not word.isalpha() or word != word.lower() or not 0 < float(zipf) < 8:
+            sys.exit(f"{path}:{n}: expected 'word<TAB>zipf', got {line!r}")
+        rows[word] = float(zipf)
+    return rows
+
+
+def supplement_frequency(word: str, lang: str, supplement: dict[str, float]) -> float | None:
+    """The build_dictionary.py-scale (x1e8) frequency of a supplement word, else None."""
+    if word not in supplement:
+        return None
+    return max(get_word_frequency(word, lang, None), 10 ** (supplement[word] - 1))
+
+
 def read_list_file(path: Path, script: str = "latin", strict: bool = False) -> "set[str]":
     """Load a '#'-commented one-word-per-line curation file.
 
@@ -774,6 +796,9 @@ def main() -> None:
 
     # ---------------- Stage A: resources ----------------
     allow = read_list_file(lang_dir / f"{lang}_allowlist.txt", script, strict=True)
+    # Words newer than wordfreq's data, with an estimated zipf (see the file's header).
+    supplement = read_supplement(lang_dir / f"{lang}_supplement.tsv")
+    allow |= supplement.keys()
     block = read_list_file(lang_dir / f"{lang}_blocklist.txt", script, strict=True)
     # Reviewed non-words that are not accent spellings (foreign contraction keys, tokeniser
     # fragments). A file of its own: every `<lang>_blocklist.txt` entry of fr/es/pt/de/sv names
@@ -1235,7 +1260,9 @@ def main() -> None:
                  f"# Oracles: {oracle_desc},\n"
                  f"# allowlist/blocklist (scripts/dictionaries/{lang}/), contraction keys.\n")
         if blend is None and not split_share:
-            fp.write("\n".join(words_sorted) + "\n")
+            for w in words_sorted:
+                f = supplement_frequency(w, lang, supplement)
+                fp.write(f"{w}\n" if f is None else f"{w}\t{f:.6g}\n")
         elif blend is None:
             # A split ß/ss pair carries its share of the casefolded frequency (sharp_s.py) in the
             # build_dictionary.py two-column format; every other word is looked up as before.
@@ -1260,7 +1287,8 @@ def main() -> None:
         # json fallback — same 128..255 scale the shipped artifact used (255 - rank//2).
         # EN-only: non-EN assets ship bin-only (adding per-lang json would change
         # the generateBinaryDictionaries task's behaviour).
-        freqs = {w: get_word_frequency(w, "en", None) for w in words_sorted}
+        freqs = {w: get_word_frequency(w, "en", supplement_frequency(w, "en", supplement))
+                 for w in words_sorted}
         max_freq = max(freqs.values())
         jpath = ASSETS / "en_enhanced.json"
         with open(jpath, "w", encoding="utf-8") as fp:

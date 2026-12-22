@@ -127,7 +127,7 @@ with open('en_enhanced.bin', 'rb') as f:
     magic = struct.unpack('<I', f.read(4))[0]    # 0x54444B43 = "CKDT"
     version = struct.unpack('<I', f.read(4))[0]   # 2
     lang = f.read(4).decode().rstrip('\x00')       # "en"
-    word_count = struct.unpack('<I', f.read(4))[0] # 98098
+    word_count = struct.unpack('<I', f.read(4))[0] # 98367
     canonical_offset = struct.unpack('<I', f.read(4))[0]
     f.seek(canonical_offset)
     for i in range(word_count):
@@ -139,12 +139,15 @@ with open('en_enhanced.bin', 'rb') as f:
 
 ## Modifying the English Dictionary
 
-The English list is frozen (98,098 words): `build_all_languages.py` refuses to regenerate en in
+The English list is frozen (98,367 words): `build_all_languages.py` refuses to regenerate en in
 bulk runs. Change it only deliberately through the curation files and
 `build_wordlist.py --lang en --write`, which regenerates `scripts/dictionaries/en/en_words.txt`
 and the `.bin` (do not hand-edit either).
 
 - **Add a word**: `en_allowlist.txt` (force-keep).
+- **Add a word newer than wordfreq (its data ends in 2021)**: `en_supplement.tsv`, `word<TAB>zipf`.
+  Force-kept too, and scored by the larger of wordfreq and the given zipf; an allowlisted new word
+  would get score 134, below everything. The zipfs are estimates in steps (3.0 / 3.5 / 3.9 / 4.3).
 - **Remove a word** (misspelling, junk, offensive): `en_blocklist.txt` (method, the 2026-11-29
   removed list and the borderline words KEPT: `docs/audit/2026-11-29-english-junk-words.md`).
   The build reproduces HEAD exactly except that it re-adds `etoo` (a contraction key, force-kept
@@ -179,7 +182,7 @@ Local files under `scripts/` (gitignored):
 ## Supported Languages
 
 ### Bundled in App
-en (98,098), es (50k), fr/de/it/pt/sv (40k each): dictionaries only (prefix boosts are dead; see
+en (98,367), es (50k), fr/de/it/pt/sv (40k each): dictionaries only (prefix boosts are dead; see
 Pitfalls). The dictionary record count (all distinct) is not the CTC a–z trie's count of distinct
 SURFACES after the strip-policy dedupe (98,122 when the list held 98,140;
 `CtcBundledLexiconEmitBudgetTest`): different numbers measuring different things.

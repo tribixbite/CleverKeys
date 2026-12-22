@@ -39,8 +39,8 @@ class CtcEnLexiconJsonTest {
 
         assertWithMessage("the shipped asset's key count (98,140 when the plan was written; " +
             "98,099 since 41 junk forms were blocklisted, 2026-11-29; 98,098 without French `cest`, " +
-            "2026-12-01)")
-            .that(pairs.size).isEqualTo(98_098)
+            "2026-12-01; 98,367 with the modern-word supplement, 2026-12-22)")
+            .that(pairs.size).isEqualTo(98_367)
         // A duplicate key would make the streamed list longer than the tree's key set, and the
         // merge keeps a duplicate's FIRST value where JSONObject kept its last: pin its absence.
         assertWithMessage("the asset has no duplicate key")

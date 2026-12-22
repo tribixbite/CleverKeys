@@ -925,6 +925,7 @@ bffs
 ## (b) post-2015 tech vocabulary the 2014-AOSP / 2015-SCOWL oracles predate
 ## (c) foreign-homograph tech (cuda=pl, distro/tpu=id, osm=cs)
 ## Brands and proper names from the eval deliberately NOT restored (stay per-user):
+## (2026-12-22: the maintainer asked for modern tech/product names; those are in en_supplement.tsv.)
 ## dremel sketchup disneyworld battleborn kraven majin tamora flir tmobile meijer …
 # (a) short acronyms
 kyc

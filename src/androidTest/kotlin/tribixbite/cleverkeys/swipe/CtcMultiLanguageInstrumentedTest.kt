@@ -148,7 +148,7 @@ class CtcMultiLanguageInstrumentedTest {
         val EN_ONLY_PROBES = listOf("wednesday", "strength", "neighbour")
 
         /**
-         * `en_enhanced.json` yields 98,081 distinct a–z surfaces. A LOWER BOUND, not an
+         * `en_enhanced.json` yields 98,350 distinct a–z surfaces. A LOWER BOUND, not an
          * equality: other instrumented tests legitimately add en custom words
          * (`TypingSimulationTest`, `AutocorrectTest`), which the adapter merges in.
          */
