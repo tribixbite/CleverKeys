@@ -277,6 +277,11 @@ Review and numbers: `docs/eval/2026-12-01-foreign-leaks.md`. Pinned by `ForeignL
   junk, the rest abbreviations, brands and slang. First queues (the 5,000 most frequent words of
   each list): `docs/eval/2026-12-01-list-audit/`. Oracles are cached in
   `~/.cache/cleverkeys-corpora/hunspell/`, the Wiktionary word sets in `…/kaikki/`.
+- **After any English addition too** (CI went red on 2026-12-22 for skipping this): added words shift
+  ranks and can equal another language's apostrophe-less form (`linter` = French `l'inter`). Rerun
+  `build_contraction_collisions.py` and `build_correction_origins.py`, commit what they change, and run
+  `ContractionCollisionDataTest`, `ContractionCollisionScanTest`, `CorrectionLanguageDriftTest`. A new
+  asset folder's `.json` is gitignored until `.gitignore` re-includes it.
 - **After any drop**: rebuild in a scratch copy (§ Accent misspellings), `build_contraction_collisions.py`, the
   language packs, the model only if it names a dropped word (fr.cklm named `nt` and `ive`), and
   replay real swipe traces on both lexicons (the eval note has the harness and its numbers).
