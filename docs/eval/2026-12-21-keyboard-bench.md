@@ -1,6 +1,6 @@
 # Cross-keyboard benchmark: CleverKeys vs Gboard, SwiftKey, FUTO Keyboard and HeliBoard
 
-Status: **measured** (2026-12-20/21). CleverKeys **v2.0.0-rc.3** (the signed GitHub pre-release)
+Status: **measured** (2026-12-20/22). CleverKeys **v2.0.0-rc.3** (the signed GitHub pre-release)
 against Gboard, Microsoft SwiftKey, FUTO Keyboard and HeliBoard on three phones: Note10+
 (Android 12), Saga (Android 14), Pixel 8 Pro (GrapheneOS, Android 17), typing and voice on all
 three; plus a Pixel 11 Pro (Android 17, the maintainer's own phone), added on 2026-12-21 and
@@ -109,6 +109,197 @@ What the typing numbers say:
   144–379 ms) and among the fastest warm; on the Pixel 11 Pro the fastest both cold (103 ms) and
   warm (43 ms).
 
+### Why CleverKeys missed these sentences
+
+CleverKeys missed 12 of the 30 replayed sentences on the Note10+ and the Pixel, and 13 on the
+Saga. The same 12 items failed on all three phones, with the same wrong word each time. The Saga
+also lost a 13th (`tomorrow`). Every injected gesture of those items was replayed through the shipped decoders on
+the JVM by `KbBenchMissDiagnosisTest` (pure tier: the real ONNX encoder and trie beam through
+`CtcReplayEngine`, plus the geometric engine). The test reads the committed
+`<phone>/misses/cleverkeys-replay-sentences-iNNN.inj`. The x positions of CleverKeys' letter
+cells come from each phone's `geometry-cleverkeys.json`. The row edges come from the bench
+screenshot `shots/kb-cleverkeys.png`, because the calibration's row centres are probe-hit medians
+and sit up to 10 px off the drawn rows on the Pixel. The recognizer's sample filter is applied as
+on the phone.
+
+For each word the test also scores the target and the winner on the same emissions with only
+those words in the trie (`forcedDecode`). The final score is
+`ctc / len^0.9 + 0.25 · len + 4 · ln(count)`. That shows which term lost each word: the path
+(CTC), the length bonus, or the lexicon count. Figures (path over CleverKeys' keys, all three
+phones): `2026-12-21-keyboard-bench-data/miss-diagnosis/<word>-iNN.png`. Machine-readable rows: `2026-12-21-keyboard-bench-data/miss-diagnosis/diagnosis.json`.
+
+The JVM top 1 is the phone's commit for every decoded miss but one. On the Saga, `report` and
+`reporter` tie at 239 and 237. All three phones ran the same FUTO trace for each word, so the
+start, end and path keys agree across phones. The only exception is one key on the Saga's `near`
+path (`d` for `e`). CTC scores below are the Note10+'s. The Saga's and the Pixel's are within 40 of them, with the
+same top 1 except the `report` tie.
+
+Columns: Gb = Gboard, SK = SwiftKey (on the Note10+ this is the owner's signed-in, personalised
+copy; "–" = its sentence did not align word for word), FU = FUTO, HB = HeliBoard. ΔCTC and Δfreq
+are the target's score terms minus the winner's (negative = the term favoured the winner).
+
+| Word → typed | Phones | Start / end key, path keys | CTC top 3 (of 1000) | Geometric top 3 | Gb / SK / FU / HB | Cause |
+|---|---|---|---|---|---|---|
+| `food` → `did` (items 3 and 25, same trace) | all 3 | d / d: d f g y u i o i u y f d | did 347, dod 214, food 163 | **food** 230, fod 123, dodd 123 | food / food / item 3 did, item 25 food / food | **Trace starts on a neighbour.** The DOWN is on `d`, 6 px (0.06 key) from the d/f edge. ΔCTC −0.80, Δfreq −0.20 (did 222, food 211). |
+| `near` → `bear` | all 3 | b / t: b g f r e w a s e r t | bear 388, beat 262, near 123 | beat 144, breast 140, beast 111 | near / near / near / near | **Trace starts on a neighbour.** The DOWN is on `b`, 0.08 key from b's centre, and the UP lands on `t` at the r/t edge. ΔCTC −1.37. Frequency favours near (209 > bear 198, +0.22). |
+| `try` → `yet` | all 3 | y / y: y t r e r t y | yet 386, try 114, tet 112 | teddy 175, tweety 160, terry 144 | try / Note get, others try / yet / try | **Trace starts on a neighbour.** The DOWN is on `y`, 0.22 key inside it, and the path y-t-r-e-r-t-y reads as yet. ΔCTC −1.20, Δfreq −0.02. |
+| `us` → `is` | all 3 | i / s: i u y t f d s | is 765, us 163, id 29 | is 170, us 148, its 144 | us / Saga us, others – / us / us | **Trace starts on a neighbour.** The DOWN is on the u/i edge, inside `i`. ΔCTC −1.22, Δfreq −0.33 (is 243, us 224). |
+| `eight` → `right` | all 3 | e / t: e r t y u i u y g h g t | right 568, eight 286, tight 48 | right 352, **eight** 171, rift 115 | eight / – / Note right, Saga and Pixel eight / eight | **Trace starts at the e/r edge (0.47 key from e's centre) + lexicon frequency.** ΔCTC −0.35, Δfreq −0.34 (right 222 > eight 204). Either term alone would still lose the word. |
+| `everything` → `every` | all 3 | r / h: r f g f d r e r t y u y u h g t y g h | every 183, event 174, everyone 167 | **everything** 199, edgeworth 180, referring 136 (Pixel: everything 2nd) | Note through, others they're / Note evergreen, others everything / event / Note through, others everything | **Trace starts at the e/r edge and never reaches v, i or n.** The path dips only to the f/g row and turns back at u/h. CTC cannot read it: everything's ΔCTC is −1.50 even after its +1.25 length bonus. The geometric engine reads it. |
+| `know if` → `only of`: `know` | all 3 | k / r: k j n m k l o i u y t r | only 392, one 246, know 95 | input 282, ivor 145, knot 127 | know / Saga and Pixel knot / only / know | **Trace ends on a neighbour.** The UP is on `r`, two keys short of `w`. ΔCTC −1.42. The frequencies are equal (225, 225). |
+| `know if` → `only of`: `if` | all 3 | i / f: i u y t g f | of 644, if 274, off 51 | of 173, if 165, off 127 | if / Saga and Pixel off / of / if | **Trace starts at the i/o edge (0.43 key from i's centre) + lexicon frequency.** ΔCTC −0.57, Δfreq −0.28 (of 249 > if 232). |
+| `noon` → `non` | all 3 | n / n: n j k o p o i k j n | non 429, noon 247, bon 92 | **noon** 125, noob 124, boon 106 | noon / noon / noon / noon | **Double-letter cue missing + lexicon frequency.** At `o` the path runs at its median speed and does not slow down. ΔCTC −0.36, Δfreq −0.44 (non 209 > noon 187). |
+| `off` → `of` | all 3 | o / g: o i u h g f g | of 477, off 298, og 89 | ough 201, pfg 133, org 111 | off / Note of, others off / off / off | **Lexicon frequency** (of 249 > off 221, Δfreq −0.48, the larger term). The path slows at `f` (0.11 of its median speed) but gets no longer hold for the doubled letter, and the end runs on to `g`. ΔCTC −0.24. |
+| `report` → `reporter` | all 3 (JVM: Saga report 239 vs reporter 237) | r / r: r e r y i o p o i u y t r e r | reporter 238, report 236, reported 109 | reporter 167, report 133, trooper 117 | report / Saga and Pixel report / reporter / report | **The end runs on.** After `t` the path goes on to r → e → r. `report` has the better CTC term (+0.11) and frequency (+0.38, 210 > 191). The 0.25-per-letter length bonus (−0.50) brings it to a tie (−0.007). |
+| `address` → `area` | all 3 | a / a: a s d r e w s a | area 506, are 140, areas 93 | **address** 125, astra 123, area 113 (Pixel: astra and address tie at 124) | address / Saga address / area / address | **The end runs on.** The path returns from `s` to `a` and ends there. ΔCTC −2.73. |
+| `tomorrow` → (nothing) | Saga only | t / w: t y u i o k m k o i u y t r t r t y u i o i u y t r e w | **tomorrow** 904, tomorrows 55, torture 9 (all 3 phones) | **tomorrow** 927–932 | tomorrow on every phone | **Not a decode miss.** The JVM decodes the Saga gesture as tomorrow. The Note10+ and the Pixel committed tomorrow 40–55 ms after the UP. On the Saga the host app logged no text change after the UP, in the 1.55 s before the item ended. The bench logs hold no IME log, so the cause is not determined. |
+
+**`food`: the DOWN is on `d`, confirmed on all three phones.** The replayed trace starts at
+x 374.0 on the Note10+ and the Saga, where the calibrated d/f edge is 380.5. On the Pixel it
+starts at x 350.5 against an edge at 356.5. That is 6–6.5 px inside `d`, 0.06 of a key. In FUTO's
+own frame the start is x 0.344 against a d/f boundary at 0.350. The pilot's 371 vs 386 came from
+screenshot geometry and the pilot's mapping, before the replay y clamp. From there the path rises
+to the top row and turns on `o` (furthest right at x 906.9, `o`'s centre 912.1, 48 px past the i/o
+edge). It then comes back down and ends on `d`. For `did` the path would turn on `i`. For `food` it
+would start on `f`, where this path starts at f's edge. A person who drew this path meant `food`,
+with a start a few pixels short of `f`. Read literally, the path is d-o-d: the CTC greedy string is
+`dod`, and `dod` has the best path score of the three (−0.55, against did −1.99 and food −5.36).
+`did` wins on frequency (222 vs dod 172). The start on `d` is what costs `food` its path score.
+FUTO's own keyboard typed `did` in sentence 3 and `food` in sentence 25 from the same trace, on all
+three phones. Its sentence context changed the result; CleverKeys' swipe decoder has no context.
+Gboard, SwiftKey and HeliBoard typed `food` both times.
+
+**Causes, one per word (13 words, `food` counted once):**
+
+| Cause | Words |
+|---|---|
+| Trace starts on a neighbour key, or at its edge | 7: food, near, try, us, eight, if, everything (eight and if also lose on frequency; everything also skips v, i, n) |
+| The end runs on past the last key, or stops a neighbour short | 3: address, report (with a length-bonus tie), know |
+| Lexicon frequency as the larger term, no doubled-letter cue | 2: off (of 249 > off 221), noon (non 209 > noon 187; no slow-down at `o`) |
+| Not a decode miss (no commit logged on the Saga) | 1: tomorrow |
+| Decoder fault (target supported by its emissions but lost by the beam) | 0 |
+
+No sentence context: for each of the 12 decoded misses, a keyboard that rescores swipes with
+sentence context typed the target on at least one phone. Gboard did on 11 of them, HeliBoard on all 12
+(`everything` only on the Saga and the Pixel), and FUTO on 6. CleverKeys'
+swipe decoder scores each word without context, so on these traces it reads the path as drawn.
+The geometric engine, a template matcher without context, would have typed 4 of the 12: `food`,
+`noon`, `address` (Note10+, Saga) and `everything` (Note10+, Saga).
+
+### Jargon, slang and proper nouns (30 sentences, tap and swipe)
+
+The maintainer's 30 sentences of tech words, young-person slang and proper nouns
+(`fixtures/jargon.txt`), typed by tap and swiped (synthetic, with and without timing cues; no
+held-out human traces exist for most of these words). Pooled over the Note10+, the Saga and the
+Pixel 8 Pro (`jargon.md`, generated by `kbbench.py score`; the same tables per phone, the Pixel
+11 Pro included, follow there):
+
+| Jargon sentences | CleverKeys | Gboard | Microsoft SwiftKey | FUTO Keyboard | HeliBoard | SwiftKey, signed in (Note10+) |
+|---|---|---|---|---|---|---|
+| tap, whole sentence exact | 83 % (75/90), WER 2.5 % | 97 % (87/90), WER 0.5 % | 93 % (56/60), WER 2.0 % | 93 % (84/90), WER 1.2 % | 87 % (78/90), WER 3.0 % | 93 % (28/30), WER 2.0 % |
+| synth, whole sentence exact | 54 % (49/90), WER 8.1 % | 89 % (80/90), WER 2.1 % | 90 % (54/60), WER 2.0 % | 60 % (54/90), WER 6.8 % | 30 % (27/90), WER 14.5 % | 87 % (26/30), WER 2.5 % |
+| synthflat, whole sentence exact | 40 % (36/90), WER 11.2 % | 89 % (80/90), WER 3.1 % | 90 % (54/60), WER 2.0 % | 38 % (34/90), WER 13.0 % | 30 % (27/90), WER 13.9 % | 87 % (26/30), WER 2.5 % |
+
+| Word | in CleverKeys' dictionary | CleverKeys | Gboard | Microsoft SwiftKey | FUTO Keyboard | HeliBoard | SwiftKey, signed in (Note10+) |
+|---|---|---|---|---|---|---|---|
+| rebooted | yes | 6/9 | 9/9 | 6/6 | 6/9 | 9/9 | 3/3 |
+| linux | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| github | yes | 9/9 | 9/9 | 6/6 | 5/9 | 3/9 | 3/3 |
+| bulbasaur | yes | 9/9 | 9/9 | 6/6 | 9/9 | 3/9 | 3/3 |
+| pokemon | yes | 9/9 | 9/9 | 0/6 | 9/9 | 0/9 | 0/3 |
+| chatgpt | **no** | 0/9 | 9/9 | 6/6 | 3/9 | 3/9 | 3/3 |
+| lowkey | yes | 9/9 | 3/9 | 3/6 | 9/9 | 3/9 | 0/3 |
+| mid | yes | 9/9 | 9/9 | 6/6 | 3/9 | 9/9 | 3/3 |
+| wifi | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| laptop | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| doordash | **no** | 3/9 | 9/9 | 6/6 | 4/9 | 3/9 | 3/3 |
+| rizz | **no** | 0/9 | 9/9 | 6/6 | 3/9 | 3/9 | 3/3 |
+| selfie | yes | 9/9 | 9/9 | 6/6 | 9/9 | 3/9 | 3/3 |
+| instagram | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| ubuntu | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| nvidia | yes | 9/9 | 9/9 | 6/6 | 6/9 | 3/9 | 3/3 |
+| spotify | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| airpods | yes | 6/9 | 6/9 | 6/6 | 6/9 | 3/9 | 3/3 |
+| bluetooth | yes | 9/9 | 9/9 | 6/6 | 6/9 | 9/9 | 3/3 |
+| minecraft | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| javascript | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| openai | **no** | 0/9 | 9/9 | 6/6 | 9/9 | 3/9 | 3/3 |
+| kubernetes | yes | 9/9 | 9/9 | 6/6 | 9/9 | 3/9 | 3/3 |
+| sus | yes | 8/9 | 9/9 | 6/6 | 3/9 | 3/9 | 3/3 |
+| googled | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| tiktok | yes | 9/9 | 9/9 | 6/6 | 9/9 | 3/9 | 3/3 |
+| ghosted | yes | 9/9 | 8/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| localhost | **no** | 3/9 | 9/9 | 3/6 | 9/9 | 0/9 | 3/3 |
+| pikachu | yes | 8/9 | 9/9 | 6/6 | 6/9 | 3/9 | 3/3 |
+| zelda | yes | 9/9 | 9/9 | 6/6 | 5/9 | 9/9 | 3/3 |
+| bussin | **no** | 0/9 | 9/9 | 6/6 | 3/9 | 3/9 | 3/3 |
+| tbh | yes | 3/9 | 9/9 | 6/6 | 2/9 | 3/9 | 3/3 |
+| idk | yes | 9/9 | 9/9 | 6/6 | 6/9 | 3/9 | 3/3 |
+| python | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| pwned | yes | 3/9 | 9/9 | 6/6 | 2/9 | 0/9 | 3/3 |
+| fortnite | yes | 5/9 | 9/9 | 6/6 | 5/9 | 3/9 | 3/3 |
+| adulting | **no** | 3/9 | 9/9 | 6/6 | 8/9 | 3/9 | 3/3 |
+| repo | yes | 3/9 | 9/9 | 6/6 | 8/9 | 9/9 | 3/3 |
+| youtube | yes | 9/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| texted | yes | 6/9 | 9/9 | 6/6 | 9/9 | 9/9 | 3/3 |
+| yeet | **no** | 0/9 | 0/9 | 6/6 | 0/9 | 0/9 | 1/3 |
+| config | yes | 9/9 | 9/9 | 6/6 | 3/9 | 3/9 | 3/3 |
+| **all hard words** | | 75 % (282/378) | 95 % (359/378) | 95 % (240/252) | 75 % (282/378) | 59 % (222/378) | 94 % (118/126) |
+
+Each hard word counts once per phone and mode (tap, synth, synthflat): 9 tries pooled.
+"in CleverKeys' dictionary" = present in `src/main/assets/dictionaries/en_enhanced.json`; the 8
+**no** words are not.
+
+- **Swiped slang and tech words**: CleverKeys gets 16 of 30 sentences exact on the Note10+, the
+  Saga and the Pixel 11 Pro and 17 on the Pixel 8 Pro; Gboard 27, 26, 27 and 27 (synthetic
+  swipes with timing cues, `summary.md`). Of CleverKeys' 55 missed sentences over the four
+  phones, 32 contain one of the 8 words its dictionary lacks (`chatgpt`, `openai`, `rizz`,
+  `bussin`, `yeet`, `doordash`, `localhost`, `adulting`): no swipe of any of the 8 came out right
+  on any phone (tap typed `doordash`, `localhost` and `adulting`, the letters as typed).
+  The other 23 lose a rarer word to a frequent word with an almost identical path: `vibe` →
+  `vine`, `trend` → `tend`, `tbh` → `the`, `pwned` → `owned`, `repo` → `rep`, `too` → `to` (each
+  on all four phones), `airpods` → `airport` (three), `fortnite` → `former` (one).
+- By tap CleverKeys gets 25 of 30 on every phone (83 %), Gboard 29.
+- **Open item (recommended, not done here)**: a slang and tech supplement for the English
+  dictionary (at least the 8 missing words), then this set rerun. The dictionary is unchanged in
+  this benchmark.
+
+### Swipe speed (the same paths, faster and slower)
+
+The synthetic and replayed sentence swipes again, every time stamp scaled: duration x0.5 and x0.67
+(faster), x1.5 and x2 (slower; x2 = half the speed). Paths and everything else are identical to the
+x1 runs. Pooled over the Note10+, the Saga and the Pixel 8 Pro; each cell is sentences exact / WER
+(`speed.md`, chart `speed-curve.png`; the Pixel 11 Pro table is in `speed.md`, per phone in
+`summary.md`):
+
+| synth sentences, duration | x0.5 | x0.67 | x1 | x1.5 | x2 |
+|---|---|---|---|---|---|
+| CleverKeys | 93 % / 1.0 % (n=90) | 93 % / 1.0 % (n=90) | 93 % / 1.0 % (n=90) | 93 % / 1.0 % (n=90) | 93 % / 1.0 % (n=90) |
+| Gboard | 100 % / 0.0 % (n=90) | 100 % / 0.0 % (n=90) | 100 % / 0.0 % (n=90) | 100 % / 0.0 % (n=90) | 62 % / 7.1 % (n=90) |
+| Microsoft SwiftKey | 97 % / 0.5 % (n=60) | 97 % / 0.5 % (n=60) | 97 % / 0.5 % (n=60) | 97 % / 0.5 % (n=60) | 97 % / 0.5 % (n=60) |
+| FUTO Keyboard | 100 % / 0.0 % (n=90) | 99 % / 0.2 % (n=90) | 100 % / 0.0 % (n=90) | 100 % / 0.0 % (n=90) | 100 % / 0.0 % (n=90) |
+| HeliBoard | 100 % / 0.0 % (n=90) | 100 % / 0.0 % (n=90) | 100 % / 0.0 % (n=90) | 99 % / 0.2 % (n=90) | 92 % / 1.2 % (n=90) |
+
+| replay sentences, duration | x0.5 | x0.67 | x1 | x1.5 | x2 |
+|---|---|---|---|---|---|
+| CleverKeys | 62 % / 6.2 % (n=90) | 66 % / 5.7 % (n=90) | 59 % / 6.7 % (n=90) | 62 % / 6.2 % (n=90) | 61 % / 6.4 % (n=90) |
+| Gboard | 76 % / 4.2 % (n=90) | 74 % / 5.4 % (n=90) | 74 % / 5.4 % (n=90) | 66 % / 7.2 % (n=90) | 34 % / 16.2 % (n=90) |
+| Microsoft SwiftKey | 60 % / 12.1 % (n=60) | 60 % / 10.9 % (n=60) | 67 % / 9.1 % (n=60) | 58 % / 10.9 % (n=60) | 42 % / 15.2 % (n=60) |
+| FUTO Keyboard | 76 % / 4.2 % (n=90) | 79 % / 3.7 % (n=90) | 79 % / 3.7 % (n=90) | 73 % / 4.5 % (n=90) | 54 % / 8.1 % (n=90) |
+| HeliBoard | 67 % / 7.9 % (n=90) | 68 % / 7.6 % (n=90) | 69 % / 7.1 % (n=90) | 61 % / 8.2 % (n=90) | 47 % / 12.5 % (n=90) |
+
+![Sentence accuracy by swipe duration](2026-12-21-keyboard-bench-data/speed-curve.png)
+
+- **CleverKeys is flat from x0.5 to x2**: 93 % of synthetic sentences at every duration,
+  59–66 % of replayed ones. That fits an encoder that reads the path and where the finger slows
+  relative to the rest of the swipe, which a uniform time scale leaves unchanged.
+- **The others lose accuracy on the slowest swipes (x2 duration)**. Replayed sentences: Gboard
+  74 % → 34 %, SwiftKey 67 % → 42 %, FUTO 79 % → 54 %, HeliBoard 69 % → 47 % (x1 → x2).
+  Synthetic sentences: Gboard 100 % → 62 % and HeliBoard 100 % → 92 %; SwiftKey and FUTO stay
+  level there. The Pixel 11 Pro shows the same pattern (Gboard 77 % → 30 % replayed).
+- Faster swipes (x0.5, x0.67) change little, except SwiftKey's replayed sentences (60 % at both
+  vs 67 % at x1; Pixel 11 Pro 57 % vs 67 %).
+
 ### Voice (18 LibriSpeech clips, 353 words, through the phone's loudspeaker)
 
 Played one phone at a time (see Method → Voice). WER = word errors / reference words; CER the
@@ -129,21 +320,40 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
 | Saga | SwiftKey | 62.9 % (222/353) | 60.6 % | 7 | 108 | Google Services |
 | Saga | Gboard, run 1 | 64.3 % (227/353) | 61.9 % | 5 | 168 | Google speech services |
 | Saga | Gboard, run 2 (2026-12-21 06:22) | 60.6 % (214/353) | 59.1 % | 7 | | Google speech services |
-| Pixel 8 Pro | CleverKeys, Moonshine tiny | **9.1 %** (32/353) | 5.3 % | 0 | 345 | on device |
-| Pixel 8 Pro | CleverKeys, Moonshine small † | **2.3 %** (8/353) | 1.2 % | 0 | 583 | on device |
-| Pixel 8 Pro | Gboard † | 25.8 % (91/353) | 24.5 % | 2 | 301 | Gboard's own (no Google speech service on the phone) |
-| Pixel 8 Pro | FUTO | 17.6 % (62/353) | 12.0 % | 0 | 393 | on device |
-| Pixel 8 Pro | SwiftKey, run 1 (after `com.google.android.tts` was installed, see below) | 32.9 % (116/353) | 31.5 % | 2 | 277 | Google's recogniser (online; no on-device pack yet) |
-| Pixel 8 Pro | SwiftKey, run 2 (serialized, 11:48–12:01) | 26.3 % (93/353) | 23.7 % | 2 | 277 | Google's recogniser (online and on-device in parallel) |
-| Pixel 11 Pro | CleverKeys, Moonshine tiny | **4.8 %** (17/353) | 2.3 % | 0 | 292 | on device |
-| Pixel 11 Pro | CleverKeys, Moonshine small | **2.0 %** (7/353) | 1.0 % | 0 | 509 | on device |
-| Pixel 11 Pro | SwiftKey (the phone's own) | 13.0 % (46/353) | 10.1 % | 0 | 121 | Google's recogniser (online and on-device in parallel) |
-| Pixel 11 Pro | FUTO | 19.5 % (69/353) | 16.8 % | 0 | 337 | on device |
-| Pixel 11 Pro | Gboard (the phone's own) | not measured: a consent sheet on every clip (see below) | | | | |
+| Pixel 8 Pro | CleverKeys, Moonshine tiny | **7.1 %** (25/353) | 3.6 % | 0 | – ◊ | on device |
+| Pixel 8 Pro | CleverKeys, Moonshine small | **2.8 %** (10/353) | 1.6 % | 0 | – ◊ | on device |
+| Pixel 8 Pro | FUTO | 5.1 % (18/353) | 2.5 % | 0 | – ◊ | on device |
+| Pixel 8 Pro | Gboard | 41.6 % (147/353) | 39.3 % | 1 | – ◊ | Gboard's own (no Google speech service on the phone) |
+| Pixel 8 Pro | SwiftKey | 42.8 % (151/353) | 41.5 % | 4 | – ◊ | Google's recogniser (online and on-device in parallel) |
+| Pixel 11 Pro | CleverKeys, Moonshine tiny | **3.1 %** (11/353) | 1.5 % | 0 | – ◊ | on device |
+| Pixel 11 Pro | CleverKeys, Moonshine small | **2.0 %** (7/353) | 0.8 % | 0 | – ◊ | on device |
+| Pixel 11 Pro | FUTO | 3.7 % (13/353) | 1.1 % | 0 | – ◊ | on device |
+| Pixel 11 Pro | Gboard (the phone's own; dictation sheet declined) | 4.0 % (14/353) | 1.7 % | 0 | – ◊ | Google speech services |
+| Pixel 11 Pro | SwiftKey (the phone's own) | 28.9 % (102/353) | 27.1 % | 2 | – ◊ | Google's recogniser (online and on-device in parallel) |
 | any | HeliBoard | no voice input of its own | | | | |
 
-- CleverKeys with the tiny pack has the lowest WER on both phones; the small pack (142 MB, ~170 MB
-  more PSS while loaded) cuts it further by a third (Note10+) to two fifths (Saga).
+- **Pixel rows: rerun after the two Pixels were moved apart** (Pixel 11 Pro in the attic, Pixel
+  8 Pro in the basement, 2026-12-21 afternoon), every set from the beginning, one phone at a
+  time. The earlier Pixel rows overlapped audio from elsewhere in the house (see † below); they
+  are kept in `pixel/voice-before-isolation/` and `p11/voice-before-isolation/` and are not
+  scored. Gboard and SwiftKey on the Pixel 8 Pro scored worse than before the move (41.6 % vs
+  25.8 %; 42.8 % vs 26.3 % and 32.9 %), CleverKeys and FUTO about the same or better; where
+  their words were lost is below. ◊ PSS is not reported for these rows: from these runs on, the clip lock force-stops the
+  keyboard before it is released, and the PSS was read after that, from the freshly rebound
+  process (fixed in the harness afterwards: it is now read before the force-stop).
+- CleverKeys with the small pack has the lowest WER on every phone. With the tiny pack it is
+  lowest on the Note10+, the Saga and the Pixel 11 Pro; on the Pixel 8 Pro FUTO (5.1 %) is ahead
+  of tiny (7.1 %). The small pack (142 MB; 173 / 255 MiB more PSS while loaded on the Note10+ /
+  Saga) cuts tiny's word errors by about a quarter (Note10+, 18 → 13) to three fifths (Pixel 8
+  Pro, 25 → 10).
+- **Where Gboard and SwiftKey lose words on the Pixels** (`voice-start-end.md`, per clip):
+  Pixel 8 Pro Gboard 147 word errors: 65 at the start of a clip, 69 at the end, 13 elsewhere;
+  Pixel 8 Pro SwiftKey 151: 99, 39, 13; Pixel 11 Pro SwiftKey 102: 62, 32, 8. Google's
+  recogniser log for the Pixel 8 Pro SwiftKey clips (`raw/*.rec.log`, streamed during every
+  clip) shows speech detected 0.7–1.3 s after playback started and end of speech at or after the
+  clip's end in every clip, and an empty result event in 11 of the 18: the recogniser did not
+  start listening late or stop early, so the lost words were not cut off by its listening window. No recogniser log exists for the Pixel 8 Pro
+  Gboard and Pixel 11 Pro SwiftKey sets (run before the log was streamed).
 - The Saga's microphone/speaker path is harder for everyone (same clips, volume 17/25): every
   keyboard's WER roughly doubles or more. On the Saga, Gboard and SwiftKey (both cloud) often
   started transcribing late (the first second or two of a clip lost, the recorder running from the
@@ -183,12 +393,13 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
      recogniser's own microphone request was denied (`MICROPHONE_UNAVAILABLE`, error code 102),
      which it reports as a language-pack error.
 
-  No offline English pack is installed, so the recogniser used its online path (Google's
-  servers). SwiftKey's voice key is the long press of the comma key. Its set ran 10:31–10:43
-  EST at speaker index 17/25.
+  In its first run (10:31–10:43 EST, before the Pixels were moved apart) no offline English
+  pack was installed, so the recogniser used its online path (Google's servers). SwiftKey's
+  voice key is the long press of the comma key.
 - The Pixel rows were measured at speaker index 17/25 (pre-bench: Pixel 8 Pro 9, Pixel 11 Pro
   8; restored and read back from `dumpsys audio`).
-- † **Clips that overlapped other audio were discarded and rerun** (`kbbench.py overlaps` reads
+- † **Before the Pixels were moved apart, clips that overlapped other audio were discarded and
+  rerun** (`kbbench.py overlaps` reads
   every attached device's `dumpsys audio` once, read-only, and compares each clip's lock times
   with other players, audio-focus holders and calls; list: `pixel/voice-overlaps.txt`,
   `p11` rows carry an `overlap` field). Found:
@@ -203,17 +414,24 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
     CleverKeys small 1–6 and FUTO 5–10 (rerun, see Method → Voice).
   - The tablet's media also played for most of the afternoon reruns and the Pixel 11 Pro set
     (from 11:26 on). Those overlaps are listed but not discarded: clean reruns are not possible
-    while it plays. TODO: whether the tablet is within earshot of the Pixels is open.
-- **Where the speech in the Pixel 11 Pro's Gboard check came from** ("The doctor said
-  everything looks fine", typed during a 3 s mic test at 11:16:47 with no clip playing) is not
-  established: no attached device logged an active player at that moment. The tablet's browser
-  had stopped at 11:11:32 and started again at 11:17:17.
-- **Gboard on the Pixel 11 Pro: not measured.** Every fresh Gboard voice session opened its new
-  dictation onboarding sheet ("Just speak naturally … When you use this feature, your text,
-  audio input, and personal dictionary will be temporarily processed by Google. Rambler can make
-  mistakes", Get started / No thanks) over the field, so all 18 clips left the field empty. The
-  sheet was not answered (the phone's own Gboard; new consents are not accepted for the bench);
-  the rows are kept, discarded, in `p11/voice-gboard.jsonl`.
+    while it plays. Whether the tablet was within earshot was not established; the Pixels were
+    then moved apart and every Pixel set rerun (the rows above). In those reruns the overlap
+    check still discarded and reran 14 Pixel 8 Pro CleverKeys tiny clips and 7 Pixel 11 Pro
+    Gboard clips: FUTO's player on the other Pixel stayed open past its clip, and the clip lock
+    now force-stops the keyboard before release.
+- **"The doctor said everything looks fine" on the Pixel 11 Pro (11:16:47) was not speech.**
+  It is sentence 29 of the bench's own sentence set: the Pixel 11 Pro's typing run had ended at
+  11:13:44 with HeliBoard typing exactly that sentence (replay, item 29), and the 3 s Gboard
+  check at 11:16:46 read the field without clearing it first. Gboard transcribed nothing; no
+  typing batch was running at the time. Since then every typing batch and every voice clip
+  holds a per-phone lock, so voice cannot start while typing holds the phone (or the reverse).
+- **Gboard on the Pixel 11 Pro: measured after its dictation sheet was declined.** In the first
+  run every fresh Gboard voice session opened its new dictation onboarding sheet ("Just speak
+  naturally … When you use this feature, your text, audio input, and personal dictionary will be
+  temporarily processed by Google. Rambler can make mistakes", Get started / No thanks) over the
+  field, so all 18 clips left the field empty (kept in `p11/voice-before-isolation/`). With the
+  maintainer's approval the sheet was answered **No thanks** (never Get started); Gboard then
+  dictated (screenshots `p11/shots/gb-*decline*`), and the isolated set was run.
 - **SwiftKey and on-device recognition.** SwiftKey dictates through the system recogniser
   (`SpeechRecognizer.createSpeechRecognizer`; its code holds no `createOnDeviceSpeechRecognizer`,
   and the recogniser's log shows no prefer-offline request). Google's recogniser
@@ -221,9 +439,9 @@ process's total PSS right after a clip (median, MiB; the engine is loaded then).
   pack is installed, its on-device path (Soda) in parallel ("Online recognizer - start
   listening" / "Offline recognizer - start listening"); the log does not say which result
   SwiftKey received. The Pixel 11 Pro has the en-US pack (v12081, installed 2026-12-08). On the
-  Pixel 8 Pro the on-device path failed in run 1 ("Failed to get language pack … error 13"); the
-  app then downloaded the en-US pack itself (v9075, 11:26 EST, no action taken by us; kept), so
-  run 2 ran both paths. Whether SwiftKey dictates with no network was not tested: that needs the
+  Pixel 8 Pro the on-device path failed in SwiftKey's first run ("Failed to get language pack …
+  error 13"); the app then downloaded the en-US pack itself (v9075, 11:26 EST, no action taken
+  by us; kept), so the later runs, the isolated one included, ran both paths. Whether SwiftKey dictates with no network was not tested: that needs the
   radio off, which the bench rules forbid.
 
 ## What is compared
@@ -308,6 +526,13 @@ would distort a 16 ms-per-point swipe; `sendevent` is not usable without root an
 none). The injector prints CLOCK_MONOTONIC for every UP, so tap → text and tap → keyboard-drawn
 times are differences of one clock.
 
+**What CleverKeys' CTC decoder reads.** It reads the raw path, not the moving average:
+`ImprovedSwipeGestureRecognizer.ctcTrace()` returns `_rawPath` (with its time stamps and the
+lift sample), and the smoothed path feeds only the legacy and geometric detectors. So
+`swipe_smoothing_window` does not affect CTC. `swipe_noise_threshold` does: a move shorter than
+it (default 1.26 px) is not added to the raw path, so points of a dwell (no movement) are not
+samples, whatever the speed.
+
 ### Key geometry, measured per keyboard and phone
 
 No screenshot guesswork: `kbbench.py calibrate` probes each keyboard's hit areas by tapping and
@@ -347,6 +572,7 @@ affected; `kbbench.cap_start_dwell`). The pilot rows below were recorded before 
 | long | 40 | 10–15 letters, each with a held-out FUTO trace |
 | short | 40 | 20 two-letter + 20 three-letter words |
 | sentences | 30 | everyday, lower case, no punctuation or contractions; every word of 2+ letters has a held-out FUTO trace; `a` and `i` are tapped in every mode |
+| jargon | 30 | the maintainer's sentences of tech words, slang and proper nouns (2026-12-21), lower case; 42 of their words are scored one by one (`JARGON_HARD`). No held-out traces exist for most of them: tap, synth and synthflat only |
 | typos | 40 | 20 common misspellings (Wikipedia's list) + 20 keyboard slips (GitHub Typo Corpus), seed 20261220: the typo is not a word (25k frequency list + `words_alpha.txt`), its target is among the 10k most frequent words and is the typo's unique nearest common word (`build_fixtures.py`) |
 
 ### Modes
@@ -392,6 +618,10 @@ affected; `kbbench.cap_start_dwell`). The pilot rows below were recorded before 
   edge of the q-row would otherwise land in whatever lies above a keyboard's q-row (CleverKeys:
   a 3 dp margin, then the suggestion bar; the pilot's replayed `I've` started there and was
   dropped).
+- **Speed variants** (`synthfast15`, `synthfast2`, `synthslow15`, `synthslow2` and the same
+  four for `replay`; sentences, long and short words): the synth or replay path with every time
+  stamp divided by 1.5 or 2 (faster: duration x0.67 / x0.5) or multiplied by 1.5 or 2 (slower:
+  x1.5 / x2). Same paths and random draws as the x1 run.
 - Swiped sentences are one gesture per word, 450 ms apart, with no space taps (every keyboard
   inserts the space between swiped words itself).
 
@@ -598,7 +828,8 @@ What the pilot already shows (to be confirmed at full size):
   run ended), and no harness step opens Chrome. Since then every voice clip runs an on-phone
   focus guard before the mic press and after the tail; a clip whose guard fails, or after which
   the host app is not in front, is recorded as `focus-lost`, excluded from scoring, and the run
-  stops. The affected clip was rerun.
+  stops. The affected clip was rerun. The clip started at 06:22:01, which fits the Saga's
+  10-minute Chrome launches found later (below).
 - **Pixel 8 Pro voice run started while someone was using the phone** (2026-12-21, 06:50 EST).
   The run waited only for the power menu to close and for focus on the launcher or host app; it
   then played 8 CleverKeys clips (all empty: CleverKeys' own *Enable voice input* switch was off
@@ -637,9 +868,40 @@ What the pilot already shows (to be confirmed at full size):
   empty fields in the data (SwiftKey on the Note10+, replayed long words 2 and 27; Gboard on the
   Saga, replayed long 27; SwiftKey on the Saga, contractions without timing cues 26) are not this
   bug: those batches' logs are complete, and the keyboard typed nothing. They stay misses.
-- **Scale of the raw data**: the per-batch injector scripts and logcat (about 4,400 files) are
-  packed into `raw.tar.xz` (deterministic: `tar --sort=name`, `xz -9e`); only the 8 pilot
-  scripts that `KbBenchPilotReplayTest` reads are kept unpacked.
+- **Overnight speed and jargon runs (2026-12-21 19:58 to 2026-12-22 09:28 EST).**
+  - **Saga: Chrome came to the front every 10 minutes** (at about :x2:05), launched by the
+    maintainer's car-inventory poller (`am start -a android.intent.action.VIEW -d about:` from
+    an adb shell, uid 2000), and stopped every batch that was running then (17 sets, "focus
+    left the host app": the on-phone guard at the next item stopped the batch, and a stopped
+    set writes no rows). The 17 sets were rerun whole, each started at :x2:30 so it ends before
+    the next launch. The Saga's earlier unexplained focus losses fit the same schedule (CleverKeys
+    synth jargon 14:32:08, FUTO tap jargon 15:12:07, Gboard voice rerun 06:22).
+  - **Note10+: 7 sets stopped with "keyboard not shown before batch"** (the harness refuses a
+    hidden keyboard); rerun whole, all passed.
+  - **Saga jargon gaps**: 3 jargon runs had failed earlier in the day (CleverKeys synth, FUTO
+    tap: focus losses; SwiftKey synthflat: hidden keyboard, flagged `no_keyboard`), and FUTO's
+    synth jargon run had typed into a hidden keyboard before the `no_keyboard` flag existed
+    (all 30 fields empty, scored 0/30). All four were rerun; a scan of every result file finds
+    no other set with more than 3 empty fields.
+  - **Pixel 11 Pro: Do Not Disturb came on during the night** (`zen_mode` 0 → 1, most likely the
+    phone's bedtime schedule; the bench never sets it). The restore wrote 0 back and Android kept
+    1. It was left on; the restore now records `zen_mode` and reports a change but never writes
+    it.
+  - **Leaked log streams**: a batch that failed left its `adb logcat` stream running on the host
+    (17 for the Saga). Killed; the harness now stops the stream on exit.
+  - Every phone was checked out and in for each block, its settings restored and read back
+    ("all identical"), the host app uninstalled and its files removed (a `uiautomator` dump,
+    `/data/local/tmp/kbb-ui.xml`, had been left on both Pixels; removed).
+- **Scale of the raw data**: the per-batch injector scripts and logcat are packed into
+  `raw.tar.xz` (7,582 files, 12.9 MB; deterministic: `tar --sort=name`, `xz -9e`). The 5,280
+  files of the swipe-speed runs (`*-{synth,replay}{fast,slow}{15,2}-*`) are left out of the
+  repository: the complete archive (12,862 files, 23.9 MB, sha256 `5e897eee…603a9b`) is kept
+  with the screenshots outside it, and the speed results themselves (`results-*.jsonl`) are
+  committed. Only the 8 pilot
+  scripts that `KbBenchPilotReplayTest` reads are kept unpacked. Screenshots: the keyboard,
+  setup, consent and popup screenshots and the voice-clip screenshots that document a failure
+  are kept (at most 720 px, JPEG quality 70); the other 410 per-clip voice screenshots are kept
+  outside the repository and listed with size and sha256 in `shots-manifest.txt`.
 
 
 ## Caveats

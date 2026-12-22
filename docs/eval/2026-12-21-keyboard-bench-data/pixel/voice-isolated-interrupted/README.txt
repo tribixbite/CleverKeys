@@ -1,0 +1,1 @@
+First attempt at the Pixel 8 Pro's CleverKeys tiny set after the move. The user-activity guard stopped it at clip 2 (phone activity during the clip that was not the harness's own input); clip 2 was recorded twice as focus-lost. Not scored; the set was restarted from clip 0 (../voice-cleverkeys-tiny.jsonl).

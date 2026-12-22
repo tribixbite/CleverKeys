@@ -26,6 +26,7 @@ what screencap and input injection use).
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import math
 import random
@@ -97,6 +98,10 @@ SETTINGS: List[Tuple[str, str]] = [
     ("global", "animator_duration_scale"), ("global", "zen_mode"),
     ("system", "screen_off_timeout"),   # raised for a run on battery (Pixel 8 Pro, 2026-12-21)
 ]
+# Recorded but never written back: the bench does not change these, so a difference at restore
+# time is the owner's doing (the Pixel 11's night-time Do Not Disturb came on during a run,
+# 2026-12-22; writing the old 0 back would have overridden it). restore() reports them only.
+OBSERVE_ONLY = {("global", "zen_mode")}
 
 
 # ─────────────────────────────── device ────────────────────────────────
@@ -245,6 +250,12 @@ class Phone:
             ["adb", "-P", ADB_PORT, "-s", self.serial, "logcat", "-T", self._lc_since,
              "-v", "raw", "-s", "KBB:I"],
             stdin=subprocess.DEVNULL, stdout=self._lc_fh, stderr=subprocess.DEVNULL)
+        # A batch that raises (keyboard not shown, focus lost) exits without reaching
+        # logcat_kbb(); without this the adb stream outlived the process (17 orphans on the
+        # Saga, 2026-12-22). register once per Phone; _lc_stop is a no-op when stopped.
+        if not getattr(self, "_lc_atexit", False):
+            atexit.register(self._lc_stop)
+            self._lc_atexit = True
 
     def _lc_stop(self) -> None:
         proc = getattr(self, "_lc_proc", None)
@@ -350,6 +361,12 @@ def text_at(texts: Sequence[TextEvent], t_ns: int, default: str = "") -> str:
         else:
             break
     return cur
+
+
+def excluded(r: dict) -> bool:
+    """A result row that is no measurement: its log lines were lost (`lost_log`) or the
+    keyboard was not taking input for its whole batch (`no_keyboard`)."""
+    return bool(r.get("lost_log") or r.get("no_keyboard"))
 
 
 def parse_inj(lines: Sequence[str]) -> Dict[str, Tuple[float, int]]:
@@ -964,6 +981,10 @@ def focus_field(ph: Phone) -> None:
     ensure_host(ph)
     if ime_inset(ph) <= 0:
         w, h = ph.size()
+        # an empty field first: a tap on a word the spell checker underlined opens its
+        # suggestion popup, which takes focus (Pixel 8 Pro, 2026-12-21: "spinoffed")
+        ph.broadcast("CLEAR")
+        time.sleep(0.5)
         ph.guard()
         ph.sh(f"input tap {w // 2} {int(h * 0.12)}")
         time.sleep(1.5)
@@ -1073,9 +1094,13 @@ def run_set(ph: Phone, kb: str, mode: str, set_name: str, limit: int = 0,
 def _run_batch(ph: Phone, kb: str, mode: str, set_name: str, batch: List[str],
                meta: List[Tuple[int, Item, str]]) -> List[dict]:
     tag = f"{kb}-{mode}-{set_name}-{meta[0][0]:03d}"
-    ensure_host(ph)
     if ph.current_ime() != KEYBOARDS[kb].ime:
         raise RuntimeError(f"IME changed to {ph.current_ime()}")
+    # The keyboard must be on screen: on the Saga (2026-12-21) whole synthflat batches ran into
+    # a hidden keyboard after the previous run and every field stayed empty, scored as misses.
+    focus_field(ph)
+    if ime_inset(ph) <= 0:
+        raise RuntimeError(f"keyboard not shown before batch {tag}")
     # Self-check: every item starts with CLEAR, which the host logs as an empty-text event
     # between the item's clear and start marks. A batch whose log lacks one is incomplete (the
     # log was not fully read): it is run again, and never scored; after 3 tries its items are
@@ -1089,6 +1114,11 @@ def _run_batch(ph: Phone, kb: str, mode: str, set_name: str, batch: List[str],
         (ph.out / "raw" / f"{tag}.kbb").write_text("\n".join(lines))
         texts, _ = parse_kbb(lines)
         missing = [lab for _, _, lab in meta if not batch_item_logged(texts, inj, lab)]
+        # a batch in which no item produced any text at all: the keyboard did not take the
+        # input (hidden, or another window on top); rerun, never score
+        if not missing and not any(t.text for t in texts):
+            missing = [lab for _, _, lab in meta]
+            print(f"{tag}: no text from any item (keyboard not taking input?)", flush=True)
         if not missing:
             break
         print(f"{tag}: log lacks the start of {missing} (attempt {attempt + 1}): rerunning the batch",
@@ -1318,7 +1348,9 @@ def voice_overlaps(out: Path, phone: str, mark: bool,
                 iv[0] == phone and (any(o in iv[1] for o in own)
                                     # the clip itself, logged by uid of a since-removed host app:
                                     # it starts after the mic press and 3 s lead-in
-                                    or (iv[1].startswith("playback uid") and a + 2 <= iv[2] <= a + 6)))]
+                                    # (or with its package not resolved any more: "?")
+                                    or ((iv[1].startswith("playback uid") or iv[1] == "playback ?")
+                                        and a + 2 <= iv[2] <= a + 8)))]
             if not hits:
                 continue
 
@@ -1362,6 +1394,40 @@ class phone_lock:
     def __exit__(self, *exc: object) -> None:
         import fcntl
         fcntl.flock(self.fh, fcntl.LOCK_UN)
+        self.fh.close()
+
+
+# Recogniser log tags streamed during every voice clip: Google's recogniser (online / on-device
+# paths and the language pack it used), the platform recognition service, and the keyboards'
+# own voice tags (CleverKeys: VoiceInput).
+REC_LOG_TAGS = ("SodaSpeechRecognizer", "NetworkSpeechRecognizer", "RecognitionClient",
+                "RecognitionServiceImpl", "GoogleTTSRecognitionSrv", "SodaLPDirGenerator",
+                "IntentParsingUtil", "SpeechRecognitionManagerServiceImpl", "VoiceInput",
+                "VoiceInputController", "LatinIME", "VoiceInputManager", "FUTO")
+
+
+class rec_log:
+    """Stream the recogniser tags (REC_LOG_TAGS) to `path` for the duration of a voice clip,
+    started at the phone's current time, so the path a recogniser took (online / on-device) is
+    on record for every clip, not only while the phone's ring buffer still holds it."""
+
+    def __init__(self, ph: "Phone", path: Path):
+        self.ph, self.path = ph, path
+
+    def __enter__(self) -> "rec_log":
+        since = self.ph.sh("date +%m-%d\\ %H:%M:%S.000").strip()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = open(self.path, "w")
+        self.proc = subprocess.Popen(
+            ["adb", "-P", ADB_PORT, "-s", self.ph.serial, "logcat", "-T", since, "-v", "time",
+             "-s", *[f"{t}:V" for t in REC_LOG_TAGS]],
+            stdin=subprocess.DEVNULL, stdout=self.fh, stderr=subprocess.DEVNULL)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        time.sleep(1.0)
+        self.proc.kill()   # SIGKILL: other signals can be blocked where this runs
+        self.proc.wait(10)
         self.fh.close()
 
 
@@ -1442,7 +1508,8 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
         # voice-crosstalk-discarded/). The two Pixels, each in its own sound chamber, may play
         # together (voice_lock). The host-wide lock covers the mic tap, the 3 s lead-in,
         # the clip and the 8 s tail; the host times are kept in the row as proof.
-        with phone_lock(ph.name), voice_lock(ph.name):
+        rec_path = ph.out / "raw" / f"voice-{kb}{'-' + variant if variant else ''}-{ci}.rec.log"
+        with phone_lock(ph.name), voice_lock(ph.name), rec_log(ph, rec_path):
             t_lock = time.time()
             # Diagnostics (2026-12-21, Saga Gboard empties): a screenshot of the keyboard while
             # the clip plays (what the keyboard says: listening, error, offline) and the audio
@@ -1473,11 +1540,19 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
             t_unlock = time.time()
             rec_events = [l.strip() for l in ph.sh(
                 "dumpsys audio | grep -E 'rec (start|stop|update)'").splitlines()[-6:]]
+            # keyboard process memory right after the clip, engine still loaded (TOTAL PSS /
+            # RSS kB): read BEFORE the force-stop below. In the isolated Pixel voice runs
+            # (2026-12-21) it was read after it, i.e. from the freshly rebound process.
+            mem = ph.sh(f"dumpsys meminfo {KEYBOARDS[kb].pkg} | grep -m1 -E '^ *TOTAL'").split()
             # Close the keyboard's voice session before another phone may play: a recogniser
             # keeps its audio focus (and Gboard plays its end tone) for 2-3 s after the tail,
             # which overlapped the next clip on the other Pixel (2026-12-21).
             ph.broadcast("STOP")
             ph.broadcast("HIDE")
+            # ... and end the keyboard's own audio: FUTO keeps an audio player started for
+            # ~8 s after its session, which overlapped the other Pixel's next clip. The next
+            # clip force-stops the keyboard anyway (fresh process per clip).
+            ph.sh(f"am force-stop {KEYBOARDS[kb].pkg}")
             time.sleep(4.0)
         lines = ph.logcat_kbb()
         (ph.out / "raw" / f"voice-{kb}-{ci}.kbb").write_text("\n".join(lines))
@@ -1500,8 +1575,6 @@ def voice_test(ph: Phone, kb: str, mic: Tuple[int, int], clips: List[int],
                "word_err": we, "words": wn, "char_err": ce, "chars": cn,
                "final_after_audio_ms": round((last_change - play_end) / 1e6)
                if play_end and last_change else None}
-        # keyboard process memory right after the clip (engine still loaded): TOTAL PSS / RSS kB
-        mem = ph.sh(f"dumpsys meminfo {KEYBOARDS[kb].pkg} | grep -m1 -E '^ *TOTAL'").split()
         rec["meminfo_total"] = mem[1:4] if len(mem) > 3 else mem
         print(f"{asset}: WER {we}/{wn} -> {got!r}")
         rows.append(rec)
@@ -1662,7 +1735,7 @@ def summarize(out: Path) -> None:
                 r = json.loads(l)
                 # lost_log: the item's logcat lines were overwritten before they were read
                 # (Pixel 11 Pro, 256 KiB buffer, Gboard sentences): no measurement, not a miss
-                if "ok" not in r or r.get("lost_log"):
+                if "ok" not in r or excluded(r):
                     continue
                 st = r["set"]
                 if st == "contractions" and r.get("ambiguous"):
@@ -1773,7 +1846,7 @@ def jargon_table(out: Path, phones: Sequence[str]) -> str:
         for f in (out / ph).glob("results-*-jargon.jsonl"):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                if "ok" not in r or r.get("lost_log"):
+                if "ok" not in r or excluded(r):
                     continue
                 kb = "swiftkey@note" if (r["keyboard"], ph) in EXCLUDE_FROM_POOL else r["keyboard"]
                 rows.setdefault((kb, ph, r["mode"]), {})[r["i"]] = r
@@ -1847,7 +1920,7 @@ def speed_rows(out: Path, phones: Sequence[str], kind: str, set_name: str = "sen
                     d = {}
                     for l in f.read_text().splitlines():
                         r = json.loads(l)
-                        if "ok" in r and not r.get("lost_log"):
+                        if "ok" in r and not excluded(r):
                             d[r["i"]] = r
                     rs += d.values()
             if rs:
@@ -1946,7 +2019,7 @@ def pooled_table(out: Path, only: Sequence[str] = POOL_PHONES) -> str:
                 r = json.loads(l)
                 # lost_log: the item's logcat lines were overwritten before they were read
                 # (Pixel 11 Pro, 256 KiB buffer, Gboard sentences): no measurement, not a miss
-                if "ok" not in r or r.get("lost_log"):
+                if "ok" not in r or excluded(r):
                     continue
                 st = r["set"]
                 if st == "contractions" and r.get("ambiguous"):
@@ -2092,7 +2165,7 @@ def export_misses(out: Path, keyboards: Sequence[str]) -> None:
         for f in sorted(pdir.glob("results-*.jsonl")):
             for l in f.read_text().splitlines():
                 r = json.loads(l)
-                if r.get("ok", True) or r.get("lost_log") or r["keyboard"] not in keyboards:
+                if r.get("ok", True) or excluded(r) or r["keyboard"] not in keyboards:
                     continue
                 tag = f"{r['keyboard']}-{r['mode']}-{r['set']}"
                 lab = f"i{r['i']}."
@@ -2137,6 +2210,8 @@ def restore(ph: Phone, snap: Path) -> None:
         if f"{ns} {k}" not in d:   # a snapshot from before the setting was tracked
             continue
         v = d[f"{ns} {k}"]
+        if (ns, k) in OBSERVE_ONLY:
+            continue
         if v == "null":
             ph.sh(f"settings delete {ns} {k}")
         else:
@@ -2149,6 +2224,9 @@ def restore(ph: Phone, snap: Path) -> None:
             continue
         now = ph.sh(f"settings get {ns} {k}").strip()
         if now != d[f"{ns} {k}"]:
+            if (ns, k) in OBSERVE_ONLY:
+                print(f"left as the owner set it: {ns} {k} {now!r} (was {d[f'{ns} {k}']!r})")
+                continue
             bad.append(f"{ns} {k}: {now!r} != {d[f'{ns} {k}']!r}")
     print("restore read-back:", "all identical" if not bad else bad)
 

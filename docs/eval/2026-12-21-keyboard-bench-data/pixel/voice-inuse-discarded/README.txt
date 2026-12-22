@@ -1,0 +1,1 @@
+Pixel 8 Pro voice run of 2026-12-21 06:50 EST that started while someone was using the phone (see the doc, Problems). Its 8 CleverKeys clips were all empty (CleverKeys' Enable voice input switch was off on this phone). Not scored; only the logs (raw.tar.xz) are kept, and the screenshots are outside the repository (shots-manifest.txt). The set was restarted from the beginning.

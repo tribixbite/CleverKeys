@@ -16,6 +16,7 @@
 | Keyboard shown, cold (median) | 103 ms | 144 ms | 152 ms | 130 ms | 138 ms |
 | Keyboard shown, warm (median) | 43 ms | 94 ms | 65 ms | 78 ms | 71 ms |
 | Voice WER, cleverkeys-small (18 clips, 1 phones) | 2.0 % |  |  |  |  |
-| Voice WER, cleverkeys-tiny (18 clips, 1 phones) | 4.8 % |  |  |  |  |
-| Voice WER, futo (18 clips, 1 phones) |  |  |  | 19.5 % |  |
-| Voice WER, swiftkey (18 clips, 1 phones) |  |  | 13.0 % |  |  |
+| Voice WER, cleverkeys-tiny (18 clips, 1 phones) | 3.1 % |  |  |  |  |
+| Voice WER, futo (18 clips, 1 phones) |  |  |  | 3.7 % |  |
+| Voice WER, gboard (18 clips, 1 phones) |  | 4.0 % |  |  |  |
+| Voice WER, swiftkey (18 clips, 1 phones) |  |  | 28.9 % |  |  |

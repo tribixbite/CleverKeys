@@ -1,0 +1,3510 @@
+[
+ {
+  "phone": "note",
+  "item": 0,
+  "word": 4,
+  "target": "noon",
+  "committed": "non",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i000.inj",
+  "start_xy": [
+   719.3,
+   1912.4
+  ],
+  "end_xy": [
+   747.7,
+   1952.9
+  ],
+  "start_key": "n",
+  "end_key": "n",
+  "path_keys": [
+   "n",
+   "j",
+   "k",
+   "o",
+   "p",
+   "o",
+   "i",
+   "k",
+   "j",
+   "n"
+  ],
+  "duration_ms": 830,
+  "points": 52,
+  "ctc_top3": [
+   "non 429",
+   "noon 247",
+   "bon 92"
+  ],
+  "ctc_greedy": "non",
+  "ctc_forced": [
+   {
+    "ctc": -0.5792367557910438,
+    "final": 21.903837152397625,
+    "freq": 209,
+    "logFreq": 5.34233425196529,
+    "word": "non"
+   },
+   {
+    "ctc": -1.9934635708955284,
+    "final": 21.351962386261935,
+    "freq": 187,
+    "logFreq": 5.2311086168551215,
+    "word": "noon"
+   }
+  ],
+  "geo_top3": [
+   "noon 125",
+   "noob 124",
+   "boon 106"
+  ],
+  "lexicon": {
+   "non": 209,
+   "noon": 187,
+   "bon": 179
+  },
+  "others": {
+   "gboard": "noon",
+   "swiftkey*": "noon",
+   "futo": "noon",
+   "heliboard": "noon"
+  },
+  "cause": "double-letter cue missing + lexicon frequency: CTC reads non (no hold on o), and non 209 > noon 187",
+  "score_gap_target_minus_top1": {
+   "top1": "non",
+   "ctc_term": -0.357,
+   "length_term": 0.25,
+   "freq_term": -0.445,
+   "final": -0.552
+  }
+ },
+ {
+  "phone": "note",
+  "item": 1,
+  "word": 5,
+  "target": "address",
+  "committed": "area",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i001.inj",
+  "start_xy": [
+   124.6,
+   1749.8
+  ],
+  "end_xy": [
+   141.5,
+   1801.5
+  ],
+  "start_key": "a",
+  "end_key": "a",
+  "path_keys": [
+   "a",
+   "s",
+   "d",
+   "r",
+   "e",
+   "w",
+   "s",
+   "a"
+  ],
+  "duration_ms": 551,
+  "points": 30,
+  "ctc_top3": [
+   "area 506",
+   "are 140",
+   "areas 93"
+  ],
+  "ctc_greedy": "area",
+  "ctc_forced": [
+   {
+    "ctc": -1.033241849982005,
+    "final": 22.12962429534283,
+    "freq": 212,
+    "logFreq": 5.356586274672484,
+    "word": "area"
+   },
+   {
+    "ctc": -4.777140703641635,
+    "final": 20.844948082890525,
+    "freq": 237,
+    "logFreq": 5.468060141135553,
+    "word": "are"
+   },
+   {
+    "ctc": -17.468320802443486,
+    "final": 19.95153344152278,
+    "freq": 202,
+    "logFreq": 5.3082676974017,
+    "word": "address"
+   }
+  ],
+  "geo_top3": [
+   "address 125",
+   "astra 123",
+   "area 113"
+  ],
+  "lexicon": {
+   "areas": 207,
+   "area": 212,
+   "address": 202,
+   "are": 237
+  },
+  "others": {
+   "gboard": "address",
+   "swiftkey*": "(sentence: can u oldies send me the address)",
+   "futo": "area",
+   "heliboard": "address"
+  },
+  "cause": "the end runs on: the path returns s -> a and ends on a, read as area (FUTO also typed area)",
+  "score_gap_target_minus_top1": {
+   "top1": "area",
+   "ctc_term": -2.735,
+   "length_term": 0.75,
+   "freq_term": -0.193,
+   "final": -2.178
+  }
+ },
+ {
+  "phone": "note",
+  "item": 3,
+  "word": 3,
+  "target": "food",
+  "committed": "did",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i003.inj",
+  "start_xy": [
+   374.0,
+   1780.4
+  ],
+  "end_xy": [
+   338.1,
+   1821.9
+  ],
+  "start_key": "d",
+  "end_key": "d",
+  "path_keys": [
+   "d",
+   "f",
+   "g",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "f",
+   "d"
+  ],
+  "duration_ms": 386,
+  "points": 24,
+  "ctc_top3": [
+   "did 347",
+   "dod 214",
+   "food 163"
+  ],
+  "ctc_greedy": "dod",
+  "ctc_forced": [
+   {
+    "ctc": -1.9860848365360653,
+    "final": 21.621804423605838,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "did"
+   },
+   {
+    "ctc": -0.5452770469719326,
+    "final": 21.13711245779142,
+    "freq": 172,
+    "logFreq": 5.1474944768140345,
+    "word": "dod"
+   },
+   {
+    "ctc": -5.363393167966024,
+    "final": 20.867202306594933,
+    "freq": 211,
+    "logFreq": 5.35185813347654,
+    "word": "food"
+   }
+  ],
+  "geo_top3": [
+   "food 230",
+   "fod 123",
+   "dodd 123"
+  ],
+  "lexicon": {
+   "did": 222,
+   "food": 211,
+   "dod": 172
+  },
+  "others": {
+   "gboard": "food",
+   "swiftkey*": "food",
+   "futo": "did",
+   "heliboard": "food"
+  },
+  "cause": "trace starts on a neighbour: DOWN on d, 6 px (0.06 key) left of the d/f edge; turnaround is on o",
+  "score_gap_target_minus_top1": {
+   "top1": "did",
+   "ctc_term": -0.801,
+   "length_term": 0.25,
+   "freq_term": -0.203,
+   "final": -0.755
+  }
+ },
+ {
+  "phone": "note",
+  "item": 7,
+  "word": 7,
+  "target": "us",
+  "committed": "is",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i007.inj",
+  "start_xy": [
+   752.9,
+   1607.7
+  ],
+  "end_xy": [
+   222.1,
+   1817.0
+  ],
+  "start_key": "i",
+  "end_key": "s",
+  "path_keys": [
+   "i",
+   "u",
+   "y",
+   "t",
+   "f",
+   "d",
+   "s"
+  ],
+  "duration_ms": 475,
+  "points": 30,
+  "ctc_top3": [
+   "is 765",
+   "us 163",
+   "id 29"
+  ],
+  "ctc_greedy": "is",
+  "ctc_forced": [
+   {
+    "ctc": -0.11148338751140585,
+    "final": 22.412503305239653,
+    "freq": 243,
+    "logFreq": 5.49306144334096,
+    "word": "is"
+   },
+   {
+    "ctc": -2.3910596965366935,
+    "final": 20.86524704237789,
+    "freq": 224,
+    "logFreq": 5.411646051855486,
+    "word": "us"
+   }
+  ],
+  "geo_top3": [
+   "is 170",
+   "us 148",
+   "its 144"
+  ],
+  "lexicon": {
+   "us": 224,
+   "id": 196,
+   "is": 243
+  },
+  "others": {
+   "gboard": "us",
+   "swiftkey*": "(sentence: do i oldies want to have dinner with us)",
+   "futo": "us",
+   "heliboard": "us"
+  },
+  "cause": "trace starts on a neighbour: DOWN on the u/i edge, inside i",
+  "score_gap_target_minus_top1": {
+   "top1": "is",
+   "ctc_term": -1.222,
+   "length_term": 0.0,
+   "freq_term": -0.326,
+   "final": -1.547
+  }
+ },
+ {
+  "phone": "note",
+  "item": 10,
+  "word": 2,
+  "target": "know",
+  "committed": "only",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i010.inj",
+  "start_xy": [
+   886.7,
+   1714.5
+  ],
+  "end_xy": [
+   385.4,
+   1621.0
+  ],
+  "start_key": "k",
+  "end_key": "r",
+  "path_keys": [
+   "k",
+   "j",
+   "n",
+   "m",
+   "k",
+   "l",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r"
+  ],
+  "duration_ms": 463,
+  "points": 29,
+  "ctc_top3": [
+   "only 392",
+   "one 246",
+   "know 95"
+  ],
+  "ctc_greedy": "onlt",
+  "ctc_forced": [
+   {
+    "ctc": -2.6808682772557404,
+    "final": 21.894524363807605,
+    "freq": 225,
+    "logFreq": 5.416100402204864,
+    "word": "only"
+   },
+   {
+    "ctc": -2.9728291723172333,
+    "final": 21.430934976111196,
+    "freq": 232,
+    "logFreq": 5.446737371666741,
+    "word": "one"
+   },
+   {
+    "ctc": -7.6210239324013855,
+    "final": 20.47583719518383,
+    "freq": 225,
+    "logFreq": 5.416100402204864,
+    "word": "know"
+   }
+  ],
+  "geo_top3": [
+   "input 282",
+   "ivor 145",
+   "knot 127"
+  ],
+  "lexicon": {
+   "only": 225,
+   "one": 232,
+   "know": 225
+  },
+  "others": {
+   "gboard": "know",
+   "swiftkey*": "(sentence: let me knot off io Purdy need anything)",
+   "futo": "only",
+   "heliboard": "know"
+  },
+  "cause": "trace ends on a neighbour: the UP is on r, two keys short of w; equal frequencies (225)",
+  "score_gap_target_minus_top1": {
+   "top1": "only",
+   "ctc_term": -1.419,
+   "length_term": 0.0,
+   "freq_term": 0.0,
+   "final": -1.419
+  }
+ },
+ {
+  "phone": "note",
+  "item": 10,
+  "word": 3,
+  "target": "if",
+  "committed": "of",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i010.inj",
+  "start_xy": [
+   851.0,
+   1612.2
+  ],
+  "end_xy": [
+   406.6,
+   1780.1
+  ],
+  "start_key": "i",
+  "end_key": "f",
+  "path_keys": [
+   "i",
+   "u",
+   "y",
+   "t",
+   "g",
+   "f"
+  ],
+  "duration_ms": 284,
+  "points": 17,
+  "ctc_top3": [
+   "of 644",
+   "if 274",
+   "off 51"
+  ],
+  "ctc_greedy": "of",
+  "ctc_forced": [
+   {
+    "ctc": -0.30859924009001816,
+    "final": 22.40443734781676,
+    "freq": 249,
+    "logFreq": 5.517452896465109,
+    "word": "of"
+   },
+   {
+    "ctc": -1.3769366805807408,
+    "final": 21.549067389747336,
+    "freq": 232,
+    "logFreq": 5.446737371666741,
+    "word": "if"
+   }
+  ],
+  "geo_top3": [
+   "of 173",
+   "if 165",
+   "off 127"
+  ],
+  "lexicon": {
+   "of": 249,
+   "off": 221,
+   "if": 232
+  },
+  "others": {
+   "gboard": "if",
+   "swiftkey*": "(sentence: let me knot off io Purdy need anything)",
+   "futo": "of",
+   "heliboard": "if"
+  },
+  "cause": "trace starts on the i/o edge (0.43 key right of i's centre) + lexicon frequency of 249 > if 232",
+  "score_gap_target_minus_top1": {
+   "top1": "of",
+   "ctc_term": -0.573,
+   "length_term": 0.0,
+   "freq_term": -0.283,
+   "final": -0.855
+  }
+ },
+ {
+  "phone": "note",
+  "item": 13,
+  "word": 2,
+  "target": "try",
+  "committed": "yet",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i013.inj",
+  "start_xy": [
+   569.7,
+   1591.6
+  ],
+  "end_xy": [
+   621.5,
+   1589.7
+  ],
+  "start_key": "y",
+  "end_key": "y",
+  "path_keys": [
+   "y",
+   "t",
+   "r",
+   "e",
+   "r",
+   "t",
+   "y"
+  ],
+  "duration_ms": 751,
+  "points": 46,
+  "ctc_top3": [
+   "yet 386",
+   "try 114",
+   "tet 112"
+  ],
+  "ctc_greedy": "yet",
+  "ctc_forced": [
+   {
+    "ctc": -2.0131091118937547,
+    "final": 21.464944816208128,
+    "freq": 214,
+    "logFreq": 5.365976015022318,
+    "word": "yet"
+   },
+   {
+    "ctc": -5.238124871361833,
+    "final": 20.24637114370281,
+    "freq": 213,
+    "logFreq": 5.361292165709894,
+    "word": "try"
+   }
+  ],
+  "geo_top3": [
+   "teddy 175",
+   "tweety 160",
+   "terry 144"
+  ],
+  "lexicon": {
+   "yet": 214,
+   "try": 213,
+   "tet": 162
+  },
+  "others": {
+   "gboard": "try",
+   "swiftkey*": "get",
+   "futo": "yet",
+   "heliboard": "try"
+  },
+  "cause": "trace starts on a neighbour: DOWN on y (0.22 key left of y's centre), path y-t-r-e-r-t-y reads yet",
+  "score_gap_target_minus_top1": {
+   "top1": "yet",
+   "ctc_term": -1.2,
+   "length_term": 0.0,
+   "freq_term": -0.019,
+   "final": -1.219
+  }
+ },
+ {
+  "phone": "note",
+  "item": 15,
+  "word": 6,
+  "target": "eight",
+  "committed": "right",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i015.inj",
+  "start_xy": [
+   324.2,
+   1620.4
+  ],
+  "end_xy": [
+   459.9,
+   1550.6
+  ],
+  "start_key": "e",
+  "end_key": "t",
+  "path_keys": [
+   "e",
+   "r",
+   "t",
+   "y",
+   "u",
+   "i",
+   "u",
+   "y",
+   "g",
+   "h",
+   "g",
+   "t"
+  ],
+  "duration_ms": 689,
+  "points": 39,
+  "ctc_top3": [
+   "right 568",
+   "eight 286",
+   "tight 48"
+  ],
+  "ctc_greedy": "right",
+  "ctc_forced": [
+   {
+    "ctc": -1.7684986853200826,
+    "final": 22.445247116170272,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "right"
+   },
+   {
+    "ctc": -3.254889261086646,
+    "final": 21.757829058633597,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "eight"
+   }
+  ],
+  "geo_top3": [
+   "right 352",
+   "eight 171",
+   "rift 115"
+  ],
+  "lexicon": {
+   "eight": 204,
+   "tight": 196,
+   "right": 222
+  },
+  "others": {
+   "gboard": "eight",
+   "swiftkey*": "(sentence: I think the f hype g behind at right)",
+   "futo": "right",
+   "heliboard": "eight"
+  },
+  "cause": "trace starts on the e/r edge (0.47 key right of e's centre) + lexicon frequency right 222 > eight 204",
+  "score_gap_target_minus_top1": {
+   "top1": "right",
+   "ctc_term": -0.349,
+   "length_term": 0.0,
+   "freq_term": -0.338,
+   "final": -0.687
+  }
+ },
+ {
+  "phone": "note",
+  "item": 16,
+  "word": 4,
+  "target": "near",
+  "committed": "bear",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i016.inj",
+  "start_xy": [
+   655.1,
+   1929.4
+  ],
+  "end_xy": [
+   445.7,
+   1625.7
+  ],
+  "start_key": "b",
+  "end_key": "t",
+  "path_keys": [
+   "b",
+   "g",
+   "f",
+   "r",
+   "e",
+   "w",
+   "a",
+   "s",
+   "e",
+   "r",
+   "t"
+  ],
+  "duration_ms": 614,
+  "points": 34,
+  "ctc_top3": [
+   "bear 388",
+   "beat 262",
+   "near 123"
+  ],
+  "ctc_greedy": "bear",
+  "ctc_forced": [
+   {
+    "ctc": -0.9301490211904024,
+    "final": 21.885952960144284,
+    "freq": 198,
+    "logFreq": 5.288267030695041,
+    "word": "bear"
+   },
+   {
+    "ctc": -2.7095608437478518,
+    "final": 21.494362954384442,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "beat"
+   },
+   {
+    "ctc": -5.6881045984148955,
+    "final": 20.735857909048594,
+    "freq": 209,
+    "logFreq": 5.34233425196529,
+    "word": "near"
+   }
+  ],
+  "geo_top3": [
+   "beat 144",
+   "breast 140",
+   "beast 111"
+  ],
+  "lexicon": {
+   "bear": 198,
+   "beat": 204,
+   "near": 209
+  },
+  "others": {
+   "gboard": "near",
+   "swiftkey*": "near",
+   "futo": "near",
+   "heliboard": "near"
+  },
+  "cause": "trace starts on a neighbour: DOWN on b (0.08 key from b's centre); frequency favours near (209 > 198)",
+  "score_gap_target_minus_top1": {
+   "top1": "bear",
+   "ctc_term": -1.366,
+   "length_term": 0.0,
+   "freq_term": 0.216,
+   "final": -1.15
+  }
+ },
+ {
+  "phone": "note",
+  "item": 18,
+  "word": 5,
+  "target": "report",
+  "committed": "reporter",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i018.inj",
+  "start_xy": [
+   417.7,
+   1638.2
+  ],
+  "end_xy": [
+   413.9,
+   1614.0
+  ],
+  "start_key": "r",
+  "end_key": "r",
+  "path_keys": [
+   "r",
+   "e",
+   "r",
+   "y",
+   "i",
+   "o",
+   "p",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "e",
+   "r"
+  ],
+  "duration_ms": 776,
+  "points": 47,
+  "ctc_top3": [
+   "reporter 238",
+   "report 236",
+   "reported 109"
+  ],
+  "ctc_greedy": "repoer",
+  "ctc_forced": [
+   {
+    "ctc": -14.001095451618312,
+    "final": 20.854422406442513,
+    "freq": 191,
+    "logFreq": 5.252273428047153,
+    "word": "reporter"
+   },
+   {
+    "ctc": -10.239396237040637,
+    "final": 20.84698258351365,
+    "freq": 210,
+    "logFreq": 5.3471075307179445,
+    "word": "report"
+   }
+  ],
+  "geo_top3": [
+   "reporter 167",
+   "report 133",
+   "trooper 117"
+  ],
+  "lexicon": {
+   "report": 210,
+   "reported": 204,
+   "reporter": 191
+  },
+  "others": {
+   "gboard": "report",
+   "swiftkey*": "(sentence: could I opposite please check the router)",
+   "futo": "reporter",
+   "heliboard": "report"
+  },
+  "cause": "the end runs on (t -> r -> e -> r); report has the better CTC and frequency, the per-letter length bonus makes it a tie",
+  "score_gap_target_minus_top1": {
+   "top1": "reporter",
+   "ctc_term": 0.113,
+   "length_term": -0.5,
+   "freq_term": 0.379,
+   "final": -0.007
+  }
+ },
+ {
+  "phone": "note",
+  "item": 25,
+  "word": 3,
+  "target": "food",
+  "committed": "did",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i025.inj",
+  "start_xy": [
+   374.0,
+   1780.4
+  ],
+  "end_xy": [
+   338.1,
+   1821.9
+  ],
+  "start_key": "d",
+  "end_key": "d",
+  "path_keys": [
+   "d",
+   "f",
+   "g",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "f",
+   "d"
+  ],
+  "duration_ms": 386,
+  "points": 24,
+  "ctc_top3": [
+   "did 347",
+   "dod 214",
+   "food 163"
+  ],
+  "ctc_greedy": "dod",
+  "ctc_forced": [
+   {
+    "ctc": -1.9860848365360653,
+    "final": 21.621804423605838,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "did"
+   },
+   {
+    "ctc": -0.5452770469719326,
+    "final": 21.13711245779142,
+    "freq": 172,
+    "logFreq": 5.1474944768140345,
+    "word": "dod"
+   },
+   {
+    "ctc": -5.363393167966024,
+    "final": 20.867202306594933,
+    "freq": 211,
+    "logFreq": 5.35185813347654,
+    "word": "food"
+   }
+  ],
+  "geo_top3": [
+   "food 230",
+   "fod 123",
+   "dodd 123"
+  ],
+  "lexicon": {
+   "did": 222,
+   "food": 211,
+   "dod": 172
+  },
+  "others": {
+   "gboard": "food",
+   "swiftkey*": "food",
+   "futo": "food",
+   "heliboard": "food"
+  },
+  "cause": "trace starts on a neighbour: DOWN on d, 6 px (0.06 key) left of the d/f edge; turnaround is on o",
+  "score_gap_target_minus_top1": {
+   "top1": "did",
+   "ctc_term": -0.801,
+   "length_term": 0.25,
+   "freq_term": -0.203,
+   "final": -0.755
+  }
+ },
+ {
+  "phone": "note",
+  "item": 26,
+  "word": 2,
+  "target": "off",
+  "committed": "of",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i026.inj",
+  "start_xy": [
+   917.8,
+   1596.8
+  ],
+  "end_xy": [
+   576.0,
+   1758.5
+  ],
+  "start_key": "o",
+  "end_key": "g",
+  "path_keys": [
+   "o",
+   "i",
+   "u",
+   "h",
+   "g",
+   "f",
+   "g"
+  ],
+  "duration_ms": 602,
+  "points": 27,
+  "ctc_top3": [
+   "of 477",
+   "off 298",
+   "og 89"
+  ],
+  "ctc_greedy": "of",
+  "ctc_forced": [
+   {
+    "ctc": -0.8740336302598735,
+    "final": 22.10142856072204,
+    "freq": 249,
+    "logFreq": 5.517452896465109,
+    "word": "of"
+   },
+   {
+    "ctc": -1.91404905951822,
+    "final": 21.630545968884128,
+    "freq": 221,
+    "logFreq": 5.398162701518205,
+    "word": "off"
+   }
+  ],
+  "geo_top3": [
+   "ough 201",
+   "pfg 133",
+   "org 111"
+  ],
+  "lexicon": {
+   "of": 249,
+   "off": 221,
+   "og": 180
+  },
+  "others": {
+   "gboard": "off",
+   "swiftkey*": "of",
+   "futo": "off",
+   "heliboard": "off"
+  },
+  "cause": "lexicon frequency: of 249 > off 221 is the larger term; the path slows at f (0.11 of its median speed) but the doubled f gets no extra hold, and the end runs on to g",
+  "score_gap_target_minus_top1": {
+   "top1": "of",
+   "ctc_term": -0.244,
+   "length_term": 0.25,
+   "freq_term": -0.477,
+   "final": -0.471
+  }
+ },
+ {
+  "phone": "note",
+  "item": 29,
+  "word": 3,
+  "target": "everything",
+  "committed": "every",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i029.inj",
+  "start_xy": [
+   330.3,
+   1600.1
+  ],
+  "end_xy": [
+   645.8,
+   1778.0
+  ],
+  "start_key": "r",
+  "end_key": "h",
+  "path_keys": [
+   "r",
+   "f",
+   "g",
+   "f",
+   "d",
+   "r",
+   "e",
+   "r",
+   "t",
+   "y",
+   "u",
+   "y",
+   "u",
+   "h",
+   "g",
+   "t",
+   "y",
+   "g",
+   "h"
+  ],
+  "duration_ms": 1361,
+  "points": 83,
+  "ctc_top3": [
+   "every 183",
+   "event 174",
+   "everyone 167"
+  ],
+  "ctc_greedy": "eveuth",
+  "ctc_forced": [
+   {
+    "ctc": -11.453485683671715,
+    "final": 20.115590669582186,
+    "freq": 219,
+    "logFreq": 5.3890717298169575,
+    "word": "every"
+   },
+   {
+    "ctc": -10.716928892902615,
+    "final": 20.063213635197265,
+    "freq": 207,
+    "logFreq": 5.332718793265852,
+    "word": "event"
+   },
+   {
+    "ctc": -33.25323092485178,
+    "final": 19.77757031653372,
+    "freq": 214,
+    "logFreq": 5.365976015022318,
+    "word": "everything"
+   }
+  ],
+  "geo_top3": [
+   "everything 199",
+   "edgeworth 180",
+   "referring 136"
+  ],
+  "lexicon": {
+   "event": 207,
+   "everyone": 213,
+   "every": 219,
+   "everything": 214
+  },
+  "others": {
+   "gboard": "through",
+   "swiftkey*": "evergreen",
+   "futo": "event",
+   "heliboard": "through"
+  },
+  "cause": "trace starts on the e/r edge and never reaches v, i or n; CTC cannot read it, the geometric engine can",
+  "score_gap_target_minus_top1": {
+   "top1": "every",
+   "ctc_term": -1.496,
+   "length_term": 1.25,
+   "freq_term": -0.092,
+   "final": -0.338
+  }
+ },
+ {
+  "phone": "note",
+  "item": 19,
+  "word": 4,
+  "target": "tomorrow",
+  "committed": "tomorrow",
+  "miss_on_device": false,
+  "source": "raw/cleverkeys-replay-sentences-010.inj",
+  "start_xy": [
+   472.1,
+   1594.5
+  ],
+  "end_xy": [
+   176.7,
+   1617.9
+  ],
+  "start_key": "t",
+  "end_key": "w",
+  "path_keys": [
+   "t",
+   "y",
+   "u",
+   "i",
+   "o",
+   "k",
+   "m",
+   "k",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "t",
+   "r",
+   "t",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "e",
+   "w"
+  ],
+  "duration_ms": 3751,
+  "points": 196,
+  "ctc_top3": [
+   "tomorrow 904",
+   "tomorrows 55",
+   "torture 9"
+  ],
+  "ctc_greedy": "tomorow",
+  "ctc_forced": [
+   {
+    "ctc": -2.9938827996957116,
+    "final": 22.811742214996976,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "tomorrow"
+   },
+   {
+    "ctc": -17.840802775870543,
+    "final": 20.005556554120183,
+    "freq": 157,
+    "logFreq": 5.0562458053489445,
+    "word": "tomorrows"
+   }
+  ],
+  "geo_top3": [
+   "tomorrow 932",
+   "tintype 17",
+   "rochelle 10"
+  ],
+  "lexicon": {
+   "tomorrows": 157,
+   "torture": 188,
+   "tomorrow": 204
+  },
+  "others": {
+   "gboard": "tomorrow",
+   "swiftkey*": "tomorrow",
+   "futo": "tomorrow",
+   "heliboard": "tomorrow"
+  },
+  "cause": "not a decode miss: the JVM decodes tomorrow (904) on every phone and the Note10+ and Pixel committed it; the Saga logged no commit after the UP, cause not determined from the bench logs"
+ },
+ {
+  "phone": "saga",
+  "item": 0,
+  "word": 4,
+  "target": "noon",
+  "committed": "non",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i000.inj",
+  "start_xy": [
+   719.3,
+   2019.0
+  ],
+  "end_xy": [
+   747.7,
+   2061.1
+  ],
+  "start_key": "n",
+  "end_key": "n",
+  "path_keys": [
+   "n",
+   "j",
+   "k",
+   "o",
+   "p",
+   "o",
+   "i",
+   "k",
+   "j",
+   "n"
+  ],
+  "duration_ms": 830,
+  "points": 52,
+  "ctc_top3": [
+   "non 432",
+   "noon 247",
+   "bon 92"
+  ],
+  "ctc_greedy": "non",
+  "ctc_forced": [
+   {
+    "ctc": -0.5724479817779411,
+    "final": 21.90636285506406,
+    "freq": 209,
+    "logFreq": 5.34233425196529,
+    "word": "non"
+   },
+   {
+    "ctc": -2.0062169694335807,
+    "final": 21.348299934281613,
+    "freq": 187,
+    "logFreq": 5.2311086168551215,
+    "word": "noon"
+   }
+  ],
+  "geo_top3": [
+   "noon 127",
+   "noob 123",
+   "boon 105"
+  ],
+  "lexicon": {
+   "non": 209,
+   "noon": 187,
+   "bon": 179
+  },
+  "others": {
+   "gboard": "noon",
+   "swiftkey": "noon",
+   "futo": "noon",
+   "heliboard": "noon"
+  },
+  "cause": "double-letter cue missing + lexicon frequency: CTC reads non (no hold on o), and non 209 > noon 187",
+  "score_gap_target_minus_top1": {
+   "top1": "non",
+   "ctc_term": -0.363,
+   "length_term": 0.25,
+   "freq_term": -0.445,
+   "final": -0.558
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 1,
+  "word": 5,
+  "target": "address",
+  "committed": "area",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i001.inj",
+  "start_xy": [
+   124.6,
+   1850.1
+  ],
+  "end_xy": [
+   141.5,
+   1903.9
+  ],
+  "start_key": "a",
+  "end_key": "a",
+  "path_keys": [
+   "a",
+   "s",
+   "d",
+   "r",
+   "e",
+   "w",
+   "s",
+   "a"
+  ],
+  "duration_ms": 551,
+  "points": 30,
+  "ctc_top3": [
+   "area 507",
+   "are 138",
+   "areas 93"
+  ],
+  "ctc_greedy": "area",
+  "ctc_forced": [
+   {
+    "ctc": -1.05237616516024,
+    "final": 22.12412940625052,
+    "freq": 212,
+    "logFreq": 5.356586274672484,
+    "word": "area"
+   },
+   {
+    "ctc": -4.82930315948397,
+    "final": 20.825541507630476,
+    "freq": 237,
+    "logFreq": 5.468060141135553,
+    "word": "are"
+   },
+   {
+    "ctc": -17.645869770192803,
+    "final": 19.92072073016185,
+    "freq": 202,
+    "logFreq": 5.3082676974017,
+    "word": "address"
+   }
+  ],
+  "geo_top3": [
+   "address 127",
+   "astra 122",
+   "area 115"
+  ],
+  "lexicon": {
+   "areas": 207,
+   "area": 212,
+   "address": 202,
+   "are": 237
+  },
+  "others": {
+   "gboard": "address",
+   "swiftkey": "address",
+   "futo": "area",
+   "heliboard": "address"
+  },
+  "cause": "the end runs on: the path returns s -> a and ends on a, read as area (FUTO also typed area)",
+  "score_gap_target_minus_top1": {
+   "top1": "area",
+   "ctc_term": -2.76,
+   "length_term": 0.75,
+   "freq_term": -0.193,
+   "final": -2.203
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 3,
+  "word": 3,
+  "target": "food",
+  "committed": "did",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i003.inj",
+  "start_xy": [
+   374.0,
+   1882.0
+  ],
+  "end_xy": [
+   338.1,
+   1925.0
+  ],
+  "start_key": "d",
+  "end_key": "d",
+  "path_keys": [
+   "d",
+   "f",
+   "g",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "f",
+   "d"
+  ],
+  "duration_ms": 386,
+  "points": 24,
+  "ctc_top3": [
+   "did 339",
+   "dod 215",
+   "food 166"
+  ],
+  "ctc_greedy": "dod",
+  "ctc_forced": [
+   {
+    "ctc": -2.0540497182519175,
+    "final": 21.59651869710466,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "did"
+   },
+   {
+    "ctc": -0.5331637738854624,
+    "final": 21.141619092726494,
+    "freq": 172,
+    "logFreq": 5.1474944768140345,
+    "word": "dod"
+   },
+   {
+    "ctc": -5.307771029940341,
+    "final": 20.883175571207815,
+    "freq": 211,
+    "logFreq": 5.35185813347654,
+    "word": "food"
+   }
+  ],
+  "geo_top3": [
+   "food 231",
+   "fod 123",
+   "dodd 123"
+  ],
+  "lexicon": {
+   "did": 222,
+   "food": 211,
+   "dod": 172
+  },
+  "others": {
+   "gboard": "food",
+   "swiftkey": "food",
+   "futo": "did",
+   "heliboard": "food"
+  },
+  "cause": "trace starts on a neighbour: DOWN on d, 6 px (0.06 key) left of the d/f edge; turnaround is on o",
+  "score_gap_target_minus_top1": {
+   "top1": "did",
+   "ctc_term": -0.76,
+   "length_term": 0.25,
+   "freq_term": -0.203,
+   "final": -0.713
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 7,
+  "word": 7,
+  "target": "us",
+  "committed": "is",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i007.inj",
+  "start_xy": [
+   752.9,
+   1702.4
+  ],
+  "end_xy": [
+   222.1,
+   1920.0
+  ],
+  "start_key": "i",
+  "end_key": "s",
+  "path_keys": [
+   "i",
+   "u",
+   "y",
+   "t",
+   "f",
+   "d",
+   "s"
+  ],
+  "duration_ms": 475,
+  "points": 30,
+  "ctc_top3": [
+   "is 772",
+   "us 156",
+   "id 29"
+  ],
+  "ctc_greedy": "is",
+  "ctc_forced": [
+   {
+    "ctc": -0.10259262134555769,
+    "final": 22.41726774885874,
+    "freq": 243,
+    "logFreq": 5.49306144334096,
+    "word": "is"
+   },
+   {
+    "ctc": -2.4840474690986056,
+    "final": 20.81541612889178,
+    "freq": 224,
+    "logFreq": 5.411646051855486,
+    "word": "us"
+   }
+  ],
+  "geo_top3": [
+   "is 170",
+   "us 149",
+   "its 141"
+  ],
+  "lexicon": {
+   "us": 224,
+   "id": 196,
+   "is": 243
+  },
+  "others": {
+   "gboard": "us",
+   "swiftkey": "us",
+   "futo": "us",
+   "heliboard": "us"
+  },
+  "cause": "trace starts on a neighbour: DOWN on the u/i edge, inside i",
+  "score_gap_target_minus_top1": {
+   "top1": "is",
+   "ctc_term": -1.276,
+   "length_term": 0.0,
+   "freq_term": -0.326,
+   "final": -1.602
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 10,
+  "word": 2,
+  "target": "know",
+  "committed": "only",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i010.inj",
+  "start_xy": [
+   886.7,
+   1813.5
+  ],
+  "end_xy": [
+   385.4,
+   1716.3
+  ],
+  "start_key": "k",
+  "end_key": "r",
+  "path_keys": [
+   "k",
+   "j",
+   "n",
+   "m",
+   "k",
+   "l",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r"
+  ],
+  "duration_ms": 463,
+  "points": 29,
+  "ctc_top3": [
+   "only 393",
+   "one 222",
+   "know 110"
+  ],
+  "ctc_greedy": "onlt",
+  "ctc_forced": [
+   {
+    "ctc": -2.6825088293498993,
+    "final": 21.894053238934642,
+    "freq": 225,
+    "logFreq": 5.416100402204864,
+    "word": "only"
+   },
+   {
+    "ctc": -3.258119228596115,
+    "final": 21.3247953617331,
+    "freq": 232,
+    "logFreq": 5.446737371666741,
+    "word": "one"
+   },
+   {
+    "ctc": -7.107517483944321,
+    "final": 20.62330319833958,
+    "freq": 225,
+    "logFreq": 5.416100402204864,
+    "word": "know"
+   }
+  ],
+  "geo_top3": [
+   "knot 225",
+   "knott 190",
+   "junior 165"
+  ],
+  "lexicon": {
+   "only": 225,
+   "one": 232,
+   "know": 225
+  },
+  "others": {
+   "gboard": "know",
+   "swiftkey": "knot",
+   "futo": "only",
+   "heliboard": "know"
+  },
+  "cause": "trace ends on a neighbour: the UP is on r, two keys short of w; equal frequencies (225)",
+  "score_gap_target_minus_top1": {
+   "top1": "only",
+   "ctc_term": -1.271,
+   "length_term": 0.0,
+   "freq_term": 0.0,
+   "final": -1.271
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 10,
+  "word": 3,
+  "target": "if",
+  "committed": "of",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i010.inj",
+  "start_xy": [
+   851.0,
+   1707.1
+  ],
+  "end_xy": [
+   406.6,
+   1881.7
+  ],
+  "start_key": "i",
+  "end_key": "f",
+  "path_keys": [
+   "i",
+   "u",
+   "y",
+   "t",
+   "g",
+   "f"
+  ],
+  "duration_ms": 284,
+  "points": 17,
+  "ctc_top3": [
+   "of 656",
+   "if 262",
+   "off 51"
+  ],
+  "ctc_greedy": "of",
+  "ctc_forced": [
+   {
+    "ctc": -0.27986948760025143,
+    "final": 22.419833240968646,
+    "freq": 249,
+    "logFreq": 5.517452896465109,
+    "word": "of"
+   },
+   {
+    "ctc": -1.4641622808741772,
+    "final": 21.502324347923185,
+    "freq": 232,
+    "logFreq": 5.446737371666741,
+    "word": "if"
+   }
+  ],
+  "geo_top3": [
+   "of 174",
+   "if 167",
+   "off 128"
+  ],
+  "lexicon": {
+   "of": 249,
+   "off": 221,
+   "if": 232
+  },
+  "others": {
+   "gboard": "if",
+   "swiftkey": "off",
+   "futo": "of",
+   "heliboard": "if"
+  },
+  "cause": "trace starts on the i/o edge (0.43 key right of i's centre) + lexicon frequency of 249 > if 232",
+  "score_gap_target_minus_top1": {
+   "top1": "of",
+   "ctc_term": -0.635,
+   "length_term": 0.0,
+   "freq_term": -0.283,
+   "final": -0.918
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 13,
+  "word": 2,
+  "target": "try",
+  "committed": "yet",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i013.inj",
+  "start_xy": [
+   569.7,
+   1685.7
+  ],
+  "end_xy": [
+   621.5,
+   1683.7
+  ],
+  "start_key": "y",
+  "end_key": "y",
+  "path_keys": [
+   "y",
+   "t",
+   "r",
+   "e",
+   "r",
+   "t",
+   "y"
+  ],
+  "duration_ms": 751,
+  "points": 46,
+  "ctc_top3": [
+   "yet 370",
+   "try 117",
+   "test 114"
+  ],
+  "ctc_greedy": "yet",
+  "ctc_forced": [
+   {
+    "ctc": -2.1772979998554547,
+    "final": 21.40385980861716,
+    "freq": 214,
+    "logFreq": 5.365976015022318,
+    "word": "yet"
+   },
+   {
+    "ctc": -5.22390221595424,
+    "final": 20.25166255546838,
+    "freq": 213,
+    "logFreq": 5.361292165709894,
+    "word": "try"
+   }
+  ],
+  "geo_top3": [
+   "teddy 177",
+   "tweety 156",
+   "terry 141"
+  ],
+  "lexicon": {
+   "yet": 214,
+   "try": 213,
+   "test": 207
+  },
+  "others": {
+   "gboard": "try",
+   "swiftkey": "try",
+   "futo": "yet",
+   "heliboard": "try"
+  },
+  "cause": "trace starts on a neighbour: DOWN on y (0.22 key left of y's centre), path y-t-r-e-r-t-y reads yet",
+  "score_gap_target_minus_top1": {
+   "top1": "yet",
+   "ctc_term": -1.133,
+   "length_term": 0.0,
+   "freq_term": -0.019,
+   "final": -1.152
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 15,
+  "word": 6,
+  "target": "eight",
+  "committed": "right",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i015.inj",
+  "start_xy": [
+   324.2,
+   1715.6
+  ],
+  "end_xy": [
+   459.9,
+   1643.2
+  ],
+  "start_key": "e",
+  "end_key": "t",
+  "path_keys": [
+   "e",
+   "r",
+   "t",
+   "y",
+   "u",
+   "i",
+   "u",
+   "y",
+   "g",
+   "h",
+   "g",
+   "t"
+  ],
+  "duration_ms": 689,
+  "points": 39,
+  "ctc_top3": [
+   "right 564",
+   "eight 290",
+   "tight 48"
+  ],
+  "ctc_greedy": "right",
+  "ctc_forced": [
+   {
+    "ctc": -1.8853278068454529,
+    "final": 22.417801176320665,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "right"
+   },
+   {
+    "ctc": -3.283760538473871,
+    "final": 21.751046508767562,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "eight"
+   }
+  ],
+  "geo_top3": [
+   "right 354",
+   "eight 175",
+   "rift 115"
+  ],
+  "lexicon": {
+   "eight": 204,
+   "tight": 196,
+   "right": 222
+  },
+  "others": {
+   "gboard": "eight",
+   "swiftkey": "(sentence: I think the doggie b grins at eight)",
+   "futo": "eight",
+   "heliboard": "eight"
+  },
+  "cause": "trace starts on the e/r edge (0.47 key right of e's centre) + lexicon frequency right 222 > eight 204",
+  "score_gap_target_minus_top1": {
+   "top1": "right",
+   "ctc_term": -0.329,
+   "length_term": 0.0,
+   "freq_term": -0.338,
+   "final": -0.667
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 16,
+  "word": 4,
+  "target": "near",
+  "committed": "bear",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i016.inj",
+  "start_xy": [
+   655.1,
+   2036.7
+  ],
+  "end_xy": [
+   445.7,
+   1721.2
+  ],
+  "start_key": "b",
+  "end_key": "t",
+  "path_keys": [
+   "b",
+   "g",
+   "f",
+   "r",
+   "e",
+   "w",
+   "a",
+   "s",
+   "d",
+   "r",
+   "t"
+  ],
+  "duration_ms": 614,
+  "points": 34,
+  "ctc_top3": [
+   "bear 380",
+   "beat 267",
+   "near 122"
+  ],
+  "ctc_greedy": "bear",
+  "ctc_forced": [
+   {
+    "ctc": -0.9117580711468349,
+    "final": 21.891234373659753,
+    "freq": 198,
+    "logFreq": 5.288267030695041,
+    "word": "bear"
+   },
+   {
+    "ctc": -2.5641838669403683,
+    "final": 21.53611152791274,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "beat"
+   },
+   {
+    "ctc": -5.611968562342156,
+    "final": 20.75772224389678,
+    "freq": 209,
+    "logFreq": 5.34233425196529,
+    "word": "near"
+   }
+  ],
+  "geo_top3": [
+   "beat 144",
+   "breast 140",
+   "beast 111"
+  ],
+  "lexicon": {
+   "bear": 198,
+   "beat": 204,
+   "near": 209
+  },
+  "others": {
+   "gboard": "near",
+   "swiftkey": "near",
+   "futo": "near",
+   "heliboard": "near"
+  },
+  "cause": "trace starts on a neighbour: DOWN on b (0.08 key from b's centre); frequency favours near (209 > 198)",
+  "score_gap_target_minus_top1": {
+   "top1": "bear",
+   "ctc_term": -1.35,
+   "length_term": 0.0,
+   "freq_term": 0.216,
+   "final": -1.134
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 18,
+  "word": 5,
+  "target": "report",
+  "committed": "reporter",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i018.inj",
+  "start_xy": [
+   417.7,
+   1734.2
+  ],
+  "end_xy": [
+   413.9,
+   1709.0
+  ],
+  "start_key": "r",
+  "end_key": "r",
+  "path_keys": [
+   "r",
+   "e",
+   "r",
+   "y",
+   "i",
+   "o",
+   "p",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "e",
+   "r"
+  ],
+  "duration_ms": 776,
+  "points": 47,
+  "ctc_top3": [
+   "report 239",
+   "reporter 237",
+   "reported 109"
+  ],
+  "ctc_greedy": "repoer",
+  "ctc_forced": [
+   {
+    "ctc": -10.140483417082578,
+    "final": 20.866703017047016,
+    "freq": 210,
+    "logFreq": 5.3471075307179445,
+    "word": "report"
+   },
+   {
+    "ctc": -13.966041807550937,
+    "final": 20.85981691870013,
+    "freq": 191,
+    "logFreq": 5.252273428047153,
+    "word": "reporter"
+   }
+  ],
+  "geo_top3": [
+   "reporter 161",
+   "report 133",
+   "teller 120"
+  ],
+  "lexicon": {
+   "report": 210,
+   "reported": 204,
+   "reporter": 191
+  },
+  "others": {
+   "gboard": "report",
+   "swiftkey": "report",
+   "futo": "reporter",
+   "heliboard": "report"
+  },
+  "cause": "the end runs on (t -> r -> e -> r); report has the better CTC and frequency, the per-letter length bonus makes it a tie"
+ },
+ {
+  "phone": "saga",
+  "item": 19,
+  "word": 4,
+  "target": "tomorrow",
+  "committed": null,
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i019.inj",
+  "start_xy": [
+   472.1,
+   1688.7
+  ],
+  "end_xy": [
+   176.7,
+   1713.1
+  ],
+  "start_key": "t",
+  "end_key": "w",
+  "path_keys": [
+   "t",
+   "y",
+   "u",
+   "i",
+   "o",
+   "k",
+   "m",
+   "k",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "t",
+   "r",
+   "t",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "e",
+   "w"
+  ],
+  "duration_ms": 3751,
+  "points": 196,
+  "ctc_top3": [
+   "tomorrow 904",
+   "tomorrows 55",
+   "torture 9"
+  ],
+  "ctc_greedy": "tomorow",
+  "ctc_forced": [
+   {
+    "ctc": -3.050215007562656,
+    "final": 22.80307307962113,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "tomorrow"
+   },
+   {
+    "ctc": -17.863034659822006,
+    "final": 20.002479337933043,
+    "freq": 157,
+    "logFreq": 5.0562458053489445,
+    "word": "tomorrows"
+   }
+  ],
+  "geo_top3": [
+   "tomorrow 927",
+   "tintype 17",
+   "rochelle 11"
+  ],
+  "lexicon": {
+   "tomorrows": 157,
+   "torture": 188,
+   "tomorrow": 204
+  },
+  "others": {
+   "gboard": "tomorrow",
+   "swiftkey": "tomorrow",
+   "futo": "tomorrow",
+   "heliboard": "tomorrow"
+  },
+  "cause": "not a decode miss: the JVM decodes tomorrow (904) on every phone and the Note10+ and Pixel committed it; the Saga logged no commit after the UP, cause not determined from the bench logs"
+ },
+ {
+  "phone": "saga",
+  "item": 25,
+  "word": 3,
+  "target": "food",
+  "committed": "did",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i025.inj",
+  "start_xy": [
+   374.0,
+   1882.0
+  ],
+  "end_xy": [
+   338.1,
+   1925.0
+  ],
+  "start_key": "d",
+  "end_key": "d",
+  "path_keys": [
+   "d",
+   "f",
+   "g",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "f",
+   "d"
+  ],
+  "duration_ms": 386,
+  "points": 24,
+  "ctc_top3": [
+   "did 339",
+   "dod 215",
+   "food 166"
+  ],
+  "ctc_greedy": "dod",
+  "ctc_forced": [
+   {
+    "ctc": -2.0540497182519175,
+    "final": 21.59651869710466,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "did"
+   },
+   {
+    "ctc": -0.5331637738854624,
+    "final": 21.141619092726494,
+    "freq": 172,
+    "logFreq": 5.1474944768140345,
+    "word": "dod"
+   },
+   {
+    "ctc": -5.307771029940341,
+    "final": 20.883175571207815,
+    "freq": 211,
+    "logFreq": 5.35185813347654,
+    "word": "food"
+   }
+  ],
+  "geo_top3": [
+   "food 231",
+   "fod 123",
+   "dodd 123"
+  ],
+  "lexicon": {
+   "did": 222,
+   "food": 211,
+   "dod": 172
+  },
+  "others": {
+   "gboard": "food",
+   "swiftkey": "food",
+   "futo": "food",
+   "heliboard": "food"
+  },
+  "cause": "trace starts on a neighbour: DOWN on d, 6 px (0.06 key) left of the d/f edge; turnaround is on o",
+  "score_gap_target_minus_top1": {
+   "top1": "did",
+   "ctc_term": -0.76,
+   "length_term": 0.25,
+   "freq_term": -0.203,
+   "final": -0.713
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 26,
+  "word": 2,
+  "target": "off",
+  "committed": "of",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i026.inj",
+  "start_xy": [
+   917.8,
+   1691.1
+  ],
+  "end_xy": [
+   576.0,
+   1859.2
+  ],
+  "start_key": "o",
+  "end_key": "g",
+  "path_keys": [
+   "o",
+   "i",
+   "u",
+   "h",
+   "g",
+   "f",
+   "g"
+  ],
+  "duration_ms": 602,
+  "points": 27,
+  "ctc_top3": [
+   "of 477",
+   "off 303",
+   "og 87"
+  ],
+  "ctc_greedy": "of",
+  "ctc_forced": [
+   {
+    "ctc": -0.8741425496718875,
+    "final": 22.101370192254365,
+    "freq": 249,
+    "logFreq": 5.517452896465109,
+    "word": "of"
+   },
+   {
+    "ctc": -1.8643991572043888,
+    "final": 21.649017771071122,
+    "freq": 221,
+    "logFreq": 5.398162701518205,
+    "word": "off"
+   }
+  ],
+  "geo_top3": [
+   "ough 201",
+   "pfg 133",
+   "org 110"
+  ],
+  "lexicon": {
+   "of": 249,
+   "off": 221,
+   "og": 180
+  },
+  "others": {
+   "gboard": "off",
+   "swiftkey": "off",
+   "futo": "off",
+   "heliboard": "off"
+  },
+  "cause": "lexicon frequency: of 249 > off 221 is the larger term; the path slows at f (0.11 of its median speed) but the doubled f gets no extra hold, and the end runs on to g",
+  "score_gap_target_minus_top1": {
+   "top1": "of",
+   "ctc_term": -0.225,
+   "length_term": 0.25,
+   "freq_term": -0.477,
+   "final": -0.452
+  }
+ },
+ {
+  "phone": "saga",
+  "item": 29,
+  "word": 3,
+  "target": "everything",
+  "committed": "every",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i029.inj",
+  "start_xy": [
+   330.3,
+   1694.6
+  ],
+  "end_xy": [
+   645.8,
+   1879.5
+  ],
+  "start_key": "r",
+  "end_key": "h",
+  "path_keys": [
+   "r",
+   "f",
+   "g",
+   "f",
+   "d",
+   "r",
+   "e",
+   "r",
+   "t",
+   "y",
+   "u",
+   "y",
+   "u",
+   "h",
+   "g",
+   "t",
+   "y",
+   "g",
+   "h"
+  ],
+  "duration_ms": 1361,
+  "points": 83,
+  "ctc_top3": [
+   "every 184",
+   "event 173",
+   "everyone 172"
+  ],
+  "ctc_greedy": "eveuth",
+  "ctc_forced": [
+   {
+    "ctc": -11.394034005195863,
+    "final": 20.129557283129408,
+    "freq": 219,
+    "logFreq": 5.3890717298169575,
+    "word": "every"
+   },
+   {
+    "ctc": -10.704105376691587,
+    "final": 20.066226184208958,
+    "freq": 207,
+    "logFreq": 5.332718793265852,
+    "word": "event"
+   },
+   {
+    "ctc": -33.12260693447388,
+    "final": 19.794014902621388,
+    "freq": 214,
+    "logFreq": 5.365976015022318,
+    "word": "everything"
+   }
+  ],
+  "geo_top3": [
+   "everything 202",
+   "edgeworth 170",
+   "referring 140"
+  ],
+  "lexicon": {
+   "event": 207,
+   "everyone": 213,
+   "every": 219,
+   "everything": 214
+  },
+  "others": {
+   "gboard": "they're",
+   "swiftkey": "everything",
+   "futo": "event",
+   "heliboard": "everything"
+  },
+  "cause": "trace starts on the e/r edge and never reaches v, i or n; CTC cannot read it, the geometric engine can",
+  "score_gap_target_minus_top1": {
+   "top1": "every",
+   "ctc_term": -1.493,
+   "length_term": 1.25,
+   "freq_term": -0.092,
+   "final": -0.336
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 0,
+  "word": 4,
+  "target": "noon",
+  "committed": "non",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i000.inj",
+  "start_xy": [
+   669.8,
+   1887.8
+  ],
+  "end_xy": [
+   696.1,
+   1924.8
+  ],
+  "start_key": "n",
+  "end_key": "n",
+  "path_keys": [
+   "n",
+   "j",
+   "k",
+   "o",
+   "p",
+   "o",
+   "i",
+   "k",
+   "j",
+   "n"
+  ],
+  "duration_ms": 830,
+  "points": 52,
+  "ctc_top3": [
+   "non 439",
+   "noon 238",
+   "bon 94"
+  ],
+  "ctc_greedy": "non",
+  "ctc_forced": [
+   {
+    "ctc": -0.5152435443967534,
+    "final": 21.9276452544703,
+    "freq": 209,
+    "logFreq": 5.34233425196529,
+    "word": "non"
+   },
+   {
+    "ctc": -2.124678849396105,
+    "final": 21.314280692620912,
+    "freq": 187,
+    "logFreq": 5.2311086168551215,
+    "word": "noon"
+   }
+  ],
+  "geo_top3": [
+   "noon 132",
+   "noob 121",
+   "boon 109"
+  ],
+  "lexicon": {
+   "non": 209,
+   "noon": 187,
+   "bon": 179
+  },
+  "others": {
+   "gboard": "noon",
+   "swiftkey": "noon",
+   "futo": "noon",
+   "heliboard": "noon"
+  },
+  "cause": "double-letter cue missing + lexicon frequency: CTC reads non (no hold on o), and non 209 > noon 187",
+  "score_gap_target_minus_top1": {
+   "top1": "non",
+   "ctc_term": -0.418,
+   "length_term": 0.25,
+   "freq_term": -0.445,
+   "final": -0.613
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 1,
+  "word": 5,
+  "target": "address",
+  "committed": "area",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i001.inj",
+  "start_xy": [
+   119.9,
+   1737.4
+  ],
+  "end_xy": [
+   135.5,
+   1786.7
+  ],
+  "start_key": "a",
+  "end_key": "a",
+  "path_keys": [
+   "a",
+   "s",
+   "d",
+   "r",
+   "e",
+   "w",
+   "s",
+   "a"
+  ],
+  "duration_ms": 551,
+  "points": 30,
+  "ctc_top3": [
+   "area 502",
+   "are 140",
+   "areas 96"
+  ],
+  "ctc_greedy": "area",
+  "ctc_forced": [
+   {
+    "ctc": -0.9956952793563687,
+    "final": 22.14040671632119,
+    "freq": 212,
+    "logFreq": 5.356586274672484,
+    "word": "area"
+   },
+   {
+    "ctc": -4.730875664767154,
+    "final": 20.862160576902323,
+    "freq": 237,
+    "logFreq": 5.468060141135553,
+    "word": "are"
+   },
+   {
+    "ctc": -17.006527717601784,
+    "final": 20.03167525936647,
+    "freq": 202,
+    "logFreq": 5.3082676974017,
+    "word": "address"
+   }
+  ],
+  "geo_top3": [
+   "astra 124",
+   "address 124",
+   "area 112"
+  ],
+  "lexicon": {
+   "areas": 207,
+   "area": 212,
+   "address": 202,
+   "are": 237
+  },
+  "others": {
+   "gboard": "address",
+   "swiftkey": "(sentence: Can I oldie send me the address)",
+   "futo": "area",
+   "heliboard": "address"
+  },
+  "cause": "the end runs on: the path returns s -> a and ends on a, read as area (FUTO also typed area)",
+  "score_gap_target_minus_top1": {
+   "top1": "area",
+   "ctc_term": -2.665,
+   "length_term": 0.75,
+   "freq_term": -0.193,
+   "final": -2.109
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 3,
+  "word": 3,
+  "target": "food",
+  "committed": "did",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i003.inj",
+  "start_xy": [
+   350.5,
+   1767.5
+  ],
+  "end_xy": [
+   317.3,
+   1805.3
+  ],
+  "start_key": "d",
+  "end_key": "d",
+  "path_keys": [
+   "d",
+   "f",
+   "g",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "f",
+   "d"
+  ],
+  "duration_ms": 386,
+  "points": 24,
+  "ctc_top3": [
+   "did 356",
+   "dod 211",
+   "food 162"
+  ],
+  "ctc_greedy": "dod",
+  "ctc_forced": [
+   {
+    "ctc": -1.9086007890550718,
+    "final": 21.650631670609666,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "did"
+   },
+   {
+    "ctc": -0.5649767336694822,
+    "final": 21.129783365509976,
+    "freq": 172,
+    "logFreq": 5.1474944768140345,
+    "word": "dod"
+   },
+   {
+    "ctc": -5.372684408470832,
+    "final": 20.864534098423995,
+    "freq": 211,
+    "logFreq": 5.35185813347654,
+    "word": "food"
+   }
+  ],
+  "geo_top3": [
+   "food 231",
+   "fod 124",
+   "dodd 121"
+  ],
+  "lexicon": {
+   "did": 222,
+   "food": 211,
+   "dod": 172
+  },
+  "others": {
+   "gboard": "food",
+   "swiftkey": "food",
+   "futo": "did",
+   "heliboard": "food"
+  },
+  "cause": "trace starts on a neighbour: DOWN on d, 6 px (0.06 key) left of the d/f edge; turnaround is on o",
+  "score_gap_target_minus_top1": {
+   "top1": "did",
+   "ctc_term": -0.833,
+   "length_term": 0.25,
+   "freq_term": -0.203,
+   "final": -0.786
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 7,
+  "word": 7,
+  "target": "us",
+  "committed": "is",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i007.inj",
+  "start_xy": [
+   700.9,
+   1594.4
+  ],
+  "end_xy": [
+   210.1,
+   1800.9
+  ],
+  "start_key": "i",
+  "end_key": "s",
+  "path_keys": [
+   "i",
+   "u",
+   "y",
+   "t",
+   "f",
+   "d",
+   "s"
+  ],
+  "duration_ms": 475,
+  "points": 30,
+  "ctc_top3": [
+   "is 760",
+   "us 171",
+   "id 27"
+  ],
+  "ctc_greedy": "is",
+  "ctc_forced": [
+   {
+    "ctc": -0.12131889750065028,
+    "final": 22.407232585941163,
+    "freq": 243,
+    "logFreq": 5.49306144334096,
+    "word": "is"
+   },
+   {
+    "ctc": -2.2920250727683467,
+    "final": 20.91831838319148,
+    "freq": 224,
+    "logFreq": 5.411646051855486,
+    "word": "us"
+   }
+  ],
+  "geo_top3": [
+   "is 173",
+   "its 147",
+   "us 146"
+  ],
+  "lexicon": {
+   "us": 224,
+   "id": 196,
+   "is": 243
+  },
+  "others": {
+   "gboard": "us",
+   "swiftkey": "(sentence: Do I oldie want to have dinner with us)",
+   "futo": "us",
+   "heliboard": "us"
+  },
+  "cause": "trace starts on a neighbour: DOWN on the u/i edge, inside i",
+  "score_gap_target_minus_top1": {
+   "top1": "is",
+   "ctc_term": -1.163,
+   "length_term": 0.0,
+   "freq_term": -0.326,
+   "final": -1.489
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 10,
+  "word": 2,
+  "target": "know",
+  "committed": "only",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i010.inj",
+  "start_xy": [
+   824.6,
+   1702.0
+  ],
+  "end_xy": [
+   361.1,
+   1607.8
+  ],
+  "start_key": "k",
+  "end_key": "r",
+  "path_keys": [
+   "k",
+   "j",
+   "n",
+   "m",
+   "k",
+   "l",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r"
+  ],
+  "duration_ms": 463,
+  "points": 29,
+  "ctc_top3": [
+   "only 365",
+   "one 282",
+   "ont 99"
+  ],
+  "ctc_greedy": "ont",
+  "ctc_forced": [
+   {
+    "ctc": -3.026555447152532,
+    "final": 21.7952517929566,
+    "freq": 225,
+    "logFreq": 5.416100402204864,
+    "word": "only"
+   },
+   {
+    "ctc": -2.681704430154241,
+    "final": 21.539245333198785,
+    "freq": 232,
+    "logFreq": 5.446737371666741,
+    "word": "one"
+   },
+   {
+    "ctc": -8.044660983851827,
+    "final": 20.354179399154603,
+    "freq": 225,
+    "logFreq": 5.416100402204864,
+    "word": "know"
+   }
+  ],
+  "geo_top3": [
+   "input 278",
+   "import 143",
+   "knot 132"
+  ],
+  "lexicon": {
+   "only": 225,
+   "ont": 168,
+   "one": 232,
+   "know": 225
+  },
+  "others": {
+   "gboard": "know",
+   "swiftkey": "knot",
+   "futo": "only",
+   "heliboard": "know"
+  },
+  "cause": "trace ends on a neighbour: the UP is on r, two keys short of w; equal frequencies (225)",
+  "score_gap_target_minus_top1": {
+   "top1": "only",
+   "ctc_term": -1.441,
+   "length_term": 0.0,
+   "freq_term": 0.0,
+   "final": -1.441
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 10,
+  "word": 3,
+  "target": "if",
+  "committed": "of",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i010.inj",
+  "start_xy": [
+   791.6,
+   1598.9
+  ],
+  "end_xy": [
+   380.7,
+   1767.2
+  ],
+  "start_key": "i",
+  "end_key": "f",
+  "path_keys": [
+   "i",
+   "u",
+   "y",
+   "t",
+   "g",
+   "f"
+  ],
+  "duration_ms": 284,
+  "points": 17,
+  "ctc_top3": [
+   "of 630",
+   "if 287",
+   "off 51"
+  ],
+  "ctc_greedy": "of",
+  "ctc_forced": [
+   {
+    "ctc": -0.3425026472968682,
+    "final": 22.38626896174983,
+    "freq": 249,
+    "logFreq": 5.517452896465109,
+    "word": "of"
+   },
+   {
+    "ctc": -1.2856765028400048,
+    "final": 21.59797250809177,
+    "freq": 232,
+    "logFreq": 5.446737371666741,
+    "word": "if"
+   }
+  ],
+  "geo_top3": [
+   "of 172",
+   "if 164",
+   "off 126"
+  ],
+  "lexicon": {
+   "of": 249,
+   "off": 221,
+   "if": 232
+  },
+  "others": {
+   "gboard": "if",
+   "swiftkey": "off",
+   "futo": "of",
+   "heliboard": "if"
+  },
+  "cause": "trace starts on the i/o edge (0.43 key right of i's centre) + lexicon frequency of 249 > if 232",
+  "score_gap_target_minus_top1": {
+   "top1": "of",
+   "ctc_term": -0.505,
+   "length_term": 0.0,
+   "freq_term": -0.283,
+   "final": -0.788
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 13,
+  "word": 2,
+  "target": "try",
+  "committed": "yet",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i013.inj",
+  "start_xy": [
+   531.5,
+   1578.2
+  ],
+  "end_xy": [
+   579.3,
+   1576.3
+  ],
+  "start_key": "y",
+  "end_key": "y",
+  "path_keys": [
+   "y",
+   "t",
+   "r",
+   "e",
+   "r",
+   "t",
+   "y"
+  ],
+  "duration_ms": 751,
+  "points": 46,
+  "ctc_top3": [
+   "yet 395",
+   "tet 115",
+   "try 111"
+  ],
+  "ctc_greedy": "yet",
+  "ctc_forced": [
+   {
+    "ctc": -1.9165818146952915,
+    "final": 21.500856933984817,
+    "freq": 214,
+    "logFreq": 5.365976015022318,
+    "word": "yet"
+   },
+   {
+    "ctc": -2.2340652398356724,
+    "final": 20.26922134543727,
+    "freq": 162,
+    "logFreq": 5.087596335233001,
+    "word": "tet"
+   },
+   {
+    "ctc": -5.292495017457895,
+    "final": 20.226143217025,
+    "freq": 213,
+    "logFreq": 5.361292165709894,
+    "word": "try"
+   }
+  ],
+  "geo_top3": [
+   "teddy 173",
+   "tweety 164",
+   "terry 146"
+  ],
+  "lexicon": {
+   "yet": 214,
+   "try": 213,
+   "tet": 162
+  },
+  "others": {
+   "gboard": "try",
+   "swiftkey": "try",
+   "futo": "yet",
+   "heliboard": "try"
+  },
+  "cause": "trace starts on a neighbour: DOWN on y (0.22 key left of y's centre), path y-t-r-e-r-t-y reads yet",
+  "score_gap_target_minus_top1": {
+   "top1": "yet",
+   "ctc_term": -1.256,
+   "length_term": 0.0,
+   "freq_term": -0.019,
+   "final": -1.275
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 15,
+  "word": 6,
+  "target": "eight",
+  "committed": "right",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i015.inj",
+  "start_xy": [
+   304.4,
+   1607.2
+  ],
+  "end_xy": [
+   429.9,
+   1540.0
+  ],
+  "start_key": "e",
+  "end_key": "t",
+  "path_keys": [
+   "e",
+   "r",
+   "t",
+   "y",
+   "u",
+   "i",
+   "u",
+   "y",
+   "g",
+   "h",
+   "g",
+   "t"
+  ],
+  "duration_ms": 689,
+  "points": 39,
+  "ctc_top3": [
+   "right 573",
+   "eight 283",
+   "tight 48"
+  ],
+  "ctc_greedy": "right",
+  "ctc_forced": [
+   {
+    "ctc": -1.6911418810195755,
+    "final": 22.463420069711898,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "right"
+   },
+   {
+    "ctc": -3.2521026208705734,
+    "final": 21.75848370671067,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "eight"
+   }
+  ],
+  "geo_top3": [
+   "right 351",
+   "eight 171",
+   "rift 116"
+  ],
+  "lexicon": {
+   "eight": 204,
+   "tight": 196,
+   "right": 222
+  },
+  "others": {
+   "gboard": "eight",
+   "swiftkey": "(sentence: I think the doggie b grind at eight)",
+   "futo": "eight",
+   "heliboard": "eight"
+  },
+  "cause": "trace starts on the e/r edge (0.47 key right of e's centre) + lexicon frequency right 222 > eight 204",
+  "score_gap_target_minus_top1": {
+   "top1": "right",
+   "ctc_term": -0.367,
+   "length_term": 0.0,
+   "freq_term": -0.338,
+   "final": -0.705
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 16,
+  "word": 4,
+  "target": "near",
+  "committed": "bear",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i016.inj",
+  "start_xy": [
+   610.4,
+   1903.4
+  ],
+  "end_xy": [
+   416.8,
+   1612.5
+  ],
+  "start_key": "b",
+  "end_key": "t",
+  "path_keys": [
+   "b",
+   "g",
+   "f",
+   "r",
+   "e",
+   "w",
+   "a",
+   "s",
+   "e",
+   "r",
+   "t"
+  ],
+  "duration_ms": 614,
+  "points": 34,
+  "ctc_top3": [
+   "bear 389",
+   "beat 261",
+   "near 128"
+  ],
+  "ctc_greedy": "bear",
+  "ctc_forced": [
+   {
+    "ctc": -0.8006979756508485,
+    "final": 21.923128010910265,
+    "freq": 198,
+    "logFreq": 5.288267030695041,
+    "word": "bear"
+   },
+   {
+    "ctc": -2.598876648441376,
+    "final": 21.526148642652622,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "beat"
+   },
+   {
+    "ctc": -5.427191066414537,
+    "final": 20.810785645299912,
+    "freq": 209,
+    "logFreq": 5.34233425196529,
+    "word": "near"
+   }
+  ],
+  "geo_top3": [
+   "beat 149",
+   "breast 143",
+   "beast 115"
+  ],
+  "lexicon": {
+   "bear": 198,
+   "beat": 204,
+   "near": 209
+  },
+  "others": {
+   "gboard": "near",
+   "swiftkey": "near",
+   "futo": "near",
+   "heliboard": "near"
+  },
+  "cause": "trace starts on a neighbour: DOWN on b (0.08 key from b's centre); frequency favours near (209 > 198)",
+  "score_gap_target_minus_top1": {
+   "top1": "bear",
+   "ctc_term": -1.329,
+   "length_term": 0.0,
+   "freq_term": 0.216,
+   "final": -1.112
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 18,
+  "word": 5,
+  "target": "report",
+  "committed": "reporter",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i018.inj",
+  "start_xy": [
+   390.9,
+   1625.1
+  ],
+  "end_xy": [
+   387.4,
+   1600.8
+  ],
+  "start_key": "r",
+  "end_key": "r",
+  "path_keys": [
+   "r",
+   "e",
+   "r",
+   "y",
+   "i",
+   "o",
+   "p",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "e",
+   "r"
+  ],
+  "duration_ms": 776,
+  "points": 47,
+  "ctc_top3": [
+   "reporter 237",
+   "report 237",
+   "reported 108"
+  ],
+  "ctc_greedy": "repoer",
+  "ctc_forced": [
+   {
+    "ctc": -14.076137901516631,
+    "final": 20.842873894823008,
+    "freq": 191,
+    "logFreq": 5.252273428047153,
+    "word": "reporter"
+   },
+   {
+    "ctc": -10.264657888794318,
+    "final": 20.841946120853272,
+    "freq": 210,
+    "logFreq": 5.3471075307179445,
+    "word": "report"
+   }
+  ],
+  "geo_top3": [
+   "reporter 174",
+   "report 132",
+   "trooper 121"
+  ],
+  "lexicon": {
+   "report": 210,
+   "reported": 204,
+   "reporter": 191
+  },
+  "others": {
+   "gboard": "report",
+   "swiftkey": "report",
+   "futo": "reporter",
+   "heliboard": "report"
+  },
+  "cause": "the end runs on (t -> r -> e -> r); report has the better CTC and frequency, the per-letter length bonus makes it a tie",
+  "score_gap_target_minus_top1": {
+   "top1": "reporter",
+   "ctc_term": 0.12,
+   "length_term": -0.5,
+   "freq_term": 0.379,
+   "final": -0.001
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 25,
+  "word": 3,
+  "target": "food",
+  "committed": "did",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i025.inj",
+  "start_xy": [
+   350.5,
+   1767.5
+  ],
+  "end_xy": [
+   317.3,
+   1805.3
+  ],
+  "start_key": "d",
+  "end_key": "d",
+  "path_keys": [
+   "d",
+   "f",
+   "g",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "f",
+   "d"
+  ],
+  "duration_ms": 386,
+  "points": 24,
+  "ctc_top3": [
+   "did 356",
+   "dod 211",
+   "food 162"
+  ],
+  "ctc_greedy": "dod",
+  "ctc_forced": [
+   {
+    "ctc": -1.9086007890550718,
+    "final": 21.650631670609666,
+    "freq": 222,
+    "logFreq": 5.40267738187273,
+    "word": "did"
+   },
+   {
+    "ctc": -0.5649767336694822,
+    "final": 21.129783365509976,
+    "freq": 172,
+    "logFreq": 5.1474944768140345,
+    "word": "dod"
+   },
+   {
+    "ctc": -5.372684408470832,
+    "final": 20.864534098423995,
+    "freq": 211,
+    "logFreq": 5.35185813347654,
+    "word": "food"
+   }
+  ],
+  "geo_top3": [
+   "food 231",
+   "fod 124",
+   "dodd 121"
+  ],
+  "lexicon": {
+   "did": 222,
+   "food": 211,
+   "dod": 172
+  },
+  "others": {
+   "gboard": "food",
+   "swiftkey": "food",
+   "futo": "food",
+   "heliboard": "food"
+  },
+  "cause": "trace starts on a neighbour: DOWN on d, 6 px (0.06 key) left of the d/f edge; turnaround is on o",
+  "score_gap_target_minus_top1": {
+   "top1": "did",
+   "ctc_term": -0.833,
+   "length_term": 0.25,
+   "freq_term": -0.203,
+   "final": -0.786
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 26,
+  "word": 2,
+  "target": "off",
+  "committed": "of",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i026.inj",
+  "start_xy": [
+   853.4,
+   1583.4
+  ],
+  "end_xy": [
+   537.3,
+   1746.2
+  ],
+  "start_key": "o",
+  "end_key": "g",
+  "path_keys": [
+   "o",
+   "i",
+   "u",
+   "h",
+   "g",
+   "f",
+   "g"
+  ],
+  "duration_ms": 602,
+  "points": 27,
+  "ctc_top3": [
+   "of 479",
+   "off 294",
+   "og 89"
+  ],
+  "ctc_greedy": "of",
+  "ctc_forced": [
+   {
+    "ctc": -0.8680482992167526,
+    "final": 22.104636020210297,
+    "freq": 249,
+    "logFreq": 5.517452896465109,
+    "word": "of"
+   },
+   {
+    "ctc": -1.954008806609636,
+    "final": 21.61567930229837,
+    "freq": 221,
+    "logFreq": 5.398162701518205,
+    "word": "off"
+   }
+  ],
+  "geo_top3": [
+   "ough 200",
+   "pfg 133",
+   "pugh 111"
+  ],
+  "lexicon": {
+   "of": 249,
+   "off": 221,
+   "og": 180
+  },
+  "others": {
+   "gboard": "off",
+   "swiftkey": "off",
+   "futo": "off",
+   "heliboard": "off"
+  },
+  "cause": "lexicon frequency: of 249 > off 221 is the larger term; the path slows at f (0.11 of its median speed) but the doubled f gets no extra hold, and the end runs on to g",
+  "score_gap_target_minus_top1": {
+   "top1": "of",
+   "ctc_term": -0.262,
+   "length_term": 0.25,
+   "freq_term": -0.477,
+   "final": -0.489
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 29,
+  "word": 3,
+  "target": "everything",
+  "committed": "every",
+  "miss_on_device": true,
+  "source": "misses/cleverkeys-replay-sentences-i029.inj",
+  "start_xy": [
+   310.1,
+   1586.8
+  ],
+  "end_xy": [
+   601.8,
+   1765.3
+  ],
+  "start_key": "r",
+  "end_key": "h",
+  "path_keys": [
+   "r",
+   "f",
+   "g",
+   "f",
+   "d",
+   "r",
+   "e",
+   "r",
+   "t",
+   "y",
+   "u",
+   "y",
+   "u",
+   "h",
+   "g",
+   "t",
+   "y",
+   "g",
+   "h"
+  ],
+  "duration_ms": 1361,
+  "points": 83,
+  "ctc_top3": [
+   "every 179",
+   "event 173",
+   "everyone 152"
+  ],
+  "ctc_greedy": "eveuth",
+  "ctc_forced": [
+   {
+    "ctc": -11.541191737128429,
+    "final": 20.094986431219436,
+    "freq": 219,
+    "logFreq": 5.3890717298169575,
+    "word": "every"
+   },
+   {
+    "ctc": -10.743434729946785,
+    "final": 20.056986783538367,
+    "freq": 207,
+    "logFreq": 5.332718793265852,
+    "word": "event"
+   },
+   {
+    "ctc": -33.74001086406224,
+    "final": 19.71628835299135,
+    "freq": 214,
+    "logFreq": 5.365976015022318,
+    "word": "everything"
+   }
+  ],
+  "geo_top3": [
+   "edgeworth 192",
+   "everything 187",
+   "referring 137"
+  ],
+  "lexicon": {
+   "event": 207,
+   "everyone": 213,
+   "every": 219,
+   "everything": 214
+  },
+  "others": {
+   "gboard": "they're",
+   "swiftkey": "everything",
+   "futo": "event",
+   "heliboard": "everything"
+  },
+  "cause": "trace starts on the e/r edge and never reaches v, i or n; CTC cannot read it, the geometric engine can",
+  "score_gap_target_minus_top1": {
+   "top1": "every",
+   "ctc_term": -1.536,
+   "length_term": 1.25,
+   "freq_term": -0.092,
+   "final": -0.379
+  }
+ },
+ {
+  "phone": "pixel",
+  "item": 19,
+  "word": 4,
+  "target": "tomorrow",
+  "committed": "tomorrow",
+  "miss_on_device": false,
+  "source": "raw/cleverkeys-replay-sentences-010.inj",
+  "start_xy": [
+   441.2,
+   1581.1
+  ],
+  "end_xy": [
+   168.1,
+   1604.7
+  ],
+  "start_key": "t",
+  "end_key": "w",
+  "path_keys": [
+   "t",
+   "y",
+   "u",
+   "i",
+   "o",
+   "k",
+   "m",
+   "k",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "t",
+   "r",
+   "t",
+   "y",
+   "u",
+   "i",
+   "o",
+   "i",
+   "u",
+   "y",
+   "t",
+   "r",
+   "e",
+   "w"
+  ],
+  "duration_ms": 3751,
+  "points": 196,
+  "ctc_top3": [
+   "tomorrow 902",
+   "tomorrows 55",
+   "torture 11"
+  ],
+  "ctc_greedy": "tomorow",
+  "ctc_forced": [
+   {
+    "ctc": -3.3219133268867154,
+    "final": 22.76126059612725,
+    "freq": 204,
+    "logFreq": 5.318119993844706,
+    "word": "tomorrow"
+   },
+   {
+    "ctc": -18.163222889212193,
+    "final": 19.96092891959307,
+    "freq": 157,
+    "logFreq": 5.0562458053489445,
+    "word": "tomorrows"
+   }
+  ],
+  "geo_top3": [
+   "tomorrow 931",
+   "tintype 17",
+   "rochelle 10"
+  ],
+  "lexicon": {
+   "tomorrows": 157,
+   "torture": 188,
+   "tomorrow": 204
+  },
+  "others": {
+   "gboard": "tomorrow",
+   "swiftkey": "tomorrow",
+   "futo": "tomorrow",
+   "heliboard": "tomorrow"
+  },
+  "cause": "not a decode miss: the JVM decodes tomorrow (904) on every phone and the Note10+ and Pixel committed it; the Saga logged no commit after the UP, cause not determined from the bench logs"
+ }
+]

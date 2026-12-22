@@ -1,0 +1,1 @@
+Pixel 11 Pro voice rows measured before the two Pixels were moved apart (Pixel 11 Pro to the attic, Pixel 8 Pro to the basement; 2026-12-21). The Gboard rows here are the 18 clips covered by Gboard's dictation consent sheet. Kept for reference, not scored: the scored Pixel 11 Pro voice rows are the ../voice-*.jsonl files, a full rerun of every set after the move.

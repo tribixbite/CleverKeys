@@ -123,14 +123,17 @@ Method, every version and per-phone numbers: [docs/eval/2026-12-21-keyboard-benc
 | Swipe, real human traces²: short words | **98 %** | 93 % | 90 % | 95 % | 87 % |
 | Swipe, real human traces²: contractions | 79 % | **100 %** | **100 %** | 83 % | **100 %** |
 | Swipe, real human traces²: whole sentences exact | 59 % | 74 % | 67 % | **79 %** | 69 % |
+| Swipe, real human traces², slowest swipes (twice the duration): whole sentences exact⁸ | 61 % | 34 % | 42 % | 54 % | 47 % |
+| Swipe, synthetic: slang and tech sentences exact⁹ | 54 % | 89 % | **90 %** | 60 % | 30 % |
+| Tap: slang and tech sentences exact⁹ | 83 % | **97 %** | 93 % | 93 % | 87 % |
 | Keyboard shown, cold start (median) | **129 ms** | 319 ms | 231 ms | 185 ms | 181 ms |
 | Keyboard shown, warm (median) | **76 ms** | 128 ms | 83 ms | 95 ms | 85 ms |
-| Voice, word error rate³ (Note10+ / Saga / Pixel 8 Pro) | **5.1 % / 20.4 % / 9.1 %** tiny, **3.7 % / 12.2 % / 2.3 %** small | 14.4–26.9 % / 60.6–64.3 %⁵ / 25.8 %⁵ | 19.3 % / 62.9 % / 26.3–32.9 %⁶ | 20.7 % / 31.7 % / 17.6 % | no voice input |
+| Voice, word error rate³ (Note10+ / Saga / Pixel 8 Pro) | **5.1 % / 20.4 %** / 7.1 % tiny, **3.7 % / 12.2 % / 2.8 %** small | 14.4–26.9 % / 60.6–64.3 %⁵ / 41.6 % | 19.3 % / 62.9 % / 42.8 %⁶ | 20.7 % / 31.7 % / **5.1 %** | no voice input |
 | Voice runs on | the phone | Google's servers⁴ | Google's servers | the phone | — |
 | Pixel 11 Pro⁷: typed misspellings corrected | **85 %** | 50 % | 65 % | 60 % | 80 % |
 | Pixel 11 Pro⁷: swipe, real human traces², whole sentences exact | 60 % | 77 % | 67 % | **80 %** | 70 % |
 | Pixel 11 Pro⁷: keyboard shown, cold / warm (median) | **103 / 43 ms** | 144 / 94 ms | 152 / 65 ms | 130 / 78 ms | 138 / 71 ms |
-| Pixel 11 Pro⁷: voice, word error rate | **4.8 %** tiny, **2.0 %** small | not measured⁷ | 13.0 % | 19.5 % | no voice input |
+| Pixel 11 Pro⁷: voice, word error rate | **3.1 %** tiny, **2.0 %** small | 4.0 %⁷ | 28.9 % | 3.7 % | no voice input |
 
 <sub>¹ SwiftKey's typing numbers are the fresh copies on the Saga and the Pixel; the Note10+'s
 copy was the owner's signed-in, personalised one (reported separately in the doc). ² Held-out
@@ -142,13 +145,19 @@ CleverKeys tiny / small = the 45 MB / 142 MB Moonshine voice pack. ⁴ Gboard sh
 screen; whether it transcribes on the phone or a server is Google's choice. ⁵ Two runs each on the
 Note10+ and the Saga; on the Saga Gboard heard the audio (recorder active) but returned nothing
 for 5–7 of 18 clips; SwiftKey, which dictates through Google's speech service, left 7 empty
-there. On the Pixel 8 Pro 16 Gboard clips were rerun because their first take overlapped other
-audio in the house; the first takes had scored 13.3 %. ⁶ The Pixel 8 Pro
+there. The Pixel rows are full reruns after the two Pixels were moved apart (the earlier takes
+overlapped other audio in the house; kept in the doc, not scored); Gboard and SwiftKey lost
+words mostly at the start and end of clips. ⁶ The Pixel 8 Pro
 (GrapheneOS, no Google account) had no system speech recogniser, which SwiftKey's voice needs:
 Google's (`com.google.android.tts`) was installed and set as the default for its runs (two runs).
 ⁷ The maintainer's own phone (Android 17), added on 2026-12-21 and not pooled; its Gboard and
-SwiftKey are its day-to-day copies. Its Gboard voice is not measured: a new-dictation consent
-sheet covered every clip and was not answered.</sub>
+SwiftKey are its day-to-day copies. Its Gboard voice was measured after its new dictation sheet
+was declined ("No thanks"). ⁸ The same paths drawn at half the speed; at normal speed the row
+above. CleverKeys is level from twice as fast to twice as slow; the others drop on the slowest
+swipes (doc: speed curve). ⁹ 30 sentences of tech words, slang and proper nouns (`chatgpt`,
+`rizz`, `kubernetes`, …), Note10+ / Saga / Pixel 8 Pro pooled. 8 of the words are not in
+CleverKeys' dictionary, and it never swiped them right; a slang and tech dictionary supplement
+is an open item.</sub>
 
 ### Why CleverKeys?
 

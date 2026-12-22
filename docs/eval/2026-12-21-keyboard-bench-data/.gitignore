@@ -1,8 +1,13 @@
 # full-resolution screenshots stay local; the < 1000 px JPEG copies are kept
 */shots/*.png
+*/*/shots/*.png
 # per-batch injector scripts and logcat are kept only inside raw.tar.xz (41 MB unpacked)
 */raw/*
 */*/raw/*
 # except the pilot's CleverKeys swipe scripts, KbBenchPilotReplayTest's fixtures
 !pilot-note/raw/cleverkeys-synth-*-000.inj
 !pilot-note/raw/cleverkeys-replay-*-000.inj
+# per-clip voice screenshots stay outside the repository (shots-manifest.txt lists them with
+# sha256); the few that document a failure are tracked explicitly
+*/shots/voice-*.jpg
+*/*/shots/*
