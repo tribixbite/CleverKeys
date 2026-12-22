@@ -406,7 +406,7 @@ def load_set(name: str) -> List[Item]:
         return out
     if name in ("long", "short"):
         return [Item(w, [w]) for w in read_list(f"{name}.txt")]
-    if name in ("sentences", "jargon"):
+    if name in ("sentences", "jargon", "jargon2"):
         return [Item(s, s.split()) for s in read_list(f"{name}.txt")]
     if name == "typos":
         out = []
@@ -1742,7 +1742,7 @@ def summarize(out: Path) -> None:
                     st = "contractions-ambiguous"
                 acc.setdefault((r["keyboard"], r["phone"], r["mode"], st), {})[r["i"]] = r
                 # words with a doubled letter, across the word sets, as their own group
-                if st not in ("sentences", "typos", "jargon") and re.search(r"(.)\1", r["letters"]):
+                if st not in ("sentences", "typos", "jargon", "jargon2") and re.search(r"(.)\1", r["letters"]):
                     acc.setdefault((r["keyboard"], r["phone"], r["mode"], "double-letter words"),
                                    {})[f"{st}:{r['i']}"] = r
         for f in sorted(pdir.glob("load-*.jsonl")):
@@ -1803,7 +1803,7 @@ def summarize(out: Path) -> None:
             if r is None:
                 cells.append("")
             elif kind == "accuracy":
-                extra = f", WER {r['wer_pct']}" if st in ("sentences", "jargon") else ""
+                extra = f", WER {r['wer_pct']}" if st in ("sentences", "jargon", "jargon2") else ""
                 cells.append(f"{r['exact_pct']} % (n={r['n']}{extra})")
             elif kind.startswith("load"):
                 cells.append(f"{r['shown_ms_p50']} ms (p90 {r['shown_ms_p90']}, n={r['n']})")
@@ -2273,7 +2273,7 @@ def main() -> None:
     s = sub.add_parser("run")
     s.add_argument("kb", choices=sorted(KEYBOARDS))
     s.add_argument("mode", choices=["tap", "synth", "synthflat", "replay", *SPEED_MODES])
-    s.add_argument("set", choices=["contractions", "long", "short", "sentences", "typos", "jargon"])
+    s.add_argument("set", choices=["contractions", "long", "short", "sentences", "typos", "jargon", "jargon2"])
     s.add_argument("--limit", type=int, default=0)
     s.add_argument("--offset", type=int, default=0)
     s.add_argument("--only", default="", help="comma-separated item indexes to rerun, one per batch")
