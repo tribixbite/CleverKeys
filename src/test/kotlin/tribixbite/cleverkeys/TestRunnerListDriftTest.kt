@@ -65,6 +65,9 @@ class TestRunnerListDriftTest {
         "tribixbite.cleverkeys.autocorrect.DroppedDoubleMarginEval",
         // docs/eval/2026-11-26-secondary-bypass-gate.md
         "tribixbite.cleverkeys.autocorrect.SecondaryBypassEval",
+        // docs/eval/2026-12-21-keyboard-bench.md, miss diagnosis: decodes the bench's missed
+        // replay swipes on the JVM and writes build/kbbench-miss-diagnosis/decodes.jsonl.
+        "tribixbite.cleverkeys.swipe.KbBenchMissDiagnosisTest",
     )
 
     // Matches an array literal element: a single-quoted FQCN in build.gradle.
