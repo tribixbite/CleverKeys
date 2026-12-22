@@ -1,0 +1,86 @@
+# Sentence context, sloppy endpoints and modern words for swipes (2026-12-22)
+
+The maintainer asked for three things after the keyboard bench
+([2026-12-21](2026-12-21-keyboard-bench.md)): add the missing words, tolerate sloppy swipes, use the
+sentence. This is what was measured, what ships and what does not.
+
+| Part | Outcome |
+|---|---|
+| Dictionary | **Ships.** 269 modern words, none removed, no existing score changed |
+| Sentence context (English) | **Ships.** Held-out swipes correct 92.05 % → 93.07 %, 45 fixed / 15 broken |
+| Tolerance for a first/last letter on a neighbour key | **Rejected.** No setting gave a gain worth shipping |
+| Geometric engine as a second opinion | **Positive, not wired.** 26 / 11 → 35 / 10 on top of context |
+
+## Data and protocol
+
+- Swipes: the FUTO val and test pools (12,318 human traces), minus the 198 traces the bench
+  replays. They are token-weighted ("the" is the commonest target), as typing is. The 2026-09-26
+  replay that failed the static LM weighted every distinct word equally.
+- Contexts: up to three per trace, sampled from UD English-EWT train/test and the language model's
+  held-out split. A trace's contexts are averaged, so the trace is the unit.
+- Constants are picked on the tune half (hash of the trace id) and read once on the confirm half.
+  The bench's own sentences are reported, never tuned on.
+- Tool: `SwipeSentenceContextEval` (opt-in) writes the slates, `scripts/swipe_context_sweep.py`
+  scores them. The first run was stopped at 6,091 traces once the tolerance answer was clear
+  (5,943 with a dictionary word and a context); the second decoded 5,000 (4,733).
+
+## Sentence context
+
+`final + W · ln(P(w | prev) / P(w))`, with the row's backoff for an unlisted word.
+
+| Model (confirm half, 2,929 traces) | Best W on tune | Correct | Fixed / broken |
+|---|---:|---:|---:|
+| none (as shipped before) | – | 92.05 % | – |
+| `lm/en.cklm`, the tap model | 0.15 | 92.41 % | 13 / 3 |
+| `lm_swipe/en.cklm` | 0.20 | **93.07 %** | **45 / 15** |
+
+- The tap model keeps 20 continuations per previous word. After `the` or `to` nearly every word is
+  then "unlisted" and looks alike. Lifting only that cap gives most of the gain.
+- Text independence: on UD EWT contexts only, a raw-count model with the cap lifted (count ≥ 3) made
+  25 fixes / 6 breaks on confirm, against 9 / 3 with a top-20 cap. On contexts from the training
+  corpora's own held-out split it was 29 / 7, so some of that part is similarity of source.
+- Two previous words (trigram) was not better: 39 / 15 against 35 / 11 for the full bigram on UD EWT.
+- W is a real optimum: at 0.4 the tune half is at 48 fixed / 40 broken.
+- The bar's top 8 words with rounded scores lose nothing on confirm against the raw top 20 (45 / 15
+  both), so the step runs at commit, where the text before the cursor is current.
+- Why the earlier verdicts differ: 2026-08-22 tested learned pairs, 2026-09-26 the capped model with
+  distinct words weighted equally.
+
+## Sloppy endpoints: rejected
+
+The first (or last) letter could be read off the key the finger landed on, at
+`base + slope · extra distance`. Five cost settings for each end, top-1 changes on tune (confirm):
+
+| Setting (base/slope/reach) | Start: fixed / broken | End: fixed / broken |
+|---|---:|---:|
+| 0.0/1.0/1.2 | 6 / 60 (4 / 58) | 3 / 51 (8 / 63) |
+| 0.0/3.0/1.2 | 1 / 11 (2 / 16) | 1 / 16 (4 / 14) |
+| 0.5/1.0/1.2 | 2 / 30 (3 / 40) | 2 / 33 (4 / 34) |
+| 1.0/3.0/1.2 | 0 / 4 (0 / 10) | 1 / 4 (3 / 5) |
+| 0.0/1.0/0.5 | 4 / 14 (2 / 11) | 1 / 12 (5 / 12) |
+
+Requiring the tolerant reading to win by a margin (0.25 to 3 nats) removed the breaks and the fixes
+together. The reason is the word prior: once the first letter is negotiable, a frequent word one key
+away beats the word that was drawn. The code was removed from the app.
+
+## The geometric engine as a second opinion: measured, not wired
+
+Adding `0.05 · ln(geometric score)` on top of context gave 35 fixed / 10 broken against 26 / 11 on
+the confirm half (2,358 traces; 93.14 % → 93.55 %). It decodes in about 2 ms on the dev phone, but
+every swipe would run both engines and keep the second one's index and word list in memory.
+It does not fix `food → did`. Open: maintainer's decision.
+
+## Dictionary
+
+`scripts/dictionaries/en/en_supplement.tsv`: words newer than wordfreq's data (which ends in 2021 and
+scores `chatgpt` 0), each with an estimated zipf in four steps. The estimates are judgements. Word
+count 98,098 → 98,367.
+
+The list was prompted by the bench's jargon set, which names 8 of the words. That set is therefore no
+longer a blind test; `fixtures/jargon2.txt` was written afterwards and used as first written (it
+turned out to miss `venmoed` and `venusaur`).
+
+## The bench's replayed sentences, decoded on the JVM (report only)
+
+18 of 30 before, 22 with context. Fixed: `off of`, `report reporter`, `eight right`, `noon non`.
+Changed but still wrong: `everything`. Still missed: address, know, if, try, near, us, food (twice).

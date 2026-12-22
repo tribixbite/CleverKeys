@@ -3,7 +3,10 @@ package tribixbite.cleverkeys.swipe
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import org.json.JSONObject
+import tribixbite.cleverkeys.swipe.ctc.CtcBeamDecoder
 import tribixbite.cleverkeys.swipe.ctc.CtcCandidate
+import tribixbite.cleverkeys.swipe.ctc.CtcEmissions
+import tribixbite.cleverkeys.swipe.ctc.CtcFeaturizer
 import tribixbite.cleverkeys.swipe.ctc.CtcEmissionModel
 import tribixbite.cleverkeys.swipe.ctc.CtcLayout
 import tribixbite.cleverkeys.swipe.ctc.CtcLearnedPrior
@@ -227,6 +230,23 @@ class CtcReplayEngine private constructor(
      */
     fun fullBeamDecoder(prior: CtcLearnedPrior = CtcLearnedPrior.NONE): CtcSwipeDecoder =
         CtcSwipeDecoder(model, layout, trie, params.copy(topK = params.beamWidth), prior)
+
+    /** Encoder output for one trace: decode it repeatedly without re-running the encoder. */
+    fun emissionsOf(px: DoubleArray, py: DoubleArray, pt: DoubleArray): CtcEmissions =
+        model.emit(CtcFeaturizer.featurize(px, py, pt), padded)
+
+    private val padded by lazy { CtcFeaturizer.buildPaddedLayout(layout) }
+
+    /** The shipped trie and params (top [topK]) over ready [emissions]. */
+    fun decodeEmissions(emissions: CtcEmissions, topK: Int): List<CtcCandidate> =
+        CtcBeamDecoder.decode(emissions, trie, params.copy(topK = topK))
+
+    /** [forcedDecode] over ready [emissions]: the true score of each of [words]. */
+    fun forcedEmissions(emissions: CtcEmissions, words: List<String>): List<CtcCandidate> {
+        val constrained = words.associateWithTo(LinkedHashMap()) { frequencies[it] ?: 1.0 }
+        val forced = CtcLexiconTrie.loadStrippingNonAlphabet(layout.alphabet, constrained)
+        return CtcBeamDecoder.decode(emissions, forced, params.copy(topK = words.size))
+    }
 
     /**
      * Membership in the merged base lexicon — the `CtcLexiconMerge.ordinals` key set the

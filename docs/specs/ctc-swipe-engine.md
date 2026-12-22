@@ -1170,8 +1170,12 @@ six table scripts have all four and are ROUTED (ru `da012ded`, el `5fb58037`, uk
 ### Non-goals (v1, still true)
 
 - No two-finger / multi-stream beam (FUTO's `recognize_multi`) — single-stream only.
-- No context-LM in the decode module (a modular reranker over `CtcCandidate` remains a
-  recorded future option).
+- No context-LM in the decode module. Since 2026-12-22 English slates are re-ranked by the
+  previous word after decoding, at commit (`SwipeSentenceContext`;
+  `context-learning-and-next-word.md` "Sentence context for swipes").
+- No tolerance for a swipe that starts or ends on a neighbour key: ten cost settings were
+  measured on 6,091 human swipes and none gave a gain worth shipping
+  (`docs/eval/2026-12-22-swipe-context-and-tolerance.md`).
 - No during-gesture preview decode (commit-phase only).
 - No langpack-backed en lexicon (λ-scale constraint, As-Built "Lexicon").
 - Short words whose trace ends on a rare word's key read as an overshooting frequent word

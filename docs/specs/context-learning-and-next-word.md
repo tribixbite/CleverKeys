@@ -362,7 +362,20 @@ the whole next-word seed wherever it covers the previous word; the legacy seed (
 English keeps its curated gap-fill. Budgets: ≤ 475 KB asset, ≤ 0.91 MB heap per language,
 3.15 MB with all four resident. Tables, before/after and S2:
 `docs/eval/2026-09-29-static-lm-multilingual.md`. The failed S3 swipe gate remains in force for
-every language: no swipe rescoring.
+these models: swipes never read `lm/`. English swipes read their own fuller model since
+2026-12-22, see "Sentence context for swipes" below.
+
+**Sentence context for swipes (2026-12-22, English).** `SwipeSentenceContext` re-ranks a decoded
+slate by `ln(score) + 0.2 · ln(P(w | prev) / P(w))`, read from `assets/lm_swipe/en.cklm`
+(`build_static_lm.py --profile swipe`, 1.0 MB). It is a separate model because the tap model keeps
+20 continuations per word: enough to suggest a next word, too few to know which words are rare
+after `the`. `SuggestionHandler.rankBySentence` applies it when the swipe is committed, so the
+word before the cursor is current even when swipes queue. Shipped data only: nothing learned is
+read or written, so the learning gates do not apply. Left alone: password, terminal and blind
+fields; two-language slates; geometric slates; a user word at the top; a sentence start; the order
+of two spellings of one surface (`were` / `we're`). The model loads on the first swipe commit.
+No setting: like the `its` / `it's` choice, it is part of the ranking. Evidence and what was
+rejected: [`docs/eval/2026-12-22-swipe-context-and-tolerance.md`](../eval/2026-12-22-swipe-context-and-tolerance.md).
 
 **es/pt/sv retry (pre-registered, 2026-09-29).** Changed input: a second Leipzig corpus mixed into
 the web corpus (weights sum to 1) plus the Tatoeba weight, chosen on the OOD **dev** split by the

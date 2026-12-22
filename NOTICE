@@ -267,7 +267,7 @@ The bundled context models (src/main/assets/lm/<lang>.cklm, built by
 scripts/build_static_lm.py) are derived from word-pair counts over these
 Leipzig Corpora Collection downloads (web and news text):
 
-  English     (lm/en.cklm)  eng-com_web-public_2018_300K
+  English     (lm/en.cklm, lm_swipe/en.cklm)  eng-com_web-public_2018_300K
   German      (lm/de.cklm)  deu-de_web_2021_300K
   French      (lm/fr.cklm)  fra-fr_web_2013_300K
   Italian     (lm/it.cklm)  ita-it_web-public_2019_300K

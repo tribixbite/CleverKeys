@@ -1252,6 +1252,7 @@ tasks.register('runPureTests', JavaExec) {
     // forms of one swiped surface (its/it's), its decision tests, and the opt-in (geoFull) eval
     // behind docs/eval/2026-10-07-apostrophe-context.md.
     'tribixbite.cleverkeys.swipe.ContractionContextChooserTest',
+    'tribixbite.cleverkeys.swipe.SwipeSentenceContextTest',
     'tribixbite.cleverkeys.swipe.ApostropheContextEvalTest',
     // ARC-005: the finger-occlusion shift both swipe adapters apply at ingest — one
     // slider position must be one correction whichever engine serves the swipe.
@@ -2127,6 +2128,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.SwipeAutocapCommitTest',
     // its / it's context chooser on the real swipe path (round 3 shipped, 2026-11-04).
     'tribixbite.cleverkeys.SwipeContractionChoiceTest',
+    'tribixbite.cleverkeys.SwipeSentenceContextCommitTest',
     // gh #151 (2026-09-03): suggestion tap replaces the typed partial in editors without
     // composing/sync support (URL bars, #78 class). Pins the 736e4eee fix, which shipped
     // without coverage; red re-captured against the pre-fix conditions.

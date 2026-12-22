@@ -5,7 +5,8 @@ Build the shipped static context language model (`CKLM` v1) for CleverKeys.
 The model is a pruned word BIGRAM table — for each previous word, its top continuations with a
 quantised conditional log-probability — plus a quantised log-unigram per vocabulary word. It is
 the per-language general prior behind `StaticContextLm` (tap-prediction context multiplier and
-the next-word cold-start seed; NEVER swipe — the S3 swipe gate failed). Every language-specific
+the next-word cold-start seed; the `swipe` profile builds the fuller table swipe
+re-ranking reads). Every language-specific
 input lives in one `LangConfig` in `CONFIGS`; a language without a configuration cannot be built. See `docs/specs/context-learning-and-next-word.md` and
 `scripts/data/PROVENANCE.md` for the sources and why they were chosen.
 
@@ -88,6 +89,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import re
 import struct
 import sys
@@ -117,6 +119,34 @@ ARTEFACT_RATIO = 20.0
 ARTEFACT_MIN_COUNT = 50
 WEIGHT_GRID = (0.0, 0.05, 0.1, 0.25, 0.5, 1.0)
 SIZE_CAP_BYTES = 512 * 1024
+
+
+@dataclass(frozen=True)
+class Profile:
+    """What one consumer of the model needs from the same corpora."""
+
+    name: str
+    min_count: float
+    top_k: int
+    size_cap: int
+    out_dir: str
+    # Tatoeba weight, or None to use the language config's rule.
+    weight: float | None = None
+
+
+# `tap` is the model behind tap prediction and next-word: only the best few continuations matter.
+# `swipe` re-ranks words the decoder already holds, so it must also know which continuations are
+# RARE: the top-20 cap hid most of the signal after frequent words (`the`, `to`). Constants chosen
+# in docs/eval/2026-12-22-swipe-context-and-tolerance.md. It never counts an evaluation sentence
+# nor a sentence of the keyboard bench (scripts/kb-bench/fixtures).
+PROFILES = {
+    p.name: p
+    for p in (
+        Profile("tap", MIN_COUNT, TOP_K, SIZE_CAP_BYTES, "src/main/assets/lm"),
+        Profile("swipe", MIN_COUNT, 0xFFFF, 1024 * 1024, "src/main/assets/lm_swipe", weight=0.5),
+    )
+}
+BENCH_SENTENCES = ("sentences.txt", "jargon.txt", "jargon2.txt")
 
 # Apostrophe look-alikes the keyboard never types; normalised to ASCII before tokenizing.
 APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "′": "'"})
@@ -849,12 +879,13 @@ def combine(corpora: list[tuple[CorpusCounts, float]]) -> tuple[
 def prune(
     uni: dict[str, float], succ: dict[str, float],
     bi: dict[tuple[str, str], float], n: float,
+    profile: Profile = PROFILES["tap"],
 ) -> Model:
     by_prev: dict[str, list[tuple[str, float]]] = {}
     for (a, b), cnt in bi.items():
-        if cnt >= MIN_COUNT - 1e-9:
+        if cnt >= profile.min_count - 1e-9:
             by_prev.setdefault(a, []).append((b, cnt))
-    table = {a: sorted(v, key=lambda kv: (-kv[1], kv[0]))[:TOP_K] for a, v in by_prev.items()}
+    table = {a: sorted(v, key=lambda kv: (-kv[1], kv[0]))[:profile.top_k] for a, v in by_prev.items()}
     return Model(table=table, successors=dict(succ), unigrams=dict(uni), total_tokens=n)
 
 
@@ -1134,8 +1165,10 @@ def main() -> int:
     # language's data and overwrite that language's asset (the pre-2026-09-27 --lang bug).
     ap.add_argument("--lang", choices=tuple(CONFIGS), default="en",
                     help="model language (each has pinned corpora, vocabulary and evaluation in CONFIGS)")
+    ap.add_argument("--profile", choices=tuple(PROFILES), default="tap",
+                    help="tap = tap prediction and next-word (lm/); swipe = swipe re-ranking (lm_swipe/)")
     ap.add_argument("--cache", type=Path, default=CACHE)
-    ap.add_argument("--out-dir", type=Path, default=REPO / "src/main/assets/lm")
+    ap.add_argument("--out-dir", type=Path, default=None, help="default: the profile's asset directory")
     ap.add_argument("--contributors", type=Path, default=None,
                     help="Tatoeba contributor list (default scripts/data/tatoeba-contributors-<lang>.txt)")
     ap.add_argument("--eval-dir", type=Path, default=CACHE / "static-lm-eval",
@@ -1152,6 +1185,10 @@ def main() -> int:
     ap.add_argument("--offline", action="store_true")
     args = ap.parse_args()
     cfg = CONFIGS[args.lang]
+    profile = PROFILES[args.profile]
+    out_dir: Path = args.out_dir or REPO / profile.out_dir
+    if args.weight is None:
+        args.weight = profile.weight
     if args.context_only is None:
         context_only = frozenset(cfg.context_only)
     else:
@@ -1198,7 +1235,12 @@ def main() -> int:
         print(f"[{key}] {len(sents)} sentences -> {out}")
 
     heldout_path = args.eval_dir / f"heldout_{cfg.code}.txt"
-    excluded = frozenset(eval_keys) if cfg.exclude_eval_overlap else frozenset()
+    if profile.name == "swipe":
+        for name in BENCH_SENTENCES:
+            text = (REPO / "scripts/kb-bench/fixtures" / name).read_text(encoding="utf-8")
+            eval_keys |= {sentence_key(line) for line in text.splitlines() if line and not line.startswith("#")}
+    exclude = cfg.exclude_eval_overlap or profile.name == "swipe"
+    excluded = frozenset(eval_keys) if exclude else frozenset()
     seen: set[str] = set(excluded)
     second: CorpusCounts | None = None
     second_train: list[list[str | None]] = []
@@ -1263,22 +1305,27 @@ def main() -> int:
     if args.select_weight_only:
         return 0
 
-    model = prune(*combine(mixture(leipzig, tatoeba, weight, second, cfg.mix)))
+    model = prune(*combine(mixture(leipzig, tatoeba, weight, second, cfg.mix)), profile)
     blob, stats = encode(model, cfg.code)
-    if len(blob) > SIZE_CAP_BYTES:
-        raise SystemExit(f"model is {len(blob)} bytes, over the {SIZE_CAP_BYTES}-byte cap")
+    if len(blob) > profile.size_cap:
+        raise SystemExit(f"model is {len(blob)} bytes, over the {profile.size_cap}-byte cap")
     t1, t3, n = next_word_topk(model, ood["ood_test"], vocab)
     print(f"[model] {stats} {len(blob)} bytes; OOD-test next-word top1 {t1:.2f}% top3 {t3:.2f}% (n={n})")
 
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    cklm = args.out_dir / f"{cfg.code}.cklm"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cklm = out_dir / f"{cfg.code}.cklm"
     cklm.write_bytes(blob)
     digest = hashlib.sha256(blob).hexdigest()
 
     # Tatoeba contributors whose sentences were counted (CC BY 2.0 FR attribution).
     names = sorted(tatoeba.contributors, key=lambda s: (s.lower(), s)) if weight > 0 else []
+    if profile.name == "swipe":
+        # Same sentences minus the excluded ones: the tap model's list already credits everyone.
+        credited = set(contributors_path.read_text(encoding="utf-8").splitlines())
+        if missing := [name for name in names if name not in credited]:
+            raise SystemExit(f"{contributors_path} does not credit {missing[:5]}…; build the tap profile first")
     contributors_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(contributors_path, "w", encoding="utf-8") as fh:
+    with open(contributors_path if profile.name == "tap" else os.devnull, "w", encoding="utf-8") as fh:
         fh.write(f"# Tatoeba contributors whose {cfg.name} sentences were counted into\n")
         fh.write(f"# src/main/assets/lm/{cfg.code}.cklm (CC BY 2.0 FR, https://tatoeba.org).\n")
         fh.write(f"# Snapshot: {cfg.tatoeba.filename.split('/')[-1]} sha256 {hashes['tatoeba']}\n")
@@ -1289,7 +1336,9 @@ def main() -> int:
     weights: dict[str, float] = {"leipzig": 1.0 - cfg.mix, "tatoeba": weight}
     if second is not None:
         weights["leipzig2"] = cfg.mix
-    if cfg.tatoeba_weight is not None and args.weight is None:
+    if profile.name == "swipe":
+        rule = "fixed by the swipe profile (docs/eval/2026-12-22-swipe-context-and-tolerance.md)"
+    elif cfg.tatoeba_weight is not None and args.weight is None:
         rule = (f"Tatoeba weight{' and leipzig2 mix' if second is not None else ''} chosen on the OOD dev split "
                 f"({cfg.ood_label} dev) by the S1 gate metric — StaticLmTapEvalTest prefix-1 top-3 delta, "
                 f"STATIC_LM_EVAL_SPLIT=dev — over the pre-registered grid within the {SIZE_CAP_BYTES}-byte cap "
@@ -1310,7 +1359,7 @@ def main() -> int:
     # Recorded only where the step ran, so the shipped en sidecar stays byte-identical.
     if cfg.nfc:
         corpus["normalisation"] = "NFC"
-    if cfg.exclude_eval_overlap:
+    if exclude:
         corpus["evalOverlapDropped"] = {c.name: c.eval_overlap for c in counted}
     sidecar = {
         "format": "CKLM",
@@ -1323,8 +1372,8 @@ def main() -> int:
         "sha256": digest,
         "model": {
             "order": 2,
-            "minCount": MIN_COUNT,
-            "topK": TOP_K,
+            "minCount": profile.min_count,
+            "topK": profile.top_k,
             "quantStepsPerNat": QUANT_STEPS_PER_NAT,
             "vocabulary": cfg.vocabulary_note,
             # Machine-readable form of the above: StaticLmAssetDriftTest rebuilds the allowed set
@@ -1355,7 +1404,7 @@ def main() -> int:
         ],
         "tatoebaContributors": len(names),
     }
-    (args.out_dir / f"{cfg.code}.json").write_text(json.dumps(sidecar, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    (out_dir / f"{cfg.code}.json").write_text(json.dumps(sidecar, indent=2, ensure_ascii=False) + "\n", "utf-8")
     print(f"[write] {cklm} sha256 {digest}; {len(names)} Tatoeba contributors -> {contributors_path}")
     return 0
 

@@ -21,6 +21,7 @@ import tribixbite.cleverkeys.autocorrect.SpaceCommit
 import tribixbite.cleverkeys.autocorrect.SpaceCommitResolver
 import tribixbite.cleverkeys.swipe.ContractionContextChooser
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
+import tribixbite.cleverkeys.swipe.SwipeSentenceContext
 import tribixbite.cleverkeys.swipe.SwipeContractionPolicy
 import tribixbite.cleverkeys.swipe.ctc.CtcLanguageSupport
 
@@ -367,6 +368,43 @@ class SuggestionHandler(
             // rather than silently re-associated (CK-150-024).
             languages?.takeIf { it.size == words.size }?.let { labels -> order.map { labels[it] } },
             order.first().takeIf { it != 0 },
+        )
+    }
+
+    /**
+     * [slate] re-ranked by how well each word follows the word before the cursor
+     * ([SwipeSentenceContext]; shipped data only, so the learning gates do not apply), or [slate]
+     * itself when nothing moves. It leaves the slate alone unless:
+     *  - the CTC decoder produced it (the weight was measured on that decoder's scores);
+     *  - it is an English single-language slate (a merged one is ranked by position, not score);
+     *  - the field is an ordinary text editor, whose text before the cursor can be trusted;
+     *  - slot 0 is not a user word, which is the user's explicit choice.
+     * The caller skips it for password fields.
+     */
+    private fun rankBySentence(
+        slate: RescoredSlate,
+        ic: InputConnection?,
+        editorInfo: EditorInfo?,
+        origin: SuggestionOrigin?,
+        activeLanguage: String?,
+    ): RescoredSlate {
+        if (origin != SuggestionOrigin.CTC || slate.languages != null || slate.words.size < 2) return slate
+        if (SwipeContractionPolicy.baseSubtag(activeLanguage) != SwipeContractionPolicy.ENGLISH) return slate
+        if (TerminalUtils.editorKind(editorInfo, config.custom_terminal_packages) != TerminalUtils.EditorKind.TEXT) {
+            return slate
+        }
+        val lm = BigramModel.getInstance(context).swipeLmFor(context, SwipeContractionPolicy.ENGLISH) ?: return slate
+        val previous = ContractionContextChooser.previousWord(editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS))
+            ?.takeIf(lm::hasContext) ?: return slate
+        if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
+        val order = SwipeSentenceContext.order(slate.words, slate.scores) { lm.contextRatio(previous, it) } ?: return slate
+        vlog { "SWIPE sentence context reordered the slate: $order" }
+        return RescoredSlate(
+            order.map { slate.words[it] },
+            order.map { slate.scores[it] },
+            null,
+            // A learned promotion keeps its note only while it still holds rank 1.
+            slate.promotedIndex.takeIf { order.first() == 0 },
         )
     }
 
@@ -1377,7 +1415,9 @@ class SuggestionHandler(
         // `its` / `it's` from the previous word (round 3, eval doc §8): after the rescorer, so it
         // judges the slate's final top two; before the augment, so an appended possessive is
         // never a slot. Skipped for password fields, like the rescorer above.
-        val chosen = if (passwordField) rescored else chooseContractionForm(rescored, ic, activeLanguage)
+        val chosen = if (passwordField) rescored else chooseContractionForm(
+            rankBySentence(rescored, ic, editorInfo, origin, activeLanguage), ic, activeLanguage
+        )
         val rescoredPredictions = chosen.words
         val rescoredScores = chosen.scores
         val promotedIndex = chosen.promotedIndex

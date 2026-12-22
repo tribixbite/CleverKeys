@@ -386,7 +386,10 @@ class StaticContextLm private constructor(
         /** Quantisation step: probabilities are stored as round(−ln p × 16), one byte. */
         const val QUANT_STEPS_PER_NAT = 16
 
-        /** The builder's per-previous-word cap; the drift test holds the asset to it. */
+        /**
+         * The builder's per-previous-word cap for the TAP model; the drift test holds `lm/` to it.
+         * Not a format limit: the swipe model (`lm_swipe/`) keeps every counted continuation.
+         */
         const val MAX_CONTINUATIONS = 20
 
         /** u32 id + u32 offset + u16 count. */
@@ -395,6 +398,10 @@ class StaticContextLm private constructor(
         /** Asset path for a language, e.g. `lm/en.cklm`. */
         @JvmStatic
         fun assetNameFor(language: String): String = "lm/$language.cklm"
+
+        /** Asset path of the fuller model swipe re-ranking reads, e.g. `lm_swipe/en.cklm`. */
+        @JvmStatic
+        fun swipeAssetNameFor(language: String): String = "lm_swipe/$language.cklm"
 
         private const val MIN_BACKOFF_MASS = 1e-3
 
@@ -548,7 +555,7 @@ class StaticContextLm private constructor(
                 val count = readShort(graph, e + 8)
                 require(id in 0 until vocabSize && id > lastPrev) { "CKLM: prev index not ascending at $s" }
                 require(off == expectedOffset) { "CKLM: continuation offset gap at prev $s" }
-                require(count in 1..MAX_CONTINUATIONS) { "CKLM: prev $s has $count continuations" }
+                require(count >= 1) { "CKLM: prev $s has $count continuations" }
                 var p = base + off
                 var last = 0
                 for (c in 0 until count) {

@@ -90,6 +90,10 @@ and must be re-evaluated (`StaticLmTapEvalTest`). The contributor list
 `scripts/data/tatoeba-contributors-en.txt` is regenerated from the same file and must be
 committed with the model.
 
+`src/main/assets/lm_swipe/en.cklm` (`--profile swipe`, 2026-12-22) is counted from the same two
+pinned files, minus the UD EWT dev/test sentences and the keyboard bench's own sentences
+(`scripts/kb-bench/fixtures`); the contributor list above credits a superset of its authors.
+
 ### Other languages (2026-09-29, `--lang es|de|fr|it|pt|sv`)
 
 Each language is one `LangConfig` in `scripts/build_static_lm.py`; the pins below are copied from

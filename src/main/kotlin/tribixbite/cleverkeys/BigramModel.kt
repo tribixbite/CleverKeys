@@ -154,6 +154,10 @@ class BigramModel internal constructor() { // internal: a fresh instance per pur
      */
     private val staticLms = ConcurrentHashMap<String, StaticContextLm>()
 
+    /** The fuller models of `lm_swipe/`, read only by swipe re-ranking ([swipeLmFor]). */
+    private val swipeLms = ConcurrentHashMap<String, StaticContextLm>()
+    private val swipeLoadAttempted: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** Languages whose asset load has been attempted (success or failure). */
     private val seedLoadAttempted: MutableSet<String> =
         java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
@@ -545,31 +549,61 @@ class BigramModel internal constructor() { // internal: a fresh instance per pur
      * @return true when an LM was installed for [language]
      */
     private fun loadStaticLm(context: Context, language: String): Boolean {
-        val asset = StaticContextLm.assetNameFor(language)
+        val lm = readLm(context, language, StaticContextLm.assetNameFor(language)) ?: return false
+        installStaticLm(language, lm)
+        return true
+    }
+
+    /**
+     * Read, parse and alias one CKLM asset; null when it is absent (normal for most languages) or
+     * malformed (logged). Blocking: runs on [SEED_LOADER].
+     */
+    private fun readLm(context: Context, language: String, asset: String): StaticContextLm? {
         val bytes = try {
             context.assets.open(asset).use { it.readBytes() }
         } catch (e: IOException) {
-            return false
+            return null
         }
         val started = System.nanoTime()
         val parsed = try {
             StaticContextLm.parse(bytes)
         } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Malformed static context LM $asset; keeping the built-in tables", e)
-            return false
+            Log.e(TAG, "Malformed static context LM $asset; ignoring it", e)
+            return null
         }
         val lm = parsed.withReplaceAliases(lookupAliases(parsed, language, replaceAliasesFor(context, language)))
-        installStaticLm(language, lm)
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
             Log.d(
                 TAG,
-                "Static context LM for $language: ${lm.pairCount} pairs over ${lm.prevCount} " +
+                "Static context LM $asset: ${lm.pairCount} pairs over ${lm.prevCount} " +
                     "previous words, ${lm.aliasCount} contraction aliases, " +
                     "${lm.retainedBytes() / 1024} KiB, loaded in " +
                     "${(System.nanoTime() - started) / 1_000_000} ms"
             )
         }
-        return true
+        return lm
+    }
+
+    /**
+     * The swipe re-ranking model for [language], or null when none is loaded. The first call
+     * queues the load (once per process) and returns at once: that swipe keeps the decoder's
+     * order, and a user who never swipes never holds the model.
+     */
+    internal fun swipeLmFor(context: Context?, language: String): StaticContextLm? {
+        swipeLms[language]?.let { return it }
+        if (context != null && swipeLoadAttempted.add(language)) {
+            val appContext = context.applicationContext ?: context
+            SEED_LOADER.execute {
+                readLm(appContext, language, StaticContextLm.swipeAssetNameFor(language))
+                    ?.let { installSwipeLm(language, it) }
+            }
+        }
+        return null
+    }
+
+    /** Install a parsed swipe model for [language] (the loader's last step and the test seam). */
+    internal fun installSwipeLm(language: String, lm: StaticContextLm) {
+        swipeLms[language] = lm
     }
 
     /**
