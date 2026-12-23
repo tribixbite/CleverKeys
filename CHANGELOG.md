@@ -752,6 +752,10 @@ editor that used to be listed here already ship in 2.0.)
 - With English and French both active, a typo of a contraction typed with its apostrophe is
   corrected again whichever language it belongs to: `dom't` becomes `don't` and `c'esst` becomes
   `c'est` (both had been left as typed since the fix above).
+- An accented word typed without its accents gets them back even when it has a doubled letter: French
+  `annee`, `donnees` and `idee` become `année`, `données` and `idée`; autocorrect dropped a letter
+  instead (`ide`). Fewer accented words are mistaken for typos in German, Spanish, Italian,
+  Portuguese and Swedish too.
 - German no longer offers `ber`, a fragment of `über` from broken web text.
 - A custom short swipe set to Home, End, an arrow, Backspace, Delete, Enter or another key now acts
   on the clipboard entry you are editing, like the keyboard's own keys; it moved the cursor of the
