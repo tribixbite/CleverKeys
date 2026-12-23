@@ -158,35 +158,47 @@ whole items (both phones of an item together).
 
 | Test | CleverKeys | Gboard | Microsoft SwiftKey | FUTO Keyboard | HeliBoard |
 |---|---|---|---|---|---|
-| Tap: misspelled word corrected | 17/20 85 % [70-100] | 13/20 65 % [45-85] | 15/20 75 % [55-90] | - | - |
-| Tap, sentences: words exact | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | - | - |
-| Tap, sentences: words, accents ignored | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | - | - |
-| Swipe, sentences: words exact | 84/101 83 % [75-90] | 101/101 100 % [80-100] | 100/101 99 % [97-100] | - | - |
-| Swipe, sentences: words, accents ignored | 84/101 83 % [75-90] | 101/101 100 % [80-100] | 100/101 99 % [97-100] | - | - |
-| Swipe: whole sentences exact | 3/15 20 % [0-40] | 15/15 100 % [80-100] | 14/15 93 % [80-100] | - | - |
-| Swipe: whole sentences, accents ignored | 3/15 20 % [0-40] | 15/15 100 % [80-100] | 14/15 93 % [80-100] | - | - |
+| Tap: misspelled word corrected | 34/40 85 % [70-100] | 22/40 55 % [35-75] | 26/40 65 % [45-82] | 32/40 80 % [60-95] | 32/40 80 % [60-95] |
+| Tap, sentences: words exact | 202/202 100 % [80-100] | 202/202 100 % [80-100] | 202/202 100 % [80-100] | 202/202 100 % [80-100] | 202/202 100 % [80-100] |
+| Tap, sentences: words, accents ignored | 202/202 100 % [80-100] | 202/202 100 % [80-100] | 202/202 100 % [80-100] | 202/202 100 % [80-100] | 202/202 100 % [80-100] |
+| Swipe, sentences: words exact | 167/202 83 % [74-90] | 202/202 100 % [80-100] | 198/202 98 % [95-100] | 194/202 96 % [91-100] | 201/202 100 % [98-100] |
+| Swipe, sentences: words, accents ignored | 167/202 83 % [74-90] | 202/202 100 % [80-100] | 198/202 98 % [95-100] | 194/202 96 % [91-100] | 201/202 100 % [98-100] |
+| Swipe: whole sentences exact | 7/30 23 % [7-47] | 30/30 100 % [80-100] | 27/30 90 % [73-100] | 24/30 80 % [60-97] | 29/30 97 % [90-100] |
+| Swipe: whole sentences, accents ignored | 7/30 23 % [7-47] | 30/30 100 % [80-100] | 27/30 90 % [73-100] | 24/30 80 % [60-97] | 29/30 97 % [90-100] |
 
 ## English, Colemak: pixel
 
 | Test | CleverKeys | Gboard | Microsoft SwiftKey | FUTO Keyboard | HeliBoard |
 |---|---|---|---|---|---|
-| Tap: misspelled word corrected | 17/20 85 % [70-100] | 13/20 65 % [45-85] | 15/20 75 % [55-90] | - | - |
-| Tap, sentences: words exact | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | - | - |
-| Tap, sentences: words, accents ignored | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | - | - |
-| Swipe, sentences: words exact | 84/101 83 % [75-90] | 101/101 100 % [80-100] | 100/101 99 % [97-100] | - | - |
-| Swipe, sentences: words, accents ignored | 84/101 83 % [75-90] | 101/101 100 % [80-100] | 100/101 99 % [97-100] | - | - |
-| Swipe: whole sentences exact | 3/15 20 % [0-40] | 15/15 100 % [80-100] | 14/15 93 % [80-100] | - | - |
-| Swipe: whole sentences, accents ignored | 3/15 20 % [0-40] | 15/15 100 % [80-100] | 14/15 93 % [80-100] | - | - |
+| Tap: misspelled word corrected | 17/20 85 % [70-100] | 13/20 65 % [45-85] | 15/20 75 % [55-90] | 16/20 80 % [60-95] | 16/20 80 % [60-95] |
+| Tap, sentences: words exact | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] |
+| Tap, sentences: words, accents ignored | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] |
+| Swipe, sentences: words exact | 84/101 83 % [75-90] | 101/101 100 % [80-100] | 100/101 99 % [97-100] | 97/101 96 % [91-100] | 101/101 100 % [80-100] |
+| Swipe, sentences: words, accents ignored | 84/101 83 % [75-90] | 101/101 100 % [80-100] | 100/101 99 % [97-100] | 97/101 96 % [91-100] | 101/101 100 % [80-100] |
+| Swipe: whole sentences exact | 3/15 20 % [0-40] | 15/15 100 % [80-100] | 14/15 93 % [80-100] | 12/15 80 % [60-100] | 15/15 100 % [80-100] |
+| Swipe: whole sentences, accents ignored | 3/15 20 % [0-40] | 15/15 100 % [80-100] | 14/15 93 % [80-100] | 12/15 80 % [60-100] | 15/15 100 % [80-100] |
+
+## English, Colemak: saga
+
+| Test | CleverKeys | Gboard | Microsoft SwiftKey | FUTO Keyboard | HeliBoard |
+|---|---|---|---|---|---|
+| Tap: misspelled word corrected | 17/20 85 % [70-100] | 9/20 45 % [25-65] | 11/20 55 % [35-75] | 16/20 80 % [60-95] | 16/20 80 % [60-95] |
+| Tap, sentences: words exact | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] |
+| Tap, sentences: words, accents ignored | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] | 101/101 100 % [80-100] |
+| Swipe, sentences: words exact | 83/101 82 % [73-90] | 101/101 100 % [80-100] | 98/101 97 % [92-100] | 97/101 96 % [91-100] | 100/101 99 % [97-100] |
+| Swipe, sentences: words, accents ignored | 83/101 82 % [73-90] | 101/101 100 % [80-100] | 98/101 97 % [92-100] | 97/101 96 % [91-100] | 100/101 99 % [97-100] |
+| Swipe: whole sentences exact | 4/15 27 % [7-53] | 15/15 100 % [80-100] | 13/15 87 % [67-100] | 12/15 80 % [60-100] | 14/15 93 % [80-100] |
+| Swipe: whole sentences, accents ignored | 4/15 27 % [7-53] | 15/15 100 % [80-100] | 13/15 87 % [67-100] | 12/15 80 % [60-100] | 14/15 93 % [80-100] |
 
 ## English, Colemak: CleverKeys minus the other keyboard, points [95 % interval]
 
 | Test | Gboard | Microsoft SwiftKey | FUTO Keyboard | HeliBoard |
 |---|---|---|---|---|
-| Tap: misspelled word corrected | +20 [+5, +40] | +10 [-15, +35] | - | - |
-| Tap, sentences: words exact | +0 [+0, +0] | +0 [+0, +0] | - | - |
-| Tap, sentences: words, accents ignored | +0 [+0, +0] | +0 [+0, +0] | - | - |
-| Swipe, sentences: words exact | -17 [-25, -10] | -16 [-24, -8] | - | - |
-| Swipe, sentences: words, accents ignored | -17 [-25, -10] | -16 [-24, -8] | - | - |
-| Swipe: whole sentences exact | -80 [-100, -60] | -73 [-100, -40] | - | - |
-| Swipe: whole sentences, accents ignored | -80 [-100, -60] | -73 [-100, -40] | - | - |
+| Tap: misspelled word corrected | +30 [+12, +48] | +20 [-3, +43] | +5 [-10, +20] | +5 [-10, +20] |
+| Tap, sentences: words exact | +0 [+0, +0] | +0 [+0, +0] | +0 [+0, +0] | +0 [+0, +0] |
+| Tap, sentences: words, accents ignored | +0 [+0, +0] | +0 [+0, +0] | +0 [+0, +0] | +0 [+0, +0] |
+| Swipe, sentences: words exact | -17 [-26, -10] | -15 [-24, -7] | -13 [-22, -5] | -17 [-24, -10] |
+| Swipe, sentences: words, accents ignored | -17 [-26, -10] | -15 [-24, -7] | -13 [-22, -5] | -17 [-24, -10] |
+| Swipe: whole sentences exact | -77 [-93, -53] | -67 [-93, -33] | -57 [-83, -27] | -73 [-93, -53] |
+| Swipe: whole sentences, accents ignored | -77 [-93, -53] | -67 [-93, -33] | -57 [-83, -27] | -73 [-93, -53] |
 
