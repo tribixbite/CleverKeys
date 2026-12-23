@@ -496,6 +496,44 @@ def paired(lay: Layout, phones: Sequence[str], collect) -> List[str]:
     return out + [""]
 
 
+def qwerty_reference() -> str:
+    """The SAME English sentences and typos on QWERTY, from the published English bench (Pixel and
+    Saga): the first 15 sentences and 20 typos of its sets. CleverKeys from the rerun of
+    2026-12-22, which is the build measured here; the others from 2026-12-21 (same versions)."""
+    old, ck = (kb.REPO / "docs/eval" / d for d in
+               ("2026-12-21-keyboard-bench-data", "2026-12-22-ck-rerun-data/after"))
+    lay, out = LAYOUTS["colemak"], ["| Test | " + " | ".join(k.name for k in kb.KEYBOARDS.values())
+                                    + " |", "|---|" + "---|" * len(kb.KEYBOARDS)]
+    now = load_rows()
+    for mode, st, metric, label in (METRICS[0], *(m for m in METRICS if m[1] == "sentences"
+                                                  and m[2] in ("exact", "sentence"))):
+        want = [it.target for it in load_set(lay, st)]
+        for name in ("QWERTY", "Colemak"):
+            cells = []
+            for kbd in kb.KEYBOARDS:
+                items: Dict[int, List[Tuple[int, int]]] = {}
+                for ph in ("pixel", "saga"):
+                    if name == "Colemak":
+                        rows = now.get(("colemak", ph, kbd, mode, st), {})
+                    else:
+                        f = (ck if kbd == "cleverkeys" else old) / ph / f"results-{kbd}-{mode}-{st}.jsonl"
+                        rs = [json.loads(l) for l in f.read_text().splitlines()] if f.exists() else []
+                        rows = {r["i"]: r for r in rs if "ok" in r and not kb.excluded(r)}
+                    for i, t in enumerate(want):
+                        if i in rows:
+                            if norm_text(rows[i]["target"]) != norm_text(t):
+                                raise ValueError(f"{name} {kbd} {ph} item {i}: other target")
+                            items.setdefault(i, []).append(item_counts(rows[i], metric))
+                if not items:
+                    cells.append("-")
+                    continue
+                a, b = (sum(v[j] for x in items.values() for v in x) for j in (0, 1))
+                lo, hi = interval(items)
+                cells.append(f"{a}/{b} {100 * a / b:.0f} % [{lo:.0f}-{hi:.0f}]")
+            out.append(f"| {label}, {name} | " + " | ".join(cells) + " |")
+    return "\n".join(out)
+
+
 def list_misses(only_kb: str = "") -> str:
     """Every wrong word: target -> what stands there, per keyboard, layout and mode."""
     lines = []
@@ -549,7 +587,7 @@ def main() -> None:
     ap.add_argument("--phone", choices=("pixel", "saga", "note"))
     ap.add_argument("--layout", choices=sorted(LAYOUTS))
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for n in ("check", "score"):
+    for n in ("check", "score", "qwerty"):
         sub.add_parser(n)
     s = sub.add_parser("misses")
     s.add_argument("kb", nargs="?", default="")
@@ -564,6 +602,8 @@ def main() -> None:
         check()
     elif a.cmd == "score":
         print(score())
+    elif a.cmd == "qwerty":
+        print(qwerty_reference())
     elif a.cmd == "misses":
         print(list_misses(a.kb))
     else:
