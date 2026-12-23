@@ -156,7 +156,9 @@ Target, then what it typed; the same on both phones unless noted.
   `mangane → l'année`, and wrong endings such as `fleurira → fleurir`, `certaines → certains`.
 - **Colemak swipes**: `the → tn`, `she → sn`, `was → war`, `food → for`, `send → seen`, `be → )`.
 
-## CleverKeys faults found (none fixed here)
+## CleverKeys faults found
+
+Fixed on 2026-12-23, after this run: 1 ([doc](2026-12-23-accentless-typing.md)) and 5. The rest are open.
 
 1. **Accented words with a doubled letter lose the accent and a letter.** Typing `idee` or `musee` gives `ide` and `muse`. Cause:
    the "doubled-letter elongation collapse" in `WordPredictor.kt` (step 1.4) treats `ee` as a held key and

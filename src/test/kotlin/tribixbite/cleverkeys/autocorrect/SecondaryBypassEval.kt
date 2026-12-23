@@ -147,7 +147,10 @@ class SecondaryBypassEval {
             return dict to prefix
         }
 
-        /** A predictor over a primary map + prefix index with [secondaryLang]'s index as secondary. */
+        /**
+         * A predictor over a primary map + prefix index with [secondaryLang]'s index as secondary
+         * (`none`: no second language, as for a user with one language).
+         */
         fun predictor(
             primaryLang: String,
             dict: HashMap<String, Int>,
@@ -166,7 +169,7 @@ class SecondaryBypassEval {
             set(p, "cachedMaxFreqForSize", -1)
             set(p, "currentLanguage", primaryLang)
             set(p, "dictionaryLanguageOrNull", primaryLang)
-            set(p, "secondaryIndex", secondaryIndex(secondaryLang))
+            set(p, "secondaryIndex", if (secondaryLang == "none") null else secondaryIndex(secondaryLang))
             set(p, "secondaryLanguageCode", secondaryLang)
             set(p, "secondaryDisabledWords", emptySet<String>())
             return p

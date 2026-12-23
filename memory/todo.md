@@ -409,18 +409,20 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   (a)–(c) are done, see round 2 above; (d) port FUTO's GPLv3 beam
   for speed, then width 300 (+0.16 pt, 0 broken); (e) measure FUTO's 10-word context model before
   training one; (f) geometric engine as a second opinion (+0.4 pt, a second engine per swipe).
-- **Language bench findings (2026-12-23, agent, OPEN, nothing fixed yet):** German QWERTZ, French AZERTY and
+- **Language bench findings (2026-12-23, agent, OPEN; 1 and 6 fixed 2026-12-23):** German QWERTZ, French AZERTY and
   English Colemak on the Pixel 8 Pro and a Saga, five keyboards
   ([doc](../docs/eval/2026-12-22-keyboard-bench-languages.md)). In priority order:
-  (1) `WordPredictor` step 1.4 (doubled-letter collapse) runs before the accented word is looked up, so
-  French `idee → ide`, `musee → muse`; 743 French dictionary words are exposed (`année`, `données`, `entrée`),
-  9 German. Fix with a fail-first pure test: skip the collapse when the typed letters are an accented word's
-  base letters. (2) German nouns are never capitalised, tapped or swiped (0 of 56; the others 93 to 100 %).
+  (1) FIXED on develop: French `idee → ide`, `musee → muse` (a regression: step 1.4 plus the 2026-11-21 list
+  clean-up). `WordPredictor` step 6 restores the accented word; French forms right 4,975 → 5,978 of 6,000
+  ([doc](../docs/eval/2026-12-23-accentless-typing.md)). Not on `main`, so 2.0.0 ships without it unless the
+  maintainer approves it as a blocker fix. (2) German nouns are never capitalised, tapped or swiped (0 of 56; the others 93 to 100 %).
   (3) Swipes on Colemak: 83 % of words, others 96 to 100 % (`the → tn`, `she → sn`, `was → war`); partly the bench's
   strokes, but people's own Dvorak `the` is right only 70 times in 103 (`scripts/kb-bench/stroke_check.py`).
   (4) A short swipe between neighbouring keys types a corner symbol (`il` on AZERTY gives `\`, `be` on Colemak
   `)`); check with a finger. (5) French `clé → le`, `près → pres`, `jaime` not turned into `j'aime`.
-  (6) Remove `warscheinlich` from the German dictionary.
+  (6) FIXED on develop: `warscheinlich` removed from the German dictionary.
+  (7) German swipes that become English or neighbouring words (`habe → have`, `zwei → two`, `sind → some`),
+  approved 2026-12-23, in progress. Dropping the English words from the list does not help (9 fixed, 10 broken).
 - **No choice between installed voice packs (2026-12-21, agent, found by the keyboard bench):**
   `VoicePackManager.activePack` returns the first installed pack for the language in manifest-name
   order, so with `tiny` and `small` English both installed, `small` wins only because "small" sorts

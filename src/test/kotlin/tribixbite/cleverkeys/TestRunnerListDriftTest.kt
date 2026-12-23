@@ -52,6 +52,8 @@ class TestRunnerListDriftTest {
     // picks them up (slow, need local corpora, or write files). Each one names the
     // doc it feeds. Adding a class here is a decision that it must NOT gate builds.
     private val optInTools = setOf(
+        // docs/eval/2026-12-23-accentless-typing.md
+        "tribixbite.cleverkeys.autocorrect.AccentlessTypingEval",
         // Per-keystroke completion scoring timing; manual perf measurement.
         "tribixbite.cleverkeys.CompletionScoringBenchmark",
         // Exports CTC raw-trace replays for offline analysis (writes files). Its file sits in

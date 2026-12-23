@@ -92,6 +92,17 @@ object AccentNormalizer {
     }
 
     /**
+     * True when [typed] is [letter] itself or [letter] without its accent (`e` for `é`, `o` for
+     * `ø`). Both lowercase. Cheap for the usual case: an ASCII [letter] is only compared.
+     */
+    fun isLetterOrItsBase(typed: Char, letter: Char): Boolean {
+        if (typed == letter) return true
+        if (letter.code < 0x80) return false
+        val base = normalize(letter.toString())
+        return base.length == 1 && base[0] == typed
+    }
+
+    /**
      * Check if a word contains any accented characters.
      *
      * @param word The word to check
