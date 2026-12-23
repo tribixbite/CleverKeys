@@ -392,6 +392,11 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 
 ### Agent and device work open now
 
+- **Play/pause swipe "does nothing" (2026-12-22): not a CleverKeys defect, no code change.** Android 17 sent
+  the key to UniFi Protect because Spotify had played as an alarm sound; evidence and checks in
+  `.claude/skills/ime-key-routing/SKILL.md` "Media keys". Owed, maintainer: start a song normally in
+  Spotify, press the swipe, confirm it toggles. Optional, maintainer's decision: dispatch media keys
+  straight to the system (helps only where the focused app swallows them).
 - **Swipe engine, next steps (2026-12-22):** sentence context + 269 words are on develop, CI green, phone
   bench rerun done ([`2026-12-22-ck-rerun.md`](../docs/eval/2026-12-22-ck-rerun.md): replayed sentences
   58.9 % → 77.8 %). Sloppy-endpoint tolerance and other prune keys measured and rejected.
