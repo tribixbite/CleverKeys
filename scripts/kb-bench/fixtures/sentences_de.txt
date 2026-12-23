@@ -1,6 +1,6 @@
 # 15 everyday German sentences written for this bench (2026-12-23), not taken from any text.
-# The target as a reader expects it; typed and swiped as base letters (langbench.py `letters_of`:
-# ä ö ü -> a o u, ß -> ss). Words whose base letters are another common word (schön/schon,
+# The target as a reader expects it; typed and swiped by one rule (langbench.py `letters_of`:
+# umlauts on their own keys, ß -> ss). Words whose base letters are another common word (schön/schon,
 # möchte/mochte, fährt/fahrt) are avoided on purpose: no keyboard could decide them from the letters.
 Wir treffen uns morgen früh am Bahnhof
 Der Löffel liegt neben dem Teller auf dem Tisch

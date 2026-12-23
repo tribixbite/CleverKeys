@@ -1,0 +1,6 @@
+# Raw logs and full-size screenshots stay local (screenshots also under ~/.cache/kb-bench-langs).
+*/*/raw/
+*/*/shots/*.png
+# *.json is ignored repo-wide; these are results.
+!*/*/geometry-*.json
+!*/*/builds.json

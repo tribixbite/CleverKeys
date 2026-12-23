@@ -12,10 +12,12 @@ QWERTY's.
   langbench.py check                                             fixture sanity (no phone)
   langbench.py score                                             tables from the result files
 
-How accents and apostrophes are entered (the same rule for every keyboard): BASE LETTERS ONLY.
-a-umlaut is typed and swiped as `a`, e-acute as `e`, c-cedilla as `c`, sharp s as `ss`, and an
-apostrophe is left out (`jaime`, `cest`). Every layout has those keys; umlaut keys exist only on
-some. Restoring the accent is then the keyboard's work, as it is for a person who types fast.
+How accents and apostrophes are entered (the same rule for every keyboard): a letter that has its
+own key in the layout of ALL five keyboards is typed and swiped on that key (German u-, o- and
+a-umlaut); every other accented letter by its base letter (e-acute as `e`, c-cedilla as `c`, sharp s
+as `ss`); an apostrophe is left out (`jaime`, `cest`). Restoring what was left out is the
+keyboard's work. The set `umlautbase` (German only) repeats the sentences that hold an umlaut
+with the base letters instead of the umlaut keys.
 Scores: `exact` needs the accents and apostrophes (case and other punctuation ignored); `folded`
 ignores them on both sides (did the right letters land).
 
@@ -48,21 +50,24 @@ class Layout:
     key: str
     label: str
     lang: str
-    rows: Tuple[str, str, str]   # a-z keys of the three letter rows, left to right, contiguous
+    rows: Tuple[str, str, str]   # letter keys of the three rows, left to right, contiguous
     sentences: str
     typos: str
+    native: str = ""             # accented letters with their own key on all five keyboards
+    futo: str = ""               # FUTO dataset layout whose human traces are replayed
 
 
 LAYOUTS: Dict[str, Layout] = {l.key: l for l in [
-    Layout("de", "German, QWERTZ", "de", ("qwertzuiop", "asdfghjkl", "yxcvbnm"),
-           "sentences_de.txt", "typos_de.tsv"),
+    Layout("de", "German, QWERTZ", "de", ("qwertzuiopü", "asdfghjklöä", "yxcvbnm"),
+           "sentences_de.txt", "typos_de.tsv", "üöä", "german"),
     Layout("fr", "French, AZERTY", "fr", ("azertyuiop", "qsdfghjklm", "wxcvbn"),
-           "sentences_fr.txt", "typos_fr.tsv"),
+           "sentences_fr.txt", "typos_fr.tsv", "", "azerty"),
     Layout("colemak", "English, Colemak", "en", ("qwfpgjluy", "arstdhneio", "zxcvbkm"),
            "sentences_en15.txt", "typos_en20.tsv"),
 ]}
 # (mode, set, seconds the set may take: the Saga starts it only if it ends before Chrome opens)
-SETS = (("tap", "typos", 150), ("tap", "sentences", 260), ("synth", "sentences", 290))
+SETS = (("tap", "typos", 150), ("tap", "sentences", 260), ("synth", "sentences", 290),
+        ("replay", "traces", 200), ("tap", "umlautbase", 170), ("synth", "umlautbase", 190))
 
 # ─────────────────────────────── text ──────────────────────────────────
 
@@ -80,27 +85,66 @@ def fold(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
 
 
-def letters_of(word: str) -> str:
-    """The keys pressed for a word: base letters a-z only."""
-    r = fold(word)
-    if not re.fullmatch(r"[a-z]+", r):
-        raise ValueError(f"no base-letter form for {word!r}")
+def letters_of(word: str, native: str = "") -> str:
+    """The keys pressed for a word: base letters a-z, except the letters in `native`."""
+    r = "".join(c if c in native else fold(c) for c in norm_text(word))
+    if not re.fullmatch(f"[a-z{native}]+", r):
+        raise ValueError(f"no key sequence for {word!r}")
     return r
 
 
 def load_set(lay: Layout, name: str) -> List[kb.Item]:
     if name == "sentences":
-        return [kb.Item(s, [letters_of(w) for w in s.split()]) for s in kb.read_list(lay.sentences)]
+        return [kb.Item(s, [letters_of(w, lay.native) for w in s.split()])
+                for s in kb.read_list(lay.sentences)]
+    if name == "umlautbase":
+        return [kb.Item(s, [letters_of(w) for w in s.split()]) for s in kb.read_list(lay.sentences)
+                if any(c in lay.native for c in s.lower())] if lay.native else []
+    if name == "traces":
+        return [kb.Item(w, [w]) for w in load_traces(lay)]
     if name == "typos":
         rows = [l.split("\t") for l in kb.read_list(lay.typos)]
         return [kb.Item(target, [typo.lower()], source=src) for typo, target, src in rows]
     raise SystemExit(f"unknown set {name}")
 
 
+def load_traces(lay: Layout) -> Dict[str, dict]:
+    if not lay.futo:
+        return {}
+    rows = [json.loads(l) for l in (kb.FIX / f"replay_{lay.lang}.jsonl").read_text().splitlines()]
+    return {r["word"]: r for r in rows}
+
+
+def futo_mapper(lay: Layout):
+    """kbbench.map_futo_point for this layout: y piecewise linear through the three row centres, x
+    per row by the least-squares line from FUTO's key centres to the measured ones, blended between
+    rows. Same construction, other key table (the dataset's own layout file)."""
+    path = kb.REPO / f"src/test/resources/layouts/futo_{lay.futo}.json"
+    centre = {k["letter"]: (k["cx"], k["cy"]) for k in json.loads(path.read_text())["keys"]}
+    fy = [centre[r[0]][1] for r in lay.rows]
+
+    def to_px(g: kb.Geometry, nx: float, ny: float) -> Tuple[float, float]:
+        seg = 0 if ny < fy[1] else 1
+        frac = (ny - fy[seg]) / (fy[seg + 1] - fy[seg])
+        y = g.rows_y[seg] + frac * (g.rows_y[seg + 1] - g.rows_y[seg])
+        xs = []
+        for row in lay.rows[seg:seg + 2]:
+            fx, tx = [centre[c][0] for c in row], [g.keys[c][0] for c in row]
+            mf, mt = statistics.mean(fx), statistics.mean(tx)
+            k = sum((a - mf) * (b - mt) for a, b in zip(fx, tx)) / sum((a - mf) ** 2 for a in fx)
+            xs.append(mt + k * (nx - mf))
+        f = min(1.0, max(0.0, frac))
+        return (1 - f) * xs[0] + f * xs[1], y
+    return to_px
+
+
 def bind(lay: Layout) -> None:
-    """Point the imported harness at this layout's items and the accent-keeping normaliser."""
+    """Point the imported harness at this layout's items, traces and accent-keeping normaliser."""
     kb.load_set = lambda name: load_set(lay, name)
     kb.norm_text = norm_text
+    if lay.futo:
+        kb.load_traces = lambda: load_traces(lay)
+        kb.map_futo_point = futo_mapper(lay)
 
 
 # ───────────────────────────── geometry ────────────────────────────────
@@ -243,7 +287,7 @@ def cell(ph: kb.Phone, kbd: str, lay: Layout, limit: int, sets: Sequence[str]) -
     ph.screenshot(f"kb-{kbd}")
     done = True
     for mode, st, need in SETS:
-        if sets and f"{mode}-{st}" not in sets:
+        if (sets and f"{mode}-{st}" not in sets) or not load_set(lay, st):
             continue
         done &= attempt(f"{mode} {st}", need, lambda: kb.run_set(ph, kbd, mode, st, limit))
     return done
@@ -271,6 +315,22 @@ def word_rows(target: str, field: str) -> List[Tuple[str, str, bool, bool, str]]
     return out
 
 
+def noun_case(target: str, field: str) -> Tuple[int, int]:
+    """German nouns: (capitalised, landed) over the capitalised words after the first whose letters
+    came out right. Case is ignored everywhere else, so this is a measure of its own."""
+    def words(s: str) -> List[str]:
+        return re.findall(r"[^\W\d_]+", unicodedata.normalize("NFC", s))
+    ref, hyp = words(target), words(field)
+    ok = n = 0
+    sm = difflib.SequenceMatcher(None, [fold(w) for w in ref], [fold(w) for w in hyp], autojunk=False)
+    for a, b, size in sm.get_matching_blocks():
+        for k in range(size):
+            if a + k and ref[a + k][0].isupper():
+                n += 1
+                ok += hyp[b + k][0].isupper()
+    return ok, n
+
+
 def load_rows(out: Path = OUT) -> Dict[Tuple[str, str, str, str, str], Dict[int, dict]]:
     """(layout, phone, keyboard, mode, set) -> item index -> last scored row."""
     d: Dict[Tuple[str, str, str, str, str], Dict[int, dict]] = {}
@@ -285,6 +345,8 @@ def load_rows(out: Path = OUT) -> Dict[Tuple[str, str, str, str, str], Dict[int,
 
 def item_counts(r: dict, metric: str) -> Tuple[int, int]:
     """(right, tries) of one item: words for a sentence, the word itself for a typo."""
+    if metric == "nouncase":
+        return noun_case(r["target"], r["field"])
     ws = word_rows(r["target"], r["field"])
     if metric in ("accent", "apostrophe", "plain"):
         ws = [w for w in ws if w[1] == metric]
@@ -328,12 +390,19 @@ METRICS = (("tap", "typos", "exact", "Tap: misspelled word corrected"),
            ("tap", "sentences", "folded", "Tap, sentences: words, accents ignored"),
            ("tap", "sentences", "accent", "Tap: accented words exact"),
            ("tap", "sentences", "apostrophe", "Tap: apostrophe words exact"),
+           ("tap", "sentences", "nouncase", "Tap: nouns that landed, capitalised"),
            ("synth", "sentences", "exact", "Swipe, sentences: words exact"),
            ("synth", "sentences", "folded", "Swipe, sentences: words, accents ignored"),
            ("synth", "sentences", "accent", "Swipe: accented words exact"),
            ("synth", "sentences", "apostrophe", "Swipe: apostrophe words exact"),
+           ("synth", "sentences", "nouncase", "Swipe: nouns that landed, capitalised"),
            ("synth", "sentences", "sentence", "Swipe: whole sentences exact"),
-           ("synth", "sentences", "sentence-folded", "Swipe: whole sentences, accents ignored"))
+           ("synth", "sentences", "sentence-folded", "Swipe: whole sentences, accents ignored"),
+           ("replay", "traces", "exact", "Swipe, replayed human traces: words exact"),
+           ("replay", "traces", "folded", "Swipe, replayed human traces: words, accents ignored"),
+           ("tap", "umlautbase", "accent", "Tap, umlauts typed as a/o/u: those words exact"),
+           ("synth", "umlautbase", "accent", "Swipe, umlauts swiped as a/o/u: those words exact"),
+           ("synth", "umlautbase", "folded", "Swipe, umlauts swiped as a/o/u: all words, accents ignored"))
 
 
 def score() -> str:
@@ -363,7 +432,8 @@ def score() -> str:
             for mode, st, metric, label in METRICS:
                 cells = []
                 for kbd in kb.KEYBOARDS:
-                    it = collect(lay.key, kbd, mode, st, metric, phs)
+                    it = {} if metric == "nouncase" and lay.lang != "de" else collect(
+                        lay.key, kbd, mode, st, metric, phs)
                     if not it:
                         cells.append("-")
                         continue
@@ -389,6 +459,9 @@ def paired(lay: Layout, phones: Sequence[str], collect) -> List[str]:
         cells = []
         for kbd in kb.KEYBOARDS:
             if kbd == "cleverkeys":
+                continue
+            if metric == "nouncase":       # different denominators: no paired difference
+                cells.append("-")
                 continue
             both = [p for p in phones if collect(lay.key, kbd, mode, st, metric, [p])
                     and collect(lay.key, "cleverkeys", mode, st, metric, [p])]
@@ -440,7 +513,7 @@ def ckdt_words(path: Path) -> set:
 def check() -> None:
     d = kb.REPO / "src/main/assets/dictionaries"
     for lay in LAYOUTS.values():
-        assert sorted("".join(lay.rows)) == sorted("abcdefghijklmnopqrstuvwxyz"), lay.key
+        assert sorted("".join(lay.rows)) == sorted("abcdefghijklmnopqrstuvwxyz" + lay.native), lay.key
         s, t = load_set(lay, "sentences"), load_set(lay, "typos")
         ws = [(w, i) for it in s for w, i in zip(it.target.split(), it.letters)]
         words = {w.lower() for w in (json.loads((d / "en_enhanced.json").read_text())
