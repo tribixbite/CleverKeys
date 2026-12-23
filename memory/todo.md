@@ -363,6 +363,14 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   and `settings_version_long_click_label` was checked against TalkBack's own template (de, ja,
   ro, tr changed; cs, in, nl open). Open leads and glossary questions: its §6, §8, §11. Still not
   a native review; M2 stays not decided.
+  2026-12-23: newer models (GPT-6.3/6.2 Astra, Gemini 4 Carbon, Helium) checked for a third pass: NOT run.
+  The one per-language comparison of current models (Lingo.dev, 15 of our 21 languages, judged by AI models,
+  no confidence intervals) puts GPT-6.2 Astra 0.3 to 1.2 points of 100 above Fable 5.2 where Fable was our
+  reader; Carbon is within about 1 point of Neon; nothing measured for fa fil hu lv ro, Helium or 6.3 Astra.
+  Optional, by yield not model: cs de hu pl zh-rCN never had the second pass's Neon read + Opus arbiter
+  (36 fixes in 13,354 items, 2.7 per 1,000; the other 16 got 3.6 + 5.5). Pilot de + zh-rCN, 14 calls; go on
+  to cs hu pl only at >= 12 surviving fixes, >= 6 of them real defects.
+  The second pass's 236 corrections (`3d8dae44b`) are NOT on `main`: maintainer to decide for 2.0.0.
 - **M4** maintainer + agent: the tag sequence, checklist §3. The RC1 run (47578415267) exercised
   every job of `release.yml`, `setup-android` (`1d6d46c1e`) and the `runMockTests` gate included;
   only the tag-only branches are unexercised (tag-vs-`build.gradle` check, the `FROM=HEAD^`
