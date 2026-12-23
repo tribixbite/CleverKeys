@@ -71,3 +71,7 @@ web_demo/swipe_vocabulary.json -text
 # the F-Droid recipe is a copy of fdroiddata's, the .patch files are recorded diffs.
 metadata/fdroid/*.yml -whitespace
 docs/eval/*.patch -whitespace
+
+# Verbatim device dumps (gfxinfo, meminfo, logcat) end lines with spaces; `git diff --check`
+# in the release preflight must not fail on evidence.
+docs/eval/*-data/** -whitespace
