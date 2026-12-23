@@ -397,6 +397,11 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   `.claude/skills/ime-key-routing/SKILL.md` "Media keys". Owed, maintainer: start a song normally in
   Spotify, press the swipe, confirm it toggles. Optional, maintainer's decision: dispatch media keys
   straight to the system (helps only where the focused app swallows them).
+- **Context, round 2 (2026-12-22, agent): on develop.** Rare swiped words are neutral after the previous
+  word; English space-bar autocorrect reads the previous word; the joint re-tune was not adopted.
+  [Swipes](../docs/eval/2026-12-22-swipe-context-and-tolerance.md),
+  [autocorrect](../docs/eval/2026-12-22-context-autocorrect.md). Owed (device): one phone check that
+  `we ony ` becomes `we only ` and the bar shows the same word.
 - **Swipe engine, next steps (2026-12-22):** sentence context + 269 words are on develop, CI green, phone
   bench rerun done ([`2026-12-22-ck-rerun.md`](../docs/eval/2026-12-22-ck-rerun.md): replayed sentences
   58.9 % → 77.8 %). Sloppy-endpoint tolerance and other prune keys measured and rejected.
