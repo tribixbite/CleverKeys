@@ -422,7 +422,7 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   `)`); check with a finger. (5) French `clé → le`, `près → pres`, `jaime` not turned into `j'aime`.
   (6) FIXED on develop: `warscheinlich` removed from the German dictionary.
   (7) IMPROVED on develop: German swipes use the previous word, 84.21 → 85.61 % of 3,432 human swipes, 72 fixed /
-  24 broken ([doc](../docs/eval/2026-12-23-german-swipe-context.md)). Of the 68 misses won by an English word, 55 remain;
+  24 broken ([doc](../docs/eval/2026-12-23-german-swipe-context.md)). Of the 68 misses won by an English word, 55 remain (`ich habe` is a coin flip on the phone);
   a penalty on them (11 / 4) just missed its bar and needs new German swipes. French has the same data and a
   candidate model could be tested the same way (not approved, not started).
 - **No choice between installed voice packs (2026-12-21, agent, found by the keyboard bench):**

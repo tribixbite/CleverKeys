@@ -67,3 +67,9 @@ The margin was chosen on this same table; there is no human typing data for thes
 
 `AccentlessTypingAutocorrectTest` runs over the shipped dictionaries of all six languages, so a list
 rebuild that exposes a word fails there. Before the fix: 752 of 752 French words failed.
+
+## On a phone
+
+Pixel 11 Pro, debug build of `6190d9709`, the language bench's French sentences typed without accents: `idée`
+and `musée` are now right, 102 of 105 words against 100 in the bench's Pixel 8 Pro run. `près`, `clé` and
+`j'aime` stay wrong. Misspellings 20 of 20, as before.

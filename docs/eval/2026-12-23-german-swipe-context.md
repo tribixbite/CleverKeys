@@ -45,3 +45,17 @@ phone on 29 of the bench's 30 German traces), top 8, `scripts/swipe_context_lang
 compared letter shapes only, so the order of two accent spellings (`musste` / `müsste`) never changes.
 Space-bar correction still uses sentence context in English only; German was not measured.
 The first word of a sentence, two-language slates and the geometric engine get no context.
+
+## On a phone
+
+Pixel 11 Pro, debug build of `6190d9709`, the bench's German sets; "before" is the bench's Pixel 8 Pro run,
+so the phone differs too.
+
+| | Before | Now |
+|---|---:|---:|
+| Swiped sentences, words right | 102/109 | 106/109 |
+| Human traces, one word per field (no previous word, so no context) | 19/30 | 19/30 |
+
+Now right: `milch`, `arbeitet`, `tee`, and `am` after `früh`. Still wrong: `Am → An` at a sentence start,
+`ans → and`, and `habe → have`. `habe` is a coin flip: over 20 synthetic strokes the decoder prefers `have` by a
+median 0.79, and `ich` is worth 0.79 to `habe`. `ans` trails `and` by a median 2.50, out of reach for context.
