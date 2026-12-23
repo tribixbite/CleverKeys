@@ -104,6 +104,21 @@ class AutocorrectMemoPredictorStateTest {
     }
 
     @Test
+    fun `the same word after another previous word is a memo miss`() {
+        every { predictor.autoCorrectAfter(any(), any()) } answers {
+            sweeps++
+            firstArg()
+        }
+        memoized("wich", "file")
+        memoized("wich", "file")
+        assertWithMessage("sweeps after the same previous word").that(sweeps).isEqualTo(1)
+        memoized("wich", "coffee")
+        assertWithMessage("sweeps after another previous word").that(sweeps).isEqualTo(2)
+        memoized("wich")
+        assertWithMessage("sweeps without one").that(sweeps).isEqualTo(3)
+    }
+
+    @Test
     fun `another secondary and no secondary are memo misses with the languages they leave`() {
         memoized("hvae")
 
@@ -123,12 +138,12 @@ class AutocorrectMemoPredictorStateTest {
     // ── fixtures ────────────────────────────────────────────────────────────────────────
 
     /** `SuggestionHandler.memoizedAutoCorrect` (private): what the space path and the bar call. */
-    private fun memoized(word: String): String {
+    private fun memoized(word: String, previous: String? = null): String {
         val method = SuggestionHandler::class.java.getDeclaredMethod(
-            "memoizedAutoCorrect", Predictor::class.java, String::class.java
+            "memoizedAutoCorrect", Predictor::class.java, String::class.java, String::class.java
         )
         method.isAccessible = true
-        return method.invoke(handler, predictor, word) as String
+        return method.invoke(handler, predictor, word, previous) as String
     }
 
     /** `WordPredictor.publishSecondary` (private): what every secondary load and unload calls. */

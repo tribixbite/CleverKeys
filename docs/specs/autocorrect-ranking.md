@@ -95,6 +95,15 @@ rankSteps = (maxFreq − freq) · 255 / maxFreq        — the unit of the shipp
 ChannelRanker.pick  = argmin totalCost; ties (within TIE_EPSILON): alias first, then higher frequency, then lexical
 ```
 
+**The previous word (2026-12-22, English only).** For the argmin alone, a candidate within κ also
+gets `−0.1 · ln((seen + 1) / (expected + 1))` from the swipe context model
+(`AutocorrectSentenceContext`, `StaticContextLm.evidenceRatio`): `we ony` → `only`, not `on`. Every
+rule below reads the winner's own cost without that term. `SuggestionHandler` reads the previous
+word from the editor once per typed word and passes the same one to the bar and to the space press;
+it is part of the memo key. Not used: at a sentence start, in password, terminal and blind fields,
+with a second language active, before the model has loaded, or under BAND. Shipped data only.
+Evidence: `docs/eval/2026-12-22-context-autocorrect.md`.
+
 Then, in `WordPredictor`'s channel decision:
 
 - a re-doubling winner yields to the best non-re-doubling candidate when that is a custom/user
@@ -217,6 +226,7 @@ the Persian word list in `docs/eval/2026-10-23-fa-wordlist.md`.
   GTC −7 of 4,883 right targets, S-adj −3 of 5,075 words). Data: GTC (GitHub Typo Corpus), S-adj (synthetic one-key
   slips), C-oov (valid unlisted words), T-trunc (unfinished words, round 6), HE-adj/HE-adj2/HE-adj3 (Hebrew). Counts are reported
   as raw pairs with distinct target words — report both.
+- `docs/eval/2026-12-22-context-autocorrect.md` — the previous word (§4.1), `ContextAutocorrectEval`.
 - `docs/eval/2026-10-21-autocorrect-prefix-length.md` — prefix length 1 vs 0 (§6).
 - `docs/eval/2026-10-11-dropped-double-margin.md`, `2026-10-11-dropped-double-autocorrect.md`,
   `2026-10-12-neighbour-substitution-tiebreak.md` — the band-era rules (DD-M shipped; the

@@ -101,6 +101,26 @@ class StaticContextLmTest {
     }
 
     @Test
+    fun `evidence ratio penalises a missing pair only when the corpus had a chance to show it`() {
+        val alpha = lm.contextRatio("want", "go").toDouble()
+        // "go" was expected often after "want" in a large corpus: absence is evidence.
+        assertThat(lm.evidenceRatio("want", "go", 1e9, 0.1)).isWithin(1e-3).of(alpha)
+        // In a tiny one it was not expected at all: neutral.
+        assertThat(lm.evidenceRatio("want", "go", 1.0, 0.1)).isWithin(1e-2).of(1.0)
+        // A word the model does not name is neutral at any size.
+        assertThat(lm.evidenceRatio("want", "zebra", 1e9, 0.1)).isEqualTo(1.0)
+        assertThat(lm.evidenceRatio("zebra", "to", 1e9, 0.1)).isEqualTo(1.0)
+    }
+
+    @Test
+    fun `evidence ratio of a well attested pair is the plain ratio`() {
+        assertThat(lm.evidenceRatio("want", "to", 1e9, 0.1)).isWithin(1e-2).of(lm.contextRatio("want", "to").toDouble())
+        val rare = lm.evidenceRatio("want", "to", 10.0, 0.1)
+        assertThat(rare).isGreaterThan(1.0)
+        assertThat(rare).isLessThan(lm.contextRatio("want", "to").toDouble())
+    }
+
+    @Test
     fun `listed probability has no backoff`() {
         assertThat(lm.listedProbability("want", "to")).isWithin(1e-6f).of(dequantised(0.6))
         assertThat(lm.listedProbability("want", "go")).isEqualTo(0f)

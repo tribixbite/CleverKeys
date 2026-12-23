@@ -44,7 +44,7 @@ class SwipeSentenceContextEval {
 
     @Test
     fun dumpSlates() {
-        Assume.assumeTrue("SWIPE_BEAM is set: only the beam search eval runs", System.getenv("SWIPE_BEAM") == null)
+        Assume.assumeTrue("another eval is selected", listOf("SWIPE_BEAM", "SWIPE_RANKING").all { System.getenv(it) == null })
         val (traces, contexts, aliases) = inputs()
         val limit = System.getenv("SWIPE_CONTEXT_LIMIT")?.toInt() ?: Int.MAX_VALUE
         val lm = StaticContextLm.parse(File(System.getenv("SWIPE_CONTEXT_LM") ?: "src/main/assets/lm/en.cklm").readBytes()).withReplaceAliases(aliases)
@@ -160,6 +160,49 @@ class SwipeSentenceContextEval {
         println("[beam] wrote ${out.path}")
     }
 
+    /**
+     * `SWIPE_RANKING=<jsonl>`: the raw score parts of up to [RANKING_TOP] surviving candidates, so
+     * `scripts/swipe_ranking_tune.py` can re-weigh length, frequency and context together without
+     * decoding again. Every held-out trace is written (order: the same shuffle as [dumpSlates], so
+     * the first 5,000 are the ones earlier rounds saw), then the synthetic traces of the named file
+     * (`scripts/swipe_rare_word_traces.py`), which carry their own previous words in `prev`.
+     * Writes `build/swipe-context/ranking.jsonl`: `n` is the trace's place in that shuffle and
+     * `c` holds `[word, CTC log-score, ln frequency]` in the shipped order.
+     */
+    @Test
+    fun dumpRankingParts() {
+        val extra = System.getenv("SWIPE_RANKING")
+        Assume.assumeTrue("set SWIPE_RANKING=<synthetic traces.jsonl>", extra != null)
+        val (traces, contexts, _) = inputs()
+        val rows = traces.shuffled(Random(SEED)).map { trace ->
+            val pool = contexts[trace.word].orEmpty()
+            val rng = Random(trace.id.hashCode().toLong())
+            trace to if (pool.isEmpty()) emptyList() else List(CONTEXTS) { pool[rng.nextInt(pool.size)] }
+        } + File(extra!!).readLines().filter { it.isNotBlank() }.map { line ->
+            val json = JSONObject(line)
+            val prev = json.getJSONArray("prev")
+            traceOf(json.getString("split"), json) to List(prev.length()) { prev.getString(it) }
+        }
+        val out = File("build/swipe-context/ranking.jsonl").apply { parentFile.mkdirs() }
+        val done = AtomicInteger()
+        CtcReplayEngine.build("en").use { engine ->
+            out.bufferedWriter().use { w ->
+                rows.withIndex().toList().parallelStream().forEach { (n, row) ->
+                    val (trace, prevs) = row
+                    val emissions = synchronized(engine) { engine.emissionsOf(trace.x, trace.y, trace.t) }
+                    val cands = engine.decodeEmissions(emissions, RANKING_TOP).map {
+                        JSONArray().put(it.word).put("%.5f".format(it.ctcScore).toDouble()).put("%.5f".format(it.logFreq).toDouble())
+                    }
+                    val line = JSONObject().put("id", trace.id).put("n", n).put("word", trace.word)
+                        .put("known", engine.isLexiconWord(trace.word)).put("prev", JSONArray(prevs)).put("c", JSONArray(cands)).toString()
+                    synchronized(w) { w.appendLine(line) }
+                    done.incrementAndGet().let { if (it % 1000 == 0) println("[ranking] $it / ${rows.size}") }
+                }
+            }
+        }
+        println("[ranking] wrote ${out.path}")
+    }
+
     /** One JSON line per trace; traces are decoded in parallel, written in order of completion. */
     private fun write(
         out: File, engine: CtcReplayEngine, geometric: Geometric, lm: StaticContextLm, traces: List<Trace>,
@@ -234,6 +277,7 @@ class SwipeSentenceContextEval {
 
     private companion object {
         const val TOP = 20
+        const val RANKING_TOP = 100
         const val CONTEXTS = 3
         const val POOL = 300
         const val SEED = 20261222L

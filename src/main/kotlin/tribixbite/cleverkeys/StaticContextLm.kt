@@ -236,6 +236,30 @@ class StaticContextLm private constructor(
         return if (marginal > 0f) dequantise(listed) / marginal else d.backoff
     }
 
+    /**
+     * [contextRatio] discounted by how much evidence stands behind it:
+     *
+     * ```
+     * (seen + prior) / (expected + prior)
+     * ```
+     *
+     * `expected` is how often [word] would follow [prev] by chance in a corpus of [corpusTokens]
+     * tokens, `seen` how often it did (an unlisted pair counts as the backoff's share of
+     * `expected`). A frequent word never seen after [prev] keeps its penalty; a word the corpus
+     * had no chance to show there, or does not name at all, is near or at 1 (neutral).
+     * [contextRatio] gives every one of them the full backoff penalty, which cost rare words
+     * their swipes (docs/eval/2026-12-22-swipe-context-and-tolerance.md).
+     *
+     * @param corpusTokens weighted training tokens behind this model ([swipeCorpusTokens]).
+     * @param prior pseudo-count added to both sides; must be positive.
+     */
+    fun evidenceRatio(prev: String, word: String, corpusTokens: Double, prior: Double): Double {
+        require(prior > 0.0) { "prior must be positive" }
+        if (!hasContext(prev)) return 1.0
+        val expected = corpusTokens * unigram(prev) * unigram(word)
+        return (contextRatio(prev, word) * expected + prior) / (expected + prior)
+    }
+
     /** The listed continuations of [prev], best first, ties by word; at most [k]. */
     fun top(prev: String, k: Int): List<Continuation> {
         if (k <= 0) return emptyList()

@@ -202,10 +202,10 @@ class RetiredPredictorReleaseTest {
         val serving = mockk<Predictor>(relaxed = true)
         every { serving.autoCorrect(any()) } returns "the"
         val method = SuggestionHandler::class.java.getDeclaredMethod(
-            "memoizedAutoCorrect", Predictor::class.java, String::class.java
+            "memoizedAutoCorrect", Predictor::class.java, String::class.java, String::class.java
         )
         method.isAccessible = true
-        return method.invoke(this, serving, word) as String
+        return method.invoke(this, serving, word, null) as String
     }
 
     private fun SuggestionHandler.memo(): AutocorrectMemo {

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.swipe
 
+import tribixbite.cleverkeys.StaticContextLm
 import kotlin.math.ln
 
 /**
@@ -11,8 +12,9 @@ import kotlin.math.ln
  * ```
  *
  * `score_i` is the slate's softmax permille, so differences of `ln(score)` are differences of the
- * decoder's own final scores. The ratio is `StaticContextLm.contextRatio`: above 1 for a word the
- * previous one makes likelier, below 1 (the row's backoff) for one it was never seen before.
+ * decoder's own final scores. The ratio is [ratio]: above 1 for a word the previous one makes
+ * likelier, below 1 for one that should have followed it in the corpus and did not, and 1 for a
+ * word too rare for the corpus to say anything about.
  *
  * Unlike [SwipeContextRescorer] this reads SHIPPED data only: identical on every install, nothing
  * learned is read or written. It can only reorder words the decoder already offered.
@@ -26,6 +28,19 @@ object SwipeSentenceContext {
 
     /** Share of the language model's log-odds added to the decoder's log-score. */
     const val WEIGHT = 0.2
+
+    /**
+     * Pseudo-count of [StaticContextLm.evidenceRatio]: how many expected occurrences it takes
+     * before "never seen after this word" counts against a candidate.
+     */
+    const val PRIOR = 0.1
+
+    /** Weighted training tokens of `lm_swipe/en.cklm` (Σ trainTokens · weights in its sidecar). */
+    const val CORPUS_TOKENS = 10_335_604.0
+
+    /** How much [previous] speaks for ([word] above 1) or against it, by the shipped swipe model. */
+    fun ratio(lm: StaticContextLm, previous: String, word: String): Float =
+        lm.evidenceRatio(previous, word, CORPUS_TOKENS, PRIOR).toFloat()
 
     /**
      * The new order of the slate as indices into [words], or null when nothing moves.

@@ -124,11 +124,12 @@ class SpaceCommitRomanOrdinalLanguagesTest {
             Boolean::class.javaPrimitiveType,
             Boolean::class.javaPrimitiveType,
             Boolean::class.javaPrimitiveType,
+            String::class.java,
             kotlin.jvm.functions.Function0::class.java,
         )
         method.isAccessible = true
         val isNonProse: () -> Boolean = { false }
-        return method.invoke(handler, word, false, false, false, isNonProse) as SpaceCommit
+        return method.invoke(handler, word, false, false, false, null, isNonProse) as SpaceCommit
     }
 
     private fun Any.setField(name: String, value: Any?) {

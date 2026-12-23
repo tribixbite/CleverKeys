@@ -785,6 +785,30 @@ Mutating calls (`performContextMenuAction`, `performEditorAction`, `commitText`,
 connection return the IPC's success (AOSP `IRemoteInputConnectionInvoker`), never the editor's
 answer. A mock IC that returns false models nothing real; feedback built on it never fired.
 
+## Media keys: CleverKeys sends, Android picks the player (2026-12-22)
+
+`media_*` (layout key, custom swipe, popover) is a `Keyevent`: `key_up` → `postKeyEvent` →
+`InputConnection.sendKeyEvent` to the focused app; unhandled there, the app's view root (Chromium: its
+own handler) gives it to `MediaSessionService`, which alone chooses the receiver: the media button
+session, else the "Last MediaButtonReceiver". CleverKeys cannot aim it: targeting a session needs
+`MediaSessionManager.getActiveSessions` = notification-listener access (not requested).
+
+"Play/pause does nothing" is therefore checked on the system side first:
+- `dumpsys media_session`: event list, "Media button session is", "Last MediaButtonReceiver".
+- Our events are recognisable in logcat: `flags=0x6 … eventTime=1000000, downTime=1000000`
+  (`KeyEvent(1, 1, …)`), with `pkg=` the focused app, not CleverKeys.
+- Android 17 ignores players with usage alarm, ringtone, notification or notification-event when it
+  picks the session (`IGNORED_AUDIO_USAGE_TYPES_FOR_PLAYBACK_TRACKING`; behind a flag in AOSP,
+  unconditional in Samsung's S938U1UESEDZL3 `services.jar`). Maintainer's phone, 2026-12-22: Spotify
+  played as the clock's alarm sound (USAGE_ALARM), never became the button session, and each press
+  went to UniFi Protect, the remembered receiver. Ordinary playback (USAGE_MEDIA) makes a player the session.
+
+Checked on a Pixel 11 Pro (Android 17), custom swipe → `media_play_pause`, Chrome holding the session:
+toggled from a web textarea, native EditText, Termux and the open emoji pane. A page that calls
+`preventDefault()` on the key swallows it; a dispatch straight to `MediaSessionService` works there.
+Not adopted: no real app seen swallowing it, it changes nothing about which player is chosen, and
+an app that wants the key (a remote desktop) would stop getting it.
+
 ## Modifier key events and Flutter apps (2026-11-23)
 
 A modifier's own UP key event must carry the meta state AFTER release (a hardware keyboard's does).

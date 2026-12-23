@@ -46,6 +46,49 @@ sentence. This is what was measured, what ships and what does not.
 - Why the earlier verdicts differ: 2026-08-22 tested learned pairs, 2026-09-26 the capped model with
   distinct words weighted equally.
 
+## Rare words and the joint weights (second round)
+
+The context step as first shipped hurts rare words. About 74,000 of the 98,367 dictionary words are
+not named by the model; each got the previous word's backoff, a penalty, while a listed rival got a
+boost. On 1,286 synthetic swipes of rare words in held-out sentences it was right 86.47 % of the
+time against 87.71 % without context.
+
+Fix: `r = (seen + A) / (expected + A)` (`StaticContextLm.evidenceRatio`), where `expected` is how
+often the pair would occur by chance. A word the corpus had no chance to show is neutral.
+
+Tuning set (4,859 human swipes; 1,286 rare, 115 modern synthetic ones, words split by hash):
+
+| Setting | Human | Rare | Modern |
+|---|---:|---:|---:|
+| Shipped (A 0, W 0.2) | 92.43 % | 86.47 % | 80.00 % |
+| No context | 91.77 % | 87.71 % | 80.00 % |
+| Rare-aware: A 0.1, W 0.2 | 92.48 % | 88.10 % | 80.00 % |
+| Joint: gamma 0.7, beta 0.5, lambda 5.5, W 0.4, A 1 | 92.67 % | 88.65 % | 80.87 % |
+
+A model that keeps the words the artefact filter drops (`docker`, `json`) scored the same (92.47 %,
+88.10 % with the rare-aware setting) and was not adopted.
+
+**Rule, written before the other held-out swipes were read.** They are read once, for these two
+candidates only (`swipe_ranking_tune.py --fresh`):
+- rare-aware ships if rare words improve and the 95 % interval of the human change is not entirely
+  below zero;
+- the joint weights ship instead only if they beat rare-aware on human swipes with an interval
+  entirely above zero, and are not worse on rare words.
+
+**Final read** (6,947 human swipes; 1,214 rare, 79 modern synthetic ones, words not in the tuning
+half). Fixed / broken and the 95 % interval are against the shipped setting:
+
+| Setting | Human | Rare | Modern |
+|---|---:|---:|---:|
+| Shipped | 92.35 % | 76.52 % | 70.89 % |
+| Rare-aware | 92.36 % (19 / 19; −0.12..+0.14) | 78.09 % (20 / 1; +0.91..+2.31) | 75.95 % (4 / 0) |
+| Joint | 92.46 % (38 / 30; −0.07..+0.29) | 78.25 % (24 / 3; +0.91..+2.55) | 75.95 % (4 / 0) |
+
+Joint against rare-aware on human swipes: 32 / 25, −0.06..+0.26. So **rare-aware ships**
+(`SwipeSentenceContext.PRIOR` 0.1, `WEIGHT` 0.2) and the joint weights do not. These swipes are now
+read: a later tuning round needs new held-out data. The rare and modern swipes are synthetic, so
+their levels say nothing about people; only the change between settings does.
+
 ## Sloppy endpoints: rejected
 
 The first (or last) letter could be read off the key the finger landed on, at
