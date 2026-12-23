@@ -241,6 +241,10 @@ class CtcReplayEngine private constructor(
     fun decodeEmissions(emissions: CtcEmissions, topK: Int): List<CtcCandidate> =
         CtcBeamDecoder.decode(emissions, trie, params.copy(topK = topK))
 
+    /** The shipped trie over ready [emissions] at other [scoring] params (beam width, prune key). */
+    fun decodeEmissions(emissions: CtcEmissions, scoring: CtcScoringParams): List<CtcCandidate> =
+        CtcBeamDecoder.decode(emissions, trie, scoring)
+
     /** [forcedDecode] over ready [emissions]: the true score of each of [words]. */
     fun forcedEmissions(emissions: CtcEmissions, words: List<String>): List<CtcCandidate> {
         val constrained = words.associateWithTo(LinkedHashMap()) { frequencies[it] ?: 1.0 }

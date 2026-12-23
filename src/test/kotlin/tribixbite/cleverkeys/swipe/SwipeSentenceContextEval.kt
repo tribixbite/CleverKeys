@@ -6,6 +6,7 @@ import org.junit.Assume
 import org.junit.Test
 import tribixbite.cleverkeys.NextWordPredictor
 import tribixbite.cleverkeys.StaticContextLm
+import tribixbite.cleverkeys.swipe.ctc.CtcScoringParams
 import tribixbite.cleverkeys.swipe.geometric.GeoLayoutFixtures
 import tribixbite.cleverkeys.swipe.geometric.GeoTestFixtures
 import tribixbite.cleverkeys.swipe.geometric.GeometricEngineConfig
@@ -43,23 +44,8 @@ class SwipeSentenceContextEval {
 
     @Test
     fun dumpSlates() {
-        val home = System.getProperty("user.home") ?: System.getenv("HOME").orEmpty()
-        val cache = File(System.getenv("HOME") ?: home, ".cache")
-        val pools = listOf("val", "test").associateWith { File(cache, "cleverkeys-test/swipedata_${it}_all.jsonl.gz") }
-        val contextDir = File(cache, "cleverkeys-corpora/static-lm-eval")
-        val contextFiles = listOf("ewt_train_en.txt", "ood_test_en.txt", "heldout_en.txt").map { File(contextDir, it) }
-        Assume.assumeTrue("ONNX natives absent", CtcReplayEngine.ortAvailable())
-        Assume.assumeTrue("local pools absent", (pools.values + contextFiles).all { it.isFile })
-
-        val bench = File("scripts/kb-bench/fixtures/replay_traces.jsonl").readLines().filter { it.isNotBlank() }
-            .map { JSONObject(it) }.mapTo(HashSet()) { "${it.getString("split")}:${it.getLong("id")}" }
-        val traces = pools.flatMap { (split, file) -> read(split, file) }.filter { it.id !in bench }
-        println("[ctx] ${traces.size} traces (${bench.size} bench traces excluded)")
-
-        val contexts = sampleContexts(contextFiles, traces.mapTo(HashSet()) { it.word })
-        val aliases = JSONObject(File(CtcReplayEngine.EN_CONTRACTIONS).readText()).let { json ->
-            json.keys().asSequence().associateWith { json.optString(it) }.filterValues { it.isNotEmpty() }
-        }
+        Assume.assumeTrue("SWIPE_BEAM is set: only the beam search eval runs", System.getenv("SWIPE_BEAM") == null)
+        val (traces, contexts, aliases) = inputs()
         val limit = System.getenv("SWIPE_CONTEXT_LIMIT")?.toInt() ?: Int.MAX_VALUE
         val lm = StaticContextLm.parse(File(System.getenv("SWIPE_CONTEXT_LM") ?: "src/main/assets/lm/en.cklm").readBytes()).withReplaceAliases(aliases)
 
@@ -86,6 +72,92 @@ class SwipeSentenceContextEval {
             }
             write(File(dir, "bench.jsonl"), engine, geometric, lm, previous.keys.sortedBy { it.id }) { listOf(previous[it] ?: "") }
         }
+    }
+
+    private data class Inputs(
+        val traces: List<Trace>, val contexts: Map<String, List<String>>, val aliases: Map<String, String>,
+    )
+
+    /** The held-out traces, the contexts sampled for them and the contraction aliases. */
+    private fun inputs(): Inputs {
+        val home = System.getProperty("user.home") ?: System.getenv("HOME").orEmpty()
+        val cache = File(System.getenv("HOME") ?: home, ".cache")
+        val pools = listOf("val", "test").associateWith { File(cache, "cleverkeys-test/swipedata_${it}_all.jsonl.gz") }
+        val contextDir = File(cache, "cleverkeys-corpora/static-lm-eval")
+        val contextFiles = listOf("ewt_train_en.txt", "ood_test_en.txt", "heldout_en.txt").map { File(contextDir, it) }
+        Assume.assumeTrue("ONNX natives absent", CtcReplayEngine.ortAvailable())
+        Assume.assumeTrue("local pools absent", (pools.values + contextFiles).all { it.isFile })
+
+        val bench = File("scripts/kb-bench/fixtures/replay_traces.jsonl").readLines().filter { it.isNotBlank() }
+            .map { JSONObject(it) }.mapTo(HashSet()) { "${it.getString("split")}:${it.getLong("id")}" }
+        val traces = pools.flatMap { (split, file) -> read(split, file) }.filter { it.id !in bench }
+        println("[ctx] ${traces.size} traces (${bench.size} bench traces excluded)")
+
+        val contexts = sampleContexts(contextFiles, traces.mapTo(HashSet()) { it.word })
+        val aliases = JSONObject(File(CtcReplayEngine.EN_CONTRACTIONS).readText()).let { json ->
+            json.keys().asSequence().associateWith { json.optString(it) }.filterValues { it.isNotEmpty() }
+        }
+        return Inputs(traces, contexts, aliases)
+    }
+
+    /**
+     * `SWIPE_BEAM=1`: how many misses are SEARCH errors (the beam dropped a word the final score
+     * prefers), and what a wider beam or another prune key recovers. Per trace: the target's own
+     * score decoded alone, and per setting the target's rank, the winner and its score, and the
+     * share of the trace's contexts whose sentence re-rank picks the target. The settings are
+     * fixed here before any result is read; `scripts/swipe_beam_report.py` splits tune / confirm.
+     */
+    @Test
+    fun beamSearch() {
+        Assume.assumeTrue("set SWIPE_BEAM=1", System.getenv("SWIPE_BEAM") != null)
+        val (traces, contexts, aliases) = inputs()
+        val limit = System.getenv("SWIPE_CONTEXT_LIMIT")?.toInt() ?: Int.MAX_VALUE
+        val lm = StaticContextLm.parse(File("src/main/assets/lm_swipe/en.cklm").readBytes()).withReplaceAliases(aliases)
+        val sample = traces.shuffled(Random(SEED)).take(limit)
+        val out = File("build/swipe-context/beam.jsonl").apply { parentFile.mkdirs() }
+        CtcReplayEngine.build("en").use { engine ->
+            val shipped = engine.scoringParams.copy(topK = TOP)
+            val settings = LinkedHashMap<String, CtcScoringParams>()
+            for (w in listOf(100, 200, 300, 600)) settings["w$w"] = shipped.copy(beamWidth = w)
+            for (g in listOf(0.0, 0.25, 0.42, 0.65, 0.9)) for (b in listOf(0.5, 0.9882, 1.5, 2.0)) {
+                settings["g$g/b$b"] = shipped.copy(gammaPrune = g, betaPrune = b)
+            }
+            val done = AtomicInteger()
+            out.bufferedWriter().use { w ->
+                sample.parallelStream().forEach { trace ->
+                    val emissions = synchronized(engine) { engine.emissionsOf(trace.x, trace.y, trace.t) }
+                    val known = engine.isLexiconWord(trace.word)
+                    val pool = contexts[trace.word].orEmpty()
+                    val rng = Random(trace.id.hashCode().toLong())
+                    val prevs = if (pool.isEmpty()) emptyList() else List(CONTEXTS) { pool[rng.nextInt(pool.size)] }
+                    val alone = if (known) engine.forcedEmissions(emissions, listOf(trace.word)).firstOrNull() else null
+                    val runs = JSONObject()
+                    for ((name, params) in settings) {
+                        val slate = engine.decodeEmissions(emissions, params)
+                        val bar = slate.take(8)
+                        val hits = prevs.count { prev ->
+                            bar.maxByOrNull { it.finalScore + SwipeSentenceContext.WEIGHT * ln(lm.contextRatio(prev, it.word).toDouble()) }
+                                ?.word == trace.word
+                        }
+                        runs.put(name, JSONArray().put(slate.indexOfFirst { it.word == trace.word })
+                            .put(slate.firstOrNull()?.word ?: "").put(slate.firstOrNull()?.finalScore ?: -999.0).put(hits))
+                    }
+                    val line = JSONObject().put("id", trace.id).put("word", trace.word).put("known", known)
+                        .put("alone", alone?.finalScore ?: JSONObject.NULL).put("contexts", prevs.size).put("runs", runs).toString()
+                    synchronized(w) { w.appendLine(line) }
+                    done.incrementAndGet().let { if (it % 500 == 0) println("[beam] $it / ${sample.size}") }
+                }
+            }
+            // One thread, after the parallel part: the relative cost of a wider beam.
+            val timed = sample.take(300).map { engine.emissionsOf(it.x, it.y, it.t) }
+            for (round in 1..2) for (name in listOf("w100", "w200", "w300", "w600")) {
+                val ms = timed.map { e ->
+                    val t0 = System.nanoTime(); engine.decodeEmissions(e, settings.getValue(name)); (System.nanoTime() - t0) / 1e6
+                }.sorted()
+                println("[beam] round $round $name median %.1f ms p90 %.1f ms".format(ms[ms.size / 2], ms[ms.size * 9 / 10]))
+            }
+        }
+        println("[beam] wrote ${out.path}")
     }
 
     /** One JSON line per trace; traces are decoded in parallel, written in order of completion. */

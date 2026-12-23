@@ -70,6 +70,24 @@ the confirm half (2,358 traces; 93.14 % → 93.55 %). It decodes in about 2 ms o
 every swipe would run both engines and keep the second one's index and word list in memory.
 It does not fix `food → did`. Open: maintainer's decision.
 
+## Beam width and prune key: measured, not changed
+
+`SwipeSentenceContextEval.beamSearch` (`SWIPE_BEAM=1`) scores the target alone and repeats the search
+under 24 settings; `scripts/swipe_beam_report.py` prints the table. 5,000 traces, 4,859 with the
+target in the dictionary. Of 400 misses, 103 lack the target in the top 20 and **15 are search
+errors** (the target alone outscores the winner, e.g. `premium` / `permit`, `google` / `hoddle`).
+
+| Width | Confirm top-1 | Fixed / broken (tune, confirm) | With context (confirm) | Top 20 | Median search, dev phone, 1 thread |
+|---|---:|---:|---:|---:|---:|
+| 100 (shipped) | 91.78 % | – | 93.13 % | 97.73 % | 46.9 ms |
+| 200 | 91.86 % | 4 / 0, 2 / 0 | 93.24 % | 98.22 % | 89.0 ms |
+| 300 | 91.90 % | 6 / 0, 3 / 0 | 93.29 % | 98.31 % | 122.2 ms |
+| 600 | 91.94 % | 7 / 0, 4 / 0 | 93.33 % | 98.35 % | 239.9 ms |
+
+Twenty prune keys at width 100 (γ 0–0.9 × β 0.5–2.0): none beat the shipped 0.25 / 0.9882 on confirm;
+large γ with large β collapses. A wider beam never broke a word, but it is worth its time only after
+the search itself is faster (study row 2). The remaining misses are the model's or the ranking's.
+
 ## Dictionary
 
 `scripts/dictionaries/en/en_supplement.tsv`: words newer than wordfreq's data (which ends in 2021 and

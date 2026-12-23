@@ -156,6 +156,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-10-15-ime-editor-actions.md` | How Android editors (EditText, Chrome/WebView, Compose) handle IME context-menu ids, undo paths and process-text results; the source of the 2026-10-17 editor commands and the `textAssistMenu` removal | ✅ Complete |
 | `2026-10-21-persian-zwnj.md` | Persian half-space (ZWNJ): how other keyboards type it, word-character rule, fold rules | ✅ Complete |
 | `2026-10-27-familiar-keyboard-looks.md` | Default looks of iOS, Gboard, SwiftKey and Samsung Keyboard, input for the "-style" looks | ✅ Complete |
+| `2026-12-22-swipe-engine-study.md` | What to take from FUTO, HeliBoard, WM Keyboard and others for swipe, context, autocorrect and learning; ranked, with licences | ✅ Complete |
 | `2026-10-28-stt-engine-deep-dive.md` | On-device speech-to-text engine comparison; recommends Moonshine v2 tiny-streaming on the app's ORT (the engine voice input ships with) | ✅ Complete |
 | `2026-10-28-whistle-offline-stt.md` | Cactus Whistle as an optional offline STT plugin: weights fit the pack model, the prebuilt runtime does not | ✅ Complete |
 
