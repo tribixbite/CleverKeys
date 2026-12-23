@@ -2058,6 +2058,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.SuggestionBarMessageTeardownJvmTest',
     // P5's predictor half: the real WordPredictor's correction-state token feeds the memo.
     'tribixbite.cleverkeys.AutocorrectMemoPredictorStateTest',
+    'tribixbite.cleverkeys.autocorrect.AutocorrectSentenceContextTest',
     // Pins c189b4846: a secondary published during reloadDisabledWords keeps its own list.
     'tribixbite.cleverkeys.SecondaryDisabledReloadRaceTest',
     // 2026-12-02 (r48): only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold

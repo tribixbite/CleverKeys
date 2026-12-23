@@ -1275,6 +1275,7 @@ open class LearningFunnelBookkeepingTest {
     fun backspaceUndoOfAnAutocorrectLearnsTheOriginalInstead() {
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("teh") } returns "the"
         editor.append("fix ")
         handler.updateContext("fix")
@@ -1351,6 +1352,7 @@ open class LearningFunnelBookkeepingTest {
     private fun autocorrectTehAndWer() {
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("teh") } returns "the"
         every { predictor.autoCorrect("wer") } returns "we"
     }
@@ -2059,6 +2061,7 @@ open class LearningFunnelBookkeepingTest {
     fun scenario6RetypingAnAutocorrectedWordLearnsOnlyTheRetypedWord() {
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("teh") } returns "the"
         editor.append("fix ")
         handler.updateContext("fix")
@@ -2446,6 +2449,7 @@ open class LearningFunnelBookkeepingTest {
         val vocabulary = useReceiptVocabulary()
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("tem") } returns "ten"
         editor.append("count ")
         handler.updateContext("count")
@@ -2479,6 +2483,7 @@ open class LearningFunnelBookkeepingTest {
         val vocabulary = useReceiptVocabulary()
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("wirld") } returns "world"
         editor.append("red ")
         handler.updateContext("red")

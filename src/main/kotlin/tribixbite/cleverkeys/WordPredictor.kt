@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import tribixbite.cleverkeys.autocorrect.ApostropheContractionRoute
 import tribixbite.cleverkeys.autocorrect.AutocorrectRanking
+import tribixbite.cleverkeys.autocorrect.AutocorrectSentenceContext
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.ChannelCandidate
 import tribixbite.cleverkeys.autocorrect.ChannelEditCost
@@ -4271,6 +4272,17 @@ class WordPredictor : Predictor {
     override fun autoCorrect(typedWord: String): String =
         autoCorrect(typedWord, AutocorrectTuning.of(config))
 
+    override fun autoCorrectAfter(typedWord: String, previousWord: String): String =
+        autoCorrect(typedWord, AutocorrectTuning.of(config), contextCost = sentenceCost(previousWord))
+
+    /** [AutocorrectSentenceContext.cost] after [previousWord], or null when it has nothing to say. */
+    private fun sentenceCost(previousWord: String): ((String) -> Float)? {
+        if (correctionLanguages().singleOrNull() != AutocorrectSentenceContext.LANGUAGE) return null
+        val lm = bigramModel?.swipeLmFor(context, AutocorrectSentenceContext.LANGUAGE) ?: return null
+        if (!lm.hasContext(previousWord)) return null
+        return { word -> AutocorrectSentenceContext.cost(lm, previousWord, word) }
+    }
+
     /**
      * [autoCorrect] under the BAND ranking with step 1.45's margin as a parameter — the
      * evaluation seam for `DroppedDoubleMarginEval`, which needs the
@@ -4304,16 +4316,19 @@ class WordPredictor : Predictor {
     )
 
     /**
-     * Space-bar autocorrect of [typedWord] under [tuning]. [probe], when given, receives the
-     * channel ranking's inputs just before its decision (eval seam; never set in production).
+     * Space-bar autocorrect of [typedWord] under [tuning]. [contextCost] is what the word before
+     * it adds to a candidate's cost under the channel ranking (negative = likelier there); null
+     * ranks without context. [probe], when given, receives the channel ranking's inputs just
+     * before its decision (eval seam; never set in production).
      */
     internal fun autoCorrect(
         typedWord: String,
         tuning: AutocorrectTuning,
         secondaryBypassMargin: Int = SECONDARY_BYPASS_MARGIN_STEPS,
+        contextCost: ((String) -> Float)? = null,
         probe: ((ChannelProbe) -> Unit)? = null,
     ): String {
-        val result = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, probe)
+        val result = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, contextCost, probe)
         // [Int.MIN_VALUE] is the eval's "no secondary step" (the recursive primary-only reading):
         // the apostrophe route is a multilingual step, so it is skipped there.
         if (secondaryBypassMargin == Int.MIN_VALUE) return result
@@ -4353,6 +4368,7 @@ class WordPredictor : Predictor {
         typedWord: String,
         tuning: AutocorrectTuning,
         secondaryBypassMargin: Int,
+        contextCost: ((String) -> Float)?,
         probe: ((ChannelProbe) -> Unit)?,
     ): String {
         if (config?.autocorrect_enabled != true || typedWord.isEmpty()) {
@@ -4443,7 +4459,7 @@ class WordPredictor : Predictor {
             isInSecondaryLexiconExactly(lowerTypedWord) && !isSecondaryWordDisabled(lowerTypedWord)
         ) {
             if (secondaryBypassMargin == Int.MAX_VALUE) return typedWord
-            val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, probe)
+            val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, contextCost, probe)
             if (primaryCorrection.equals(typedWord, ignoreCase = true)) return typedWord
             return if (secondaryWordYields(lowerTypedWord, primaryCorrection, secondaryBypassMargin)) {
                 primaryCorrection
@@ -4469,7 +4485,7 @@ class WordPredictor : Predictor {
         ) {
             secondaryAccentTwin(lowerTypedWord)?.let { twin ->
                 val corrected = preserveCapitalization(typedWord, twin)
-                val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, probe)
+                val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, contextCost, probe)
                 val margin = if (isOneEditApart(lowerTypedWord, primaryCorrection.lowercase())) {
                     SECONDARY_ACCENT_TWIN_MARGIN_STEPS
                 } else {
@@ -4667,7 +4683,7 @@ class WordPredictor : Predictor {
                 }
                 // AC-4: base is a typo — correct it alone, keep the suffix.
                 val originalBase = typedWord.substring(0, apostropheIdx)
-                val correctedBase = autoCorrect(originalBase, tuning)
+                val correctedBase = autoCorrect(originalBase, tuning, contextCost = contextCost)
                 if (correctedBase != originalBase) {
                     val corrected = correctedBase + typedWord.substring(apostropheIdx)
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (possessive base): '$typedWord' → '$corrected'")
@@ -4694,7 +4710,7 @@ class WordPredictor : Predictor {
                 ChannelEditCost.cost(lowerTypedWord, candidates[it].word, tuning.channel)
             }
             return channelDecide(typedWord, candidates, editCosts, guardStem,
-                tuning.channel, frequencyFloor, maxFrequency, targets)
+                tuning.channel, frequencyFloor, maxFrequency, targets, contextCost)
         }
 
         // 3.–4. Candidate sweep (see autocorrectSweep); reuse step 1.45's run.
@@ -4999,8 +5015,18 @@ class WordPredictor : Predictor {
         frequencyFloor: Int,
         maxFrequency: Int,
         targets: CorrectionTargets = correctionTargets(),
+        contextCost: ((String) -> Float)? = null,
     ): String {
-        var index = ChannelRanker.pick(candidates, editCosts, maxFrequency, weights.frequencyWeight, weights.aliasBonus)
+        // The previous word chooses BETWEEN corrections. Every keep-or-correct rule below reads the
+        // winner's own cost, so a likely sentence never makes a correction pass that would not
+        // otherwise; a candidate over κ gets no help, or it could win here only to be refused there.
+        val rankingCosts = if (contextCost == null || candidates.size < 2) editCosts else {
+            FloatArray(candidates.size) {
+                if (editCosts[it] > weights.maxCorrectionCost) editCosts[it]
+                else editCosts[it] + contextCost(candidates[it].word)
+            }
+        }
+        var index = ChannelRanker.pick(candidates, rankingCosts, maxFrequency, weights.frequencyWeight, weights.aliasBonus)
         if (index < 0) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT-REJECT (channel): '$typedWord' [no candidate]")
             return completeUncorrected(typedWord, weights, frequencyFloor, maxFrequency, targets)
@@ -5016,7 +5042,7 @@ class WordPredictor : Predictor {
         ) {
             val others = candidates.indices.filter { !isDoubleReduction(lowerTyped, candidates[it].word) }
             val best = ChannelRanker.pick(
-                others.map { candidates[it] }, FloatArray(others.size) { editCosts[others[it]] },
+                others.map { candidates[it] }, FloatArray(others.size) { rankingCosts[others[it]] },
                 maxFrequency, weights.frequencyWeight, weights.aliasBonus,
             )
             if (best >= 0 && candidates[others[best]].word in customAndUserWords) index = others[best]

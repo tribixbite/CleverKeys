@@ -263,6 +263,51 @@ class TypedBarHighlightHandlerTest {
         assertWithMessage("space computes the correction itself").that(editor.toString()).isEqualTo("help ")
     }
 
+    // ------------------------------------------------------------------ the previous word
+
+    private fun correctsByPreviousWord(vararg languages: String) {
+        every { predictor.correctionLanguages() } returns linkedSetOf(*languages)
+        every { predictor.autoCorrectAfter(any(), any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter("helo", any()) } answers { if (secondArg<String>() == "say") "hello" else "help" }
+    }
+
+    @Test
+    fun thePreviousWordDecidesTheSameCorrectionForTheBarAndTheSpace() {
+        correctsByPreviousWord("en")
+        val info = field()
+        type("say helo", info)
+        runPredictions()
+        assertWithMessage("bar").that(highlighted(lastPost())).isEqualTo("hello")
+        type(" ", info)
+        assertWithMessage("space").that(editor.toString()).isEqualTo("say hello ")
+        verify(exactly = 1) { predictor.autoCorrectAfter("helo", "say") }
+
+        // The next word is judged after its own previous word, not the remembered one.
+        type("my helo", info)
+        runPredictions()
+        assertWithMessage("bar, second word").that(highlighted(lastPost())).isEqualTo("help")
+        type(" ", info)
+        assertWithMessage("space, second word").that(editor.toString()).isEqualTo("say hello my help ")
+    }
+
+    @Test
+    fun spaceWithoutABarReadsThePreviousWordItself() {
+        correctsByPreviousWord("en")
+        type("say helo ", field())
+        assertWithMessage("cold memo").that(editor.toString()).isEqualTo("say hello ")
+    }
+
+    @Test
+    fun thePreviousWordIsNotUsedWithASecondLanguageNorAtASentenceStart() {
+        correctsByPreviousWord("en", "fr")
+        type("say helo ", field())
+        assertWithMessage("two languages").that(editor.toString()).isEqualTo("say help ")
+        correctsByPreviousWord("en")
+        type("Done. helo ", field())
+        assertWithMessage("sentence start").that(editor.toString()).isEqualTo("say help Done. help ")
+        verify(exactly = 0) { predictor.autoCorrectAfter("helo", any()) }
+    }
+
     private fun Any.setField(name: String, value: Any?) {
         var cls: Class<*>? = javaClass
         while (cls != null) {

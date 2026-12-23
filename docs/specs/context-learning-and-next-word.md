@@ -366,7 +366,10 @@ these models: swipes never read `lm/`. English swipes read their own fuller mode
 2026-12-22, see "Sentence context for swipes" below.
 
 **Sentence context for swipes (2026-12-22, English).** `SwipeSentenceContext` re-ranks a decoded
-slate by `ln(score) + 0.2 · ln(P(w | prev) / P(w))`, read from `assets/lm_swipe/en.cklm`
+slate by `ln(score) + 0.2 · ln(r)`, `r = (seen + 0.1) / (expected + 0.1)`: how often the word
+followed the previous one against how often chance would put it there
+(`StaticContextLm.evidenceRatio`), so a word too rare for the corpus to judge is neutral instead of
+penalised. Read from `assets/lm_swipe/en.cklm`
 (`build_static_lm.py --profile swipe`, 1.0 MB). It is a separate model because the tap model keeps
 20 continuations per word: enough to suggest a next word, too few to know which words are rare
 after `the`. `SuggestionHandler.rankBySentence` applies it when the swipe is committed, so the
@@ -376,6 +379,7 @@ fields; two-language slates; geometric slates; a user word at the top; a sentenc
 of two spellings of one surface (`were` / `we're`). The model loads on the first swipe commit.
 No setting: like the `its` / `it's` choice, it is part of the ranking. Evidence and what was
 rejected: [`docs/eval/2026-12-22-swipe-context-and-tolerance.md`](../eval/2026-12-22-swipe-context-and-tolerance.md).
+Space-bar autocorrect reads the same model (`autocorrect-ranking.md` §4.1).
 
 **es/pt/sv retry (pre-registered, 2026-09-29).** Changed input: a second Leipzig corpus mixed into
 the web corpus (weights sum to 1) plus the Tatoeba weight, chosen on the OOD **dev** split by the

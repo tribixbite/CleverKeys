@@ -585,9 +585,9 @@ class BigramModel internal constructor() { // internal: a fresh instance per pur
     }
 
     /**
-     * The swipe re-ranking model for [language], or null when none is loaded. The first call
-     * queues the load (once per process) and returns at once: that swipe keeps the decoder's
-     * order, and a user who never swipes never holds the model.
+     * The fuller model for [language] that swipe re-ranking and space-bar autocorrect read, or
+     * null when none is loaded. The first call queues the load (once per process) and returns at
+     * once: that word is decided without sentence context.
      */
     internal fun swipeLmFor(context: Context?, language: String): StaticContextLm? {
         swipeLms[language]?.let { return it }

@@ -75,6 +75,20 @@ candidates only (`swipe_ranking_tune.py --fresh`):
 - the joint weights ship instead only if they beat rare-aware on human swipes with an interval
   entirely above zero, and are not worse on rare words.
 
+**Final read** (6,947 human swipes; 1,214 rare, 79 modern synthetic ones, words not in the tuning
+half). Fixed / broken and the 95 % interval are against the shipped setting:
+
+| Setting | Human | Rare | Modern |
+|---|---:|---:|---:|
+| Shipped | 92.35 % | 76.52 % | 70.89 % |
+| Rare-aware | 92.36 % (19 / 19; −0.12..+0.14) | 78.09 % (20 / 1; +0.91..+2.31) | 75.95 % (4 / 0) |
+| Joint | 92.46 % (38 / 30; −0.07..+0.29) | 78.25 % (24 / 3; +0.91..+2.55) | 75.95 % (4 / 0) |
+
+Joint against rare-aware on human swipes: 32 / 25, −0.06..+0.26. So **rare-aware ships**
+(`SwipeSentenceContext.PRIOR` 0.1, `WEIGHT` 0.2) and the joint weights do not. These swipes are now
+read: a later tuning round needs new held-out data. The rare and modern swipes are synthetic, so
+their levels say nothing about people; only the change between settings does.
+
 ## Sloppy endpoints: rejected
 
 The first (or last) letter could be read off the key the finger landed on, at

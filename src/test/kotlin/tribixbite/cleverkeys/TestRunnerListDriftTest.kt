@@ -59,6 +59,8 @@ class TestRunnerListDriftTest {
         "tribixbite.cleverkeys.CtcRawTraceReplayExport",
         // docs/eval/2026-10-18-channel-autocorrect-ranking.md
         "tribixbite.cleverkeys.autocorrect.ChannelRankingEval",
+        // docs/eval/2026-12-22-context-autocorrect.md
+        "tribixbite.cleverkeys.autocorrect.ContextAutocorrectEval",
         // docs/eval/2026-10-11-dropped-double-autocorrect.md
         "tribixbite.cleverkeys.autocorrect.DroppedDoubleAutocorrectEval",
         // docs/eval/2026-10-11-dropped-double-margin.md

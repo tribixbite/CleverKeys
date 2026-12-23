@@ -52,6 +52,11 @@ class SwipeSentenceContextTest {
         assertWithMessage("rebuild with scripts/build_static_lm.py --profile swipe")
             .that(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
             .isEqualTo(side.getString("sha256"))
+        val corpus = side.getJSONObject("corpus")
+        val weights = corpus.getJSONObject("weights")
+        assertWithMessage("SwipeSentenceContext.CORPUS_TOKENS must match the shipped model")
+            .that(weights.keys().asSequence().sumOf { weights.getDouble(it) * corpus.getJSONObject("trainTokens").getDouble(it) })
+            .isWithin(1.0).of(SwipeSentenceContext.CORPUS_TOKENS)
         assertThat(lm.language).isEqualTo("en")
         assertThat(lm.pairCount).isEqualTo(side.getInt("pairs"))
         // The point of this model: frequent words keep far more than the tap model's 20.
@@ -68,8 +73,23 @@ class SwipeSentenceContextTest {
             Triple("square", "meter", "matter"),
         )) {
             assertWithMessage("$prev $right over $wrong")
-                .that(SwipeSentenceContext.order(listOf(wrong, right), listOf(505, 495)) { lm.contextRatio(prev, it) })
+                .that(SwipeSentenceContext.order(listOf(wrong, right), listOf(505, 495)) { SwipeSentenceContext.ratio(lm, prev, it) })
                 .containsExactly(1, 0).inOrder()
         }
+    }
+
+    @Test
+    fun aWordTheModelNeverHeardOfIsNotPushedDown() {
+        // The rule before 2026-12-22 gave `socket` after "the" its boost and `docker`, which the
+        // corpus did not name, the row's penalty: a correct swipe of a new word lost its slot.
+        val lm = StaticContextLm.parse(File("src/main/assets/lm_swipe/en.cklm").readBytes())
+        val unnamed = "zyzzyva"
+        assertThat(lm.contains(unnamed)).isFalse()
+        for (prev in listOf("the", "my", "a")) {
+            assertWithMessage(prev).that(SwipeSentenceContext.ratio(lm, prev, unnamed)).isEqualTo(1f)
+            assertWithMessage(prev).that(lm.contextRatio(prev, unnamed)).isLessThan(1f)
+        }
+        // A common word that should have followed "the" and did not is still held back.
+        assertThat(SwipeSentenceContext.ratio(lm, "the", "am")).isLessThan(0.6f)
     }
 }

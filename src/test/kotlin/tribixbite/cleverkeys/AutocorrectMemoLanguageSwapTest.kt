@@ -87,10 +87,10 @@ class AutocorrectMemoLanguageSwapTest {
 
     private fun memoized(word: String): String {
         val method = SuggestionHandler::class.java.getDeclaredMethod(
-            "memoizedAutoCorrect", Predictor::class.java, String::class.java
+            "memoizedAutoCorrect", Predictor::class.java, String::class.java, String::class.java
         )
         method.isAccessible = true
-        return method.invoke(handler, predictor, word) as String
+        return method.invoke(handler, predictor, word, null) as String
     }
 
     private fun Any.setField(name: String, value: Any?) {

@@ -14,6 +14,7 @@ import tribixbite.cleverkeys.ml.PlaygroundTraceRecorder
 import tribixbite.cleverkeys.ml.SwipeMLData
 import tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
+import tribixbite.cleverkeys.autocorrect.AutocorrectSentenceContext
 import tribixbite.cleverkeys.autocorrect.IWordCapital
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.BarHighlightPlanner
@@ -397,7 +398,8 @@ class SuggestionHandler(
         val previous = ContractionContextChooser.previousWord(editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS))
             ?.takeIf(lm::hasContext) ?: return slate
         if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
-        val order = SwipeSentenceContext.order(slate.words, slate.scores) { lm.contextRatio(previous, it) } ?: return slate
+        val order = SwipeSentenceContext.order(slate.words, slate.scores) { SwipeSentenceContext.ratio(lm, previous, it) }
+            ?: return slate
         vlog { "SWIPE sentence context reordered the slate: $order" }
         return RescoredSlate(
             order.map { slate.words[it] },
@@ -692,6 +694,13 @@ class SuggestionHandler(
      * [resolveSpaceCommit]). Cleared at every new typed word and every cursor-sync re-read.
      */
     private val autocorrectMemo = AutocorrectMemo()
+
+    /**
+     * The word before the one being typed ([AutocorrectSentenceContext.previousWord]: "" at a
+     * sentence start), or null until it has been read. It cannot change while the word is typed,
+     * so the editor is asked once per word; forgotten with [autocorrectMemo]. Main thread only.
+     */
+    private var wordBeforeTyped: String? = null
     // Post to main thread explicitly — View.post() silently drops runnables for detached views
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -936,9 +945,11 @@ class SuggestionHandler(
         val languages: List<String>,
         /** [Predictor.correctionStateToken]: any dictionary load or secondary publish is a miss. */
         val correctionState: Any?,
+        /** The previous word the correction was chosen after ([wordBeforeTyped]), or null. */
+        val previousWord: String?,
     )
 
-    private fun autocorrectSettings(predictor: Predictor) = AutocorrectSettings(
+    private fun autocorrectSettings(predictor: Predictor, previousWord: String?) = AutocorrectSettings(
         config.autocorrect_enabled,
         config.autocorrect_min_word_length,
         config.autocorrect_char_match_threshold,
@@ -948,7 +959,25 @@ class SuggestionHandler(
         AutocorrectTuning.of(config),
         predictor.correctionLanguages().toList(),
         predictor.correctionStateToken(),
+        previousWord,
     )
+
+    /**
+     * The previous word autocorrect may use for [word], or null for none: only where a correction
+     * is possible, in an ordinary text editor whose text can be trusted, never in a password
+     * field. Main thread (editor read, at most one per word).
+     */
+    private fun previousWordForAutocorrect(word: String, ic: InputConnection?, editorInfo: EditorInfo?): String? {
+        if (!config.autocorrect_enabled || word.length < config.autocorrect_min_word_length) return null
+        if (isPasswordMode || SuggestionBar.isPasswordField(editorInfo)) return null
+        if (TerminalUtils.editorKind(editorInfo, config.custom_terminal_packages) != TerminalUtils.EditorKind.TEXT) return null
+        val languages = predictionCoordinator.getWordPredictor()?.correctionLanguages() ?: return null
+        if (languages.singleOrNull() != AutocorrectSentenceContext.LANGUAGE) return null
+        val previous = wordBeforeTyped ?: AutocorrectSentenceContext.previousWord(
+            editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS + word.length + 1), word
+        ).also { wordBeforeTyped = it }
+        return previous?.takeIf { it.isNotEmpty() }
+    }
 
     /**
      * What pressing space commits for [word] — THE decision both the space path and the tap-typing
@@ -962,6 +991,7 @@ class SuggestionHandler(
         inTerminal: Boolean,
         stemUnmerged: Boolean,
         resumed: Boolean,
+        previousWord: String?,
         isNonProse: () -> Boolean,
     ): SpaceCommit {
         val predictor = predictionCoordinator.getWordPredictor()
@@ -974,7 +1004,7 @@ class SuggestionHandler(
             capitalizeI = ::capitalizeIWord,
             isKnownContraction = ::isTypedKnownContraction,
             isNonProse = isNonProse,
-            autoCorrect = { w -> memoizedAutoCorrect(predictor, w) },
+            autoCorrect = { w -> memoizedAutoCorrect(predictor, w, previousWord) },
             // English `'s`: the same gate as the possessive suggestions. In any other typing
             // language a typed `she's` / `geht's` is not a possessive whose base may be corrected.
             possessiveLanguage = shouldAugmentPossessives(
@@ -1001,9 +1031,11 @@ class SuggestionHandler(
         typedFormIsKnownContraction(word, contractionManager, predictionCoordinator.getWordPredictor())
 
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
-    private fun memoizedAutoCorrect(predictor: Predictor?, word: String): String =
+    private fun memoizedAutoCorrect(predictor: Predictor?, word: String, previousWord: String?): String =
         if (predictor == null) word
-        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor)) { predictor.autoCorrect(it) }
+        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor, previousWord)) {
+            if (previousWord == null) predictor.autoCorrect(it) else predictor.autoCorrectAfter(it, previousWord)
+        }
 
     /** W7: [word] is only the tail after a held joiner stem ("don'" + "t"), not a whole word. */
     private fun isStemUnmerged(word: String): Boolean =
@@ -4783,6 +4815,7 @@ class SuggestionHandler(
                     // A new word: whatever changed the dictionary since the last one (an
                     // add-to-dictionary, an autocorrect undo) must not be served from the memo.
                     autocorrectMemo.clear()
+                    wordBeforeTyped = null
                     contextTracker.clearLastAutoInsertedWord()
                     contextTracker.clearAutocorrectTracking()
                     contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
@@ -4921,9 +4954,10 @@ class SuggestionHandler(
                     val spaceCommit = if (text == " ") {
                         // r36: a resumed word (pasted, or picked up at the caret) is the user's
                         // only once they typed or deleted a letter in it; until then it stays.
-                        resolveSpaceCommit(completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession) {
-                            inNonProseToken
-                        }
+                        resolveSpaceCommit(
+                            completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession,
+                            previousWord = previousWordForAutocorrect(completedWord, ic, editorInfo),
+                        ) { inNonProseToken }
                     } else {
                         SpaceCommit(SpaceCommit.Kind.KEEP, completedWord)
                     }
@@ -5379,6 +5413,7 @@ class SuggestionHandler(
         typedEchoAdvance = 0
         // The editor was re-read: recompute the correction rather than trust an older memo.
         autocorrectMemo.clear()
+        wordBeforeTyped = null
         // The caret is on a word the bar's prompt is not about: the user moved it there (tapped
         // back into an earlier word to fix it), so the bar follows the caret (maintainer report
         // 2026-11-29, release 2.0.0). Since WP9 step 5 (63ebf231, 2026-07-20) cursor sync shares
@@ -5573,6 +5608,8 @@ class SuggestionHandler(
 
             // Copy context to be thread-safe
             val contextWords = contextTracker.getContextWords().toList()
+            // What the correction below is chosen after; the space path resolves the same word.
+            val previousWord = previousWordForAutocorrect(partial, ic, editorInfo)
 
             // The request as a whole, for the cursor-sync echo skip ([typedEchoAdvance]).
             val requestKey = prefixPredictionKey(ic, editorInfo)
@@ -5778,7 +5815,7 @@ class SuggestionHandler(
                 // correction HERE, on the worker, so the main-thread resolve in the post below
                 // (and the space press) hits the memo. Its guards are evaluated there.
                 val wouldCorrect = config.autocorrect_enabled && !inTerminal &&
-                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial) != partial
+                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial, previousWord) != partial
                 if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
 
                 // Post result to UI thread
@@ -5809,6 +5846,7 @@ class SuggestionHandler(
                         // so nothing is highlighted as its replacement either (r36).
                         val spaceCommit = resolveSpaceCommit(
                             partial, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
+                            previousWord = previousWord,
                         ) {
                             AutocorrectContextGuard.isNonProseContext(editorTextBeforeCursor(ic, 72))
                         }
