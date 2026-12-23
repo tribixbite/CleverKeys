@@ -406,8 +406,7 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   bench rerun done ([`2026-12-22-ck-rerun.md`](../docs/eval/2026-12-22-ck-rerun.md): replayed sentences
   58.9 % → 77.8 %). Sloppy-endpoint tolerance and other prune keys measured and rejected.
   **maintainer picks** from the [engine study](../docs/research/2026-12-22-swipe-engine-study.md):
-  (a) context for the newly added words (`docker → socket`, `airpods → airpod`); (b) joint re-tune of
-  length, frequency and context weights; (c) previous word in tap autocorrect; (d) port FUTO's GPLv3 beam
+  (a)–(c) are done, see round 2 above; (d) port FUTO's GPLv3 beam
   for speed, then width 300 (+0.16 pt, 0 broken); (e) measure FUTO's 10-word context model before
   training one; (f) geometric engine as a second opinion (+0.4 pt, a second engine per swipe).
 - **No choice between installed voice packs (2026-12-21, agent, found by the keyboard bench):**
