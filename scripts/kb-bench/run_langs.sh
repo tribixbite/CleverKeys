@@ -9,5 +9,5 @@ D="$(cd "$(dirname "$0")" && pwd)"
 O="$D/../../docs/eval/2026-12-22-keyboard-bench-languages-data/$LAY/$PHONE"; mkdir -p "$O"
 for k in "${KBS[@]}"; do
   echo "$(date '+%F %T') == $LAY $PHONE $k"
-  python3 "$D/langbench.py" --phone "$PHONE" --layout "$LAY" cell "$k"; echo "rc $?"
+  python3 -u "$D/langbench.py" --phone "$PHONE" --layout "$LAY" cell "$k"; echo "rc $?"
 done 2>&1 | tee -a "$O/run.log"

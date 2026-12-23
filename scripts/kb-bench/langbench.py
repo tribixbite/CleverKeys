@@ -66,8 +66,11 @@ LAYOUTS: Dict[str, Layout] = {l.key: l for l in [
            "sentences_en15.txt", "typos_en20.tsv"),
 ]}
 # (mode, set, seconds the set may take: the Saga starts it only if it ends before Chrome opens)
-SETS = (("tap", "typos", 150), ("tap", "sentences", 260), ("synth", "sentences", 290),
-        ("replay", "traces", 200), ("tap", "umlautbase", 170), ("synth", "umlautbase", 190))
+SETS = (("tap", "typos", 115), ("tap", "sentences", 220), ("synth", "sentences", 250),
+        ("replay", "traces", 130), ("tap", "umlautbase", 130), ("synth", "umlautbase", 150))
+# The Saga has about 478 free seconds in every 600 (wait_slot): this order fills two of them with
+# calibrate + verify + typos + replay and with the two sentence sets. No umlautbase there.
+SAGA_ORDER = ((0, 3), (1, 2))
 
 # ─────────────────────────────── text ──────────────────────────────────
 
@@ -149,8 +152,18 @@ def bind(lay: Layout) -> None:
 
 # ───────────────────────────── geometry ────────────────────────────────
 
+def split(left: Sequence[float], right: Sequence[float]) -> float:
+    """The x that best separates the taps read as the left key from those read as the right one.
+    With a clean edge that is halfway between them; Gboard's edges move with what was typed
+    before (its key areas follow its language model), so some taps near an edge read either way."""
+    xs = sorted([*left, *right])
+    cuts = [(a + b) / 2 for a, b in zip(xs, xs[1:])]
+    wrong = [sum(x > c for x in left) + sum(x < c for x in right) for c in cuts]
+    return statistics.mean(c for c, w in zip(cuts, wrong) if w == min(wrong))
+
+
 def calibrate(ph: kb.Phone, kbd: str, lay: Layout) -> kb.Geometry:
-    """kbbench.calibrate for any three-row layout: the same probes (vertical at 0.43 W, then W/96
+    """kbbench.calibrate for any three-row layout: the same probes (vertical at 0.43 W, then W/64
     steps along each row, field cleared every 4 taps), rows recognised by the letters of `lay`,
     and one key pitch fitted PER ROW, because rows differ in key count and, on some keyboards, in
     key width (an 11-key row with umlauts above a 7-key row)."""
@@ -199,8 +212,8 @@ def calibrate(ph: kb.Phone, kbd: str, lay: Layout) -> kb.Geometry:
     space_ys = [yy for yy, l in zip(ys, vlab) if l == "SPACE" and yy > spans[2][1]]
     space_y = float(statistics.median(space_ys)) if space_ys else h - 0.12 * inset
 
-    step_x = w / 96
-    xs = [step_x / 2 + i * step_x for i in range(96)]
+    step_x = w / 64
+    xs = [step_x / 2 + i * step_x for i in range(64)]
     keys: Dict[str, Tuple[float, float]] = {}
     pitches, notes = [], ""
     for ri, (row, ry) in enumerate(zip(lay.rows, rows_y)):
@@ -209,8 +222,8 @@ def calibrate(ph: kb.Phone, kbd: str, lay: Layout) -> kb.Geometry:
         for i in range(len(row) - 1):
             left = [xx for xx, l in zip(xs, lab) if l == row[i]]
             right = [xx for xx, l in zip(xs, lab) if l == row[i + 1]]
-            if left and right and max(left) < min(right):
-                bounds[i] = (max(left) + min(right)) / 2
+            if len(left) > 1 and len(right) > 1:
+                bounds[i] = split(left, right)
         pts = [(i, (bounds[i - 1] + bounds[i]) / 2) for i in range(1, len(row) - 1)
                if i - 1 in bounds and i in bounds]
         if len(pts) < 3:
@@ -280,13 +293,14 @@ def cell(ph: kb.Phone, kbd: str, lay: Layout, limit: int, sets: Sequence[str]) -
         return False
 
     if not kb.geom_path(ph, kbd).exists() and \
-            not attempt("calibrate", 300, lambda: print(calibrate(ph, kbd, lay).notes)):
+            not attempt("calibrate", 200, lambda: print(calibrate(ph, kbd, lay).notes)):
         return False
-    if not attempt("verify", 60, lambda: verify(ph, kbd, lay)):
+    if not attempt("verify", 30, lambda: verify(ph, kbd, lay)):
         return False
     ph.screenshot(f"kb-{kbd}")
     done = True
-    for mode, st, need in SETS:
+    order = [SETS[i] for part in SAGA_ORDER for i in part] if ph.name == "saga" else SETS
+    for mode, st, need in order:
         if (sets and f"{mode}-{st}" not in sets) or not load_set(lay, st):
             continue
         done &= attempt(f"{mode} {st}", need, lambda: kb.run_set(ph, kbd, mode, st, limit))
@@ -373,7 +387,7 @@ def boot(items: Dict[int, List[Tuple[int, int]]], reps: int = 10000) -> Tuple[fl
 def wilson(k: int, n: int) -> Tuple[float, float]:
     z, p = 1.96, k / n
     c, h = p + z * z / (2 * n), z * ((p * (1 - p) + z * z / (4 * n)) / n) ** 0.5
-    return 100 * (c - h) / (1 + z * z / n), 100 * (c + h) / (1 + z * z / n)
+    return max(0.0, 100 * (c - h) / (1 + z * z / n)), 100 * (c + h) / (1 + z * z / n)
 
 
 def interval(items: Dict[int, List[Tuple[int, int]]]) -> Tuple[float, float]:
