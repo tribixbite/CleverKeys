@@ -51,3 +51,7 @@ they were not measured.
 | slip | 4,571 | 4,132 (90.4 %) | 143 / 23 | 4,252 (93.0 %) |
 
 Shipped. TEST is now read; a later change of the constants needs new pairs.
+
+Phone check (Pixel 11 Pro, debug build of `e5728b4fa`, injected taps): `we ony have one` → "We only
+have one", `it migh rain today` → "It might rain today", `nobel leace prize` → "Nobel peace prize";
+`ony one left`, with no previous word, → "On one left".

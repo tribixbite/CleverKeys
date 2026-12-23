@@ -400,8 +400,8 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
 - **Context, round 2 (2026-12-22, agent): on develop.** Rare swiped words are neutral after the previous
   word; English space-bar autocorrect reads the previous word; the joint re-tune was not adopted.
   [Swipes](../docs/eval/2026-12-22-swipe-context-and-tolerance.md),
-  [autocorrect](../docs/eval/2026-12-22-context-autocorrect.md). Owed (device): one phone check that
-  `we ony ` becomes `we only ` and the bar shows the same word.
+  [autocorrect](../docs/eval/2026-12-22-context-autocorrect.md). Checked on the Pixel 11 (debug,
+  2026-12-23): `we ony` → only, `it migh` → might, `nobel leace` → peace; `ony` at a start stays → on.
 - **Swipe engine, next steps (2026-12-22):** sentence context + 269 words are on develop, CI green, phone
   bench rerun done ([`2026-12-22-ck-rerun.md`](../docs/eval/2026-12-22-ck-rerun.md): replayed sentences
   58.9 % → 77.8 %). Sloppy-endpoint tolerance and other prune keys measured and rejected.
