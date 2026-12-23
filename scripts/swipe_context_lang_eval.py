@@ -17,6 +17,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import os
 import random
 import sys
 from collections import Counter
@@ -70,12 +71,17 @@ def _decode(row: dict) -> dict:
 def dump(lang: str, layout: str, out: Path) -> None:
     with gzip.open(Path.home() / f".cache/cleverkeys-test/futo_swipe5_{layout}.jsonl.gz", "rt") as f:
         rows = [json.loads(line) for line in f]
-    with Pool(4, _init, (lang, layout)) as pool, out.open("w") as w:
+    # Not a `with` block: Pool.terminate() hangs on Android once ONNX Runtime has run in the workers.
+    pool = Pool(4, _init, (lang, layout))
+    with out.open("w") as w:
         for n, (row, got) in enumerate(zip(rows, pool.imap(_decode, rows, chunksize=20))):
             got.update(n=n, prev=rows[n - 1]["word"].lower() if n else "")
             w.write(json.dumps(got, ensure_ascii=False) + "\n")
             if n % 500 == 0:
                 print(layout, n, len(rows), flush=True)
+    for worker in pool._pool:
+        worker.kill()
+    os._exit(0)
 
 
 def load_forms(lang: str) -> dict[str, str]:
@@ -150,7 +156,7 @@ def score(lang: str, model: Path, files: list[Path]) -> None:
         n = len(sel)
         print(f"{name:34s} n {n:5d}  {100 * sum(r['got'][a] for r in sel) / n:6.2f} -> "
               f"{100 * sum(r['got'][b] for r in sel) / n:6.2f}  +{fixed}/-{broken}  "
-              f"[{deltas[250]:+.2f}, {deltas[9749]:+.2f}]")
+              f"[{deltas[250]:+.3f}, {deltas[9749]:+.3f}]")
 
     none, ctx = (0.0, 0.0), (WEIGHT, 0.0)
     compare("context, all", rows, none, ctx)

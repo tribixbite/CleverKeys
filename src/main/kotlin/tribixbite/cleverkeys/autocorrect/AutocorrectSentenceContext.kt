@@ -32,7 +32,7 @@ object AutocorrectSentenceContext {
 
     /** What [previous] adds to the cost of correcting to [word]: negative for a likely follower. */
     fun cost(lm: StaticContextLm, previous: String, word: String): Float =
-        -WEIGHT * ln(lm.evidenceRatio(previous, word, SwipeSentenceContext.CORPUS_TOKENS, PRIOR)).toFloat()
+        -WEIGHT * ln(lm.evidenceRatio(previous, word, SwipeSentenceContext.CORPUS_TOKENS.getValue(lm.language), PRIOR)).toFloat()
 
     /**
      * The word before [typed] in its own sentence, "" when [typed] starts one, or null when

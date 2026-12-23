@@ -377,7 +377,8 @@ class SuggestionHandler(
      * ([SwipeSentenceContext]; shipped data only, so the learning gates do not apply), or [slate]
      * itself when nothing moves. It leaves the slate alone unless:
      *  - the CTC decoder produced it (the weight was measured on that decoder's scores);
-     *  - it is an English single-language slate (a merged one is ranked by position, not score);
+     *  - it is a single-language slate (a merged one is ranked by position, not score) in a language
+     *    that has a model ([SwipeSentenceContext.CORPUS_TOKENS]: English, German);
      *  - the field is an ordinary text editor, whose text before the cursor can be trusted;
      *  - slot 0 is not a user word, which is the user's explicit choice.
      * The caller skips it for password fields.
@@ -390,11 +391,12 @@ class SuggestionHandler(
         activeLanguage: String?,
     ): RescoredSlate {
         if (origin != SuggestionOrigin.CTC || slate.languages != null || slate.words.size < 2) return slate
-        if (SwipeContractionPolicy.baseSubtag(activeLanguage) != SwipeContractionPolicy.ENGLISH) return slate
+        val language = SwipeContractionPolicy.baseSubtag(activeLanguage)
+        if (language !in SwipeSentenceContext.CORPUS_TOKENS) return slate
         if (TerminalUtils.editorKind(editorInfo, config.custom_terminal_packages) != TerminalUtils.EditorKind.TEXT) {
             return slate
         }
-        val lm = BigramModel.getInstance(context).swipeLmFor(context, SwipeContractionPolicy.ENGLISH) ?: return slate
+        val lm = BigramModel.getInstance(context).swipeLmFor(context, language) ?: return slate
         val previous = ContractionContextChooser.previousWord(editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS))
             ?.takeIf(lm::hasContext) ?: return slate
         if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate

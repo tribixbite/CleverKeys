@@ -17,3 +17,31 @@ the word before the cursor ([doc](2026-12-22-swipe-context-and-tolerance.md)); t
 - Second question, reported apart: a penalty `D` on words tagged as English in `word_origins_de.tsv`,
   chosen from 0.25, 0.5, 1, 2 on the first half of each file and read once on the second. It ships only if
   the second half's interval, on top of context, lies above zero.
+
+## Result: context ships, the penalty does not
+
+3,432 of the 3,859 traces have a word in the list. Python copy of the shipped decoder (it matched the
+phone on 29 of the bench's 30 German traces), top 8, `scripts/swipe_context_lang_eval.py`.
+
+| | Traces | Correct before → after | Fixed / broken | 95 % interval |
+|---|---:|---|---:|---|
+| **Context, both layouts** | 3,432 | 84.21 % → 85.61 % | 72 / 24 | +0.85 to +1.94 |
+| `german` | 2,228 | 83.75 % → 84.96 % | 44 / 17 | +0.58 to +1.85 |
+| `qwertz` | 1,204 | 85.05 % → 86.79 % | 28 / 7 | +0.76 to +2.76 |
+| English penalty 1.0 on top of context, second half | 1,728 | 86.05 % → 86.46 % | 11 / 4 | 0.00 to +0.86 |
+
+- The penalty's interval touches zero, so by the rule above it stays out. It is the better-looking of the
+  open ideas; it needs new German swipes to be judged again.
+- English words win only 68 of the 542 misses. Context fixes 13 of them.
+- Fixed: `einen → einem`, `some → sind`, `for → die`, `worte → wurde`, `zeit → zwei`. Broken: `die → dir`,
+  `am → an`, `fur → for`, `wird → with`.
+- It helps only after a telling word. `ich habe` is 48 times as common as chance and `um zwei` 4 times, but
+  `die zwei` is rarer than chance (0.65), so after `die` a swipe read as `two` stays `two`.
+- Leakage: at most 87 of the 3,859 rows share a run of five words with the model's training text.
+
+## In the app
+
+`assets/lm_swipe/de.cklm` (815 KB), read by `SuggestionHandler.rankBySentence` as for English. The test
+compared letter shapes only, so the order of two accent spellings (`musste` / `müsste`) never changes.
+Space-bar correction still uses sentence context in English only; German was not measured.
+The first word of a sentence, two-language slates and the geometric engine get no context.

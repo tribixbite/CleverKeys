@@ -105,7 +105,7 @@ class SwipeSentenceContextCommitTest {
 
     @After
     fun teardown() {
-        swipeLms().remove("en")
+        swipeLms().keys.removeAll(setOf("en", "de"))
         unmockkAll()
     }
 
@@ -165,10 +165,26 @@ class SwipeSentenceContextCommitTest {
     }
 
     @Test
+    fun aGermanSwipeUsesTheGermanModel() {
+        every { dictionary.getCurrentLanguage() } returns "de"
+        BigramModel.getInstance(null).installSwipeLm("de", StaticContextLm.parse(StaticContextLmFixtures.encode(
+            unigrams = mapOf("my" to 0.01, "life" to 0.001, "live" to 0.001, "love" to 0.001),
+            table = mapOf("my" to mapOf("love" to 0.4)),
+            language = "de",
+        )))
+        every { ic.getTextBeforeCursor(any(), any()) } returns "my "
+        handler().handleSwipePredictionResults(
+            listOf("live", "life", "love"), listOf(350, 330, 320), ic, field(), resources,
+            false, false, inputCoordinator, SuggestionOrigin.CTC, null
+        )
+        assertWithMessage("the German table, not the English one, ranks the slate").that(barWords.first()).isEqualTo("love")
+    }
+
+    @Test
     fun anotherLanguageKeepsTheDecoderOrder() {
         every { dictionary.getCurrentLanguage() } returns "fr"
         swipeLife("this is my ")
-        assertDecoderOrder("English only")
+        assertDecoderOrder("no French model")
     }
 
     @Test
