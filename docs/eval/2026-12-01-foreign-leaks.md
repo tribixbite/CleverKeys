@@ -471,3 +471,8 @@ top-1 83.55 → 83.55, top-3 93.33 → 93.33, 0 regressions, 0 slate changes (no
     `c'est`, `do'nt` → `don't`; `dont` + space stays `dont`. French only `dom't`, English only
     `c'esst` stay as typed.
 12. German: `ber` is no longer offered when typing or swiping b-e-r (`bei`, `der`, `über` are).
+
+**Addendum 2026-12-23:** `warscheinlich` (wahrscheinlich without its first h; hunspell rejects it)
+joined the German junk blocklist, found by the language bench. The rebuild from HEAD inputs was
+byte-identical first; the drop admits `verantwortungsbewusstsein` at the size cap, the collision
+sidecars are unchanged, `de.cklm` does not name it, and the pack changes only its `dictionary.bin`.

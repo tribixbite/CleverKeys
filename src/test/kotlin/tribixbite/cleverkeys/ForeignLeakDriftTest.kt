@@ -50,7 +50,8 @@ class ForeignLeakDriftTest {
             "pt" to listOf("im", "nt"),
             "sv" to listOf("im"),
             // `ber` (2026-12-02, list-audit queue): über with its ü lost, hyphenation splits, `ber.`.
-            "de" to listOf("nt", "ber"),
+            // `warscheinlich` (2026-12-23, language bench): wahrscheinlich without its first h.
+            "de" to listOf("nt", "ber", "warscheinlich"),
         )
 
         /**
