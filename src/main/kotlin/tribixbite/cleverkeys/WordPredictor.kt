@@ -124,6 +124,15 @@ class WordPredictor : Predictor {
         internal const val SECONDARY_ACCENT_TWIN_FAR_MARGIN_STEPS = 64
 
         /**
+         * Autocorrect step 6's bound ([primaryAccentReading]), in byte-rank steps: a correction one
+         * edit from the typed word keeps its place over the accented spelling of the same letters
+         * only when it is more common by more than this. 80 is at or near the best of 0..255 in all
+         * six accented bundled languages, for people who leave out half of their accents and for
+         * people who leave out one in twenty (docs/eval/2026-12-23-accentless-typing.md).
+         */
+        internal const val PRIMARY_ACCENT_TWIN_MARGIN_STEPS = 80
+
+        /**
          * [a] and [b] differ by exactly one edit: one substitution, one insertion or deletion, or
          * one swap of two adjacent letters (Damerau; `spe`/`sep`). Equal strings are not one edit.
          */
@@ -4313,7 +4322,8 @@ class WordPredictor : Predictor {
         secondaryBypassMargin: Int = SECONDARY_BYPASS_MARGIN_STEPS,
         probe: ((ChannelProbe) -> Unit)? = null,
     ): String {
-        val result = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, probe)
+        val corrected = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, probe)
+        val result = primaryAccentReading(typedWord, corrected) ?: corrected
         // [Int.MIN_VALUE] is the eval's "no secondary step" (the recursive primary-only reading):
         // the apostrophe route is a multilingual step, so it is skipped there.
         if (secondaryBypassMargin == Int.MIN_VALUE) return result
@@ -4348,7 +4358,72 @@ class WordPredictor : Predictor {
         return corrected
     }
 
-    /** [autoCorrect]'s pipeline, steps 0–5 (the apostrophe route runs on its result). */
+    /**
+     * Step 6 (2026-12-23, docs/eval/2026-12-23-accentless-typing.md): [typedWord] read as a word of
+     * the PRIMARY list typed without its accents (`idee` → `idée`, `deja` → `déjà`), or null to keep
+     * [result], what steps 0–5 made of it. Step 1.1 does this for the secondary language.
+     *
+     * Steps 1.4–5 cannot be trusted with it: the stuck-key collapse wins outright (`musee` →
+     * `muse`), the inflection guard keeps (`donnees`), and the ranking prices a left-out accent like
+     * a wrong key, so a commoner neighbour wins (`verite` → `verte`). Letters that spell a word
+     * exactly but for its accents are that word, unless one slip in a far commoner word explains
+     * them as well ([PRIMARY_ACCENT_TWIN_MARGIN_STEPS]: `sok` stays Swedish `som`, not `sök`).
+     *
+     * Null also when the typed form is itself a word (of either active language), and when [result]
+     * is already an accented spelling of the typed letters: the ranking chose between twins.
+     */
+    private fun primaryAccentReading(typedWord: String, result: String): String? {
+        if (config?.autocorrect_enabled != true) return null
+        val lower = lookupKey(typedWord)
+        if (lower.length < (config?.autocorrect_min_word_length ?: Defaults.AUTOCORRECT_MIN_WORD_LENGTH) ||
+            !WordChars.isSpelledWithLetters(lower)
+        ) return null
+        val disabledTyped = disabledWords.isNotEmpty() && isWordDisabled(lower)
+        if (!disabledTyped && (dictionary.get().containsKey(lower) || sharpSDictionaryKey(lower) != null)) return null
+        if (isInSecondaryLexiconExactly(lower) && !isSecondaryWordDisabled(lower)) return null
+        val lowerResult = lookupKey(result)
+        if (lowerResult != lower && AccentNormalizer.normalize(lowerResult) == AccentNormalizer.normalize(lower)) return null
+
+        val targets = correctionTargets()
+        val twin = primaryAccentTwin(lower, targets) ?: return null
+        if (lowerResult != lower && isOneEditApart(lower, lowerResult)) {
+            if (lowerResult in customAndUserWords) return null
+            val rival = targets.listFrequency(lowerResult).toLong() * 255
+            val own = targets.listFrequency(twin).toLong() * 255
+            if (rival - own > PRIMARY_ACCENT_TWIN_MARGIN_STEPS.toLong() * targets.maxFrequency) return null
+        }
+        val corrected = finalizeCorrection(typedWord, twin)
+        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            Log.d(TAG, "AUTO-CORRECT (accent left out): '$typedWord' → '$corrected' (was '$result')")
+        }
+        return corrected
+    }
+
+    /**
+     * The most frequent correction target that spells [lower] letter for letter but for accents
+     * missing from the typed word, or null. A typed accent is never dropped (`élève` typed `elève`
+     * matches, `eleve` typed `élève` does not). Only spellings of the same length: `ß` has step 1.3;
+     * TODO: `œ`/`æ` typed as two letters (`oeuvre`) go through the ranking as before.
+     * One pass over the list, as the sweep makes; nearly every word fails on its length or first letter.
+     */
+    private fun primaryAccentTwin(lower: String, targets: CorrectionTargets): String? {
+        val configFloor = config?.autocorrect_confidence_min_frequency ?: Defaults.AUTOCORRECT_MIN_FREQUENCY
+        val frequencyFloor = FrequencyFloor.effective(configFloor, targets.maxFrequency)
+        var best: String? = null
+        var bestFrequency = -1
+        for ((word, frequency) in targets.sweepEntries()) {
+            if (word.length != lower.length || frequency <= bestFrequency) continue
+            if (!lower.indices.all { AccentNormalizer.isLetterOrItsBase(lower[it], word[it]) }) continue
+            if (word == lower || !targets.admits(word)) continue
+            if (disabledWords.isNotEmpty() && isWordDisabled(word)) continue
+            if (frequency < frequencyFloor && word !in customAndUserWords) continue
+            best = word
+            bestFrequency = frequency
+        }
+        return best
+    }
+
+    /** [autoCorrect]'s pipeline, steps 0–5 (step 6 and the apostrophe route run on its result). */
     private fun autoCorrectWord(
         typedWord: String,
         tuning: AutocorrectTuning,
