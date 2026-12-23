@@ -1,0 +1,22 @@
+# typo	target	source. 20 French misspellings written for this bench: a dropped, doubled or swapped
+# letter or a sound spelling, no accents, typo not in CleverKeys' French dictionary (langbench.py check).
+bonjuor	bonjour	own
+mainteant	maintenant	own
+beacoup	beaucoup	own
+toujuors	toujours	own
+pourqoi	pourquoi	own
+semiane	semaine	own
+travial	travail	own
+quelqe	quelque	own
+jamias	jamais	own
+apeler	appeler	own
+adrese	adresse	own
+persone	personne	own
+vraimnet	vraiment	own
+combein	combien	own
+voitrue	voiture	own
+argnet	argent	own
+ensmble	ensemble	own
+dificile	difficile	own
+restaurnt	restaurant	own
+histiore	histoire	own

@@ -1,0 +1,17 @@
+# The first 15 sentences of sentences.txt, unchanged, so the Colemak rows can be compared with the
+# same items on QWERTY in docs/eval/2026-12-21-keyboard-bench-data (and the 2026-12-22 rerun).
+the meeting is at noon on friday
+can you send me the address
+we are going to the park today
+she said the food was very good
+please call me when you get home
+i will be there in five hours
+the weather is nice this morning
+do you want to have dinner with us
+he left his phone at the office
+thank you for your help yesterday
+let me know if you need anything
+the train was late again this month
+my sister lives in a small town
+we should try the new place
+what time does the market open

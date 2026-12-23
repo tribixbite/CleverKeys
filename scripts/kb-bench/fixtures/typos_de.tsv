@@ -1,0 +1,22 @@
+# typo	target	source. 20 German misspellings written for this bench: a dropped, doubled or swapped
+# letter or a sound spelling, no accents, typo not in CleverKeys' German dictionary (langbench.py check).
+nciht	nicht	own
+arbeitn	arbeiten	own
+zusamen	zusammen	own
+vieleicht	vielleicht	own
+zwichen	zwischen	own
+eigendlich	eigentlich	own
+intressant	interessant	own
+gestren	gestern	own
+komemn	kommen	own
+Wohnug	Wohnung	own
+schreibn	schreiben	own
+moregn	morgen	own
+vergesen	vergessen	own
+Fenstre	Fenster	own
+Computr	Computer	own
+ferigt	fertig	own
+Telefno	Telefon	own
+bezahln	bezahlen	own
+Adrese	Adresse	own
+Schwetser	Schwester	own

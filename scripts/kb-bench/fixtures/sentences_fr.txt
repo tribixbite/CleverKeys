@@ -1,0 +1,19 @@
+# 15 everyday French sentences written for this bench (2026-12-23), not taken from any text.
+# Typed and swiped as base letters without the apostrophe (langbench.py `letters_of`: é è ê -> e,
+# ç -> c, j'aime -> jaime). One-letter words (à, a, y) and words whose base letters are another
+# common word (ou/où, fermé/ferme, élèves/élevés) are avoided on purpose.
+Nous allons manger chez ma mère ce soir
+Le petit garçon joue dans le jardin
+Elle travaille dans une grande école
+Je voudrais réserver une table pour quatre
+Le prochain train arrive dans vingt minutes
+Mon frère habite près de la gare
+J'aime beaucoup la musique de ce film
+Il fait très froid dehors ce matin
+Tu peux prendre la clé sous la fenêtre
+On mange souvent du poisson le vendredi
+Les étudiants écoutent leur professeur
+C'est une très bonne idée pour les vacances
+Aujourd'hui le musée ouvre plus tard
+L'hôtel se trouve juste derrière le théâtre
+Je dois acheter du pain et du fromage
