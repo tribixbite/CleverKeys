@@ -1,0 +1,63 @@
+{
+ "phone": "pixel",
+ "model": "Pixel 8 Pro",
+ "android": "17",
+ "sdk": "37",
+ "build": "google/husky/husky:17/CP4A.261205.008.B2/2026121001:user/release-keys",
+ "recorded": "2026-12-22T22:26:22-0500",
+ "packages": {
+  "tribixbite.cleverkeys": {
+   "versionName": "2.0.0",
+   "versionCode": "200002",
+   "lastUpdateTime": "2026-12-22 15:06:26",
+   "apk_sha256": {
+    "base.apk": "8e3faae3def18f3ef1758e2800264845ac3805ad7822398928d775aba88ecc5f"
+   }
+  },
+  "com.google.android.inputmethod.latin": {
+   "versionName": "18.8.4.1022711984-beta-arm64-v8a",
+   "versionCode": "176125102",
+   "lastUpdateTime": "2026-12-20 06:47:44",
+   "apk_sha256": {
+    "base.apk": "e4377009be79a5a2432e112bfc2953cf8d13ba795ba6e0bc84deec9fd0bbf29a"
+   }
+  },
+  "com.touchtype.swiftkey": {
+   "versionName": "9.13.21.4",
+   "versionCode": "1236598848",
+   "lastUpdateTime": "2026-12-21 07:12:37",
+   "apk_sha256": {
+    "base.apk": "2f3a114dacde877b6d52155bccd8deff30c9c715dbcd9675842542080bbc2232",
+    "split_LanguagesBundled.apk": "2d6ce3c9ef4be7ae047202c35026d42165b7c9629613ea6a03153e528609d297",
+    "split_LanguagesBundled.config.en.apk": "0485be625a012821a1de1767df153f0d2b93d1671e190011a4deba9f8294fd6a",
+    "split_config.arm64_v8a.apk": "39826c269366ca7b2d4c18975f51c66aac4e7fe9b2c9f159c7b51f82c739b013",
+    "split_config.en.apk": "a03ea10b8d1df8849d44968593283aec3f93271df556d6f6b5a13cac419c14a7",
+    "split_config.xhdpi.apk": "f28f884204afc452c75bee92ca07ea41a954cc51ebe61ceb1633b85f922b1851"
+   }
+  },
+  "org.futo.inputmethod.latin": {
+   "versionName": "0.1.30",
+   "versionCode": "11751",
+   "lastUpdateTime": "2026-12-20 06:48:04",
+   "apk_sha256": {
+    "base.apk": "0f7bca8365a13cea1cb2c21fb3c96b6fd73fbd64c3b7bd247b764f3e11ed8eba"
+   }
+  },
+  "helium314.keyboard": {
+   "versionName": "4.2",
+   "versionCode": "4201",
+   "lastUpdateTime": "2026-12-20 06:48:09",
+   "apk_sha256": {
+    "base.apk": "69b2b2fb349934371b1ed2d3569541cc0bda987f8aaf5eb5f5b157961f76de86"
+   }
+  },
+  "org.kbbench.host": {
+   "versionName": "1.0",
+   "versionCode": "1",
+   "lastUpdateTime": "2026-12-22 22:26:17",
+   "apk_sha256": {
+    "base.apk": "89ccfee8bef84c518168d0035205ddd76459f37d17ffa80ff4f830ccdc9568df"
+   }
+  }
+ }
+}

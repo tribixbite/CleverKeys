@@ -3,4 +3,4 @@
 */*/shots/*.png
 # *.json is ignored repo-wide; these are results.
 !*/*/geometry-*.json
-!*/*/builds.json
+!builds-*.json

@@ -1,0 +1,64 @@
+{
+ "phone": "saga",
+ "model": "Saga",
+ "android": "14",
+ "sdk": "34",
+ "build": "OSOM/ingot/ingot:14/UKQ1.240227.165/165:user/release-keys",
+ "recorded": "2026-12-22T22:26:32-0500",
+ "packages": {
+  "tribixbite.cleverkeys": {
+   "versionName": "2.0.0",
+   "versionCode": "200002",
+   "lastUpdateTime": "2026-12-22 15:08:19",
+   "apk_sha256": {
+    "base.apk": "8e3faae3def18f3ef1758e2800264845ac3805ad7822398928d775aba88ecc5f"
+   }
+  },
+  "com.google.android.inputmethod.latin": {
+   "versionName": "18.8.4.1022711984-beta-arm64-v8a",
+   "versionCode": "176125102",
+   "lastUpdateTime": "2026-12-14 22:07:42",
+   "apk_sha256": {
+    "base.apk": "8562707503fa3e9bed6cd692522f4e394235ec3f44c45073999a4928febf45a4",
+    "split_brella_feature_split.apk": "78facbdb1d37679a3ff31b03c245442180793c3707bb12e24c294e702b223a52",
+    "split_config.xxhdpi.apk": "ccedf5aba69a1826fac7ed485cfe66137d630fb013570ab445b2b08f8f07097c",
+    "split_tenoranimation_feature_split.apk": "3f6c56bbe813521a695794710c02c4ec4e55729ecefa785c2542be824a6288ce"
+   }
+  },
+  "com.touchtype.swiftkey": {
+   "versionName": "9.13.21.4",
+   "versionCode": "1236598848",
+   "lastUpdateTime": "2026-12-20 22:14:17",
+   "apk_sha256": {
+    "base.apk": "2f3a114dacde877b6d52155bccd8deff30c9c715dbcd9675842542080bbc2232",
+    "split_config.arm64_v8a.apk": "39826c269366ca7b2d4c18975f51c66aac4e7fe9b2c9f159c7b51f82c739b013",
+    "split_config.en.apk": "a03ea10b8d1df8849d44968593283aec3f93271df556d6f6b5a13cac419c14a7",
+    "split_config.xxhdpi.apk": "a27cf6ca0afdc050b9f6acddd6375c20629a6536790cd7f0ba71414282c450dc"
+   }
+  },
+  "org.futo.inputmethod.latin": {
+   "versionName": "0.1.30",
+   "versionCode": "11751",
+   "lastUpdateTime": "2026-12-20 06:46:58",
+   "apk_sha256": {
+    "base.apk": "0f7bca8365a13cea1cb2c21fb3c96b6fd73fbd64c3b7bd247b764f3e11ed8eba"
+   }
+  },
+  "helium314.keyboard": {
+   "versionName": "4.2",
+   "versionCode": "4201",
+   "lastUpdateTime": "2026-12-20 06:47:01",
+   "apk_sha256": {
+    "base.apk": "69b2b2fb349934371b1ed2d3569541cc0bda987f8aaf5eb5f5b157961f76de86"
+   }
+  },
+  "org.kbbench.host": {
+   "versionName": "1.0",
+   "versionCode": "1",
+   "lastUpdateTime": "2026-12-22 22:26:19",
+   "apk_sha256": {
+    "base.apk": "89ccfee8bef84c518168d0035205ddd76459f37d17ffa80ff4f830ccdc9568df"
+   }
+  }
+ }
+}
