@@ -31,6 +31,12 @@ object CtcFeaturizer {
     /** FUTO's vertical aspect correction factor (integration study §3c / §4c). */
     const val VERTICAL_ASPECT = 4.0 / 3.0
 
+    /**
+     * The most points [resampleTo60Hz] makes: 68 s of stroke. Timestamps come from the wall clock,
+     * and one that jumps mid-swipe asked for a path as long as the jump (audit M-19).
+     */
+    const val MAX_RESAMPLE_POINTS = 4096
+
     private const val EPS = 1e-12
 
     /** `std::lower_bound` / `bisect_left`: leftmost index `i` with `t[i] >= target`. */
@@ -62,11 +68,14 @@ object CtcFeaturizer {
 
         val t0 = t[0]
         val duration = t[n - 1] - t0
-        if (duration <= EPS) {
+        // No measurable (or no finite) duration: the endpoints alone.
+        if (duration <= EPS || !duration.isFinite()) {
             return Pair(doubleArrayOf(x[0], x[n - 1]), doubleArrayOf(y[0], y[n - 1]))
         }
 
-        val numOutput = maxOf(2, Math.rint(duration / HZ_INTERVAL_MS).toInt() + 1)
+        // Capped before the conversion, where a huge duration saturates and `+ 1` overflows.
+        val intervals = minOf(Math.rint(duration / HZ_INTERVAL_MS), (MAX_RESAMPLE_POINTS - 1).toDouble()).toInt()
+        val numOutput = maxOf(2, intervals + 1)
         val step = duration / (numOutput - 1)
         val outX = DoubleArray(numOutput)
         val outY = DoubleArray(numOutput)

@@ -216,7 +216,7 @@ After `.` `?` `!`, `SuggestionHandler` calls `WordPredictor.onSentenceBoundary()
 
 **Files**: `NextWordPredictor.kt` (pure JVM gating + generation + the gated read path),
 `SuggestionHandler.kt` (impure wiring: `nextWordTiers`, `maybeShowNextWordPredictions`,
-`appendNextWordToSwipeAlternates`, `generateNextWordCandidates`, `handleCursorParkPrediction`)
+`appendNextWordToSwipeAlternates`, `handleCursorParkPrediction`)
 
 ### Gating — two tiers (`NextWordPredictor.decideTiers`, maintainer decision 2026-09-26)
 

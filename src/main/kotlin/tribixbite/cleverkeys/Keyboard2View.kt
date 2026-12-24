@@ -643,15 +643,7 @@ class Keyboard2View @JvmOverloads constructor(
             _swipeRecognizer = EnhancedSwipeGestureRecognizer()
         }
 
-        // ENABLE PROBABILISTIC DETECTION:
-        // Pass the keyboard layout to the recognizer so it can find "nearest keys"
-        // instead of failing on gaps/misalignment (crucial for startup race condition)
-        // NOTE: width is just the key area (excluding margins), marginLeft offsets key positions
-        _swipeRecognizer?.let { recognizer ->
-            val keyAreaWidth = _keyWidth * kw.keysWidth
-            val estimatedHeight = _tc?.row_height?.times(kw.keysHeight) ?: 0f
-            recognizer.setKeyboard(kw, keyAreaWidth, estimatedHeight, _marginLeft)
-        }
+        updateRecognizerGeometry(kw)
 
         reset()
         // Every preference change reaches here (PreferenceUIUpdateHandler), so "Animated scenes"
@@ -660,6 +652,24 @@ class Keyboard2View @JvmOverloads constructor(
         syncBackdropMotion()
         // Layout changed → rebuild the TalkBack virtual-view tree.
         invalidateAccessibilityRoot()
+    }
+
+    /**
+     * ENABLE PROBABILISTIC DETECTION: pass [kw] with its current key geometry to the recognizer,
+     * so it can find "nearest keys" instead of failing on gaps/misalignment (crucial for the
+     * startup race condition). Called with an estimate when the layout is set and again once
+     * [onMeasure] has the real width, margins and row height: until the audit of 2026-12-24
+     * (M-15) a rotation or a first show kept the estimate for the layout's whole life.
+     */
+    private fun updateRecognizerGeometry(kw: KeyboardData) {
+        // Width and height are the key area alone; the margins offset the key positions.
+        _swipeRecognizer?.setKeyboard(
+            kw,
+            _keyWidth * kw.keysWidth,
+            _tc?.row_height?.times(kw.keysHeight) ?: 0f,
+            marginLeft = _marginLeft,
+            marginTop = _config.snapshot.marginTop,
+        )
     }
 
     /**
@@ -2096,6 +2106,7 @@ class Keyboard2View @JvmOverloads constructor(
 
         val height = (tc.row_height * keyboard.keysHeight + snap.marginTop + _marginBottom).toInt()
         setMeasuredDimension(width, height)
+        updateRecognizerGeometry(keyboard)
         // Key geometry (bounds) just changed — rebuild the a11y virtual-view tree.
         invalidateAccessibilityRoot()
     }

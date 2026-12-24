@@ -1404,6 +1404,8 @@ class CtcEngineAdapter(
      */
     fun shutdown() {
         tasks.shutdown()
+        // As GeometricEngineAdapter.shutdown (audit L-13).
+        mainHandler.removeCallbacksAndMessages(null)
         if (tasks.awaitTermination(SHUTDOWN_AWAIT_MS)) {
             for (model in emissionModels.values) model.close()
             emissionModels.clear()

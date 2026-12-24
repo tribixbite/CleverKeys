@@ -76,9 +76,11 @@ object SwipeRewarmScheduler {
 
     /**
      * Request a background re-warm of the swipe engine, coalescing with any request made in
-     * the previous [DEBOUNCE_MS]. Safe to call from the main thread; safe to call when no IME
-     * is running (the delegate no-ops).
+     * the previous [DEBOUNCE_MS]. Safe to call from any thread: the cancel and the post are one
+     * step, or two callers at once would leave two rebuilds queued (audit L-13). Safe to call
+     * when no IME is running (the delegate no-ops).
      */
+    @Synchronized
     fun requestRewarm() {
         val target = poster ?: mainThreadPoster
         target.cancelPending()

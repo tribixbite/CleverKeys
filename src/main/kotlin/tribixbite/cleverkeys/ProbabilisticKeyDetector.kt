@@ -8,14 +8,22 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Probabilistic key detection using Gaussian weighting based on distance from swipe path
+ * Probabilistic key detection using Gaussian weighting based on distance from swipe path.
+ *
+ * Its keys feed the ML capture, the one-key swipe of a continuous phrase, and a password field's
+ * first letter; both swipe engines decode the raw path themselves.
+ *
+ * @param keyboardWidth width of the key area in px, without margins
+ * @param keyboardHeight height of the key area in px, without margins
+ * @param marginLeft x of the first key column, px (touch points are in view coordinates)
+ * @param marginTop y of the first key row, px
  */
 class ProbabilisticKeyDetector(
     private val keyboard: KeyboardData?,
     private val keyboardWidth: Float,
     private val keyboardHeight: Float,
-    private val marginLeft: Float = 0f,  // Left margin offset for touch coordinate mapping
-    @Suppress("unused") private val marginTop: Float = 0f,
+    private val marginLeft: Float = 0f,
+    private val marginTop: Float = 0f,
 ) {
     /**
      * Detect keys along a swipe path using probabilistic weighting
@@ -76,47 +84,48 @@ class ProbabilisticKeyDetector(
         }
 
         // Check all keys (could be optimized with spatial indexing)
-        // Key positions start at marginLeft to match screen-relative touch coordinates
-        var y = 0f
-        for (row in keyboard.rows) {
-            var x = marginLeft
-            val rowHeight = row.height * scaleY
-
-            for (key in row.keys) {
-                val keyWidth = key.width * scaleX
-                
-                if (key == null || key.keys[0] == null) {
-                    x += keyWidth
-                    continue
-                }
-
-                // Check if alphabetic
-                if (!isAlphabeticKey(key)) {
-                    x += keyWidth
-                    continue
-                }
-
-                // Calculate key center
-                val keyCenterX = x + keyWidth / 2
-                val keyCenterY = y + rowHeight / 2
-
-                // Calculate distance from point to key center
-                val dx = point.x - keyCenterX
-                val dy = point.y - keyCenterY
+        forEachKeyCell(keyboard, scaleX, scaleY) { key, left, top, right, bottom ->
+            if (isAlphabeticKey(key)) {
+                // Distance from the point to the key's centre
+                val dx = point.x - (left + right) / 2
+                val dy = point.y - (top + bottom) / 2
                 val distance = sqrt(dx * dx + dy * dy)
 
                 // Only consider keys within 2x key width
-                val maxDistance = max(keyWidth, rowHeight) * 2
-                if (distance < maxDistance) {
-                    nearbyKeys.add(KeyWithDistance(key, distance, keyWidth, rowHeight))
+                if (distance < max(right - left, bottom - top) * 2) {
+                    nearbyKeys.add(KeyWithDistance(key, distance))
                 }
-
-                x += keyWidth
             }
-            y += rowHeight
         }
 
         return nearbyKeys
+    }
+
+    /**
+     * Every key with its rectangle in view coordinates, by the same rule as
+     * [tribixbite.cleverkeys.a11y.KeyboardGeometry.computeKeyRects]: the top margin, a row's gap
+     * above it (`row.shift`) and a key's gap before it (`key.shift`) all move the key. Without
+     * them every key below a gap was looked for one offset too high (audit M-15).
+     */
+    private inline fun forEachKeyCell(
+        keyboard: KeyboardData,
+        scaleX: Float,
+        scaleY: Float,
+        action: (key: KeyboardData.Key, left: Float, top: Float, right: Float, bottom: Float) -> Unit,
+    ) {
+        var y = marginTop
+        for (row in keyboard.rows) {
+            val top = y + row.shift * scaleY
+            val bottom = top + row.height * scaleY
+            var x = marginLeft
+            for (key in row.keys) {
+                val left = x + key.shift * scaleX
+                val right = left + key.width * scaleX
+                action(key, left, top, right, bottom)
+                x = right
+            }
+            y = bottom
+        }
     }
 
     /**
@@ -143,23 +152,8 @@ class ProbabilisticKeyDetector(
         val scaleX = keyboardWidth / keyboard.keysWidth
         val scaleY = keyboardHeight / keyboard.keysHeight
 
-        // Key positions start at marginLeft to match screen-relative touch coordinates
-        var currentY = 0f
-        for (row in keyboard.rows) {
-            val rowHeight = row.height * scaleY
-
-            if (y >= currentY && y < currentY + rowHeight) {
-                var currentX = marginLeft
-                for (key in row.keys) {
-                    val keyWidth = key.width * scaleX
-                    
-                    if (x >= currentX && x < currentX + keyWidth) {
-                        return key
-                    }
-                    currentX += keyWidth
-                }
-            }
-            currentY += rowHeight
+        forEachKeyCell(keyboard, scaleX, scaleY) { key, left, top, right, bottom ->
+            if (x >= left && x < right && y >= top && y < bottom) return key
         }
         return null
     }
@@ -184,7 +178,7 @@ class ProbabilisticKeyDetector(
         candidates.sortByDescending { it.probability }
 
         // Order keys by their appearance along the path
-        return orderKeysByPath(candidates, swipePath)
+        return orderKeysByPath(candidates, closestPointIndices(swipePath))
     }
 
     /**
@@ -192,11 +186,11 @@ class ProbabilisticKeyDetector(
      */
     private fun orderKeysByPath(
         candidates: MutableList<KeyCandidate>,
-        swipePath: List<PointF>
+        closestPoints: Map<KeyboardData.Key, Int>
     ): List<KeyboardData.Key> {
         // For each candidate, find its first strong appearance in the path
         for (candidate in candidates) {
-            candidate.pathIndex = findKeyPathIndex(candidate.key, swipePath)
+            candidate.pathIndex = closestPoints[candidate.key] ?: -1
         }
 
         // Sort by path index
@@ -209,12 +203,26 @@ class ProbabilisticKeyDetector(
     }
 
     /**
-     * Find where along the path a key most strongly appears
+     * Where along the path each key most strongly appears: the index of the point nearest its
+     * centre, the first of equally near ones. It was the middle of the path for every key, so the
+     * keys came out ordered by how long the finger stayed on them (audit M-15).
      */
-    private fun findKeyPathIndex(key: KeyboardData.Key, swipePath: List<PointF>): Int {
-        // This is simplified - would need key position information
-        // For now, return middle of path
-        return swipePath.size / 2
+    private fun closestPointIndices(swipePath: List<PointF>): Map<KeyboardData.Key, Int> {
+        val board = keyboard ?: return emptyMap()
+        val scaleX = keyboardWidth / board.keysWidth
+        val scaleY = keyboardHeight / board.keysHeight
+        val nearest = HashMap<KeyboardData.Key, Float>()
+        val indices = HashMap<KeyboardData.Key, Int>()
+        swipePath.forEachIndexed { index, point ->
+            for (near in findNearbyKeys(point, scaleX, scaleY)) {
+                val best = nearest[near.key]
+                if (best == null || near.distance < best) {
+                    nearest[near.key] = near.distance
+                    indices[near.key] = index
+                }
+            }
+        }
+        return indices
     }
 
     /**
@@ -234,9 +242,7 @@ class ProbabilisticKeyDetector(
      */
     private data class KeyWithDistance(
         val key: KeyboardData.Key,
-        val distance: Float,
-        val keyWidth: Float,
-        val keyHeight: Float
+        val distance: Float
     )
 
     /**

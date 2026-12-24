@@ -10,6 +10,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import tribixbite.cleverkeys.SettingsRanges
 
 /**
@@ -74,8 +75,25 @@ internal fun deleteStaleOptimizedModelCache(cacheDir: File): List<String> =
         }
         .mapNotNull { file -> if (file.delete()) file.name else null }
 
-/** Audit L-13 seam: the fix that follows retries without hardware acceleration. */
-internal fun <T> createWithCpuFallback(hardware: Boolean, create: (hardware: Boolean) -> T): T = create(hardware)
+/**
+ * [create] with the [hardware] it was asked for and, when that throws, once more without. A
+ * provider that attached can still refuse the graph when the session is created, and the plain
+ * CPU session usually works then (audit L-13). A second failure is the one thrown, with the first
+ * attached.
+ */
+internal fun <T> createWithCpuFallback(hardware: Boolean, create: (hardware: Boolean) -> T): T {
+    if (!hardware) return create(false)
+    return try {
+        create(true)
+    } catch (e: Exception) {
+        try {
+            create(false)
+        } catch (cpu: Exception) {
+            cpu.addSuppressed(e)
+            throw cpu
+        }
+    }
+}
 
 /**
  * Model loading and ONNX session initialization.
@@ -92,7 +110,8 @@ internal fun <T> createWithCpuFallback(hardware: Boolean, create: (hardware: Boo
  * 1. XNNPACK - optimized CPU inference; the most stable provider on the devices we ship to
  * 2. NNAPI (Neural Networks API) - NPU/DSP/GPU; faster in principle but prone to 'Session ID'
  *    crashes, so it is only reached when XNNPACK fails to attach
- * 3. CPU - basic fallback
+ * 3. CPU - basic fallback; also when session creation fails with 1 or 2 attached
+ *    ([createWithCpuFallback])
  *
  * QNN (Qualcomm Neural Network) is NOT implemented: it would require the QNN AAR plus the
  * per-SoC backend libraries, none of which are bundled.
@@ -106,14 +125,19 @@ class ModelLoader(
 
     companion object {
         private const val TAG = "ModelLoader"
+
+        /** Set by the first loader of the process: one look at the cache folder is enough. */
+        private val staleCachePurged = AtomicBoolean(false)
     }
 
     init {
         // Reclaim the onnx_optimized_*.ort files that builds prior to 2026-09-09 wrote on
         // every load and never read back (see deleteStaleOptimizedModelCache).
-        val purged = deleteStaleOptimizedModelCache(context.cacheDir)
-        if (purged.isNotEmpty()) {
-            Log.i(TAG, "Deleted stale optimized-model cache files: $purged")
+        if (staleCachePurged.compareAndSet(false, true)) {
+            val purged = deleteStaleOptimizedModelCache(context.cacheDir)
+            if (purged.isNotEmpty()) {
+                Log.i(TAG, "Deleted stale optimized-model cache files: $purged")
+            }
         }
     }
 
@@ -184,24 +208,26 @@ class ModelLoader(
             // the provider options attached to it) that createSession copies, so they are
             // closed as soon as the session exists — on failure too. Review 2026-11-14: they
             // were never closed, leaking one native options object per model load.
-            createOptimizedSessionOptions().use { sessionOptions ->
-                // Try hardware acceleration if enabled
-                val executionProvider = if (enableHardwareAcceleration) {
-                    tryEnableHardwareAcceleration(sessionOptions, sessionName, xnnpackThreads)
-                } else {
-                    "CPU"
+            return createWithCpuFallback(enableHardwareAcceleration) { hardware ->
+                createOptimizedSessionOptions().use { sessionOptions ->
+                    // Try hardware acceleration if enabled
+                    val executionProvider = if (hardware) {
+                        tryEnableHardwareAcceleration(sessionOptions, sessionName, xnnpackThreads)
+                    } else {
+                        "CPU"
+                    }
+
+                    // Create session from model bytes
+                    val session = ortEnvironment.createSession(modelData, sessionOptions)
+
+                    Log.i(TAG, "✅ $sessionName session created successfully (${executionProvider})")
+
+                    LoadResult(
+                        session = session,
+                        executionProvider = executionProvider,
+                        modelSizeBytes = modelData.size.toLong()
+                    )
                 }
-
-                // Create session from model bytes
-                val session = ortEnvironment.createSession(modelData, sessionOptions)
-
-                Log.i(TAG, "✅ $sessionName session created successfully (${executionProvider})")
-
-                return LoadResult(
-                    session = session,
-                    executionProvider = executionProvider,
-                    modelSizeBytes = modelData.size.toLong()
-                )
             }
 
         } catch (e: Exception) {

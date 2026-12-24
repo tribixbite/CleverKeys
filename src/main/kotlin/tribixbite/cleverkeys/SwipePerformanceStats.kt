@@ -13,12 +13,13 @@ import kotlin.math.roundToInt
  * - Top-1 accuracy (user selected first suggestion)
  * - Top-3 accuracy (user selected any of top 3)
  * - Total selections
+ * - Decoded swipes and the time their decodes took ([recordPrediction]; the writer died with the
+ *   neural engine on 2026-08-18 and counts CTC and geometric decodes since 2026-12-24, so the
+ *   export's `total_predictions` moves again)
  *
- * The inference-time and model-load-time WRITERS died with the neural engine
- * (2026-08-18) — nothing measures a per-swipe inference cost any more. The stored
- * fields, their getters and the JSON export keys are retained so an existing
- * install's history and the export schema both stay readable; they simply stop
- * advancing. The human-readable summary no longer displays them.
+ * The model-load-time WRITER died with the neural engine and has no successor. Its field, getter
+ * and JSON export key are retained so an existing install's history and the export schema both
+ * stay readable. The human-readable summary shows neither time.
  *
  * Statistics are persisted in SharedPreferences and can be reset.
  *
@@ -84,13 +85,7 @@ class SwipePerformanceStats(context: Context) {
 
         synchronized(this) {
             prefs.edit().apply {
-                // I-4 (comprehensive audit 2026-09-06): seed the "Days tracked" anchor on
-                // the first recorded stat — no other writer exists (the inference/model-load
-                // writers died with the neural engine), so without this the viewer and every
-                // JSON export carried days_tracked: 0 forever.
-                if (getFirstStatTimestamp() == 0L) {
-                    putLong(KEY_FIRST_STAT_TIME, System.currentTimeMillis())
-                }
+                seedFirstStatTime()
                 putLong(KEY_TOTAL_SELECTIONS, getTotalSelections() + 1)
                 if (selectedIndex == 0) {
                     putLong(KEY_TOP1_SELECTIONS, getTop1Selections() + 1)
@@ -103,9 +98,30 @@ class SwipePerformanceStats(context: Context) {
         }
     }
 
-    /** Audit M-14 seam: the fix that follows records one decode here. */
-    @Suppress("UNUSED_PARAMETER")
-    fun recordPrediction(inferenceTimeMs: Long) = Unit
+    /**
+     * Record one decoded swipe and how long it took, from hand-off to result.
+     * Privacy: checks canCollectPerformanceData() before recording; the caller leaves out
+     * password and private fields.
+     */
+    fun recordPrediction(inferenceTimeMs: Long) {
+        if (!privacyManager.canCollectPerformanceData()) return
+        synchronized(this) {
+            prefs.edit().apply {
+                seedFirstStatTime()
+                putLong(KEY_TOTAL_PREDICTIONS, getTotalPredictions() + 1)
+                putLong(KEY_TOTAL_INFERENCE_TIME, getTotalInferenceTime() + inferenceTimeMs)
+                apply()
+            }
+        }
+    }
+
+    /**
+     * I-4 (comprehensive audit 2026-09-06): the "Days tracked" anchor is set by the first recorded
+     * stat; without it the viewer and every JSON export carried days_tracked: 0 forever.
+     */
+    private fun SharedPreferences.Editor.seedFirstStatTime() {
+        if (getFirstStatTimestamp() == 0L) putLong(KEY_FIRST_STAT_TIME, System.currentTimeMillis())
+    }
 
     // Getters
 
