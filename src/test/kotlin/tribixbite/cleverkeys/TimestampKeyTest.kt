@@ -131,7 +131,7 @@ class TimestampKeyTest {
         }
     }
 
-    /** A pattern only the swipes' formatter knows (`YYYY-'W'ww-u` is fine in both; `X` runs differ). */
+    /** A pattern only the swipes' formatter knows, as a custom swipe saved into a layout can have. */
     @Test
     fun aPatternOnlyTheOldFormatterAcceptsIsFormattedWithIt() {
         ForcedSdkInt.set(Build.VERSION_CODES.O)

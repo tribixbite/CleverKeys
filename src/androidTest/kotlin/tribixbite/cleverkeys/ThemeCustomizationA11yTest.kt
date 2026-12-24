@@ -54,9 +54,10 @@ class ThemeCustomizationA11yTest {
         }
         rule.onNode(hasText("Chosen") and hasClickAction()).assertIsSelected()
         rule.onNode(hasText("Other") and hasClickAction()).assertIsNotSelected()
-        // The sample keys are a picture of the theme, not text to read out.
+        // The sample keys are a picture of the theme, not text to read out. In the merged tree, the
+        // one a screen reader gets: there a card's text is the list of its children's texts.
         for (letter in listOf("Q", "W", "E", "R", str(R.string.theme_trail_label))) {
-            rule.onAllNodesWithText(letter, useUnmergedTree = true).assertCountEquals(0)
+            rule.onAllNodesWithText(letter).assertCountEquals(0)
         }
         // Material's own size (40 dp drawn in a 48 dp slot), not the 32 dp the card used to force.
         rule.onNodeWithContentDescription(str(R.string.theme_edit_desc))
