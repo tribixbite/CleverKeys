@@ -175,37 +175,39 @@ class SwipeAdapterEdgeCaseTest {
      */
     @Test
     fun geometricWarmUpDeduplicatesSameKeyWhenNotSuperseding() {
-        val started = java.util.concurrent.Semaphore(0)
+        val started = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val builds = java.util.concurrent.atomic.AtomicInteger()
         every { KeyboardGeometry.computeKeyRects(any<KeyboardData>(), any()) } answers {
-            builds.incrementAndGet()
-            started.release()
+            started.countDown()
             // CPU-bound work does not observe the interrupt; neither does this.
             while (true) try { release.await(5, TimeUnit.SECONDS); break } catch (e: InterruptedException) { /* keep building */ }
             emptyList()
         }
         val adapter = geometricAdapter(runPostsInline = true)
-        fun warm(language: String = "en", supersede: Boolean = false) =
-            adapter.warmUpAsync(keyboard, params, 1000f, 300f, language, supersedeSameKey = supersede)
-        fun settle() {
-            release.countDown()
-            val idle = CountDownLatch(1)
-            val field = GeometricEngineAdapter::class.java.getDeclaredField("tasks").apply { isAccessible = true }
-            (field.get(adapter) as PredictionTaskRunner).submitBackgroundUnlessRunning("idle") { idle.countDown() }
-            assertThat(idle.await(5, TimeUnit.SECONDS)).isTrue()
+        val runner = GeometricEngineAdapter::class.java.getDeclaredField("tasks").apply { isAccessible = true }
+            .get(adapter) as PredictionTaskRunner
+        val slot = PredictionTaskRunner::class.java.getDeclaredField("backgroundTask").apply { isAccessible = true }
+        /** The task in the background slot after the call. */
+        fun warm(language: String = "en", height: Float = 300f, supersede: Boolean = false): java.util.concurrent.Future<*> {
+            adapter.warmUpAsync(keyboard, params, 1000f, height, language, supersedeSameKey = supersede)
+            return slot.get(runner) as java.util.concurrent.Future<*>
         }
 
-        warm()
-        assertThat(started.tryAcquire(5, TimeUnit.SECONDS)).isTrue()
-        warm(); warm()
-        settle()
+        try {
+            val first = warm()
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue()
+            assertWithMessage("the next show of the same keyboard keeps the build in flight").that(warm()).isSameInstanceAs(first)
+            assertThat(first.isCancelled).isFalse()
 
-        assertWithMessage("two more shows of the same keyboard build nothing").that(builds.get()).isEqualTo(1)
-        warm(language = "de")
-        assertWithMessage("another language is another build").that(started.tryAcquire(5, TimeUnit.SECONDS)).isTrue()
-        warm(language = "de", supersede = true)
-        assertWithMessage("a changed lexicon builds again").that(started.tryAcquire(5, TimeUnit.SECONDS)).isTrue()
+            val german = warm(language = "de")
+            assertWithMessage("another language is another build").that(german).isNotSameInstanceAs(first)
+            val taller = warm(language = "de", height = 400f)
+            assertWithMessage("another size is another build").that(taller).isNotSameInstanceAs(german)
+            assertWithMessage("a changed lexicon builds again")
+                .that(warm(language = "de", height = 400f, supersede = true)).isNotSameInstanceAs(taller)
+        } finally {
+            release.countDown()
+        }
     }
 
     /** L-13: the scan of the cache folder for files of builds before 2026-09-09 ran per model load. */
