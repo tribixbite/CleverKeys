@@ -12,6 +12,7 @@ import android.widget.Toast
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.DirectBootAwarePreferences
 import tribixbite.cleverkeys.R
+import tribixbite.cleverkeys.startActivityFromKeyboard
 
 /**
  * A transparent activity that shows the system microphone prompt for the keyboard.
@@ -123,7 +124,7 @@ class MicPermissionActivity : Activity() {
 
         /** Start from a non-activity context (the keyboard service). */
         fun start(context: Context, enableOnGrant: Boolean) {
-            context.startActivity(
+            context.startActivityFromKeyboard(
                 Intent(context, MicPermissionActivity::class.java)
                     .putExtra(EXTRA_ENABLE, enableOnGrant)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)

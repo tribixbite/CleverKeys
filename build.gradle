@@ -1027,6 +1027,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.backup.HeadlessPayloadLimitsTest',
     // Pre-tag audit 2026-11-28: headless targets inside the app's private storage are refused.
     'tribixbite.cleverkeys.backup.HeadlessTargetGuardTest',
+    // Only the keyboard service runs before the first unlock; no activity does.
+    'tribixbite.cleverkeys.DirectBootManifestTest',
     'tribixbite.cleverkeys.backup.ShortSwipeDiffTest',
     // Saga 2026-10-25: custom (DIY) themes in the backup — section rules and the import preview.
     'tribixbite.cleverkeys.backup.CustomThemeBackupTest',
@@ -2215,6 +2217,8 @@ tasks.register('runMockTests', JavaExec) {
     // commits the case-preserved URL / local media, never the legacy dead link.
     'tribixbite.cleverkeys.KeyboardReceiverPaneHostTest',
     'tribixbite.cleverkeys.KeyboardReceiverEventRoutingTest',
+    // The lock-screen keyboard survives a refused activity start.
+    'tribixbite.cleverkeys.KeyboardActivityStartTest',
     'tribixbite.cleverkeys.KeyboardReceiverInlineFieldsTest',
     // Audit W2 (2026-09-07): A-2 — the keyboard view is late-bound behind a provider on
     // every wiring/coordinator seam (structural + provider-consultation pins); A-1 — the
