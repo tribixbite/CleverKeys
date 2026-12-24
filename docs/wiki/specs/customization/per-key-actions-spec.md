@@ -61,7 +61,7 @@ Settings UI
        v (if INTENT)
 +----------------------------------+
 | IntentDefinition.parseFromGson() | -- Null-safe JSON deserialization
-| validateIntent()                 | -- URI scheme, not this app    
+| validateIntent()                 | -- URI scheme, not this app
 | context.startActivity/Service/   | -- Dispatch by IntentTargetType
 |   sendBroadcast                  |
 +----------------------------------+
