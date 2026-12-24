@@ -323,7 +323,7 @@ internal fun lookupDefault(key: String): PrefValue? = SETTINGS_DEFAULTS[key]
  */
 internal fun lookupStorageType(key: String): PrefValue? = lookupDefault(key) ?: when {
     key == "clipboard_custom_rules_uri" -> PrefValue.Str("")
-    key in KeyboardHeightPrefs.UNFOLDED_KEYS -> PrefValue.IntV(0)
+    key in KeyboardHeightPrefs.UNFOLDED_KEYS || key in MarginPrefKeys.UNFOLDED_KEYS -> PrefValue.IntV(0)
     // `ExtraKeysPreference.prefKeyOfKeyName` prefix, spelled out: that class is an Android
     // PreferenceCategory and this file runs in pure-JVM tests.
     key.startsWith("extra_key_") -> PrefValue.Bool(false)
@@ -348,7 +348,8 @@ internal val NON_DEFAULTED_KEYS: Set<String> = setOf(
     // (KeyboardHeightPrefs), so Reset removes them and never seeds a value.
     KeyboardHeightPrefs.PORTRAIT_UNFOLDED,
     KeyboardHeightPrefs.LANDSCAPE_UNFOLDED,
-)
+    // Inner-screen margins, the same rule (MarginPrefKeys): Reset left them behind (M-51).
+) + MarginPrefKeys.UNFOLDED_KEYS
 
 /**
  * Keys of [SETTINGS_DEFAULTS] whose ABSENCE is a state of its own: the device gives them a value

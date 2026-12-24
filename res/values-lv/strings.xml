@@ -1186,6 +1186,7 @@
     <string name="privacy_learned_data_desc">Frāžu un vārdu lietojuma modeļi, kas šajā ierīcē veidoti no jūsu rakstītā.</string>
     <string name="privacy_learned_counts">Vārdu pāri: %1$d • Vārdu trijnieki: %2$d • Vārdi: %3$d</string>
     <string name="privacy_learned_none">Pagaidām nekas nav apgūts.</string>
+    <string name="privacy_learned_other_only">Pagaidām nav apgūtu frāžu vai vārdu. Reģistrēts arī: %1$s</string>
     <string name="privacy_learned_sources">Pašlaik tiek reģistrēts: %1$s</string>
     <string name="privacy_learned_sources_none">Pašlaik nekas netiek reģistrēts.</string>
     <string name="privacy_learned_source_swipe_corrections">Vilkšanas labojumi</string>
@@ -2826,6 +2827,9 @@
     <string name="voice_pack_languages">Valodas: %1$s</string>
     <string name="voice_pack_license">Licence: %1$s</string>
     <string name="voice_pack_notice">Licence un paziņojums</string>
+    <string name="voice_pack_remove_title">Noņemt %1$s?</string>
+    <string name="voice_pack_remove_body">Pakotnes faili tiks noņemti no šīs ierīces. Balss ievadei ir nepieciešama balss pakotne. Šo pakotni vēlāk var importēt atkārtoti.</string>
+    <string name="voice_pack_busy">Joprojām notiek citas balss pakotnes importēšana vai noņemšana. Mēģiniet vēlreiz, kad tā būs pabeigta.</string>
     <string name="voice_pack_unsupported">Pakotnei %1$s nepieciešama jaunāka CleverKeys versija, un to nevar izmantot.</string>
     <string name="voice_permission_blocked_desc">Piekļuve mikrofonam ir bloķēta lietotnei CleverKeys. Atļaujiet to sistēmas iestatījumos, lai izmantotu balss ievades funkciju.</string>
     <string name="voice_open_app_settings">Atvērt lietotnes iestatījumus</string>

@@ -81,47 +81,39 @@ internal fun SettingsActivity.applySwipeSensitivityPreset(preset: SwipeSensitivi
     saveSetting("swipe_min_dwell_time", swipeMinDwellTime)
 }
 
+/** Put every setting back to its default, once `ResetAllSettingsDialog` was confirmed. */
 internal fun SettingsActivity.resetAllSettings() {
-        val _self = this  // capture extension receiver for use inside non-inline lambdas
-        android.app.AlertDialog.Builder(_self)
-            .setTitle(getString(R.string.settings_reset_dialog_title))
-            .setMessage(getString(R.string.settings_reset_dialog_message))
-            .setPositiveButton(getString(R.string.settings_reset_dialog_confirm)) { _, _ ->
-                    // F-1/F-2 (2026-09-06): NEVER wholesale-clear the prefs file here.
-                    // The shared file also holds the custom dictionary (custom_words_* /
-                    // disabled_words_*), `layouts`, `extra_keys*`, per-language prefs,
-                    // custom themes and every migration marker — the old clear-then-
-                    // reseed destroyed all of it, and the lost `margin_prefs_version`
-                    // re-ran the dp→percent migration over percent values on the next
-                    // process start. The removal set and seed list live in the pure
-                    // [SettingsResetPolicy]; SettingsResetPolicyTest pins both and
-                    // bans whole-file clears repo-wide.
-                    val editor = prefs.edit()
-                    for (key in SettingsResetPolicy.keysToRemove(prefs.all.keys)) {
-                        editor.remove(key)
-                    }
-                    for ((key, value) in SettingsResetPolicy.seedValues()) {
-                        when (value) {
-                            is Boolean -> editor.putBoolean(key, value)
-                            is Int -> editor.putInt(key, value)
-                            is Float -> editor.putFloat(key, value)
-                            is String -> editor.putString(key, value)
-                            is Long -> editor.putLong(key, value)
-                        }
-                    }
-                    editor.apply()
+    // F-1/F-2 (2026-09-06): NEVER wholesale-clear the prefs file here.
+    // The shared file also holds the custom dictionary (custom_words_* /
+    // disabled_words_*), `layouts`, `extra_keys*`, per-language prefs,
+    // custom themes and every migration marker — the old clear-then-
+    // reseed destroyed all of it, and the lost `margin_prefs_version`
+    // re-ran the dp→percent migration over percent values on the next
+    // process start. The removal set and seed list live in the pure
+    // [SettingsResetPolicy]; SettingsResetPolicyTest pins both and
+    // bans whole-file clears repo-wide.
+    val editor = prefs.edit()
+    for (key in SettingsResetPolicy.keysToRemove(prefs.all.keys)) {
+        editor.remove(key)
+    }
+    for ((key, value) in SettingsResetPolicy.seedValues()) {
+        when (value) {
+            is Boolean -> editor.putBoolean(key, value)
+            is Int -> editor.putInt(key, value)
+            is Float -> editor.putFloat(key, value)
+            is String -> editor.putString(key, value)
+            is Long -> editor.putLong(key, value)
+        }
+    }
+    editor.apply()
 
-                    // Reset UI state
-                    loadCurrentSettings()
+    // Reset UI state
+    loadCurrentSettings()
 
-                    Toast.makeText(_self,
-                        _self.getString(R.string.settings_toast_reset_success),
-                        Toast.LENGTH_SHORT).show()
+    Toast.makeText(this,
+        getString(R.string.settings_toast_reset_success),
+        Toast.LENGTH_SHORT).show()
 
-                    // Recreate activity to refresh UI
-                    recreate()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
+    // Recreate activity to refresh UI
+    recreate()
 }
-

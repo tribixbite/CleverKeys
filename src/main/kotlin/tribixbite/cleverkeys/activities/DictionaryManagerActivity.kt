@@ -179,6 +179,9 @@ class DictionaryManagerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        // A debounced search still waiting would run on the destroyed activity and hold it.
+        searchHandler.removeCallbacksAndMessages(null)
+        searchRunnable = null
         // Release the 50k-word dictionary caches (~7MB per language) held in
         // MainDictionarySource.sharedCache. These are only needed while the
         // Dictionary Manager is open — keeping them in memory permanently

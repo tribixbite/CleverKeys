@@ -7,11 +7,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   nightly:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the nightly release and its old assets
 
     steps:
     - name: Checkout code
@@ -25,16 +27,6 @@ jobs:
 
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-
-    - name: Cache Gradle packages
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: |
-          ~/.gradle/caches
-          ~/.gradle/wrapper
-        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-        restore-keys: |
-          ${{ runner.os }}-gradle-
 
     - name: Make gradlew executable
       run: chmod +x gradlew
@@ -125,7 +117,6 @@ jobs:
           | **arm64** | ~35MB | Most modern phones (2017+) |
           | **armv7** | ~30MB | Older 32-bit phones |
           | **x86_64** | ~35MB | Emulators, Chromebooks |
-          | **universal** | ~52MB | All devices (larger) |
 
           ### For Stable Releases
           See [Releases](https://github.com/${{ github.repository }}/releases) for stable versions.

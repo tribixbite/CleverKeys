@@ -162,4 +162,29 @@ class VoicePackImportTrackerTest {
         assertThat(done.status).isEqualTo(VoiceImportStatus.Ok("ok"))
         assertThat(tracker.consumeMicRequest()).isTrue()
     }
+
+    /**
+     * L-24: a pack removal is an operation like an import (neither runs beside the other), shows
+     * no message, and is counted when it ends, a failed one included, so Settings reads the list again.
+     */
+    @Test
+    fun aRemovalIsRefusedBesideAnImportAndCountedWhenItEnds() = runBlocking {
+        val tracker = tracker()
+        val gate = CompletableDeferred<Unit>()
+        tracker.start("Importing…") { gate.await(); VoiceImportStatus.Ok("ok") to false }
+        assertThat(tracker.startRemoval { throw AssertionError("ran beside an import") }).isFalse()
+        gate.complete(Unit)
+        withTimeout(5_000) { tracker.state.first { !it.inProgress } }
+        assertThat(tracker.removals.value).isEqualTo(0)
+
+        val removing = CompletableDeferred<Unit>()
+        assertThat(tracker.startRemoval { removing.await() }).isTrue()
+        assertThat(tracker.state.value.inProgress).isTrue()
+        assertThat(tracker.state.value.status).isNull()
+        assertThat(tracker.start("Importing…") { VoiceImportStatus.Ok("no") to true }).isFalse()
+        removing.complete(Unit)
+        withTimeout(5_000) { tracker.removals.first { it == 1 } }
+        withTimeout(5_000) { tracker.state.first { !it.inProgress } }
+        assertThat(tracker.consumeMicRequest()).isFalse()
+    }
 }

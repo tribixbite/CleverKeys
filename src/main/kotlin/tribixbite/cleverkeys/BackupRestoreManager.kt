@@ -116,7 +116,8 @@ open class BackupRestoreManager(
      * "enter password" retry, and the gated headless `--es passphrase` escape hatch).
      * When null, imports resolve the passphrase from [passphraseStore]. NEVER consulted
      * by any export path — exports use only the stored passphrase (design §4.2, the
-     * single most important rule). Cleared by [consumeImportPassphraseOverride].
+     * single most important rule). Taken and dropped by [resolveImportPassphrase], whose caller
+     * wipes the array: kept, it would be a password of NUL characters to the next import.
      */
     @Volatile
     private var importPassphraseOverride: CharArray? = null
@@ -129,9 +130,15 @@ open class BackupRestoreManager(
     /** `true` if a backup passphrase is configured (delegates to the store). */
     fun hasBackupPassphrase(): Boolean = passphraseStore.hasPassphrase()
 
-    /** Resolve the import passphrase: one-shot override first, else the stored one. */
-    private fun resolveImportPassphrase(): CharArray? =
-        importPassphraseOverride ?: passphraseStore.getPassphrase()
+    /**
+     * Resolve the import passphrase: the one-shot override first (used up by this call), else the
+     * stored one. The caller owns the returned array and wipes it.
+     */
+    private fun resolveImportPassphrase(): CharArray? {
+        val override = importPassphraseOverride
+        importPassphraseOverride = null
+        return override ?: passphraseStore.getPassphrase()
+    }
 
     /** Resolve the export passphrase — ALWAYS the stored one; overrides are ignored. */
     private fun resolveExportPassphrase(): CharArray? = passphraseStore.getPassphrase()
@@ -401,7 +408,7 @@ open class BackupRestoreManager(
     ): Pair<InputStream, File?> {
         // Open ONCE and peek the header via mark/reset so a non-re-openable content://
         // stream (and single-instance test mocks) isn't consumed by the sniff.
-        val raw = context.contentResolver.openInputStream(uri)
+        val raw = openInputStream(uri)
             ?: throw ClassifiedIoException(IoFailureReason.FILE_NOT_FOUND, "Cannot open ZIP file")
         val buffered = java.io.BufferedInputStream(raw, 64 * 1024)
         // Close the stream on ANY failure before it is handed back — the header read, the sniff
@@ -520,7 +527,16 @@ open class BackupRestoreManager(
             val contentUri = context.contentResolver.insert(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
             ) ?: return null
-            val stream = context.contentResolver.openOutputStream(contentUri)
+            var stream: OutputStream? = null
+            try {
+                stream = context.contentResolver.openOutputStream(contentUri)
+            } finally {
+                // The row is already visible as an empty file; without a stream nothing fills it.
+                if (stream == null) {
+                    runCatching { context.contentResolver.delete(contentUri, null, null) }
+                        .onFailure { Log.w(TAG, "Could not remove the empty Downloads entry", it) }
+                }
+            }
             if (stream != null) {
                 lastOutputPath = "${Environment.DIRECTORY_DOWNLOADS}/CleverKeys/$fileName"
                 Log.i(TAG, "Writing to Downloads/CleverKeys/$fileName via MediaStore")
@@ -544,6 +560,12 @@ open class BackupRestoreManager(
         lastOutputPath = outputFile.absolutePath
         return FileOutputStream(outputFile)
     }
+
+    /**
+     * The headless import's look at the file header, through the reader the import itself uses:
+     * the sniff opened `file://` paths another way and refused files the import could read.
+     */
+    internal fun openInputStreamForSniff(uri: Uri): InputStream? = openInputStream(uri)
 
     /**
      * Open an InputStream for reading from a URI. Same file:// handling as above.
@@ -873,6 +895,8 @@ open class BackupRestoreManager(
             // settings import drops these keys anyway. Exporting them put private words into a
             // file people share as "my settings" (review 2026-11-14).
             if (SettingsValidation.isDictionaryPreference(key)) continue
+            // A removed setting's leftover value: nothing reads it and every import refuses it.
+            if (SettingsValidation.isDeprecatedPreference(key)) continue
             // Preserve JSON-string preferences (layouts, extra_keys, custom_extra_keys)
             // These are already stored as JSON strings and should be preserved as-is
             when {
@@ -2388,6 +2412,9 @@ open class BackupRestoreManager(
                 // A restore failure must never replace the original cause — log it and continue.
                 runCatching { restorePrefsSnapshot(prefs, prefsSnapshot) }
                     .onFailure { Log.e(TAG, "Settings rollback failed after a failed import", it) }
+                // The import set the toolbar action's component from the backup's value; the
+                // preference is the user's again, so the component must follow it back.
+                reconcilePrivateCopyToolbarFromPrefs(prefs)
                 if (customThemesImported > 0 && customThemesSnapshot != null) {
                     runCatching { customThemeStore.replaceAll(customThemesSnapshot) }
                         .onFailure { Log.e(TAG, "DIY theme rollback failed after a failed import", it) }

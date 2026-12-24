@@ -58,6 +58,13 @@ object MarginPrefKeys {
     val SIDE_KEYS: List<String> = allOf(LEFT) + allOf(RIGHT)
 
     /**
+     * The six inner-screen (unfolded) keys of a foldable. They have no default value of their own:
+     * an absent one follows its outer-screen twin.
+     */
+    val UNFOLDED_KEYS: Set<String> =
+        (BOTTOM_KEYS + SIDE_KEYS).filter { it.endsWith(KeyboardHeightPrefs.UNFOLDED_SUFFIX) }.toSet()
+
+    /**
      * The dp-era `horizontal_margin_*` keys and the left/right pair each was split into
      * (shared by Config's startup migration and the backup importer). The pairs follow
      * [allOf]'s order: portrait, landscape, portrait-unfolded, landscape-unfolded.

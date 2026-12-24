@@ -20,7 +20,9 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Fragment displaying a list of words
@@ -226,14 +228,12 @@ class WordListFragment : Fragment() {
                 }
 
                 // ACTIVE tab should only show enabled words (disabled ones appear in DISABLED tab)
-                val words = if (tabType == TabType.ACTIVE) {
-                    rawWords.filter { it.enabled }
-                } else {
-                    rawWords
+                // v1.2.7: Apply sorting based on sort type. Off the main thread: an unfiltered tab
+                // is the whole dictionary (98k words), sorted again on every change.
+                val sortedWords = withContext(Dispatchers.Default) {
+                    val words = if (tabType == TabType.ACTIVE) rawWords.filter { it.enabled } else rawWords
+                    sortWordsForDisplay(words, sortType, normalizedQuery)
                 }
-
-                // v1.2.7: Apply sorting based on sort type
-                val sortedWords = sortWordsForDisplay(words, sortType, normalizedQuery)
 
                 adapter.setWords(sortedWords)
                 updateEmptyState()

@@ -29,8 +29,9 @@
 # Every app raw resource is reached by a real `R.raw.*` constant
 # (LayoutManager.kt:206/:209, KeyboardReceiver.kt:198, Emoji.kt:27,
 # SettingsInfoCards.kt:231, LayoutsPreference.kt:143) or by an `@raw/…` entry in
-# the generated `res/values/layouts.xml` `layout_ids` integer-array, so no
-# keep.xml is required. Retention is asserted empirically after each release
+# the generated `res/values/layouts.xml` `layout_ids` integer-array, except the
+# symbol panes: LayoutManager looks those up by name, so res/raw/keep_symbol_panes.xml
+# (`tools:keep="@raw/symbols_*"`, read by the shrinker, not packaged) keeps them. Retention is asserted empirically after each release
 # build — see the ARC-008 entry in memory/HANDOFF.md.
 
 # =============================================================================

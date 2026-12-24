@@ -7,6 +7,7 @@ import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SwissSpelling
 import tribixbite.cleverkeys.LayoutLanguageBinding
+import tribixbite.cleverkeys.SettingsRanges
 import tribixbite.cleverkeys.langpack.LanguagePackManifest
 import tribixbite.cleverkeys.langpack.NoticeTextLayout
 import tribixbite.cleverkeys.langpack.PackAttributionDisplay
@@ -226,7 +227,7 @@ internal fun SettingsActivity.MultiLanguageSection() {
                             title = stringResource(R.string.multilang_secondary_weight_title),
                             description = stringResource(R.string.multilang_secondary_weight_desc),
                             value = secondaryPredictionWeight,
-                            valueRange = 0.5f..1.5f,
+                            valueRange = SettingsRanges.SECONDARY_PREDICTION_WEIGHT,
                             increment = 0.05f,
                             onValueChange = {
                                 secondaryPredictionWeight = it
@@ -266,7 +267,7 @@ internal fun SettingsActivity.MultiLanguageSection() {
                                 title = stringResource(R.string.multilang_detection_sensitivity_title),
                                 description = stringResource(R.string.multilang_detection_sensitivity_desc),
                                 value = languageDetectionSensitivity,
-                                valueRange = 0.4f..0.9f,
+                                valueRange = SettingsRanges.LANGUAGE_DETECTION_SENSITIVITY,
                                 increment = 0.05f,
                                 onValueChange = {
                                     languageDetectionSensitivity = it
@@ -309,7 +310,7 @@ internal fun SettingsActivity.MultiLanguageSection() {
 
                         SettingsDropdown(
                             title = stringResource(R.string.multilang_alternate_primary_title),
-                            description = stringResource(R.string.multilang_toggle_between, primaryLanguage, primaryLanguageAlt),
+                            description = stringResource(R.string.multilang_toggle_between, getLanguageDisplayName(primaryLanguage), getLanguageDisplayName(primaryLanguageAlt)),
                             options = altPrimaryDisplayOptions,
                             selectedIndex = altPrimarySelectedIndex,
                             onSelectionChange = { index ->

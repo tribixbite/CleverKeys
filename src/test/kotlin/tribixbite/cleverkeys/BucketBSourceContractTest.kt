@@ -74,8 +74,8 @@ class BucketBSourceContractTest {
         val cardStart = source.indexOf("fun SettingsActivity.VersionInfoCard")
         assertThat(cardStart).isAtLeast(0)
         val cardBody = source.substring(cardStart, minOf(cardStart + 4000, source.length))
-        val label = Regex("""onLongClickLabel = (\w+)""").find(cardBody)
-        assertWithMessage("VersionInfoCard's combinedClickable needs onLongClickLabel").that(label).isNotNull()
+        val label = Regex("""onLongClick\(label = (\w+)\)""").find(cardBody)
+        assertWithMessage("VersionInfoCard's long-press semantics action needs a label").that(label).isNotNull()
         val name = label!!.groupValues[1]
         assertWithMessage("`$name` must come from a string resource").that(cardBody)
             .containsMatch("""val $name = stringResource\(R\.string\.\w+\)""")

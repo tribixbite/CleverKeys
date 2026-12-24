@@ -1183,6 +1183,7 @@
     <string name="privacy_learned_data_desc">Model frasa dan penggunaan kata yang dibangun di perangkat ini dari apa yang Anda ketik.</string>
     <string name="privacy_learned_counts">Pasangan kata: %1$d • Tripel kata: %2$d • Kata: %3$d</string>
     <string name="privacy_learned_none">Belum ada yang dipelajari.</string>
+    <string name="privacy_learned_other_only">Belum ada frasa atau kata yang dipelajari. Juga direkam: %1$s</string>
     <string name="privacy_learned_sources">Sedang direkam: %1$s</string>
     <string name="privacy_learned_sources_none">Saat ini tidak ada yang direkam.</string>
     <string name="privacy_learned_source_swipe_corrections">Koreksi geser</string>
@@ -2735,6 +2736,9 @@
     <string name="voice_pack_languages">Bahasa: %1$s</string>
     <string name="voice_pack_license">Lisensi: %1$s</string>
     <string name="voice_pack_notice">Lisensi dan pemberitahuan</string>
+    <string name="voice_pack_remove_title">Hapus %1$s?</string>
+    <string name="voice_pack_remove_body">File paket ini akan dihapus dari perangkat ini. Input suara memerlukan paket suara. Paket ini dapat diimpor lagi nanti.</string>
+    <string name="voice_pack_busy">Impor atau penghapusan paket suara lain masih berjalan. Coba lagi setelah selesai.</string>
     <string name="voice_pack_unsupported">%1$s memerlukan versi CleverKeys yang lebih baru dan tidak dapat digunakan.</string>
     <string name="voice_permission_blocked_desc">Akses mikrofon diblokir untuk CleverKeys. Izinkan di setelan sistem untuk menggunakan input suara.</string>
     <string name="voice_open_app_settings">Buka pengaturan aplikasi</string>

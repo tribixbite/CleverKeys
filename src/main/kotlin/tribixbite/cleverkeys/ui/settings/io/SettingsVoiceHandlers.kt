@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.Config
@@ -90,6 +91,8 @@ internal fun observeVoicePackImport(activity: SettingsActivity) {
     with(activity) {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Not the current value: what was removed while Settings was away, onResume reads.
+                launch { VoicePackImportTracker.shared.removals.drop(1).collect { refreshVoiceInputState(this@with) } }
                 VoicePackImportTracker.shared.state.collect { state ->
                     voiceImportInProgress = state.inProgress
                     voiceImportStatus = state.status
@@ -272,15 +275,18 @@ internal fun performVoicePackImport(activity: SettingsActivity, uri: Uri) {
     }
 }
 
-/** Remove an installed (or unsupported) pack. */
+/**
+ * Remove an installed (or unsupported) pack, once its removal was confirmed.
+ *
+ * Runs in [VoicePackImportTracker] like an import (L-24): a rotation cannot drop it, an import
+ * cannot run beside it, and [observeVoicePackImport] reads the pack list again when it ends.
+ */
 internal fun removeVoicePack(activity: SettingsActivity, id: String) {
-    with(activity) {
-        lifecycleScope.launch {
-            withContext(Dispatchers.IO) { VoicePacks.manager(this@with).remove(id) }
-            VoicePackImportTracker.shared.clearStatus()
-            refreshVoiceInputState(this@with)
-        }
+    val appContext = activity.applicationContext
+    val started = VoicePackImportTracker.shared.startRemoval {
+        if (!VoicePacks.manager(appContext).remove(id)) Log.w(TAG, "Voice pack $id was not removed")
     }
+    if (!started) Toast.makeText(activity, R.string.voice_pack_busy, Toast.LENGTH_LONG).show()
 }
 
 /** The pack's NOTICE.txt + LICENSE for the notice dialog (IO). */

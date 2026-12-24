@@ -137,6 +137,12 @@ class SwipeCorrectionStore(
     @Synchronized
     fun trackedWordCount(language: String): Int = load(normLang(language)).words.size
 
+    /** Target words plus declined words over every stored language: what [clearAll] would erase. */
+    @Synchronized
+    fun totalEntryCount(): Int = storage.keys()
+        .filter { it.startsWith(KEY_PREFIX) }
+        .sumOf { key -> load(key.removePrefix(KEY_PREFIX)).let { it.words.size + it.declined.size } }
+
     /** Erase every language's counts AND declines (Privacy → forget learned data). */
     @Synchronized
     fun clearAll() {

@@ -71,8 +71,10 @@ class VersionCopyPayloadTest {
 
     @Test
     fun longPressCopiesThePayloadAndConfirms() {
-        assertWithMessage("the card must react to LONG press (combinedClickable onLongClick), per #94")
-            .that(Regex("""onLongClick\s*=\s*\{""").containsMatchIn(cardSource)).isTrue()
+        assertWithMessage("the card must react to LONG press, by touch and through its accessibility action, per #94")
+            .that(cardSource).containsMatch("""detectTapGestures\(onLongPress\s*=""")
+        assertWithMessage("TalkBack's long-press action")
+            .that(cardSource).containsMatch("""onLongClick\(label\s*=""")
         assertWithMessage("the long-press must copy the assembled payload")
             .that(cardSource).contains("buildVersionCopyPayload(")
         assertWithMessage("the copy must be a normal primary-clip copy so it enters clipboard history")
@@ -103,5 +105,28 @@ class VersionCopyPayloadTest {
                     .that(strings).contains("name=\"$key\"")
             }
         }
+    }
+
+    // =========================================================================
+    // Audit L-27: work and semantics of the card and of every switch
+    // =========================================================================
+
+    @Test
+    fun versionInfoIsMemoizedAndNotLoadedPerRecomposition() {
+        assertWithMessage("loadVersionInfo() reads a raw resource: once per composition, not per recomposition")
+            .that(cardSource).containsMatch("""remember(\(\w*\))?\s*\{\s*loadVersionInfo\(\)\s*\}""")
+        assertWithMessage("a click that does nothing is announced by TalkBack as an available action")
+            .that(cardSource).doesNotContainMatch("""onClick\s*=\s*\{\s*\}""")
+    }
+
+    @Test
+    fun settingsSwitchOnlyCreatesInfiniteTransitionWhenHighlighted() {
+        val controls = File("src/main/kotlin/tribixbite/cleverkeys/ui/settings/SettingsControls.kt").readText()
+        val start = controls.indexOf("fun SettingsActivity.SettingsSwitch(")
+        check(start >= 0) { "SettingsSwitch not found: re-point this test." }
+        val body = controls.substring(start, controls.indexOf("\n}\n", start))
+        assertWithMessage("SettingsSwitch runs an endless animation per switch; use searchHighlight, which starts one only for the highlighted row")
+            .that(body).doesNotContain("rememberInfiniteTransition")
+        assertThat(body).contains("searchHighlight(")
     }
 }

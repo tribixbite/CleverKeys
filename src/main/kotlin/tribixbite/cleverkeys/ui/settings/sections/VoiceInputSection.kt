@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import tribixbite.cleverkeys.PendingVoicePackRemoval
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.stt.VoicePackManager
@@ -127,7 +128,8 @@ internal fun SettingsActivity.VoiceInputSection() {
             modifier = Modifier.fillMaxWidth().then(searchTarget("voice_import_pack")),
             enabled = !voiceImportInProgress,
         ) {
-            if (voiceImportInProgress) {
+            // A removal uses the same tracker, with no message: it only disables the button.
+            if (voiceImportInProgress && voiceImportStatus != null) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.voice_importing))
@@ -188,6 +190,24 @@ internal fun SettingsActivity.VoiceInputSection() {
         )
     }
 
+    // Deleting a pack is up to 200 MB to download again, so it is asked first.
+    showVoiceRemovePackDialog?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { showVoiceRemovePackDialog = null },
+            title = { Text(stringResource(R.string.voice_pack_remove_title, pending.name)) },
+            text = { Text(stringResource(R.string.voice_pack_remove_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showVoiceRemovePackDialog = null
+                    removeVoicePack(this@VoiceInputSection, pending.id)
+                }) { Text(stringResource(R.string.common_remove), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVoiceRemovePackDialog = null }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
     noticePackId?.let { id ->
         var text by remember(id) { mutableStateOf("") }
         LaunchedEffect(id) { text = readVoicePackNotice(this@VoiceInputSection, id) }
@@ -222,7 +242,7 @@ private fun SettingsActivity.VoicePackRow(pack: VoicePackManager.InstalledPack, 
         m.license?.let { Text(stringResource(R.string.voice_pack_license, it), fontSize = 11.sp, color = secondary) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onNotice) { Text(stringResource(R.string.voice_pack_notice)) }
-            TextButton(onClick = { removeVoicePack(this@VoicePackRow, m.id) }) {
+            TextButton(onClick = { showVoiceRemovePackDialog = PendingVoicePackRemoval(m.id, m.name) }, enabled = !voiceImportInProgress) {
                 Text(stringResource(R.string.common_remove), color = MaterialTheme.colorScheme.error)
             }
         }

@@ -1184,6 +1184,7 @@
     <string name="privacy_learned_data_desc">Yazdıklarınızdan bu cihazda oluşturulan ifade ve sözcük kullanımı modelleri.</string>
     <string name="privacy_learned_counts">Sözcük çiftleri: %1$d • Sözcük üçlüleri: %2$d • Sözcükler: %3$d</string>
     <string name="privacy_learned_none">Henüz hiçbir şey öğrenilmedi.</string>
+    <string name="privacy_learned_other_only">Henüz öğrenilmiş ifade veya kelime yok. Ayrıca kaydedilenler: %1$s</string>
     <string name="privacy_learned_sources">Şu anda kaydediliyor: %1$s</string>
     <string name="privacy_learned_sources_none">Şu anda hiçbir şey kaydedilmiyor.</string>
     <string name="privacy_learned_source_swipe_corrections">Kaydırma düzeltmeleri</string>
@@ -2780,6 +2781,9 @@
     <string name="voice_pack_languages">Diller: %1$s</string>
     <string name="voice_pack_license">Lisans: %1$s</string>
     <string name="voice_pack_notice">Lisans ve bildirim</string>
+    <string name="voice_pack_remove_title">%1$s kaldırılsın mı?</string>
+    <string name="voice_pack_remove_body">Paketin dosyaları bu cihazdan kaldırılır. Sesli giriş için bir ses paketi gerekir. Bu paket daha sonra yeniden içe aktarılabilir.</string>
+    <string name="voice_pack_busy">Başka bir ses paketi içe aktarma veya kaldırma işlemi hâlâ sürüyor. Bittiğinde yeniden deneyin.</string>
     <string name="voice_pack_unsupported">%1$s, CleverKeys\'in daha yeni bir sürümünü gerektiriyor ve kullanılamaz.</string>
     <string name="voice_permission_blocked_desc">CleverKeys için mikrofon erişimi engellendi. Sesle girişi kullanmak için sistem ayarlarından izin verin.</string>
     <string name="voice_open_app_settings">Uygulama ayarlarını aç</string>

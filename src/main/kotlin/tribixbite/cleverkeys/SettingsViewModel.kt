@@ -22,10 +22,10 @@ import tribixbite.cleverkeys.ml.SwipeMLDataStore
  * **Scope: what's here vs what stays on the Activity**
  * Only *transient* state lives here: values produced by user interaction that have no
  * natural re-derivation after recreation.  Specifically:
- *  - Section/panel expansion flags (18 vars) — collapse/expand is a pure UI gesture.
+ *  - Section/panel expansion flags (19 vars) — collapse/expand is a pure UI gesture.
  *  - Settings search query + highlighted-setting pulse (2 vars).
- *  - Dialog and viewer visibility flags (5 vars).
- *  - Collected-data viewer paging/content and perf-stats summary (6 vars).
+ *  - Dialog and viewer visibility flags (9 vars) and the pending plaintext-export choice (1 var).
+ *  - Collected-data viewer paging/content, refresh counter and perf-stats summary (7 vars).
  *  - Import-in-progress status strings for GIF packs and language packs (3 vars).
  *  - Test-keyboard panel state (2 vars).
  *
@@ -62,6 +62,7 @@ class SettingsViewModel : ViewModel() {
     var advancedSectionExpanded by mutableStateOf(false)
     var infoSectionExpanded by mutableStateOf(false)
     var helpSectionExpanded by mutableStateOf(false)
+    var voiceSectionExpanded by mutableStateOf(false)
 
     // ── Test keyboard panel (#1134) ───────────────────────────────────────────
 
@@ -81,6 +82,20 @@ class SettingsViewModel : ViewModel() {
     var showGifRemoveAllDialog by mutableStateOf(false)
     var showGifRemovePackDialog by mutableStateOf<String?>(null)
     var showLanguagePackDialog by mutableStateOf(false)
+    /** "Delete collected swipe data?" and "Reset all settings?" (platform dialogs until L-28). */
+    var showDeleteCollectedDataDialog by mutableStateOf(false)
+    var showResetAllSettingsDialog by mutableStateOf(false)
+    /** The voice pack whose removal is being confirmed, while its dialog shows. */
+    var showVoiceRemovePackDialog by mutableStateOf<PendingVoicePackRemoval?>(null)
+    /** The "Android will not ask again" explanation after a microphone request was refused without a prompt. */
+    var voiceBlockedDialogShown by mutableStateOf(false)
+
+    /**
+     * Stage B: the NEXT export writes a PLAINTEXT file (the "Export unencrypted…" opt-out), see
+     * `SettingsActivity.consumePlaintextOptOut`. Set before the file picker opens and read when it
+     * returns, so it must outlive a rotation in between (M-50: the export came back encrypted).
+     */
+    var pendingPlaintextExport by mutableStateOf(false)
 
     /**
      * The GIF "replace installed pack?" prompt, shown while non-null. DATA, not a dialog or a
@@ -100,6 +115,8 @@ class SettingsViewModel : ViewModel() {
     var collectedDataSearchQuery by mutableStateOf("")
     var collectedDataCurrentPage by mutableIntStateOf(0)
     var collectedDataTotalCount by mutableIntStateOf(0)
+    /** Bumped after the store was emptied, so Privacy reads its totals again. */
+    var collectedRefreshKey by mutableIntStateOf(0)
 
     // ── Performance stats viewer ──────────────────────────────────────────────
 
@@ -116,6 +133,9 @@ class SettingsViewModel : ViewModel() {
     var languagePackImportStatus by
         mutableStateOf<tribixbite.cleverkeys.ui.settings.io.LanguagePackImportStatus?>(null)
 }
+
+/** An installed voice pack ([id], shown as [name]) the user asked to remove. */
+data class PendingVoicePackRemoval(val id: String, val name: String)
 
 /** A GIF pack import that found [name] already installed: [uri] is the file to replace it with. */
 data class PendingGifReplace(val uri: Uri, val name: String)

@@ -96,7 +96,7 @@ This is a redirect rewrite, not a parameter strip. Rewrites ship for Twitter/X, 
 
 Toggle **Use custom rules** to load your own ClearURLs-format JSON. The format is documented at [docs.clearurls.xyz](https://docs.clearurls.xyz/1.27.3/specs/rules/) — a `providers` object keyed by name, each provider has `urlPattern`, `rules` (regex per-param to strip), `rawRules` (regex per-URL substring to strip), `redirections`, and optional `exceptions`.
 
-After enabling the toggle, tap **Browse…** to pick the file via the Android file picker. It's copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json`. The custom rules are MERGED with the bundled ClearURLs rules (if the master toggle is also on), with custom providers added alongside bundled ones.
+After enabling the toggle, tap **Browse…** to pick the file via the Android file picker. It's copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json`. The file may be up to 1 MiB. The custom rules are MERGED with the bundled ClearURLs rules (if the master toggle is also on), with custom providers added alongside bundled ones.
 
 > [!TIP]
 > Common reason to add custom rules: a small domain you use frequently isn't covered by the bundled ~100 providers. Write a minimal `urlPattern` + `rules` block for it. The bundled set updates with app releases; custom rules let you patch in coverage between releases.

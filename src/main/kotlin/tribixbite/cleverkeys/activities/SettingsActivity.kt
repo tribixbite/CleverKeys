@@ -64,6 +64,9 @@ import tribixbite.cleverkeys.ui.settings.fallbackEncrypted
 import tribixbite.cleverkeys.ui.settings.handlePreferenceChanged
 import tribixbite.cleverkeys.ui.settings.loadCurrentSettings
 import tribixbite.cleverkeys.ui.settings.SettingsScreen
+import androidx.compose.ui.input.pointer.pointerInput
+import tribixbite.cleverkeys.ui.settings.sections.DeleteCollectedDataDialog
+import tribixbite.cleverkeys.ui.settings.sections.ResetAllSettingsDialog
 
 /**
  * Shell host for the CleverKeys settings UI.
@@ -82,6 +85,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
 
     companion object {
         internal const val TAG = "SettingsActivity"
+
+        /** Saved-state key of [pendingPlaintextExport]. */
+        private const val STATE_PENDING_PLAINTEXT_EXPORT = "pending_plaintext_export"
 
         /**
          * Broadcast sent when any URL-sanitization toggle changes or the custom-rules
@@ -159,7 +165,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
      * so it never leaks into a later export. Only relevant while a passphrase is set.
      * Compose state, so the "armed" label ends when an export uses it (2026-11-24).
      */
-    internal var pendingPlaintextExport by mutableStateOf(false)
+    internal var pendingPlaintextExport: Boolean
+        get() = settingsViewModel.pendingPlaintextExport
+        set(value) { settingsViewModel.pendingPlaintextExport = value }
 
     /** Read-and-clear [pendingPlaintextExport] (one-shot). */
     internal fun consumePlaintextOptOut(): Boolean {
@@ -284,11 +292,18 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         tribixbite.cleverkeys.ui.settings.io.onMicPermissionResult(this, granted)
     }
 
-    internal var voiceSectionExpanded by mutableStateOf(false)
+    internal var voiceSectionExpanded: Boolean
+        get() = settingsViewModel.voiceSectionExpanded
+        set(value) { settingsViewModel.voiceSectionExpanded = value }
     internal var voiceInputEnabled by mutableStateOf(tribixbite.cleverkeys.stt.VoicePacks.DEFAULT_ENABLED)
     internal var voicePermissionBlocked by mutableStateOf(false)
     /** The "Android will not ask again" explanation after a request was refused without a prompt. */
-    internal var voiceBlockedDialogShown by mutableStateOf(false)
+    internal var voiceBlockedDialogShown: Boolean
+        get() = settingsViewModel.voiceBlockedDialogShown
+        set(value) { settingsViewModel.voiceBlockedDialogShown = value }
+    internal var showVoiceRemovePackDialog: PendingVoicePackRemoval?
+        get() = settingsViewModel.showVoiceRemovePackDialog
+        set(value) { settingsViewModel.showVoiceRemovePackDialog = value }
     internal var voiceImportInProgress by mutableStateOf(false)
     internal var voiceImportStatus by mutableStateOf<tribixbite.cleverkeys.ui.settings.io.VoiceImportStatus?>(null)
     internal var installedVoicePacks by mutableStateOf(listOf<tribixbite.cleverkeys.stt.VoicePackManager.InstalledPack>())
@@ -435,10 +450,10 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var keyBorderOpacity by mutableIntStateOf(Defaults.KEY_BORDER_OPACITY)
 
     // Spacing and sizing settings
-    internal var characterSize by mutableIntStateOf((Defaults.CHARACTER_SIZE * 100).toInt())
-    internal var secondaryLabelSizeScale by mutableIntStateOf((Defaults.SECONDARY_LABEL_SIZE_SCALE * 100).toInt()) // #133: percent; 100 = unchanged
-    internal var keyVerticalMargin by mutableIntStateOf((Defaults.KEY_VERTICAL_MARGIN * 100).toInt())
-    internal var keyHorizontalMargin by mutableIntStateOf((Defaults.KEY_HORIZONTAL_MARGIN * 100).toInt())
+    internal var characterSize by mutableIntStateOf(floatScaleToPercent(Defaults.CHARACTER_SIZE, Defaults.CHARACTER_SIZE))
+    internal var secondaryLabelSizeScale by mutableIntStateOf(floatScaleToPercent(Defaults.SECONDARY_LABEL_SIZE_SCALE, Defaults.SECONDARY_LABEL_SIZE_SCALE)) // #133: percent; 100 = unchanged
+    internal var keyVerticalMargin by mutableIntStateOf(floatScaleToPercent(Defaults.KEY_VERTICAL_MARGIN, Defaults.KEY_VERTICAL_MARGIN))
+    internal var keyHorizontalMargin by mutableIntStateOf(floatScaleToPercent(Defaults.KEY_HORIZONTAL_MARGIN, Defaults.KEY_HORIZONTAL_MARGIN))
 
     // Border customization settings
     internal var borderConfigEnabled by mutableStateOf(Defaults.BORDER_CONFIG)
@@ -538,6 +553,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var availableSecondaryLanguages by mutableStateOf(listOf<String>()) // V2 dictionaries
     /** Distinct languages bound to a layout in Layout Manager (GH #186/#61), refreshed on resume. */
     internal var boundLayoutLanguages by mutableStateOf(listOf<String>())
+    /** Counts returns to this screen: what another screen may have changed is read again. */
+    internal var settingsResumeCount by mutableIntStateOf(0)
     internal var installedLanguagePacks by mutableStateOf(listOf<LanguagePackManifest>())
     /** gh #184: installed packs whose dictionary the loader refuses, by language code. */
     internal var languagePackProblems by mutableStateOf(mapOf<String, tribixbite.cleverkeys.PackImportFailure>())
@@ -1003,6 +1020,8 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
         // 2026-11-14) and scrolled away from where the user was.
         if (savedInstanceState != null) {
             tribixbite.cleverkeys.ui.settings.io.restoreVoicePermissionState(savedInstanceState)
+            // After a rotation the ViewModel still holds it; after process death only this does.
+            if (savedInstanceState.getBoolean(STATE_PENDING_PLAINTEXT_EXPORT, false)) pendingPlaintextExport = true
         }
         // Imports outlive a rotation (voice packs: review 2026-11-14; GIF and language packs,
         // backup, clipboard and dictionary files: pre-tag review 2026-11-25 S2). Show their state
@@ -1059,6 +1078,9 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                     }
                     // A pack ZIP another app opened with or shared to Settings: import it?
                     ExternalPackImportDialog()
+                    // Here, not in their collapsible sections, for the same reason as below.
+                    DeleteCollectedDataDialog()
+                    ResetAllSettingsDialog()
                     // A GIF pack import found the pack installed: replace it with the file?
                     // Rendered here, not in the collapsible GIF section, so it shows for a
                     // shared ZIP too, and from the ViewModel, so it survives a rotation.
@@ -1092,7 +1114,13 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                                // Take every touch: drawn over the screen, it does not cover it.
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator()
@@ -1116,6 +1144,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
 
     override fun onResume() {
         super.onResume()
+        settingsResumeCount++
         // Layout Manager is a separate activity whose edits land while this one is paused.
         refreshBoundLayoutLanguages()
         // D2: a layout newly bound to German reveals (and first seeds) the Swiss-spelling switch.
@@ -1135,6 +1164,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         tribixbite.cleverkeys.ui.settings.io.saveVoicePermissionState(outState)
+        outState.putBoolean(STATE_PENDING_PLAINTEXT_EXPORT, pendingPlaintextExport)
     }
 
     override fun onDestroy() {

@@ -305,6 +305,9 @@ Do not add prefs or `SettingsDefaults` entries for it. Spec: `docs/specs/layout-
   `OPACITY_PERCENT` 0..100, `CLIPBOARD_PANE_HEIGHT_PERCENT` 10..50, the margin percents, …
   The sliders, `Config.refresh()` and backup validation all read it, so an imported
   out-of-range value cannot produce a state the UI cannot show (audit M1, 2026-10-20).
+  Since 2026-12-24 (M-55, L-25) that covers the prediction weights, language sensitivity, label scale and
+  clipboard sizes too; a stored float scale becomes a percent only through `floatScaleToPercent`
+  (rounds: `(0.53f * 100).toInt()` is 52), and NaN falls back to the default (`coerceInFinite`).
 - **Single key definitions**: `LanguagePrefs` (`pref_primary_language` etc.; `userLanguages`
   delegates the primary+secondary rule to `LayoutLanguageBinding.resolve`) and
   `MarginPrefKeys` (per side × orientation × screen). Do not restate the literals (audit L2/L6/L13).

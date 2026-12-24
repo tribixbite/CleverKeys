@@ -1202,6 +1202,7 @@
     <string name="privacy_learned_data_desc">Modele de expresii și de utilizare a cuvintelor construite pe acest dispozitiv din ceea ce tastați.</string>
     <string name="privacy_learned_counts">Perechi de cuvinte: %1$d • Triplete de cuvinte: %2$d • Cuvinte: %3$d</string>
     <string name="privacy_learned_none">Nu s-a învățat nimic încă.</string>
+    <string name="privacy_learned_other_only">Nu s-au învățat încă expresii sau cuvinte. S-au înregistrat și: %1$s</string>
     <string name="privacy_learned_sources">Se înregistrează acum: %1$s</string>
     <string name="privacy_learned_sources_none">În acest moment nu se înregistrează nimic.</string>
     <string name="privacy_learned_source_swipe_corrections">Corecturi de glisare</string>
@@ -2842,6 +2843,9 @@
     <string name="voice_pack_languages">Limbi: %1$s</string>
     <string name="voice_pack_license">Licență: %1$s</string>
     <string name="voice_pack_notice">Licență și mențiuni</string>
+    <string name="voice_pack_remove_title">Eliminați %1$s?</string>
+    <string name="voice_pack_remove_body">Fișierele pachetului vor fi eliminate de pe acest dispozitiv. Introducerea vocală necesită un pachet vocal. Acesta poate fi importat din nou mai târziu.</string>
+    <string name="voice_pack_busy">Un alt import sau o altă eliminare a unui pachet vocal este încă în curs. Încercați din nou după ce se termină.</string>
     <string name="voice_pack_unsupported">%1$s necesită o versiune mai nouă de CleverKeys și nu poate fi folosit.</string>
     <string name="voice_permission_blocked_desc">Accesul la microfon este blocat pentru CleverKeys. Permiteți-l în setările sistemului pentru a folosi introducerea vocală.</string>
     <string name="voice_open_app_settings">Deschide setările aplicației</string>

@@ -722,6 +722,74 @@ class ReleasePackagingDriftTest {
         ).isTrue()
     }
 
+    // =========================================================================
+    // Audit 2026-12-24: M-63, L-29, L-31
+    // =========================================================================
+
+    /** The app has no network permission: an HTTP client in the APK is dead weight and a wrong signal. */
+    @Test
+    fun shippedLockfileContainsNoHttpStack() {
+        val offenders = File("gradle.lockfile").readLines().filter { line ->
+            listOf("com.squareup.okhttp3:", "com.squareup.okio:", "io.coil-kt:").any { line.startsWith(it) }
+        }
+        assertWithMessage("HTTP stack in the dependency graph").that(offenders).isEmpty()
+    }
+
+    /**
+     * The post-build hook copied each release APK byte for byte (it never found a path to rename),
+     * and had it ever found one it would have rewritten and re-signed the APK F-Droid compares.
+     */
+    @Test
+    fun releaseBuildDoesNotPostProcessOrResignApksWithNormalizeScript() {
+        assertThat(buildGradle).doesNotContain("normalizeApkPaths")
+        assertThat(buildGradle).doesNotContain("normalize_apk")
+        assertThat(File("scripts/normalize_apk.py").exists()).isFalse()
+        // AGP 8.8 ignores it and warns on every build.
+        assertThat(readRequired("gradle.properties")).doesNotContain("android.enableResourcePathShortening")
+    }
+
+    @Test
+    fun gradleWrapperPinsDistributionSha256Sum() {
+        val wrapper = readRequired("gradle/wrapper/gradle-wrapper.properties")
+        assertWithMessage("the wrapper downloads and runs this ZIP: pin Gradle's published checksum")
+            .that(Regex("""(?m)^distributionSha256Sum=[0-9a-f]{64}$""").containsMatchIn(wrapper)).isTrue()
+    }
+
+    /** The body of `tasks.register('<name>'…) { … }`. */
+    private fun taskBody(name: String): String = SourceScan.functionBody(buildGradle, "tasks.register('$name'")
+
+    @Test
+    fun legacyGradleTasksUseExecutionTimeDoLastAndAlignedCoroutinesTest() {
+        for (name in listOf("genEmojis", "genLayoutsList", "checkKeyboardLayouts", "initDebugKeystore")) {
+            val beforeAction = taskBody(name).substringBefore("doLast")
+            assertWithMessage("$name runs a process while Gradle configures, on every invocation")
+                .that(beforeAction).doesNotContain("exec {")
+        }
+        fun versions(artifact: String) =
+            Regex("""org\.jetbrains\.kotlinx:$artifact:([\w.]+)""").findAll(buildGradle).map { it.groupValues[1] }.toSet()
+        val shipped = versions("kotlinx-coroutines-android")
+        assertThat(shipped).hasSize(1)
+        assertThat(versions("kotlinx-coroutines-test")).isEqualTo(shipped)
+    }
+
+    /** Build metadata nothing in the app opens: kept in the source tree, left out of the APK. */
+    @Test
+    fun unconsumedBuildMetadataIsExcludedFromPackagedAssets() {
+        val pattern = Regex("""ignoreAssetsPattern\s+"([^"]+)"""").find(buildGradle)?.groupValues?.get(1)
+            ?: throw AssertionError("build.gradle no longer declares ignoreAssetsPattern")
+        val excluded = pattern.split(':').filter { it.startsWith("!") }.map { it.drop(1) }.toSet()
+        val models = listOf("lm", "lm_swipe") // the app opens their .cklm files only
+        val sidecars = models.flatMap { dir ->
+            File("src/main/assets/$dir").listFiles { f -> f.extension == "json" }.orEmpty().map { it.name }
+        }.distinct() // both directories have en and de
+        assertThat(sidecars).isNotEmpty()
+        assertThat(excluded).containsAtLeastElementsIn(sidecars + "clearurls.version")
+        // The pattern matches a NAME anywhere under assets/: it must hit only these files.
+        val elsewhere = File("src/main/assets").walkTopDown()
+            .filter { it.name in sidecars && it.parentFile.name !in models }.map { it.path }.toList()
+        assertWithMessage("other assets the name-only pattern would drop").that(elsewhere).isEmpty()
+    }
+
     private companion object {
         /** ISO-639 (2–3 letters) + optional `-rXX` region, or a BCP-47 `b+lang+Script` form. */
         val LOCALE_QUALIFIER = Regex("""^([a-z]{2,3}(-r[A-Z]{2})?|b\+[A-Za-z+]+)$""")

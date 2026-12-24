@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -45,6 +44,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.R
@@ -91,7 +93,7 @@ private const val DELETE_ROW_GLYPH = "✕"
  * the write and the frame there. A test-side `effectContext = StandardTestDispatcher()` was tried
  * and left the activity's first composition unadvanced (Pixel 11 Pro, 2026-12-20).
  */
-private suspend inline fun <T> offMainThenMain(
+internal suspend inline fun <T> offMainThenMain(
     dispatcher: CoroutineDispatcher,
     crossinline block: suspend CoroutineScope.() -> T,
 ): T {
@@ -105,6 +107,9 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
     // @Composable, so stringResource cannot be called inside them.
     val loadingLabel = stringResource(R.string.learning_data_loading)
     var bigramSummary by remember { mutableStateOf(loadingLabel) }
+    /** Pairs only: what the phrase browser lists. */
+    var pairTotal by remember { mutableIntStateOf(0) }
+    /** Pairs and triples: what "Forget phrases" erases. */
     var bigramTotal by remember { mutableIntStateOf(0) }
     var vocabSummary by remember { mutableStateOf(loadingLabel) }
     var vocabTotal by remember { mutableIntStateOf(0) }
@@ -120,7 +125,7 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
             val store = BigramStore.getInstance(this@LearningDataManagerBlock)
             val trigrams = TrigramStore.getInstance(this@LearningDataManagerBlock)
             val activity = this@LearningDataManagerBlock
-            val perLang = store.getKnownLanguages().sorted().mapNotNull { lang ->
+            val perLang = (store.getKnownLanguages() + trigrams.getKnownLanguages()).sorted().mapNotNull { lang ->
                 val s = store.getStatistics(lang)
                 val triples = trigrams.getTotalTrigramCount(lang)
                 if (s.totalBigrams > 0 || triples > 0) {
@@ -144,7 +149,8 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
                     null
                 }
             }
-            val total = store.getKnownLanguages().sumOf { store.getTotalBigramCount(it) } +
+            val pairs = store.getKnownLanguages().sumOf { store.getTotalBigramCount(it) }
+            val total = pairs +
                 trigrams.getKnownLanguages().sumOf { trigrams.getTotalTrigramCount(it) }
             val bigramText = if (perLang.isEmpty()) {
                 activity.getString(R.string.learning_data_no_pairs)
@@ -173,9 +179,10 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
                     }
                 }
             }
-            LearnedDataSummary(bigramText, total, vocabText, vStats.totalWords)
+            LearnedDataSummary(bigramText, pairs, total, vocabText, vStats.totalWords)
         }
         bigramSummary = stats.bigramText
+        pairTotal = stats.pairCount
         bigramTotal = stats.bigramCount
         vocabSummary = stats.vocabText
         vocabTotal = stats.vocabCount
@@ -237,7 +244,7 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { showBrowsePhrases = true },
-                enabled = bigramTotal > 0,
+                enabled = pairTotal > 0,
                 modifier = Modifier.weight(1f).then(searchTarget("learning_browse_phrases"))
             ) { Text(stringResource(R.string.learning_data_browse_phrases)) }
             OutlinedButton(
@@ -262,6 +269,7 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
 
     if (showBrowsePhrases) {
         LearnedPhraseBrowserDialog(
+            onDeleted = { refreshKey++ },
             onDismiss = {
                 showBrowsePhrases = false
                 refreshKey++
@@ -271,6 +279,7 @@ internal fun SettingsActivity.LearningDataManagerBlock() {
 
     if (showBrowseWords) {
         LearnedWordBrowserDialog(
+            onDeleted = { refreshKey++ },
             onDismiss = {
                 showBrowseWords = false
                 refreshKey++
@@ -366,7 +375,7 @@ private const val HEADER_ITEMS = 2
  * (documented scope).
  */
 @Composable
-private fun LearnedPhraseBrowserDialog(onDismiss: () -> Unit) {
+private fun LearnedPhraseBrowserDialog(onDeleted: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     LearnedBrowserDialog(
         title = stringResource(R.string.learning_data_phrases_dialog_title),
@@ -392,6 +401,7 @@ private fun LearnedPhraseBrowserDialog(onDismiss: () -> Unit) {
             // continuation keeps surfacing via the trigram-first next-word/boost path.
             TrigramStore.getInstance(context).removeContinuationsOf(row.language, row.word1, row.word2)
         },
+        onDeleted = onDeleted,
         onDismiss = onDismiss
     )
 }
@@ -402,7 +412,7 @@ private fun LearnedPhraseBrowserDialog(onDismiss: () -> Unit) {
  * with per-entry delete via `UserVocabulary.removeWord`.
  */
 @Composable
-private fun LearnedWordBrowserDialog(onDismiss: () -> Unit) {
+private fun LearnedWordBrowserDialog(onDeleted: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     LearnedBrowserDialog(
         title = stringResource(R.string.learning_data_words_dialog_title),
@@ -416,6 +426,7 @@ private fun LearnedWordBrowserDialog(onDismiss: () -> Unit) {
         rowKey = { "w:${it.word}" },
         rowText = { row -> stringResource(R.string.learning_data_word_row, row.word, row.usageCount) },
         delete = { row -> UserVocabulary.getInstance(context).removeWord(row.word) },
+        onDeleted = onDeleted,
         onDismiss = onDismiss
     )
 }
@@ -429,7 +440,8 @@ private fun LearnedWordBrowserDialog(onDismiss: () -> Unit) {
  * [Dispatchers.Default] per query (a substring scan of pre-folded text — the stores are
  * in-memory and capped at tens of thousands of rows, so this is milliseconds), and the list
  * grows [LearnedBrowsePolicy.PAGE_SIZE] rows at a time as it is scrolled. A delete drops the
- * row from the snapshot at once (the list keeps its scroll position) and calls [delete] on IO.
+ * row from the snapshot at once (the list keeps its scroll position) and calls [delete] through
+ * [deleteLearnedRow], which finishes it after the dialog closed and then calls [onDeleted].
  * The query survives rotation (rememberSaveable); the page count restarts with each query.
  */
 @Composable
@@ -442,9 +454,9 @@ private fun <T> LearnedBrowserDialog(
     rowKey: (T) -> String,
     rowText: @Composable (T) -> String,
     delete: (T) -> Unit,
+    onDeleted: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     // null while the first snapshot loads.
     var snapshot by remember { mutableStateOf<List<LearnedBrowsePolicy.Indexed<T>>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -538,7 +550,7 @@ private fun <T> LearnedBrowserDialog(
                                 TextButton(onClick = {
                                     val key = rowKey(row)
                                     snapshot = snapshot?.filterNot { rowKey(it.item) == key }
-                                    scope.launch(Dispatchers.IO) { delete(row) }
+                                    deleteLearnedRow(onDeleted) { delete(row) }
                                 }) { Text(DELETE_ROW_GLYPH) }
                             }
                         }
@@ -552,9 +564,28 @@ private fun <T> LearnedBrowserDialog(
     )
 }
 
+/** Row deletes of the learned-data browsers; not a dialog's scope, whose close cancelled them. */
+private val learnedDeleteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+/** One delete at a time, in the order of the taps: a pair's delete is two stores' writes. */
+private val learnedDeleteLock = Mutex()
+
+/** Run [delete] off the main thread to its end, then [onDeleted] on the main thread. */
+private fun deleteLearnedRow(onDeleted: () -> Unit, delete: () -> Unit) {
+    learnedDeleteScope.launch {
+        try {
+            learnedDeleteLock.withLock { delete() }
+        } catch (e: Exception) {
+            android.util.Log.e(SettingsActivity.TAG, "Deleting a learned entry failed", e)
+        }
+        withContext(Dispatchers.Main) { onDeleted() }
+    }
+}
+
 /** Single stats payload crossing the IO→UI boundary. */
 private data class LearnedDataSummary(
     val bigramText: String,
+    val pairCount: Int,
     val bigramCount: Int,
     val vocabText: String,
     val vocabCount: Int

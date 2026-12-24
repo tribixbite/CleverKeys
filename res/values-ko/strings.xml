@@ -1171,6 +1171,7 @@
     <string name="privacy_learned_data_desc">입력한 내용을 바탕으로 이 기기에서 만들어지는 구문 및 단어 사용 모델입니다.</string>
     <string name="privacy_learned_counts">단어 쌍: %1$d개 • 단어 3연쇄: %2$d개 • 단어: %3$d개</string>
     <string name="privacy_learned_none">아직 학습된 내용이 없습니다.</string>
+    <string name="privacy_learned_other_only">아직 학습된 구문이나 단어가 없습니다. 그 외 기록됨: %1$s</string>
     <string name="privacy_learned_sources">현재 기록 중: %1$s</string>
     <string name="privacy_learned_sources_none">현재 기록 중인 항목이 없습니다.</string>
     <string name="privacy_learned_source_swipe_corrections">스와이프 수정</string>
@@ -2723,6 +2724,9 @@
     <string name="voice_pack_languages">언어: %1$s</string>
     <string name="voice_pack_license">라이선스: %1$s</string>
     <string name="voice_pack_notice">라이선스 및 고지</string>
+    <string name="voice_pack_remove_title">%1$s을(를) 삭제하시겠습니까?</string>
+    <string name="voice_pack_remove_body">이 팩의 파일이 이 기기에서 삭제됩니다. 음성 입력에는 음성 팩이 필요합니다. 나중에 이 팩을 다시 가져올 수 있습니다.</string>
+    <string name="voice_pack_busy">다른 음성 팩 가져오기 또는 삭제가 아직 진행 중입니다. 끝난 후 다시 시도하세요.</string>
     <string name="voice_pack_unsupported">%1$s은(는) 최신 버전의 CleverKeys가 필요하여 사용할 수 없습니다.</string>
     <string name="voice_permission_blocked_desc">CleverKeys의 마이크 액세스가 차단되어 있습니다. 음성 입력을 사용하려면 시스템 설정에서 허용하세요.</string>
     <string name="voice_open_app_settings">앱 설정 열기</string>

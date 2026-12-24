@@ -359,4 +359,12 @@ class TranslationFormatParityTest {
             Rules.quoting(broken).sorted(),
         )
     }
+
+    /** Audit L-31: the Persian title ended in "برای" ("for"), with nothing after it. */
+    @Test
+    fun thePersianShortDeletionTitleDoesNotEndInAPreposition() {
+        val title = Regex("""<string name="autocorrect_short_deletion_scope_title"[^>]*>([^<]*)</string>""")
+            .find(File("res/values-fa/strings.xml").readText())!!.groupValues[1].trim()
+        assertTrue("dangling preposition: $title", !title.endsWith(" برای"))
+    }
 }

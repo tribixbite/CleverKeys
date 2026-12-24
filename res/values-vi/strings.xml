@@ -1199,6 +1199,7 @@
     <string name="privacy_learned_data_desc">Các mô hình cụm từ và tần suất dùng từ được xây dựng trên thiết bị này từ những gì bạn gõ.</string>
     <string name="privacy_learned_counts">Cặp từ: %1$d • Bộ ba từ: %2$d • Từ: %3$d</string>
     <string name="privacy_learned_none">Chưa học được gì.</string>
+    <string name="privacy_learned_other_only">Chưa học được cụm từ hay từ nào. Cũng đã ghi: %1$s</string>
     <string name="privacy_learned_sources">Đang ghi: %1$s</string>
     <string name="privacy_learned_sources_none">Hiện không ghi lại gì.</string>
     <string name="privacy_learned_source_swipe_corrections">Sửa lỗi vuốt</string>
@@ -2751,6 +2752,9 @@
     <string name="voice_pack_languages">Ngôn ngữ: %1$s</string>
     <string name="voice_pack_license">Giấy phép: %1$s</string>
     <string name="voice_pack_notice">Giấy phép và thông báo</string>
+    <string name="voice_pack_remove_title">Xóa %1$s?</string>
+    <string name="voice_pack_remove_body">Các tệp của gói sẽ bị xóa khỏi thiết bị này. Nhập bằng giọng nói cần có gói giọng nói. Có thể nhập lại gói này sau.</string>
+    <string name="voice_pack_busy">Một thao tác nhập hoặc xóa gói giọng nói khác vẫn đang chạy. Hãy thử lại khi thao tác đó xong.</string>
     <string name="voice_pack_unsupported">%1$s cần phiên bản CleverKeys mới hơn và không thể sử dụng.</string>
     <string name="voice_permission_blocked_desc">Quyền truy cập micrô của CleverKeys đang bị chặn. Hãy cho phép trong cài đặt hệ thống để dùng nhập bằng giọng nói.</string>
     <string name="voice_open_app_settings">Mở cài đặt ứng dụng</string>

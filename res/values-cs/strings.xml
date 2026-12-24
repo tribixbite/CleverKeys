@@ -1177,6 +1177,7 @@
     <string name="privacy_learned_data_desc">Modely frází a používání slov vytvořené v tomto zařízení z toho, co píšete.</string>
     <string name="privacy_learned_counts">Dvojice slov: %1$d • Trojice slov: %2$d • Slova: %3$d</string>
     <string name="privacy_learned_none">Zatím není nic naučeno.</string>
+    <string name="privacy_learned_other_only">Zatím nejsou naučeny žádné fráze ani slova. Dále je zaznamenáno: %1$s</string>
     <string name="privacy_learned_sources">Právě se zaznamenává: %1$s</string>
     <string name="privacy_learned_sources_none">Právě se nic nezaznamenává.</string>
     <string name="privacy_learned_source_swipe_corrections">Opravy tahů</string>
@@ -2861,6 +2862,9 @@
     <string name="voice_pack_languages">Jazyky: %1$s</string>
     <string name="voice_pack_license">Licence: %1$s</string>
     <string name="voice_pack_notice">Licence a upozornění</string>
+    <string name="voice_pack_remove_title">Odebrat %1$s?</string>
+    <string name="voice_pack_remove_body">Soubory balíčku budou ze zařízení odstraněny. Hlasové zadávání potřebuje hlasový balíček. Tento lze později znovu importovat.</string>
+    <string name="voice_pack_busy">Ještě probíhá jiný import nebo odebrání hlasového balíčku. Zkuste to znovu, až skončí.</string>
     <string name="voice_pack_unsupported">%1$s vyžaduje novější verzi CleverKeys a nelze ho použít.</string>
     <string name="voice_permission_blocked_desc">Přístup k mikrofonu je pro CleverKeys zablokován. Chcete-li používat hlasové zadávání, povolte ho v nastavení systému.</string>
     <string name="voice_open_app_settings">Otevřít nastavení aplikace</string>

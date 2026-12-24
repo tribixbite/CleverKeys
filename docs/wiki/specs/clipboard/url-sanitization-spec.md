@@ -230,7 +230,7 @@ The actual write (`rewriteSystemClipboard`, ClipboardHistoryService.kt:349-362) 
 
 ## Custom Rules Loading
 
-UI: Settings → Clipboard → URL handling → Use custom rules → **Browse…** (only visible when toggle enabled). Triggers Android's SAF file picker. Selected file is copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json` and the path stored in `clipboard_custom_rules_uri`.
+UI: Settings → Clipboard → URL handling → Use custom rules → **Browse…** (only visible when toggle enabled). Triggers Android's SAF file picker. Selected file is copied into the app's private storage at `<app data>/url_rules/custom.substitutions.json` and the path stored in `clipboard_custom_rules_uri`. A picked file over 1 MiB is refused ("too large") without being read whole; a file already stored keeps working whatever its size.
 
 Format must match the ClearURLs spec: top-level `{ "providers": { name: { urlPattern, rules, rawRules, redirections, exceptions, completeProvider } } }`. Anything else is rejected by `RulesetParser`. A redirection whose `replacement` the regex engine cannot run (`$2` without a second group, a bare `$`, a trailing backslash) is dropped on its own, like a malformed pattern; the other rules stay.
 

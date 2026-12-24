@@ -104,7 +104,8 @@ Privacy & Data itself shows a **Learned Language Data** summary: phrase-pair, ph
 and word counts, a **Forget Learned** button, and a **Currently recording** line naming what
 is being learned right now — Context-Aware Predictions and Personalized Learning (when their
 toggles are on), plus suggestion selections and swipe corrections, which have no toggle of
-their own and record whenever Learn From My Typing is on. Next-word prediction is not on that
+their own and record whenever Learn From My Typing is on. When only those two hold anything, the
+summary says so, since **Forget Learned** erases them too. Next-word prediction is not on that
 list: it only reads. With the master switch off the line reads "Nothing is being recorded
 right now."
 

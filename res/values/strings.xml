@@ -1630,6 +1630,7 @@
     <string name="privacy_learned_data_desc">Phrase and word-usage models built on this device from what you type.</string>
     <string name="privacy_learned_counts">Phrase pairs: %1$d • Phrase triples: %2$d • Words: %3$d</string>
     <string name="privacy_learned_none">Nothing learned yet.</string>
+    <string name="privacy_learned_other_only">No phrases or words learned yet. Also recorded: %1$s</string>
     <string name="privacy_learned_sources">Currently recording: %1$s</string>
     <string name="privacy_learned_sources_none">Nothing is being recorded right now.</string>
     <string name="privacy_learned_source_swipe_corrections">Swipe corrections</string>
@@ -3250,6 +3251,9 @@
     <string name="voice_pack_languages">Languages: %1$s</string>
     <string name="voice_pack_license">License: %1$s</string>
     <string name="voice_pack_notice">License and notice</string>
+    <string name="voice_pack_remove_title">Remove %1$s?</string>
+    <string name="voice_pack_remove_body">The pack\'s files are removed from this device. Voice input needs a voice pack. You can import this one again later.</string>
+    <string name="voice_pack_busy">Another voice pack import or removal is still running. Try again when it finishes.</string>
     <string name="voice_pack_unsupported">%1$s needs a newer version of CleverKeys and cannot be used.</string>
     <string name="voice_permission_blocked_desc">Microphone access is blocked for CleverKeys. Allow it in the system settings to use voice input.</string>
     <string name="voice_open_app_settings">Open app settings</string>

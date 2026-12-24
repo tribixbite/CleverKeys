@@ -1,7 +1,14 @@
 package tribixbite.cleverkeys.gif
 
 import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -220,6 +227,95 @@ class GifGridPagingInstrumentedTest {
                 instrumentation.runOnMainSync { grid.destroy() }
             }
         }
+    }
+
+    /**
+     * The grid's thumbnails without an image library (audit 2026-12-24, M-63): a real WebP on disk
+     * is decoded at 200 px on its shorter side, a damaged one leaves its cell empty, and a second
+     * bind of the same GIF is served from memory.
+     */
+    @Test
+    fun theGridShowsRealWebpThumbnailsAndSkipsADamagedOne() {
+        val (good, damaged) = runBlocking { database.getGifsByCategory(GifCategory.LOVE, 100, 0) }
+            .filter { it.id in BASE_ID until BASE_ID + FUNNY + LOVE }
+            .let { love -> assertEquals("the fixture's Love GIFs", LOVE, love.size); love[0] to love[1] }
+        val goodFile = File(targetContext.filesDir, good.getThumbnailPath())
+        val damagedFile = File(targetContext.filesDir, damaged.getThumbnailPath())
+        try {
+            goodFile.parentFile!!.mkdirs()
+            damagedFile.parentFile!!.mkdirs()
+            val source = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+            @Suppress("DEPRECATION") // WEBP_LOSSY needs API 30; minSdk is 24
+            goodFile.outputStream().use { assertTrue(source.compress(Bitmap.CompressFormat.WEBP, 90, it)) }
+            damagedFile.writeBytes(goodFile.readBytes().copyOf(20))
+
+            ActivityScenario.launch(ClipboardEditTestActivity::class.java).use { scenario ->
+                lateinit var loader: GifThumbnailLoader
+                lateinit var goodView: ImageView
+                lateinit var damagedView: ImageView
+                scenario.onActivity { activity ->
+                    loader = GifThumbnailLoader()
+                    goodView = ImageView(activity)
+                    damagedView = ImageView(activity)
+                    loader.load(goodFile, goodView)
+                    loader.load(damagedFile, damagedView)
+                }
+                val job = (GifThumbnailLoader::class.java.getDeclaredField("scope").apply { isAccessible = true }
+                    .get(loader) as CoroutineScope).coroutineContext[Job]!!
+                val deadline = SystemClock.uptimeMillis() + 10_000L
+                while (job.children.any { it.isActive }) {
+                    assertTrue("the thumbnails never finished loading", SystemClock.uptimeMillis() < deadline)
+                    Thread.sleep(20L)
+                }
+                scenario.onActivity { activity ->
+                    val shown = (goodView.drawable as BitmapDrawable).bitmap
+                    assertEquals("800x600 at 200 px on the shorter side", 267 to 200, shown.width to shown.height)
+                    val pixel = shown.copy(Bitmap.Config.ARGB_8888, false).getPixel(100, 100)
+                    assertTrue("the image is the red one: ${Integer.toHexString(pixel)}", Color.red(pixel) > 200 && Color.blue(pixel) < 60)
+                    assertEquals("a damaged file leaves the cell empty", null, damagedView.drawable)
+                    val again = ImageView(activity)
+                    loader.load(goodFile, again)
+                    assertTrue("a second bind is served from memory at once", (again.drawable as BitmapDrawable).bitmap === shown)
+                    loader.clearAndShutdown()
+                }
+
+                // And through the grid itself.
+                lateinit var recycler: RecyclerView
+                lateinit var grid: GifGridManager
+                scenario.onActivity { activity ->
+                    recycler = RecyclerView(activity)
+                    activity.setContentView(recycler)
+                    grid = GifGridManager(activity, recycler, columns = 3)
+                }
+                try {
+                    awaitIdle(grid, "the default view")
+                    instrumentation.runOnMainSync { grid.setCategory(GifCategory.LOVE) }
+                    awaitIdle(grid, "Love")
+                    val position = shownIds(grid).indexOf(good.id)
+                    val until = SystemClock.uptimeMillis() + 10_000L
+                    var drawable: Drawable? = null
+                    while (drawable == null && SystemClock.uptimeMillis() < until) {
+                        instrumentation.runOnMainSync {
+                            recycler.scrollToPosition(position)
+                            drawable = recycler.findViewHolderForAdapterPosition(position)?.itemView?.let(::firstImage)?.drawable
+                        }
+                        Thread.sleep(50L)
+                    }
+                    assertTrue("the grid's cell shows the thumbnail", drawable is BitmapDrawable)
+                } finally {
+                    instrumentation.runOnMainSync { grid.destroy() }
+                }
+            }
+        } finally {
+            goodFile.delete()
+            damagedFile.delete()
+        }
+    }
+
+    private fun firstImage(view: View): ImageView? = when (view) {
+        is ImageView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { firstImage(view.getChildAt(it)) }
+        else -> null
     }
 
     private companion object {

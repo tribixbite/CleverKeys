@@ -228,7 +228,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                                 title = stringResource(R.string.input_personalization_weight_title),
                                 description = stringResource(R.string.input_personalization_weight_desc),
                                 value = personalizationWeight,
-                                valueRange = 0f..2f,
+                                valueRange = SettingsRanges.PERSONALIZATION_WEIGHT,
                                 increment = 0.1f,
                                 enabled = personalizedLearningEnabled,
                                 onValueChange = {
@@ -271,7 +271,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                                 title = stringResource(R.string.input_context_boost_title),
                                 description = stringResource(R.string.input_context_boost_desc),
                                 value = predictionContextBoost,
-                                valueRange = 0.5f..5.0f,
+                                valueRange = SettingsRanges.PREDICTION_CONTEXT_BOOST,
                                 increment = 0.1f,
                                 onValueChange = {
                                     predictionContextBoost = it
@@ -284,7 +284,7 @@ internal fun SettingsActivity.InputBehaviorSection() {
                                 title = stringResource(R.string.input_frequency_scale_title),
                                 description = stringResource(R.string.input_frequency_scale_desc),
                                 value = predictionFrequencyScale,
-                                valueRange = 100f..5000f,
+                                valueRange = SettingsRanges.PREDICTION_FREQUENCY_SCALE,
                                 increment = 100f,
                                 onValueChange = {
                                     predictionFrequencyScale = it

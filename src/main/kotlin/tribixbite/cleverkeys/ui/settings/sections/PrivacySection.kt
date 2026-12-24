@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.SwipeCorrectionStore
 import tribixbite.cleverkeys.SwipePerformanceStats
@@ -49,13 +48,24 @@ import tribixbite.cleverkeys.ui.settings.expandAndScrollTo
 import tribixbite.cleverkeys.ui.settings.searchTarget
 
 /**
- * Live totals for the three stores the master learning gate can erase. Summed
+ * Live totals for the stores the master learning gate can erase. Summed
  * across every language the stores know about — the per-language breakdown lives
  * in the Learning Data manager (Input Behaviour → Advanced Prediction), which
  * also owns browse and per-entry delete.
  */
-private data class LearnedCounts(val pairs: Int, val triples: Int, val words: Int) {
-    val isEmpty: Boolean get() = pairs == 0 && triples == 0 && words == 0
+private data class LearnedCounts(
+    val pairs: Int,
+    val triples: Int,
+    val words: Int,
+    /** Words picked from the bar ([UserAdaptationManager]). */
+    val selections: Int,
+    /** Swipe-correction targets and declined offers ([SwipeCorrectionStore]). */
+    val swipeCorrections: Int,
+) {
+    val noLanguageData: Boolean get() = pairs == 0 && triples == 0 && words == 0
+
+    /** Nothing [clearLearnedLanguageData] would erase. */
+    val isEmpty: Boolean get() = noLanguageData && selections == 0 && swipeCorrections == 0
 }
 
 /**
@@ -220,7 +230,7 @@ internal fun SettingsActivity.PrivacySection() {
 
                 LaunchedEffect(learnedRefreshKey) {
                     val appContext = applicationContext
-                    learnedCounts = withContext(Dispatchers.IO) {
+                    learnedCounts = offMainThenMain(Dispatchers.IO) {
                         val bigrams = BigramStore.getInstance(appContext)
                         val trigrams = TrigramStore.getInstance(appContext)
                         LearnedCounts(
@@ -228,7 +238,9 @@ internal fun SettingsActivity.PrivacySection() {
                                 .sumOf { bigrams.getTotalBigramCount(it) },
                             triples = trigrams.getKnownLanguages()
                                 .sumOf { trigrams.getTotalTrigramCount(it) },
-                            words = UserVocabulary.getInstance(appContext).getStats().totalWords
+                            words = UserVocabulary.getInstance(appContext).getStats().totalWords,
+                            selections = UserAdaptationManager.getInstance(appContext).getTrackedWordCount(),
+                            swipeCorrections = SwipeCorrectionStore.getInstance(appContext).totalEntryCount(),
                         )
                     }
                 }
@@ -250,6 +262,14 @@ internal fun SettingsActivity.PrivacySection() {
                     text = when {
                         counts == null -> stringResource(R.string.learning_data_loading)
                         counts.isEmpty -> stringResource(R.string.privacy_learned_none)
+                        // "Forget learned data" erases these too, so say what enables it.
+                        counts.noLanguageData -> stringResource(
+                            R.string.privacy_learned_other_only,
+                            listOfNotNull(
+                                stringResource(R.string.privacy_learned_source_selections).takeIf { counts.selections > 0 },
+                                stringResource(R.string.privacy_learned_source_swipe_corrections).takeIf { counts.swipeCorrections > 0 },
+                            ).joinToString(", ")
+                        )
                         else -> stringResource(
                             R.string.privacy_learned_counts,
                             counts.pairs, counts.triples, counts.words
@@ -396,16 +416,32 @@ internal fun SettingsActivity.PrivacySection() {
                 // handler used to paper over that by recreate()-ing the activity,
                 // which collapsed every section and threw away the user's scroll
                 // position — bumping the key re-reads just this block instead.
-                var collectedRefreshKey by remember { mutableIntStateOf(0) }
-                val stats = remember(collectedRefreshKey) {
-                    try {
-                        tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(this@PrivacySection).getStatistics()
-                    } catch (e: Exception) {
-                        null
+                // Counted off the main thread: with thousands of traces it froze the section.
+                val collectedRefreshKey = settingsViewModel.collectedRefreshKey
+                var collectedStats by remember {
+                    mutableStateOf<tribixbite.cleverkeys.ml.SwipeMLDataStore.DataStatistics?>(null)
+                }
+                var collectedStatsLoaded by remember { mutableStateOf(false) }
+                LaunchedEffect(collectedRefreshKey) {
+                    collectedStats = offMainThenMain(Dispatchers.IO) {
+                        try {
+                            tribixbite.cleverkeys.ml.SwipeMLDataStore.getInstance(this@PrivacySection).getStatistics()
+                        } catch (e: Exception) {
+                            null
+                        }
                     }
+                    collectedStatsLoaded = true
                 }
 
-                if (stats != null && stats.totalCount > 0) {
+                val stats = collectedStats
+                if (!collectedStatsLoaded) {
+                    Text(
+                        text = stringResource(R.string.learning_data_loading),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (stats != null && stats.totalCount > 0) {
                     Text(
                         text = stringResource(
                             R.string.privacy_swipe_stats,
@@ -450,7 +486,7 @@ internal fun SettingsActivity.PrivacySection() {
                             Text(stringResource(R.string.common_view))
                         }
                         OutlinedButton(
-                            onClick = { deleteCollectedData { collectedRefreshKey++ } },
+                            onClick = { settingsViewModel.showDeleteCollectedDataDialog = true },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
@@ -522,4 +558,23 @@ internal fun SettingsActivity.PrivacySection() {
                     )
                 }
             }
+}
+
+/** "Delete collected swipe data?": shown by the Settings content, so it survives a rotation. */
+@Composable
+internal fun SettingsActivity.DeleteCollectedDataDialog() {
+    if (!settingsViewModel.showDeleteCollectedDataDialog) return
+    val close = { settingsViewModel.showDeleteCollectedDataDialog = false }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.privacy_delete_data_title)) },
+        text = { Text(stringResource(R.string.privacy_delete_data_body)) },
+        confirmButton = {
+            TextButton(onClick = {
+                close()
+                deleteCollectedData()
+            }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_cancel)) } },
+    )
 }

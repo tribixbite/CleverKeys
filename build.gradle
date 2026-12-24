@@ -74,7 +74,9 @@ dependencies {
   implementation "androidx.compose.material3:material3"
   implementation "androidx.compose.foundation:foundation"
 
-  implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.6.2"
+  // 2.7.0 is what the graph has always resolved to (compose needs it); declared as such since the
+  // library that also asked for it is gone, so the shipped version does not depend on another's.
+  implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.7.0"
   implementation "androidx.savedstate:savedstate-ktx:1.2.1"
 
   implementation "org.burnoutcrew.composereorderable:reorderable:0.9.6"
@@ -103,12 +105,8 @@ dependencies {
   implementation "com.microsoft.onnxruntime:onnxruntime-android:1.21.1"
   implementation "com.google.code.gson:gson:2.10.1"
 
-  // Coil: Kotlin-native image loader with animated WebP support
-  implementation "io.coil-kt:coil:2.6.0"
-
-
   testImplementation "junit:junit:4.13.2"
-  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3"
+  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1"
   testImplementation "org.robolectric:robolectric:4.11.1"
   testImplementation "androidx.test:core:1.5.0"
   testImplementation "io.mockk:mockk:1.13.8"
@@ -136,7 +134,7 @@ dependencies {
   androidTestImplementation "androidx.test:rules:1.7.0"
   androidTestImplementation "androidx.test.uiautomator:uiautomator:2.2.0"
   androidTestImplementation "androidx.test.espresso:espresso-core:3.7.0"
-  androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3"
+  androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1"
   androidTestImplementation "org.mockito:mockito-android:5.5.0"
   androidTestImplementation "org.mockito:mockito-core:5.5.0"
   androidTestImplementation platform("androidx.compose:compose-bom:2024.06.00")
@@ -290,9 +288,11 @@ android {
     // exists only so the scanignore line F-Droid's checkupdates copies from the 1.5.0 recipe
     // blocks still matches a flagged file ("Non-exist"/"Unused scanignore path" each fail the
     // build). Keep it out of the APK: this is AGP's default pattern plus `!prefix_boosts`.
-    // Remove both (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
+    // Remove that entry and the file (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
     // TODO: delete after the fdroiddata recipe no longer lists prefix_boosts / langpack-sv.zip.
-    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!prefix_boosts"
+    // Then build metadata the app never opens: the ClearURLs pin and the sidecars of the .cklm
+    // models in assets/lm and assets/lm_swipe (their provenance, read by tests and scripts). Names match at any depth, so exact names only.
+    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!clearurls.version:!en.json:!de.json:!fr.json:!it.json:!pt.json:!sv.json:!prefix_boosts"
   }
 
   packaging {
@@ -982,6 +982,12 @@ tasks.register('runPureTests', JavaExec) {
     // Pre-tag A9: the ten integer settings that had no import range and an unclamped read.
     'tribixbite.cleverkeys.IntegerSettingRangeClampTest',
     'tribixbite.cleverkeys.SliderStepsTest',
+    // Audit 2026-12-24 (settings wave): Settings I/O off the main thread, dialogs and overlay
+    // wiring, voice-pack removal behind a question, workflow permissions and secrets.
+    'tribixbite.cleverkeys.SettingsIoOffMainDriftTest',
+    'tribixbite.cleverkeys.SettingsUiLifecycleDriftTest',
+    'tribixbite.cleverkeys.stt.VoicePackRemoveConfirmationTest',
+    'tribixbite.cleverkeys.CiWorkflowSecurityDriftTest',
     // Audit M3/M4/M5/M10/L12 (2026-10-20): Config field initialisers and SettingsActivity
     // initial states reference the Defaults constant their refresh/loader reads.
     'tribixbite.cleverkeys.DefaultsSingleDefinitionDriftTest',
@@ -2259,6 +2265,7 @@ tasks.register('runMockTests', JavaExec) {
     // theme is never Theme.AppCompat; each one logged a ThemeUtils error per instance).
     'tribixbite.cleverkeys.gif.ImePaneWidgetClassesTest',
     'tribixbite.cleverkeys.gif.GifGridManagerCallbacksTest',
+    'tribixbite.cleverkeys.gif.GifThumbnailLoaderTest', // the grid's own thumbnail loader (M-63)
     // ARC-079 (2026-08-29): with DictionaryManager's duplicate predictor cache deleted, the
     // coordinator's flush/shutdown are the ONLY learned-data checkpoints left in the process.
     'tribixbite.cleverkeys.PredictionCoordinatorLifecycleTest',
@@ -2453,8 +2460,8 @@ tasks.register('runMockTests', JavaExec) {
     // Android 17 memory plan P1 (2026-12-10): the last process exit is read, classified, logged
     // once without its description, and kept in a small device-protected record.
     'tribixbite.cleverkeys.ProcessExitRecorderTest',
-    // Android 17 memory plan B4/P3 (2026-12-10): every GIF pane close destroys its grid (Coil
-    // loader + 32 MB cache).
+    // Android 17 memory plan B4/P3 (2026-12-10): every GIF pane close destroys its grid (its
+    // thumbnail loader + 32 MB cache).
     'tribixbite.cleverkeys.GifPaneGridReleaseTest',
     // Android 17 memory plan F1 (2026-12-10): a swipe-trail frame is one full-view layer of line
     // segments, no Path, no blurred circles.
@@ -2537,9 +2544,11 @@ tasks.register('buildKeyboardFont', Exec) {
 }
 
 tasks.register('genEmojis') {
-  def outFile = file("res/raw/emojis.txt")
-  if (outFile.exists() && outFile.length() > 1000) return
-  exec { workingDir = projectDir; commandLine "python3", "gen_emoji.py"; ignoreExitValue = true }
+  doLast {
+    def outFile = file("res/raw/emojis.txt")
+    if (outFile.exists() && outFile.length() > 1000) return
+    exec { workingDir = projectDir; commandLine "python3", "gen_emoji.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.withType(Test).configureEach {
@@ -2547,14 +2556,18 @@ tasks.withType(Test).configureEach {
 }
 
 tasks.register('genLayoutsList') {
-  def outFile = file("res/values/layouts.xml")
-  if (outFile.exists() && outFile.length() > 100) return
-  exec { workingDir = projectDir; commandLine "python3", "gen_layouts.py"; ignoreExitValue = true }
+  doLast {
+    def outFile = file("res/values/layouts.xml")
+    if (outFile.exists() && outFile.length() > 100) return
+    exec { workingDir = projectDir; commandLine "python3", "gen_layouts.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.register('checkKeyboardLayouts') {
-  if (!file("res/values/layouts.xml").exists()) return
-  exec { workingDir = projectDir; commandLine "python3", "tools/check_layout.py"; ignoreExitValue = true }
+  doLast {
+    if (!file("res/values/layouts.xml").exists()) return
+    exec { workingDir = projectDir; commandLine "python3", "tools/check_layout.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.register('generateBinaryDictionaries') {
@@ -2661,10 +2674,13 @@ tasks.register('generateComposeData') {
 }
 
 tasks.register('initDebugKeystore') {
-  if (!file("debug.keystore").exists()) {
+  doLast {
+    if (file("debug.keystore").exists()) return
     exec { commandLine "keytool", "-genkeypair", "-dname", "cn=d, ou=e, o=b, c=ug", "-alias", "debug", "-keypass", "debug0", "-keystore", "debug.keystore", "-keyalg", "rsa", "-storepass", "debug0", "-validity", "10000" }
   }
 }
+// AGP's check that the keystore exists has no order against preBuild, so give it one.
+tasks.matching { it.name.startsWith('validateSigning') }.configureEach { dependsOn 'initDebugKeystore' }
 
 // copyLayoutDefinitions copies ALL layout XMLs from src/main/layouts/ (including latn_qwerty_us.xml)
 // into build/generated/layouts/res/raw/ — no separate copyRawQwertyUS needed.
@@ -2678,70 +2694,6 @@ tasks.register("printR8Version") {
         } catch (Exception e) {
             println "R8 Version not found in classpath"
         }
-    }
-}
-
-// REPRODUCIBILITY: Normalize APK resource paths by removing -v4 suffixes
-// This fixes AAPT2 adding non-deterministic version qualifiers to resource paths
-tasks.register("normalizeApkPaths") {
-    description = "Normalize APK resource paths for reproducibility"
-    group = "build"
-
-    // Only run after release builds
-    mustRunAfter tasks.matching { it.name.startsWith("assemble") && it.name.contains("Release") }
-
-    doLast {
-        def apkDir = file("${buildDir}/outputs/apk/release")
-        if (!apkDir.exists()) {
-            println "No release APKs found to normalize"
-            return
-        }
-
-        def scriptPath = file("${projectDir}/scripts/normalize_apk.py")
-        if (!scriptPath.exists()) {
-            println "Warning: normalize_apk.py not found at ${scriptPath}"
-            return
-        }
-
-        // Get signing config
-        def keystorePath = System.env.RELEASE_KEYSTORE ?: file("debug.keystore").absolutePath
-        def keyAlias = System.env.RELEASE_KEY_ALIAS ?: "debug"
-        def storePass = System.env.RELEASE_KEYSTORE_PASSWORD ?: "debug0"
-        def keyPass = System.env.RELEASE_KEY_PASSWORD ?: "debug0"
-
-        apkDir.listFiles()?.findAll { it.name.endsWith(".apk") }?.each { apkFile ->
-            println "Normalizing: ${apkFile.name}"
-            def normalizedApk = new File(apkFile.parentFile, apkFile.name.replace(".apk", "_normalized.apk"))
-
-            try {
-                exec {
-                    commandLine "python3", scriptPath.absolutePath,
-                        apkFile.absolutePath,
-                        normalizedApk.absolutePath,
-                        "--sign",
-                        "--keystore", keystorePath,
-                        "--key-alias", keyAlias,
-                        "--store-pass", storePass,
-                        "--key-pass", keyPass
-                }
-
-                // Replace original with normalized
-                if (normalizedApk.exists()) {
-                    apkFile.delete()
-                    normalizedApk.renameTo(apkFile)
-                    println "Normalized: ${apkFile.name}"
-                }
-            } catch (Exception e) {
-                println "Warning: Failed to normalize ${apkFile.name}: ${e.message}"
-            }
-        }
-    }
-}
-
-// Hook normalization into release builds
-tasks.configureEach { task ->
-    if (task.name == "assembleRelease") {
-        task.finalizedBy("normalizeApkPaths")
     }
 }
 

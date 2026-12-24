@@ -603,9 +603,9 @@ arm64 onnxruntime libraries equal to the AAR's (sha256). So hiding the NDK shoul
 expected to stay what they were, since neither stripped anything. TODO(maintainer): confirm with a
 dry run (compare with CI's unsigned artifact) before the final v2.0.0 tag (todo.md release gate M7).
 
-`normalizeApkPaths` finds nothing to rename and copies the APK unchanged (it does not sign it).
-`release.yml` signs the gradle output directly with `apksigner`; there is no `inplace-fix.py`
-step (two comments in its "Sign release APKs" step still say so). Earlier result (2026-11-01,
+Nothing touches the APKs between Gradle and signing: the `normalizeApkPaths` hook (it only ever
+copied them unchanged) and `scripts/normalize_apk.py` were removed on 2026-12-24, and `release.yml`
+signs Gradle's output directly with `apksigner`. Earlier result (2026-11-01,
 `0b5eb513`/`b4b5fe39`): two local clones identical, 25,870,625 B, no cross-builder check.
 
 ## API Reference

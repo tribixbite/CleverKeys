@@ -56,4 +56,54 @@ class GestureSettingsImportRangesTest {
         assertThat(SettingsRanges.consistentShortGestureMin(60, 50)).isEqualTo(50)
         assertThat(SettingsRanges.consistentShortGestureMin(28, 140)).isEqualTo(28)
     }
+
+    /**
+     * Audit M-55: these five were imported at any value, NaN included, and reached the decoders and
+     * the predictor unclamped. The ranges are the ones their sliders have offered since 1.0, so no
+     * backup the app wrote loses a value.
+     */
+    @Test
+    fun theFivePreviouslyUnvalidatedFloatsRejectOutOfRangeAndNaN() {
+        val ranges = mapOf(
+            "geo_frequency_weight" to Triple(0f, 0.4f, Defaults.GEO_FREQUENCY_WEIGHT),
+            "geo_endpoint_inset_kw" to Triple(0f, 0.8f, Defaults.GEO_ENDPOINT_INSET_KW),
+            "personalization_weight" to Triple(0f, 2f, Defaults.PERSONALIZATION_WEIGHT),
+            "pref_language_detection_sensitivity" to Triple(0.4f, 0.9f, Defaults.LANGUAGE_DETECTION_SENSITIVITY),
+            "pref_secondary_prediction_weight" to Triple(0.5f, 1.5f, Defaults.SECONDARY_PREDICTION_WEIGHT),
+        )
+        for ((key, r) in ranges) {
+            val (low, high, default) = r
+            for (ok in listOf(low, high, default)) {
+                assertWithMessage("$key $ok").that(SettingsValidation.validate(key, PrefValue.FloatV(ok))).isNull()
+            }
+            for (bad in listOf(low - 0.1f, high + 0.1f, Float.NaN, Float.POSITIVE_INFINITY)) {
+                assertWithMessage("$key $bad").that(SettingsValidation.validate(key, PrefValue.FloatV(bad))).isNotNull()
+            }
+        }
+    }
+
+    @Test
+    fun sliderSensitivityRefusesZeroAndValuesAbove100() {
+        for (ok in listOf("1", "30", "100")) {
+            assertWithMessage(ok).that(SettingsValidation.validate("slider_sensitivity", PrefValue.Str(ok))).isNull()
+        }
+        for (bad in listOf("0", "101", "999999", "99999999999999", "NaN", "")) {
+            assertWithMessage(bad).that(SettingsValidation.validate("slider_sensitivity", PrefValue.Str(bad))).isNotNull()
+        }
+    }
+
+    /**
+     * Every 1.x slider went down to 0, which the reader has always used as 1. A backup's "0" is a
+     * value the app wrote, so it imports as the 1 it means instead of being skipped.
+     */
+    @Test
+    fun aLegacySliderSensitivityOfZeroImportsAsOne() {
+        val plan = SettingsImportPlanBuilder.fromJson(
+            """{"preferences":{"slider_sensitivity":"0"}}""",
+            mapOf("slider_sensitivity" to "30"),
+            ScreenMetrics(width = 1080, height = 2400, density = 3.0f),
+        )
+        assertThat(plan.parseSkippedKeys).isEmpty()
+        assertThat(plan.changes.single().proposed).isEqualTo(PrefValue.Str("1"))
+    }
 }

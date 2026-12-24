@@ -448,7 +448,7 @@ class BackupRestoreActivity : ComponentActivity() {
      */
     private fun sniffHeadlessImport(uri: Uri): Pair<EncryptedBackupFormat.HeadlessImportGate, Exception?> {
         return try {
-            val head = contentResolver.openInputStream(uri)?.use { stream ->
+            val head = backupRestoreManager.openInputStreamForSniff(uri)?.use { stream ->
                 val buffer = ByteArray(EncryptedBackupFormat.HEADER_LEN)
                 var filled = 0
                 while (filled < buffer.size) {

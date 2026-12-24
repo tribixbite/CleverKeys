@@ -36,7 +36,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 # Only the newest push's build matters for the rolling release; this also stops two quick pushes
 # racing on the delete-and-recreate of `dev`. Per ref, so a branch dispatch never cancels main.
@@ -47,18 +47,22 @@ concurrency:
 jobs:
   Build-APK:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the rolling dev release and its tag
     steps:
     - name: Checkout repo
       uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Restore debug keystore from GitHub Secrets
+      env:
+        DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE }}
       run: |
         # DEBUG_KEYSTORE should contain base64-encoded content of debug.keystore.asc
         # Create it with: cat debug.keystore.asc | base64 -w0
         # Or use GPG: gpg -c --passphrase "debug0" --batch debug.keystore && base64 -w0 debug.keystore.gpg
-        if [[ ! "${{ secrets.DEBUG_KEYSTORE }}" = "" ]]; then
+        if [[ -n "$DEBUG_KEYSTORE_B64" ]]; then
             echo "Restoring debug keystore from GitHub secrets"
-            echo "${{ secrets.DEBUG_KEYSTORE }}" | base64 -d > "debug.keystore.asc"
+            printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "debug.keystore.asc"
             if [[ -s "debug.keystore.asc" ]]; then
                 gpg -d --passphrase "debug0" --batch "debug.keystore.asc" > "debug.keystore"
                 echo "Debug keystore restored ($(wc -c < debug.keystore) bytes)"
@@ -191,7 +195,6 @@ jobs:
           | **arm64** | Most modern phones (2017+) |
           | **armv7** | Older 32-bit phones |
           | **x86_64** | Emulators, Chromebooks |
-          | **universal** | All devices |
 
           ## Installation
           1. Download the APK matching your device

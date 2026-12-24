@@ -23,14 +23,14 @@ import tribixbite.cleverkeys.gif.GifGridManager
 
 /**
  * Android 17 memory plan, test B4 / production change P3 (2026-12-10): every GIF pane opening
- * builds a `GifGridManager` with its own Coil `ImageLoader` (a 32 MB bitmap cache) and coroutine
+ * builds a `GifGridManager` with its own `GifThumbnailLoader` (a 32 MB bitmap cache) and coroutine
  * scope, and `GifGridManager.destroy()` had no caller. Each grid must be destroyed exactly once
  * when its pane closes, however it closes, so at most one grid is alive; reopening builds a new
  * one that works.
  *
  * Mock tier, the [KeyboardReceiverPaneHostTest] fixture (Objenesis receiver, relaxed pane
  * doubles), with the grid built through `KeyboardReceiver.gifGridFactory` so no real
- * RecyclerView or Coil loader is needed.
+ * RecyclerView or thumbnail loader is needed.
  */
 class GifPaneGridReleaseTest {
 

@@ -1185,6 +1185,7 @@
     <string name="privacy_learned_data_desc">Mga modelo ng parirala at paggamit ng salita na binuo sa device na ito mula sa iyong tinitipa.</string>
     <string name="privacy_learned_counts">Pares ng salita: %1$d • Tatluhang salita: %2$d • Mga salita: %3$d</string>
     <string name="privacy_learned_none">Wala pang natutunan.</string>
+    <string name="privacy_learned_other_only">Wala pang natutunang parirala o salita. Naitala rin: %1$s</string>
     <string name="privacy_learned_sources">Kasalukuyang itinatala: %1$s</string>
     <string name="privacy_learned_sources_none">Walang itinatala sa ngayon.</string>
     <string name="privacy_learned_source_swipe_corrections">Mga pagwawasto sa swipe</string>
@@ -2781,6 +2782,9 @@
     <string name="voice_pack_languages">Mga wika: %1$s</string>
     <string name="voice_pack_license">Lisensya: %1$s</string>
     <string name="voice_pack_notice">Lisensya at abiso</string>
+    <string name="voice_pack_remove_title">Tanggalin ang %1$s?</string>
+    <string name="voice_pack_remove_body">Aalisin sa device na ito ang mga file ng pack. Kailangan ng voice input ang isang voice pack. Maaaring i-import muli ang pack na ito mamaya.</string>
+    <string name="voice_pack_busy">May isa pang pag-import o pag-alis ng voice pack na tumatakbo pa. Subukang muli kapag tapos na ito.</string>
     <string name="voice_pack_unsupported">Kailangan ng %1$s ng mas bagong bersyon ng CleverKeys at hindi ito magagamit.</string>
     <string name="voice_permission_blocked_desc">Naka-block ang access sa mikropono para sa CleverKeys. Payagan ito sa mga setting ng system para magamit ang voice input.</string>
     <string name="voice_open_app_settings">Buksan ang mga setting ng app</string>

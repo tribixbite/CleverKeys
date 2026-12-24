@@ -3,7 +3,6 @@ package tribixbite.cleverkeys.gif
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import androidx.recyclerview.widget.RecyclerView
-import coil.ImageLoader
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.coEvery
@@ -36,7 +35,7 @@ import kotlin.coroutines.CoroutineContext
  *  - a category tab clears the search box and then switches category; "No GIFs found" of the
  *    search before it must go, or it covers the category's GIFs.
  *
- * Mock tier: the manager's constructor needs a real RecyclerView and Coil loader, so it is
+ * Mock tier: the manager's constructor needs a real RecyclerView, so it is
  * allocated with Objenesis and its fields set. "Main" is a queue the test runs, as a Looper would:
  * nothing launched on it runs inside the call that launched it.
  */
@@ -76,7 +75,7 @@ class GifGridManagerCallbacksTest {
             setField("database", database)
             setField("scope", scope)
             setField("recyclerView", mockk<RecyclerView>(relaxed = true))
-            setField("imageLoader", mockk<ImageLoader>(relaxed = true))
+            setField("thumbnails", mockk<GifThumbnailLoader>(relaxed = true))
             setField("adapter", mockkClass(Class.forName(GifGridManager::class.java.name + "\$GifRecyclerAdapter").kotlin, relaxed = true))
             setField("gifList", emptyList<Gif>())
             setField("currentCategory", GifCategory.ALL)

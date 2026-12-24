@@ -1182,6 +1182,7 @@
     <string name="privacy_learned_data_desc">Модели словосочетаний и частоты слов, создаваемые на этом устройстве из того, что вы печатаете.</string>
     <string name="privacy_learned_counts">Пары слов: %1$d • Тройки слов: %2$d • Слова: %3$d</string>
     <string name="privacy_learned_none">Пока ничего не выучено.</string>
+    <string name="privacy_learned_other_only">Фразы и слова пока не выучены. Также записано: %1$s</string>
     <string name="privacy_learned_sources">Сейчас записывается: %1$s</string>
     <string name="privacy_learned_sources_none">Сейчас ничего не записывается.</string>
     <string name="privacy_learned_source_swipe_corrections">Исправления свайпа</string>
@@ -2866,6 +2867,9 @@
     <string name="voice_pack_languages">Языки: %1$s</string>
     <string name="voice_pack_license">Лицензия: %1$s</string>
     <string name="voice_pack_notice">Лицензия и уведомление</string>
+    <string name="voice_pack_remove_title">Удалить %1$s?</string>
+    <string name="voice_pack_remove_body">Файлы пакета будут удалены с устройства. Для голосового ввода нужен голосовой пакет. Этот пакет можно будет импортировать снова.</string>
+    <string name="voice_pack_busy">Ещё выполняется импорт или удаление другого голосового пакета. Повторите попытку, когда оно завершится.</string>
     <string name="voice_pack_unsupported">Для %1$s нужна более новая версия CleverKeys, его нельзя использовать.</string>
     <string name="voice_permission_blocked_desc">Доступ к микрофону для CleverKeys заблокирован. Разрешите его в системных настройках, чтобы пользоваться голосовым вводом.</string>
     <string name="voice_open_app_settings">Открыть настройки приложения</string>

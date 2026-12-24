@@ -140,4 +140,17 @@ class SettingsResetPolicyTest {
             assertWithMessage(key).that(seeds[key]).isInstanceOf(Int::class.javaObjectType)
         }
     }
+
+    /**
+     * Audit M-51: the inner-screen margins of a foldable were classified nowhere, so Reset All left
+     * them. They have no default of their own (an absent one follows the outer screen), so a reset
+     * removes them and seeds nothing.
+     */
+    @Test
+    fun unfoldedMarginKeys_areRemovedByResetAndNotSeeded() {
+        val keys = tribixbite.cleverkeys.MarginPrefKeys.UNFOLDED_KEYS
+        assertThat(keys).hasSize(6)
+        assertThat(SettingsResetPolicy.keysToRemove(keys + "custom_words_en")).containsExactlyElementsIn(keys)
+        assertThat(SettingsResetPolicy.seedValues().keys.intersect(keys)).isEmpty()
+    }
 }

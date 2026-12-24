@@ -46,4 +46,25 @@ class IntegerSettingStoredClampTest {
             assertWithMessage("stored cap $stored").that(UserVocabulary.storedCap(prefs)).isEqualTo(expected)
         }
     }
+
+    /** Audit M-55: the only one of the three clipboard limits read without its range. */
+    @Test
+    fun clipboardTotalSizeMbIsClampedOnRead() {
+        fun read(stored: Any) =
+            ClipboardHistoryLimits.fromSettings(TypedFakePreferences(mapOf("clipboard_size_limit_mb" to stored))).totalSizeMb
+        assertThat(read(-5)).isEqualTo(0)
+        assertThat(read(9_999)).isEqualTo(100)
+        assertThat(read(0)).isEqualTo(0)      // unlimited, as imported
+        assertThat(read(55)).isEqualTo(55)
+    }
+
+    /** NaN passes `coerceIn` unchanged, so a clamp alone does not stop it. */
+    @Test
+    fun coerceInFiniteReplacesNaNWithFallback() {
+        assertThat(Float.NaN.coerceInFinite(0f..1f, 0.5f)).isEqualTo(0.5f)
+        assertThat(GeoKnobRanges.clampFrequencyWeight(Float.NaN)).isEqualTo(Defaults.GEO_FREQUENCY_WEIGHT)
+        assertThat(GeoKnobRanges.clampEndpointInsetKw(Float.NaN)).isEqualTo(Defaults.GEO_ENDPOINT_INSET_KW)
+        assertThat(GeoKnobRanges.clampFrequencyWeight(9f)).isEqualTo(0.4f)
+        assertThat(GeoKnobRanges.clampEndpointInsetKw(-1f)).isEqualTo(0f)
+    }
 }

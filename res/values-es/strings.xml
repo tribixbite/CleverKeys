@@ -1193,6 +1193,7 @@
     <string name="privacy_learned_data_desc">Modelos de frases y de uso de palabras creados en este dispositivo a partir de lo que escribes.</string>
     <string name="privacy_learned_counts">Pares de palabras: %1$d • Tríos de palabras: %2$d • Palabras: %3$d</string>
     <string name="privacy_learned_none">Todavía no se ha aprendido nada.</string>
+    <string name="privacy_learned_other_only">Todavía no se han aprendido frases ni palabras. También registrado: %1$s</string>
     <string name="privacy_learned_sources">Registrando ahora: %1$s</string>
     <string name="privacy_learned_sources_none">Ahora mismo no se registra nada.</string>
     <string name="privacy_learned_source_swipe_corrections">Correcciones de deslizamiento</string>
@@ -2833,6 +2834,9 @@
     <string name="voice_pack_languages">Idiomas: %1$s</string>
     <string name="voice_pack_license">Licencia: %1$s</string>
     <string name="voice_pack_notice">Licencia y aviso</string>
+    <string name="voice_pack_remove_title">¿Eliminar %1$s?</string>
+    <string name="voice_pack_remove_body">Los archivos del paquete se eliminarán de este dispositivo. La entrada de voz necesita un paquete de voz. Este se puede volver a importar más tarde.</string>
+    <string name="voice_pack_busy">Todavía se está importando o eliminando otro paquete de voz. Inténtalo de nuevo cuando termine.</string>
     <string name="voice_pack_unsupported">%1$s necesita una versión más reciente de CleverKeys y no se puede usar.</string>
     <string name="voice_permission_blocked_desc">El acceso al micrófono está bloqueado para CleverKeys. Permítelo en los ajustes del sistema para usar la entrada de voz.</string>
     <string name="voice_open_app_settings">Abrir ajustes de la app</string>

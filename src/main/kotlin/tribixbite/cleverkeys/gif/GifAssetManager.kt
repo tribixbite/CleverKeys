@@ -51,7 +51,7 @@ class GifAssetManager private constructor(private val context: Context) {
     }
 
     /**
-     * Get the URI for the thumbnail (for image loaders like Coil).
+     * Get the URI for the thumbnail.
      * Returns null if thumbnail not downloaded yet.
      */
     fun getThumbnailUri(gif: Gif): Uri? {

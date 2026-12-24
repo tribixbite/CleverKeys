@@ -15,13 +15,18 @@ open class LruCache<K : Any, V : Any>(private val maxSize: Int) {
 
     private val map = LinkedHashMap<K, V>(0, 0.75f, true)
 
+    /** The weight of one entry in the unit of [maxSize]; 1 unless overridden, as in AOSP. */
+    protected open fun sizeOf(key: K, value: V): Int = 1
+
+    private fun weight(): Int = map.entries.sumOf { sizeOf(it.key, it.value) }
+
     @Synchronized
     fun get(key: K): V? = map[key]
 
     @Synchronized
     fun put(key: K, value: V): V? {
         val previous = map.put(key, value)
-        while (map.size > maxSize) {
+        while (map.isNotEmpty() && weight() > maxSize) {
             val eldest = map.entries.iterator()
             eldest.next()
             eldest.remove()
@@ -38,7 +43,7 @@ open class LruCache<K : Any, V : Any>(private val maxSize: Int) {
     }
 
     @Synchronized
-    fun size(): Int = map.size
+    fun size(): Int = weight()
 
     @Synchronized
     fun snapshot(): Map<K, V> = LinkedHashMap(map)

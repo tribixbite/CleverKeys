@@ -153,7 +153,7 @@ class HapticsBehaviorDriftTest {
         val fnIdx = src.indexOf("fun migrateForcedVibrateCustom(")
         assertWithMessage("migrateForcedVibrateCustom must exist in Config.kt").that(fnIdx).isGreaterThan(-1)
         val body = src.substring(fnIdx, minOf(fnIdx + 1500, src.length))
-        val guard = body.indexOf("if (prefs.getBoolean(HapticsMigration.MIGRATION_MARKER_KEY, false)) return")
+        val guard = body.indexOf("if (safeGetBoolean(prefs, HapticsMigration.MIGRATION_MARKER_KEY, false)) return")
         assertWithMessage("Migration must run exactly once (marker set → return before deciding).")
             .that(guard).isGreaterThan(-1)
         assertWithMessage("The marker guard must precede the decision.")

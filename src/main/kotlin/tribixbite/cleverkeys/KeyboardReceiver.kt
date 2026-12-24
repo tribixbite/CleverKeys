@@ -114,7 +114,7 @@ class KeyboardReceiver(
 
     /**
      * The open GIF pane's grid, owned here so the pane's close can destroy it (Android 17 memory
-     * plan §5 P3, test B4). Each grid builds its own Coil `ImageLoader` with a 32 MB bitmap cache
+     * plan §5 P3, test B4). Each grid builds its own `GifThumbnailLoader` with a 32 MB bitmap cache
      * and a coroutine scope; before this field `GifGridManager.destroy()` had no caller, so every
      * opening of the pane left the previous grid's loader, scope and cached thumbnails for the
      * garbage collector to find, if anything stopped referencing them.
@@ -612,7 +612,7 @@ class KeyboardReceiver(
 
                 currentPaneType = PaneType.GIF
 
-                // Wire up GIF grid with RecyclerView + Coil
+                // Wire up GIF grid with RecyclerView
                 val recyclerView = gifPaneView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.gif_grid)
                 val gifColumns = Config.globalConfig().gif_thumbnail_columns
                 val gifGrid = recyclerView?.let { gifGridFactory(context, it, gifColumns) }
@@ -1286,7 +1286,7 @@ class KeyboardReceiver(
          */
         /**
          * Builds the GIF pane's grid. A seam so the mock tier can open and close the pane without
-         * a real RecyclerView and Coil loader (`GifPaneGridReleaseTest`); production passes the
+         * a real RecyclerView and thumbnail loader (`GifPaneGridReleaseTest`); production passes the
          * constructor through unchanged.
          */
         @Volatile

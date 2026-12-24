@@ -27,7 +27,8 @@ differs from the plan in three ways:
   after the commit are the replaced pack's orphaned files deleted.
 - **Insertion** is `InputConnection.commitContent` of the local animated WebP (API 25+,
   `InputConnectionCompat`, `gif/GifMediaCommit.kt`) with a clipboard fallback when there is no
-  connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load through Coil (`gif/GifGridView.kt`).
+  connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load from files through
+  `gif/GifThumbnailLoader.kt` (no image library since 2026-12-24: Coil brought an HTTP client).
   The category tabs are platform `Button`s: AppCompat widgets log a ThemeUtils error per
   instance in the IME's non-AppCompat theme (`ImePaneWidgetClassesTest`).
 - **Grid** (2026-12-24, `GifGridManagerCallbacksTest`): a tap records the use on
@@ -62,7 +63,7 @@ Original plan status follows.
 - [x] GIF insertion via `commitContent()` + clipboard fallback (`GifInsertPolicy`)
 - [x] FileProvider for content URIs
 - [~] Pack manager: `GifPackManager` imports packs from a SAF URI; the planned downloader was never built (no INTERNET permission by design)
-- [x] Coil image loading for memory-safe IME rendering
+- [x] Bounded thumbnail loading (32 MB cache, 200 px decode) for memory-safe IME rendering
 - Content moderation pass: not tracked here; see `memory/gif-releases-and-legal` notes
 
 ---
@@ -269,7 +270,7 @@ CREATE INDEX idx_gif_usage ON gif_usage(last_used DESC);
 1. [x] GIF panel XML layout (`gif_pane.xml`)
 2. [x] GIF tab in keyboard panel (SWITCH_GIF event)
 3. [x] Category browsing (GifGroupButtonsBar.kt)
-4. [x] Grid view with Coil image loading
+4. [x] Grid view with bounded thumbnail loading
 5. [x] Search bar (FTS4)
 
 ### Phase 4: GIF Insertion & Integration [SHIPPED, import instead of download]
@@ -351,7 +352,6 @@ tqdm>=4.0.0
 
 - [Giphy API Docs](https://developers.giphy.com/docs/api/)
 - [Android commitContent() API](https://developer.android.com/reference/android/view/inputmethod/InputContentInfo)
-- [Coil Image Loading](https://coil-kt.github.io/coil/)
 - [Android FTS5 Documentation](https://www.sqlite.org/fts5.html)
 - [Animated WebP Support](https://developers.google.com/speed/webp)
 - [libwebp Tools](https://developers.google.com/speed/webp/docs/using)

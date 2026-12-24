@@ -1185,6 +1185,7 @@
     <string name="privacy_learned_data_desc">Modèles d\'expressions et d\'usage des mots construits sur cet appareil à partir de ce que vous saisissez.</string>
     <string name="privacy_learned_counts">Paires de mots : %1$d • Triplets de mots : %2$d • Mots : %3$d</string>
     <string name="privacy_learned_none">Rien n\'a encore été appris.</string>
+    <string name="privacy_learned_other_only">Aucune expression ni aucun mot appris pour l\'instant. Également enregistré : %1$s</string>
     <string name="privacy_learned_sources">Enregistrement en cours : %1$s</string>
     <string name="privacy_learned_sources_none">Rien n\'est enregistré actuellement.</string>
     <string name="privacy_learned_source_swipe_corrections">Corrections de glissé</string>
@@ -2825,6 +2826,9 @@
     <string name="voice_pack_languages">Langues : %1$s</string>
     <string name="voice_pack_license">Licence : %1$s</string>
     <string name="voice_pack_notice">Licence et mentions</string>
+    <string name="voice_pack_remove_title">Supprimer %1$s ?</string>
+    <string name="voice_pack_remove_body">Les fichiers du pack seront supprimés de cet appareil. La saisie vocale nécessite un pack vocal. Celui-ci pourra être importé de nouveau plus tard.</string>
+    <string name="voice_pack_busy">Une autre importation ou suppression de pack vocal est encore en cours. Réessayez quand elle sera terminée.</string>
     <string name="voice_pack_unsupported">%1$s nécessite une version plus récente de CleverKeys et ne peut pas être utilisé.</string>
     <string name="voice_permission_blocked_desc">L\'accès au micro est bloqué pour CleverKeys. Autorisez-le dans les paramètres système pour utiliser la saisie vocale.</string>
     <string name="voice_open_app_settings">Ouvrir les paramètres de l\'application</string>
