@@ -591,11 +591,12 @@ onnxruntime AAR's, CRC for CRC). Rebuilt with `local.properties` `sdk.dir` point
 directory of symlinks to every SDK entry except `ndk/` (and `ANDROID_HOME`/`ANDROID_SDK_ROOT`/
 `ANDROID_NDK*` unset), the local APK was byte-identical to CI's (24,378,999 B, sha256
 `40ca5be8…69a8e`) and `apksigcopier compare <CI apk signed with a throwaway key> --unsigned
-<local apk>` exited 0. So: hide the NDK for this check, and the release depends on CI and
-F-Droid both NOT having that NDK version. `packaging.jniLibs.keepDebugSymbols += '**/*.so'`
-would remove the dependency (not done: a build-config change is the maintainer's call; it must
-give the same bytes as today's unstripped build, check with a dry run). TODO(maintainer):
-decide before the final v2.0.0 tag (todo.md release gate M7).
+<local apk>` exited 0. Since 2026-12-24 `packaging.jniLibs.keepDebugSymbols += '**/*.so'`
+(build.gradle, pinned by `ReleasePackagingDriftTest`) packages the libraries as the AAR has them on
+every machine: `stripReleaseDebugSymbols` on this box, NDK 27.0.12077973 installed, left both
+arm64 onnxruntime libraries equal to the AAR's (sha256). So hiding the NDK should no longer be needed; the bytes CI and F-Droid produce are
+expected to stay what they were, since neither stripped anything. TODO(maintainer): confirm with a
+dry run (compare with CI's unsigned artifact) before the final v2.0.0 tag (todo.md release gate M7).
 
 `normalizeApkPaths` finds nothing to rename and copies the APK unchanged (it does not sign it).
 `release.yml` signs the gradle output directly with `apksigner`; there is no `inplace-fix.py`

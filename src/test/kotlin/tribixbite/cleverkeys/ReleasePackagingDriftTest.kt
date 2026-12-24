@@ -710,6 +710,18 @@ class ReleasePackagingDriftTest {
         }
     }
 
+    /**
+     * AGP strips the native libraries only when the machine has its exact default NDK, so the same
+     * commit gave different `.so` bytes on different builders (rc.3 comparison, 2026-12-20). The
+     * AAR's libraries ship already stripped; package them as they are everywhere.
+     */
+    @Test
+    fun nativeLibrariesSkipNonDeterministicNdkStripping() {
+        assertWithMessage("packaging { jniLibs { keepDebugSymbols += \"**/*.so\" } }").that(
+            Regex("""jniLibs\s*\{[^}]*\n\s*keepDebugSymbols\s*\+=\s*['"]\*\*/\*\.so['"]""").containsMatchIn(packagingBlock())
+        ).isTrue()
+    }
+
     private companion object {
         /** ISO-639 (2–3 letters) + optional `-rXX` region, or a BCP-47 `b+lang+Script` form. */
         val LOCALE_QUALIFIER = Regex("""^([a-z]{2,3}(-r[A-Z]{2})?|b\+[A-Za-z+]+)$""")
