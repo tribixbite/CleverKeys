@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.stt
 
+import io.mockk.mockk
 import android.media.AudioRecord
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
@@ -41,5 +42,36 @@ class MicrophoneCaptureStartTest {
         val mic = MicrophoneCapture(16_000) { _, _ -> throw IllegalArgumentException("bad rate") }
         val thrown = runCatching { mic.start() }.exceptionOrNull()
         assertThat(thrown).isInstanceOf(MicUnavailableException::class.java)
+    }
+
+    /**
+     * A blocking read may return 0 samples while the recorder is still recording (the platform
+     * restoring its track). [BufferedPcmSource] takes 0 for the end of the stream, so it ended
+     * the dictation.
+     */
+    @Test
+    fun aReadWithoutSamplesIsRetriedNotTheEndOfTheStream() {
+        val counts = ArrayDeque(listOf(0, 0, 160))
+        val recorder = mockk<AudioRecord>(relaxed = true) {
+            every { state } returns AudioRecord.STATE_INITIALIZED
+            every { recordingState } returns AudioRecord.RECORDSTATE_RECORDING
+            every { read(any<ShortArray>(), any(), any()) } answers { counts.removeFirst() }
+        }
+        val mic = MicrophoneCapture(16_000) { _, _ -> recorder }
+        mic.start()
+        assertThat(mic.read(FloatArray(1_600))).isEqualTo(160)
+    }
+
+    /** ... but a recorder that never delivers again is a device error, not a hang. */
+    @Test
+    fun aRecorderThatStaysEmptyIsADeviceError() {
+        val recorder = mockk<AudioRecord>(relaxed = true) {
+            every { state } returns AudioRecord.STATE_INITIALIZED
+            every { recordingState } returns AudioRecord.RECORDSTATE_RECORDING
+            every { read(any<ShortArray>(), any(), any()) } returns 0
+        }
+        val mic = MicrophoneCapture(16_000) { _, _ -> recorder }
+        mic.start()
+        assertThat(mic.read(FloatArray(1_600))).isEqualTo(-1)
     }
 }

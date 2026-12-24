@@ -246,4 +246,29 @@ class SpeechSegmenterTest {
         /** A segment's length beyond its speech: pre-roll minus the onset delay, plus the hangover. */
         const val ONSET_TO_END = 0.512 - 4 * 0.032 + 19 * 0.032
     }
+
+    /**
+     * A speaker who stops just before the bound: the cut leaves only silence behind, and that is
+     * no segment (it was decoded as one, and a model invents words for silence).
+     */
+    @Test
+    fun silenceLeftByAForcedCutIsNotASegment() {
+        val room = noise(2.0, db = -75.0)
+        for ((what, pause) in listOf("digital silence" to silence(2.0), "a quiet room" to room)) {
+            val s = segmenter(maxSegmentSeconds = 20)
+            val segs = run(s, concat(speech(19.7), pause))
+            assertWithMessage(what).that(segs.map { it.end }).containsExactly(SegmentEndReason.MAX_LENGTH)
+            assertWithMessage(what).that(s.inSegment).isFalse()
+        }
+    }
+
+    /** ... and when the speaker goes on after a breath, no sample of it is lost. */
+    @Test
+    fun speechResumingRightAfterAForcedCutIsAllHeard() {
+        val first = speech(19.7)
+        val second = speech(2.0)
+        val segs = run(segmenter(maxSegmentSeconds = 20), concat(first, silence(0.4), second, silence(1.0)))
+        assertThat(segs.map { it.end }).containsExactly(SegmentEndReason.MAX_LENGTH, SegmentEndReason.PAUSE).inOrder()
+        assertThat(segs[1].samples).isAtLeast(second.size)
+    }
 }

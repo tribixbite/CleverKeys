@@ -897,6 +897,7 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.stt.BufferedPcmSourceTest',
     // 2026-10-31: endpointing — energy VAD segmenter and one engine session per segment.
     'tribixbite.cleverkeys.stt.SpeechSegmenterTest',
+    'tribixbite.cleverkeys.stt.moonshine.MoonshinePackLimitsTest',
     'tribixbite.cleverkeys.stt.SegmentedRecognizerTest',
     'tribixbite.cleverkeys.stt.VoicePackManagerTest',
     'tribixbite.cleverkeys.stt.SttArchitectureDriftTest',
@@ -2249,6 +2250,7 @@ tasks.register('runMockTests', JavaExec) {
     // Coverage audit 2026-12-09 row 5: importPackFromUri end to end over a stateful fake DB;
     // a failed replacement keeps the installed pack (it was removed before the import ran).
     'tribixbite.cleverkeys.gif.GifPackManagerImportTest',
+    'tribixbite.cleverkeys.gif.GifDatabasePageOrderTest',
     // Coverage audit 2026-12-09 row 34: pack-file removal leaves no orphans, keeps shared files.
     'tribixbite.cleverkeys.gif.GifAssetManagerRemovalTest',
     // Coverage audit 2026-12-09 row 4: the API 25+ commitContent branch of a GIF tap and its

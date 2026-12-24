@@ -590,4 +590,38 @@ class KeyboardReceiverPaneHostTest {
         receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
         verify(exactly = 2) { keyboard2.onInlineSearchOpened() }
     }
+
+    // ── 7. A closed emoji pane is let go (audit 2026-12-24, M-31) ─────────────────
+
+    /** The search manager outlives every pane: until the next one opened it held the closed pane's views. */
+    @Test
+    fun closingTheEmojiPaneReleasesItsViews() {
+        for (close in listOf<() -> Unit>(
+            { receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI) },
+            { receiver.resetContentPaneState() },
+            { receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD) },
+        )) {
+            wireContainer()
+            val manager = statefulEmojiManager()
+            receiver.setEmojiSearchManager(manager)
+            receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+            io.mockk.clearMocks(manager, answers = false, recordedCalls = true, childMocks = false)
+
+            close()
+            verify(atLeast = 1) { manager.cleanup() }
+            val pane = KeyboardReceiver::class.java.getDeclaredField("emojiPane").apply { isAccessible = true }.get(receiver)
+            assertWithMessage("the receiver's emoji pane").that(pane).isNull()
+            receiver.resetContentPaneState()
+        }
+    }
+
+    /** ... and the container, which stays for the keyboard's life, drops the pane it hosted. */
+    @Test
+    fun aClosedPaneLeavesTheContainer() {
+        val (_, container, _) = wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+        io.mockk.clearMocks(container, answers = false, recordedCalls = true, childMocks = false)
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
+        verify(exactly = 1) { container.removeAllViews() }
+    }
 }

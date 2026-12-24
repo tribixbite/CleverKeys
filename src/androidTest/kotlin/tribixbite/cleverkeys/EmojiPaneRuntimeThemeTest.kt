@@ -193,4 +193,38 @@ class EmojiPaneRuntimeThemeTest {
         assertEquals("GIF category tabs must not log the AppCompat theme error (one line per tab before)",
             0, appCompatThemeErrors() - before)
     }
+
+    /**
+     * The category tabs fill their bar with the base style's own key colour and label colour, so a
+     * runtime theme repainted the bar behind them and nothing the user could see (audit 2026-12-24).
+     */
+    @Test
+    fun theCategoryTabsTakeTheRuntimeKeyAndLabelColours() {
+        val label = Color.rgb(0x24, 0x1A, 0x3E)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val emoji = inflatePane(R.style.CleverKeysDark)
+            paint(emoji, label)
+            assertTabs("emoji", emoji.findViewById(R.id.emoji_group_buttons), label)
+
+            val gif = View.inflate(imeContext(R.style.CleverKeysDark), R.layout.gif_pane, null) as ViewGroup
+            PaneRuntimeTheme.paint(
+                gif,
+                PaneRuntimeTheme.Colors(background = Color.WHITE, key = Color.LTGRAY, label = label, subLabel = Color.GRAY),
+                searchBarId = R.id.gif_search_bar, groupBarId = R.id.gif_group_buttons,
+                searchInputId = R.id.gif_search_input, gridId = R.id.gif_grid, noResultsId = R.id.gif_no_results,
+                labelViewIds = intArrayOf(R.id.gif_search_clear),
+            )
+            assertTabs("GIF", (gif.findViewById<ViewGroup>(R.id.gif_group_buttons)).getChildAt(0) as ViewGroup, label)
+        }
+    }
+
+    private fun assertTabs(what: String, tabs: ViewGroup, label: Int) {
+        assertTrue("$what tabs", tabs.childCount > 2)
+        for (i in 0 until tabs.childCount) {
+            val tab = tabs.getChildAt(i) as TextView
+            assertEquals("$what tab $i's label", hex(label), hex(tab.currentTextColor))
+            assertEquals("$what tab $i's background", hex(Color.LTGRAY),
+                hex((tab.background as android.graphics.drawable.ColorDrawable).color))
+        }
+    }
 }

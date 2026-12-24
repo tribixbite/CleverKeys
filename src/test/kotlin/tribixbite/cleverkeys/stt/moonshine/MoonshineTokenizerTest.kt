@@ -52,4 +52,11 @@ class MoonshineTokenizerTest {
         assertThrows(IllegalArgumentException::class.java) { MoonshineTokenizer.parse(byteArrayOf(200.toByte())) }
         assertThrows(IllegalArgumentException::class.java) { MoonshineTokenizer.parse(ByteArray(0)) }
     }
+
+    /** One byte per empty slot: a file of zeros is a vocabulary as large as the file. */
+    @Test
+    fun emptySlotsCountTowardTheVocabularyBound() {
+        assertThat(MoonshineTokenizer.parse(ByteArray(MoonshineTokenizer.MAX_TOKENS)).size).isEqualTo(MoonshineTokenizer.MAX_TOKENS)
+        assertThrows(IllegalArgumentException::class.java) { MoonshineTokenizer.parse(ByteArray(MoonshineTokenizer.MAX_TOKENS + 1)) }
+    }
 }

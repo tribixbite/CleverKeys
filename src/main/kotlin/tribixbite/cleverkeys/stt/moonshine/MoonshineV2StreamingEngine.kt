@@ -459,31 +459,26 @@ class MoonshineV2StreamingEngine private constructor(
              * otherwise the previous step's cache is continued. Returns the logits rows.
              */
             private fun step(ids: IntArray, fresh: Boolean): Logits {
-                val tok = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(ids.size) { ids[it].toLong() }), longArrayOf(1, ids.size.toLong()))
-                val created = ArrayList<OnnxTensor>(3).apply { add(tok) }
-                val kSelf: OnnxTensor
-                val vSelf: OnnxTensor
-                val prev = last
-                if (fresh || prev == null) {
-                    kSelf = OnnxTensor.createTensor(env, FloatBuffer.allocate(0), emptyShape).also { created += it }
-                    vSelf = OnnxTensor.createTensor(env, FloatBuffer.allocate(0), emptyShape).also { created += it }
-                } else {
-                    kSelf = prev.get("out_k_self").get() as OnnxTensor
-                    vSelf = prev.get("out_v_self").get() as OnnxTensor
-                }
-                try {
-                    val out = decoder.run(
-                        mapOf("token" to tok, "k_self" to kSelf, "v_self" to vSelf, "out_k_cross" to kCross, "out_v_cross" to vCross),
-                        DECODER_OUTPUTS,
-                    )
-                    val logits = Logits((out.get("logits").get() as OnnxTensor).floatBuffer, ids.size, config.vocabSize)
-                    // The previous result held the cache we just consumed; release it now.
-                    prev?.close()
-                    last = out
-                    return logits
-                } finally {
-                    created.forEach { it.close() }
-                }
+                val prev = last.takeUnless { fresh }
+                val token = { OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(ids.size) { ids[it].toLong() }), longArrayOf(1, ids.size.toLong())) }
+                val emptyCache = { OnnxTensor.createTensor(env, FloatBuffer.allocate(0), emptyShape) }
+                return runOwning(
+                    create = if (prev == null) listOf(token, emptyCache, emptyCache) else listOf(token),
+                    run = { made ->
+                        val kSelf = prev?.let { it.get("out_k_self").get() as OnnxTensor } ?: made[1]
+                        val vSelf = prev?.let { it.get("out_v_self").get() as OnnxTensor } ?: made[2]
+                        decoder.run(
+                            mapOf("token" to made[0], "k_self" to kSelf, "v_self" to vSelf, "out_k_cross" to kCross, "out_v_cross" to vCross),
+                            DECODER_OUTPUTS,
+                        )
+                    },
+                    read = { out -> Logits((out.get("logits").get() as OnnxTensor).floatBuffer, ids.size, config.vocabSize) },
+                    keep = { out ->
+                        // The previous result held the cache we just consumed; release it now.
+                        last?.close()
+                        last = out
+                    },
+                )
             }
         }
     }
@@ -622,6 +617,27 @@ class MoonshineV2StreamingEngine private constructor(
                 throw e
             }
             return made
+        }
+
+        /**
+         * One decoder step's native memory: [create] makes the inputs, [run] the result, [read]
+         * copies out of it and [keep] takes it over. The inputs are closed at the end.
+         */
+        internal fun <I : AutoCloseable, R : AutoCloseable, V> runOwning(
+            create: List<() -> I>,
+            run: (List<I>) -> R,
+            read: (R) -> V,
+            keep: (R) -> Unit,
+        ): V {
+            val made = create.map { it() }
+            try {
+                val out = run(made)
+                val value = read(out)
+                keep(out)
+                return value
+            } finally {
+                made.forEach { it.close() }
+            }
         }
 
         const val ENGINE_ID = "moonshine-v2-streaming"

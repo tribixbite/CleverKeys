@@ -39,6 +39,8 @@ class VoicePackManager(
     private val log: (String) -> Unit = {},
     /** Free bytes available under [root]; injectable so tests can simulate a full disk. */
     private val usableSpace: (File) -> Long = { it.usableSpace },
+    /** [MAX_EXTRACTED_BYTES]; injectable so a test needs no archive of that size. */
+    private val maxExtractedBytes: Long = MAX_EXTRACTED_BYTES,
 ) {
 
     /** An installed, readable pack. */
@@ -155,7 +157,7 @@ class VoicePackManager(
                     } else {
                         VoicePackManifest.MAX_FILE_BYTES
                     }
-                    val cap = minOf(memberCap, MAX_EXTRACTED_BYTES - total)
+                    val cap = minOf(memberCap, maxExtractedBytes - total)
                     val out = File(temp, fileName)
                     val fit = FileOutputStream(out).use { PackFiles.copyBounded(zis, it, cap) }
                     if (!fit) {

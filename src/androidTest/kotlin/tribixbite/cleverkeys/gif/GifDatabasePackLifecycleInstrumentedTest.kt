@@ -234,4 +234,23 @@ class GifDatabasePackLifecycleInstrumentedTest {
         private const val PACK_A = "lifecycle-test-pack-a"
         private const val PACK_B = "lifecycle-test-pack-b"
     }
+
+    /** Replacing a pack with its new version dropped the "recently used" of every GIF in it. */
+    @Test
+    fun aReplacementKeepsTheUsageOfTheGifsItBringsBack() = runBlocking {
+        importA()
+        database.recordGifUsage(id(0))
+        Thread.sleep(20) // distinct last_used stamps
+        database.recordGifUsage(id(3))
+        val recentBefore = database.getCategoryCount(GifCategory.RECENTLY_USED)
+
+        // The new version drops GIF 0 and adds GIF 7.
+        val gifs = packAGifs - 0 + (7 to GifCategory.LOVE)
+        val file = buildPack("lifecycle_pack_a2", gifs)
+        val swap = database.swapInPack(file, PACK_A, "Lifecycle A", gifs.size, file.length(), hasFullGifs = true, replaceExisting = true) { true }
+
+        assertTrue(swap.committed)
+        assertEquals("only the dropped GIF leaves Recent", recentBefore - 1, database.getCategoryCount(GifCategory.RECENTLY_USED))
+        assertEquals(listOf(3), ours(database.getGifsByCategory(GifCategory.RECENTLY_USED, limit = 10_000)))
+    }
 }

@@ -253,4 +253,12 @@ class VoicePackManagerTest {
         assertWithMessage("an import invalidates the list")
             .that(m.installedPacks().map { it.manifest.id }).containsExactly("en-fake")
     }
+
+    /** Past the whole archive's cap the message names that cap, not what was left of it. */
+    @Test
+    fun anArchivePastTheTotalCapNamesTheTotalCap() {
+        val m = VoicePackManager(root, cache, APP_VERSION, REGISTRY, usableSpace = { Long.MAX_VALUE }, maxExtractedBytes = 5_000)
+        assertThat(failure(zip(listOf("a.ort" to ByteArray(4_000), "b.ort" to ByteArray(4_000))), m))
+            .isEqualTo(VoicePackImportFailure.MemberTooLarge("ZIP", 5_000))
+    }
 }

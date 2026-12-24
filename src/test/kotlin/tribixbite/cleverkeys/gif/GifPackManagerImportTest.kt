@@ -165,12 +165,14 @@ class GifPackManagerImportTest {
         packDb: String = SQLITE_HEADER + "ids:" + ids.joinToString(","),
         withThumbs: Boolean = true,
         gifCount: Int? = ids.size,
+        fulls: List<Long> = emptyList(),
     ): ByteArray {
         val entries = linkedMapOf(
             "manifest.json" to manifest(packId, gifCount).toByteArray(),
             "pack.db" to packDb.toByteArray(),
         )
         if (withThumbs) ids.forEach { entries += thumbEntry(it, "$tag-$it") }
+        fulls.forEach { entries += "full/${it / 1000}/%06d.webp".format(it) to "$tag-full-$it".toByteArray() }
         return zip(entries)
     }
 
@@ -180,6 +182,8 @@ class GifPackManagerImportTest {
     }
 
     private fun thumb(id: Long) = File(filesDir, Gif.getPartitionedPath(Gif.THUMBS_DIR, id))
+
+    private fun full(id: Long) = File(filesDir, Gif.getPartitionedPath(Gif.FULL_DIR, id))
 
     private fun storedThumbIds(): Set<Long> =
         File(filesDir, Gif.THUMBS_DIR).walkTopDown().filter { it.isFile }.map { it.nameWithoutExtension.toLong() }.toSet()
@@ -324,5 +328,100 @@ class GifPackManagerImportTest {
     private companion object {
         /** The 16 bytes every SQLite 3 file starts with (GifPackManager.isSqliteFile). */
         const val SQLITE_HEADER = "SQLite format 3\u0000"
+    }
+
+    // ---- a refused import leaves every file as it was (audit 2026-12-24, M-26) ----
+
+    /** The thumbnails were copied over the installed pack's before the database was asked. */
+    @Test
+    fun aReplacementTheDatabaseRefusesRestoresTheFilesItOverwrote() {
+        import(pack("alpha", listOf(1, 2), tag = "old", fulls = listOf(1)))
+        assertThat(full(1).readText()).isEqualTo("old-full-1")
+
+        // Past the SQLite header check, unreadable to the database: the swap throws.
+        val broken = pack("alpha", listOf(1, 2, 3), tag = "new", packDb = SQLITE_HEADER + "ids:x", fulls = listOf(1, 3))
+        assertThat(import(broken, replace = true)).isInstanceOf(GifPackImportResult.Error::class.java)
+
+        assertThat(installed).containsExactly("alpha", setOf(1L, 2L))
+        assertThat(storedThumbIds()).containsExactly(1L, 2L)
+        assertWithMessage("a thumbnail the import had overwritten").that(thumb(1).readText()).isEqualTo("old-1")
+        assertThat(thumb(2).readText()).isEqualTo("old-2")
+        assertThat(full(1).readText()).isEqualTo("old-full-1")
+        assertThat(full(3).exists()).isFalse()
+        assertThat(leftoverImportDirs()).isEmpty()
+    }
+
+    @Test
+    fun aReplacementWhoseCopyFailsRestoresTheFilesItOverwrote() {
+        import(pack("alpha", listOf(1, 2), tag = "old"))
+        File(thumb(5).apply { mkdirs() }, "occupant").writeText("x") // no file can be written there
+
+        assertThat(import(pack("alpha", listOf(1, 2, 5), tag = "new"), replace = true))
+            .isInstanceOf(GifPackImportResult.Error::class.java)
+        assertThat(thumb(1).readText()).isEqualTo("old-1")
+        assertThat(thumb(2).readText()).isEqualTo("old-2")
+    }
+
+    /** The animations were copied after the pack was installed, and a failed copy only logged. */
+    @Test
+    fun aPackWhoseAnimationsCannotAllBeCopiedIsNotInstalled() {
+        File(full(2).apply { mkdirs() }, "occupant").writeText("x")
+
+        assertThat(import(pack("alpha", listOf(1, 2), fulls = listOf(1, 2)))).isInstanceOf(GifPackImportResult.Error::class.java)
+        assertThat(installed).isEmpty()
+        assertThat(swapCalls).isEqualTo(0)
+        assertThat(storedThumbIds()).isEmpty()
+        assertThat(full(1).exists()).isFalse()
+    }
+
+    @Test
+    fun aPacksAnimationsAreStored() {
+        assertThat(import(pack("alpha", listOf(1, 2), fulls = listOf(1, 2)))).isInstanceOf(GifPackImportResult.Success::class.java)
+        assertThat(full(2).readText()).isEqualTo("alpha-full-2")
+    }
+
+    // ---- hostile archives and leftovers ----
+
+    /** Two entries for one file: the second replaced the first after it had been checked. */
+    @Test
+    fun anArchiveWithTwoEntriesForOneFileIsRefused() {
+        val twice = zip(
+            linkedMapOf(
+                "manifest.json" to manifest("alpha").toByteArray(),
+                "pack.db" to (SQLITE_HEADER + "ids:1").toByteArray(),
+                thumbEntry(1, "x"),
+                "./manifest.json" to manifest("other").toByteArray(),
+            )
+        )
+        val result = import(twice)
+        assertThat(result).isInstanceOf(GifPackImportResult.Error::class.java)
+        val failure = (result as GifPackImportResult.Error).failure
+        assertThat((failure as PackImportFailure.Io).reason).isEqualTo(tribixbite.cleverkeys.IoFailureReason.INVALID_FORMAT)
+        assertThat(installed).isEmpty()
+        assertThat(leftoverImportDirs()).isEmpty()
+    }
+
+    /** A real manifest is a few hundred bytes; one this large is never read into memory. */
+    @Test
+    fun anOversizedManifestIsRefused() {
+        val padded = manifest("alpha").dropLast(1) + ",\"description\":\"" + "x".repeat(70_000) + "\"}"
+        val result = import(
+            zip(linkedMapOf("manifest.json" to padded.toByteArray(), "pack.db" to (SQLITE_HEADER + "ids:1").toByteArray(), thumbEntry(1, "x")))
+        )
+        assertThat(result).isEqualTo(GifPackImportResult.Error(PackImportFailure.InvalidMember("manifest.json")))
+        assertThat(installed).isEmpty()
+    }
+
+    /** The keyboard killed mid-import leaves its extracted pack in the cache; the next import removes it. */
+    @Test
+    fun theLeftoversOfAnInterruptedImportAreRemovedByTheNext() {
+        val old = File(cacheDir, "gif_pack_import_1").apply { mkdirs() }
+        File(old, "pack.db").writeText("x")
+        old.setLastModified(System.currentTimeMillis() - 2 * 60 * 60 * 1000L)
+        val fresh = File(cacheDir, "gif_pack_import_2").apply { mkdirs() }
+
+        import(pack("alpha", listOf(1)))
+        assertWithMessage("two hours old").that(old.exists()).isFalse()
+        assertWithMessage("another import's, still running").that(fresh.exists()).isTrue()
     }
 }
