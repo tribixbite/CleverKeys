@@ -346,8 +346,6 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
             // Regular emojis: short strings mostly made of surrogate pairs or high codepoints
             // Emoticons: longer strings with ASCII characters like :) or ¯\_(ツ)_/¯
             val isTextEmoticon = isEmoticon(emojiStr)
-            // TalkBack names emoji itself, in the user's language; a face it would spell out.
-            contentDescription = if (isTextEmoticon) Emoji.getEmojiName(emojiStr) else null
 
             if (isTextEmoticon) {
                 // Scale text size based on emoticon length to fit in cell
@@ -368,6 +366,8 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
                 // them to "…" on high-DPI / custom-font devices.
                 ellipsize = null
             }
+            // TalkBack names emoji itself, in the user's language; a face it would spell out.
+            contentDescription = if (isTextEmoticon) Emoji.getEmojiName(emojiStr) else null
         }
 
         /**
